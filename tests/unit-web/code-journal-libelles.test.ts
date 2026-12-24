@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { journalActionText } from '../../src/renderer/features/projects/action-labels';
 import { actionLabel, describeProjectEvent } from '../../src/renderer/features/projects/history-text';
-import { KIND_LABELS, elementTypeLabel } from '../../src/renderer/features/history/JournalPage';
+import { KIND_LABELS } from '../../src/core/journal/kind-labels';
+import { elementTypeLabel } from '../../src/renderer/features/history/JournalPage';
 import type { HistoryEvent } from '../../src/core/contracts/entities';
 
 const event = (action: string, changes: { field: string; before: unknown; after: unknown }[] = []): HistoryEvent => ({ action, entityKind: 'access_invitation', changes, data: null }) as unknown as HistoryEvent;

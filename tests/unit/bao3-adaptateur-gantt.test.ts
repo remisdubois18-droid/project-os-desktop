@@ -8,7 +8,7 @@ import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
 import { inclusiveEndOf, isoOf, localDate, shiftDays, shiftWorkdays, stepper, svarEnd } from '../../src/renderer/features/projects/gantt/gantt-dates';
-import { buildGanttModel, isMilestoneType, planMove, planResizeEnd, planResizeStart } from '../../src/renderer/features/projects/gantt/gantt-model';
+import { buildGanttModel, isMilestoneType, planResizeEnd, planResizeStart, planSpan } from '../../src/renderer/features/projects/gantt/gantt-model';
 import { NO_START_ROLE, NO_START_VALUE, END_BEFORE_START, NO_DATE_ROLE } from '../../src/renderer/features/projects/gantt/gantt-messages';
 
 const def = {
@@ -86,7 +86,7 @@ describe('modèle de la vue', () => {
       viewItems: [a, b, j, n, x],
       kept: [a, b, j, n, x],
       projectItems: [a, b, j, n, x],
-      links: [link('l1', 'b', 'a'), link('l2', 'j', 'b'), link('l3', 'a', 'ailleurs', { toEnd: { itemId: 'ailleurs', projectId: 'q', ref: 'Q-9', title: 'T', stateLabel: null } as never }), link('l4', 'b', 'a', { kind: 'relates' }), link('l5', 'dehors', 'b')],
+      links: [link('l1', 'b', 'a'), link('l2', 'j', 'b'), link('l3', 'a', 'ailleurs', { toEnd: { itemId: 'ailleurs', projectId: 'q', ref: 'Q-9', title: 'T', stateLabel: null } as never }), link('l4', 'b', 'a', { kind: 'relates' }), link('l5', 'dehors', 'b', { projectId: 'q' })],
       phases: [{ key: 'cadrage', label: 'Cadrage', status: 'active', enteredAt: null, exitedAt: null, plannedEnd: '2031-10-31' }, { key: 'suite', label: 'Suite', status: 'pending', enteredAt: null, exitedAt: null, plannedEnd: null }],
     });
     expect(m.rows.map((r) => [r.id, r.start, r.end, r.milestone, r.phase])).toEqual([
@@ -101,10 +101,12 @@ describe('modèle de la vue', () => {
       { id: 'l1', pred: 'a', succ: 'b' },
       { id: 'l2', pred: 'b', succ: 'j' },
     ]);
+    // Corrigé avec planning-15 : `why` dit où est l'autre bout. `l5` appartient au projet « q » de son successeur ; écrit dans « p », il viendrait d'un élément supprimé.
     expect(m.external).toEqual([
-      { id: 'l3', itemId: 'a', otherRef: 'Q-9', direction: 'pred' },
-      { id: 'l5', itemId: 'b', otherRef: null, direction: 'succ' },
+      { id: 'l3', itemId: 'a', otherRef: 'Q-9', direction: 'pred', why: 'unreadable' },
+      { id: 'l5', itemId: 'b', otherRef: null, direction: 'succ', why: null },
     ]);
+    expect([...m.otherRefs]).toEqual([['ailleurs', 'Q-9'], ['dehors', 'élément d’un autre projet']]);
     expect(m.cpmLinks).toEqual([{ pred: 'a', succ: 'b' }, { pred: 'b', succ: 'j' }, { pred: 'ailleurs', succ: 'a', external: true }, { pred: 'b', succ: 'dehors', external: true }]);
     // Personne en charge (rôle « responsable », `assigneeOf`) : ses jours servent au calcul.
     expect(m.rows.find((r) => r.id === 'a')?.assignee).toBe('Paule');
@@ -133,19 +135,19 @@ describe('plans d’écriture : clés réelles des rôles, jamais la période co
   const plus = (n: number) => (iso: string) => shiftDays(iso, n);
 
   it('déplacer : les deux dates écrites, avec les valeurs d’avant', () => {
-    const p = planMove(def, item('a', 'carte', { debut: '2031-10-13', echeance: '2031-10-17' }), plus(2));
+    const p = planSpan(def, item('a', 'carte', { debut: '2031-10-13', echeance: '2031-10-17' }), { start: '2031-10-15', end: '2031-10-19' });
     expect(p).toEqual({ ok: true, fields: { debut: '2031-10-15', echeance: '2031-10-19' }, before: { debut: '2031-10-13', echeance: '2031-10-17' }, start: '2031-10-15', end: '2031-10-19' });
   });
 
   it('piège planningSpan : une seule date écrite → une seule date réécrite (le début absent reste absent)', () => {
-    const p = planMove(def, item('a', 'carte', { echeance: '2031-10-17' }), plus(1));
+    const p = planSpan(def, item('a', 'carte', { echeance: '2031-10-17' }), { start: '2031-10-18', end: '2031-10-18' });
     expect(p).toEqual({ ok: true, fields: { echeance: '2031-10-18' }, before: { echeance: '2031-10-17' }, start: '2031-10-18', end: '2031-10-18' });
   });
 
   it('jalon (rôle échéance) et type à date seule : la date du rôle (dueKeyOf : échéance, sinon date)', () => {
-    expect(planMove(def, item('j', 'jalon', { le: '2031-10-24' }), plus(-1))).toMatchObject({ ok: true, fields: { le: '2031-10-23' } });
-    expect(planMove(def, item('e', 'evt', { jour: '2031-10-24' }), plus(3))).toMatchObject({ ok: true, fields: { jour: '2031-10-27' } });
-    expect(planMove(def, item('z', 'inconnu', {}), plus(1))).toEqual({ ok: false, why: NO_DATE_ROLE });
+    expect(planSpan(def, item('j', 'jalon', { le: '2031-10-24' }), { start: '2031-10-23', end: '2031-10-23' })).toMatchObject({ ok: true, fields: { le: '2031-10-23' } });
+    expect(planSpan(def, item('e', 'evt', { jour: '2031-10-24' }), { start: '2031-10-27', end: '2031-10-27' })).toMatchObject({ ok: true, fields: { jour: '2031-10-27' } });
+    expect(planSpan(def, item('z', 'inconnu', {}), null)).toEqual({ ok: false, why: NO_DATE_ROLE });
   });
 
   it('allonger : seulement avec un rôle début écrit ; la fin ne passe jamais avant le début', () => {

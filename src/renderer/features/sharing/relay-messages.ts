@@ -5,6 +5,7 @@
  * (`displayText`) ; l'écran n'insère jamais de HTML et ne construit jamais de chemin. Mots à relire par le propriétaire (P-9).
  */
 import type { ProjectFileGivePreview, ProjectFileInspection, ProjectFileTaken, ProjectRelayView } from '../../../core/contracts/api/projectfile';
+import { MOTIVE_LENGTH } from '../../../core/contracts/project-relay';
 import { handedBackVerdict } from '../../../core/domain/relay-guard';
 import { canRedoReturn } from '../../../core/domain/project-relay';
 import type { WorkcalProjectCalendar, WorkcalRhythm, WorkcalSpan } from '../../../core/contracts/api/workcal';
@@ -275,7 +276,7 @@ export interface TakeView {
 }
 
 export const TAKE_BUTTON = 'Reprendre';
-const MOTIVE_LABEL = 'Pourquoi reprenez-vous ce projet ? (2 à 500 caractères)';
+const MOTIVE_LABEL = `Pourquoi reprenez-vous ce projet ? (${MOTIVE_LENGTH})`;
 const MOTIVE_HINT = 'Ce fichier ne vous est pas adressé, ou ne répond pas à un prêt de ce poste : la personne qui tenait ce projet pourra lire votre motif dans l’historique.';
 
 /** Ce que le détail d'un fichier ajoute pour le relais : l'offre, le motif, la mise à jour et « pendant votre absence ». */

@@ -89,8 +89,11 @@ personne d’autre ne le voit.
 - **Ajouter une tâche** : écrivez une phrase, puis Entrée. L’application reconnaît une date (« demain », « lundi », « le 12 janvier »,
   « dans 3 jours », « fin du mois ») et une durée (« 30 min », « 1h30 »). Elle reconnaît aussi un projet (`#` et son nom ou son
   code), un responsable (`@` et son nom) et `!haute`.
-- Ce qui est compris s’affiche sous la phrase. Un clic dessus laisse le mot dans le titre.
-- Sans projet, c’est une **tâche personnelle**. Avec un projet, la tâche est créée dans le projet, à votre nom.
+- Ce qui est compris s’affiche sous la phrase. Un clic dessus laisse le mot dans le titre. Dans le doute (« lundi et mardi »,
+  « la réunion du 12 »), rien n’est deviné : les mots restent dans le titre.
+- Sans projet, c’est une **tâche personnelle**, sans responsable. Avec un projet, la tâche est créée dans le projet, à votre nom.
+- Tapez plusieurs tâches à la suite sans attendre. Si l’une est refusée, son texte vous est rendu.
+- Une carte qui se répète, cochée ici, avance à sa date suivante. « Annuler » défait les deux.
 - Le bouton « … » d’une ligne la place demain ou un autre jour, la monte, la descend ou la retire du plan. Vous pouvez aussi la
   faire glisser. La durée s’écrit au bout de la ligne ; le total est en haut.
 - Une tâche pas faite est encore là le lendemain, avec « prévu hier ».
@@ -105,9 +108,10 @@ actif, les éléments terminés, une barre, les blocages et les retards. Quand r
 une seule phrase le dit.
 Chaque ligne citée ouvre l’élément dans son projet. Un projet qui n’a pas pu
 être lu en entier est signalé en bas de page.
-« Mon travail » s’ouvre sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les réunions
-dont vous êtes participant, et les propositions de ces réunions. Le bouton **Tous mes projets** montre tout ce que
-vos projets contiennent. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
+« Mon travail » s’ouvre sur **Ce qui me concerne** : les éléments dont vous êtes responsable (action, document, risque,
+décision…), les actions où votre nom figure, les réunions dont vous êtes participant et les propositions de ces réunions.
+Le bouton **Tous mes projets** montre tout ce que
+vos projets contiennent ; ce choix reste tant que l’application est ouverte. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
 Plus bas, le bloc **Mes temps de la semaine, tous projets** montre et saisit vos temps de la semaine sur tous vos
 projets : voir « Temps passés », [chapitre 6](06-risques-budget.md).
 

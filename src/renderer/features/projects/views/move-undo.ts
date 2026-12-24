@@ -6,6 +6,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import { jsonEqual } from '../../../../core/domain/canonical';
 import type { AxisChange } from '../../../../core/domain/board-axes';
 import type { Atomic, CallFn } from '../../../api/atomic';
+import type { StatusUndoInfo } from '../status-repeat/status-repeat-run';
 
 /** Écrit les changements sur la carte, dans le lot du geste ; rend la carte telle qu'elle est après. `undo` : ils en défont d'autres. */
 export async function writeChanges(call: CallFn, item: Item, changes: readonly AxisChange[], undo = false): Promise<Item> {
@@ -56,6 +57,8 @@ export interface DoneMove {
   /** Rangement lu avant le geste (`null` : aucun) et colonne où la carte était affichée. */
   rawColumn: string | null;
   fromColumn: { key: string; label: string } | null;
+  /** Endroit de départ tel que la personne le voyait dans un tableau regroupé ; absent : la colonne. */
+  fromLabel?: string | undefined;
   /** Colonne d'arrivée ; `null` : la carte a gardé la sienne. */
   toColumn: string | null;
   /** Rang et statut écrits par le geste ; `null` : inchangés. */
@@ -67,6 +70,8 @@ export interface DoneMove {
   changes: readonly AxisChange[];
   /** La carte juste avant l'écriture de `changes`, donc après le passage de statut ; absente : `item`. */
   base?: Pick<Item, 'fields' | 'phase'> | undefined;
+  /** Action suivante que le geste a fait créer (tâche qui se répète) : elle part avec lui (D-564). */
+  next?: Promise<StatusUndoInfo | null> | undefined;
 }
 
 /** Changements qui remettent les valeurs de `item`, dans l'ordre inverse. */
@@ -108,9 +113,11 @@ export async function undoMove(move: DoneMove, batch: Atomic<CallFn>): Promise<b
     if (!untouchedSince(move, { item: now, column, labelIds: labels.filter((l) => l.itemId === item.id).map((l) => l.labelId) })) return false;
     // Dans l'ordre inverse du geste : les valeurs d'abord, puis le passage, qui rend ses propres champs (D-596).
     now = await writeChanges(inBatch, now, invertChanges(move.base ?? item, move.changes), true);
-    if (move.state !== null) now = await inBatch('items.undoTransition', { id: item.id, rev: now.rev });
+    if (move.state !== null) now = await inBatch('items.undoTransition', { id: item.id, rev: now.rev, ...(item.state === null ? {} : { to: item.state }) });
     // Un rangement ne se retire pas : une carte qui n'en avait pas est rangée dans la colonne où elle était affichée.
-    const back = rawColumn ?? fromColumn?.key ?? null;
+    // Colonne archivée depuis, ou dont le rangement ne valait plus : la carte revient là où la personne la voyait.
+    const archived = toColumn === null ? [] : (await inBatch('board.getArchive', { projectId: item.projectId, viewKey })).columns.map((c) => c.columnId);
+    const back = (rawColumn !== null && !archived.includes(rawColumn) ? rawColumn : fromColumn?.key) ?? null;
     if (toColumn !== null && back && column !== back) await inBatch('board.placeCard', { itemId: item.id, viewKey, columnId: back });
     if (item.rank && now.rank !== item.rank) await inBatch('items.reorder', { id: item.id, rank: item.rank });
     return true;

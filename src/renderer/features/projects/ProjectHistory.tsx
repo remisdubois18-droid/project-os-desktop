@@ -5,10 +5,9 @@
  * d'un lien est hors de la copie détenue, l'événement porte sa charge résolue à la lecture (`data.toEnd` —
  * référence, titre, état, jamais de projet cible), affichée sans navigation vers l'objet.
  *
- * TL2 (lecture seulement, aucun événement écrit) : la case « Commentaires uniquement » et le bouton « Afficher plus ». Un compte qui
- * lit tout le projet filtre dans la requête (`kinds`, avant la borne) et lit plus loin dans le passé (`beforeSeq`) ; tout autre
- * compte (lecture partielle) filtre localement ce qui est déjà chargé, sans relecture plus ancienne, et l'écran ne dit jamais
- * « aucun événement plus ancien ». Copie : ni la case ni le bouton (la liste du point a sa propre pagination).
+ * TL2 (lecture seulement, aucun événement écrit) : les cases « Exceptions justifiées uniquement » et « Commentaires uniquement »
+ * filtrent dans la requête (`derogations`, `kinds`, avant la borne) ; « Afficher plus » lit plus loin dans le passé (`beforeSeq`).
+ * Copie : ni la case des commentaires ni le bouton (la liste du point a sa propre pagination).
  *
  * Copie partielle (`project.copy`, L5-3b) : sources distinguées — « Historique disponible sur ce poste » pour
  * `history.list` local, note permanente sur le périmètre.
@@ -30,6 +29,7 @@ import {
   HISTORY_END,
   HISTORY_MORE,
   HISTORY_NO_COMMENT,
+  HISTORY_NO_DEROGATION,
   eventsAdded,
   eventsShown,
 } from './views/kanban-menu-messages';
@@ -42,11 +42,11 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const [onlyDerogations, setOnlyDerogations] = useState(false);
   const [commentsOnly, setCommentsOnly] = useState(false);
-  // Une copie n'a ni filtre des commentaires ni page plus ancienne : elle dit seulement ce que son fichier porte.
-  const serverFilter = commentsOnly && !copy;
+  // Les deux cases filtrent dans la lecture, avant la borne : un événement ancien est trouvé même s'il n'était pas affiché.
+  const filter = { ...(commentsOnly ? { kinds: ['comment' as const] } : {}), ...(onlyDerogations ? { derogations: true as const } : {}) };
   const history = useQuery(
-    () => call('history.list', { projectId, limit: HISTORY_PAGE, includeIncomingLinks: true, ...(serverFilter ? { kinds: ['comment'] } : {}) }),
-    [projectId, serverFilter],
+    () => call('history.list', { projectId, limit: HISTORY_PAGE, includeIncomingLinks: true, ...filter }),
+    [projectId, commentsOnly, onlyDerogations],
   );
   // Pages plus anciennes : ajoutées à la première, remises à zéro quand la première est relue ou que le filtre change.
   const [older, setOlder] = useState<{ events: HistoryEvent[]; lastCount: number } | null>(null);
@@ -100,7 +100,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
     setBusy(true);
     setMoreError(null);
     try {
-      const page = await call('history.list', { projectId, limit: HISTORY_PAGE, includeIncomingLinks: true, beforeSeq: before, ...(serverFilter ? { kinds: ['comment'] } : {}) });
+      const page = await call('history.list', { projectId, limit: HISTORY_PAGE, includeIncomingLinks: true, beforeSeq: before, ...filter });
       const shownBefore = historySeries(events).length;
       const merged = mergeOlder(older?.events ?? [], page);
       const added = mergeOlder(loaded, page).length - loaded.length;
@@ -129,6 +129,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
             type="checkbox"
             checked={onlyDerogations}
             onChange={(e) => {
+              announceShown.current = true;
               setOnlyDerogations(e.target.checked);
               if (e.target.checked) setCommentsOnly(false);
             }}
@@ -150,15 +151,16 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
           </label>
         )}
       </div>
-      {history.data && history.data.length === 0 && !commentsOnly && <EmptyState title={copy ? 'Aucun événement visible dans votre périmètre.' : 'Aucun événement'} />}
+      {history.data && history.data.length === 0 && !commentsOnly && !onlyDerogations && <EmptyState title={copy ? 'Aucun événement visible dans votre périmètre.' : 'Aucun événement'} />}
       {commentsOnly && history.data && events.length === 0 && <EmptyState title={HISTORY_NO_COMMENT} />}
+      {onlyDerogations && !history.loading && history.data && events.length === 0 && <EmptyState title={HISTORY_NO_DEROGATION} />}
       <HistoryEventsTable events={events} method={ctx.method} byId={byId} projectName={projectName} projectId={ctx.project.id} openItem={ctx.openItem} />
       {canMore && (
         <Button size="sm" data-testid="history-more" disabled={busy} onClick={() => void loadMore()}>
           {HISTORY_MORE}
         </Button>
       )}
-      {state === 'end' && (commentsOnly || older !== null) && (
+      {state === 'end' && (commentsOnly || onlyDerogations || older !== null) && (
         <p className="small muted" data-testid="history-end">
           {HISTORY_END}
         </p>

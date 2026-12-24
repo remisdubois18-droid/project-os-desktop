@@ -154,13 +154,38 @@ function alignStart(text: string, start: number): number {
   return s;
 }
 
-/** Position, dans `flat`, du signe qui produit le `foldedAt`-ième signe du texte plié (reconstruit signe à signe). */
+/** Signes gardés de chaque côté d'une suite de mots trouvée (recherche de l'onglet Documents). */
+const PHRASE_AROUND = 60;
+
+/**
+ * Extrait autour d'une suite de `foldedLength` signes trouvée en `foldedAt` dans le texte plié de `flat` (texte aux espaces déjà
+ * repliées) : la suite entière, 60 signes de chaque côté, « … » là où le texte est coupé. Positions reportées sur le texte écrit.
+ */
+export function excerptOfPhrase(flat: string, foldedAt: number, foldedLength: number): string {
+  const start = alignStart(flat, Math.max(0, originalIndex(flat, foldedAt) - PHRASE_AROUND));
+  const rest = flat.slice(start);
+  const kept = cutText(rest, originalIndex(flat, foldedAt + foldedLength) + PHRASE_AROUND - start);
+  return `${start > 0 ? '…' : ''}${kept.trim()}${kept.length < rest.length ? '…' : ''}`;
+}
+
+/** Signes pliés d'un coup pour avancer vite dans un long texte. */
+const FOLD_BLOCK = 4_096;
+
+/** Position, dans `flat`, du signe qui produit le `foldedAt`-ième signe du texte plié (par blocs, puis signe à signe) ; temps linéaire. */
 function originalIndex(flat: string, foldedAt: number): number {
   if (foldedAt <= 0) return 0;
   let produced = 0;
   let i = 0;
-  for (const ch of flat) {
-    if (produced >= foldedAt) break;
+  while (i < flat.length) {
+    // Deux signes de plus que le bloc : `cutText` voit ainsi si la coupe tombe au milieu d'un signe composé.
+    const block = cutText(flat.slice(i, i + FOLD_BLOCK + 2), FOLD_BLOCK);
+    const length = searchFold(block).length;
+    if (block === '' || produced + length >= foldedAt) break;
+    produced += length;
+    i += block.length;
+  }
+  while (i < flat.length && produced < foldedAt) {
+    const ch = String.fromCodePoint(flat.codePointAt(i)!);
     produced += searchFold(ch).length;
     i += ch.length;
   }

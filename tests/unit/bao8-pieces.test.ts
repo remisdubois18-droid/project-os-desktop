@@ -112,7 +112,7 @@ describe('BAO-8 4c-3 — `linked` d’une ligne : sources entières, part payée
       paid: 2000,
       paidUnknownCount: 0,
       explanation:
-        'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000,00 € (2 factures non annulées liées), dont payé : 2 000,00 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
+        'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000,00 € (2 factures non annulées liées), dont payé : 2 000,00 € ; d’après « Montant » des pièces. Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
       gap: { committed: null, paid: 1000 },
       counted: { committed: true, paid: true },
       entered: { committed: 6000, actual: 3000 },

@@ -127,7 +127,7 @@ export interface EnvelopeOutlook {
   after: number;
 }
 
-/** Enveloppe si toutes les hausses étaient acceptées et reportées ; `lineTypeKeys` : types des lignes du budget. */
+/** Enveloppe si toutes les hausses étaient acceptées et reportées ; `items` : corbeille comprise ; `lineTypeKeys` : types des lignes du budget. */
 export function envelopeOutlook(impacts: ChangeImpacts, envelope: number, links: readonly Link[], items: readonly Item[], lineTypeKeys: ReadonlySet<string>): EnvelopeOutlook {
   const typeOf = new Map(items.map((i) => [i.id, i.typeKey]));
   // Une trace dont l'élément n'est plus lu compte comme un report (même prudence que le report au budget).

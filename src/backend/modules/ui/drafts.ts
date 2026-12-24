@@ -1,0 +1,97 @@
+/**
+ * Brouillons d'un document (page Word, présentation, classeur, tableau blanc, schéma) ou d'une méthode du Studio, gardés pendant l'écriture : un
+ * arrêt brutal ne perd que les dernières secondes. Table propre au poste, dans la base chiffrée : ni Journal, ni réplication, ni fichier
+ * du projet, ni export, comme `ui_unsaved_copies`. Rien n'est écrit dans le document : la personne reprend ou supprime.
+ *
+ * Une copie par écriture en cours (`id`) : une écriture nouvelle ne remplace jamais une copie qui attend encore sa réponse. Son contenu
+ * n'est rendu qu'à la personne qui l'a écrite ; le service ne le lit pas, l'enregistrement du document le juge.
+ */
+import type { DraftKind, UiResults, WaitingDraft } from '../../../core/contracts/api/ui';
+import { PosError } from '../../../core/contracts/errors';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
+import { newId } from '../../../core/domain/ids';
+import type { WorkspaceSession } from '../../workspace/session';
+
+/** Copies gardées par document (ou méthode) et par personne ; au-delà, la plus ancienne part. */
+const KEPT_PER_SUBJECT = 5;
+
+const gone = () => new PosError('NOT_FOUND', 'Ce brouillon n’attend plus : il a déjà été repris ou supprimé.');
+
+interface Subject {
+  kind: DraftKind;
+  subjectId: string;
+}
+
+/** Projet de ce qui s'écrit (`null` : une méthode), ou le refus d'écrire. */
+function projectOf(s: WorkspaceSession, p: Subject): string | null {
+  if (p.kind === 'method') {
+    const cut = p.subjectId.lastIndexOf('@');
+    const m = s.db.get<{ status: string }>('SELECT status FROM method_versions WHERE method_key = ? AND version = ?', p.subjectId.slice(0, cut), p.subjectId.slice(cut + 1));
+    if (m?.status !== 'draft') throw new PosError('FORBIDDEN', 'Cette version de la méthode n’est plus un brouillon.');
+    return null;
+  }
+  const item = s.items.get(p.subjectId);
+  const refusal = item.deletedAt ? 'Ce document a été supprimé.' : projectWriteRefusal(s.projects.get(item.projectId));
+  if (refusal) throw new PosError('FORBIDDEN', refusal);
+  return item.projectId;
+}
+
+export function keepDraft(s: WorkspaceSession, p: Subject & { id?: string | undefined; baseVersion: number; content: string; open: boolean }): UiResults['ui.keepDraft'] {
+  return s.tx(() => {
+    const projectId = projectOf(s, p);
+    const id = p.id ?? newId();
+    const now = s.now();
+    const known = s.db.get<{ kept_by: string; kind: string; subject_id: string }>('SELECT kept_by, kind, subject_id FROM ui_drafts WHERE id = ?', id);
+    if (known && (known.kept_by !== s.actor.id || known.kind !== p.kind || known.subject_id !== p.subjectId)) throw new PosError('FORBIDDEN', 'Ce brouillon appartient à une autre écriture : rien n’a été changé.');
+    s.db.run(
+      `INSERT INTO ui_drafts (id, kind, subject_id, project_id, kept_by, kept_by_name, base_version, content, open, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET base_version = excluded.base_version, content = excluded.content, open = excluded.open, updated_at = excluded.updated_at`,
+      id,
+      p.kind,
+      p.subjectId,
+      projectId,
+      s.actor.id,
+      s.actor.name,
+      p.baseVersion,
+      p.content,
+      p.open ? 1 : 0,
+      now,
+    );
+    s.db.run(
+      'DELETE FROM ui_drafts WHERE subject_id = ? AND kept_by = ? AND id NOT IN (SELECT id FROM ui_drafts WHERE subject_id = ? AND kept_by = ? ORDER BY updated_at DESC, rowid DESC LIMIT ?)',
+      p.subjectId,
+      s.actor.id,
+      p.subjectId,
+      s.actor.id,
+      KEPT_PER_SUBJECT,
+    );
+    return { id, at: now };
+  });
+}
+
+/** Brouillons de cette personne : ceux d'un document ou d'une méthode, ou (sans `of`) ceux qu'un arrêt a coupés. Jamais leur contenu. */
+export function waitingDrafts(s: WorkspaceSession, of: Subject | undefined): WaitingDraft[] {
+  return s.db
+    .all<{ id: string; kind: DraftKind; subject_id: string; project_id: string | null; ref: string; title: string; base_version: number; open: number; updated_at: string }>(
+      `SELECT d.id, d.kind, d.subject_id, d.project_id, COALESCE(i.ref, m.version) AS ref, COALESCE(i.title, m.name) AS title, d.base_version, d.open, d.updated_at
+       FROM ui_drafts d
+       LEFT JOIN items i ON d.kind = 'document' AND i.id = d.subject_id AND i.deleted_at IS NULL
+       LEFT JOIN method_versions m ON d.kind = 'method' AND m.method_key || '@' || m.version = d.subject_id AND m.status = 'draft'
+       WHERE d.kept_by = ? AND (i.id IS NOT NULL OR m.method_key IS NOT NULL) AND ${of ? 'd.kind = ? AND d.subject_id = ?' : 'd.open = 1'}
+       ORDER BY d.updated_at DESC, d.rowid DESC`,
+      ...[s.actor.id, ...(of ? [of.kind, of.subjectId] : [])],
+    )
+    .map((r) => ({ id: r.id, kind: r.kind, subjectId: r.subject_id, projectId: r.project_id, ref: r.ref, title: r.title, baseVersion: Number(r.base_version), interrupted: r.open === 1, at: r.updated_at }));
+}
+
+export function readDraft(s: WorkspaceSession, id: string): UiResults['ui.readDraft'] {
+  const row = s.db.get<{ kind: DraftKind; subject_id: string; base_version: number; content: string }>('SELECT kind, subject_id, base_version, content FROM ui_drafts WHERE id = ? AND kept_by = ?', id, s.actor.id);
+  if (!row) throw gone();
+  return { id, kind: row.kind, subjectId: row.subject_id, baseVersion: Number(row.base_version), content: row.content };
+}
+
+/** Sans effet si elle n'existe plus, ou si elle est à une autre personne. */
+export function discardDraft(s: WorkspaceSession, id: string): null {
+  s.tx(() => s.db.run('DELETE FROM ui_drafts WHERE id = ? AND kept_by = ?', id, s.actor.id));
+  return null;
+}

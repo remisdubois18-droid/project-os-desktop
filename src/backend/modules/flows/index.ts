@@ -3,6 +3,7 @@
  * réveille ; un automatisme n'en réveille jamais un autre (D-112).
  */
 import type { FlowsApi } from '../../../core/contracts/api';
+import { STOPPED_FLOWS_SERVICE, type StoppedFlows } from '../../../core/domain/flows';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -34,6 +35,7 @@ export const flowsModule: BackendModule = {
   onSessionOpen: (session) => {
     session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('flows', new FlowPersonNames(session));
     flowsOf(session).memory.open();
+    session.service<StoppedFlows>(STOPPED_FLOWS_SERVICE, (s) => flowsOf(s).stopped);
   },
   afterItemCreate: (session, e) => flowsOf(session).created(e.item),
   afterItemUpdate: (session, e) => (e.undo ? undefined : flowsOf(session).updated(e.item, e.before)),

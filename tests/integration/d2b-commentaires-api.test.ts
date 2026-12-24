@@ -209,10 +209,9 @@ describe('trace au Journal (f)', () => {
     expect(row.lastActivity?.summary).toBe(`Commentaire supprimé sur ${a1.ref}`);
   });
   it('le genre « comment » s’écrit « Commentaire » dans l’historique, le Journal de l’espace et son filtre', () => {
-    const history = readFileSync(new URL('../../src/renderer/features/projects/history-text.ts', import.meta.url), 'utf8');
-    expect(history).toMatch(/MODULE_KIND_LABELS[^=]*=\s*\{[\s\S]*?\bcomment:\s*'Commentaire'/);
-    const page = readFileSync(new URL('../../src/renderer/features/history/JournalPage.tsx', import.meta.url), 'utf8');
-    expect(page).toMatch(/KIND_LABELS[^=]*=\s*\{[\s\S]*?\bcomment:\s*'Commentaire'/);
+    // Une seule table pour l'historique d'un projet et le Journal.
+    const labels = readFileSync(new URL('../../src/core/journal/kind-labels.ts', import.meta.url), 'utf8');
+    expect(labels).toMatch(/KIND_LABELS[^=]*=\s*\{[\s\S]*?\bcomment:\s*'Commentaire'/);
   });
 });
 

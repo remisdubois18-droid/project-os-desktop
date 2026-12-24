@@ -191,7 +191,7 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await expect.poll(() => cardsIn(page, 'En cours')).toEqual(['T-4']);
   expect(await boardEvents()).toBe(nBoard);
 
-  // (h) Panne : version concurrente. La fenêtre de commentaire est ouverte, la fiche est modifiée entre-temps : refus, la carte reste.
+  // (h) Version concurrente. La fenêtre de commentaire est ouverte, la fiche est modifiée entre-temps : rien n'est écrit, la saisie reste et la fenêtre le dit.
   await dragCardToColumn(page, 'T-4', { name: 'Annulée' });
   const late = page.getByRole('dialog', { name: 'T-4 : passer à « Annulée »' });
   await expect(late).toBeVisible();
@@ -200,13 +200,13 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await late.getByLabel('Commentaire pour « Annuler »').fill('Reportée.');
   const nBoardBeforeFailure = await boardEvents();
   await late.getByRole('button', { name: 'Confirmer' }).click();
-  await expect(refusal(page)).toContainText('La carte reste dans « En cours ».');
-  await expect(live(page)).toHaveText(/T-4 n’a pas changé de statut/);
+  await expect(late.getByRole('alert')).toHaveText('La carte a changé pendant votre saisie. Vérifiez-la, puis confirmez de nouveau.');
+  await expect(late.getByLabel('Commentaire pour « Annuler »')).toHaveValue('Reportée.');
   expect(await stateOf(page, t4.id)).toBe('en_cours');
   await page.waitForTimeout(500); // attente voulue : vérification négative : aucun rangement après un refus
   expect(await boardEvents()).toBe(nBoardBeforeFailure); // après un refus, rien d'autre n'est appelé (aucun rangement)
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click().catch(() => undefined);
-  await refusal(page).getByRole('button', { name: 'Fermer' }).click();
+  await late.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(late).toBeHidden();
 
   // (f) Retour à « Non » : l'aperçu, puis un dépôt ne fait plus que ranger (D-66).
   await page.getByTestId('kanban-status-change').click();

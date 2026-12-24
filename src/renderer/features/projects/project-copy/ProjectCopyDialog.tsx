@@ -13,6 +13,7 @@ import { Button, FormField, Modal } from '../../../components/ui';
 import {
   PROJECT_COPY_CANCEL,
   PROJECT_COPY_CLOSE,
+  PROJECT_COPY_ALL_OR_NOTHING,
   PROJECT_COPY_COPIED,
   PROJECT_COPY_DATES,
   PROJECT_COPY_DATES_CLEAR,
@@ -28,7 +29,6 @@ import {
   PROJECT_COPY_NEVER,
   PROJECT_COPY_NO_TYPE,
   PROJECT_COPY_OPEN,
-  PROJECT_COPY_PARTIAL_PROMISE,
   PROJECT_COPY_PICK,
   PROJECT_COPY_SOURCE,
   PROJECT_COPY_SOURCE_NONE,
@@ -195,7 +195,7 @@ export function ProjectCopyForm({ candidates, sourceId, onChoose, problem, loadi
               <li key={t}>{t}</li>
             ))}
           </ul>
-          <p className="small muted">{PROJECT_COPY_PARTIAL_PROMISE}</p>
+          <p className="small muted">{PROJECT_COPY_ALL_OR_NOTHING}</p>
         </>
       )}
     </>

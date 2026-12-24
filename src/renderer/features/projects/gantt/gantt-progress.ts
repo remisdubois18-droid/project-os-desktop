@@ -2,7 +2,7 @@
  * Avancement réel dans le Gantt (D-333, comme le suivi de Microsoft Project), sans React : valeurs montrées par ligne (pourcentage achevé, début réel,
  * fin réelle), pourcentage calculé d'une tâche parente, formulaire de saisie (valeurs proposées, contrôle du noyau) et écart de fin au réel.
  *
- * - Feuille : les valeurs saisies (`items.setProgress`), rien d'autre.
+ * - Feuille : les valeurs saisies (`items.setProgress`) ; terminée, elle vaut 100 % (`shownPercent`), sans date réelle inventée.
  * - Parent : jamais saisi ; pourcentage pondéré par la durée en jours de travail de ses sous-éléments datés à toute profondeur (`rollupPercent`),
  *   annulés exclus ; début réel = le plus tôt de ses sous-éléments s'il y en a un ; fin réelle = la plus tardive quand tous sont finis au réel.
  * - Fin « au réel » d'une ligne : sa fin réelle si elle en a une, sinon sa fin prévue (comme la colonne « Fin » de Microsoft Project) : c'est elle que
@@ -10,14 +10,14 @@
  */
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { checkProgress, progressOf, rollupPercent, suggestProgress, type ActualProgress } from '../../../../core/domain/actual-progress';
+import { checkProgress, progressOf, rollupPercent, shownPercent, suggestProgress, type ActualProgress } from '../../../../core/domain/actual-progress';
 import { isMilestoneType } from '../../../../core/domain/link-timing';
 import { stateCategory } from '../../../../core/domain/method-model';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { countWorkdays, type WorkCalendar } from '../../../../core/domain/workdays';
 
 export interface RowProgress {
-  /** Pourcentage achevé (saisi pour une feuille, calculé pour un parent) ; `null` : parent sans sous-élément qui compte. */
+  /** Pourcentage achevé (saisi pour une feuille, 100 si elle est terminée, calculé pour un parent) ; `null` : parent sans sous-élément qui compte. */
   percent: number | null;
   actualStart: string | null;
   actualEnd: string | null;
@@ -36,7 +36,7 @@ export function progressByItem(
   const byId = new Map(viewItems.map((i) => [i.id, i]));
   const leaves: { item: Item; percent: number; start: string | null; end: string | null; duration: number; ancestors: string[] }[] = [];
   for (const item of viewItems) {
-    const p = progressOf(item);
+    const p = { ...progressOf(item), percentComplete: shownPercent(def, item) };
     if (parentIds.has(item.id)) continue;
     out.set(item.id, { percent: p.percentComplete, actualStart: p.actualStart, actualEnd: p.actualEnd, computed: false });
     if (stateCategory(def, item.typeKey, item.state) === 'cancelled') continue;

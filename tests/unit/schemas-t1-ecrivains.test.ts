@@ -124,12 +124,15 @@ describe('SCHEMAS T1 — géométrie commune à l’écran et à l’export', ()
     expect(nodeBox(sampleMindmap(), sampleMindmap().nodes[0]!)).toEqual({ x: 0, y: 100, w: 180, h: 48 });
   });
 
-  it('bandes des couloirs : du nœud le plus haut au plus bas, marge comprise ; couloir vide sans bande', () => {
+  it('bandes des couloirs : du nœud le plus haut au plus bas, marge comprise ; couloir sans étape en bande vide dessous', () => {
     const p: DiagramModel = { ...sampleProcedure(), lanes: [...sampleProcedure().lanes!, { id: 'l3', label: 'Vide' }] };
     expect(laneBands(p)).toEqual([
       { id: 'l1', label: 'Accueil', y: -20, h: 100 },
       { id: 'l2', label: 'Service instructeur', y: 140, h: 136 },
+      { id: 'l3', label: 'Vide', y: 296, h: 80 },
     ]);
+    // Un schéma sans aucune étape reste vide.
+    expect(laneBands({ ...p, nodes: [], edges: [] })).toEqual([]);
   });
 
   it('point du bord : rectangle et losange', () => {

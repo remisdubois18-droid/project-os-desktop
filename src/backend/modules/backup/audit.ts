@@ -18,8 +18,17 @@ import { throwIfAborted, type RunControl } from './operation';
 import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from './schema';
 import { plural } from '../../../core/domain/text';
 
-/** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1 ; commentaires, étiquettes, automatismes, pièces jointes et tableaux : CORR-AUDIT-47, point 5). */
-const SUMMARY_SUBJECT = /^(access_|provider|communication$|recording|comment$|label$|flow$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|team$|profile$)/;
+/**
+ * Sujet d'un genre sans ligne à relire (comptes, jours de travail, portefeuille, connecteurs…) : le résumé français du module, à défaut le
+ * nom écrit avec l'événement. Jamais l'identifiant, qui peut être un code (« workcal_team ») : il a sa place au détail et dans le CSV.
+ */
+function writtenSubject(d: Record<string, unknown>): string {
+  for (const k of ['summary', 'name', 'title', 'label', 'person']) {
+    const v = d[k];
+    if (typeof v === 'string' && v.trim()) return v;
+  }
+  return 'sans nom';
+}
 
 export interface AuditFilters {
   projectId?: string | null | undefined;
@@ -309,11 +318,11 @@ export class AuditService {
         case 'item': {
           const ref = r.item_ref ?? (typeof d.ref === 'string' ? d.ref : null);
           const title = r.item_title ?? (typeof d.title === 'string' ? d.title : null);
-          subject = `${ref ?? r.entity_id}${title ? ` « ${title} »` : ''}`;
+          subject = ref ? `${ref}${title ? ` « ${title} »` : ''}` : title ? `« ${title} »` : writtenSubject(d);
           break;
         }
         case 'project':
-          subject = projectNames.get(r.entity_id) ?? r.project_name ?? r.entity_id;
+          subject = projectNames.get(r.entity_id) ?? r.project_name ?? writtenSubject(d);
           break;
         case 'link': {
           const from = typeof d.fromId === 'string' ? (refs.get(d.fromId) ?? '?') : '?';
@@ -323,10 +332,10 @@ export class AuditService {
           break;
         }
         case 'meeting': {
-          // Réunion : « R-1 « Comité de suivi » », jamais l'identifiant ; sans la référence écrite, le résumé du module ou l'identifiant (ancien événement).
+          // Réunion : « R-1 « Comité de suivi » » ; sans la référence écrite (ancien événement), le résumé du module.
           const ref = typeof d.ref === 'string' ? d.ref : null;
           const title = typeof d.title === 'string' ? d.title : null;
-          subject = ref ? `${ref}${title ? ` « ${title} »` : ''}` : typeof d.summary === 'string' && d.summary.trim() ? d.summary : r.entity_id;
+          subject = ref ? `${ref}${title ? ` « ${title} »` : ''}` : writtenSubject(d);
           break;
         }
         case 'document': {
@@ -344,16 +353,14 @@ export class AuditService {
         }
         case 'proposal': {
           const title = proposals.get(r.entity_id);
-          subject = title ? `« ${title} »` : r.entity_id;
+          subject = title ? `« ${title} »` : writtenSubject(d);
           break;
         }
         case 'workspace':
           subject = workspaceName;
           break;
         default:
-          // Comptes et droits, fournisseurs (demandes K-1, M-1) : identifiants sans signification pour l'utilisateur, le
-          // résumé français du module sert de sujet quand il existe ; les autres modules gardent leur identifiant.
-          subject = SUMMARY_SUBJECT.test(r.entity_kind) && typeof d.summary === 'string' && d.summary.trim() ? d.summary : r.entity_id;
+          subject = writtenSubject(d);
       }
       return {
         seq: Number(r.seq),

@@ -338,8 +338,8 @@ function emptySummary(state: FinanceConfigState): WorkloadSummary {
     ignoredCapacities: [],
     explanations: [
       state.issues.length
-        ? 'La configuration du module Finance de la méthode est invalide : corrigez le bloc « modules.finance » dans Méthodes.'
-        : 'La méthode de ce projet ne configure pas la charge (partie « workload » du bloc « modules.finance » absente).',
+        ? 'Le suivi de la charge est mal réglé dans la méthode : corrigez « Budget et charge » dans Méthodes, onglet « Modules ».'
+        : 'La méthode de ce projet ne suit pas la charge. Elle se règle dans Méthodes, onglet « Modules ».',
     ],
   };
 }

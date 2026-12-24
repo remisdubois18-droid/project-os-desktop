@@ -47,6 +47,9 @@ export const PREVIEW_TOO_LARGE = 'Aperçu indisponible pour ce fichier (trop gro
 
 const MO = (bytes: number) => Math.round(bytes / 1024 / 1024);
 
+/** Un schéma s'ouvre dans sa rubrique : ni la visionneuse, ni l'aperçu du texte, ni un programme du poste ne le lisent. */
+export const DIAGRAM_ELSEWHERE = 'Ce document est un schéma : ouvrez-le dans la rubrique « Schémas » du projet.';
+
 /**
  * Aperçu (texte ou PDF) d'un document plus gros que la capacité de l'outil qui le lirait : indisponible, document intact.
  * `UNSUPPORTED` : l'opération n'est pas disponible pour ce fichier, rien n'est en faute.

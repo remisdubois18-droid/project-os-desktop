@@ -5,7 +5,7 @@
 import { NATIVE_ALIGNS, NATIVE_DEPTH_MAX, NATIVE_FORMATS, NATIVE_LIMITS, type NativeAlign, type NativeEditBlock, type NativeFormat, type NativeRole, type NativeSpan } from '../contracts/api/documents-native';
 import { safeRichLink } from '../domain/rich-text-links';
 import { joinSpans, oneLineText, spanOf } from './native-spans';
-import { settled, type FoundHeading, type ImportedPage, type Lost } from './page-import';
+import { numberCheck, settled, type FoundHeading, type ImportedPage, type Lost } from './page-import';
 
 /** Aspect d'un élément. `false` retire une mise en forme reçue de l'élément qui l'entoure ; absent : rien n'est dit. */
 export interface Look extends Partial<Record<NativeFormat, boolean>> {
@@ -42,6 +42,9 @@ const BLOCKS = new Set(['address', 'article', 'aside', 'blockquote', 'body', 'ca
 const SKIPPED: Record<string, Parameters<Lost['add']>[0] | null> = { head: null, template: null, datalist: null, colgroup: null, col: null, map: null, svg: 'image', math: 'media', canvas: 'media', video: 'media', audio: 'media', iframe: 'media', object: 'media', embed: 'media', applet: 'media', select: 'field', button: 'field' };
 /** Encadrés des outils courants : macro de Confluence, bloc d'avertissement d'un site. */
 const CALLOUT = /(?:^|\s)(?:confluence-information-macro|admonition|callout|alert|note-box)(?:\s|$)/;
+/** Case écrite en signe, en tête de son texte. Plusieurs sur une ligne (« ☐ Oui ☐ Non ») sont une question : elles restent du texte. */
+const BOX = /^([☐☑☒])[\t \u00a0]+(?=\S)(?![\s\S]*[☐☑☒])/;
+export const startsWithBox = (text: string): boolean => BOX.test(text);
 /** Bornes d'un tableau lu : au-delà, la page le refuse de toute façon. */
 const SPAN_MAX = 100;
 
@@ -56,6 +59,7 @@ interface Place {
   pre?: true;
 }
 
+const numeral = (raw: string | undefined, other: number): number => (/^\s*-?\d{1,9}\s*$/.test(raw ?? '') ? Number(raw) : other);
 const isElement = (n: PageNode): n is PageElement => typeof n !== 'string';
 
 /** Éléments de ce nom, sans entrer dans ceux qu'il trouve ni dans `stop`. */
@@ -80,8 +84,9 @@ export function pageFromTree(root: PageElement, ownTitle: string | null, lost: L
   const read = (start: PageElement, into: NativeEditBlock[], cell: boolean) => {
     let spans: NativeSpan[] = [];
     let place: Place = { depth: 0, formats: [] };
-    /** Élément de liste en cours : ses paragraphes suivants le rejoignent. */
-    let item: { block: Extract<NativeEditBlock, { kind: 'text' }> | null; role: NativeRole; depth: number } | null = null;
+    /** Élément de liste en cours : ses paragraphes suivants le rejoignent. `number` : son numéro dans le fichier. */
+    let item: { block: Extract<NativeEditBlock, { kind: 'text' }> | null; role: NativeRole; depth: number; number?: number } | null = null;
+    const check = numberCheck(into, lost);
 
     const put = (text: string, at: Place) => {
       if (at.pre) spans.push(spanOf(text, []));
@@ -112,12 +117,16 @@ export function pageFromTree(root: PageElement, ownTitle: string | null, lost: L
         for (const s of joinSpans([...(last ? [last] : []), { kind: 'text', text: '\n' }, ...clean])) all.push(s);
         return;
       }
-      const box = item && place.role !== 'code' ? /^([☐☑☒])[\t ]*/.exec(text) : /^([☐☒])\t/.exec(text);
+      // Une cellule n'a pas de case : son signe reste écrit.
+      const box = cell || place.role === 'code' ? null : item ? /^([☐☑☒])[\t \u00a0]*/.exec(text) : place.role === undefined ? BOX.exec(text) : null;
       const role = box ? (box[1] === '☐' ? 'todo' : 'done') : place.role;
       const shown = box ? joinSpans(cut(clean, box[0].length)) : clean;
       const block: Extract<NativeEditBlock, { kind: 'text' }> = { kind: 'text', text: shown.map((s) => s.text).join(''), spans: shown, ...(role ? { role } : {}), ...(place.depth ? { depth: Math.min(place.depth, NATIVE_DEPTH_MAX) } : {}), ...(place.align && place.align !== 'left' ? { align: place.align } : {}) };
       into.push(block);
-      if (item && !item.block) item.block = block;
+      if (item && !item.block) {
+        item.block = block;
+        if (role === 'number' && item.number !== undefined && !cell) check(item.number);
+      }
     };
     /** Lit un bloc à part : ce qui précède est posé, puis la place d'avant revient. */
     const inside = (next: Place, fn: () => void) => {
@@ -190,7 +199,7 @@ export function pageFromTree(root: PageElement, ownTitle: string | null, lost: L
           flush();
           const outer = item;
           const depth = outer ? outer.depth + 1 : 0;
-          let start: string | undefined = attrs.start;
+          let number = numeral(attrs.start, 1) - 1;
           const tasks = /(?:^|\s)(?:inline-)?task-list(?:\s|$)/.test(attrs.class ?? '');
           for (const child of node.children) {
             if (!isElement(child)) {
@@ -204,11 +213,8 @@ export function pageFromTree(root: PageElement, ownTitle: string | null, lost: L
               continue;
             }
             const role: NativeRole = tasks ? (/(?:^|\s)checked(?:\s|$)/.test(child.attrs.class ?? '') ? 'done' : 'todo') : name === 'ol' ? 'number' : 'bullet';
-            const number = child.attrs.value ?? start;
-            start = undefined;
-            const last = into[into.length - 1];
-            if (role === 'number' && number !== undefined && number !== '1' && !(last?.kind === 'text' && last.role !== undefined && (last.role === 'number' || (last.depth ?? 0) > depth))) lost.add('number');
-            item = { block: null, role, depth };
+            number = numeral(child.attrs.value, number + 1);
+            item = { block: null, role, depth, number };
             const childAlign = child.look.align;
             const here: Place = { ...next, role, depth, ...(childAlign ? { align: childAlign } : {}) };
             if (child.look.hidden) lost.add('hidden');

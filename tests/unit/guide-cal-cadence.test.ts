@@ -1,7 +1,7 @@
 /**
  * CAL-l, étape 1, partie 1 et phrases de transition (D-183 (1), D-184 QL-1 à QL-4) — les guides disent la cadence « tous les N jours de travail »,
  * la personne dont on compte les jours, la suite qui part de la date précédente, le choix de la façon de compter et son changement, la mise à jour des
- * postes ; les phrases de transition (`TEAM_PHRASE`, `ONLY_RECORDED_NOTE`, guide 13) sont celles de la fiche, mot pour mot. Les modules d'écran ne sont
+ * postes ; les phrases des écrans (`TEAM_PHRASE`, `ONLY_RECORDED_NOTE`) et du guide 13. Les modules d'écran ne sont
  * pas importés : leurs phrases sont lues dans le texte source. L'essai lit les guides tels quels. Apostrophe ’ (U+2019) pour les phrases de l'application.
  * Chaque essai neuf est marqué [rouge attendu] ou [témoin : vert avant et après].
  */
@@ -24,10 +24,14 @@ const section04 = (ancre: string) => {
 const echeance04 = section04('section « Échéance qui se répète »');
 const cartes04 = section04('Une **carte qui se répète** est une carte faite');
 
-const TEAM_PHRASE =
+/** Guide 13 : sa phrase en gras. L'écran de l'équipe dit la même chose, plus court (`ECRAN_EQUIPE`). */
+const GUIDE_EQUIPE =
   'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.';
+/** Écrans : phrases réécrites en phrases courtes, avec tout ce qui compte ces jours aujourd'hui. */
+const ECRAN_EQUIPE =
+  'Ces jours comptent pour les règles et les boutons d’échéance, les rappels, les messages, le planning et les répétitions « tous les N jours de travail ». Ils comptent aussi pour la charge, les écarts des références, la revue des risques, le préavis des marchés, les jalons à surveiller et les prêts. Les autres répétitions restent en jours du calendrier : tous les N jours, semaines, mois ou années, jours de la semaine choisis, rang dans le mois.';
 const ONLY_RECORDED_NOTE =
-  'Pour l’instant, seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages, les boutons d’échéance et les répétitions « tous les N jours de travail » (pour les cartes et les éléments dont vous êtes le responsable), la charge (dont vous êtes la ressource) et le planning (les barres dont vous êtes le responsable) : les autres alertes ne les utilisent pas, et les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois » restent comptées en jours du calendrier.';
+  'Ces jours comptent pour ce dont vous êtes responsable : règles et boutons d’échéance, rappels, messages, planning, répétitions « tous les N jours de travail ». Ils comptent aussi pour votre charge, la revue de vos risques, le préavis de vos marchés et vos jalons à surveiller. Les autres répétitions restent en jours du calendrier : tous les N jours, semaines, mois ou années, jours de la semaine choisis, rang dans le mois.';
 const RESTENT_CALENDRIER =
   'Les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.';
 
@@ -92,12 +96,12 @@ describe('CAL-l 7.2 — « Limites actuelles » et phrases de transition', () =>
     expect(g).toContain('les **répétitions « tous les N jours de travail »**');
     expect(g).toContain(RESTENT_CALENDRIER);
   });
-  it('7.2d guide 13 : la phrase de l’équipe, en gras, est TEAM_PHRASE mot pour mot [rouge attendu]', () => {
-    expect(guide13).toContain(`**${TEAM_PHRASE}**`);
+  it('7.2d guide 13 : la phrase de l’équipe, en gras [rouge attendu]', () => {
+    expect(guide13).toContain(`**${GUIDE_EQUIPE}**`);
   });
   it('7.2e TEAM_PHRASE (écran de l’équipe) est la phrase de la fiche, mot pour mot ; son commentaire est d’accord [rouge attendu]', () => {
     const t = lire('src/renderer/features/workdays/workdays-messages.ts');
-    expect(t).toContain(`'${TEAM_PHRASE}'`);
+    expect(t).toContain(`'${ECRAN_EQUIPE}'`);
     expect(t).not.toContain('en attendant une décision');
     // Le commentaire de TEAM_PHRASE : à jour (transition close), plus de trace de la Demande F2 ouverte.
     expect(t).toContain('La transition est close.');

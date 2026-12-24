@@ -30,7 +30,7 @@ import {
 } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
-import { DEFAULT_VIEW_CARD_LIMIT, projectDefaultDashboard } from '../../../core/domain/dashboard';
+import { BUILTIN_CARD_LABELS, DEFAULT_VIEW_CARD_LIMIT, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
 import { READ_LOADING, ReadFailed } from '../../components/query-state';
@@ -60,7 +60,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 /** Identifiant de l'encart « Avancement » (composition et surcouche personnelle). */
 const PROGRESS_CARD_ID = 'builtin:avancement';
 
-function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
+function EntryLine({ e, ctx, dateLabel, late }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string; late?: boolean }) {
   return (
     <li className="cockpit-entry" data-item-ref={e.ref}>
       <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
@@ -68,17 +68,18 @@ function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext
       </button>
       <span className="small muted">
         {[e.stateLabel, e.assignee, e.date ? `${dateLabel ?? 'le'} ${formatDateFr(e.date)}` : null].filter(Boolean).join(' · ')}
+        {late && <strong className="text-warning"> — date dépassée</strong>}
       </span>
     </li>
   );
 }
 
-function EntryList({ entries, ctx, empty, dateLabel, max = 6 }: { entries: CockpitEntry[]; ctx: ProjectContext; empty: string; dateLabel?: string; max?: number }) {
+function EntryList({ entries, ctx, empty, dateLabel, late = false, max = 6 }: { entries: CockpitEntry[]; ctx: ProjectContext; empty: string; dateLabel?: string; late?: boolean; max?: number }) {
   if (entries.length === 0) return <p className="muted small">{empty}</p>;
   return (
     <ul className="cockpit-list">
       {entries.slice(0, max).map((e) => (
-        <EntryLine key={e.id} e={e} ctx={ctx} {...(dateLabel ? { dateLabel } : {})} />
+        <EntryLine key={e.id} e={e} ctx={ctx} late={late} {...(dateLabel ? { dateLabel } : {})} />
       ))}
       {entries.length > max && <li className="small muted">… et {plural(entries.length - max, 'autre', 'autres')}</li>}
     </ul>
@@ -243,24 +244,12 @@ function cockpitTabAvailable(ctx: ProjectContext, key: string): boolean {
   return projectTabs().some((t) => t.key === key && t.isAvailable(ctx));
 }
 
-const BUILTIN_LABELS: Record<DashboardBuiltinCard, string> = {
-  avancement: 'Avancement',
-  'prochaine-action': 'Prochaine action',
-  'prochaine-reunion': 'Prochaine réunion',
-  'prochain-jalon': 'Prochain jalon',
-  retards: 'En retard',
-  blocages: 'Blocages',
-  decisions: 'Décisions attendues',
-  alertes: 'À vérifier',
-  propositions: 'Propositions à valider',
-  activite: 'Dernières modifications',
-};
-const MODULE_CARD_LABELS: Record<string, string> = { risks: 'Risques principaux', finance: 'Budget', documents: 'Documents' };
+
 /** Libellé neutre d'un encart de module sans libellé connu : jamais sa clé technique (MC73-UB-8). */
-export const moduleCardLabel = (key: string): string => MODULE_CARD_LABELS[key] ?? 'Encart d’un module';
+export const moduleCardLabel = (key: string): string => MODULE_DASHBOARD_CARDS.find((c) => c.key === key)?.label ?? 'Encart d’un module';
 
 function cardLabel(card: DashboardCardDef, ctx: ProjectContext): string {
-  if (card.kind === 'builtin') return BUILTIN_LABELS[card.key];
+  if (card.kind === 'builtin') return BUILTIN_CARD_LABELS[card.key];
   if (card.kind === 'module') return moduleCardLabel(card.key);
   return card.label ?? ctx.method.definition.views.find((v) => v.key === card.view)?.label ?? card.view;
 }
@@ -421,11 +410,10 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const editionIds = reports.error ? '' : [...editionIdsOf(reports.data ?? [])].sort().join('\n');
   const excluded = useMemo(() => editionsOutOfProgress(ctx.method.definition, ctx.items, editionIds ? editionIds.split('\n') : []), [ctx.method.definition, ctx.items, editionIds]);
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded), [ctx.method.definition, ctx.items, today, excluded]);
-  // Frise : retards puis actions à venir, à la même échelle de temps.
+  // Frise : retards puis échéances à venir, à la même échelle de temps.
   const blockedIds = useMemo(() => new Set(cockpit.blocked.map((e) => e.id)), [cockpit]);
   const lateRows = useMemo(() => friseRows(ctx, cockpit.overdue, blockedIds), [ctx, cockpit, blockedIds]);
-  const ahead = useMemo(() => cockpit.openActions.filter((a) => a.date !== null && a.date >= today), [cockpit, today]);
-  const aheadRows = useMemo(() => friseRows(ctx, ahead, blockedIds), [ctx, ahead, blockedIds]);
+  const aheadRows = useMemo(() => friseRows(ctx, cockpit.upcoming, blockedIds), [ctx, cockpit, blockedIds]);
   const allRows = useMemo(() => [...lateRows, ...aheadRows], [lateRows, aheadRows]);
   const span = useFriseWindow(allRows, today);
   const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
@@ -438,6 +426,8 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const moduleCards = cockpitCards().filter((c) => c.isAvailable(ctx));
   const milestoneDate = phases.data?.phases.find((p) => p.key === phases.data?.current)?.plannedEnd ?? null;
   const milestoneLate = !!milestoneDate && milestoneDate < today && ctx.project.status === 'active';
+  // Jalons dont la date est passée : dits comme une fin d'étape dépassée, pour un projet actif.
+  const passedMilestones = ctx.project.status === 'active' ? cockpit.lateMilestones : [];
   // RCI-03 : lecture des étapes en échec (bandeau, « Réessayer ») ou en cours ; `null` : le contenu ordinaire de l'encart.
   const milestoneNotice: ReactNode = !hasPhases
     ? null
@@ -559,7 +549,8 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     'prochain-jalon': () => (
-      <DashboardCard title="Prochain jalon" testId="prochain-jalon" tone={milestoneLate ? 'warning' : undefined}>
+      <DashboardCard title="Prochain jalon" testId="prochain-jalon" tone={milestoneLate || passedMilestones.length > 0 ? 'warning' : undefined}>
+        {passedMilestones.length > 0 && <EntryList entries={passedMilestones} ctx={ctx} empty="" late />}
         {/* RCI-03 (audit du 21/12/2026) : lecture des étapes en échec ou en cours, jamais « Aucun jalon à venir ». */}
         {milestoneNotice ?? (hasPhases && phases.data ? (
           phases.data.current ? (
@@ -595,6 +586,15 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
         <div className="frise-board">
           <FriseAxis w={span} today={today} />
           <FriseList rows={lateRows} total={cockpit.overdue.length} w={span} today={today} ctx={ctx} empty="Aucun élément en retard." />
+        </div>
+      </DashboardCard>
+    ),
+    'a-venir': () => (
+      <DashboardCard title="À venir" count={cockpit.upcoming.length} testId="a-venir" empty={cockpit.upcoming.length === 0}>
+        <div className="frise-board">
+          {/* Disposition par défaut : l'échelle de « En retard », juste au-dessus, sert aux deux. */}
+          {(composed || overlay) && <FriseAxis w={span} today={today} />}
+          <FriseList rows={aheadRows} total={cockpit.upcoming.length} w={span} today={today} ctx={ctx} empty="Aucune échéance à venir." />
         </div>
       </DashboardCard>
     ),
@@ -695,7 +695,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       })
     : // Règle unique de la composition par défaut d'un projet (BAO-16, relance D-264, point 2 bis), partagée avec l'export.
       projectDefaultDashboard(ctx.method.definition, ctx.moduleData).flatMap((card) => {
-        if (card.kind === 'builtin') return [{ id: `builtin:${card.key}`, label: BUILTIN_LABELS[card.key], render: builtin[card.key] }];
+        if (card.kind === 'builtin') return [{ id: `builtin:${card.key}`, label: BUILTIN_CARD_LABELS[card.key], render: builtin[card.key] }];
         const m = card.kind === 'module' ? moduleCards.find((c) => c.key === card.key) : undefined;
         return m ? [{ id: `module:${m.key}`, label: moduleCardLabel(m.key), render: () => m.render(ctx) }] : [];
       });
@@ -748,7 +748,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
     <div className="cockpit">
       <GettingStarted ctx={ctx} />
       {personalBar}
-      {/* Frise : blocages, retards, puis les actions à venir dessinées dans le temps ; décisions, réunion, jalon et prochaine action
+      {/* Frise : blocages, retards, puis les échéances à venir dessinées dans le temps ; décisions, réunion, jalon et prochaine action
           dessous (même ordre que `defaultDashboard`).
           ERG-11 (audit du 21/12/2026) : prochaine action et prochaine réunion sur la même grille (plus de rangée à moitié vide),
           puis l'avancement, les alertes et les propositions ; les encarts des modules (météo, risques, budget, documents…) et
@@ -758,16 +758,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
         {builtin.blocages()}
         <div>
           {builtin.retards()}
-          {aheadRows.length > 0 && (
-            <section className="cockpit-card" aria-labelledby="frise-a-venir-title" data-testid="frise-a-venir">
-              <h2 id="frise-a-venir-title">
-                À venir <span className="cockpit-count">{ahead.length}</span>
-              </h2>
-              <div className="frise-board">
-                <FriseList rows={aheadRows} total={ahead.length} w={span} today={today} ctx={ctx} empty="" />
-              </div>
-            </section>
-          )}
+          {builtin['a-venir']()}
         </div>
         <div className="cockpit-next">
           {builtin.decisions()}
@@ -801,7 +792,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
           }
         }}
       >
-        <summary>Voir le détail ({plural(moduleCards.length + 1, 'encart de plus', 'encarts de plus')}, dont l’activité récente)<FoldAlerts count={detailAlerts.count} danger={detailAlerts.danger} /></summary>
+        <summary>Voir le détail ({plural(moduleCards.length + 1, 'encart de plus', 'encarts de plus')}, dont « {BUILTIN_CARD_LABELS.activite} »)<FoldAlerts count={detailAlerts.count} danger={detailAlerts.danger} /></summary>
         {moduleCards.length > 0 && (
           <FoldAlertsScope announce={detailAlerts.announce}>
             <div className="cockpit-grid">

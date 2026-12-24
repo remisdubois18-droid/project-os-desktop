@@ -24,6 +24,7 @@ import {
   projectRestoredMessage,
   trashedProjects,
 } from './project-trash-model';
+import { TimerNotice } from './time/StopTimer';
 import './project-trash.css';
 import { ownerNote, ownsProject } from '../../../core/domain/project-writable';
 
@@ -210,6 +211,7 @@ function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSumm
     >
       <div data-testid="purge-project-dialog">
         <SharedProjectWarning shared={shared} gesture="erase" disabled={erasing} />
+        <TimerNotice scope={{ projectId: project.id }} />
         {PURGE_PROJECT_LINES.map((line) => (
           <p key={line}>{line}</p>
         ))}

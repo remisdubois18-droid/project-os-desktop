@@ -1,5 +1,5 @@
 /** Liste des projets de l'espace et création (UC-04, UC-05). */
-import { cardWorkCounts, WORK_COUNTS_TITLE } from './progress-counts';
+import { cardWorkCounts, lateCounts, WORK_COUNTS_TITLE } from './progress-counts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -78,11 +78,9 @@ export function ProjectsPage() {
   };
   // Retards par projet (R1) : calcul du noyau servi par `portfolio.overview` ; aucun calcul refait à l'écran.
   const overview = useQuery(() => call('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
-  const overdueByProject = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const row of overview.data?.rows ?? []) if (row.overdue.applicable) map.set(row.projectId, row.overdue.value.length);
-    return map;
-  }, [overview.data]);
+  const overdueByProject = useMemo(() => lateCounts(overview.data?.rows ?? []), [overview.data]);
+  // Dernier changement dans chaque projet, le même que « Dernière activité » du portefeuille ; rien tant qu'il n'est pas lu.
+  const lastChange = useMemo(() => new Map((overview.data?.rows ?? []).map((r) => [r.projectId, r.lastActivity?.at])), [overview.data]);
   // Projets supprimés (A5), après les lectures existantes.
   const trashed = useQuery(() => call('projects.list', { deleted: 'only' }), []);
   const trashedList = useMemo(() => trashedProjects(Array.isArray(trashed.data) ? trashed.data : []), [trashed.data]);
@@ -283,7 +281,7 @@ export function ProjectsPage() {
           // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
           const { open, done } = cardWorkCounts(p);
           const late = overdueByProject.get(p.id) ?? 0;
-          const modified = neutralDateTime(p.updatedAt);
+          const modified = lastChange.has(p.id) ? neutralDateTime(lastChange.get(p.id) ?? p.updatedAt) : null;
           return (
             <li key={p.id} className="project-item">
               <button type="button" className="project-card" onClick={() => navigate({ kind: 'project', projectId: p.id })}>

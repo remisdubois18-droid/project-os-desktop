@@ -15,7 +15,8 @@ import type { BaselineComparison, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { snapshotItems } from './baselines';
 import { isIsoDate } from './dates';
-import { stateCategory } from './method-model';
+import { findType, stateCategory } from './method-model';
+import { oneDayDecision } from './workday-spans';
 
 export type ReferenceSpan = { start: string; end: string } | null | 'absent';
 
@@ -36,7 +37,7 @@ export function referenceSpans(def: MethodDefinition, cmp: Pick<BaselineComparis
       if (ch.field === 'due') due = was;
     }
     const s = start ?? due;
-    const e = due ?? start;
+    const e = oneDayDecision(findType(def, now.typeKey)) ? s : (due ?? start);
     out.set(now.id, s && e ? (s <= e ? { start: s, end: e } : { start: e, end: s }) : null);
   }
   const ids = new Set(out.keys());

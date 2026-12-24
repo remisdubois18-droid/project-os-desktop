@@ -19,6 +19,9 @@ export const REMOVALS_PENDING = 'Des fichiers effacés restent dans ce dossier. 
 export const ACCEPT_LINES = ['Project OS va contacter cet emplacement avec votre compte. S’il est sur un serveur que vous ne connaissez pas, choisissez « Annuler ».'];
 
 export const OWN_FOLDER = 'Ce dossier est déjà celui de ce projet. Ses fichiers seront repris sans être recopiés. Aucun ne sera remplacé.';
+/** Les deux boutons qui gardent le projet quand son dossier d'avant ne peut pas être repris. */
+export const CHOOSE_OTHER = 'Choisir un autre dossier…';
+export const RECOVER_WITHOUT = 'Reprendre sans le dossier…';
 export const RECOVER_LINES = [
   'À faire seulement si le dossier est perdu. Chaque document repartira de sa dernière version enregistrée dans Project OS.',
   'Les pièces jointes et les comptes rendus sont gardés dans Project OS.',

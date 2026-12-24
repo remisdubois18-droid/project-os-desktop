@@ -12,14 +12,17 @@
  * - pourcentage lu comme Microsoft Project l'écrit (nombre de 0 à 100, « % » permis), arrondi à l'entier ; une fin réelle sans pourcentage vaut 100 %
  *   (`suggestProgress`) ; le reste est contrôlé par les règles du noyau (`checkProgress`) au jour du poste : un avancement refusé n'est **pas repris**,
  *   la ligne est importée sans lui avec un avertissement qui dit pourquoi (jamais corrigé en silence) ;
+ * - dates réelles remplies par notre export sur une tâche terminée (`exportedProgress`) et laissées telles quelles : personne ne les a saisies, elles ne
+ *   sont jamais écrites. Dans le projet d'origine il n'y a rien à dire ; ailleurs, un avertissement le dit ;
  * - référence : début et fin de référence de chaque ligne gardée (créée, mise à jour, inchangée) ; une seule date sert aux deux ; dates inversées
  *   remises dans l'ordre (comme `planningSpan`).
  */
 import type { ImportRowPreview } from '../contracts/api/imports';
 import type { Item } from '../contracts/entities';
 import { checkProgress, progressOf, suggestProgress, type ActualProgress } from '../domain/actual-progress';
-import { isIsoDate } from '../domain/dates';
+import { formatDateFr, isIsoDate } from '../domain/dates';
 import type { CsvTable } from './csv';
+import { actualDates } from './planning-return';
 
 export const PERCENT_HEADER = '% achevé';
 export const ACTUAL_START_HEADER = 'Début réel';
@@ -40,10 +43,10 @@ const iso = (v: string | undefined): string | null | undefined => {
 };
 const unreadableDate = (label: string, v: string | undefined) => `la date « ${(v ?? '').trim().slice(0, 20)} » de la colonne « ${label} » n’est pas une date lisible (2000 à 2999).`;
 
-/** Texte d'un avancement : « 40 %, commencée le 2027-01-04 » ; « — » sans rien. */
+/** Texte d'un avancement : « 40 %, début réel 04/01/2027 » ; « — » sans rien. */
 export function progressText(p: ActualProgress): string {
   if (p.percentComplete === 0 && p.actualStart === null && p.actualEnd === null) return '—';
-  return [`${p.percentComplete} %`, p.actualStart ? `début réel ${p.actualStart}` : null, p.actualEnd ? `fin réelle ${p.actualEnd}` : null].filter(Boolean).join(', ');
+  return [`${p.percentComplete} %`, p.actualStart ? `début réel ${formatDateFr(p.actualStart)}` : null, p.actualEnd ? `fin réelle ${formatDateFr(p.actualEnd)}` : null].filter(Boolean).join(', ');
 }
 
 /** Lignes de la table qui portent l'avancement ou la référence ; `null` : la table n'en a aucune colonne. */
@@ -107,6 +110,11 @@ export function assignProgress(rows: Row[], table: CsvTable, current: (itemId: s
     };
     if ('why' in read) return warn(progressNotTaken(read.why));
     const matched = row.status === 'create' ? undefined : row.match?.itemId;
+    const origin = table.planningOrigins?.[i];
+    if (origin?.filledActuals === actualDates(read.actualStart, read.actualEnd)) {
+      if (matched !== origin.id) warn(progressNotTaken('la tâche était terminée dans Project OS sans dates réelles saisies ; le fichier porte ses dates prévues.'));
+      return;
+    }
     if (plannedParents.has(i) || (matched !== undefined && hasChildren(matched))) {
       return warn(progressNotTaken('cette tâche a des sous-tâches : son avancement se calcule depuis elles.'));
     }

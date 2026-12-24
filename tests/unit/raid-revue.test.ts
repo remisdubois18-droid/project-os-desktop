@@ -64,7 +64,7 @@ describe('résiduel', () => {
       },
     ]);
     const solo = raidMethod({ riskReviews: [{ ...REVIEW, residualImpactField: undefined }] });
-    expect(resolveRaidConfig(solo).issues.map((i) => i.message)).toEqual(['La probabilité et l’impact résiduels se règlent ensemble.']);
+    expect(resolveRaidConfig(solo).issues.map((i) => i.message)).toEqual(['La probabilité et l’impact après traitement se règlent ensemble.']);
     const same = raidMethod({ riskReviews: [{ ...REVIEW, residualProbabilityField: 'probabilite' }] });
     expect(resolveRaidConfig(same).issues.map((i) => i.message)).toEqual(['Le champ résiduel de probabilité doit être distinct du champ brut « Probabilité ».']);
   });

@@ -2,23 +2,26 @@
 import type { Item } from '../../../../core/contracts/entities';
 import { ranksToAppend } from '../../../../core/domain/board-archive';
 import { rankAfterSource } from '../../../../core/domain/board-arrange';
-import { planRestore, planSort, type SortKind } from '../../../../core/domain/board-sort';
+import { planRestore, planSort, SORT_EMPTY_MESSAGE, type SortKind } from '../../../../core/domain/board-sort';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import { call, toApiError, withBatch, type Atomic } from '../../../api/client';
 import type { CopyCall } from './card-copy-run';
 import { copyColumn } from './column-copy-run';
+import { undoGroupMove, type GroupMove } from './group-undo';
 import { archiveAllFailed, archiveColumnFailed, archiveFailed, cardsArchivedAnnouncement, cardsMovedAnnouncement, cardsRestoredAnnouncement, columnArchivedAnnouncement, intakeFailed, intakeSetAnnouncement, intakeTooMany, moveAllFailed, restoreFailed } from './kanban-archive-messages';
 import { unplacedIds } from './kanban-arrange-gestures';
 import { columnCopied, columnCopyFailed } from './kanban-copy-messages';
 import type { BoardScope, DoneColumn } from './kanban-scope';
 import { copiedMessage } from './kanban-select-messages';
-import { SORT_ALREADY, sortFailed, sortedAnnouncement, undoDone, undoFailed } from './kanban-sort-messages';
+import { SORT_ALREADY, sortFailed, sortGone, sortedAnnouncement, undoDone, undoFailed } from './kanban-sort-messages';
 import { groupedKept } from './kanban-status-messages';
+import { UNDO_MOVE, groupBack } from './kanban-undo-messages';
 import type { BoardFocus } from './use-board-focus';
 import type { BoardMenus } from './use-board-menus';
 import type { BoardWindows, ShowWindow } from './use-board-windows';
 import type { BoardWork, SetWork } from './use-board-work';
-import { readColumn, type SortState } from './use-sort-state';
+import type { MoveUndo } from './use-move-undo';
+import { readColumn, type SortState, type SortUndo } from './use-sort-state';
 import { groupedMoveSplit } from './use-status-follow';
 
 export interface ColumnTools {
@@ -30,9 +33,11 @@ export interface ColumnTools {
   menus: BoardMenus;
   focus: BoardFocus;
   limitNote: (to: DoneColumn | undefined, itemId: string) => string | null;
+  /** Suite des gestes que Ctrl + Z défait. */
+  moveUndo: MoveUndo;
 }
 
-export function columnGestures(scope: BoardScope, { open, show, work, setWork, sort, menus, focus, limitNote }: ColumnTools) {
+export function columnGestures(scope: BoardScope, { open, show, work, setWork, sort, menus, focus, limitNote, moveUndo }: ColumnTools) {
   const { projectId, view, def, inBoard, board, archive, statusLayout, columns, intakeKey, moveLocked, toast, setLive } = scope;
   const { undo } = work;
   const { bulk } = open;
@@ -149,7 +154,22 @@ export function columnGestures(scope: BoardScope, { open, show, work, setWork, s
       await archive.moveAllCards(from.key, to.key, from.cards.map((c, i) => ({ itemId: c.id, rank: ranks[i]! })));
       // l3-6 : en « Oui », vers une colonne-statut, une carte d'un autre statut est rangée mais reste affichée dans la colonne de son statut.
       const { moved, kept } = groupedMoveSplit(from.cards, to.key, statusLayout);
-      setLive([moved > 0 ? cardsMovedAnnouncement(moved, from.label, to.label) : null, kept > 0 ? groupedKept(kept, to.label) : null].filter(Boolean).join(' '));
+      const text = [moved > 0 ? cardsMovedAnnouncement(moved, from.label, to.label) : null, kept > 0 ? groupedKept(kept, to.label) : null].filter(Boolean).join(' ');
+      const move: GroupMove = {
+        projectId, viewKey: view.key,
+        after: from.cards.map((c, i) => ({ itemId: c.id, columnId: to.key, rank: ranks[i]! })),
+        // Une carte sans rang d'origine garde celui qu'elle a reçu : sa colonne revient, pas sa position.
+        before: from.cards.map((c, i) => ({ itemId: c.id, columnId: from.key, rank: c.rank || ranks[i]! })),
+      };
+      const run = moveUndo.push({
+        viewKey: view.key,
+        undo: async () => {
+          const result = await undoGroupMove(move, withBatch);
+          return { done: result.back > 0, text: groupBack(result) };
+        },
+      });
+      setLive(text);
+      toast.success(text, { group: 'kanban-move', actions: [{ label: UNDO_MOVE, run }] });
     } catch (e) {
       const message = moveAllFailed(from.label, e instanceof Error && e.message === RANK_OVERFLOW_MESSAGE ? RANK_OVERFLOW_MESSAGE : toApiError(e).message);
       setLive(message);
@@ -178,7 +198,10 @@ export function columnGestures(scope: BoardScope, { open, show, work, setWork, s
         return;
       }
       await call('board.sortColumn', { projectId: projectId, viewKey: view.key, columnId: col.key, criterion: kind, cards: plan.cards });
-      sort.setUndo({ columnId: col.key, label: col.label, criterion: kind, before: plan.before });
+      const done: SortUndo = { columnId: col.key, label: col.label, criterion: kind, before: plan.before };
+      done.step = { viewKey: view.key, undo: () => sort.restore.current!(done) };
+      moveUndo.push(done.step);
+      sort.setUndo(done);
       setLive(sortedAnnouncement(col.label, kind));
       closeSort();
     } catch (e) {
@@ -224,18 +247,23 @@ export function columnGestures(scope: BoardScope, { open, show, work, setWork, s
       setWork({ copying: false });
     }
   };
-  /** « Annuler » : relit la colonne, ne remet que les cartes qui y sont encore (anciens rangs), et dit les autres. */
+  /** Relit la colonne, ne remet que les cartes qui y sont encore (anciens rangs), et dit les autres. */
+  sort.restore.current = async (u) => {
+    const now = await readColumn(projectId, view.key, u.columnId, def, inBoard, archive);
+    const plan = planRestore(u.before, now);
+    if (plan.ok) await call('board.sortColumn', { projectId: projectId, viewKey: view.key, columnId: u.columnId, criterion: 'restore', cards: plan.cards });
+    sort.dropUndo(u);
+    return plan.ok ? { done: true, text: undoDone(u.label, plan.skipped) } : { done: false, text: undoFailed(plan.message === SORT_EMPTY_MESSAGE ? sortGone(u.label) : plan.message) };
+  };
   const undoSort = async () => {
     const u = sort.undo;
     if (!u) return;
     setWork({ sorting: true });
     try {
-      const now = await readColumn(projectId, view.key, u.columnId, def, inBoard, archive);
-      const plan = planRestore(u.before, now);
-      if (!plan.ok) throw new Error(plan.message);
-      await call('board.sortColumn', { projectId: projectId, viewKey: view.key, columnId: u.columnId, criterion: 'restore', cards: plan.cards });
-      setLive(undoDone(u.label, plan.skipped));
-      sort.setUndo(null);
+      const { done, text } = await sort.restore.current!(u);
+      setLive(text);
+      if (!done) toast.error(text);
+      if (u.step) moveUndo.forget(u.step);
       focusColumnMenu(u.columnId);
     } catch (e) {
       const message = undoFailed(e instanceof Error && !(e as { code?: unknown }).code ? e.message : toApiError(e).message);

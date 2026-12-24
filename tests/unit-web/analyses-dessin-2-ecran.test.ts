@@ -51,11 +51,11 @@ describe('AD-2 : Ishikawa à l’écran', () => {
     expect(html).not.toContain('data-ishikawa="raccourci"');
   });
 
-  it('« Dessin » (saisie) : le formulaire reste, le dessin vient dessous, depuis la saisie nettoyée comme à l’enregistrement', () => {
+  it('« Dessin » (saisie) : le formulaire reste, le dessin vient juste sous les boutons, depuis la saisie nettoyée comme à l’enregistrement', () => {
     rememberChoice({ ishikawa: 'drawing' });
     const html = content({ effect: ' E ', families: [{ label: 'Méthodes', causes: ['', 'A'] }] }, true);
     expect(html).toContain('<input');
-    expect(html.indexOf('Ajouter une famille')).toBeLessThan(html.indexOf('<img'));
+    expect(html.indexOf('<img')).toBeLessThan(html.indexOf('Effet étudié</label>'));
     expect(decode(html)).toBe(ishikawaDrawing({ effect: 'E', families: [{ label: 'Méthodes', causes: ['A'] }] }, 'Ishikawa').svg);
   });
 

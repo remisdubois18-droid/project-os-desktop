@@ -18,6 +18,7 @@ import { progressOf, type ActualProgress } from '../../../../core/domain/actual-
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
 import type { Atomic } from '../../../api/atomic';
+import { refusalText } from '../../../api/refusal';
 import { CHANGED_BY_HAND, CHANGED_SINCE, LINK_CHANGED_SINCE, LINK_EXISTS, LINK_GONE, LINK_REPLACED_UNDONE, LINK_SAME } from './gantt-messages';
 
 export type { Atomic };
@@ -49,7 +50,10 @@ const timingParams = (t: Partial<Timing> | undefined): { dependencyType?: Depend
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; why: string };
 
-const why = (e: unknown): string => (typeof (e as { message?: unknown })?.message === 'string' ? (e as { message: string }).message : 'échec inattendu.');
+const why = (e: unknown): string => {
+  const refused = e as { message?: unknown; issues?: readonly { message: string }[] } | null | undefined;
+  return typeof refused?.message === 'string' ? refusalText({ message: refused.message, issues: refused.issues ?? [] }) : 'échec inattendu.';
+};
 
 /** Ce qu'il faut pour annuler un changement de dates. */
 export interface DatesUndo {

@@ -5,6 +5,7 @@
  * rien et dit pourquoi. Le modèle reçu n'est jamais modifié.
  */
 import { PosError } from '../../../core/contracts/errors';
+import { foldText } from '../../../core/domain/text';
 import { checkDiagram, DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, nodeBox, type DiagramColor, type DiagramModel, type DiagramNode, type DiagramShape } from '../../../core/diagrams';
 
 export type OpResult = { ok: true; model: DiagramModel; selected: string | null; message: string } | { ok: false; message: string };
@@ -217,10 +218,15 @@ export function setNodeItem(model: DiagramModel, id: string, itemId: string | nu
   return r.ok ? r : refuse('Cette tâche ne peut pas être reliée (identifiant de tâche non valide).');
 }
 
+/** Deux couloirs du même nom ne se distinguent ni dans le plan ni dans la liste des acteurs. */
+const laneTaken = (model: DiagramModel, text: string, except?: string): boolean => (model.lanes ?? []).some((l) => l.id !== except && foldText(l.label) === foldText(text));
+const laneRefused = (text: string) => refuse(`Un couloir ${q(text)} existe déjà. Donnez un autre nom.`);
+
 export function addLane(model: DiagramModel, label: string): OpResult {
   if (model.kind !== 'procedure') return refuse('Une carte d’idées n’a pas de couloir.');
   const text = cleanLabel(label);
   const lanes = model.lanes ?? [];
+  if (laneTaken(model, text)) return laneRefused(text);
   const id = freeId(new Set(lanes.map((l) => l.id)), 'l');
   return finish({ ...model, lanes: [...lanes, { id, label: text }] }, null, `Couloir ${q(text)} ajouté.`);
 }
@@ -229,6 +235,7 @@ export function renameLane(model: DiagramModel, laneId: string, label: string): 
   const lane = (model.lanes ?? []).find((l) => l.id === laneId);
   if (!lane) return refuse('Couloir introuvable.');
   const text = cleanLabel(label);
+  if (laneTaken(model, text, laneId)) return laneRefused(text);
   return finish({ ...model, lanes: (model.lanes ?? []).map((l) => (l.id === laneId ? { ...l, label: text } : l)) }, null, `Couloir ${q(lane.label)} renommé en ${q(text)}.`);
 }
 

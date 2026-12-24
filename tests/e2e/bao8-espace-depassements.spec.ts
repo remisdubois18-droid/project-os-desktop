@@ -2,9 +2,9 @@
  * BAO-8, étape 4d (D-271, réponse 14 ; UC-18, UC-37, UC-08) — espace des dépassements dans l'application assemblée :
  * - parcours de l'exemple de la réponse 14 dans l'onglet Budget : « Marquer vu » (500 €), commande relevée à 7 000 € dans la
  *   fiche de la ligne (le dépassement disparaît), payé 7 300 € (nouveau dépassement de 300 €), cause « Frais de port » ;
- * - la section « Dépassements », sous les alertes, est repliée : état présent seulement ; « Afficher les dépassements
+ * - la section « Payé au-delà du commandé », sous les alertes, est repliée : état présent seulement ; « Afficher les dépassements
  *   passés » montre les deux dépassements, chacun avec son geste, sa date et son auteur ;
- * - l'export Excel (avec l'historique) relit le tableau « Dépassements ».
+ * - l'export Excel (avec l'historique) relit le tableau « Payé au-delà du commandé ».
  * Le cas du second compte sans l'historique a été retiré avec le travail en équipe (D-313).
  * Méthode : l'exemple du budget (cause facultative par défaut). Valeurs écrites à la main.
  */
@@ -77,7 +77,7 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   };
 
   // Section repliée : état présent seulement, aucun geste, aucune date.
-  await expect(section.getByRole('heading')).toHaveText('Dépassements (1)');
+  await expect(section.getByRole('heading')).toHaveText('Payé au-delà du commandé (1)');
   await expect(section).toContainText(/« Licences » — dépassement présent : de 500,00\s€/);
   await expect(section.getByRole('button', { name: 'Afficher les dépassements passés' })).toBeVisible();
   await expect(section).not.toContainText('apparu le');
@@ -88,7 +88,7 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   await expect(section).toContainText('dépassement présent : vu');
   await saisir(method.committedLabel, '7000');
   await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-commande"]')).toHaveCount(0);
-  await expect(section.getByRole('heading')).toHaveText('Dépassements (0)');
+  await expect(section.getByRole('heading')).toHaveText('Payé au-delà du commandé (0)');
   await saisir('Montant payé', '7300');
   await expect(etat).toHaveText(/^Dépassement de 300,00\s€ — nouveau : le précédent, traité pour 500,00\s€, a disparu ; sa trace reste dans l’historique de la ligne$/);
   await lineRow(page, 'Licences').getByRole('button', { name: 'Écrire la cause…' }).click();
@@ -96,13 +96,13 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   await dialog.getByRole('button', { name: 'Enregistrer la cause' }).click();
   await expect(dialog).toBeHidden();
   await expect(etat).toHaveText('Dépassement expliqué');
-  await expect(section.getByRole('heading')).toHaveText('Dépassements (1)');
+  await expect(section.getByRole('heading')).toHaveText('Payé au-delà du commandé (1)');
   await expect(section).toContainText('dépassement présent : expliqué');
   await expect(section).not.toContainText('commande relevée');
 
   // Section ouverte : les deux dépassements, chacun avec son geste, sa date et son auteur.
   await section.getByRole('button', { name: 'Afficher les dépassements passés' }).click();
-  await expect(section.getByRole('heading')).toHaveText('Dépassements (2)');
+  await expect(section.getByRole('heading')).toHaveText('Payé au-delà du commandé (2)');
   const entry = section.locator(`[data-overrun-ref="${licences.ref}"]`);
   await expect(entry.locator('[data-overrun-present="non"]')).toHaveText(new RegExp(`dépassement apparu le ${DAY} \\(payé 6\\s500,00\\s€, commandé 6\\s000,00\\s€\\), « vu » pour 500,00\\s€ le ${DAY} par .+, disparu le ${DAY} \\(commande relevée\\)`));
   await expect(entry.locator('[data-overrun-present="oui"]')).toHaveText(new RegExp(`dépassement apparu le ${DAY} \\(payé 7\\s300,00\\s€, commandé 7\\s000,00\\s€\\), cause « Frais de port » le ${DAY} par .+, présent : expliqué`));
@@ -110,16 +110,16 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   // Relance 1 (m4) : « Actualiser » relit tout ; le contenu reste le même.
   await section.getByRole('button', { name: 'Actualiser' }).click();
   await expect(entry.locator('[data-overrun-present="non"]')).toContainText('disparu le');
-  await expect(section.getByRole('heading')).toHaveText('Dépassements (2)');
+  await expect(section.getByRole('heading')).toHaveText('Payé au-delà du commandé (2)');
   await expect(section.getByRole('button', { name: 'Actualiser' })).toBeEnabled();
   await section.scrollIntoViewIfNeeded();
   await shot(page, 'bao8-espace-depassements', { hideNotifications: true });
 
-  // Export Excel, avec l'historique : le tableau « Dépassements » est relu.
+  // Export Excel, avec l'historique : le tableau « Payé au-delà du commandé » est relu.
   const target = join(s.root, 'espace.xlsx');
   await api(page, 'finance.exportBudget', { projectId: project.id, format: 'xlsx', targetPath: target, overrunHistory: true });
   const rows = readSheet(zipEntries(target).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8'), [], new Set(), false).records.map((r) => r.cells);
-  const title = rows.findIndex((r) => r[0] === 'Dépassements (2)');
+  const title = rows.findIndex((r) => r[0] === 'Payé au-delà du commandé (2)');
   expect(title).toBeGreaterThan(-1);
   const head = rows[title + 1]!;
   expect(head.slice(0, 14)).toEqual(['Réf.', 'Objet', 'Apparu le', 'Payé à l’apparition', 'Commandé à l’apparition', 'Dépassement le plus haut', 'Geste', 'Cause', 'Coût du dépassement', 'Somme gardée', 'Geste par', 'Geste le', 'Disparu le', 'Raison']);

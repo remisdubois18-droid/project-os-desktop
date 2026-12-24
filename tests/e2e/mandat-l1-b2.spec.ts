@@ -142,7 +142,7 @@ test('assistant quitté sur un échec : la réunion de lancement est planifiée 
   // L'assistant est quitté : la confirmation renvoie à l'onglet Réunions.
   await dialog.getByRole('button', { name: 'Terminer' }).click();
   const quitter = page.getByRole('dialog', { name: 'Quitter sans créer les éléments de départ ?' });
-  await expect(quitter).toContainText('Une réunion prévue restera proposée, dans son étape, par « Planifier une réunion » (onglet Réunions du projet)');
+  await expect(quitter).toContainText('Une réunion prévue restera proposée, dans son étape, par « Planifier une réunion » (rubrique « Réunions » du projet)');
   await quitter.getByRole('button', { name: 'Quitter sans créer' }).click();
   await expect(dialog).toBeHidden();
   expect(await etat(page, 'Portail fictif')).toEqual({ reunions: [], planifiees: 0 });

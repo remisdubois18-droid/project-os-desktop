@@ -21,6 +21,7 @@ import {
   deleteEverywhere,
   projectDeletedMessage,
 } from './project-trash-model';
+import { TimerNotice } from './time/StopTimer';
 import './project-trash.css';
 import { ownerNote } from '../../../core/domain/project-writable';
 
@@ -49,6 +50,7 @@ export function DeleteProjectDialogView({
   error,
   shared = null,
   warning,
+  notice,
   onCancel,
   onConfirm,
 }: {
@@ -59,6 +61,7 @@ export function DeleteProjectDialogView({
   /** Le projet part aussi chez d'autres : le bouton le dit, `warning` nomme les personnes. */
   shared?: SharedReach | null;
   warning?: ReactNode;
+  notice?: ReactNode;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -79,6 +82,7 @@ export function DeleteProjectDialogView({
     >
       <ErrorBanner error={error} />
       {warning}
+      {notice}
       <ul className="ptrash-lines">
         {deleteDialogLines(project, itemCount).map((line) => (
           <li key={line}>{line}</li>
@@ -126,6 +130,7 @@ function DeleteProjectDialog({ project, itemCount, onClose }: { project: Project
       error={error}
       shared={shared.reach}
       warning={<SharedProjectWarning shared={shared} gesture="delete" disabled={busy} />}
+      notice={<TimerNotice scope={{ projectId: project.id }} once="le projet supprimé" />}
       onCancel={() => {
         if (!busy && !shared.stopping) onClose();
       }}

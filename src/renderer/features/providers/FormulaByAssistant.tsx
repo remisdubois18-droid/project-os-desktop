@@ -204,7 +204,7 @@ export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
       <summary>{FORMULA_TITLE}</summary>
       <p className="muted small">{FORMULA_INTRO}</p>
       <div className="studio-label">
-        <label htmlFor={`${uid}-type`}>Type d’objet</label>
+        <label htmlFor={`${uid}-type`}>Type d’élément</label>
         <select
           id={`${uid}-type`}
           value={type?.key ?? ''}

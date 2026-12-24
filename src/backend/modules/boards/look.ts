@@ -31,6 +31,8 @@ import { isLabelColor, displayColor } from '../../../core/domain/labels';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import type { PersonNameHolder, ProjectFilter } from '../../../core/people/fields';
 import { hasInvisibleChar } from '../../../core/domain/text';
+import { withoutUndoneMoves } from '../../../core/domain/undone-moves';
+import { parseJson } from '../../util/json';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -227,7 +229,7 @@ export class BoardLookService {
     });
   }
 
-  /** Changements de statut des cartes du tableau, archivées comprises, sans les cartes supprimées. */
+  /** Changements de statut des cartes du tableau, archivées comprises, sans les cartes supprimées ni les passages annulés (D-605). */
   getFlow(projectId: string, viewKey: string): BoardFlowState {
     const { project, view } = this.board(projectId, viewKey, false);
     const holds = this.s.projects.boardHolds(project.id, view);
@@ -235,12 +237,12 @@ export class BoardLookService {
       .all<{ id: string; type_key: string; state: string | null; created_at: string }>('SELECT id, type_key, state, created_at FROM items WHERE project_id = ? AND deleted_at IS NULL ORDER BY id', project.id)
       .filter((i) => holds({ id: i.id, typeKey: i.type_key }) && !Number.isNaN(Date.parse(i.created_at)));
     const steps = new Map<string, FlowStep[]>(items.map((i) => [i.id, []]));
-    const events = this.s.db.all<{ entity_id: string; action: string; at: string; changes: string }>(
-      `SELECT entity_id, action, at, changes FROM events WHERE project_id = ? AND entity_kind = 'item' AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,
+    const events = this.s.db.all<{ seq: number; entity_id: string; action: string; at: string; changes: string; data: string | null }>(
+      `SELECT seq, entity_id, action, at, changes, data FROM events WHERE project_id = ? AND entity_kind = 'item' AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,
       project.id,
     );
-    for (const e of events) {
-      const own = steps.get(e.entity_id);
+    for (const e of withoutUndoneMoves(events.map((r) => ({ ...r, seq: Number(r.seq), entityId: r.entity_id, data: parseJson<unknown>(r.data ?? 'null', null) })))) {
+      const own = steps.get(e.entityId);
       const change = own && stateChange(e.changes);
       if (own && change) own.push({ at: e.at, ...change, ...(e.action === 'migrated' || e.action === 'migration_reverted' ? { renamed: true } : {}) });
     }

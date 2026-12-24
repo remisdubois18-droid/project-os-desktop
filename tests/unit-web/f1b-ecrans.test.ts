@@ -188,7 +188,7 @@ describe('F1B — « Le repère de mon ordinateur »', () => {
   });
   it('verrouillé, inutilisable, jamais créé : une phrase, pas de repère', () => {
     expect(myComputerView(self({ state: 'locked', short: null, fingerprint: null })).short).toBeNull();
-    expect(myComputerView(self({ state: 'unavailable', short: null, fingerprint: null })).lines.join(' ')).toMatch(/Paramètres › Coffre/);
+    expect(myComputerView(self({ state: 'unavailable', short: null, fingerprint: null })).lines.join(' ')).toMatch(/Paramètres › Coffre à mots de passe/);
     expect(myComputerView(null).state).toBe('none');
   });
   it('ce que la signature prouve et ne prouve pas est dit tel quel', () => {

@@ -27,12 +27,14 @@ import {
   moveLimit,
   moveTitle,
 } from './kanban-select-messages';
+import { groupedWillKeep } from './kanban-status-messages';
 
 export function ChooseMoveDialog({
   count,
   destinations,
   busy,
   addedTo,
+  keptBy,
   onConfirm,
   onClose,
 }: {
@@ -41,11 +43,14 @@ export function ChooseMoveDialog({
   busy: boolean;
   /** Nombre de cartes qui arrivent réellement dans la colonne `id` (celles qui y sont déjà ne comptent pas deux fois). */
   addedTo: (columnId: string) => number;
+  /** Nombre de cartes qui seront dans la colonne de leur statut, pas dans celle-ci. */
+  keptBy: (columnId: string) => number;
   onConfirm: (destinationId: string) => void;
   onClose: () => void;
 }) {
   const [to, setTo] = useState(destinations[0]?.id ?? '');
   const target = destinations.find((d) => d.id === to);
+  const kept = target ? keptBy(target.id) : 0;
   const after = target ? target.counted + addedTo(target.id) : 0;
   const state = target?.limit !== undefined ? limitState(after, target.limit) : 'none';
   const note = target && target.limit !== undefined && (state === 'reached' || state === 'exceeded') ? moveLimit(target.label, after, target.limit) : null;
@@ -68,6 +73,11 @@ export function ChooseMoveDialog({
         <>
           <DestinationField destinations={destinations} value={to} onChange={setTo} field={MOVE_FIELD} />
           <p className="small muted">{MOVE_HELP}</p>
+          {target && kept > 0 && (
+            <p role="status" className="kanban-archive-mention small" data-testid="select-move-kept">
+              {groupedWillKeep(kept, target.label)}
+            </p>
+          )}
           {note && (
             <p role="status" className="kanban-archive-mention small" data-testid="select-move-limit">
               {note}

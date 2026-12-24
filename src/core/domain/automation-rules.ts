@@ -289,6 +289,17 @@ export function matches(spec: RuleSpec, event: RuleEventView, card: RuleCardView
   return triggerMatches(spec.when, event, card) && spec.only.every((c) => conditionHolds(c, card));
 }
 
+/**
+ * Cartes d'un tableau que ses règles peuvent toucher : jamais une carte à statuts (`guard`, D-66, D-69). `none` : toutes en ont, aucune
+ * règle n'y agira jamais ; `some` : une partie. L'écran le dit au lieu de proposer une règle sans effet.
+ */
+export type RulesReach = 'all' | 'some' | 'none';
+export function rulesReach(types: readonly { key: string; workflow?: string | null | undefined }[], typeKeys: readonly string[]): RulesReach {
+  const shown = types.filter((t) => typeKeys.includes(t.key));
+  const steps = shown.filter((t) => t.workflow).length;
+  return steps === 0 ? 'all' : steps === shown.length ? 'none' : 'some';
+}
+
 /* ------------------------------------------------------------------------------------------------ Garde-fous */
 
 /** Raisons fermées d'une règle qui n'a pas agi (aucune ne cite un titre, un nom ni un nombre). */

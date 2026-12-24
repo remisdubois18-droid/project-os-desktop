@@ -24,6 +24,8 @@ export interface Toast {
   actions?: ToastAction[];
   /** Gestes successifs d'une même sorte (déplacer des cartes) : la dernière annonce remplace la précédente. */
   group?: string;
+  /** Éléments que « Annuler » rendrait : tous effacés pour de bon, l'annonce part (`dropToastsAbout`). */
+  about?: readonly string[];
   /** Moment de l'annonce (millisecondes) : sert à réunir les annonces d'un même geste. */
   at?: number;
 }
@@ -32,6 +34,7 @@ export interface Toast {
 export interface ToastOptions {
   actions?: ToastAction[];
   group?: string;
+  about?: readonly string[];
 }
 
 export interface ToastApi {
@@ -104,12 +107,25 @@ export function addToast(shown: Toast[], next: Toast): Toast[] {
   const kept = all.filter((t) => t.tone === 'error' || withGesture(t) || withGesture(next));
   const previous = all.find((t) => t.tone !== 'error' && !withGesture(t));
   if (previous && !withGesture(next) && previous.at !== undefined && next.at !== undefined && next.at - previous.at < SAME_GESTURE_MS) {
-    const lines = [...(previous.lines ?? []), next.title].filter((l) => l !== previous.title);
-    return [...kept, { ...next, title: previous.title, ...(lines.length > 0 ? { lines } : {}) }];
+    const lines = [...new Set([...(previous.lines ?? []), next.title])].filter((l) => l !== previous.title);
+    // La seconde part de la première annonce : une suite de gestes rapides ne s'entasse pas sous un même titre.
+    return [...kept, { ...next, at: previous.at, title: previous.title, ...(lines.length > 0 ? { lines } : {}) }];
   }
   const gestures = [...kept, next].filter((t) => t.tone !== 'error' && withGesture(t));
   const tooOld = new Set(gestures.slice(0, Math.max(0, gestures.length - MAX_GESTURE_TOASTS)));
   return [...kept, next].filter((t) => !tooOld.has(t));
+}
+
+/** Annonces encore utiles une fois ces éléments effacés pour de bon : « Annuler » ne promet que ce qu'il peut rendre. */
+export function withoutErased(shown: Toast[], erased: ReadonlySet<string>): Toast[] {
+  return shown.filter((t) => t.about === undefined || !t.about.every((id) => erased.has(id)));
+}
+
+const droppers = new Set<(erased: ReadonlySet<string>) => void>();
+/** Retire les annonces dont tous les éléments viennent d'être effacés pour de bon (corbeille vidée). */
+export function dropToastsAbout(ids: readonly string[]): void {
+  const erased = new Set(ids);
+  droppers.forEach((drop) => drop(erased));
 }
 
 const clearers = new Set<() => void>();
@@ -128,13 +144,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const close = useCallback((id: number) => setToasts((all) => all.filter((x) => x.id !== id)), []);
   useLayoutEffect(() => {
     const clear = () => setToasts([]);
+    const drop = (erased: ReadonlySet<string>) => setToasts((all) => withoutErased(all, erased));
     clearers.add(clear);
-    return () => void clearers.delete(clear);
+    droppers.add(drop);
+    return () => {
+      clearers.delete(clear);
+      droppers.delete(drop);
+    };
   }, []);
   const api: ToastApi = {
-    success: (title, options) => push({ tone: 'success', title, ...(options?.actions?.length ? { actions: options.actions } : {}), ...(options?.group ? { group: options.group } : {}) }),
+    success: (title, options) => push({ tone: 'success', title, ...(options?.actions?.length ? { actions: options.actions } : {}), ...(options?.group ? { group: options.group } : {}), ...(options?.about ? { about: options.about } : {}) }),
     error: (title, lines) => push({ tone: 'error', title, ...(lines ? { lines } : {}) }),
-    info: (title, options) => push({ tone: 'info', title, ...(options?.actions?.length ? { actions: options.actions } : {}) }),
+    info: (title, options) => push({ tone: 'info', title, ...(options?.actions?.length ? { actions: options.actions } : {}), ...(options?.about ? { about: options.about } : {}) }),
   };
   return (
     <ToastContext.Provider value={api}>

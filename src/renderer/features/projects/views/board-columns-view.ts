@@ -27,24 +27,23 @@ export interface VisibleColumn {
   cardIds: string[];
 }
 
-/**
- * Pourquoi les colonnes ne peuvent pas servir à regrouper les éléments d'une vue (`none` : aucun tableau, `added` : seulement des tableaux
- * ajoutés au projet, `partial` : le tableau ne montre pas tous les types de la vue, `several`, `mixed`).
- */
-export type ColumnsUnavailable = 'none' | 'added' | 'partial' | 'several' | 'mixed';
+/** Pourquoi les colonnes ne peuvent pas servir à regrouper les éléments d'une vue : aucun tableau, seulement des tableaux ajoutés
+ * au projet (`added`), plusieurs, ou aucun tableau commun à ces éléments. */
+export type ColumnsUnavailable = 'none' | 'added' | 'several' | 'mixed';
 export type ColumnsSource = { ok: true; view: ViewDef } | { ok: false; reason: ColumnsUnavailable };
 
 /**
- * Le tableau dont les colonnes regroupent les éléments de `view` : le projet doit avoir **exactement une** vue Kanban dont les types
- * couvrent ceux de `view` (les tableaux ajoutés au projet ne comptent pas, D-606), et ce tableau doit avoir un mode `fixed` ou `free`.
+ * Le tableau dont les colonnes regroupent les éléments de `view` : le projet doit avoir **exactement une** vue Kanban (les tableaux ajoutés au
+ * projet ne comptent pas, D-606), avec au moins un type de `view` et un mode `fixed` ou `free`. Les éléments d'un autre type vont « Dans aucune
+ * colonne » (`groupCards`) : un Planning montre souvent des jalons que le tableau n'a pas.
  */
 export function columnsSource(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'>): ColumnsSource {
   const boards = def.views.filter((v) => v.kind === 'kanban' && ownBoardOf(v) === null);
   if (boards.length === 0) return { ok: false, reason: def.views.some((v) => v.kind === 'kanban') ? 'added' : 'none' };
   if (boards.length > 1) return { ok: false, reason: 'several' };
   const board = boards[0]!;
-  if (!view.typeKeys.every((k) => board.typeKeys.includes(k))) return { ok: false, reason: 'partial' };
-  return boardMode(def, board).mode === 'mixed' ? { ok: false, reason: 'mixed' } : { ok: true, view: board };
+  const shared = view.typeKeys.some((k) => board.typeKeys.includes(k));
+  return !shared || boardMode(def, board).mode === 'mixed' ? { ok: false, reason: 'mixed' } : { ok: true, view: board };
 }
 
 export interface AssembleArgs {

@@ -181,8 +181,8 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
       <div data-stk="non-configure">
         <EmptyState title="Les parties prenantes ne sont pas configurées pour cette méthode">
           <p>
-            La méthode de ce projet ne porte pas de configuration « Parties prenantes » valide. Elle s’ajoute dans Méthodes, onglet « Types d’éléments », bloc
-            « Parties prenantes ».
+            La méthode de ce projet ne porte pas de configuration « Parties prenantes » valide. Elle s’ajoute dans Méthodes, onglet « Types d’éléments » : dépliez
+            « Ajouts prêts à l’emploi et réglages des modules », puis allez au bloc « Parties prenantes ».
           </p>
           {state.issues.length > 0 && (
             <ul>

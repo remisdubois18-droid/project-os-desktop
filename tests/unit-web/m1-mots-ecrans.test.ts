@@ -15,7 +15,7 @@ import glossaireE1 from '../../docs/ergonomie/GLOSSAIRE_METHODES.md?raw';
 
 const SOURCES = import.meta.glob(
   [
-    '../../src/core/{domain,finance,risks,meetings,documents,packs,extensions,imports,connectors,reminders}/*.ts',
+    '../../src/core/{domain,journal,finance,risks,meetings,documents,packs,extensions,imports,connectors,reminders}/*.ts',
     '../../src/main/desktop-reminders.ts',
     '../../src/backend/modules/{core,packs,providers,backup,documents,imports,sync}/*.ts',
     '../../src/renderer/features/{projects,projects/views,finance,meetings,recordings,providers,history,backup,documents,imports,extensions,help}/*.{ts,tsx}',
@@ -296,6 +296,7 @@ const PERIMETRE = new Map<string, Entree>([
     'src/renderer/features/providers/AssistantsTab.tsx',
     ...decoupe('src/backend/modules/providers/service.ts'),
     'src/renderer/features/history/JournalPage.tsx',
+    'src/core/journal/kind-labels.ts',
     'src/backend/modules/backup/audit.ts',
     'src/renderer/features/backup/BackupPage.tsx',
     'src/renderer/features/backup/common.tsx',

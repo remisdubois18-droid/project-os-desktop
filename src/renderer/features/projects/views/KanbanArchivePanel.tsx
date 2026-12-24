@@ -45,9 +45,11 @@ import {
   cardsArchivedBar,
   undoAllName,
   cardRestoredAnnouncement,
+  itemRestoredAnnouncement,
   originColumn,
   panelHeading,
   restoreFailed,
+  restoreItemName,
   restoreName,
   restoredFellBack,
   undoName,
@@ -319,8 +321,8 @@ export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, c
             <div>
               <Button
                 size="sm"
-                onClick={() => void run(() => archive.restore([{ itemId: item.id, columnId: null }]), (m) => restoreFailed(item.ref, m), () => setStatus(cardRestoredAnnouncement(item.ref)))}
-                aria-label={restoreName(item.ref, item.title)}
+                onClick={() => void run(() => archive.restore([{ itemId: item.id, columnId: null }]), (m) => restoreFailed(item.ref, m), () => setStatus(itemRestoredAnnouncement(item.ref)))}
+                aria-label={restoreItemName(item.ref, item.title)}
                 {...(busy ? { 'aria-busy': true } : {})}
                 data-testid="item-archive-restore"
               >

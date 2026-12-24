@@ -12,7 +12,8 @@ import { call, onAppEvent } from '../../api/client';
 import { plural } from '../../components/text';
 import type { ToastApi } from '../../components/toast';
 import { isRepeatClaimed, publishStatusReached } from '../projects/status-repeat/status-events';
-import { advanceStatus, undoStatus, type StatusUndoInfo } from '../projects/status-repeat/status-repeat-screen';
+import type { StatusUndoInfo } from '../projects/status-repeat/status-repeat-run';
+import { advanceStatus, undoStatus } from '../projects/status-repeat/status-repeat-screen';
 
 /** Un geste en lot envoie plusieurs avis : une seule phrase pour tous. */
 const GATHER_MS = 800;

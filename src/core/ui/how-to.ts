@@ -83,7 +83,7 @@ export const HOW_TO: readonly HowTo[] = [
       'Ouvrez le projet, volet « Documents », rubrique « Documents ».',
       'Cliquez « Créer un livrable (note de cadrage…) » : les documents proposés s’affichent, « Note de cadrage » en fait partie.',
       'Cliquez « Créer ce livrable » : le document est préparé avec les informations déjà saisies dans le projet ; une information absente est signalée, jamais inventée.',
-      'Complétez le document, puis rangez-le dans le projet.',
+      'Cliquez « Modifier dans Project OS » pour compléter le document, puis « Enregistrer comme version ».',
       'Si la rubrique « Documents » n’existe pas, la méthode du projet ne prévoit pas de documents.',
     ],
   },
@@ -123,7 +123,7 @@ export const HOW_TO: readonly HowTo[] = [
       'Saisissez le mot de passe de l’Espace de travail. Cochez « Se souvenir sur ce poste » pour ne plus le saisir sur ce PC (seulement sur un poste qui n’est qu’à vous).',
       'Un Espace de travail qui n’est pas dans la liste s’ouvre par « Ouvrir un autre Espace de travail ou en créer un », puis « Choisir le dossier d’un Espace de travail… ».',
       'Sur un nouveau poste, avec votre fichier de sauvegarde : « Restaurer une sauvegarde… ».',
-      'Pour passer d’un Espace de travail à un autre, « Changer d’Espace de travail » est en bas du menu de gauche.',
+      'Pour passer d’un Espace de travail à un autre : tout en bas du menu de gauche, cliquez « Changer », à côté du nom de l’Espace de travail.',
     ],
   },
   {
@@ -156,7 +156,7 @@ export const HOW_TO: readonly HowTo[] = [
     title: 'Changer son nom',
     words: 'nom changer modifier prenom auteur profil moi identite',
     steps: [
-      'En bas du menu de gauche, cliquez « Modifier mon nom ».',
+      'Tout en bas du menu de gauche, cliquez « Modifier », à côté de votre nom.',
       'Écrivez votre prénom et votre nom, puis « Enregistrer ».',
       'Le nouveau nom vaut pour les prochaines modifications ; l’historique déjà écrit n’est pas changé.',
       'Après votre premier partage de projet par fichier, le nom est confirmé : il ne se change plus qu’une fois, dans la rubrique « Partage de projets ».',

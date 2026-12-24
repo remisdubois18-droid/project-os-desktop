@@ -9,6 +9,7 @@ import { blockedPublishSentence, locateProblems, problemsFromReports, publishBut
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { BindingIssue } from '../../../core/contracts/api/documents';
+import { brokenTemplates } from '../../../core/studio/method-projects';
 import type { SimulationReport } from '../../../core/studio/simulation';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -23,7 +24,7 @@ function DocumentImpact({ impact, error }: { impact: TemplateImpact[] | null; er
   if (error) return <p className="banner banner-warning">Impact documentaire non vérifié : {error.message}</p>;
   if (!impact) return <p className="muted">Vérification des modèles de documents…</p>;
   if (impact.length === 0) return <p>Modèles de documents : aucun modèle publié pour cette méthode.</p>;
-  const affected = impact.filter((t) => t.issues.length > 0);
+  const affected = brokenTemplates(impact);
   if (affected.length === 0) return <p>Modèles de documents : {impact.length > 1 ? `${impact.length} modèles vérifiés` : '1 modèle vérifié'}, toutes les correspondances tiennent dans cette version.</p>;
   return (
     <section className="banner banner-warning studio-doc-impact" aria-label="Impact sur les modèles de documents">

@@ -39,6 +39,24 @@ function linkedIds(itemId: string, links: readonly Link[]): Set<string> {
   return ids;
 }
 
+/**
+ * Élément d'un carnet : il porte un nombre (points) et se range dans une période datée (sprint, itération). Il dit ce qui est à réaliser :
+ * un document n'y a pas sa place (G-documents-5).
+ */
+export function isBacklogType(def: MethodDefinition, type: ObjectTypeDef): boolean {
+  const dated = (key: string | undefined) => {
+    const roles = key === undefined ? undefined : findType(def, key)?.roles;
+    return !!roles?.start && !!roles.due;
+  };
+  return type.fields.some((f) => f.type === 'number') && type.fields.some((f) => f.type === 'reference' && dated(f.refType));
+}
+
+/** Type de l'élément qui porte un document : le premier type « Livrable » qui n'est pas un carnet ; à défaut, le premier. */
+export function documentDeliverableType(def: MethodDefinition): ObjectTypeDef | undefined {
+  const types = typesWithTrait(def, 'deliverable');
+  return types.find((t) => !isBacklogType(def, t)) ?? types[0];
+}
+
 export type DeliverablePlan =
   /** La méthode n'a pas de type « Livrable » (trait `deliverable`) : rien à faire. */
   | { kind: 'none' }
@@ -46,6 +64,8 @@ export type DeliverablePlan =
   | { kind: 'linked'; item: Item }
   /** Livrable du même nom encore ouvert, pas encore relié à ce document : le relier. */
   | { kind: 'link'; item: Item }
+  /** Aucun, et la méthode n'a qu'un carnet : rien n'y est créé pour un document. */
+  | { kind: 'backlog'; type: ObjectTypeDef }
   /** Aucun : en créer un de ce type et ce titre, dans l'étape du document. */
   | { kind: 'create'; type: ObjectTypeDef; title: string; phase: string | null };
 
@@ -54,7 +74,7 @@ export type DeliverablePlan =
  * titre du document que la personne a pu changer). Un livrable abandonné ou déjà validé n'est jamais repris : un nouveau est créé.
  */
 export function planDeliverableItem(def: MethodDefinition, items: readonly Item[], links: readonly Link[], documentId: string, title: string): DeliverablePlan {
-  const type = typesWithTrait(def, 'deliverable')[0];
+  const type = documentDeliverableType(def);
   const doc = items.find((i) => i.id === documentId);
   if (!type || !doc) return { kind: 'none' };
   const alive = items.filter((i) => !i.deletedAt && hasTrait(def, i, 'deliverable'));
@@ -67,6 +87,7 @@ export function planDeliverableItem(def: MethodDefinition, items: readonly Item[
   };
   const same = alive.filter((i) => i.typeKey === type.key && open(i) && sameTitle(i.title, title)).sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }))[0];
   if (same) return { kind: 'link', item: same };
+  if (isBacklogType(def, type)) return { kind: 'backlog', type };
   return { kind: 'create', type, title, phase: doc.phase };
 }
 

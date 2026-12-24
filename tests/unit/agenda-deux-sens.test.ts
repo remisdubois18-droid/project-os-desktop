@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { IcsUnreadable, editResource, newResource, occurrenceOf, readResource } from '../../src/core/connectors/agenda/ics-resource';
 import { dayWhen, lastDay, meetingWhen, momentsOf, whenKey, zonedInstant, type AgendaWhen } from '../../src/core/connectors/agenda/moments';
-import { agendaTotals, baseOf, choicesProblem, conflictKey, editedDraft, fieldsToWrite, linksToCheck, newDraft, nextBase, planAgenda, type AgendaLink, type AgendaObject, type AgendaPlanInput } from '../../src/core/connectors/agenda/plan';
+import { agendaTotals, baseOf, choicesProblem, conflictKey, editedDraft, fieldsToWrite, linksToCheck, newDraft, nextBase, equalFields, planAgenda, type AgendaLink, type AgendaObject, type AgendaPlanInput } from '../../src/core/connectors/agenda/plan';
 import type { AgendaEvent } from '../../src/core/connectors/agenda/port';
 
 const PARIS = 'Europe/Paris';
@@ -33,7 +33,9 @@ describe('comparaison à trois points', () => {
     expect(fieldsToWrite(row, {})).toEqual({ toProject: ['place'], toAgenda: ['when'], open: ['title'] });
     expect(agendaTotals([row], {})).toMatchObject({ toProject: 1, toAgenda: 1, open: 1 });
     expect(fieldsToWrite(row, { conflicts: { [conflictKey(row.id, 'title')]: 'agenda' } }).toProject).toEqual(['title', 'place']);
-    expect(choicesProblem([row], { conflicts: { [conflictKey(row.id, 'place')]: 'agenda' } })).toMatch(/ne correspond plus/);
+    // Une valeur changée dans l'agenda peut être refusée : celle de Project OS y repart. L'inverse n'est pas proposé.
+    expect(fieldsToWrite(row, { conflicts: { [conflictKey(row.id, 'place')]: 'project' } })).toMatchObject({ toProject: [], toAgenda: ['when', 'place'] });
+    expect(choicesProblem([row], { conflicts: { [conflictKey(row.id, 'when')]: 'agenda' } })).toMatch(/ne correspond plus/);
     expect(choicesProblem([row], { rows: { [row.id]: 'remove' } })).toMatch(/ne correspond plus/);
   });
 
@@ -59,6 +61,22 @@ describe('comparaison à trois points', () => {
     expect(run({ objects: [o], links: [link(o)], fetched: new Map([[far.id, far]]) }).rows[0]!.changes[0]).toMatchObject({ field: 'when', direction: 'to_project' });
   });
 
+  it('événement de nuit : jamais repris ni rapproché quand la réunion a ses heures', () => {
+    const night = (day: string, next: string) => ({ start: { dateTime: `${day}T22:00`, timeZone: 'Europe/Paris' }, end: { dateTime: `${next}T02:00`, timeZone: 'Europe/Paris' } });
+    for (const e of [night('2026-11-12', '2026-11-13'), night('2026-11-10', '2026-11-11')]) {
+      const row = run({ objects: [o], links: [link(o)], events: [event(o, e)] }).rows[0]!;
+      expect(row).toMatchObject({ decision: 'skip', allowed: ['skip'], changes: [{ field: 'when', direction: 'none', options: [] }] });
+      expect(row.notes.join(' ')).toMatch(/passe minuit/);
+    }
+    expect(equalFields(o, event(o, night('2026-11-10', '2026-11-11')), 'Europe/Paris')).not.toContain('when');
+    expect(run({ objects: [o], events: [foreign({ title: 'Point projet', ...night('2026-11-10', '2026-11-11') })] }).rows.map((r) => r.kind).sort()).toEqual(['new_in_agenda', 'new_in_project']);
+  });
+
+  it('élément effacé : son événement n’est pas relu hors de la période', () => {
+    const erased = [{ key: KEY, kind: 'action' as const, itemId: null, ref: null, title: '', erased: true, reason: 'Effacé.' }];
+    expect(linksToCheck({ links: [{ ...link(o), base: null }], events: [], objects: [], gone: erased, from: '2026-11-01', to: '2026-12-01', include: { actions: true, meetings: true, milestones: true } })).toEqual([]);
+  });
+
   it('objet supprimé du projet : retrait proposé, jamais d’office ; événement né ailleurs : jamais retiré', () => {
     const gone = [{ key: KEY, kind: 'meeting' as const, itemId: 'r1', ref: 'REU-1', title: 'Point projet', reason: 'Supprimé.' }];
     expect(run({ gone, links: [link(o)], events: [event(o)] }).rows[0]).toMatchObject({ kind: 'gone_in_project', decision: 'skip', allowed: ['skip', 'remove', 'unfollow'] });
@@ -76,12 +94,12 @@ describe('comparaison à trois points', () => {
   it('série, événement né ailleurs, agenda en lecture seule : jamais écrits d’office', () => {
     const mine = meeting({ title: 'Changé' });
     const series = run({ objects: [mine], links: [link(o)], events: [event(o, { recurring: true })] }).rows[0]!;
-    expect(series.changes).toEqual([]);
+    expect(series).toMatchObject({ decision: 'skip', allowed: ['skip'], changes: [{ field: 'title', direction: 'none', options: [] }] });
     expect(series.notes.join(' ')).toMatch(/série/);
     expect(run({ objects: [mine], links: [link(o)], events: [event(o, { ownKey: null })] }).rows[0]).toMatchObject({ decision: 'skip', allowed: ['apply', 'skip'] });
     // Lien né dans l'agenda : la prudence reste, même si l'événement porte une clé.
     expect(run({ objects: [mine], links: [{ ...link(o), foreign: true }], events: [event(o)] }).rows[0]).toMatchObject({ decision: 'skip', allowed: ['apply', 'skip'] });
-    expect(run({ objects: [mine], links: [link(o)], events: [event(o)], writable: false }).rows[0]!.changes).toEqual([]);
+    expect(run({ objects: [mine], links: [link(o)], events: [event(o)], writable: false }).rows[0]!).toMatchObject({ allowed: ['skip'], changes: [{ direction: 'none' }] });
     expect(run({ objects: [o], writable: false }).rows).toEqual([]);
   });
 

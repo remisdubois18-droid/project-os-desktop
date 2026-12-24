@@ -65,8 +65,8 @@ describe('T7a : textes des listes à cocher', () => {
     expect(text.CASE_WHO_LABEL).toBe('Responsable');
     expect(text.CASE_DUE_LABEL).toBe('Pour le');
   });
-  it('T7b : la fenêtre dit que l’opération n’est pas atomique et que rien d’autre n’est copié (promesse vraie)', () => {
-    expect(text.CONVERT_NOT_ATOMIC).toContain('l’un après l’autre');
+  it('T7b : la fenêtre dit que la carte et sa référence vont ensemble et que rien d’autre n’est copié (promesse vraie)', () => {
+    expect(text.CONVERT_NOT_ATOMIC).toContain('si l’une échoue, rien n’est créé');
     expect(text.CONVERT_NOT_ATOMIC).toContain('Annuler');
     expect(text.CONVERT_KEEPS).toContain('non cochée');
     expect(text.convertTitleLine('Écrire')).toBe('Titre de la carte : « Écrire »');

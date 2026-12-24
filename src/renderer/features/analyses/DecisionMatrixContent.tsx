@@ -206,7 +206,8 @@ function MatrixResult({ data, result, bars }: { data: DecisionMatrixData; result
   return (
     <section className="analyses-matrix-result" data-matrice="resultat" aria-label="Score pondéré">
       <p className="analyses-matrix-aid" role="note" data-matrice="aide">
-        <strong>{MATRIX_AID_NOTE}</strong> {MATRIX_NOT_A_DECISION}
+        {/* Avec les barres, la phrase est déjà à côté d'elles. */}
+        {!bars && <strong>{MATRIX_AID_NOTE}</strong>} {MATRIX_NOT_A_DECISION}
       </p>
       {bars ?? <div className="table-wrap">
         <table className="analyses-table" data-matrice="score">

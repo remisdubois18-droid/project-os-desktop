@@ -1,13 +1,15 @@
 /**
- * Vue Calendrier : objets placés à leur date (rôle date, sinon échéance), par mois ou par semaine (T8). Un jour de repère (date ISO,
+ * Vue Calendrier : objets placés à leur date (`calendarPlace`), par mois ou par semaine (T8). Un jour de repère (date ISO,
  * gardé en session par `view-display-memory.ts`) donne le mois ou la semaine affichés ; « +N autres » ouvre la liste du jour.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
+import { endingAfter } from '../../../../core/domain/calendar-spans';
 import { dayLongName } from '../../../../core/domain/calendar-weeks';
 import { dayMark, type DayMark } from '../../../../core/domain/day-marks';
 import { toIsoDate } from '../../../../core/domain/dates';
+import { shownSpans, spanTypeKeys } from '../../../../core/domain/wbs-rollup';
 import { calendarFor } from '../../../../core/domain/workcal-resolve';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { DAYS_UNREAD, useProjectCalendars } from './use-project-calendars';
@@ -16,7 +18,7 @@ import { blockedWords, overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import { hasItemRight } from '../../../../core/domain/project-writable';
 import type { ProjectContext, ViewExportScope } from '../../types';
-import { dateOf, typeColor } from './common';
+import { typeColor } from './common';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { KanbanFilterBar } from './KanbanFilterBar';
@@ -24,10 +26,12 @@ import { ViewHidesAll } from './FilterHidesAll';
 import { viewStartFields } from './use-view-condition';
 import { FILTER_EMPTY_CALENDAR, VIEW_EMPTY_DATED } from './kanban-filter-messages';
 import { useViewFilter } from './use-shared-filter';
+import { shownDateKey } from '../calendar-move/calendar-move-plan';
 import { useCalendarMove } from '../calendar-move/use-calendar-move';
+import { PARENT_FIXED } from '../gantt/gantt-messages';
 import { CalendarDayDialog, useDayDialogFocus } from './CalendarDayDialog';
-import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, listDays, placeEntry } from './CalendarGrid';
-import { addName, announceAdded } from './calendar-messages';
+import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, listDays, placeEntry, shownMonth } from './CalendarGrid';
+import { START_FIXED, addName, announceAdded, laterTitle } from './calendar-messages';
 import { CALENDAR_DEFAULT, useDisplay, type CalendarDisplay } from './view-display-memory';
 import { CalendarList, DayAdd } from './CalendarParts';
 
@@ -54,10 +58,14 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const move = useCalendarMove(ctx, view.typeKeys);
 
   const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
+  // Période montrée (D-557) : l'arbre est celui du Planning, pour qu'un parent ait ici les dates que la Frise et le Gantt lui donnent, même si
+  // le Calendrier ne montre pas ses sous-éléments.
+  const spans = useMemo(() => shownSpans(def, ctx.items, spanTypeKeys(def, view)), [def, ctx.items, view]);
   // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
   const filter = useViewFilter(ctx, view, viewItems);
-  const entries = useMemo(() => filter.kept.flatMap((i) => placeEntry(def, i) ?? []), [filter.kept, def]);
+  const entries = useMemo(() => filter.kept.flatMap((i) => placeEntry(def, i, spans) ?? []), [filter.kept, def, spans]);
   const undated = filter.kept.length - entries.length;
+  const shown = shownMonth(anchor);
 
   // Jours non travaillés, fériés et absences des responsables du projet (D-557) ; non lus : le calendrier reste comme avant.
   const people = useMemo(() => new Set(viewItems.map((i) => assigneeOf(def, i)).filter((n): n is string => !!n)), [viewItems, def]);
@@ -84,6 +92,10 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     return null;
   };
 
+  // Pastille dont la date ne se change pas ici : la phrase est dite à part, l'annulation du geste d'avant reste offerte (comme dans le Gantt).
+  const [fixedNote, setFixedNote] = useState('');
+  useEffect(() => setFixedNote(''), [ctx.items]);
+  const fixedWhy = (i: Item): string | null => (!move.canMove(i) ? null : spans.parentIds.has(i.id) ? PARENT_FIXED : shownDateKey(def, i) === null ? START_FIXED : null);
   const moreSelector = useCallback((iso: string) => `[data-date="${iso}"] .calendar-more`, []);
   useDayDialogFocus(openDay, modeButton, moreSelector);
   const closeDialog = useCallback(() => setOpenDay(null), []);
@@ -96,7 +108,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   }, [openDay, pendingItem, ctx]);
 
   // Un élément daté est celui que la vue sait placer, comme `byDate`.
-  const viewEmptied = filter.viewEmpties((i) => !!dateOf(def, i, 'date', 'due'));
+  const viewEmptied = filter.viewEmpties((i) => spans.of(i) !== null);
   const placed = entries.length;
   // Ce que l'export peut offrir (TL3C, P2) : « affiché » = ce que le filtre retient, quel que soit le mois visible et le nombre de pastilles
   // par jour, éléments sans date compris (ils sont dans le fichier) ; « tout » = les éléments des types de la vue, archivés compris.
@@ -140,7 +152,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </p>
       )}
       {mode === 'list' ? (
-        <CalendarList days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} defOf={() => def} colorOf={colorOf} late={late} blocked={blocked} today={today} onOpen={(i) => ctx.openItem(i.id)} />
+        <CalendarList later={{ title: laterTitle(shown.name), entries: endingAfter(shown.key, entries.filter((e) => e.start < e.end)) }} days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} defOf={() => def} colorOf={colorOf} late={late} blocked={blocked} today={today} onOpen={(i) => ctx.openItem(i.id)} />
       ) : (
         <CalendarGrid
           mode={mode}
@@ -152,6 +164,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           blocked={blocked}
           markOf={markOf}
           move={move}
+          fixed={{ why: fixedWhy, say: setFixedNote }}
           colorOf={colorOf}
           add={addIn}
           onOpen={(i) => ctx.openItem(i.id)}
@@ -174,6 +187,9 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         />
       )}
       {daysUnread && <p className="muted small">{DAYS_UNREAD}</p>}
+      <span className="muted small" role="status" data-testid="calendar-fixed-note">
+        {fixedNote}
+      </span>
       {move.bar}
     </div>
   );

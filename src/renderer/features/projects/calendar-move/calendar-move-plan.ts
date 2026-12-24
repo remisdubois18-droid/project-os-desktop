@@ -7,7 +7,7 @@
  *   `dateOf(def, i, 'date', 'due')` de `CalendarView.tsx` (`roleDate` du noyau), jamais une clé devinée ;
  * - elle prend **exactement** le jour visé, même un jour non travaillé (D-136 (4) : une date n'est jamais déplacée par le produit ; la vue le dit) ;
  * - si l'élément a aussi un début (rôle `start`) et que la date montrée est sa fin (`dueKeyOf`), sa durée en jours de travail est gardée : le début est
- *   décalé d'autant de jours de travail que la fin (`workdayGap`, `shiftWorkdays`, `planMove` du Gantt), sur les jours de la personne responsable, sinon
+ *   recompté à rebours depuis la fin (`spanUntil`), sur les jours de la personne responsable, sinon
  *   de l'équipe ; jours de l'équipe non lus : jours du calendrier (la vue le dit) ;
  * - aucune autre date ne bouge ici (successeurs : seulement par le bouton « Repousser les suivantes », question 2).
  */
@@ -15,12 +15,12 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import { dayNumber, isIsoDate } from '../../../../core/domain/dates';
-import { shiftWorkdays } from '../../../../core/domain/link-timing';
+import { spanUntil } from '../../../../core/domain/link-timing';
 import { findType } from '../../../../core/domain/method-model';
-import { planningSpan, workdayGap } from '../../../../core/domain/workday-spans';
-import { isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from '../../../../core/domain/workdays';
+import { planningSpan } from '../../../../core/domain/workday-spans';
+import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from '../../../../core/domain/workdays';
 import { shiftDays } from '../gantt/gantt-dates';
-import { planMove } from '../gantt/gantt-model';
+import { planSpan } from '../gantt/gantt-model';
 import type { SuccessorWrites } from '../gantt/gantt-shift';
 import { DEPS_UNREAD, NO_DATE, ONLY_BY_BUTTON, OUT_OF_RANGE, successorsLate, successorsUnplanned } from './calendar-move-messages';
 
@@ -52,6 +52,14 @@ export type CalendarMovePlan =
   /** Déposé sur son propre jour : rien à faire, rien à dire. */
   | { ok: false; why: null };
 
+/** La période finit exactement au jour visé, même chômé ; son début est recompté à rebours pour garder sa durée. Sans calendrier : jours du calendrier. */
+function spanEndingAt(span: { start: string; end: string }, target: string, cal: WorkCalendar | null): { start: string; end: string } | null {
+  if (span.start === span.end) return { start: target, end: target };
+  if (cal === null) return { start: shiftDays(span.start, dayNumber(target) - dayNumber(span.end)), end: target };
+  const back = spanUntil(cal, target, countWorkdays(cal, span.start, span.end), false);
+  return back === null ? null : { start: back.start, end: target };
+}
+
 /**
  * Plan d'un geste : `target` est le jour visé ; `cal` les jours de la personne responsable (sinon de l'équipe), `null` s'ils ne sont pas lus.
  */
@@ -66,16 +74,10 @@ export function planCalendarMove(def: MethodDefinition, item: Item, target: stri
   const counted = cal ? 'workdays' : 'calendar';
   // Date montrée qui n'est pas la fin de la période (un type à rôles `date` et `due`, date renseignée) : elle seule change.
   if (key !== dueKeyOf(type)) return { ok: true, fields: { [key]: target }, before: { [key]: shown }, start: target, end: target, startMoved: false, offDay, counted };
-  const diff = dayNumber(target) - dayNumber(shown);
-  const n = cal ? workdayGap(cal, shown, target) : diff;
-  if (n === undefined) return { ok: false, why: OUT_OF_RANGE };
-  // La date montrée prend le jour visé tel quel ; le début (s'il est écrit) est décalé du même nombre de jours de travail.
-  const shift = (iso: string): string | null => {
-    if (iso === shown) return target;
-    const next = cal ? shiftWorkdays(cal, iso, n) : shiftDays(iso, diff);
-    return next !== null && inRange(next) ? next : null;
-  };
-  const p = planMove(def, item, shift);
+  const span = planningSpan(def, item)!;
+  const to = spanEndingAt(span, target, cal);
+  if (to === null || !inRange(to.start)) return { ok: false, why: OUT_OF_RANGE };
+  const p = planSpan(def, item, to);
   if (!p.ok) return { ok: false, why: p.why };
   const startKey = startKeyOf(type);
   const startMoved = !!startKey && startKey !== key && p.fields[startKey] !== undefined;

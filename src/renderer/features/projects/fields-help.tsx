@@ -166,7 +166,7 @@ function EchellesExemple() {
         </li>
       </ul>
       <p className="small">
-        Quand le montant payé dépasse le montant commandé, l’onglet Budget le signale ; la cause du dépassement s’écrit dans l’onglet Budget
+        Quand le montant payé dépasse le montant commandé, la rubrique « Budget » le signale. La cause du dépassement s’y écrit
         (« Écrire la cause… »), pas dans un champ de la méthode.
       </p>
       <p className="small">

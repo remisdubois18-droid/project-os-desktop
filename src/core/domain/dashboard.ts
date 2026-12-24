@@ -14,6 +14,7 @@ export const BUILTIN_CARD_LABELS: Record<DashboardBuiltinCard, string> = {
   'prochaine-reunion': 'Prochaine réunion',
   'prochain-jalon': 'Prochain jalon',
   retards: 'En retard',
+  'a-venir': 'À venir',
   blocages: 'Blocages',
   decisions: 'Décisions attendues',
   alertes: 'À vérifier',
@@ -66,13 +67,13 @@ export function moduleCardsFor(def: MethodDefinition): { key: string; label: str
 
 /**
  * Encarts fixes placés avant ceux des modules (audit du 2026-12-16, C5, UX-N06) : ce qui demande d'agir d'abord (blocages,
- * retards, décisions attendues, prochaine réunion, prochain jalon, prochaine action : le blocage passe devant le retard,
- * D-513), puis l'avancement, puis ce qui attend
+ * retards puis échéances à venir, décisions attendues, prochaine réunion, prochain jalon, prochaine action : le blocage passe
+ * devant le retard, D-513), puis l'avancement, puis ce qui attend
  * une vérification ou une validation. Audit du 21/12/2026 (ERG-11) : prochaine action et réunion sur la grille du haut,
  * « À vérifier » et « Propositions à valider » avant les modules ; les modules et l'activité récente viennent ensuite (à l'écran,
  * derrière « Voir le détail »).
  */
-export const DEFAULT_FIRST_CARDS: readonly DashboardBuiltinCard[] = ['blocages', 'retards', 'decisions', 'prochaine-reunion', 'prochain-jalon', 'prochaine-action', 'avancement', 'alertes', 'propositions'];
+export const DEFAULT_FIRST_CARDS: readonly DashboardBuiltinCard[] = ['blocages', 'retards', 'a-venir', 'decisions', 'prochaine-reunion', 'prochain-jalon', 'prochaine-action', 'avancement', 'alertes', 'propositions'];
 
 /**
  * Composition par défaut, identique au tableau de bord d'une méthode qui n'en compose pas : encarts fixes, encarts des

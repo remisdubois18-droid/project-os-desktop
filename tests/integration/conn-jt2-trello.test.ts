@@ -156,6 +156,7 @@ describe('Trello de bout en bout (clé et jeton)', () => {
     const a = await analyse(id);
     expect(a.problems).toEqual([]);
     expect(a.rows.map((r) => r.title).sort()).toEqual(['Carte 1', 'Carte 2']);
+    expect(a.rows.some((r) => 'remoteId' in r)).toBe(false);
     const lost = await createSource(BOTH, { label: 'Tableau inconnu', source: { ...CARDS, params: { board: 'Inconnu99' } } });
     expect(await refusal(lost)).toContain('ressource introuvable (404)');
   });
@@ -166,6 +167,9 @@ describe('Trello de bout en bout (clé et jeton)', () => {
     const l = await analyse(lists);
     expect(l.problems).toEqual([]);
     expect(l.rows.map((r) => r.title).sort()).toEqual(['Livré', 'À étudier']);
+    // G-connecteurs-1 : l'identifiant que les cartes portent seul est rendu à côté du nom de la liste.
+    expect(l.rows.find((r) => r.title === 'À étudier')?.remoteId).toBe(LIST_TODO.id);
+    expect(l.rows.every((r) => r.remoteId)).toBe(true);
     const boards = await createSource(BOTH, { label: 'Tableaux', source: { descriptor: 'trello-boards', version: 1, params: {} }, fields, valueMappings: {} });
     const b = await analyse(boards);
     expect(b.problems).toEqual([]);

@@ -30,6 +30,10 @@ export const namesIn = (value: unknown): string[] => (Array.isArray(value) ? val
 
 /** Signes qui séparent les noms dans un tableur ou un document : un nom qui en contient serait relu comme deux personnes. */
 export const NAME_SEPARATOR = /[,;|\r\n]/;
+/** Barre oblique isolée : elle sépare deux noms dans un texte écrit à la main (« Martin/Durand » reste un seul nom). */
+export const NAME_SLASH = /\s\/\s/;
+/** Noms d'un texte écrit à la main : import, champ de texte devenu une liste de personnes. */
+export const splitNames = (text: string): string[] => text.split(/[,;|\r\n]|\s\/\s/).map((n) => n.trim()).filter(Boolean);
 
 export interface NormalizeResult {
   values: FieldValues;

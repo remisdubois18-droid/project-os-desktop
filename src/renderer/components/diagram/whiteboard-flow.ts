@@ -12,6 +12,9 @@
  * Images (étape TB-7) : une image du modèle devient un nœud à part (`whiteboardImage`), sous les éléments ; son adresse est
  * celle que le noyau écrit (`whiteboardImageDataUrl` : `data:` d'un PNG ou d'un JPEG au base64 contrôlé, jamais autre chose),
  * son texte de remplacement celui du plan (`whiteboardImageText`). Une image n'a aucune poignée : aucune flèche n'y arrive.
+ *
+ * `fixed` : lecture seule, ou outil autre que « Sélection ». Rien ne se déplace, ne change de taille ni ne se relie par les
+ * poignées. Chaque nœud le dit lui-même : son `draggable` l'emporte sur le `nodesDraggable` de la brique.
  */
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
 import { plural } from '../../../core/domain/text';
@@ -64,7 +67,7 @@ export function textAlign(shape: WhiteboardShape): 'start' | 'middle' {
   return shape === 'note' || shape === 'text' ? 'start' : 'middle';
 }
 
-export function toWhiteboardFlowNodes(model: WhiteboardModel, chosen: WhiteboardChosen, taskLabelOf: (itemId: string) => string, readOnly: boolean): WhiteboardFlowNode[] {
+export function toWhiteboardFlowNodes(model: WhiteboardModel, chosen: WhiteboardChosen, taskLabelOf: (itemId: string) => string, fixed: boolean): WhiteboardFlowNode[] {
   const names = accessibleNames(model);
   return model.nodes.map((n) => {
     const box = whiteboardNodeBox(n);
@@ -74,10 +77,10 @@ export function toWhiteboardFlowNodes(model: WhiteboardModel, chosen: Whiteboard
       id: n.id,
       type: 'whiteboard',
       position: { x: box.x, y: box.y },
-      data: { lines, shape: n.shape, color: whiteboardNodeColor(n), colored: n.color !== undefined, align: textAlign(n.shape), padding: n.shape === 'note' ? NOTE_PADDING : null, task, connectable: !readOnly, resizable: !readOnly && !n.locked, votes: n.votes === undefined ? null : plural(n.votes, 'vote', 'votes'), locked: n.locked === true },
+      data: { lines, shape: n.shape, color: whiteboardNodeColor(n), colored: n.color !== undefined, align: textAlign(n.shape), padding: n.shape === 'note' ? NOTE_PADDING : null, task, connectable: !fixed, resizable: !fixed && !n.locked, votes: n.votes === undefined ? null : plural(n.votes, 'vote', 'votes'), locked: n.locked === true },
       width: box.w,
       height: box.h,
-      draggable: !readOnly && !n.locked,
+      draggable: !fixed && !n.locked,
       selected: isChosen(chosen, n.id),
       focusable: false,
       zIndex: 1,
@@ -106,16 +109,16 @@ export type WhiteboardSectionFlowNode = Node<WhiteboardSectionData, 'whiteboardS
 export type WhiteboardAnyFlowNode = WhiteboardFlowNode | WhiteboardImageFlowNode | WhiteboardSectionFlowNode;
 
 /** Nœuds des sections (D-592), sous tout le reste. Seul le bandeau du titre se prend : le fond laisse passer les gestes. */
-export function toWhiteboardFlowSections(model: WhiteboardModel, chosen: WhiteboardChosen, readOnly: boolean): WhiteboardSectionFlowNode[] {
+export function toWhiteboardFlowSections(model: WhiteboardModel, chosen: WhiteboardChosen, fixed: boolean): WhiteboardSectionFlowNode[] {
   // La plus grande d'abord : une section posée dans une autre reste au-dessus, donc prenable.
   return whiteboardSectionsInOrder(model).map((s) => ({
     id: s.id,
     type: 'whiteboardSection',
     position: { x: s.x, y: s.y },
-    data: { label: displayLabel(s.label), color: s.color ?? 'neutral', resizable: !readOnly && !s.locked, locked: s.locked === true },
+    data: { label: displayLabel(s.label), color: s.color ?? 'neutral', resizable: !fixed && !s.locked, locked: s.locked === true },
     width: s.w,
     height: s.h,
-    draggable: !readOnly && !s.locked,
+    draggable: !fixed && !s.locked,
     dragHandle: '.whiteboard-section__title',
     connectable: false,
     selected: isChosen(chosen, s.id),
@@ -138,7 +141,7 @@ function imageUrl(image: WhiteboardImage): string | null {
 }
 
 /** Nœuds des images (TB-7), dans l'ordre du modèle, sous les éléments (`zIndex: 0`). Une image sans adresse valide n'est pas montrée. */
-export function toWhiteboardFlowImages(model: WhiteboardModel, chosen: WhiteboardChosen, readOnly: boolean): WhiteboardImageFlowNode[] {
+export function toWhiteboardFlowImages(model: WhiteboardModel, chosen: WhiteboardChosen, fixed: boolean): WhiteboardImageFlowNode[] {
   const out: WhiteboardImageFlowNode[] = [];
   for (const image of model.images ?? []) {
     const src = imageUrl(image);
@@ -151,7 +154,7 @@ export function toWhiteboardFlowImages(model: WhiteboardModel, chosen: Whiteboar
       data: { src, alt, locked: image.locked === true },
       width: image.w,
       height: image.h,
-      draggable: !readOnly && !image.locked,
+      draggable: !fixed && !image.locked,
       connectable: false,
       selected: isChosen(chosen, image.id),
       focusable: false,

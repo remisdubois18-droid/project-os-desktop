@@ -281,7 +281,7 @@ export const documentsParams = {
    * PLAN-PDF (UC-16) : imprime la frise du projet (vue Planning) **telle qu'affichée** : PDF A4 paysage, pages numérotées, titre du projet et
    * date de production sur chaque page. Lecture seule (aucune écriture dans une table, aucun événement). L'écran envoie l'échelle réellement
    * dessinée (`scale` : jour, semaine ou mois), le regroupement (`groupBy`) et, par groupe, les identifiants des éléments datés qu'il montre,
-   * puis ceux de « Non planifiés » ; **les dates viennent du serveur** (règle `planningSpan`), qui croise chaque identifiant avec les
+   * puis ceux de « Non planifiés » ; **les dates viennent du serveur** (règle `shownSpans`), qui croise chaque identifiant avec les
    * éléments du projet (`items.list`) : un identifiant inconnu, d'un autre projet, supprimé, d'un autre type que la vue ou illisible est ignoré sans le
    * dire, et aucun titre d'un élément non lu n'atteint le document. Un élément dans plusieurs groupes (étiquettes) est imprimé dans chacun et
    * compté une fois. Bornes : 100 groupes, 500 identifiants par groupe, 2 000 au total ; une frise de plus de 400 unités de temps est refusée

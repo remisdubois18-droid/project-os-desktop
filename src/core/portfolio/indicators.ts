@@ -34,7 +34,7 @@ import { formatMoney, linePaidOverrun, paidOverrunAlertKind, paidOverrunMessage,
 import { countedAmounts } from '../finance/budget';
 import { procurementBudgetFeed, toBudgetExtra } from '../procurement/budget-feed';
 import { resolveProcurementConfig } from '../procurement/config';
-import { computeTransfers, invalidTransferText, negativePlannedText, plannedOf } from '../finance/budget-transfers';
+import { computeTransfers, exceedsPlanned, invalidTransferText, lineOverruns, negativePlannedText, plannedOf } from '../finance/budget-transfers';
 import { isOpportunity, levelOf, resolveRisksConfig } from '../risks';
 
 /**
@@ -92,6 +92,9 @@ interface TypeSlot {
   /** Type « travail » pour l'avancement (`progressTypeFilter`, D-422) : actions, livrables, jalons et documents quand la méthode en déclare ; sinon workflow déclaré, hors risques et lignes budgétaires. */
   work: boolean;
 }
+
+/** Ce que la méthode d'un projet suit : des échéances, des statuts « bloqué ». Un projet clos les suit toujours, même s'il n'alerte plus. */
+export const methodFollows = (def: MethodDefinition): { late: boolean; blocked: boolean } => ({ late: prepare(def).hasDue, blocked: prepare(def).hasBlocked });
 
 /** Échelles d'une config de risque, clé d'option → rang (1..n), comme `scale`/`optionOf` du registre. */
 interface RiskSlot {
@@ -233,15 +236,20 @@ function milestoneIndicator(
   project: Project,
   phases: PortfolioPhasesView | null,
   next: PortfolioItemRef | null,
+  /** Jalon ouvert dont la date est passée, le plus ancien (`Cockpit.lateMilestones`). */
+  oldestLate: PortfolioItemRef | null,
   noMilestoneType: boolean,
   today: string,
 ): Indicator<PortfolioMilestone | null> {
+  // Comme au tableau de bord : un jalon dépassé passe devant un jalon à venir ; plus rien n'alerte dans un projet clôturé.
+  const passed = project.status === 'active' ? oldestLate : null;
   if (phases && phases.current && phases.milestoneLabel) {
     // Date prévue du jalon planifiée pour le projet (demande F-3), sinon aucune ; dépassée : règle du tableau de bord.
     const date = phases.phases.find((p) => p.key === phases.current)?.plannedEnd ?? null;
-    return ok({ label: phases.milestoneLabel, date, late: !!date && date < today && project.status === 'active', item: null, source: 'phase' });
+    const late = !!date && date < today && project.status === 'active';
+    if (late || !passed) return ok({ label: phases.milestoneLabel, date, late, item: null, source: 'phase' });
   }
-  // Prochain objet jalon : le tableau de bord ne retient que les dates à venir (jamais dépassé ici).
+  if (passed) return ok({ label: passed.title, date: passed.date, late: true, item: passed, source: 'item' });
   if (!noMilestoneType) return ok(next ? { label: next.title, date: next.date, late: false, item: next, source: 'item' } : null);
   if (def.phases.length > 0) return ok(null);
   return na('Sans objet : la méthode n’a pas de jalons.');
@@ -346,7 +354,7 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], transfers:
   if (has.planned) {
     for (const m of ['committed', 'actual'] as const) {
       if (!has[m]) continue;
-      if (totals[m] > totals.planned) {
+      if (exceedsPlanned(totals[m], totals.planned)) {
         alerts.push({ level: 'danger', message: `Dépassement : le total ${MEASURE_FR[m]} (${money(totals[m])}) dépasse le total prévu (${money(totals.planned)}) de ${money(roundAmount(totals[m] - totals.planned))}.` });
       } else if (config.warningRatio !== undefined && totals.planned > 0 && totals[m] >= config.warningRatio * totals.planned) {
         alerts.push({ level: 'warning', message: `Seuil d’alerte atteint : le total ${MEASURE_FR[m]} (${money(totals[m])}) atteint ${Math.round((totals[m] / totals.planned) * 100)} % du prévu (seuil : ${Math.round(config.warningRatio * 100)} %).` });
@@ -404,6 +412,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
   const blocked: PortfolioItemRef[] = [];
   const decisions: PortfolioItemRef[] = [];
   let nextMilestone: PortfolioItemRef | null = null;
+  let lateMilestone: PortfolioItemRef | null = null;
   const riskRows = new Map<string, RiskRowLite[]>();
   const moves = prep.finance.config?.budget ? computeTransfers(def, prep.finance.config.budget, items) : { transfers: null, net: new Map<string, number>() };
   const budgetLines: BudgetLineLite[] = [];
@@ -428,12 +437,14 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
       const due = roleDateOf(slot, i.fields, 'due');
       if (due !== null && due < today) overdue.push({ id: i.id, ref: i.ref, title: i.title, date: due });
       const t = slot?.type;
-      if (t?.traits.includes('decision')) decisions.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'date', 'due') });
+      if (t?.traits.includes('decision')) decisions.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'due', 'date') });
       if (t?.traits.includes('milestone')) {
         const d = roleDateOf(slot, i.fields, 'date', 'due', 'start');
-        if (d !== null && d >= today) {
+        if (d !== null) {
           const cand: PortfolioItemRef = { id: i.id, ref: i.ref, title: i.title, date: d };
-          if (nextMilestone === null || byDateThenRef(cand, nextMilestone) < 0) nextMilestone = cand;
+          if (d < today) {
+            if (lateMilestone === null || byDateThenRef(cand, lateMilestone) < 0) lateMilestone = cand;
+          } else if (nextMilestone === null || byDateThenRef(cand, nextMilestone) < 0) nextMilestone = cand;
         }
       }
       const risk = prep.riskSlots.get(i.typeKey);
@@ -459,18 +470,19 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     if (bc && category !== 'cancelled') {
       const { planned, initial } = plannedOf(bc, i.fields, moves.net.get(i.id));
       const { committed, actual } = countedAmounts(pieces?.[i.id], bc, { committed: numOf(i.fields, bc.committedField), actual: numOf(i.fields, bc.actualField) });
-      const overruns: BudgetMeasure[] = [];
-      if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
-      if (planned !== null && actual !== null && actual > planned) overruns.push('actual');
       const paid = linePaidOverrun(bc, i.fields, committed, actual, slot?.type);
       const kind = paidOverrunAlertKind(paid);
-      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, initial, committed, actual, overruns, paidOverrun: paid && kind ? { kind, computed: paid.computed, required: paid.required } : null });
+      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, initial, committed, actual, overruns: lineOverruns({ planned, committed, actual }), paidOverrun: paid && kind ? { kind, computed: paid.computed, required: paid.required } : null });
     }
   }
   overdue.sort(byDateThenRef);
   blocked.sort(byDateThenRef);
   decisions.sort(byDateThenRef);
+  // Ce qui reste ouvert dans un projet clôturé ou archivé n'alerte plus personne (D-578) : l'avancement et les montants, eux, restent.
+  const over = project.status === 'active' ? null : `Sans objet : projet ${project.status === 'closed' ? 'clôturé' : 'archivé'}.`;
+  const alerts = (followed: boolean, list: PortfolioItemRef[], why: string): Indicator<PortfolioItemRef[]> => (over ? na(over) : followed ? ok(list) : na(why));
 
+  const milestone = milestoneIndicator(def, project, input.phases, nextMilestone, lateMilestone, prep.noMilestoneType, today);
   return {
     projectId: project.id,
     code: project.code,
@@ -480,20 +492,20 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     methodName: input.methodName,
     methodVersion: project.methodVersion,
     phase: phaseIndicator(def, input.phases),
-    nextMilestone: milestoneIndicator(def, project, input.phases, nextMilestone, prep.noMilestoneType, today),
+    nextMilestone: milestone,
     progress: progressIndicator(prep, progressBuckets, def),
-    overdue: prep.hasDue ? ok(overdue) : na('Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
-    blocked: prep.hasBlocked ? ok(blocked) : na('Sans objet : la méthode n’a pas d’état « bloqué ».'),
-    pendingDecisions: prep.hasDecision ? ok(decisions) : na('Sans objet : la méthode n’a pas de type de décision.'),
+    overdue: alerts(prep.hasDue, overdue, 'Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
+    blocked: alerts(prep.hasBlocked, blocked, 'Sans objet : la méthode n’a pas d’état « bloqué ».'),
+    pendingDecisions: alerts(prep.hasDecision, decisions, 'Sans objet : la méthode n’a pas de type de décision.'),
     risks: risksIndicator(prep, riskRows),
     budget: budgetIndicator(prep, budgetLines, moves.transfers, project),
-    dependencyConflicts: input.dependencyConflicts,
+    dependencyConflicts: over ? 0 : input.dependencyConflicts,
     lastActivity: activity(input.lastEvent, input.lastEventSummary),
     program: input.classification?.program ?? null,
     direction: input.classification?.direction ?? null,
     tabs: {
       phase: 'phases',
-      nextMilestone: def.phases.length > 0 ? 'phases' : 'cockpit',
+      nextMilestone: def.phases.length > 0 && !(milestone.applicable && milestone.value?.source === 'item') ? 'phases' : 'cockpit',
       progress: 'cockpit',
       overdue: 'cockpit',
       blocked: 'cockpit',
@@ -517,6 +529,12 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
   const exclusionText = (n: number) =>
     n ? `${plural(n, 'projet est exclu', 'projets sont exclus')} (indicateur non applicable à ${n > 1 ? 'leur' : 'sa'} méthode).` : '';
   const exclusion = (n: number): { exclusion?: string } => (n ? { exclusion: exclusionText(n) } : {});
+  // Retards, blocages, décisions et conflits d'un projet clos ne comptent plus : dit à part, la méthode n'y est pour rien.
+  const finished = rows.filter((r) => r.status !== 'active').length;
+  const alertExclusion = (n: number): { exclusion?: string } => {
+    const said = [exclusionText(n - finished), finished ? `${plural(finished, 'projet clôturé ou archivé ne compte plus', 'projets clôturés ou archivés ne comptent plus')}.` : ''].filter(Boolean).join(' ');
+    return said ? { exclusion: said } : {};
+  };
 
   totals.push({ key: 'projects', label: 'Projets', value: String(rows.length), rule: 'Projets retenus par le filtre.', projectIds: rows.map((r) => r.projectId) });
 
@@ -544,7 +562,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
       label,
       value: String(n),
       rule: `${what}, tous projets ; même règle que le tableau de bord de chaque projet.`,
-      ...exclusion(notApplicable(key)),
+      ...alertExclusion(notApplicable(key)),
       projectIds: list.filter((r) => r[key].value.length > 0).map((r) => r.projectId),
     });
   }
@@ -601,9 +619,9 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
   const late = rows.filter((r) => r.nextMilestone.applicable && r.nextMilestone.value?.late);
   totals.push({
     key: 'lateMilestones',
-    label: 'Jalons d’étape dépassés',
+    label: 'Jalons dépassés',
     value: String(late.length),
-    rule: 'Projets actifs dont la date prévue du jalon de l’étape en cours est passée (jalon sans date non compté) ; même règle que le tableau de bord.',
+    rule: 'Projets actifs dont un jalon non terminé, ou la fin prévue de l’étape en cours, a une date passée ; même règle que le tableau de bord.',
     projectIds: late.map((r) => r.projectId),
   });
 
@@ -612,7 +630,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     key: 'dependencyConflicts',
     label: 'Dépendances en conflit',
     value: String(rows.reduce((a, r) => a + r.dependencyConflicts, 0)),
-    rule: 'Dépendances (« dépend de ») dont l’élément amont est annulé, supprimé ou en retard, ou finit après le début ou l’échéance de l’élément aval ; comptées dans le projet de l’élément aval.',
+    rule: 'Dépendances (« dépend de ») dont l’élément amont est annulé, supprimé ou en retard, ou finit après le début ou l’échéance de l’élément aval ; comptées dans le projet de l’élément aval, s’il est actif.',
     projectIds: deps.map((r) => r.projectId),
   });
   return totals;
@@ -624,7 +642,7 @@ export function portfolioRules(includeClosed: boolean): string[] {
   return [
     includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus ; les projets clôturés ou archivés sont exclus (filtre pour les inclure).',
     'Chaque indicateur est recalculé à partir des objets du projet source, selon la méthode du projet ; aucune donnée n’est recopiée.',
-    '« Non applicable » : la méthode du projet ne permet pas cet indicateur (ce n’est pas une valeur nulle) ; le projet est alors exclu de la synthèse correspondante.',
+    '« Sans objet » : la méthode du projet ne permet pas cet indicateur, ou le projet est clôturé ou archivé. Ce n’est pas zéro : le projet est laissé hors de la synthèse.',
     'Avancement, retards, blocages et décisions : mêmes règles que le tableau de bord du projet (l’avancement ne compte que le travail : actions, livrables, jalons et documents, quand la méthode en déclare) ; risques : niveaux du registre des risques de la méthode ; budget : totaux du budget du projet.',
   ];
 }

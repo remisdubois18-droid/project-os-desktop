@@ -10,6 +10,7 @@ import { GLPI_CLIENT, GLPI_CLIENT_SECRET, startSimulatedGlpi11 } from '../helper
 import { ensureTestVault, launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
 import { browserSeen, stubBrowser } from './helpers/navigateur-m365';
+import { nouvelleConnexion } from './helpers/connecteurs';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -42,9 +43,8 @@ test('GLPI 11 : connexion par la page de GLPI, puis tickets du projet repris', a
 
     // 1. Connexion créée avec l'identifiant du client.
     await rubrique(page, 'Connecteurs');
-    await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
+    await nouvelleConnexion(page, 'outil');
     await page.getByLabel('Nom de la connexion').fill('Tickets GLPI');
-    await page.getByLabel('Depuis un outil').click();
     await page.getByLabel('Connecteur', { exact: true }).selectOption({ label: 'GLPI 11 : tickets d’un projet, par sa page de connexion' });
     await page.getByLabel(/^Numéro du projet GLPI/).fill('12');
     await page.getByLabel('Adresse de base de l’outil (API)').fill(glpi.url);

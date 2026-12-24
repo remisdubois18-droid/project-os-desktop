@@ -68,7 +68,8 @@ describe('phrases de la copie', () => {
     expect(copy.COPY_WITH).toBe('La colonne avec ses cartes');
     expect(copy.columnCopied('À faire', 'Copie de À faire')).toBe('Colonne « À faire » copiée : « Copie de À faire ».');
     expect(copy.columnCopyFailed('raison')).toBe('La colonne n’a pas été copiée : raison');
-    expect(copy.COPY_CARDS_HELP).toContain('une par une');
+    // Un seul lot (DATA-01, D-351) : jamais une colonne à moitié copiée.
+    expect(copy.COPY_CARDS_HELP).toContain('Tout ou rien : si une carte est refusée, rien n’est créé, pas même la colonne.');
     expect(copy.COPY_CARDS_HELP).toContain('ne s’annule pas d’un geste');
     expect(copy.COPY_CARDS_HELP).toContain('Copier l’élément reprend le titre');
   });
