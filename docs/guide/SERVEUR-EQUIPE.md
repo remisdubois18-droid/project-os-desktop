@@ -61,7 +61,7 @@ serveur, rien n'est chiffré : ils doivent être sur la même machine ou sur un 
 | `nouveau-code` | Fait un code pour reprendre la main, quand plus aucun administrateur n'est reconnu. |
 | `sauvegarder DOSSIER` | Copie tout, clé du serveur comprise. Le serveur peut tourner. |
 | `exporter DOSSIER` | Copie l'équipe seule, prête à servir de dossier partagé. |
-| `verifier` | Dit si le serveur répond, sur cette machine. |
+| `verifier` | Dit si le serveur tourne sur cette machine, prêt à répondre. |
 
 | Option | Variable |
 |---|---|
