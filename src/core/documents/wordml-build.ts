@@ -124,12 +124,12 @@ export interface NativeLang {
 /**
  * Bloc écrit par l'éditeur natif : le sous-ensemble WordprocessingML de `documentXmlOf` (titre, intertitre, champ, paragraphe,
  * tableau), avec ses valeurs reliées. `rich` : paragraphe libre mis en forme. Les lignes d'un tableau sont des cellules de morceaux.
- * `lang` : langue du paragraphe à réécrire (absente pour un paragraphe ajouté : langue du document).
+ * `lang` : langue du paragraphe à réécrire (absente pour un paragraphe ajouté : langue du document). `jc` (D-608) : son alignement.
  */
 export type NativeWriteBlock =
-  | { kind: 'title' | 'heading'; segments: NativeSegment[]; lang?: NativeLang }
-  | { kind: 'field'; label: string; segments: NativeSegment[]; lang?: NativeLang }
-  | { kind: 'text'; segments: NativeSegment[]; lang?: NativeLang }
+  | { kind: 'title' | 'heading'; segments: NativeSegment[]; lang?: NativeLang; jc?: string }
+  | { kind: 'field'; label: string; segments: NativeSegment[]; lang?: NativeLang; jc?: string }
+  | { kind: 'text'; segments: NativeSegment[]; lang?: NativeLang; jc?: string }
   | { kind: 'rich'; runs: NativeRun[]; lang?: NativeLang }
   | { kind: 'table'; columns: string[]; rows: NativeSegment[][][] };
 
@@ -177,8 +177,8 @@ export function nativeSegmentsXml(segments: readonly NativeSegment[], rPr: strin
 }
 
 /** Propriétés d'un paragraphe : espacement éventuel, puis langue de la marque de paragraphe (ordre du schéma) ; rien si aucune. */
-const paragraphProps = (spacing: { before?: string; after?: string } | null, lang: NativeLang | undefined) => {
-  const inner = `${spacing ? spacingProps(spacing) : ''}${lang?.mark ? `<w:rPr>${lang.mark}</w:rPr>` : ''}`;
+const paragraphProps = (spacing: { before?: string; after?: string } | null, lang: NativeLang | undefined, jc?: string) => {
+  const inner = `${spacing ? spacingProps(spacing) : ''}${jc ? `<w:jc w:val="${jc}"/>` : ''}${lang?.mark ? `<w:rPr>${lang.mark}</w:rPr>` : ''}`;
   return inner ? `<w:pPr>${inner}</w:pPr>` : '';
 };
 
@@ -196,13 +196,13 @@ export function nativeBlockXml(b: NativeWriteBlock): string {
   const l = lang ?? '';
   switch (b.kind) {
     case 'title':
-      return `<w:p>${paragraphProps(NATIVE_SPACING.title, b.lang)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.title, lang)}</w:p>`;
+      return `<w:p>${paragraphProps(NATIVE_SPACING.title, b.lang, b.jc)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.title, lang)}</w:p>`;
     case 'heading':
-      return `<w:p>${paragraphProps(NATIVE_SPACING.heading, b.lang)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.heading, lang)}</w:p>`;
+      return `<w:p>${paragraphProps(NATIVE_SPACING.heading, b.lang, b.jc)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.heading, lang)}</w:p>`;
     case 'field':
-      return `<w:p>${paragraphProps(null, b.lang)}${textRuns(`${b.label} : `, NATIVE_RUN_PROPS.label + l)}${b.segments.length ? nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.plain, lang) : textRuns('', l)}</w:p>`;
+      return `<w:p>${paragraphProps(null, b.lang, b.jc)}${textRuns(`${b.label} : `, NATIVE_RUN_PROPS.label + l)}${b.segments.length ? nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.plain, lang) : textRuns('', l)}</w:p>`;
     case 'text':
-      return `<w:p>${paragraphProps(null, b.lang)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.plain, lang)}</w:p>`;
+      return `<w:p>${paragraphProps(null, b.lang, b.jc)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.plain, lang)}</w:p>`;
     case 'rich':
       return `<w:p>${paragraphProps(null, b.lang)}${b.runs.map((r) => (r.text ? textRuns(r.text, RUN_FORMAT[r.kind] + l) : '')).join('')}</w:p>`;
     case 'table': {

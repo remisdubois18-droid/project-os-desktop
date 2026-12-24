@@ -4,9 +4,9 @@
  */
 import { $createRangeSelection, $getRoot, $getSelection, $isNodeSelection, $isRangeSelection, $selectAll, $setSelection, createEditor, type LexicalEditor } from 'lexical';
 import { describe, expect, it } from 'vitest';
-import type { NativeBlock } from '../../src/core/contracts/api/documents';
+import type { NativeBlock, NativePictures } from '../../src/core/contracts/api/documents';
 import { $loadPage, $readPage } from '../../src/renderer/components/rich-editor/page/convert';
-import { $pasteText, LOAD_TAG, registerPage } from '../../src/renderer/components/rich-editor/page/behaviour';
+import { $pasteText, LOAD_TAG, registerPage, type PageImages } from '../../src/renderer/components/rich-editor/page/behaviour';
 import { draftChanged, draftForMerge, initialDraft, inOrder, mergeDraft, nativeEdits, type DraftBlock } from '../../src/core/documents/native-draft';
 import { PAGE_NODES, type PageTextNode } from '../../src/renderer/components/rich-editor/page/nodes';
 import { $addChoice, $applyStart, $duplicate, $enter, $moveBlocks, $pageNodes, $placeBefore, $removeBlock, $setShape, $shiftDepth, $stopAtWidget, $toggleDone, BLOCK_CHOICES, blocksOfText, findChoices } from '../../src/renderer/components/rich-editor/page/ops';
@@ -27,10 +27,14 @@ const DOC: NativeBlock[] = [
   p(''),
 ];
 
+/** Images de la page d'essai : rien de connu au départ. */
+const known: NativePictures = {};
+const images: PageImages = { known: () => known, add: (id, picture) => { known[id] = picture; }, onRefused: () => undefined };
+
 function page(blocks: NativeBlock[] = DOC) {
   const editor: LexicalEditor = createEditor({ namespace: 'essai', nodes: [...PAGE_NODES], onError: (e) => { throw e; } });
   let kept = 0;
-  registerPage(editor, { blocks, onLink: () => undefined, onTied: () => undefined, onLockedKept: () => { kept++; } });
+  registerPage(editor, { blocks, images, onPictures: () => undefined, onLink: () => undefined, onTied: () => undefined, onLockedKept: () => { kept++; } });
   editor.update(() => $loadPage(initialDraft({ blocks })), { discrete: true, tag: LOAD_TAG });
   const act = (fn: () => void) => editor.update(fn, { discrete: true });
   const read = (): DraftBlock[] => editor.getEditorState().read(() => $readPage(blocks));
@@ -163,17 +167,17 @@ describe('D-590 — coller', () => {
 
   it('au milieu d’un paragraphe, une ligne entre dans le texte ; plusieurs lignes le coupent', () => {
     const { editor, act, texts, caret } = page([p('Avant après')]);
-    act(() => { caret(0, 6); $pasteText(editor, 'pendant '); });
+    act(() => { caret(0, 6); $pasteText(editor, 'pendant ', images); });
     expect(texts()).toEqual(['Avant pendant après']);
-    act(() => { caret(0, 6); $pasteText(editor, '- un\n- deux'); });
+    act(() => { caret(0, 6); $pasteText(editor, '- un\n- deux', images); });
     expect(texts()).toEqual(['Avant ', 'un', 'deux', 'pendant après']);
   });
 
   it('une adresse sûre devient un lien, une adresse refusée reste du texte', () => {
     const { editor, act, read, caret } = page([p('Voir ')]);
-    act(() => { caret(0); $pasteText(editor, 'https://exemple.fr/a'); });
+    act(() => { caret(0); $pasteText(editor, 'https://exemple.fr/a', images); });
     expect(read()[0]!.block).toMatchObject({ spans: [{ kind: 'text', text: 'Voir ' }, { kind: 'link', href: 'https://exemple.fr/a' }] });
-    act(() => { caret(0); $pasteText(editor, ' javascript:alert(1)'); });
+    act(() => { caret(0); $pasteText(editor, ' javascript:alert(1)', images); });
     expect(JSON.stringify(read()[0]!.block)).not.toContain('"href":"javascript');
   });
 });
@@ -238,7 +242,7 @@ describe('D-590 — défauts trouvés à la relecture', () => {
   it('un éditeur encore vide, avant le chargement, ne fait revenir aucun passage verrouillé', () => {
     const editor = createEditor({ namespace: 'essai', nodes: [...PAGE_NODES], onError: (e) => { throw e; } });
     let kept = 0;
-    registerPage(editor, { blocks: DOC, onLink: () => undefined, onTied: () => undefined, onLockedKept: () => { kept++; } });
+    registerPage(editor, { blocks: DOC, images, onPictures: () => undefined, onLink: () => undefined, onTied: () => undefined, onLockedKept: () => { kept++; } });
     editor.update(() => $setSelection(null), { discrete: true });
     editor.update(() => $loadPage(initialDraft({ blocks: DOC })), { discrete: true, tag: LOAD_TAG });
     expect(kept).toBe(0);

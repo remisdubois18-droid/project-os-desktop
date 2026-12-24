@@ -17,8 +17,10 @@ import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '
 // BAO-16 (E5, ajout) : la figure d'un graphique est dessinée par l'écrivain du noyau, depuis un modèle revalidé.
 import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-svg';
 // D-288 (Doc-A, ajout) : impression d'une version rédigée depuis ses blocs.
-import { NATIVE_DEPTH_MAX, type NativeBlock, type NativeLevel, type NativeSpan } from '../contracts/api/documents-native';
-import { blockMark, listNumbers, spanFormats } from './native-spans';
+import { NATIVE_DEPTH_MAX, type NativeAlign, type NativeBlock, type NativeLevel, type NativePictures, type NativeSpan } from '../contracts/api/documents-native';
+import { alignCss, blockMark, imageText, listNumbers, paintCss, spanFormats } from './native-spans';
+// D-608 (ajout) : image d'une page, écrite en `data:` par la règle unique des exports.
+import { pictureUrl } from './open-formats';
 // D-288 (Doc-I, ajout) : échappement des chaînes CSS des boîtes de marge, règle unique déjà utilisée par l'impression du planning.
 import { cssString } from './timeline-print';
 // Relance 2 (R2) : bornes et poids des en-têtes et pieds, une seule constante et une seule règle (lecture et impression).
@@ -34,6 +36,10 @@ export interface PrintTable {
 /** Document imprimable : titre, sous-titre, tables, mention de production (texte déjà formé par l'appelant). */
 export interface PrintDocument {
   title: string;
+  /** D-608 (ajout) : alignement du titre d'une page ; absent : à gauche. */
+  titleAlign?: NativeAlign;
+  /** D-608 (ajout) : images citées par les blocs `image` du corps. */
+  pictures?: NativePictures;
   subtitle?: string;
   tables: PrintTable[];
   /** Par exemple « Produit par Project OS le 6 octobre 2026 à 14:52 ». */
@@ -138,18 +144,22 @@ function printSpans(spans: readonly PrintSpan[], cell: (text: string) => string)
     .map((s) => {
       const text = String(s.text);
       const shown = s.kind === 'link' && s.href !== undefined && s.href !== text ? `${text} (${s.href.replace(/^mailto:/, '')})` : text;
-      return spanFormats(s).reduceRight((inner, f) => `<${PRINT_TAG[f]}>${inner}</${PRINT_TAG[f]}>`, cell(shown));
+      const marked = spanFormats(s).reduceRight((inner, f) => `<${PRINT_TAG[f]}>${inner}</${PRINT_TAG[f]}>`, cell(shown));
+      const paint = paintCss(s);
+      return paint ? `<span style="${paint}">${marked}</span>` : marked;
     })
     .join('');
 }
 
 /** Bloc du corps d'un document rédigé (D-288, Doc-A). */
 export type PrintBodyBlock =
-  | { kind: 'heading'; text: string; level?: NativeLevel }
-  | { kind: 'paragraph'; spans: PrintSpan[]; label?: string }
+  | { kind: 'heading'; text: string; level?: NativeLevel; align?: NativeAlign }
+  | { kind: 'paragraph'; spans: PrintSpan[]; label?: string; align?: NativeAlign }
   /** D-590 : paragraphe de liste (`mark` : puce, numéro ou case), citation, encadré ou code. */
-  | { kind: 'item'; spans: PrintSpan[]; mark: string; depth: number }
-  | { kind: 'box'; spans: PrintSpan[]; role: 'quote' | 'callout' | 'code' }
+  | { kind: 'item'; spans: PrintSpan[]; mark: string; depth: number; align?: NativeAlign }
+  | { kind: 'box'; spans: PrintSpan[]; role: 'quote' | 'callout' | 'code'; align?: NativeAlign }
+  /** D-608 : image de la page, prise dans `PrintDocument.pictures` ; tailles en millimètres. */
+  | { kind: 'image'; picture: string; alt: string; width: number; height: number; align?: NativeAlign }
   | { kind: 'divider'; page: boolean }
   | { kind: 'table'; columns: string[]; rows: string[][] };
 
@@ -249,15 +259,21 @@ export function printHtml(doc: PrintDocument): string {
   push(`<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP)}">`);
   // D-288 (Doc-I, ajout) : en-tête et pied répétés par page, après la règle `@page` de base (même spécificité : elle la complète).
   push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}${runningStyle(doc.running)}</style></head>`);
-  push(`<body><h1>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}`);
+  push(`<body><h1${doc.titleAlign ? ` style="${alignCss(doc.titleAlign)}"` : ''}>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}`);
   // D-288 (Doc-A, ajout) : corps rédigé, dans l'ordre ; tout texte échappé, mise en forme en liste blanche.
   if (doc.body !== undefined && !Array.isArray(doc.body)) throw new PosError('VALIDATION', 'Impression impossible : le corps du document est une liste de blocs. Rien n’a été imprimé.');
+  const placed = (b: { align?: NativeAlign }) => (b.align ? ` ${alignCss(b.align)};` : '');
   for (const b of doc.body ?? []) {
-    if (b.kind === 'heading') push(b.level === undefined || b.level === 1 ? `<h2>${cell(String(b.text))}</h2>` : `<h${b.level + 1} style="font-size: ${b.level === 2 ? '10.5' : '9.5'}pt; margin: 4mm 0 1.5mm; break-after: avoid;">${cell(String(b.text))}</h${b.level + 1}>`);
-    else if (b.kind === 'paragraph') push(`<p style="margin: 0 0 2mm; white-space: pre-wrap;">${b.label !== undefined ? `<strong>${cell(String(b.label))} :</strong> ` : ''}${printSpans(b.spans, cell)}</p>`);
-    else if (b.kind === 'item') push(`<p style="margin: 0 0 1mm ${Math.min(b.depth, NATIVE_DEPTH_MAX) * 6 + 6}mm; text-indent: -5mm; white-space: pre-wrap;"><span style="display: inline-block; min-width: 5mm; text-indent: 0;">${cell(String(b.mark))}</span>${printSpans(b.spans, cell)}</p>`);
-    else if (b.kind === 'box') push(`<p style="margin: 0 0 2mm; white-space: pre-wrap; ${PRINT_BOX[b.role]}">${printSpans(b.spans, cell)}</p>`);
-    else if (b.kind === 'divider') {
+    if (b.kind === 'heading') push(b.level === undefined || b.level === 1 ? `<h2${b.align ? ` style="${alignCss(b.align)}"` : ''}>${cell(String(b.text))}</h2>` : `<h${b.level + 1} style="font-size: ${b.level === 2 ? '10.5' : '9.5'}pt; margin: 4mm 0 1.5mm; break-after: avoid;${placed(b)}">${cell(String(b.text))}</h${b.level + 1}>`);
+    else if (b.kind === 'paragraph') push(`<p style="margin: 0 0 2mm; white-space: pre-wrap;${placed(b)}">${b.label !== undefined ? `<strong>${cell(String(b.label))} :</strong> ` : ''}${printSpans(b.spans, cell)}</p>`);
+    else if (b.kind === 'item') push(`<p style="margin: 0 0 1mm ${Math.min(b.depth, NATIVE_DEPTH_MAX) * 6 + 6}mm; text-indent: -5mm; white-space: pre-wrap;${placed(b)}"><span style="display: inline-block; min-width: 5mm; text-indent: 0;">${cell(String(b.mark))}</span>${printSpans(b.spans, cell)}</p>`);
+    else if (b.kind === 'box') push(`<p style="margin: 0 0 2mm; white-space: pre-wrap; ${PRINT_BOX[b.role]}${placed(b)}">${printSpans(b.spans, cell)}</p>`);
+    else if (b.kind === 'image') {
+      const url = pictureUrl(doc.pictures, b.picture);
+      const [width, height] = [Number(b.width), Number(b.height)];
+      if (url) figureWithImage = true;
+      push(`<p style="margin: 0 0 2mm; break-inside: avoid;${placed(b)}">${url ? `<img src="${url}" alt="${cell(String(b.alt))}" style="width: ${width}mm; aspect-ratio: ${width} / ${height}; max-width: 100%;">` : cell(imageText(String(b.alt)))}</p>`);
+    } else if (b.kind === 'divider') {
       push(b.page ? '<div style="break-after: page;"></div>' : '<hr style="border: 0; border-top: 0.5pt solid #999; margin: 3mm 0;">');
     } else if (b.kind === 'table') {
       push('<table style="margin: 0 0 3mm;"><thead><tr>');
@@ -382,7 +398,7 @@ export function printedBy(at: Date): string {
  * s'il est un titre, devient le titre imprimé ; sinon le titre du document. Un bloc verrouillé n'est jamais imprimé ici (l'appelant
  * refuse l'impression avant). Portrait, comme le document Word.
  */
-export function nativePrintDocument(documentTitle: string, blocks: readonly NativeBlock[], footer: string, running?: PrintDocument['running']): PrintDocument {
+export function nativePrintDocument(documentTitle: string, blocks: readonly NativeBlock[], footer: string, running?: PrintDocument['running'], pictures?: NativePictures): PrintDocument {
   const first = blocks[0];
   const title = first?.kind === 'title' && first.text.trim() ? first.text : documentTitle;
   const rest = first?.kind === 'title' ? blocks.slice(1) : blocks;
@@ -391,18 +407,20 @@ export function nativePrintDocument(documentTitle: string, blocks: readonly Nati
   for (const [i, b] of rest.entries()) {
     const spans = b.kind !== 'text' ? [] : b.spans.length ? b.spans : [{ kind: 'text' as const, text: b.text }];
     const mark = blockMark(b, numbers[i]!);
-    if (b.kind === 'title' || b.kind === 'heading') body.push({ kind: 'heading', text: b.text, ...(b.kind === 'heading' && b.level ? { level: b.level } : {}) });
+    const align = 'align' in b && b.align ? { align: b.align } : {};
+    if (b.kind === 'title' || b.kind === 'heading') body.push({ kind: 'heading', text: b.text, ...(b.kind === 'heading' && b.level ? { level: b.level } : {}), ...align });
+    else if (b.kind === 'image') body.push({ kind: 'image', picture: b.picture, alt: b.alt, width: b.width, height: b.height, ...align });
     else if (b.kind === 'field') body.push({ kind: 'paragraph', label: b.label, spans: [{ kind: 'text', text: b.text }] });
     else if (b.kind === 'divider') body.push({ kind: 'divider', page: !!b.page });
-    else if (b.kind === 'text' && mark !== null) body.push({ kind: 'item', spans, mark, depth: b.depth ?? 0 });
-    else if (b.kind === 'text' && (b.role === 'quote' || b.role === 'callout' || b.role === 'code')) body.push({ kind: 'box', spans, role: b.role });
-    else if (b.kind === 'text') body.push({ kind: 'paragraph', spans });
+    else if (b.kind === 'text' && mark !== null) body.push({ kind: 'item', spans, mark, depth: b.depth ?? 0, ...align });
+    else if (b.kind === 'text' && (b.role === 'quote' || b.role === 'callout' || b.role === 'code')) body.push({ kind: 'box', spans, role: b.role, ...align });
+    else if (b.kind === 'text') body.push({ kind: 'paragraph', spans, ...align });
     else if (b.kind === 'table') body.push({ kind: 'table', columns: b.columns, rows: b.rows.map((r) => r.cells) });
     else throw new PosError('UNSUPPORTED', 'Impression impossible : un passage verrouillé ne s’imprime pas sans convertisseur.');
   }
   // D-288 (Doc-I, ajout) : en-tête et pied du document Word, répétés sur chaque page ; absents : document inchangé.
   const repeated = running && ((running.header?.length ?? 0) > 0 || (running.footer?.length ?? 0) > 0) ? { running } : {};
-  return { title, tables: [], body, footer, orientation: 'portrait', ...repeated };
+  return { title, ...(first?.kind === 'title' && first.align ? { titleAlign: first.align } : {}), ...(pictures ? { pictures } : {}), tables: [], body, footer, orientation: 'portrait', ...repeated };
 }
 
 /**

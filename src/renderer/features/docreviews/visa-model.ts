@@ -63,6 +63,8 @@ export interface OpenDraft {
   /** Nom en cours de saisie d'un relecteur. */
   extra: string;
   dueOn: string;
+  /** D-610 : l'un après l'autre, dans l'ordre de la liste. */
+  inTurn: boolean;
 }
 
 export type VisaMode =
@@ -113,7 +115,7 @@ export const localToday = (now: Date = new Date()): string => dayOfInstant(now.t
 export function emptyOpenDraft(versions: readonly VersionChoice[], currentVersion: number | null): OpenDraft {
   const sorted = [...versions].sort((a, b) => b.version - a.version);
   const chosen = sorted.find((v) => v.version === currentVersion) ?? sorted[0];
-  return { versionId: chosen?.id ?? '', reviewers: [], extra: '', dueOn: '' };
+  return { versionId: chosen?.id ?? '', reviewers: [], extra: '', dueOn: '', inTurn: false };
 }
 
 /** Circuit ouvert du document (un seul à la fois), sinon `null`. */
@@ -130,7 +132,7 @@ export function circuitStateText(c: DocReviewCircuit): string {
 
 /** Ce que l'encart dit d'un relecteur. Un visa inscrit n'est jamais dit « posé par » le relecteur. */
 export function reviewerText(r: DocReviewReviewer, formatDate: (iso: string) => string): string {
-  if (r.verdict === null) return `${r.name} : visa attendu`;
+  if (r.verdict === null) return r.waitsFor ? `${r.name} : après le visa de ${r.waitsFor}` : `${r.name} : visa attendu`;
   return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: r.givenAt ? formatDate(r.givenAt) : 'date inconnue' });
 }
 
@@ -225,9 +227,17 @@ export function addNamedReviewer(d: OpenDraft): { draft: OpenDraft; issue: Field
   return check.ok ? { draft: next, issue: null } : { draft: d, issue: { path: 'extra', message: check.message } };
 }
 
+/** Relecteur avancé d'un rang (D-610). */
+export function movedUp(d: OpenDraft, index: number): OpenDraft {
+  if (index <= 0 || index >= d.reviewers.length) return d;
+  const reviewers = [...d.reviewers];
+  [reviewers[index - 1], reviewers[index]] = [reviewers[index]!, reviewers[index - 1]!];
+  return { ...d, reviewers };
+}
+
 export function openParams(documentId: string, d: OpenDraft, versions: readonly VersionChoice[]): ApiParams<'docReview.open'> {
   const version = versions.find((v) => v.id === d.versionId);
-  return { documentId, versionId: d.versionId, version: version?.version ?? 0, reviewers: d.reviewers, ...(d.dueOn === '' ? {} : { dueOn: d.dueOn }) };
+  return { documentId, versionId: d.versionId, version: version?.version ?? 0, reviewers: d.reviewers, ...(d.inTurn && d.reviewers.length > 1 ? { inTurn: true } : {}), ...(d.dueOn === '' ? {} : { dueOn: d.dueOn }) };
 }
 
 export { VISA_LABELS };
