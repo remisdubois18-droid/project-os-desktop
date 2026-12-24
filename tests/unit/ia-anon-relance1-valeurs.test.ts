@@ -73,7 +73,7 @@ describe('texte de la demande', () => {
     for (const t of FILLABLE_TYPES) expect(FILL_TYPE_HINTS[t].length, t).toBeGreaterThan(10);
   });
   it('structure (libellé, forme) à part ; options puis données (titre, valeur, consigne) entre les balises dans le texte à masquer (relance 2)', () => {
-    const c = buildFillContext({ ref: 'A-1', typeLabel: 'Action', title: 'Titre', stateLabel: 'Ouvert', fieldLabel: 'Priorité', fieldType: 'enum', options: ['Basse', 'Haute'], current: 'Basse', instruction: 'Choisis', token: 'abcdef0123456789' });
+    const c = buildFillContext({ ref: 'A-1', typeLabel: 'Action', title: 'Titre', stateLabel: 'Ouvert', fieldLabel: 'Priorité', fieldType: 'enum', options: ['Basse', 'Haute'], current: 'Basse', instruction: 'Choisis', today: '2026-12-24', token: 'abcdef0123456789' });
     expect(c.head).toContain('« Priorité »');
     expect(c.head).toContain(FILL_TYPE_HINTS.enum);
     // Relance 2 : les options d'une liste sont masquées comme le reste (même table), hors des balises de données.
@@ -87,7 +87,7 @@ describe('texte de la demande', () => {
     expect(c.data).toContain('Valeur actuelle du champ : Basse');
     expect(c.data).toContain('Consigne de la personne : Choisis');
     expect(fillText(c.head, c.data)).toBe(`${c.head}\n${c.data}`);
-    expect(buildFillContext({ ref: 'A-1', typeLabel: 'Action', title: 'T', stateLabel: null, fieldLabel: 'Charge', fieldType: 'number', min: 0, max: 60, current: null, instruction: null, token: 'abcdef0123456789' }).head).toContain('(au moins 0, au plus 60)');
+    expect(buildFillContext({ ref: 'A-1', typeLabel: 'Action', title: 'T', stateLabel: null, fieldLabel: 'Charge', fieldType: 'number', min: 0, max: 60, current: null, instruction: null, today: '2026-12-24', token: 'abcdef0123456789' }).head).toContain('(au moins 0, au plus 60)');
   });
 });
 

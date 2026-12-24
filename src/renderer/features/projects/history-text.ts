@@ -11,7 +11,7 @@ import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
 import { budgetToolFieldDef, budgetToolFields } from '../../../core/finance/budget-outlook';
 import { KIND_LABELS } from '../../../core/journal/kind-labels';
-import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, journalActionText } from './action-labels';
+import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, flowNameOf, journalActionText } from './action-labels';
 import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
 import { isPurgedEventData, PURGED_EVENT_LABEL } from '../../../core/trash';
 
@@ -87,9 +87,28 @@ export function moduleSummary(ev: HistoryEvent): string | null {
   if (!(typeof summary === 'string' && summary.trim())) return null;
   // T12 : la ligne de la règle (lue par qui lit le projet entier) dit son nom, si elle en a un ; celle de la carte ne le porte pas (leçon 1).
   const name = (ev.data as { Règle?: unknown } | null)?.Règle;
-  if (typeof name !== 'string' || !name.trim()) return summary;
-  if (ruleSkipped(ev)) return `${summary} : « ${name} »`;
-  return ev.action === 'rules.applied' ? `${summary} : par la règle « ${name} »` : summary;
+  if (typeof name === 'string' && name.trim()) {
+    if (ruleSkipped(ev)) return `${summary} : « ${name} »`;
+    return ev.action === 'rules.applied' ? `${summary} : par la règle « ${name} »` : summary;
+  }
+  const flow = flowNameOf(ev);
+  return flow ? `${summary} : « ${flow} »` : summary;
+}
+
+/**
+ * Ajoute « par l'automatisme « … » » à ce qu'un automatisme a écrit. Son nom vient de sa trace (`flows.fired`, même `correlationId`, écrite juste
+ * après), déjà dans la liste : rien n'est lu en plus. `events` : du plus récent au plus ancien. Un statut le dit déjà dans son commentaire.
+ */
+export function withFlowNames(events: readonly HistoryEvent[], describe: (ev: HistoryEvent) => string): (ev: HistoryEvent) => string {
+  const latest = new Map<string, string | null>();
+  const by = new Map<string, string>();
+  for (const ev of events) {
+    if (!ev.correlationId) continue;
+    const flow = latest.get(ev.correlationId);
+    if (ev.action.startsWith('flows.')) latest.set(ev.correlationId, ev.action === 'flows.fired' ? flowNameOf(ev) : null);
+    else if (flow && ev.action !== 'transitioned') by.set(ev.id, flow);
+  }
+  return (ev) => (by.has(ev.id) ? `${describe(ev)}, par l’automatisme « ${by.get(ev.id)} »` : describe(ev));
 }
 
 export function isDerogation(ev: HistoryEvent): boolean {

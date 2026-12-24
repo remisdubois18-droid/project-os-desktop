@@ -1,8 +1,10 @@
 /**
- * Fenêtre « Règles automatiques » du tableau (T12a, UC-37) : les règles en phrases (« Quand… alors… »), leur état (Active, Désactivée, À corriger, Mise de
- * côté), l'interrupteur « Mettre en pause les automatisations » d'un clic (la pause de T11), « Ajouter une règle », les dernières exécutions. Projet qui ne se
- * modifie pas : la fenêtre se lit, rien ne s'écrit. Tableau dont toutes les cartes ont un statut : aucune règle n'y agit, la fenêtre le dit et mène aux automatismes. Affichage seul : l'écran décide (`useRulesState`) et appelle l'API. Focus : à l'ouverture dans la fenêtre, à la fermeture
- * sur l'entrée de menu (par `Modal`) ; après qu'une règle disparaît de la liste (mise de côté), sur la liste.
+ * Fenêtre « Règles des cartes sans statut » du tableau (T12a, UC-37) : les règles en phrases (« Quand… alors… »), leur état (Active, Désactivée,
+ * À corriger, Archivée), l'interrupteur « Mettre les automatismes en pause » d'un clic (la pause de T11), « Ajouter une règle », les dernières
+ * exécutions. Projet qui ne se modifie pas : la fenêtre se lit, rien ne s'écrit. Tableau dont
+ * toutes les cartes ont un statut : aucune règle n'y agit, la fenêtre le dit et mène aux automatismes. Affichage seul : l'écran décide (`useRulesState`) et appelle
+ * l'API. Focus : à l'ouverture dans la fenêtre, à la fermeture sur l'entrée de menu (par `Modal`) ; après qu'une règle disparaît de la liste
+ * (archivée), sur la liste.
  */
 import { useId, useRef, useState } from 'react';
 import type { RuleRecord } from '../../../../core/contracts/api/rules';
@@ -24,7 +26,7 @@ export interface KanbanRulesDialogProps {
   ui: RulesUi;
   /** Cartes de ce tableau que ses règles peuvent toucher (`rulesReach`). */
   reach: RulesReach;
-  /** Pourquoi mettre de côté ou remettre est grisé (D-535). */
+  /** Pourquoi archiver ou remettre est grisé (D-535). */
   asideNote?: string | null;
   /** Ouvre la rubrique « Automatismes » du projet. */
   onFlows: () => void;

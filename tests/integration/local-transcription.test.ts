@@ -100,7 +100,7 @@ describe('moteur de transcription local embarqué (R-34)', () => {
   it('catalogue : descripteur « testé (tests automatisés du dépôt) », activable, sans adresse ni clé', async () => {
     const cat = await app.call('providers.catalog');
     const e = cat.providers.find((p) => p.id === 'transcription-local');
-    expect(e).toMatchObject({ capability: 'transcription', transcriptionProtocol: 'local-sherpa', statusLabel: 'testé (tests automatisés du dépôt)', activatable: true, runsLocally: true, auth: 'none' });
+    expect(e).toMatchObject({ capability: 'transcription', transcriptionProtocol: 'local-sherpa', statusLabel: 'à essayer sur ce poste', activatable: true, runsLocally: true, auth: 'none' });
     expect(e!.compatibility).toMatch(/aucune donnée ne quitte le poste/);
   });
 

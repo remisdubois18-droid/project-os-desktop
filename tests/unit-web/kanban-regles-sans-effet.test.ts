@@ -32,10 +32,10 @@ describe('fenêtre « Règles automatiques »', () => {
     expect(out).toContain('>Ouvrir les automatismes<');
     expect(out).toContain('Sans effet ici');
     for (const absent of ['>Active<', '>Ajouter une règle<', '>Modifier<', '>Désactiver<', 'Une règle agit toute seule', 'Plafond par heure', 'Mettre en pause']) expect(out).not.toContain(absent);
-    expect(out).toContain('>Mettre de côté<'); // une règle inutile se range
+    expect(out).toContain('>Archiver<'); // une règle inutile se range
     expect(html('none', stateOf({ rules: [] }))).not.toContain('Aucune règle automatique');
   });
-  it('en pause : la pause posée ailleurs se lève encore d’ici', () => expect(html('none', stateOf({ paused: true }))).toContain('>Reprendre les automatisations<'));
+  it('en pause : la pause posée ailleurs se lève encore d’ici', () => expect(html('none', stateOf({ paused: true }))).toContain('>Reprendre les automatismes<'));
   it('cartes des deux sortes : tout est offert, avec la limite', () => {
     const out = html('some');
     expect(out).toContain('Ces règles n’agissent que sur les cartes sans statut.');

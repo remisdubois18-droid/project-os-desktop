@@ -41,6 +41,7 @@ import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import type { BackendModule } from '../types';
 import { ownedBy, withdrawFormer } from './clear';
 import { buildProjectCopy } from './copy';
+import { sha256Hex } from './crypto';
 import type { ProjectKeyring } from './key-file';
 import type { ProjectKeys } from './keys';
 import { isUnbelievable, rereadCopy, sealedHeaderOf, type WholeReread } from './reread';
@@ -99,6 +100,8 @@ interface CopyRow {
   head_event: string | null;
   /** Clé qui la ferme ; `null` : posée avant que la base le note. */
   key_id: string | null;
+  /** Structure de la base qui l'a faite (`structureOf`) ; `null` : posée avant que la base le note. */
+  structure: string | null;
   made_at: string;
 }
 interface CopyFolderRow {
@@ -137,6 +140,9 @@ class Waits extends Error {
 /** Ce qui retient la copie sans rien dire contre le dossier ni sa clé : les anciennes versions s'y déposent quand même. */
 const COPY_ALONE: ReadonlySet<ProjectFolderCause | ProjectCopyWait> = new Set(['asideStays', 'signature', 'noVault', 'tooBig', 'unwritable'] as const);
 
+/** Deux bases aux mêmes évolutions ont la même structure, dans quelque ordre qu'elles les aient reçues. */
+export const structureOf = (migrations: readonly string[]): string => sha256Hex([...migrations].sort().join('\n'));
+
 const NO_EVENT = '';
 /** Copies inconnues dont l'en-tête est lu à chaque passage : quelqu'un peut en avoir déposé des milliers. */
 const PEEKS_MAX = 40;
@@ -159,6 +165,9 @@ export class ProjectCopies {
   private timer: NodeJS.Timeout | null = null;
   private closingUntil = 0;
   private lastChange = 0;
+  private readonly openedAt: string;
+  /** Structure de la base ouverte : elle ne change pas tant que l'Espace de travail est ouvert. */
+  private readonly structure: string;
   private readonly eventKinds: ReadonlySet<string>;
   private readonly files: ProjectStore;
   private readonly versions: ProjectVersions;
@@ -174,6 +183,8 @@ export class ProjectCopies {
     private readonly keys: ProjectKeys,
     private readonly host: CopyHost,
   ) {
+    this.openedAt = s.now();
+    this.structure = structureOf(s.db.all<{ id: string }>('SELECT id FROM _migrations').map((m) => m.id));
     this.files = new ProjectStore(access);
     this.versions = new ProjectVersions(s, access, this.files, (projectId, folderId) => keys.otherRings(projectId, folderId));
     this.eventKinds = new Set(stationDataOf(host.modules).eventKinds);
@@ -488,7 +499,8 @@ export class ProjectCopies {
         if (this.folderRow(folderId)?.head_event != null) await this.access.write(() => this.s.db.run('UPDATE project_copy_folders SET head_event = NULL WHERE folder_id = ?', folderId));
       }
       check();
-      if (last !== null && last.head_event === this.headOf(projectId)) {
+      // Même projet, mais copie faite avant une mise à jour de Project OS : elle ne dirait pas ce que cette version sait lire.
+      if (last !== null && last.head_event === this.headOf(projectId) && last.structure === this.structure) {
         if (!asked || (await this.stillWhole(dir, last, ring, check))) {
           // Des copies d'avant ont pu rester, tenues par une synchronisation ou un antivirus.
           await this.rotate(dir, folder, last.file_id, check);
@@ -560,7 +572,7 @@ export class ProjectCopies {
     const made = await buildProjectCopy({ session: this.s, modules: this.host.modules, profile: this.host.profile(), secrets, keys: this.keys, projectId, check });
     check();
     const head = made.header.history.head?.eventId ?? NO_EVENT;
-    if (last !== null && last.body_sha256 === made.header.body.sha256) {
+    if (last !== null && last.body_sha256 === made.header.body.sha256 && last.structure === this.structure) {
       // Même contenu qu'avant (un changement a été défait, ou ne va pas dans une copie) : le fichier du dossier suffit.
       await this.access.write(() => {
         this.s.db.run('UPDATE project_copies SET head_event = ? WHERE file_id = ?', head, last.file_id);
@@ -607,7 +619,7 @@ export class ProjectCopies {
   private inscribe(folderId: string, id: string, copy: WholeReread): Promise<void> {
     const head = copy.header.history.head?.eventId ?? NO_EVENT;
     return this.access.write(() => {
-      this.s.db.run("UPDATE project_copies SET state = 'placed', size = ?, sha256 = ?, body_sha256 = ?, head_event = ?, key_id = ? WHERE file_id = ?", copy.size, copy.sha256, copy.header.body.sha256, head, copy.sealed.keyId, id);
+      this.s.db.run("UPDATE project_copies SET state = 'placed', size = ?, sha256 = ?, body_sha256 = ?, head_event = ?, key_id = ?, structure = ? WHERE file_id = ?", copy.size, copy.sha256, copy.header.body.sha256, head, copy.sealed.keyId, structureOf(copy.header.schema.migrations), id);
       this.s.db.run('UPDATE project_copy_folders SET head_event = ?, copy_at = ? WHERE folder_id = ?', this.counted(folderId, copy.sealed.keyId, head), copy.header.createdAt, folderId);
     });
   }
@@ -766,7 +778,7 @@ export class ProjectCopies {
       }
       await this.access.write(() => {
         check();
-        this.s.db.run("INSERT INTO project_copies (file_id, folder_id, of_project, file_name, state, made_at, size, sha256, body_sha256, head_event, key_id) VALUES (?, ?, ?, ?, 'placed', ?, ?, ?, ?, ?, ?)", id, folderId, projectId, name, copy.header.createdAt, copy.size, copy.sha256, copy.header.body.sha256, seen.head, copy.sealed.keyId);
+        this.s.db.run("INSERT INTO project_copies (file_id, folder_id, of_project, file_name, state, made_at, size, sha256, body_sha256, head_event, key_id, structure) VALUES (?, ?, ?, ?, 'placed', ?, ?, ?, ?, ?, ?, ?)", id, folderId, projectId, name, copy.header.createdAt, copy.size, copy.sha256, copy.header.body.sha256, seen.head, copy.sealed.keyId, structureOf(copy.header.schema.migrations));
         if (this.placed(folderId)[0]?.file_id === id) this.s.db.run('UPDATE project_copy_folders SET head_event = ?, copy_at = ? WHERE folder_id = ?', this.counted(folderId, copy.sealed.keyId, seen.head), copy.header.createdAt, folderId);
       });
     }
@@ -894,7 +906,14 @@ export class ProjectCopies {
   }
 
   private behind(projectId: string): boolean {
-    return this.isLive(projectId) && this.folderOf(projectId)?.head_event !== this.headOf(projectId);
+    if (!this.isLive(projectId)) return false;
+    const folder = this.folderOf(projectId);
+    return folder?.head_event !== this.headOf(projectId) || this.outdated(folder?.folder_id);
+  }
+  /** La dernière copie posée date d'avant une mise à jour de Project OS : elle est à refaire, même si rien n'a changé dans le projet. */
+  private outdated(folderId: string | undefined): boolean {
+    const last = folderId === undefined ? undefined : this.placed(folderId)[0];
+    return last !== undefined && last.structure !== this.structure;
   }
 
   /* ------------------------------------------------------------------ Écran */
@@ -950,7 +969,8 @@ export class ProjectCopies {
     for (let after = this.seqOf(head) ?? 0; ; ) {
       const events = this.s.db.all<{ at: string; seq: number; action: string; entity_kind: string }>(`SELECT at, seq, action, entity_kind FROM events WHERE project_id = ? AND seq > ? AND ${liveEvent(this.s.db, 'events')} ORDER BY seq LIMIT 50`, projectId, after);
       const found = events.find((e) => !isStationHistory(e, this.eventKinds));
-      if (found || events.length < 50) return found?.at ?? chosenAt;
+      // Rien ne manque : la copie date d'avant une mise à jour, le retard part de l'ouverture.
+      if (found || events.length < 50) return found?.at ?? (this.seqOf(head) === null ? chosenAt : this.openedAt);
       after = events[events.length - 1]!.seq;
     }
   }

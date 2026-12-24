@@ -10,16 +10,32 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { EMPTY_GRANT, GrantFields, isOneProjectRead, toGrant, type GrantDraft } from './CodePanel';
-import { grantText } from '../../../core/extensions/permissions';
+import { EMPTY_GRANT, GrantFields, toGrant, type GrantDraft } from './CodePanel';
+import { isOneProjectRead } from './scope-choices';
+import { blockedHelp } from '../../../core/extensions/blocked';
+import { grantText, permissionName } from '../../../core/extensions/permissions';
 import { formatFingerprint } from '../../../core/extensions/signature';
-import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS, signatureText } from './labels';
+import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS, permissionNames, signatureText } from './labels';
 import { plural } from '../../components/text';
 
 /** Constats qui signalent du code, un script ou du contenu actif (macros…) : NOUVEAU-R-9. */
 const CODE_FINDINGS = new Set(['executable', 'template_active_content']);
 
-function Report({ inspection }: { inspection: ExtensionInspection }) {
+/** Pourquoi l'extension ne peut pas être installée : qui peut agir (la personne, une mise à jour, l'auteur). */
+export function BlockedHelp({ inspection }: { inspection: ExtensionInspection }) {
+  return (
+    <>
+      {blockedHelp(inspection.findings).map((t) => (
+        <p key={t} className="text-danger">
+          {t}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/** Rapport d'inspection (exporté pour les essais de rendu). */
+export function Report({ inspection }: { inspection: ExtensionInspection }) {
   const m = inspection.manifest!;
   const order = { blocking: 0, warning: 1, info: 2 } as const;
   const findings = [...inspection.findings].sort((a, b) => order[a.severity] - order[b.severity]);
@@ -36,7 +52,7 @@ function Report({ inspection }: { inspection: ExtensionInspection }) {
       {m.description && <p>{m.description}</p>}
       <ul className="small">
         <li>Compatibilité : Project OS {m.compatibility.minAppVersion} ou plus récent</li>
-        <li>Permissions demandées : {m.permissions.length ? m.permissions.join(', ') : 'aucune'}</li>
+        <li>Permissions demandées : {permissionNames(m.permissions)}</li>
         <li>Signature : {signatureText(inspection.signature)}</li>
         <li>
           {findings.some((f) => CODE_FINDINGS.has(f.code))
@@ -103,7 +119,7 @@ interface GrantChoice {
   draft: GrantDraft;
 }
 
-function PermissionConsent({
+export function PermissionConsent({
   inspection,
   choices,
   onChange,
@@ -131,7 +147,7 @@ function PermissionConsent({
           <div key={r.permission} className="extension-permission">
             <label>
               <input type="checkbox" disabled={!r.available} checked={c.granted} onChange={(e) => onChange(r.permission, { ...c, granted: e.target.checked })} /> Accorder «{' '}
-              {r.label} » ({r.permission})
+              {r.label} »
               {r.granted
                 ? ` — déjà accordée : ${inspection.existingGrants
                     .filter((g) => g.permission === r.permission)
@@ -168,7 +184,7 @@ function PermissionConsent({
             const dropped = ai || wide;
             return (
               <label key={g.id} className="extension-unsigned">
-                <input type="checkbox" checked={!dropped && keep.has(g.id)} disabled={dropped} onChange={(e) => onKeep(g.id, e.target.checked)} /> Reconduire « {g.permission} » —{' '}
+                <input type="checkbox" checked={!dropped && keep.has(g.id)} disabled={dropped} onChange={(e) => onKeep(g.id, e.target.checked)} /> Reconduire « {permissionName(g.permission)} » —{' '}
                 {grantText(g)}
                 {dropped && <span className="text-warning"> — sera retiré ({ai ? 'sortie d’IA relayée' : 'un seul projet à la fois'})</span>}
               </label>
@@ -337,7 +353,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
         />
       )}
       {inspection && !inspection.installable && (
-        <p className="text-danger">L’extension ne peut pas être installée tant que les points bloquants ne sont pas corrigés par son auteur.</p>
+        <BlockedHelp inspection={inspection} />
       )}
     </Modal>
   );

@@ -216,7 +216,7 @@ const board = {
   columns: [{ id: COL, label: 'À faire', archived: false }],
   templates: [{ id: T, typeKey: 'action', title: 'Point', usable: true, archivedAt: null, fields: {}, labelNames: [], entries: [] }],
 } as never;
-const panel = (u: AutomationsUi) => renderToStaticMarkup(createElement(AutomationRepeatsPanel, { ui: u, editorBoard: async () => board }));
+const panel = (u: AutomationsUi) => renderToStaticMarkup(createElement(AutomationRepeatsPanel, { ui: u, canManage: true, editorBoard: async () => board }));
 const editor = (initial?: CardRepeatRecord) => renderToStaticMarkup(createElement(RepeatEditor, { board, onSave: async () => null, onClose: () => undefined, ...(initial ? { initial } : {}) }));
 const dueItem = (fields: Record<string, unknown> = { echeance: '2026-08-07' }) => ({ id: I, projectId: P, typeKey: 'action', title: 'Rapport', ref: 'C-4', fields, deletedAt: null }) as never;
 const section = (u: AutomationsUi, writable = true) => renderToStaticMarkup(createElement(DueRepeatSection, { item: dueItem(), def: def as never, projectId: P, ui: u, writable }));
@@ -810,7 +810,7 @@ describe('relance 1, R12 — les jours que le panneau et la section donnent à l
   const calendarRepeat = () => repeat({ unit: 'day', every: 1, firstOn: '2026-08-03', lastOn: '2026-08-10' });
   const openPanel = async (templateFields: Record<string, unknown>, repeats: CardRepeatRecord[] = [calendarRepeat()]) => {
     const u = ui({ me: 'Basile', today: () => '2026-08-10' } as never, { cardRepeats: repeats });
-    const render = mount(AutomationRepeatsPanel, { ui: u, editorBoard: async () => ctxOf(undefined, templateFields) });
+    const render = mount(AutomationRepeatsPanel, { ui: u, canManage: true, editorBoard: async () => ctxOf(undefined, templateFields) });
     fire(byTestId(render(), 'repeat-mode-change')[0]);
     await settle();
     return { render, dialog: dialogsOf(render(), RepeatModeChangeDialog)[0] };
@@ -899,7 +899,7 @@ describe('relance 1, R12 — « Annuler » n’envoie rien : gestionnaires appel
   it('panneau : fenêtre ouverte, « Annuler » → fenêtre fermée, aucun saveRepeat, focus rendu au bouton de la ligne ; confirmer envoie ensuite UN seul saveRepeat et ferme [rouge attendu]', async () => {
     const saveRepeat = vi.fn(async () => undefined);
     const u = ui({ me: 'Basile', today: () => '2026-08-12', saveRepeat } as never, { cardRepeats: [saved()] });
-    const render = mount(AutomationRepeatsPanel, { ui: u, editorBoard: async () => ctxOf(undefined, {}) });
+    const render = mount(AutomationRepeatsPanel, { ui: u, canManage: true, editorBoard: async () => ctxOf(undefined, {}) });
     const openIt = async () => {
       fire(byTestId(render(), 'repeat-mode-change')[0]);
       await settle();
@@ -950,7 +950,7 @@ describe('relance 1, R12 — « Annuler » n’envoie rien : gestionnaires appel
     const sentence = 'Cette répétition compte déjà ainsi : rien n’a été modifié.';
     const saveRepeat = vi.fn(async () => Promise.reject(new Error(sentence)));
     const pu = ui({ me: 'Basile', today: () => '2026-08-12', saveRepeat } as never, { cardRepeats: [saved()] });
-    const panelRender = mount(AutomationRepeatsPanel, { ui: pu, editorBoard: async () => ctxOf(undefined, {}) });
+    const panelRender = mount(AutomationRepeatsPanel, { ui: pu, canManage: true, editorBoard: async () => ctxOf(undefined, {}) });
     fire(byTestId(panelRender(), 'repeat-mode-change')[0]);
     await settle();
     const open = dialogsOf(panelRender(), RepeatModeChangeDialog)[0]!;

@@ -13,6 +13,7 @@
  */
 import { withProjectCode } from '../../../core/domain/qualified-ref';
 import { PosError } from '../../../core/contracts/errors';
+import type { ProjectStatus } from '../../../core/contracts/entities';
 import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchState } from '../../../core/contracts/api/search';
 import { circuitSummary, type CircuitState, type VisaVerdict } from '../../../core/doc-reviews';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -22,7 +23,7 @@ import { resolveMeetingsConfig, meetingTypeOf } from '../../../core/meetings/con
 import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-rank';
 import { projectPrefix, splitQualified } from '../../../core/domain/qualified-ref';
 import { excludedWords, factsMatch, hasCriteria, searchFacts, typeMatches, type SearchCriteria } from '../../../core/domain/search-filters';
-import { matchText, parseQuery, searchFold, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
+import { matchText, parseQuery, searchFold, trimPunctuation, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { HIDDEN_CARDS_SERVICE, type HiddenCards } from '../../../core/domain/board-archive';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -51,6 +52,7 @@ interface ProjectRow {
   fields: string;
   method_key: string;
   method_version: string;
+  status: ProjectStatus;
   updated_at: string;
   deleted_at: string | null;
 }
@@ -152,6 +154,12 @@ const byDue = (row: SearchRawRow): number => (row.facts?.due ? Number(row.facts.
 
 const yieldTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
+/** Textes des champs d'une fiche, les longs d'abord (`description`), puis les champs courts (`field`) : même poids, même lecture. */
+function textsByLength(fields: Parameters<typeof fieldTexts>[0], values: Parameters<typeof fieldTexts>[1], skip?: ReadonlySet<string>): [SearchField, string][] {
+  const of = (type: 'longtext' | 'text', field: SearchField) => fieldTexts(fields.filter((f) => f.type === type), values, skip).map((t): [SearchField, string] => [field, t]);
+  return [...of('longtext', 'description'), ...of('text', 'field')];
+}
+
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes ; tout le reste n'est pas un texte à chercher. */
 function textOf(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -196,10 +204,11 @@ export class SearchService {
   }
 
   async run(p: SearchRunParams): Promise<SearchRawResult> {
-    // RCD-19 : « SIRH · A-3 », recopié d'un écran, cherche « A-3 » dans les projets dont c'est le préfixe.
+    // RCD-19 : « SIRH · A-3 », recopié d'un écran (même entre guillemets), cherche « A-3 » dans les projets dont c'est le préfixe.
     const all = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
     const split = splitQualified(p.query);
-    const named = split ? all.filter((r) => searchFold(projectPrefix(r)) === searchFold(split.prefix)) : [];
+    const key = (prefix: string): string => trimPunctuation(searchFold(prefix));
+    const named = split ? all.filter((r) => key(projectPrefix(r)) === key(split.prefix)).filter((r) => !split.loose || this.s.db.get('SELECT 1 AS x FROM items WHERE project_id = ? AND ref = ?', r.id, split.rest.toUpperCase())) : [];
     const projects = named.length > 0 ? named : all;
     const filtered = hasCriteria(p.criteria);
     const parsed = parseQuery(split && named.length > 0 ? split.rest : p.query);
@@ -207,6 +216,9 @@ export class SearchService {
     if (parsed.problem === 'short') throw new PosError('VALIDATION', SEARCH_TOO_SHORT);
     if (parsed.problem === 'empty' && !filtered) throw new PosError('VALIDATION', 'Tapez ce que vous cherchez.');
     const words = parsed.words;
+    // Un statut ou une échéance demande ce qui reste à suivre : un projet clôturé ou archivé n'est lu que si on le demande.
+    const activeOnly = (p.criteria?.status !== undefined || p.criteria?.due !== undefined) && !p.includeArchived && p.projectId === undefined;
+    const statusOf = new Map(projects.map((r) => [r.id, r.status]));
     const types = new Set<string>();
     const wants = (kind: SearchKind): boolean => (!filtered || kind === 'card' || kind === 'meeting') && (p.kinds === undefined || p.kinds.includes(kind));
     const rows: SearchRawRow[] = [];
@@ -228,7 +240,8 @@ export class SearchService {
         }
         if (rows.length >= 2 * SEARCH_RAW_MAX) keepSoonest();
       }
-      rows.push(row);
+      const status = statusOf.get(row.projectId);
+      rows.push(status === undefined || status === 'active' ? row : { ...row, projectState: status });
       return true;
     };
 
@@ -244,6 +257,7 @@ export class SearchService {
       const projectDeleted = row.deleted_at !== null;
       // Un projet supprimé n'est cherché qu'avec la case « corbeille » ; ses éléments suivent.
       if (projectDeleted && !p.includeTrash) continue;
+      if (activeOnly && row.status !== 'active') continue;
       if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add, this.definitionOf(row));
       if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file')) {
         let def: MethodDefinition | null = null;
@@ -280,8 +294,8 @@ export class SearchService {
   private projectRow(row: ProjectRow, deleted: boolean, words: readonly string[], add: (r: SearchRawRow) => boolean, def: MethodDefinition | null): void {
     const fields: SearchRawField[] = [];
     // FUN-N22 : textes de la fiche du projet (objectifs, contexte, besoin…) lus comme sa description.
-    const sheet = def ? fieldTexts(def.projectFields, parseFields(row.fields) ?? {}) : [];
-    for (const [field, text] of [['name', row.name], ['code', row.code ?? ''], ['description', row.description], ...sheet.map((t) => ['description', t])] as [SearchField, string][]) {
+    const sheet = def ? textsByLength(def.projectFields, parseFields(row.fields) ?? {}) : [];
+    for (const [field, text] of [['name', row.name], ['code', row.code ?? ''], ['description', row.description], ...sheet] as [SearchField, string][]) {
       const m = matchText(text, words);
       if (m.hits.length > 0) fields.push({ field, hits: m.hits, snippet: m.snippet });
     }
@@ -366,7 +380,7 @@ export class SearchService {
           // Notes générales et points de l'ordre du jour : un champ « note » par morceau ; le filtre de droits les retire pour qui ne lit pas la réunion.
           push('note', details.get(item.id)?.general_notes ?? '');
           for (const a of agenda.get(item.id) ?? []) {
-            push('note', a.title);
+            push('agenda', a.title);
             push('note', a.notes);
           }
           for (const n of participants.get(item.id) ?? []) push('assignee', n);
@@ -374,10 +388,11 @@ export class SearchService {
           if (values) {
             // Description d'une carte : texte sans marques ; d'un lien, son texte sans son adresse (FINITIONS-D280 F3, EDITEUR-D4).
             // Nom, code et description d'un projet : lus comme avant.
-            push('description', renderPlain(textOf(roleValue(type, 'description', values))));
+            // Une méthode peut décrire un élément par un champ court : ce n'est alors pas un texte long.
+            push(type.fields.find((f) => f.key === type.roles?.description)?.type === 'text' ? 'field' : 'description', renderPlain(textOf(roleValue(type, 'description', values))));
             push('assignee', textOf(roleValue(type, 'assignee', values)));
             // FUN-N22 : autres champs texte de la fiche (« Ce qui est mis en production », justification…).
-            for (const t of fieldTexts(type.fields, values, itemSkip(type.roles))) push('description', t);
+            for (const [field, t] of textsByLength(type.fields, values, itemSkip(type.roles))) push(field, t);
           }
         }
         if (unwanted || !covers(fields, words.length)) continue;

@@ -9,7 +9,7 @@ import { chainAt, hasEventChain, verifyEventChain } from '../../workspace/event-
 import type { AuditChainCompare, AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change } from '../../../core/contracts/entities';
 import { CSV_BOM, csvLines } from '../../../core/domain/csv';
-import { journalActionText } from '../../../core/journal/action-labels';
+import { journalEventText } from '../../../core/journal/action-labels';
 import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -579,7 +579,7 @@ function csvRow(e: AuditEvent): unknown[] {
     ENTITY_KIND_LABELS[e.entityKind] ?? e.entityKind,
     e.itemTypeKey ?? '',
     e.subject,
-    journalActionText(e.action, e.entityKind),
+    journalEventText(e),
     e.changes.map((c) => `${c.field} : ${fmt(c.before)} → ${fmt(c.after)}`).join(' ; '),
     e.data === null ? '' : JSON.stringify(e.data),
     e.entityId,

@@ -6,16 +6,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { GuestMeetingSummary, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { ProjectSummary } from '../../../core/contracts/entities';
+import type { StateCategory } from '../../../core/contracts/method';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { searchFold } from '../../../core/domain/search-text';
+import { compareSummaries } from '../../../core/meetings/order';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { ensureLatest, loadGenerations } from '../../api/load-generations';
+import { meetingHoursText } from '../../components/MeetingTime';
 import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import { GuestCopyPanel } from './GuestCopyPanel';
+import { meetingToClose } from './PastMeetingClose';
 
 type Period = 'week' | 'upcoming' | 'past' | 'all';
 
@@ -27,6 +31,11 @@ const PERIODS: [Period, string][] = [
 ];
 
 const CATEGORY_LABELS = { todo: 'À venir', active: 'En cours', done: 'Tenue', cancelled: 'Annulée' } as const;
+
+/** État d'une réunion à ce jour : passée et encore ouverte, elle est « À clore », comme dans son projet. */
+function meetingStateLabel(m: Pick<MeetingSummary, 'date' | 'category'>, today: string): string {
+  return meetingToClose(m, today) ? 'À clore' : m.category ? CATEGORY_LABELS[m.category] : '—';
+}
 
 interface Row {
   project: ProjectSummary;
@@ -56,35 +65,41 @@ export async function loadAllMeetings(): Promise<{ rows: Row[]; failed: number }
   };
 }
 
-export function AllMeetingsPage() {
+/** Copie reçue où l'on est invité : passée et encore ouverte, elle est « Passée » ; seul l'organisateur peut la clore. */
+function guestStateLabel(g: Pick<GuestMeetingSummary, 'date' | 'category'>, today: string): string {
+  const m = { date: g.date, category: g.category as StateCategory | null };
+  return meetingToClose(m, today) ? 'Passée' : m.category ? (CATEGORY_LABELS[m.category] ?? m.category) : '—';
+}
+
+/** Réunions de la période, dans l'ordre commun (date, heure de début, référence) ; les passées, de la plus récente à la plus ancienne. */
+export function meetingRows(all: readonly Row[], p: { period: Period; query: string; today: string }): Row[] {
+  const { period, today } = p;
+  const weekEnd = addDays(today, 6);
+  const q = searchFold(p.query).trim();
+  const back = period === 'past' ? -1 : 1;
+  return all
+    .filter(({ meeting: m }) => {
+      if (period === 'week') return !!m.date && m.date >= today && m.date <= weekEnd;
+      if (period === 'upcoming') return !m.date || m.date >= today;
+      if (period === 'past') return !!m.date && m.date < today;
+      return true;
+    })
+    .filter(({ project, meeting: m }) => !q || searchFold(`${m.item.ref} ${m.item.title} ${project.name}`).includes(q))
+    .sort((a, b) => back * compareSummaries(a.meeting, b.meeting) || a.project.name.localeCompare(b.project.name, 'fr'));
+}
+
+export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Period }) {
   const { navigate } = useNavigation();
   useEffect(() => () => generations.cancel(), []);
   const data = useQuery(loadAllMeetings, [], (n) => n.some((x) => x.entityKind === 'project' || x.entityKind.startsWith('meeting') || x.entityKind === 'item'));
   /** « Réunions où je suis invité » : la section n'existe que si ce poste a reçu une copie de réunion (ou une erreur à montrer). */
   const invited = useQuery(() => call('meetings.listInvited', {}), []);
   const [guestCopy, setGuestCopy] = useState<GuestMeetingSummary | null>(null);
-  const [period, setPeriod] = useState<Period>('week');
+  const [period, setPeriod] = useState<Period>(initialPeriod);
   const [query, setQuery] = useState('');
   const today = toIsoDate(new Date());
-  const weekEnd = addDays(today, 6);
 
-  const rows = useMemo(() => {
-    const q = searchFold(query).trim();
-    return (data.data?.rows ?? [])
-      .filter(({ meeting: m }) => {
-        if (period === 'week') return !!m.date && m.date >= today && m.date <= weekEnd;
-        if (period === 'upcoming') return !m.date || m.date >= today;
-        if (period === 'past') return !!m.date && m.date < today;
-        return true;
-      })
-      .filter(({ project, meeting: m }) => !q || searchFold(`${m.item.ref} ${m.item.title} ${project.name}`).includes(q))
-      .sort((a, b) => {
-        const da = a.meeting.date ?? '9999-12-31';
-        const db = b.meeting.date ?? '9999-12-31';
-        if (da !== db) return period === 'past' ? (da < db ? 1 : -1) : da < db ? -1 : 1;
-        return a.project.name.localeCompare(b.project.name, 'fr');
-      });
-  }, [data.data, period, query, today, weekEnd]);
+  const rows = useMemo(() => meetingRows(data.data?.rows ?? [], { period, query, today }), [data.data, period, query, today]);
 
   const open = (r: Row) => {
     requestMeeting(r.project.id, r.meeting.item.id);
@@ -147,7 +162,7 @@ export function AllMeetingsPage() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.meeting.item.id} data-item-ref={r.meeting.item.ref} data-project={r.project.name}>
-                  <td>{r.meeting.date ? formatDateFr(r.meeting.date) : 'Sans date'}</td>
+                  <td>{r.meeting.date ? [formatDateFr(r.meeting.date), meetingHoursText(r.meeting.hours)].filter(Boolean).join(', ') : 'Sans date'}</td>
                   <td>
                     <button type="button" className="link-button" onClick={() => open(r)}>
                       <span className="ref">{r.meeting.item.ref}</span> {r.meeting.item.title}
@@ -158,7 +173,7 @@ export function AllMeetingsPage() {
                     )}
                   </td>
                   <td>{r.project.name}</td>
-                  <td>{r.meeting.category ? <Badge tone={r.meeting.category === 'done' ? 'success' : r.meeting.category === 'cancelled' ? 'warning' : 'neutral'}>{CATEGORY_LABELS[r.meeting.category]}</Badge> : '—'}</td>
+                  <td>{r.meeting.category ? <Badge tone={r.meeting.category === 'done' ? 'success' : r.meeting.category === 'cancelled' ? 'warning' : 'neutral'}>{meetingStateLabel(r.meeting, today)}</Badge> : '—'}</td>
                   <td>{r.meeting.minutesVersion !== null ? `Publié (version ${r.meeting.minutesVersion})` : <span className="muted">Non publié</span>}</td>
                 </tr>
               ))}
@@ -201,7 +216,7 @@ export function AllMeetingsPage() {
                         )}
                       </td>
                       <td>{g.projectName}</td>
-                      <td>{g.category ? <Badge tone={g.category === 'done' ? 'success' : g.category === 'cancelled' ? 'warning' : 'neutral'}>{CATEGORY_LABELS[g.category as keyof typeof CATEGORY_LABELS] ?? g.category}</Badge> : '—'}</td>
+                      <td>{g.category ? <Badge tone={g.category === 'done' ? 'success' : g.category === 'cancelled' ? 'warning' : 'neutral'}>{guestStateLabel(g, today)}</Badge> : '—'}</td>
                       <td>{g.minutesVersion !== null ? `Publié (version ${g.minutesVersion})` : <span className="muted">Non publié</span>}</td>
                     </tr>
                   ))}

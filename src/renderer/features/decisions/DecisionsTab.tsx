@@ -50,7 +50,7 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
               {writable &&
                 // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
                 types.map((t, i) => (
-                  <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.key)}>
+                  <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.key)}>
                     {types.length === 1 ? 'Nouvelle décision' : `Nouveau : ${t.label}`}
                   </Button>
                 ))}

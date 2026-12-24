@@ -1,0 +1,685 @@
+{
+ "version": "0.9.1",
+ "commit": "c99ddaaf337b89ee20218df82e9b44344723c36c",
+ "espace": "Espace livré 0.9.1 complet",
+ "motDePasseEspace": "essai-espace-091-complet",
+ "motDePasseSauvegarde": "essai-sauvegarde-091-complet",
+ "pretEnCours": "01a2a899-c51f-77f6-b30a-256d366ee528",
+ "pretRendu": "01a2a899-c37d-73fb-97fd-4c8a9ac7630b",
+ "projetDonne": "01a2a899-bdff-77c3-b5ae-0647ab80c0e2",
+ "migrations": [
+  "core.0001_init",
+  "core.0002_project_migrations",
+  "core.0003_phases",
+  "core.0004_baselines",
+  "core.0005_method_deprecation",
+  "core.0006_phase_planning",
+  "core.0007_proposal_kinds",
+  "core.0008_proposal_decision",
+  "core.0009_project_roles",
+  "core.0010_link_ends",
+  "core.0011_method_derivation",
+  "core.0012_item_rank",
+  "core.0013_project_trash",
+  "core.0014_method_draft_archive",
+  "core.0015_decision_point_key",
+  "core.0016_item_method_element",
+  "core.0017_migration_resolutions",
+  "core.0018_link_timing",
+  "core.0019_item_parent",
+  "core.0020_item_actuals",
+  "core.0021_links_project",
+  "core.0022_event_chain",
+  "core.0023_stored_contents",
+  "core.0024_stored_contents_owner",
+  "meetings.0001_init",
+  "meetings.0002_participant_account",
+  "meetings.0003_attachment_project",
+  "meetings.0004_minutes_source_fingerprint",
+  "meetings.0005_minutes_choice",
+  "meetings.0006_minutes_generated_base",
+  "meetings.0007_session_log",
+  "meetings.0008_access_private_notes",
+  "meetings.0009_minutes_speakers",
+  "meetings.0010_hours",
+  "meetings.0011_participant_email_day_items",
+  "meetings.0012_unsaved_copies",
+  "meetings.0013_contents",
+  "documents.0001_init",
+  "documents.0002_bibliotheque",
+  "documents.0003_portee",
+  "documents.0004_replication",
+  "documents.0005_modele_document_attendu",
+  "documents.0006_marque_origine",
+  "documents.0007_marque_origine_modeles",
+  "documents.0008_contents",
+  "finance.0001_capacities",
+  "finance.0002_capacity_unit",
+  "finance.0003_drop_capacities",
+  "portfolio.0001_capacities",
+  "portfolio.0002_priorites",
+  "portfolio.0003_demandes_programmes_arbitrages",
+  "portfolio.0004_drop_capacities",
+  "imports.0001_batches",
+  "imports.0002_saved_mappings",
+  "imports.0003_numero_de_la_ligne",
+  "imports.0004_liens",
+  "imports.0005_contents",
+  "extensions.0001_registry",
+  "extensions.0002_code",
+  "extensions.0003_x3",
+  "extensions.0004_schedule",
+  "extensions.0005_station_grants",
+  "extensions.0006_station_data",
+  "extensions.0007_station_runs",
+  "extensions.0008_station_no_delete",
+  "connectors.0001_init",
+  "connectors.0002_transport_politique",
+  "connectors.0003_messagerie",
+  "connectors.0004_station_syncs",
+  "connectors.0005_syncs_no_delete",
+  "connectors.0006_barriere_familles",
+  "connectors.0007_microsoft_365",
+  "connectors.0008_m365_evenement_cree",
+  "connectors.0009_m365_piece_jointe",
+  "connectors.0010_mail_piece_jointe",
+  "connectors.0011_mail_envoi_reunion",
+  "connectors.0012_mail_invitation",
+  "connectors.0013_m365_teams",
+  "connectors.0014_envoi_contenu",
+  "providers.0001_init",
+  "providers.0002_run_drafted",
+  "providers.0003_runs_scope",
+  "providers.0004_answers",
+  "providers.0005_data_settings",
+  "providers.0006_fills",
+  "providers.0007_formula_runs",
+  "providers.0008_runs_classes",
+  "providers.0009_verifications",
+  "providers.0010_drop_author_account",
+  "providers.0011_drop_answer_account",
+  "recordings.0001_init",
+  "recordings.0002_captures",
+  "recordings.0003_author_account",
+  "recordings.0004_excerpts",
+  "recordings.0005_old_excerpts",
+  "recordings.0006_shares",
+  "recordings.0007_share_auto_retention",
+  "recordings.0008_extraction_drafts",
+  "recordings.0009_audio_purge",
+  "recordings.0010_transcript_correction",
+  "recordings.0011_sources",
+  "recordings.0012_partial",
+  "recordings.0013_drop_shares",
+  "recordings.0014_drop_author_account",
+  "recordings.0015_contents",
+  "packs.0001_versions",
+  "packs.0002_source",
+  "ui.0001_preferences",
+  "ui.0002_unsaved_copies",
+  "ui.0003_unsaved_author",
+  "ui.0004_unsaved_about",
+  "ui.0005_drop_team_tables",
+  "communications.0001_init",
+  "checklists.0001_init",
+  "checklists.0002_lists",
+  "checklists.0003_case_details",
+  "boards.0001_init",
+  "boards.0002_board_limits",
+  "boards.0003_board_done",
+  "boards.0004_free_columns",
+  "boards.0005_archived_cards",
+  "boards.0006_archived_columns",
+  "boards.0007_intake_column",
+  "boards.0008_card_templates",
+  "boards.0009_status_choice",
+  "labels.0001_init",
+  "comments.0001_init",
+  "cardfiles.0001_init",
+  "cardfiles.0002_contents",
+  "automations.0001_buttons",
+  "automations.0002_due_repeats",
+  "automations.0003_card_repeats",
+  "automations.0004_barriere_jours_travail",
+  "projectfile.0001_project_relays",
+  "projectfile.0002_project_signers",
+  "boardmodels.0001_board_models",
+  "rules.0001_init",
+  "rules.0002_cap",
+  "rules.0003_due_markers",
+  "workcal.0001_init",
+  "workcal.0002_person_accounts_rhythms",
+  "workcal.0003_team_rhythms",
+  "workcal.0004_project_copies",
+  "workcal.0005_leave_requests",
+  "workcal.0006_drop_leave_requests",
+  "people.0001_init",
+  "people.0002_distinct",
+  "people.0003_account_links",
+  "people.0004_drop_account_links",
+  "people.0005_me",
+  "people.0006_drop_account",
+  "surveys.0001_init",
+  "surveys.0002_meeting",
+  "surveys.0003_trash",
+  "reports.0001_init",
+  "reports.0002_point_annex",
+  "reports.0003_deck_choices",
+  "reports.0004_trash",
+  "activity.0001_seen",
+  "analyses.0001_init",
+  "docreviews.0001_init",
+  "docreviews.0002_visa_releve",
+  "timesheets.0001_init",
+  "timesheets.0002_note",
+  "timesheets.0003_visas",
+  "timesheets.0004_visa_author",
+  "timesheets.0005_drop_visa_author_account",
+  "resources.0001_init",
+  "resources.0002_capacities",
+  "mailsend.0001_init",
+  "trash.0001_purges",
+  "trash.0002_pending_files",
+  "retention.0001_rule",
+  "projectfolder.0001_folders",
+  "projectfolder.0002_files",
+  "projectfolder.0003_minutes",
+  "projectcopy.0001_keys",
+  "projectcopy.0002_copies",
+  "projectcopy.0003_take_over",
+  "projectcopy.0004_aside_contents",
+  "projectcopy.0005_renewal",
+  "projectcopy.0006_versions"
+ ],
+ "tables": {
+  "_migrations": 182,
+  "activity_seen": 1,
+  "actors": 2,
+  "analyses": 1,
+  "automation_buttons": 1,
+  "automation_card_repeats": 1,
+  "automation_due_occurrences": 1,
+  "automation_due_repeats": 1,
+  "automation_rules": 1,
+  "automation_runs": 1,
+  "automation_settings": 1,
+  "board_archived_cards": 1,
+  "board_archived_columns": 1,
+  "board_card_template_entries": 1,
+  "board_card_template_labels": 1,
+  "board_card_templates": 1,
+  "board_columns": 51,
+  "board_display": 1,
+  "board_done": 1,
+  "board_intake": 1,
+  "board_limits": 1,
+  "board_models": 1,
+  "board_placements": 1,
+  "board_status_choice": 1,
+  "card_comments": 1,
+  "card_files": 4,
+  "checklist_items": 1,
+  "checklist_lists": 1,
+  "communications": 1,
+  "connector_connections": 1,
+  "connector_links": 1,
+  "connector_m365_accounts": 1,
+  "connector_m365_sends": 1,
+  "connector_mail_accounts": 1,
+  "connector_mail_proposals": 1,
+  "connector_mail_sends": 1,
+  "connector_syncs": 1,
+  "doc_review_circuits": 1,
+  "doc_review_reviewers": 1,
+  "document_details": 2,
+  "document_origin_marks": 2,
+  "document_template_links": 1,
+  "document_template_versions": 1,
+  "document_templates": 1,
+  "document_versions": 3,
+  "document_working_copies": 2,
+  "event_chain": 139,
+  "events": 139,
+  "extension_calls": 1,
+  "extension_contributions": 0,
+  "extension_grants": 1,
+  "extension_policy": 1,
+  "extension_runs": 1,
+  "extension_schedule_state": 1,
+  "extension_versions": 0,
+  "extensions": 1,
+  "import_batches": 1,
+  "import_mappings": 1,
+  "import_rows": 1,
+  "items": 50,
+  "label_assignments": 1,
+  "labels": 1,
+  "link_ends": 1,
+  "links": 2,
+  "mailsend_phrases": 1,
+  "meeting_agenda": 1,
+  "meeting_attachments": 1,
+  "meeting_details": 3,
+  "meeting_minutes": 1,
+  "meeting_minutes_choice": 3,
+  "meeting_minutes_drafts": 3,
+  "meeting_participants": 1,
+  "meeting_private_notes": 1,
+  "meeting_proposals": 1,
+  "meeting_session_log": 1,
+  "meeting_session_mark_refusals": 1,
+  "meeting_spoken_marks": 1,
+  "meeting_unsaved_copies": 1,
+  "method_draft_archive": 1,
+  "method_versions": 32,
+  "migration_resolutions": 1,
+  "milestone_decisions": 1,
+  "packs_versions": 1,
+  "people": 3,
+  "people_aliases": 1,
+  "people_distinct": 1,
+  "portfolio_arbitration_projects": 1,
+  "portfolio_arbitrations": 1,
+  "portfolio_criteria": 1,
+  "portfolio_programs": 1,
+  "portfolio_project_class": 1,
+  "portfolio_request_decisions": 1,
+  "portfolio_request_scores": 1,
+  "portfolio_requests": 1,
+  "portfolio_scores": 1,
+  "progress_reports": 1,
+  "project_baselines": 1,
+  "project_copies": 0,
+  "project_copy_folders": 0,
+  "project_copy_keys": 0,
+  "project_copy_own_signatures": 0,
+  "project_copy_versions": 0,
+  "project_events_aside": 1,
+  "project_files_aside": 1,
+  "project_folder_asides": 2,
+  "project_folder_files": 3,
+  "project_folder_minutes": 1,
+  "project_folder_move_files": 0,
+  "project_folder_moves": 0,
+  "project_folder_removals": 0,
+  "project_folder_traces": 1,
+  "project_folders": 1,
+  "project_migrations": 1,
+  "project_phases": 6,
+  "project_relays": 2,
+  "project_rows_aside": 1,
+  "project_signers": 1,
+  "project_takes_begun": 0,
+  "projects": 11,
+  "proposals": 2,
+  "provider_answers": 1,
+  "provider_configs": 1,
+  "provider_data_consents": 1,
+  "provider_data_settings": 1,
+  "provider_fills": 1,
+  "provider_formula_runs": 1,
+  "provider_runs": 1,
+  "provider_tests": 1,
+  "provider_verifications": 1,
+  "recording_audio_purges": 1,
+  "recording_captures": 0,
+  "recording_consents": 1,
+  "recording_excerpts": 1,
+  "recording_extractions": 1,
+  "recording_retention_runs": 1,
+  "recording_settings": 1,
+  "recording_transcripts": 1,
+  "recordings": 1,
+  "ref_counters": 44,
+  "resources_assignments": 1,
+  "resources_capacities": 1,
+  "resources_known_people": 1,
+  "resources_rates": 1,
+  "retention_announcements": 1,
+  "retention_holds": 1,
+  "retention_reports": 1,
+  "retention_rule": 1,
+  "rule_fired": 1,
+  "rule_runs": 1,
+  "rule_settings": 1,
+  "stored_contents": 11,
+  "survey_ballot_answers": 1,
+  "survey_ballot_counts": 1,
+  "survey_defs": 1,
+  "survey_responses": 1,
+  "template_origin_marks": 1,
+  "timesheets_entries": 1,
+  "timesheets_remaining": 1,
+  "timesheets_review_settings": 1,
+  "timesheets_visas": 1,
+  "trash_pending_files": 0,
+  "trash_purges": 1,
+  "ui_preferences": 1,
+  "ui_unsaved_copies": 1,
+  "workcal_people": 1,
+  "workcal_person_days": 1,
+  "workcal_person_rhythms": 1,
+  "workcal_project_copies": 2,
+  "workcal_team": 1,
+  "workcal_team_days": 1,
+  "workcal_team_rhythms": 1,
+  "workspace_meta": 7
+ },
+ "vus": {
+  "PRE": {
+   "id": "01a2a899-c51f-77f6-b30a-256d366ee528",
+   "elements": {
+    "A-1": {
+     "titre": "Action de Projet prêté",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale"
+     }
+    }
+   }
+  },
+  "REN": {
+   "id": "01a2a899-c37d-73fb-97fd-4c8a9ac7630b",
+   "elements": {
+    "A-1": {
+     "titre": "Action de Projet rendu",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale"
+     }
+    },
+    "A-2": {
+     "titre": "Faite par Marie",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale"
+     }
+    }
+   }
+  },
+  "ECO": {
+   "id": "01a2a899-c006-72b7-9513-adbe974dafa6",
+   "elements": {
+    "A-1": {
+     "titre": "L’œuvre <b>vue</b> à 100 %",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale",
+      "responsable": "Zoé Quillet",
+      "charge": 2.5
+     }
+    },
+    "DOC-1": {
+     "titre": "Devis",
+     "etat": "en_cours",
+     "champs": {}
+    },
+    "R-1": {
+     "titre": "Revue",
+     "etat": "planifiee",
+     "champs": {
+      "date_reunion": "2026-12-10"
+     }
+    }
+   }
+  },
+  "SAL": {
+   "id": "01a2a899-bf6c-75a2-8477-b37f1c1fd4ed",
+   "elements": {
+    "A-1": {
+     "titre": "Action « déjà » 🙂",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale"
+     }
+    },
+    "CA-1": {
+     "titre": "Campagne de recette « déjà » 🙂",
+     "etat": "preparee",
+     "champs": {}
+    },
+    "CT-1": {
+     "titre": "Cas de test « déjà » 🙂",
+     "etat": "a_preparer",
+     "champs": {}
+    },
+    "C-1": {
+     "titre": "Demande de changement « déjà » 🙂",
+     "etat": "demandee",
+     "champs": {}
+    },
+    "BC-1": {
+     "titre": "Commande « déjà » 🙂",
+     "etat": "en_preparation",
+     "champs": {}
+    },
+    "CP-1": {
+     "titre": "Communication prévue « déjà » 🙂",
+     "etat": "a_faire",
+     "champs": {}
+    },
+    "D-1": {
+     "titre": "Décision « déjà » 🙂",
+     "etat": "a_instruire",
+     "champs": {}
+    },
+    "DV-1": {
+     "titre": "Devis « déjà » 🙂",
+     "etat": "en_preparation",
+     "champs": {}
+    },
+    "DOC-1": {
+     "titre": "Document « déjà » 🙂",
+     "etat": "en_cours",
+     "champs": {}
+    },
+    "FA-1": {
+     "titre": "Facture « déjà » 🙂",
+     "etat": "en_preparation",
+     "champs": {}
+    },
+    "FO-1": {
+     "titre": "Fournisseur « déjà » 🙂",
+     "etat": null,
+     "champs": {}
+    },
+    "HYP-1": {
+     "titre": "Hypothèse « déjà » 🙂",
+     "etat": "a_verifier",
+     "champs": {}
+    },
+    "B-1": {
+     "titre": "Ligne budgétaire « déjà » 🙂",
+     "etat": "demande",
+     "champs": {}
+    },
+    "L-1": {
+     "titre": "Livrable « déjà » 🙂",
+     "etat": "a_produire",
+     "champs": {}
+    },
+    "MC-1": {
+     "titre": "Marché ou contrat « déjà » 🙂",
+     "etat": "en_preparation",
+     "champs": {}
+    },
+    "MEP-1": {
+     "titre": "Mise en production « déjà » 🙂",
+     "etat": "preparee",
+     "champs": {}
+    },
+    "PP-1": {
+     "titre": "Partie prenante « déjà » 🙂",
+     "etat": "identifiee",
+     "champs": {}
+    },
+    "PB-1": {
+     "titre": "Problème « déjà » 🙂",
+     "etat": "ouvert",
+     "champs": {}
+    },
+    "RS-1": {
+     "titre": "Réserve « déjà » 🙂",
+     "etat": "ouverte",
+     "champs": {}
+    },
+    "RQ-1": {
+     "titre": "Risque « déjà » 🙂",
+     "etat": "identifie",
+     "champs": {}
+    }
+   }
+  },
+  "INT": {
+   "id": "01a2a899-bf33-7745-a5da-0dcef67ab2aa",
+   "elements": {
+    "A-1": {
+     "titre": "Action « déjà » 🙂",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale"
+     }
+    },
+    "D-1": {
+     "titre": "Décision « déjà » 🙂",
+     "etat": "a_instruire",
+     "champs": {}
+    },
+    "DOC-1": {
+     "titre": "Document « déjà » 🙂",
+     "etat": "en_cours",
+     "champs": {}
+    },
+    "HYP-1": {
+     "titre": "Hypothèse « déjà » 🙂",
+     "etat": "a_verifier",
+     "champs": {}
+    },
+    "B-1": {
+     "titre": "Ligne budgétaire « déjà » 🙂",
+     "etat": "demande",
+     "champs": {}
+    },
+    "MEP-1": {
+     "titre": "Mise en production « déjà » 🙂",
+     "etat": "preparee",
+     "champs": {}
+    },
+    "PP-1": {
+     "titre": "Partie prenante « déjà » 🙂",
+     "etat": "identifiee",
+     "champs": {}
+    },
+    "PB-1": {
+     "titre": "Problème « déjà » 🙂",
+     "etat": "ouvert",
+     "champs": {}
+    },
+    "RQ-1": {
+     "titre": "Risque « déjà » 🙂",
+     "etat": "identifie",
+     "champs": {}
+    }
+   }
+  },
+  "Tableau des courses": {
+   "id": "01a2a899-bf26-7401-a2b4-309923bd506b",
+   "elements": {
+    "C-1": {
+     "titre": "Acheter du scotch",
+     "etat": null,
+     "champs": {}
+    }
+   }
+  },
+  "PHA": {
+   "id": "01a2a899-bef8-76c5-b9eb-28dd0ca7d904",
+   "elements": {}
+  },
+  "MIG": {
+   "id": "01a2a899-bee4-7513-89f6-9f9cd2f07778",
+   "elements": {
+    "A-1": {
+     "titre": "Avant la migration",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale"
+     }
+    },
+    "A-2": {
+     "titre": "Après la migration",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale"
+     }
+    }
+   }
+  },
+  "AUT": {
+   "id": "01a2a899-be04-770f-8e82-1c2f65aef8f2",
+   "elements": {
+    "A-1": {
+     "titre": "Louer un garde-meuble",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale"
+     }
+    }
+   }
+  },
+  "DEM": {
+   "id": "01a2a899-bdff-77c3-b5ae-0647ab80c0e2",
+   "elements": {
+    "A-1": {
+     "titre": "Réserver le camion",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale",
+      "responsable": "Paul",
+      "charge": 2
+     }
+    },
+    "A-2": {
+     "titre": "Emballer la cuisine",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale",
+      "responsable": "Marie",
+      "charge": 3
+     }
+    },
+    "A-4": {
+     "titre": "Préparer les cartons",
+     "etat": "a_faire",
+     "champs": {
+      "priorite": "normale"
+     }
+    },
+    "D-1": {
+     "titre": "Choisir le déménageur",
+     "etat": "a_instruire",
+     "champs": {}
+    },
+    "DOC-1": {
+     "titre": "Plan du camion",
+     "etat": "en_cours",
+     "champs": {}
+    },
+    "R-1": {
+     "titre": "Point déménagement",
+     "etat": "planifiee",
+     "champs": {
+      "date_reunion": "2026-11-03"
+     }
+    },
+    "R-2": {
+     "titre": "Réunion enregistrée",
+     "etat": "planifiee",
+     "champs": {
+      "date_reunion": "2026-11-04"
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,7 +1,7 @@
 /** D-602 : rappels posés par la personne, sur l'API réelle (échéance suivie, report, signal, corbeille, effacement, Journal). */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localInstant } from '../../src/core/reminders/personal';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -95,6 +95,20 @@ describe('D-602 — rappels posés', () => {
     expect(await waiting()).toEqual([null, 'done']);
     db.run("UPDATE projects SET status = 'closed' WHERE id = ?", p.id);
     expect(await waiting()).toEqual([null, 'project']);
+  });
+
+  it('élément annulé : le rappel d’échéance attend aussi, et le dit', async () => {
+    const { app, item } = await monde();
+    const r = await app.call('reminder.create', { itemId: item.id, when: { kind: 'due', daysBefore: 1, time: '09:00' } });
+    const s = app.requireSession();
+    // Aucun statut de la Méthode simple n'est annulé : « Terminée » le devient pour cet essai.
+    const p = await app.call('projects.get', { id: item.projectId });
+    const def = structuredClone(p.method.definition);
+    for (const w of def.workflows) for (const st of w.states) if (st.key === 'terminee') st.category = 'cancelled';
+    vi.spyOn(s.methods, 'definition').mockReturnValue(def);
+    s.db.run("UPDATE items SET state = 'terminee' WHERE id = ?", item.id);
+    expect(await app.call('reminder.list')).toMatchObject([{ id: r.id, at: null, waiting: 'cancelled' }]);
+    vi.restoreAllMocks();
   });
 
   it('signalé une seule fois, même si le poste change de fuseau', async () => {

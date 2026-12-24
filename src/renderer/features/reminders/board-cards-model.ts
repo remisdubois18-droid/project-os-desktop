@@ -15,7 +15,7 @@ export const LEAD_LABEL = 'Me prévenir';
 /** Case de la notification des cartes du tableau (étape 3) et ses deux phrases d'information. */
 export const BOARD_NOTIFICATION_LABEL = 'Notification des cartes du tableau';
 export const BOARD_NOTIFICATION_NOTE =
-  'Cette notification s’affiche une fois par jour, au lancement de l’application ou au passage de minuit si elle reste ouverte. Elle ne dit que des nombres, jamais le titre d’une carte.';
+  'Cette notification s’affiche une fois par jour, à l’ouverture de l’Espace de travail ou à minuit s’il reste ouvert. Elle ne dit que des nombres, jamais le titre d’une carte.';
 export const BOARD_NOTIFICATION_ONLY_NOTE = 'Elle est indépendante de la notification de bureau des rappels : le même jour, vous pouvez recevoir les deux.';
 
 export const BOARD_GROUP_LABELS: Record<BoardCardGroupKey, string> = {
@@ -39,7 +39,7 @@ export const boardSectionTitle = (n: number): string => `${BOARD_SECTION_LABEL} 
 export const boardCountName = (n: number): string => `cartes du tableau : ${n}`;
 
 /** Nom accessible du bouton : celui d'aujourd'hui, suffixé seulement quand il y a des cartes à regarder. */
-export function boardBadgeName(total: number, boardTotal: number): string {
+export function boardBadgeName(total: number | null, boardTotal: number): string {
   return boardTotal > 0 ? `${badgeName(total)} ; ${boardCountName(boardTotal)}` : badgeName(total);
 }
 

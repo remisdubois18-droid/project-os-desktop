@@ -44,6 +44,8 @@ export function minutesSourceSnapshot(input: MinutesInput): unknown {
       input.participants.map((p) => ({ name: p.name, role: p.role, attendance: p.attendance })),
       (p) => `${p.name}\u0000${p.role ?? ''}\u0000${p.attendance}`,
     ),
+    // Texte de la fiche repris faute de liste : écrit seulement s'il existe (les empreintes des autres réunions ne changent pas).
+    ...(input.notedParticipants ? { notedParticipants: input.notedParticipants } : {}),
     // Ordre du jour : l'ordre des points est significatif (numérotation du compte rendu).
     agenda: [...input.agenda].sort((a, b) => a.position - b.position).map((p) => ({ title: p.title, itemId: p.itemId, notes: p.notes, uncertain: p.uncertain,
       // D-565 : écrits seulement s'ils existent (aucun brouillon d'une réunion sans plan n'est déclaré périmé).

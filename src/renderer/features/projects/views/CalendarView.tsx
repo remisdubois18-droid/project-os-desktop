@@ -14,6 +14,7 @@ import { calendarFor } from '../../../../core/domain/workcal-resolve';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { DAYS_UNREAD, useProjectCalendars } from './use-project-calendars';
 import { findType } from '../../../../core/domain/method-model';
+import { useMeetingHours } from '../../../api/meeting-hours';
 import { blockedWords, overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import { hasItemRight } from '../../../../core/domain/project-writable';
@@ -30,7 +31,7 @@ import { shownDateKey } from '../calendar-move/calendar-move-plan';
 import { useCalendarMove } from '../calendar-move/use-calendar-move';
 import { PARENT_FIXED } from '../gantt/gantt-messages';
 import { CalendarDayDialog, useDayDialogFocus } from './CalendarDayDialog';
-import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, listDays, placeEntry, shownMonth } from './CalendarGrid';
+import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, inDayOrder, listDays, placeEntry, shownMonth } from './CalendarGrid';
 import { START_FIXED, addName, announceAdded, laterTitle } from './calendar-messages';
 import { CALENDAR_DEFAULT, useDisplay, type CalendarDisplay } from './view-display-memory';
 import { CalendarList, DayAdd } from './CalendarParts';
@@ -63,7 +64,8 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const spans = useMemo(() => shownSpans(def, ctx.items, spanTypeKeys(def, view)), [def, ctx.items, view]);
   // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
   const filter = useViewFilter(ctx, view, viewItems);
-  const entries = useMemo(() => filter.kept.flatMap((i) => placeEntry(def, i, spans) ?? []), [filter.kept, def, spans]);
+  const { hours } = useMeetingHours(ctx.project.id, view.typeKeys.some((k) => findType(def, k)?.traits.includes('meeting')));
+  const entries = useMemo(() => inDayOrder(filter.kept.flatMap((i) => placeEntry(def, i, spans) ?? []), hours), [filter.kept, def, spans, hours]);
   const undated = filter.kept.length - entries.length;
   const shown = shownMonth(anchor);
 
@@ -152,7 +154,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </p>
       )}
       {mode === 'list' ? (
-        <CalendarList later={{ title: laterTitle(shown.name), entries: endingAfter(shown.key, entries.filter((e) => e.start < e.end)) }} days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} defOf={() => def} colorOf={colorOf} late={late} blocked={blocked} today={today} onOpen={(i) => ctx.openItem(i.id)} />
+        <CalendarList later={{ title: laterTitle(shown.name), entries: endingAfter(shown.key, entries.filter((e) => e.start < e.end)) }} days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} defOf={() => def} colorOf={colorOf} late={late} blocked={blocked} hours={hours} today={today} onOpen={(i) => ctx.openItem(i.id)} />
       ) : (
         <CalendarGrid
           mode={mode}
@@ -166,6 +168,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           move={move}
           fixed={{ why: fixedWhy, say: setFixedNote }}
           colorOf={colorOf}
+          hours={hours}
           add={addIn}
           onOpen={(i) => ctx.openItem(i.id)}
           onMore={setOpenDay}
@@ -179,6 +182,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           colorOf={colorOf}
           late={late}
           blocked={blocked}
+          hours={hours}
           onClose={closeDialog}
           onOpenItem={(i) => {
             setPendingItem(i.id);

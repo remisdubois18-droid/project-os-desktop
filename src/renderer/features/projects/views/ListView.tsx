@@ -13,8 +13,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { availableColumns, groupList, weekEndOf, type ListGroup } from '../../../../core/domain/list-display';
-import { projectWritable } from '../../../../core/domain/project-writable';
+import { availableColumns, groupList, type ListGroup } from '../../../../core/domain/list-display';
+import { itemWritable, typesWritable } from '../../../../core/domain/project-writable';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { isLinkColumn, viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
@@ -146,7 +146,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const today = toIsoDate(new Date());
   const labelList = labels.state?.labels;
   const groups = useMemo(
-    () => (copy ? null : groupList({ def, view, items: rows, by: display.groupBy, today, weekEnd: weekEndOf(today), labels: labelList ?? [], labelsOf: labels.labelsOf })),
+    () => (copy ? null : groupList({ def, view, items: rows, by: display.groupBy, today, labels: labelList ?? [], labelsOf: labels.labelsOf })),
     // `labels.state` suit chaque étiquette posée ; `labelsOf` change à chaque rendu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [copy, def, view, rows, display.groupBy, today, labels.state],
@@ -156,8 +156,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   /** Groupe où l'on ajoute ; `''` : la liste entière. */
   const [adding, setAdding] = useState<string | null>(null);
 
-  // Gestes sur les lignes : seulement dans un projet modifiable.
-  const writable = projectWritable(ctx.project);
+  // Gestes sur les lignes : seulement si la personne peut en modifier.
+  const writable = typesWritable(ctx.project, def, types.map((t) => t.key));
   const tasks = useTaskGestures(ctx.project.id, def);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const lastPicked = useRef<string | null>(null);
@@ -209,9 +209,11 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     return { ...g, shown };
   });
   const shownIds = shownGroups.flatMap((g) => g.shown.map((i) => i.id));
+  const choosable = rows.filter((i) => itemWritable(ctx.project, def, i.typeKey));
   const width = columns.length + (showLabels ? 1 : 0);
-  const canAdd = writable && types.length > 0;
-  const addForm = (key: string, preset: NonNullable<ListGroup['preset']>) => adding === key && <ListAdd key={key} id="list-add-title" ctx={ctx} types={types} preset={preset} view={view} onClose={() => setAdding(null)} />;
+  const addable = types.filter((t) => typesWritable(ctx.project, def, [t.key]));
+  const canAdd = addable.length > 0;
+  const addForm = (key: string, preset: NonNullable<ListGroup['preset']>) => adding === key && <ListAdd key={key} id="list-add-title" ctx={ctx} types={addable} preset={preset} view={view} onClose={() => setAdding(null)} />;
   const fold = (key: string) => {
     const next = new Set(folded);
     if (!next.delete(key)) next.add(key);
@@ -252,7 +254,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       {computed.error && <ErrorBanner error={computed.error} />}
-      {writable && chosenRows.length > 0 && <ListBulkBar def={def} items={chosenRows} all={ctx.items} labels={labelList ?? []} gestures={tasks} onClear={() => setPicked(new Set())} />}
+      {writable && chosenRows.length > 0 && <ListBulkBar def={def} items={chosenRows} all={ctx.items} labels={labelList ?? []} gestures={tasks} canDelete={chosenRows.every((i) => itemWritable(ctx.project, def, i.typeKey, 'delete'))} onClear={() => setPicked(new Set())} />}
       {tasks.dialog}
       {dialog && <ListDisplayDialog def={def} view={view} columns={columns} display={display} state={saved} withLabels={(labelList ?? []).length > 0} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
       {rows.length === 0 ? (
@@ -265,7 +267,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
             <EmptyState title={FILTER_EMPTY_LIST}>Le bouton « Effacer » les rend tous.</EmptyState>
           ) : (
           <EmptyState title="Aucun élément à afficher">
-            Utilisez le bouton « + {types[0]?.label ?? 'Élément'} » pour commencer.
+            {canAdd || !ctx.project.teamRights ? `Utilisez le bouton « + ${(addable[0] ?? types[0])?.label ?? 'Élément'} » pour commencer.` : 'Rien ici pour l’instant.'}
           </EmptyState>
           )
         )
@@ -281,11 +283,11 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                         type="checkbox"
                         className="list-choose"
                         aria-label="Choisir toutes les lignes"
-                        checked={chosenRows.length === rows.length}
+                        checked={chosenRows.length === choosable.length}
                         ref={(box) => {
-                          if (box) box.indeterminate = chosenRows.length > 0 && chosenRows.length < rows.length;
+                          if (box) box.indeterminate = chosenRows.length > 0 && chosenRows.length < choosable.length;
                         }}
-                        onChange={(e) => setPicked(new Set(e.target.checked ? rows.map((i) => i.id) : []))}
+                        onChange={(e) => setPicked(new Set(e.target.checked ? choosable.map((i) => i.id) : []))}
                       />
                     )}
                     <button type="button" className="th-sort" onClick={() => toggleSort(c)} title={viewColumn(def, view, c).description}>
@@ -324,7 +326,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     links={Object.fromEntries(linkColumns.map((c) => [c, viewCellText(def, i, c, null, names)]))}
                     lateColumn={late.has(i.id) || filter.datePassed.has(i.id) ? lateColumn : null}
                     labels={showLabels ? labels.labelsOf(i.id) : null}
-                    writable={writable}
+                    writable={writable && itemWritable(ctx.project, def, i.typeKey)}
                     selected={picked.has(i.id)}
                     editing={editing?.row === `${g.key} ${i.id}` ? editing.column : null}
                     onOpen={gestures.open}

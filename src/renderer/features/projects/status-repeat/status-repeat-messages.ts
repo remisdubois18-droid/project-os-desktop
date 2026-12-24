@@ -10,14 +10,14 @@ import { everyText } from '../views/automation-repeat-messages';
 
 export const STATUS_HELP =
   'Quand vous terminez cette action, l’action suivante est créée avec l’échéance suivante, au statut de départ. C’est pareil depuis sa fiche, une liste, le Kanban ou « Mon travail ». Elle reprend le titre, les informations, les étiquettes et la liste à cocher (cases décochées). L’action terminée reste telle quelle, avec son statut, ses commentaires et son historique. Elle compte comme terminée dans l’avancement ; l’action suivante compte comme une action du projet. Une sous-tâche garde son élément parent ; s’il a été supprimé, l’action suivante est créée sans parent et le message le dit. L’action suivante ne reprend pas l’étape (elle prend l’étape courante du projet), les pièces jointes, les dépendances ni les commentaires. Rien n’est créé sans votre geste, et rien ne se fait application fermée.';
-export const STATUS_ELSEWHERE = 'Une action terminée par une réunion, un import ou un automatisme ne crée rien toute seule : ouvrez sa fiche et choisissez « Créer l’action suivante ».';
+export const STATUS_ELSEWHERE = 'Une action terminée par une réunion ou un import ne crée rien toute seule : ouvrez sa fiche et choisissez « Créer l’action suivante ».';
 /** Bouton qui déplie les deux phrases d'aide de la section (reste de UX-N08 : aides de la fiche repliées). */
 export const STATUS_HELP_TOGGLE = 'Comment marche la répétition ?';
 export const STATUS_CREATE_NEXT = 'Créer l’action suivante';
 export const STATUS_OFFER = 'Cette action est terminée, sans action suivante.';
-export const STATUS_READ_ONLY = 'Cette répétition se lit seulement : le projet n’est pas modifiable ici (projet clos ou archivé, copie, action supprimée).';
+export const STATUS_READ_ONLY = 'Cette répétition se lit seulement : vous ne pouvez pas modifier cette action ici.';
 export const STATUS_PAUSED_NOTE = 'Cette répétition est en pause : passer l’action à un statut terminé ne crée rien.';
-export const STATUS_PROJECT_PAUSED_NOTE = 'Les automatisations du projet sont en pause : passer l’action à un statut terminé ne crée rien.';
+export const STATUS_PROJECT_PAUSED_NOTE = 'Les automatismes du projet sont en pause : passer l’action à un statut terminé ne crée rien.';
 export const STATUS_NEEDS_DATE = 'Donnez d’abord une échéance à l’action : la répétition part de cette date.';
 export const STATUS_UNDO = 'Annuler';
 export const STATUS_CLOSE = 'Fermer le message';

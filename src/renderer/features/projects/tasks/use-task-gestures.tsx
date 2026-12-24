@@ -25,6 +25,10 @@ const nameOf = (items: readonly Item[]) => (items.length === 1 ? `« ${items[0]!
 /** « 2 éléments laissés de côté : A-3 (raison), A-7 (raison). » Trois exemples au plus. */
 export function skippedLine(skipped: readonly Skipped[]): string {
   if (skipped.length === 0) return '';
+  // Une même raison ne se dit qu'une fois.
+  if (skipped.length > 1 && new Set(skipped.map((s) => s.why)).size === 1) {
+    return `${plural(skipped.length, 'élément laissé de côté', 'éléments laissés de côté')} (${skipped.slice(0, 3).map((s) => s.ref).join(', ')}${skipped.length > 3 ? '…' : ''}) : ${skipped[0]!.why.replace(/\.$/, '')}.`;
+  }
   const shown = skipped.slice(0, 3).map((s) => `${s.ref} (${s.why.replace(/\.$/, '')})`);
   return `${plural(skipped.length, 'élément laissé de côté', 'éléments laissés de côté')} : ${shown.join(', ')}${skipped.length > 3 ? '…' : '.'}`;
 }
@@ -90,7 +94,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
       return await mine;
     } catch (e) {
       const err = toApiError(e);
-      toast.error('Rien n’a changé', err.reasons.length > 0 ? err.reasons : [notSavedSentence(refusalText(err))]);
+      toast.error('Rien n’a changé', err.reasons.length > 0 ? err.reasons : [err.code === 'FORBIDDEN' ? refusalText(err) : notSavedSentence(refusalText(err))]);
       return false;
     } finally {
       waiting.current -= 1;

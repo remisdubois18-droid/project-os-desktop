@@ -48,6 +48,7 @@ import { lineDueLabel } from '../../../core/reminders/due-label';
 import { call } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { plural } from '../../components/text';
+import { itemWritable } from '../../../core/domain/project-writable';
 import { canCheck } from '../projects/tasks/task-gestures';
 import { ensureLatest, loadGenerations, SupersededLoadError } from '../../api/load-generations';
 
@@ -126,6 +127,8 @@ export interface ProjectWork {
   checkable?: ReadonlySet<string>;
   /** Cartes d'un tableau sans statuts parmi les listes ci-dessous : elles ne comptent dans aucun nombre du projet (D-69). */
   cards?: ReadonlySet<string>;
+  /** Projet partagé : éléments que la personne peut modifier ; absent : tous. */
+  writable?: ReadonlySet<string>;
   overdue: CockpitEntry[];
   /** Éléments bloqués du projet, avec ou sans échéance (D-516) : montrés à part, avant les retards ; absent = rien. */
   blocked?: BlockedEntry[];
@@ -274,10 +277,11 @@ export function personKeyOf(w: MyWork): string | null {
 /**
  * Mode par défaut selon les données : tout si rien de ce qui est affiché ne concerne la personne, sinon ce qui la concerne ; le
  * décideur d'une fin d'étape affichée arrive aussi sur ce qui le concerne (X-F1, EXT-F-2b), comme le responsable d'un
- * jalon à surveiller (X-F2).
+ * jalon à surveiller (X-F2). Quand tous les projets sont partagés, ce qui reste est le travail
+ * d'autres personnes : l'écran ne l'ouvre pas de lui-même, sauf pour une personne qu'il ne connaît pas.
  */
 export function defaultScope(w: MyWork, encarts: readonly string[]): MyWorkScope {
-  return w.activeCount > 0 && !hasMine(w, encarts) && !hasDeciding(w, encarts) && !hasWatching(w, encarts) ? 'all' : 'mine';
+  return w.activeCount > 0 && (w.me === null || w.projects.some((p) => !p.project.teamRights)) && !hasMine(w, encarts) && !hasDeciding(w, encarts) && !hasWatching(w, encarts) ? 'all' : 'mine';
 }
 
 /**
@@ -638,7 +642,8 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
   const watched = watchCtx && def ? await watchOf(project, def, items, overview, me, isLatest, watchCtx) : null;
   return {
     project,
-    ...(def ? { def, checkable: new Set(items.filter((i) => tickable(def, i)).map((i) => i.id)) } : {}),
+    ...(def ? { def, checkable: new Set(items.filter((i) => tickable(def, i) && itemWritable(project, def, i.typeKey)).map((i) => i.id)) } : {}),
+    ...(def && project.teamRights ? { writable: new Set(items.filter((i) => itemWritable(project, def, i.typeKey)).map((i) => i.id)) } : {}),
     ...(cards.length > 0 ? { cards: new Set(cards.map((e) => e.id)) } : {}),
     overdue: dated(cockpit?.overdue ?? [], '', addDays(today, -1)),
     ...(cockpit?.blocked.length ? { blocked: cockpit.blocked.map((e) => ({ ...e, state: items.find((i) => i.id === e.id)?.state })) } : {}),

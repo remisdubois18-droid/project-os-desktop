@@ -1,6 +1,6 @@
 /**
  * BAO-11, étape 4 — revues de risques dans le centre « Rappels » sur le produit construit : méthode de test publiée par
- * l'API (bloc de revue), risque dont la revue est en retard ; le groupe « Échéances des modules » le montre après les
+ * l'API (bloc de revue), risque dont la revue est en retard ; le groupe « Risques, marchés et décisions à revoir » le montre après les
  * autres groupes, le nombre du bouton le compte, la ligne ouvre la fiche. Relance 1 : la notification de bureau (double de
  * développement, comme `a4-rappels.spec.ts`) part quand seule une revue est due, avec un nombre et jamais le titre du risque.
  */
@@ -31,7 +31,7 @@ async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
   }, steps);
 }
 
-test('rappels : la revue en retard d’un risque est dans « Échéances des modules »', async () => {
+test('rappels : la revue en retard d’un risque est dans « Risques, marchés et décisions à revoir »', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
   await reglerRappels(page, { frequency: 'launch' }); // ce parcours éprouve le mode « au lancement » (défaut : chaque jour à 9 h, EP-14)
@@ -78,7 +78,7 @@ test('rappels : la revue en retard d’un risque est dans « Échéances des mod
   await button.click();
   const panel = page.getByTestId('reminders-panel');
   const group = panel.locator('[data-group="modules"]');
-  await expect(group.getByRole('heading')).toHaveText('Échéances des modules (1)');
+  await expect(group.getByRole('heading')).toHaveText('Risques, marchés et décisions à revoir (1)');
   await expect(group).toContainText('Revue du risque : Retard de livraison');
   await expect(group).toContainText('Projet rappels RAID');
   await expect(group).not.toContainText('Météo');

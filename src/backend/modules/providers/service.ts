@@ -18,8 +18,10 @@ import { defaultLimits, endpointSettings, testMaxTokens } from '../../../core/pr
 import type { FieldValues, Proposal } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
-import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, checkConsent, checkPreviewConsent, CONSENT_ASSISTANTS, DATA_KIND_LABELS, DATA_KINDS, LEGACY_CONSENT_ASSISTANT, MODEL_CAPABILITY_LABELS, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, buildChatRequest, buildModelsRequest, checkEndpoint, destinationLabel, findProvider, meetingActionsRequest, assistantHeader, natureTypes, pointOf, codedWarningText, GENERIC_WARNING, keptWarningTexts, mergeActions, padWarningCodes, splitForAssistant, TRANSCRIPTION_MAX_UPLOAD_BYTES, LOCAL_STT_DESTINATION, LOCAL_STT_MAX_WAV_BYTES, LOCAL_STT_MODEL_ID, LOCAL_STT_MODEL_LABEL, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, buildTranscriptionRequest, parseTranscriptionResponse, notActivatableReason, parseChatResponse, parseMeetingActions, parseModelsResponse, redactHeaders, scrubSecrets, bindSecret, originOf, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS, withAssistantNote, type BoundSecret, type CodedWarning, type HttpRequestSpec, type StoredConsent, type AssistantDefinition, type AssistantErrorKind, type AssistantKind, type AssistantUsage, type TranscriptionResult, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
+import { meetingDate } from '../../../core/meetings/preparation';
+import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, checkConsent, checkPreviewConsent, CONSENT_ASSISTANTS, DATA_KIND_LABELS, DATA_KINDS, LEGACY_CONSENT_ASSISTANT, MODEL_CAPABILITY_LABELS, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, buildChatRequest, buildModelsRequest, checkEndpoint, destinationLabel, findProvider, meetingActionsRequest, meetingReference, MEETING_DATE_SENT, consentKinds, assistantHeader, natureTypes, pointOf, codedWarningText, GENERIC_WARNING, keptWarningTexts, mergeActions, padWarningCodes, splitForAssistant, TRANSCRIPTION_MAX_UPLOAD_BYTES, LOCAL_STT_DESTINATION, LOCAL_STT_MAX_WAV_BYTES, LOCAL_STT_MODEL_ID, LOCAL_STT_MODEL_LABEL, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, buildTranscriptionRequest, parseTranscriptionResponse, notActivatableReason, parseChatResponse, parseMeetingActions, parseModelsResponse, redactHeaders, scrubSecrets, bindSecret, originOf, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS, withAssistantNote, type BoundSecret, type CodedWarning, type HttpRequestSpec, type StoredConsent, type AssistantDefinition, type AssistantErrorKind, type AssistantKind, type AssistantUsage, type TranscriptionResult, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
 import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
@@ -416,10 +418,15 @@ export class ProviderService {
 
   /* ---------------------------------------------------------------------------- Test de connexion */
 
-  /** Message conservé sans la clé ni aucun fragment reconnaissable (revue du moment C, C3). */
-  #scrub(id: string, text: string): string {
+  /**
+   * Message conservé sans la clé ni aucun fragment reconnaissable (revue du moment C, C3). Le nom du modèle choisi et
+   * ceux que le service a listés (`listed` : liste tout juste lue) restent lisibles, même longs.
+   */
+  #scrub(id: string, text: string, listed: readonly ModelInfo[] = []): string {
     const stored = this.#stored(id);
-    return scrubSecrets(text, chatGptSecretsOf(stored) ?? [rawSecret(stored)], { keyLike: true });
+    const r = this.row(id);
+    const models = [...(this.options(r).models ?? []), ...listed].map((m) => m.id);
+    return scrubSecrets(text, chatGptSecretsOf(stored) ?? [rawSecret(stored)], { keyLike: true, allow: r.model ? [r.model, ...models] : models });
   }
 
   /** Clé à envoyer : seulement si elle est liée à l'adresse actuelle ; sinon refus lisible, rien n'est envoyé. */
@@ -565,10 +572,10 @@ export class ProviderService {
     // Aucune clé ni fragment de clé dans ce qui est conservé ni dans ce qui est rendu (un fournisseur peut renvoyer une
     // clé tronquée). Rien du message du fournisseur dans ce qui est conservé (sonde P10) : étapes et erreur gardées
     // avec leur texte `kept` ; le texte complet, épuré, n'est rendu qu'à l'auteur du test, dans la réponse de l'appel.
-    const shownSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.#scrub(id, s.detail) }));
-    const keptSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.#scrub(id, s.kept ?? s.detail) }));
-    const errorMessage = error ? this.#scrub(id, error.kept) : null;
-    const errorShown = error ? this.#scrub(id, error.message) : null;
+    const shownSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.#scrub(id, s.detail, listed ?? []) }));
+    const keptSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.#scrub(id, s.kept ?? s.detail, listed ?? []) }));
+    const errorMessage = error ? this.#scrub(id, error.kept, listed ?? []) : null;
+    const errorShown = error ? this.#scrub(id, error.message, listed ?? []) : null;
     const testId = newId();
     this.s.tx(() => {
       const now = this.row(id);
@@ -671,15 +678,20 @@ export class ProviderService {
     if (p.baseUrl === undefined && cfg.sendsOutside && !isServiceAddress(p.providerId, cfg.baseUrl)) throw new PosError('VALIDATION', `L’adresse de « ${cfg.label} » n’est pas celle du service (${keyService(p.providerId)!.company}) : la clé n’a pas été envoyée. Vérifiez l’adresse dans « Services d’IA », ou retirez cette connexion.`);
     const slot = secretKey(cfg.id);
     const before = cfg.hasKey ? this.#secrets.get(slot) : null;
+    // Ancienne clé dite « en service » seulement si elle a déjà été vérifiée.
+    const kept = before !== null && cfg.lastTest?.ok ? ' L’ancienne clé reste en service.' : '';
     cfg = this.setKey({ id: cfg.id, key: p.key });
     try {
       return await this.chooseModel({ id: cfg.id, model: p.model });
     } catch (e) {
-      // Nouvelle clé refusée : l'ancienne, qui servait peut-être déjà, est remise.
+      // Clé saisie refusée, ou service qui ne répond pas : l'ancienne, qui servait peut-être déjà, est remise.
+      const refused = e instanceof PosError && (e.details as { kind?: AssistantErrorKind } | undefined)?.kind === 'auth';
       if (before !== null) {
         this.#secrets.set(slot, before);
-        this.s.tx(() => this.record(cfg.id, 'key_set', `Nouvelle clé de « ${cfg.label} » refusée : l’ancienne est gardée`));
+        this.s.tx(() => this.record(cfg.id, 'key_set', `Nouvelle clé de « ${cfg.label} » ${refused ? 'refusée' : 'non vérifiée'} : l’ancienne est gardée`));
       }
+      if (refused) throw new PosError('VALIDATION', `Cette clé a été refusée.${kept}`);
+      if (kept && e instanceof PosError && !isVaultLockedError(e)) throw new PosError(e.code, `${e.message}${kept}`, e.details);
       throw e;
     }
   }
@@ -753,7 +765,7 @@ export class ProviderService {
     } catch (e) {
       if (isVaultLockedError(e)) throw e;
       const kept = e instanceof AssistantError ? e.kept : errorMessages(e).join(' ');
-      throw new PosError('VALIDATION', this.#scrub(id, kept));
+      throw new PosError('VALIDATION', this.#scrub(id, kept), e instanceof AssistantError ? { kind: e.kind } : undefined);
     }
     this.s.tx(() => {
       const now = this.row(id);
@@ -877,16 +889,15 @@ export class ProviderService {
     const assistant = this.assistant(p.assistant);
     if (!type) throw new PosError('VALIDATION', `Le type « ${p.targetTypeKey} » n’existe pas dans la méthode du projet.`);
     if (!type.traits.includes(assistant.targetTrait)) throw new PosError('VALIDATION', `Le type « ${type.label} » n’est pas un type d’action : choisissez un type d’action.`);
-    if (p.sourceItemId) {
-      const source = this.s.items.get(p.sourceItemId);
-      if (source.projectId !== project.id) throw new PosError('VALIDATION', 'La source doit appartenir au projet.');
-    }
+    const source = p.sourceItemId ? this.s.items.get(p.sourceItemId) : null;
+    if (source && source.projectId !== project.id) throw new PosError('VALIDATION', 'La source doit appartenir au projet.');
     // Accord par assistant et par genre (D6, T3) : avant toute lecture du coffre et tout réseau. À l'envoi, la source est
     // connue (transcription avec `recordingGuard`, texte sinon) ; à l'aperçu, ses genres non couverts sont rendus.
     const consent = parseJson<StoredConsent | null>(r.consent ?? 'null', null);
     const task = RUN_TASKS[p.assistant];
     if (moment === 'run') checkConsent(consent, { assistant: p.assistant, task, source: p.recordingGuard ? 'transcription' : 'text' });
     const { gaps } = checkPreviewConsent(consent, { assistant: p.assistant, task });
+    const reference = meetingReference({ today: toIsoDate(new Date(this.s.clockNow())), meetingDate: source && findType(def, source.typeKey)?.traits.includes('meeting') ? meetingDate(def, source) : null, covered: consentKinds(consent).includes('meeting.date') });
     // « store: false » (IA-ANON, étape 2 ; effet non vérifié, voir `retention.ts`) : seulement en ligne, pour le seul service OpenAI.
     const settings = endpointSettings(d, { url: endpoint.url!, model, apiVersion: o.apiVersion, sendsOutside });
     let secret: string | null = null;
@@ -897,7 +908,7 @@ export class ProviderService {
     const parts = splitForAssistant(masked ? masked.text : p.text.trim());
     let specs;
     try {
-      specs = parts.map((part) => buildChatRequest(d.protocol!, settings, secret, meetingActionsRequest(part, o.maxTokens ?? defaultLimits(d).maxTokens)));
+      specs = parts.map((part) => buildChatRequest(d.protocol!, settings, secret, meetingActionsRequest(part, o.maxTokens ?? defaultLimits(d).maxTokens, reference.line)));
     } catch (e) {
       throw new PosError('VALIDATION', errorMessages(e).join(' '));
     }
@@ -910,7 +921,7 @@ export class ProviderService {
       assistant,
       target: { key: type.key, label: type.label },
       // Mentions d'IA-ANON (étiquettes posées, paramètre transmis sur la conservation) : seulement pour une connexion hors du poste.
-      dataSent: [...assistant.dataSent, ...(masked ? masked.notices : []), ...[retentionNotice(body, sendsOutside)].filter((n): n is string => n !== null)],
+      dataSent: [...assistant.dataSent.flatMap((x) => (x === MEETING_DATE_SENT ? reference.sent : [x])), ...(masked ? masked.notices : []), ...[retentionNotice(body, sendsOutside)].filter((n): n is string => n !== null)],
       request: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body },
       requests: specs.map((x) => ({ method: x.method, url: x.url, headers: redactHeaders(x.headers), body: x.body ?? '' })),
       size: bodies.reduce((n, b) => n + b.length, 0),

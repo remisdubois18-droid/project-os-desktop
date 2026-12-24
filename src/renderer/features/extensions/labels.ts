@@ -8,6 +8,7 @@ import type {
   ExtensionSignatureInfo,
   ExtensionState,
 } from '../../../core/contracts/api/extensions';
+import { permissionName } from '../../../core/extensions/permissions';
 import { formatFingerprint } from '../../../core/extensions/signature';
 import { METHOD_STATUS_LABELS as COMMON_METHOD_STATUS_LABELS } from '../projects/method-choices';
 import { plural } from '../../components/text';
@@ -34,6 +35,9 @@ export function capabilitiesText(c: Record<ExtensionContributionKind, number>): 
   const parts = [c.method ? plural(c.method, 'méthode', 'méthodes') : '', c.template ? plural(c.template, 'modèle', 'modèles') : '', c.pack ? plural(c.pack, 'ensemble d’éléments réutilisables', 'ensembles d’éléments réutilisables') : ''].filter(Boolean);
   return parts.join(', ') || 'aucune contribution';
 }
+
+/** Permissions demandées, par leur nom français. */
+export const permissionNames = (ids: readonly string[]): string => ids.map(permissionName).join(', ') || 'aucune';
 
 /** Extensions à code (lot X2). */
 export const RUN_OUTCOME_LABELS: Record<ExtensionRunOutcome, string> = {

@@ -19,7 +19,7 @@ import { decodeAudioToWav } from './decodeAudio';
 import { EngineStatusView, useOnModelInstalled } from './EngineStatus';
 import { durationNote, engineView, failureOf, transcribeOnPoste, type CallFn, type DurationNote, type EngineView, type FailureView } from './transcription-model';
 import { keptPartialSentence, progressView, type ProgressView } from './transcription-progress';
-import { CANCEL_CONFIRM, DEFAULT_LANGUAGE, LANGUAGE_NOTE, LANGUAGES, LOCAL_SENTENCE, ONLINE_CANNOT_CANCEL, PREPARING_ENGINE, PREPARING_SOUND } from './transcription-text';
+import { CANCEL_CONFIRM, DEFAULT_LANGUAGE, LANGUAGE_NOTE, LANGUAGES, LOCAL_SENTENCE, NOTHING_KEPT, ONLINE_CANNOT_CANCEL, onlineTooBig, PREPARING_ENGINE, PREPARING_SOUND } from './transcription-text';
 
 /** Enregistrements dont le résultat vient d'être produit à l'écran : le focus lui est rendu à son affichage. */
 const freshResults = new Set<string>();
@@ -38,6 +38,8 @@ export interface Choice {
 
 export interface TranscribeViewProps {
   fileName: string;
+  /** Taille du son : un service en ligne a une limite, dite avant l'envoi (G-reunions-5). */
+  sizeBytes?: number;
   access: Access;
   /** Affiche la ligne d'état du moteur (la carte de la rubrique) ; le panneau la montre une fois en haut. */
   showEngine: boolean;
@@ -79,6 +81,7 @@ export function TranscribeView(p: TranscribeViewProps) {
   const uid = useId();
   const choice = p.choices.find((c) => c.id === p.choiceId) ?? p.choices[0];
   const local = !choice || choice.embedded;
+  const tooBig = local ? null : onlineTooBig(p.sizeBytes);
   const closed = p.access !== 'ok';
   const working = p.phase === 'engine' || p.phase === 'sound' || p.phase === 'running';
   const disabled = closed || p.busy || working;
@@ -152,7 +155,12 @@ export function TranscribeView(p: TranscribeViewProps) {
             </>
           ) : (
             <>
-              <Button disabled={disabled} onClick={p.onPreview}>
+              {tooBig && (
+                <p className="small transcription-warning" role="status" data-online-too-big>
+                  {tooBig}
+                </p>
+              )}
+              <Button disabled={disabled || !!tooBig} onClick={p.onPreview}>
                 Voir les données envoyées
               </Button>
               {p.online?.preview && (
@@ -240,7 +248,8 @@ export function TranscribeView(p: TranscribeViewProps) {
           {p.keptPartial ? `Transcription annulée : ${p.keptPartial.charAt(0).toLowerCase()}${p.keptPartial.slice(1)}` : 'Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez.'}
         </p>
       )}
-      {p.phase === 'failed' && p.failure && <FailureBox failure={p.failure} />}
+      {/* « Rien n’a été conservé » : seulement si c'est vrai, donc sans passage gardé par ce lancement ni par un précédent (G-reunions-4). */}
+      {p.phase === 'failed' && p.failure && <FailureBox failure={p.failure} nothingKept={p.failure.kind === 'timeout' && !p.failure.partialKept && !p.keptPartial} />}
       {p.phase === 'failed' && p.keptPartial && (
         <p role="status" className="small" data-kept-partial>
           {p.keptPartial}
@@ -250,11 +259,11 @@ export function TranscribeView(p: TranscribeViewProps) {
   );
 }
 
-export function FailureBox({ failure }: { failure: FailureView }) {
+export function FailureBox({ failure, nothingKept }: { failure: FailureView; nothingKept?: boolean }) {
   return (
     <div className="banner banner-error transcription-failure" role="alert" data-failure={failure.kind}>
       <strong>{failure.message}</strong>
-      {failure.advice && <div>{failure.advice}</div>}
+      {(nothingKept || failure.advice) && <div>{[nothingKept && NOTHING_KEPT, failure.advice].filter(Boolean).join(' ')}</div>}
       {failure.technical && (
         <details className="small">
           <summary>Détails techniques</summary>
@@ -466,6 +475,7 @@ export function TranscribeStep({
       <ErrorBanner error={error} />
       <TranscribeView
         fileName={rec.fileName}
+        sizeBytes={rec.size}
         access={access}
         showEngine={showEngine && !engineQ.loading}
         engine={view}

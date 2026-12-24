@@ -27,21 +27,23 @@ import {
 const OLD_LABEL = 'le texte du compte rendu que vous saisissez ou collez';
 const CURRENT_LABEL = 'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez';
 const FIXED_LABEL = 'des consignes fixes (ci-dessous), sans aucune autre donnée du projet';
+const DATE_LABEL = 'la date de la réunion choisie, sinon la date du jour';
 
 const legacy = (dataSent: string[]): StoredConsent => ({ by: 'Alix', at: '2026-10-01T00:00:00Z', destination: 'hors du poste', dataSent });
 const current = (assistants: string[], kinds: string[]): StoredConsent => ({ ...legacy([]), assistants, kinds });
 
 describe('genres de données à clé stable', () => {
   it('liste figée des clés de T0 (une clé n’est jamais retirée ni réutilisée) et un libellé par clé', () => {
-    // D-354 : `portfolio.projects` et `portfolio.found` ajoutés en fin (assistant « Tous les projets »).
-    expect([...DATA_KINDS]).toEqual(['meeting.text', 'meeting.transcription', 'instructions.fixed', 'project.summary', 'project.items', 'methods.published', 'portfolio.projects', 'portfolio.found']);
+    // D-354 : `portfolio.projects` et `portfolio.found` ajoutés en fin (assistant « Tous les projets »). `meeting.date` ajouté en
+    // fin : date de la réunion choisie, jointe à « Réunion — actions » si l'accord la nomme.
+    expect([...DATA_KINDS]).toEqual(['meeting.text', 'meeting.transcription', 'instructions.fixed', 'project.summary', 'project.items', 'methods.published', 'portfolio.projects', 'portfolio.found', 'meeting.date']);
     expect(Object.keys(DATA_KIND_LABELS).sort()).toEqual([...DATA_KINDS].sort());
     for (const k of DATA_KINDS) expect(DATA_KIND_LABELS[k].trim().length, k).toBeGreaterThan(0);
   });
 
   it('chaque tâche nomme des genres connus ; les tâches des assistants interrogés sont celles du catalogue', () => {
     for (const t of ASK_TASKS) {
-      for (const k of [...t.kinds, ...Object.values(t.sources ?? {}).flat()]) expect(DATA_KINDS as readonly string[], `${t.key} : ${k}`).toContain(k);
+      for (const k of [...t.kinds, ...(t.optional ?? []), ...Object.values(t.sources ?? {}).flat()]) expect(DATA_KINDS as readonly string[], `${t.key} : ${k}`).toContain(k);
     }
     expect(new Set(ASK_TASKS.map((t) => t.key)).size).toBe(ASK_TASKS.length);
     for (const a of ASK_ASSISTANTS) {
@@ -56,6 +58,7 @@ describe('table figée des libellés des accords anciens', () => {
       [OLD_LABEL]: ['meeting.text'],
       [CURRENT_LABEL]: ['meeting.text', 'meeting.transcription'],
       [FIXED_LABEL]: ['instructions.fixed'],
+      [DATE_LABEL]: ['meeting.date'],
     });
     expect(Object.isFrozen(LEGACY_CONSENT_LABELS)).toBe(true);
   });
@@ -147,11 +150,17 @@ describe('tranche T3 : checkConsent, checkPreviewConsent, genres écrits par pro
   it('assistants et genres d’un accord : cinq assistants connus ; genres de toutes les tâches et sources, ordre de DATA_KINDS', () => {
     expect([...CONSENT_ASSISTANTS].sort()).toEqual(['administration', 'meeting-actions', 'meeting-summary', 'portfolio', 'project']);
     expect(assistantConsentKinds('portfolio')).toEqual(['instructions.fixed', 'portfolio.projects', 'portfolio.found']);
-    expect(assistantConsentKinds('meeting-actions')).toEqual(['meeting.text', 'meeting.transcription', 'instructions.fixed']);
+    expect(assistantConsentKinds('meeting-actions')).toEqual(['meeting.text', 'meeting.transcription', 'instructions.fixed', 'meeting.date']);
     expect(assistantConsentKinds('project')).toEqual(['instructions.fixed', 'project.summary', 'project.items']);
     expect(assistantConsentKinds('administration')).toEqual(['instructions.fixed', 'methods.published']);
     expect(assistantConsentKinds('meeting-summary')).toEqual(['meeting.transcription', 'instructions.fixed']);
     expect(assistantConsentKinds('inconnu')).toBeNull();
+  });
+
+  it('genre facultatif : l’accord donné aujourd’hui le nomme ; un accord sans lui couvre toujours la demande', () => {
+    const without = current(['meeting-actions'], ['meeting.text', 'meeting.transcription', 'instructions.fixed']);
+    expect(consentCovers(without, 'meeting-actions', 'meeting.actions', 'text')).toBe(true);
+    expect(checkPreviewConsent(without, { assistant: 'meeting-actions', task: 'meeting.actions' })).toEqual({ gaps: [] });
   });
 
   it('checkConsent : passe quand consentCovers est vrai ; VALIDATION avec message fixe sinon (sans source sur meeting.actions compris)', () => {

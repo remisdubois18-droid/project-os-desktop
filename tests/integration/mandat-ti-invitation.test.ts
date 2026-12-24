@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche ti-invitation — par les appels publics (BackendApp réel, données fictives) :
  * - la réunion créée depuis une invitation Teams fictive (`readInvitation` puis `meetings.schedule`, comme le dialogue) garde titre,
- *   date, modalité « À distance », lien et heure (dans la description) ; ni le lien ni son code au Journal ;
+ *   date, modalité « À distance », lien et heures (dans la description quand une heure manque) ; ni le lien ni son code au Journal ;
  * - compte rendu d'une séance « À distance » sans texte parlé : mention « séance sans source orale » ; réunion en salle, hybride ou
  *   sans modalité : aucune ; modalité changée après la génération : brouillon signalé « données modifiées » (empreinte).
  */
@@ -42,15 +42,27 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const teams = () => {
-  const r = readInvitation(readFileSync(join(__dirname, '..', 'fixtures', 'mandat-ti-invitation', 'teams.ics'), 'utf8'));
+const TEAMS_ICS = readFileSync(join(__dirname, '..', 'fixtures', 'mandat-ti-invitation', 'teams.ics'), 'utf8');
+const teams = (text = TEAMS_ICS) => {
+  const r = readInvitation(text, undefined, { timeZone: 'Europe/Paris' });
   if (!r.ok) throw new Error(r.refusal);
   return r.invitation;
 };
 
 describe('réunion créée depuis une invitation (TI-0, partie .ics)', () => {
-  it('titre, date, « À distance », lien et heure gardés ; Journal sans le lien', async () => {
+  it('titre, date, « À distance », lien et les deux heures gardés ; Journal sans le lien', async () => {
     const inv = teams();
+    const hours = { start: inv.hours!.start, end: inv.hours!.end!, timeZone: 'Europe/Paris' };
+    const d = await call('meetings.schedule', { projectId, title: inv.title, date: inv.hours!.date, modality: 'remote', accessLink: inv.accessLink, hours });
+    expect(d.meeting.title).toBe('COPIL du partenaire, lot 2');
+    expect([d.date, d.modality, d.accessLink]).toEqual(['2027-01-12', 'remote', inv.accessLink]);
+    expect(d.hours).toEqual({ start: '14:00', end: '15:30', timeZone: 'Europe/Paris' });
+    expect(eventsText()).not.toContain(CODE);
+  });
+
+  it('invitation sans heure de fin, début effacé : l’heure gardée dans la description ; Journal sans le lien', async () => {
+    const inv = teams(TEAMS_ICS.replace(/^DTEND.*\r?\n/m, ''));
+    expect(inv.hours!.end).toBeNull();
     const d = await call('meetings.schedule', {
       projectId,
       title: inv.title,

@@ -244,7 +244,9 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
       const end = date(cfg.endField ?? type?.roles?.due);
       const noticeRaw = num(i.fields, cfg.noticeDaysField);
       const noticeDays = noticeRaw === null ? null : Math.trunc(noticeRaw);
-      const noticeDeadline = end !== null && noticeDays !== null ? addDays(end, -noticeDays) : null;
+      // Un préavis démesuré donne une date hors calendrier : pas d'échéance, plutôt qu'une synthèse impossible à lire.
+      const deadline = end !== null && noticeDays !== null && Math.abs(noticeDays) < 1_000_000 ? addDays(end, -noticeDays) : null;
+      const noticeDeadline = isIsoDate(deadline) ? deadline : null;
       const noticeDaysLeft = noticeDeadline !== null && isIsoDate(today) ? dayNumber(noticeDeadline) - dayNumber(today) : null;
       const procField = fieldIn(type, cfg.procedureField);
       const procKey = procField ? text(i.fields[procField.key]) : null;

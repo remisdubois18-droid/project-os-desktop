@@ -4,7 +4,8 @@
  * seulement une couleur). « Tout marquer comme vu » pose la marque du poste. Placée dans le panneau par son emplacement
  * déclaré (`ReminderPanel`, propriété `extra`), juste avant « Réglages des rappels ».
  */
-import { lineRef } from '../../../core/domain/qualified-ref';
+import { useRef } from 'react';
+import { codedRef } from '../../../core/domain/qualified-ref';
 import type { ActivityLine } from '../../../core/activity';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -22,6 +23,7 @@ import {
   activityBadgeCount,
   activityLineMeta,
   activityRoute,
+  activityRows,
   activitySectionTitle,
   activitySkippedMessages,
 } from './activity-model';
@@ -39,13 +41,28 @@ export function ActivitySection({
   busy?: boolean;
   error?: ApiError | null;
 }) {
-  const lines = load.result.lines;
+  const rows = activityRows(load.result.lines, load.mark);
+  const title = useRef<HTMLHeadingElement>(null);
   const unseen = activityBadgeCount(load);
   const isNew = (l: ActivityLine) => load.mark === null || l.seq > load.mark;
   const notes = activitySkippedMessages(load);
+  // Au-dessus de la liste, pour rester à portée ; il part avec le geste, la place au clavier va au titre.
+  const markSeen = onMarkSeen && load.markAvailable && unseen > 0 && (
+    <Button
+      size="sm"
+      disabled={busy}
+      onClick={() => {
+        title.current?.focus();
+        onMarkSeen();
+      }}
+      data-testid="activity-mark-seen"
+    >
+      {ACTIVITY_MARK_ALL}
+    </Button>
+  );
   return (
     <section className="reminders-group activity" aria-label={ACTIVITY_TITLE} data-testid="activity-section">
-      <h3>{load.identified ? activitySectionTitle(lines.length, unseen) : ACTIVITY_TITLE}</h3>
+      <h3 ref={title} tabIndex={-1}>{load.identified ? activitySectionTitle(rows.length, unseen) : ACTIVITY_TITLE}</h3>
       {!load.identified ? (
         <p className="muted small reminders-note">{ACTIVITY_UNIDENTIFIED}</p>
       ) : (
@@ -55,25 +72,27 @@ export function ActivitySection({
               {m}
             </div>
           ))}
-          {lines.length === 0 && <p className="muted small">{ACTIVITY_EMPTY}</p>}
-          {lines.length > 0 && (
+          {markSeen}
+          {rows.length === 0 && <p className="muted small">{ACTIVITY_EMPTY}</p>}
+          {rows.length > 0 && (
             <ul className="reminders-list" data-testid="activity-list">
-              {lines.map((l) => (
+              {rows.map(({ line: l, count }) => (
                 <li key={l.key}>
-                  <button type="button" className="reminders-line" data-activity-kind={l.kind} data-activity-ref={l.ref ?? undefined} onClick={() => onOpen(activityRoute(l))}>
+                  <button type="button" className="reminders-line" data-activity-kind={l.kind} data-activity-ref={l.ref ?? undefined} onClick={() => onOpen(count > 1 ? { kind: 'project', projectId: l.projectId } : activityRoute(l))}>
                     {isNew(l) && <strong className="activity-new">{ACTIVITY_NEW} </strong>}
-                    {l.ref && <span className="ref">{lineRef(l, l.ref)}</span>}
-                    {l.title ?? ''}
-                    <span className="reminders-meta">{activityLineMeta(l, formatDateTime(l.at))}</span>
+                    {count > 1 ? (
+                      `${l.by ?? 'Une personne'} vous a confié ${count} éléments`
+                    ) : (
+                      <>
+                        {l.ref && <span className="ref">{codedRef(l, l.ref)}</span>}
+                        {l.title ?? ''}
+                      </>
+                    )}
+                    <span className="reminders-meta">{count > 1 ? `${l.projectName} · ${formatDateTime(l.at)}` : activityLineMeta(l, formatDateTime(l.at))}</span>
                   </button>
                 </li>
               ))}
             </ul>
-          )}
-          {onMarkSeen && load.markAvailable && unseen > 0 && (
-            <Button size="sm" disabled={busy} onClick={onMarkSeen} data-testid="activity-mark-seen">
-              {ACTIVITY_MARK_ALL}
-            </Button>
           )}
           <ErrorBanner error={error} />
           <p className="muted small reminders-note">{ACTIVITY_HORIZON_NOTE}</p>

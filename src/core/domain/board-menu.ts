@@ -74,6 +74,8 @@ export type BoardMenuKey = 'columns' | 'boards' | 'flow' | 'foldAll' | 'unfoldAl
 
 export interface BoardMenuState {
   status: ProjectState;
+  /** Projet partagé : clôturer et rouvrir sont à la personne responsable ; absent : projet à soi. */
+  owner?: boolean;
   /** Les colonnes se règlent : projet actif, tableau lu, au moins une colonne. */
   canColumns: boolean;
   /** D-606 : « Tableaux du projet… » : projet actif, hors copie. */
@@ -90,9 +92,9 @@ export interface BoardMenuState {
   canSelect?: boolean;
   /** T5b : « Modèles de carte… » : modèles lus, projet actif, hors copie reçue. */
   canTemplates?: boolean;
-  /** T11a : « Automatisations… » : boutons lus, hors copie reçue ; la fenêtre se lit même projet clos. */
+  /** T11a : « Boutons et cartes qui se répètent… » : boutons lus, hors copie reçue ; la fenêtre se lit même projet clos. */
   canAutomations?: boolean;
-  /** T12a : « Règles automatiques… » : règles lues, hors copie reçue ; la fenêtre se lit même projet clos. */
+  /** T12a : « Règles des cartes sans statut… » : règles lues, hors copie reçue ; la fenêtre se lit même projet clos. */
   canRules?: boolean;
   /** T9b : « Copier le tableau… » : tableau libre lu en entier ; offert aussi sur un projet clos ou archivé (c'est une lecture) ; jamais sur une copie reçue. */
   canCopyBoard?: boolean;
@@ -128,8 +130,8 @@ export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   if (!s.copy && s.canExportProject === true) keys.push('exportProject');
   keys.push('history');
   if (!s.copy) {
-    if (s.status === 'active') keys.push('close');
-    if (s.status === 'closed') keys.push('reopen');
+    if (s.status === 'active' && s.owner !== false) keys.push('close');
+    if (s.status === 'closed' && s.owner !== false) keys.push('reopen');
   }
   return keys;
 }

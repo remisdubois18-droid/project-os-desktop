@@ -22,7 +22,7 @@ const refus = (r: unknown): string => {
   return (r as { refused: string }).refused;
 };
 /** « règle » seul est interdit à l’écran ; « règle de la méthode » est le mot (§3.6). */
-const regleSeule = (t: string) => /(?<![A-Za-zé])[rR]ègles?(?! de la méthode)(?![a-zé])/.test(t.replace(/Règles automatiques/g, ''));
+const regleSeule = (t: string) => /(?<![A-Za-zé])[rR]ègles?(?! de la méthode)(?![a-zé])/.test(t.replace(/Règles des cartes sans statut/g, ''));
 const regle = (def: MethodDefinition, id: string) => rulesOf(def).find((r) => r.id === id)!;
 
 describe('SM-22 (1) — une règle se lit en phrase, sans syntaxe', () => {

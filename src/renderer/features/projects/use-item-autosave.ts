@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
+import { itemNames } from '../../../core/domain/fields';
 import { findType } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
@@ -28,10 +29,11 @@ export function itemControlId(key: ItemKey): string {
 /** Fenêtre qui contient un élément de la page. */
 const dialogOf = (el: Element | null) => el?.closest('[role="dialog"]') ?? null;
 
-export function useItemAutosave(itemId: string | null, method: MethodDefinition, onSaved: ((item: Item) => void) | undefined): { engine: ItemAutosave | null; snapshot: AutosaveSnapshot } {
+export function useItemAutosave(itemId: string | null, method: MethodDefinition, items: readonly Item[], onSaved: ((item: Item) => void) | undefined): { engine: ItemAutosave | null; snapshot: AutosaveSnapshot } {
   const toast = useToast();
-  const latest = useRef({ method, onSaved, toast });
-  latest.current = { method, onSaved, toast };
+  const names = useMemo(() => itemNames(items), [items]);
+  const latest = useRef({ method, names, onSaved, toast });
+  latest.current = { method, names, onSaved, toast };
   const engine = useMemo(() => {
     if (itemId === null) return null;
     const phaseLabel = (key: string | null) => latest.current.method.phases.find((p) => p.key === key)?.label ?? '';
@@ -41,13 +43,15 @@ export function useItemAutosave(itemId: string | null, method: MethodDefinition,
       read: () => call('items.get', { id: itemId }),
       typeOf,
       phaseLabel,
+      names: () => latest.current.names,
       onSaved: (item) => latest.current.onSaved?.(item),
       onLost: (item, lost, error) => {
-        const notice = lostNotice(item, typeOf(item)!, lost, error, phaseLabel);
+        const notice = lostNotice(item, typeOf(item)!, lost, error, phaseLabel, latest.current.names);
         latest.current.toast.error(notice.title, notice.lines);
       },
     });
   }, [itemId]);
+  useEffect(() => engine?.namesChanged(), [engine, names]);
   useEffect(() => {
     if (!engine) return undefined;
     // Le champ encore sous le curseur est enregistré avant la fermeture de la fenêtre (SAP-01), y compris juste après celle de la fiche.

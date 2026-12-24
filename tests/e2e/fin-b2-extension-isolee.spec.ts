@@ -108,9 +108,9 @@ test('UC-38 : extension à code isolé — installation, accord, exécution, ref
     await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('éditeur non reconnu (nom déclaré par le paquet, non prouvé : « Éditeur de démonstration »)'); // SEC-N16, D-378
     const consent = dialog.getByLabel('Accord des permissions');
     await consent.getByLabel(/Accorder « Lire des données »/).check();
-    await consent.getByLabel('Portée').selectOption({ label: 'Un type d’objet' });
+    await consent.getByLabel('Portée').selectOption({ label: 'Un type d’élément' });
     await consent.getByLabel('Projet').selectOption({ label: 'Projet accordé' });
-    await consent.getByLabel('Type d’élément').fill('action');
+    await consent.getByLabel('Type d’élément').selectOption({ label: 'Action' });
     await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const detail = page.getByRole('region', { name: 'Extension Lecture d’un projet (exemple)' });

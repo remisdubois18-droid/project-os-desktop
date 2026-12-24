@@ -3,12 +3,13 @@
  */
 import { join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
-import { type AgendaPoint, type Attachment, type AttachmentFile, type MeetingProposal, type MeetingSeriesEntry, type MeetingsConfigState, type MeetingSummary, type MeetingTypeConfig, type MinutesDraft, type MinutesMode, type MinutesVersion, type Participant, type PresentedSource, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
+import { type AgendaPoint, type Attachment, type AttachmentFile, type MeetingHours, type MeetingHoursColumns, type MeetingProposal, type MeetingSeriesEntry, type MeetingsConfigState, type MeetingSummary, type MeetingTypeConfig, type MinutesDraft, type MinutesMode, type MinutesVersion, type Participant, type PresentedSource, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
+import { compareMeetingStart, compareSummaries } from '../../../core/meetings/order';
 import { proposalAlerts } from '../../../core/meetings/similarity';
 import type { FilesPort } from '../types';
 import { liveEvent } from '../../workspace/aside-events';
@@ -17,8 +18,9 @@ import { onShares } from '../../workspace/share-run';
 import { inView } from '../../util/fs';
 import { fileStateOf } from '../../util/managed-file';
 import { awaitedField, isUnproven } from '../../workspace/awaited-contents';
+import { meetingHoursOf } from '../../workspace/meeting-hours';
 import { projectFoldersOf } from '../../workspace/project-folders';
-import { type AgendaRow, type AttachmentRefCall, type AttachmentRow, type DetailsRow, type DraftRow, MEETING_SOURCE_KIND, type MeetingContext, type MinutesRow, PRESENTED_ACTION, type ParticipantRow, parsePresentedEvent, toAgenda, toDraft, toParticipant, toVersion } from './service-support';
+import { type AgendaRow, ASSISTANT_SOURCE_KIND, type AttachmentRefCall, type AttachmentRow, type DetailsRow, type DraftRow, MEETING_SOURCE_KIND, type MeetingContext, type MinutesRow, PRESENTED_ACTION, type ParticipantRow, parsePresentedEvent, toAgenda, toDraft, toParticipant, toVersion } from './service-support';
 
 const FOLDER_UNREACHABLE = 'le dossier du projet ne répond pas';
 
@@ -128,24 +130,36 @@ export abstract class MeetingServiceBase {
           date: meetingDate(def, item),
           category: stateCategory(def, item.typeKey, item.state),
           agendaCount: count('SELECT COUNT(*) AS n FROM meeting_agenda WHERE meeting_id = ?', item.id),
-          pendingProposals: this.s.proposals.list({ projectId, sourceKind: MEETING_SOURCE_KIND, sourceId: item.id, status: ['pending'] }).length,
+          // Celles de l'assistant s'examinent au même endroit : le même nombre que l'onglet « Propositions » de la réunion.
+          pendingProposals: [MEETING_SOURCE_KIND, ASSISTANT_SOURCE_KIND].reduce((n, sourceKind) => n + this.s.proposals.list({ projectId, sourceKind, sourceId: item.id, status: ['pending'] }).length, 0),
           minutesVersion: lastVersion === null || lastVersion === undefined ? null : Number(lastVersion),
           hours: meetingHoursOfRow(details),
           seriesId: details?.series_id ?? null,
         };
       })
-      // Même jour : une réunion à heures après les journées entières, puis par heure de début.
-      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || (a.hours?.start ?? '').localeCompare(b.hours?.start ?? '') || a.item.createdAt.localeCompare(b.item.createdAt));
+      .sort(compareSummaries);
   }
 
-  /** Réunions vivantes de la série (D-566), dans l'ordre des dates ; vide pour une réunion seule. */
+  /** Heures des réunions du projet : lecture légère des écrans qui n'ont que les éléments (tableau de bord, calendrier, rappels). */
+  hours(projectId: string): Record<string, MeetingHours> {
+    return Object.fromEntries(meetingHoursOf(this.s.db, this.s.projects.get(projectId).id));
+  }
+
+  /** Réunions vivantes de la série (D-566) : date, heure de début, puis ordre de création ; vide pour une réunion seule. */
   protected seriesRows(c: MeetingContext, details: DetailsRow | undefined): MeetingSeriesEntry[] {
     if (!details?.series_id) return [];
-    const ids = this.s.db.all<{ id: string }>('SELECT meeting_id AS id FROM meeting_details WHERE series_id = ? AND project_id = ?', details.series_id, c.project.id).map((r) => r.id);
+    const hours = new Map(
+      this.s.db
+        .all<MeetingHoursColumns & { id: string }>('SELECT meeting_id AS id, start_time, end_time, time_zone FROM meeting_details WHERE series_id = ? AND project_id = ?', details.series_id, c.project.id)
+        .map((r) => [r.id, meetingHoursOfRow(r)]),
+    );
     return this.s.items
-      .listReadable({ projectId: c.project.id, ids })
+      .listReadable({ projectId: c.project.id, ids: [...hours.keys()] })
       .map((i) => ({ i, entry: { id: i.id, ref: i.ref, date: meetingDate(c.def, i), category: stateCategory(c.def, i.typeKey, i.state) } }))
-      .sort((a, b) => (a.entry.date ?? '9999').localeCompare(b.entry.date ?? '9999') || a.i.createdAt.localeCompare(b.i.createdAt) || a.i.ref.localeCompare(b.i.ref, 'fr', { numeric: true }))
+      .sort(
+        (a, b) =>
+          compareMeetingStart({ date: a.entry.date, hours: hours.get(a.i.id) }, { date: b.entry.date, hours: hours.get(b.i.id) }) || a.i.createdAt.localeCompare(b.i.createdAt) || a.i.ref.localeCompare(b.i.ref, 'fr', { numeric: true }),
+      )
       .map((x) => x.entry);
   }
 
@@ -158,6 +172,20 @@ export abstract class MeetingServiceBase {
     return this.s.db
       .all<ParticipantRow>('SELECT * FROM meeting_participants WHERE meeting_id = ? ORDER BY position', meetingId)
       .map(toParticipant);
+  }
+
+  /** Noms de participants et d'intervenants de toutes les réunions du projet, corbeille comprise : un texte gardé peut encore les citer. */
+  names(projectId: string): string[] {
+    this.s.projects.get(projectId);
+    return this.s.db
+      .all<{ name: string }>(
+        `SELECT DISTINCT n.name AS name
+           FROM (SELECT meeting_id, name FROM meeting_participants UNION ALL SELECT meeting_id, presenter AS name FROM meeting_agenda WHERE presenter IS NOT NULL) n
+           JOIN items i ON i.id = n.meeting_id
+          WHERE i.project_id = ? ORDER BY n.name`,
+        projectId,
+      )
+      .map((r) => r.name);
   }
 
   /** Référence du contenu de la ligne, reconstruite des colonnes de la ligne (C5) — aucun identifiant inventé. */

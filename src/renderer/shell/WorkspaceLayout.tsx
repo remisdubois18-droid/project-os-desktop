@@ -367,6 +367,12 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // sans projet ouvert.
   // FUN-N24 : deux projets actifs de même nom se distinguent par leur code, sinon par leur date de création.
   const sidebarNames = distinctProjectNames(projects.data ?? []);
+  // Des projets qui arrivent allongent le menu : la rubrique ouverte reste visible. Le clavier ne bouge pas.
+  const projectCount = projects.data?.length ?? 0;
+  useEffect(() => {
+    // Sans valeur rendue : Chromium rend ici une promesse, que React prendrait pour un nettoyage.
+    void document.querySelector('.sidebar [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [projectCount]);
   const projectLinks = !projects.failed && projects.data && projects.data.length > 0 && (
     // Lecture en échec : rien de la liste précédente.
     <ul className="sidebar-sub">

@@ -2,8 +2,9 @@
  * Étape « Prévenir les participants » du panneau « Transcription » (C2, UC-31 ; R-31, D-27).
  * - pas encore de notice : le brouillon (`notice-default.ts`) dans le formulaire existant, passages « [à compléter : … ] »
  *   à remplacer par le texte de l'organisation (aucun texte juridique n'est fourni par le produit) ;
- * - notice enregistrée : résumé de trois lignes et case « les participants ont reçu l'information » ; l'accord
- *   d'enregistrement est donné au premier geste (démarrer le micro ou importer un fichier), jamais avant.
+ * - notice enregistrée : son texte entier (la case dit « l'information ci-dessus », G-reunions-16) et case « les participants
+ *   ont reçu l'information » ; l'accord d'enregistrement est donné au premier geste (démarrer le micro ou importer un
+ *   fichier), jamais avant.
  */
 import type { ReactNode } from 'react';
 import type { RecordingNotice } from '../../../core/contracts/api/recordings';
@@ -16,8 +17,16 @@ export function NoticeSummary({ notice }: { notice: RecordingNotice }) {
       <dd>{notice.purpose}</dd>
       <dt>Responsable</dt>
       <dd>{notice.controller}</dd>
+      <dt>Destinataires</dt>
+      <dd>{notice.recipients || '—'}</dd>
       <dt>À qui s’adresser</dt>
       <dd>{notice.contact}</dd>
+      {notice.other && (
+        <>
+          <dt>Autres informations</dt>
+          <dd>{notice.other}</dd>
+        </>
+      )}
     </dl>
   );
 }

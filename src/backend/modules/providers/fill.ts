@@ -40,6 +40,7 @@ import type { FieldValue, HistoryEvent, Item, ProjectDetail } from '../../../cor
 import { namesIn } from '../../../core/domain/fields';
 import type { FieldDef } from '../../../core/contracts/method';
 import { PosError } from '../../../core/contracts/errors';
+import { toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { offeredOptions } from '../../../core/domain/field-rules';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
@@ -200,6 +201,7 @@ export class FillService {
       current: listed ? (designated === 'outside' ? FILL_CURRENT_OUTSIDE : null) : currentAsText(field, item.fields[field.key] as FieldValue | undefined),
       ...(listed ? { candidates: listed.list.map((i) => ({ ref: i.ref, title: i.title })), currentRef: designated && designated !== 'outside' ? designated.ref : null } : {}),
       instruction: p.instruction?.trim() || null,
+      today: toIsoDate(new Date(this.session.clockNow())),
       ...(token ? { token } : {}),
     });
     // Le libellé du champ et la consigne du type sont de la structure (non masqués) ; les options d'une liste et les
@@ -404,7 +406,7 @@ export class FillService {
     const method = ((await this.call('projects.get', { id: current.projectId })) as ProjectDetail).method.definition;
     const others = change.others.filter((c) => same(current.fields[c.key], c.after) && findType(method, current.typeKey)?.fields.some((f) => f.key === c.key && !f.formula)).map((c) => [c.key, c.before ?? null] as const);
     // Écriture ordinaire à la révision lue à l'instant : un changement entre les deux la refuse (`CONFLICT` du noyau).
-    const item = (await this.call('items.update', { id: current.id, rev: current.rev, fields: { ...Object.fromEntries(others), [row.field_key]: change.before ?? null } })) as Item;
+    const item = (await this.call('items.update', { id: current.id, rev: current.rev, fields: { ...Object.fromEntries(others), [row.field_key]: change.before ?? null }, undo: true })) as Item;
     this.session.db.run('UPDATE provider_fills SET undone_at = ? WHERE id = ?', this.session.now(), row.id);
     return { mark: this.#view(this.#row(row.id), item), item };
   }

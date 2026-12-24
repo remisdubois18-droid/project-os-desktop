@@ -8,7 +8,7 @@
  */
 import { useEffect, useId, useState } from 'react';
 import { M365_MINUTES_FORMATS, type M365Account, type M365InvitePreview, type M365MailPreview } from '../../../../core/contracts/api/connectors';
-import { meetingWhen, requestFacts } from '../../../../core/connectors/invitation-when';
+import { invitationText, meetingWhen, requestFacts } from '../../../../core/connectors/invitation-when';
 import { invitationSpan } from '../../../../core/connectors/microsoft/invitation';
 import { mimeForDisplay } from '../../../../core/connectors/microsoft/mime';
 import { minutesReadState, previewBlocked } from '../../../../core/connectors/microsoft/minutes-read';
@@ -41,7 +41,8 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
   const [typedPlace, setTypedPlace] = useState<string | null>(null);
   const location = typedPlace ?? own.place;
   const [attendees, setAttendees] = useState('');
-  const [body, setBody] = useState('');
+  // `null` : texte proposé, qui suit l'horaire et le lieu tant que la personne n'y touche pas.
+  const [typedBody, setTypedBody] = useState<string | null>(null);
   // D-358 : réunion Teams créée avec l'événement (lien pour rejoindre ajouté par Microsoft à l'invitation).
   const [teams, setTeams] = useState(false);
   const [joinUrl, setJoinUrl] = useState<string | null>(null);
@@ -50,6 +51,7 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
   const [notice, setNotice] = useState<string | null>(null);
   const { busy, error, run } = useRunner();
   const span = invitationSpan(date, start, end);
+  const body = typedBody ?? invitationText({ subject, span, timeZone, location, accessLink: own.accessLink });
   const input = {
     id: account.id,
     projectId: ctx.project.project.id,
@@ -97,7 +99,7 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
         <input id={`${uid}-attendees`} value={attendees} onChange={(e) => setAttendees(e.target.value)} />
       </FormField>
       <FormField label="Texte de l’invitation" htmlFor={`${uid}-body`}>
-        <textarea id={`${uid}-body`} rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+        <textarea id={`${uid}-body`} rows={4} value={body} onChange={(e) => setTypedBody(e.target.value)} />
       </FormField>
       <label className="connectors-check">
         <input type="checkbox" checked={teams} onChange={(e) => setTeams(e.target.checked)} /> Réunion Teams (Microsoft ajoute le lien pour rejoindre à l’invitation de chaque invité)

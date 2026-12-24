@@ -17,7 +17,7 @@ describe('BAO-18 relance 1 : guide', () => {
     expect(section).toContain('Une sous-tâche garde son élément parent');
     expect(section).toContain('créée sans parent');
     expect(section).not.toContain('une sous-tâche redevient une action sans parent');
-    for (const w of ['une liste, le tableau Kanban ou « Mon travail »', 'par une réunion, un import ou un automatisme', '« Annuler » dans une liste ou au Kanban', '« Annuler » dans la fiche', 'peut avancer de nouveau']) expect(section).toContain(w);
+    for (const w of ['une liste, le tableau Kanban ou « Mon travail »', 'par une réunion ou un import', '« Annuler » dans une liste ou au Kanban', '« Annuler » dans la fiche', 'peut avancer de nouveau']) expect(section).toContain(w);
     expect(section).not.toContain('la même échéance n\'avance plus');
   });
 });

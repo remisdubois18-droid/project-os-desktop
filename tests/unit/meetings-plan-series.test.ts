@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgendaPoint } from '../../src/core/contracts/api/meetings';
 import { agendaMinutesLine, agendaText, agendaTotals, minutesLabel, plannedStarts, pointClock, unhandledPoints } from '../../src/core/meetings/agenda-plan';
+import { createWorkCalendar } from '../../src/core/domain/workdays';
 import { patternDate, repeatWords, seriesDates, seriesWords } from '../../src/core/meetings/recurrence';
 
 const point = (title: string, p: Partial<AgendaPoint> = {}): AgendaPoint => ({ id: title, meetingId: 'm', position: 1, title, itemId: null, notes: '', uncertain: false, updatedAt: '', updatedBy: '', ...p });
@@ -52,7 +53,7 @@ describe('dates d’une série', () => {
   });
   it('s’arrête à la dernière date, celle-ci comprise, et au plafond', () => {
     expect(seriesDates('2027-01-04', { unit: 'week', interval: 1, until: '2027-01-18' })).toEqual(['2027-01-04', '2027-01-11', '2027-01-18']);
-    expect(seriesDates('2027-01-04', { unit: 'day', interval: 1, until: '2030-01-01' })).toHaveLength(60);
+    expect(seriesDates('2027-01-04', { unit: 'day', interval: 1, until: '2030-01-01' }, null, createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] }))).toHaveLength(60);
     expect(seriesDates('2027-01-04', { unit: 'week', interval: 1, until: '2026-01-01' })).toEqual(['2027-01-04']);
   });
   it('se dit en mots', () => {

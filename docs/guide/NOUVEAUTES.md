@@ -45,8 +45,16 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
   projets partagés et ce que chaque personne peut y faire.
 - Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
+- Équipe : une personne qui se servait déjà de Project OS entre avec sa propre capacité, et reçoit les jours de travail de l’équipe. Un projet
+  prêté ou donné par fichier ne se partage pas en double. « À vérifier » prévient si une copie était déjà là.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
-  Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
+  Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic. Les
+  désaccords d’une même fiche sont réunis, et ce qui est seulement à lire est rangé à part, sous « Pour information ».
+  Une fiche mise à la corbeille pendant que vous y travailliez vous est signalée.
+- Inviter dans l’équipe : écrivez simplement le nom de la personne. La fenêtre du code se ferme seule quand sa demande arrive.
+- Projets partagés : une pastille « Partagé » les signale. Un geste que vous n’avez pas le droit de faire ne se propose plus, et l’écran
+  dit à qui demander. Quand tous vos projets sont partagés, « Mon travail » s’ouvre sur ce qui vous concerne. Un membre
+  de l’équipe porte la pastille « Équipe » dans la liste des personnes, et sa fiche ne s’y retire plus par erreur. Beaucoup d’éléments confiés d’un coup font une seule ligne dans « Pour vous ».
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
 - Équipe : si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
@@ -126,15 +134,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   cartes. Une carte peut être dans deux tableaux et reste la même.
 - Kanban, « Mesures du tableau » : les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.
 - « Rechercher ou demander » : vous pouvez filtrer par état, personne, échéance ou type, et écarter un mot. Une recherche
-  utile s’enregistre sous un nom et se rouvre d’un clic. Des recherches toutes prêtes sont proposées.
+  utile s’enregistre sous un nom et se rouvre d’un clic. Des recherches toutes prêtes sont proposées. Une virgule ou des
+  guillemets autour d’un mot ne gênent plus. Avec un statut ou une date, seuls les projets actifs sont lus.
 - Raccourcis clavier : Ctrl + / montre la liste complète sans quitter l’écran. Dans un projet, Ctrl + Maj + 1 à 8
-  ouvre un des huit volets de son menu.
+  ouvre un des huit volets de son menu. Ctrl + N crée avec le bouton de l’écran, dans vingt écrans de plus.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
-  l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
+  l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ». Le bouton compte tout ce qui est arrivé.
 - Rappels sous Windows : une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
 - Rappels : la case d’une liste à cocher n’est plus « en retard » quand sa tâche est terminée ou annulée.
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
-  une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
+  une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont. « Annuler » défait aussi ce
+  qu’ils ont fait, et l’historique les nomme.
 - Automatismes en équipe : un seul ordinateur vérifie les échéances d’un projet partagé, et l’écran dit lequel. Un automatisme ne
   fait que ce que vos droits permettent.
 - Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle
@@ -142,10 +152,23 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.
 - Assistant IA : un bouton « Arrêter » pendant la réponse, « Copier la réponse », et « Reprendre la conversation » sur une
   réponse gardée. La consommation du mois est affichée sous la connexion.
+- Assistant IA : la conversation reste là quand vous changez d’écran, même pendant une réponse. Une question trop longue n’est
+  plus coupée. Après un échec ou un arrêt, votre question revient dans le champ.
+- Assistant IA : il connaît la date du jour, les retards et la date limite des décisions. Une question de suite sur « Tous mes
+  projets » tient compte des précédentes. Pour un compte rendu, « vendredi » se compte depuis la réunion, une fois l’accord renouvelé.
+- Données envoyées à l’IA : chaque case dit exactement ce qui part. Votre accord est à redonner pour « Montants » et pour « Tous mes projets ». Les
+  participants des réunions sont masqués par leur nom entier. L’aperçu est le même partout et revient si les données changent.
+- « Envois » montre toutes vos questions et tous vos résumés, avec l’auteur, le modèle et la destination.
+- Propositions : une proposition reste valable quand vous changez autre chose dans l’élément. Les champs obligatoires se
+  remplissent dans la proposition. Terminer ainsi une action répétée crée la suivante.
+- Extensions : un accord ne vaut que sur le poste où il est donné. Ailleurs, il est marqué « À redonner ». Les accords d’avant
+  cette version sont à redonner une fois. Les permissions ont des noms français, et un blocage dit qui peut agir.
 - Copier une saisie retrouvée, le repère d’une personne ou un ordre du jour fonctionne de nouveau.
 - Fermer une fenêtre où vous avez tapé un texte pose d’abord une question, avec Échap, la croix, « Fermer » ou un clic à côté. Un
   commentaire commencé et vos temps de la semaine sont protégés de la même façon.
 - Partir avec un raccourci comme Ctrl + 1, ou fermer l’application, enregistre d’abord la case où vous écrivez, comme un clic ailleurs.
+- Fichier de projet préparé par une version plus récente : l’application vous dit de mettre le logiciel à jour.
+- Serveurs de messagerie et connecteurs : le certificat du serveur doit toujours être reconnu par votre ordinateur.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à
@@ -184,6 +207,20 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   repris dans les réunions suivantes, et la série s’arrête d’un clic.
 - Un point se marque « Traité » ou « Reporté » en séance. Les points laissés de côté sont proposés à la réunion suivante, et
   « Suites des réunions » réunit tout ce qui en est sorti, avec le responsable et l’échéance.
+- Prochaine réunion : le tableau de bord, le calendrier, les rappels et Ma journée montrent la même, avec son heure. « Suites
+  des réunions » reprend aussi les éléments saisis pendant la réunion et les décisions prises.
+- Répétition « Chaque jour de travail » : elle évite les fins de semaine, les jours fériés et les jours fermés de l’équipe.
+- Invitations : l’horaire, le lieu et les participants sont déjà remplis. Un fichier d’agenda importé remplit l’heure de début
+  et l’heure de fin.
+- Participants : l’application propose les noms connus et n’inscrit pas deux fois la même personne. « Reprendre ces noms »
+  ajoute ceux déjà notés dans la fiche.
+- Saisie en réunion : une note, un point ou un horaire commencé ne se perd plus. L’application demande avant de quitter, et
+  avant de retirer un point ou une pièce.
+- Enregistrement d’une réunion : il continue quand vous changez d’écran. Un bandeau reste visible en haut, avec la pause et
+  l’arrêt. Fermer la fenêtre demande d’abord s’il faut l’arrêter. La transcription sur ce poste accepte les fichiers de plus
+  de 100 Mo.
+- Compte rendu exporté : il dit en tête le projet, le jour et l’heure de la réunion.
+- Sondages : un sondage se copie, se retire et se ferme sans résultat. Chaque réponse nominative se lit à l’écran.
 - Écran d’accueil : le nom de l’application et un dessin à gauche, une seule chose à faire à droite, écrite en grand. Vos
   Espaces de travail sont de grandes lignes à cliquer. Les fenêtres ont un titre plus grand et moins de traits, et un double
   clic sur un bouton ne les referme plus aussitôt. Un écran encore vide porte un petit dessin au lieu d’un cadre en pointillé.
@@ -196,13 +233,20 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   choisit les colonnes et garde vos vues sous un nom.
 - Listes et exports : une colonne comme « Sprint » ou « Fournisseur » montre la référence et le titre de l’élément lié. Les grands
   nombres se lisent par milliers, et un montant porte sa devise.
+- Fiche, Journal et changement de version de la méthode : un élément lié est nommé par sa référence et son titre. Si un lien a changé
+  ailleurs pendant votre saisie, vous voyez lequel garder.
 - « Mon travail » a un plan du jour. Écrivez une phrase comme « appeler Paul demain 30 min #projet » : l’application en tire la
   date, la durée et le projet, et vous montre ce qu’elle a compris. Sans projet, la tâche reste personnelle.
 - « Mon travail » : terminez une tâche d’une case, reportez-la ou mettez-la dans votre plan sans ouvrir sa fiche. Tous les
   retards se reportent en une fois.
+- Listes : un tri suit l’ordre de la méthode pour un choix ou un statut, et l’alphabet français pour un texte. Une case vide reste toujours en
+  dernier. La recherche dans une liste, un tableau ou les réunions ne tient plus compte des accents.
+- Une liste regroupée par échéance emploie les mêmes groupes que le Kanban, avec « En retard » et « Semaine prochaine ».
+- Export CSV d’une liste : un nombre négatif se calcule dans le tableur, sans signe ajouté devant.
+- Au clavier, après un geste fait dans une fiche ou une fenêtre, vous restez où vous étiez au lieu de revenir en haut de la page.
 - Tableau libre : une carte datée se retrouve dans « Mon travail », dans votre plan du jour et dans la recherche par échéance.
   Cochée « Terminé » ou archivée, elle n’est plus à faire, et son rappel de la veille s’arrête. Un automatisme peut la dater.
-  Une tâche reprise de Microsoft Planner y garde son échéance.
+  Une tâche reprise de Microsoft Planner, ou une action tirée d’un texte par un assistant, y garde son échéance.
 - Tableau libre : l’encart « Cartes » du tableau de bord laisse de côté les cartes terminées ou archivées. La page « Projets » dit
   combien le tableau a d’éléments, et un rapport n’écrit plus « 0 en retard » quand rien n’est suivi.
 - Temps passé : un minuteur se lance depuis la fiche d’une tâche ou le plan du jour, et se voit sur tous les écrans. Le temps
@@ -543,6 +587,13 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   coffre demande le mot de passe deux fois.
 - Les sauvegardes de sécurité faites avant une mise à jour de l’espace ne s’accumulent plus : les 3 plus récentes sont
   gardées, et « Supprimer… » en retire une dans « Sauvegarde et restauration ».
+- Espace de travail mis à jour par une nouvelle version : un bandeau le dit une fois, avec la date de la copie d’avant. S’il manque un fichier
+  gardé, l’écran le nomme et vous pouvez continuer sans lui.
+- Un projet prêté ou enregistré avec la version 0.9.1 se reprend et se rend après la mise à jour. Une version plus ancienne qui reçoit un fichier plus
+  récent demande de mettre Project OS à jour. La copie gardée dans le dossier d’un projet est refaite toute seule après la mise à jour.
+- Anciens modèles : un brouillon qui contient des parties « si » se publie de nouveau. Un calcul qui sort des limites de son champ reste vide,
+  au lieu de bloquer la fiche ou tout le projet.
+- Marchés : un préavis démesuré n’empêche plus d’ouvrir la synthèse ni le tableau de bord.
 - Quand une sauvegarde programmée a été manquée (application fermée à l’heure prévue), un cadre le dit en haut de
   l’écran avec l’âge de la dernière sauvegarde, puis un message confirme le rattrapage.
 - Quand le dossier Documents est synchronisé (OneDrive), l’accueil propose d’emblée un dossier du PC pour un nouvel espace.

@@ -9,6 +9,7 @@ import { refusal } from '../../../api/refusal';
 import { planFilteredDrop, planFilteredKeyMove } from './kanban-filter';
 import { FOLD_SKIPPED } from './kanban-fold-messages';
 import { announceEdge, announcePosition } from './kanban-messages';
+import { statusRelayed } from './kanban-status-messages';
 import { UNDO_MOVE } from './kanban-undo-messages';
 import { indexInColumn, insertionIndex, type KeyDirection } from './kanban-order';
 import type { BoardScope, DoneColumn } from './kanban-scope';
@@ -74,7 +75,7 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
   const rawPlacement = (itemId: string): string | null => board.board?.placements.find((p) => p.itemId === itemId)?.columnId ?? null;
 
   /** Retient le geste validé ; rend de quoi porter « Annuler » sur son annonce. */
-  const keep = ({ item, column, plan, also, fromLabel }: CardMove, state: string | null = null, next?: DoneMove['next']) => {
+  const keep = ({ item, column, plan, also, fromLabel }: CardMove, landed: Item, state: string | null = null, next?: DoneMove['next']) => {
     const from = columns.find((c) => c.cards.some((x) => x.id === item.id));
     const run = undo.remember({
       viewKey: view.key,
@@ -85,6 +86,7 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       toColumn: column && column.key !== from?.key ? column.key : null,
       rank: plan.rank,
       state,
+      landed,
       changes: also?.changes ?? [],
       base: also?.base,
       next,
@@ -95,23 +97,29 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
     return { group: 'kanban-move', ...(undoable ? { actions: [{ label: UNDO_MOVE, run }] } : {}) };
   };
 
+  /** Les valeurs du groupe d'arrivée ont réveillé un automatisme, qui a changé le statut : la carte n'est plus dans cette colonne. */
+  const relayed = (item: Item, after: Item): string | null => (after.state === item.state ? null : statusRelayed(item.ref, stateLabels[after.state ?? ''] ?? ''));
+
   /** Change la place d'une carte dans sa colonne, et ses valeurs quand elle change de groupe. */
   const reorder = async (move: CardMove, announce: string): Promise<boolean> => {
     const { item, plan: { rank }, label, also } = move;
+    let said: string | null = null;
     try {
       if (!also) {
         await call('items.reorder', { id: item.id, rank: rank! });
-        keep(move); // même colonne : pas d'annonce à l'écran, Ctrl + Z seulement
+        keep(move, item); // même colonne : pas d'annonce à l'écran, Ctrl + Z seulement
       } else {
-        await withBatch(async (inBatch) => {
-          await also.write(inBatch, item);
+        const after = await withBatch(async (inBatch) => {
+          const now = await also.write(inBatch, item);
           if (rank) await inBatch('items.reorder', { id: item.id, rank });
+          return now;
         });
         also.written();
-        toast.success(`${item.ref} → ${label}`, keep(move));
+        toast.success(relayed(item, after) ?? `${item.ref} → ${label}`, keep(move, after));
         if (byKeyboard.current) claimFocus(item.id);
+        said = relayed(item, after);
       }
-      setLive(announce);
+      setLive(said ?? announce);
       return true;
     } catch (e) {
       const { title, lines } = refusal(toApiError(e));
@@ -132,17 +140,19 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       const limitAsk = limitAskFor(to, item);
       if (limitAsk && !(await guard.ask(limitAsk))) return false;
       const placement = { itemId: item.id, viewKey: view.key, columnId: to.key, ...(rank ? { rank } : {}) };
+      let after = item;
       if (!also) await call('board.placeCard', placement);
       else
-        await withBatch(async (inBatch) => {
-          await also.write(inBatch, item);
+        after = await withBatch(async (inBatch) => {
+          const now = await also.write(inBatch, item);
           await inBatch('board.placeCard', placement);
+          return now;
         });
       also?.written();
       publishCardMoved(projectId, item.id); // T12a : réveille les règles de la personne (jamais celles d'un geste groupé, d'une copie ni d'un tri)
       statusDrop.dismiss(); // l3-6 : un panneau de refus d'une autre carte n'a plus lieu d'être
-      toast.success(`${item.ref} → ${label}`, keep(move));
-      say(announce, limitNote(to, item.id));
+      toast.success(relayed(item, after) ?? `${item.ref} → ${label}`, keep(move, after));
+      say(relayed(item, after) ?? announce, limitNote(to, item.id));
       if (byKeyboard.current) claimFocus(item.id);
       return true;
     } catch (e) {
@@ -165,7 +175,7 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
     const intent = goes;
     if (intent?.kind !== 'transition') return place(move, column, announce);
     const note = [move.note, limitNote(column, item.id)].filter(Boolean).join(' ') || null;
-    return statusDrop.start({ item, to: intent.to, stateLabels, column: { key: column.key, label }, fromColumnLabel: from?.label ?? '', rawColumn: rawPlacement(item.id), rank: plan.rank, position: plan.position, total: plan.total, limitAsk: limitAskFor(column, item), note, also, onWritten: (before, next) => toast.success(`${item.ref} → ${label}`, keep({ ...move, item: before }, intent.to, next)) });
+    return statusDrop.start({ item, to: intent.to, stateLabels, column: { key: column.key, label }, fromColumnLabel: from?.label ?? '', rawColumn: rawPlacement(item.id), rank: plan.rank, position: plan.position, total: plan.total, limitAsk: limitAskFor(column, item), note, also, onWritten: (before, after, next) => toast.success(after.state === intent.to ? `${item.ref} → ${label}` : statusRelayed(item.ref, stateLabels[after.state ?? ''] ?? ''), keep({ ...move, item: before }, after, intent.to, next)) });
   };
 
   const failure = (e: unknown) => toast.error(e instanceof Error && e.message === RANK_OVERFLOW_MESSAGE ? RANK_OVERFLOW_MESSAGE : 'Cette carte ne peut pas être placée ici.');

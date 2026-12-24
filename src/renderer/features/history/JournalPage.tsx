@@ -5,15 +5,16 @@
 import { MoreHelp } from '../../components/MoreHelp';
 import { Fragment, useContext, useId, useMemo, useState } from 'react';
 import type { AuditEvent } from '../../../core/contracts/api/backup';
+import { itemNames } from '../../../core/domain/fields';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { ENCRYPTED_EXPORT_ANCHOR, NavigationContext } from '../../shell/navigation';
-import { journalActionText } from '../projects/action-labels';
+import { journalEventText } from '../projects/action-labels';
 import './history.css';
 import { plural } from '../../components/text';
-import { changeLabel, changeValue, shownChanges, type JournalMethod } from './journal-labels';
+import { changeLabel, changesLink, changeValue, shownChanges, type JournalMethod } from './journal-labels';
 import { KIND_LABELS } from '../../../core/journal/kind-labels';
 import { WORKSPACE_PASSWORD_MIN, newPasswordBlocker, secretPasswordProblem } from '../../../core/domain/workspace-password';
 
@@ -311,7 +312,7 @@ export function JournalPage() {
                       <span className="muted small">{KIND_LABELS[ev.entityKind] ?? ev.entityKind} · </span>
                       {ev.subject}
                     </td>
-                    <td>{journalActionText(ev.action, ev.entityKind, ev.changes)}</td>
+                    <td>{journalEventText(ev)}</td>
                     <td>
                       <Button size="sm" variant="ghost" aria-expanded={open.has(ev.id)} aria-controls={`detail-${ev.id}`} onClick={() => toggle(ev.id)}>
                         {open.has(ev.id) ? 'Masquer' : 'Détail'}
@@ -371,6 +372,10 @@ async function loadProjectMethods(): Promise<Map<string, JournalMethod>> {
 }
 
 function EventDetail({ ev, method }: { ev: AuditEvent; method: JournalMethod | null }) {
+  // Corbeille comprise : le Journal nomme aussi un élément supprimé depuis.
+  const { projectId } = ev;
+  const linked = projectId !== null && changesLink(ev, method);
+  const names = useQuery(() => (linked ? call('items.list', { projectId, includeDeleted: true }).then(itemNames) : Promise.resolve(undefined)), [linked, projectId]);
   const data = ev.data && typeof ev.data === 'object' && Object.keys(ev.data).length > 0 ? ev.data : null;
   const changes = shownChanges(ev);
   return (
@@ -389,8 +394,8 @@ function EventDetail({ ev, method }: { ev: AuditEvent; method: JournalMethod | n
             {changes.map((c, i) => (
               <tr key={i}>
                 <td>{changeLabel(ev, c.field, method)}</td>
-                <td>{changeValue(ev, c.field, c.before, method)}</td>
-                <td>{changeValue(ev, c.field, c.after, method)}</td>
+                <td>{changeValue(ev, c.field, c.before, method, names.data)}</td>
+                <td>{changeValue(ev, c.field, c.after, method, names.data)}</td>
               </tr>
             ))}
           </tbody>

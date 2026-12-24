@@ -41,7 +41,7 @@ describe('mettre des lignes à la corbeille', () => {
   /** Fenêtre ouverte par le geste « Mettre à la corbeille… » de la barre. */
   const dialog = () => {
     fake.reset();
-    const props = { def: simpleMethod, items: [item('A-1')], all: [item('A-1')], labels: [], gestures: { busy: false }, onClear: () => undefined };
+    const props = { def: simpleMethod, items: [item('A-1')], all: [item('A-1')], labels: [], canDelete: true, gestures: { busy: false }, onClear: () => undefined };
     const more = elements(renderWith(fake, ListBulkBar as never, props)).find((e) => Array.isArray(e.props.entries))!.props.entries as { key: string; onSelect(): void }[];
     more.find((e) => e.key === 'delete')!.onSelect();
     const open = elements(renderWith(fake, ListBulkBar as never, props)).find((e) => e.props.kind === 'delete')!;

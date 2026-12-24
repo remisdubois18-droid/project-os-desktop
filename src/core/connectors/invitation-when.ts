@@ -7,8 +7,10 @@
  *   réunion ne l'écrase pas, il est dit (`whenGap`).
  */
 import type { MeetingHours } from '../contracts/api/meetings';
+import type { FieldValues } from '../contracts/entities';
 import type { ObjectTypeDef } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
+import { meetingPlace as roomOf } from '../meetings/place';
 import { whenKey, whenLabel } from './agenda/moments';
 import { isKnownTimeZone, parseIcs } from './ics';
 import { invitationDefaults } from './microsoft/invitation';
@@ -65,23 +67,27 @@ export function whenGap(typed: InvitationWhen | null, meeting: MeetingWhen): str
   return whole && whenKey(typed) === whenKey(m) ? null : `La réunion est prévue le ${whenLabel(m)} (fuseau ${m.timeZone}).`;
 }
 
-/** Champ « Lieu » d'un type de réunion : une clé `lieu` ou `location`, sinon le libellé « Lieu ». Aucun : le lieu n'est pas échangé. */
-export function placeField(type: ObjectTypeDef | undefined): string | null {
-  const texts = (type?.fields ?? []).filter((f) => f.type === 'text');
-  return (texts.find((f) => f.key === 'lieu' || f.key === 'location') ?? texts.find((f) => f.label.trim().toLowerCase() === 'lieu'))?.key ?? null;
-}
-
 /** Longueur permise au lieu d'une invitation (contrat des envois). */
 const PLACE_MAX = 500;
 
 /** Lieu proposé : la salle, le lien d'accès, ou les deux. Trop long, le lien est laissé de côté. */
-export function meetingPlace(p: { type: ObjectTypeDef | undefined; fields: Readonly<Record<string, unknown>> | undefined; accessLink: string | null | undefined }): string {
-  const key = placeField(p.type);
-  const value = key ? p.fields?.[key] : null;
-  const room = typeof value === 'string' ? value.trim() : '';
+export function meetingPlace(p: { type: ObjectTypeDef | undefined; fields: FieldValues | undefined; accessLink: string | null | undefined }): string {
+  const room = roomOf(p.type, p.fields);
   const link = p.accessLink?.trim() ?? '';
   const both = [room, room.includes(link) ? '' : link].filter(Boolean).join(' — ');
   return both.length <= PLACE_MAX ? both : room.slice(0, PLACE_MAX);
+}
+
+/**
+ * Texte proposé (connev-10) : une messagerie qui ne lit pas l'invitation jointe dit quand même la date, l'heure, le fuseau et le lieu. Vide
+ * tant que l'horaire n'est pas complet. Le lien d'accès y est écrit seulement s'il n'est pas déjà dans le lieu.
+ */
+export function invitationText(p: { subject: string; span: { start: string; end: string }; timeZone: string; location: string; accessLink: string | null }): string {
+  const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+  if (!at.test(p.span.start) || !at.test(p.span.end)) return '';
+  const { when, place } = facts(p.span.start, p.span.end, p.timeZone, p.location);
+  const link = p.accessLink && !p.location.includes(p.accessLink) ? p.accessLink : null;
+  return [`Invitation à la réunion « ${p.subject.trim()} ».`, `Quand : ${when.charAt(0).toLowerCase()}${when.slice(1)}`, place && `Lieu : ${place}`, link && `Lien pour rejoindre la réunion : ${link}`].filter(Boolean).join('\n');
 }
 
 /** Moment et lieu d'une invitation prête à partir, lus dans ce qui sera remis. */

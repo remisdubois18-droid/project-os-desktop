@@ -79,6 +79,9 @@ test('assistant « Tous mes projets » : aperçu, réponse citée, source ouvert
     await expect(current).toContainText('Le bon de commande des switchs reste à signer');
     await expect(current.locator('[data-source^="T-"]')).toContainText('Déploiement fibre écoles · A-1 Commander les switchs — vérifiée');
     await expect(current.locator('[data-source^="P-"]')).toContainText('Déploiement fibre écoles — vérifiée');
+    // La question, qui n'a pas de projet, est aussitôt dans les envois de la rubrique (UC-41).
+    await expect(page.getByRole('region', { name: 'Envois de « Tous mes projets »' }).locator('tbody tr')).toHaveCount(1);
+    await expect(page.getByRole('region', { name: 'Envois de « Tous mes projets »' })).toContainText('Question sur tous les projets');
     expect(chats()).toHaveLength(1);
     await shot(page, 'd354-02-reponse');
 

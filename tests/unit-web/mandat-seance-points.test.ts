@@ -254,6 +254,8 @@ describe('L2bis-D4 : schémas natifs projetés', () => {
 });
 
 describe('L2bis-E1 : élément saisi pendant une projection', () => {
+  /** Lot de l'écran, joué par le même faux client. */
+  const inLot = (ask: Ask) => (<T>(fn: (call: Ask) => Promise<T>) => fn(ask)) as never;
   const piece = { id: 'att1', fileName: 'v2-support.pdf', sha256: 'abcdef0123456789'.repeat(4) };
 
   it('la pièce et la diapositive présentées sont tenues ; presentedNow reste la forme envoyée à « Proposer… »', () => {
@@ -273,6 +275,7 @@ describe('L2bis-E1 : élément saisi pendant une projection', () => {
     const ask = fakeAsk(
       {
         'items.create': () => ({ id: 'i1', ref: 'A-3' }),
+        'links.create': () => ({ id: 'l1' }),
         'meetings.addAgendaPoint': () => ({ id: 'pt1' }),
         'meetings.updateAgendaPoint': () => ({ id: 'pt1' }),
       },
@@ -280,13 +283,15 @@ describe('L2bis-E1 : élément saisi pendant une projection', () => {
     );
     const presented = { attachmentId: 'att1', slide: 2, fileName: 'v2-support.pdf' };
     const progress = {};
-    const out = await quick.createQuickObject({ projectId: 'p1', meetingId: 'm1', typeKey: 'action', title: 'Tester', fields: {}, presented }, progress, ask as never);
+    const out = await quick.createQuickObject({ projectId: 'p1', meetingId: 'm1', typeKey: 'action', title: 'Tester', fields: {}, presented }, progress, ask as never, inLot(ask));
     expect(out.item.ref).toBe('A-3');
-    expect(log.map(([m]) => m)).toEqual(['items.create', 'meetings.addAgendaPoint', 'meetings.updateAgendaPoint']);
-    expect(log[2]![1]).toEqual({ id: 'pt1', notes: 'Saisi pendant « v2-support.pdf », diapositive 2.' });
+    expect(log.map(([m]) => m)).toEqual(['items.create', 'links.create', 'meetings.addAgendaPoint', 'meetings.updateAgendaPoint']);
+    expect(log[1]![1]).toEqual({ projectId: 'p1', fromId: 'i1', toId: 'm1', kind: 'produced_by' });
+    expect(log[3]![1]).toEqual({ id: 'pt1', notes: 'Saisi pendant « v2-support.pdf », diapositive 2.' });
     const log2: Array<[string, unknown]> = [];
-    await quick.createQuickObject({ projectId: 'p1', meetingId: 'm1', typeKey: 'action', title: 'Tester', fields: {}, presented: null }, {}, fakeAsk({ 'items.create': () => ({ id: 'i2' }), 'meetings.addAgendaPoint': () => ({ id: 'pt2' }) }, log2) as never);
-    expect(log2.map(([m]) => m)).toEqual(['items.create', 'meetings.addAgendaPoint']);
+    const ask2 = fakeAsk({ 'items.create': () => ({ id: 'i2' }), 'links.create': () => ({ id: 'l2' }), 'meetings.addAgendaPoint': () => ({ id: 'pt2' }) }, log2);
+    await quick.createQuickObject({ projectId: 'p1', meetingId: 'm1', typeKey: 'action', title: 'Tester', fields: {}, presented: null }, {}, ask2 as never, inLot(ask2));
+    expect(log2.map(([m]) => m)).toEqual(['items.create', 'links.create', 'meetings.addAgendaPoint']);
   });
 
   it('nouvel essai après une coupure : rien n’est recréé, seule l’étape manquante est rejouée', async () => {
@@ -295,6 +300,7 @@ describe('L2bis-E1 : élément saisi pendant une projection', () => {
     const ask = fakeAsk(
       {
         'items.create': () => ({ id: 'i1', ref: 'A-3' }),
+        'links.create': () => ({ id: 'l1' }),
         'meetings.addAgendaPoint': () => ({ id: 'pt1' }),
         'meetings.updateAgendaPoint': () => {
           if (fail) throw new Error('coupure');
@@ -306,10 +312,10 @@ describe('L2bis-E1 : élément saisi pendant une projection', () => {
     const presented = { attachmentId: 'att1', slide: 2, fileName: 'f.pdf' };
     const progress = {};
     const input = { projectId: 'p1', meetingId: 'm1', typeKey: 'action', title: 'Tester', fields: {}, presented };
-    await expect(quick.createQuickObject(input, progress, ask as never)).rejects.toThrow('coupure');
+    await expect(quick.createQuickObject(input, progress, ask as never, inLot(ask))).rejects.toThrow('coupure');
     fail = false;
-    await quick.createQuickObject(input, progress, ask as never);
-    expect(log.map(([m]) => m)).toEqual(['items.create', 'meetings.addAgendaPoint', 'meetings.updateAgendaPoint', 'meetings.updateAgendaPoint']);
+    await quick.createQuickObject(input, progress, ask as never, inLot(ask));
+    expect(log.map(([m]) => m)).toEqual(['items.create', 'links.create', 'meetings.addAgendaPoint', 'meetings.updateAgendaPoint', 'meetings.updateAgendaPoint']);
   });
 });
 

@@ -1,6 +1,6 @@
 /**
  * T11c — écrans des cartes qui se répètent, rendu statique : bandeau d'ouverture (zone annoncée), section « Cartes qui se répètent » de la fenêtre
- * « Automatisations », phrases (dates en toutes lettres, accords, mots simples, promesses vraies). Le comportement (ouverture réelle, clics, clavier, focus,
+ * « Boutons et cartes qui se répètent », phrases (dates en toutes lettres, accords, mots simples, promesses vraies). Le comportement (ouverture réelle, clics, clavier, focus,
  * annulation) est prouvé par `tests/e2e/t11-repetition.spec.ts`. Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
  */
 import { createElement } from 'react';
@@ -26,7 +26,7 @@ const ui = (over: Partial<AutomationsUi> = {}, state: Partial<AutomationState> =
     ...over,
   }) as never;
 const board = async () => ({}) as never;
-const render = (u: AutomationsUi) => renderToStaticMarkup(createElement(AutomationRepeatsPanel, { ui: u, editorBoard: board }));
+const render = (u: AutomationsUi) => renderToStaticMarkup(createElement(AutomationRepeatsPanel, { ui: u, canManage: true, editorBoard: board }));
 
 describe('section « Cartes qui se répètent »', () => {
   it('sans répétition : l’aide dit quand la carte est créée (à l’ouverture, application ouverte) et que rien n’est archivé ; le bouton « Nouvelle carte qui se répète » est là', () => {

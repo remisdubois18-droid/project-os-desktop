@@ -6,9 +6,10 @@
  * disparaît ; un fichier dont l'empreinte diffère est refusé et rien ne change ; une base réellement abîmée reste refusée, avec
  * la marche à suivre ; pièces de cartes comprises.
  */
-import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, fstatSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { LOST_FILES_META } from '../../src/backend/workspace/integrity';
 import { DAMAGED_DATABASE_MESSAGE } from '../../src/backend/workspace/manager';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
@@ -220,6 +221,47 @@ describe('D-372 : ouverture tolérante', () => {
     await app.call('workspace.open', { directory });
     expect(app.requireSession().db.get("SELECT 1 AS x FROM _migrations WHERE id = 'demo.0001_table'")).toBeUndefined();
     expect(await app.call('backup.filesToCheck')).toHaveLength(1);
+  });
+
+  it('mise à jour sans les fichiers nommés (D-619) : copie de sécurité restaurable, fichier abîmé laissé à sa place, rien déclaré perdu', async () => {
+    const { app, directory, damagedPath, damagedFile } = await workspaceWithDocuments();
+    await app.call('workspace.close');
+    const good = readFileSync(damagedFile);
+    appendByte(damagedFile);
+    const demo: BackendModule = { id: 'demo', migrations: [{ id: 'demo.0001_table', description: 'table de démonstration', up: (db) => db.exec('CREATE TABLE demo_x (id TEXT)') }] };
+    const updated = env.makeApp({ modules: [...BACKEND_MODULES, demo] });
+    const steps: string[] = [];
+    updated.onWorkspaceOpening((o) => void (o && steps.push(o.phase)));
+    const refusal = async (list?: string) => {
+      const e = (await updated.call('workspace.open', { directory, ...(list ? { updateWithoutFiles: list } : {}) }).catch((x: unknown) => x)) as { details: { list: string } };
+      expect(e).toMatchObject({ details: { integrity: 'damaged_before_update', canLeave: true, count: 1 } });
+      return e.details.list;
+    };
+    const altered = await refusal();
+    // L'accord vaut pour cette liste, pas pour un même nombre d'autres défauts : le fichier disparaît entre-temps, puis revient abîmé.
+    const bad = readFileSync(damagedFile);
+    rmSync(damagedFile);
+    const missing = await refusal(altered);
+    expect(missing).not.toBe(altered);
+    writeFileSync(damagedFile, bad);
+    await updated.call('workspace.open', { directory, updateWithoutFiles: altered });
+    expect(steps[0]).toBe('Contrôle des fichiers de l’Espace de travail');
+    expect(await updated.call('backup.filesToCheck')).toMatchObject([{ path: damagedPath, problem: 'altered' }]);
+    expect(updated.requireSession().db.get('SELECT 1 AS x FROM workspace_meta WHERE key = ?', LOST_FILES_META)).toBeUndefined();
+    const [copy] = (await updated.call('backup.listAutomatic')) as { path: string }[];
+    const back = join(env.root, 'retour');
+    await updated.call('backup.restore', { path: copy!.path, directory: back });
+    await updated.call('workspace.open', { directory: back });
+    const { db } = updated.requireSession();
+    expect(JSON.parse(db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', LOST_FILES_META)!.value)).toMatchObject([{ path: damagedPath }]);
+    // Le bon fichier remis : il revient seul à l'ouverture suivante.
+    await updated.call('workspace.close');
+    const place = join(back, relative(directory, damagedFile));
+    mkdirSync(dirname(place), { recursive: true });
+    writeFileSync(place, good);
+    await updated.call('workspace.open', { directory: back });
+    expect(updated.requireSession().db.get('SELECT 1 AS x FROM workspace_meta WHERE key = ?', LOST_FILES_META)).toBeUndefined();
+    expect(await updated.call('backup.filesToCheck')).toEqual([]);
   });
 
   it('relecture : fichier trop long refusé avant copie ; aucun fichier provisoire laissé', async () => {

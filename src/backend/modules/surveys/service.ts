@@ -10,7 +10,8 @@
  * - la synthèse est calculée une seule fois, à la clôture, sur le poste de l'urne, **avant** toute transaction, puis écrite sur
  *   le sondage ; bulletins et compteur sont supprimés dans la même transaction (`secure_delete` actif) ;
  * - l'urne est là où est le compteur : un sondage reçu ouvert dans un fichier de projet n'en a pas, il ne reçoit rien ici et ne
- *   s'y clôt pas ;
+ *   s'y clôt que sans résultat, sur demande expresse (`withoutResults`) ; le poste de l'urne supprime alors ses bulletins sans les
+ *   compter dès qu'il l'apprend (`dropClosedBallots`) ;
  * - **aucun geste périmé** (relances 3 à 5). Ouverture, clôture et retrait portent la révision et la définition vues par
  *   l'appelant, contrôlées ici.
  */
@@ -24,6 +25,7 @@ import { findType } from '../../../core/domain/method-model';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import {
   NOT_CLOSED_MESSAGE,
+  NO_RESULTS_MESSAGE,
   SURVEY_MIN_THRESHOLD,
   SURVEY_TITLE_MAX,
   SurveySummarySchema,
@@ -323,7 +325,8 @@ export class SurveyService {
       return summarize(questions, answersByQuestion(questions, responses), responses.length);
     }
     if (row.state !== 'closed') return { status: 'not-closed', responses: null, message: NOT_CLOSED_MESSAGE, questions: [] };
-    // Résultat absent ou illisible : sous le seuil, jamais un chiffre deviné.
+    if (row.results === null) return { status: 'insufficient', responses: null, message: NO_RESULTS_MESSAGE, questions: [] };
+    // Résultat illisible : sous le seuil, jamais un chiffre deviné.
     return this.resultsOf(row) ?? anonymousSummary({ questions, answers: {}, ballots: 0, threshold: row.threshold, closed: true, shuffle: systemShuffle });
   }
 
@@ -463,7 +466,10 @@ export class SurveyService {
     this.writableProject(row.project_id);
     const t = surveyTransition(row.state, row.mode, 'close');
     if (!t.ok) throw new PosError('VALIDATION', t.message);
-    if (!this.urnHere(row)) throw new PosError('FORBIDDEN', URN_ELSEWHERE);
+    if (!this.urnHere(row)) {
+      if (!p.withoutResults) throw new PosError('FORBIDDEN', URN_ELSEWHERE);
+      return this.applyClosing(row.id, null);
+    }
     const questions = this.questionsOf(row);
     const answers: Record<string, FieldValue[]> = {};
     for (const b of this.s.db.all<{ question: string; value: string }>('SELECT question, value FROM survey_ballot_answers WHERE survey_id = ?', row.id)) {
@@ -498,8 +504,10 @@ export class SurveyService {
   /**
    * Écrit le résultat figé sur le sondage et supprime les bulletins et le compteur de ce poste, dans une seule transaction :
    * **rien n'est recalculé**. Un sondage déjà clos garde son résultat (jamais une synthèse remplacée par une autre).
+   * `results` à `null` : clos sans résultat, là où l'urne n'est pas. La colonne n'est alors pas écrite : une synthèse faite au même
+   * moment sur le poste de l'urne reste.
    */
-  private applyClosing(id: string, results: SurveySummary): Survey {
+  private applyClosing(id: string, results: SurveySummary | null): Survey {
     return this.write(() => {
       const row = this.row(id);
       if (row.mode !== 'anonymous') throw new PosError('VALIDATION', NAMED_NO_BALLOT);
@@ -507,13 +515,13 @@ export class SurveyService {
       if (row.state !== 'open') throw new PosError('VALIDATION', 'Ce sondage n’est pas encore ouvert.');
       const now = this.s.now();
       this.s.db.run(
-        `UPDATE survey_defs SET state = 'closed', closed_at = ?, results = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?`,
-        now, JSON.stringify(results), now, this.s.actor.name, row.id,
+        `UPDATE survey_defs SET state = 'closed', closed_at = ?, results = COALESCE(?, results), rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?`,
+        now, results && JSON.stringify(results), now, this.s.actor.name, row.id,
       );
       // Bulletins et compteur partent.
       this.dropBallots(row.id);
-      const n = results.status === 'ok' ? results.responses : null;
-      this.record(row, 'closed', n === null ? 'Sondage clos : pas assez de réponses pour une synthèse' : `Sondage clos : ${n} réponse${n > 1 ? 's' : ''}`);
+      const n = results?.status === 'ok' ? results.responses : null;
+      this.record(row, 'closed', !results ? 'Sondage clos sans résultat' : n === null ? 'Sondage clos : pas assez de réponses pour une synthèse' : `Sondage clos : ${n} réponse${n > 1 ? 's' : ''}`);
       return this.toSurvey(this.row(row.id));
     });
   }
@@ -665,6 +673,23 @@ export class SurveyService {
     );
     return { recorded: true };
   }
+}
+
+/**
+ * Bulletins d'un sondage clos sans résultat par un autre poste (G-reunions-6) : rien de brut ne survit à un sondage clos. Ils partent
+ * sans être lus ni comptés, hors de l'opération, comme ils sont entrés ; rien n'en est dit dans l'historique.
+ */
+export function dropClosedBallots(s: WorkspaceSession): void {
+  const closed = s.db.all<{ id: string }>("SELECT c.survey_id AS id FROM survey_ballot_counts c JOIN survey_defs d ON d.id = c.survey_id WHERE d.state = 'closed'");
+  if (closed.length === 0) return;
+  s.outsideOperation(() =>
+    s.tx(() => {
+      for (const { id } of closed) {
+        s.db.run('DELETE FROM survey_ballot_answers WHERE survey_id = ?', id);
+        s.db.run('DELETE FROM survey_ballot_counts WHERE survey_id = ?', id);
+      }
+    }),
+  );
 }
 
 /* ------------------------------------------------------------------ corbeille commune (DATA-03, D-326) */

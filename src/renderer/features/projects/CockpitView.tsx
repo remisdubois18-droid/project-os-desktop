@@ -35,7 +35,11 @@ import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { hiddenIds } from '../../../core/domain/board-archive';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
 import type { BoardMarks } from '../../../core/domain/work-due';
+import { typesWithTrait } from '../../../core/domain/method-model';
+import { joinReasons } from '../../../core/domain/text';
 import { useQuery } from '../../api/hooks';
+import { useCockpitMeetings } from '../../api/meeting-hours';
+import { MeetingTime } from '../../components/MeetingTime';
 import { READ_LOADING, ReadFailed } from '../../components/query-state';
 import './cockpit-detail.css';
 import { FriseAxis, FriseList, friseRows, useFriseWindow } from './DashboardFrise';
@@ -48,7 +52,7 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { isCopy } from './copy-text';
 import { scopeFor } from '../../../core/domain/view-start';
-import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
+import { describeProjectEvent, PROPOSAL_SOURCE_LABELS, withFlowNames } from './history-text';
 import { plural } from '../../components/text';
 import { committeeIndicators } from '../../../core/reports/report-values';
 import { EDITIONS_UNREAD_TEXT, editionIdsOf, editionsExcludedText, editionsOutOfProgress } from '../../../core/reports/edition-progress';
@@ -67,6 +71,7 @@ function EntryLine({ e, ctx, dateLabel, late }: { e: CockpitEntry; ctx: ProjectC
   return (
     <li className="cockpit-entry" data-item-ref={e.ref}>
       <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
+        <MeetingTime hours={e.hours} />
         <span className="ref">{e.ref}</span> {e.title}
       </button>
       <span className="small muted">
@@ -426,7 +431,10 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const reports = useQuery(() => (progressShown ? call('report.list', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, progressShown], concerns);
   const editionIds = reports.error ? '' : [...editionIdsOf(reports.data ?? [])].sort().join('\n');
   const excluded = useMemo(() => editionsOutOfProgress(ctx.method.definition, ctx.items, editionIds ? editionIds.split('\n') : []), [ctx.method.definition, ctx.items, editionIds]);
-  const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded), [ctx.method.definition, ctx.items, today, excluded]);
+  // « Prochaine réunion » : heures lues à part (une lecture par projet), seulement si l'encart est montré.
+  const nextMeetingShown = (!composedIds || composedIds.includes('builtin:prochaine-reunion')) && typesWithTrait(ctx.method.definition, 'meeting').length > 0;
+  const { meetings, loading: hoursLoading } = useCockpitMeetings(ctx.project.id, nextMeetingShown);
+  const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded, meetings), [ctx.method.definition, ctx.items, today, excluded, meetings]);
   // Frise : retards puis échéances à venir, à la même échelle de temps.
   const blockedIds = useMemo(() => new Set(cockpit.blocked.map((e) => e.id)), [cockpit]);
   const lateRows = useMemo(() => friseRows(ctx, cockpit.overdue, blockedIds), [ctx, cockpit, blockedIds]);
@@ -436,6 +444,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
   const recent = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 8 }), [ctx.project.id], concerns);
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  const recentDetail = withFlowNames(recent.data ?? [], (ev) => describeProjectEvent(ev, ctx.method, byId).detail);
   const hasPhases = ctx.method.definition.phases.length > 0;
   const phases = useQuery(() => (hasPhases ? call('phases.overview', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, hasPhases], concerns);
   const phaseLabel = (key: string | null) => ctx.method.definition.phases.find((p) => p.key === key)?.label ?? '';
@@ -555,6 +564,8 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       <DashboardCard title="Prochaine réunion" testId="prochaine-reunion" empty={!cockpit.noMeetingType && !cockpit.nextMeeting}>
         {cockpit.noMeetingType ? (
           <p className="muted small">La méthode du projet ne prévoit pas de réunions.</p>
+        ) : cockpit.nextMeeting && hoursLoading ? (
+          <p className="muted small">{READ_LOADING}</p>
         ) : cockpit.nextMeeting ? (
           <ul className="cockpit-list">
             <EntryLine e={cockpit.nextMeeting} ctx={ctx} />
@@ -635,7 +646,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
                 <button type="button" className="link-button" onClick={() => ctx.openItem(w.id)}>
                   <span className="ref">{w.ref}</span> {w.title}
                 </button>
-                <span className="small muted">{w.messages.join(' ; ')}</span>
+                <span className="small muted">{joinReasons(w.messages)}</span>
               </li>
             ))}
           </ul>
@@ -651,7 +662,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             {pending.data.slice(0, 6).map((p) => (
               <li key={p.id} className="cockpit-entry">
                 <span>
-                  {p.kind === 'update' ? 'Modification de ' : p.kind === 'transition' ? 'Changement d’état de ' : ''}
+                  {p.kind === 'update' ? 'Modification de ' : p.kind === 'transition' ? 'Changement de statut de ' : ''}
                   {p.payload.title}
                 </span>
                 <span className="small muted">
@@ -678,7 +689,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
               return (
                 <li key={ev.id} className="cockpit-entry">
                   <span>
-                    {d.subject} — {d.detail}
+                    {d.subject} — {recentDetail(ev)}
                   </span>
                   <span className="small muted">
                     {formatDateTime(ev.at)} · {ev.actorName}

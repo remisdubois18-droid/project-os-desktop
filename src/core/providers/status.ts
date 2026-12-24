@@ -3,25 +3,26 @@
  * affiché fonctionnel » ; conception `docs/conception/FOURNISSEURS.md` §4.1) :
  *
  * - `designed` : **conçu** — décrit, jamais activable ;
- * - `simulated` : **testé sur serveur simulé** — un test automatisé du dépôt l'exerce contre un serveur local simulé,
- *   sans identifiant réel ; activable, mais la compatibilité avec le service réel reste **à vérifier** ;
+ * - `simulated` : **à essayer avec votre compte** — un test automatisé du dépôt l'exerce contre un serveur local simulé,
+ *   sans identifiant réel ; activable, mais la compatibilité avec le service réel reste **à vérifier**. L'écran dit ce qu'il
+ *   reste à faire à la personne ; la preuve est dans `evidence` et dans la documentation ;
  * - `verified` : **vérifié sur un compte réel** — seulement après une vérification complète réussie, lancée par la
  *   personne sur son propre compte depuis l'application (`providers.verify`, D-346) et gardée datée dans l'espace ;
  *   jamais écrit dans ce catalogue ni par un chantier.
  *
- * Un connecteur par fichier local n'a pas de serveur : son état testé se dit « testé (tests automatisés du dépôt) ».
+ * Un moteur ou un connecteur de ce poste n'a ni serveur ni compte : son état testé se dit « à essayer sur ce poste ».
  */
 export const PROVIDER_STATUSES = ['designed', 'simulated', 'verified'] as const;
 export type ProviderStatus = (typeof PROVIDER_STATUSES)[number];
 
 export const PROVIDER_STATUS_LABELS: Record<ProviderStatus, string> = {
   designed: 'conçu',
-  simulated: 'testé sur serveur simulé',
+  simulated: 'à essayer avec votre compte',
   verified: 'vérifié sur un compte réel',
 };
 
-/** Libellé de l'état testé d'un connecteur sans serveur (fichier local). */
-export const LOCAL_TESTED_LABEL = 'testé (tests automatisés du dépôt)';
+/** Libellé de l'état testé de ce qui fonctionne sur ce poste, sans compte (IA du poste, fichier local). */
+export const LOCAL_TESTED_LABEL = 'à essayer sur ce poste';
 
 /** Libellé d'une IA vérifiée sur ce poste (adresse locale : aucun compte chez un fournisseur). */
 export const VERIFIED_ON_STATION_LABEL = 'vérifié sur ce poste';
@@ -49,5 +50,5 @@ export interface RealAccountVerification {
 /** Raison lisible du refus d'activation d'un fournisseur non testé. */
 export function notActivatableReason(label: string, status: ProviderStatus): string | null {
   if (isActivatable(status)) return null;
-  return `« ${label} » est seulement ${PROVIDER_STATUS_LABELS[status]} : aucun test automatisé ne l’exerce encore, il ne peut pas être activé.`;
+  return `« ${label} » est seulement ${PROVIDER_STATUS_LABELS[status]} : il n’est pas encore disponible et ne peut pas être activé.`;
 }

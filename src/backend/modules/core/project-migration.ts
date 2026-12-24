@@ -7,6 +7,7 @@
 import { handedBackRefusalText } from '../../../core/domain/relay-text';
 import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindKind, LeftBehindRecord, MigrationRecord, MigrationStop, Project } from '../../../core/contracts/entities';
+import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { STOPPED_FLOWS_SERVICE, type StoppedFlows } from '../../../core/domain/flows';
@@ -346,7 +347,7 @@ export class ProjectMigrationService {
           ...diffRecords({ state: item.state }, { state }),
           ...diffRecords({ phase: item.phase }, { phase }),
         ];
-        if (changes.length === 0) continue;
+        if (changes.length === 0 && !this.storedOtherwise(item.id, values)) continue;
         this.s.db.run(
           'UPDATE items SET fields = ?, state = ?, phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
           JSON.stringify(values),
@@ -593,6 +594,11 @@ export class ProjectMigrationService {
     });
   }
 
+  /** D-619 : la base garde une valeur que la lecture écarte (calcul hors limites) : elle part avec l'ancienne version de la méthode. */
+  private storedOtherwise(id: string, fields: FieldValues): boolean {
+    return !jsonEqual(parseJson<FieldValues>(this.s.db.get<{ fields: string }>('SELECT fields FROM items WHERE id = ?', id)!.fields, {}), fields);
+  }
+
   revert(params: { id: string; rev: number; migrationId: string }): Project {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
@@ -621,7 +627,7 @@ export class ProjectMigrationService {
           ...diffRecords({ state: current.state }, { state: saved.state }),
           ...diffRecords({ phase: current.phase }, { phase: savedPhase }),
         ];
-        if (changes.length === 0) continue;
+        if (changes.length === 0 && !this.storedOtherwise(saved.id, saved.fields)) continue;
         this.s.db.run(
           'UPDATE items SET fields = ?, state = ?, phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
           JSON.stringify(fields),

@@ -142,7 +142,7 @@ describe('genres écrits', () => {
         else if (name.endsWith('.ts')) {
           const text = readFileSync(path, 'utf8');
           for (const m of text.matchAll(/entityKind: '([a-z][a-z0-9_]*)'/g)) found.add(m[1]!);
-          for (const m of text.matchAll(/const [A-Z_]*(?:ENTITY|EVENT_KIND)\s*=\s*'([a-z][a-z0-9_]*)'/g)) found.add(m[1]!);
+          for (const m of text.matchAll(/const [A-Z0-9_]*(?:ENTITY|EVENT_KIND)\s*=\s*'([a-z][a-z0-9_]*)'/g)) found.add(m[1]!);
         }
       }
     };

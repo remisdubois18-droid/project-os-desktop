@@ -307,7 +307,7 @@ describe('SEC-2d — Linux reste inchangé (témoin)', () => {
     const runButton = /<button[^>]*>Exécuter<\/button>/.exec(html)?.[0] ?? '';
     expect(runButton).not.toBe('');
     expect(runButton).not.toContain('disabled');
-    expect(html).toMatch(/Accorder « data\.read »/);
+    expect(html).toMatch(/Accorder « Lire des données »/);
     const page = await renderScreen('page');
     expect(page).not.toMatch(/Désactivée sur ce poste/);
   });

@@ -324,7 +324,7 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
         <div className="section-header">
           <h2 id="baselines-title">Références du projet</h2>
           {projectWritable(ctx.project, 'pilotage') && (
-            <Button variant="primary" onClick={() => setCapturing(true)}>
+            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCapturing(true)}>
               Créer une référence…
             </Button>
           )}

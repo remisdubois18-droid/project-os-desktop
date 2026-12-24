@@ -2,7 +2,10 @@
 import type { FieldValue, Project } from '../../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../../core/contracts/method';
 import { formatDateFr } from '../../../../core/domain/dates';
+import { applyFormulas } from '../../../../core/domain/expressions';
 import { displayValue } from '../../../../core/domain/fields';
+import { isFormattedNumber } from '../../../../core/domain/number-format';
+import { jsonEqual } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import { renderPlain } from '../../../../core/domain/rich-text';
@@ -26,6 +29,9 @@ interface ItemLine {
 const ITEM_COLUMNS = ['item_id', 'meeting_id', 'document_id', 'target_item_id', 'from_id'] as const;
 const NAME_COLUMNS = ['title', 'name', 'text', 'label', 'file_name', 'reviewer_name', 'person'] as const;
 const VALUE_MAX = 4_000;
+/** Au-delà, un texte se montre à partir de ce qui change. */
+const WHOLE_MAX = 300;
+const BEFORE_CHANGE = 80;
 const NAME_MAX = 80;
 export const shorten = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`);
 const DETAILED = 'Contenu détaillé';
@@ -46,12 +52,22 @@ export class ReviewTexts {
     return `${i.ref} « ${shorten(i.title, NAME_MAX)} »`;
   }
 
+  /** « A-12 « Titre » », ou `null` : la fiche n'est pas ici. */
+  itemName(id: Value | undefined): string | null {
+    const item = this.item(id);
+    return item && this.itemText(item);
+  }
+
   /** `row` : la ligne telle qu'on la connaît, même si elle n'est pas montrée. */
   subject(table: string, row: Row): Subject {
     if (table === 'items') {
       const here = this.item(row.id);
       const text = this.itemText({ ref: here?.ref ?? String(row.ref ?? ''), title: here?.title ?? String(row.title ?? '') }).trim();
       return { text, itemId: here && here.deleted_at === null ? here.id : null };
+    }
+    if (table === 'links') {
+      const [from, to] = [this.item(row.from_id), this.item(row.to_id)];
+      if (from && to) return { text: `Lien vers ${this.itemText(to)}, dans ${this.itemText(from)}`, itemId: from.deleted_at === null ? from.id : null };
     }
     const item = ITEM_COLUMNS.map((c) => this.item(row[c])).find((i) => i !== null) ?? null;
     const name = NAME_COLUMNS.map((c) => row[c]).find((v): v is string => typeof v === 'string' && v.trim() !== '');
@@ -73,6 +89,17 @@ export class ReviewTexts {
   isComputed(table: string, project: Project | null, row: Row, cell: string): boolean {
     const { column, key } = splitCell(cell);
     return column === 'fields' && key !== null && this.fieldDef(table, project, row, key)?.formula !== undefined;
+  }
+
+  /** Cette valeur calculée n'est plus celle que donnent les autres champs. Sans `cell` : une au moins. */
+  isStale(table: string, project: Project | null, row: Row, cell: string | null): boolean {
+    const key = cell === null ? null : splitCell(cell).key;
+    const method = this.method(project);
+    const fields = table === 'projects' ? method?.projectFields : method && findType(method, String(row.type_key))?.fields;
+    if (!fields || (cell !== null && key === null)) return cell !== null;
+    const values = JSON.parse(String(row.fields ?? '{}')) as Record<string, FieldValue>;
+    const right = applyFormulas(fields, values, String(row.title ?? row.name ?? ''));
+    return (key === null ? fields.flatMap((f) => (f.formula ? [f.key] : [])) : [key]).some((k) => !jsonEqual(right[k] ?? null, values[k] ?? null));
   }
 
   label(table: string, project: Project | null, row: Row, cell: string): string {
@@ -101,6 +128,7 @@ export class ReviewTexts {
     if (typeof value === 'object' && !Array.isArray(value)) return detailed(value, against);
     if (def?.type === 'reference') return this.cited(String(value));
     if (def?.type === 'longtext') return this.plain(String(value), against === null ? null : String(against));
+    if (typeof value === 'number' && !(def && isFormattedNumber(def))) return plainNumber(value);
     return shorten(displayValue(def, value as FieldValue), VALUE_MAX);
   }
   /** Ligne citée : son nom, jamais son identifiant. */
@@ -120,6 +148,12 @@ export class ReviewTexts {
     if (held !== null) return detailed(held, parsed(against));
     return excerpt(renderPlain(value).trim(), typeof against === 'string' ? renderPlain(against).trim() : '');
   }
+}
+
+/** Tous ses chiffres : deux valeurs différentes ne se lisent jamais pareil. Les milliers se séparent à partir de 10 000 ; une année reste entière. */
+function plainNumber(n: number): string {
+  const [int, dec] = String(n).split('.') as [string, string?];
+  return `${/^-?\d{5,}$/.test(int) ? int.replace(/\B(?=(\d{3})+$)/g, '\u00a0') : int}${dec ? `,${dec}` : ''}`;
 }
 
 /** Contenu JSON d'une case, ou `null` si c'est un texte ordinaire. */
@@ -145,5 +179,7 @@ function detailed(value: object, against: unknown): string {
 function excerpt(text: string, against: string): string {
   let at = 0;
   while (at < text.length && text[at] === against[at]) at += 1;
-  return text.length <= VALUE_MAX || at < VALUE_MAX / 2 ? shorten(text, VALUE_MAX) : `…${shorten(text.slice(at - 200), VALUE_MAX - 1)}`;
+  if (text.length <= WHOLE_MAX || at <= BEFORE_CHANGE) return shorten(text, VALUE_MAX);
+  const start = text.lastIndexOf(' ', at - BEFORE_CHANGE) + 1;
+  return start === 0 ? shorten(text, VALUE_MAX) : `…${shorten(text.slice(start), VALUE_MAX - 1)}`;
 }

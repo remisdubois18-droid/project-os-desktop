@@ -47,7 +47,7 @@ describe('T11a : fichier du projet signé', () => {
     const p = await populate(a);
     const { out, good } = await open(kit, a, p.projectId);
     const body = JSON.parse(good.subarray(good.indexOf(10) + 1).toString('utf8'));
-    expect(JSON.parse(good.subarray(0, good.indexOf(10)).toString('utf8')).formatVersion).toBe(2);
+    expect(JSON.parse(good.subarray(0, good.indexOf(10)).toString('utf8')).formatVersion).toBe(3);
     expect(table(body, 'automation_buttons').rows).toHaveLength(2);
     expect(table(body, 'automation_settings').rows).toHaveLength(1);
     expect(table(body, 'automation_runs').rows).toHaveLength(1);

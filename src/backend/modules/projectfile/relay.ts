@@ -354,7 +354,7 @@ export async function handBackProject(input: HandBackInput, internals: DepositIn
     open: (f) => {
       if (redo) {
         // L'état gardé par la ligne est celui du rendu : si l'état fabriqué est autre, rien n'est écrit.
-        if (f.common!.headEventId !== open.state_head_event_id || f.common!.events !== open.state_events || f.common!.rowsSha256 !== open.state_rows_sha256) {
+        if (f.common!.headEventId !== open.state_head_event_id || f.common!.events !== open.state_events || !f.common!.isNoted(open.state_rows_sha256)) {
           throw refusal('VALIDATION', 'handed_back_redo', PROJECT_FILE_PHRASES.handed_back_redo);
         }
         return;

@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { meetingPlace, whenGap, whenHint, type InvitationFacts, type InvitationWhen, type MeetingWhen } from '../../../core/connectors/invitation-when';
 import type { MeetingHours } from '../../../core/contracts/api/meetings';
+import type { FieldValues } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -18,16 +19,17 @@ export interface MeetingForInvitation {
   hours: MeetingHours | null;
   reading: 'reading' | 'unreadable' | null;
   place: string;
+  accessLink: string | null;
 }
 
 export const postZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 /** Date, heures et lieu lus ensemble, pour ne jamais mêler deux états de la réunion ; avant la lecture, la date de l'écran. */
-export function useMeetingForInvitation(p: { meetingId: string; type: ObjectTypeDef | undefined; fields: Readonly<Record<string, unknown>> | undefined }): MeetingForInvitation {
+export function useMeetingForInvitation(p: { meetingId: string; type: ObjectTypeDef | undefined; fields: FieldValues | undefined }): MeetingForInvitation {
   const read = useQuery(() => call('meetings.get', { meetingId: p.meetingId }), [p.meetingId]);
   const d = read.data?.meeting.id === p.meetingId ? read.data : undefined;
-  if (d) return { date: d.date, hours: d.hours ?? null, reading: null, place: meetingPlace({ type: p.type, fields: d.meeting.fields, accessLink: d.accessLink }) };
-  return { date: p.type?.roles?.date ? p.fields?.[p.type.roles.date] : undefined, hours: null, reading: read.failed ? 'unreadable' : 'reading', place: '' };
+  if (d) return { date: d.date, hours: d.hours ?? null, reading: null, place: meetingPlace({ type: p.type, fields: d.meeting.fields, accessLink: d.accessLink }), accessLink: d.accessLink ?? null };
+  return { date: p.type?.roles?.date ? p.fields?.[p.type.roles.date] : undefined, hours: null, reading: read.failed ? 'unreadable' : 'reading', place: '', accessLink: null };
 }
 
 export interface InvitationTimes {

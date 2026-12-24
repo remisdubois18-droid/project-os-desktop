@@ -143,7 +143,7 @@ describe('résumé par une IA : rendu statique', () => {
     const out = html(createElement(MinutesAiSummary, { ...props, connections: [] }));
     expect(out).toContain('data-ai-unavailable');
     expect(out).toContain('Aucun service d’IA n’est activé pour les résumés : c’est facultatif');
-    expect(out).toContain('désactivez-la puis réactivez-la');
+    expect(out).toContain('choisissez « Modifier l’accord »');
     expect(REACTIVATE_HINT).toContain('Réunion — résumé');
     expect(out).not.toContain('Voir ce qui serait envoyé');
   });

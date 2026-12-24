@@ -20,6 +20,16 @@ it('recherche globale et choix d’un élément à relier : code et référence 
     const targets = await app.call('portfolio.targets', { projectId: alpha.id, query });
     expect(targets.map((t) => t.itemId)).toEqual([relance.id]);
   }
+  // Recopiée entre guillemets, suivie d'une virgule ou tapée sans le point central (automv-4) : la même référence.
+  for (const query of ['« BET\u00a0·\u00a0A-1 »', '"BET · A-1",', 'BET · A-1,', 'BET A-1', 'bet a-1']) {
+    expect((await app.call('search.run', { query })).hits.map((h) => h.title), query).toEqual(['Relance']);
+  }
+  // Même forme, mais aucun élément de cette référence dans ce projet : ce sont des mots, cherchés partout.
+  await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Bêta COVID-19 : arbitrage', fields: {} });
+  expect((await app.call('search.run', { query: 'BET COVID-19' })).hits.map((h) => h.title)).toEqual(['Bêta COVID-19 : arbitrage']);
+  await app.call('projects.create', { name: 'Budget', methodKey: 'builtin.simple' });
+  await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Budget COVID-19', fields: {} });
+  expect((await app.call('search.run', { query: 'Budget COVID-19' })).hits.map((h) => h.title)).toEqual(['Budget COVID-19']);
   // Référence seule : les deux projets, comme avant.
   expect((await app.call('search.run', { query: 'A-1' })).hits).toHaveLength(2);
 });

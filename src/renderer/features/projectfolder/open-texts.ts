@@ -102,6 +102,8 @@ export function sidesOf(o: FolderOpened): { sides: number; toChoose: boolean; ch
   return { sides, toChoose, choosesHere: offerHere && toChoose };
 }
 export const unreadableLine = (n: number): string => `${plural(n, 'copie est abîmée, ou vient', 'copies sont abîmées, ou viennent')} d’une personne que vous ne reconnaissez plus : laissée${n > 1 ? 's' : ''} de côté.`;
+/** Celles d'ici peuvent être plus anciennes : le dire avant que la personne choisisse. */
+export const newerLine = (n: number): string => `${plural(n, 'copie de ce dossier vient', 'copies de ce dossier viennent')} d’une version plus récente de Project OS. Mettez Project OS à jour avant de reprendre le projet : sinon, des changements récents manqueront.`;
 /** Un ancien fichier de clé a pu être remis à la place du bon : la reprise le garderait. `settled` : le projet est déjà tenu ici. */
 export const otherKeyLines = (n: number, settled: boolean): string[] => [
   `${plural(n, 'copie de ce dossier ne s’ouvre', 'copies de ce dossier ne s’ouvrent')} pas : ${n > 1 ? 'elles ont été faites' : 'elle a été faite'} avec une autre clé.`,

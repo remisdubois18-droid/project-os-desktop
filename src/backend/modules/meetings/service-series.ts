@@ -2,14 +2,20 @@
  * Réunions — d'une réunion à l'autre (D-566) : réunions qui se répètent, points repris de la réunion précédente, suites de toutes les
  * réunions du projet. Chaque réunion d'une série reste une réunion ordinaire : la série n'est qu'un lien entre elles.
  */
-import type { AgendaPoint, MeetingDetail, MeetingFollowUp, MeetingRepeat } from '../../../core/contracts/api/meetings';
+import type { AgendaPoint, MeetingDetail, MeetingFollowUp, MeetingRepeat, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { FieldValues } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { decisionFollowUps } from '../../../core/decisions/follow-up';
 import { addDays, isIsoDate } from '../../../core/domain/dates';
 import { displayValue } from '../../../core/domain/fields';
-import { findState, findType, findWorkflow, roleField, roleValue, stateCategory } from '../../../core/domain/method-model';
+import { shiftWorkdays } from '../../../core/domain/link-timing';
+import { findState, findType, findWorkflow, roleDate, roleField, roleValue, stateCategory } from '../../../core/domain/method-model';
 import { foldText, plural } from '../../../core/domain/text';
+import type { WorkCalendar } from '../../../core/domain/workdays';
+import { compareSummaries } from '../../../core/meetings/order';
 import { patternDate, repeatWords, SERIES_MAX, seriesDates } from '../../../core/meetings/recurrence';
+import { DECIDED_IN, resolveRaidConfig } from '../../../core/raid';
+import { readCalendarOf } from '../workcal/read';
 import { MeetingContent } from './service-content';
 import type { AgendaRow, DetailsRow, MeetingContext } from './service-support';
 import { hasTable } from './spoken';
@@ -36,6 +42,11 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
     return { created, detail: this.get(meetingId) };
   }
 
+  /** Jours de travail du projet, lus par le serveur : ils portent le rythme « chaque jour de travail ». */
+  private workdays(c: MeetingContext): WorkCalendar {
+    return readCalendarOf(this.s.db, null, { projectId: c.project.id }).calendar;
+  }
+
   /** Crée les réunions suivantes à partir de `meetingId`, à la suite de sa série s'il en a une. */
   private createFollowing(meetingId: string, repeat: MeetingRepeat, extra: FieldValues = {}): number {
     const c = this.context(meetingId);
@@ -47,7 +58,7 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
     if (details.series_id && this.following(c, details).length > 0) {
       throw new PosError('CONFLICT', 'Cette réunion a déjà des réunions suivantes dans sa série. Répétez la dernière réunion pour prolonger la série.');
     }
-    const dates = seriesDates(first, repeat, details.series_origin).slice(1);
+    const dates = seriesDates(first, repeat, details.series_origin, repeat.unit === 'day' ? this.workdays(c) : null).slice(1);
     if (dates.length === 0) throw new PosError('VALIDATION', 'Cette répétition ne donne aucune autre réunion : changez la dernière date ou le nombre de réunions.');
     const total = this.seriesRows(c, details).length + dates.length;
     if (total > SERIES_MAX) throw new PosError('VALIDATION', `Une série compte au plus ${SERIES_MAX} réunions.`);
@@ -146,12 +157,27 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
       const people = p.participants ? this.participants(c.meeting.id) : [];
       const dateKey = c.type.roles?.date;
       const here = dateKey ? c.meeting.fields[dateKey] : null;
-      if (p.shiftDays && isIsoDate(here) && next.some((m) => m.date && addDays(m.date, p.shiftDays!) <= here)) {
+      // Série « chaque jour de travail » : le décalage saute aussi les jours non travaillés, sinon il en remettrait.
+      const calendar = p.shiftDays && details.series_unit === 'day' ? this.workdays(c) : null;
+      const shifted = new Map<string, string>();
+      if (p.shiftDays && dateKey) {
+        for (const m of next) {
+          if (!m.date) continue;
+          const date = calendar ? shiftWorkdays(calendar, m.date, p.shiftDays) : addDays(m.date, p.shiftDays);
+          if (!date) throw new PosError('VALIDATION', 'Ce décalage ne donne aucun jour de travail. Choisissez moins de jours.');
+          shifted.set(m.id, date);
+        }
+      }
+      if (isIsoDate(here) && [...shifted.values()].some((date) => date <= here)) {
         throw new PosError('VALIDATION', 'Ce décalage placerait une réunion suivante avant celle-ci, ou le même jour. Choisissez moins de jours.');
+      }
+      // Une réunion posée un jour non travaillé et la suivante arriveraient le même jour de travail.
+      if (new Set(shifted.values()).size < new Set(next.filter((m) => shifted.has(m.id)).map((m) => m.date)).size) {
+        throw new PosError('VALIDATION', 'Ce décalage placerait deux réunions le même jour : l’une d’elles tombe un jour non travaillé. Déplacez-la d’abord à la main.');
       }
       for (const m of next) {
         const item = this.s.items.get(m.id);
-        const fields = p.shiftDays && dateKey && m.date ? { [dateKey]: addDays(m.date, p.shiftDays) } : undefined;
+        const fields = dateKey && shifted.has(m.id) ? { [dateKey]: shifted.get(m.id)! } : undefined;
         if (p.title || fields) this.s.items.update({ id: m.id, rev: item.rev, ...(p.title ? { title: c.meeting.title } : {}), ...(fields ? { fields } : {}) });
         if (p.hours || p.access) {
           const hours = details.start_time && details.end_time && details.time_zone ? { start: details.start_time, end: details.end_time, timeZone: details.time_zone } : null;
@@ -175,8 +201,10 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
           `SELECT 1 FROM meeting_details d WHERE d.meeting_id = ? AND (d.general_notes <> '' OR EXISTS (SELECT 1 FROM meeting_agenda a WHERE a.meeting_id = d.meeting_id AND (a.notes <> '' OR a.outcome IS NOT NULL OR a.uncertain <> 0 OR a.item_id IS NOT NULL OR a.carried_from IS NOT NULL))
             OR EXISTS (SELECT 1 FROM meeting_attachments f WHERE f.meeting_id = d.meeting_id) OR EXISTS (SELECT 1 FROM meeting_proposals q WHERE q.meeting_id = d.meeting_id)
             OR EXISTS (SELECT 1 FROM meeting_minutes_drafts b WHERE b.meeting_id = d.meeting_id) OR EXISTS (SELECT 1 FROM meeting_minutes v WHERE v.meeting_id = d.meeting_id)
-            OR EXISTS (SELECT 1 FROM meeting_private_notes n WHERE n.meeting_id = d.meeting_id))`,
+            OR EXISTS (SELECT 1 FROM links l WHERE l.to_id = d.meeting_id AND l.kind IN ('produced_by', ?))
+            OR EXISTS (SELECT 1 FROM meeting_private_notes n WHERE n.meeting_id = d.meeting_id AND (n.agenda_id = '' OR EXISTS (SELECT 1 FROM meeting_agenda a WHERE a.id = n.agenda_id))))`,
           m.id,
+          DECIDED_IN,
         );
         const recorded = hasTable(this.s.db, 'recordings') && this.s.db.get('SELECT 1 FROM recordings WHERE meeting_id = ?', m.id);
         if (written || recorded) continue;
@@ -241,35 +269,41 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
   followUps(projectId: string): MeetingFollowUp[] {
     const def = this.s.projects.methodOf(this.s.projects.get(projectId));
     const meetings = new Map(this.list(projectId).map((m) => [m.item.id, m]));
-    const origin = new Map<string, NonNullable<ReturnType<typeof meetings.get>>>();
-    // Élément cité par plusieurs réunions : la plus ancienne l'a fait naître.
-    for (const l of this.s.links.list({ projectId, kind: 'produced_by' })) {
-      const m = meetings.get(l.toId);
-      if (!m) continue;
-      const known = origin.get(l.fromId);
-      if (!known || (m.date ?? '') < (known.date ?? '')) origin.set(l.fromId, m);
+    const origin = new Map<string, MeetingSummary>();
+    // Né en réunion, ou décision prise en réunion : même sens (de l'élément vers la réunion), une seule ligne par élément. Relié à
+    // plusieurs réunions, il est rattaché à la plus ancienne. Un élément seulement à l'ordre du jour n'a aucun de ces deux liens.
+    for (const kind of ['produced_by', DECIDED_IN]) {
+      for (const l of this.s.links.list({ projectId, kind })) {
+        const m = meetings.get(l.toId);
+        if (!m) continue;
+        const known = origin.get(l.fromId);
+        if (!known || compareSummaries(m, known) < 0) origin.set(l.fromId, m);
+      }
     }
     if (origin.size === 0) return [];
-    return this.s.items
-      .listReadable({ projectId, ids: [...origin.keys()] })
-      .filter((i) => i.projectId === projectId)
-      .map((i) => {
-        const type = findType(def, i.typeKey);
-        const due = roleValue(type, 'due', i.fields);
-        const assignee = roleValue(type, 'assignee', i.fields);
-        const m = origin.get(i.id)!;
-        return {
-          itemId: i.id,
-          ref: i.ref,
-          title: i.title,
-          typeLabel: type?.label ?? i.typeKey,
-          stateLabel: findState(findWorkflow(def, i.typeKey), i.state)?.label ?? i.state,
-          category: stateCategory(def, i.typeKey, i.state),
-          assignee: assignee ? displayValue(roleField(type, 'assignee'), assignee as string) : null,
-          due: isIsoDate(due) ? due : null,
-          meeting: { id: m.item.id, ref: m.item.ref, title: m.item.title, date: m.date },
-        };
-      });
+    const items = this.s.items.listReadable({ projectId, ids: [...origin.keys()] });
+    const decisions = decisionFollowUps(def, resolveRaidConfig(def).config, items, []);
+    return items.map((i) => {
+      const type = findType(def, i.typeKey);
+      const category = stateCategory(def, i.typeKey, i.state);
+      // « À décider avant le » ne vaut que tant que la décision est à prendre, comme au registre des décisions.
+      // La méthode peut aussi donner à ce champ le rôle d'échéance : une décision prise n'en a plus pour autant.
+      const decision = decisions.get(i.id);
+      const settled = category === 'done' || category === 'cancelled';
+      const assignee = roleValue(type, 'assignee', i.fields);
+      const m = origin.get(i.id)!;
+      return {
+        itemId: i.id,
+        ref: i.ref,
+        title: i.title,
+        typeLabel: type?.label ?? i.typeKey,
+        stateLabel: findState(findWorkflow(def, i.typeKey), i.state)?.label ?? i.state,
+        category,
+        assignee: assignee ? displayValue(roleField(type, 'assignee'), assignee as string) : null,
+        due: decision && settled ? null : (roleDate(type, i.fields, 'due') ?? decision?.due ?? null),
+        meeting: { id: m.item.id, ref: m.item.ref, title: m.item.title, date: m.date },
+      };
+    });
   }
 
   /** Ordre complet des points, tel que glissé à l'écran. */

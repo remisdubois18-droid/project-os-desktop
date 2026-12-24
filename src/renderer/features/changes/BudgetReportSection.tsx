@@ -70,7 +70,7 @@ import { SavingEffectPanel } from './SavingEffectPanel';
 export const BUDGET_RULE_NOTE =
   'Une demande approuvée dont l’impact sur le coût est positif peut être reportée au budget : une ligne budgétaire nouvelle est créée, avec le montant prévu égal à l’impact et aucun autre montant, et l’enveloppe du projet est relevée du même montant ; les autres lignes ne changent pas. Une économie (impact négatif) est montrée, jamais reportée. Un seul « Annuler » met la ligne à la corbeille (restaurable) et remet l’enveloppe si elle n’a pas changé depuis. Pour une économie approuvée, « Choisir l’effet » propose de la libérer (l’enveloppe baisse du montant ; le prévu de la ligne choisie aussi, si vous cochez la case), de la réaffecter vers une autre ligne, ou de la constater plus tard (par défaut : rien n’est écrit) ; aucun montant ne devient négatif, chaque écriture est tracée et l’effet s’annule de la même façon.';
 export const BUDGET_NOT_PLANNED = 'Le budget de la méthode ne suit pas le prévu : rien à reporter.';
-export const BUDGET_READONLY = 'Ce projet n’est pas modifiable : le report au budget n’est pas offert.';
+export const BUDGET_READONLY = 'Le report au budget n’est pas offert : vous ne pouvez pas modifier le budget ici.';
 export const BUDGET_LINKS_UNREAD = 'Les traces des reports n’ont pas pu être lues : le report au budget n’est pas offert.';
 export const BUDGET_NONE = 'Aucune demande approuvée.';
 export const BUDGET_ALREADY = (refs: readonly string[]) =>

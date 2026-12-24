@@ -11,7 +11,7 @@ import { shortFingerprint } from '../../../core/domain/project-signature';
 import type { ReadFile } from '../projectfile/read';
 import { openProjectCopy, type CopyJudge } from './copy';
 import type { ProjectKeyring } from './key-file';
-import { isUnbelievable, rereadCopy, sealedHeaderOf } from './reread';
+import { isTooNew, isUnbelievable, rereadCopy, sealedHeaderOf } from './reread';
 import { sealedMaxBytes } from './sealed-file';
 import type { AppDir } from './store';
 
@@ -35,6 +35,8 @@ export interface Survey<T> {
   /** Postes qui ont posé une copie de ce dossier. */
   tags: string[];
   unreadable: number;
+  /** Copies faites avec une version plus récente de Project OS. */
+  newer: number;
   /** Copies de ce dossier fermées avec une clé que ce trousseau n'a pas. */
   otherKey: number;
   more: boolean;
@@ -59,11 +61,12 @@ export interface SurveyInput<T> {
 export const publicKeyOf = (copy: SeenCopy): string | null => signatureMemberSchema.safeParse(copy.header.signature).data?.publicKey ?? null;
 
 /** `null` : la copie ne peut pas être crue. Un dossier muet reste une erreur. */
-async function believed<T>(work: () => Promise<T | null>): Promise<T | null> {
+async function believed<T>(work: () => Promise<T | null>, onTooNew: () => void = () => undefined): Promise<T | null> {
   try {
     return await work();
   } catch (e) {
     if (!isUnbelievable(e)) throw e;
+    if (isTooNew(e)) onTooNew();
     return null;
   }
 }
@@ -94,11 +97,16 @@ export async function surveyCopies<T>(input: SurveyInput<T>): Promise<Survey<T>>
     const parsed = parseProjectCopyName(name);
     return parsed ? [{ name, ...parsed }] : [];
   });
-  const out: Survey<T> = { strangers: [], found: [], current: [], tags: [], unreadable: 0, otherKey: 0, more: listed.more || names.length > HEADERS_MAX };
+  const out: Survey<T> = { strangers: [], found: [], current: [], tags: [], unreadable: 0, newer: 0, otherKey: 0, more: listed.more || names.length > HEADERS_MAX };
   const tags = new Set<string>();
   const heads: SeenCopy[] = [];
   for (const { name, fileId, stationTag } of names.slice(0, HEADERS_MAX)) {
-    const read = await believed(() => rereadCopy(dir, name, ring, false));
+    let tooNew = false;
+    const read = await believed(() => rereadCopy(dir, name, ring, false), () => (tooNew = true));
+    if (tooNew) {
+      out.newer += 1;
+      continue;
+    }
     if (read === null) {
       // Laissée par un ancien rattachement de ce dossier, sous une autre clé : elle n'est pas abîmée.
       const line = await believed(() => sealedHeaderOf(dir, name));
