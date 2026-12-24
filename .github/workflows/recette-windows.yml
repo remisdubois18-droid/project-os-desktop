@@ -45,11 +45,11 @@ on:
         default: ''
         type: string
       e2e_parts:
-        description: Parts des parcours d'écran Windows (une tâche par part ; une seule part dépasse 2 h depuis la version 2)
+        description: Parts des parcours d'écran Windows (une tâche par part ; une seule part dépasse 2 h depuis la version 2) ; « equipe » = seulement la recette de l'équipe sur un partage réseau (portée installateur)
         required: false
         default: '4'
         type: choice
-        options: ['1', '2', '3', '4', '5', '6', '7', '8']
+        options: ['1', '2', '3', '4', '5', '6', '7', '8', 'equipe']
       e2e_files:
         description: Parcours ciblés, fichiers tests/e2e/….spec.ts séparés par une espace (une seule part) ; vide = tous
         required: false
@@ -62,7 +62,7 @@ permissions:
 concurrency:
   # Une seule recette complète à la fois par étendue ; une recette ciblée (quelques fichiers, une machine) n'attend pas la
   # fin d'une recette complète (échéance de la version 2, 24/12/2026).
-  group: recette-windows-${{ inputs.scope || 'demande' }}-${{ (inputs.vitest_files || inputs.e2e_files) && 'ciblee' || 'complete' }}
+  group: recette-windows-${{ inputs.scope || 'demande' }}-${{ (inputs.vitest_files || inputs.e2e_files || inputs.e2e_parts == 'equipe') && 'ciblee' || 'complete' }}
   cancel-in-progress: false
 
 env:
@@ -91,6 +91,7 @@ jobs:
       e2e_files: ${{ steps.lire.outputs.e2e_files }}
       e2e_nb_parts: ${{ steps.lire.outputs.e2e_nb_parts }}
       e2e_parts: ${{ steps.lire.outputs.e2e_parts }}
+      installateur_parts: ${{ steps.lire.outputs.installateur_parts }}
     steps:
       - name: Checkout the request only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -117,6 +118,9 @@ jobs:
           # Parcours d'écran (version 2) : une part et tous les fichiers, sauf lancement manuel qui en décide autrement.
           e2e_nb_parts=1
           e2e_files=
+          # Recette de l'équipe à trois applications installées, sur un vrai partage réseau (portée installateur) : une machine de plus
+          # au lancement manuel, ou elle seule (« equipe »).
+          equipe=non
           if [ "$EVENT" = "workflow_dispatch" ]; then
             autorise="$IN_AUTH"; etendue="$IN_SCOPE"
             [ "$IN_SHA" = "$REF_SHA" ] || autorise=false
@@ -132,12 +136,16 @@ jobs:
             # Parcours d'écran : même règle que pour Vitest (4 parts par défaut, une seule quand des fichiers sont nommés ; un nom
             # hors du motif refuse toute la demande et n'est pas recopié dans les sorties).
             case "${IN_E2E_PARTS:-4}" in
-              [1-8]) e2e_nb_parts="${IN_E2E_PARTS:-4}" ;;
-              *) echo "demande refusée : e2e_parts doit être un nombre entier de 1 à 8"; autorise=false ;;
+              [1-8]) e2e_nb_parts="${IN_E2E_PARTS:-4}"; equipe=aussi ;;
+              equipe)
+                equipe=seule
+                if [ "$IN_SCOPE" != "installateur" ] || [ -n "${IN_E2E_FILES:-}" ]; then echo "demande refusée : la recette de l'équipe se joue avec la portée installateur, sans e2e_files"; autorise=false; fi
+                ;;
+              *) echo "demande refusée : e2e_parts doit être un nombre entier de 1 à 8, ou equipe"; autorise=false ;;
             esac
             parcours=$(jq -cn --arg f "${IN_E2E_FILES:-}" '$f | split(" ") | map(select(. != ""))')
             if [ "$parcours" != '[]' ]; then
-              e2e_nb_parts=1
+              e2e_nb_parts=1; equipe=non
               if [ "$(jq -r 'all(test("\\Atests/e2e/[A-Za-z0-9._-]+[.]spec[.]ts\\z"))' <<< "$parcours")" = "true" ]; then
                 e2e_files=$(jq -r 'join(" ")' <<< "$parcours")
               else
@@ -195,6 +203,11 @@ jobs:
           case "$nb_parts" in [1-8]) ;; *) autorise=false; nb_parts=1 ;; esac
           parts=$(jq -cn --argjson n "$nb_parts" '[range(1; $n + 1)]')
           e2e_parts=$(jq -cn --argjson n "$e2e_nb_parts" '[range(1; $n + 1)]')
+          case "$equipe" in
+            aussi) installateur_parts=$(jq -c '. + ["equipe"]' <<< "$e2e_parts") ;;
+            seule) installateur_parts='["equipe"]' ;;
+            *) installateur_parts="$e2e_parts" ;;
+          esac
           echo "autorise=$autorise" >> "$GITHUB_OUTPUT"
           echo "etendue=$etendue" >> "$GITHUB_OUTPUT"
           echo "vitest_files=${vitest_files:-}" >> "$GITHUB_OUTPUT"
@@ -203,6 +216,7 @@ jobs:
           echo "e2e_files=$e2e_files" >> "$GITHUB_OUTPUT"
           echo "e2e_nb_parts=$e2e_nb_parts" >> "$GITHUB_OUTPUT"
           echo "e2e_parts=$e2e_parts" >> "$GITHUB_OUTPUT"
+          echo "installateur_parts=$installateur_parts" >> "$GITHUB_OUTPUT"
           echo "parcours demandés : ${e2e_files:-(tous)} ; parts : $e2e_nb_parts"
           echo "fichiers Vitest demandés : ${vitest_files:-(toute la suite)} ; parts : $nb_parts"
           echo "demande: autorise=$autorise etendue=$etendue révision=$REF_SHA"
@@ -715,7 +729,8 @@ jobs:
     name: Installateur, installation silencieuse et parcours sur l'application installée (part ${{ matrix.part }}/${{ needs.demande.outputs.e2e_nb_parts }})
     needs: [demande, composant-one]
     if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'installateur' || needs.demande.outputs.etendue == 'tout') }}
-    runs-on: windows-2022
+    # « equipe » : le client de partage de Windows Server 2025 accepte un autre port que 445, ce qui permet de couper le partage (tests/reseau/).
+    runs-on: ${{ matrix.part == 'equipe' && 'windows-2025' || 'windows-2022' }}
     # D-226 : même suite que les sources (668 parcours, un seul ouvrier), après construction et installation.
     # D-227 : + 15 min (plafond de l'étape LibreOffice, ≈ 5 min attendues) + 30 min (plafond de la seconde passe, avec
     # LibreOffice), même marge qu'avant (210 min auparavant).
@@ -726,7 +741,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(needs.demande.outputs.e2e_parts) }}
+        part: ${{ fromJSON(needs.demande.outputs.installateur_parts) }}
     steps:
       - name: Preserve verified source bytes
         shell: pwsh
@@ -922,6 +937,7 @@ jobs:
           Write-Host ("[recette] écran : {0}" -f [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
       - name: End-to-end journeys on the installed application
         id: parcours
+        if: ${{ matrix.part != 'equipe' }}
         # D-226 : même arrêt propre à 140 min que sur les sources (--global-timeout), sous le plafond de 150 min.
         # D-227 : passe principale SANS LibreOffice, comme sur les sources : l'application installée ignore
         # PROJECT_OS_CONVERTER ; les parcours « sans LibreOffice » ne peuvent voir son absence qu'ici.
@@ -943,6 +959,21 @@ jobs:
           cmd /c "node scripts/run-e2e.mjs $files $shard --global-timeout=8400000 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           Write-Host "[recette] e2e installed exit=$code"
+          exit $code
+      - name: Team of three installed applications on a real network share that is cut (docs/qualite/RECETTE_EQUIPE.md)
+        # Trois applications installées, sur le même partage SMB par trois adresses ; un relais coupe la troisième. Une seule étape : GitHub
+        # arrête, sous Windows, un programme lancé par une étape (le relais) quand elle se termine. Un parcours ignoré vaut un échec.
+        if: ${{ matrix.part == 'equipe' }}
+        timeout-minutes: 45
+        shell: pwsh
+        run: |
+          ./tests/reseau/preparer-windows.ps1
+          $log = Join-Path $env:RUNNER_TEMP 'e2e-installee.log'
+          $env:POS_E2E_CAPTURE_FERMETURE = '1'
+          cmd /c "node scripts/run-e2e.mjs tests/e2e/equipe-partage-reseau.spec.ts --trace off 2>&1" | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          Write-Host "[recette] equipe exit=$code"
+          if ($code -eq 0 -and -not (Select-String -LiteralPath $log -Pattern '^\s*1 passed' -Quiet)) { throw 'EQUIPE_NON_JOUEE' }
           exit $code
       - name: Screen state of failed journeys (installee)
         # D-453 : arbre de l'écran au moment de chaque échec (error-context.md de Playwright), imprimé borné, et captures
