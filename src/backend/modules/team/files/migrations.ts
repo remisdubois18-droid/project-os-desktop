@@ -1,5 +1,4 @@
 import type { Migration } from '../../../db/migrations';
-import { AWAITED_CONTENTS_TABLE } from '../../../workspace/awaited-contents';
 
 export const filesMigrations: Migration[] = [
   {
@@ -19,13 +18,6 @@ export const filesMigrations: Migration[] = [
           PRIMARY KEY (scope, name)
         );
         CREATE INDEX team_files_sent_content ON team_files_sent (scope, content);
-        -- Fichiers cités par ce qui est arrivé de l'équipe, et pas encore ici.
-        CREATE TABLE ${AWAITED_CONTENTS_TABLE} (
-          content TEXT PRIMARY KEY,
-          size INTEGER NOT NULL,
-          -- 0 : le partage s'est arrêté avant son arrivée.
-          coming INTEGER NOT NULL DEFAULT 1 CHECK (coming IN (0, 1))
-        );
         -- Fichiers mis dans ce projet ici, ou reçus et contrôlés : les seuls que cet ordinateur dépose (provenance.ts). of_project vide : modèles.
         CREATE TABLE team_files_known (
           of_project TEXT NOT NULL,
@@ -50,4 +42,4 @@ export const filesMigrations: Migration[] = [
     },
   },
 ];
-export const FILES_STATION_TABLES = ['team_files_sent', AWAITED_CONTENTS_TABLE, 'team_files_known', 'team_files_doubted', 'team_files_posed'] as const;
+export const FILES_STATION_TABLES = ['team_files_sent', 'team_files_known', 'team_files_doubted', 'team_files_posed'] as const;

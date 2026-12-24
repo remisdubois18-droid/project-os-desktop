@@ -75,12 +75,12 @@ export const FROZEN = new Set([
   'method_versions',
 ]);
 const FROZEN_EXCEPT: Readonly<Record<string, readonly string[]>> = { method_versions: ['status', 'deprecated_at', 'deprecated_by', 'deprecation_reason'] };
-/** Copies d'état : figées aussi, mais chaque poste en retire les fiches effacées pour de bon (`scrubPurgedJson`). Un fichier rangé ne change pas de place. */
+/** Copies d'état : figées aussi, mais chaque poste en retire les fiches effacées pour de bon (`scrubPurgedJson`). Un fichier rangé ne change ni de place ni de contenu : le remplacer, c'est en joindre un autre. */
 export const FROZEN_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   project_migrations: ['snapshot'],
   document_details: ['working_path'],
-  card_files: ['relative_path'],
-  meeting_attachments: ['relative_path'],
+  card_files: ['relative_path', 'sha256', 'size'],
+  meeting_attachments: ['relative_path', 'sha256', 'size'],
 };
 const SCRUBBED: Readonly<Record<string, readonly string[]>> = { project_baselines: ['snapshot'], project_migrations: ['snapshot'], progress_reports: ['snapshot', 'annex', 'deck'] };
 

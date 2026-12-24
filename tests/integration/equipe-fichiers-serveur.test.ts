@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { FILE_TIMES, PART_BYTES } from '../../src/backend/modules/team/files/files';
 import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
+import { newId } from '../../src/core/domain/ids';
 import { ana, env, equipeAssemblee, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 import { ServeurEssai } from '../helpers/equipe-serveur';
 
@@ -74,7 +75,8 @@ it('un collègue qui ne connaît que l’empreinte d’un fichier privé ne le r
   await document(ana, prive, 'prive.txt', secret);
   const { files } = await bo.call('cardfile.add', { itemId: fiche, sourcePath: fichier('leurre.pdf', octets(10, 99)) });
   bo.marque();
-  bo.s.tx(() => bo.s.db.run('UPDATE card_files SET sha256 = ?, size = ? WHERE id = ?', empreinte(secret), secret.length, files.at(-1)!.id));
+  const id = newId();
+  bo.s.tx(() => bo.s.db.run('INSERT INTO card_files (id, item_id, project_id, file_name, relative_path, size, sha256, added_at, added_by) SELECT ?, item_id, project_id, file_name, replace(relative_path, id, ?), ?, ?, added_at, added_by FROM card_files WHERE id = ?', id, id, secret.length, empreinte(secret), files.at(-1)!.id));
   await tour(bo, ana, bo);
   await ana.call('cardfile.add', { itemId: fiche, sourcePath: fichier('meme.pdf', secret) });
   await tour(ana, bo, ana, bo);

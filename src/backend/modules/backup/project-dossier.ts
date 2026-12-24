@@ -414,7 +414,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   const now = new Date(s.now());
   const generatedAt = now.toISOString();
   const allPieces = [...pieces, ...attachmentPieces];
-  const totalBytes = allPieces.filter((p) => p.before === null).reduce((n, p) => n + p.size, 0);
+  // La taille du contenu gardé, pas celle qu'annonce une ligne reçue d'un collègue.
+  const totalBytes = allPieces.filter((p) => p.before === null).reduce((n, p) => n + (p.kept === undefined ? p.size : (keptContentsOf(s.db)?.find(p.kept)?.size ?? 0)), 0);
   requireRoom?.(totalBytes);
   let doneBytes = 0;
   const failure = 'L’archive du projet n’a pas pu être écrite.';
