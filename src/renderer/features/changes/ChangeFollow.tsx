@@ -1,10 +1,11 @@
 /** Suivi d'une demande de changement (D-573) : chiffres de tête, puis urgence, réponse attendue, qui décide et actions sur chaque ligne. */
 import { changeActionDraft, type AxisEffect, type ChangeEffect, type ChangeFollowUp, type EnvelopeOutlook } from '../../../core/changes/follow-up';
 import type { ChangeRow } from '../../../core/changes/impacts';
+import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
-import { LinkedCreate, type LinkedCall } from '../../components/linked-create';
+import { LinkedCreate, linkedRights, type LinkedCall } from '../../components/linked-create';
 import { plural } from '../../components/text';
 import { Badge } from '../../components/ui';
 import { signed } from './format';
@@ -61,8 +62,9 @@ export function ChangeSigns({ row, follow, onOpenItem }: { row: ChangeRow; follo
 }
 
 /** « Créer une action » sur une demande approuvée d'un projet modifiable ; reste monté après le geste pour garder sa confirmation et « Annuler ». */
-export function ChangeAction({ projectId, def, row, offered, onOpenItem }: { projectId: string; def: MethodDefinition; row: ChangeRow; offered: boolean; onOpenItem(id: string): void }) {
+export function ChangeAction({ project, def, row, offered, onOpenItem }: { project: Pick<Project, 'id' | 'teamRights'>; def: MethodDefinition; row: ChangeRow; offered: boolean; onOpenItem(id: string): void }) {
   const draft = changeActionDraft(def, row);
   if (!draft) return null;
-  return <LinkedCreate label="Créer une action" offered={offered} ariaLabel={`Créer une action pour appliquer ${row.ref}`} sourceRef={row.ref} call={writeCall} onOpen={onOpenItem} input={() => ({ projectId, sourceId: row.id, draft })} />;
+  const rights = linkedRights(project, def, draft.typeKey);
+  return <LinkedCreate label="Créer une action" offered={offered && rights.offered} undoNote={rights.undoNote} ariaLabel={`Créer une action pour appliquer ${row.ref}`} sourceRef={row.ref} call={writeCall} onOpen={onOpenItem} input={() => ({ projectId: project.id, sourceId: row.id, draft })} />;
 }

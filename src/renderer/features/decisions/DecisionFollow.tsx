@@ -3,10 +3,12 @@
  * « Remplacer » et « Créer une action » sur une décision prise d'un projet modifiable.
  */
 import { decisionActionDraft, decisionAlert, replacementDraft, SUPERSEDES_LINK_KIND, type DecisionEntry, type DecisionRef } from '../../../core/decisions';
+import type { ProjectTeamRights } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { itemRightNote } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
 import { formatDate } from '../../components/dates';
-import { LinkedCreate, type LinkedCall } from '../../components/linked-create';
+import { LinkedCreate, linkedRights, type LinkedCall } from '../../components/linked-create';
 import { plural } from '../../components/text';
 import { Badge } from '../../components/ui';
 
@@ -63,11 +65,13 @@ export function DecisionSigns({ entry, today, onOpenItem }: { entry: DecisionEnt
   );
 }
 
+export type DecisionProject = { id: string; method: MethodDefinition; teamRights?: ProjectTeamRights | undefined };
+
 /** Détail replié sous « Pourquoi » ; rien si la décision n'a ni détail ni geste. */
-export function DecisionDetails({ entry, onOpenItem, project }: { entry: DecisionEntry; onOpenItem(id: string): void; project: { id: string; method: MethodDefinition } | null }) {
+export function DecisionDetails({ entry, onOpenItem, project }: { entry: DecisionEntry; onOpenItem(id: string): void; project: DecisionProject | null }) {
   const f = entry.followUp;
   const itemId = entry.target?.kind === 'item' && entry.source === 'item' ? entry.target.itemId : null;
-  const gestures = project && itemId && entry.outcome === 'taken' && !f?.replacedBy.length ? { projectId: project.id, sourceId: itemId, def: project.method } : null;
+  const gestures = project && itemId && entry.outcome === 'taken' && !f?.replacedBy.length ? { projectId: project.id, sourceId: itemId, def: project.method, project } : null;
   const done = f?.actions.filter((a) => a.done).length ?? 0;
   const rows = [
     f?.due && entry.outcome === 'pending' ? ['À décider avant le', formatDate(f.due)] : null,
@@ -104,6 +108,7 @@ export function DecisionDetails({ entry, onOpenItem, project }: { entry: Decisio
         <div className="decision-gestures">
           {action && (
             <LinkedCreate
+              {...linkedRights(gestures.project, gestures.def, action.typeKey)}
               label="Créer une action"
               ariaLabel={`Créer une action pour appliquer ${entry.ref}`}
               sourceRef={entry.ref!}
@@ -114,6 +119,7 @@ export function DecisionDetails({ entry, onOpenItem, project }: { entry: Decisio
           )}
           {replacement && (
             <LinkedCreate
+              undoNote={itemRightNote(gestures.project, gestures.def, replacement.typeKey, 'delete')}
               label="Remplacer cette décision"
               ariaLabel={`Remplacer ${entry.ref} par une nouvelle décision`}
               sourceRef={entry.ref!}

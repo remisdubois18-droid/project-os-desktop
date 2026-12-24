@@ -18,7 +18,7 @@ import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { itemWritable, projectWritable } from '../../../core/domain/project-writable';
+import { hasTeamRight, itemWritable, projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
 import { loadDecisionLinks, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
@@ -351,7 +351,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               <RiskRows section={sort === 'level' ? byLevel(s, levels.data) : s} ctx={ctx} columns={sectionColumns(s, ctx, { lead: chainColumn('risks'), levels: levels.data })} />
             ) : (
               (() => {
-                const columns = sectionColumns(s, ctx, s.key === 'decisions' ? { extra: decisions ? decisionColumns(ctx, decisions, writable) : undefined } : { lead: chainColumn(s.key) });
+                const columns = sectionColumns(s, ctx, s.key === 'decisions' ? { extra: decisions ? decisionColumns(ctx, decisions, writable && hasTeamRight(ctx.project, 'decisions') && hasTeamRight(ctx.project, 'reunions')) : undefined } : { lead: chainColumn(s.key) });
                 return <Rows section={s} ctx={ctx} columns={columns} shown={new Set(columns.map((c) => c.key))} />;
               })()
             ))}
@@ -360,7 +360,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             <>
               <RiskTypeChoice register={levels.data.register} onChange={setRiskType} />
               <RaidRiskMatrix register={levels.data.register} rows={levels.data.rows} shownIds={s.rows.map((r) => r.id)} after={after} ctx={ctx} />
-              <RiskExposureDetails ctx={ctx} exposure={exposure} budget={budget} writable={writable} />
+              <RiskExposureDetails ctx={ctx} exposure={exposure} budget={budget} writable={writable && hasTeamRight(ctx.project, 'budget')} />
               <RiskTrendDetails ctx={ctx} register={levels.data.register} today={today} currency={budget.currency} />
             </>
           )}

@@ -1,6 +1,7 @@
 /** Compléments de l'éditeur du tableau blanc (D-592) : gestes sur plusieurs éléments, plusieurs notes d'un coup, votes, minuteur, notes en tâches. */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { displayLabel, type WhiteboardModel } from '../../../core/diagrams';
+import { hasItemRight } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
 import { atomicWhy, notSavedSentence, withBatch } from '../../api/client';
 import { MenuButton } from '../../components/Menu';
@@ -155,7 +156,7 @@ export interface TasksFromNotesProps {
 
 /** Notes choisies changées en éléments du projet, reliés, et tableau blanc enregistré : tout ou rien. */
 export function TasksFromNotes({ ctx, model, ids, dirty, saving, documentId, baseVersion, current, saved, onBusy, announce }: TasksFromNotesProps) {
-  const types = branchTaskTypes(ctx.method.definition);
+  const types = branchTaskTypes(ctx.method.definition).filter((t) => hasItemRight(ctx.project, ctx.method.definition, t.key));
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
   const [busy, setBusy] = useState(false);
   const count = freeNotes(model, ids).length;
