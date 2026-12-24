@@ -1,11 +1,11 @@
 /**
  * Onglet « Propositions » d'un projet (pré-câblage P3-6, D-08) : toutes les propositions du projet, validées par une
- * personne. Création : titre et valeurs proposés ; modification : avant et après pour le titre et chaque champ modifié
- * (et valeur actuelle si l'objet a changé depuis) ; transition : état de départ et état visé, note exigée si le
- * workflow demande un commentaire. Une proposition **périmée** (l'objet a changé depuis) ne s'accepte pas : elle se
- * rejette. Les propositions de création d'une réunion ou d'un assistant se valident dans leur écran (alertes propres) ; la réunion est
- * nommée et s'ouvre d'ici. Réunion à la corbeille : son écran ne s'ouvre plus, la proposition reste en attente (elle revient avec la
- * réunion) et peut être rejetée ici, avec un motif comme dans la réunion.
+ * personne. Création : titre et valeurs proposés, champs obligatoires vides à remplir sur place ; modification : avant et après
+ * pour le titre et chaque champ modifié (et valeur actuelle si elle a changé depuis) ; transition : statut de départ et statut
+ * visé, note exigée si le workflow demande un commentaire. Une proposition **périmée** (ce qu'elle change a changé depuis, D-584)
+ * ne s'accepte pas : elle se rejette. Les propositions de création d'une réunion ou de « Réunion — actions » se valident dans
+ * leur écran (alertes propres) ; la réunion est nommée et s'ouvre d'ici. Réunion à la corbeille : son écran ne s'ouvre plus, la proposition
+ * reste en attente (elle revient avec la réunion) et peut être rejetée ici, avec un motif comme dans la réunion.
  * Une proposition appliquée par une politique (RC-01, RC-04) est présentée comme telle, jamais comme une validation
  * humaine (revue P3-6).
  */
@@ -23,15 +23,21 @@ import { useToast } from '../../components/toast';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import type { ProjectContext } from '../types';
 import { PROPOSAL_SOURCE_LABELS } from './history-text';
-import { itemWritable, projectWritable } from '../../../core/domain/project-writable';
+import { proposalAlerts } from '../../../core/meetings/similarity';
+import { itemReadOnlyReason, itemWritable, projectWritable } from '../../../core/domain/project-writable';
+import { joinReasons, plural } from '../../../core/domain/text';
 import { CONFIRM_REASON_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
 import { askProposalReason, isAskProposal } from '../../../core/providers/ask-proposals';
+import { citedPassage } from '../../../core/providers/proposal-excerpt';
+import { AlertList } from './AlertList';
+import { AssistantExcerpt, RequiredFields, useRequiredAnswers } from './proposal-parts';
+import { publishStatusReached } from './status-repeat/status-events';
 
 /**
  * Ce qu'il faut savoir du projet pour montrer et valider une proposition : l'onglet « Propositions » passe le contexte du
  * projet, la conversation avec l'assistant IA le projet, sa méthode et ses éléments (D-324).
  */
-export type ProposalScope = Pick<ProjectContext, 'project' | 'method' | 'items'>;
+export type ProposalScope = Pick<ProjectContext, 'project' | 'method' | 'items'> & Partial<Pick<ProjectContext, 'openItem'>>;
 
 /** Sources dont les propositions de **création** se valident dans un écran dédié (alertes de doublon, contexte). */
 const OWN_SCREEN: Record<string, string> = {
@@ -64,9 +70,9 @@ function Details({ p, ctx, target }: { p: Proposal; ctx: ProposalScope; target: 
   if (p.kind === 'transition') {
     return (
       <p className="small" data-testid="proposal-transition">
-        Changement d’état de {itemLabel(target, p.payload.title)} : <strong>{stateLabel(ctx, p.targetTypeKey, p.expected?.state)}</strong> →{' '}
+        Changement de statut de {itemLabel(target, p.payload.title)} : <strong>{stateLabel(ctx, p.targetTypeKey, p.expected?.state)}</strong> →{' '}
         <strong>{stateLabel(ctx, p.targetTypeKey, p.toState)}</strong>
-        {p.stale && target && <> (état actuel : {stateLabel(ctx, p.targetTypeKey, target.state)})</>}
+        {p.stale && target && <> (statut actuel : {stateLabel(ctx, p.targetTypeKey, target.state)})</>}
       </p>
     );
   }
@@ -144,11 +150,20 @@ export function openSourceMeeting(ctx: Pick<ProjectContext, 'project' | 'showTab
   ctx.showTab('meetings');
 }
 
+/** Vrai si l'élément a déjà tout ce que propose une proposition périmée : la personne l'a fait elle-même entre-temps. */
+function alreadyDone(p: Proposal, target: Item | undefined): boolean {
+  if (!target || target.deletedAt) return false;
+  if (p.kind === 'transition') return target.state === p.toState;
+  const same = (k: string) => JSON.stringify(target.fields[k] ?? null) === JSON.stringify(p.payload.fields[k] ?? null);
+  return (p.expected?.title === undefined || target.title === p.payload.title) && Object.keys(p.payload.fields).every(same);
+}
+
 /**
  * Une proposition : détail, source, et pour une proposition en attente, note, « Accepter » et « Rejeter ». `onOpenMeeting` : absent hors
- * de la page du projet (conversation avec l'assistant).
+ * de la page du projet (conversation avec l'assistant). `pending` : propositions en attente du projet, pour signaler le doublon d'une
+ * création proposée dans une conversation (les éléments du projet le sont toujours).
  */
-export function ProposalRow({ p, ctx, onDone, onOpenMeeting }: { p: Proposal; ctx: ProposalScope; onDone: () => void; onOpenMeeting?: (meetingId: string) => void }) {
+export function ProposalRow({ p, ctx, onDone, onOpenMeeting, pending = [] }: { p: Proposal; ctx: ProposalScope; onDone: () => void; onOpenMeeting?: (meetingId: string) => void; pending?: Proposal[] }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -168,6 +183,14 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting }: { p: Proposal; ct
       setBusy(false);
     }
   };
+  const accept = async () => {
+    // Une note écrite par la personne passe devant ; un changement de statut n'en reçoit jamais une à sa place.
+    const auto = [toConfirm ? `Confirmé après la séance (${toConfirm})` : null, alerts.length > 0 ? `Acceptée après vérification de ${plural(alerts.length, 'alerte', 'alertes')}` : null].filter(Boolean).join(' ; ');
+    const said = note.trim() || auto;
+    const { item } = await call('proposals.accept', { id: p.id, ...(said ? { note: said } : {}), ...(answers.fields ? { overrides: { fields: answers.fields } } : {}) });
+    // Une action qui se répète avance d'où qu'on la termine (D-564).
+    if (p.kind === 'transition') publishStatusReached({ projectId: item.projectId, itemId: item.id, state: item.state });
+  };
   const target = p.targetItemId ? ctx.items.find((i) => i.id === p.targetItemId) : undefined;
   const heading = p.kind === 'create' ? p.payload.title : itemLabel(target, p.payload.title);
   // Une proposition née d'une conversation avec l'assistant IA se valide ici comme ailleurs (D-324).
@@ -180,7 +203,13 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting }: { p: Proposal; ct
   const meetingDay = meeting && meetingDate(ctx.method.definition, meeting);
   // Réunion à la corbeille : plus d'écran où valider ; seul le rejet reste possible, avec le droit et le motif demandés dans la réunion.
   const orphan = own !== undefined && !!meeting?.deletedAt;
-  const mayAnswer = orphan ? projectWritable(ctx.project, 'reunions') : !own && itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
+  const editable = itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
+  const mayAnswer = orphan ? projectWritable(ctx.project, 'reunions') : !own && editable;
+  const answers = useRequiredAnswers(p, ctx.method.definition);
+  const alerts =
+    p.kind === 'create' && p.status === 'pending' && fromConversation
+      ? proposalAlerts({ method: ctx.method.definition, targetTypeKey: p.targetTypeKey, title: p.payload.title, items: ctx.items, pendingProposals: pending, selfProposalId: p.id })
+      : [];
   const noteRequired = orphan || !!check?.commentRequired;
   const missing = (check?.ask ?? []).filter((a) => a.required && isEmpty(target?.fields[a.field]));
   const askedLabels = missing.map((a) => `« ${(target && findType(ctx.method.definition, target.typeKey)?.fields.find((f) => f.key === a.field)?.label) ?? a.field} »`);
@@ -193,7 +222,9 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting }: { p: Proposal; ct
       </div>
       {p.stale && p.status === 'pending' && (
         <p className="small" role="note">
-          L’élément a changé depuis la proposition : elle ne peut plus être acceptée. Rejetez-la ; une nouvelle proposition peut être faite.
+          {alreadyDone(p, target)
+            ? 'Ce changement est déjà fait dans l’élément : vous pouvez rejeter la proposition.'
+            : 'Ce que la proposition change a été modifié depuis, ou l’élément a été supprimé : elle ne peut plus être acceptée. Rejetez-la ; une nouvelle proposition peut être faite.'}
         </p>
       )}
       <Details p={p} ctx={ctx} target={target} />
@@ -222,26 +253,34 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting }: { p: Proposal; ct
         </>
       ) : (
         <>
-          {p.sourceExcerpt && <p className="small muted">{p.sourceKind === 'ai' ? 'Justification de l’assistant : ' : 'Extrait : '}{p.sourceExcerpt}</p>}
+          {p.sourceExcerpt && (
+            <div className="small muted">
+              {p.sourceKind !== 'ai' ? 'Extrait : ' : citedPassage(p.sourceExcerpt) ? '' : 'Justification de l’assistant : '}
+              {p.sourceKind === 'ai' ? <AssistantExcerpt p={p} /> : p.sourceExcerpt}
+            </div>
+          )}
           {p.sourceKind === 'ai' && <p className="small muted" role="note">Vérifiez le passage dans sa source avant de valider. Une citation retrouvée ne prouve pas que l’action en découle ; les anciennes propositions peuvent contenir une citation non vérifiée.</p>}
         </>
       )}
       <p className="small muted">
         Proposée par {p.createdBy} le {formatDateTime(p.createdAt)}
       </p>
-      {p.status === 'pending' && own && (
+      {p.status === 'pending' && !orphan && !editable && <p className="small muted" data-testid="proposal-read-only">{itemReadOnlyReason(ctx.project, ctx.method.definition, p.targetTypeKey)}</p>}
+      {p.status === 'pending' && own && (orphan || editable) && (
         <p className="small muted">
           {orphan ? `Cette réunion est à la corbeille. Restaurez-la pour valider la proposition${mayAnswer ? ', ou rejetez la proposition ici, avec un motif' : ''}.` : own}
         </p>
       )}
+      <AlertList alerts={alerts} ctx={ctx} />
       {blocked.length > 0 && (
         <p className="small" data-testid="proposal-blocked">
-          Changement d’état actuellement bloqué : {blocked.join(' ; ')}.{' '}
+          Changement de statut actuellement bloqué : {joinReasons(blocked).replace(/\.?$/, '.')}{' '}
           {check?.derogable
-            ? 'Une exception justifiée ne se fait pas par une proposition : rejetez-la, puis changez l’état depuis la fiche de l’élément.'
+            ? 'Une exception justifiée ne se fait pas par une proposition : rejetez-la, puis changez le statut depuis la fiche de l’élément.'
             : 'La proposition ne peut pas être acceptée tant que ces conditions ne sont pas remplies.'}
         </p>
       )}
+      {p.status === 'pending' && !own && editable && <RequiredFields p={p} ctx={ctx} answers={answers} />}
       {p.status === 'pending' && mayAnswer && (
         <div className="input-row">
           <input
@@ -256,16 +295,13 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting }: { p: Proposal; ct
               size="sm"
               variant="primary"
               aria-label={`Accepter la proposition — ${heading}`}
-              disabled={busy || blocked.length > 0 || (noteRequired && !note.trim())}
-              onClick={() =>
-                toConfirm && !confirming
-                  ? setConfirming(true)
-                  : void act(() => call('proposals.accept', { id: p.id, ...(note.trim() || toConfirm ? { note: note.trim() || `Confirmé après la séance (${toConfirm})` } : {}) }), 'Proposition acceptée')
-              }
+              disabled={busy || blocked.length > 0 || answers.incomplete || (noteRequired && !note.trim())}
+              onClick={() => ((toConfirm || alerts.length > 0) && !confirming ? setConfirming(true) : void act(accept, 'Proposition acceptée'))}
             >
-              {toConfirm && confirming ? 'Je confirme : accepter' : 'Accepter'}
+              {!confirming ? 'Accepter' : toConfirm ? 'Je confirme : accepter' : alerts.length > 0 ? 'J’ai vérifié : accepter' : 'Accepter'}
             </Button>
           )}
+          {alerts.length > 0 && confirming && <span className="small">{plural(alerts.length, 'alerte signalée', 'alertes signalées')} ci-dessus : confirmez que vous les avez vérifiées.</span>}
           {toConfirm && confirming && <span className="small">Ce point n’a pas été arrêté en séance ({toConfirm}) : acceptez-le seulement si vous le confirmez.</span>}
           <Button
             size="sm"
@@ -309,7 +345,7 @@ export function ProposalsTab({ ctx }: { ctx: ProjectContext }) {
       ) : (
         <ul className="cockpit-list">
           {pending.map((p) => (
-            <ProposalRow key={p.id} p={p} ctx={ctx} onDone={() => proposals.reload()} onOpenMeeting={openMeeting} />
+            <ProposalRow key={p.id} p={p} ctx={ctx} pending={pending} onDone={() => proposals.reload()} onOpenMeeting={openMeeting} />
           ))}
         </ul>
       )}

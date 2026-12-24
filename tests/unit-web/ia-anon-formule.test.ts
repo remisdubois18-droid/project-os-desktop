@@ -11,7 +11,7 @@ import { FormulaProposalView, formulaConnections } from '../../src/renderer/feat
 import { FORMULA_INTRO, FORMULA_NO_SAMPLE } from '../../src/renderer/features/providers/anonymize-texts';
 
 const expression = { op: 'sub' as const, args: [{ field: 'a' }, { field: 'b' }] };
-const html = (p: Parameters<typeof FormulaProposalView>[0]['proposal']) => renderToStaticMarkup(createElement(FormulaProposalView, { proposal: p, onApply: () => undefined }));
+const html = (p: Parameters<typeof FormulaProposalView>[0]['proposal']) => renderToStaticMarkup(createElement(FormulaProposalView, { proposal: p, fields: [], onApply: () => undefined }));
 
 describe('proposition de formule', () => {
   it('formule acceptée : résultat calculé montré, bouton « Appliquer au brouillon »', () => {

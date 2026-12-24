@@ -57,6 +57,29 @@ describe('connexion à Claude en une étape', () => {
     expect(JSON.stringify(r)).not.toContain(KEY);
     // Une seule trace de test, réussie : la lecture des modèles n'enregistre pas de test échoué.
     expect(r.config.lastTest?.ok).toBe(true);
+    // Le nom du modèle se lit en entier, même long : dans la réponse et dans ce qui est gardé.
+    expect('claude-opus-simule-2').toHaveLength(20);
+    for (const t of [r.test, r.config.lastTest!]) expect(t.steps.find((s) => s.label === 'Requête de test')?.detail).toContain('Réponse reçue du modèle « claude-opus-simule-2 »');
+  });
+
+  it('nom de modèle long : lisible dans une erreur du service, à côté d’une clé recopiée qui reste masquée', async () => {
+    const { app } = await workspace();
+    const r = await app.call('providers.connectKey', { providerId: 'anthropic', key: KEY, baseUrl: server.base.anthropic });
+    // Le modèle choisi n'est plus offert : le service le nomme dans son refus.
+    server.set({ models: ['claude-haiku-simule'] });
+    try {
+      const gone = await app.call('providers.test', { id: r.config.id });
+      expect(gone.ok).toBe(false);
+      expect(gone.error).toContain('Modèle inconnu : claude-opus-simule-2');
+    } finally {
+      server.set({ models: MODELS });
+    }
+    // Une clé enregistrée au nom du modèle ne rouvre rien : le secret connu est masqué d'abord.
+    await app.call('providers.update', { id: r.config.id, rev: (await app.call('providers.get', { id: r.config.id })).rev, model: KEY });
+    const pasted = await app.call('providers.test', { id: r.config.id });
+    expect(pasted.ok).toBe(false);
+    expect(JSON.stringify([pasted.steps, pasted.error])).not.toContain(KEY);
+    expect(JSON.stringify([pasted.steps, pasted.error])).not.toContain('factice');
   });
 
   it('reprend la connexion existante et respecte un modèle demandé', async () => {
@@ -77,7 +100,7 @@ describe('connexion à Claude en une étape', () => {
 
   it('une clé refusée : erreur claire, sans la clé, rien d’activé', async () => {
     const { app } = await workspace();
-    await expect(app.call('providers.connectKey', { providerId: 'anthropic', key: 'sk-ant-mauvaise-cle-0000', baseUrl: server.base.anthropic })).rejects.toThrow(/Accès refusé par le fournisseur/);
+    await expect(app.call('providers.connectKey', { providerId: 'anthropic', key: 'sk-ant-mauvaise-cle-0000', baseUrl: server.base.anthropic })).rejects.toThrow(/^Cette clé a été refusée\.$/);
     const c = (await app.call('providers.list', {})).find((x) => x.providerId === 'anthropic')!;
     expect(c.enabled).toBe(false);
   });

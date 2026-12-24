@@ -60,7 +60,7 @@ describe('Microsoft 365 : configuration et permissions', () => {
     // D-358 (US-039) : Teams, OneDrive/SharePoint et Planner rejoignent le connecteur.
     expect(d.capabilities.join(' ')).toMatch(/Teams.*OneDrive.*SharePoint.*Planner/s);
     expect(d.alsoFamilies).toEqual(['Messagerie']);
-    expect([d.status, d.evidence, connectorStatusLabel(d)]).toEqual(['simulated', 'tests/integration/conn-m365-outlook.test.ts', 'testé sur serveur simulé']);
+    expect([d.status, d.evidence, connectorStatusLabel(d)]).toEqual(['simulated', 'tests/integration/conn-m365-outlook.test.ts', 'à essayer avec votre compte']);
     expect(existsSync(d.evidence!)).toBe(true);
   });
 });

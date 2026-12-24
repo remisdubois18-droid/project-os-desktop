@@ -13,7 +13,7 @@ import { CodePanel } from './CodePanel';
 import { CreateDialog } from './CreateDialog';
 import { InstallDialog } from './InstallDialog';
 import { PolicyPanel } from './PolicyPanel';
-import { KIND_LABELS, METHOD_STATUS_LABELS, STATE_LABELS, STATE_TONES, capabilitiesText, signatureText } from './labels';
+import { KIND_LABELS, METHOD_STATUS_LABELS, STATE_LABELS, STATE_TONES, capabilitiesText, permissionNames, signatureText } from './labels';
 import { useCodePlatformGate } from './code-platform';
 import './extensions.css';
 import { plural } from '../../components/text';
@@ -143,7 +143,7 @@ export function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: ()
         <li>
           Identifiant <code>{ext.id}</code> · éditeur : {ext.publisher ?? 'non indiqué'} · licence : {ext.license ?? 'non indiquée'}
         </li>
-        <li>Compatibilité : Project OS {ext.compatibility.minAppVersion} ou plus récent · permissions : {ext.permissions.length ? ext.permissions.join(', ') : 'aucune'}</li>
+        <li>Compatibilité : Project OS {ext.compatibility.minAppVersion} ou plus récent · permissions : {permissionNames(ext.permissions)}</li>
         <li>
           Installée le {formatDateTime(ext.installedAt)} par {ext.installedBy}
           {latest && ` · version ${latest.version} installée le ${formatDateTime(latest.installedAt)}`} · versions installées :{' '}
@@ -305,10 +305,17 @@ export function ExtensionsPage() {
                         <CodeOffBadge refusal={codeRefusal} />
                       </div>
                     )}
+                    {!codeRefusal && e.grantsToRenew > 0 && (
+                      <div>
+                        <Badge tone="warning" title="Un accord ne vaut que sur le poste où il a été donné : ouvrez le détail pour les redonner ici.">
+                          {plural(e.grantsToRenew, 'accord à redonner', 'accords à redonner')}
+                        </Badge>
+                      </div>
+                    )}
                     {e.incomplete && <div className="small text-warning">installation incomplète</div>}
                   </td>
                   <td>{capabilitiesText(e.capabilities)}</td>
-                  <td>{e.permissions.length ? e.permissions.join(', ') : 'aucune'}</td>
+                  <td>{permissionNames(e.permissions)}</td>
                   <td>Project OS {e.compatibility.minAppVersion}+</td>
                   <td>
                     <Button size="sm" onClick={() => setSelected(e.id)} aria-label={`Détails de ${e.name}`}>

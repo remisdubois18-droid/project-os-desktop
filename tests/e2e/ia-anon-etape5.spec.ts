@@ -100,7 +100,7 @@ test('formule proposée par l’assistant : structure seule envoyée, formule va
     await preview.getByRole('button', { name: /^Demander la formule à / }).click();
     const proposal = insert.locator('[data-formula-proposal="valide"]');
     await expect(proposal).toBeVisible();
-    await expect(proposal.locator('[data-formula-json]')).toContainText('"op":"sub"');
+    await expect(proposal.locator('[data-formula-text]')).toHaveText('(Montant prévu − Montant engagé)');
     expect(server.bodies).toHaveLength(1);
     for (const secret of ['918273', '271828', 'ZXQ', 'Refonte']) expect(server.bodies[0]!, secret).not.toContain(secret);
     await shot(page, 'ia-anon-11-formule-proposee');

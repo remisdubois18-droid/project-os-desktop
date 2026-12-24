@@ -186,7 +186,7 @@ describe('encarts repris : « À vérifier », « Propositions à valider », «
     const d = doc(simpleMethod, plan, [known], { proposals, activity: events });
     const p = d.tables.find((t) => t.heading?.startsWith('Propositions à valider'))!;
     expect(p.heading).toBe('Propositions à valider (2)');
-    expect(p.rows.map((r) => r[0])).toEqual(['Nouvelle action', 'Changement d’état de Recette']);
+    expect(p.rows.map((r) => r[0])).toEqual(['Nouvelle action', 'Changement de statut de Recette']);
     expect(p.rows[0]).toContain('Camille');
     // Demande BAO-16-R5 : colonne « Origine », libellés de la table unique du noyau (`PROPOSAL_SOURCE_LABELS`), comme l'écran.
     expect(p.columns).toEqual(['Proposition', 'Origine', 'Proposé par', 'Le']);

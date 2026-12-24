@@ -539,6 +539,8 @@ const INTEGRATED_READS: Record<string, string> = {
   'projectcopy.0005_renewal': 'b0314abbe0bc991ca2eab2cd4d15ddcc4a8aab32c0ae1ace1d0aa9b8ecb3f971',
   // Points déjà gardés : lit les clichés, les éléments et le Journal avant de retirer une prochaine action ou réunion effacée.
   'reports.0005_purged_next': '3b96b0b05081fba7477acd81141075951f6ef7c20e947ab7ab834807c19d89b9',
+  // Accord de la classe « Montants » à redonner : lit les accords de chaque connexion avant de les réécrire.
+  'providers.0012_accord_montants_precise': '7518df83863fd84eb2446d160d775b7d200f6d93560b18c2b62895fe56cdd6cf',
 };
 
 /**
@@ -571,6 +573,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'projectcopy.0005_renewal': '4a88b4952abafa5062420b8daa8594e5d05f571b3da21214b044ed093a20a1f9',
   // Points déjà gardés : boucle sur les clichés lus.
   'reports.0005_purged_next': '9e6c680e81fb78be5ced423ca15c563cccc5a1d3eac9397fc93c0cb472298680',
+  // Accord de la classe « Montants » à redonner : boucle sur les accords lus.
+  'providers.0012_accord_montants_precise': '94e76036f23e81bae3a3fcf27932ea8ba740aac63d43184619e3ac1c9c62b568',
 };
 
 /**

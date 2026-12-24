@@ -3,10 +3,12 @@
  * **pures** : rien n'est lu ni envoyé ici.
  *
  * - `classValuesOf` tire d'un élément ses valeurs de classe par **liste blanche** : champs de type `longtext` (« textes
- *   longs »), champs de type `person` (« personnes »), et les seuls champs numériques que le bloc `modules.finance` de la
- *   méthode désigne comme montant prévu, engagé ou réalisé d'une ligne budgétaire (« montants »). Tout autre champ
- *   (nombre libre, charge, cotation d'un risque, liste, lien, adresse) n'est jamais une valeur de classe. Un bloc de
- *   finance illisible ne désigne aucun montant.
+ *   longs »), champs de type `person` (« personnes »), et les seuls champs que les blocs `modules.finance` et
+ *   `modules.risks` de la méthode désignent sous une clé de `AMOUNT_PARTS` (« montants » : ligne de budget, virement, coûts
+ *   d'un risque). Tout autre champ (nombre libre, charge, cotation d'un risque, liste, lien, adresse) n'est jamais une
+ *   valeur de classe. Un bloc illisible ne désigne aucun montant.
+ * - `declaredValuesOf` rend les mêmes valeurs avec la **mention** qui les annonce à la personne (`said`, prise dans les
+ *   tables de `data-classes.ts`) : une valeur sans mention ne peut pas être jointe.
  * - `applyDataClasses` ajoute au paquet de contexte (`buildContextPack`, non modifié) les valeurs des seules classes
  *   cochées, à la fin de la ligne de leur élément, **neutralisées** comme le reste des données (aucun chevron, crochet,
  *   saut de ligne ni occurrence du jeton du délimiteur). Il compte ce qui est retiré (classes non cochées) pour le dire à
@@ -18,12 +20,11 @@
  */
 import type { FieldValues } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { BUDGET_AMOUNT_FIELDS, RISK_AMOUNT_FIELDS } from '../../../../core/domain/amount-fields';
 import { findType } from '../../../../core/domain/method-model';
 import type { BudgetTypeConfig } from '../../../../core/contracts/api/finance';
 import { plannedSplitEntries, validateFinanceConfig } from '../../../../core/finance';
 import { validateRisksConfig } from '../../../../core/risks/config';
-import { classNouns, DATA_CLASS_KEYS, dataClass, LONG_TEXT_MAX, PERSON_MAX, type DataClassKey } from '../../../../core/providers/data-classes';
+import { AMOUNT_PARTS, classNouns, DATA_CLASS_KEYS, dataClass, LONG_TEXT_MAX, LONG_TEXT_PARTS, PEOPLE_PARTS, PERSON_MAX, type DataClassKey } from '../../../../core/providers/data-classes';
 import { CONTEXT_MAX_CHARS, type ContextPack } from '../context-pack';
 import { isPersonField, namesIn } from '../../../../core/domain/fields';
 
@@ -32,6 +33,11 @@ export interface ClassValue {
   key: DataClassKey;
   label: string;
   value: string;
+}
+
+/** Valeur de classe et mots qui l'annoncent dans le texte montré à la personne (réglage, accord). */
+export interface DeclaredValue extends ClassValue {
+  said: string;
 }
 
 /** Ce que le réglage a changé dans une demande, en nombres de valeurs. */
@@ -56,48 +62,57 @@ const MAX_OF: Readonly<Record<DataClassKey, number>> = { 'project.long-text': LO
 
 const zero = (): Record<DataClassKey, number> => ({ 'project.long-text': 0, 'project.people': 0, 'project.amounts': 0 });
 
+/** Champ de montant du type et sa mention ; `split` : répartition écrite « année : montant ». */
+interface AmountField {
+  key: string;
+  said: string;
+  split: boolean;
+}
+
 /** Champs de montant du type, désignés par les blocs budget et risques de la méthode, et devise ; rien si le bloc est illisible. */
-function amountFields(method: MethodDefinition, typeKey: string): { keys: string[]; currency: string | null; cfg: BudgetTypeConfig | null } {
+function amountFields(method: MethodDefinition, typeKey: string): { fields: AmountField[]; currency: string | null; cfg: BudgetTypeConfig | null } {
   const block = method.modules?.finance;
   const budget = block === undefined ? undefined : validateFinanceConfig(block).config?.budget;
   const currency = budget?.currency ?? null;
+  const read = <P extends Readonly<Record<string, string>>>(parts: P, from: { [K in keyof P]?: string | undefined } | undefined): AmountField[] =>
+    Object.keys(parts).flatMap((k) => (from?.[k] ? [{ key: from[k], said: parts[k]!, split: k === 'plannedSplitField' }] : []));
   const cfg = budget?.types.find((t) => t.typeKey === typeKey);
-  if (cfg) return { keys: BUDGET_AMOUNT_FIELDS.flatMap((f) => (cfg[f] ? [cfg[f]] : [])), currency, cfg };
-  if (budget?.transfers?.typeKey === typeKey) return { keys: [budget.transfers.amountField], currency, cfg: null };
+  if (cfg) return { fields: read(AMOUNT_PARTS.budget, cfg), currency, cfg };
+  if (budget?.transfers?.typeKey === typeKey) return { fields: read(AMOUNT_PARTS.transfer, budget.transfers), currency, cfg: null };
   // D-570 : coûts d'un risque, même classe « montants » que le budget.
   const risks = method.modules?.risks;
-  const risk = risks === undefined ? undefined : validateRisksConfig(risks).config?.types.find((t) => t.typeKey === typeKey);
-  return { keys: RISK_AMOUNT_FIELDS.flatMap((f) => (risk?.[f] ? [risk[f]] : [])), currency, cfg: null };
+  return { fields: read(AMOUNT_PARTS.risk, risks === undefined ? undefined : validateRisksConfig(risks).config?.types.find((t) => t.typeKey === typeKey)), currency, cfg: null };
 }
 
-export function classValuesOf(method: MethodDefinition, typeKey: string, fields: FieldValues): ClassValue[] {
+export function declaredValuesOf(method: MethodDefinition, typeKey: string, fields: FieldValues): DeclaredValue[] {
   const type = findType(method, typeKey);
   if (!type) return [];
-  const out: ClassValue[] = [];
+  const out: DeclaredValue[] = [];
   const amounts = amountFields(method, typeKey);
   for (const key of ['project.long-text', 'project.people'] as const) {
     for (const f of type.fields) {
       if (key === 'project.long-text' ? f.type !== 'longtext' : !isPersonField(f)) continue;
       // Plusieurs personnes (D-613) : une valeur par nom, pour que chacun soit remplacé avant un envoi.
-      for (const value of namesIn(fields[f.key])) out.push({ key, label: f.label, value });
+      for (const value of namesIn(fields[f.key])) out.push({ key, label: f.label, value, said: key === 'project.long-text' ? LONG_TEXT_PARTS.field : PEOPLE_PARTS.field });
     }
   }
-  for (const fieldKey of amounts.keys) {
-    const f = type.fields.find((x) => x.key === fieldKey);
-    const value = fields[fieldKey];
-    if (!f || f.type !== 'number' || typeof value !== 'number' || !Number.isFinite(value)) continue;
-    out.push({ key: 'project.amounts', label: f.label, value: `${value}${amounts.currency ? ` ${amounts.currency}` : ''}` });
-  }
-  // BAO-8, sous-étape 4c-1 (CH-178) : répartition prévue (champ `text`), une valeur « montants » par entrée lisible, jamais la
-  // liste entière (IA-ANON relève le nombre de chaque valeur) ; une liste illisible n'envoie rien.
-  const split = amounts.cfg?.plannedSplitField ? type.fields.find((x) => x.key === amounts.cfg!.plannedSplitField) : undefined;
-  if (amounts.cfg && split && split.type === 'text') {
-    for (const e of plannedSplitEntries(type, amounts.cfg, fields)) {
-      out.push({ key: 'project.amounts', label: `${split.label} ${e.year}`, value: `${e.amount}${amounts.currency ? ` ${amounts.currency}` : ''}` });
+  const amount = (label: string, n: number, said: string) => out.push({ key: 'project.amounts', label, value: `${n}${amounts.currency ? ` ${amounts.currency}` : ''}`, said });
+  for (const a of amounts.fields) {
+    const f = type.fields.find((x) => x.key === a.key);
+    // BAO-8, sous-étape 4c-1 (CH-178) : répartition prévue (champ `text`), une valeur « montants » par entrée lisible, jamais la
+    // liste entière (IA-ANON relève le nombre de chaque valeur) ; une liste illisible n'envoie rien.
+    if (a.split) {
+      if (amounts.cfg && f?.type === 'text') for (const e of plannedSplitEntries(type, amounts.cfg, fields)) amount(`${f.label} ${e.year}`, e.amount, a.said);
+      continue;
     }
+    const value = fields[a.key];
+    if (f?.type === 'number' && typeof value === 'number' && Number.isFinite(value)) amount(f.label, value, a.said);
   }
   return out;
 }
+
+export const classValuesOf = (method: MethodDefinition, typeKey: string, fields: FieldValues): ClassValue[] =>
+  declaredValuesOf(method, typeKey, fields).map(({ key, label, value }) => ({ key, label, value }));
 
 /** Même neutralisation que le paquet de contexte : coupe, aplatit, retire chevrons, crochets et toute occurrence du jeton. */
 function neutralize(value: string, token: string, max: number): string {
