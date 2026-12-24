@@ -2,10 +2,9 @@
  * Module backend « resources » — responsable : chantier BAO-5 (ressources : taux, affectations multiples, coût prévu ; UC-18).
  * Migrations : identifiants `resources.NNNN_nom`. Méthodes d'API : `resources.*` (contrat : src/core/contracts/api/resources.ts).
  *
- * **Propre au poste**, comme la liste des personnes (`people`) que ses tables désignent :
- * les trois tables ne sont ni répliquées ni dans le fichier d'un projet, aucune méthode n'est captée ni rejouée, et ses événements
- * (`resource_rate`, `resource_assignment`) restent dans l'historique de ce poste. Un projet ouvert sur un autre poste n'a donc ni
- * taux ni affectations (limite écrite au guide).
+ * **Hors du fichier d'un projet**, comme la liste des personnes (`people`) que ses tables désignent : ses événements (`resource_rate`,
+ * `resource_assignment`) restent dans l'historique de ce poste, et un projet reçu par fichier n'a ni taux ni affectations (limite écrite au guide).
+ * Dans une équipe (D-539), les affectations d'un projet partagé et la capacité des personnes citées s'échangent ; les taux jamais.
  *
  * **Lecteur interne des taux** (`RESOURCE_RATES_SERVICE`, D-274, S1-D1) : inscrit à l'ouverture de l'espace pour la source du réalisé
  * valorisé (BAO-4) ; aucune méthode de l'API ni aucun écran ne l'expose.
@@ -27,6 +26,8 @@ function createResourcesHandlers(ctx: ModuleContext): Handlers<keyof ResourcesAp
     'resources.person': (p) => svc().person(p.personId),
     'resources.setRate': (p) => svc().setRate(p.personId, p.amount, p.currency, p.unit),
     'resources.assign': (p) => svc().assign(p.projectId, p.itemId, p.parts),
+    'resources.leftovers': (p) => svc().leftovers(p.projectId),
+    'resources.takeOver': (p) => svc().takeOver(p.projectId, p.from, p.to),
     'resources.capacities': () => svc().capacities(),
     'resources.setCapacity': (p) => svc().setCapacity(p.personId, p.unit, p.period, p.capacity),
   };

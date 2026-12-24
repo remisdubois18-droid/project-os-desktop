@@ -97,6 +97,39 @@ describe('noms et fusions suivis', () => {
   });
 });
 
+describe('reprise après un retrait (D-278)', () => {
+  it('les heures faites restent, le travail prévu attend puis passe à qui reprend', async () => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo);
+    const { projet, item } = await projetPour(bo);
+    const [lui, elle] = [await idDe(bo, 'Bo'), await idDe(bo, 'Ana')];
+    const fait = (await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Déjà fini', fields: { charge: 1, responsable: 'Bo' } })).id;
+    await ana.call('resources.assign', { projectId: projet, itemId: item, parts: [{ personId: lui, percent: 50 }, { personId: elle, percent: 20 }] });
+    const rev = (await ana.call('items.get', { id: item })).rev;
+    await ana.call('items.update', { id: item, rev, fields: { responsable: 'Bo' } });
+    await tour(ana, bo);
+    await bo.call('timesheets.set', { projectId: projet, entries: [{ itemId: item, day: LUN, quantity: 2 }] });
+    await tour(bo, ana);
+    expect(await ana.call('resources.leftovers', { projectId: projet })).toEqual([]);
+    await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(bo)).id, access: { kind: 'none' } });
+    expect(await ana.call('resources.leftovers', { projectId: projet })).toEqual([{ personId: lui, name: 'Bo', assignments: 1, items: 2 }]);
+    await expect(ana.call('resources.takeOver', { projectId: projet, from: elle, to: lui })).rejects.toThrow('n’a pas accès');
+    expect(await ana.call('resources.takeOver', { projectId: projet, from: lui, to: elle })).toEqual([]);
+    expect([await responsable(ana, item), await responsable(ana, fait)]).toEqual(['Ana', 'Ana']);
+    expect((await ana.call('resources.project', { projectId: projet })).items.find((i) => i.itemId === item)!.parts).toEqual([{ personId: elle, name: 'Ana', percent: 70 }]);
+    expect(heures(ana)).toEqual([{ person_id: lui, quantity: 2 }]);
+    await expect(ana.call('resources.takeOver', { projectId: projet, from: lui, to: elle })).rejects.toThrow('rien à reprendre');
+    // Bo ne reçoit plus rien de ce projet.
+    await tour(ana, bo);
+    expect(await responsable(bo, item)).toBe('Bo');
+  });
+
+  it('un projet non partagé ne signale personne', async () => {
+    const projet = (await ana.call('projects.create', { name: 'Seule', code: 'SEUL', methodKey: 'builtin.simple' })).id;
+    expect(await ana.call('resources.leftovers', { projectId: projet })).toEqual([]);
+  });
+});
+
 describe('droits', () => {
   it('sans le droit « Temps », saisir est refusé ici, et rien ne part', async () => {
     const bo = await ordinateur('Bo');

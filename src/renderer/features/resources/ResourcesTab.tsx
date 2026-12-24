@@ -5,7 +5,7 @@
  */
 import { useId, useState } from 'react';
 import type { ProjectResources, ResourceItem } from '../../../core/contracts/api/resources';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { formatAmount } from '../../../core/finance/format';
 import { ASSIGNMENT_PARTS_MAX } from '../../../core/resources';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -29,6 +29,7 @@ import {
   restText,
   type DraftPart,
 } from './resources-messages';
+import { TakeOverNotice } from './TakeOver';
 import './resources.css';
 
 /** Fenêtre d'affectation d'un élément : une ligne par personne, sa part en %. Valeurs absolues : la liste remplace les parts de l'élément. */
@@ -154,11 +155,12 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
       <p className="small" role="note">
         {RESOURCES_INTRO}
       </p>
+      <TakeOverNotice project={ctx.project} writable={writable} />
       <section className="finance-block" aria-labelledby="resources-assign-title" data-resources="affectations">
         <h2 id="resources-assign-title">Affectations des éléments</h2>
         {!writable && (
           <p className="small muted" role="note">
-            {NOT_WRITABLE}
+            {readOnlyNote(ctx.project, 'temps') ?? NOT_WRITABLE}
           </p>
         )}
         {r.items.length === 0 ? (
@@ -188,7 +190,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                     </th>
                     <td className="finance-num">{it.load === null ? <span className="muted">—</span> : formatAmount(it.load)}</td>
                     <td data-resources="parts-element">{partsText(it.parts)}</td>
-                    <td data-resources="reste-element">{restText(it.rest, it.person)}</td>
+                    <td data-resources="reste-element">{restText(it.rest, it.person, it.parts)}</td>
                     {writable && (
                       <td>
                         <Button size="sm" onClick={() => setAssigning(it)} aria-label={`Affecter ${it.ref} ${it.title}`}>

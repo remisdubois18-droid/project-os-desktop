@@ -3,7 +3,8 @@
  * écran. Vocabulaire : une ressource est une personne de la liste des personnes ; on parle de taux, de part, de charge et de coût
  * prévus — jamais d'évaluation, de classement ni de comparaison entre personnes.
  */
-import type { AssignmentPart, PersonRate, ProjectResources } from '../../../core/contracts/api/resources';
+import type { AssignmentPart, LeftoverWork, PersonRate, ProjectResources } from '../../../core/contracts/api/resources';
+import { plural } from '../../../core/domain/text';
 import { formatAmount, formatMoney } from '../../../core/finance/format';
 import { rateText, REMOVED_PERSON_LABEL } from '../../../core/resources';
 
@@ -13,7 +14,13 @@ export const RESOURCES_INTRO =
   'Cet onglet sert à prévoir une charge et un coût : qui porte quelle part de la charge d’un élément, et ce que cette charge coûte au taux de chaque personne. Il ne note ni ne classe personne.';
 
 export const RESOURCES_STATION_NOTE =
-  'Les taux et les affectations restent dans cet Espace de travail : ils ne sont pas dans le fichier d’un projet. Un projet passé à quelqu’un par fichier arrive sans taux ni affectations.';
+  'Les taux restent toujours sur cet ordinateur. Les affectations suivent un projet partagé avec votre équipe, mais elles ne sont pas dans le fichier d’un projet : passé à quelqu’un par fichier, il arrive sans elles.';
+
+/** D-278 : ce qui attend une reprise, dit sans jugement sur la personne. */
+export function leftoverText(w: LeftoverWork): string {
+  const parts = [w.items > 0 ? plural(w.items, 'élément ouvert', 'éléments ouverts') : '', w.assignments > 0 ? plural(w.assignments, 'affectation', 'affectations') : ''].filter(Boolean);
+  return `${w.name} n’a pas accès à ce projet et y garde du travail prévu : ${parts.join(' et ')}.`;
+}
 
 export const NOT_WRITABLE = 'Ce projet ne se modifie plus (clos, archivé, supprimé ou prêté) : les affectations se consultent seulement.';
 
@@ -29,7 +36,10 @@ export function partsText(parts: readonly AssignmentPart[]): string {
 }
 
 /** « 40 % à Marie Durand », « 40 % sans ressource », ou rien quand tout est affecté. */
-export function restText(rest: number, person: string | null): string {
+export function restText(rest: number, person: string | null, parts: readonly Pick<AssignmentPart, 'percent'>[] = []): string {
+  // Deux personnes ont réparti le même élément au même moment, chacune sur son ordinateur : les deux saisies sont gardées.
+  const over = Math.round(parts.reduce((n, p) => n + p.percent * 100, 0) - 10_000) / 100;
+  if (over > 0) return `${formatAmount(over)} % de trop : revoyez les parts`;
   if (rest <= 0) return 'aucun reste';
   return `${formatAmount(rest)} % ${person ? `à ${person} (champ « personne »)` : 'sans ressource'}`;
 }

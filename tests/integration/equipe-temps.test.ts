@@ -211,6 +211,35 @@ describe('visas et affectations', () => {
     pareil();
   });
 
+  it('un visa posé pendant que la personne corrigeait ses temps ne vaut plus, et se repose', async () => {
+    const { a, b, projet, item, pareil } = await monter('Ana', 'Bao');
+    const marie = await idDe(a, 'Marie');
+    const semaine = { projectId: projet, personId: marie, start: LUN, end: '2026-11-22' };
+    await a.app.call('timesheets.setReviewSettings', { projectId: projet, mode: 'visa', period: 'week' });
+    echanger([a, b]);
+    await a.app.call('timesheets.approve', semaine);
+    await saisir(b, projet, marie, item, LUN, 3);
+    echanger([a, b]);
+    pareil();
+    for (const p of [a, b]) {
+      expect((await p.app.call('timesheets.reviewSettings', { projectId: projet })).periods, p.nom).toMatchObject([{ state: 'approved', changed: true, quantity: 3 }]);
+      expect((await p.app.call('timesheets.week', { projectId: projet, weekOf: LUN, personId: marie })).review!.locks, p.nom).toEqual([]);
+      expect((await p.app.call('timesheets.summary', { projectId: projet })).notReviewed, p.nom).toBe(3);
+    }
+    const [ligne] = (await a.app.call('timesheets.approve', semaine)).periods!;
+    expect(ligne).not.toHaveProperty('changed');
+    echanger([a, b]);
+    pareil();
+    await expect(saisir(b, projet, marie, item, LUN, 2)).rejects.toThrow('Période visée');
+    // Le visa ne dit rien des quantités : une fiche effacée pour de bon n'y laisse que son identifiant.
+    expect(a.s.db.get<{ covered: string }>('SELECT covered FROM timesheets_visas')!.covered).toMatch(/^\{"[0-9a-f-]{36}":"[0-9a-f]{16}"\}$/);
+    await supprimer(a, item);
+    await effacer(a, projet, item);
+    echanger([a, b]);
+    pareil();
+    for (const p of [a, b]) expect((await p.app.call('timesheets.reviewSettings', { projectId: projet })).periods, p.nom).not.toMatchObject([{ changed: true }]);
+  });
+
   it('deux répartitions faites en même temps se réunissent personne par personne', async () => {
     const { a, b, projet, item, pareil } = await monter('Ana', 'Bao');
     const marie = await idDe(a, 'Marie');

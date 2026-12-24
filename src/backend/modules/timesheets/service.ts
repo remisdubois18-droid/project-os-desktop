@@ -58,6 +58,7 @@ import {
   type WorkloadRemaining,
 } from '../../../core/timesheets';
 import type { WorkspaceSession } from '../../workspace/session';
+import { sha256 } from '../../util/hash';
 import { readRow, type ReadRow } from './reads';
 
 /** R-c : une ligne de `timesheets_visas`. */
@@ -70,9 +71,10 @@ interface VisaRow {
   reason: string | null;
   created_at: string;
   created_by: string;
+  /** JSON : élément → empreinte des temps que l'auteur voyait (`coverOf`) ; `null` : visa d'avant, qui vaut tel quel. */
+  covered: string | null;
 }
-const visaLine = (v: VisaRow) => ({ start: v.period_start, end: v.period_end, state: v.state, row: v });
-const VISA_COLUMNS = 'project_id, person_id, period_start, period_end, state, reason, created_at, created_by';
+const VISA_COLUMNS = 'project_id, person_id, period_start, period_end, state, reason, created_at, created_by, covered';
 
 interface EntryRow {
   item_id: string;
@@ -318,13 +320,13 @@ export class TimesheetsService {
     // R-c : jours verrouillés de la personne affichée, et ses périodes refusées avec leur motif.
     const review = this.reviewOf(projectId);
     if (review.mode === 'visa' && person) {
-      const visas = this.visasOf(projectId, person.id).map(visaLine);
+      const visas = this.visasOf(projectId, person.id).map((v) => this.visaLine(v));
       const locks = days.flatMap((d) => {
         const v = lockingVisa(d, visas);
         return v ? [{ day: d, approvedAt: v.row.created_at, approvedBy: v.row.created_by }] : [];
       });
       const week = { start: days[0]!, end: days[6]! };
-      const refusals = visas.filter((v) => v.state === 'refused' && overlaps(v, week)).map((v) => ({ start: v.start, end: v.end, reason: v.row.reason ?? '', refusedAt: v.row.created_at }));
+      const refusals = visas.filter((v) => v.state === 'refused' && overlaps(v, week)).map((v) => ({ start: v.start, end: v.end, reason: this.readsReason(projectId, person.id, dir) ? (v.row.reason ?? '') : '', refusedAt: v.row.created_at }));
       out.review = { mode: 'visa', period: review.period, locks, refusals };
     }
     return out;
@@ -384,8 +386,8 @@ export class TimesheetsService {
     // R-c (D-265, question 20 : « Compté tout de suite ») : tout est compté ; en mode visa, la part qu'aucun visa posé ne couvre
     // (refusée comprise), sur les seuls temps comptés (éléments vivants, unité de la méthode).
     if (this.reviewOf(projectId).mode === 'visa') {
-      const visas = new Map<string, ReturnType<typeof visaLine>[]>();
-      for (const v of this.visasOf(projectId)) visas.set(v.person_id, [...(visas.get(v.person_id) ?? []), visaLine(v)]);
+      const visas = new Map<string, ReturnType<TimesheetsService['visaLine']>[]>();
+      for (const v of this.visasOf(projectId)) visas.set(v.person_id, [...(visas.get(v.person_id) ?? []), this.visaLine(v)]);
       const counted = new Set(core.rows.map((r) => r.itemId));
       out.notReviewed = roundAmount(
         entries.filter((e) => e.unit === sc.workload!.unit && counted.has(e.itemId) && lockingVisa(e.day, visas.get(e.personId) ?? []) === null).reduce((n, e) => n + e.quantity, 0),
@@ -458,7 +460,7 @@ export class TimesheetsService {
       //    terminé ou annulé comprise ; la réestimation du reste ne l'est pas. Repasser en « Pas de validation » lève le verrou.
       const changedDays = [...new Set(plan.filter((x) => x.action !== 'none').map((x) => x.c.day))];
       const posed = changedDays.length > 0 ? this.visasOf(projectId, person.id) : [];
-      const visas = posed.map(visaLine);
+      const visas = posed.map((v) => this.visaLine(v));
       if (this.reviewOf(projectId).mode === 'visa') {
         for (const d of changedDays) {
           const v = lockingVisa(d, visas);
@@ -680,6 +682,32 @@ export class TimesheetsService {
       : this.s.db.all<VisaRow>(`SELECT ${VISA_COLUMNS} FROM timesheets_visas WHERE project_id = ? AND person_id = ? ORDER BY period_start`, projectId, personId);
   }
 
+  /** Le motif d'un refus ne se montre, dans un projet partagé, qu'à la personne et à qui tient les temps. */
+  private readsReason(projectId: string, personId: string, dir: PeopleDirectory): boolean {
+    return this.selfOf(dir)?.id === personId || this.mayWrite(projectId);
+  }
+
+  private visaLine(v: VisaRow) {
+    return { start: v.period_start, end: v.period_end, state: v.state, changed: this.hasChanged(v), row: v };
+  }
+
+  /** Empreinte, par élément, des temps d'une personne dans une période : aucune quantité ne reste dans le visa quand ses temps sont effacés. */
+  private coverOf(projectId: string, personId: string, range: PeriodRange): Map<string, string> {
+    const byItem = new Map<string, string[]>();
+    for (const e of this.s.db.all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ? AND person_id = ? AND day >= ? AND day <= ? ORDER BY item_id, day', projectId, personId, range.start, range.end)) {
+      byItem.set(e.item_id, [...(byItem.get(e.item_id) ?? []), `${e.day} ${e.quantity} ${e.unit}`]);
+    }
+    return new Map([...byItem].map(([id, lines]) => [id, sha256(lines.join('\n')).slice(0, 16)]));
+  }
+
+  /** Les temps ne sont plus ceux que l'auteur de la décision voyait : saisis sur un autre ordinateur avant qu'elle n'y arrive. Un élément effacé pour de bon ne compte pas. */
+  private hasChanged(v: VisaRow): boolean {
+    if (v.covered === null) return false;
+    const then = new Map(Object.entries(JSON.parse(v.covered) as Record<string, string>));
+    const now = this.coverOf(v.project_id, v.person_id, { start: v.period_start, end: v.period_end });
+    return [...new Set([...then.keys(), ...now.keys()])].some((id) => then.get(id) !== now.get(id) && this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', id) !== undefined);
+  }
+
   /** Temps d'une personne (ou de toutes) sur les éléments vivants du projet, entre deux jours inclus. */
   private reviewEntries(projectId: string, items: readonly Item[], range?: PeriodRange, personId?: string): EntryRow[] {
     const live = new Set(items.map((i) => i.id));
@@ -724,7 +752,8 @@ export class TimesheetsService {
         if (visa) {
           row.decidedAt = visa.created_at;
           row.decidedBy = visa.created_by;
-          if (visa.reason !== null) row.reason = visa.reason;
+          if (visa.reason !== null && this.readsReason(projectId, visa.person_id, dir)) row.reason = visa.reason;
+          if (this.hasChanged(visa)) row.changed = true;
         }
         return row;
       })
@@ -791,15 +820,18 @@ export class TimesheetsService {
       if (this.reviewEntries(projectId, sc.items, range, personId).length === 0) throw new PosError('VALIDATION', 'Cette période ne porte aucun temps de cette personne : rien à viser.');
       const reason = decision === 'refused' ? cleanReason(reasonIn ?? '') : null;
       if (decision === 'refused' && reason === null) throw new PosError('VALIDATION', 'Le motif du refus est obligatoire.', [{ path: 'reason', message: 'Motif vide.' }]);
+      const covered = JSON.stringify(Object.fromEntries(this.coverOf(projectId, personId, range)));
       if (posed) {
-        if (posed.state === 'approved' && decision === 'refused') throw new PosError('VALIDATION', 'Cette période est visée : retirez d’abord le visa pour la refuser.');
-        if (posed.state === 'approved' && decision === 'approved') return;
+        const changed = this.hasChanged(posed);
+        if (posed.state === 'approved' && !changed && decision === 'refused') throw new PosError('VALIDATION', 'Cette période est visée : retirez d’abord le visa pour la refuser.');
+        if (posed.state === 'approved' && !changed && decision === 'approved') return;
         this.s.db.run(
-          'UPDATE timesheets_visas SET state = ?, reason = ?, created_at = ?, created_by = ? WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?',
+          'UPDATE timesheets_visas SET state = ?, reason = ?, created_at = ?, created_by = ?, covered = ? WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?',
           decision,
           reason,
           this.s.now(),
           this.s.actor.name,
+          covered,
           ...key,
         );
         return;
@@ -813,7 +845,7 @@ export class TimesheetsService {
           `Cette période chevauche ${other.state === 'approved' ? 'un visa' : 'un refus'} posé du ${formatDateFr(other.period_start)} au ${formatDateFr(other.period_end)} : retirez-le d’abord, ou revenez à la période de ce réglage.`,
         );
       }
-      this.s.db.run(`INSERT INTO timesheets_visas (${VISA_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, ...key, decision, reason, this.s.now(), this.s.actor.name);
+      this.s.db.run(`INSERT INTO timesheets_visas (${VISA_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...key, decision, reason, this.s.now(), this.s.actor.name, covered);
     });
     return this.reviewSettings(projectId);
   }
