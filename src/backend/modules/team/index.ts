@@ -10,6 +10,7 @@ import { myRights } from './rights/gate';
 import { membersMigrations } from './members/migrations';
 import { createRightsHandlers } from './rights/handlers';
 import { teamLawOf } from './rights/law';
+import { settleTeamExchange } from './transport/exchange';
 import { createTransportHandlers } from './transport/handlers';
 
 export const teamModule: BackendModule = {
@@ -20,6 +21,7 @@ export const teamModule: BackendModule = {
     teamChangesOf(session).useLaw(teamLawOf(session));
   },
   teamRightsOf: myRights,
+  beforeClose: settleTeamExchange,
   createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx) }),
   replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations'], stationEventKinds: ['team'] },
 };
