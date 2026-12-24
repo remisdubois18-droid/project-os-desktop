@@ -15,6 +15,7 @@ import type { CommitteeIndicators } from '../contracts/api/reports';
 import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry, shownNextAction } from '../domain/cockpit';
 import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
+import { joinReasons } from '../domain/text';
 import type { ViewScope } from '../domain/view-start';
 import { journalActionText } from '../journal/action-labels';
 import { PROPOSAL_SOURCE_LABELS } from '../journal/proposal-sources';
@@ -214,7 +215,7 @@ function risksTable(r: RiskRegister): PrintTable {
 
 /** Nombre de dernières modifications écrites (comme l'écran, `CockpitView.tsx` : `limit: 8`). */
 export const DASHBOARD_ACTIVITY_LIMIT = 8;
-const PROPOSAL_KIND_PREFIX: Record<string, string> = { update: 'Modification de ', transition: 'Changement d’état de ' };
+const PROPOSAL_KIND_PREFIX: Record<string, string> = { update: 'Modification de ', transition: 'Changement de statut de ' };
 /** Date et heure d'un horodatage, à l'heure du poste (comme l'écran). */
 const dateTime = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -222,7 +223,7 @@ function warningsTable(c: Cockpit): PrintTable {
   return {
     heading: counted('À vérifier', c.warnings.length),
     columns: [...ENTRY_COLUMNS('Échéance'), 'Contrôles'],
-    rows: c.warnings.map((w) => [...entryRow(w), w.messages.join(' ; ')]),
+    rows: c.warnings.map((w) => [...entryRow(w), joinReasons(w.messages)]),
   };
 }
 
