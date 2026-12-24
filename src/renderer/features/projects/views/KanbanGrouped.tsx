@@ -106,7 +106,7 @@ export function KanbanGrouped({ grid, closed, onToggleLane, cards, limitOf, onMo
           </div>
         );
       })}
-      {grid.lanesAxis === 'label' && grid.lanes.reduce((n, l) => n + l.shown.length, 0) > shownCount && <p className="small muted kanban-grid-empty">Une carte à plusieurs étiquettes paraît dans plusieurs lignes.</p>}
+      {grid.spread && grid.lanes.reduce((n, l) => n + l.shown.length, 0) > shownCount && <p className="small muted kanban-grid-empty">{grid.lanesAxis === 'label' ? 'Une carte à plusieurs étiquettes paraît dans plusieurs lignes.' : 'Une carte qui cite plusieurs personnes paraît dans plusieurs lignes.'}</p>}
     </>
   );
 }
