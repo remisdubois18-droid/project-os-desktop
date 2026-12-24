@@ -49,3 +49,18 @@ export async function maySpaceExit(): Promise<boolean> {
   for (const ask of [...spaceExits]) if (!(await ask())) return false;
   return true;
 }
+
+/** Questions à poser avant qu'un écran ne couvre toute la fenêtre (urne d'un sondage), bandeau d'enregistrement compris. */
+const covers = new Set<() => Promise<boolean>>();
+
+/** Inscrit une question posée avant de couvrir la fenêtre ; rend son retrait. */
+export function registerCover(ask: () => Promise<boolean>): () => void {
+  covers.add(ask);
+  return () => void covers.delete(ask);
+}
+
+/** `false` : la personne reste sur l'écran présent. */
+export async function mayCoverWindow(): Promise<boolean> {
+  for (const ask of [...covers]) if (!(await ask())) return false;
+  return true;
+}

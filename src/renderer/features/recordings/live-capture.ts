@@ -74,6 +74,8 @@ interface Live {
   /** Fin demandée : garder ou abandonner (la personne), ou `leave` (plus aucun témoin à l'écran). */
   finishing: 'keep' | 'drop' | 'leave' | null;
   end: Promise<void> | null;
+  /** Micro coupé par une pause que l'espace n'a pas pu noter : redemandée avant la reprise. */
+  pauseUnsaid: boolean;
 }
 
 /** Durée déjà enregistrée, en secondes, pauses exclues. */
@@ -153,6 +155,7 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
       chain: Promise.resolve(),
       finishing: null,
       end: null,
+      pauseUnsaid: false,
       lifecycle: captureLifecycle(
         recorder,
         () => {
@@ -297,15 +300,22 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
       l.recorder.pause();
       l.media.setEnabled(false);
       const at = deps.now();
+      // Le micro est coupé : l'écran le dit même si l'espace refuse ensuite de noter la pause.
+      if (live === l) patch((r) => ({ activeMs: r.activeMs + Math.max(0, at - r.startedMs), paused: true }));
+      l.pauseUnsaid = true;
       await l.chain;
       await deps.call('recordings.pauseCapture', { captureId: l.captureId });
-      if (live === l) patch((r) => ({ activeMs: r.activeMs + Math.max(0, at - r.startedMs), paused: true }));
+      l.pauseUnsaid = false;
     },
 
     async resume(): Promise<void> {
       const l = live;
       if (!l || l.finishing || l.recorder.state !== 'paused') return;
       set({ incident: null });
+      if (l.pauseUnsaid) {
+        await deps.call('recordings.pauseCapture', { captureId: l.captureId });
+        l.pauseUnsaid = false;
+      }
       await deps.call('recordings.resumeCapture', { captureId: l.captureId });
       if (l.recorder.state !== 'paused') return;
       l.media.setEnabled(true);

@@ -538,7 +538,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     const list = this.s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY).directory();
     const name = participantName(list, typed);
     const same = alreadyListed(list, name, this.participants(meetingId).filter((p) => p.id !== selfId));
-    if (same && same.name !== typed.trim()) throw new PosError('CONFLICT', `« ${typed.trim()} » figure déjà parmi les participants, sous le nom « ${same.name} ».`);
+    if (same) throw new PosError('CONFLICT', `« ${typed.trim()} » figure déjà parmi les participants${same.name === typed.trim() ? '' : `, sous le nom « ${same.name} »`}.`);
     return name;
   }
 

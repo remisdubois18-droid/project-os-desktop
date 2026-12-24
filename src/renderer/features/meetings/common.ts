@@ -63,12 +63,21 @@ export async function takeParticipants(meetingId: string, people: readonly Parti
 export function useAddQueue<T extends { text: string }>(send: (sent: T) => Promise<boolean>, giveBack: (sent: T) => boolean): { add: (sent: T) => Promise<void>; refused: string[] } {
   const tail = useRef<Promise<void>>(Promise.resolve());
   const [refused, setRefused] = useState<string[]>([]);
+  const [waiting, setWaiting] = useState(0);
+  // Quitter l'étape pendant l'envoi, ou avec un texte refusé, ferait perdre un ajout sans le dire ; la fermeture attend la file.
+  useStepGuard(waiting > 0 || refused.length > 0);
+  useEffect(() => registerBeforeClose(() => tail.current), []);
   const latest = useRef({ send, giveBack });
   latest.current = { send, giveBack };
   const add = (sent: T) => {
     setRefused((r) => r.filter((t) => t !== sent.text));
+    setWaiting((n) => n + 1);
     tail.current = tail.current.then(async () => {
-      if (!(await latest.current.send(sent)) && !latest.current.giveBack(sent)) setRefused((r) => [...r, sent.text]);
+      try {
+        if (!(await latest.current.send(sent)) && !latest.current.giveBack(sent)) setRefused((r) => [...r, sent.text]);
+      } finally {
+        setWaiting((n) => n - 1);
+      }
     });
     return tail.current;
   };

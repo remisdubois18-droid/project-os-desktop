@@ -6,7 +6,7 @@
  * - **Fermeture sans question possible** (« Quitter » du système, mise à jour) : l'enregistrement est arrêté et gardé avant la fermeture
  *   (`registerBeforeClose`, 3 secondes au plus ; au-delà, l'Espace de travail le montre « interrompu », à garder ou à supprimer).
  */
-import { registerBeforeClose, registerSpaceExit } from '../../components/before-close';
+import { registerBeforeClose, registerCover, registerSpaceExit } from '../../components/before-close';
 import { askConfirm, type ConfirmRequest } from '../../components/confirm-dialog';
 import { handleCloseRequest, presenterRefusesLock, registerClosePresenter, type ClosePresenter } from '../../components/leave-guard';
 import { liveCapture, type LiveCapture } from './live-capture';
@@ -36,6 +36,30 @@ export async function endBeforeExit(capture: LiveCapture = liveCapture, ask: (r:
     capture.report(running.meeting, e);
     return false;
   }
+}
+
+/**
+ * L'urne d'un sondage couvre toute la fenêtre, bandeau compris : le micro n'y reste jamais ouvert sans témoin. Pause d'abord, avec l'accord de
+ * la personne ; pause impossible, l'urne ne s'ouvre pas.
+ */
+export async function pauseBeforeCover(capture: LiveCapture = liveCapture, ask: (r: ConfirmRequest) => Promise<boolean> = askConfirm): Promise<boolean> {
+  const running = capture.view().running;
+  if (!running || running.paused || running.stopped || running.ending) return true;
+  const agreed = await ask({
+    title: 'Mettre l’enregistrement en pause ?',
+    message: `L’enregistrement de la réunion « ${running.meeting.title} » est en cours. L’urne le masquerait : il se met en pause pendant le vote. Reprenez-le ensuite.`,
+    confirmLabel: 'Mettre en pause et ouvrir l’urne',
+    cancelLabel: 'Continuer l’enregistrement',
+    danger: false,
+  });
+  if (!agreed) return false;
+  try {
+    await capture.pause();
+  } catch (e) {
+    capture.report(running.meeting, e);
+  }
+  const now = capture.view().running;
+  return !now || now.paused || now.stopped;
 }
 
 /** Surveille ces sorties tant que le bandeau est monté (tout l'Espace de travail) ; rend l'arrêt. */
@@ -75,7 +99,7 @@ export function guardCaptureExits(capture: LiveCapture = liveCapture): () => voi
     release?.();
     release = null;
   };
-  const off = [capture.subscribe(follow), registerBeforeClose(() => (capture.isOpen() ? capture.finish(true) : undefined)), registerSpaceExit(() => endBeforeExit(capture))];
+  const off = [capture.subscribe(follow), registerBeforeClose(() => (capture.isOpen() ? capture.finish(true) : undefined)), registerSpaceExit(() => endBeforeExit(capture)), registerCover(() => pauseBeforeCover(capture))];
   follow();
   return () => {
     for (const f of off) f();

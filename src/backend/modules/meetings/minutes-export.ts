@@ -45,6 +45,11 @@ export function minutesFile(session: WorkspaceSession, version: MinutesVersion):
   return docxBytes(minutesDocxParts(headOf(session, version.meetingId), version, version.sections));
 }
 
+/** Même version avec la tête d'avant (sans projet, jour ni heures) : un fichier déjà écrit ainsi se reconnaît, il n'est pas écrit deux fois. */
+export function olderMinutesFile(session: WorkspaceSession, version: MinutesVersion): Buffer {
+  return docxBytes(minutesDocxParts({ ...headOf(session, version.meetingId), project: null }, version, version.sections));
+}
+
 /** Réunion telle qu'elle est au moment de l'export ; un fuseau autre que celui du poste est nommé, comme à l'écran. */
 function headOf(session: WorkspaceSession, meetingId: string): MinutesHead {
   const meeting = session.items.get(meetingId);
