@@ -8,7 +8,7 @@
  * Lu : nom et titre du projet ; tâches (identifiants, nom, niveau et numéro hiérarchique, WBS, début, fin, durée en
  * heures, jalon, récapitulative, % achevé, notes, prédécesseurs avec leur décalage) ; D-337 : début et fin réels, début et
  * fin de la référence n° 0 (`Baseline` de numéro 0, le « planning de référence » de Microsoft Project) ; D-559 : élément de Project OS d'où vient la
- * tâche (deux champs texte personnalisés de notre export) ; ressources (nom, initiales, groupe, courriel) ;
+ * tâche (champs texte personnalisés de notre export) ; ressources (nom, initiales, groupe, courriel) ;
  * affectations (noms des ressources de chaque tâche). La tâche récapitulative du projet (`UID` 0) et les tâches
  * vides (`IsNull`) ne sont pas des lignes. Rien n'est calculé au-delà du fichier (aucun calendrier appliqué).
  */
@@ -226,18 +226,23 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
   }
 }
 
-/** D-559 : lit la référence et l'identifiant posés par notre export, si le fichier déclare ces deux champs personnalisés sous leur alias. */
+/**
+ * D-559 : lit la référence et l'identifiant posés par notre export, si le fichier déclare ces deux champs personnalisés sous leur alias, et les dates
+ * réelles que l'export a remplies.
+ */
 function originReader(root: XmlElement): (t: XmlElement) => { origin?: PlanningItemOrigin } {
   const declared = elements(firstElement(root, 'ExtendedAttributes') ?? root, 'ExtendedAttribute');
   const fieldOf = (alias: string) => text(declared.find((d) => text(d, 'Alias') === alias), 'FieldID');
   const refField = fieldOf(PROJECT_OS_FIELDS.ref.alias);
   const idField = fieldOf(PROJECT_OS_FIELDS.id.alias);
   if (!refField || !idField) return () => ({});
+  const filledField = fieldOf(PROJECT_OS_FIELDS.filledActuals.alias);
   return (t) => {
     const values = elements(t, 'ExtendedAttribute');
     const valueOf = (field: string) => text(values.find((v) => text(v, 'FieldID') === field), 'Value').slice(0, 64);
     const [ref, id] = [valueOf(refField), valueOf(idField)];
-    return ref && id ? { origin: { ref, id } } : {};
+    const filledActuals = filledField ? valueOf(filledField) : '';
+    return ref && id ? { origin: { ref, id, ...(filledActuals ? { filledActuals } : {}) } } : {};
   };
 }
 

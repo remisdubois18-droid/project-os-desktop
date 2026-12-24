@@ -1,7 +1,9 @@
 /**
  * Imports — socle du service : contexte de la cible, écriture d'une ligne, lots, retours en arrière permis et lecture des lots (US-053).
  */
+import { progressOf } from '../../../core/domain/actual-progress';
 import { jsonEqual } from '../../../core/domain/canonical';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import type { ImportBatch, ImportBatchDetail, ImportDelimiter, ImportEncoding, ImportOutcome, ImportRowResult, ImportSettings, ImportTarget } from '../../../core/contracts/api/imports';
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -143,6 +145,7 @@ export abstract class ImportServiceBase {
         phase: item.phase,
         stateChanged: w.steps.length > 0,
         ...(w.scheduling ? { scheduling: { before: schedulingOf(item), after: w.scheduling } } : {}),
+        ...(w.progress ? { progress: { before: progressOf(item), after: w.progress } } : {}),
       };
       if (w.title !== null || fieldKeys.length || phase !== undefined) {
         item = this.s.items.update({
@@ -271,7 +274,7 @@ export abstract class ImportServiceBase {
 
   /** Motifs qui concernent tout le lot et dispensent d'examiner les lignes (déjà annulé, documents). */
   protected lotBlockers(b: BatchRow): string[] {
-    if (b.reverted_at) return [`Ce lot a déjà été annulé le ${b.reverted_at.slice(0, 10)} par ${b.reverted_by}.`];
+    if (b.reverted_at) return [`Ce lot a déjà été annulé le ${formatDateFr(toIsoDate(new Date(b.reverted_at)))} par ${b.reverted_by}.`];
     // S06 (s06-versions) : un lot de documents s'annule comme un lot d'objets — chaque document créé par le lot est retiré
     // (suppression logique, ses versions restent rangées) s'il n'a changé ni reçu de version depuis (`rowBlockers`). Une
     // exception, refusée avant toute écriture : un lot dont une ligne « créé » désigne un document qui ne porte pas la provenance de ce lot (lot enregistré sans
@@ -307,8 +310,23 @@ export abstract class ImportServiceBase {
     return reasons;
   }
 
+  /**
+   * Ce que l'annulation d'un lot encore annulable ne rendra pas, à dire avant qu'elle soit demandée. Un lot importé avant G-planning-1 n'a pas gardé
+   * l'avancement d'avant : l'historique dit s'il en a changé un.
+   */
+  private keptOnRevert(b: BatchRow): string[] {
+    const changed = this.s.db.get(
+      `SELECT 1 FROM import_rows r JOIN events e ON e.entity_id = r.item_id AND e.correlation_id = r.batch_id
+       WHERE r.batch_id = ? AND r.outcome = 'updated' AND json_extract(r.before, '$.progress') IS NULL
+         AND (e.changes LIKE '%"percentComplete"%' OR e.changes LIKE '%"actualStart"%' OR e.changes LIKE '%"actualEnd"%') LIMIT 1`,
+      b.id,
+    );
+    return changed ? ['L’avancement réel repris par cet import restera : ce lot est trop ancien pour le rendre. L’historique de chaque élément montre ses valeurs d’avant.'] : [];
+  }
+
   protected toBatch(b: BatchRow, rows: RowRecord[]): ImportBatch {
     const reasons = this.revertBlockers(b, rows);
+    const kept = reasons.length === 0 ? this.keptOnRevert(b) : [];
     return {
       id: b.id,
       projectId: b.project_id,
@@ -327,7 +345,7 @@ export abstract class ImportServiceBase {
       revertedAt: b.reverted_at,
       revertedBy: b.reverted_by,
       revertReason: b.revert_reason,
-      revertible: { ok: reasons.length === 0, reasons },
+      revertible: { ok: reasons.length === 0, reasons, ...(kept.length > 0 ? { kept } : {}) },
     };
   }
 

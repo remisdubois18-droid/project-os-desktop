@@ -347,7 +347,7 @@ export function buildPlan(input: PlanInput): Plan {
     let match: ImportRowPreview['match'] = known ? { itemId: known.id, ref: known.ref, title: known.title, by: 'ref' } : null;
     if (updates) {
       const cell = (ci: number) => (ci < 0 ? null : r.cells[ci]!.trim() || null);
-      const returned = returnedFields(def, updates, { start: cell(startColumn), end: cell(endColumn), person: cell(personColumn), summary: cell(summaryColumn) === 'Oui' }, { hasChildren: parentIds.has(updates.id), computed: follows.get(updates.id) ?? null });
+      const returned = returnedFields(def, updates, { start: cell(startColumn), end: cell(endColumn), person: cell(personColumn), summary: cell(summaryColumn) === 'Oui', filledActuals: table.planningOrigins?.[index]?.filledActuals }, { hasChildren: parentIds.has(updates.id), computed: follows.get(updates.id) ?? null });
       if (returned.note) warn('method_rule', returned.note);
       for (const [key, value] of Object.entries(returned.values)) {
         const f = rowType.fields.find((x) => x.key === key && !x.formula);
