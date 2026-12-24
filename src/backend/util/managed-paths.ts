@@ -7,8 +7,13 @@ import { hasDirectionControl } from '../../core/domain/card-notes';
 
 export const PATH_COLUMNS: ReadonlySet<string> = new Set(['relative_path', 'working_path', 'stored_path', 'file_path']);
 
-// ATQ-03 (audit du 21/12/2026) : un nom qui inverse son affichage (« Compte-rendu‮fdp.chm ») rend le fichier reçu hostile.
-const safeSegment = (s: string): boolean => isSafeArchivePath(s, 255) && !s.includes('/') && windowsReservedSegment(s) === null && isPortableSegment(s) && !hasDirectionControl(s);
+const safeSegment = (s: string): boolean => isSafeArchivePath(s, 255) && !s.includes('/') && windowsReservedSegment(s) === null && isPortableSegment(s);
+
+/**
+ * ATQ-03 (audit du 21/12/2026) : un nom qui inverse son affichage (« Compte-rendu‮fdp.chm »). Une pièce de carte n'en porte jamais ; un document
+ * rangé par une ancienne version peut en porter un, et seule son extension réelle dit s'il s'ouvre.
+ */
+export const hasMisleadingPath = (row: Readonly<Record<string, unknown>>): boolean => [...PATH_COLUMNS].some((c) => hasDirectionControl(String(row[c] ?? '')));
 
 /** Faux aussi pour un chemin rempli dans une table sans règle : une table nouvelle demande la sienne. */
 export function hasManagedPath(table: string, row: Readonly<Record<string, unknown>>): boolean {
@@ -29,7 +34,7 @@ export function hasManagedPath(table: string, row: Readonly<Record<string, unkno
     case 'meeting_attachments':
       return s('relative_path') === `files/meetings/${s('meeting_id')}/${s('id')}-${s('file_name')}` && safeSegment(s('file_name'));
     case 'card_files':
-      return s('relative_path') === `files/cards/${s('item_id')}/${s('id')}-${s('file_name')}` && safeSegment(s('file_name'));
+      return s('relative_path') === `files/cards/${s('item_id')}/${s('id')}-${s('file_name')}` && safeSegment(s('file_name')) && !hasDirectionControl(s('file_name'));
     default:
       return [...PATH_COLUMNS].every((c) => (row[c] ?? null) === null);
   }

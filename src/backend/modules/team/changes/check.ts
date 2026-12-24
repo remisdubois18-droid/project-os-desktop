@@ -59,6 +59,9 @@ const MAX_NUMBER = 4e15;
 const NUMBERS = 1e15;
 const NUMBERS_PER_LOT = 2 * TEAM_LIMITS.rows;
 
+/** Un partage neuf repart de la borne la plus basse : un nombre au-delà, reçu dans un partage d'avant, y ferait tout refuser. */
+export const hasHugeNumber = (rows: readonly TeamRow[]): boolean => rows.some((r) => r.cells.some((c) => 'value' in c && typeof c.value === 'number' && Math.abs(c.value) > NUMBERS));
+
 function isFit(table: ExchangedTable, cell: TeamCell, highest: number): boolean {
   if ('value' in cell && typeof cell.value === 'string' && isTooDeep(cell.value)) return false;
   if (cell.key !== undefined) return table.split.has(cell.column) && (!('value' in cell) || cell.value === null || (typeof cell.value === 'string' && isJson(cell.value)));

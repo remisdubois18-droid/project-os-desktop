@@ -171,6 +171,11 @@ export class ItemService {
     return this.rowsOf(params, (row, definition) => this.readListed(row, definition));
   }
 
+  /** Avant de figer ou d'écrire dans un fichier ce que l'API a rendu (`items.list`, qui montre) : refuse si une fiche abîmée y manquerait. */
+  requireWhole(projectId: string): void {
+    this.list({ projectId });
+  }
+
   private rowsOf(params: ListParams, read: (row: ItemRow, definition: MethodDefinition) => Item[]): Item[] {
     const project = this.s.projects.get(params.projectId);
     const definition = this.s.projects.methodOf(project);

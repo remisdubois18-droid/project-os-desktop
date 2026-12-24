@@ -142,7 +142,7 @@ export abstract class MeetingServiceBase {
     if (!details?.series_id) return [];
     const ids = this.s.db.all<{ id: string }>('SELECT meeting_id AS id FROM meeting_details WHERE series_id = ? AND project_id = ?', details.series_id, c.project.id).map((r) => r.id);
     return this.s.items
-      .list({ projectId: c.project.id, ids })
+      .listReadable({ projectId: c.project.id, ids })
       .map((i) => ({ i, entry: { id: i.id, ref: i.ref, date: meetingDate(c.def, i), category: stateCategory(c.def, i.typeKey, i.state) } }))
       .sort((a, b) => (a.entry.date ?? '9999').localeCompare(b.entry.date ?? '9999') || a.i.createdAt.localeCompare(b.i.createdAt) || a.i.ref.localeCompare(b.i.ref, 'fr', { numeric: true }))
       .map((x) => x.entry);

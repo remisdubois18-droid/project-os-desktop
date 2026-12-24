@@ -641,10 +641,17 @@ class Pass {
       else {
         if (table.name === 'method_versions' && now.origin === 'builtin') continue;
         if (table.name === 'method_versions' && now.status === 'draft') this.archiveDraft(now);
+        else if (table.name === 'method_versions' && now.checksum !== e.show.checksum && this.isFollowedPrivately(now)) {
+          // Réexaminée tant qu'elle est de côté : elle prend sa place quand plus aucun projet d'ici ne tient à l'ancienne.
+          e.show = Object.fromEntries(Object.keys(e.show).map((c) => [c, now[c] ?? null]));
+          e.aside = { reason: 'twin', by: null };
+          continue;
+        }
         const changed: Row = {};
         for (const [c, v] of Object.entries(e.show)) if (now[c] !== v && !(table.split.has(c) && typeof now[c] === 'string' && typeof v === 'string' && jsonEqual(JSON.parse(now[c]), JSON.parse(v)))) changed[c] = v;
         if (Object.keys(changed).length > 0) updates.push({ e, changed });
         if (table.name === 'projects' && ('method_key' in changed || 'method_version' in changed)) this.addItems(e.scope, now);
+        if (table.name === 'method_versions' && 'checksum' in changed) this.addFollowers(now);
       }
     }
     // Deux lignes qui échangent leur numéro ou leur nom : l'une se gare le temps de l'échange.
@@ -675,6 +682,12 @@ class Pass {
       insertRow(this.db, table.name, this.complete(table, e.show!, true));
       this.wroteRow(e, e.show!);
     }
+  }
+
+  /** Un projet que cet ordinateur garde pour lui suit cette version : personne d'autre ne répondrait de ses fiches. */
+  private isFollowedPrivately(method: Row): boolean {
+    const shared = new Set(this.projects.values());
+    return this.db.all<{ id: string }>('SELECT id FROM projects WHERE method_key = ? AND method_version = ?', method.method_key, method.version).some((p) => !shared.has(p.id));
   }
 
   /** Le contenu d'une version de méthode change (publiée deux fois, par deux membres) : les projets qui la suivent se relisent. */
@@ -724,7 +737,6 @@ class Pass {
 
   private wroteRow(e: Entry, row: Row): void {
     this.written.add(`${e.table.name} ${e.key}`);
-    if (e.table.name === 'method_versions') this.addFollowers(row);
     const projectId = this.projects.get(e.scope) ?? null;
     const kind = e.table.name === 'events' ? String(row.entity_kind) : 'project';
     const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: 'project', entityId: projectId ?? 'team', projectId, action: 'updated' };

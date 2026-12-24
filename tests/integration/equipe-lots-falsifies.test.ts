@@ -276,6 +276,15 @@ describe('nombre qui sert à donner le suivant', () => {
     b.recevoir(c.envoyer());
     expect(lire(b, suite.id)).toMatchObject({ title: 'Suite de Cleo', ref: `${prefixe}-${1e15 + 1}` });
   }, 90_000);
+
+  it('démesuré dans un projet qu’on partage de nouveau : le partage est refusé tout de suite, avec sa raison', async () => {
+    const [a] = (await postes('Ana')) as [Poste];
+    const projet = (await a.app.call('projects.create', { name: 'P', code: 'P', methodKey: 'builtin.simple' })).id;
+    const { id } = await creer(a, projet, 'Grand');
+    a.s.db.run("UPDATE items SET seq = 2000000000000000, ref = 'A-2000000000000000' WHERE id = ?", id);
+    expect(() => a.changes.shareProject(projet)).toThrow('numéro démesuré');
+    expect(a.changes.register.scopes().some((x) => x.project === projet)).toBe(false);
+  }, 90_000);
 });
 
 describe('fiches aux très nombreuses valeurs inconnues', () => {
@@ -324,7 +333,7 @@ describe('même version de méthode publiée par deux membres', () => {
 });
 
 describe('sondage et référence de planning', () => {
-  it.each([['layout', 'zzz'], ['layout', '[]'], ['questions', '[1,null]'], ['questions', '[{}]']])('sondage, %s = %s : il garde ce qu’il disait', async (colonne, valeur) => {
+  it.each([['layout', 'zzz'], ['layout', '[]'], ['questions', '[1,null]'], ['questions', '[{}]'], ['questions', '[{"field":{"key":"note","label":"Note","type":"number","min":0,"max":20000000},"display":"scale"}]']])('sondage, %s = %s : il garde ce qu’il disait', async (colonne, valeur) => {
     const { a, b, projet } = await equipe(partout('edit'));
     const s = (await a.app.call('survey.create', { projectId: projet, mode: 'named', questionnaire: fromTemplate('satisfaction') } as never)) as { id: string; rev: number };
     await a.app.call('survey.open', { id: s.id, rev: s.rev, definition: surveyDefinition(s as never) } as never);
@@ -334,7 +343,7 @@ describe('sondage et référence de planning', () => {
     for (const methode of ['survey.get', 'survey.results']) await expect(a.app.call(methode as never, { id: s.id } as never)).resolves.toBeTruthy();
   }, 90_000);
 
-  it.each(['{"items":[null]}', '{"items":[],"milestones":1}'])('référence %s : elle ne se montre pas, les autres se comparent', async (snapshot) => {
+  it.each(['{"items":[null]}', '{"items":[],"milestones":1}', '{"items":[{"id":"x","ref":"A-1","typeKey":"action","title":"x","state":null,"start":null,"due":null}]}', '{"items":[{"id":"x","ref":"A-1","typeKey":"action","title":"x","state":null,"start":null,"due":"zzz","fields":{}}]}'])('référence %s : elle ne se montre pas, les autres se comparent', async (snapshot) => {
     const { a, b, projet } = await equipe({ pilotage: 'edit', taches: 'edit' });
     await a.app.call('baselines.capture', { projectId: projet, label: 'R1' } as never);
     echanger([a, b]);
@@ -355,6 +364,24 @@ describe('nom de fichier', () => {
     expect(b.s.db.all('SELECT file_name FROM document_versions')).toHaveLength(1);
     expect(miseDeCote(b, 'document_versions')).toEqual([]);
   }, 90_000);
+
+  it('document dont le fichier rangé porte encore une marque de sens d’écriture : il arrive', async () => {
+    const [a, b] = (await postes('Ana', 'Bao')) as [Poste, Poste];
+    const projet = (await a.app.call('projects.create', { name: 'P', code: 'P', methodKey: 'builtin.simple' })).id;
+    const source = join(a.s.info.directory, '..', 'note.docx');
+    writeFileSync(source, teamsDocx(['texte']));
+    const doc = ((await a.app.call('documents.importFile', { projectId: projet, typeKey: 'document', sourcePath: source, title: 'Note' } as never)) as { item: { id: string } }).item.id;
+    const v = colonnes(a, 'document_versions', 'document_id = ?', doc);
+    const nom = 'v2-Note \u200Ede mai.docx';
+    // Tel que l'écrivait la version d'avant.
+    a.s.db.run(`INSERT INTO document_versions (${Object.keys(v).join(', ')}) VALUES (${Object.keys(v).map(() => '?').join(', ')})`, ...Object.values({ ...v, id: newId(), version: 2, file_name: nom, relative_path: `files/documents/${doc}/versions/${nom}` }));
+    const scope = a.changes.shareProject(projet);
+    suivre([b], scope);
+    b.recevoir(a.envoyer());
+    expect(refus(b)).toEqual([]);
+    expect(b.s.db.all('SELECT version FROM document_versions ORDER BY version')).toEqual([{ version: 1 }, { version: 2 }]);
+    memeEtat([a, b], scope);
+  }, 90_000);
 });
 
 describe('changement de version de méthode avec une fiche abîmée', () => {
@@ -367,5 +394,26 @@ describe('changement de version de méthode avec une fiche abîmée', () => {
     await expect(a.app.call('projects.migrate', { id: projet, rev: a.s.projects.get(projet).rev, toVersion: '1.1.0', acceptDataLoss: true } as never)).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
     expect(colonnes(a, 'items', 'id = ?', f.id)[colonne]).toBe(valeur);
     await expect(a.app.call('phases.overview', { projectId: projet } as never)).resolves.toBeTruthy();
+  }, 90_000);
+});
+
+describe('version de méthode réécrite', () => {
+  it('un projet gardé pour soi, qui la suit, se lit encore', async () => {
+    const liste = (await postes('Ana', 'Bao', 'Cleo')) as [Poste, Poste, Poste];
+    const [a, b, c] = liste;
+    c.changes.useLaw(regles());
+    a.changes.act([{ kind: 'open', name: 'Équipe', member: fiche(a, true), device: ordinateur(a) }]);
+    a.changes.act([b, c].flatMap((p): TeamAct[] => [{ kind: 'member-add', member: fiche(p, false) }, { kind: 'device-add', device: ordinateur(p) }]));
+    suivre(liste, { kind: 'team' } as never);
+    await c.app.call('methods.importDefinition', { definition: avecChamp(c, 'chez_cleo') } as never);
+    const sienne = c.envoyer();
+    await new Promise((r) => setTimeout(r, 20));
+    await a.app.call('methods.importDefinition', { definition: avecChamp(a, 'chez_ana') } as never);
+    const prive = (await a.app.call('projects.create', { name: 'Privé', methodKey: 'essai.commune', methodVersion: '1.0.0' } as never)).id;
+    const f = (await a.app.call('items.create', { projectId: prive, typeKey: 'action', title: 'F', fields: { chez_ana: 'valeur' } } as never)) as { id: string };
+    expect((await a.app.call('items.get', { id: f.id })).title).toBe('F');
+    a.recevoir(sienne);
+    expect((await a.app.call('items.get', { id: f.id })).title).toBe('F');
+    expect(miseDeCote(a, 'method_versions')).toEqual([{ reason: 'twin', hidden: 0 }]);
   }, 90_000);
 });
