@@ -2,7 +2,7 @@
 import { cpSync, rmSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { sha256 } from '../../src/backend/util/hash';
-import { admet, ana, equipeAssemblee, membre, ordinateur, Ordinateur, projetPartage, tour } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, equipeAssemblee, membre, ordinateur, Ordinateur, projetPartage, tour } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 
@@ -44,6 +44,7 @@ it('le nom d’une personne change partout : équipe, fiche, et visa demandé so
   await tour(bo, ana, cy);
   for (const o of [ana, bo, cy]) {
     expect((await vu(o)).verdict, o.nom).toBe('favorable');
+    expect((await vu(o)).otherNames, o.nom).toEqual(['Max Petit']);
     expect(refus(o), o.nom).toEqual([]);
   }
 });
@@ -103,4 +104,60 @@ it('équipe et ordinateur renommés, vus de tous ; après une restauration, l’
   await admet(bo, second, false, (await membre(bo)).id);
   await tour(bo, second, ana);
   expect((await second.equipe()).name).toBe('Voirie');
+});
+
+it('une invitation partie avant le changement de nom ne donne pas l’ancien nom à un autre', async () => {
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo);
+  const autre = await ordinateur('Bo-bis');
+  const { code } = await ana.call('team.invite', { who: { kind: 'new', name: 'Bo', personId: null, admin: false } });
+  await ana.echange();
+  await autre.call('team.join', { code, deviceLabel: 'Poste 2', folderPath: dossier });
+  await tour(autre, ana, autre);
+  await nommer(ana, (await membre(bo)).id, 'Max');
+  const [demande] = (await ana.equipe()).requests;
+  await expect(ana.call('team.answerRequest', { requestId: demande!.id, accept: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('Max a porté ce nom') as string });
+  await ana.call('team.answerRequest', { requestId: demande!.id, accept: false });
+  expect(await noms(ana)).toEqual(['Ana', 'Max']);
+});
+
+it('un nom déjà pris par une autre fiche de la liste : dit clairement, et possible une fois les deux réunies', async () => {
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo);
+  const lui = (await membre(bo)).id;
+  await ana.call('people.add', { name: 'Max' });
+  await expect(nommer(ana, lui, 'Max')).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('réunissez d’abord les deux fiches') as string });
+  expect(await noms(ana)).toEqual(['Ana', 'Bo']);
+  await ana.call('people.merge', { keep: 'Bo', absorb: 'Max', confirmed: true });
+  await nommer(ana, lui, 'Max');
+  expect(await noms(ana)).toEqual(['Ana', 'Max']);
+  expect(await fiches(ana)).toEqual(['Ana', 'Max']);
+});
+
+it('deux administrateurs renomment la même personne au même moment : le choix fait dans « À vérifier » vaut pour le membre et sa fiche', async () => {
+  const [bo, cy] = [await ordinateur('Bo'), await ordinateur('Cy')];
+  await admet(ana, bo, true);
+  await admet(ana, cy);
+  await tour(ana, bo, cy);
+  const elle = (await membre(cy)).id;
+  await nommer(ana, elle, 'Cyrille');
+  await nommer(bo, elle, 'Cyrielle');
+  await tour(ana, bo, ana, cy);
+  const avis = async (o: Ordinateur) => (await o.call('team.review', {})).entries.filter((e) => e.kind === 'value');
+  expect(await avis(cy)).toEqual([]);
+  const [desaccord] = await avis(ana);
+  expect(desaccord!.shown!.text).toBe('Cyrielle');
+  await ana.call('team.settleReview', { id: desaccord!.id, mark: desaccord!.mark, choice: { kind: 'other', key: desaccord!.others[0]!.key } });
+  await tour(ana, bo, cy, ana);
+  for (const o of [ana, bo, cy]) {
+    expect(await noms(o), o.nom).toEqual(['Ana', 'Bo', 'Cyrille']);
+    expect(await fiches(o), o.nom).toEqual(['Ana', 'Bo', 'Cyrille']);
+    expect(await avis(o), o.nom).toEqual([]);
+    expect(refus(o), o.nom).toEqual([]);
+  }
+  // Fiche changée depuis la liste des personnes : redonner son nom au membre la remet d'accord.
+  const carte = (await ana.call('people.list')).people.find((p) => p.name === 'Cyrille')!.id;
+  await ana.call('people.rename', { id: carte, name: 'Cy Autre' });
+  await nommer(ana, elle, 'Cyrille');
+  expect(await fiches(ana)).toEqual(['Ana', 'Bo', 'Cyrille']);
 });

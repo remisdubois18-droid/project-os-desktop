@@ -205,6 +205,11 @@ describe('poste seul (D-289, Q4 : V1 sans serveur) — visa reçu inscrit pour u
     expect((await docCheck(id)).ok).toBe(false);
     await app.call('docReview.inscribeVisa', { reviewerId: list.circuits[0]!.reviewers[0]!.id, verdict: 'favorable', source: 'courriel du 7 décembre' });
     expect(await docCheck(id)).toMatchObject({ ok: true });
+    // Renommée ensuite, elle garde son visa et son rôle (D-549).
+    const { people } = await app.call('people.list');
+    await app.call('people.rename', { id: people.find((p) => p.name === 'Dominique Durand')!.id, name: 'Dominique Petit' });
+    expect(await docCheck(id)).toMatchObject({ ok: true });
+    expect((await app.call('docReview.list', { documentId: pv.id })).circuits[0]!.reviewers[0]).toMatchObject({ name: 'Dominique  Durand', otherNames: ['Dominique Petit'] });
   });
 });
 

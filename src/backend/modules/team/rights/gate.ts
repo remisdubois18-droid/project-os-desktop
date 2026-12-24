@@ -43,7 +43,7 @@ export function namesOf(session: WorkspaceSession, projectId: string): ProjectTe
     return access.kind === 'profile' && teamRightAtLeast(rightOn(projectRight(cells.get(access.profileId) ?? {}), 'documents'), 'edit');
   };
   const members = here.state.listMembers().filter((m) => reviews(m.id)).map((m) => m.name);
-  return { mine: verdict.author.name, own: verdict.author.names, others: verdict.author.otherNames, members: [...new Set(members)].sort((x, y) => x.localeCompare(y, 'fr')) };
+  return { mine: verdict.author.name, own: verdict.author.names, others: verdict.author.otherNames, spellings: (name) => here.state.namesOf(name), members: [...new Set(members)].sort((x, y) => x.localeCompare(y, 'fr')) };
 }
 
 const shown = (right: ProjectRight): ProjectTeamRights => ({ owner: right.owner, rights: Object.fromEntries(TEAM_RUBRICS.map((r) => [r, rightOn(right, r)])) as ProjectTeamRights['rights'] });

@@ -26,7 +26,7 @@ const TEAM_REFUSALS: Readonly<Record<TeamRefusal, string>> = {
 };
 
 /** Actes qui n'écartent personne et ne changent aucun droit : aucun lot déjà jugé ne change de verdict. */
-const HARMLESS: ReadonlySet<TeamAct['kind']> = new Set(['open', 'member-add', 'device-add', 'key-turn']);
+const HARMLESS: ReadonlySet<TeamAct['kind']> = new Set(['open', 'member-add', 'device-add', 'key-turn', 'rename']);
 const TEAM = 'team';
 
 const BUILTIN = new Map(BUILTIN_METHODS.map((m) => [keyText([m.key, m.version]), readMethod(() => m)]));
@@ -44,7 +44,8 @@ class RightsLaw implements TeamLaw {
     // Les actes d'un lot se jugent dans l'état de l'équipe, un par un ; ici, seules comptent les lignes.
     if (lot.rows.length === 0) return null;
     const { state } = this.here();
-    const verdict = lotAuthor(state, refOf(lot.scope, lot.refs[0]!, lot));
+    const ref = refOf(lot.scope, lot.refs[0]!, lot);
+    const verdict = lotAuthor(state, ref, this.informed(ref, lot));
     if (!verdict.ok) return TEAM_REFUSALS[verdict.reason];
     const refusal = judgeLot(lot, verdict.author, this.factsFor(lot, state));
     return refusal && refusalMessage(refusal);
@@ -89,13 +90,34 @@ class RightsLaw implements TeamLaw {
           const seens = register.seensOf(key, { deviceId, seq });
           if (!seens) continue;
           const ref = refOf(scope, { deviceId, seq }, seens);
-          if (standing(before, ref) === standing(after, ref)) continue;
+          const informed = this.informed(ref, seens);
+          if (standing(before, ref, informed) === standing(after, ref, informed)) continue;
           out.push({ scope: key, deviceId, from: seq });
           break;
         }
       }
     }
     return out;
+  }
+
+  /** Ce que l'auteur savait de l'équipe, avec ce que savaient les lots qu'il cite, tous reçus avant le sien. Un programme honnête l'écrit déjà en entier. */
+  private informed(ref: TeamOpRef, { seen }: { seen: TeamSeen }): TeamSeen {
+    const team: Record<string, number> = { ...ref.teamSeen };
+    if (ref.scope.kind !== 'team') this.follow(teamScopeKey(ref.scope), { ...seen }, (seens) => raise(team, seens.teamSeen));
+    this.follow(TEAM, team, () => undefined);
+    return team;
+  }
+  /** Complète `heads` de ce que citent les lots cités, jusqu'au bout ; les listes d'un ordinateur ne reculent jamais, son dernier lot suffit. */
+  private follow(scope: string, heads: Record<string, number>, each: (seens: { seen: TeamSeen; teamSeen: TeamSeen }) => void): void {
+    const { register } = this.changes;
+    const left = new Set(Object.keys(heads));
+    for (const deviceId of left) {
+      left.delete(deviceId);
+      const seens = register.seensOf(scope, { deviceId, seq: heads[deviceId]! });
+      if (!seens) continue;
+      each(seens);
+      for (const id of raise(heads, seens.seen)) left.add(id);
+    }
   }
 
   private get changes(): TeamChanges {
@@ -201,6 +223,13 @@ const refOf = (scope: TeamScope, { deviceId, seq }: OpRef, { seen, teamSeen }: {
   teamSeen: scope.kind === 'team' ? { ...seen, [deviceId]: seq } : teamSeen,
 });
 
+/** Avance `heads` là où `more` va plus loin ; rend les ordinateurs avancés. */
+function raise(heads: Record<string, number>, more: TeamSeen): string[] {
+  const further = Object.entries(more).filter(([id, seq]) => seq > (heads[id] ?? 0));
+  for (const [id, seq] of further) heads[id] = seq;
+  return further.map(([id]) => id);
+}
+
 /** L'auteur de ce lot avait-il reçu l'inscription de cet ordinateur ? */
 function isKnownTo(state: TeamState, lot: JudgedLot, deviceId: string): boolean {
   const { teamSeen } = refOf(lot.scope, lot.refs[0]!, lot);
@@ -209,8 +238,8 @@ function isKnownTo(state: TeamState, lot: JudgedLot, deviceId: string): boolean 
 }
 
 /** Tout ce qu'un verdict sait de l'auteur, comparable. */
-function standing(state: TeamState, ref: TeamOpRef): string {
-  const verdict = lotAuthor(state, ref);
+function standing(state: TeamState, ref: TeamOpRef, informed: TeamSeen): string {
+  const verdict = lotAuthor(state, ref, informed);
   if (!verdict.ok) return verdict.reason;
   const { projects, names, otherNames, ...rest } = verdict.author;
   return JSON.stringify({ ...rest, projects: [...projects].sort(([a], [b]) => (a < b ? -1 : 1)), names: [...names].sort(), otherNames: [...otherNames].sort() });
