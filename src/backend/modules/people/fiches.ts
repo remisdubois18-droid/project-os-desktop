@@ -9,7 +9,7 @@ import { readPeople } from './read';
 import { cellTexts, scanPages, scanTables } from './scan';
 
 /** Tables qui décrivent la fiche elle-même : y figurer n'est pas être cité. Effacées avec elle. */
-const OWN_BY_ID = ['people_aliases', 'resources_capacities', 'resources_rates', 'resources_project_rates', 'resources_known_people'] as const;
+const OWN_BY_ID = ['people_aliases', 'resources_capacities', 'resources_rates', 'resources_project_rates', 'resources_known_people', 'team_shown_notes'] as const;
 /** Taux et notes fermés d'un projet partagé (D-544) : les temps eux-mêmes citent la personne. Effacés avec elle là où l'on est responsable. */
 const SEALED_BY_ID = ['sealed_rates', 'sealed_notes', 'sealed_keys'] as const;
 /** Lignes du Journal qui règlent la fiche (capacité, taux) : elles la décrivent, et perdent leur contenu avec elle. */

@@ -726,8 +726,6 @@ class Pass {
           this.addChildren(table, now);
           if (table.frozen.size > 0) this.lift();
           this.db.run(`DELETE FROM ${q(table.name)} WHERE ${where}`, ...keyValues(e.key));
-          // La note montrée part avec son temps : revenu, il la rouvrira (D-544).
-          if (table.name === 'timesheets_entries') this.db.run('DELETE FROM team_shown_notes WHERE item_id = ? AND person_id = ? AND day = ?', ...keyValues(e.key));
           this.wroteRow(e, now);
         }
       } else if (!now) inserts.push(e);
@@ -773,6 +771,8 @@ class Pass {
     inserts.sort((a, b) => (a.view.born < b.view.born ? -1 : a.view.born > b.view.born ? 1 : String(a.show!.at ?? '').localeCompare(String(b.show!.at ?? '')) || (a.key < b.key ? -1 : 1)));
     for (const e of inserts) {
       insertRow(this.db, table.name, this.complete(table, e.show!, true));
+      // Des heures reviennent : leur note, gardée ici, aussi (D-544).
+      if (table.name === 'timesheets_entries') this.db.run('UPDATE timesheets_entries AS e SET note = d.shown FROM team_shown_notes d WHERE d.item_id = e.item_id AND d.person_id = e.person_id AND d.day = e.day AND d.project_id = e.project_id AND e.item_id = ? AND e.person_id = ? AND e.day = ?', ...keyValues(e.key));
       this.wroteRow(e, e.show!);
     }
   }

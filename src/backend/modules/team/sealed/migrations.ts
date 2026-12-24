@@ -33,8 +33,9 @@ export const sealedMigrations: Migration[] = [
           PRIMARY KEY (project_id, person_id)
         );
 
-        -- Propres au poste. Note montrée ici (shown), et la valeur fermée dont elle vient (sealed ; NULL : aucune). due : à refermer si elle a changé, dès que
-        -- le coffre est ouvert.
+        -- Propres au poste. Note montrée ici (shown), et la valeur fermée dont elle vient (sealed ; NULL : aucune) ; elles restent quand les heures sont
+        -- retirées, pour la note de celles qui reviendraient. due : à refermer si elle a changé, dès que le coffre est ouvert. due_note, due_at : note qui
+        -- attend, et sa date.
         CREATE TABLE team_shown_notes (
           item_id TEXT NOT NULL,
           person_id TEXT NOT NULL,
@@ -43,16 +44,23 @@ export const sealedMigrations: Migration[] = [
           sealed TEXT,
           shown TEXT,
           due INTEGER NOT NULL,
+          due_note TEXT,
+          due_at TEXT,
           PRIMARY KEY (item_id, person_id, day)
         );
-        INSERT INTO team_shown_notes (item_id, person_id, day, project_id, due)
-          SELECT item_id, person_id, day, project_id, 1 FROM timesheets_entries WHERE note IS NOT NULL AND project_id IN (SELECT of_project FROM team_scopes WHERE closed_at IS NULL);
         -- Clés tirées par cet ordinateur : les seules avec lesquelles il ferme. Rien de secret ici.
         CREATE TABLE team_drawn_keys (
           key_id TEXT PRIMARY KEY,
           project_id TEXT NOT NULL,
-          person_id TEXT NOT NULL
+          person_id TEXT NOT NULL,
+          device_id TEXT NOT NULL
         );
+      `);
+      // Un Espace de travail peut ne pas avoir les temps.
+      if (!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'timesheets_entries'")) return;
+      db.exec(`
+        INSERT INTO team_shown_notes (item_id, person_id, day, project_id, due)
+          SELECT item_id, person_id, day, project_id, 1 FROM timesheets_entries WHERE note IS NOT NULL AND project_id IN (SELECT of_project FROM team_scopes WHERE closed_at IS NULL);
       `);
     },
   },

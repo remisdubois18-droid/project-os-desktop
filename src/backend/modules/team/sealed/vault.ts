@@ -10,16 +10,19 @@
  * Ce qui est montré ici (`timesheets_entries.note`, `resources_project_rates`) se déduit entièrement des valeurs fermées reçues et du droit du moment, sauf
  * une saisie d'ici pas encore fermée : le coffre était verrouillé. Une identité neuve (base restaurée) n'ouvre plus ce que l'ancienne lisait : ce qui
  * est encore montré, et n'a pas changé depuis, est refermé avec ses clés à elle.
+ *
+ * Ce qui part de soi-même (refermé, entré depuis une liste, saisi coffre verrouillé) garde la date de sa saisie, et ne remplace donc jamais une saisie plus
+ * récente (`withAsOf`). Des heures retirées gardent leur note, qui revient avec elles si le retrait ne vaut pas ; ressaisies, elles la remplacent.
  */
-import { teamScopeKey, type TeamDevice, type TeamProjectScope } from '../../../../core/contracts/team';
+import { teamScopeKey, type TeamDevice, type TeamProjectScope, type TeamRow } from '../../../../core/contracts/team';
 import { type ListedRate, NO_PROJECT_RATES, PROJECT_RATES_SERVICE, RATE_AMOUNT_MAX, RATE_CURRENCY_MAX, RATE_UNIT_MAX, type ProjectRatesPort } from '../../../../core/resources';
-import { SEALED_TABLES } from '../../../../core/team/sealed';
+import { SEALED_TABLES, withAsOf } from '../../../../core/team/sealed';
 import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamProfileCells } from '../../../../core/team/profiles';
 import { cleanNote, isOneLine, TIME_NOTE_MAX } from '../../../../core/timesheets';
 import { readJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ExchangedTable } from '../changes/catalog';
-import type { TeamChanges } from '../changes/engine';
+import type { Sealer, TeamChanges } from '../changes/engine';
 import { keyValues } from '../changes/register';
 import { timeScopeOf } from '../changes/time-scope';
 import type { DeviceIdentity } from '../keys/identity';
@@ -62,7 +65,7 @@ const gives = (r: Reader, person: string): boolean => reads(r, person) && r.writ
 const noteAt = (r: { project_id: string; item_id: string; person_id: string; day: string }): SealedPlace => ({ table: 'sealed_notes', project: r.project_id, person: r.person_id, key: [r.item_id, r.day] });
 const rateAt = (project: string, personId: string): SealedPlace => ({ table: 'sealed_rates', project, person: RATES, key: [personId] });
 
-export class SealedValues {
+export class SealedValues implements Sealer {
   /** Clés ouvertes, en mémoire seulement. */
   private readonly keys = new Map<string, Buffer>();
 
@@ -81,19 +84,23 @@ export class SealedValues {
     const waiting = db.all<{ project_id: string }>('SELECT DISTINCT project_id FROM resources_project_rates WHERE sealed IS NULL');
     if (waiting.length === 0) return;
     const at = this.ready();
-    if (!at) return;
+    // Coffre verrouillé : la saisie attend, à sa date.
+    if (!at) return void db.run('UPDATE resources_project_rates SET due_at = ? WHERE sealed IS NULL AND due_at IS NULL', this.changes.stampNow());
     for (const { project_id: id } of waiting) {
       const project = this.shared(at.here, id);
       if (!project?.me.owner) continue;
       for (const { person_id: before } of db.all<{ person_id: string }>('SELECT person_id FROM resources_project_rates WHERE project_id = ? AND sealed IS NULL', id)) {
         // Le taux désigne la personne partout sous la même fiche.
         const person = this.changes.settleCard(before);
-        const row = db.get<{ amount: number | null; currency: string; unit: string; updated_at: string; updated_by: string }>('SELECT * FROM resources_project_rates WHERE project_id = ? AND person_id = ?', id, person);
+        const row = db.get<{ amount: number | null; currency: string; unit: string; updated_at: string; updated_by: string; due_at: string | null }>('SELECT * FROM resources_project_rates WHERE project_id = ? AND person_id = ?', id, person);
         if (!row) continue;
+        const known = db.get('SELECT 1 AS x FROM sealed_rates WHERE project_id = ? AND person_id = ?', id, person) !== undefined;
+        // Un autre responsable en a fixé un depuis : le sien vaut, et se montre à l'ouverture suivante.
+        const isLate = known && row.due_at !== null && (this.sealedAt(id, 'sealed_rates', [id, person]) ?? '') > row.due_at;
         const rate: Rate = { amount: row.amount, currency: row.currency, unit: row.unit, at: row.updated_at, by: row.updated_by.slice(0, 200) };
-        const sealed = this.close(at.identity, project, rateAt(id, person), JSON.stringify(rate));
-        db.run('INSERT INTO sealed_rates (project_id, person_id, sealed) VALUES (?, ?, ?) ON CONFLICT (project_id, person_id) DO UPDATE SET sealed = excluded.sealed', id, person, sealed);
-        db.run('UPDATE resources_project_rates SET sealed = ? WHERE project_id = ? AND person_id = ?', sealed, id, person);
+        const sealed = isLate ? '' : withAsOf(this.close(at.identity, project, rateAt(id, person), JSON.stringify(rate)), row.due_at);
+        if (!isLate) db.run('INSERT INTO sealed_rates (project_id, person_id, sealed) VALUES (?, ?, ?) ON CONFLICT (project_id, person_id) DO UPDATE SET sealed = excluded.sealed', id, person, sealed);
+        db.run('UPDATE resources_project_rates SET sealed = ?, due_at = NULL WHERE project_id = ? AND person_id = ?', sealed, id, person);
       }
     }
   }
@@ -111,8 +118,8 @@ export class SealedValues {
         ...cell,
       );
     }
-    const rows = db.all<{ item_id: string; person_id: string; day: string; project_id: string; shown: string | null; there: number; note: string | null }>(
-      `SELECT d.item_id, d.person_id, d.day, d.project_id, d.shown, e.item_id IS NOT NULL AS there, e.note
+    const rows = db.all<{ item_id: string; person_id: string; day: string; project_id: string; shown: string | null; due_note: string | null; due_at: string | null; there: number; note: string | null }>(
+      `SELECT d.item_id, d.person_id, d.day, d.project_id, d.shown, d.due_note, d.due_at, e.item_id IS NOT NULL AS there, e.note
        FROM team_shown_notes d LEFT JOIN timesheets_entries e USING (item_id, person_id, day, project_id) WHERE d.due = 1`,
     );
     if (rows.length === 0) return;
@@ -124,19 +131,25 @@ export class SealedValues {
     };
     for (const r of rows) {
       const cell: Cell = [r.item_id, r.person_id, r.day];
-      if (!r.there) {
-        db.run('DELETE FROM sealed_notes WHERE project_id = ? AND item_id = ? AND person_id = ? AND day = ?', r.project_id, ...cell);
-        this.forget(cell);
+      // Heures retirées : la note reste fermée comme elle est. Un autre les a peut-être changées au même moment, et elles restent alors avec elle.
+      const isSame = !r.there || (r.note ?? '') === (r.shown ?? '');
+      const waited = r.due_at !== null && r.due_note === r.note;
+      // Pas partagé : la note reste ici, et le partage la reprendra (`share`). Coffre verrouillé : elle attend, à sa date.
+      if (!isSame && !at && this.scopeOf(r.project_id)) {
+        if (!waited) db.run('UPDATE team_shown_notes SET due_note = ?, due_at = ? WHERE item_id = ? AND person_id = ? AND day = ?', r.note, this.changes.stampNow(), ...cell);
         continue;
       }
-      const isSame = (r.note ?? '') === (r.shown ?? '');
-      // Pas partagé : la note reste ici, et le partage la reprendra (`share`). Coffre fermé : elle l'attend.
-      if (!isSame && !at && this.scopeOf(r.project_id)) continue;
       const project = isSame ? null : shared(r.project_id);
-      db.run('UPDATE team_shown_notes SET due = 0 WHERE item_id = ? AND person_id = ? AND day = ?', ...cell);
+      db.run('UPDATE team_shown_notes SET due = 0, due_note = NULL, due_at = NULL WHERE item_id = ? AND person_id = ? AND day = ?', ...cell);
       // Seule une note changée ici se ferme : celle d'un autre, reçue et pas encore ouverte, reste comme elle est.
       if (!at || !project || !gives(project.me, r.person_id)) continue;
-      const sealed = this.close(at.identity, project, noteAt(r), r.note ?? '');
+      const known = db.get<{ sealed: string }>('SELECT sealed FROM sealed_notes WHERE project_id = ? AND item_id = ? AND person_id = ? AND day = ?', r.project_id, ...cell)?.sealed;
+      if (known !== undefined && waited && (this.sealedAt(r.project_id, 'sealed_notes', [r.project_id, ...cell]) ?? '') > r.due_at!) {
+        // Un autre l'a changée depuis : la sienne vaut, et se montre à l'ouverture suivante.
+        db.run("UPDATE team_shown_notes SET sealed = '', shown = ? WHERE item_id = ? AND person_id = ? AND day = ?", r.note, ...cell);
+        continue;
+      }
+      const sealed = withAsOf(this.close(at.identity, project, noteAt(r), r.note ?? ''), waited ? r.due_at : null);
       db.run(
         `INSERT INTO sealed_notes (item_id, person_id, day, project_id, sealed) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (project_id, item_id, person_id, day) DO UPDATE SET sealed = excluded.sealed`,
@@ -148,12 +161,13 @@ export class SealedValues {
 
   /**
    * Un projet se partage, ou se suit de nouveau : ce qui a changé pendant l'arrêt est à fermer. `fresh` : sous une portée neuve, où rien de fermé n'est
-   * connu ; toutes ses notes le sont alors, et ses clés d'avant, que d'anciens lecteurs ont, ne servent plus.
+   * connu ; toutes ses notes le sont alors, et ses clés d'avant, que d'anciens lecteurs ont, ne servent plus. `stoppedAt` : partagé de nouveau d'ici.
    */
-  share(projectId: string, fresh: boolean): void {
+  share(projectId: string, { fresh, stoppedAt }: { fresh: boolean; stoppedAt: string | null }): void {
     const { db } = this.s;
     if (fresh) {
       this.forgetSealed(projectId);
+      db.run('DELETE FROM team_shown_notes AS d WHERE project_id = ? AND NOT EXISTS (SELECT 1 FROM timesheets_entries e WHERE e.item_id = d.item_id AND e.person_id = d.person_id AND e.day = d.day)', projectId);
       db.run(
         `UPDATE team_shown_notes AS d SET sealed = NULL, shown = CASE WHEN shown IS (SELECT note FROM timesheets_entries e WHERE e.item_id = d.item_id AND e.person_id = d.person_id AND e.day = d.day) THEN NULL ELSE shown END
          WHERE project_id = ?`,
@@ -171,20 +185,17 @@ export class SealedValues {
     const project = this.shared(at.here, projectId);
     if (!project?.me.owner) return;
     if (fresh) return this.addRates(project);
-    // Un taux changé dans la liste d'ici pendant l'arrêt, quand c'est elle qui valait.
-    const known = new Map(db.all<{ person_id: string; sealed: string }>('SELECT person_id, sealed FROM sealed_rates WHERE project_id = ?', projectId).map((r) => [r.person_id, r.sealed]));
-    for (const r of this.rates().missing(projectId, new Set())) {
-      const sealed = known.get(r.personId);
-      const before = sealed === undefined ? null : soundRate(this.read(at.identity, rateAt(projectId, r.personId), sealed));
-      if (before && before.at < r.updatedAt) this.addRate(projectId, r);
-    }
+    // Pendant l'arrêt, la liste d'ici valait : ce que la personne qui partage y a changé entre dans le projet. La liste d'un autre responsable, non.
+    if (stoppedAt === null || db.get('SELECT 1 AS x FROM resources_project_rates WHERE project_id = ? LIMIT 1', projectId)) return;
+    const known = new Set(db.all<{ p: string }>('SELECT person_id AS p FROM sealed_rates WHERE project_id = ?', projectId).map((r) => r.p));
+    for (const r of this.rates().missing(projectId, new Set())) if (known.has(r.personId) && r.updatedAt > stoppedAt) this.addRate(projectId, r, null);
   }
 
   /** Suivi sous une autre portée : les valeurs fermées en viendront. Les notes montrées restent, à qui en est lecteur, jusqu'à ce qu'elles arrivent. */
   moved(projectId: string): void {
     this.forgetSealed(projectId);
     this.s.db.run(
-      `UPDATE team_shown_notes AS d SET sealed = NULL, due = 0, shown = (SELECT note FROM timesheets_entries e WHERE e.item_id = d.item_id AND e.person_id = d.person_id AND e.day = d.day) WHERE project_id = ?`,
+      `UPDATE team_shown_notes AS d SET sealed = NULL, due = 0, due_note = NULL, due_at = NULL, shown = (SELECT note FROM timesheets_entries e WHERE e.item_id = d.item_id AND e.person_id = d.person_id AND e.day = d.day) WHERE project_id = ?`,
       projectId,
     );
   }
@@ -204,7 +215,7 @@ export class SealedValues {
   private show(cell: Cell, projectId: string, sealed: string, note: string | null): void {
     this.s.db.run(
       `INSERT INTO team_shown_notes (item_id, person_id, day, project_id, sealed, shown, due) VALUES (?, ?, ?, ?, ?, ?, 0)
-       ON CONFLICT (item_id, person_id, day) DO UPDATE SET project_id = excluded.project_id, sealed = excluded.sealed, shown = excluded.shown, due = 0`,
+       ON CONFLICT (item_id, person_id, day) DO UPDATE SET project_id = excluded.project_id, sealed = excluded.sealed, shown = excluded.shown, due = 0, due_note = NULL, due_at = NULL`,
       ...cell, projectId, sealed, note,
     );
   }
@@ -244,8 +255,8 @@ export class SealedValues {
 
   /**
    * Taux d'un projet dont la personne n'est plus responsable, notes des autres dans un projet qui ne lui est plus ouvert : ils quittent cet ordinateur.
-   * Partage arrêté : les taux rejoignent la liste d'ici, là où elle n'en dit rien, et la copie garde ses notes. N'a besoin ni du coffre, ni d'être encore
-   * dans l'équipe.
+   * Partage arrêté : la copie est la sienne, avec ses notes, et les taux rejoignent la liste d'ici là où elle n'en dit rien. N'a besoin ni du coffre, ni
+   * d'être encore dans l'équipe.
    */
   sweep(): void {
     const here = teamHere(this.s);
@@ -253,26 +264,25 @@ export class SealedValues {
     const { db } = this.s;
     const { state, memberId, deviceId } = here;
     const isIn = state.readersOf({ kind: 'team' }).some((d) => d.id === deviceId);
-    const listed = new Map(state.listProjects().map((p) => [p.id, p]));
     const me = state.listMembers().find((m) => m.id === memberId)?.personId ?? '';
-    const derived = 'SELECT 1 FROM team_shown_notes d WHERE d.item_id = e.item_id AND d.person_id = e.person_id AND d.day = e.day AND d.due = 0 AND d.shown = e.note';
-    for (const { id } of db.all<{ id: string }>(`SELECT DISTINCT e.project_id AS id FROM timesheets_entries e WHERE e.person_id <> ? AND EXISTS (${derived})`, me)) {
-      const scope = listed.get(id);
-      const last = this.changes.register.lastScopeOf(id);
-      const isLost = !isIn || (scope !== undefined && last !== null && teamScopeKey(last) === teamScopeKey(scope) && !state.readersOf(scope).some((d) => d.id === deviceId));
-      if (!isLost) continue;
+    for (const { id } of db.all<{ id: string }>('SELECT DISTINCT project_id AS id FROM team_shown_notes WHERE person_id <> ?', me)) {
+      const scope = this.scopeOf(id);
+      if (!scope || (isIn && state.readersOf(scope).some((d) => d.id === deviceId))) continue;
       this.changes.locally(() => {
-        db.run(`UPDATE timesheets_entries AS e SET note = NULL WHERE project_id = ? AND person_id <> ? AND EXISTS (${derived})`, id, me);
+        db.run(
+          `UPDATE timesheets_entries AS e SET note = NULL WHERE project_id = ? AND person_id <> ?
+           AND EXISTS (SELECT 1 FROM team_shown_notes d WHERE d.item_id = e.item_id AND d.person_id = e.person_id AND d.day = e.day AND d.due = 0 AND d.shown = e.note)`,
+          id, me,
+        );
         db.run('DELETE FROM team_shown_notes WHERE project_id = ? AND person_id <> ? AND due = 0', id, me);
         this.tell(id);
       });
     }
     for (const { id } of db.all<{ id: string }>('SELECT DISTINCT project_id AS id FROM resources_project_rates')) {
-      if (this.shared(here, id)?.me.owner) continue;
-      const scope = listed.get(id);
+      const scope = this.scopeOf(id);
+      if (scope && this.shared(here, id)?.me.owner) continue;
       this.changes.locally(() => {
-        // Arrêté, ou partagé de nouveau sans que cette copie-ci soit suivie.
-        if (isIn && (!scope || state.accessOf(scope, memberId).kind === 'owner')) this.rates().keep(id);
+        if (!scope) this.rates().keep(id);
         db.run('DELETE FROM resources_project_rates WHERE project_id = ?', id);
         this.tell(id);
       });
@@ -280,8 +290,8 @@ export class SealedValues {
   }
 
   /**
-   * À refermer avec ses clés à elle : ce qui est montré ici, inchangé, et dont la clé n'est plus lisible (identité neuve) ; et une note d'ici dont l'équipe
-   * n'a aucune valeur, une fois ses temps reçus.
+   * À refermer avec ses clés à elle, à la date d'origine : ce qui est montré ici, inchangé, et dont la clé n'est plus lisible (identité neuve) ; et une note
+   * d'ici dont l'équipe n'a aucune valeur, une fois ses temps reçus.
    */
   private toCloseAgain(identity: DeviceIdentity, project: Shared): (() => void)[] {
     const { db } = this.s;
@@ -289,8 +299,8 @@ export class SealedValues {
       const keyId = keyIdOf(sealed);
       return keyId !== null && gives(project.me, person) && this.keyOf(identity, { project: project.id, person }, keyId) === null;
     };
-    const kept = db.all<{ item_id: string; person_id: string; day: string; sealed: string | null }>(
-      `SELECT e.item_id, e.person_id, e.day, x.sealed FROM timesheets_entries e LEFT JOIN sealed_notes x USING (item_id, person_id, day, project_id) LEFT JOIN team_shown_notes d USING (item_id, person_id, day)
+    const kept = db.all<{ item_id: string; person_id: string; day: string; note: string; sealed: string | null }>(
+      `SELECT e.item_id, e.person_id, e.day, e.note, x.sealed FROM timesheets_entries e LEFT JOIN sealed_notes x USING (item_id, person_id, day, project_id) LEFT JOIN team_shown_notes d USING (item_id, person_id, day)
        WHERE e.project_id = ? AND e.note IS NOT NULL AND coalesce(d.due, 0) = 0 AND d.sealed IS x.sealed`,
       project.id,
     );
@@ -302,12 +312,14 @@ export class SealedValues {
         .map(
           (r) => () =>
             void db.run(
-              `INSERT INTO team_shown_notes (item_id, person_id, day, project_id, due) VALUES (?, ?, ?, ?, 1)
-               ON CONFLICT (item_id, person_id, day) DO UPDATE SET project_id = excluded.project_id, sealed = NULL, shown = NULL, due = 1`,
-              r.item_id, r.person_id, r.day, project.id,
+              `INSERT INTO team_shown_notes (item_id, person_id, day, project_id, due, due_note, due_at) VALUES (?, ?, ?, ?, 1, ?, ?)
+               ON CONFLICT (item_id, person_id, day) DO UPDATE SET project_id = excluded.project_id, sealed = NULL, shown = NULL, due = 1, due_note = excluded.due_note, due_at = excluded.due_at`,
+              r.item_id, r.person_id, r.day, project.id, r.note, this.sealedAt(project.id, 'sealed_notes', [project.id, r.item_id, r.person_id, r.day]) ?? '',
             ),
         ),
-      ...rates.filter((r) => isLost(RATES, r.sealed)).map((r) => () => void db.run('UPDATE resources_project_rates SET sealed = NULL WHERE project_id = ? AND person_id = ?', project.id, r.person_id)),
+      ...rates
+        .filter((r) => isLost(RATES, r.sealed))
+        .map((r) => () => void db.run('UPDATE resources_project_rates SET sealed = NULL, due_at = ? WHERE project_id = ? AND person_id = ?', this.sealedAt(project.id, 'sealed_rates', [project.id, r.person_id]) ?? '', project.id, r.person_id)),
     ];
   }
 
@@ -319,7 +331,16 @@ export class SealedValues {
        WHERE e.project_id = ? AND (e.note IS NOT NULL OR x.sealed IS NOT NULL) AND coalesce(d.due, 0) = 0`,
       project.id,
     );
-    return rows.flatMap((r) => {
+    // Notes gardées d'heures retirées : effacées depuis, ou que cette personne n'a plus à lire.
+    const leftovers = db
+      .all<{ item_id: string; person_id: string; day: string; sealed: string | null }>(
+        `SELECT d.item_id, d.person_id, d.day, x.sealed FROM team_shown_notes d LEFT JOIN sealed_notes x USING (item_id, person_id, day, project_id)
+         WHERE d.project_id = ? AND d.due = 0 AND NOT EXISTS (SELECT 1 FROM timesheets_entries e WHERE e.item_id = d.item_id AND e.person_id = d.person_id AND e.day = d.day)`,
+        project.id,
+      )
+      .filter((r) => r.sealed === null || !reads(project.me, r.person_id))
+      .map((r) => () => this.forget([r.item_id, r.person_id, r.day]));
+    return leftovers.concat(rows.flatMap((r) => {
       const cell: Cell = [r.item_id, r.person_id, r.day];
       const mayRead = reads(project.me, r.person_id);
       if (mayRead && r.sealed !== null && r.source === r.sealed && r.note === r.shown) return [];
@@ -330,7 +351,7 @@ export class SealedValues {
       // Rien à en lire. Ce qui venait de l'équipe s'en va ; une note qu'elle n'a jamais eue reste à cet ordinateur.
       const isReceived = r.shown !== null && r.note === r.shown && (r.source !== null || !mayRead);
       return isReceived ? [() => (write(), this.forget(cell))] : [];
-    });
+    }));
   }
 
   private ratesToShow(identity: DeviceIdentity, project: Shared): (() => void)[] {
@@ -368,11 +389,11 @@ export class SealedValues {
     return this.rates().missing(project.id, known);
   }
   private addRates(project: Shared): void {
-    for (const r of this.ratesToAdd(project)) this.addRate(project.id, r);
+    for (const r of this.ratesToAdd(project)) this.addRate(project.id, r, '');
   }
-  /** Sans valeur fermée : à fermer. */
-  private addRate(projectId: string, r: ListedRate): void {
-    this.s.db.run('INSERT OR REPLACE INTO resources_project_rates (project_id, person_id, amount, currency, unit, updated_at, updated_by, sealed) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)', projectId, r.personId, r.amount, r.currency, r.unit, r.updatedAt, r.updatedBy);
+  /** Sans valeur fermée : à fermer. `dueAt` vide : venu de lui-même de la liste, il ne remplace aucun taux saisi pour ce projet. */
+  private addRate(projectId: string, r: ListedRate, dueAt: '' | null): void {
+    this.s.db.run('INSERT OR REPLACE INTO resources_project_rates (project_id, person_id, amount, currency, unit, updated_at, updated_by, sealed, due_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)', projectId, r.personId, r.amount, r.currency, r.unit, r.updatedAt, r.updatedBy, dueAt);
   }
   private rates(): ProjectRatesPort {
     return this.s.service<ProjectRatesPort>(PROJECT_RATES_SERVICE, () => NO_PROJECT_RATES);
@@ -390,8 +411,8 @@ export class SealedValues {
     const { db } = this.s;
     const { person } = place;
     const allowed = new Set(project.readers.filter((r) => reads(r, person)).map((r) => r.device.id));
-    for (const { key_id: keyId } of db.all<{ key_id: string }>('SELECT key_id FROM team_drawn_keys WHERE project_id = ? AND person_id = ? ORDER BY rowid DESC', project.id, person)) {
-      if ([...this.holdersOf(project.id, keyId)].some((id) => !allowed.has(id))) continue;
+    for (const { key_id: keyId } of db.all<{ key_id: string }>('SELECT key_id FROM team_drawn_keys WHERE project_id = ? AND person_id = ? AND device_id = ? ORDER BY rowid DESC', project.id, person, identity.deviceId)) {
+      if ([...this.holdersOf(identity, project.id, keyId)].some((id) => !allowed.has(id))) continue;
       const key = this.keyOf(identity, { project: project.id, person }, keyId);
       if (!key) continue;
       const mine = new Set(
@@ -401,17 +422,24 @@ export class SealedValues {
       return seal(identity.teamId, place, { keyId, key }, text);
     }
     const drawn = drawScopeKey();
-    db.run('INSERT INTO team_drawn_keys (key_id, project_id, person_id) VALUES (?, ?, ?)', drawn.keyId, project.id, person);
+    db.run('INSERT INTO team_drawn_keys (key_id, project_id, person_id, device_id) VALUES (?, ?, ?, ?)', drawn.keyId, project.id, person, identity.deviceId);
     this.give(identity, project.id, person, drawn, project.readers.filter((r) => allowed.has(r.device.id)));
     return seal(identity.teamId, place, drawn, text);
   }
 
-  /** Ordinateurs qui ont reçu cette clé, d'après tous les lots, retirés ou refusés compris : ce qui est parti reste lisible de qui l'a reçu. */
-  private holdersOf(projectId: string, keyId: string): Set<string> {
+  /**
+   * Ordinateurs qui ont reçu cette clé, d'ici ou de qui l'avait déjà, d'après tous les lots, retirés ou refusés compris : ce qui est parti reste lisible de qui
+   * l'a reçu. Ce qu'en dit un ordinateur qui ne l'a jamais eue ne compte pas.
+   */
+  private holdersOf(identity: DeviceIdentity, projectId: string, keyId: string): Set<string> {
     const scope = teamScopeKey(timeScopeOf(this.scopeOf(projectId)!));
-    return new Set(
-      this.s.db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ? AND tbl = 'sealed_keys' AND instr(key, ?) > 0", scope, keyId).map((r) => String(keyValues(r.key)[3])),
-    );
+    const given = this.s.db.all<{ by: string; key: string }>("SELECT DISTINCT device_id AS by, key FROM team_rows WHERE scope = ? AND tbl = 'sealed_keys' AND instr(key, ?) > 0", scope, keyId);
+    const holders = new Set([identity.deviceId]);
+    for (let n = 0; n !== holders.size; ) {
+      n = holders.size;
+      for (const g of given) if (holders.has(g.by)) holders.add(String(keyValues(g.key)[3]));
+    }
+    return holders;
   }
 
   private give(identity: DeviceIdentity, project: string, person: string, key: ScopeKey, to: readonly Reader[]): void {
@@ -465,6 +493,18 @@ export class SealedValues {
       return key;
     }
     return null;
+  }
+
+  /** Voir `Sealer`. */
+  noteIn(row: TeamRow): string | null {
+    const [project, item, person, day] = row.key.map(String);
+    const cell = row.cells.find((c) => c.column === 'sealed');
+    const at = this.ready();
+    if (!at || row.table !== 'sealed_notes' || !cell || !('value' in cell) || typeof cell.value !== 'string') return null;
+    return soundNote(this.read(at.identity, noteAt({ project_id: project!, item_id: item!, person_id: person!, day: day! }), cell.value));
+  }
+  private sealedAt(projectId: string, table: 'sealed_notes' | 'sealed_rates', key: readonly string[]): string | null {
+    return this.changes.sealedAt(teamScopeKey(timeScopeOf(this.scopeOf(projectId)!)), table, key);
   }
 
   private read(identity: DeviceIdentity, place: SealedPlace, sealed: string): string | null {

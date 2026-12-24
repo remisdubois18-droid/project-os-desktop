@@ -68,7 +68,7 @@ export const resourcesMigrations: Migration[] = [
       db.exec(`
         -- Taux d'un projet partagé, ouverts ici pour la personne qui en est responsable ; ils voyagent fermés (sealed_rates). La liste
         -- personnelle (resources_rates) reste sur le poste. amount NULL : aucun taux, dit par un responsable. sealed : la valeur fermée
-        -- d'où vient la ligne ; NULL : saisie ici, pas encore fermée.
+        -- d'où vient la ligne ; NULL : saisie ici, pas encore fermée. due_at : date de cette saisie, si elle a dû attendre.
         CREATE TABLE resources_project_rates (
           project_id TEXT NOT NULL,
           person_id TEXT NOT NULL,
@@ -78,6 +78,7 @@ export const resourcesMigrations: Migration[] = [
           updated_at TEXT NOT NULL,
           updated_by TEXT NOT NULL,
           sealed TEXT,
+          due_at TEXT,
           PRIMARY KEY (project_id, person_id)
         );
       `);

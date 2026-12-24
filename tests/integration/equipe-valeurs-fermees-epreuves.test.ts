@@ -1,4 +1,5 @@
 /** Notes et taux fermés (D-544) : pertes de données, partage arrêté et repris, programme modifié. */
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
@@ -112,6 +113,24 @@ const partage = async (projet: string, ...a: [Ordinateur, string][]) => {
   return { projectId: projet, access };
 };
 
+/** Ce que la base de cet ordinateur garde, toutes tables et tous textes réunis. */
+function garde(o: Ordinateur): string {
+  const { db } = o.s;
+  return db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").flatMap((t) => db.all(`SELECT * FROM "${t.name}"`).map((r) => `${t.name}: ${JSON.stringify(r)}`)).join('\n');
+}
+/** Base restaurée d'une copie faite avant `avant` : l'ordinateur y prend une identité neuve. */
+const restaure = async (o: Ordinateur, avant: () => Promise<unknown>) => {
+  const vieille = `${o.espace}-vieille`;
+  await o.app.call('workspace.close');
+  cpSync(o.espace, vieille, { recursive: true });
+  await o.demarre(false);
+  await avant();
+  await o.app.call('workspace.close');
+  rmSync(o.espace, { recursive: true });
+  cpSync(vieille, o.espace, { recursive: true });
+  await o.demarre(false);
+};
+
 describe('perte de données', () => {
   it('P1 note d’une personne qui était dans la liste avant l’équipe : gardée au partage', async () => {
     const vieux = '0c0c0c0c-1111-4222-8333-444455556666';
@@ -176,8 +195,7 @@ describe('perte de données', () => {
     await ana.app.call('workspace.close');
     (ana as unknown as { coffre: MemorySecretStore }).coffre = new MemorySecretStore();
     await ana.demarre(false);
-    const { mkdirSync } = await import('node:fs');
-    mkdirSync(`${ana.env.root}/autre`);
+        mkdirSync(`${ana.env.root}/autre`);
     await ana.call('team.create', { name: 'Autre', memberName: 'Ana', personId: null, deviceLabel: 'Portable', folderPath: `${ana.env.root}/autre` });
     expect(await taux(ana, projet)).toEqual([TAUX]);
   });
@@ -373,5 +391,273 @@ describe('membre malveillant', () => {
     await ana.call('trash.purge', { projectId: projet, targets: [{ kind: 'item', id: item }] });
     await tour(ana, bo, dan, ana);
     for (const o of [ana, bo, dan]) expect(o.s.db.all('SELECT * FROM sealed_notes'), o.nom).toEqual([]);
+  });
+});
+
+describe('la saisie la plus récente gagne, sans rien dire de plus', () => {
+  it('A1 taux saisi par Ana, pas encore parti ; la liste de Dan entre toute seule ensuite', async () => {
+    const { dan, projet, item } = await quatre();
+    await acces(projet, dan, 'Responsable');
+    await tour(ana, dan, ana, dan);
+    const marie = await ajoute(ana, 'Marie');
+    await saisir(ana, projet, marie, item, LUN, 2);
+    await tour(ana);
+    await fixe(ana, projet, marie, 500);
+    // Dan a Marie dans sa propre liste, pour ses propres projets.
+    const saMarie = await ajoute(dan, 'Marie');
+    await dan.call('resources.setRate', { personId: saMarie, amount: 300, currency: '€', unit: 'j' });
+    await tour(dan, ana, dan, ana);
+    expect({ ana: await taux(ana, projet), dan: await taux(dan, projet) }).toEqual({ ana: [500], dan: [500] });
+  });
+
+  it('A3 base restaurée : une note refermée d’elle-même ne remplace pas celle, plus récente, d’un collègue hors ligne', async () => {
+    const { bo, dan, projet, item } = await quatre();
+    const lui = await idDe(bo, 'Bo');
+    await saisir(bo, projet, lui, item, LUN, 2, 'Ancienne');
+    await tour(bo, ana, dan, bo);
+    await restaure(ana, async () => {
+      await saisir(ana, projet, await idDe(ana, 'Ana'), item, MAR, 1);
+      await tour(ana);
+    });
+    await saisir(bo, projet, lui, item, LUN, 2, 'Nouvelle');
+    await tour(ana, ana);
+    await tour(bo, ana, dan, bo, ana, dan);
+    expect([ana, bo, dan].map((o) => noteDe(o, LUN))).toEqual(['Nouvelle', 'Nouvelle', 'Nouvelle']);
+  });
+
+  it('A3b pareil pour un taux', async () => {
+    const { dan, projet, item } = await quatre();
+    const marie = await ajoute(ana, 'Marie');
+    await saisir(ana, projet, marie, item, LUN, 2);
+    await fixe(ana, projet, marie, 500);
+    await acces(projet, dan, 'Responsable');
+    await tour(ana, dan, ana, dan);
+    await restaure(ana, async () => {
+      await saisir(ana, projet, await idDe(ana, 'Ana'), item, MAR, 1);
+      await tour(ana);
+    });
+    await fixe(dan, projet, await idDe(dan, 'Marie'), 777);
+    await tour(ana, ana);
+    await tour(dan, ana, dan, ana);
+    expect({ ana: await taux(ana, projet), dan: await taux(dan, projet) }).toEqual({ ana: [777], dan: [777] });
+  });
+
+  it('A9 coffre verrouillé : la note écrite avant ne remplace pas celle, plus récente, d’un autre', async () => {
+    const { bo, dan, projet, item } = await quatre();
+    const lui = await idDe(bo, 'Bo');
+    await saisir(bo, projet, lui, item, LUN, 2, 'Première');
+    await tour(bo, ana, dan, bo);
+    const ouvre = verrou(bo);
+    await saisir(bo, projet, lui, item, LUN, 2, 'Deuxième');
+    await saisir(dan, projet, lui, item, LUN, 2, 'Troisième');
+    await tour(dan);
+    ouvre();
+    await tour(bo, ana, dan, bo);
+    expect([ana, bo, dan].map((o) => noteDe(o, LUN))).toEqual(['Troisième', 'Troisième', 'Troisième']);
+  });
+
+  it('N3 taux saisi coffre verrouillé, plus ancien que celui d’un autre responsable', async () => {
+    const { dan, projet, item } = await quatre();
+    const marie = await ajoute(ana, 'Marie');
+    await saisir(ana, projet, marie, item, LUN, 2);
+    await fixe(ana, projet, marie, 100);
+    await acces(projet, dan, 'Responsable');
+    await tour(ana, dan, ana, dan);
+    const ouvre = verrou(ana);
+    await fixe(ana, projet, marie, 200);
+    await fixe(dan, projet, await idDe(dan, 'Marie'), 300);
+    await tour(dan);
+    ouvre();
+    await tour(ana, dan, ana);
+    expect({ ana: await taux(ana, projet), dan: await taux(dan, projet) }).toEqual({ ana: [300], dan: [300] });
+  });
+});
+
+describe('partage repris, départs et fusions', () => {
+  it('A2 partage arrêté puis repris par Ana : la liste personnelle de Dan remplace le taux du projet', async () => {
+    const { bo, cleo, dan, projet, item } = await quatre();
+    const marie = await ajoute(ana, 'Marie');
+    await saisir(ana, projet, marie, item, LUN, 2);
+    await fixe(ana, projet, marie, 500);
+    await acces(projet, dan, 'Responsable');
+    await tour(ana, dan, ana, dan, bo, cleo);
+    expect(await taux(dan, projet)).toEqual([500]);
+    // Son taux à lui, pour ses propres projets, fixé pendant que le projet est partagé.
+    await dan.call('resources.setRate', { personId: await idDe(dan, 'Marie'), amount: 300, currency: '€', unit: 'j' });
+    await tour(dan, ana);
+    expect(await taux(ana, projet)).toEqual([500]);
+    await ana.call('team.unshareProject', { projectId: projet });
+    await tour(ana, bo, cleo, dan);
+    await ana.call('team.shareProject', await partage(projet, [bo, 'Tâches'], [cleo, 'Lecture'], [dan, 'Responsable']));
+    await tour(ana, dan, ana, dan, ana);
+    expect({ ana: await taux(ana, projet), dan: await taux(dan, projet) }).toEqual({ ana: [500], dan: [500] });
+  });
+
+  it('A2b le même ordinateur : son taux de liste, fixé avant l’arrêt, remplace celui du projet', async () => {
+    const { bo, projet, item } = await quatre();
+    const marie = await ajoute(ana, 'Marie');
+    await saisir(ana, projet, marie, item, LUN, 2);
+    await fixe(ana, projet, marie, 500);
+    await ana.call('resources.setRate', { personId: marie, amount: 300, currency: '€', unit: 'j' });
+    expect(await taux(ana, projet)).toEqual([500]);
+    await ana.call('team.unshareProject', { projectId: projet });
+    await ana.call('team.shareProject', await partage(projet, [bo, 'Tâches']));
+    await tour(ana, bo, ana);
+    expect(await taux(ana, projet)).toEqual([500]);
+  });
+
+  it('A4 heures retirées par l’un, changées par l’autre en même temps : les heures restent, la note aussi', async () => {
+    const { bo, dan, projet, item } = await quatre();
+    const lui = await idDe(bo, 'Bo');
+    await saisir(bo, projet, lui, item, LUN, 2, NOTE);
+    await tour(bo, ana, dan, bo);
+    await saisir(ana, projet, lui, item, LUN, 0);
+    await saisir(dan, projet, lui, item, LUN, 3);
+    await tour(ana, dan, bo, ana, dan, bo);
+    expect([ana, bo, dan].map((o) => o.s.db.all('SELECT quantity, note FROM timesheets_entries'))).toEqual([1, 2, 3].map(() => [{ quantity: 3, note: NOTE }]));
+  });
+
+  it('A5 fusion chez Ana, taux fixé : Dan garde un taux pour ces heures', async () => {
+    const { dan, projet, item } = await quatre();
+    await ajoute(ana, 'Marie');
+    const md = await ajoute(ana, 'M. Dupont');
+    await saisir(ana, projet, md, item, LUN, 2);
+    await fixe(ana, projet, md, 400);
+    await acces(projet, dan, 'Responsable');
+    await tour(ana, dan, ana, dan);
+    expect(await taux(dan, projet)).toEqual([400]);
+    await ana.call('people.merge', { keep: 'Marie', absorb: 'M. Dupont', confirmed: true });
+    await fixe(ana, projet, await idDe(ana, 'Marie'), 500);
+    await tour(ana, dan, ana, dan);
+    const v = await dan.call('resources.project', { projectId: projet });
+    const deMd = v.people.find((p) => p.name === 'M. Dupont')!;
+    expect(v.rates.filter((r) => r.personId === deMd.personId).flatMap((r) => r.entries.map((e) => e.amount))).toEqual([500]);
+  });
+
+  it('A6 fusion pendant le partage, puis arrêt : la liste garde un seul taux', async () => {
+    const { projet, item } = await quatre();
+    const md = await ajoute(ana, 'M. Dupont');
+    const marie = await ajoute(ana, 'Marie');
+    await ana.call('resources.setRate', { personId: marie, amount: 300, currency: '€', unit: 'j' });
+    await saisir(ana, projet, md, item, LUN, 2);
+    await fixe(ana, projet, md, 400);
+    await tour(ana);
+    await ana.call('people.merge', { keep: 'Marie', absorb: 'M. Dupont', confirmed: true });
+    expect(await taux(ana, projet)).toEqual([400]);
+    await ana.call('team.unshareProject', { projectId: projet });
+    const v = await ana.call('resources.project', { projectId: projet });
+    expect(v.rates.every((r) => !r.conflict)).toBe(true);
+  });
+
+  it('B1 partage arrêté, copie gardée ; retiré de l’équipe plus tard : les notes de sa copie restent', async () => {
+    const { bo, dan, projet, item } = await quatre();
+    const lui = await idDe(bo, 'Bo');
+    await saisir(bo, projet, lui, item, LUN, 2, NOTE);
+    await tour(bo, dan, ana);
+    await saisir(dan, projet, await idDe(dan, 'Bo'), item, MAR, 1, 'Écrite par Dan');
+    await tour(dan, ana, bo);
+    await ana.call('team.unshareProject', { projectId: projet });
+    await tour(ana, bo, dan);
+    expect(notes(dan)).toEqual([NOTE, 'Écrite par Dan']);
+    await ana.call('team.removeMember', { memberId: (await membre(dan)).id });
+    await tour(ana);
+    await dan.app.call('team.exchangeNow').catch(() => undefined);
+    await dan.app.call('team.exchangeNow').catch(() => undefined);
+    expect(notes(dan)).toEqual([NOTE, 'Écrite par Dan']);
+  });
+
+  it('B1b le créateur du projet, partage arrêté, retiré de l’équipe : les notes qu’il a écrites pour Marie restent', async () => {
+    const { bo } = await quatre();
+    const projet = (await bo.call('projects.create', { name: 'À Bo', code: 'BO', methodKey: 'exemple.simple_pilotage' })).id;
+    const item = (await bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'Chez Bo', fields: { charge: 10 } })).id;
+    const marie = await ajoute(bo, 'Marie');
+    await saisir(bo, projet, marie, item, LUN, 2, 'Écrite par Bo');
+    await bo.call('team.shareProject', { projectId: projet, access: [] });
+    await tour(bo, ana);
+    await bo.call('team.unshareProject', { projectId: projet });
+    await tour(bo, ana);
+    expect(notes(bo)).toEqual(['Écrite par Bo']);
+    await ana.call('team.removeMember', { memberId: (await membre(bo)).id });
+    await tour(ana);
+    await bo.app.call('team.exchangeNow').catch(() => undefined);
+    await bo.app.call('team.exchangeNow').catch(() => undefined);
+    expect(notes(bo)).toEqual(['Écrite par Bo']);
+  });
+
+  it('C2 heures refusées : l’auteur relit la note qu’il avait écrite', async () => {
+    const { bo, projet, item } = await quatre();
+    const lui = await idDe(bo, 'Bo');
+    await saisir(bo, projet, lui, item, LUN, 2, 'Avant');
+    await tour(bo, ana, bo);
+    await acces(projet, bo, 'Lecture');
+    await tour(ana);
+    await saisir(bo, projet, lui, item, LUN, 3, 'Longue note à garder');
+    await tour(bo, ana, bo);
+    const r = await bo.call('team.review', {});
+    expect((garde(bo) + JSON.stringify(r)).includes('Longue note')).toBe(true);
+  });
+
+  it('A11 heures retirées puis ressaisies, coffre verrouillé puis ouvert ; note d’un autre entre-temps', async () => {
+    const { bo, dan, projet, item } = await quatre();
+    const lui = await idDe(bo, 'Bo');
+    await saisir(bo, projet, lui, item, LUN, 2, 'Une');
+    await tour(bo, ana, dan, bo);
+    const ouvre = verrou(bo);
+    await saisir(bo, projet, lui, item, LUN, 0);
+    await saisir(bo, projet, lui, item, LUN, 4, 'Deux');
+    ouvre();
+    await tour(bo, ana, dan, bo);
+    expect([ana, bo, dan].map(notes)).toEqual([['Deux'], ['Deux'], ['Deux']]);
+    await saisir(bo, projet, lui, item, LUN, 0);
+    await saisir(bo, projet, lui, item, LUN, 1);
+    await tour(bo, ana, dan, bo);
+    expect([ana, bo, dan].map(notes)).toEqual([[null], [null], [null]]);
+  });
+});
+
+describe('clés et textes en clair', () => {
+  it('M7 Cléo, en Lecture, dit qu’un ordinateur inconnu a la clé de Bo : Bo en tire une neuve à chaque fois', async () => {
+    const { bo, cleo, projet, item } = await quatre();
+    const lui = await idDe(bo, 'Bo');
+    const cles = () => new Set(bo.s.db.all<{ s: string }>('SELECT key_id AS s FROM team_drawn_keys').map((r) => r.s)).size;
+    for (let i = 0; i < 4; i += 1) {
+      await saisir(bo, projet, lui, item, LUN, 1 + i, `n${i}`);
+      await tour(bo, cleo);
+      const { sealed } = cleo.s.db.get<{ sealed: string }>('SELECT sealed FROM sealed_notes')!;
+      const k = sealed.slice(0, 36);
+      const moi = soi(cleo).device_id;
+      triche(cleo, projet, ligne('insert', 'sealed_keys', [projet, lui, k, 'inconnu', moi], { project_id: projet, person_id: lui, key_id: k, device_id: 'inconnu', giver_id: moi, wrap: Buffer.alloc(92, 7).toString('base64') }));
+      await tour(cleo, bo);
+    }
+    expect(cles()).toBe(1);
+  });
+
+  it('M8 rien en clair chez Cléo ni chez Dan rétrogradé, après restauration, refus, coffre verrouillé et arrêt', async () => {
+    const { bo, cleo, dan, projet, item } = await quatre();
+    const marie = await ajoute(ana, 'Marie');
+    const lui = await idDe(bo, 'Bo');
+    await acces(projet, dan, 'Responsable');
+    await tour(ana, dan, bo, cleo);
+    await saisir(ana, projet, marie, item, LUN, 1, 'S3CRET-1');
+    await fixe(ana, projet, marie, 9871.23);
+    await tour(ana, dan, bo, cleo);
+    await restaure(dan, async () => {
+      await saisir(dan, projet, lui, item, MAR, 1, 'S3CRET-2');
+      await tour(dan);
+    });
+    await tour(dan, dan, ana, bo, cleo, dan);
+    expect(await taux(dan, projet)).toEqual([9871.23]);
+    await acces(projet, dan, 'Lecture');
+    await tour(ana);
+    await saisir(dan, projet, marie, item, MAR, 2, 'S3CRET-3').catch(() => undefined);
+    await tour(dan, ana, dan, cleo, bo);
+    const fuites = (o: Ordinateur) => garde(o).split('\n').filter((l) => /S3CRET|9871/.test(l)).map((l) => l.slice(0, 160));
+    for (const o of [cleo, dan]) expect(fuites(o), o.nom).toEqual([]);
+    // Bo ne lit que les siennes.
+    expect(fuites(bo).filter((l) => /S3CRET-1|S3CRET-3|9871/.test(l))).toEqual([]);
+    for (const m of ['finance.budget', 'finance.earnedValue', 'resources.project', 'finance.workload', 'timesheets.summary'] as const) {
+      const r = JSON.stringify(await dan.call(m, { projectId: projet }).catch((e: unknown) => String(e)));
+      expect(/9871|S3CRET/.test(r), m).toBe(false);
+    }
   });
 });

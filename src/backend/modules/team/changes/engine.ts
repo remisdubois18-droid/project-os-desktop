@@ -96,8 +96,13 @@ export interface Sealer {
   sealRates(): void;
   /** Juste avant le relevé. */
   sealNotes(touched: readonly { table: ExchangedTable; key: string }[]): void;
-  /** Le projet se partage ou se suit de nouveau. `fresh` : rien n'en a encore été échangé sous cette portée. */
-  share(projectId: string, fresh: boolean): void;
+  /**
+   * Le projet se partage ou se suit de nouveau. `fresh` : rien n'en a encore été échangé sous cette portée. `stoppedAt` : partagé de nouveau d'ici, le
+   * partage s'étant arrêté à cette date.
+   */
+  share(projectId: string, how: { fresh: boolean; stoppedAt: string | null }): void;
+  /** Note qu'un lot d'ici, refusé, portait fermée ; `null` : illisible, ou vide. */
+  noteIn(row: TeamRow): string | null;
   /** Le projet se suit maintenant sous une autre portée : rien de fermé sous l'ancienne n'y vaut. */
   moved(projectId: string): void;
   /** Cet ordinateur quitte l'équipe. */
@@ -286,6 +291,17 @@ export class TeamChanges {
   isTeamCard(person: string): boolean {
     return isTeamCard(this.register, person);
   }
+  /** Date qu'aurait une saisie faite maintenant : après tout ce qui est reçu ici. */
+  stampNow(): string {
+    return formatHlc(tick(parseHlc(this.requireWriter().stamp), this.wallClock()));
+  }
+  /** Date de la valeur fermée montrée (D-544) ; `null` : aucune. */
+  sealedAt(scope: string, table: string, key: readonly (string | number)[]): string | null {
+    return foldRow(this.catalog.byName.get(table)!, this.register.writes(scope, table, keyText([...key])), this.register.text).since.get('sealed') ?? null;
+  }
+  noteIn(row: TeamRow): string | null {
+    return this.sealer?.noteIn(row) ?? null;
+  }
   /** Rangement propre à ce poste : rien de ce que `fn` écrit ne part. */
   locally(fn: () => void): void {
     this.s.tx(() => {
@@ -303,6 +319,7 @@ export class TeamChanges {
       this.commit();
       this.s.projects.get(projectId);
       if (this.register.scopes().some((x) => x.project === projectId)) throw new PosError('CONFLICT', 'Ce projet est déjà partagé avec l’équipe.');
+      const stoppedAt = this.s.db.get<{ at: string | null }>('SELECT closed_at AS at FROM team_scopes WHERE scope = ?', teamScopeKey(time))?.at ?? null;
       this.openScope(scope);
       this.openScope(time);
       sign([{ kind: 'project-share', project: scope }, ...acts]);
@@ -311,7 +328,7 @@ export class TeamChanges {
       if (whole.some((w) => hasHugeNumber(w.rows))) throw new PosError('VALIDATION', 'Un élément de ce projet porte un numéro démesuré : les autres ne pourraient pas recevoir le projet. Supprimez cet élément définitivement, puis partagez.');
       this.writeAll(whole);
       this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, projectId, true));
-      this.sealer?.share(projectId, !this.s.db.get('SELECT 1 AS x FROM team_ops WHERE scope = ? LIMIT 1', teamScopeKey(time)));
+      this.sealer?.share(projectId, { fresh: !this.s.db.get('SELECT 1 AS x FROM team_ops WHERE scope = ? LIMIT 1', teamScopeKey(time)), stoppedAt });
       this.sealer?.sealRates();
       this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, projectId, true));
       this.sealer?.sealNotes([]);
@@ -355,7 +372,7 @@ export class TeamChanges {
         this.openScope(before);
         this.openScope(oldTimes);
         this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, scope.id));
-        this.sealer?.share(scope.id, false);
+        this.sealer?.share(scope.id, { fresh: false, stoppedAt: null });
         this.sealer?.sealRates();
         this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, scope.id));
         this.sealer?.sealNotes([]);

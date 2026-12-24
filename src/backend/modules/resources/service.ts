@@ -41,6 +41,8 @@ interface RateRow {
   unit: string;
   updated_at: string;
   updated_by: string;
+  /** D'un projet partagé (`resources_project_rates`). */
+  of_project?: 1;
 }
 interface CapacityRow {
   person_id: string;
@@ -97,7 +99,7 @@ export class ResourcesService {
     const rights = this.s.teamRightsOf?.(this.s, projectId) ?? null;
     if (!rights) return { shared: false, hidden: false, rows: this.rateRows() };
     const rows = rights.owner
-      ? this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, updated_at, updated_by FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL ORDER BY updated_at, person_id', projectId)
+      ? this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, updated_at, updated_by, 1 AS of_project FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL ORDER BY updated_at, person_id', projectId)
       : [];
     return { shared: true, hidden: !rights.owner, rows };
   }
@@ -107,9 +109,24 @@ export class ResourcesService {
     const out = new Map<string, RateRow[]>();
     for (const r of rows) {
       const id = resolve(r.person_id);
-      if (id !== null) out.set(id, [...(out.get(id) ?? []), r]);
+      if (id === null) continue;
+      const known = out.get(id) ?? [];
+      // Projet partagé : une fusion d'ici n'y est pas écrite, et le même taux s'y lit sous chaque fiche (`writeProjectRate`).
+      if (r.of_project !== 1 || !known.some((k) => k.amount === r.amount && k.currency === r.currency && k.unit === r.unit)) out.set(id, [...known, r]);
     }
     return out;
+  }
+
+  /** Personnes qui ont des temps ou une part dans ce projet, sous la fiche citée. */
+  private citedIn(projectId: string): string[] {
+    return this.s.db
+      .all<{ p: string }>('SELECT person_id AS p FROM timesheets_entries WHERE project_id = ? UNION SELECT person_id FROM resources_assignments WHERE project_id = ?', projectId, projectId)
+      .map((r) => r.p);
+  }
+
+  /** Fiches de cette personne dans ce projet : la sienne, et celles qu'elle a absorbées ici et que le projet cite encore. */
+  private cardsOf(projectId: string, personId: string, resolve: (id: string) => string | null): string[] {
+    return [...new Set([personId, ...this.citedIn(projectId).filter((p) => resolve(p) === personId)])];
   }
 
   /** Taux par personne d'aujourd'hui, à plat (forme des aides pures). */
@@ -195,11 +212,7 @@ export class ResourcesService {
     const dir = this.directory();
     const resolve = this.resolver(dir);
     const seen = new Set([...known].map((id) => resolve(id) ?? id));
-    const cited = new Set(
-      this.s.db
-        .all<{ p: string }>('SELECT person_id AS p FROM timesheets_entries WHERE project_id = ? UNION SELECT person_id FROM resources_assignments WHERE project_id = ?', projectId, projectId)
-        .map((r) => resolve(r.p) ?? r.p),
-    );
+    const cited = new Set(this.citedIn(projectId).map((p) => resolve(p) ?? p));
     /** Désignée par son nom dans un champ d'une fiche. */
     const isNamed = (names: readonly string[]): boolean =>
       names.some((n) => this.s.db.get("SELECT 1 AS x FROM items i, json_each(i.fields) f WHERE i.project_id = ? AND i.deleted_at IS NULL AND f.type = 'text' AND trim(f.value) = ? LIMIT 1", projectId, normalizeName(n)) !== undefined);
@@ -213,13 +226,17 @@ export class ResourcesService {
 
   /** Voir `ProjectRatesPort.keep`. */
   keepRates(projectId: string): void {
-    this.s.db.run(
-      `INSERT OR IGNORE INTO resources_rates (person_id, amount, currency, unit, updated_at, updated_by)
-       SELECT person_id, amount, currency, unit, updated_at, updated_by FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL`,
-      projectId,
-    );
     const dir = this.directory();
-    this.syncKnown(dir, this.resolver(dir));
+    const resolve = this.resolver(dir);
+    // Une fiche absorbée suit la personne gardée ; de deux taux, le dernier saisi. Une personne hors de la liste garde le sien sous son identifiant.
+    const listed = new Set(this.rateRows().map((r) => resolve(r.person_id) ?? r.person_id));
+    for (const r of this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, updated_at, updated_by FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL ORDER BY updated_at DESC, person_id', projectId)) {
+      const id = resolve(r.person_id) ?? r.person_id;
+      if (listed.has(id)) continue;
+      listed.add(id);
+      this.s.db.run('INSERT INTO resources_rates (person_id, amount, currency, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)', id, r.amount, r.currency, r.unit, r.updated_at, r.updated_by);
+    }
+    this.syncKnown(dir, resolve);
   }
 
   /**
@@ -457,8 +474,10 @@ export class ResourcesService {
       const shared = at?.shared ? projectId! : null;
       const before = this.ratesByPerson(resolve, at?.rows).get(personId) ?? [];
       const same = before.length === 1 && amount !== null && before[0]!.amount === amount && before[0]!.currency === currency && before[0]!.unit === unit;
-      if (same || (amount === null && before.length === 0)) return ResourcesService.toPersonRate(personId, before);
-      if (shared !== null) this.writeProjectRate(shared, personId, before, amount, currency, unit);
+      // Dans un projet partagé, chaque fiche encore citée le porte (`writeProjectRate`).
+      const everywhere = shared === null || this.cardsOf(shared, personId, resolve).every((id) => at!.rows.some((r) => r.person_id === id));
+      if ((same && everywhere) || (amount === null && before.length === 0)) return ResourcesService.toPersonRate(personId, before);
+      if (shared !== null) this.writeProjectRate(shared, personId, resolve, amount, currency, unit);
       else for (const r of before) this.s.db.run('DELETE FROM resources_rates WHERE person_id = ?', r.person_id);
       if (shared === null && amount !== null) {
         this.s.db.run('INSERT INTO resources_rates (person_id, amount, currency, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)', personId, amount, currency, unit, this.s.now(), this.s.actor.name);
@@ -472,17 +491,20 @@ export class ResourcesService {
     });
   }
 
-  /** `sealed` vide : l'équipe reçoit ces lignes fermées (`team/sealed`). Un taux retiré reste écrit, vide : celui de la liste d'un responsable ne revient pas. */
-  private writeProjectRate(projectId: string, personId: string, before: readonly RateRow[], amount: number | null, currency: string, unit: string): void {
-    const write = (id: string, value: number | null): void =>
-      void this.s.db.run(
+  /**
+   * `sealed` vide : l'équipe reçoit ces lignes fermées (`team/sealed`). Un taux retiré reste écrit, vide : celui de la liste d'un responsable ne revient pas.
+   * Une fusion n'est connue que d'ici : le taux s'écrit aussi sous chaque fiche absorbée que le projet cite encore, pour les autres responsables.
+   */
+  private writeProjectRate(projectId: string, personId: string, resolve: (id: string) => string | null, amount: number | null, currency: string, unit: string): void {
+    const rated = this.s.db.all<{ p: string }>('SELECT person_id AS p FROM resources_project_rates WHERE project_id = ?', projectId).map((r) => r.p);
+    for (const id of new Set([...this.cardsOf(projectId, personId, resolve), ...rated.filter((p) => resolve(p) === personId)])) {
+      this.s.db.run(
         `INSERT INTO resources_project_rates (project_id, person_id, amount, currency, unit, updated_at, updated_by, sealed) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
          ON CONFLICT (project_id, person_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, unit = excluded.unit, updated_at = excluded.updated_at,
-           updated_by = excluded.updated_by, sealed = NULL`,
-        projectId, id, value, currency, unit, this.s.now(), this.s.actor.name,
+           updated_by = excluded.updated_by, sealed = NULL, due_at = NULL`,
+        projectId, id, amount, currency, unit, this.s.now(), this.s.actor.name,
       );
-    for (const r of before) if (r.person_id !== personId) write(r.person_id, null);
-    write(personId, amount);
+    }
   }
 
   /**
