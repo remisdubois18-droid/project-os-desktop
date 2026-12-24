@@ -364,7 +364,7 @@ export function Modal({
   }, [me, onClose]);
 
   return (
-    <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && topModalIs(me) && !surUneNotification(e.clientX, e.clientY) && onClose()}>
+    <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && e.detail < 2 && topModalIs(me) && !surUneNotification(e.clientX, e.clientY) && onClose()}>
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="modal-header">
           <h2 id={titleId}>{title}</h2>
