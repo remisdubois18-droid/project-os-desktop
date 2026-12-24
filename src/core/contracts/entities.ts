@@ -7,6 +7,7 @@
  *   est refusée (CONFLICT) ;
  * - toute écriture produit au moins un événement d'historique, dans la même transaction.
  */
+import type { TeamRight, TeamRubric } from '../team/profiles';
 import type { MethodDefinition, MethodOrigin, MethodStatus, StateCategory, Trait } from './method';
 
 /** Identifiant stable (UUID v7, triable chronologiquement). */
@@ -208,6 +209,17 @@ export interface Project {
    * jamais écrit, ne voyage pas. `to` : à qui (nettoyé), `at` : quand.
    */
   handedBack?: { to: string | null; at: Timestamp };
+  /**
+   * Droits de la personne de cet ordinateur dans un projet partagé avec son équipe (D-535). Rempli par le service dans `projects.list` et
+   * `projects.get` seulement ; **absent quand le projet n'est pas partagé** : rien n'est alors limité. Jamais écrit, ne voyage pas.
+   */
+  teamRights?: ProjectTeamRights;
+}
+
+export interface ProjectTeamRights {
+  /** Responsable du projet : tous les gestes, ceux du projet entier compris. */
+  owner: boolean;
+  rights: Readonly<Record<TeamRubric, TeamRight>>;
 }
 
 export interface ProjectSummary extends Project {
