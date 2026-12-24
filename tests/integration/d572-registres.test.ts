@@ -111,4 +111,12 @@ describe('export d’un registre', () => {
     const x = await exporter('changes', 'xlsx');
     expect(readFileSync(x.path).subarray(0, 2).toString('latin1')).toBe('PK');
   });
+
+  it('demande approuvée : le statut est écrit une fois', async () => {
+    const c = await creer('changement', 'Paiement en ligne', { justification: 'Demande des usagers', impact_cout: 2500 });
+    await passer(await passer(c, 'en_instruction'), 'approuvee', 'Comité');
+    await exporter('changes');
+    expect(html()).toContain('Approuvée');
+    expect(html()).not.toContain('(approuvée)');
+  });
 });

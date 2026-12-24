@@ -125,8 +125,22 @@ describe('changements', () => {
     expect(changeEffect(partial, follow)).toMatchObject({ cost: null, delay: null });
     // Un report au planning n'est pas un report au budget.
     expect(outlook([link(ok, act, 'changes.reported')])).toMatchObject({ toReport: 1000 });
-    const tables = changesTables({ rows: impacts.rows, follow, effect, stateLabel: () => '', envelope: outlook([]), currency: '€' });
+    const tables = changesTables({ def, rows: impacts.rows, follow, effect, envelope: outlook([]), currency: '€' });
     expect(tables[1]!.rows.at(-1)![1]!.replace(/\s/g, ' ')).toBe('6 200,00 €');
+  });
+
+  it('le classement suit le nom du statut, sauf s’il le répète', () => {
+    const states = ['approuvee', 'demandee', 'rejetee'].map((s) => item('changement', s));
+    const impacts = computeChangeImpacts(def, config, states);
+    const follow = changeFollowUps(def, config, impacts.rows, states, [], TODAY);
+    const status = (m: typeof def) => changesTables({ def: m, rows: impacts.rows, follow, effect: changeEffect(impacts, follow), envelope: null, currency: '€' }).at(-1)!.rows.map((r) => r[2]);
+    expect(status(def)).toEqual(['Approuvée', 'Demandée (en attente)', 'Rejetée (non comptée)']);
+    const m = structuredClone(def);
+    const names = m.workflows.find((w) => w.key === m.objectTypes.find((t) => t.key === 'changement')!.workflow)!.states;
+    const rename = (from: string, to: string) => (names.find((s) => s.key === from)!.label = to);
+    rename('approuvee', 'Acceptée');
+    rename('demandee', 'EN ATTENTE');
+    expect(status(m).slice(0, 2)).toEqual(['Acceptée (approuvée)', 'EN ATTENTE']);
   });
 });
 
