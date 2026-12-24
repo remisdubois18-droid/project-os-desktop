@@ -135,7 +135,7 @@ export class TeamReview {
   /** La ligne d'après les saisies retenues, même si elle ne se montre pas ici. */
   private foldedRow(scope: string, table: string, key: string): Row {
     const { register } = this.changes;
-    return { ...this.keyRow(table, key), ...foldRow(this.table(table), register.writes(scope, table, key), register.text).values };
+    return { ...this.keyRow(table, key), ...foldRow(this.table(table), register.counted(scope, table, key, register.writes(scope, table, key)), register.text).values };
   }
 
   /** Portées dont la personne peut régler quelque chose : ce que les administrateurs s'échangent attend les administrateurs. */
@@ -783,7 +783,7 @@ export class TeamReview {
     const entity = table === 'items' && entry.itemId !== null && entry.projectId !== null ? { entityKind: 'item' as const, entityId: entry.itemId } : portfolioEntity(place);
     if (kind !== 'aside' || !entity) return;
     const { register } = this.changes;
-    const born = register.writes(scope, table, key).find((w) => w.kind === 'insert');
+    const born = register.counted(scope, table, key, register.writes(scope, table, key)).find((w) => w.kind === 'insert');
     const reason = this.s.db.get<{ reason: string }>('SELECT reason FROM team_aside WHERE scope = ? AND tbl = ? AND key = ?', scope, table, key)?.reason;
     if (reason !== 'number' || born?.deviceId !== register.writer()?.deviceId) return;
     try {

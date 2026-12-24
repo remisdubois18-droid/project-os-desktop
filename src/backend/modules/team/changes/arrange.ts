@@ -387,7 +387,9 @@ class Pass {
   }
 
   private entryOf(table: ExchangedTable, scope: string, key: string): Entry {
-    const writes = this.register.writes(scope, table.name, key);
+    const writes = this.register.counted(scope, table.name, key, this.register.writes(scope, table.name, key));
+    // Une création qui l'emporte, ou n'est plus acceptée, change aussi les projets de l'arbitrage.
+    if (table.name === 'portfolio_arbitrations') for (const k of this.register.arbitrated(String(keyValues(key)[0]))) this.add('portfolio_arbitration_projects', k, scope);
     const kept = table.name === 'events' ? writes.filter((w) => w.kind !== 'purge') : writes;
     let view = foldRow(table, kept, this.register.text);
     const rowOf = (v: RowView): Row | null => {
