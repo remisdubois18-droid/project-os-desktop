@@ -49,8 +49,15 @@ test('« moi » est ma fiche : jours de travail et responsable d’un projet ; u
 
     await bridgeCall(page, 'people.add', { name: 'Camille Fiche' });
     await rubrique(page, 'Liste des personnes');
-    await page.getByRole('button', { name: 'C’est moi : Camille Fiche' }).click();
-    await expect(page.getByRole('button', { name: 'C’est moi : Camille Fiche' })).toHaveCount(0);
+    // « C’est moi » est dans le menu de la ligne ; une fois la fiche marquée, le geste n'y est plus.
+    const gestes = page.getByRole('button', { name: 'Autres gestes pour Camille Fiche' });
+    await gestes.click();
+    await page.getByRole('menuitem', { name: 'C’est moi' }).click();
+    await expect(page.locator('tr[data-person="Camille Fiche"]')).toHaveAttribute('data-person-me', 'oui');
+    await gestes.click();
+    await expect(page.getByRole('menuitem', { name: 'Tout ce qui la concerne' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'C’est moi' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
 
     await rubrique(page, 'Mes jours de travail');
     await expect(personne.locator('option')).toHaveText(['Camille Fiche (moi)', profil, 'Une autre personne…']);

@@ -72,6 +72,7 @@ describe('écran (FDP-07)', () => {
     expect(processingLines({ zone: 'region', country: 'États-Unis', contract: 'business' }).join(' ')).toMatch(/« Global ».*« Data Zone EU »/);
     expect(processingLines({ zone: 'us', country: 'États-Unis', contract: 'personal' }).join(' ')).toMatch(/Business, Team ou Enterprise/);
     expect(processingLines({ zone: 'us', country: 'États-Unis', contract: 'business' }).join(' ')).toMatch(/offre gratuite ou d’essai/);
-    expect(providersPage.match(/<th>Lieu du traitement<\/th>/g)).toHaveLength(2);
+    // Connexions, assistants et moteurs de transcription : la colonne est dans les trois tableaux.
+    expect(providersPage.match(/<th>Lieu du traitement<\/th>/g)).toHaveLength(3);
   });
 });

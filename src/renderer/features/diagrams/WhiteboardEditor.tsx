@@ -7,7 +7,7 @@
  * - Le modèle édité est celui du produit ; chaque geste passe par une opération pure (`whiteboard-ops.ts`) qui le revalide
  *   par le noyau. Annulation : 50 états, tracés partagés entre états (`pushUndo`).
  * - **Clavier** : le plan du tableau blanc (liste) porte la sélection ; Alt + N puis le choix (note, texte, rectangle, ellipse,
- *   losange) ajoute, F2 met le texte en saisie, Alt + L relie, Alt + flèches déplacent, Suppr supprime, Ctrl + Z annule,
+ *   losange, section) puis Entrée ajoute tout de suite (à la souris, le même bouton prend l'outil), F2 met le texte en saisie, Alt + L relie, Alt + flèches déplacent, Suppr supprime, Ctrl + Z annule,
  *   Ctrl + S enregistre. Dans une note, **Entrée fait un retour à la ligne** ; Ctrl + Entrée valide, Échap abandonne. Le
  *   **crayon n'a pas d'équivalent au clavier**, et l'écran le dit. Chaque changement est annoncé (zone `aria-live`, tenue par
  *   l'éditeur des schémas : sa phrase de refus d'un collage y paraît aussi).
@@ -83,7 +83,8 @@ const FORMATS = SERVICE_FORMATS.filter((f) => f.format !== 'vsdx');
 
 /** Outils, dans l'ordre de la barre ; le type des outils (liste fermée de `whiteboard-flow.ts`) exige chaque libellé. */
 const TOOL_LABELS: Readonly<Record<WhiteboardTool, string>> = { select: 'Sélection', rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Losange', note: 'Note', text: 'Texte', section: 'Section', arrow: 'Flèche', pen: 'Crayon', eraser: 'Gomme', vote: 'Vote' };
-const TOOLS = Object.keys(TOOL_LABELS) as WhiteboardTool[];
+/** Outils qui n'ajoutent pas d'élément : après ceux que Alt + N parcourt. */
+const DRAWING_TOOLS: readonly WhiteboardTool[] = ['arrow', 'pen', 'eraser', 'vote'];
 const SHAPE_LABELS: Readonly<Record<WhiteboardShape, string>> = { note: 'Note', text: 'Texte', rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Losange' };
 /** Choix offerts par Alt + N, dans cet ordre. */
 const ADD_SHAPES = Object.keys(SHAPE_LABELS) as WhiteboardShape[];
@@ -630,16 +631,23 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       />
     );
 
+  const toolButton = (t: WhiteboardTool) => (
+    <Button key={t} size="sm" variant="ghost" aria-pressed={tool === t} onClick={() => setTool(t)} data-testid={`whiteboard-tool-${t}`}>
+      {TOOL_LABELS[t]}
+    </Button>
+  );
+
   return (
     <div className="diagrams-root" data-testid="whiteboard-editor" data-diagram-kind="whiteboard" data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} data-images={model.images?.length ?? 0} onKeyDown={onKeyDown} onPaste={onPaste} onDragOver={onDragOver} onDrop={onDrop}>
       <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du tableau blanc">
-        <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
-        <span className="muted small" data-testid="diagram-version">
-          {DIAGRAM_KIND_LABELS.whiteboard} · version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}
-          {dirty ? ' · modifié, non enregistré' : ''}
-          {readOnly ? ' · lecture seule' : ''}
-        </span>
-        <span className="diagrams-toolbar-spacer" />
+        <div className="diagrams-toolbar-name">
+          <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
+          <span className="muted small" data-testid="diagram-version">
+            {DIAGRAM_KIND_LABELS.whiteboard} · version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}
+            {dirty ? ' · modifié, non enregistré' : ''}
+            {readOnly ? ' · lecture seule' : ''}
+          </span>
+        </div>
         {!readOnly && (
           <>
             <Button variant="primary" onClick={() => void save()} disabled={!(dirty || draftPending) || busy} aria-keyshortcuts="Control+S" data-testid="diagram-save">
@@ -664,61 +672,60 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
         </Button>
       </div>
       {!readOnly && (
-        <div className="diagrams-toolbar whiteboard-tools">
-          <div className="whiteboard-tools__group" role="group" aria-label="Ajouter au tableau blanc (Alt + N)" ref={addGroup} onKeyDown={onAddKeyDown} data-testid="whiteboard-add">
-            <span className="small">Ajouter :</span>
-            {ADD_SHAPES.map((shape) => (
-              <Button key={shape} size="sm" onClick={() => add(shape)} data-testid={`whiteboard-add-${shape}`}>
-                {SHAPE_LABELS[shape]}
+        <div className="diagrams-tools">
+          {toolButton('select')}
+          {/* Un seul bouton par élément : la souris prend l'outil et dessine ; Entrée ou Espace pose l'élément tout de suite. */}
+          <div className="diagrams-tools__group" role="group" aria-label="Ajouter au tableau blanc (Alt + N)" ref={addGroup} onKeyDown={onAddKeyDown} data-testid="whiteboard-add">
+            {[...ADD_SHAPES, 'section' as const].map((shape) => (
+              <Button
+                key={shape}
+                size="sm"
+                variant="ghost"
+                aria-pressed={tool === shape}
+                title="À la souris : cliquez, puis placez l’élément dans le dessin. Au clavier : Entrée le pose tout de suite."
+                onClick={(e) => (e.detail === 0 ? add(shape) : setTool(shape))}
+                data-testid={`whiteboard-tool-${shape}`}
+              >
+                {TOOL_LABELS[shape]}
               </Button>
             ))}
-            <Button size="sm" onClick={() => add('section')} data-testid="whiteboard-add-section">
-              Section
-            </Button>
-            <Button size="sm" onClick={() => setManyNotes(true)} data-testid="whiteboard-add-many">
+            <Button size="sm" variant="ghost" onClick={() => setManyNotes(true)} data-testid="whiteboard-add-many">
               Plusieurs notes…
             </Button>
           </div>
-          <div className="whiteboard-tools__group" role="group" aria-label="Outils de dessin">
-            <span className="small">Outil :</span>
-            {TOOLS.map((t) => (
-              <Button key={t} size="sm" aria-pressed={tool === t} onClick={() => setTool(t)} data-testid={`whiteboard-tool-${t}`}>
-                {TOOL_LABELS[t]}
-              </Button>
-            ))}
+          <div className="diagrams-tools__group" role="group" aria-label="Outils de dessin">
+            {DRAWING_TOOLS.map(toolButton)}
           </div>
-          {/* Réglages du crayon et sa note : seulement quand il est pris, pour laisser la place au dessin. */}
-          {tool === 'pen' && (
-            <div className="whiteboard-tools__group">
-              <label className="small" htmlFor="whiteboard-ink-color">
-                Couleur du crayon
-              </label>
-              <select id="whiteboard-ink-color" value={inkColor} onChange={(e) => setInkColor(e.target.value as DiagramColor)}>
-                {DIAGRAM_COLORS.map((c) => (
-                  <option key={c} value={c}>
-                    {colorLabels[c]}
-                  </option>
-                ))}
-              </select>
-              <label className="small" htmlFor="whiteboard-ink-width">
-                Épaisseur
-              </label>
-              <select id="whiteboard-ink-width" value={inkWidth} onChange={(e) => setInkWidth(e.target.value as WhiteboardStrokeWidth)}>
-                {WHITEBOARD_STROKE_WIDTHS.map((w) => (
-                  <option key={w} value={w}>
-                    {WIDTH_LABELS[w]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
           <Timer announce={announce} onEnd={() => { announce('Le temps est écoulé.'); toast.info('Le temps est écoulé.'); }} />
         </div>
       )}
+      {/* Réglages du crayon et sa note : seulement quand il est pris, pour laisser la place au dessin. */}
       {!readOnly && tool === 'pen' && (
-        <p className="muted small" role="note" data-testid="whiteboard-pen-note">
-          {PEN_NO_KEYBOARD}
-        </p>
+        <div className="whiteboard-pen">
+          <label className="small" htmlFor="whiteboard-ink-color">
+            Couleur du crayon
+          </label>
+          <select id="whiteboard-ink-color" value={inkColor} onChange={(e) => setInkColor(e.target.value as DiagramColor)}>
+            {DIAGRAM_COLORS.map((c) => (
+              <option key={c} value={c}>
+                {colorLabels[c]}
+              </option>
+            ))}
+          </select>
+          <label className="small" htmlFor="whiteboard-ink-width">
+            Épaisseur
+          </label>
+          <select id="whiteboard-ink-width" value={inkWidth} onChange={(e) => setInkWidth(e.target.value as WhiteboardStrokeWidth)}>
+            {WHITEBOARD_STROKE_WIDTHS.map((w) => (
+              <option key={w} value={w}>
+                {WIDTH_LABELS[w]}
+              </option>
+            ))}
+          </select>
+          <p className="muted small" role="note" data-testid="whiteboard-pen-note">
+            {PEN_NO_KEYBOARD}
+          </p>
+        </div>
       )}
       <ErrorBanner error={error} />
       {older && (
@@ -764,7 +771,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
             <h3 id="whiteboard-plan-title">Plan du tableau blanc</h3>
             {elementEntries.length === 0 ? (
               <p className="muted small" data-testid="diagram-plan">
-                Le tableau blanc est vide. {readOnly ? '' : '« Ajouter » (Alt + N) pose une note, un texte ou une forme ; Ctrl + V colle une image PNG ou JPEG.'}
+                Le tableau blanc est vide. {readOnly ? '' : 'La barre d’outils (Alt + N) ajoute une note, un texte ou une forme ; Ctrl + V colle une image PNG ou JPEG.'}
               </p>
             ) : (
               <ul className="diagrams-plan" role="listbox" tabIndex={0} ref={plan} aria-multiselectable="true" aria-labelledby="whiteboard-plan-title" aria-activedescendant={planAt || selection.length > 0 ? `whiteboard-plan-${planAt ?? selection[selection.length - 1]}` : undefined} aria-keyshortcuts={SHORTCUTS} onKeyDown={onPlanKeyDown} data-testid="diagram-plan">

@@ -39,7 +39,7 @@ describe('bouton et menu de création (n° 27)', () => {
     read = undefined;
     render();
     expect(read).toBeUndefined();
-    expect(pageSource).toMatch(/projectWritable\(project\) && primaryType && <CreateItemGroup /);
+    expect(pageSource).toMatch(/projectWritable\(project\) && !teamNote && primaryType && <CreateItemGroup /);
     expect(pageSource.match(/\+ \{primaryType\.label\}/g)).toHaveLength(1);
   });
 });

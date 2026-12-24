@@ -43,7 +43,7 @@ describe('mention sans avis', () => {
     expect(reachNote([{ name: 'Hugo' }], equipe, projet(['Hugo']))).toBeNull();
     expect(reachNote([{ name: 'H. Bernard', aliases: ['Hugo'] }], equipe, projet(['Hugo']))).toBeNull();
     expect(reachNote([{ name: 'Hugo' }, { name: 'Nadia' }], equipe, projet(['Hugo']))).toBe('Nadia ne recevra pas d’avis : ce projet ne lui est pas ouvert dans l’équipe.');
-    expect(reachNote([{ name: 'Nadia' }, { name: 'Zoé' }], equipe, projet(['Hugo']))).toBe('Nadia et Zoé ne recevront pas d’avis : ce projet ne leur est pas ouvert dans l’équipe.');
+    expect(reachNote([{ name: 'Nadia' }, { name: 'Zoé' }], equipe, projet(['Hugo']))).toBe('Nadia ne recevra pas d’avis : ce projet ne lui est pas ouvert dans l’équipe. Zoé ne recevra pas d’avis : cette personne n’est pas dans l’équipe.');
     expect(reachNote([{ name: 'Hugo' }], equipe, projet([], false))).toBe('Ce projet n’est pas partagé avec l’équipe : personne ne recevra d’avis.');
     expect(reachNote([{ name: 'Moi', self: true }], equipe, projet([]))).toBeNull();
     expect(reachNote([{ name: 'Hugo' }], { kind: 'none' }, projet([], false))).toBeNull();

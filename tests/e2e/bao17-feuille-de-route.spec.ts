@@ -77,8 +77,8 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await expect(vide.locator('[data-roadmap-bar]')).toHaveCount(0);
   await expect(vide).toContainText('Aucune date');
   // Phrase du lecteur d'écran : la même information, en texte.
-  await expect(trv.locator('.sr-only')).toContainText('Étape en cours : Cadrage');
-  await expect(trv.locator('.sr-only')).toContainText('dépassée');
+  await expect(trv.locator('p.sr-only')).toContainText('Étape en cours : Cadrage');
+  await expect(trv.locator('p.sr-only')).toContainText('dépassée');
   await expect(page.locator('[data-roadmap="feuille"]')).toContainText('ne change rien aux projets');
   // UI-N07 : aucun mois coupé (« juin 202 ») ; écrit en entier, abrégé (« juin 27 », « juin ») ou rien, le nom entier en bulle.
   const months = await page.locator('.roadmap-month').evaluateAll((spans) =>
