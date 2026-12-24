@@ -13,6 +13,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/u
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { ApprovalNote, CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
+import { TimerNotice } from './time/StopTimer';
 import { DecisionRequestButton, DecisionRequestDialog, type DecisionRequestTarget } from './DecisionRequestDialog';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
@@ -90,6 +91,7 @@ export function ClosureDialog({
       kinds={kinds}
       {...(why ? { why } : {})}
       remaining={[...(remaining ?? []), ...closureReminderLines(kept)]}
+      notice={<TimerNotice scope={{ projectId: project.id }} once="le projet clôturé" />}
       commentLabel="Bilan de clôture"
       commentAlwaysRequired
       onClose={onClose}

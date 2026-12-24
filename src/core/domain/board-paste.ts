@@ -14,11 +14,15 @@ export const PASTE_TEXT_MAX = 20_000;
 export const PASTE_MAX_LINES = 50;
 /** Signes d'un titre de carte (borne de `items.create`). */
 export const PASTE_LINE_MAX = 500;
+/** Titres créés d'un collage hors du tableau (sous-éléments, lignes d'une liste) : autant que de cases sur un élément, en un seul lot. */
+export const PASTE_TITLES_MAX = 200;
 
 /** Séparateurs de ligne : `\r\n`, `\r`, `\n`, U+2028, U+2029, U+0085. */
 const LINE_BREAKS = /\r\n|[\r\n\u2028\u2029\u0085]/;
 /** Une seule puce de début de ligne (`-`, `*`, `•`, `–`) suivie d'un espace. */
 const BULLET = /^[-*•–] /u;
+/** Hors du tableau : une puce ou un numéro, puis une case à cocher écrite. Une ligne qui n'a que cela est vide. */
+const LIST_MARK = /^(?:(?:[-*•–—·▪◦]|\d{1,3}[.)])(?:\s+|$))?(?:\[[ xX]?\](?:\s+|$))?/u;
 
 /**
  * Nettoie une ligne : tabulation → espace, puis chaque caractère invisible ou trompeur retiré par l'aide commune
@@ -39,16 +43,21 @@ export type PasteRefusal =
 export type PasteResult = { ok: true; lines: string[] } | { ok: false; refusal: PasteRefusal };
 
 /** Découpe et nettoie un texte collé. `line` d'un refus est le numéro (à partir de 1) parmi les lignes non vides conservées. */
-export function normalizePaste(text: string): PasteResult {
-  if (text.length > PASTE_TEXT_MAX) return { ok: false, refusal: { kind: 'tooLong', length: text.length } };
+export const normalizePaste = (text: string): PasteResult => splitPaste(text, BULLET, PASTE_MAX_LINES, PASTE_TEXT_MAX);
+
+/** Même règle pour des sous-éléments, des lignes ou des cases : une ligne, un titre, au plus `max`. */
+export const pasteTitles = (text: string, max = PASTE_TITLES_MAX): PasteResult => splitPaste(text, LIST_MARK, max, PASTE_TITLES_MAX * PASTE_LINE_MAX);
+
+function splitPaste(text: string, mark: RegExp, maxLines: number, maxText: number): PasteResult {
+  if (text.length > maxText) return { ok: false, refusal: { kind: 'tooLong', length: text.length } };
   const lines: string[] = [];
   for (const raw of text.split(LINE_BREAKS)) {
     const cleaned = cleanLine(raw);
-    const line = cleanLine(cleaned.replace(BULLET, ''));
+    const line = cleanLine(cleaned.replace(mark, ''));
     if (line !== '') lines.push(line);
   }
   if (lines.length === 0) return { ok: false, refusal: { kind: 'empty' } };
-  if (lines.length > PASTE_MAX_LINES) return { ok: false, refusal: { kind: 'tooManyLines', count: lines.length } };
+  if (lines.length > maxLines) return { ok: false, refusal: { kind: 'tooManyLines', count: lines.length } };
   const tooLong = lines.findIndex((l) => l.length > PASTE_LINE_MAX);
   if (tooLong >= 0) return { ok: false, refusal: { kind: 'lineTooLong', line: tooLong + 1, length: lines[tooLong]!.length } };
   return { ok: true, lines };

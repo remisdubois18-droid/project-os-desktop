@@ -17,7 +17,7 @@ export function refusal(e: Refused): { title: string; lines: string[] } {
 }
 
 /** La même chose en une phrase, pour une fenêtre ou un lecteur d'écran. */
-export function refusalText(e: Refused): string {
-  const { title, lines } = refusal(e);
+export function refusalText(refused: Refused): string {
+  const { title, lines } = refusal(refused);
   return [title, ...lines].join(' ');
 }

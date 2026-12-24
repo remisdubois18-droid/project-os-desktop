@@ -329,7 +329,7 @@ main.content,
 .sidebar-link,
 .sidebar-footer .btn-ghost,
 .kanban-mode .btn-ghost,
-.link-button:not(:has(.ref), table *, .kanban-card *, .timeline-label-col *, .cockpit-list *, .risks-cell-refs *) {
+.link-button:not(:has(.ref), table *, .kanban-card *, .timeline-label-col *, .cockpit-list *, .day-lines *, .risks-cell-refs *) {
   text-decoration: underline;
   text-underline-offset: 2px;
 }

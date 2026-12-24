@@ -20,7 +20,8 @@ import { effectivePlacement, effectivePlacements, followsStatusOf, layoutFromBoa
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
 import { refusal } from '../../../api/refusal';
-import { publishStatusReached } from '../status-repeat/status-events';
+import { publishStatusReached, publishUndoable } from '../status-repeat/status-events';
+import type { StatusUndoInfo } from '../status-repeat/status-repeat-run';
 import { publishCardMoved } from './rules-events';
 import { CARD_CHANGED_CONFIRM, choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
 import type { KanbanTransitionDialogProps, TransitionDialogKind } from './KanbanTransitionDialog';
@@ -119,8 +120,8 @@ export interface StatusDropRequest {
   note: string | null;
   /** Écrit avec le passage : les valeurs du groupe d'arrivée d'un tableau regroupé (D-550) ; un refus annule tout. */
   also?: { write: (call: CallFn, item: Item) => Promise<void>; written: () => void } | undefined;
-  /** Une fois le passage validé : le geste peut être annulé (D-605). `before` : la carte dont le passage est parti, relue si elle avait changé. */
-  onWritten?: (before: Item) => void;
+  /** Une fois le passage validé : le geste peut être annulé (D-605). `before` : la carte dont le passage est parti, relue si elle avait changé ; `next` : l'action suivante que le passage a fait créer (D-564). */
+  onWritten?: (before: Item, next: Promise<StatusUndoInfo | null>) => void;
 }
 
 interface Pending {
@@ -214,10 +215,15 @@ export function useStatusDrop(opts: {
       setPending(null);
       // Une publication de chaque, après les écritures : « statut atteint » (comme la fiche) et « carte déplacée » (T12a, comme `place`) —
       // la carte est arrivée dans la colonne de son statut même si son rangement n'a pas pu être écrit.
-      publishStatusReached({ projectId: opts.projectId, itemId: moved.id, state: moved.state });
+      // Un document ou une réunion n'a pas d'« Annuler » ici (D-605) : l'annonce de son action suivante garde le sien.
+      const reached = { projectId: opts.projectId, itemId: moved.id, state: moved.state ?? req.to };
+      const traits = findType(opts.def, moved.typeKey)?.traits ?? [];
+      let next: Promise<StatusUndoInfo | null> = Promise.resolve(null);
+      if (traits.includes('document') || traits.includes('meeting')) publishStatusReached(reached);
+      else next = publishUndoable(reached);
       publishCardMoved(opts.projectId, moved.id);
       req.also?.written();
-      req.onWritten?.(req.item);
+      req.onWritten?.(req.item, next);
       const outcome = dropOutcome(req, labelOf(req, moved.state), notPlaced);
       if (outcome.error) opts.toastError(outcome.error);
       // Une réponse ou une mise à jour automatique a pu sortir la carte de la vue : ce que `note` ne pouvait pas prévoir.

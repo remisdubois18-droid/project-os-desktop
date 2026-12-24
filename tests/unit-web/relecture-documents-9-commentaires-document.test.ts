@@ -61,8 +61,8 @@ describe('documents-9 — bloc « Commentaires » d’un document', () => {
   });
 
   it('une carte garde ses phrases', () => {
-    expect(block({ typeKey: 'tache' })).toContain('ce qu’il faut savoir sur cette carte :');
-    expect(block({ typeKey: 'tache', deleted: true })).toContain('Carte supprimée : ses commentaires sont en lecture seule.');
-    expect(confirming({})).toContain('Il disparaîtra de la carte, mais');
+    expect(block({ typeKey: 'tache' })).toContain('ce qu’il faut savoir sur cet élément :');
+    expect(block({ typeKey: 'tache', deleted: true })).toContain('Élément supprimé : ses commentaires sont en lecture seule.');
+    expect(confirming({})).toContain('Il disparaîtra de l’élément, mais');
   });
 });

@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { call, toApiError } from '../../../api/client';
 import type { UndoResult } from '../views/automation-undo';
 import { createdNextOf, CREATED_REV, isStatusRun, undoStatusRepeat, type StatusCall } from './status-repeat-run';
-import { STATUS_UNDO_NOTHING, STATUS_UNDONE } from './status-repeat-messages';
+import { STATUS_UNDO_NOTHING, statusUndone } from './status-repeat-messages';
 import { inOneLot } from '../views/one-lot';
 
 const screenCall: StatusCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
@@ -22,11 +22,12 @@ const said = (ok: boolean, text: string): UndoResult => ({ restored: 0, kept: []
 export async function undoStatusInDialog(a: { projectId: string; def: MethodDefinition; items: readonly { id: string; typeKey: string }[]; run: RunRecord }): Promise<UndoResult | null> {
   if (!isStatusRun(a.def, a.items, a.run)) return null;
   try {
-    const nextId = createdNextOf(a.run);
-    if (!nextId) return said(false, STATUS_UNDO_NOTHING);
     const state = (await screenCall('automation.list', { projectId: a.projectId })) as AutomationState;
+    // Une action suivante reprise au lieu d'être créée (D-564) n'est pas au bilan : l'occurrence la nomme.
+    const nextId = createdNextOf(a.run) ?? (a.run.effects ? state.dueOccurrences.find((o) => o.id === a.run.id)?.nextCardId : null);
+    if (!nextId) return said(false, STATUS_UNDO_NOTHING);
     const out = await inOneLot((c) => undoStatusRepeat(c, { projectId: a.projectId, run: a.run, nextId, nextRev: CREATED_REV, state }));
-    return out.ok ? said(true, STATUS_UNDONE) : said(false, out.why ?? STATUS_UNDO_NOTHING);
+    return said(out.ok, statusUndone(out));
   } catch (e) {
     return said(false, toApiError(e).message);
   }

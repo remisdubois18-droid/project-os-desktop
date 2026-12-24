@@ -1,6 +1,7 @@
 /** Mise en forme lisible des événements d'historique d'un projet (onglet Historique, cockpit, fiche d'un objet). */
 import type { FieldValue, HistoryEvent, Item, LinkEnd, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { RULE_SUMMARY } from '../../../core/domain/automation-rule-text';
 import { displayValue } from '../../../core/domain/fields';
 import { timingChangeText } from '../../../core/domain/link-timing';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -68,11 +69,15 @@ export function actionLabel(ev: HistoryEvent): string {
   const byKind = KIND_ACTION_LABELS[ev.entityKind]?.[ev.action];
   if (byKind) return byKind.charAt(0).toLowerCase() + byKind.slice(1);
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
-  const journal = ev.action === 'access.station_policy_set' ? journalActionText(ev.action, ev.entityKind, ev.changes) : JOURNAL_ACTION_LABELS[ev.action];
+  const journal = ev.action === 'access.station_policy_set' ? journalActionText(ev.action, ev.entityKind, ev.changes) : JOURNAL_ACTION_LABELS[ruleSkipped(ev) ? 'rules.skipped' : ev.action];
   if (journal) return journal.charAt(0).toLowerCase() + journal.slice(1);
   const module = ev.action.includes('.') ? ev.action.split('.')[0]! : '';
   return MODULE_LABELS[module] ?? ev.action;
 }
+
+/** Ligne d'une règle qui n'a pas pu agir. Les anciennes ont été écrites sous « appliquée » : leur résumé fait foi, le Journal ne se réécrit pas. */
+const ruleSkipped = (ev: HistoryEvent): boolean =>
+  ev.action === 'rules.skipped' || (ev.action === 'rules.applied' && (ev.data as { summary?: unknown } | null)?.summary === RULE_SUMMARY.skippedRule);
 
 /** Résumé en français fourni par un module dans `data.summary`, s'il existe. */
 export function moduleSummary(ev: HistoryEvent): string | null {
@@ -80,12 +85,11 @@ export function moduleSummary(ev: HistoryEvent): string | null {
   if (isPurgedEventData(ev.data)) return PURGED_EVENT_LABEL;
   const summary = (ev.data as { summary?: unknown } | null)?.summary;
   if (!(typeof summary === 'string' && summary.trim())) return null;
-  // T12 : la ligne de la règle (lue par qui lit le projet entier) dit « par la règle … » ; la ligne de la carte, « par une règle » (aucun nom : leçon 1).
-  if (ev.action === 'rules.applied') {
-    const name = (ev.data as { Règle?: unknown } | null)?.Règle;
-    return typeof name === 'string' && name.trim() ? `${summary} : par la règle « ${name} »` : `${summary} : par une règle`;
-  }
-  return summary;
+  // T12 : la ligne de la règle (lue par qui lit le projet entier) dit son nom, si elle en a un ; celle de la carte ne le porte pas (leçon 1).
+  const name = (ev.data as { Règle?: unknown } | null)?.Règle;
+  if (typeof name !== 'string' || !name.trim()) return summary;
+  if (ruleSkipped(ev)) return `${summary} : « ${name} »`;
+  return ev.action === 'rules.applied' ? `${summary} : par la règle « ${name} »` : summary;
 }
 
 export function isDerogation(ev: HistoryEvent): boolean {

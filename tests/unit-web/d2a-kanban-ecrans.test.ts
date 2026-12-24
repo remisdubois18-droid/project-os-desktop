@@ -112,10 +112,10 @@ describe('fenêtre « A-3 — Étiquettes »', () => {
   });
   it('retrait : la fenêtre dit sur combien de cartes l’étiquette est posée', () => {
     const html = dialog({ initialRemove: 'l-urgent' });
-    expect(text(html)).toContain('Elle est posée sur 2 cartes');
+    expect(text(html)).toContain('Elle est posée sur 2 éléments');
     expect(text(html)).toContain('Retirer l’étiquette');
     noInternal(html);
-    expect(text(dialog({ initialRemove: 'l-client' }))).toContain('Elle est posée sur 1 carte ');
+    expect(text(dialog({ initialRemove: 'l-client' }))).toContain('Elle est posée sur 1 élément ');
   });
   it('modification : nom, couleur, Enregistrer', () => {
     const html = dialog({ initialEdit: 'l-urgent' });

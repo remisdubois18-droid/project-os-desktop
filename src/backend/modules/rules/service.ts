@@ -329,7 +329,7 @@ export class RuleService {
         if (!capLineWritten) this.record(project.id, project.id, 'rules.cap', RULE_SUMMARY.cap, {});
       } else {
         this.record(project.id, card.id, 'rules.skipped', skippedSummary(p.reason), {});
-        this.record(project.id, rule.id, 'rules.applied', RULE_SUMMARY.skippedRule, { Règle: rule.name });
+        this.record(project.id, rule.id, 'rules.skipped', RULE_SUMMARY.skippedRule, { Règle: rule.name });
       }
       return this.toRun(this.run(project.id, id), new Map([[rule.id, rule.name]]));
     });

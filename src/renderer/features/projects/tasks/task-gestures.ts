@@ -44,9 +44,10 @@ async function attempt<T>(skipped: Skipped[], ref: string, write: () => Promise<
   try {
     return await write();
   } catch (e) {
-    const { code, message, details } = e as { code?: string; message?: string; details?: { batch?: string } | { message: string }[] };
+    // Erreur de l'écran (`ApiError` : `issues`, `reasons`) ou du service (le détail est la liste des problèmes) : la raison précise est dite.
+    const { code, message, details, issues, reasons } = e as { code?: string; message?: string; details?: { batch?: string } | { message: string }[]; issues?: { message: string }[]; reasons?: string[] };
     if (!code || !ITEM_REFUSALS.has(code) || (details && 'batch' in details && details.batch)) throw e;
-    skipped.push({ ref, why: refusalText({ message: message ?? 'refusé', issues: Array.isArray(details) ? details : [] }) });
+    skipped.push({ ref, why: refusalText({ message: message ?? 'refusé', issues: issues ?? (Array.isArray(details) ? details : []), reasons: reasons ?? [] }) });
     return null;
   }
 }

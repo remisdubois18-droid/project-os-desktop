@@ -152,7 +152,7 @@ test('étiquettes : créer depuis une carte, poser plusieurs, voir le nom écrit
   // 7. Retirer une étiquette posée sur plusieurs cartes : la fenêtre dit sur combien.
   dlg = await openLabels(page, 'A-1');
   await dlg.locator('[data-label-row="À traiter"]').getByTestId('label-remove').click();
-  await expect(dlg.getByTestId('label-remove-confirm')).toContainText('Elle est posée sur 2 cartes');
+  await expect(dlg.getByTestId('label-remove-confirm')).toContainText('Elle est posée sur 2 éléments');
   await shot(page, 'd2a-retrait-etiquette-confirmation');
   await dlg.getByRole('button', { name: 'Retirer l’étiquette', exact: true }).click();
   await expect(dlg.locator('[data-label-row="À traiter"]')).toHaveCount(0);
@@ -174,7 +174,7 @@ test('étiquettes : créer depuis une carte, poser plusieurs, voir le nom écrit
   await expect.poll(async () => (await chipTexts(page, 'A-3')).length).toBe(10);
   dlg = await openLabels(page, 'A-3');
   await dlg.locator('[data-label-row="Client"] input[type="checkbox"]').click();
-  await expect(dlg.getByTestId('labels-error')).toHaveText('Une carte porte au plus 10 étiquettes : enlevez-en une avant d’en poser une autre.');
+  await expect(dlg.getByTestId('labels-error')).toHaveText('Un élément porte au plus 10 étiquettes : enlevez-en une avant d’en poser une autre.');
   await expect(dlg.locator('[data-label-row="Client"] input[type="checkbox"]')).not.toBeChecked();
   await closeDialog(page, 'A-3');
   await app.close();

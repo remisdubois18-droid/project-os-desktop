@@ -8,6 +8,7 @@ import { formatDate } from '../../components/dates';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
+import { timerWarning } from '../projects/time/StopTimer';
 import { NO_REPEAT, RepeatFields, repeatToSend, rhythmOf, type RepeatChoice } from './RepeatFields';
 import './agenda.css';
 
@@ -114,7 +115,7 @@ export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?
   const stop = async () => {
     const ok = await askConfirm({
       title: 'Arrêter la série ?',
-      message: `${plural(next.length, 'réunion suivante part', 'réunions suivantes partent')} à la corbeille. Celles où il y a déjà des notes, un enregistrement ou un compte rendu sont gardées.`,
+      message: `${plural(next.length, 'réunion suivante part', 'réunions suivantes partent')} à la corbeille. Celles où il y a déjà des notes, un enregistrement ou un compte rendu sont gardées.${await timerWarning({ itemIds: next.map((m) => m.id) }, 'ces réunions supprimées')}`,
       confirmLabel: 'Mettre à la corbeille',
       cancelLabel: 'Garder la série',
     });

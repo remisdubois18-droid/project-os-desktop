@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { withBatch } from '../../../api/client';
+import { undoWithGesture } from '../status-repeat/status-repeat-screen';
 import { undoMove, type DoneMove } from './move-undo';
 import { movedBack, UNDO_CHANGED_SINCE } from './kanban-undo-messages';
 import { undoStack, type UndoStack, type UndoVoice } from './undo-stack';
@@ -42,7 +43,11 @@ export function useMoveUndo(a: UndoVoice & { projectId: string; viewKey: string 
         viewKey: move.viewKey,
         undo: async () => {
           const { ref, id } = move.item;
-          return (await undoMove(move, withBatch)) ? { done: true, text: movedBack(ref, move.fromLabel ?? move.fromColumn?.label ?? null), itemId: id } : { done: false, text: UNDO_CHANGED_SINCE(ref) };
+          // Avant d'ouvrir le lot : une création encore en cours attendrait sa fin.
+          const next = (await move.next) ?? null;
+          // L'action suivante d'une tâche qui se répète part avec le geste (D-564), dans le même lot.
+          const said = await withBatch(async (inBatch) => ((await undoMove(move, (fn) => fn(inBatch))) ? undoWithGesture(inBatch, move.item.projectId, [next]) : null));
+          return said ? { done: true, text: [movedBack(ref, move.fromLabel ?? move.fromColumn?.label ?? null), ...said].join(' '), itemId: id } : { done: false, text: UNDO_CHANGED_SINCE(ref) };
         },
       }),
     push: stack.push,

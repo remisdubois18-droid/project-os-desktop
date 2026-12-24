@@ -30,6 +30,7 @@ import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { RetentionLine } from '../../components/RetentionReminder';
 import { dayInWords } from '../../components/dates';
+import { usePeopleChanged } from '../../components/people-context';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
 import { Button, DashboardCard, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
@@ -261,7 +262,8 @@ export function MyWorkPage() {
   }, [shownDay, reload]);
   // Plan du jour (D-563), et noms pour « @ » dans l'ajout rapide.
   const day = useMyDay();
-  const people = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind.startsWith('people')));
+  const people = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
+  usePeopleChanged(people.reload);
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
