@@ -160,6 +160,20 @@ export abstract class MeetingServiceBase {
       .map(toParticipant);
   }
 
+  /** Noms de participants et d'intervenants de toutes les réunions du projet, corbeille comprise : un texte gardé peut encore les citer. */
+  names(projectId: string): string[] {
+    this.s.projects.get(projectId);
+    return this.s.db
+      .all<{ name: string }>(
+        `SELECT DISTINCT n.name AS name
+           FROM (SELECT meeting_id, name FROM meeting_participants UNION ALL SELECT meeting_id, presenter AS name FROM meeting_agenda WHERE presenter IS NOT NULL) n
+           JOIN items i ON i.id = n.meeting_id
+          WHERE i.project_id = ? ORDER BY n.name`,
+        projectId,
+      )
+      .map((r) => r.name);
+  }
+
   /** Référence du contenu de la ligne, reconstruite des colonnes de la ligne (C5) — aucun identifiant inventé. */
   protected attachmentRef(r: AttachmentRow): FileRef {
     return { sha256: r.sha256, size: Number(r.size), fileName: r.file_name };

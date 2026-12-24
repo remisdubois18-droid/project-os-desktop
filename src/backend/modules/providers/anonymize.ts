@@ -1,13 +1,13 @@
 /**
  * Masquage avant l'envoi à une IA hors du poste (D-255, D-256) : `knownData` rassemble à chaque demande les noms et montants
- * connus (liste des personnes, profil du poste, champs et auteurs du projet), `maskForSend` applique le masquage pur du cœur.
+ * connus (liste des personnes, profil du poste, champs et auteurs du projet, participants et intervenants de ses réunions), `maskForSend` applique le masquage pur du cœur.
  * La table de correspondance ne vit que le temps de la demande : elle n'est gardée ni tracée nulle part.
  */
 import type { Item, ProjectDetail } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState } from '../../../core/contracts/api/people';
 import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
-import { maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, type KnownData, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
+import { civilityNames, maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, type KnownData, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { classValuesOf } from './contexts/classes';
 import { isPersonField, namesIn } from '../../../core/domain/fields';
@@ -23,6 +23,15 @@ async function optional<T>(read: () => Promise<T>): Promise<T | null> {
     if (PosError.is(e) && e.code === 'NOT_FOUND') return null;
     throw e;
   }
+}
+
+/** Ce qui sépare un nom d'un autre, ou d'une précision, dans une saisie libre (« Jean Martin et Mia Durand », « Mia Durand (achats) »). */
+const NAME_BREAK = /[,;:/&()|\r\n]|\s[-–—]\s|\s(?:et|ou)\s/u;
+
+/** Noms d'une saisie de réunion : la saisie entière, le nom sans sa civilité, et chaque partie d'au moins deux mots. */
+function meetingNamesIn(raw: string): string[] {
+  const parts = raw.split(NAME_BREAK).map((p) => p.trim()).filter((p) => /\S\s+\S/u.test(p));
+  return [raw.trim(), ...civilityNames(raw), ...parts].filter(Boolean);
 }
 
 /** Ce que le poste sait devoir masquer, et de quoi reconnaître une personne de la liste. */
@@ -53,6 +62,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     groups.set(key, group);
   };
   const amounts = new Set<number>();
+  const met = new Set<string>();
   /** Personnes de la liste et profil de ce poste, sous le nom que la liste leur donne. */
   const inList = new Set<string>();
   const addListed = (raw: unknown) => {
@@ -68,6 +78,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
 
   // « Tous les projets » (D-354) : les noms de chaque projet dont des données partent.
   for (const pid of projectId === null ? [] : typeof projectId === 'string' ? [projectId] : projectId) {
+    for (const raw of (await optional(() => call('meetings.names', { projectId: pid }) as Promise<string[]>)) ?? []) for (const n of meetingNamesIn(raw)) met.add(n);
     const detail = await optional(() => call('projects.get', { id: pid }) as Promise<ProjectDetail>);
     if (detail) {
       const method = detail.method.definition;
@@ -93,6 +104,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
   return {
     people: [...groups.values()],
     amounts: [...amounts],
+    wholeNames: [...met],
     personOf: (name) => {
       const canonical = name.trim() ? resolver.canonical(name) : '';
       return canonical && inList.has(canonical) ? canonical : null;
