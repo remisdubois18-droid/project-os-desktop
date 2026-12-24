@@ -53,6 +53,8 @@ let baselineCompare: unknown = null;
 
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
+  // Le lot de l'écran, sans la partie locale : l'appel simulé tel quel.
+  withBatch: async (fn: (c: unknown) => Promise<unknown>) => fn((await import('../../src/renderer/api/client')).call),
   call: async (method: string, params: { projectId?: string; from?: string; to?: string }) => {
     calls.push(method);
     if (method === 'access.status') return { team: false, currentAccount: null };

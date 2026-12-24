@@ -14,6 +14,7 @@ import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { policyPendingMessage } from './pending-rows';
 import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 import { plural } from '../../components/text';
+import { ToolLogin } from './ToolLogin';
 import { CheckSign } from '../../components/icons';
 import { formatDayOf } from '../../components/dates';
 
@@ -59,7 +60,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
         <fieldset className="connectors-fieldset">
           <legend>{isSource ? 'Accès à l’outil' : 'Serveur WebDAV'}</legend>
           <p className="hint">
-            {c.filePath} — authentification : {c.remote.auth === 'basic' ? `identifiant « ${c.remote.username ?? ''} » et ${isSource ? 'jeton d’accès ou clé d’API' : 'mot de passe d’application'}` : c.remote.auth === 'bearer' ? 'jeton' : c.remote.auth === 'key-token' ? 'clé d’API et jeton' : c.remote.auth === 'session-key' ? 'clé d’accès personnelle (session ouverte à chaque lecture, puis fermée)' : 'aucune'}
+            {c.filePath} — authentification : {c.remote.auth === 'basic' ? `identifiant « ${c.remote.username ?? ''} » et ${isSource ? 'jeton d’accès ou clé d’API' : 'mot de passe d’application'}` : c.remote.auth === 'bearer' ? 'jeton' : c.remote.auth === 'key-token' ? 'clé d’API et jeton' : c.remote.auth === 'session-key' ? 'clé d’accès personnelle (session ouverte à chaque lecture, puis fermée)' : c.remote.auth === 'oauth2' ? `page de connexion de l’outil, client « ${c.remote.username ?? ''} »` : 'aucune'}
           </p>
           {c.remote.auth !== 'none' && (
             <>
@@ -78,7 +79,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
                   <input id={`${uid}-api-key`} type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
                 </FormField>
               )}
-              <FormField label={keyToken ? 'Jeton Trello' : sessionKey ? 'Clé d’accès personnelle (Jeton d’API)' : c.remote.auth === 'basic' ? (isSource ? 'Jeton d’accès ou clé d’API' : 'Mot de passe d’application') : 'Jeton'} htmlFor={`${uid}-secret`}>
+              <FormField label={c.login ? 'Secret du client' : keyToken ? 'Jeton Trello' : sessionKey ? 'Clé d’accès personnelle (Jeton d’API)' : c.remote.auth === 'basic' ? (isSource ? 'Jeton d’accès ou clé d’API' : 'Mot de passe d’application') : 'Jeton'} htmlFor={`${uid}-secret`}>
                 <input id={`${uid}-secret`} type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
               </FormField>
               {sessionKey && (
@@ -121,6 +122,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
               </div>
             </>
           )}
+          {c.login && <ToolLogin connection={c} login={c.login} onChanged={onChanged} />}
           <div className="connectors-actions">
             <Button size="sm" disabled={busy} onClick={() => run(async () => setTest(await call('connectors.testRemote', { id: c.id })))}>
               Tester la connexion

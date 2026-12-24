@@ -19,6 +19,7 @@ import {
   fromTemplate,
   type SurveyMode,
 } from '../../../core/surveys';
+import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -29,7 +30,7 @@ import type { ProjectContext } from '../types';
 import { AnonymityNotice } from './AnonymityNotice';
 import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
 import { AnswerFileDialog, FilePanel } from './FileResponses';
-import { sendWithDuplicateChoice } from './duplicate';
+import { askDuplicateChoice, sendWithDuplicateChoice } from './duplicate';
 import {
   COPY_BALLOT_NOTE,
   NAMED_ENTRY_NOTE,
@@ -189,11 +190,14 @@ export function EntryForm({
   survey,
   onRecorded,
   start,
+  replaceNote,
 }: {
   survey: Survey;
   onRecorded: () => void;
   /** Facultatif (panneau d'une réunion) : nom proposé au départ. */
   start?: { name: string } | null;
+  /** Pourquoi remplacer une réponse déjà donnée sous ce nom n'est pas possible. */
+  replaceNote?: string | undefined;
 }) {
   const id = useId();
   const toast = useToast();
@@ -250,6 +254,7 @@ export function EntryForm({
         // Même nom déjà présent : choix explicite (remplacer, garder les deux, annuler) ; toute fermeture annule l'envoi.
         const sent = await sendWithDuplicateChoice((onDuplicate) =>
           call('survey.answer', { surveyId: survey.id, respondentName: name, answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) }),
+          () => askDuplicateChoice(replaceNote),
         );
         if (sent === null) {
           // Envoi annulé : rien n'est enregistré, la saisie reste à l'écran.
@@ -298,7 +303,7 @@ export function EntryForm({
   );
 }
 
-function ResponsesList({ survey }: { survey: Survey }) {
+function ResponsesList({ survey, mayRemove }: { survey: Survey; mayRemove: boolean }) {
   const list = useQuery(() => call('survey.responses', { surveyId: survey.id }), [survey.id], isSurveyNotice);
   const [error, setError] = useState<ApiError | null>(null);
   if (!list.data) return list.error ? <ErrorBanner error={list.error} /> : <Spinner />;
@@ -323,7 +328,7 @@ function ResponsesList({ survey }: { survey: Survey }) {
               <span>
                 {r.respondentName} <span className="small muted">— {formatDateTime(r.updatedAt)}</span>
               </span>
-              {survey.state === 'open' && (
+              {mayRemove && survey.state === 'open' && (
                 <Button size="sm" variant="ghost" onClick={() => void remove(r.id, r.respondentName)}>
                   Retirer
                 </Button>
@@ -391,7 +396,7 @@ function ExportBar({ survey }: { survey: Survey }) {
   );
 }
 
-function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void; onSelect: (id: string) => void }) {
+function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectContext['project']; id: string; onGone: () => void; onSelect: (id: string) => void }) {
   const toast = useToast();
   const nav = useContext(NavigationContext);
   const detail = useQuery(() => call('survey.get', { id }), [id], isSurveyNotice);
@@ -400,6 +405,11 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
   const [busy, setBusy] = useState(false);
   const [askCode, setAskCode] = useState(false);
   const survey = detail.data ?? null;
+  const writable = projectWritable(project, 'pilotage');
+  const mayRemove = projectWritable(project, 'pilotage', 'delete');
+  const removeNote = teamRightNote(project, 'pilotage', 'delete') ?? undefined;
+  // Répondre reste ouvert à qui peut modifier quelque chose dans le projet.
+  const mayAnswer = projectWritable(project);
 
   const run = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
     setBusy(true);
@@ -471,15 +481,17 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
       <ErrorBanner error={error} />
       {survey.state === 'draft' && (
         <>
-          <QuestionsEditor key={`${survey.id}-${survey.rev}`} survey={survey} busy={busy} onSave={save} />
+          <fieldset className="survey-draft" disabled={!writable} aria-label="Questionnaire">
+            <QuestionsEditor key={`${survey.id}-${survey.rev}`} survey={survey} busy={busy} onSave={save} />
+          </fieldset>
           <p className="survey-actions">
-            <Button variant="primary" disabled={busy} onClick={() => void open()}>
+            <Button variant="primary" disabled={busy || !writable} onClick={() => void open()}>
               Ouvrir le sondage
             </Button>
-            <Button disabled={busy} onClick={() => void copy()}>
+            <Button disabled={busy || !writable} onClick={() => void copy()}>
               Copier
             </Button>
-            <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+            <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => void remove()}>
               Retirer
             </Button>
           </p>
@@ -497,17 +509,19 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
                 {BACKUP_OPEN_NOTE}
               </p>
               <p className="survey-actions">
-                <Button variant="primary" disabled={busy} onClick={() => setAskCode(true)}>
+                <Button variant="primary" disabled={busy || !mayAnswer} onClick={() => setAskCode(true)}>
                   Ouvrir l’urne
                 </Button>
-                <Button variant="danger" disabled={busy} onClick={() => void close()}>
+                <Button variant="danger" disabled={busy || !writable} onClick={() => void close()}>
                   Clore le sondage
                 </Button>
               </p>
-              <details className="survey-recopy">
-                <summary>Recopier un bulletin</summary>
-                <EntryForm survey={survey} onRecorded={() => detail.reload()} />
-              </details>
+              {mayAnswer && (
+                <details className="survey-recopy">
+                  <summary>Recopier un bulletin</summary>
+                  <EntryForm survey={survey} onRecorded={() => detail.reload()} replaceNote={removeNote} />
+                </details>
+              )}
             </>
           ) : (
             <p className="banner banner-info" role="note" data-survey="urne-ailleurs">
@@ -525,17 +539,19 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
           <p data-survey="compteur">
             <strong>{survey.responses ?? 0}</strong> réponse{(survey.responses ?? 0) > 1 ? 's' : ''} reçue{(survey.responses ?? 0) > 1 ? 's' : ''}.
           </p>
-          <details className="survey-recopy" open>
-            <summary>Saisir une réponse</summary>
-            <EntryForm survey={survey} onRecorded={() => detail.reload()} />
-          </details>
-          <FilePanel survey={survey} />
+          {mayAnswer && (
+            <details className="survey-recopy" open>
+              <summary>Saisir une réponse</summary>
+              <EntryForm survey={survey} onRecorded={() => detail.reload()} replaceNote={removeNote} />
+            </details>
+          )}
+          {mayAnswer && <FilePanel survey={survey} replaceNote={removeNote} />}
           <p className="survey-actions">
-            <Button disabled={busy} onClick={() => void close()}>
+            <Button disabled={busy || !writable} onClick={() => void close()}>
               Clore le sondage
             </Button>
           </p>
-          <ResponsesList survey={survey} />
+          <ResponsesList survey={survey} mayRemove={mayRemove} />
           <p className="small muted" role="note">
             {OTHER_STATION_NOTE}
           </p>
@@ -551,18 +567,18 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
 
       {survey.state === 'closed' && (
         <>
-          {!anonymous && <ResponsesList survey={survey} />}
+          {!anonymous && <ResponsesList survey={survey} mayRemove={mayRemove} />}
           {results.data?.status === 'ok' && <ExportBar survey={survey} />}
           <p className="survey-actions">
             {!anonymous && (
-              <Button disabled={busy} onClick={() => void reopen()}>
+              <Button disabled={busy || !writable} onClick={() => void reopen()}>
                 Rouvrir le sondage
               </Button>
             )}
-            <Button disabled={busy} onClick={() => void copy()}>
+            <Button disabled={busy || !writable} onClick={() => void copy()}>
               Copier
             </Button>
-            <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+            <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => void remove()}>
               Retirer
             </Button>
           </p>
@@ -606,7 +622,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
             ))}
           </ul>
         )}
-        <Button variant="primary" onClick={() => setCreating(true)}>
+        <Button variant="primary" disabled={!projectWritable(ctx.project, 'pilotage')} onClick={() => setCreating(true)}>
           Nouveau sondage
         </Button>
         <p className="survey-actions">
@@ -617,7 +633,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
       </aside>
       <section className="surveys-main" aria-label="Sondage">
         {selected ? (
-          <SurveyDetail key={selected.id} id={selected.id} onGone={() => setSelectedId(null)} onSelect={setSelectedId} />
+          <SurveyDetail key={selected.id} project={ctx.project} id={selected.id} onGone={() => setSelectedId(null)} onSelect={setSelectedId} />
         ) : (
           <EmptyState title="Choisissez un sondage">Choisissez un sondage dans la liste, ou créez-en un : satisfaction après une réunion, retour d’expérience, choix d’une date ou vote.</EmptyState>
         )}

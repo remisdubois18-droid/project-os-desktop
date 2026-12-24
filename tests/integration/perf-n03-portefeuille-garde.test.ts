@@ -110,6 +110,13 @@ describe('PERF-N03 : lectures du portefeuille gardées', () => {
     forget(app);
     expect(await app.call('portfolio.workload', { period: 'week' })).toEqual(w2);
     expect(w1).toBeDefined();
+    // Dates imposées (D-555) : écrites sans changer la révision, elles sont relues quand même.
+    const it3 = (await app.call('items.list', { projectId: ids[0]! }))[2]!;
+    for (const date of ['2027-01-11', '2027-01-12']) {
+      await app.call('items.setScheduling', { id: it3.id, constraint: { type: 'snlt', date }, deadline: '2027-02-01' });
+      await app.call('portfolio.workload', { period: 'week' });
+      expect(snapshotItems(app).get(ids[0]!)!.items.find((i) => (i as { id: string }).id === it3.id)).toMatchObject({ constraintType: 'snlt', constraintDate: date, deadline: '2027-02-01' });
+    }
   }, 120_000);
 
   it('éléments gardés par projet : jamais modifiés par les calculs ; après une écriture, résultats identiques au calcul complet', async () => {

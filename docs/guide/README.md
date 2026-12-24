@@ -5,7 +5,7 @@ jamais vu l’application.
 
 Project OS Desktop est une application **entièrement locale** : elle s’utilise seule, sur votre PC, sans compte, sans
 connexion obligatoire et sans travail à plusieurs postes. Pour passer un projet à quelqu’un, on échange un **fichier**
-(chapitre 16). Les chapitres suivent les **cinq parties** de l’application (**Ma journée**, **Portefeuille**,
+(chapitre 16). Le travail en équipe est en construction (chapitre 17). Les chapitres suivent les **cinq parties** de l’application (**Ma journée**, **Portefeuille**,
 **Projet**, **Studio**, **Paramètres**) et le menu du projet, qui compte **huit volets**.
 
 Le guide ne contient **aucune règle propre à une organisation**. Les méthodes, seuils, modèles et exemples cités sont
@@ -31,6 +31,8 @@ des **exemples**, que vous pouvez modifier ou ignorer.
 | 14 | [Historique](14-historique.md) |
 | 15 | [Communications](15-communications.md) |
 | 16 | [Partage de projet par le dossier partagé](16-partage-de-projet.md) |
+| 17 | [Travailler en équipe](17-equipe.md) (en construction) |
+| 18 | [Schémas et tableau blanc](18-schemas.md) |
 
 Pour la création d’une méthode pas à pas, un guide court est aussi proposé : [le guide du Studio](studio/README.md).
 Les mots employés à l’écran sont expliqués dans le [lexique](LEXIQUE.md).

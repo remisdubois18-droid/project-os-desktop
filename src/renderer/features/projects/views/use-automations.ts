@@ -17,6 +17,7 @@ import { readScreenScope } from './use-current-person';
 import { dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { undoDueRun } from './automation-due';
+import { inOneLot } from './one-lot';
 import { wakeAfterPause } from './rules-due';
 import { undoStatusInDialog } from '../status-repeat/status-repeat-dialog';
 
@@ -154,8 +155,9 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
       const ctx = await boardAt(d?.state?.buttons.find((b) => b.id === run.sourceId)?.viewKey ?? viewKey);
       // T11b : l'avance d'une échéance qui se répète s'annule par sa propre suite (refusée sans rien écrire si une occurrence plus récente existe).
       // BAO-18 : sur une action à statuts, l'annulation de la fiche (action suivante à la corbeille, jamais archivée) ; sinon celle de T11b ou de T11a.
-      const out = (await undoStatusInDialog({ projectId, def, items: ctx.items, run })) ?? (run.sourceKind === 'due'
-        ? await undoDueRun(callAny, { ctx, run, state: await call('automation.list', { projectId }) })
+      const state = run.sourceKind === 'due' ? await call('automation.list', { projectId }) : null;
+      const out = (await undoStatusInDialog({ projectId, def, items: ctx.items, run })) ?? (state
+        ? await inOneLot((c) => undoDueRun(c, { ctx, run, state }))
         : await undoRun(callAny, { ctx, runId: run.id, effects: run.effects ?? { cards: [] } }));
       q.reload();
       return out;

@@ -1,0 +1,16 @@
+@layer ecrans {
+/* Suivi des livrables (D-574). */
+.deliverables-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.deliverables-head .form-field { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.deliverables-head .form-field label { margin: 0; }
+.deliverables-head select { width: auto; }
+.deliverables-table td { vertical-align: top; }
+.deliverables-table tr[data-status='dropped'] { color: var(--muted); }
+.deliverables-people, .deliverables-signs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); color: var(--text-2); font-size: var(--size-small); }
+.deliverables-signs:empty, .deliverables-people:empty { display: none; }
+.deliverables-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.deliverables-details > summary { cursor: pointer; color: var(--text-2); font-size: var(--size-small); }
+.deliverables-details p, .deliverables-details li { white-space: pre-line; }
+.deliverables-details ol { margin: var(--space-1) 0; padding-left: var(--space-5); }
+.deliverables-late { color: var(--warning); }
+}

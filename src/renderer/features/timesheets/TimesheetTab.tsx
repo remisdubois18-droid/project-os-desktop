@@ -11,7 +11,7 @@ import type { TimesheetReviewPeriodRow, TimesheetReviewSettings, TimesheetSummar
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { dayLongName, shiftWeeks, weekTitle } from '../../../core/domain/calendar-weeks';
 import { formatDateFr, isIsoDate, toIsoDate } from '../../../core/domain/dates';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount } from '../../../core/finance/format';
 import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitEstimatesText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
@@ -81,7 +81,9 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const own = week.self?.id === person.id;
   // Saisie offerte seulement si le projet se modifie ; sinon lecture seule, raison dite sous la grille
   // et rattachée à chaque case désactivée (`aria-describedby`).
-  const access = entryAccess(projectWritable(ctx.project));
+  // Projet partagé (D-535) : chacun note ses propres temps ; ceux d'une autre personne demandent la Modification des temps.
+  const rubric = own ? undefined : ('temps' as const);
+  const access = entryAccess(projectWritable(ctx.project, rubric), readOnlyNote(ctx.project, rubric));
   const writable = access.editable;
   const reasonId = `timesheets-readonly-${useId()}`;
   // R-a (D-264, question 9 : « Autorisé ») : un temps se saisit aussi sur un élément terminé ou annulé ; ces lignes sont rangées dans un
@@ -395,7 +397,7 @@ export function ReplanSection({ data, ctx }: { data: Pick<Loaded, 'summary' | 'c
       ids={ids}
       text={list.text}
       entries={list.entries.filter((e) => !dismissed.has(e.itemId))}
-      canApply={projectWritable(ctx.project)}
+      canApply={projectWritable(ctx.project, 'taches')}
       unit={data.summary.unit ?? ''}
       asOf={data.summary.asOf}
       busy={busy}
@@ -448,7 +450,7 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
   const [error, setError] = useState<ApiError | null>(null);
   const [erasing, setErasing] = useState<string | null>(null);
   const unit = summary.unit ?? '';
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'temps');
   const run = async (f: () => Promise<unknown>, done: string): Promise<boolean> => {
     setBusy(true);
     setError(null);
@@ -768,7 +770,7 @@ function ReviewSection({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCon
         ids={ids}
         settings={data.review}
         unit={data.summary.unit ?? ''}
-        writable={projectWritable(ctx.project)}
+        writable={projectWritable(ctx.project, 'temps')}
         busy={busy}
         onSettings={(mode: ReviewMode, period: ReviewPeriod) => run(() => call('timesheets.setReviewSettings', { projectId, mode, period }), 'Réglage de la validation des temps enregistré')}
         onApprove={(r) => run(() => call('timesheets.approve', target(r)), 'Période visée')}

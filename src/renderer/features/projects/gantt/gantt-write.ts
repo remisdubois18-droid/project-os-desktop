@@ -13,7 +13,7 @@
  * `rev` frais ; si un champ a changé depuis, rien n'est réécrit et la raison est dite. Un lien créé s'annule en le retirant ; un lien retiré s'annule en
  * le recréant (le serveur refuse toujours un cycle).
  */
-import type { Item, Link } from '../../../../core/contracts/entities';
+import type { FieldValue, Item, Link } from '../../../../core/contracts/entities';
 import { progressOf, type ActualProgress } from '../../../../core/domain/actual-progress';
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
@@ -26,6 +26,8 @@ export type { Atomic };
 export type GanttCall = {
   (method: 'items.get', params: { id: string }): Promise<Item>;
   (method: 'items.update', params: { id: string; rev: number; fields: Record<string, string | null> }): Promise<Item>;
+  (method: 'items.create', params: { projectId: string; typeKey: string; title: string; fields: Record<string, FieldValue> }): Promise<Item>;
+  (method: 'items.delete', params: { id: string; rev: number }): Promise<unknown>;
   (method: 'links.create', params: { projectId: string; fromId: string; toId: string; kind: string; dependencyType?: DependencyType; lagDays?: number }): Promise<Link>;
   (method: 'links.delete', params: { id: string }): Promise<null>;
   (method: 'links.update', params: { id: string; dependencyType?: DependencyType; lagDays?: number }): Promise<Link>;
@@ -53,7 +55,7 @@ const why = (e: unknown): string => (typeof (e as { message?: unknown })?.messag
 export interface DatesUndo {
   kind: 'dates';
   itemId: string;
-  written: Record<string, string>;
+  written: Record<string, string | null>;
   before: Record<string, string | null>;
 }
 export interface LinkCreatedUndo {
@@ -92,7 +94,13 @@ export interface ProgressUndo {
   before: ActualProgress;
   after: ActualProgress;
 }
-export type GanttUndo = DatesUndo | LinkCreatedUndo | LinkDeletedUndo | LinkUpdatedUndo | ShiftUndo | ProgressUndo;
+/** D-555 : élément ajouté depuis le planning ; l'annulation le met à la corbeille, s'il n'a pas changé depuis. */
+export interface CreatedUndo {
+  kind: 'created';
+  itemId: string;
+  rev: number;
+}
+export type GanttUndo = CreatedUndo | DatesUndo | LinkCreatedUndo | LinkDeletedUndo | LinkUpdatedUndo | ShiftUndo | ProgressUndo;
 
 /** Compte rendu d'une annulation composée : éléments remis, éléments gardés (changés depuis) et pourquoi. */
 export interface UndoReport {
@@ -111,7 +119,7 @@ export interface UndoReport {
 export async function writeDates(
   call: GanttCall,
   item: Pick<Item, 'id' | 'rev'>,
-  fields: Record<string, string>,
+  fields: Record<string, string | null>,
   before: Record<string, string | null>,
   onSaved?: (saved: Item) => void,
 ): Promise<Outcome<DatesUndo>> {
@@ -293,6 +301,12 @@ export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (sa
       return r.ok ? { ok: true, value: r.value ? { restored: 0, kept: [], linkNote: r.value } : null } : r;
     }
     if (undo.kind === 'link-updated') return await undoLinkUpdate(call, undo);
+    if (undo.kind === 'created') {
+      const now = await call('items.get', { id: undo.itemId });
+      if (now.rev !== undo.rev) return { ok: false, why: CHANGED_BY_HAND };
+      await call('items.delete', { id: undo.itemId, rev: undo.rev });
+      return { ok: true, value: null };
+    }
     if (undo.kind === 'progress') {
       const now = progressOf(await call('items.get', { id: undo.itemId }));
       if (!sameProgress(now, undo.after)) return { ok: false, why: CHANGED_SINCE };
@@ -313,6 +327,16 @@ export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (sa
 }
 
 const sameProgress = (a: ActualProgress, b: ActualProgress): boolean => a.percentComplete === b.percentComplete && a.actualStart === b.actualStart && a.actualEnd === b.actualEnd;
+
+/** Ajoute un élément daté au planning (D-555). */
+export async function createItem(call: GanttCall, a: { projectId: string; typeKey: string; title: string; fields: Record<string, FieldValue> }): Promise<Outcome<{ item: Item; undo: CreatedUndo }>> {
+  try {
+    const item = await call('items.create', a);
+    return { ok: true, value: { item, undo: { kind: 'created', itemId: item.id, rev: item.rev } } };
+  } catch (e) {
+    return { ok: false, why: why(e) };
+  }
+}
 
 /** Écrit l'avancement réel d'un élément (D-333) ; rend l'annulation, ou la raison du refus (règle du noyau, élément supprimé, projet en lecture). */
 export async function writeProgress(call: GanttCall, item: Item, after: ActualProgress): Promise<Outcome<ProgressUndo>> {

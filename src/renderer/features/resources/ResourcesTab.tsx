@@ -147,7 +147,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
       </p>
     );
   }
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'temps');
   const rows = personRows(r);
   return (
     <div className="finance" data-resources="onglet">

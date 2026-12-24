@@ -51,7 +51,8 @@ import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { plural } from '../../components/text';
-import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
+import { hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
+import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
 
@@ -164,6 +165,8 @@ export function ProjectPage({
               detail.data.project.copy === true
                 ? () => {}
                 : (typeKey, preset) => {
+                    const refused = itemRightNote(detail.data!.project, detail.data!.method.definition, typeKey);
+                    if (refused) return setItemNotice(refused);
                     afterLeaveGuards(() => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }));
                   },
             // Onglets propres à l'écran du projet (« Fiche projet », « Historique ») atteints aussi par leur clé (R11).
@@ -364,7 +367,8 @@ export function ProjectPage({
     else ctx.createItem(typeKey);
   };
   const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
-  const creatable = def.objectTypes;
+  const teamNote = copy ? null : teamTabNote(project, def, active);
+  const creatable = def.objectTypes.filter((t) => hasItemRight(project, def, t.key));
   // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
   // S6 (D-443) puis audit du 21/12/2026 (ERG-06, choix du propriétaire du 21/12) : la frise et le Gantt proposent le seul bouton du
   // type de la vue (« + Action »), sans menu « Autre… » : on y crée ce qui se planifie.
@@ -435,6 +439,11 @@ export function ProjectPage({
         {announcement}
       </p>
       {copy && <CopyBanner projectName={project.name} />}
+      {teamNote && (
+        <p className="banner banner-info" role="note" data-testid="team-right-note">
+          <strong>Consultation seule.</strong> {teamNote}
+        </p>
+      )}
       {itemNotice && (
         <p className="muted small" role="status" data-testid="item-notice">
           {itemNotice}
@@ -489,7 +498,9 @@ export function ProjectPage({
             method={ctx.method}
             items={ctx.items}
             projectId={project.id}
-            readOnly={projectReadOnlyReason(project)}
+            readOnly={itemReadOnlyReason(project, def, editingItem?.typeKey ?? (editor.mode === 'edit' ? '' : editor.typeKey))}
+            teamRights={project.teamRights}
+            deleteNote={editingItem ? itemRightNote(project, def, editingItem.typeKey, 'delete') : null}
             onClose={closeEditor}
             onOpenItem={(id) => {
               afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));

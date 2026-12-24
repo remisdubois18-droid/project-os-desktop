@@ -3,11 +3,13 @@
  * expliquées, provenance et historique. Même fiche quelle que soit la vue d'origine (UC-16).
  */
 import { revealCreated } from '../../components/reveal-created';
+import { SUPERSEDES_LINK_KIND } from '../../../core/decisions/follow-up';
+import { RESERVE_LINK_KIND } from '../../../core/deliverables/follow-up';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { useContext, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { DEROGATE_BUTTON } from './status-texts';
 import { ItemTransitionForm } from './ItemTransitionForm';
-import type { FieldValue, FieldValues, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, TransitionOption } from '../../../core/contracts/entities';
+import type { FieldValue, FieldValues, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, ProjectTeamRights, TransitionOption } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
@@ -51,6 +53,7 @@ import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { CardReuse } from './CardReuse';
 import { childrenWarning, WbsSection } from './wbs/WbsSection';
+import { ItemSchedulingSection } from './ItemSchedulingSection';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
 import { ItemTimeSection } from './time/ItemTimeSection';
 import { Sign } from '../../components/icons';
@@ -154,11 +157,14 @@ function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
   );
 }
 
+/** Liens montrés sur la fiche : simple, livrable et document, décision remplacée (D-572), réserve d'un livrable (D-574). */
+const RELATED_KINDS: ReadonlySet<string> = new Set([CHAIN_LINK_KIND, DELIVERABLE_LINK_KIND, SUPERSEDES_LINK_KIND, RESERVE_LINK_KIND]);
+
 /** Éléments reliés et décisions d'origine des réserves concernées, par référence ; fonction pure. */
 export function relatedOf(item: Item, links: readonly Link[], items: readonly Item[], def: MethodDefinition, decisions: readonly MilestoneDecision[]): { entries: RelatedEntry[]; decisions: RelatedDecision[] } {
   const ids = new Set<string>();
   for (const l of links) {
-    if (l.kind !== CHAIN_LINK_KIND && l.kind !== DELIVERABLE_LINK_KIND) continue;
+    if (!RELATED_KINDS.has(l.kind)) continue;
     if (l.fromId === item.id) ids.add(l.toId);
     else if (l.toId === item.id) ids.add(l.fromId);
   }
@@ -258,6 +264,8 @@ export function ItemEditor({
   onOpenItem,
   onShowDecisions,
   readOnly = null,
+  deleteNote = null,
+  teamRights,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -275,6 +283,10 @@ export function ItemEditor({
    * La partie locale reste l'autorité (elle refuse toute écriture) ; l'écran ne fait plus croire le contraire.
    */
   readOnly?: string | null;
+  /** Pourquoi la suppression est grisée dans un projet partagé (D-535). */
+  deleteNote?: string | null;
+  /** Droits de la personne dans un projet partagé (D-535). */
+  teamRights?: ProjectTeamRights | undefined;
 }) {
   const toast = useToast();
   // Navigation facultative (fiche rendue seule dans les essais) : sans elle, pas de lien « Voir les éléments supprimés ».
@@ -680,7 +692,7 @@ export function ItemEditor({
     item &&
     itemFieldMarks()
       .filter((m) => m.placement === placement)
-      .map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, openItem: onOpenItem } } : {}) })}</div>);
+      .map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, teamRights, openItem: onOpenItem } } : {}) })}</div>);
 
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? (
       // Le titre est écrit en grand juste dessous : ici, la référence seule se voit ; le nom lu de la fenêtre reste entier.
@@ -706,7 +718,7 @@ export function ItemEditor({
       footer={
         <>
           {item && !item.deletedAt && !readOnly && (
-            <Button variant="danger" onClick={() => void remove()} className="footer-left">
+            <Button variant="danger" onClick={() => void remove()} className="footer-left" disabled={deleteNote !== null} title={deleteNote ?? undefined}>
               Supprimer
             </Button>
           )}
@@ -921,15 +933,16 @@ export function ItemEditor({
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <ItemLinksSection key={`links:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} writable={writable} onOpenItem={onOpenItem} />
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} onUnlink={writable ? (links, other) => void unlink(links, other) : undefined} />
-            {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
+            {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} typeKey={item.typeKey} deleted={!!item.deletedAt} />}
           </div>
         )}
         </div>
         {item && (
           <aside className="editor-side" aria-label="Commentaires et historique">
-            <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
+            <CardComments itemId={item.id} projectId={projectId} typeKey={item.typeKey} deleted={!!item.deletedAt} />
             <fieldset className="item-read-only-frame" disabled={!!readOnly}>
               <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
+              <ItemSchedulingSection key={`scheduling:${item.id}`} item={item} def={method.definition} items={items} />
             </fieldset>
             <ItemTimeSection key={`time:${item.id}`} item={item} def={method.definition} projectId={projectId} writable={writable} />
             {/* D-564 : la répétition se voit sans ouvrir « Plus d'options ». */}
@@ -1001,7 +1014,6 @@ export function ItemEditor({
               </fieldset>
               <fieldset className="item-read-only-frame" disabled={!!readOnly}>
                 <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} assignments={itemLabels.state?.assignments ?? []} />
-                <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
               </fieldset>
             </details>
           </aside>

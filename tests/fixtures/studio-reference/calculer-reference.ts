@@ -10,6 +10,7 @@
  * - `projet` : un projet neuf créé par l'API réelle (`projects.create`, `phases.overview`, `projects.closureOverview`) dans
  *   un espace temporaire, débarrassé des identifiants et des horodatages.
  */
+import { METHODES_EN_PREPARATION } from '../methodes-en-preparation';
 import { join } from 'node:path';
 import type { BackendApp } from '../../../src/backend/app/backend-app';
 import { checksumOf } from '../../../src/backend/util/hash';
@@ -30,10 +31,10 @@ export interface MethodeFournie {
   definition: MethodDefinition;
 }
 
-/** Les 21 méthodes fournies : 11 versions `builtin.*` du catalogue et 10 de la bibliothèque `pret.*` (8 + AgilePM et SAFe, SM-36). */
+/** Méthodes fournies du catalogue (`builtin.*`) et de la bibliothèque (`pret.*`), sans les versions encore en préparation. */
 export function methodesFournies(): MethodeFournie[] {
   return [
-    ...BUILTIN_METHODS.map((definition) => ({ origine: 'builtin' as const, definition })),
+    ...BUILTIN_METHODS.filter((d) => !METHODES_EN_PREPARATION.includes(`${d.key}@${d.version}`)).map((definition) => ({ origine: 'builtin' as const, definition })),
     ...METHOD_LIBRARY.map((e) => ({ origine: 'library' as const, definition: e.definition })),
   ];
 }

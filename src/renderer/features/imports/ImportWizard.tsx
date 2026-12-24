@@ -26,6 +26,7 @@ import { DELIMITER_LABELS } from '../../../core/imports/csv';
 import { AMBIGUOUS_DATES_PREFIX } from '../../../core/imports/plan';
 import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
+import { schedulingText } from '../../../core/imports/scheduling';
 import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
 import { ImportProgressField, referenceRowsText, rowProgressText } from '../projects/wbs/ImportProgressField';
 import { ImportLinksField, ImportLinksSummaryView, linksOnlyConfirm } from '../projects/wbs/ImportLinksField';
@@ -703,6 +704,7 @@ function PreviewStep({
                       avancement : {rowProgressText(r.progress)}
                     </div>
                   )}
+                  {r.status === 'create' && r.scheduling && <div className="small">{schedulingText(r.scheduling)}</div>}
                   {r.decisionTaken && (
                     <div>
                       <Badge tone="warning">Décision importée comme prise</Badge>

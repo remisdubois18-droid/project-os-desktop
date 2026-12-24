@@ -5,6 +5,7 @@
 import type { RecoverySheet, RecoveryStatus } from '../../domain/recovery-key';
 import { z } from 'zod';
 import { isIsoDate } from '../../domain/dates';
+import { CONSTRAINT_TYPES } from '../../domain/task-constraint';
 import { workspacePasswordProblem } from '../../domain/workspace-password';
 import type {
   Actor,
@@ -99,14 +100,18 @@ export const HISTORY_KINDS = [
   'comment',
   'communication',
   'connector',
+  'connector_channel',
   'connector_sync',
   'document',
+  'document_folder',
   // Mandat D-288, tranche j2 : preuve gardée avec une décision de jalon (ligne à part, masquée hors du module Documents).
   'document_proof',
   'document_review',
   'document_template',
   'element_pack',
   'extension',
+  'google_account',
+  'flow',
   'import',
   'item',
   'label',
@@ -119,6 +124,9 @@ export const HISTORY_KINDS = [
   'portfolio_request',
   'portfolio_program',
   'portfolio_arbitration',
+  'portfolio_selection',
+  'portfolio_report',
+  'portfolio_goal',
   'portfolio_priority',
   'profile',
   'project',
@@ -143,8 +151,11 @@ export const HISTORY_KINDS = [
   'resource_assignment',
   'resource_capacity',
   'resource_rate',
+  'storage_account',
+  'storage_file',
   'survey',
   'sync_point',
+  'team',
   'timesheet',
   'timesheet_remaining',
   'ui_template',
@@ -658,6 +669,15 @@ export const coreParams = {
     actualStart: actualDate.nullable(),
     actualEnd: actualDate.nullable(),
   }),
+  /**
+   * Contrainte de date et date limite d'un élément (D-555), les deux valeurs voulues ensemble (`null` : aucune). Ni `rev`, ni dates, ni auteur de la
+   * fiche, comme `items.setProgress` ; aucune date de la tâche ne change. Règles : `task-constraint.ts`.
+   */
+  'items.setScheduling': z.strictObject({
+    id: idSchema,
+    constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), date: actualDate.nullable() }).nullable(),
+    deadline: actualDate.nullable(),
+  }),
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
 
@@ -836,6 +856,7 @@ export interface CoreResults {
   'items.reorder': Item;
   'items.setParent': Item;
   'items.setProgress': Item;
+  'items.setScheduling': Item;
   'items.delete': Item;
   'items.restore': Item;
   /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */

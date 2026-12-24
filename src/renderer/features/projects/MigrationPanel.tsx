@@ -28,6 +28,7 @@ import { plural } from '../../components/text';
 import { usePrefs } from '../../shell/menu/usePreferences';
 import { ProjectsCompare } from './ProjectsCompare';
 import { askConfirm } from '../../components/confirm-dialog';
+import { ownerNote, ownsProject } from '../../../core/domain/project-writable';
 
 const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> = {
   added: 'Nouveau champ',
@@ -577,6 +578,8 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
     }
   };
 
+  // Projet partagé (D-535) : changer de version est réservé à la personne responsable.
+  const mayChange = project.status === 'active' && ownsProject(project);
   return (
     <section className="card migration-panel" aria-labelledby="method-version-title">
       <div className="title-with-help">
@@ -584,11 +587,12 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
         <WordHelp word="changement-version" />
       </div>
       <ErrorBanner error={error} />
+      {ownerNote(project) && <p className="small muted">{ownerNote(project)}</p>}
       <p>
         {methodName} <Badge>v{project.methodVersion}</Badge>
-        {newer.length === 0 && project.status !== 'active' && <span className="muted small"> · aucune version plus récente publiée</span>}
+        {newer.length === 0 && !mayChange && <span className="muted small"> · aucune version plus récente publiée</span>}
       </p>
-      {project.status === 'active' && newer.length > 0 && (
+      {mayChange && newer.length > 0 && (
         <p className="small muted" data-migration="reste-en-version">
           Ce projet suit la version {project.methodVersion} de « {methodName} ». La version {newer[0]!.version} existe : rien ne change pour ce projet tant que vous ne changez pas de version.
         </p>
@@ -600,7 +604,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
       </p>
       {/* Audit du 21/12/2026 (NOV-18) : seules les versions plus récentes sont proposées d'emblée ; sans elles, « Votre méthode est à
           jour ». Les versions antérieures restent possibles, rangées sous « Détails techniques », replié. */}
-      {project.status === 'active' && (
+      {mayChange && (
         <>
           {newer.length > 0 ? (
             <ul className="migration-targets" data-migration="plus-recentes">
@@ -632,7 +636,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           )}
         </>
       )}
-      {project.status === 'active' && copies.length > 0 && (
+      {mayChange && copies.length > 0 && (
         <>
           <h3>Changer pour une copie de cette méthode</h3>
           <p className="small muted">
@@ -661,7 +665,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
                 {m.fromKey !== m.toKey ? `« ${nameOf(m.fromKey)} » v${m.fromVersion} → « ${nameOf(m.toKey)} » v${m.toVersion}` : `${m.fromVersion} → ${m.toVersion}`} · {m.by}
                 {m.revertedAt && <span className="muted"> · annulée le {formatDateTime(m.revertedAt)} par {m.revertedBy}</span>}
                 {!m.revertible && !m.revertedAt && <span className="muted"> · retour impossible : le projet a changé depuis</span>}
-                {m.revertible && (
+                {m.revertible && ownsProject(project) && (
                   <Button size="sm" variant="ghost" onClick={() => void revert(m.id, m.fromVersion, m.fromKey !== m.toKey ? nameOf(m.fromKey) : null)}>
                     Annuler le changement de version
                   </Button>
@@ -671,7 +675,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           </ul>
         </>
       )}
-      <ResolvedLeftBehind resolutions={resolutions.data ?? []} active={project.status === 'active'} onReopen={(key) => void reopen(key)} />
+      <ResolvedLeftBehind resolutions={resolutions.data ?? []} active={mayChange} onReopen={(key) => void reopen(key)} />
       {comparing && <ProjectsCompare project={project} onClose={() => setComparing(false)} />}
       {target && (
         <MigrationDialog

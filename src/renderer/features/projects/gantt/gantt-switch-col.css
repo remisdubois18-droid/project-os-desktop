@@ -1,8 +1,5 @@
 @layer ecrans {
-/*
- * D-440 : liste « Échelle » sous la bascule « Frise | Gantt » (colonne flottante à droite), à la hauteur d'un bouton : la place sous la
- * bascule était vide, le diagramme ne descend pas. La bascule garde ses valeurs (gantt-switch.css) ; la colonne prend son flottement.
- */
+/* Bascule « Frise | Gantt » en haut à droite. La liste « Échelle » est dans l'en-tête du tableau du planning (D-555). */
 .gantt-switch-col {
   float: right;
   display: flex;
@@ -14,8 +11,5 @@
 .gantt-switch-col > .gantt-switch {
   float: none;
   margin: 0;
-}
-.gantt-switch-slot:empty {
-  display: none;
 }
 }

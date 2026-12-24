@@ -8,7 +8,7 @@
  */
 import { useId, useState } from 'react';
 import { M365_MINUTES_FORMATS, type M365Account, type M365InvitePreview, type M365MailPreview } from '../../../../core/contracts/api/connectors';
-import { invitationDefaults } from '../../../../core/connectors/microsoft/invitation';
+import { invitationDefaults, invitationSpan } from '../../../../core/connectors/microsoft/invitation';
 import { mimeForDisplay } from '../../../../core/connectors/microsoft/mime';
 import { minutesReadState, previewBlocked } from '../../../../core/connectors/microsoft/minutes-read';
 import { minutesMailBody, publicationDay, recipientsOf } from '../../../../core/connectors/send-choice';
@@ -48,14 +48,15 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
   const [notice, setNotice] = useState<string | null>(null);
   const { busy, error, run } = useRunner();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const span = invitationSpan(date, start, end);
   const input = {
     id: account.id,
     projectId: ctx.project.project.id,
     meetingId: ctx.meetingId,
     subject: subject.trim(),
     body,
-    start: `${date}T${start}`,
-    end: `${date}T${end}`,
+    start: span.start,
+    end: span.end,
     timeZone,
     ...(location.trim() ? { location: location.trim() } : {}),
     attendees: recipientsOf(attendees),
@@ -80,7 +81,7 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
       <FormField label="Début" htmlFor={`${uid}-start`} hint={`Heures de ce poste (${timeZone}).${defaults.start ? '' : ' La réunion n’a pas d’heure dans Project OS : saisissez-la.'}`}>
         <input id={`${uid}-start`} type="time" value={start} onChange={(e) => edit(setStart)(e.target.value)} />
       </FormField>
-      <FormField label="Fin" htmlFor={`${uid}-end`}>
+      <FormField label="Fin" htmlFor={`${uid}-end`} hint={span.nextDay ? 'La réunion finit le lendemain.' : undefined}>
         <input id={`${uid}-end`} type="time" value={end} onChange={(e) => edit(setEnd)(e.target.value)} />
       </FormField>
       <FormField label="Lieu" htmlFor={`${uid}-location`}>

@@ -18,7 +18,7 @@ Il n’a plus de barre d’onglets : son **menu de gauche**, sous le nom du proj
 | **Risques et décisions** | Suivre les risques, les décisions et les changements. | **RAID**, **Registre des décisions**, **Impacts et fins réelles**, **Changements** |
 | **Réunions et communication** | Préparer les réunions et informer. | **Réunions** (la liste des réunions de la méthode, **Registre des réunions**, y est un onglet), **Parties prenantes**, **Communications**, **Sondages** |
 | **Budget et achats** | Suivre l’argent prévu, commandé et payé. | **Budget**, **Marchés et achats** |
-| **Documents** | Ranger et produire les documents, recetter, mettre en production. | **Documents** et les vues de documents, **Schémas**, **Recette**, **Imports**, **Mises en production** |
+| **Documents** | Ranger et produire les documents, recetter, mettre en production. | **Documents** et les vues de documents, **Suivi des livrables** (si la méthode a des livrables), **Schémas**, **Recette**, **Imports**, **Mises en production** |
 | **Fiche projet** | Décrire le projet et retrouver son historique. | **Fiche projet**, **Historique**, **Assistant IA**, **Connecteurs**, **Éléments supprimés** |
 
 **Seul le volet ouvert montre ses rubriques**, juste sous son nom : dans **Planning**, on ne voit que ce qui touche au
@@ -180,7 +180,8 @@ et le calendrier, ce mot remplace le nombre de jours. Le mot est toujours écrit
 
 **Exporter la frise en PDF.** Sur la vue Planning, le bouton **« Exporter la frise en PDF… »** (dans la fenêtre qu’ouvre « Exporter… ») imprime la frise **telle que vous la voyez** : l'échelle du temps choisie (par jour, par semaine ou par mois), le regroupement (responsable, étiquette, colonne) et le filtre actif. Le PDF est en **A4 paysage** (l'A3 n'est pas offert) : une ligne par élément (numéro, titre, dates de début et de fin) et une barre « █ » sur les jours, semaines ou mois qu'il couvre ; une frise plus large qu'une page est coupée en plusieurs pages dans l'ordre du temps. Les éléments sans date sont listés à la fin, sous « Non planifiés ». Chaque page porte le titre du projet, la date de production et son numéro (« Page 1 / 3 »). La fenêtre dit ce qui sera imprimé avant le clic, vous choisissez l'emplacement du fichier, et un fichier existant n'est remplacé que si vous le confirmez. La même fenêtre « Exporter… » exporte aussi la **vue en tableau** (classeur ou PDF) : les deux ne se remplacent pas. **Limites** : une frise de plus de 400 jours, semaines ou mois est refusée (choisissez une échelle plus large ou filtrez) ; au plus 2 000 éléments ; les éléments dont les dates sont trop éloignées pour être dessinés à l'écran ne sont pas imprimés (la fenêtre le dit) ; la barre ne distingue ni le retard ni les jours non travaillés. L'impression ne modifie rien dans le projet.
 
-- **Calendrier** : éléments à leur date, par mois ou par semaine ; « +N autres » ouvre la liste complète du jour. La **Liste** montre aussi les étiquettes.
+- **Équipe** (dans la vue Planning) : une ligne par personne, ses tâches et ses absences (voir « Le plan de l'équipe ») ;
+- **Calendrier** : éléments à leur date, par mois, par semaine ou en liste ; « +N autres » ouvre la liste complète du jour. La **Liste** montre aussi les étiquettes.
 
 **Beaucoup d’éléments ?** Le Kanban et la Liste montrent d’abord 200 cartes par colonne ou 200 lignes. La suite s’affiche quand vous descendez, ou avec
 **« Afficher plus »**. Les comptes, le tri, le filtre et l’export portent toujours sur tous les éléments.
@@ -1103,7 +1104,7 @@ avec dates et responsable ».
 
 Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le projet, l'avancement, les rappels, le fichier exporté et les nombres du projet restent exactement ce qu'ils étaient.
 
-**Calendrier : mois ou semaine.** Deux boutons, « Mois » et « Semaine », choisissent l'affichage. La semaine va du lundi au dimanche. Les boutons ‹ et › avancent ou reculent d'un mois ou d'une semaine selon l'affichage ; « Aujourd'hui » revient au jour courant. Quand vous passez du mois à la semaine et retour, le jour que vous regardiez est gardé. Quand un jour compte plus d'éléments que la grille n'en montre, « +N autres » est un bouton : il ouvre une petite fenêtre « Jeudi 5 novembre : 7 éléments » qui liste tous les éléments de ce jour que le filtre retient ; un clic sur l'un d'eux ouvre sa fiche, Échap ferme la fenêtre et vous revenez où vous étiez. Le filtre commun agit en mois, en semaine et dans la fenêtre. Changer de mois, de semaine ou ouvrir la fenêtre ne change pas ce que l'export « seulement ce qui est affiché » contient.
+**Calendrier : mois, semaine ou liste.** Trois boutons, « Mois », « Semaine » et « Liste », choisissent l'affichage. La **liste** montre les jours du mois qui portent quelque chose, dans l'ordre, avec la personne en charge et ce qui est bloqué ou en retard. La semaine va du lundi au dimanche. Les boutons ‹ et › avancent ou reculent d'un mois ou d'une semaine selon l'affichage ; « Aujourd'hui » revient au jour courant. Quand vous passez du mois à la semaine et retour, le jour que vous regardiez est gardé. Quand un jour compte plus d'éléments que la grille n'en montre, « +N autres » est un bouton : il ouvre une petite fenêtre « Jeudi 5 novembre : 7 éléments » qui liste tous les éléments de ce jour que le filtre retient ; un clic sur l'un d'eux ouvre sa fiche, Échap ferme la fenêtre et vous revenez où vous étiez. Le filtre commun agit en mois, en semaine et dans la fenêtre. Changer de mois, de semaine ou ouvrir la fenêtre ne change pas ce que l'export « seulement ce qui est affiché » contient.
 
 **Planning : échelle du temps et regroupement.** Deux séries de choix sous le filtre. « Échelle du temps » : «
 Automatique » (le choix de départ, identique à ce que le Planning faisait déjà), « Par jour », « Par semaine », « Par
@@ -1148,6 +1149,10 @@ répartition des cartes » la replie.
 
 **Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
 
+**Calendrier : plusieurs jours, jours non travaillés, absences.** Un élément qui a un début est une **barre**, du début à l'échéance ; la pastille à glisser est au bout, le jour de l'échéance. Les jours non travaillés de l'équipe sont grisés et un jour férié porte son nom. Les initiales entourées de pointillés, en haut d'une case, sont les responsables du projet qui ne travaillent pas ce jour-là.
+
+**Ajouter depuis le calendrier.** Passez sur un jour et cliquez sur **+** : tapez un titre, puis Entrée. L'élément est créé à cette date, avec un « Annuler ». Au clavier, le bouton + du jour courant s'atteint avec Tab.
+
 ### Glisser une date dans le calendrier
 
 Dans la vue **Calendrier**, une pastille se change de jour **à la souris** ou **au clavier** ; la phrase sous la grille le rappelle.
@@ -1165,11 +1170,13 @@ Dans la vue **Calendrier**, une pastille se change de jour **à la souris** ou *
 
 ### Le Gantt
 
-Chaque vue **Planning** propose deux affichages, au choix par les boutons « Frise » et « Gantt » à droite du bouton « Filtrer ». La **frise reste l'affichage de départ** et ne change pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque.
+Chaque vue **Planning** propose trois affichages, au choix par les boutons « Frise », « Gantt » et « Équipe » à droite du bouton « Filtrer ». La **frise reste l'affichage de départ** et ne change pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque.
 
 **Ce que montre le Gantt.** Une barre par élément daté (sa période est la même que sur la frise : début, échéance, date) ; un **jalon** (losange) pour un élément qui n'a qu'une date ou dont le type est un jalon ; les **jalons d'étape** prévus, en lecture (leurs dates se changent dans la rubrique « Étapes et jalons ») ; une **flèche** pour chaque dépendance (« dépend de ») entre deux éléments du projet. Les jours non travaillés de l'**équipe** sont hachurés (une demi-journée plus légèrement). Les éléments sans date sont listés sous « Non planifiés ». Le filtre commun des vues s'applique aussi au Gantt.
 
-**Échelle.** Par défaut (« Automatique »), le diagramme choisit son échelle selon la durée montrée, comme la frise : jours jusqu'à 120 jours, semaines (qui commencent le lundi) jusqu'à un an, mois au-delà. La liste **« Échelle »**, sur la ligne des outils, permet de choisir **Par jour**, **Par semaine** ou **Par mois** ; une échelle trop fine pour la durée (un projet de trois ans jour par jour, par exemple) est marquée « trop fine pour cette durée » et ne se choisit pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque. Les gestes déplacent toujours les barres de jours entiers.
+**Échelle.** Par défaut (« Automatique »), le diagramme choisit son échelle selon la durée montrée, comme la frise : jours jusqu'à 120 jours, semaines (qui commencent le lundi) jusqu'à un an, mois au-delà. La liste **« Échelle »**, en haut du tableau, permet de choisir **Par jour**, **Par semaine** ou **Par mois** ; une échelle trop fine pour la durée (un projet de trois ans jour par jour, par exemple) est marquée « trop fine pour cette durée » et ne se choisit pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque. Les gestes déplacent toujours les barres de jours entiers.
+
+**Le tableau à gauche des barres.** Chaque ligne donne le titre, la personne, le début, la fin, la durée et l'avancement, à la hauteur de sa barre. Cliquez sur une valeur pour la changer, puis Entrée ; Échap abandonne. Une durée tapée déplace la fin, en jours de travail. Tirez le trait entre le tableau et les barres pour montrer plus ou moins de colonnes (au clavier : flèches gauche et droite). La dernière ligne ajoute une tâche : un titre, puis Entrée. « Planifier » donne des dates à une tâche qui n'en a pas. Une barre **rouge avec une main** est bloquée ; un **trait jaune** va de la fin prévue à aujourd'hui quand la tâche est en retard ; une **flèche** marque la date limite.
 
 **Chemin critique et marges.** Sous le diagramme, une liste donne pour chaque ligne le début, la fin, la durée en
 jours de travail, la **marge totale**, la **marge libre**, « critique » (oui ou non) et les prédécesseurs. Un élément
@@ -1239,6 +1246,29 @@ Les dates d'un parent sont calculées et montrées, jamais écrites : elles ne s
 **Lecture seule.** Dans un projet qui n'est pas modifiable (clos, par exemple), le Gantt se lit sans rien changer et une phrase le dit.
 
 Le Gantt fonctionne sans réseau : il n'appelle aucun serveur et n'emploie que les polices du logiciel. Il suit le thème clair ou sombre.
+
+### Dates imposées et date limite
+
+Dans la fiche d'un élément du planning, le cadre **« Dates imposées »** règle deux choses, comme dans Microsoft Project.
+
+- **La contrainte** dit ce que le recalcul a le droit de faire : dès que possible (aucune contrainte), le plus tard possible, ne pas commencer ou ne pas finir **avant** une date, commencer ou finir **au plus tard** à une date, commencer ou finir **exactement** à une date.
+- **La date limite** est un repère. Elle ne bloque rien, mais elle réduit la marge, et son dépassement est signalé.
+
+Régler une contrainte ne déplace rien : les dates changent au prochain **« Recalculer le planning… »**, qui montre d'abord le résultat. Si une dépendance demande plus tard qu'une date imposée, la date imposée est tenue et le conflit est dit. Une tâche qui a des sous-éléments accepte une date limite, pas une contrainte.
+
+**« Pourquoi cette date ? »**, dans le même cadre, dit ce qui retient la tâche : la tâche dont elle dépend, sa contrainte, ou un choix fait à la main.
+
+### Le plan de l'équipe
+
+Le bouton **« Équipe »** du Planning montre **une ligne par personne**, avec ses tâches dans le temps. Sous chaque nom : les jours pris sur les jours travaillés, les tâches bloquées, les tâches en retard. « Sans responsable » vient en premier. Rien n'est à régler dans la méthode.
+
+- **Donner une tâche à quelqu'un d'autre** : glissez-la sur sa ligne, au jour voulu. La personne et la date changent ensemble, et un seul « Annuler » remet les deux. Au clavier, sur une tâche : **Alt + flèche gauche / droite** change le jour, **Alt + flèche haut / bas** change la personne.
+- **Une absence** est hachurée ; un jour que l'équipe ne travaille pas est grisé.
+- **Un chiffre au-dessus des barres** compte les tâches de la personne ce jour-là, quand il y en a plusieurs. Ce n'est pas forcément trop : une tâche peut ne demander qu'une heure.
+- **« Autres projets »** ajoute les tâches de ces personnes dans les autres projets en cours, en pointillés. Elles se changent dans leur projet.
+- **« Personnes sans tâche »** ajoute le reste de la liste des personnes.
+
+Limite : le plan compte des jours, pas des heures. Pour une charge en jours ou en heures par personne, la méthode doit la prévoir (rubrique « Charge »).
 
 ### Les sprints
 
@@ -1556,223 +1586,7 @@ change. Elle est offerte aussi sur un projet clos ou archivé, pas sur une copie
 
 ## Les schémas
 
-La rubrique **Schémas** d’un projet sert à dessiner, au choix :
-
-- une **carte d’idées** : une idée centrale et ses branches ;
-- une **procédure** : des étapes, des décisions, un début et une fin, rangés par acteur ;
-- un **tableau blanc** : des formes, des notes, du texte, des flèches et des tracés à main levée, posés librement (voir
-  « Le tableau blanc », plus bas).
-
-Il est présent dès que la méthode du projet a un type de document.
-
-Un schéma est un **document du projet**. Il se retrouve donc aussi dans la rubrique « Documents », avec ses versions.
-**Chaque enregistrement fait une nouvelle version** ; les versions précédentes sont gardées.
-
-### Créer un schéma
-
-1. Ouvrez la rubrique **Schémas**, puis cliquez sur **Nouveau schéma**.
-2. Donnez un titre et choisissez la sorte : **Carte d’idées**, **Procédure** ou **Tableau blanc**. Si la méthode a
-   plusieurs types de document, choisissez-en un.
-3. Cliquez sur **Créer le schéma** : il s’ouvre avec son premier nœud (le titre, pour une carte ; « Début », pour une
-   procédure) ; un tableau blanc s’ouvre vide.
-
-### Ce que montre l’écran
-
-- À gauche, le **dessin**. Un nœud se déplace à la souris ; un lien se tire d’un nœud vers un autre.
-- À droite, le **plan du schéma** : la même carte, en liste. Il est toujours présent et se lit avec un lecteur
-  d’écran. C’est lui qui porte la sélection.
-- Sous le plan, le **nœud choisi** : son libellé, sa couleur, la tâche reliée, ses liens.
-
-### Tout faire au clavier
-
-Placez-vous dans le plan du schéma (touche Tab), puis :
-
-| Geste | Touches |
-|---|---|
-| Choisir un nœud | flèches haut et bas |
-| Ajouter une branche sous le nœud choisi | Alt + N, saisir le libellé, Entrée |
-| Renommer | F2, saisir, Entrée (Échap abandonne) |
-| Relier à un autre nœud | Alt + L, choisir le nœud, puis « Relier » |
-| Déplacer | Alt + flèches (avec Maj : grand pas) |
-| Supprimer | Suppr |
-| Annuler le dernier changement | Ctrl + Z |
-| Enregistrer | Ctrl + S |
-
-Chaque changement est annoncé par une courte phrase au-dessus du dessin. **Disposer automatiquement** range la carte
-de gauche à droite.
-
-Supprimer une branche supprime aussi ses sous-branches ; l’application le demande d’abord.
-
-### Relier une branche à une tâche
-
-Dans « Nœud choisi », la liste **Tâche reliée** propose les tâches du projet. La branche montre alors la référence et
-le titre de la tâche, et **ce titre suit la tâche** quand elle est renommée.
-
-- Le schéma ne garde qu’un **lien** vers la tâche, jamais son titre. Le plan rangé pour la recherche ne le contient pas
-  non plus.
-- Une tâche supprimée s’affiche « Tâche non accessible », sans rien dire de plus.
-- Une branche peut rester libre : « Aucune (branche libre) ».
-- Une branche « fille » ne crée pas de sous-tâche : le lien dit seulement « cette branche désigne cette tâche ».
-
-**Créer une tâche depuis une branche.** Pour une branche libre, « Créer une tâche depuis cette branche » propose de créer
-la tâche dans le projet : choisissez son type, puis « Créer la tâche et relier la branche ». Le libellé de la branche
-devient le titre de la tâche. Deux opérations se suivent : la tâche est créée, puis le schéma est enregistré avec son
-lien (et avec vos changements en cours). Elles ne forment pas un tout : si l’enregistrement du schéma est refusé, **la
-tâche existe quand même** ; l’écran le dit, montre la branche reliée et vous laisse enregistrer de nouveau.
-
-### Dessiner une procédure
-
-Une procédure se lit par ses liens, dans le sens des flèches.
-
-- **Ajouter une étape** (Alt + N) crée l’étape suivante, reliée à l’étape choisie et placée dans le même couloir.
-- **Forme** donne son rôle à un nœud : **Début** et **Fin** sont arrondis (la fin a un trait épais), **Décision** est un
-  losange, **Étape** un rectangle.
-- Une décision a plusieurs sorties : reliez-la à chaque suite (« Relier à »), puis donnez un libellé à chaque lien
-  (« Oui », « Non »). Un lien peut revenir à une étape précédente.
-- **Couloirs** : ajoutez un couloir par acteur dans le panneau « Couloirs », puis rangez chaque étape dans le sien
-  (« Couloir (acteur) »). Retirer un couloir garde ses étapes, sans couloir.
-- **Disposer automatiquement** range la procédure de gauche à droite et chaque couloir en bande.
-
-Le plan numérote les étapes dans l’ordre de lecture et écrit les décisions en clair : « 7. Décision : Avis favorable ?
-(couloir : Direction) — si « Oui » alors étape 8 ; si « Non » alors étape 4 ».
-
-### Le tableau blanc
-
-Un tableau blanc se dessine librement : rien n’est rangé automatiquement. Il est enregistré, versionné, exporté et
-imprimé comme les autres schémas.
-
-**Ce que montre l’écran.** En haut, **Ajouter** (note, texte, rectangle, ellipse, losange) et les **outils** :
-
-- **Sélection** : choisir un élément, le déplacer, le redimensionner par ses poignées, tirer une flèche d’un élément vers
-  un autre ; glisser le fond déplace la vue ; la molette et les boutons en bas du dessin zooment.
-- **Rectangle**, **Ellipse**, **Losange**, **Note**, **Texte** : un clic dans le dessin pose l’élément ; l’outil revient
-  ensuite sur « Sélection » et le texte de l’élément est prêt à être tapé.
-- **Flèche** : un clic sur un élément, puis sur un autre.
-- **Crayon** : un tracé à main levée, à la souris, au stylet ou au doigt, avec la couleur et l’épaisseur choisies
-  (fin, moyen, épais). Un tracé très long est coupé et l’écran le dit sous le dessin.
-- **Gomme** : un clic sur un tracé le retire entier.
-
-À droite, le **plan du tableau blanc** : les textes des éléments de haut en bas, puis de gauche à droite ; les flèches
-(« A → B ») ; puis le nombre de tracés à main levée, qui n’ont pas d’équivalent en texte. Sous le plan, l’**élément
-choisi** : son texte, sa couleur, la tâche reliée (pour une note), ses flèches.
-
-**Notes.** Une note est jaune tant qu’on ne lui donne pas d’autre couleur, et son texte peut tenir sur plusieurs lignes
-(30 lignes et 2 000 signes au plus). Dans le texte d’une note, **Entrée fait un retour à la ligne** ; **Ctrl + Entrée**
-valide, Échap abandonne. Les lignes vides au début et à la fin d’une note sont retirées à l’enregistrement. Une note peut
-désigner une tâche du projet (« Tâche reliée »), comme une branche de carte d’idées : seul le lien est rangé, et le
-titre suit la tâche. Une forme ou un texte reste libre.
-
-**Au clavier**, depuis le plan du tableau blanc :
-
-| Geste | Touches |
-|---|---|
-| Choisir un élément | flèches haut et bas |
-| Ajouter une note, un texte ou une forme | Alt + N, flèches gauche et droite pour choisir, Entrée |
-| Modifier le texte | F2, saisir, Entrée (dans une note : Ctrl + Entrée) |
-| Tirer une flèche vers un autre élément | Alt + L, choisir l’élément, puis « Relier » |
-| Déplacer | Alt + flèches (avec Maj : grand pas) |
-| Supprimer (avec ses flèches) | Suppr |
-| Annuler le dernier changement | Ctrl + Z |
-| Enregistrer | Ctrl + S |
-
-**Le crayon n’a pas d’équivalent au clavier** : un tracé se dessine à la souris, au stylet ou au doigt. Tout le reste se
-fait aussi au clavier. L’écran le rappelle sous les outils.
-
-**Exports.** **SVG**, **PDF** et **PNG**, comme les autres schémas. L’export pour Visio (.vsdx) n’est pas proposé pour
-un tableau blanc.
-
-**Limites.**
-
-- **Images** : un tableau blanc reçoit des images **PNG** et **JPEG**, par collage (Ctrl + V) ou par dépôt d’**un seul
-  fichier** à la fois. L’image est posée au centre de la vue (collage) ou là où elle est déposée, sous les notes, les
-  formes et les tracés. Elle se choisit dans le plan ou à la souris, se décrit (F2 : la description est lue par le
-  lecteur d’écran et écrite dans le plan), se déplace (Alt + flèches, souris), change de taille (largeur et hauteur, dans
-  le panneau), se supprime (Suppr) et s’annule (Ctrl + Z). Aucune flèche ne part d’une image ni n’y arrive.
-- **Bornes des images** : 1 Mio par image, 2 Mio et 20 images par tableau blanc, 4 096 points de côté par image, et
-  environ 33 millions de points en tout (deux images de 4 096 × 4 096). Le type est jugé par le contenu du fichier, pas
-  par son nom : un SVG, un GIF, un WebP ou un PDF sont refusés, et l’application dit pourquoi (« Collage refusé : … »,
-  « Dépôt refusé : … »).
-- **Métadonnées retirées** : l’image est redessinée avant d’être rangée. L’auteur, la date, la position GPS, le profil
-  de couleur et les commentaires du fichier d’origine ne sont pas gardés. Un JPEG reste un JPEG (qualité 90 %), un PNG
-  reste un PNG. Comme le profil de couleur est retiré, les couleurs d’une photo à profil large peuvent changer très
-  légèrement.
-- **Aucune image distante** : une adresse collée ou déposée, ou une image copiée depuis une page web (elle porte son
-  adresse), n’est jamais suivie ni chargée. Enregistrez d’abord l’image, ou faites une capture d’écran, puis collez le
-  fichier.
-- **Une image peut montrer des noms** (une capture d’écran, une photo de tableau) : l’application ne les voit pas. Seule
-  sa description est un texte, remplacé comme les autres par l’export anonymisé. L’image voyage avec le document :
-  elle est dans la sauvegarde complète et dans le fichier de projet, jamais dans l’export des données.
-- Un tableau blanc qui porte une image est écrit dans un format plus récent encore : une version plus ancienne de
-  l’application dit « écrit par une version plus récente » et l’ouvre en lecture seule sur sa dernière version
-  lisible. Sans image, rien ne change. Dans un SVG exporté, l’image est incluse dans le fichier ; un logiciel ancien peut ne pas
-  l’afficher.
-- Tout autre fichier ne se colle ni ne se dépose sur un tableau blanc.
-- Un tableau blanc compte au plus 2 000 éléments, 2 000 tracés et 100 000 points de tracé en tout ; son fichier, 4 Mio.
-- **Image PNG d’un grand tableau blanc** : elle est réduite comme celle des schémas, et l’application le dit (« Schéma
-  trop grand pour une image à sa taille : il a été réduit pour tenir dans 16 384 points de côté… »). Le SVG et le PDF
-  gardent tout le détail. Pour un tableau blanc aux bornes, l’image est réduite au 1/25 et ses textes ne se lisent
-  plus : exportez alors en SVG. Un tel tableau blanc peut mettre une demi-minute à s’ouvrir, et son image autant à se
-  faire ; si le poste ne peut pas la faire, l’application le dit et propose le SVG ou le PDF.
-- **Impression (PDF) d’un très grand tableau blanc** : au-delà de 20 Mio, elle est refusée (« Impression impossible : le
-  document dépasse 20 Mio. Réduisez le contenu, puis recommencez. ») ; rien n’est écrit, et l’export en **SVG** reste
-  possible (jusqu’à 34 Mio environ pour un tableau blanc aux bornes).
-- À l’écran, une flèche part du côté droit d’un élément et arrive au côté gauche de l’autre ; dans l’image exportée,
-  elle va de bord à bord. Le lien est le même.
-- Un tableau blanc est écrit dans un format plus récent que la carte et la procédure : une version de l’application
-  antérieure aux tableaux blancs ne sait pas le lire.
-
-### Enregistrer
-
-**Enregistrer** fait la version suivante. Si quelqu’un a enregistré une version depuis que vous avez ouvert le schéma,
-l’enregistrement est refusé et rien n’est écrasé : fermez, rouvrez le schéma, puis refaites vos changements sur la
-dernière version.
-
-### Exporter
-
-Les exports partent de la **version enregistrée** : enregistrez d’abord. Le fichier est écrit à l’emplacement de votre
-choix ; un fichier existant n’est remplacé qu’après votre confirmation.
-
-- **Exporter en SVG…** : une image vectorielle, fidèle au dessin.
-- **Exporter pour Visio (.vsdx)…** : un dessin Visio **simplifié**. Il garde les nœuds, les liens et leurs libellés. Il
-  **ne garde pas** la disposition (les formes sont rangées en colonnes), ni les losanges de décision, ni les couleurs,
-  ni les couloirs dessinés : la forme et le couloir d’une étape sont écrits dans son libellé (« Décision : Avis
-  favorable ? [Direction] »). L’application le rappelle avant d’exporter.
-- **Exporter en PDF…** : le dessin, puis le **plan textuel** du schéma, sur une page A4 en paysage, avec la référence
-  du document, sa version et la date de production. Un grand schéma est réduit pour tenir dans la largeur de la page.
-- **Exporter en PNG…** : une image du dessin, sur fond blanc, deux fois plus fine que l’affichage (une fois pour un
-  grand schéma). L’image a au plus 16 384 points de côté et 67 108 864 points de surface : seul un schéma qui ne
-  tient pas à sa taille dans ces bornes (une procédure d’une soixantaine d’étapes en ligne, par exemple) est **réduit**
-  pour y tenir, et l’application le dit ; ses libellés peuvent alors être
-  petits. Pour un très grand schéma, préférez le **SVG** ou le **PDF**, qui gardent tout le détail. Si l’image ne peut
-  pas être faite sur le poste, ou si elle est refusée pour sa taille, l’application le dit et renvoie à ces deux formats.
-
-### Limites à connaître
-
-- Un libellé est du **texte simple** : 300 caractères au plus, sans saut de ligne (sauf le texte d’une note de tableau
-  blanc, qui peut tenir sur plusieurs lignes). Une image ou un fichier ne se colle
-  pas dans une carte d’idées ni une procédure (le tableau blanc reçoit des images PNG et JPEG) ; d’un texte mis en
-  forme, seul le texte est gardé.
-- Un schéma compte au plus 2 000 nœuds et 10 000 liens ; son fichier, 4 Mio.
-- Dans l’image exportée, un libellé trop long pour son nœud est coupé et fini par « … » ; le plan le garde en entier.
-- Les liens sont des traits droits : deux liens de sens opposés entre les mêmes nœuds se superposent (une flèche à
-  chaque bout) ; leurs libellés et le plan les distinguent.
-- Un fichier de schéma modifié hors de l’application est relu avec méfiance. Si la dernière version n’est plus un
-  schéma valide, l’application ouvre la **dernière version valide** (parmi les vingt précédentes) **en lecture seule**
-  et le dit en haut de l’éditeur ; rien n’est considéré comme modifié. Pour repartir de cette version, choisissez
-  **Repartir de cette version** : **Enregistrer** fait alors la version suivante à partir d’elle, rien d’ancien n’est
-  réécrit. Les exports reviennent après cet enregistrement. Si aucune n’est valide, ou si le fichier a été altéré sur le
-  disque, l’application refuse de l’ouvrir et dit pourquoi ; les versions restent dans la rubrique « Documents ».
-- Un schéma **écrit par une version plus récente de l’application** n’est pas lu par
-  une version plus ancienne. L’application le dit, ouvre la dernière version qu’elle sait lire **en lecture seule** et
-  n’enregistre rien : le travail déjà fait n’est jamais masqué. Mettez l’application à jour pour modifier ce
-  schéma.
-- Échap, pendant la saisie d’un libellé, l’abandonne ; le bouton **Enregistrer** est actif dès qu’un libellé est tapé,
-  même avant Entrée.
-- Un libellé en cours de saisie compte : ajouter un nœud (Alt + N), enregistrer (Ctrl + S) ou créer une tâche depuis
-  la branche le prennent tel qu’il est tapé, sans attendre Entrée.
-- Dans la rubrique « Documents », le bouton **Ouvrir dans Schémas** mène au schéma. « Ouvrir pour modifier » lancerait un
-  programme du poste, qui ne connaît pas ce format.
-- La mention « React Flow », en bas du dessin, nomme la bibliothèque qui l’affiche. Un clic dessus n’ouvre rien.
+Les cartes d’idées, les procédures et le tableau blanc sont décrits au [chapitre 18](18-schemas.md).
 
 ## Rappels et notifications
 
@@ -1826,8 +1640,58 @@ bureau, ces réglages sont grisés.
   rappels du jour. »
 - La notification de bureau ne contient que des nombres (par exemple « 1 élément en retard, 1 échéance proche »), jamais
   un titre : les titres ne se lisent que dans l’application. Elle ne compte jamais les cartes d’un tableau, qui ont la leur.
-- Il n’y a ni report ni acquittement d’un rappel, ni courriel : la liste du jour est recalculée à chaque lecture.
+- Les rappels **du jour** ne se reportent pas : leur liste est recalculée à chaque lecture. Les rappels que **vous** posez se
+  reportent (voir « Me le rappeler »). Aucun courriel n’est envoyé.
 - Le réglage vaut pour ce poste.
+
+### Me le rappeler
+
+Vous choisissez vous-même quand un élément doit revenir devant vous.
+
+- **Depuis une fiche.** Cliquez sur **Me le rappeler**, puis choisissez : dans 1 heure, demain, lundi, la veille ou le jour de
+  l’échéance, ou une date et une heure. Vous pouvez ajouter une note.
+- **Sans élément.** Dans le panneau **Rappels**, cliquez sur **Nouveau rappel** et écrivez ce qu’il faut vous rappeler.
+
+À l’heure choisie, Project OS vous prévient, et le rappel passe en tête du panneau. Cliquez sur **Fait** quand c’est réglé, ou sur
+**Plus tard** pour le reporter. Un clic sur le titre ouvre l’élément.
+
+À savoir :
+
+- Un rappel posé par rapport à l’échéance la suit : si la date change, le rappel change aussi. Il attend si
+  l’échéance est retirée, si l’élément est terminé ou si le projet n’est plus en cours.
+- La notification donne un nombre, jamais un titre ni votre note. Elle dépend de la case **Notification de bureau**.
+- Si l’Espace de travail est verrouillé à l’heure choisie, une notification vous invite à l’ouvrir. Si Project OS est fermé, le
+  rappel vous attend à l’ouverture suivante.
+- Vos rappels sont personnels : ils n’apparaissent ni dans l’historique d’un projet, ni dans le fichier d’un projet.
+
+### Automatismes d’un projet
+
+Un automatisme fait à votre place un geste répété : « Quand une action est créée, si son échéance est vide, alors la fixer dans
+7 jours. »
+
+Ouvrez un projet, puis **Fiche projet** et **Automatismes**. Cliquez sur un **modèle prêt**, ou sur **Nouvel automatisme** :
+
+1. **Quand** : un élément est créé, son statut ou un champ change, son échéance approche ou est passée, ou tous ses sous-éléments
+   sont terminés.
+2. **Seulement si** (facultatif) : trois conditions au plus, sur le statut, une personne ou un champ.
+3. **Alors** : cinq actions au plus. Vous prévenir, changer le statut, désigner une personne, fixer une date, remplir un champ,
+   écrire un commentaire ou créer un élément.
+
+L’interrupteur de chaque ligne l’arrête ou le relance. **Tout mettre en pause** arrête tous les automatismes du projet, y compris ceux
+du Kanban ; à la reprise, les échéances passées pendant la pause sont traitées. **Ce qui s’est passé** montre les dernières fois où ils ont agi, avec la raison quand rien n’a pu être fait.
+
+À savoir :
+
+- Un automatisme n’en déclenche jamais un autre, et un projet en exécute 100 par heure au plus.
+- Une validation reste la vôtre : le statut et les champs d’une décision, d’un livrable, d’un document, d’un jalon, d’une réunion ou d’une
+  demande de changement ne changent jamais tout seuls.
+- Les échéances sont vérifiées à l’ouverture, puis tous les quarts d’heure. Si Project OS était fermé, elles le sont à l’ouverture
+  suivante.
+- « Avant l’échéance » n’agit plus une fois la date passée. Rien n’est rattrapé pour ce qui était déjà en retard.
+- Un import ne déclenche rien sur le moment. Les échéances à venir des éléments importés comptent ensuite.
+- Un champ de texte long ne déclenche rien : il s’enregistre pendant que vous écrivez.
+- Les automatismes ne suivent pas la copie d’un projet. Ils suivent son fichier.
+- Les cartes d’un Kanban sans statut gardent leurs propres règles : voir « Règles automatiques ».
 
 ### Pour vous
 

@@ -409,6 +409,19 @@ describe('effacement empêché ou interrompu', () => {
     expect((await app.call('backup.auditIntegrity')).ok).toBe(true);
   });
 
+  it('D-600 : une recherche enregistrée à son nom ne garde pas la fiche ; elle part avec elle, les autres recherches restent', async () => {
+    await closedProject('Ancien', 'Zoé Lambert');
+    const search = (n: number, name: string, more: object) => ({ id: `0190a0a0-0000-7000-8000-00000000000${n}`, name, query: '', sort: 'due', ...more });
+    const searches = [search(1, 'Suivi', { person: { kind: 'named', name: 'Zoé Lambert' } }), search(2, 'Bloqués', { status: 'blocked' })];
+    await app.call('ui.setPreferences', { scope: 'searches', data: { format: 'project-os/ui-searches', version: 1, searches } } as never);
+    await activate();
+    await remindAndReach();
+    expect(await runRetentionTick(app)).toBe('erased');
+    expect((await app.call('people.list')).people).toEqual([]);
+    const kept = (await app.call('ui.getPreferences')).entries.find((e) => e.scope === 'searches');
+    expect(kept?.data).toEqual({ format: 'project-os/ui-searches', version: 1, searches: [searches[1]] });
+  });
+
   it('fiche citée « NOM Prénom » dans un projet en cours : elle reste', async () => {
     await closedProject('Ancien', 'Marie Le Goff');
     const open = await app.call('projects.create', { name: 'En cours', methodKey: 'exemple.simple_pilotage' });

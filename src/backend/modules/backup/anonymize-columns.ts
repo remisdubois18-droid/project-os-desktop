@@ -22,6 +22,7 @@ export const PERSON_NAME_COLUMNS: ReadonlySet<string> = new Set([
   'updated_by',
   'decided_by',
   'archived_by',
+  'placed_by',
   'reverted_by',
   'captured_by',
   'added_by',
@@ -75,6 +76,8 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   // Audit du 2026-12-11 (FUN-02) : demandeur et sponsor pressenti d'une demande, saisis (souvent une personne sans compte) ; D-575 : personne
   // chargée de la réponse.
   portfolio_requests: new Set(['requester', 'sponsor', 'owner']),
+  portfolio_programs: new Set(['sponsor', 'owner']),
+  portfolio_goals: new Set(['owner']),
 };
 
 /**
@@ -98,6 +101,10 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
   meeting_minutes: { speakers: ['[].speaker'] },
   projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
   doc_review_reviewers: { given_as: ['delegations[].holder'] },
+  // D-603 : personnes citées par un automatisme.
+  flows: { spec: ['only[].name', 'then[].name'] },
+  // D-600 : responsable d'une recherche enregistrée.
+  ui_preferences: { data: ['searches[].person.name'] },
 };
 
 /** Valeurs d'un JSON au chemin donné (forme de `PERSON_NAME_JSON_COLUMNS`) ; une forme inattendue ne rend rien. */
@@ -140,11 +147,17 @@ export const PERSON_ID_COLUMN = /(^|_)(account|account_id|author_id|counterpart_
  */
 export const PERSON_ID_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_m365_accounts: new Set(['owner_id']),
+  connector_google_accounts: new Set(['owner_id']),
+  connector_storage_accounts: new Set(['owner_id']),
+  connector_agenda_connections: new Set(['owner_id']),
 };
 
 /** Colonnes « adresse ou identifiant de connexion » : une adresse devient une adresse fictive, un autre identifiant « Personne N ». */
 export const ADDRESS_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_m365_accounts: new Set(['username']),
+  connector_google_accounts: new Set(['username']),
+  // L'adresse d'un dossier Nextcloud porte l'identifiant de la personne : elle est retirée (`WITHHELD_COLUMNS`).
+  connector_storage_accounts: new Set(['username']),
 };
 
 /**
@@ -162,14 +175,21 @@ export const ADDRESS_LIST_COLUMNS: Readonly<Record<string, ReadonlySet<string>>>
  */
 export const JSON_IDENTIFIER_COLUMNS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   connector_connections: { remote: ['username'] },
+  connector_agenda_connections: { server: ['username'] },
   connector_mail_accounts: { imap: ['username'], smtp: ['username', 'from'] },
 };
 
 /** Colonnes « libellé d'un compte ou d'une connexion » (souvent un nom ou une adresse) : remplacé partout dans le document. */
 export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_m365_accounts: new Set(['label']),
+  connector_google_accounts: new Set(['label']),
+  connector_storage_accounts: new Set(['label']),
   connector_mail_accounts: new Set(['label']),
+  connector_channels: new Set(['label']),
   connector_connections: new Set(['label']),
+  // D-586 : nom donné à l'agenda relié, et nom de l'agenda chez le service (souvent celui d'une personne).
+  // L'identifiant d'un agenda Google partagé est l'adresse électronique de son titulaire.
+  connector_agenda_connections: new Set(['label', 'calendar_label', 'calendar_id']),
 };
 
 /**
@@ -185,11 +205,15 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   timesheets_entries: new Set(['note']),
   // BAO-4, relance D-264 R-c1 (passage borné) : motif d'un refus de visa, texte libre lu par la personne et le viseur seulement.
   timesheets_visas: new Set(['reason']),
+  // D-602 : note d'un rappel personnel, texte libre lu par la personne seulement.
+  personal_reminders: new Set(['note']),
   // Mandat D-288, r3-avant (RD-1a) : lien d'accès d'une réunion à distance ; il peut porter un code de réunion (passage de la
   // coordination). La modalité (« À distance »…) est technique et reste.
   meeting_details: new Set(['access_link']),
   // D-358 : lien pour rejoindre une réunion Teams (donne accès à la réunion) : jamais dans l'export anonymisé.
   connector_m365_sends: new Set(['join_url']),
+  // D-587 : adresse d'un dossier Nextcloud, qui contient l'identifiant de la personne.
+  connector_storage_accounts: new Set(['url']),
   // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion, donnée personnelle.
   meeting_participants: new Set(['email']),
 };

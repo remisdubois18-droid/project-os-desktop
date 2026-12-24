@@ -3,10 +3,16 @@
  * identifiants ; les valeurs sont relues ici, par les mêmes méthodes que l'écran. Une page de plus = une entrée dans `SHEETS`.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
+import { REPORT_DIM_LABELS } from '../../../core/contracts/api/portfolio-reports';
 import type { ExportSheet } from '../../../core/contracts/api/documents-exports';
 import { PosError } from '../../../core/contracts/errors';
 import { printedBy, type PrintDocument } from '../../../core/documents/print-html';
+import { programPrintDocument } from '../../../core/documents/program-print';
+import { reportPrintDocument } from '../../../core/documents/report-print';
 import { requestsPrintDocument } from '../../../core/documents/requests-print';
+import { selectionPrintDocument } from '../../../core/documents/selection-print';
+import { monthLabel } from '../../../core/portfolio/reporting';
+import { solveSelection } from '../../../core/portfolio/selection';
 import type { ModuleContext } from '../types';
 import { screenExportTarget, writeScreenExport } from './bao16-common';
 
@@ -28,6 +34,43 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const shown = [...new Set(sheet.ids)].flatMap((id) => byId.get(id) ?? []);
       if (shown.length === 0) throw new PosError('VALIDATION', 'Aucune demande à exporter.');
       return { doc: requestsPrintDocument({ requests: shown, total: requests.length, today, footer: printedBy(new Date()) }), count: shown.length };
+    },
+  },
+  selection: {
+    stem: 'choix-des-projets',
+    name: 'Choix des projets',
+    async build(ctx, sheet, today) {
+      const { selections, candidates } = await ctx.app.call('portfolio.selections', { today });
+      const selection = selections.find((x) => x.id === sheet.id);
+      if (!selection) throw new PosError('NOT_FOUND', 'Essai introuvable.');
+      const outcome = solveSelection(selection, candidates);
+      return { doc: selectionPrintDocument({ selection, outcome, today, footer: printedBy(new Date()) }), count: outcome.rows.length };
+    },
+  },
+  program: {
+    stem: 'programme',
+    name: 'Programme',
+    async build(ctx, sheet, today) {
+      const program = (await ctx.app.call('portfolio.programs', undefined)).programs.find((p) => p.id === sheet.id);
+      if (!program) throw new PosError('NOT_FOUND', 'Programme introuvable.');
+      const { rows } = await ctx.app.call('portfolio.overview', { today, includeClosed: true });
+      const roadmap = await ctx.app.call('portfolio.roadmap', { today, includeClosed: true });
+      const goals = await ctx.app.call('portfolio.goals', undefined);
+      return { doc: programPrintDocument({ program, rows, roadmap, goals, today, footer: printedBy(new Date()) }), count: rows.filter((r) => r.program?.id === program.id).length };
+    },
+  },
+  report: {
+    stem: 'rapport',
+    name: 'Rapport',
+    async build(ctx, sheet, today) {
+      const report = (await ctx.app.call('portfolio.reports', undefined)).find((r) => r.id === sheet.id);
+      if (!report) throw new PosError('NOT_FOUND', 'Rapport introuvable.');
+      const { name, definition } = report;
+      const run = await ctx.app.call('portfolio.runReport', { today, definition, reading: sheet.reading });
+      if (run.widgets.length === 0) throw new PosError('VALIDATION', 'Ce rapport est vide : ajoutez-y un cadre avant de l’exporter.');
+      // Les filtres sont dits avec le nom de leurs valeurs : un document sans eux ferait croire à l'ensemble des projets.
+      const filters = [...definition.filters, ...sheet.reading].map((f) => `${REPORT_DIM_LABELS[f.dim]} : ${f.keys.map((k) => run.options[f.dim]?.find((o) => o.key === k)?.label ?? (/^\d{4}(-\d{2})?$/.test(k) ? monthLabel(k) : 'Valeur absente')).join(', ')}`);
+      return { doc: reportPrintDocument({ name, definition, run, filters, today, footer: printedBy(new Date()) }), count: run.widgets.length };
     },
   },
 };

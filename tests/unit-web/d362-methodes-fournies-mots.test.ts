@@ -63,9 +63,9 @@ describe('D-362 — mots des méthodes fournies', () => {
     }
   });
 
-  it('versions courantes : simple 1.15.0 et par phases 1.13.0 (mots-finaux)', () => {
-    expect(simpleMethod.version).toBe('1.15.0');
-    expect(phasesMethod.version).toBe('1.13.0');
+  it('versions courantes : simple 1.16.0 et par phases 1.14.0 (mots-finaux)', () => {
+    expect(simpleMethod.version).toBe('1.16.0');
+    expect(phasesMethod.version).toBe('1.14.0');
   });
 
   // S6 (D-443) : les descriptions nomment les huit espaces du menu du projet ; chaque rubrique citée est dans l'espace annoncé.

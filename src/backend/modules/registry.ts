@@ -41,8 +41,11 @@ import { raidModule } from './raid';
 import { stakeholdersModule } from './stakeholders';
 import { qualityModule } from './quality';
 import { changesModule } from './changes';
+import { deliverablesModule } from './deliverables';
 import { agileModule } from './agile';
 import { activityModule } from './activity';
+import { flowsModule } from './flows';
+import { remindersModule } from './reminders';
 import { analysesModule } from './analyses';
 import { docReviewsModule } from './docreviews';
 import { techLogModule } from '../app/tech-log';
@@ -99,6 +102,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   stakeholdersModule,
   qualityModule,
   changesModule,
+  deliverablesModule,
   agileModule,
   activityModule,
   analysesModule,
@@ -113,5 +117,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   retentionModule,
   projectfolderModule,
   projectcopyModule,
+  remindersModule,
+  flowsModule,
   teamModule,
 ];

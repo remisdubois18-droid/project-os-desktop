@@ -23,7 +23,7 @@ const MODULES = readdirSync(DIR)
 
 describe('TB-3 — chaque module du noyau des schémas se charge en premier', () => {
   it('le dossier porte les modules attendus, dont les deux fichiers internes', () => {
-    expect(MODULES).toEqual(['geometry', 'index', 'model', 'model-rules', 'outline', 'png', 'svg-parts', 'svg-writer', 'vsdx', 'whiteboard-image', 'whiteboard-model', 'whiteboard-outline', 'whiteboard-simplify', 'whiteboard-svg']);
+    expect(MODULES).toEqual(['geometry', 'index', 'model', 'model-rules', 'outline', 'png', 'svg-parts', 'svg-writer', 'vsdx', 'whiteboard-image', 'whiteboard-model', 'whiteboard-outline', 'whiteboard-simplify', 'whiteboard-svg', 'whiteboard-templates', 'whiteboard-zones']);
   });
 
   it.each(MODULES)('« %s » importé en premier : aucun plantage à l’évaluation', async (name) => {
@@ -48,8 +48,8 @@ describe('TB-3 — garde statique des imports du tableau blanc (B1)', () => {
   const boards = MODULES.filter((m) => m.startsWith('whiteboard-'));
   const allowed = (from: string) => !from.startsWith('./') || from === './model-rules' || from === './svg-parts' || /^\.\/whiteboard-[a-z-]+$/.test(from);
 
-  it('les cinq fichiers du tableau blanc sont lus (TB-7 : `whiteboard-image`)', () => {
-    expect(boards).toEqual(['whiteboard-image', 'whiteboard-model', 'whiteboard-outline', 'whiteboard-simplify', 'whiteboard-svg']);
+  it('les fichiers du tableau blanc sont lus (TB-7 : `whiteboard-image` ; D-592 : `whiteboard-zones`, `whiteboard-templates`)', () => {
+    expect(boards).toEqual(['whiteboard-image', 'whiteboard-model', 'whiteboard-outline', 'whiteboard-simplify', 'whiteboard-svg', 'whiteboard-templates', 'whiteboard-zones']);
   });
 
   it.each(boards)('« %s » : aucune valeur importée de `model`, `svg-writer`, `outline` ni `geometry`', (name) => {

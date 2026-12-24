@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { findWorkflow } from '../../../../core/domain/method-model';
-import { projectWritable } from '../../../../core/domain/project-writable';
+import { typesWritable } from '../../../../core/domain/project-writable';
 import { availableColumns } from '../../../../core/domain/list-display';
 import { startOptions } from '../../../../core/domain/view-start';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
@@ -190,7 +190,7 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
     () => wbsModel({ def, view, items: ctx.items, options, cells, kept, collapsed, sort }),
     [def, view, ctx.items, options, cells, kept, collapsed, sort],
   );
-  const writable = !copy && projectWritable(ctx.project);
+  const writable = !copy && typesWritable(ctx.project, ctx.method.definition, view.typeKeys);
   const canMove = writable;
   const [activeId, setActiveId] = useState<string | null>(null);
   const [live, setLive] = useState<{ text: string; move: ParentMove | null } | null>(null);

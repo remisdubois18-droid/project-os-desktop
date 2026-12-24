@@ -19,6 +19,7 @@ import { RecordingCard } from './RecordingsPage';
 import { CAPTURE_SOURCE_LABELS, captureLifecycle, captureSourceStore, openCaptureStream, reportDevicePanne, stillCollecting, useCaptureSource, webAudioMixer, type OpenedCapture } from './capture-lifecycle';
 import { MIC_TEST_BLOCKS_CAPTURE, useMicrophoneTestActive } from './MicrophoneTest';
 import { Sign } from '../../components/icons';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 const CHUNK_MAX = 1024 * 1024;
 
@@ -300,7 +301,7 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
   const orphans = others.filter((c) => c.status === 'active' || c.status === 'paused');
   const interrupted = others.filter((c) => c.status === 'interrupted');
   const seconds = running ? Math.round((running.activeMs + (running.paused || running.stopped ? 0 : now - running.startedMs)) / 1000) : 0;
-  const readOnly = ctx.project.project.status !== 'active';
+  const readOnly = !projectWritable(ctx.project.project, 'reunions');
   const canStart = (!!s.recordingConsent || !!integrated?.ready) && ctx.editable && !readOnly && !running && !busy;
 
   const Root = integrated ? 'div' : 'section';

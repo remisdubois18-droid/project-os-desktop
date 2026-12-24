@@ -65,9 +65,9 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, 
 const form = (catalog: ConnectorCatalogEntry[]) => renderToStaticMarkup(createElement(RestSourceForm, { catalog, value: null, onChange: () => undefined, idBase: 's' }));
 
 describe('R-11 a : le choix suit les entrées activables du catalogue', () => {
-  it('catalogue de la version : seuls les descripteurs fournis (Redmine, GitLab, OpenProject, Azure DevOps Server, Jira Cloud, Jira par requête, Trello, GitHub, GLPI) sont offerts ; le descripteur d’essai, absent du catalogue, ne l’est pas ; entrée « conçue » : rien', async () => {
+  it('catalogue de la version : seuls les descripteurs fournis (Redmine, GitLab, OpenProject, Azure DevOps Server, Jira Cloud, Jira par requête, Trello, GitHub, GLPI par clé ou par sa page, Jira Data Center, Azure DevOps en ligne, Asana, Todoist) sont offerts ; le descripteur d’essai, absent du catalogue, ne l’est pas ; entrée « conçue » : rien', async () => {
     const { PROVIDED_DESCRIPTORS: real } = await vi.importActual<typeof import('../../src/core/connectors/descriptors/index')>('../../src/core/connectors/descriptors/index');
-    const provided = ['redmine-issues', 'gitlab-project-issues', 'openproject-work-packages', 'azure-devops-server-work-items', 'jira-cloud-issues', 'jira-cloud-issues-jql', 'trello-board-cards', 'trello-board-lists', 'trello-boards', 'github-repo-issues', 'glpi-tickets'];
+    const provided = ['redmine-issues', 'gitlab-project-issues', 'openproject-work-packages', 'azure-devops-server-work-items', 'jira-cloud-issues', 'jira-cloud-issues-jql', 'trello-board-cards', 'trello-board-lists', 'trello-boards', 'github-repo-issues', 'glpi-tickets', 'glpi-tickets-connexion', 'jira-data-center-issues', 'azure-devops-services-work-items', 'asana-project-tasks', 'todoist-project-tasks'];
     const without = (...ids: string[]) => versionCatalog.map((e) => (ids.includes(e.id) ? { ...e, activatable: false } : e));
     expect(real.map((d) => d.id)).toEqual(provided);
     expect(offeredSourceKinds(versionCatalog, real)).toEqual(['rest']);
@@ -75,8 +75,8 @@ describe('R-11 a : le choix suit les entrées activables du catalogue', () => {
     expect(offeredSourceKinds(versionCatalog, [ESSAI])).toEqual([]);
     expect(offeredSourceKinds([designed()], [ESSAI])).toEqual([]);
     expect(offeredSourceKinds(without('redmine'), real)).toEqual(['rest']);
-    expect(restDescriptorsOffered(without('redmine'), real).map((d) => d.id)).toEqual(['gitlab-project-issues', 'openproject-work-packages', 'azure-devops-server-work-items', 'jira-cloud-issues', 'jira-cloud-issues-jql', 'trello-board-cards', 'trello-board-lists', 'trello-boards', 'github-repo-issues', 'glpi-tickets']);
-    expect(offeredSourceKinds(without('redmine', 'gitlab', 'openproject', 'azure-devops-server', 'jira', 'jira-jql', 'trello', 'trello-lists', 'trello-boards', 'github', 'glpi'), real)).toEqual([]);
+    expect(restDescriptorsOffered(without('redmine'), real).map((d) => d.id)).toEqual(['gitlab-project-issues', 'openproject-work-packages', 'azure-devops-server-work-items', 'jira-cloud-issues', 'jira-cloud-issues-jql', 'trello-board-cards', 'trello-board-lists', 'trello-boards', 'github-repo-issues', 'glpi-tickets', 'glpi-tickets-connexion', 'jira-data-center-issues', 'azure-devops-services-work-items', 'asana-project-tasks', 'todoist-project-tasks']);
+    expect(offeredSourceKinds(without('redmine', 'gitlab', 'openproject', 'azure-devops-server', 'jira', 'jira-jql', 'trello', 'trello-lists', 'trello-boards', 'github', 'glpi', 'glpi-connexion', 'jira-data-center', 'azure-devops-services', 'asana', 'todoist'), real)).toEqual([]);
     // Genres standard : leur entrée est « conçue » dans la version, donc rien.
     expect(offeredSourceKinds([designed({ id: 'carddav', descriptor: undefined })], [ESSAI])).toEqual([]);
   });
@@ -140,12 +140,12 @@ describe('R-11 d : sous-formulaire REST', () => {
 });
 
 describe('Redmine : écran du connecteur fourni', () => {
-  it('le formulaire du catalogue de la version nomme Redmine, explique l’adresse et la clé d’API, et dit « lecture seule »', async () => {
+  it('le formulaire du catalogue de la version nomme Redmine, explique l’adresse et la clé d’API, et dit que la lecture n’écrit rien', async () => {
     const { REDMINE_DESCRIPTOR } = await vi.importActual<typeof import('../../src/core/connectors/descriptors/redmine')>('../../src/core/connectors/descriptors/redmine');
     const html = renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [REDMINE_DESCRIPTOR], value: null, onChange: () => undefined, idBase: 's' }));
     const t = text(html);
     expect(t).toContain('Depuis un outil : Redmine : demandes');
-    expect(t).toContain('Lecture seule : rien n’est jamais écrit dans l’outil.');
+    expect(t).toContain('La lecture n’écrit jamais rien dans l’outil.');
     expect(t).toContain('par exemple https://redmine.mon-organisation.fr');
     expect(t).toContain('clé d’API Redmine');
     expect(t).toContain('API REST');
@@ -194,7 +194,7 @@ describe('CORR-UC39-ECRAN défauts 1 et 2 : vocabulaire d’un outil', () => {
       expect(t).not.toMatch(/fichier/i);
     }
     expect(connectionIntro(true)).toMatch(/outil/);
-    expect(transportHint('webdav', true)).toMatch(/lecture seule/i);
+    expect(transportHint('webdav', true)).toContain('L’outil n’est lu qu’à l’analyse et à l’application.');
     expect(genreHint('spreadsheet', false, true)).not.toMatch(/bidirectionnel|fichier/i);
     expect(genreHint('spreadsheet', false, false)).toContain('Bidirectionnel');
     // Les textes du connecteur de fichiers restent ceux d'avant.
@@ -242,14 +242,14 @@ describe('CORR-UC39-ECRAN défauts 1 et 2 : vocabulaire d’un outil', () => {
 });
 
 describe('CORR-UC39-ECRAN défaut 3 : correspondances proposées d’office', () => {
-  it('pour chacun des onze descripteurs fournis, toute colonne cochée d’office est lue par le descripteur (« Description », « Priorité », « Début », « Échéance » décochées si absentes)', () => {
+  it('pour chacun des seize descripteurs fournis, toute colonne cochée d’office est lue par le descripteur (« Description », « Priorité », « Début », « Échéance » décochées si absentes)', () => {
     const labels = ['Titre', 'Description', 'Statut', 'Priorité', 'Début', 'Échéance', 'Responsable'];
     const inspection = {
       targets: labels.map((l) => ({ key: l, label: l })),
       suggestion: { idColumn: 'Référence', fields: labels.map((l) => ({ target: l, column: l, master: 'project' })) },
       problems: [],
     } as never;
-    expect(REAL_DESCRIPTORS).toHaveLength(11);
+    expect(REAL_DESCRIPTORS).toHaveLength(16);
     for (const d of REAL_DESCRIPTORS) {
       const headers = descriptorHeaders(d);
       const rows = rowsFrom(inspection, null, headers);

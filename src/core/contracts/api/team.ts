@@ -40,7 +40,7 @@ export const teamParams = {
   'team.setAdmin': z.strictObject({ memberId: idSchema, admin: z.boolean() }),
   /**
    * Par un administrateur ; ou par la personne elle-même, qui quitte l'équipe : cela s'écrit, dans les échanges, comme le retrait de tous ses
-   * ordinateurs. Refusé pour le dernier administrateur, et sur quelqu'un nommé administrateur avant soi.
+   * ordinateurs. Refusé pour le dernier administrateur qui a encore un ordinateur (un administrateur parti ne compte pas), et sur quelqu'un nommé administrateur avant soi.
    */
   'team.removeMember': z.strictObject({ memberId: idSchema }),
   /** Tranche aussi un conflit (`TeamActiveView.conflicts`) : l'ordinateur donné est le perdu, le travail de l'autre revient. */
@@ -88,6 +88,7 @@ export interface TeamMemberView {
   admin: boolean;
   /** La personne de cet ordinateur. */
   me: boolean;
+  /** Vide : la personne a quitté l'équipe ; elle reste ici jusqu'à son retrait ou un nouveau code. */
   devices: TeamDeviceView[];
   /** Projets partagés ouverts à cette personne et connus de cet ordinateur. */
   projectCount: number;
@@ -138,22 +139,26 @@ export interface TeamActiveView {
   profiles: TeamProfileView[];
   /** Projets partagés connus ici. `here` : déjà reçu sur cet ordinateur. */
   projects: { id: string; name: string; here: boolean; ownerNames: string[]; memberCount: number }[];
-  /** Ces trois listes : vides pour une personne qui n'est pas administratrice. */
+  /**
+   * Invitations et demandes : toutes pour un administrateur ; pour les autres, celles faites sur cet ordinateur pour leur propre second
+   * ordinateur, qu'ils confirment eux-mêmes.
+   */
   invitations: TeamInvitationView[];
   requests: TeamRequestView[];
-  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. */
+  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Vide pour les autres. */
   conflicts: TeamDeviceConflictView[];
 }
 
 export type TeamOverview =
   | { kind: 'none' }
   /**
-   * `controlWord` nul : l'ordinateur qui a créé l'invitation n'a pas encore répondu ; le mot n'existe qu'après, sinon un code intercepté
+   * `controlWord` nul : l'ordinateur qui a créé l'invitation n'a pas encore répondu, ou la demande est acceptée et l'équipe arrive ; le mot n'existe qu'après, sinon un code intercepté
    * suffirait à le fabriquer. `refused` : un administrateur a dit non, ou le code n'est plus valable.
    */
   | { kind: 'joining'; teamName: string | null; deviceLabel: string; controlWord: string | null; askedAt: string; refused: string | null }
   /** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
-  | { kind: 'removed'; teamName: string; removedAt: string }
+  /** `toSettle` : sorti par un conflit entre ses propres ordinateurs ; un administrateur peut encore le faire revenir. Absent : non. */
+  | { kind: 'removed'; teamName: string; removedAt: string; toSettle?: boolean }
   | TeamActiveView;
 
 /** Partage d'un projet, vu de cet ordinateur. */

@@ -38,6 +38,8 @@ export interface CriticalPathTask {
   milestone?: boolean;
   /** Jours de travail de la personne en charge (relance 1, D-256) ; absent ou `null` : ceux de l'équipe (`CriticalPathInput.calendar`). */
   calendar?: WorkCalendar | null;
+  /** Date limite (D-555) : borne la fin au plus tard, donc la marge (négative si la fin prévue la dépasse) ; sans effet sur les dates. */
+  deadline?: string | null;
 }
 
 /**
@@ -108,6 +110,7 @@ interface Node {
   end: string;
   milestone: boolean;
   calendar: WorkCalendar | null;
+  deadline: string | null;
 }
 
 /** Composantes fortement connexes (Tarjan, itératif) : les nœuds d'un cycle (taille > 1, ou boucle sur soi). */
@@ -187,7 +190,7 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
       continue;
     }
     const [start, end] = s <= e ? [s, e] : [e, s];
-    nodes.set(task.id, { id: task.id, start: task.milestone ? end : start, end, milestone: task.milestone === true, calendar: task.calendar ?? null });
+    nodes.set(task.id, { id: task.id, start: task.milestone ? end : start, end, milestone: task.milestone === true, calendar: task.calendar ?? null, deadline: isIsoDate(task.deadline) && inRange(task.deadline) ? task.deadline : null });
     order.push(task.id);
   }
 
@@ -272,6 +275,7 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
     const tighten = (b: string | null) => {
       bound = bound === null || b === null ? null : b < bound ? b : bound;
     };
+    if (n.deadline !== null) tighten(n.deadline);
     const startBounds: (string | null)[] = [];
     for (const e of out.get(id) ?? []) {
       const s = nodes.get(e.succ)!;

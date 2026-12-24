@@ -4,7 +4,7 @@
  */
 import type { ApiMethod, ApiParsedParams, ApiResult } from '../../core/contracts/api';
 import type { FileRef } from '../../core/contracts/capture';
-import type { Item, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
+import type { Item, ModuleCell, Project, ProjectTeamRights, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue } from '../../core/contracts/errors';
 import type { MethodDefinition } from '../../core/contracts/method';
 import type { Migration } from '../db/migrations';
@@ -219,6 +219,8 @@ export interface BackendModule {
   id: string;
   migrations: Migration[];
   createHandlers?(ctx: ModuleContext): HandlerTable;
+  /** Appelé avant tous les `onSessionOpen` : le mode équipe relève aussi ce que les modules écrivent à l'ouverture (D-532). */
+  onSessionStart?(session: WorkspaceSession, modules: readonly BackendModule[]): void;
   /** Appelé après ouverture ou création d'un espace (installation de données par défaut…). */
   onSessionOpen?(session: WorkspaceSession): void;
   /**
@@ -298,6 +300,14 @@ export interface BackendModule {
    * Une erreur levée annule la transition : le module qui ne doit pas la bloquer rattrape ses échecs dans un sous-`tx`.
    */
   afterItemTransition?(session: WorkspaceSession, e: { item: Item; from: string | null; to: string }): void;
+  /** Crochets après `items.create` et `items.update` (D-603), dans la transaction de l'écriture ; mêmes règles que `afterItemTransition`. */
+  afterItemCreate?(session: WorkspaceSession, e: { item: Item }): void;
+  afterItemUpdate?(session: WorkspaceSession, e: { item: Item; before: Item }): void;
+  /**
+   * Gestes sur un élément que ce module prête aux automatismes (D-603), par nom : un module n'en importe pas un autre. `text` : ce qu'il faut
+   * écrire. Dans la transaction de l'appelant ; une erreur annule l'automatisme.
+   */
+  itemGestures?: Readonly<Record<string, (session: WorkspaceSession, e: { itemId: string; text: string }) => void>>;
   /**
    * Crochet après `projects.create` (fiche P1a) : appelé dans la transaction de la création, après l'inscription au
    * journal. Une erreur levée annule la création du projet.
@@ -314,6 +324,11 @@ export interface BackendModule {
    * plus récente est un prêt tenu puis rendu. Fourni par `projectfile`, que les autres modules ne peuvent pas importer.
    */
   handedBackOf?(session: WorkspaceSession, projectId?: string): Map<string, HandedBackInfo>;
+  /**
+   * Droits de la personne de cet ordinateur dans un projet partagé avec son équipe (D-535) ; `null` : projet non partagé, rien n'est limité. Fourni par
+   * `team`. Le noyau refuse d'après lui toute écriture à une personne en Lecture ; le détail par rubrique se juge à la validation.
+   */
+  teamRightsOf?(session: WorkspaceSession, projectId: string): ProjectTeamRights | null;
   /**
    * Garde fournie par le module, appelée pour chaque appel d'API de tous les modules (les réunions s'en servent pour
    * refuser la clôture d'une réunion par un autre chemin que le leur).
@@ -338,8 +353,17 @@ export type ProjectCreateHooks = ReadonlyMap<string, (session: WorkspaceSession,
 /** Crochets « après transition d'un objet » par module (fiche SCR-A2b) ; appelés dans la transaction de `items.transition`. */
 export type ItemTransitionHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { item: Item; from: string | null; to: string }) => void>;
 
+/** Crochets et gestes des modules autour d'un élément (D-603), réunis à l'ouverture de l'espace. */
+export interface ItemHooks {
+  created: readonly NonNullable<BackendModule['afterItemCreate']>[];
+  updated: readonly NonNullable<BackendModule['afterItemUpdate']>[];
+  gestures: ReadonlyMap<string, (session: WorkspaceSession, e: { itemId: string; text: string }) => void>;
+}
+
 /** Garde d'un projet donné (F3B) : lève `FORBIDDEN` quand la personne doit confirmer. */
 export type LentWriteGate = (session: WorkspaceSession, projectId: string) => void;
+/** Droits d'équipe d'un projet (D-535) ; `null` : rien n'est limité. */
+export type TeamRightsOf = (session: WorkspaceSession, projectId: string) => ProjectTeamRights | null;
 /** Une copie rendue (F3D) : à qui (nom nettoyé), quand, et si le fichier de retour est écrit. */
 export interface HandedBackInfo {
   to: string | null;

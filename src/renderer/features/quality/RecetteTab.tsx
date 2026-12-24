@@ -22,11 +22,11 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
-import type { Item, Link, MilestoneDecision } from '../../../core/contracts/entities';
+import type { Item, Link, MilestoneDecision, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
-import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
+import { itemRightNote, readOnlyNote, typesWritable } from '../../../core/domain/project-writable';
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
 import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
@@ -371,7 +371,7 @@ function MilestoneReserves({
 }
 
 /** Compte rendu de « Préparer » et de « Annuler ». */
-export function PrepareOutcome({ done, undone, busy, onUndo }: { done: PrepareResult | null; undone: UndoResult | null; busy: boolean; onUndo: () => void }) {
+export function PrepareOutcome({ done, undone, busy, onUndo, undoNote }: { done: PrepareResult | null; undone: UndoResult | null; busy: boolean; onUndo: () => void; undoNote?: string | null | undefined }) {
   return (
     <div role="status" aria-live="polite">
       {done && (
@@ -381,7 +381,7 @@ export function PrepareOutcome({ done, undone, busy, onUndo }: { done: PrepareRe
           {done.skipped.length > 0 && <span data-quality="deja-prepares">{`${done.skipped.join(', ')} : ${ALREADY_PREPARED}${done.skipped.length > 1 ? 's' : ''}.`} </span>}
           {done.error && <span className="quality-error">{done.error}</span>}{' '}
           {done.created.length > 0 && (
-            <Button disabled={busy} onClick={onUndo}>
+            <Button disabled={busy || !!undoNote} title={undoNote ?? undefined} onClick={onUndo}>
               Annuler
             </Button>
           )}
@@ -399,7 +399,7 @@ export function PrepareOutcome({ done, undone, busy, onUndo }: { done: PrepareRe
 }
 
 /** « Préparer une campagne » : une exécution par cas de test choisi ; « Annuler » met les exécutions créées à la corbeille. */
-export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; call: QualityCall }) {
+export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; call: QualityCall; undoNote?: string | null | undefined }) {
   const { projectId, config, campaigns, tests, executions, call } = p;
   const [campaignId, setCampaignId] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -478,7 +478,7 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
           </Button>
         </>
       )}
-      <PrepareOutcome done={done} undone={undone} busy={busy} onUndo={() => void undo()} />
+      <PrepareOutcome done={done} undone={undone} busy={busy} onUndo={() => void undo()} undoNote={p.undoNote} />
     </section>
   );
 }
@@ -509,8 +509,8 @@ export function RecetteView(p: {
 }) {
   const { ctx, def, config, overview } = p;
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
-  const writable = projectWritable(ctx.project);
-  const note = readOnlyNote(ctx.project);
+  const writable = qualityWritable(ctx.project, def, config);
+  const note = readOnlyNote(ctx.project) ?? qualityNote(ctx.project, def, config);
   // Audit de simplicité (S3, « rien de vide ») : un bloc sans rien à montrer n'est pas affiché ; une recette encore vide tient en une
   // phrase, au-dessus de « Préparer une campagne ».
   const rc = overview.reserveCounts;
@@ -588,11 +588,17 @@ export function RecetteView(p: {
   );
 }
 
+/** Droits sur les types d'éléments de la recette, dans un projet partagé (D-535). */
+const qualityTypes = (config: QualityConfig | null): string[] => Object.values(config ?? {}).flatMap((role) => (role ? [role.typeKey] : []));
+const qualityWritable = (project: Project, def: MethodDefinition, config: QualityConfig | null): boolean => typesWritable(project, def, qualityTypes(config));
+const qualityNote = (project: Project, def: MethodDefinition, config: QualityConfig | null): string | null =>
+  project.status !== 'active' || qualityWritable(project, def, config) ? null : itemRightNote(project, def, qualityTypes(config)[0] ?? '');
+
 export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const config = resolveQualityConfig(def).config;
   const projectId = ctx.project.id;
-  const writable = projectWritable(ctx.project);
+  const writable = qualityWritable(ctx.project, def, config);
   const concerns = (n: { projectId?: string | null }[]) => n.some((x) => x.projectId === projectId);
   const links = useQuery(() => call('links.list', { projectId }), [projectId], concerns);
   const hasPhases = (def.phases?.length ?? 0) > 0;
@@ -609,7 +615,7 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   if (!config || !overview) return <EmptyState title="Recette non configurée">La méthode du projet ne déclare pas de bloc « Recette et qualité » valide.</EmptyState>;
   const ofType = (key: string | undefined) => (key ? ctx.items.filter((i) => i.typeKey === key) : []);
   const prepare = (
-    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} call={qualityCall} />
+    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} call={qualityCall} undoNote={config.executions ? itemRightNote(ctx.project, def, config.executions.typeKey, 'delete') : null} />
   );
   const generate = ctx.generateDocument;
   // FUN-N18 : modèle « Procès-verbal de recette » fourni préparé à la demande, par le geste de « Créer un livrable… » .

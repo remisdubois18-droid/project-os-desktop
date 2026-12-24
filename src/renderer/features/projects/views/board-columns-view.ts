@@ -16,6 +16,7 @@ import { isCopy } from '../copy-text';
 import { useArchiveState } from './use-archive-state';
 import { buildColumns, useBoardState, withoutArchivedColumns } from './use-board-state';
 import { layoutFromBoard } from './use-status-follow';
+import { projectWritable } from '../../../../core/domain/project-writable';
 
 /** État d'un tableau tel que `useBoardState` le rend (type repris de la fonction, sans importer le contrat de l'API). */
 type BoardRead = Parameters<typeof withoutArchivedColumns>[0];
@@ -85,7 +86,7 @@ export interface BoardColumnsView {
 export function useBoardColumnsView(ctx: ProjectContext, view: ViewDef | null): BoardColumnsView {
   const def = ctx.method.definition;
   const copy = isCopy(ctx.project);
-  const readOnly = copy || ctx.project.status !== 'active';
+  const readOnly = !projectWritable(ctx.project);
   const info = view ? boardMode(def, view) : ({ mode: 'mixed', workflow: null } as const);
   const board = useBoardState(ctx, view?.key ?? '', info.mode, readOnly);
   const archive = useArchiveState({ projectId: ctx.project.id, viewKey: view?.key, readOnly, copy, skip: view === null || info.mode === 'mixed' });

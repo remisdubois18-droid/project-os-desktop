@@ -108,7 +108,7 @@ export function RestSourceFormView({ descriptors, value, onChange, idBase }: Res
           <input id={`${idBase}-f-${f.key}`} pattern={f.pattern} value={current.filters?.[f.key] ?? ''} onChange={(e) => set('filters', f.key, e.target.value)} />
         </FormField>
       ))}
-      <p className="hint">Lecture seule : rien n’est jamais écrit dans l’outil. {chosen.tokenHint}</p>
+      <p className="hint">La lecture n’écrit jamais rien dans l’outil. {chosen.tokenHint}</p>
     </fieldset>
   );
 }

@@ -4,7 +4,7 @@
  * `ui.render` ni `ui.panel` : ce sont des capacités du courtier des extensions.
  */
 import { z } from 'zod';
-import { type AnalysesView, type DashboardOverlay, type HomeLayout, type ListsLayout, type MenuLayout, type ProjectsMarks, UiDocumentSchema, uiScopeSchema } from '../../ui/layout';
+import { type AnalysesView, type DashboardOverlay, type HomeLayout, type ListsLayout, type MenuLayout, type ProjectsMarks, type SavedSearches, UiDocumentSchema, uiScopeSchema } from '../../ui/layout';
 import { idSchema, noParams, type ModuleApi } from './common';
 
 /** Bornes d'une saisie mise à l'abri : au-delà, elle est refusée et l'espace ne se verrouille pas (rien n'est coupé en silence). */
@@ -101,6 +101,7 @@ export type UiPreferenceEntry =
   | { scope: 'projects'; data: ProjectsMarks; rev: number; updatedAt: string }
   | { scope: 'analyses'; data: AnalysesView; rev: number; updatedAt: string }
   | { scope: `lists:${string}`; data: ListsLayout; rev: number; updatedAt: string }
+  | { scope: 'searches'; data: SavedSearches; rev: number; updatedAt: string }
   | { scope: `dashboard:${string}`; data: DashboardOverlay; rev: number; updatedAt: string };
 
 export interface UiResults {

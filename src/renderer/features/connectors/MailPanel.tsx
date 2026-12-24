@@ -20,6 +20,10 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterInput, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
+import { MAIL_LOGIN_SERVERS } from '../../../core/connectors/mail/login';
+import { FolderChoice } from './mail/FolderChoice';
+import { LoginBadge, LoginFields, LoginPanel, loginReady, NO_LOGIN, type LoginChoice } from './mail/MailLogin';
+import { MessageFiles } from './mail/MessageFiles';
 import '../../components/send-by-mail/send-by-mail.css';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -44,6 +48,9 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   const [smtpPort, setSmtpPort] = useState('587');
   const [smtpSec, setSmtpSec] = useState<Security>('starttls');
   const [from, setFrom] = useState('');
+  // D-588 : par un compte Google ou Microsoft, les serveurs sont connus et ne se saisissent pas.
+  const [login, setLogin] = useState<LoginChoice>(NO_LOGIN);
+  const known = login.provider ? MAIL_LOGIN_SERVERS[login.provider] : null;
   const { busy, error, run } = useRunner();
   const chosenProject = projectId || projects.data?.[0]?.id || '';
   const submit = () =>
@@ -51,8 +58,9 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       await call('connectors.mailCreate', {
         projectId: chosenProject,
         label: label.trim(),
-        ...(sendOnly ? {} : { imap: { host: imapHost.trim(), port: Number(imapPort), security: imapSec, username: username.trim(), mailbox: mailbox.trim() } }),
-        ...(smtpOn ? { smtp: { host: smtpHost.trim(), port: Number(smtpPort), security: smtpSec, username: username.trim(), from: from.trim() } } : {}),
+        ...(sendOnly ? {} : { imap: { ...(known?.imap ?? { host: imapHost.trim(), port: Number(imapPort), security: imapSec }), username: username.trim(), mailbox: mailbox.trim() } }),
+        ...(smtpOn ? { smtp: { ...(known?.smtp ?? { host: smtpHost.trim(), port: Number(smtpPort), security: smtpSec }), username: username.trim(), from: from.trim() || (known ? username.trim() : '') } } : {}),
+        ...(login.provider ? { login: { provider: login.provider, clientId: login.clientId.trim(), ...(login.provider === 'microsoft' ? { tenant: login.tenant.trim() } : {}) } } : {}),
       });
       onDone();
     });
@@ -83,8 +91,9 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       <label className="connectors-check">
         <input type="checkbox" checked={sendOnly} onChange={(e) => setSendOnly(e.target.checked)} /> Envoi seul (relais de l’organisation, sans boîte à lire)
       </label>
+      <LoginFields value={login} onChange={setLogin} />
       <div className="connectors-grid">
-        {!sendOnly && (
+        {!sendOnly && !known && (
           <>
             <FormField label="Serveur IMAP" htmlFor={`${uid}-ih`}>
               <input id={`${uid}-ih`} value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.exemple.fr" />
@@ -98,12 +107,14 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
           </>
         )}
         <FormField
-          label="Identifiant"
+          label={known ? 'Adresse de la boîte' : 'Identifiant'}
           htmlFor={`${uid}-u`}
           hint={
-            sendOnly
-              ? 'Laissez vide si le relais n’en demande pas (relais ouvert à ce poste). Sinon, le mot de passe se saisit après la création ; il reste dans le coffre du poste.'
-              : 'Le mot de passe (d’application) se saisit après la création ; il reste dans le coffre du poste.'
+            known
+              ? 'La connexion se fait après la création, dans votre navigateur. Pour une boîte partagée, saisissez son adresse.'
+              : sendOnly
+                ? 'Laissez vide si le relais n’en demande pas (relais ouvert à ce poste). Sinon, le mot de passe se saisit après la création ; il reste dans le coffre du poste.'
+                : 'Le mot de passe (d’application) se saisit après la création ; il reste dans le coffre du poste.'
           }
         >
           <input id={`${uid}-u`} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
@@ -121,15 +132,19 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       )}
       {smtpOn && (
         <div className="connectors-grid">
-          <FormField label="Serveur SMTP" htmlFor={`${uid}-sh`}>
-            <input id={`${uid}-sh`} value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.exemple.fr" />
-          </FormField>
-          <FormField label="Port SMTP" htmlFor={`${uid}-sp`}>
-            <input id={`${uid}-sp`} type="number" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} />
-          </FormField>
-          <FormField label="Sécurité SMTP" htmlFor={`${uid}-ss`}>
-            {security(`${uid}-ss`, smtpSec, setSmtpSec)}
-          </FormField>
+          {!known && (
+            <>
+              <FormField label="Serveur SMTP" htmlFor={`${uid}-sh`}>
+                <input id={`${uid}-sh`} value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.exemple.fr" />
+              </FormField>
+              <FormField label="Port SMTP" htmlFor={`${uid}-sp`}>
+                <input id={`${uid}-sp`} type="number" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} />
+              </FormField>
+              <FormField label="Sécurité SMTP" htmlFor={`${uid}-ss`}>
+                {security(`${uid}-ss`, smtpSec, setSmtpSec)}
+              </FormField>
+            </>
+          )}
           <FormField label="Adresse d’expéditeur" htmlFor={`${uid}-f`}>
             <input id={`${uid}-f`} value={from} onChange={(e) => setFrom(e.target.value)} placeholder="nom@exemple.fr" />
           </FormField>
@@ -137,7 +152,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       )}
       <ErrorBanner error={error} />
       <div className="connectors-actions">
-        <Button variant="primary" disabled={busy || !label.trim() || (sendOnly ? !smtpHost.trim() || !from.trim() : !imapHost.trim()) || !chosenProject} onClick={() => void submit()}>
+        <Button variant="primary" disabled={busy || !label.trim() || (known ? !username.trim() : sendOnly ? !smtpHost.trim() || !from.trim() : !imapHost.trim()) || !loginReady(login) || !chosenProject} onClick={() => void submit()}>
           Créer le compte
         </Button>
         <Button variant="ghost" onClick={onCancel}>
@@ -152,6 +167,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   const uid = useId();
   const project = useQuery(() => call('projects.get', { id: a.projectId }), [a.projectId]);
   const actionTypes = (project.data?.method.definition.objectTypes ?? []).filter((t) => t.traits.includes('action'));
+  const documentTypes = (project.data?.method.definition.objectTypes ?? []).filter((t) => t.traits.includes('document')).map((t) => ({ key: t.key, label: t.label }));
   const sends = useQuery(() => call('connectors.mailSends', { id: a.id }), [a.id], (n) => n.some((x) => x.entityKind === 'mail_account'));
   const [secret, setSecret] = useState('');
   const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
@@ -195,6 +211,8 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
         {a.label}{' '}
         {a.archivedAt ? (
           <Badge tone="neutral">Retiré</Badge>
+        ) : a.login ? (
+          <LoginBadge state={a.login.state} />
         ) : a.hasSecret ? (
           <Badge tone="success">Mot de passe enregistré</Badge>
         ) : mailNeedsSecret(a) ? (
@@ -211,9 +229,10 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
       </p>
       {!a.archivedAt && (
         <>
+          {a.login && <LoginPanel account={a} onChanged={onChanged} />}
           <div className="providers-row">
             {/* Relais ouvert à ce poste, sans identifiant (tranche envois) : aucun mot de passe à saisir. */}
-            {mailNeedsSecret(a) && (
+            {mailNeedsSecret(a) && !a.login && (
               <>
                 <FormField label="Mot de passe (d’application)" htmlFor={`${uid}-s`}>
                   <input id={`${uid}-s`} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
@@ -232,15 +251,16 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
                 </Button>
               </>
             )}
-            <Button disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.mailTest', { id: a.id })))}>
+            <Button disabled={busy || (!!a.login && !a.hasSecret)} onClick={() => void run(async () => setTest(await call('connectors.mailTest', { id: a.id })))}>
               Tester
             </Button>
             {a.imap && (
-              <Button disabled={busy} onClick={() => void run(async () => setListing(await call('connectors.mailMessages', { id: a.id })))}>
+              <Button disabled={busy || (!!a.login && !a.hasSecret)} onClick={() => void run(async () => setListing(await call('connectors.mailMessages', { id: a.id })))}>
                 Lire les derniers messages
               </Button>
             )}
           </div>
+          {a.imap && a.hasSecret && <FolderChoice account={a} onChanged={onChanged} />}
           {test && (
             <ul className="small" aria-label="Résultat du test">
               {test.steps.map((s) => (
@@ -275,6 +295,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
                     <td>
                       <strong>{m.subject || '(sans objet)'}</strong>
                       <div className="muted small">{m.snippet}</div>
+                      <MessageFiles accountId={a.id} messageKey={m.key} types={documentTypes} />
                     </td>
                     <td>
                       {m.proposalId ? (
@@ -326,7 +347,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
           <ul className="small">
             {sends.data!.map((s) => (
               <li key={s.id}>
-                {formatDateTime(s.at)} par {s.by} — « {s.subject} » à {s.recipients.join(', ')}{s.attachment ? `, pièce jointe ${s.attachment.fileName}` : ''} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
+                {formatDateTime(s.at)} par {s.by} — {s.cancel ? 'annulation ' : ''}« {s.subject} » à {s.recipients.join(', ')}{s.attachment ? `, pièce jointe ${s.attachment.fileName}` : ''} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
               </li>
             ))}
           </ul>

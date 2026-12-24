@@ -54,6 +54,9 @@ describe('Langue notée par Word : le paragraphe reste modifiable', () => {
 
   it('langue du texte seule (marque sans langue) et langue de la marque seule : chacune gardée à sa place', () => {
     const textOnly = `<w:p>${run('Scope', EN)}</w:p>`;
+    // Même langue par l'éditeur de page, qui envoie les passages (D-590).
+    const deux = `<w:p>${mark(EN)}${run('Scope', EN)}</w:p>`;
+    expect(save(deux, [{ kind: 'text', text: 'Scope v2', spans: [{ kind: 'text', text: 'Scope v2' }], from: 0 }])).toBe(`<w:p>${mark(EN)}${run('Scope v2', EN)}</w:p>`);
     expect(save(textOnly, [{ kind: 'text', text: 'Scope v2', from: 0 }])).toBe(`<w:p>${run('Scope v2', EN)}</w:p>`);
     const markOnly = `<w:p>${mark(EN)}${run('Périmètre')}</w:p>`;
     expect(kinds(markOnly)).toEqual(['text']);
@@ -178,12 +181,16 @@ describe('Ce qui reste verrouillé (rien n’est perdu ni deviné)', () => {
     expect(kinds(sdt)).toEqual(['locked: plusieurs langues dans le paragraphe']);
   });
 
-  it('langue avec un contenu inattendu, police ou marque de paragraphe mise en forme autrement : toujours verrouillé', () => {
+  it('langue avec un contenu inattendu : toujours verrouillée ; police et marque de paragraphe : gardées à la réécriture (D-590)', () => {
     expect(kinds(`<w:p>${run('Scope', '<w:lang w:val="en-US"><w:x/></w:lang>')}</w:p>`)).toEqual(['locked: langue notée de façon particulière']);
     expect(kinds(`<w:p>${run('Scope', `${EN}${FR}`)}</w:p>`)).toEqual(['locked: langue notée de façon particulière']);
-    expect(kinds(`<w:p>${run('Scope', `<w:rFonts w:ascii="Arial"/>${EN}`)}</w:p>`)).toEqual(['locked: mise en forme de caractères (police, couleur, style…)']);
-    expect(kinds(`<w:p><w:pPr><w:rPr><w:b/>${EN}</w:rPr></w:pPr>${run('Scope', EN)}</w:p>`)).toEqual(['locked: mise en forme de la marque de paragraphe']);
-    expect(kinds(`<w:p><w:pPr><w:rPr>${EN}${EN}</w:rPr></w:pPr>${run('Scope', EN)}</w:p>`)).toEqual(['locked: mise en forme de la marque de paragraphe']);
+    for (const [before, after] of [
+      [`<w:p>${run('Scope', `<w:rFonts w:ascii="Arial"/>${EN}`)}</w:p>`, `<w:p>${run('Budget', `<w:rFonts w:ascii="Arial"/>${EN}`)}</w:p>`],
+      [`<w:p><w:pPr><w:rPr><w:b/>${EN}</w:rPr></w:pPr>${run('Scope', EN)}</w:p>`, `<w:p><w:pPr><w:rPr><w:b/>${EN}</w:rPr></w:pPr>${run('Budget', EN)}</w:p>`],
+    ] as const) {
+      expect(kinds(before)).toEqual(['text']);
+      expect(save(before, [{ kind: 'text', text: 'Budget', from: 0 }])).toBe(after);
+    }
   });
 
   it('cellule d’en-tête et cellule de données : la règle de langue est la même que pour un paragraphe', () => {

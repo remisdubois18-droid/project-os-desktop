@@ -94,6 +94,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'documents.importTemplateVersion': { sourcePath: R },
   'documents.inspectFile': { sourcePath: R },
   'documents.readMergeList': { sourcePath: R },
+  'documents.readPageFile': { sourcePath: R },
   'documents.prepareFileOpen': { path: R },
   'documents.setFolder': { folderPath: WD },
   'documents.checkFolder': { folderPath: WD },
@@ -108,6 +109,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'documents.exportPdf': { targetPath: W },
   'documents.exportPlanningPdf': { targetPath: W },
   'documents.exportPortfolio': { targetPath: W },
+  'documents.exportRegister': { targetPath: W },
   'documents.exportSheet': { targetPath: W },
   'documents.exportProjectPlanXml': { targetPath: W },
   'documents.exportProjectXml': { targetPath: W },
@@ -192,6 +194,8 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'workspace.openWithRecovery': { documentsFolderPath: WD },
   'connectors.m365Agenda': { filePath: W },
   'connectors.m365Fetch': { targetPath: W },
+  'connectors.googleAgenda': { filePath: W },
+  'connectors.storageFetch': { targetPath: W },
   'techlog.export': { path: W },
 };
 

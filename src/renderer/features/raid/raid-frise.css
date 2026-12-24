@@ -33,4 +33,13 @@
 .raid .risks-cell:not(.risks-cell-filled) .risks-cell-level { font-weight: var(--weight-normal); }
 .raid .risks-cell-refs .link-button { font-family: inherit; }
 .risks-under-matrix { font-size: var(--size-small); }
+
+/* D-570 : avant ou après traitement, coût probable, évolution. */
+.risks-when { display: flex; gap: var(--space-1); }
+.raid-opportunity { color: var(--success); font-weight: var(--weight-strong); }
+.risks-explain { margin-top: var(--space-2); }
+.risks-explain > :not(summary) { margin-top: var(--space-3); }
+.risks-explain .finance-num { text-align: right; white-space: nowrap; }
+.risks-spread { max-width: 640px; }
+.risks-trend { display: grid; gap: var(--space-5); max-width: 960px; }
 }

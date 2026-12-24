@@ -1,15 +1,16 @@
 /** Phrases du glisser d'une date dans le calendrier (BAO-26, étape 3). Les phrases communes au Gantt (annulation, successeurs) viennent de `gantt-messages.ts`. */
 import { formatDateFr } from '../../../../core/domain/dates';
 
-export const NO_DATE = 'Cet élément n’a pas de date montrée par le calendrier.';
+export const NO_DATE = 'Cet élément n’a pas de date.';
+export const NO_PERSON = 'Ce type d’élément n’a pas de responsable.';
 export const OUT_OF_RANGE = 'date hors de 2000 à 2999';
 export const KEYSHORTCUTS = 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown';
 export const HINT =
   'Pour changer une date : glissez une pastille sur un autre jour, ou, sur une pastille, Alt + ← / → (un jour) et Alt + ↑ / ↓ (une semaine). ' +
   'Dans le calendrier, les suivantes ne bougent que par le bouton.';
 
-export const READONLY_COPY = 'Copie partielle : les dates ne se changent pas dans le calendrier.';
-export const READONLY_PROJECT = 'Ce projet n’est pas modifiable : les dates ne se changent pas dans le calendrier.';
+export const READONLY_COPY = 'Copie partielle : les dates ne se changent pas ici.';
+export const READONLY_PROJECT = 'Ce projet n’est pas modifiable : les dates ne se changent pas ici.';
 export const readOnlySentence = (copy: boolean): string => (copy ? READONLY_COPY : READONLY_PROJECT);
 
 export const announceMoved = (ref: string, date: string): string => `${ref} déplacé au ${formatDateFr(date)}.`;

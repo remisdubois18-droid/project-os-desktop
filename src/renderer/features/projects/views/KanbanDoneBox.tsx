@@ -9,7 +9,7 @@ import { useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { cardHasDoneBox, doneAnnouncement, doneDateSentence, DONE_NOTE, markedOnBoard } from '../../../../core/domain/board-done';
-import { useProjectActive } from '../CardComments';
+import { useProjectWrite } from '../CardComments';
 import { DONE_BOX_LABEL, DONE_NOTE_TITLE, doneBoxName } from './kanban-done-messages';
 import { useDoneState } from './use-done-state';
 import './kanban-done.css';
@@ -74,8 +74,8 @@ export function ItemDoneView({ itemRef, title, isDone, doneAt, box, status = '' 
 /** Section de la fiche d'une carte : seulement pour une carte qui peut porter la case. */
 export function ItemDoneSection({ item, def, projectId }: { item: Item; def: MethodDefinition; projectId: string }) {
   const [status, setStatus] = useState('');
-  const active = useProjectActive(projectId);
-  const done = useDoneState({ projectId, readOnly: !active || !!item.deletedAt, copy: false });
+  const write = useProjectWrite(projectId, item.typeKey);
+  const done = useDoneState({ projectId, readOnly: !write.active || write.note !== null || !!item.deletedAt, copy: false });
   if (!cardHasDoneBox(def, item.typeKey) || !done.ready) return null;
   const isDone = markedOnBoard(done.rows, [item.id]).has(item.id);
   const doneAt = done.rows.find((r) => r.itemId === item.id)?.doneAt ?? null;

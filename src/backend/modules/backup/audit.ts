@@ -19,7 +19,7 @@ import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from 
 import { plural } from '../../../core/domain/text';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1 ; commentaires, étiquettes, pièces jointes et tableaux : CORR-AUDIT-47, point 5). */
-const SUMMARY_SUBJECT = /^(access_|provider|communication$|recording|comment$|label$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|profile$)/;
+const SUMMARY_SUBJECT = /^(access_|provider|communication$|recording|comment$|label$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|team$|profile$)/;
 
 export interface AuditFilters {
   projectId?: string | null | undefined;
@@ -39,6 +39,8 @@ const LINK_KIND_LABELS: Record<string, string> = {
   depends_on: 'dépendance',
   produced_by: 'issu de la réunion',
   decided_in: 'décision prise en réunion',
+  supersedes: 'décision remplacée par une autre',
+  reserve_on: 'réserve sur un livrable',
   delivered_by: 'livrable porté par le document',
 };
 
@@ -56,11 +58,13 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   board: 'Tableau',
   label: 'Étiquette',
   comment: 'Commentaire',
+  flow: 'Automatisme',
   card_file: 'Pièce jointe',
   project_file: 'Fichier du projet',
   project_file_out: 'Fichier du projet déposé',
   project_relay_out: 'Don ou prêt de projet',
   project_signer_out: 'Personne reconnue',
+  team: 'Équipe',
   project_relay: 'Reprise de projet',
   profile: 'Nom de session',
   project: 'Projet',
@@ -73,6 +77,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   report: 'Point d’avancement',
   mailsend_phrase: 'Phrase d’envoi du compte rendu',
   document: 'Document',
+  document_folder: 'Dossier de documents',
   document_proof: 'Preuve d’un jalon',
   document_template: 'Modèle de document',
   document_review: 'Visa d’un document',
@@ -81,6 +86,9 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   portfolio_request: 'Demande',
   portfolio_program: 'Programme',
   portfolio_arbitration: 'Arbitrage de portefeuille',
+  portfolio_selection: 'Essai de choix des projets',
+  portfolio_report: 'Rapport sur les projets',
+  portfolio_goal: 'Objectif',
   portfolio_priority: 'Note de priorité',
   import: 'Import',
   extension: 'Extension',
@@ -108,9 +116,13 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   ui_template: 'Modèle d’équipe',
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
+  connector_channel: 'Canal de discussion',
   m365_account: 'Compte Microsoft 365',
   m365_send: 'Envoi par Microsoft 365',
   m365_file: 'Dépôt sur Microsoft 365',
+  google_account: 'Compte Google',
+  storage_account: 'Dossier Nextcloud ou WebDAV',
+  storage_file: 'Dépôt d’un document hors du poste',
   workcal_team: 'Jours de travail de l’équipe',
   workcal_person: 'Jours de travail d’une personne',
   // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).
