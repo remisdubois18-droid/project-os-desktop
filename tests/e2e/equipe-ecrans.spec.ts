@@ -385,11 +385,17 @@ test('créer une équipe sur un petit serveur (D-541) : l’adresse suffit, un r
     await repondre(app, { 'team.invite': { data: { code: 'K7QF-2MRT-9XWD', invitation } }, 'shell.copyText': { data: null } });
     await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
     await page.getByRole('menuitem', { name: 'Ajouter un ordinateur…' }).click();
-    await fenetre(page, 'Ajouter un ordinateur pour Camille Martin').getByRole('button', { name: 'Obtenir le code' }).click();
+    const ajouter = fenetre(page, 'Ajouter un ordinateur pour Camille Martin');
+    // Aucun champ dans cette fenêtre : le geste principal reçoit le focus, même placé après « Annuler ».
+    await expect(ajouter.locator('.modal-footer button')).toHaveText(['Annuler', 'Obtenir le code']);
+    await expect(ajouter.getByRole('button', { name: 'Obtenir le code' })).toBeFocused();
+    await ajouter.getByRole('button', { name: 'Obtenir le code' }).click();
     const code = fenetre(page, 'Code pour Camille Martin');
     await expect(code).toContainText('colle l’adresse du serveur');
     await expect(code).not.toContainText('dossier');
     expect(await phrasesARevoir(page)).toEqual([]);
+    // Même ordre que partout : le geste principal en dernier.
+    await expect(code.locator('.modal-footer button')).toHaveText(['J’ai donné le code', 'Copier le code']);
     await code.getByRole('button', { name: 'Copier l’adresse' }).click();
     await expect.poll(() => dernierAppel(app, 'shell.copyText')).toEqual({ text: SERVEUR });
     await shot(page, 'equipe-serveur-code', { hideNotifications: true });

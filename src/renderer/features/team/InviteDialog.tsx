@@ -34,9 +34,6 @@ function CodeStep({ invited, place, onClose }: { invited: Invited; place: TeamEx
       onClose={() => void leave()}
       footer={
         <>
-          <Button variant="primary" onClick={() => void copy()} data-autofocus>
-            Copier le code
-          </Button>
           <Button
             onClick={() => {
               onClose();
@@ -44,6 +41,9 @@ function CodeStep({ invited, place, onClose }: { invited: Invited; place: TeamEx
             }}
           >
             J’ai donné le code
+          </Button>
+          <Button variant="primary" onClick={() => void copy()} data-autofocus>
+            Copier le code
           </Button>
         </>
       }
@@ -107,11 +107,11 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
-            Obtenir le code
-          </Button>
           <Button disabled={runner.busy} onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy} data-autofocus={member ? true : undefined}>
+            Obtenir le code
           </Button>
         </>
       }
