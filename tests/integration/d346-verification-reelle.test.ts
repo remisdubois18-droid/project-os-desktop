@@ -56,7 +56,7 @@ async function claude() {
   await app.call('workspace.create', { directory: `${env.workspacesDir}/ws`, name: 'WS' });
   const projectId = (await app.call('projects.create', { name: 'Refonte confidentielle', methodKey: 'builtin.simple' })).id;
   await app.call('items.create', { projectId, typeKey: 'action', title: 'Titre-secret-de-l-espace' });
-  const { config } = await app.call('providers.connectClaude', { key: KEY, baseUrl: server.base.anthropic, model: 'claude-opus-simule' });
+  const { config } = await app.call('providers.connectKey', { providerId: 'anthropic', key: KEY, baseUrl: server.base.anthropic, model: 'claude-opus-simule' });
   server.requests.length = 0;
   return { app, config };
 }

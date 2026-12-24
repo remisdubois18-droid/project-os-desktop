@@ -307,7 +307,7 @@ describe('F2 — balayages statiques du module', () => {
     const all = Object.values(SOURCES).join('\n');
     const methods = [...all.matchAll(/call\('([a-zA-Z.]+)'/g)].map((m) => m[1]!);
     // V1 locale sans droits (D-428) : les lectures facultatives (F1B, relais, avis de fin) sont de simples appels.
-    expect([...new Set(methods)].sort()).toEqual(['documents.getFolder', 'profile.confirmName', 'profile.nameStatus', 'profile.update', 'projectfile.createSigner', 'projectfile.deposit', 'projectfile.dismissEndNotice', 'projectfile.endNotices', 'projectfile.extend', 'projectfile.give', 'projectfile.givePreview', 'projectfile.handBack', 'projectfile.inspect', 'projectfile.list', 'projectfile.reclaim', 'projectfile.recognize', 'projectfile.refreshOwn', 'projectfile.relays', 'projectfile.retire', 'projectfile.signer', 'projectfile.signers', 'projectfile.take', 'projects.list']);
+    expect([...new Set(methods)].sort()).toEqual(['documents.getFolder', 'profile.confirmName', 'profile.nameStatus', 'profile.update', 'projectfile.createSigner', 'projectfile.deposit', 'projectfile.dismissEndNotice', 'projectfile.endNotices', 'projectfile.extend', 'projectfile.give', 'projectfile.givePreview', 'projectfile.handBack', 'projectfile.inspect', 'projectfile.list', 'projectfile.reclaim', 'projectfile.recognize', 'projectfile.refreshOwn', 'projectfile.relays', 'projectfile.retire', 'projectfile.signer', 'projectfile.signers', 'projectfile.take', 'projects.list', 'shell.copyText']);
     expect(methods).not.toContain('shell.openPath');
   });
   it('un titre de niveau 1 et des zones nommées ; l’état d’une opération est annoncé (role=status, aria-live) ; aria-busy sur les boutons d’opération', () => {

@@ -256,7 +256,7 @@ describe('passerelle de connexion du registre (T1 et T2 sans toucher service.ts)
     const c = await connection();
     const l = ledger();
     const conn = l.connection(c.id);
-    expect(conn).toMatchObject({ configId: c.id, label: c.label, model: 'modele-a', baseUrl: base, sendsOutside: false, timeoutMs: 60_000, maxTokens: 2048 });
+    expect(conn).toMatchObject({ configId: c.id, label: c.label, model: 'modele-a', baseUrl: base, sendsOutside: false, timeoutMs: 180_000, maxTokens: 16_000 });
     expect(conn.consent?.dataSent.length).toBeGreaterThan(0);
     expect(JSON.stringify(conn)).not.toContain(KEY);
     const req = l.chatRequest(conn, { system: 'Consignes fixes.', messages: [{ role: 'user', content: 'Question témoin' }], maxTokens: 64 });

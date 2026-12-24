@@ -55,7 +55,7 @@ test('assistant « Tous mes projets » : aperçu, réponse citée, source ouvert
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Assistant IA');
-    const setup = page.locator('[data-claude-setup]');
+    const setup = page.locator('[data-key-setup]');
     await setup.getByLabel('Clé API Anthropic').fill(KEY);
     await setup.getByRole('button', { name: 'Vérifier la clé' }).click();
     await expect(setup.locator('[data-claude-test="ok"]')).toBeVisible();
