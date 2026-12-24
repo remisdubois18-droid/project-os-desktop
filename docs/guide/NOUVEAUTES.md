@@ -9,6 +9,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Écrans allégés : le Planning et le Kanban n’ont plus qu’une ligne d’outils. Les réglages de la frise sont sous « Affichage ».
+  Un élément bloqué n’est montré qu’une fois sur le tableau de bord, avec son retard, et passe en premier dans les rappels.
+  « Étapes et jalons », « Dépendances » et « Fiche projet » n’ont plus de cadres empilés.
 - Champ « Plusieurs personnes » : une fiche peut citer plusieurs personnes, par exemple des participants. Chacune retrouve l’élément dans
   « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui.
 - Vues : une méthode peut limiter une vue à une période, par exemple les échéances des 30 prochains jours, retards compris ou non.

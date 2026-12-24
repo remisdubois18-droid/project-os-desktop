@@ -247,12 +247,12 @@ Le tableau Kanban est un **outil de rangement, facultatif**. Sur tous les projet
 **créez, renommez, déplacez et archivez** les colonnes comme vous voulez, pour ce projet seulement et pour toutes les
 personnes qui y travaillent. Sur un tableau dont les cartes ont des statuts, **les colonnes qui portent le nom d’un statut
 suivent ce statut** (paragraphe suivant) ; une colonne que vous ajoutez ne fait que ranger : une carte déposée dans une colonne
-libre ne change ni son statut, ni l’avancement du projet. Au-dessus des colonnes, une ligne « Vos colonnes : à votre idée. » le
-rappelle, avec un bouton **Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de la colonne »).
+libre ne change ni son statut, ni l’avancement du projet. Sous les colonnes, une ligne « Vos colonnes : à votre idée. » le
+rappelle, avec un bouton **Pourquoi ?**. Le **Menu du tableau** est au-dessus, avec les autres outils (voir « Menus du tableau et de la colonne »).
 
 **Le statut suit la colonne, sauf si le chef de projet choisit « Non ».** Dès la création du projet, déposer une carte
 dans la colonne « Terminée » la passe au statut « Terminé » : l’avancement, le tableau de bord et les rappels suivent.
-Aucune question n’est posée. La ligne du tableau dit le mode (« Déplacer une carte change son statut ») ; **Changer…**
+Aucune question n’est posée. Sous les colonnes, une ligne dit le mode (« Déplacer une carte change son statut ») ; **Changer…**
 permet de choisir **Non, le tableau reste un rangement** pour tout le projet, et la fenêtre dit quelles cartes
 reviendraient dans la colonne où elles sont rangées.
 
@@ -333,7 +333,7 @@ dans ces menus** : ils restent dans la barre du tableau et celle de la vue.
   colonne des cartes nouvelles »). Une entrée n’est offerte que si elle a un sens : pas de « tout déplacer » ni de « tout archiver » dans
   une colonne vide, pas d’« Archiver la colonne » pour la colonne des cartes nouvelles ni pour la dernière colonne visible. La colonne
   provisoire « Cartes » n’a pas de menu.
-- **Menu du tableau** (ligne « Vos colonnes : à votre idée. ») : **Colonnes…**, **Tout replier sauf la première** et **Tout déplier** (voir « Replier, insérer, déplacer et glisser une colonne » ;
+- **Menu du tableau** (au-dessus des colonnes) : **Colonnes…**, **Tout replier sauf la première** et **Tout déplier** (voir « Replier, insérer, déplacer et glisser une colonne » ;
   ces deux entrées restent offertes même quand le projet est clos, archivé ou une copie reçue : elles n’écrivent rien), **Étiquettes…** (créer, renommer, recolorer et
   retirer les étiquettes du projet sans passer par une carte ; pour en poser une, ouvrez les étiquettes depuis une carte),
   **Choisir des cartes** (voir « Copier une carte, choisir plusieurs cartes » ; absent d’un projet clôturé ou archivé et d’une copie reçue), **Modèles de carte…** (voir « Coller des lignes, modèles de carte » ; absente d’un projet clôturé ou archivé
@@ -429,7 +429,7 @@ pour ne voir qu’une partie des cartes, et une limite de cartes par colonne. El
 de jours de retard), puis des compteurs : cases cochées, commentaires, pièces jointes. À droite, les initiales du responsable :
 un clic ouvre la liste des personnes et change le responsable, sans ouvrir la fiche. Un clic ailleurs sur la carte ouvre sa fiche.
 
-**Voir les cartes d’une personne.** Au-dessus du tableau, « Voir les cartes de » montre les personnes du projet. Un clic ne garde
+**Voir les cartes d’une personne.** À côté de « Filtrer », les initiales montrent les personnes du projet. Un clic ne garde
 que leurs cartes ; un second clic les remet toutes.
 
 **Étiquettes.** Sur chaque carte, au survol ou au clavier, le bouton **Étiquettes** (une étiquette dessinée) ouvre la fenêtre « A-3 — Étiquettes » : on y **pose** ou on
@@ -1109,7 +1109,8 @@ Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le pr
 
 **Calendrier : mois, semaine ou liste.** Trois boutons, « Mois », « Semaine » et « Liste », choisissent l'affichage. La **liste** montre les jours du mois qui portent quelque chose, dans l'ordre, avec la personne en charge et ce qui est bloqué ou en retard. La semaine va du lundi au dimanche. Les boutons ‹ et › avancent ou reculent d'un mois ou d'une semaine selon l'affichage ; « Aujourd'hui » revient au jour courant. Quand vous passez du mois à la semaine et retour, le jour que vous regardiez est gardé. Quand un jour compte plus d'éléments que la grille n'en montre, « +N autres » est un bouton : il ouvre une petite fenêtre « Jeudi 5 novembre : 7 éléments » qui liste tous les éléments de ce jour que le filtre retient ; un clic sur l'un d'eux ouvre sa fiche, Échap ferme la fenêtre et vous revenez où vous étiez. Le filtre commun agit en mois, en semaine et dans la fenêtre. Changer de mois, de semaine ou ouvrir la fenêtre ne change pas ce que l'export « seulement ce qui est affiché » contient.
 
-**Planning : échelle du temps et regroupement.** Deux séries de choix sous le filtre. « Échelle du temps » : «
+**Planning : échelle du temps et regroupement.** Le bouton **Affichage**, à côté du filtre, ouvre deux séries
+de choix, et dit celles que vous avez faites (« Affichage · Par semaine »). « Échelle du temps » : «
 Automatique » (le choix de départ, identique à ce que le Planning faisait déjà), « Par jour », « Par semaine », « Par
 mois ». Quand la durée à montrer est très longue, les échelles trop fines sont inactives et le disent. La date qui se
 trouve au bord gauche y reste quand vous changez d'échelle. « Regrouper par » : « Aucun regroupement », « Responsable
@@ -1312,7 +1313,7 @@ Le **Tableau de bord** du projet est calculé sur les données réelles : avance
 prochaine action, décisions attendues, prochaine réunion, prochain jalon (méthodes à étapes), propositions en
 attente, activité récente. Chaque élément cité s’ouvre d’un clic.
 
-En haut, en rouge avec une main, ce qui est bloqué. Dessous, les tâches en retard puis les tâches à venir, dessinées dans le
+En haut, en rouge avec une main, ce qui est bloqué, avec ses jours de retard. Un élément bloqué n’est pas répété plus bas. Dessous, les tâches en retard puis les tâches à venir, dessinées dans le
 temps : la barre va du début à l’échéance, sa partie jaune montre le retard, et le trait vertical est aujourd’hui. Viennent
 ensuite les décisions attendues, la prochaine réunion, le prochain jalon et la prochaine action (jamais une action déjà
 « En retard ») ; puis l’avancement (le détail des mesures sous **Voir le
@@ -1597,7 +1598,7 @@ Le bouton **Rappels**, dans la barre de gauche (en haut à droite dans une petit
 « Rappels du jour », qui donne la date en toutes lettres puis les éléments à regarder, en cinq groupes (un groupe vide
 n’est pas affiché) :
 
-- **En retard** : les éléments ouverts dont l’échéance est passée ;
+- **En retard** : les éléments ouverts dont l’échéance est passée, ceux qui sont bloqués en premier ;
 - **Jalons** : les jalons de la méthode proches ou dépassés, et la sortie de l’étape courante quand sa date prévue est
   dépassée ou proche (sans date prévue, rien) ;
 - **Réunions** : celles d’aujourd’hui et du prochain jour de travail, ni tenues ni annulées ;

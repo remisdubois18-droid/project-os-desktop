@@ -54,9 +54,9 @@ export interface CenterGroup {
   lines: ReminderLine[];
 }
 
-/** Groupes non vides, dans l'ordre des groupes du calcul. */
+/** Groupes non vides, dans l'ordre des groupes du calcul ; dans chacun, les éléments bloqués d'abord (un blocage se voit avant un retard). */
 export function centerGroups(reminders: Reminders): CenterGroup[] {
-  return reminders.groups.filter((g) => g.lines.length > 0).map((g) => ({ key: g.key, label: GROUP_LABELS[g.key], lines: g.lines }));
+  return reminders.groups.filter((g) => g.lines.length > 0).map((g) => ({ key: g.key, label: GROUP_LABELS[g.key], lines: [...g.lines.filter((l) => l.blocked), ...g.lines.filter((l) => !l.blocked)] }));
 }
 
 /** Mots d'un groupe dans la phrase du total (accords par `plural`). */
