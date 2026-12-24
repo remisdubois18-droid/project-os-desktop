@@ -33,6 +33,12 @@ describe('mise à la corbeille : dépendances qui seront signalées en conflit',
     expect(conflictsAfterRemoval(edges, new Set(['A-1', 'A-4']))).toBe(1);
   });
 
+  it('un élément d’un projet clôturé ou archivé n’attend plus rien (même règle que le portefeuille)', () => {
+    const inProject = (projectStatus: DependencyEnd['projectStatus']) => edge({ ...end('B-1', 'todo'), projectId: 'q', projectStatus }, a1);
+    expect(conflictsAfterRemoval([inProject('closed'), inProject('archived')], new Set(['A-1']))).toBe(0);
+    expect(conflictsAfterRemoval([inProject('active')], new Set(['A-1']))).toBe(1);
+  });
+
   it('même nombre que les conflits montrés après le geste', () => {
     const after = edges.filter((e) => e.upstream.itemId === 'A-1').filter((e) => dependencyConflicts(e.downstream, { ...e.upstream, deleted: true }, '2026-12-23').length > 0);
     expect(conflictsAfterRemoval(edges, new Set(['A-1']))).toBe(after.length);

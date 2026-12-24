@@ -162,8 +162,8 @@ export function crossCheckProcurementConfig(config: ProcurementConfig, def: Meth
     if (cfg.budgetLineField) {
       if (cfg.kind === 'quote') issues.push({ path: `${p}.budgetLineField`, message: 'Ligne budgétaire : un devis n’engage rien ; seules une commande ou une facture se rattachent au budget.' });
       else if (budgetTypes === null) {
-        issues.push({ path: `${p}.budgetLineField`, message: 'Ligne budgétaire : la méthode ne configure pas de budget valide (partie « budget » du bloc « modules.finance »).' });
-      } else checkReference(type, cfg.budgetLineField, budgetTypes, 'un type de ligne budgétaire du bloc « modules.finance »', `${p}.budgetLineField`, 'Ligne budgétaire', issues);
+        issues.push({ path: `${p}.budgetLineField`, message: 'Ligne budgétaire : la méthode ne configure pas de budget valide.' });
+      } else checkReference(type, cfg.budgetLineField, budgetTypes, 'un type de ligne du budget', `${p}.budgetLineField`, 'Ligne budgétaire', issues);
     }
     if (cfg.quoteField) {
       if (cfg.kind !== 'order') issues.push({ path: `${p}.quoteField`, message: 'Devis suivi : seule une commande désigne le devis qu’elle suit.' });

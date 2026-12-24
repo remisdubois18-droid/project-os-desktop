@@ -69,7 +69,7 @@ describe('validateProcurementConfig', () => {
     const noFinance = withRecommendedProcurement({ ...simpleMethod, key: 'test.sans', version: '1.0.0' });
     expect(noFinance.objectTypes.find((t) => t.key === 'commande')!.fields.some((f) => f.key === 'ligne_budgetaire')).toBe(false);
     const withLine = { ...(noFinance.modules!.procurement as object), pieces: [{ typeKey: 'commande', kind: 'order', amountField: 'montant', budgetLineField: 'marche' }] };
-    expect(messages(withLine, noFinance)).toEqual(['Ligne budgétaire : la méthode ne configure pas de budget valide (partie « budget » du bloc « modules.finance »).']);
+    expect(messages(withLine, noFinance)).toEqual(['Ligne budgétaire : la méthode ne configure pas de budget valide.']);
   });
 
   it('préavis sans date de fin : refusé', () => {

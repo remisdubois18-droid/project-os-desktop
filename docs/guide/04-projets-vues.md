@@ -1348,6 +1348,8 @@ disposition.
 ![Tableau de bord](images/09-cockpit.webp)
 
 La méthode peut composer ce tableau de bord (encarts choisis, listes filtrées : voir le [chapitre 3](03-methodes-studio.md)).
+C’est le cas de la plupart des méthodes fournies : l’encart **À venir** n’y est pas. Pour l’avoir, à l’écran, dans l’export et dans
+**Personnaliser**, ajoutez-le dans une méthode à vous, onglet **Tableau de bord** de « Méthodes ».
 
 Sous les encarts, la section **Répartition des cartes du tableau** compte les cartes de chaque tableau Kanban par colonne, par responsable et par étiquette ; elle ne change aucun nombre du projet (voir « Calendrier, Planning, Liste et tableau de bord »).
 

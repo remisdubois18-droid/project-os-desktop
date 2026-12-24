@@ -311,9 +311,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           <strong>La rubrique « RAID » est mal réglée dans la méthode : corrigez-la dans Méthodes, onglet « Modules ».</strong>
           <ul>
             {view.issues.map((i, k) => (
-              <li key={k}>
-                <code>{i.path}</code> : {i.message}
-              </li>
+              <li key={k}>{i.message}</li>
             ))}
           </ul>
         </div>
