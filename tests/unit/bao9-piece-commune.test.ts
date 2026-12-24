@@ -6,7 +6,7 @@
  * Garde de source : une seule fabrication, une seule limite, une seule liste de types ; le chemin SMTP remet le message
  * avec la pièce quand elle est là (`mail-wire.ts`).
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -65,7 +65,8 @@ describe('BAO-9 étape 2 — pièce « compte rendu publié », fabrication comm
   });
 
   it('ne lit jamais un fichier hors du dossier de travail créé ici, ni un export sans fichier ; dossier effacé', async () => {
-    const outside = join(tmpdir(), `bao9-hors-dossier-${process.pid}.txt`);
+    const apart = mkdtempSync(join(tmpdir(), 'bao9-hors-dossier-'));
+    const outside = join(apart, 'secret.txt');
     writeFileSync(outside, 'secret hors dossier');
     const seen = { dirs: [] as string[], exports: 0 };
     try {
@@ -74,8 +75,7 @@ describe('BAO-9 étape 2 — pièce « compte rendu publié », fabrication comm
       await expect(minutesPiece(ports([1], () => null, seen), 'm1', { version: 1, format: 'docx' })).rejects.toMatchObject(refused);
       expect(readFileSync(outside, 'utf8')).toBe('secret hors dossier');
     } finally {
-      writeFileSync(outside, '');
-      (await import('node:fs')).rmSync(outside, { force: true });
+      rmSync(apart, { recursive: true, force: true });
     }
     expect(seen.dirs.every((d) => !existsSync(d))).toBe(true);
     expect(workFolders()).toEqual([]);
