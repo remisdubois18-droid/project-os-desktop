@@ -1,7 +1,7 @@
 /** Ajouter des éléments depuis la liste, sans ouvrir de fiche (D-561) : un titre et Entrée, ou plusieurs lignes collées. */
 import { useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
-import type { ObjectTypeDef } from '../../../../core/contracts/method';
+import type { ObjectTypeDef, ViewDef } from '../../../../core/contracts/method';
 import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
 import type { GroupPreset } from '../../../../core/domain/list-display';
 import { toApiError, withBatch } from '../../../api/client';
@@ -9,6 +9,7 @@ import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
+import { viewStartFields } from '../views/use-view-condition';
 import { publishCardCreated } from '../views/rules-events';
 import { pastedTitles } from '../wbs/WbsSection';
 
@@ -16,6 +17,8 @@ export interface ListAddProps {
   ctx: ProjectContext;
   types: readonly ObjectTypeDef[];
   preset: GroupPreset;
+  /** Vue où l'on ajoute : ce que sa condition exige est rempli d'office (D-597). */
+  view: ViewDef;
   /** Identifiant du champ : un seul formulaire d'ajout ouvert à la fois. */
   id: string;
   onClose: () => void;
@@ -26,7 +29,7 @@ export function presetFields(type: ObjectTypeDef, preset: GroupPreset): Record<s
   return Object.fromEntries(Object.entries(preset.fields ?? {}).filter(([k]) => type.fields.some((f) => f.key === k)));
 }
 
-export function ListAdd({ ctx, types, preset, id, onClose }: ListAddProps) {
+export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps) {
   const toast = useToast();
   const [title, setTitle] = useState('');
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
@@ -35,7 +38,7 @@ export function ListAdd({ ctx, types, preset, id, onClose }: ListAddProps) {
   const input = useRef<HTMLInputElement>(null);
   const type = types.find((t) => t.key === typeKey) ?? types[0];
   if (!type) return null;
-  const fields = presetFields(type, preset);
+  const fields = { ...viewStartFields(ctx, view, type.key), ...presetFields(type, preset) };
 
   const add = async (titles: readonly string[]) => {
     if (titles.length === 0 || running.current) return;

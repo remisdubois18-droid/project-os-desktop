@@ -3,11 +3,13 @@
  * verrouillé. Chaque changement est rendu à l'éditeur, qui l'inscrit dans l'historique (annuler, rétablir).
  */
 import { type KeyboardEvent } from 'react';
-import type { NativeBlock, NativeLink } from '../../../core/contracts/api/documents';
+import type { NativeAlign, NativeBlock, NativeLink } from '../../../core/contracts/api/documents';
 import { NATIVE_LIMITS } from '../../../core/contracts/api/documents-native';
 import { sectionsToWrite } from '../../../core/documents/sources';
 import { Sign } from '../../components/icons';
 import { Badge, Button, FormField } from '../../components/ui';
+import { PagePicture } from '../../components/page-picture';
+import { PAGE_WIDTH, sizedTo } from '../../components/rich-editor/page/picture';
 import { isMarker, LockedBlock } from './NativeCompare';
 import type { TableBlock, TableRanks } from '../../../core/documents/native-draft';
 
@@ -34,6 +36,7 @@ function LinkedBadge({ links }: { links: readonly NativeLink[] }) {
 export function PageWidget({ block: b, id, index, onChange, onBelow, rowsFrom, columnsFrom }: PageWidgetProps) {
   if (b.kind === 'locked') return <LockedBlock block={b} />;
   if (b.kind === 'divider') return b.page ? <p className="page-break small muted">Saut de page</p> : <hr />;
+  if (b.kind === 'image') return <ImageWidget block={b} id={id} index={index} onChange={onChange} onBelow={onBelow} />;
   if (b.kind === 'table') return <TableWidget block={b} id={id} index={index} onChange={onChange} onBelow={onBelow} {...(rowsFrom ? { rowsFrom } : {})} {...(columnsFrom ? { columnsFrom } : {})} />;
   const onText = (text: string) => onChange({ block: b.kind === 'text' ? { ...b, text, spans: text ? [{ kind: 'text', text }] : [] } : { ...b, text } });
   const marker = isMarker(b);
@@ -74,6 +77,40 @@ export function PageWidget({ block: b, id, index, onChange, onBelow, rowsFrom, c
         {!toWrite && <LinkedBadge links={b.links} />}
       </div>
     </FormField>
+  );
+}
+
+const SIZES: readonly [number, string][] = [[25, 'Un quart de la page'], [50, 'La moitié de la page'], [75, 'Trois quarts de la page'], [100, 'Toute la largeur']];
+
+/** Image : ce qu'elle montre, sa taille et sa place, écrits sous elle. */
+function ImageWidget({ block: b, id, onChange }: PageWidgetProps & { block: Extract<NativeBlock, { kind: 'image' }> }) {
+  const size = SIZES.find(([part]) => Math.abs((PAGE_WIDTH * part) / 100 - b.width) < 1)?.[0] ?? '';
+  const place = (align: string) => {
+    const { align: _was, ...rest } = b;
+    onChange({ block: align ? { ...rest, align: align as NativeAlign } : rest });
+  };
+  return (
+    <div className="page-image" style={{ textAlign: b.align ?? 'left' }}>
+      <PagePicture block={b} />
+      <div className="page-image-tools">
+        <FormField label="Description de l’image" htmlFor={id}>
+          <input id={id} value={b.alt} maxLength={1000} placeholder="Ce qu’elle montre, pour qui ne la voit pas" onChange={(e) => onChange({ block: { ...b, alt: e.target.value } })} />
+        </FormField>
+        <FormField label="Taille de l’image" htmlFor={`${id}-size`}>
+          <select id={`${id}-size`} value={size} onChange={(e) => onChange({ block: { ...b, ...sizedTo(b, (PAGE_WIDTH * Number(e.target.value)) / 100) } })}>
+            {size === '' && <option value="" disabled>{`${Math.round(b.width)} mm de large`}</option>}
+            {SIZES.map(([part, name]) => <option key={part} value={part}>{name}</option>)}
+          </select>
+        </FormField>
+        <FormField label="Place de l’image" htmlFor={`${id}-place`}>
+          <select id={`${id}-place`} value={b.align === 'justify' ? '' : (b.align ?? '')} onChange={(e) => place(e.target.value)}>
+            <option value="">À gauche</option>
+            <option value="center">Au centre</option>
+            <option value="right">À droite</option>
+          </select>
+        </FormField>
+      </div>
+    </div>
   );
 }
 

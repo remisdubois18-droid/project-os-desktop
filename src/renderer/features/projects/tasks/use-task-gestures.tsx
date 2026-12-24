@@ -3,17 +3,20 @@
  * d'un statut qui en exige un. Un statut atteint est annoncé (`publishStatusReached`) : une tâche qui se répète avance d'où qu'on la termine.
  */
 import { useRef, useState, type ReactNode } from 'react';
-import type { Item } from '../../../../core/contracts/entities';
+import type { Item, TransitionOption } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { findState, findWorkflow } from '../../../../core/domain/method-model';
+import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import { notSavedSentence, undoNotSavedSentence } from '../../../api/atomic';
-import { toApiError, withBatch } from '../../../api/client';
+import { call, toApiError, withBatch } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
+import { QueryView } from '../../../components/query-state';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
 import { linkAdvance, publishStatusReached, takeAdvance } from '../status-repeat/status-events';
+import { TransitionAskFields, useTransitionAnswers } from '../transition-ask';
 import { undoStatus } from '../status-repeat/status-repeat-screen';
-import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, isChecked, setLabel, stateByLabel, undoGesture, type GestureResult, type Skipped, type TaskPatch, type TaskUndo } from './task-gestures';
+import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, isChecked, setLabel, stateByLabel, undoGesture, type GestureResult, type NeedsAnswers, type Skipped, type StatusAnswers, type TaskPatch, type TaskUndo } from './task-gestures';
 
 const nameOf = (items: readonly Item[]) => (items.length === 1 ? `« ${items[0]!.title} » (${items[0]!.ref})` : plural(items.length, 'élément', 'éléments'));
 
@@ -45,7 +48,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
   const asked = useRef(new Set<string>());
-  const [ask, setAsk] = useState<{ refs: string[]; answer: (comment: string | null) => void } | null>(null);
+  const [ask, setAsk] = useState<(NeedsAnswers & { error?: string; answer: ((answers: StatusAnswers | null) => void) | null }) | null>(null);
 
   const undo = (u: TaskUndo) => {
     // À son tour, après les gestes déjà demandés.
@@ -90,13 +93,28 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
   const move = (items: readonly Item[], target: Parameters<typeof changeStatus>[3]) =>
     guarded(async () => {
       let r = await changeStatus(withBatch, def, items, target);
-      if ('needsComment' in r) {
-        const refs = r.needsComment;
-        const comment = await new Promise<string | null>((answer) => setAsk({ refs, answer }));
-        setAsk(null);
-        if (comment === null) return false;
-        r = await changeStatus(withBatch, def, items, target, comment);
-        if ('needsComment' in r) return false;
+      if ('waiting' in r) {
+        const needs = r;
+        try {
+          for (let error = ''; ; ) {
+            const answers = await new Promise<StatusAnswers | null>((answer) => setAsk({ ...needs, error, answer }));
+            if (answers === null) return false;
+            setAsk({ ...needs, answer: null });
+            // Refusé : la fenêtre garde ce qui est écrit et dit pourquoi.
+            try {
+              r = await changeStatus(withBatch, def, items, target, answers);
+              if ('waiting' in r) return false;
+              if (!needs.one || r.changed.length > 0) break;
+              error = r.skipped.map((x) => x.why).join(' ');
+            } catch (e) {
+              if (!needs.one) throw e;
+              const err = toApiError(e);
+              error = err.reasons.join(' ') || notSavedSentence(err.message);
+            }
+          }
+        } finally {
+          setAsk(null);
+        }
       }
       for (const i of r.changed) {
         const unlink = isChecked(def, i) ? linkAdvance(i.id) : null;
@@ -119,7 +137,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
     status: (items, label, from) => move(items, stateByLabel(def, label, from)),
     values: (items, patchOf, what) =>
       guarded(async () => {
-        const r = await changeValues(withBatch, items, patchOf);
+        const r = await changeValues(withBatch, items, patchOf, def);
         return tell(r, `${nameOf(r.changed)} : ${what}.`);
       }),
     parent: (items, parent) =>
@@ -146,8 +164,54 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
         const r = await deleteItems(withBatch, items);
         return tell(r, `${nameOf(r.changed)} : dans la corbeille.`);
       }),
-    dialog: ask && <AskComment refs={ask.refs} onAnswer={ask.answer} />,
+    dialog: ask && (ask.one ? <AskFields projectId={projectId} def={def} item={ask.one.item} option={ask.one.option} error={ask.error ?? ''} busy={ask.answer === null} onAnswer={(answers) => ask.answer?.(answers)} /> : <AskComment refs={ask.waiting} onAnswer={(comment) => ask.answer?.(comment === null ? null : { comment })} />),
   };
+}
+
+/** Champs demandés par le statut (D-596), et son motif s'il en faut un : la même saisie que dans la fiche. */
+function AskFields({ projectId, def, item, option, error, busy, onAnswer }: { projectId: string; def: MethodDefinition; item: Item; option: TransitionOption; error: string; busy: boolean; onAnswer: (answers: StatusAnswers | null) => void }) {
+  const [comment, setComment] = useState('');
+  const type = findType(def, item.typeKey)!;
+  const answers = useTransitionAnswers(findWorkflow(def, item.typeKey), type, item, option);
+  // Les autres éléments ne servent qu'à un champ qui en désigne un.
+  const refers = type.fields.some((f) => f.type === 'reference');
+  const others = useQuery(() => (refers ? call('items.list', { projectId }) : Promise.resolve([])), [projectId, refers], () => false);
+  const missing = answers.incomplete || (option.commentRequired && !comment.trim());
+  return (
+    <Modal
+      title={`${item.ref} : passer à « ${findState(findWorkflow(def, item.typeKey), option.to)?.label ?? option.label} »`}
+      onClose={() => onAnswer(null)}
+      footer={
+        <>
+          <Button onClick={() => onAnswer(null)}>Annuler</Button>
+          <Button variant="primary" disabled={missing || busy} aria-busy={busy} onClick={() => onAnswer({ comment: comment.trim() || undefined, fields: answers.fields })}>
+            Changer le statut
+          </Button>
+        </>
+      }
+    >
+      <QueryView q={others} what="les éléments à désigner">
+        {(items) => (
+          <TransitionAskFields
+            type={type}
+            answers={answers}
+            idPrefix="task-gesture-f"
+            referenceOptions={(refType) => items.filter((i) => i.typeKey === refType && i.id !== item.id && !i.deletedAt).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }))}
+          />
+        )}
+      </QueryView>
+      {option.commentRequired && (
+        <FormField label="Motif" htmlFor="task-gesture-comment" required hint="Ce statut demande un motif, gardé dans l’historique.">
+          <textarea id="task-gesture-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
+        </FormField>
+      )}
+      {error && (
+        <p className="error small" role="alert">
+          {error}
+        </p>
+      )}
+    </Modal>
+  );
 }
 
 function AskComment({ refs, onAnswer }: { refs: string[]; onAnswer: (comment: string | null) => void }) {

@@ -53,15 +53,17 @@ export function contentOf(b: NativeBlock): string {
   switch (b.kind) {
     case 'title':
     case 'heading':
-      return JSON.stringify([b.kind, b.text, b.kind === 'heading' ? (b.level ?? 0) : 0]);
+      return JSON.stringify([b.kind, b.text, b.kind === 'heading' ? (b.level ?? 0) : 0, b.align ?? '']);
     case 'field':
       return JSON.stringify([b.kind, b.label, b.text]);
     case 'text':
-      return JSON.stringify([b.kind, b.text, b.role ?? '', b.depth ?? 0, b.links.length ? [] : flowSpans(b.spans).map((s) => [s.kind, s.text, s.plus ?? [], s.href ?? ''])]);
+      return JSON.stringify([b.kind, b.text, b.role ?? '', b.depth ?? 0, b.links.length ? [] : flowSpans(b.spans).map((s) => [s.kind, s.text, s.plus ?? [], s.href ?? '', s.color ?? '', s.fill ?? '']), b.align ?? '']);
     case 'table':
       return JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells)]);
     case 'divider':
       return JSON.stringify([b.kind, !!b.page]);
+    case 'image':
+      return JSON.stringify([b.kind, b.picture, b.alt, b.width, b.height, b.align ?? '']);
     case 'locked':
       return JSON.stringify([b.kind, b.reason, b.preview]);
   }
@@ -89,16 +91,17 @@ export function draftEdit(d: DraftBlock, at?: number | null): NativeEditBlock {
   const from = start === null ? (!merging && d.like !== undefined ? { like: d.like } : {}) : { from: start };
   if (!merging && !d.dirty && d.from !== null) return { kind: 'keep', from: d.from };
   const b = d.block;
+  const aligned = 'align' in b && b.align ? { align: b.align } : {};
   switch (b.kind) {
     case 'title':
-      return { kind: 'title', text: b.text, ...from };
+      return { kind: 'title', text: b.text, ...aligned, ...from };
     case 'heading':
-      return { kind: 'heading', text: b.text, ...(b.level ? { level: b.level } : {}), ...from };
+      return { kind: 'heading', text: b.text, ...(b.level ? { level: b.level } : {}), ...aligned, ...from };
     case 'field':
       return { kind: 'field', label: b.label, text: b.text, ...(start === null ? {} : { from: start }) };
     case 'text':
       if (b.links.length > 0) return { kind: 'text', text: b.text, ...from };
-      return { kind: 'text', text: b.text, spans: flowSpans(b.spans), ...(b.role ? { role: b.role, ...(b.depth ? { depth: b.depth } : {}) } : {}), ...from };
+      return { kind: 'text', text: b.text, spans: flowSpans(b.spans), ...(b.role ? { role: b.role, ...(b.depth ? { depth: b.depth } : {}) } : {}), ...aligned, ...from };
     case 'table': {
       const columnsFrom = d.columnsFrom;
       return {
@@ -114,6 +117,8 @@ export function draftEdit(d: DraftBlock, at?: number | null): NativeEditBlock {
     }
     case 'divider':
       return start === null ? { kind: 'divider', ...(b.page ? { page: true as const } : {}) } : { kind: 'keep', from: start };
+    case 'image':
+      return { kind: 'image', picture: b.picture, alt: b.alt, width: b.width, height: b.height, ...aligned, ...(start === null ? {} : { from: start }) };
     case 'locked':
       // natif-vues (CH-389), comme `savedMergeEdit` de doc-h2 : un passage verrouillé n'est jamais réécrit ; sans rang, aucun
       // autre passage (le rang 0) n'est gardé à sa place.

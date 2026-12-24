@@ -347,9 +347,11 @@ describe('relecture indépendante (réserves R1 à R3)', () => {
     // sont gardés de même quand le texte change ; `styled` dit que l'écran ne les montre pas.
     expect(doc.blocks.map((b) => b.kind)).toEqual(['text', 'locked', 'text', 'text', 'text', 'text', 'text', 'text']);
     expect(doc.blocks[1]).toMatchObject({ reason: expect.stringMatching(/permission/) });
-    expect(doc.blocks[4]).toMatchObject({ styled: true });
+    expect(doc.blocks[4]).toMatchObject({ spans: [{ text: 'Texte en rouge', color: 'FF0000' }] });
+    expect(doc.blocks[5]).toMatchObject({ styled: true });
     const edits = keepAll(doc.blocks);
-    for (const i of [0, 3, 4, 5, 6]) edits[i] = { kind: 'text', text: `Texte ${i}`, from: i };
+    for (const i of [0, 3, 5, 6]) edits[i] = { kind: 'text', text: `Texte ${i}`, from: i };
+    edits[4] = { kind: 'text', text: 'Texte 4', spans: [{ kind: 'text', text: 'Texte 4', color: 'FF0000' }], from: 4 };
     edits[7] = { kind: 'text', text: 'Paragraphe relu.', from: 7 };
     const saved = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: edits });
     const v2xml = readPart(saved.versions[1]!.absolutePath);

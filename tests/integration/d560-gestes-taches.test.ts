@@ -20,7 +20,7 @@ let projectId: string;
 const make = (title: string, fields: Record<string, string> = {}) => app.call('items.create', { projectId, typeKey: 'action', title, fields });
 const get = (i: Item) => app.call('items.get', { id: i.id });
 const ok = (r: Awaited<ReturnType<typeof changeStatus>>): GestureResult => {
-  if ('needsComment' in r) throw new Error('motif demandé');
+  if ('waiting' in r) throw new Error('motif demandé');
   return r;
 };
 

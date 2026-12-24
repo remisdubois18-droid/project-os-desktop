@@ -117,6 +117,7 @@ export function KanbanBoardDialogs({ ctx, scope, open, show, focus, guard, gestu
       )}
       {open.rules && (
         <KanbanRulesDialog
+          asideNote={teamRightNote(ctx.project, 'pilotage', 'delete')}
           ui={rules}
           onClose={() => {
             show({ rules: false });
@@ -124,7 +125,7 @@ export function KanbanBoardDialogs({ ctx, scope, open, show, focus, guard, gestu
           }}
         />
       )}
-      {open.automations && <AutomationsDialog ui={automations} onClose={() => show({ automations: false })} editorBoard={automations.board} />}
+      {open.automations && <AutomationsDialog ui={automations} onClose={() => show({ automations: false })} editorBoard={automations.board} canManage={projectWritable(ctx.project, 'pilotage')} asideNote={teamRightNote(ctx.project, 'pilotage', 'delete')} />}
       <KanbanTemplateLayer
         open={open.templates}
         onClose={() => show({ templates: null })}

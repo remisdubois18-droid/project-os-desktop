@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TeamExchangeView, TeamMemberView } from '../../src/core/contracts/api/team';
 import { TEAM_BASE_PROFILES, TEAM_EXAMPLE_PROFILES, TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, placeRefusal, problemToAnnounce, profileLines, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
+import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, placeRefusal, problemTitle, problemToAnnounce, profileLines, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -21,6 +21,23 @@ describe('état des échanges : une seule réponse', () => {
   it('une panne passe avant tout, et dit que rien n’est perdu', () => {
     const s = exchangeSummary(exchange({ running: true, toSend: 2, problem: problem('unreachable', ago(10)) }), NOW);
     expect(s).toEqual({ tone: 'problem', title: 'Dossier de l’équipe injoignable', detail: 'Le dossier ne répond pas. 2 modifications à envoyer, gardées ici en attendant. Dernier échange il y a 5 minutes.' });
+  });
+
+  it('une panne nomme l’endroit : dossier ou serveur', () => {
+    const server = { kind: 'server', address: 'https://serveur-equipe:8743/' } as const;
+    expect([problemTitle('unreachable', server), problemTitle('full', server), problemTitle('needsUpdate', server), problemTitle('unreachable', null)]).toEqual([
+      'Serveur de l’équipe injoignable',
+      'Serveur de l’équipe plein',
+      'Project OS est à mettre à jour',
+      'Dossier de l’équipe injoignable',
+    ]);
+    expect(exchangeSummary(exchange({ place: server, problem: problem('unreachable', ago(1)) }), NOW).title).toBe('Serveur de l’équipe injoignable');
+  });
+
+  it('un changement d’endroit incomplet se dit, et dit quoi faire', () => {
+    expect(carriedNote('whole')).toBeNull();
+    expect(carriedNote('partly')).toMatch(/abîmés ou mal signés.*Gardez l’ancien endroit/);
+    expect(carriedNote('nothing')).toMatch(/rien n’en a été repris.*revenez-y, puis refaites/);
   });
 
   it('le bandeau tait un dossier injoignable pendant un jour ; une autre panne est dite tout de suite', () => {

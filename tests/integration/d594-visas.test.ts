@@ -55,6 +55,23 @@ describe('D-594 — visas', () => {
     expect((await app.call('docReview.list', { documentId })).circuits[0]).toMatchObject({ id: next.id, state: 'open' });
   });
 
+  it('l’un après l’autre : chacun à son tour, gardé pour la version suivante (D-610)', async () => {
+    const reviewers = ['Alix', 'Sacha', 'Noa'].map((name) => ({ accountId: null, name }));
+    const [c] = (await app.call('docReview.open', { documentId, versionId: versions.find((v) => v.version === 1)!.id, version: 1, reviewers, inTurn: true })).circuits;
+    const state = async () => (await app.call('docReview.list', { documentId })).circuits[0]!.reviewers.map((r) => [r.name, r.canInscribe, r.waitsFor]);
+    expect(await state()).toEqual([['Alix', true, undefined], ['Sacha', false, 'Alix'], ['Noa', false, 'Alix']]);
+    const give = (k: number, verdict: 'favorable' | 'unfavorable') => app.call('docReview.inscribeVisa', { reviewerId: c!.reviewers[k]!.id, verdict, reason: 'Vu', source: 'Courriel' });
+    await expect(give(1, 'favorable')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('celui de Alix vient d’abord') });
+    await give(0, 'unfavorable');
+    expect(await state()).toEqual([['Alix', false, undefined], ['Sacha', true, undefined], ['Noa', false, 'Sacha']]);
+    expect(await app.call('docReview.pending', { projectId })).toMatchObject([{ given: 1, total: 3, waiting: ['Sacha'] }]);
+    const [next] = (await renew(c!.id, 2)).circuits;
+    expect(next).toMatchObject({ version: 2, inTurn: true });
+    expect(next!.reviewers.map((r) => r.waitsFor)).toEqual([undefined, 'Alix', 'Alix']);
+    // Un circuit clos n'attend plus personne.
+    expect((await app.call('docReview.close', { circuitId: next!.id })).circuits[0]!.reviewers.map((r) => r.waitsFor)).toEqual([undefined, undefined, undefined]);
+  });
+
   it('document supprimé : ses visas ne sont plus attendus', async () => {
     await open(2);
     expect(await app.call('docReview.pending', { projectId })).toHaveLength(1);

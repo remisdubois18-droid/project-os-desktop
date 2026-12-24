@@ -16,6 +16,7 @@ import {
   ACTIVITY_MARK_ALL,
   ACTIVITY_NEW,
   ACTIVITY_SOLO_NOTE,
+  ACTIVITY_TEAM_NOTE,
   ACTIVITY_TITLE,
   ACTIVITY_UNIDENTIFIED,
   activityBadgeCount,
@@ -76,7 +77,7 @@ export function ActivitySection({
           )}
           <ErrorBanner error={error} />
           <p className="muted small reminders-note">{ACTIVITY_HORIZON_NOTE}</p>
-          <p className="muted small reminders-note">{ACTIVITY_SOLO_NOTE}</p>
+          <p className="muted small reminders-note">{load.team ? ACTIVITY_TEAM_NOTE : ACTIVITY_SOLO_NOTE}</p>
         </>
       )}
     </section>

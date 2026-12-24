@@ -13,7 +13,7 @@ import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
 import { TeamFolderAway, teamFolderRefusal } from './folder/causes';
 import { FolderTransport } from './folder/transport';
-import { lookAtTeamPlace, storeTeamPlace, type TeamFolderPlace, type TeamPlaceSetting } from './place';
+import { lookAtTeamPlace, type TeamFolderPlace, type TeamPlaceSetting } from './place';
 import { TeamServerAway, teamServerRefusal } from './server/causes';
 import { ServerClient } from './server/client';
 import { teamDoor } from './server/door';
@@ -89,8 +89,8 @@ export async function openTeamPlace(
     const look = await lookAtTeamPlace(place, session.info.directory);
     if (expect === 'team' && look.teamId === null) throw teamFolderRefusal('noTeam');
     if (look.teamId !== null && (expect === 'empty' || teamId !== null) && look.teamId !== teamId) throw teamFolderRefusal('otherTeam');
-    // Retenu avant de marquer le dossier : si la suite échoue, l'essai suivant reprend la même équipe (`unfinishedTeam`). Sans équipe ici, ce réglage ne sert à rien d'autre.
-    if (expect === 'empty' && teamId !== null) storeTeamPlace(ctx.app.settings, session.info.id, { teamId, folder: look.folder, real: look.real, lastOkAt: null });
+    // Retenu avant de marquer le dossier, à part de la place réglée : si la suite échoue, l'essai suivant reprend la même équipe (`unfinishedTeam`).
+    if (expect === 'empty' && teamId !== null) ctx.app.settings.update((draft) => void (draft.teamStarting[session.info.id] = { teamId, folder: look.folder }));
     const marked = look.teamId === null && teamId !== null ? await lookAtTeamPlace(place, session.info.directory, teamId) : look;
     const { folder, real } = marked;
     // Lire une invitation ne demande pas d'identité.
@@ -123,7 +123,7 @@ export async function openTeamPlace(
  * libre, et le même code l'ouvre à une autre équipe.
  */
 export function unfinishedTeam(settings: AppSettingsStore, workspaceId: string, place: string, teamId: string | null): string | null {
-  const kept = settings.get().teamPlaces[workspaceId];
-  return kept && 'folder' in kept && kept.teamId !== teamId && !isServerPlace(place) && kept.folder === resolve(place) ? kept.teamId : null;
+  const kept = settings.get().teamStarting[workspaceId];
+  return kept && kept.teamId !== teamId && !isServerPlace(place) && kept.folder === resolve(place) ? kept.teamId : null;
 }
 export const serverSetting = setting;
