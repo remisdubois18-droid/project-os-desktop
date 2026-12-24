@@ -51,7 +51,7 @@ describe('clôture', () => {
     const backlog = def.objectTypes.find((t) => t.pluralLabel === 'Carnet de produit')!;
     const open = def.workflows.find((w) => w.key === backlog.workflow)!.initial;
     const [line] = closureRemainingLines(closureRemaining(def, ['h-1', 'h-2', 'h-3'].map((id) => item(id, backlog.key, open)), '2026-12-23'));
-    expect(line).toBe('Encore ouverts : Carnet de produit (3).');
+    expect(line).toBe('Éléments encore ouverts : Carnet de produit (3).');
   });
 
   it('dit quels rappels s’arrêtent, et combien des vôtres restent', () => {

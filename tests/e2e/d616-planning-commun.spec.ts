@@ -88,7 +88,7 @@ test('le planning réunit les périodes de tous les projets, projet par projet',
 
   // Un retard en jaune ; un blocage passe avant : ni pastille ni barre de retard sur l'élément bloqué.
   await expect(barre(maquette)).toHaveClass(/is-overdue/);
-  await expect(ligne(maquette).locator('.overdue-tag')).toContainText('3 j de retard');
+  await expect(ligne(maquette).locator('.overdue-tag')).toContainText('3 jours de retard');
   await expect(barre(maquette)).toHaveAccessibleName(`SITE\u00a0·\u00a0A-2 Valider la maquette, du ${formatDateFr(jour(-15))} au ${formatDateFr(jour(-3))}, projet Nouveau site, en retard`);
   await expect(barre(contrats)).toHaveClass(/is-blocked/);
   await expect(barre(contrats)).not.toHaveClass(/is-overdue/);

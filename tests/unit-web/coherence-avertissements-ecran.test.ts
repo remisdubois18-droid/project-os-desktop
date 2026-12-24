@@ -24,34 +24,10 @@ const asked: unknown[] = [];
 const { answers } = vi.hoisted(() => ({ answers: {} as Record<string, unknown> }));
 vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async (method: string, params: unknown) => (asked.push([method, params]), answers[method]) }));
 
-/** Fiche : l'élément est déjà lu ; on garde le geste de chaque bouton et la question posée. */
-const sheet = vi.hoisted(() => ({ item: null as unknown, clicks: new Map<string, () => void>(), questions: [] as string[] }));
-vi.mock('../../src/renderer/features/projects/use-item-autosave', async (orig) => {
-  const real = await orig<typeof import('../../src/renderer/features/projects/use-item-autosave')>();
-  return {
-    ...real,
-    useItemAutosave: (_id: string, method: never) => ({ ...real.useItemAutosave(null, method, [], undefined), engine: { flush: async () => true, snapshot: () => ({ item: sheet.item }) }, snapshot: { ...real.useItemAutosave(null, method, [], undefined).snapshot, item: sheet.item } }),
-  };
-});
-vi.mock('../../src/renderer/components/ui', async (orig) => {
-  const real = await orig<typeof import('../../src/renderer/components/ui')>();
-  return {
-    ...real,
-    // Fiche : le pied de la fenêtre suffit (c'est là qu'est « Supprimer »).
-    Modal: (p: Parameters<typeof real.Modal>[0]) => (sheet.item ? createElement('div', null, p.footer) : createElement(real.Modal, p)),
-    Button: (p: Parameters<typeof real.Button>[0]) => {
-      if (typeof p.children === 'string' && p.onClick) sheet.clicks.set(p.children, p.onClick as () => void);
-      return createElement(real.Button, p);
-    },
-  };
-});
-vi.mock('../../src/renderer/components/confirm-dialog', async (orig) => ({ ...(await orig<object>()), askConfirm: async (q: { message: string }) => (sheet.questions.push(q.message), false) }));
-
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { ListBulkBar } = await import('../../src/renderer/features/projects/tasks/ListBulkBar');
 const { ClosureDialog } = await import('../../src/renderer/features/projects/ClosurePanel');
-const { ItemEditor } = await import('../../src/renderer/features/projects/ItemEditor');
-const { conflictsAfterDeletion } = await import('../../src/renderer/features/projects/removal-conflicts');
+const { conflictsAfterDeletion, removalWarning } = await import('../../src/renderer/features/projects/removal-conflicts');
 const { RaidTab } = await import('../../src/renderer/features/raid/RaidTab');
 const { BudgetTab } = await import('../../src/renderer/features/finance/BudgetTab');
 const { WorkloadTab } = await import('../../src/renderer/features/finance/WorkloadTab');
@@ -68,7 +44,6 @@ const item = (id: string) => ({ id, projectId: 'p1', typeKey: 'action', ref: id,
 
 beforeEach(() => {
   read.data = {};
-  sheet.item = null;
   asked.length = 0;
 });
 
@@ -101,21 +76,15 @@ describe('mettre des lignes à la corbeille', () => {
 describe('supprimer depuis la fiche', () => {
   /** Question posée par « Supprimer », l'élément qui attend étant dans l'état donné. */
   const question = async (waiting: string) => {
-    sheet.item = item('A-1');
-    sheet.clicks.clear();
-    sheet.questions.length = 0;
     // Le lien entrant existe dans les deux cas.
     answers['links.list'] = [{ id: 'l1', kind: 'depends_on', fromId: 'A-7', toId: 'A-1' }];
     answers['portfolio.dependencies'] = { edges: [{ upstream: end('A-1', 'todo'), downstream: end('A-7', waiting) }] };
-    render(createElement(ItemEditor, { target: { mode: 'edit', itemId: 'A-1' }, method: { definition: simpleMethod } as never, items: [item('A-1')] as never, projectId: 'p1', onClose: () => undefined }));
-    sheet.clicks.get('Supprimer')!();
-    await vi.waitFor(() => expect(sheet.questions).toHaveLength(1));
-    return sheet.questions[0];
+    return removalWarning('p1', 'A-1');
   };
 
   it('ne parle de conflit que si l’élément qui attend est encore ouvert', async () => {
-    expect(await question('cancelled')).not.toContain('en conflit');
-    expect(await question('done')).not.toContain('en conflit');
+    expect(await question('cancelled')).toBe('');
+    expect(await question('done')).toBe('');
     expect(await question('todo')).toContain('Attention : 1 dépendance sera signalée en conflit');
   });
 });

@@ -119,7 +119,7 @@ describe('vue Calendrier', () => {
     expect(html.match(/class="calendar-chip[^"]*"[^>]*draggable="true"/g)).toHaveLength(2);
     expect(html).toContain('aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"');
     expect(html).toMatch(/role="status" aria-live="polite"/);
-    expect(html).toContain('Dans le calendrier, les suivantes ne bougent que par le bouton.');
+    expect(html).toContain('Les éléments qui en dépendent ne bougent pas seuls : après le déplacement, un bouton propose de les repousser.');
   });
   it('copie : aucun glisser, aucun raccourci, une phrase', () => {
     rights.value = true;

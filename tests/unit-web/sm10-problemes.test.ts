@@ -203,7 +203,7 @@ describe('SM-10 relance — constats 2, 3, 6, 7', () => {
     (globalThis as unknown as { projectOsClose: object }).projectOsClose = { onRequest: () => () => undefined, answer: (b: boolean) => answers.push(b) };
     let committed = false;
     // Comme React : la saisie quittée n'est prise en compte qu'après un tour de rendu (microtâche), jamais dans l'appel même.
-    (globalThis as unknown as { document: object }).document = { activeElement: { blur: () => queueMicrotask(() => { committed = true; }) } };
+    (globalThis as unknown as { document: object }).document = { addEventListener: () => undefined, activeElement: { blur: () => queueMicrotask(() => { committed = true; }) } };
     let asked = false;
     registerClosePresenter({ dirty: () => committed, ask: () => { asked = true; } });
     handleCloseRequest();
@@ -224,7 +224,7 @@ describe('relance 2', () => {
     const answers: boolean[] = [];
     let blurred = 0;
     (globalThis as unknown as { projectOsClose: object }).projectOsClose = { onRequest: () => () => undefined, answer: (b: boolean) => answers.push(b) };
-    (globalThis as unknown as { document: object }).document = { activeElement: { blur: () => void blurred++ } };
+    (globalThis as unknown as { document: object }).document = { addEventListener: () => undefined, activeElement: { blur: () => void blurred++ } };
     // Aucun écran déclaré (le registre est vide : on en déclare un et on le retire).
     registerClosePresenter({ dirty: () => false, ask: () => undefined })();
     handleCloseRequest();
@@ -290,7 +290,7 @@ function clickablesOf(node: ReactNode, out: ReactElement<{ onClick?: () => void;
 }
 
 describe('relance 3', () => {
-  const asDoc = (d: object) => ((globalThis as unknown as { document: object }).document = d);
+  const asDoc = (d: object) => ((globalThis as unknown as { document: object }).document = { addEventListener: () => undefined, ...d });
   const bridge = () => ((globalThis as unknown as { projectOsClose: object }).projectOsClose = { onRequest: () => () => undefined, answer: () => undefined });
 
   it('constat 1 : le champ actif retrouve le focus juste avant le dialogue (le Modal le mémorise et le rend seul)', async () => {

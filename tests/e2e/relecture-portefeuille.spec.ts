@@ -123,14 +123,14 @@ test('choix selon le budget et rapports : fermer pendant la saisie n’en perd r
   await page.getByRole('button', { name: 'Garder ces filtres dans le rapport' }).click();
   await expect(page.locator('.report-kept')).toContainText('Ce rapport ne montre que : Portail.');
   await page.getByRole('button', { name: 'Retirer Projets', exact: true }).click();
-  const retirer = page.getByRole('dialog', { name: 'Retirer ce cadre ?' });
-  await retirer.getByRole('button', { name: 'Garder le cadre' }).click();
+  const retirer = page.getByRole('dialog', { name: 'Retirer cet encart ?' });
+  await retirer.getByRole('button', { name: 'Garder l’encart' }).click();
   await expect(page.locator('[data-cadre]')).toHaveCount(7);
   await page.getByRole('button', { name: 'Retirer Projets', exact: true }).click();
   await retirer.getByRole('button', { name: 'Retirer', exact: true }).click();
   await expect(page.locator('[data-cadre]')).toHaveCount(6);
   await page.getByRole('button', { name: 'Régler Par programme' }).click();
-  const cadre = page.getByRole('dialog', { name: 'Régler le cadre' });
+  const cadre = page.getByRole('dialog', { name: 'Régler l’encart' });
   await cadre.getByLabel('Titre').fill('Mes programmes');
   await page.keyboard.press('Escape');
   await question(page).getByRole('button', { name: 'Quitter sans enregistrer' }).click();

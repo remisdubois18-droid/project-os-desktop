@@ -167,7 +167,7 @@ parent, marqué « parent supprimé » ; restaurer le parent les remet à leur p
 
 La même action apparaît, **sous la même référence**, dans toutes les vues. Un élément ouvert dont l’échéance est
 passée est **En retard** : la liste, le Kanban, le planning et le calendrier écrivent son nombre de jours, par exemple
-« 5 j de retard », en jaune. Un élément **bloqué** porte une main et le mot de son statut, en rouge : dans le planning
+« 5 jours de retard », en jaune. Un élément **bloqué** porte une main et le mot de son statut, en rouge : dans le planning
 et le calendrier, ce mot remplace le nombre de jours. Le mot est toujours écrit, la couleur ne suffit pas.
 
 - **Kanban** : glissez une carte pour la **ranger où vous voulez**, dans sa colonne ou dans une autre (un trait montre

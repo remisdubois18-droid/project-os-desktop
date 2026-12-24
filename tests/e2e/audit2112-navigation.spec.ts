@@ -105,7 +105,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     const resume = page.locator('[data-finance="resume"]');
     await expect(resume).toContainText('« Budget envisagé » est vide.');
     await expect(page.getByRole('button', { name: '+ Ligne budgétaire' })).toBeVisible();
-    await resume.getByRole('button', { name: 'Saisir l’enveloppe (Fiche projet › Cadrage)' }).click();
+    await resume.getByRole('button', { name: 'Le saisir (Fiche projet › Cadrage)' }).click();
     await page.locator('details.form-section[data-section="cadrage"] > summary').click();
     await page.getByLabel('Budget envisagé').fill('30000');
     await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
@@ -130,7 +130,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
 
     // --- ERG-06 : planning sans élément daté.
     await ongletProjet(page, 'Planning', { exact: true });
-    await expect(page.getByTestId('timeline-empty')).toHaveText('Ajoutez une action avec une date de début ou une échéance pour la voir ici.');
+    await expect(page.getByTestId('timeline-empty')).toHaveText('Ajoutez un élément avec une date de début ou une échéance pour le voir ici.');
     await page.getByRole('button', { name: 'Exporter…' }).click();
     const exporter = page.getByRole('dialog', { name: /^Exporter la vue/ });
     await expect(exporter).toBeVisible();

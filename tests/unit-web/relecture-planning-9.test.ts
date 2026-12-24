@@ -89,7 +89,7 @@ describe('planning-9 : date imposée dépassée par un geste', () => {
     items = [action('a', 'A-1', '2027-01-04', '2027-01-06'), action('b', 'A-2', '2027-01-07', '2027-01-08')];
     links = [{ id: 'l', projectId: 'p1', kind: 'depends_on', fromId: 'b', toId: 'a' }];
     const text = await said(nextDay('a'), TEAM_HINT);
-    expect(text).toContain('1 suivante ne respecte plus son lien : A-2. Ici, les suivantes ne bougent que par le bouton.');
+    expect(text).toContain('1 suivante ne respecte plus son lien : A-2. Les éléments qui en dépendent ne bougent pas seuls : le bouton les repousse.');
     expect(text).not.toMatch(/dans le calendrier/i);
   });
 });

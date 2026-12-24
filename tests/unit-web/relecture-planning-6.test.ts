@@ -67,6 +67,6 @@ describe('Calendrier, « Liste » : tout ce que « Mois » dessine sur le mois',
   it('un mois passé : le retard se compte depuis l’échéance de la tâche', () => {
     display = { mode: 'list', anchor: '2027-01-10' };
     const html = render([action('A-1', '2027-01-15', '2027-02-04')]);
-    expect(line(html, 'A-1')).toContain('6 j de retard');
+    expect(line(html, 'A-1')).toContain('6 jours de retard');
   });
 });

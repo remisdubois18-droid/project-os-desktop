@@ -41,7 +41,7 @@ describe('BAO-5 — textes de l’onglet « Ressources »', () => {
     expect(partsText([])).toBe('—');
   });
   it('reste : à la personne du champ « personne », sinon sans ressource ; rien à dire à 100 %', () => {
-    expect(restText(40, 'Paul Petit')).toBe('40 % à Paul Petit (champ « personne »)');
+    expect(restText(40, 'Paul Petit')).toBe('40 % à Paul Petit, responsable');
     expect(restText(100, null)).toBe('100 % sans ressource');
     expect(restText(0, 'Paul Petit')).toBe('aucun reste');
   });
