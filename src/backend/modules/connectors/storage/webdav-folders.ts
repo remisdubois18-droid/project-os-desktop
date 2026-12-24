@@ -12,6 +12,7 @@ import { plural } from '../../../../core/domain/text';
 import { STORAGE_FILE_MAX_BYTES, STORAGE_FOLDER_MAX_ENTRIES, STORAGE_ROOT, sortStorageEntries } from '../../../../core/connectors/storage/files';
 import { PROPFIND_BODY, elementUrl, folderAddress, lastName, parentOf, readListing, type WebdavListing } from '../../../../core/connectors/storage/webdav';
 import { scrubSecrets, type BoundedResponse } from '../../../../core/providers/transport';
+import { certificateCause } from '../certificate';
 import { exchangeTyped } from '../remote';
 import { StorageOutcomeUnknown, nameTakenError, tooBig, type StorageAdapter } from './adapter';
 
@@ -53,7 +54,7 @@ export function webdavStore(account: WebdavAccount, password: string): StorageAd
   const ask = async (method: string, url: string, headers: Record<string, string>, body: string | Uint8Array | undefined, what: string, transfer = false): Promise<BoundedResponse> => {
     const r = await exchangeTyped(remote(transfer ? 300 : 30), password, method, headers, body, url, { maxBytes: transfer ? STORAGE_FILE_MAX_BYTES : LIST_MAX_BYTES });
     if (r.ok) return r.response;
-    const cause = { 'refused-url': 'adresse refusée', unreachable: 'serveur injoignable', timeout: 'pas de réponse dans le délai', reset: 'liaison coupée', 'too-large': 'réponse trop grosse' }[r.failure.kind];
+    const cause = { 'refused-url': 'adresse refusée', unreachable: 'serveur injoignable', certificate: certificateCause(r.failure.code), timeout: 'pas de réponse dans le délai', reset: 'liaison coupée', 'too-large': 'réponse trop grosse' }[r.failure.kind];
     if (method === 'PUT' && r.failure.sent === 'maybe') throw new StorageOutcomeUnknown(`${what} : ${cause}.`);
     throw new PosError('CONFLICT', `${what} : ${cause}. Rien n’a été ${method === 'PUT' ? 'envoyé' : 'lu'}.`);
   };
