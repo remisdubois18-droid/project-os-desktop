@@ -68,5 +68,9 @@ Si le dossier a changé de place : **Dossier partagé de l’équipe**, puis **I
 
 ## Quitter ou retirer
 
-Menu de la personne : **Quitter l’équipe…** ou **Retirer de l’équipe…**. Pour revenir, il faut une nouvelle invitation. Le dernier
+Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Pour revenir, il faut une nouvelle invitation. Le dernier
 administrateur doit d’abord en nommer un autre.
+
+Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs
+d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit
+lequel est perdu ; le travail de l’autre revient.

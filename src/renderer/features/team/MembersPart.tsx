@@ -52,7 +52,7 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
   const setAdmin = async () => {
     const giving = !member.admin;
     const ok = await askConfirm({
-      title: giving ? `Nommer ${member.name} administrateur ?` : member.me ? 'Ne plus être administrateur ?' : `Retirer ce rôle à ${member.name} ?`,
+      title: giving ? `Nommer ${member.name} administrateur ?` : `Retirer ce rôle à ${member.name} ?`,
       message: giving ? 'Un administrateur peut inviter, retirer une personne et changer les profils.' : 'Les projets partagés et leurs accès ne changent pas.',
       confirmLabel: giving ? 'Nommer administrateur' : 'Retirer le rôle',
       cancelLabel: 'Annuler',
@@ -75,7 +75,7 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
     ...(team.admin
       ? [
           { key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice },
-          { key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin(), ...(lastAdmin ? { disabled: why } : {}) },
+          ...(member.me ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
         ]
       : []),
     ...(team.admin || member.me

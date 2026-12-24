@@ -1,4 +1,4 @@
-/** En tête de tout écran : une demande d'entrée à répondre, ou une panne d'échange qui demande un geste. Rien le reste du temps. */
+/** En tête de tout écran : une demande d'entrée à répondre, deux ordinateurs à départager, ou une panne d'échange qui demande un geste. Rien le reste du temps. */
 import { useContext } from 'react';
 import { Button } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
@@ -14,10 +14,12 @@ export function TeamBanner() {
   if (!team || (nav?.route.kind === 'section' && nav.route.key === TEAM_SECTION_KEY)) return null;
   const problem = exchange.data && problemToAnnounce(exchange.data) ? exchange.data.problem : null;
   const [first] = team.requests;
-  if (!first && !problem) return null;
+  const [conflict] = team.conflicts;
+  if (!first && !problem && !conflict) return null;
   return (
-    <div className={`banner ${problem ? 'banner-warning' : 'banner-info'} team-banner`} role="status" data-testid="team-banner">
+    <div className={`banner ${problem || conflict ? 'banner-warning' : 'banner-info'} team-banner`} role="status" data-testid="team-banner">
       <span>
+        {conflict && <strong>Deux ordinateurs de {conflict.memberName} sont à départager. </strong>}
         {first && <strong>{team.requests.length === 1 ? `${first.name} demande à entrer dans l’équipe. ` : `${team.requests.length} demandes d’entrée dans l’équipe attendent. `}</strong>}
         {problem && (
           <>

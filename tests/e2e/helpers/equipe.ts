@@ -88,6 +88,7 @@ export function equipe(plus: Partial<TeamActiveView> = {}): TeamActiveView {
     projects: [],
     invitations: [],
     requests: [],
+    conflicts: [],
     ...plus,
   };
 }

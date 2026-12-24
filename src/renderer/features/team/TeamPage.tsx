@@ -4,6 +4,7 @@ import type { TeamActiveView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { OtherActions } from '../../components/OtherActions';
 import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
+import { ConflictsPart } from './ConflictsPart';
 import { ExchangeLine } from './ExchangeLine';
 import { MembersPart } from './MembersPart';
 import { PlaceField } from './PlaceField';
@@ -70,6 +71,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
   return (
     <>
       <ExchangeLine exchange={exchange} />
+      <ConflictsPart team={team} />
       <RequestsPart team={team} />
       <Tabs tabs={[...PARTS]} active={part} onChange={setPart} label="Équipe" panelClassName="tab-panel team-part">
         {part === 'members' && <MembersPart team={team} folderPath={folderPath} />}

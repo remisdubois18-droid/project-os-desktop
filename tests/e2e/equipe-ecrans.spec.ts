@@ -245,3 +245,25 @@ test('verrouillage pendant la saisie du code : il n’est gardé nulle part', as
     await app.close();
   }
 });
+
+test('deux ordinateurs qui se sont retirés l’un l’autre : un administrateur dit lequel est perdu', async () => {
+  const conflicts = [{ memberId: ID.nadia, memberName: 'Nadia Leroy', devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia' }, { id: ID.posteHugo, label: 'Portable de Nadia' }] }];
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ conflicts }) }, 'team.exchange': { data: echange() }, 'team.removeDevice': { data: equipe(), next: { 'team.overview': equipe() } } });
+  try {
+    await rubrique(page, 'Projets');
+    await page.getByTestId('team-banner').getByRole('button', { name: 'Ouvrir « Équipe »' }).click();
+    const question = page.locator('[data-conflict="Nadia Leroy"]');
+    await expect(question).toContainText('Quel ordinateur de Nadia Leroy est perdu ou volé ?');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await question.getByRole('button', { name: 'Portable de Nadia…' }).click();
+    await fenetre(page, '« Portable de Nadia » est-il l’ordinateur perdu ?').getByRole('button', { name: 'Oui, c’est lui' }).click();
+    await expect(question).toHaveCount(0);
+    expect(await dernierAppel(app, 'team.removeDevice')).toEqual({ deviceId: ID.posteHugo });
+
+    // Son propre rôle ne se change pas.
+    await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Ajouter un ordinateur…', 'Quitter l’équipe…']);
+  } finally {
+    await app.close();
+  }
+});
