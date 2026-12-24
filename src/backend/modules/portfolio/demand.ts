@@ -36,8 +36,9 @@ import { isIsoDate } from '../../../core/domain/dates';
 import { foldText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { uncountedCriteria } from '../../../core/portfolio/sharing';
 import { arbitrationRef, requestRef } from '../../../core/portfolio/shared-rows';
-import { portfolioPriorities, readCriteria, SCORE_OPTIONS } from './priorities';
+import { portfolioPriorities, readCriteria, SCORE_OPTIONS, teamCriteriaOf } from './priorities';
 import type { PortfolioService } from './service';
 
 /* ------------------------------------------------------------------ Règles affichées */
@@ -174,8 +175,9 @@ function toRequests(s: WorkspaceSession, rows: readonly RequestRow[]): Portfolio
   const scores = scoresOf(s, ids);
   const decisions = decisionsOf(s, ids);
   const active = readCriteria(s).filter((c) => c.archivedAt === null);
+  const team = teamCriteriaOf(s);
   const computed = weightedScores(
-    { criteria: active.map((c) => ({ key: c.id, weight: c.weight, direction: c.direction })), rows: ids.map((id) => ({ key: id, scores: scores.get(id)! })) },
+    { criteria: active.map((c) => ({ key: c.id, weight: c.weight, direction: c.direction })), rows: ids.map((id) => ({ key: id, scores: scores.get(id)!, without: uncountedCriteria(active, team, team?.isShared('request', id) ?? false, scores.get(id)!) })) },
     SCORE_OPTIONS,
   );
   const byId = new Map(computed.rows.map((r) => [r.key, r]));
