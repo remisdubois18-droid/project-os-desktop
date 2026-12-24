@@ -334,3 +334,4 @@ export const planItLabel = (ref: string): string => `Planifier ${ref} à partir 
 export const limitTitle = (day: string, missed: boolean): string => `Date limite : ${formatDateFr(day)}${missed ? ', dépassée' : ''}`;
 export const LIMIT_LEGEND = 'Flèche vers le bas : date limite, rouge quand elle est dépassée.';
 export const brokenBy = (ref: string, what: string): string => `Attention : ${ref} ne tient plus sa contrainte (${what}).`;
+export const pastDeadline = (ref: string, day: string): string => `Attention : ${ref} dépasse sa date limite (${formatDateFr(day)}).`;
