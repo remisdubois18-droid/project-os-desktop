@@ -457,7 +457,7 @@ test('(vi) noms accessibles de la vue simple : tous distincts, deux méthodes de
   expect(doublons, `noms en double : ${doublons.join(' | ')}`).toEqual([]);
   expect(noms).toContain('Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’Espace de travail');
   expect(noms).toContain('Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’Espace de travail, n° 2');
-  expect(noms).toContain('Utiliser la version 1.15.0 de « Méthode simple », méthode fournie');
+  expect(noms).toContain('Utiliser la version 1.16.0 de « Méthode simple », méthode fournie');
   expect(noms).toContain('Utiliser la version 1.0.0 de « Méthode simple », méthode de l’Espace de travail');
   expect(noms.join(' | ')).not.toMatch(/user\.|builtin\.|pret\./);
   // Chaque nom désigne un seul bouton pour `getByRole` exact.

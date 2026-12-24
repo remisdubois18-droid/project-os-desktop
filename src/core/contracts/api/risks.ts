@@ -44,6 +44,22 @@ export interface RiskTypeConfig {
   treatmentFields?: string[] | undefined;
   /** Champ `person` du propriétaire ; par défaut le champ de rôle `assignee` du type. */
   ownerField?: string | undefined;
+  /** D-570 : champ `enum` qui distingue une menace d'une opportunité ; `opportunityOption` est l'option « opportunité ». */
+  natureField?: string | undefined;
+  opportunityOption?: string | undefined;
+  /** D-570 : champ `enum` de la famille du risque (technique, planning, fournisseur…). */
+  categoryField?: string | undefined;
+  /** D-570 : chance chiffrée de chaque option de probabilité, en pour cent (0 à 100) ; sert au seul calcul du coût probable. */
+  probabilityPercents?: Record<string, number> | undefined;
+  /** D-570 : champs `number`, coût (ou gain) et délai en jours si le risque arrive. */
+  costField?: string | undefined;
+  delayField?: string | undefined;
+  /** D-570 : champ `number`, coût qui resterait si le risque arrivait après traitement ; vide : `costField`. */
+  residualCostField?: string | undefined;
+  /** D-570 : champ `number`, ce que coûte le traitement. */
+  treatmentCostField?: string | undefined;
+  /** D-570 : champ `date`, moment où le risque peut arriver. */
+  proximityField?: string | undefined;
 }
 
 export interface RisksConfig {
@@ -92,6 +108,13 @@ export interface RiskRow {
   level: RiskLevelRef | null;
   owner: string | null;
   treatment: { key: string; label: string; value: string }[];
+  /** D-570 : opportunité ; sans niveau de criticité (`level` null) et hors de la matrice, qui porte sur les menaces. */
+  opportunity: boolean;
+  categoryLabel: string | null;
+  /** Coût ou gain et délai si le risque arrive ; `null` sans valeur ou sans champ réglé. */
+  cost: number | null;
+  delay: number | null;
+  proximity: string | null;
 }
 
 export interface RiskMatrixCell {
@@ -139,6 +162,21 @@ export interface RiskRegister {
   scoreLabel: string;
 }
 
+/* ------------------------------------------------------------------ Évolution (D-570) */
+
+/** État des risques à une date passée, retrouvé dans l'historique du projet. */
+export interface RiskTrendPoint {
+  /** Fin de mois, ou aujourd'hui pour le dernier point (AAAA-MM-JJ). */
+  date: string;
+  /** Menaces ouvertes par niveau (clés des niveaux de la méthode) ; `unrated` : sans niveau. */
+  byLevel: Record<string, number>;
+  unrated: number;
+  open: number;
+  opportunities: number;
+  /** Coût probable après traitement ; `null` si la méthode ne chiffre pas les risques. */
+  expected: number | null;
+}
+
 /* ------------------------------------------------------------------ Méthodes */
 
 export const risksParams = {
@@ -156,12 +194,16 @@ export const risksParams = {
     typeKey: z.string().max(64).optional(),
     scope: z.enum(['open', 'all']).default('open'),
   }),
+  /** Évolution des risques : une valeur par fin de mois, puis `today` (date civile du poste). Lecture seule. */
+  'risks.trend': z.strictObject({ projectId: idSchema, today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.'), months: z.number().int().min(1).max(36).default(12) }),
 } as const;
 
 export interface RisksResults {
   'risks.config': RisksConfigState;
   'risks.validateConfig': { issues: Issue[] };
   'risks.register': RiskRegister;
+  /** Vide si la méthode ne règle pas les risques ou si le projet n'en a jamais eu. */
+  'risks.trend': RiskTrendPoint[];
 }
 
 export type RisksApi = ModuleApi<typeof risksParams, RisksResults>;

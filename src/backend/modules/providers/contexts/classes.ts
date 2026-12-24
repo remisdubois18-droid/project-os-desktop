@@ -21,6 +21,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findType } from '../../../../core/domain/method-model';
 import type { BudgetTypeConfig } from '../../../../core/contracts/api/finance';
 import { plannedSplitEntries, validateFinanceConfig } from '../../../../core/finance';
+import { validateRisksConfig } from '../../../../core/risks/config';
 import { classNouns, DATA_CLASS_KEYS, dataClass, LONG_TEXT_MAX, PERSON_MAX, type DataClassKey } from '../../../../core/providers/data-classes';
 import { CONTEXT_MAX_CHARS, type ContextPack } from '../context-pack';
 
@@ -50,18 +51,23 @@ export const CLASS_CUT_INSTRUCTION = 'Certains éléments du projet ne t’ont p
 const AMOUNT_MAX = 40;
 const LABEL_MAX = 80;
 const MAX_OF: Readonly<Record<DataClassKey, number>> = { 'project.long-text': LONG_TEXT_MAX, 'project.people': PERSON_MAX, 'project.amounts': AMOUNT_MAX };
-const AMOUNT_FIELDS = ['plannedField', 'committedField', 'actualField', 'forecastField', 'quoteAmountField', 'overrunCostField'] as const;
+const AMOUNT_FIELDS = ['plannedField', 'committedField', 'actualField', 'forecastField', 'quoteAmountField', 'overrunCostField', 'unitPriceField'] as const;
+const RISK_AMOUNT_FIELDS = ['costField', 'residualCostField', 'treatmentCostField'] as const;
 
 const zero = (): Record<DataClassKey, number> => ({ 'project.long-text': 0, 'project.people': 0, 'project.amounts': 0 });
 
-/** Champs de montant du type, désignés par le bloc budget de la méthode, et devise ; rien si le bloc est illisible. */
+/** Champs de montant du type, désignés par les blocs budget et risques de la méthode, et devise ; rien si le bloc est illisible. */
 function amountFields(method: MethodDefinition, typeKey: string): { keys: string[]; currency: string | null; cfg: BudgetTypeConfig | null } {
   const block = method.modules?.finance;
-  if (block === undefined) return { keys: [], currency: null, cfg: null };
-  const { config } = validateFinanceConfig(block);
-  const cfg = config?.budget?.types.find((t) => t.typeKey === typeKey);
-  if (!cfg) return { keys: [], currency: null, cfg: null };
-  return { keys: AMOUNT_FIELDS.flatMap((f) => (cfg[f] ? [cfg[f]] : [])), currency: config?.budget?.currency ?? null, cfg };
+  const budget = block === undefined ? undefined : validateFinanceConfig(block).config?.budget;
+  const currency = budget?.currency ?? null;
+  const cfg = budget?.types.find((t) => t.typeKey === typeKey);
+  if (cfg) return { keys: AMOUNT_FIELDS.flatMap((f) => (cfg[f] ? [cfg[f]] : [])), currency, cfg };
+  if (budget?.transfers?.typeKey === typeKey) return { keys: [budget.transfers.amountField], currency, cfg: null };
+  // D-570 : coûts d'un risque, même classe « montants » que le budget.
+  const risks = method.modules?.risks;
+  const risk = risks === undefined ? undefined : validateRisksConfig(risks).config?.types.find((t) => t.typeKey === typeKey);
+  return { keys: RISK_AMOUNT_FIELDS.flatMap((f) => (risk?.[f] ? [risk[f]] : [])), currency, cfg: null };
 }
 
 export function classValuesOf(method: MethodDefinition, typeKey: string, fields: FieldValues): ClassValue[] {
