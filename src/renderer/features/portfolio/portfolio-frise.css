@@ -22,4 +22,9 @@
 .portfolio-closed { color: var(--text-2); font-size: var(--size-small); }
 .portfolio-toolbar-end .btn { min-height: 28px; }
 .portfolio-toolbar-end :is(.screen-export-bar, .portfolio-views) { display: inline-flex; align-items: center; margin: 0; }
+
+/* Nom d'un projet, le même dans toutes les vues : le code en gris devant le nom (`ProjectName`, shared.tsx). */
+.portfolio-name-code { margin-right: 6px; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
+.portfolio-table:not(.portfolio-synthese) :is(th, td) .link-button, .priorities-table .link-button, .portfolio-deps .link-button { color: var(--text); }
+.portfolio-table:not(.portfolio-synthese) :is(th, td) .link-button:hover, .priorities-table .link-button:hover, .portfolio-deps .link-button:hover { color: var(--primary); }
 }
