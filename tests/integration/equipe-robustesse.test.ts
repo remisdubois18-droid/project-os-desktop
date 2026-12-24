@@ -188,6 +188,34 @@ describe('un verdict qui change', () => {
     memeEtat([a!, b!], scope);
   });
 
+  it('rend aussi ce qu’un collègue y avait ajouté sans savoir la fiche effacée', async () => {
+    const { postes: [a, b, c], scope, projet, fiche } = await partage('Ana', 'Bao', 'Cleo');
+    const cle = teamScopeKey(scope);
+    await supprimer(b!, fiche);
+    await effacer(b!, projet, fiche);
+    await c!.app.call('checklist.add', { itemId: fiche, text: 'Point de Cleo' });
+    await c!.app.call('checklist.addList', { itemId: fiche, title: 'Liste de Cleo' });
+    const liste = c!.s.db.get<{ id: string }>("SELECT id FROM checklist_lists WHERE title = 'Liste de Cleo'")!.id;
+    await c!.app.call('checklist.add', { itemId: fiche, text: 'Case de la liste', listId: liste });
+    // Deux niveaux : le relecteur ne cite que le circuit, jamais la fiche.
+    const circuit = newId();
+    c!.s.tx(() => { c!.s.db.run("INSERT INTO doc_review_circuits (id, project_id, document_id, version_id, version, state, created_by_actor_id, created_at) VALUES (?, ?, ?, ?, 1, 'open', ?, ?)", circuit, projet, fiche, newId(), newId(), c!.s.now()); });
+    c!.s.tx(() => { c!.s.db.run("INSERT INTO doc_review_reviewers (id, circuit_id, project_id, position, reviewer_name) VALUES (?, ?, ?, 1, 'Dao')", newId(), circuit, projet); });
+    const commentaire = newId();
+    c!.s.tx(() => { c!.s.db.run("INSERT INTO card_comments (id, project_id, item_id, text, author_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, 'Mot de Cleo', ?, ?, 'Cleo', ?, 'Cleo')", commentaire, projet, fiche, newId(), c!.s.now(), c!.s.now()); });
+    const vus = (p: Poste): unknown[] => ['items', 'checklist_lists', 'checklist_items', 'card_comments', 'doc_review_circuits', 'doc_review_reviewers'].map((t) => p.s.db.get<{ n: number }>(`SELECT count(*) AS n FROM ${t}`)!.n);
+    const avant = vus(c!);
+    expect(avant).not.toContain(0);
+    echanger([a!, b!, c!]);
+    for (const p of [a!, b!, c!]) expect(vus(p), p.nom).toEqual([0, 0, 0, 0, 0, 0]);
+    for (const p of [a!, b!, c!]) {
+      p.changes.useLaw(loi(cle, b!.deviceId, () => true));
+      p.changes.act([{ kind: 'project-share', project: scope } as never]);
+    }
+    for (const p of [a!, b!, c!]) expect(vus(p), p.nom).toEqual(avant);
+    memeEtat([a!, b!, c!], scope);
+  });
+
   it('un lot refusé sur une fiche effacée ne garde pas son contenu', async () => {
     const { postes: [a, b], scope, projet, fiche } = await partage('Ana', 'Bao');
     const cle = teamScopeKey(scope);
