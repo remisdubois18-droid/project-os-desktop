@@ -12,6 +12,7 @@ import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { MenuIcon } from '../../components/icons';
 import { MeetingTime } from '../../components/MeetingTime';
+import { BlockedTag } from '../../components/overdue';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { BoardCardsSection } from './BoardCardsSection';
@@ -168,11 +169,6 @@ export function ReminderPanel({
         </div>
       ))}
       {!breakdown && !personalUnread && missing.length === 0 && boardTotal === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
-      {breakdown && (
-        <p className="muted small" data-testid="reminders-breakdown">
-          {breakdown}
-        </p>
-      )}
       {visas.length > 0 && (
         <section className="reminders-group" aria-label="Visas attendus de vous" data-testid="reminders-visas">
           <h3>Visas attendus de vous ({visas.length})</h3>
@@ -201,6 +197,7 @@ export function ReminderPanel({
                   <MeetingTime hours={l.hours} />
                   {l.ref && <span className="ref">{codedRef(l, l.ref)}</span>}
                   {l.title}
+                  {l.blocked && <BlockedTag label="Bloqué" />}
                   <span className="reminders-meta">{lineMeta(l)}</span>
                 </button>
               </li>
@@ -208,6 +205,11 @@ export function ReminderPanel({
           </ul>
         </section>
       ))}
+      {breakdown && (
+        <p className="muted small" data-testid="reminders-breakdown">
+          {breakdown}
+        </p>
+      )}
       {board && boardTotal > 0 && <BoardCardsSection ref={boardTitle} board={board} cases={cases} onOpen={onOpen} />}
       {extra}
       <fieldset className="reminders-settings" data-testid="reminders-settings">

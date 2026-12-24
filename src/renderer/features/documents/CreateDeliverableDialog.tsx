@@ -21,6 +21,7 @@ import { isRedactionMissing } from '../../../core/documents/sources';
 import { findType, typesWithTrait } from '../../../core/domain/method-model';
 import { signatairesWarning } from '../../../core/quality/proces-verbal';
 import { call, withBatch, type Atomic } from '../../api/client';
+import { MoreHelp } from '../../components/MoreHelp';
 import { Button, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
@@ -170,12 +171,12 @@ export function CreateDeliverableDialog({
 
   return (
     <Modal title="Créer un livrable" onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
-      <p className="small">
-        Le livrable est préparé à partir du modèle fourni (rangé dans « Modèles de documents »), relié par le nom aux données du projet, puis généré. Une section sans donnée de même nom est
-        laissée « à rédiger » dans le document et une valeur absente y est signalée, jamais inventée ; le document s’ouvre ensuite dans Project OS pour que vous le complétiez et l’enregistriez
-        comme nouvelle version.
-        {promise ? ` ${promise}` : null}
-      </p>
+      <MoreHelp lead="Le document est rempli avec les données du projet, puis s’ouvre pour que vous le complétiez.">
+        <p>Le modèle fourni est rangé dans « Modèles de documents » et relié par le nom aux données du projet.</p>
+        <p>Une section sans donnée de même nom est laissée « à rédiger ». Une valeur absente est signalée dans le document, jamais inventée.</p>
+        <p>Une fois complété, le document s’enregistre comme nouvelle version.</p>
+        {promise && <p>{promise}</p>}
+      </MoreHelp>
       {docTypes.length > 1 && (
         <FormField label="Type de document" htmlFor="deliverable-doc-type">
           <select id="deliverable-doc-type" value={docTypeKey} onChange={(e) => setDocTypeKey(e.target.value)}>
@@ -187,14 +188,16 @@ export function CreateDeliverableDialog({
           </select>
         </FormField>
       )}
-      <ul className="documents-rows" aria-label="Livrables">
+      <ul className="deliverable-rows" aria-label="Livrables">
         {PROJECT_DELIVERABLES.map((d, i) => (
-          <li key={d.key} className="card" data-deliverable={d.key}>
-            <p className="empty-title" id={`deliverable-${d.key}`}>
-              {d.label}
-            </p>
-            <p className="small muted">{d.summary}</p>
-            {/* NOV-01 : un seul bouton bleu, celui de la note de cadrage (le premier livrable d'un projet). */}
+          <li key={d.key} data-deliverable={d.key}>
+            <div>
+              <p className="deliverable-name" id={`deliverable-${d.key}`}>
+                {d.label}
+              </p>
+              <p className="small muted">{d.summary}</p>
+            </div>
+            {/* NOV-01 : un seul bouton principal, celui de la note de cadrage (le premier livrable d'un projet). */}
             <Button variant={i === 0 ? 'primary' : undefined} disabled={busy !== null} onClick={() => void create(d.key, d.label)} aria-label={`Créer ce livrable : ${d.label}`}>
               {busy === d.key ? 'Préparation…' : 'Créer ce livrable'}
             </Button>

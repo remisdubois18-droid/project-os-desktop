@@ -6,7 +6,7 @@
  */
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import type { ConnectorSummary } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -35,33 +35,55 @@ type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-tool' } | { kind: 
 /**
  * Audit de simplicité (S4, D-450) : un seul bouton « Nouvelle connexion », qui demande d'abord ce que l'on relie. Le
  * fichier reste le choix proposé ; un outil ouvre le même formulaire, sans question de fichier ; messagerie, comptes,
- * dossiers et canaux ouvrent celui de leur région.
+ * dossiers et canaux ouvrent celui de leur région. Chaque choix est une carte : le nom, puis des exemples dessous.
  */
 export const NEW_CONNECTION_GENRES = [
-  { mode: 'new', label: 'Un fichier (tableur ou agenda)' },
-  { mode: 'new-tool', label: 'Un outil (GLPI, Jira…)' },
-  { mode: 'new-agenda', label: 'Un agenda, dans les deux sens (Nextcloud, Outlook…)' },
-  { mode: 'new-mail', label: 'Un compte de messagerie' },
-  { mode: 'new-m365', label: 'Un compte Microsoft 365' },
-  { mode: 'new-google', label: 'Un compte Google (Agenda, Drive)' },
-  { mode: 'new-storage', label: 'Un dossier Nextcloud ou WebDAV' },
-  { mode: 'new-channel', label: 'Un canal de discussion (Teams, Slack…)' },
+  { mode: 'new', label: 'Un fichier', hint: 'tableur ou agenda' },
+  { mode: 'new-tool', label: 'Un outil', hint: 'GLPI, Jira…' },
+  { mode: 'new-agenda', label: 'Un agenda, dans les deux sens', hint: 'Nextcloud, Outlook…' },
+  { mode: 'new-mail', label: 'Un compte de messagerie', hint: 'lire des messages, en envoyer' },
+  { mode: 'new-m365', label: 'Un compte Microsoft 365', hint: 'Outlook, Teams, OneDrive, Planner' },
+  { mode: 'new-google', label: 'Un compte Google', hint: 'Agenda, Drive' },
+  { mode: 'new-storage', label: 'Un dossier Nextcloud ou WebDAV', hint: 'déposer ou reprendre un document' },
+  { mode: 'new-channel', label: 'Un canal de discussion', hint: 'Teams, Slack…' },
 ] as const;
 type NewConnectionMode = (typeof NEW_CONNECTION_GENRES)[number]['mode'];
 const isNewMode = (kind: Mode['kind']): kind is NewConnectionMode => NEW_CONNECTION_GENRES.some((g) => g.mode === kind);
 
+/** Comptes, agendas, dossiers et canaux : une région par genre, montrée seulement si elle a quelque chose à montrer. */
+const REGIONS = [
+  { mode: 'new-agenda', Panel: AgendaPanel },
+  { mode: 'new-mail', Panel: MailPanel },
+  { mode: 'new-m365', Panel: MicrosoftPanel },
+  { mode: 'new-google', Panel: GooglePanel },
+  { mode: 'new-storage', Panel: StoragePanel },
+  { mode: 'new-channel', Panel: ChannelsPanel },
+] as const;
+
+/** Exemples sous le nom d'un choix : les parenthèses ne servent qu'à la lecture à voix haute (« Un compte Google (Agenda, Drive) »). */
+function Aside({ children }: { children: string }) {
+  return (
+    <>
+      <span className="sr-only">(</span>
+      <span className="connectors-genre-hint">{children}</span>
+      <span className="sr-only">)</span>
+    </>
+  );
+}
+
 function NewConnectionGenre({ mode, onChange }: { mode: Mode['kind']; onChange: (mode: NewConnectionMode) => void }) {
   const uid = useId();
   return (
-    <fieldset className="connectors-fieldset connectors-new-genre" data-connection-genre>
+    <fieldset className="connectors-genres" data-connection-genre>
       <legend>Que voulez-vous relier ?</legend>
-      <div className="connectors-radios">
-        {NEW_CONNECTION_GENRES.map((g) => (
-          <label key={g.mode}>
-            <input type="radio" name={`${uid}-genre`} checked={mode === g.mode} onChange={() => onChange(g.mode)} /> {g.label}
-          </label>
-        ))}
-      </div>
+      {NEW_CONNECTION_GENRES.map((g) => (
+        <label key={g.mode} className="connectors-genre">
+          <input type="radio" name={`${uid}-genre`} checked={mode === g.mode} onChange={() => onChange(g.mode)} />
+          <span>
+            <strong>{g.label}</strong> <Aside>{g.hint}</Aside>
+          </span>
+        </label>
+      ))}
     </fieldset>
   );
 }
@@ -105,30 +127,8 @@ export function ConnectorsPage() {
     return type?.fields.find((f) => f.key === target.slice(6))?.label ?? target.slice(6);
   };
 
-  return (
-    <div className="page connectors">
-      <header className="page-header">
-        <div>
-          <h1>Connecteurs</h1>
-          <MoreHelp lead="Reliez vos projets à des fichiers, des outils, des comptes, des canaux et des dossiers.">
-            <p>
-              Un tableur ou un agenda, sur ce poste ou sur un serveur ; un outil de gestion ; un compte de messagerie, Microsoft 365 ou Google ; un canal de
-              discussion ; un dossier Nextcloud ou WebDAV. « Nouvelle connexion » demande ce que vous reliez.
-            </p>
-            <p>
-              Chaque synchronisation est analysée, puis appliquée après votre confirmation. Pour un fichier, vous pouvez définir une politique : les opérations
-              sensibles restent confirmées.
-            </p>
-          </MoreHelp>
-        </div>
-        <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setMode({ kind: 'new' })}>
-          Nouvelle connexion
-        </Button>
-      </header>
-
-      {isNewMode(mode.kind) && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
-      {(mode.kind === 'new' || mode.kind === 'new-tool') && <ConnectionForm key={mode.kind} tool={mode.kind === 'new-tool'} onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'none' })} />}
-
+  const connections = (
+    <>
       {list.loading && !list.data && <Spinner />}
       <ErrorBanner error={list.error} />
       {list.data && list.data.length === 0 && mode.kind === 'none' && (
@@ -266,13 +266,38 @@ export function ConnectorsPage() {
           <SyncHistory connectionId={selected.id} fromTool={facts.isSource} />
         </section>
       )}
+    </>
+  );
+  // La région où l'on crée passe juste sous le choix du genre : son formulaire n'apparaît jamais plus bas que l'écran.
+  const region = ({ mode: genre, Panel }: (typeof REGIONS)[number]) => (
+    <Panel key={genre} creating={mode.kind === genre} onCreatingChange={(creating) => setModeState(creating ? { kind: genre } : { kind: 'none' })} />
+  );
 
-      <AgendaPanel creating={mode.kind === 'new-agenda'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-agenda' } : { kind: 'none' })} />
-      <MailPanel creating={mode.kind === 'new-mail'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-mail' } : { kind: 'none' })} />
-      <MicrosoftPanel creating={mode.kind === 'new-m365'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-m365' } : { kind: 'none' })} />
-      <GooglePanel creating={mode.kind === 'new-google'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-google' } : { kind: 'none' })} />
-      <StoragePanel creating={mode.kind === 'new-storage'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-storage' } : { kind: 'none' })} />
-      <ChannelsPanel creating={mode.kind === 'new-channel'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-channel' } : { kind: 'none' })} />
+  return (
+    <div className="page connectors">
+      <header className="page-header">
+        <div>
+          <h1>Connecteurs</h1>
+          <MoreHelp lead="Reliez vos projets à des fichiers, des outils, des comptes, des canaux et des dossiers.">
+            <p>
+              Un tableur ou un agenda, sur ce poste ou sur un serveur ; un outil de gestion ; un compte de messagerie, Microsoft 365 ou Google ; un canal de
+              discussion ; un dossier Nextcloud ou WebDAV. « Nouvelle connexion » demande ce que vous reliez.
+            </p>
+            <p>
+              Chaque synchronisation est analysée, puis appliquée après votre confirmation. Pour un fichier, vous pouvez définir une politique : les opérations
+              sensibles restent confirmées.
+            </p>
+          </MoreHelp>
+        </div>
+        <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setMode({ kind: 'new' })}>
+          Nouvelle connexion
+        </Button>
+      </header>
+
+      {isNewMode(mode.kind) && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
+      {(mode.kind === 'new' || mode.kind === 'new-tool') && <ConnectionForm key={mode.kind} tool={mode.kind === 'new-tool'} onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'none' })} />}
+
+      {[...REGIONS.filter((r) => r.mode === mode.kind).map(region), <Fragment key="connections">{connections}</Fragment>, ...REGIONS.filter((r) => r.mode !== mode.kind).map(region)]}
       {/* Réglage rare (S4) : la phrase d'envoi du compte rendu, repliée. */}
       <OtherActions label="Texte d’envoi des comptes rendus">
         <MinutesPhraseSettings level="workspace" />
@@ -303,11 +328,11 @@ function ArchiveDialog({ connection, onClose, onDone }: { connection: ConnectorS
       onClose={onClose}
       footer={
         <>
-          <Button variant="danger" disabled={!reason.trim()} onClick={() => void submit()}>
-            Retirer la connexion
-          </Button>
           <Button variant="ghost" onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="danger" disabled={!reason.trim()} onClick={() => void submit()}>
+            Retirer la connexion
           </Button>
         </>
       }

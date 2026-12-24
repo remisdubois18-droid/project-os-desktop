@@ -172,15 +172,17 @@ export function InvitationMailForm(props: {
           <FormField label="Objet" htmlFor={`${uid}-subject`}>
             <input id={`${uid}-subject`} value={subject} onChange={(e) => setSubject(e.target.value)} />
           </FormField>
-          <FormField label="Date" htmlFor={`${uid}-date`}>
-            <input id={`${uid}-date`} type="date" value={date} onChange={(e) => times.set({ date: e.target.value })} />
-          </FormField>
-          <FormField label="Début" htmlFor={`${uid}-start`} hint={times.hint}>
-            <input id={`${uid}-start`} type="time" value={start} onChange={(e) => times.set({ start: e.target.value })} />
-          </FormField>
-          <FormField label="Fin" htmlFor={`${uid}-end`} hint={span.nextDay ? 'La réunion finit le lendemain.' : undefined}>
-            <input id={`${uid}-end`} type="time" value={end} onChange={(e) => times.set({ end: e.target.value })} />
-          </FormField>
+          <div className="send-mail-line">
+            <FormField label="Date" htmlFor={`${uid}-date`}>
+              <input id={`${uid}-date`} type="date" value={date} onChange={(e) => times.set({ date: e.target.value })} />
+            </FormField>
+            <FormField label="Début" htmlFor={`${uid}-start`} hint={times.hint}>
+              <input id={`${uid}-start`} type="time" value={start} onChange={(e) => times.set({ start: e.target.value })} />
+            </FormField>
+            <FormField label="Fin" htmlFor={`${uid}-end`} hint={span.nextDay ? 'La réunion finit le lendemain.' : undefined}>
+              <input id={`${uid}-end`} type="time" value={end} onChange={(e) => times.set({ end: e.target.value })} />
+            </FormField>
+          </div>
           <InvitationGap times={times} disabled={busy} />
           <FormField label="Lieu" htmlFor={`${uid}-location`} hint="Salle, adresse ou lien de la visioconférence.">
             <input id={`${uid}-location`} value={location} onChange={(e) => setTypedPlace(e.target.value)} />

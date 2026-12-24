@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { exporterSchema } from './helpers/schemas';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -171,7 +172,7 @@ test('procédure de dix étapes : formes, couloirs, retour, disposition, plan, e
   // Export SVG : relu et validé (un losange, dix flèches, trois couloirs, aucune balise hors de la liste).
   const svgPath = join(s.root, 'procedure.svg');
   await saveDialogTo(app, svgPath);
-  await page.getByTestId('diagram-export-svg').click();
+  await exporterSchema(page, 'svg');
   await expect.poll(() => existsSync(svgPath)).toBe(true);
   const svg = readFileSync(svgPath, 'utf8');
   expect((svg.match(/<g>/g) ?? []).length).toBe(10);
@@ -183,14 +184,14 @@ test('procédure de dix étapes : formes, couloirs, retour, disposition, plan, e
   // Export .vsdx : les pertes sont dites avant ; « Annuler » n'écrit rien ; puis l'archive est relue.
   const vsdxPath = join(s.root, 'procedure.vsdx');
   await saveDialogTo(app, vsdxPath);
-  await page.getByTestId('diagram-export-vsdx').click();
+  await exporterSchema(page, 'vsdx');
   const ask = page.getByRole('dialog', { name: 'Exporter pour Visio ?' });
   await expect(ask).toContainText('Il ne garde pas la disposition');
   await expect(ask).toContainText('ni les losanges de décision, ni les couleurs, ni les couloirs dessinés');
   await ask.getByRole('button', { name: 'Annuler' }).click();
   await page.waitForTimeout(300); // attente voulue : vérification négative : « Annuler » n'écrit aucun fichier
   expect(existsSync(vsdxPath)).toBe(false);
-  await page.getByTestId('diagram-export-vsdx').click();
+  await exporterSchema(page, 'vsdx');
   await page.getByRole('dialog', { name: 'Exporter pour Visio ?' }).getByRole('button', { name: 'Exporter quand même' }).click();
   await expect.poll(() => existsSync(vsdxPath)).toBe(true);
   const zip = ZipReader.open(vsdxPath);

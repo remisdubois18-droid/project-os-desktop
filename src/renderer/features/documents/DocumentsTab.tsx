@@ -11,7 +11,8 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { formatDate } from '../../components/dates';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { OtherActions } from '../../components/OtherActions';
+import { Sign } from '../../components/icons';
+import { MenuButton } from '../../components/Menu';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { takeRequestedDocument } from '../../shell/menu/document-request';
@@ -229,12 +230,12 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="documents-bar">
         <div className="documents-bar-create">
           {noTemplate && (
-            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
+            <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
               {MOTS.creerLivrable}
             </Button>
           )}
           {writable && (
-            <Button variant={noTemplate ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
+            <Button variant={noTemplate || current ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
               Générer un document
             </Button>
           )}
@@ -253,21 +254,28 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               Ajouter un document…
             </Button>
           )}
+          {writable && (
+            <MenuButton
+              bare
+              floating
+              label={<Sign kind="more" />}
+              ariaLabel="Autres gestes sur les documents"
+              testId="documents-menu"
+              entries={[
+                { key: 'folder', label: 'Nouveau dossier…', onSelect: () => setFolderDialog({ kind: 'create', parentId: null }) },
+                { key: 'merge', label: 'Générer depuis une liste…', onSelect: () => setMerging(true) },
+                {
+                  key: 'sync',
+                  label: <span title="Relit chaque fichier et enregistre comme nouvelles versions ceux modifiés dans l’éditeur du poste">Vérifier les fichiers modifiés</span>,
+                  separatorBefore: true,
+                  onSelect: () => void sync('demande'),
+                },
+              ]}
+            />
+          )}
         </div>
-        {writable && (
-          <OtherActions>
-            <Button size="sm" onClick={() => setFolderDialog({ kind: 'create', parentId: null })}>
-              Nouveau dossier…
-            </Button>
-            <Button size="sm" onClick={() => setMerging(true)}>
-              Générer depuis une liste…
-            </Button>
-          </OtherActions>
-        )}
         <div className="documents-bar-tools">
-          <FormField label="Rechercher (titre, statut, texte)" htmlFor="documents-search">
-            <input id="documents-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
-          </FormField>
+          <input type="search" aria-label="Rechercher (titre, statut, texte)" placeholder="Rechercher (titre, statut, texte)" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
           {(list.data?.length ?? 0) > 1 && (
             <FormField label="Trier par" htmlFor="documents-sort">
               <select id="documents-sort" value={sort} onChange={(e) => setSort(e.target.value as DocumentSort)}>
@@ -287,11 +295,6 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           <label className="checkbox small">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les documents archivés
           </label>
-          {writable && (
-            <Button size="sm" variant="ghost" onClick={() => void sync('demande')} title="Relit chaque fichier et enregistre comme nouvelles versions ceux modifiés dans l’éditeur du poste">
-              Vérifier les fichiers modifiés
-            </Button>
-          )}
         </div>
       </div>
       {/* D-517 : tant qu'aucun document n'est ouvert, la liste prend toute la largeur. */}
@@ -310,7 +313,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               onDialog={setFolderDialog}
               {...(canAdd ? { onWrite: (id: string) => { setWriteIn(id); setWriting(true); } } : {})}
             />
-          ) : hits.length === 0 ? (
+          ) : hits.length === 0 && !flat && !current ? null /* L'état vide de la page le dit déjà. */ : hits.length === 0 ? (
             <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : state === AWAITING ? (pending.failed ? 'Les visas n’ont pas pu être lus.' : 'Aucun visa n’est attendu.') : state ? `Aucun document au statut « ${state} ».` : 'Aucun document pour l’instant.'}</p>
           ) : (
             <ul className="documents-rows" aria-label={query.trim() ? 'Résultats de la recherche' : 'Documents'}>
@@ -354,6 +357,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               {writable && (
                 <ExampleModelCard
                   ctx={ctx}
+                  discreet={flat || hits.length > 0}
                   onReady={(templateId) => {
                     setGenerateWith(templateId);
                     setGenerating(true);

@@ -6,10 +6,11 @@
  * enregistrer fait une nouvelle version (`baseVersion`) ; lecture seule sans droit ; exports sans `.vsdx` (TB-D15). Le crayon
  * n'a pas d'équivalent au clavier et l'écran le dit. Le geste réel à la souris est éprouvé par l'e2e de TB-5.
  */
+import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { whiteboardOutline, type WhiteboardModel } from '../../src/core/diagrams';
-import { find, flush, has, keyEvent, renderWith, type FakeHooks, type ReactNode } from '../fixtures/tableau-blanc/crochets';
+import { elements, find, flush, has, keyEvent, renderWith, type FakeHooks, type ReactNode } from '../fixtures/tableau-blanc/crochets';
 import { sampleWhiteboard } from '../fixtures/tableau-blanc/models';
 
 const { fake, calls } = await vi.hoisted(async () => ({ fake: (await import('../fixtures/tableau-blanc/crochets')).makeFakeHooks() as FakeHooks, calls: [] as { method: string; params: unknown }[] }));
@@ -31,6 +32,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
 vi.mock('../../src/renderer/components/toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
 vi.mock('../../src/renderer/components/leave-guard', async (orig) => ({ ...(await orig<object>()), useDirtyGuard: () => undefined }));
 
+const { ExportActions } = await import('../../src/renderer/features/diagrams/ExportActions');
 const { default: WhiteboardEditor } = await import('../../src/renderer/features/diagrams/WhiteboardEditor');
 
 const ctx = (status = 'active') => ({ project: { id: 'p1', name: 'Projet', status }, items: [], method: { definition: { objectTypes: [], views: [] } } }) as never;
@@ -81,6 +83,14 @@ const press = (ed: ReturnType<typeof mount>, key: string, mods: Parameters<typeo
 const shown = (tree: ReactNode): WhiteboardModel => find(tree, 'data-testid', 'whiteboard-canvas-slot').props.model as WhiteboardModel;
 const canvas = (tree: ReactNode) => find(tree, 'data-testid', 'whiteboard-canvas-slot').props as Record<string, (...a: unknown[]) => void> & { notice: string | null; selectedId: string | null };
 
+/** Bouton d'un élément : au clavier (`detail` 0) il le pose, à la souris il prend l'outil. */
+const pressTool = (ed: ReturnType<typeof mount>, shape: string, detail: 0 | 1) => (find(ed.tree, 'data-testid', `whiteboard-tool-${shape}`).props.onClick as (e: unknown) => void)({ detail });
+/** Menu « Exporter » de l'écran, avec ses réglages, ouvert d'emblée. */
+const exportsOpen = (ed: ReturnType<typeof mount>) => {
+  const actions = elements(ed.tree).find((e) => e.type === ExportActions)!;
+  return renderToStaticMarkup(createElement(ExportActions, { ...(actions.props as unknown as Parameters<typeof ExportActions>[0]), defaultOpen: true }));
+};
+
 describe('TB-5 — éditeur du tableau blanc : ce que montre l’écran', () => {
   it('barre, outils, plan toujours présent, zone `aria-live`, crayon sans équivalent clavier dit à l’écran', () => {
     const ed = mount();
@@ -111,7 +121,10 @@ describe('TB-5 — éditeur du tableau blanc : ce que montre l’écran', () => 
   });
 
   it('exports : SVG, PDF et PNG, **jamais** `.vsdx` (TB-D15)', () => {
-    const html = mount().html();
+    const ed = mount();
+    expect(ed.html()).toContain('data-testid="diagram-export"');
+    // Les formats sont dans le menu « Exporter » : même composant et mêmes réglages que l'écran, menu ouvert.
+    const html = exportsOpen(ed);
     for (const f of ['svg', 'pdf', 'png']) expect(html, f).toContain(`data-testid="diagram-export-${f}"`);
     expect(html).not.toContain('diagram-export-vsdx');
     expect(html).not.toMatch(/Visio/);
@@ -137,7 +150,7 @@ describe('TB-5 — gestes au clavier, par les opérations pures', () => {
     const ed = mount();
     const ev = press(ed, 'n', { alt: true, code: 'KeyN' });
     expect(ev.prevented).toBe(true);
-    (find(ed.tree, 'data-testid', 'whiteboard-add-note').props.onClick as () => void)();
+    pressTool(ed, 'note', 0);
     ed.step();
     const m = shown(ed.tree);
     expect(m.nodes).toHaveLength(6);
@@ -180,7 +193,7 @@ describe('TB-5 — gestes au clavier, par les opérations pures', () => {
   it('Alt + N puis « Texte » ou « Rectangle » : champ d’une ligne ; F2 met le texte de l’élément choisi en saisie', () => {
     const ed = mount();
     press(ed, 'n', { alt: true, code: 'KeyN' });
-    (find(ed.tree, 'data-testid', 'whiteboard-add-text').props.onClick as () => void)();
+    pressTool(ed, 'text', 0);
     ed.step();
     expect(shown(ed.tree).nodes[5]).toMatchObject({ shape: 'text' });
     expect(find(ed.tree, 'id', 'whiteboard-element-text').type).toBe('input');
@@ -248,9 +261,11 @@ describe('TB-5 — gestes au clavier, par les opérations pures', () => {
 describe('TB-5 — gestes du canevas', () => {
   it('élément posé par un outil de forme : identifiant libre, outil remis sur « sélection »', () => {
     const ed = mount();
-    (find(ed.tree, 'data-testid', 'whiteboard-tool-ellipse').props.onClick as () => void)();
+    pressTool(ed, 'ellipse', 1);
     ed.step();
     expect(canvas(ed.tree)['tool']).toBe('ellipse' as never);
+    // À la souris, rien n'est posé tant que la place n'est pas choisie dans le dessin.
+    expect(shown(ed.tree).nodes).toHaveLength(5);
     (canvas(ed.tree).onCreate as (s: string, x: number, y: number) => void)('ellipse', 40.4, 80.6);
     ed.step();
     expect(shown(ed.tree).nodes[5]).toMatchObject({ id: 'n1', shape: 'ellipse', x: 40, y: 81 });

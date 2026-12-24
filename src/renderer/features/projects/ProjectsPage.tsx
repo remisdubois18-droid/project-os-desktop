@@ -7,7 +7,6 @@ import { matchesProjectSearch, searchFieldShown } from '../../../core/domain/pro
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
-import { plural } from '../../components/text';
 import { projectsFilterOf, useNavigation } from '../../shell/navigation';
 import { copyScopeCount, isCopy, neutralDateTime } from './copy-text';
 import { ModulePanels } from './module-panels';
@@ -19,7 +18,7 @@ import { NewBoardField } from './NewBoardField';
 import { NewFromModelDialog } from './NewFromModelDialog';
 import { FROM_MODEL_ENTRY } from './new-from-model-messages';
 import { NEW_BOARD } from './new-board-messages';
-import { FavoriteStar, FAVORITES_TITLE_ID, MarksReason, ProjectMarksBlocks } from './ProjectMarks';
+import { FavoriteStar, FAVORITES_TITLE_ID, MarksReason, ProjectMarksBlocks, ProjectSignals } from './ProjectMarks';
 import { ProjectSearchField } from './ProjectSearchField';
 import { FAVORITE_FAILED, FAVORITES_FULL, LIST_TITLE, RECENT_CLEARED, cutName, favoriteAnnounced } from './project-marks-messages';
 import { useProjectMarks } from './use-project-marks';
@@ -76,9 +75,12 @@ export function ProjectsPage() {
     boardTrigger.current = e.currentTarget;
     setNewBoard(true);
   };
-  // Retards par projet (R1) : calcul du noyau servi par `portfolio.overview` ; aucun calcul refait à l'écran.
+  // Blocages et retards par projet (R1) : calcul du noyau servi par `portfolio.overview` ; aucun calcul refait à l'écran.
   const overview = useQuery(() => call('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
-  const overdueByProject = useMemo(() => lateCounts(overview.data?.rows ?? []), [overview.data]);
+  const signals = useMemo(() => {
+    const rows = overview.data?.rows ?? [];
+    return { blocked: new Map(rows.flatMap((r) => (r.blocked.applicable ? [[r.projectId, r.blocked.value.length] as const] : []))), late: lateCounts(rows) };
+  }, [overview.data]);
   // Dernier changement dans chaque projet, le même que « Dernière activité » du portefeuille ; rien tant qu'il n'est pas lu.
   const lastChange = useMemo(() => new Map((overview.data?.rows ?? []).map((r) => [r.projectId, r.lastActivity?.at])), [overview.data]);
   // Projets supprimés (A5), après les lectures existantes.
@@ -217,7 +219,7 @@ export function ProjectsPage() {
       <ErrorBanner error={projects.error} />
       {overview.error && (
         <p className="muted small" role="status" data-testid="overdue-unavailable">
-          Les retards par projet n’ont pas pu être lus : {overview.error.message}
+          Les blocages et les retards par projet n’ont pas pu être lus : {overview.error.message}
         </p>
       )}
       {filter === 'trashed' && (
@@ -257,7 +259,8 @@ export function ProjectsPage() {
         <ProjectMarksBlocks
           favorites={favoriteProjects}
           recent={recentProjects}
-          lateOf={(id) => overdueByProject.get(id) ?? 0}
+          blockedOf={(id) => signals.blocked.get(id) ?? 0}
+          lateOf={(id) => signals.late.get(id) ?? 0}
           canSave={marks.canSave}
           onOpen={(id) => navigate({ kind: 'project', projectId: id })}
           onRemoveFavorite={(p) => {
@@ -271,7 +274,7 @@ export function ProjectsPage() {
           }}
         />
       )}
-      {showBlocks && (favoriteProjects.length > 0 || recentProjects.length > 0) && <h2 className="mark-heading">{LIST_TITLE}</h2>}
+      {showBlocks && (favoriteProjects.length > 0 || recentProjects.length > 0) && <h2 className="mark-heading mark-list-title">{LIST_TITLE}</h2>}
       {filter !== 'trashed' && !marks.canSave && shown.length > 0 && <MarksReason reason={marks.cannotSaveReason} />}
       <ul className="project-grid">
         {shown.map((p) => {
@@ -280,7 +283,6 @@ export function ProjectsPage() {
           const copy = isCopy(p);
           // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
           const counts = workCountsLine(p);
-          const late = overdueByProject.get(p.id) ?? 0;
           const modified = lastChange.has(p.id) ? neutralDateTime(lastChange.get(p.id) ?? p.updatedAt) : null;
           return (
             <li key={p.id} className="project-item">
@@ -299,22 +301,9 @@ export function ProjectsPage() {
                     </Badge>
                   )}
                 </span>
+                {!copy && <ProjectSignals blocked={signals.blocked.get(p.id) ?? 0} late={signals.late.get(p.id) ?? 0} />}
                 <span className="project-card-counts">
-                  {copy ? (
-                    copyScopeCount(p.counts.total)
-                  ) : (
-                    <>
-                      <span title={counts.title}>{counts.text}</span>
-                      {late > 0 && (
-                        <>
-                          {' · '}
-                          <span className="overdue-count" data-overdue="true">
-                            {plural(late, 'élément en retard', 'éléments en retard')}
-                          </span>
-                        </>
-                      )}
-                    </>
-                  )}
+                  {copy ? copyScopeCount(p.counts.total) : <span title={counts.title}>{counts.text}</span>}
                 </span>
                 {modified && <span className="muted small">Modifié le {modified}</span>}
               </button>

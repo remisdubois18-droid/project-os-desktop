@@ -2,6 +2,7 @@
 import type { DivergenceKind, DocumentVersion, ListFilter, VersionSource } from '../../../core/contracts/api/documents';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { isDiagramFileName } from '../../../core/diagrams';
+import type { Runner } from '../../components/use-runner';
 import { convertedTemplateExtensions, templateExtensions } from '../../../core/formats/matrix';
 
 /**
@@ -59,3 +60,15 @@ export const FILTER_LABELS: Record<ListFilter, string> = {
 export const concernsDocuments = (projectId: string | null) => (n: ChangeNotice[]) =>
   n.some((x) => (projectId !== null && x.projectId === projectId) || x.entityKind === 'document_template' || x.entityKind === 'method');
 
+/** Version visée par une entrée du menu « … » de sa ligne (aperçu, exports). */
+export interface VersionTarget {
+  documentId: string;
+  versionId: string;
+  version: number;
+  fileName: string;
+  title: string;
+  runner: Runner;
+}
+
+/** Entrée de menu inactive pendant qu'un autre geste s'exécute. */
+export const whileBusy = (busy: boolean): { disabled?: string } => (busy ? { disabled: 'Attendez la fin du geste en cours.' } : {});

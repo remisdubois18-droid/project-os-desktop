@@ -6,10 +6,10 @@ import { useId, useState } from 'react';
 import type { AgendaConnection } from '../../../../core/contracts/api/connectors-agenda';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { OtherActions } from '../../../components/OtherActions';
 import { plural } from '../../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { AccountHead } from '../AccountSection';
 import { AgendaCreate, AgendaEdit } from './AgendaForm';
 import { AgendaReview, RunResult } from './AgendaReview';
 import { runLine } from './review';
@@ -41,7 +41,7 @@ function SecretField({ c, onDone }: { c: AgendaConnection; onDone: () => void })
   const [secret, setSecret] = useState('');
   const { busy, error, run } = useRunner();
   return (
-    <>
+    <div className="connectors-entry">
       <FormField label={c.server?.auth === 'bearer' ? 'Jeton' : 'Mot de passe d’application'} htmlFor={uid} hint="Gardé dans le coffre de ce poste seulement.">
         <input id={uid} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
       </FormField>
@@ -58,7 +58,7 @@ function SecretField({ c, onDone }: { c: AgendaConnection; onDone: () => void })
         {c.server?.auth === 'bearer' ? 'Enregistrer le jeton' : 'Enregistrer le mot de passe'}
       </Button>
       <ErrorBanner error={error} />
-    </>
+    </div>
   );
 }
 
@@ -70,6 +70,9 @@ function Detach({ c, onClose, onDone }: { c: AgendaConnection; onClose: () => vo
       onClose={onClose}
       footer={
         <>
+          <Button variant="ghost" onClick={onClose}>
+            Annuler
+          </Button>
           <Button
             variant="danger"
             disabled={busy}
@@ -81,9 +84,6 @@ function Detach({ c, onClose, onDone }: { c: AgendaConnection; onClose: () => vo
             }
           >
             Détacher l’agenda
-          </Button>
-          <Button variant="ghost" onClick={onClose}>
-            Annuler
           </Button>
         </>
       }
@@ -102,7 +102,7 @@ export function AgendaPanel({ projectId, creating, onCreatingChange }: { project
   const items = list.data ?? [];
   if (!creating && !items.length && !list.error) return null;
   return (
-    <section aria-labelledby={`${uid}-t`} data-agenda-panel>
+    <section className="connectors-region" {...(items.length > 0 || list.error ? { 'aria-labelledby': `${uid}-t` } : { 'aria-label': 'Agendas reliés dans les deux sens' })} data-agenda-panel>
       {creating && (
         <AgendaCreate
           projectId={projectId}
@@ -116,45 +116,36 @@ export function AgendaPanel({ projectId, creating, onCreatingChange }: { project
       )}
       {(items.length > 0 || list.error) && <h2 id={`${uid}-t`}>Agendas reliés dans les deux sens</h2>}
       <ErrorBanner error={list.error} />
-      <ul className="connectors-history">
+      <ul className="connectors-accounts">
         {items.map((c) => {
           const open = view?.id === c.id ? view.kind : null;
           const toggle = (kind: 'review' | 'edit' | 'history') => setView(open === kind ? null : { id: c.id, kind });
           return (
-            <li key={c.id} data-agenda={c.label}>
-              <div className="connectors-history-head">
-                <span>
-                  <strong>{c.label}</strong> — {sourceLabel(c.provider)}, « {c.calendarLabel} »{projectId ? '' : ` — ${c.projectName}`}
-                </span>
-                <div className="connectors-actions">
-                  <Button size="sm" variant="primary" disabled={c.secret === 'missing' || c.account?.removed} aria-label={`Comparer l’agenda « ${c.label} »`} onClick={() => setView((v) => ({ id: c.id, kind: 'review', round: (v?.round ?? 0) + 1 }))}>
-                    Comparer
-                  </Button>
-                  <OtherActions label="Autres actions">
-                    <div className="connectors-actions">
-                      <Button size="sm" onClick={() => toggle('edit')}>
-                        Réglages
-                      </Button>
-                      <Button size="sm" onClick={() => toggle('history')}>
-                        Historique
-                      </Button>
-                      <Button size="sm" variant="danger" onClick={() => setDetaching(c)}>
-                        Détacher…
-                      </Button>
-                    </div>
-                  </OtherActions>
-                </div>
-              </div>
-              <div className="connectors-state">
-                <span>
-                  {plural(c.linked, 'élément suivi', 'éléments suivis')}. {c.lastRun ? `Mis à jour le ${formatDateTime(c.lastRun.at)} par ${c.lastRun.by} : ${runLine(c.lastRun.counts)}.` : 'Jamais mis à jour.'}
-                </span>
-                {c.secret === 'missing' && <Badge tone="warning">{c.server?.auth === 'bearer' ? 'Jeton à saisir' : 'Mot de passe à saisir'}</Badge>}
-                {c.account?.removed && <Badge tone="warning">Compte retiré</Badge>}
-              </div>
+            <li key={c.id} className="connectors-account" data-agenda={c.label}>
+              <AccountHead
+                name={c.label}
+                state={
+                  <>
+                    {c.secret === 'missing' && <Badge tone="warning">{c.server?.auth === 'bearer' ? 'Jeton à saisir' : 'Mot de passe à saisir'}</Badge>}
+                    {c.account?.removed && <Badge tone="warning">Compte retiré</Badge>}
+                  </>
+                }
+                rare={[
+                  { label: 'Réglages', onSelect: () => toggle('edit') },
+                  { label: 'Historique', onSelect: () => toggle('history') },
+                  { label: 'Détacher…', onSelect: () => setDetaching(c) },
+                ]}
+              >
+                <Button size="sm" disabled={c.secret === 'missing' || c.account?.removed} aria-label={`Comparer l’agenda « ${c.label} »`} onClick={() => setView((v) => ({ id: c.id, kind: 'review', round: (v?.round ?? 0) + 1 }))}>
+                  Comparer
+                </Button>
+              </AccountHead>
+              <p className="small muted">
+                {sourceLabel(c.provider)}, « {c.calendarLabel} »{projectId ? '' : `, projet « ${c.projectName} »`}. {plural(c.linked, 'élément suivi', 'éléments suivis')}. {c.lastRun ? `Mis à jour le ${formatDateTime(c.lastRun.at)} par ${c.lastRun.by} : ${runLine(c.lastRun.counts)}.` : 'Jamais mis à jour.'}
+              </p>
               {c.account?.removed && open !== 'edit' && (
                 <p role="status">
-                  Le compte « {c.account.label} » a été retiré : plus rien n’est échangé. Dans « Autres actions », ouvrez « Réglages » et choisissez un autre compte.
+                  Le compte « {c.account.label} » a été retiré : plus rien n’est échangé. Dans le menu « … », ouvrez « Réglages » et choisissez un autre compte.
                 </p>
               )}
               {c.secret === 'missing' && <SecretField c={c} onDone={() => list.reload()} />}

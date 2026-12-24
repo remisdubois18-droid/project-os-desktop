@@ -113,7 +113,7 @@ function ChannelSendDialog({ channels, choices, onClose }: { channels: ChannelSu
         </>
       }
     >
-      <div className="send-mail">
+      <div className="send-mail send-mail-plain">
         {channels.length > 1 ? (
           <FormField label="Canal" htmlFor={`${uid}-c`}>
             <select id={`${uid}-c`} value={channel.id} disabled={busy} onChange={(e) => { setChannelId(e.target.value); reset(); }}>

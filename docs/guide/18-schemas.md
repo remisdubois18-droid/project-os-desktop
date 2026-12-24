@@ -92,13 +92,13 @@ imprimé comme les autres schémas.
 À la création, **Point de départ** propose un tableau vide ou des sections déjà posées : idées, retour d’expérience, pour et
 contre, effort et effet. Elles se changent librement.
 
-**Ce que montre l’écran.** En haut, **Ajouter** (note, texte, rectangle, ellipse, losange, section, plusieurs notes), les
-**outils** et le **minuteur** :
+**Ce que montre l’écran.** En haut, une barre d’**outils** et le **minuteur** :
 
 - **Sélection** : choisir un élément, le déplacer, le redimensionner par ses poignées, tirer une flèche d’un élément vers
   un autre ; glisser le fond déplace la vue ; la molette et les boutons en bas du dessin zooment.
-- **Rectangle**, **Ellipse**, **Losange**, **Note**, **Texte** : un clic dans le dessin pose l’élément ; l’outil revient
-  ensuite sur « Sélection » et le texte de l’élément est prêt à être tapé.
+- **Note**, **Texte**, **Rectangle**, **Ellipse**, **Losange**, **Section** : à la souris, choisissez l’outil puis cliquez dans le
+  dessin pour poser l’élément. Au clavier, **Entrée** sur le bouton le pose tout de suite. L’outil revient ensuite sur
+  « Sélection » et le texte de l’élément est prêt à être tapé.
 - **Flèche** : un clic sur un élément, puis sur un autre.
 - **Crayon** : un tracé à main levée, à la souris, au stylet ou au doigt, avec la couleur et l’épaisseur choisies
   (fin, moyen, épais). Un tracé très long est coupé et l’écran le dit sous le dessin.
@@ -203,6 +203,8 @@ dernière version.
 
 Les exports partent de la **version enregistrée** : enregistrez d’abord. Le fichier est écrit à l’emplacement de votre
 choix ; un fichier existant n’est remplacé qu’après votre confirmation.
+
+Le menu **Exporter** propose :
 
 - **Exporter en SVG…** : une image vectorielle, fidèle au dessin.
 - **Exporter pour Visio (.vsdx)…** : un dessin Visio **simplifié**. Il garde les nœuds, les liens et leurs libellés. Il
