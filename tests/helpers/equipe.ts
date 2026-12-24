@@ -231,7 +231,7 @@ export class TestPost {
         return place.transport(deviceId);
       },
       unfinished: () => null,
-      announced: async () => new Set<string>(),
+      firstLots: async () => new Map<string, Uint8Array | null>(),
       adopt: () => {
         place.teamId ??= this.members.membership.self()!.team_id;
       },

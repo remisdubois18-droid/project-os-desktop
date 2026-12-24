@@ -10,7 +10,7 @@ import { PosError } from '../../../../core/contracts/errors';
 import type { TeamTransport } from '../../../../core/contracts/team';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { drawSheetWords, recoveryMark } from '../../../workspace/recovery-key';
-import { deviceCard } from '../keys/envelope';
+import { deviceCard, readEnvelope } from '../keys/envelope';
 import type { KeyTurn } from '../keys/scope-keys';
 import { isOneDevice } from '../transport/folder/causes';
 import type { Entrance } from './entrance';
@@ -19,8 +19,8 @@ import { teamPort } from './ports';
 import { quietTx } from './quiet';
 import { isSheetContent, sealSheet, sheetRef, sheetSecret, type SheetSecret } from './sheet-content';
 
-/** Copies : relues au plus à ce rythme, et tant de feuilles des autres à chaque fois, à tour de rôle ; les essais les raccourcissent. */
-export const SHEET_TIMES = { everyMs: 10 * 60_000, others: 4 };
+/** Copies : relues au plus à ce rythme, et tant de feuilles des autres à chaque fois, à tour de rôle ; les essais les raccourcissent. `heldMs` : temps laissé au lot annoncé d'une feuille. */
+export const SHEET_TIMES = { everyMs: 10 * 60_000, others: 4, heldMs: 3_600_000 };
 const LABEL = 'Feuille de secours';
 
 const NOT_ADMIN = 'Seul un administrateur de l’équipe peut imprimer une feuille de secours. Demandez-lui un code d’invitation si vous changez d’ordinateur.';
@@ -30,6 +30,8 @@ export class Sheets {
   private pending: { teamId: string; deviceId: string; secret: SheetSecret; printedAt: string } | null = null;
   private keptAt = -Infinity;
   private from = 0;
+  /** Feuilles dont un lot est annoncé sans se lire, et depuis quand. */
+  private readonly heldSince = new Map<string, number>();
 
   /** `prove` : exige le mot de passe de l'Espace de travail, s'il en a un. */
   constructor(
@@ -58,20 +60,40 @@ export class Sheets {
     const memberId = what === 'mine' ? this.team.self()?.member_id : sheets.find((d) => d.id === what.sheetId)?.memberId;
     return sheets.flatMap((d) => (d.memberId === memberId ? [d.id] : []));
   }
-  /** Annuler une feuille qui vient de servir déferait un retour : la place dit d'abord si l'une d'elles a déjà écrit. */
-  async requireUnused(ids: readonly string[]): Promise<void> {
+  /**
+   * Annuler une feuille qui vient de servir déferait un retour : la place dit d'abord si l'une d'elles a écrit. Une annonce ne prouve rien, chacun peut en
+   * poser une dans le dossier : seul compte un lot signé de la feuille. Annoncé mais pas encore lisible, il fait attendre `heldMs`. `urgent` : retirer un
+   * ordinateur, peut-être volé, n'attend ni ce lot, ni une place muette.
+   */
+  async requireUnused(ids: readonly string[], urgent = false): Promise<void> {
     if (ids.length === 0) return;
-    const announced = await teamPort(this.s, 'places').announced();
-    if (announced === null) {
+    const lots = await teamPort(this.s, 'places').firstLots(ids);
+    if (lots === null) {
+      if (urgent) return;
       throw new PosError('CONFLICT', 'L’équipe ne répond pas : la feuille de secours a peut-être déjà servi. Réessayez quand l’échange aura repris. Rien n’a changé.', { reason: 'teamSilent' });
     }
-    if (ids.some((id) => announced.has(id))) {
+    const now = performance.now();
+    for (const id of ids) {
+      const lot = lots.get(id);
+      if (lot === undefined) continue;
+      if (lot === null) {
+        const since = this.heldSince.get(id) ?? now;
+        this.heldSince.set(id, since);
+        if (urgent || now - since >= SHEET_TIMES.heldMs) continue;
+      } else if (!this.isUse(id, lot)) continue;
       teamPort(this.s, 'places').soon();
+      if (lot === null) throw new PosError('CONFLICT', 'Quelqu’un se sert peut-être de cette feuille de secours : son envoi arrive encore. Réessayez dans une heure. Rien n’a changé.', { reason: 'teamSheet' });
       throw new PosError('CONFLICT', 'Une feuille de secours vient de servir : elle ne s’annule plus. Attendez le prochain échange, puis regardez la page « Équipe ». Rien n’a changé.', { reason: 'teamSheet' });
     }
   }
+  /** Lot que cette feuille a signé pour cette équipe. */
+  private isUse(id: string, lot: Uint8Array): boolean {
+    const read = readEnvelope(lot);
+    const header = read?.envelope.header;
+    return header?.deviceId === id && header.scope.kind === 'team' && this.team.verify(read!) === 'ok';
+  }
 
-  /** La personne tient sa feuille  /** La personne tient sa feuille : elle entre dans l'équipe, et remplace la précédente dans le même geste. */
+  /** La personne tient sa feuille : elle entre dans l'équipe, et remplace la précédente dans le même geste. */
   confirm(mark: string): void {
     this.s.tx(() => {
       const { self, member, name } = this.admin();
