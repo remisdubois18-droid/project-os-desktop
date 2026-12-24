@@ -97,9 +97,10 @@ function rule(base: string, mine: string, theirs: string): string | null {
 /** Marque d'un corps structuré (une seule ligne : jamais fusionné ligne à ligne, seulement repris d'un côté). */
 const STRUCT = '\u0000';
 const linkKeys = (links: readonly { key: string }[]) => links.map((l) => l.key);
-const plainSpans = (b: Extract<NativeBlock, { kind: 'text' }>) => !b.role && b.spans.every((s) => s.kind === 'text');
+const plainSpans = (b: Extract<NativeBlock, { kind: 'text' }>) => !b.role && !b.align && b.spans.every((s) => s.kind === 'text' && !s.color && !s.fill);
 /** D-590 : ce qui distingue un passage à l'écran ; un passage à une seule mise en forme se compare comme avant. */
-const spanKey = (s: NativeSpan) => (s.plus || s.href !== undefined ? [s.kind, s.text, s.plus ?? [], s.href ?? ''] : [s.kind, s.text]);
+const spanKey = (s: NativeSpan) => (s.plus || s.href !== undefined || s.color || s.fill ? [s.kind, s.text, s.plus ?? [], s.href ?? '', ...(s.color || s.fill ? [s.color ?? '', s.fill ?? ''] : [])] : [s.kind, s.text]);
+const alignKey = (b: { align?: string }) => (b.align ? [{ align: b.align }] : []);
 
 /**
  * Corps comparé d'un bloc. Texte simple (sans valeur reliée ni mise en forme) : son texte, fusionnable ligne à ligne ; champ simple :
@@ -110,22 +111,24 @@ function bodyOf(b: NativeBlock): string {
   switch (b.kind) {
     case 'title':
     case 'heading':
-      return b.links.length || b.level ? STRUCT + JSON.stringify([b.kind, b.text, linkKeys(b.links), ...(b.level ? [b.level] : [])]) : b.text;
+      return b.links.length || b.level || b.align ? STRUCT + JSON.stringify([b.kind, b.text, linkKeys(b.links), ...(b.level ? [b.level] : []), ...alignKey(b)]) : b.text;
     case 'divider':
       return STRUCT + JSON.stringify([b.kind, !!b.page]);
     case 'field':
       return b.links.length ? STRUCT + JSON.stringify([b.kind, b.label, b.text, linkKeys(b.links)]) : `${b.label}\n${b.text}`;
     case 'text':
-      return b.links.length || !plainSpans(b) ? STRUCT + JSON.stringify([b.kind, b.text, b.spans.map(spanKey), linkKeys(b.links), ...(b.role ? [b.role, b.depth ?? 0] : [])]) : b.text;
+      return b.links.length || !plainSpans(b) ? STRUCT + JSON.stringify([b.kind, b.text, b.spans.map(spanKey), linkKeys(b.links), ...(b.role ? [b.role, b.depth ?? 0] : []), ...alignKey(b)]) : b.text;
     case 'table':
       return STRUCT + JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells)]);
+    case 'image':
+      return STRUCT + JSON.stringify([b.kind, b.picture, b.alt, b.width, b.height, ...alignKey(b)]);
     case 'locked':
       return STRUCT + JSON.stringify([b.kind, b.reason, b.preview]);
   }
 }
 
 /** Valeurs absentes d'un bloc, avec leur texte. */
-const missingLinks = (b: NativeBlock) => (b.kind === 'locked' || b.kind === 'divider' ? [] : b.kind === 'table' ? b.rows.flatMap((r) => r.links.flat()) : b.links).filter((l) => l.missing);
+const missingLinks = (b: NativeBlock) => (b.kind === 'locked' || b.kind === 'divider' || b.kind === 'image' ? [] : b.kind === 'table' ? b.rows.flatMap((r) => r.links.flat()) : b.links).filter((l) => l.missing);
 
 /**
  * NOV-01, point 5 : le repère d'une valeur absente se dit autrement depuis la version 0.9.1. Des versions à comparer qui n'emploient
@@ -140,7 +143,7 @@ function markersMixed(sides: readonly (readonly NativeBlock[])[]): boolean {
 
 function withModernMarkers(b: NativeBlock): NativeBlock {
   const old = missingLinks(b).filter((l) => modernMarker(l.text) !== l.text);
-  if (old.length === 0 || b.kind === 'locked' || b.kind === 'divider') return b;
+  if (old.length === 0 || b.kind === 'locked' || b.kind === 'divider' || b.kind === 'image') return b;
   const text = (t: string) => old.reduce((s, l) => s.replace(l.text, () => modernMarker(l.text)), t);
   const link = <T extends { text: string; missing: boolean }>(l: T): T => (l.missing ? { ...l, text: modernMarker(l.text) } : l);
   if (b.kind === 'table') return { ...b, rows: b.rows.map((r) => ({ ...r, cells: r.cells.map(text), links: r.links.map((ls) => ls.map(link)) })) };
@@ -151,7 +154,7 @@ function withModernMarkers(b: NativeBlock): NativeBlock {
 /** Famille d'appariement : deux blocs ne s'apparient que s'ils sont du même genre (et, pour un champ, du même libellé). */
 const familyOf = (b: NativeBlock) => (b.kind === 'field' ? `field:${b.label}` : b.kind);
 const textOf = (b: NativeBlock): string =>
-  b.kind === 'table' ? [b.columns, ...b.rows.map((r) => r.cells)].flat().join('\t') : b.kind === 'locked' ? b.preview : b.kind === 'divider' ? '' : b.text;
+  b.kind === 'table' ? [b.columns, ...b.rows.map((r) => r.cells)].flat().join('\t') : b.kind === 'locked' ? b.preview : b.kind === 'divider' ? '' : b.kind === 'image' ? `${b.picture} ${b.alt}` : b.text;
 
 /** Proximité de deux textes dans [0, 1) : part commune en tête et en queue. */
 function closeness(a: string, b: string): number {
@@ -354,7 +357,7 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
   const takeTheirs = (i: number, status: 'same' | 'theirs' | 'locked'): NativeMergeTaken => ({ kind: 'theirs', theirs: i, status });
   const takeMine = (i: number, from: number | null, like?: number): NativeMergeTaken => {
     const t = like === undefined ? undefined : theirs[like]!;
-    const shaped = t && (t.kind === 'heading' || t.kind === 'title' || t.kind === 'text') && (t.styled || (t.kind === 'heading' && t.level) || (t.kind === 'text' && t.role));
+    const shaped = t && (t.kind === 'heading' || t.kind === 'title' || t.kind === 'text') && (t.styled || t.align || (t.kind === 'heading' && t.level) || (t.kind === 'text' && t.role));
     return { kind: 'mine', mine: i, from, ...(shaped ? { like: like! } : {}), status: 'mine' };
   };
   /** Bloc ajouté ou déplacé par le brouillon : un bloc que la version arrivée n'a pas touché garde tout (mise en forme, valeurs reliées) ; sinon sa mise en forme. */

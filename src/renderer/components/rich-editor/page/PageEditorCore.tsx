@@ -3,13 +3,13 @@
  * sous le curseur, poignée à gauche de chaque bloc (glisser pour déplacer, cliquer pour les gestes), plan des titres à côté.
  * Ce qui n'a pas changé garde les octets du fichier Word ; rien n'est enregistré ici.
  */
-import { useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { $getNodeByKey, $getRoot, $getSelection, $isRangeSelection, $setSelection, CLEAR_HISTORY_COMMAND, COMMAND_PRIORITY_CRITICAL, FORMAT_TEXT_COMMAND, HISTORY_MERGE_TAG, KEY_DOWN_COMMAND, REDO_COMMAND, UNDO_COMMAND, createEditor, mergeRegister, type LexicalEditor, type TextFormatType } from 'lexical';
 import { createEmptyHistoryState, registerHistory } from '@lexical/history';
 import { registerRichText } from '@lexical/rich-text';
-import type { NativeBlock } from '../../../../core/contracts/api/documents';
-import { blockMark, listNumbers } from '../../../../core/documents/native-spans';
+import type { NativeAlign, NativeBlock, NativePicture, NativePictures } from '../../../../core/contracts/api/documents';
+import { blockMark, listNumbers, type Paint } from '../../../../core/documents/native-spans';
 import { Sign } from '../../icons';
 import { MenuButton, type MenuEntry } from '../../Menu';
 import { MoreHelp } from '../../MoreHelp';
@@ -18,9 +18,10 @@ import { $applyLink, $linkDraft, $removeLink, $selectedLink } from '../link-edit
 import { LinkDialog, RichEditorBar, type LinkDraft } from '../RichEditorCore';
 import { LOAD_TAG, registerPage } from './behaviour';
 import { $loadPage, $readPage, FORMATS } from './convert';
+import { newPictureId, preparePicture, type PictureFile } from './picture';
 import type { DraftBlock } from '../../../../core/documents/native-draft';
 import { $isPageNode, $isPageTextNode, $isPageWidgetNode, PAGE_NODES, type PageNode, type WidgetData } from './nodes';
-import { $addChoice, $duplicate, $focusBlock, $moveBlocks, $newLine, $pageNodeOf, $pageNodes, $placeBefore, $removeBlock, $selectedBlocks, $toggleDone, $toggleShape, BLOCK_CHOICES, choiceOf, findChoices, type BlockChoice } from './ops';
+import { $addChoice, $duplicate, $focusBlock, $insertPlaced, $moveBlocks, $newLine, $pageNodeOf, $pageNodes, $placeBefore, $removeBlock, $selectedBlocks, $setAlign, $setPaint, $toggleDone, $toggleShape, BLOCK_CHOICES, choiceOf, findChoices, type BlockChoice } from './ops';
 import { PagePlan } from './PagePlan';
 import './page-editor.css';
 
@@ -47,6 +48,9 @@ export interface PageEditorProps {
   draft: readonly DraftBlock[];
   /** Blocs de la version de départ. */
   blocks: readonly NativeBlock[];
+  /** Images que la page peut montrer, par repère ; celle qu'on y ajoute est rendue à l'écran. */
+  pictures: NativePictures;
+  onPicture(id: string, picture: NativePicture): void;
   onChange(draft: DraftBlock[]): void;
   label: string;
   api?: MutableRefObject<PageEditorApi | null>;
@@ -58,17 +62,29 @@ interface Bar {
   formats: string;
   choice: string;
   link: boolean;
+  align: NativeAlign | 'left';
   block: string | null;
 }
 const TIED_NOTICE = 'Ce passage va avec un autre (un sommaire, un signet) : leur ordre ne change pas ici.';
-const NO_BAR: Bar = { formats: '', choice: 'text', link: false, block: null };
+const NO_BAR: Bar = { formats: '', choice: 'text', link: false, align: 'left', block: null };
+const ALIGNS: readonly [NativeAlign | 'left', string][] = [['left', 'À gauche'], ['center', 'Au centre'], ['right', 'À droite'], ['justify', 'Justifié']];
+const INKS: readonly [string, string][] = [['C00000', 'Texte rouge'], ['B45309', 'Texte orange'], ['2E7D32', 'Texte vert'], ['1F5FBF', 'Texte bleu'], ['7030A0', 'Texte violet'], ['595959', 'Texte gris']];
+const FILLS: readonly [string, string][] = [['FFF2AB', 'Surligné en jaune'], ['C6EFCE', 'Surligné en vert'], ['CFE2FF', 'Surligné en bleu'], ['FFD6E7', 'Surligné en rose'], ['E5E7EB', 'Surligné en gris']];
+const swatch = (paint: Paint, label: string): ReactNode => (
+  <>
+    <span className={`page-swatch${paint.fill ? ' is-fill' : ''}`} style={{ '--swatch': `#${paint.color ?? paint.fill}` } as CSSProperties} aria-hidden="true" />
+    {label}
+  </>
+);
 const FORMAT_LABELS: Record<string, string> = { bold: 'Gras', italic: 'Italique', underline: 'Souligné', strikethrough: 'Barré' };
 
 function $barOf(): Bar {
   const selection = $getSelection();
   const block = $selectedBlocks()[0] ?? null;
   if (!block) return NO_BAR;
+  const shape = $isPageTextNode(block) ? block.getShape() : block.getWidget().block;
   return {
+    align: ('align' in shape && shape.align) || 'left',
     formats: $isRangeSelection(selection) ? FORMATS.filter(([f]) => selection.hasFormat(f)).map(([f]) => f).join(' ') : '',
     choice: $isPageTextNode(block) ? choiceOf(block.getShape()) : 'widget',
     link: $selectedLink() !== null,
@@ -101,7 +117,7 @@ function $chooseSlash(choice: BlockChoice): void {
   selection.anchor.set(slash.key, selection.anchor.offset - slash.query.length - 1, 'text');
   selection.removeText();
   const block = $selectedBlocks()[0];
-  if (block) $addChoice(block, choice);
+  if (block && !choice.image) $addChoice(block, choice);
 }
 
 /** Repères dessinés sur les blocs : place, puce ou numéro, ligne vide, bloc choisi. Des attributs seulement, jamais du contenu. */
@@ -144,7 +160,7 @@ const wordsIn = (blocks: readonly NativeBlock[]): number =>
     .split(/\s+/)
     .filter((w) => /[\p{L}\d]/u.test(w)).length;
 
-export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, api, autoFocus }: PageEditorProps) {
+export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPicture, onChange, label, api, autoFocus }: PageEditorProps) {
   const [editor] = useState(() =>
     createEditor({
       namespace: 'project-os-page',
@@ -155,6 +171,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
   );
   const input = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
+  const file = useRef<HTMLInputElement>(null);
   const start = useRef(draft);
   const latestOnChange = useRef(onChange);
   latestOnChange.current = onChange;
@@ -202,11 +219,45 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
   const choose = (choice: BlockChoice): void => {
     setSlash(null);
     act(() => $chooseSlash(choice));
+    if (choice.image) file.current?.click();
   };
+  /** Pose des images à la sélection, l'une sous l'autre ; celle qui ne peut pas entrer est dite. */
+  const addPictures = async (files: readonly PictureFile[]): Promise<void> => {
+    setNotice(null);
+    const at = editor.getEditorState().read(() => $selectedBlocks().at(-1)?.getKey() ?? null);
+    const placed: NativeBlock[] = [];
+    let problem: string | null = null;
+    for (const f of files) {
+      const r = await preparePicture(f);
+      if (!r.ok) {
+        problem = `L’image n’a pas été ajoutée : ${r.problem}`;
+        continue;
+      }
+      const id = newPictureId();
+      live.current.onPicture(id, r.picture);
+      placed.push({ kind: 'image', picture: id, alt: '', width: r.width, height: r.height });
+    }
+    // La page a pu se fermer pendant la préparation.
+    if (!input.current) return;
+    if (problem) setNotice(problem);
+    if (placed.length === 0) return;
+    act(() => {
+      const node = at ? $getNodeByKey(at) : null;
+      const here = $selectedBlocks().at(-1);
+      // Le curseur est allé ailleurs entre-temps : l'image va là où elle a été demandée.
+      if ($isPageNode(node) && node.isAttached() && !here?.is(node)) $focusBlock(node);
+      $insertPlaced(placed.map((block) => ({ block, from: null, like: null })), false);
+    });
+  };
+  const paint = (change: Paint): void => {
+    let done = false;
+    act(() => { done = $setPaint(change); setNotice(done ? null : 'La couleur se pose dans un paragraphe ou une liste, pas dans un titre ou un tableau.'); });
+  };
+  const align = (to: NativeAlign | 'left'): void => act(() => { setNotice($setAlign(to === 'left' ? undefined : to) ? null : 'Un titre, un paragraphe ou une image s’aligne ; ce bloc garde sa place.'); });
 
   // Ce que les gestionnaires posés une seule fois doivent lire à jour.
-  const live = useRef({ open, choices, slashAt, choose, openLink });
-  live.current = { open, choices, slashAt, choose, openLink };
+  const live = useRef({ open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture });
+  live.current = { open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture };
 
   useEffect(() => {
     const root = input.current;
@@ -230,6 +281,12 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
       registerHistory(editor, createEmptyHistoryState(), 400),
       registerPage(editor, {
         blocks,
+        images: {
+          known: () => live.current.pictures,
+          add: (id, picture) => live.current.onPicture(id, picture),
+          onRefused: () => setNotice('Une image de l’autre document n’a pas été collée. Ajoutez-la ici par « Insérer », puis « Image ».'),
+        },
+        onPictures: (files) => void live.current.addPictures(files),
         onLink: () => live.current.openLink(),
         onTied: () => setNotice(TIED_NOTICE),
         onLockedKept: () => setNotice('Un passage verrouillé ne se supprime pas ici : il a été gardé. Pour le retirer, ouvrez le document dans l’éditeur du poste.'),
@@ -252,7 +309,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
       editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves, tags }) => {
         setOrder(decorate(editor, blocks));
         const next = editorState.read($barOf);
-        setBar((prev) => (prev.block === next.block && prev.choice === next.choice && prev.formats === next.formats && prev.link === next.link ? prev : next));
+        setBar((prev) => (prev.block === next.block && prev.choice === next.choice && prev.formats === next.formats && prev.link === next.link && prev.align === next.align ? prev : next));
         readSlash();
         // L'éditeur se dessine une première fois vide, avant le chargement : cette page vide n'est pas une écriture de la personne.
         if (tags.has(LOAD_TAG)) loaded = true;
@@ -419,7 +476,19 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
             { key: 'link', label: 'Lien', pressed: bar.link, run: openLink },
           ]}
         />
-        <MenuButton size="sm" label="Insérer" testId="page-insert" entries={BLOCK_CHOICES.filter((c) => c.key !== 'text').map((c) => ({ key: c.key, label: c.label, onSelect: () => act(() => { const at = $selectedBlocks().at(-1) ?? $pageNodes().at(-1); if (at) $addChoice(at, c); }) }))} />
+        <MenuButton
+          size="sm"
+          label="Couleur"
+          testId="page-color"
+          entries={[
+            ...INKS.map(([color, name]) => ({ key: `ink-${color}`, label: swatch({ color }, name), onSelect: () => paint({ color }) })),
+            ...FILLS.map(([fill, name], i) => ({ key: `fill-${fill}`, label: swatch({ fill }, name), separatorBefore: i === 0, onSelect: () => paint({ fill }) })),
+            { key: 'none', label: 'Sans couleur', separatorBefore: true, onSelect: () => paint({ color: '', fill: '' }) },
+          ]}
+        />
+        <MenuButton size="sm" ariaLabel={`Alignement : ${ALIGNS.find(([k]) => k === bar.align)![1].toLowerCase()}`} label={ALIGNS.find(([k]) => k === bar.align)![1]} testId="page-align" entries={ALIGNS.map(([key, name]) => ({ key, label: name, onSelect: () => align(key) }))} />
+        <input ref={file} type="file" accept="image/png,image/jpeg" multiple hidden aria-label="Image à ajouter à la page" data-testid="page-picture-file" onChange={(e) => { const chosen = [...(e.target.files ?? [])]; e.target.value = ''; if (chosen.length) void addPictures(chosen); }} />
+        <MenuButton size="sm" label="Insérer" testId="page-insert" entries={BLOCK_CHOICES.filter((c) => c.key !== 'text').map((c) => ({ key: c.key, label: c.label, onSelect: () => c.image ? file.current?.click() : act(() => { const at = $selectedBlocks().at(-1) ?? $pageNodes().at(-1); if (at) $addChoice(at, c); }) }))} />
         <span className="page-editor-steps">
           <button type="button" className="btn btn-sm btn-ghost" aria-label="Annuler la dernière modification" title="Annuler (Ctrl+Z)" onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}><Sign kind="undo" /></button>
           <button type="button" className="btn btn-sm btn-ghost" aria-label="Rétablir la modification annulée" title="Rétablir (Ctrl+Y)" onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}><Sign kind="redo" /></button>
@@ -466,8 +535,9 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
       </div>
       <div className="page-editor-foot small muted" id="page-editor-help">
         <span>{plural(words, 'mot', 'mots')}</span>
-        <span>Tapez « / » pour ajouter un titre, une liste ou un tableau.</span>
+        <span>Tapez « / » pour ajouter un titre, une liste, un tableau ou une image.</span>
         <MoreHelp label="Raccourcis">
+          <p>Une image se colle ou se dépose aussi dans la page.</p>
           <p>Ctrl+B gras, Ctrl+I italique, Ctrl+U souligné, Ctrl+K lien. Alt et les flèches haut ou bas déplacent un bloc. Tab décale un élément de liste. Ctrl+Entrée coche une case.</p>
         </MoreHelp>
       </div>

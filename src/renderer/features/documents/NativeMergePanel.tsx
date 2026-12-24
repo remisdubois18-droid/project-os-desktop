@@ -12,7 +12,7 @@
  * `NativeVersionsCompare` (`NativeCompare.tsx`, partagée avec l'éditeur : tranche natif-vues).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { DocumentDetail, NativeBlock, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
+import type { DocumentDetail, NativeBlock, NativeDocument, NativeEditBlock, NativePictures } from '../../../core/contracts/api/documents';
 import {
   mergeNativeVersions,
   missingChoices,
@@ -28,6 +28,8 @@ import {
 import { call, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { NativeBlockView } from './NativeCompare';
+import { PagePictures } from '../../components/rich-editor/page/PagePicture';
+import { newPictures } from '../../components/rich-editor/page/picture';
 import { useRunner } from '../../components/use-runner';
 
 // D-288, tranche natif-vues (CH-389) : la lecture d'un bloc et la comparaison de deux versions sont celles de l'éditeur
@@ -39,6 +41,8 @@ export interface NativeMergePanelProps {
   base: NativeDocument;
   /** Brouillon, bloc par bloc, avec son rang dans `base`. */
   mine: readonly NativeMergeMine[];
+  /** Images que cite `mine`, par repère. */
+  pictures?: NativePictures | undefined;
   /** Version arrivée (lue en blocs) : version de départ de l'enregistrement. */
   theirs: NativeDocument;
   /** Demande d'un bloc du brouillon (rang dans `theirs`, ou `null` : réécrit sans rang). */
@@ -105,7 +109,7 @@ const defaultBlock = (block: NativeBlock): ReactNode => <NativeBlockView block={
 
 const STATUS_TONE: Record<NativeMergeStatus, 'neutral' | 'info' | 'success' | 'warning'> = { same: 'neutral', mine: 'info', theirs: 'info', merged: 'success', locked: 'warning' };
 
-export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable, renderBlock = defaultBlock, onSaved, onBusy, onCompareAgain, onCancel, saved }: NativeMergePanelProps) {
+export function NativeMergePanel({ base, mine, pictures, theirs, mineEdit, note, writable, renderBlock = defaultBlock, onSaved, onBusy, onCompareAgain, onCancel, saved }: NativeMergePanelProps) {
   const { run, busy, error } = useRunner();
   useEffect(() => {
     onBusy?.(busy);
@@ -160,9 +164,11 @@ export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable,
         // `draftEdit` ou `savedMergeEdit`) est dit à l'écran au lieu d'un rejet muet, et rien n'est écrit.
         const result = nativeMergeEdits(merge, choices, mineEdit);
         if ('missing' in result) throw new Error(`Reste ${result.missing.length} choix à faire : rien n’est choisi à votre place.`);
+        const added = newPictures(result.edits, pictures ?? {});
+        const sent = added.length ? { pictures: added } : {};
         const request = saved
           ? { documentId: theirs.documentId, baseVersion: saved.latest, sourceVersion: v, blocks: result.edits, merge: { other: saved.other, common: base.version }, ...(savedNote.trim() ? { note: savedNote.trim() } : {}) }
-          : { documentId: theirs.documentId, baseVersion: v, blocks: result.edits, note: fullNote };
+          : { documentId: theirs.documentId, baseVersion: v, blocks: result.edits, ...sent, note: fullNote };
         return call('documents.saveNativeVersion', request);
       },
       (r) =>
@@ -184,85 +190,88 @@ export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable,
   };
 
   const headingId = `native-merge-${theirs.documentId}`;
+  const images = useMemo(() => ({ ...base.pictures, ...theirs.pictures, ...pictures }), [base, theirs, pictures]);
   return (
-    <section className="documents-block" aria-labelledby={headingId} data-testid="native-merge" data-merge-base={base.version} data-merge-theirs={v}>
-      <h4 id={headingId}>
-        {saved ? (
-          <>
-            Fusionner la version {Math.min(v, saved.other)} et la version {Math.max(v, saved.other)} (version commune {base.version})
-          </>
-        ) : (
-          <>Comparer et fusionner — mon brouillon (à partir de la version {base.version}) et la version {v}</>
-        )}
-      </h4>
-      {saved && (
-        <p className="small muted">
-          Les deux versions sont comparées à partir de la version {base.version}. La version {v} est gardée telle quelle là où elle seule a changé ; ce que seule la version {saved.other} a changé est repris ; ce que les deux ont changé est à trancher par vous. Les versions existantes ne sont jamais modifiées.
-        </p>
-      )}
-      {computed.failure && <p className="banner banner-warning" role="alert">{computed.failure}</p>}
-      {!theirs.editable && (
-        <p className="banner banner-warning" role="alert">
-          La version {v} ne peut pas être lue en blocs : {theirs.refusal} Aucune fusion n’est possible ;{' '}
-          {saved ? 'fusionnez ces versions dans l’éditeur du poste.' : 'enregistrez votre brouillon comme version suivante ou ouvrez le document dans l’éditeur du poste.'}
-        </p>
-      )}
-      <ErrorBanner error={newer || copyRefusal ? null : error} />
-      {copyRefusal && (
-        <p className="banner banner-warning" role="alert" data-native-merge-copy="true">
-          {copyRefusal}
-        </p>
-      )}
-      {newer && (
-        <div className="banner banner-warning" role="alert" data-native-merge-newer={newer.latest}>
-          <p>{newer.message}</p>
+    <PagePictures pictures={images}>
+      <section className="documents-block" aria-labelledby={headingId} data-testid="native-merge" data-merge-base={base.version} data-merge-theirs={v}>
+        <h4 id={headingId}>
           {saved ? (
-            <Button size="sm" disabled={busy} onClick={() => onCompareAgain(newer.latest)}>Relire les versions (vos choix sont gardés)</Button>
+            <>
+              Fusionner la version {Math.min(v, saved.other)} et la version {Math.max(v, saved.other)} (version commune {base.version})
+            </>
           ) : (
-            <Button size="sm" disabled={busy} onClick={() => onCompareAgain(newer.latest)}>Comparer de nouveau avec la version {newer.latest}</Button>
+            <>Comparer et fusionner — mon brouillon (à partir de la version {base.version}) et la version {v}</>
           )}
-        </div>
-      )}
-      {saved && latest > Math.max(v, saved.other) && (
-        <p className="banner banner-info small" role="note" data-native-merge-later={latest}>
-          La version {latest} est plus récente que les deux versions fusionnées : elle n’est pas reprise dans cette fusion et reste une version à part. La fusion sera enregistrée comme version {latest + 1}.
-        </p>
-      )}
-      {merge && theirs.editable && (
-        <>
-          <p className="small" role="status" data-testid="native-merge-summary">
-            {counts.same} identique{counts.same > 1 ? 's' : ''} · {counts.mine} repris de {words.mine} · {counts.theirs} repris de la version {v} · {counts.merged} fusionné{counts.merged > 1 ? 's' : ''} · {counts.locked} verrouillé{counts.locked > 1 ? 's' : ''} gardé{counts.locked > 1 ? 's' : ''} tel{counts.locked > 1 ? 's' : ''} quel{counts.locked > 1 ? 's' : ''} · {counts.removed} retiré{counts.removed > 1 ? 's' : ''} ·{' '}
-            <strong>{merge.conflicts.length} conflit{merge.conflicts.length > 1 ? 's' : ''} à trancher</strong>
+        </h4>
+        {saved && (
+          <p className="small muted">
+            Les deux versions sont comparées à partir de la version {base.version}. La version {v} est gardée telle quelle là où elle seule a changé ; ce que seule la version {saved.other} a changé est repris ; ce que les deux ont changé est à trancher par vous. Les versions existantes ne sont jamais modifiées.
           </p>
-          <ol className="native-merge-list" style={{ listStyle: 'none', padding: 0 }}>
-            {merge.pieces.map((p, i) => (
-              <li key={i} className="native-merge-piece" data-merge-kind={p.kind} data-merge-status={'status' in p ? p.status : undefined} style={{ margin: '0 0 12px' }}>
-                <Piece p={p} words={words} base={base} theirs={theirs} blockOf={blockOf} renderBlock={renderBlock} choices={choices} choose={choose} />
-              </li>
-            ))}
-          </ol>
-          {saved && writable && (
-            <label className="small" style={{ display: 'block', margin: '0 0 8px' }}>
-              Note de version (facultative){' '}
-              <input value={savedNote} onChange={(e) => setSavedNote(e.target.value)} maxLength={1800} data-testid="native-merge-note" />
-            </label>
-          )}
-          <div className="documents-actions">
-            {writable && (
-              <Button variant="primary" disabled={busy || missing.length > 0} onClick={() => void save()} data-testid="native-merge-save">
-                Enregistrer la fusion comme version {latest + 1}
-              </Button>
+        )}
+        {computed.failure && <p className="banner banner-warning" role="alert">{computed.failure}</p>}
+        {!theirs.editable && (
+          <p className="banner banner-warning" role="alert">
+            La version {v} ne peut pas être lue en blocs : {theirs.refusal} Aucune fusion n’est possible ;{' '}
+            {saved ? 'fusionnez ces versions dans l’éditeur du poste.' : 'enregistrez votre brouillon comme version suivante ou ouvrez le document dans l’éditeur du poste.'}
+          </p>
+        )}
+        <ErrorBanner error={newer || copyRefusal ? null : error} />
+        {copyRefusal && (
+          <p className="banner banner-warning" role="alert" data-native-merge-copy="true">
+            {copyRefusal}
+          </p>
+        )}
+        {newer && (
+          <div className="banner banner-warning" role="alert" data-native-merge-newer={newer.latest}>
+            <p>{newer.message}</p>
+            {saved ? (
+              <Button size="sm" disabled={busy} onClick={() => onCompareAgain(newer.latest)}>Relire les versions (vos choix sont gardés)</Button>
+            ) : (
+              <Button size="sm" disabled={busy} onClick={() => onCompareAgain(newer.latest)}>Comparer de nouveau avec la version {newer.latest}</Button>
             )}
-            {missing.length > 0 && <span className="small muted" data-testid="native-merge-missing">Reste {missing.length} choix à faire : rien n’est choisi à votre place.</span>}
           </div>
-        </>
-      )}
-      <div className="documents-actions">
-        <Button variant="ghost" disabled={busy} onClick={onCancel}>
-          {saved ? 'Fermer la fusion' : 'Revenir à mon brouillon'}
-        </Button>
-      </div>
-    </section>
+        )}
+        {saved && latest > Math.max(v, saved.other) && (
+          <p className="banner banner-info small" role="note" data-native-merge-later={latest}>
+            La version {latest} est plus récente que les deux versions fusionnées : elle n’est pas reprise dans cette fusion et reste une version à part. La fusion sera enregistrée comme version {latest + 1}.
+          </p>
+        )}
+        {merge && theirs.editable && (
+          <>
+            <p className="small" role="status" data-testid="native-merge-summary">
+              {counts.same} identique{counts.same > 1 ? 's' : ''} · {counts.mine} repris de {words.mine} · {counts.theirs} repris de la version {v} · {counts.merged} fusionné{counts.merged > 1 ? 's' : ''} · {counts.locked} verrouillé{counts.locked > 1 ? 's' : ''} gardé{counts.locked > 1 ? 's' : ''} tel{counts.locked > 1 ? 's' : ''} quel{counts.locked > 1 ? 's' : ''} · {counts.removed} retiré{counts.removed > 1 ? 's' : ''} ·{' '}
+              <strong>{merge.conflicts.length} conflit{merge.conflicts.length > 1 ? 's' : ''} à trancher</strong>
+            </p>
+            <ol className="native-merge-list" style={{ listStyle: 'none', padding: 0 }}>
+              {merge.pieces.map((p, i) => (
+                <li key={i} className="native-merge-piece" data-merge-kind={p.kind} data-merge-status={'status' in p ? p.status : undefined} style={{ margin: '0 0 12px' }}>
+                  <Piece p={p} words={words} base={base} theirs={theirs} blockOf={blockOf} renderBlock={renderBlock} choices={choices} choose={choose} />
+                </li>
+              ))}
+            </ol>
+            {saved && writable && (
+              <label className="small" style={{ display: 'block', margin: '0 0 8px' }}>
+                Note de version (facultative){' '}
+                <input value={savedNote} onChange={(e) => setSavedNote(e.target.value)} maxLength={1800} data-testid="native-merge-note" />
+              </label>
+            )}
+            <div className="documents-actions">
+              {writable && (
+                <Button variant="primary" disabled={busy || missing.length > 0} onClick={() => void save()} data-testid="native-merge-save">
+                  Enregistrer la fusion comme version {latest + 1}
+                </Button>
+              )}
+              {missing.length > 0 && <span className="small muted" data-testid="native-merge-missing">Reste {missing.length} choix à faire : rien n’est choisi à votre place.</span>}
+            </div>
+          </>
+        )}
+        <div className="documents-actions">
+          <Button variant="ghost" disabled={busy} onClick={onCancel}>
+            {saved ? 'Fermer la fusion' : 'Revenir à mon brouillon'}
+          </Button>
+        </div>
+      </section>
+    </PagePictures>
   );
 }
 
