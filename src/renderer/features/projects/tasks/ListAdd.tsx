@@ -120,7 +120,8 @@ export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps)
           const read = titlesPaste(e);
           if (!read) return;
           e.preventDefault();
-          if ('why' in read) toast.error(NOTHING_ADDED, [read.why]);
+          if (running.current) toast.error(NOTHING_ADDED, ['Un ajout est en cours : collez de nouveau dans un instant.']);
+          else if ('why' in read) toast.error(NOTHING_ADDED, [read.why]);
           else void add(read.lines);
         }}
       />

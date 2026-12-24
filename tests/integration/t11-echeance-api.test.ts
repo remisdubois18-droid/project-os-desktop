@@ -179,6 +179,17 @@ describe('T11b — cocher « Terminé » : l’occurrence est rangée telle quel
     expect((await w.app.call('automation.list', { projectId: w.projectId })).dueRepeats[0]!.cardId).toBe(w.card.id);
   }, 240_000);
 
+  it('annuler alors que la carte propre a été supprimée : la répétition revient sur la carte cochée (D-564)', async () => {
+    const w = await world();
+    const r = await tick(w, w.card.id, '2026-03-10');
+    await w.app.call('items.delete', { id: r.next!.id, rev: (await w.app.call('items.get', { id: r.next!.id })).rev });
+    const state = await w.app.call('automation.list', { projectId: w.projectId });
+    const out = await undoDueRun(callOf(w.app), { ctx: await context(w.app, w.projectId), run: state.runs[0]!, state });
+    expect(out).toMatchObject({ status: 'undone', kept: [], failure: null });
+    expect((await w.app.call('automation.list', { projectId: w.projectId })).dueRepeats[0]!.cardId).toBe(w.card.id);
+    expect((await visible(w.app, w.projectId, w.card.title)).map((i) => i.id)).toEqual([w.card.id]);
+  }, 180_000);
+
   it('annuler une avance plus ancienne alors qu’une plus récente existe : refusé sans rien écrire', async () => {
     const w = await world();
     const first = await tick(w, w.card.id, '2026-03-10');

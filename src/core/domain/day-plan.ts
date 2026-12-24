@@ -70,6 +70,24 @@ export function reordered<T extends { id: string }>(lines: readonly T[], id: str
   return next;
 }
 
+/**
+ * Places à écrire pour qu'une tâche rendue (`id`, ancienne ligne `was`) retrouve la sienne. Une voisine partie du plan depuis, ou rangée un
+ * autre jour, ne bouge pas. Sans jour, l'ordre suit la création : la tâche et ses voisines prennent alors une place dans le plan (`plan`).
+ */
+export function placesBack(before: readonly DayLine[], now: MyDay, was: DayLine, id: string, today: string): Record<'plan' | 'order', Pick<DayLine, 'kind' | 'id'>[]> {
+  const days = new Map(now.entries.map((e) => [e.id, e.day]));
+  const open = new Set(now.tasks.filter((t) => t.doneAt === null).map((t) => t.id));
+  const lines = before.flatMap((l) => {
+    if (l.id === was.id) return [{ kind: l.kind, id, day: l.day }];
+    const same = l.day === null ? open.has(l.id) && !days.has(l.id) : days.get(l.id) === l.day;
+    return same ? [{ kind: l.kind, id: l.id, day: l.day }] : [];
+  });
+  const loose = was.day === null && was.dueOn !== null && was.dueOn <= today ? lines.filter((l) => l.day === null) : [];
+  const plan = loose.length > 1 ? loose : [];
+  const order = lines.filter((l) => l.day !== null || plan.includes(l));
+  return { plan, order: order.length > 1 ? order : [] };
+}
+
 /** Valeur de priorité qui veut dire « haute » dans la méthode, reconnue à son mot ; `null` : aucune. */
 export function highPriority(type: ObjectTypeDef): { key: string; value: string } | null {
   const field = type.fields.find((f) => f.key === type.roles?.priority);

@@ -69,7 +69,7 @@ export async function advanceDue(cur: { projectId: string; def: MethodDefinition
 
 /**
  * Défait une avance et rend la phrase à dire ; un refus lève. `also` : ce que le même geste avait écrit d'autre (la case « Terminé » cochée hors du
- * tableau), défait dans le même lot, donc jamais à moitié.
+ * tableau), défait dans le même lot : tout revient, ou rien.
  */
 export async function undoDue(cur: { projectId: string; viewKey: string; def: MethodDefinition }, run: RunRecord, also?: (c: DueCall) => Promise<unknown>): Promise<string> {
   const pinned: DueCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
@@ -80,6 +80,7 @@ export async function undoDue(cur: { projectId: string; viewKey: string; def: Me
   const out = await inOneLot(async (c) => {
     const undone = await undoDueRun(c, { ctx, run: fresh, state });
     if (undone.failure) throw new ApiError('CONFLICT', undone.failure);
+    if (also && undone.kept.length > 0) throw new ApiError('CONFLICT', undone.kept.map((k) => `${k.ref} : ${k.why}`).join(' ; '));
     await also?.(c);
     return undone;
   });

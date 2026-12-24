@@ -568,21 +568,24 @@ export class AutomationService {
     const id = runIdFor('due', repeat.series, occurrence);
     this.claim(project.id, id, { kind: 'due', sourceId: repeat.series, card: card.id, occurrenceOn: occurrence, station: p.station });
     this.record(project.id, card.id, 'automation.due_started', `Échéance qui se répète : avance sur ${card.ref}`, { ref: card.ref });
-    const back = this.returnedNext(repeat.series, card.id, p.occurrenceOn);
+    const back = this.returnedNext(project, repeat.series, card.id, p.occurrenceOn);
     return { ...this.toRun(this.run(project.id, id), new Map(), true), ...(back ? { returned: back } : {}) };
   }
 
-  /** Carte suivante d'une avance annulée, sortie depuis de la corbeille ou des archives : en créer une autre la doublerait. Sauf si elle porte déjà sa propre répétition. */
-  private returnedNext(series: string, cardId: string, dueOn: string): string | null {
-    const row = this.s.db.get<{ id: string }>(
-      `SELECT o.next_card AS id FROM automation_due_occurrences o JOIN items i ON i.id = o.next_card
+  /** Carte suivante d'une avance annulée, sortie depuis de la corbeille ou des archives : en créer une autre la doublerait. Sauf si elle porte déjà sa propre répétition, ou si elle est déjà faite ou annulée : plus rien d'ouvert ne suivrait. */
+  private returnedNext(project: Project, series: string, cardId: string, dueOn: string): string | null {
+    const row = this.s.db.get<{ id: string; type_key: string; state: string | null }>(
+      `SELECT i.id, i.type_key, i.state FROM automation_due_occurrences o JOIN items i ON i.id = o.next_card
        WHERE o.series = ? AND o.card = ? AND substr(o.due_on, 1, 10) = ? AND o.undone = 1 AND i.deleted_at IS NULL
          AND NOT EXISTS (SELECT 1 FROM board_archived_cards a WHERE a.item_id = i.id)
          AND NOT EXISTS (SELECT 1 FROM automation_due_repeats r WHERE r.target_card = i.id AND r.archived_at IS NULL)
+         AND NOT EXISTS (SELECT 1 FROM board_done d WHERE d.item_id = i.id)
        ORDER BY o.created_at DESC, o.id DESC LIMIT 1`,
       series, cardId, dueOn,
     );
-    return row?.id ?? null;
+    if (!row) return null;
+    const at = stateCategory(this.s.projects.methodOf(project), row.type_key, row.state);
+    return at === 'done' || at === 'cancelled' ? null : row.id;
   }
 
   finishRun(p: { projectId: string; runId: string; status: 'done' | 'partial'; effects: string; nextCard?: string | undefined }): RunRecord {

@@ -20,7 +20,7 @@ import { effectivePlacement, effectivePlacements, followsStatusOf, layoutFromBoa
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
 import { refusal } from '../../../api/refusal';
-import { publishUndoable } from '../status-repeat/status-events';
+import { publishStatusReached, publishUndoable } from '../status-repeat/status-events';
 import type { StatusUndoInfo } from '../status-repeat/status-repeat-run';
 import { publishCardMoved } from './rules-events';
 import { CARD_CHANGED_CONFIRM, choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
@@ -215,7 +215,12 @@ export function useStatusDrop(opts: {
       setPending(null);
       // Une publication de chaque, après les écritures : « statut atteint » (comme la fiche) et « carte déplacée » (T12a, comme `place`) —
       // la carte est arrivée dans la colonne de son statut même si son rangement n'a pas pu être écrit.
-      const next = publishUndoable({ projectId: opts.projectId, itemId: moved.id, state: moved.state ?? req.to });
+      // Un document ou une réunion n'a pas d'« Annuler » ici (D-605) : l'annonce de son action suivante garde le sien.
+      const reached = { projectId: opts.projectId, itemId: moved.id, state: moved.state ?? req.to };
+      const traits = findType(opts.def, moved.typeKey)?.traits ?? [];
+      let next: Promise<StatusUndoInfo | null> = Promise.resolve(null);
+      if (traits.includes('document') || traits.includes('meeting')) publishStatusReached(reached);
+      else next = publishUndoable(reached);
       publishCardMoved(opts.projectId, moved.id);
       req.also?.written();
       req.onWritten?.(req.item, next);

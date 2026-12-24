@@ -2,7 +2,8 @@
  * Ajouts à la suite (UC-16) : à Entrée, le champ se vide tout de suite et l'ajout prend son tour. Sur un poste lent, le titre suivant ne se
  * colle donc pas au précédent. Un refus arrête la suite et rien ne se perd : le texte revient dans le champ s'il est vide, sinon il est nommé.
  */
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { useToast } from './toast';
 
 export interface AddField {
   value: string;
@@ -28,10 +29,10 @@ export function addQueue(field: () => AddField): PushAdd {
           waiting.shift();
           continue;
         }
-        const left = waiting.map((w) => w.text);
+        const left = waiting.map((w) => w.text).filter((t) => t.trim() !== '');
         waiting = [];
         if (left.length === 1 && field().value === '') field().setValue(left[0]!);
-        else field().notAdded(left);
+        else if (left.length > 0) field().notAdded(left);
       }
     } finally {
       running = false;
@@ -42,8 +43,14 @@ export function addQueue(field: () => AddField): PushAdd {
 export function useAddQueue(field: AddField): PushAdd {
   const latest = useRef(field);
   latest.current = field;
+  const toast = useToast();
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
   const queue = useRef<PushAdd | null>(null);
-  return (queue.current ??= addQueue(() => latest.current));
+  return (queue.current ??= addQueue(() => (gone.current ? { value: ' ', setValue: () => undefined, notAdded: (texts) => toast.error(notAddedText(texts)) } : latest.current)));
 }
 
 /** Phrase des textes qui n'ont pas pu être ajoutés. */
