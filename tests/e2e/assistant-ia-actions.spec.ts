@@ -51,7 +51,7 @@ test('assistant IA : changements proposés dans la conversation, validés un par
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     const action = await api<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Relancer le prestataire' });
     await api(page, 'vault.create', { password: 'mot-de-passe-coffre-assistant-ia' });
-    const r = await api<{ config: { id: string; rev: number } }>(page, 'providers.connectClaude', { key: KEY, baseUrl: server.base.anthropic });
+    const r = await api<{ config: { id: string; rev: number } }>(page, 'providers.connectKey', { providerId: 'anthropic', key: KEY, baseUrl: server.base.anthropic });
     await api(page, 'providers.enable', { id: r.config.id, rev: r.config.rev, consent: true, assistants: ['project', 'administration', 'meeting-actions', 'meeting-summary'] });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });

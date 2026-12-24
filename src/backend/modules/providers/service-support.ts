@@ -11,9 +11,6 @@ import type { WorkspaceSession } from '../../workspace/session';
 export const PROVIDER_ENTITY = 'provider';
 export const PROVIDER_RUN_ENTITY = 'provider_run';
 
-/** Réglages par défaut : jetons produits par réponse et délai (secondes). */
-export const DEFAULT_MAX_TOKENS = 2048;
-export const DEFAULT_TIMEOUT_SECONDS = 60;
 /** Délai du test de connexion (secondes) : le plus court du réglage et de cette valeur. */
 export const TEST_TIMEOUT_SECONDS = 30;
 /** Message fixe envoyé par le test de connexion (aucune donnée de l'espace). */
@@ -169,9 +166,9 @@ export interface RunLedger {
   /**
    * Envoi d'une requête préparée (transport borné, délai de la connexion) et lecture de la réponse du protocole. Refus
    * (`AssistantError('bad_request')`), avant tout réseau, d'une requête dont l'origine (schéma, hôte, port) n'est pas
-   * celle de la connexion (T3).
+   * celle de la connexion (T3). `signal` : arrêt demandé par la personne (D-582), erreur de nature `cancelled`.
    */
-  send(conn: LedgerConnection, spec: HttpRequestSpec): Promise<{ text: string; model: string; usage: AssistantUsage }>;
+  send(conn: LedgerConnection, spec: HttpRequestSpec, signal?: AbortSignal): Promise<{ text: string; model: string; usage: AssistantUsage }>;
   /** Vrai si la connexion est encore activée, non retirée, à la même adresse et au même modèle (relecture après la réponse). */
   unchanged(conn: LedgerConnection): boolean;
   /** Texte sans la clé de la connexion ni fragment reconnaissable de clé. */
