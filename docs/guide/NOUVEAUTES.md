@@ -124,6 +124,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Listes d’un projet : cochez une tâche pour la terminer, cliquez dans une case pour changer une date ou un responsable.
   Choisissez plusieurs lignes pour les changer d’un coup, avec « Annuler ». Le bouton « Affichage… » regroupe les lignes,
   choisit les colonnes et garde vos vues sous un nom.
+- Listes et exports : une colonne comme « Sprint » ou « Fournisseur » montre la référence et le titre de l’élément lié. Les grands
+  nombres se lisent par milliers, et un montant porte sa devise.
 - « Mon travail » a un plan du jour. Écrivez une phrase comme « appeler Paul demain 30 min #projet » : l’application en tire la
   date, la durée et le projet, et vous montre ce qu’elle a compris. Sans projet, la tâche reste personnelle.
 - « Mon travail » : terminez une tâche d’une case, reportez-la ou mettez-la dans votre plan sans ouvrir sa fiche. Tous les

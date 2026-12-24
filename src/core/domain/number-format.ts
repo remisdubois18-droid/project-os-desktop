@@ -54,6 +54,11 @@ export function formatNumber(def: Pick<FieldDef, 'format' | 'unit' | 'decimals' 
   return unit ? `${text} ${unit}` : text;
 }
 
+/** Nombre d'un champ sans présentation : « 10 000 », « 0,1 ». Quatre chiffres restent collés : une année (« 2026 ») se lit encore. */
+export function formatPlainNumber(value: number): string {
+  return new Intl.NumberFormat('fr-FR', { useGrouping: 'min2', maximumFractionDigits: 20 }).format(value);
+}
+
 /** Retire l'unité d'un texte à relire comme nombre (« 40 % » → « 40 ») ; tout autre texte est rendu tel quel. */
 export function withoutUnit(def: Pick<FieldDef, 'type' | 'format' | 'unit' | 'decimals' | 'max'>, raw: string): string {
   if (!isFormattedNumber(def)) return raw;

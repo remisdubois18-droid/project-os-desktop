@@ -47,6 +47,7 @@ import { ViewToolbarExtra } from './views/view-toolbar-extra';
 import { useToast } from '../../components/toast';
 import { addedOutsideList } from './views/kanban-filter-messages';
 import { staysInView, viewStartFields } from './views/use-view-condition';
+import { itemNames } from '../../../core/domain/fields';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
@@ -493,7 +494,7 @@ export function ProjectPage({
       <ErrorBoundary level="dialog" resetKey={editor ? (editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`) : ''} frame={(panel) => <Modal title="Fiche" onClose={closeEditor}>{panel}</Modal>}>
       {editor &&
         (copy || editingItem?.copy === true ? (
-          editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} onClose={closeEditor} />
+          editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} names={itemNames(ctx.items)} onClose={closeEditor} />
         ) : (
           <ItemEditor
             key={editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`}
