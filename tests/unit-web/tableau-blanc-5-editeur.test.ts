@@ -34,7 +34,7 @@ vi.mock('../../src/renderer/components/leave-guard', async (orig) => ({ ...(awai
 const { default: WhiteboardEditor } = await import('../../src/renderer/features/diagrams/WhiteboardEditor');
 
 const ctx = (status = 'active') => ({ project: { id: 'p1', name: 'Projet', status }, items: [], method: { definition: { objectTypes: [], views: [] } } }) as never;
-const reading = (content: WhiteboardModel) => ({ documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, title: 'Tableau de l’atelier', content, outline: whiteboardOutline(content) });
+const reading = (content: WhiteboardModel) => ({ documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, latestVersionId: 'v3', title: 'Tableau de l’atelier', content, outline: whiteboardOutline(content) });
 
 /** Monte l'éditeur ; `step()` rend de nouveau après un geste et rend l'arbre à jour. */
 function mount(opts: { model?: WhiteboardModel; mayWrite?: boolean; status?: string } = {}) {

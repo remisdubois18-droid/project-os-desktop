@@ -147,10 +147,10 @@ describe('D-592 — notes changées en tâches', () => {
       calls.push(method);
       if (method === 'items.create') return { id: `i${calls.length}`, ref: `T-${calls.length}` };
       saved = (params as { content: WhiteboardModel }).content;
-      return { versions: [{ version: 1 }, { version: 2 }] };
+      return { versions: [{ version: 1, id: 'v1' }, { version: 2, id: 'v2' }] };
     };
-    const p = { projectId: 'p', documentId: 'd', baseVersion: 1, model: m, ids: ['n1', 'n2', 'n3'], typeKey: 'action' };
-    expect(await runTasksFromNotes(call, p)).toMatchObject({ refs: ['T-1', 'T-2'], version: 2 });
+    const p = { projectId: 'p', documentId: 'd', baseVersion: 1, baseVersionId: 'v1', model: m, ids: ['n1', 'n2', 'n3'], typeKey: 'action' };
+    expect(await runTasksFromNotes(call, p)).toMatchObject({ refs: ['T-1', 'T-2'], version: 2, versionId: 'v2' });
     expect(calls).toEqual(['items.create', 'items.create', 'documents.saveDiagramVersion']);
     expect(saved!.nodes.map((n) => n.itemId)).toEqual(['i1', 'i2', 'deja']);
     await expect(runTasksFromNotes(async () => { throw new Error('non'); }, p)).rejects.toThrow('non');

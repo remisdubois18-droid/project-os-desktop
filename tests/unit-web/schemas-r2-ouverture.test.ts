@@ -15,7 +15,7 @@ import { unsavedLink, type TaskFromBranchResult } from '../../src/renderer/featu
 import { sampleMindmap } from '../fixtures/schemas/models';
 
 const refusal = (code: string, message: string, details?: unknown) => Object.assign(new Error(message), { code, details });
-const reading = (version: number, latestVersion: number) => ({ documentId: 'doc-1', versionId: `v${version}`, version, latestVersion, title: 'Carte', content: sampleMindmap(), outline: '' });
+const reading = (version: number, latestVersion: number) => ({ documentId: 'doc-1', versionId: `v${version}`, version, latestVersion, latestVersionId: `v${latestVersion}`, title: 'Carte', content: sampleMindmap(), outline: '' });
 const detail = (n: number) => ({ versions: Array.from({ length: n }, (_, k) => ({ id: `v${k + 1}`, version: k + 1 })) });
 
 describe('SCHEMAS relance 2 — version ancienne ouverte', () => {
@@ -78,7 +78,7 @@ describe('SCHEMAS relance 2 — T2b, lien gardé à l’écran', () => {
   it('l’opération est appliquée sur la base fondue, qui part seule dans la pile d’annulation', () => {
     const base = sampleMindmap();
     const free = base.nodes.find((n) => n.itemId === undefined && n.parent !== undefined)!;
-    const result: TaskFromBranchResult = { item: { id: '0123456789abcdef0123456789abcdef', ref: 'T-1', title: 'x' }, linked: false, version: null, model: null, failures: [{ stage: 'save', message: 'non', code: 'CONFLICT' }] };
+    const result: TaskFromBranchResult = { item: { id: '0123456789abcdef0123456789abcdef', ref: 'T-1', title: 'x' }, linked: false, version: null, versionId: null, model: null, failures: [{ stage: 'save', message: 'non', code: 'CONFLICT' }] };
     const link = unsavedLink(result, base, free.id)!;
     expect(link.base).toBe(base);
     expect(link.op.ok).toBe(true);

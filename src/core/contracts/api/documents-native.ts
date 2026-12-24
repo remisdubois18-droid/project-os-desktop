@@ -105,8 +105,9 @@ export interface NativeDocument {
   documentId: string;
   versionId: string;
   version: number;
-  /** Dernière version du document : à rendre comme `baseVersion` à l'enregistrement. */
+  /** Dernière version du document : à rendre comme `baseVersion` et `baseVersionId` à l'enregistrement. */
   latestVersion: number;
+  latestVersionId: string;
   fileName: string;
   title: string;
   /** Vrai si la version peut être modifiée dans Project OS ; sinon `refusal` dit pourquoi, et `blocks` est vide. */

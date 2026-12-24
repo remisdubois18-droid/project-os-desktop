@@ -20,10 +20,11 @@ export interface TasksFromNotesResult {
   refs: string[];
   model: WhiteboardModel;
   version: number;
+  versionId: string;
 }
 
 /** Lève au premier échec : le lot de l'écran annule alors tout. */
-export async function runTasksFromNotes(call: BranchCall, p: { projectId: string; documentId: string; baseVersion: number; model: WhiteboardModel; ids: readonly string[]; typeKey: string }): Promise<TasksFromNotesResult> {
+export async function runTasksFromNotes(call: BranchCall, p: { projectId: string; documentId: string; baseVersion: number; baseVersionId: string; model: WhiteboardModel; ids: readonly string[]; typeKey: string }): Promise<TasksFromNotesResult> {
   let model = p.model;
   const refs: string[] = [];
   for (const note of freeNotes(p.model, p.ids)) {
@@ -34,6 +35,7 @@ export async function runTasksFromNotes(call: BranchCall, p: { projectId: string
     refs.push(item.ref);
   }
   if (refs.length === 0) throw new Error('Aucune note libre dans ce qui est choisi.');
-  const detail = (await call('documents.saveDiagramVersion', { documentId: p.documentId, baseVersion: p.baseVersion, content: model })) as { versions: { version: number }[] };
-  return { refs, model, version: detail.versions[detail.versions.length - 1]!.version };
+  const detail = (await call('documents.saveDiagramVersion', { documentId: p.documentId, baseVersion: p.baseVersion, baseVersionId: p.baseVersionId, content: model })) as { versions: { version: number; id: string }[] };
+  const { version, id: versionId } = detail.versions[detail.versions.length - 1]!;
+  return { refs, model, version, versionId };
 }

@@ -8,7 +8,7 @@ import { openLatestValid, type OpenCall } from '../../src/renderer/features/diag
 import { sampleMindmap } from '../fixtures/schemas/models';
 
 const refusal = (code: string, message: string) => Object.assign(new Error(message), { code });
-const reading = (version: number, latestVersion: number) => ({ documentId: 'doc-1', versionId: `v${version}`, version, latestVersion, title: 'Carte', content: sampleMindmap(), outline: '' });
+const reading = (version: number, latestVersion: number) => ({ documentId: 'doc-1', versionId: `v${version}`, version, latestVersion, latestVersionId: `v${latestVersion}`, title: 'Carte', content: sampleMindmap(), outline: '' });
 const detail = (n: number) => ({ versions: Array.from({ length: n }, (_, k) => ({ id: `v${k + 1}`, version: k + 1 })) });
 
 function recorder(answer: (method: string, params: { versionId?: string }) => unknown): { call: OpenCall; calls: string[] } {
