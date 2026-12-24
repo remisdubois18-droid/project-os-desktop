@@ -1,6 +1,6 @@
 /**
  * Arrêt brutal d'un processus à une étape précise (D-542). Une étape est une écriture qui dure : validation de la base, fichier posé, renommé ou
- * retiré, demande partie vers le serveur ou réponse reçue. Chacune compte deux fois, avant et après.
+ * retiré, demande partie vers le serveur ou réponse reçue. Chacune compte avant et après ; un contenu compte aussi à moitié écrit.
  */
 import fs from 'node:fs';
 import https from 'node:https';
@@ -15,9 +15,23 @@ export function armer(n: number | null): void {
   fin = n;
 }
 export const etapes = (): number => pas;
+/** Dit à l'essai que cet arrêt est voulu, puis s'arrête : tout autre arrêt est un défaut. */
+const [annoncer, ecrireDansFichier] = [fs.writeFileSync, fs.writeSync];
+function mourir(): void {
+  annoncer(process.env.POS_ESSAI_ARRET!, '');
+  process.kill(process.pid, 'SIGKILL');
+}
 function etape(): void {
   pas += 1;
-  if (pas === fin) process.kill(process.pid, 'SIGKILL');
+  if (pas === fin) mourir();
+}
+/** L'étape d'un contenu à moitié écrit : `moitie` ne l'écrit ainsi que si l'on s'arrête là. */
+function aMoitie(contenu: unknown, moitie: (debut: Uint8Array) => void): void {
+  pas += 1;
+  if (pas !== fin) return;
+  const octets = typeof contenu === 'string' ? Buffer.from(contenu) : (contenu as Uint8Array);
+  moitie(octets.subarray(0, octets.length >> 1));
+  mourir();
 }
 
 type Fonction = (this: unknown, ...args: never[]) => unknown;
@@ -46,10 +60,52 @@ export function conduire(port: number): void {
   syncBuiltinESMExports();
 }
 
+/** Un fichier ouvert puis rempli peu à peu : le petit serveur et les copies vers un partage écrivent ainsi. */
+function surveillerOuverts(): void {
+  const ouvrir = fs.promises.open;
+  fs.promises.open = async (...args: Parameters<typeof ouvrir>) => {
+    const fichier = await ouvrir(...args);
+    const { fd } = fichier;
+    const [ecrire, remplir] = [fichier.write.bind(fichier) as (...a: unknown[]) => Promise<unknown>, fichier.writeFile.bind(fichier)];
+    fichier.write = (async (contenu: Uint8Array, debut = 0, longueur = contenu.length - debut, ...reste: unknown[]) => {
+      etape();
+      aMoitie(contenu.subarray(debut, debut + longueur), (x) => ecrireDansFichier(fd, x));
+      const rendu = await ecrire(contenu, debut, longueur, ...reste);
+      etape();
+      return rendu;
+    }) as typeof fichier.write;
+    fichier.writeFile = async (contenu, ...reste) => {
+      etape();
+      aMoitie(contenu, (x) => ecrireDansFichier(fd, x));
+      await remplir(contenu, ...reste);
+      etape();
+    };
+    return fichier;
+  };
+}
+/** Un fichier écrit d'un coup, arrêté aussi au milieu. */
+function surveillerEcritures(): void {
+  const [dUnCoup, promis] = [fs.writeFileSync, fs.promises.writeFile];
+  fs.writeFileSync = (ou, contenu, options) => {
+    etape();
+    aMoitie(contenu, (x) => dUnCoup(ou, x, options));
+    dUnCoup(ou, contenu, options);
+    etape();
+  };
+  fs.promises.writeFile = async (ou, contenu, options) => {
+    etape();
+    aMoitie(contenu, (x) => dUnCoup(ou as string, x, options as fs.WriteFileOptions));
+    await promis(ou, contenu, options);
+    etape();
+  };
+}
+
 /** À appeler une fois, avant tout travail. */
 export function surveillerDisque(): void {
-  entourer(fs, ['writeFileSync', 'renameSync', 'linkSync', 'unlinkSync', 'mkdirSync']);
-  entourer(fs.promises, ['writeFile', 'rename', 'link', 'unlink', 'mkdir', 'rm']);
+  surveillerOuverts();
+  surveillerEcritures();
+  entourer(fs, ['renameSync', 'linkSync', 'unlinkSync', 'mkdirSync']);
+  entourer(fs.promises, ['rename', 'link', 'unlink', 'mkdir', 'rm']);
   const demander = https.request;
   https.request = ((...args: Parameters<typeof demander>) => {
     etape();

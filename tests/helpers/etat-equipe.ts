@@ -22,3 +22,14 @@ export function etat(p: { s: WorkspaceSession; changes: TeamChanges }, scope: Te
   }
   return out;
 }
+
+/** Lignes que l'équipe devrait échanger et qu'aucune portée ouverte ne connaît : `etat` ne les compare pas. Vide, quand tous les projets sont partagés. */
+export function horsEquipe(p: { s: WorkspaceSession; changes: TeamChanges }): string[] {
+  const portees = p.changes.register.scopes().map((x) => x.key);
+  return p.changes.catalog.tables.flatMap((t) =>
+    p.s.db.all<Record<string, string | number | null>>(`SELECT * FROM ${t.name}`).flatMap((r) => {
+      const k = JSON.stringify(t.key.map((c) => r[c]));
+      if (!t.travels(r) || (t.name === 'method_versions' && r.origin === 'builtin') || portees.some((x) => p.changes.register.knows(x, t.name, k))) return [];
+      return [`${t.name} ${k}`];
+    }));
+}

@@ -14,7 +14,7 @@ import { programLauncher } from '../../src/backend/shared/runner';
 import type { PosError } from '../../src/core/contracts/errors';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import '../helpers/backend';
-import { etat } from '../helpers/etat-equipe';
+import { etat, horsEquipe } from '../helpers/etat-equipe';
 import { geste } from '../helpers/gestes-equipe';
 import { hasard, type Hasard } from '../helpers/hasard';
 import { armer, conduire, etapes, surveillerBase, surveillerDisque } from './mort';
@@ -98,6 +98,7 @@ const ORDRES: Record<string, (a: never) => unknown> = {
     const p = poste();
     const portees = p.changes.register.scopes();
     return {
+      horsEquipe: horsEquipe(p),
       partage: Object.fromEntries(portees.map((x) => [x.key, etat(p, x.scope)])),
       refuses: p.s.db.all("SELECT scope, device_id, seq, reason FROM team_ops WHERE state = 'refused'"),
       attentes: p.s.db.all("SELECT scope, device_id, seq, reason FROM team_ops WHERE state = 'waiting'"),
