@@ -59,6 +59,9 @@ export type FlowCondition = z.infer<typeof FlowConditionSchema>;
 export type FlowAction = z.infer<typeof FlowActionSchema>;
 export type FlowSpec = z.infer<typeof FlowSpecSchema>;
 
+/** `waiting` : il attend le prochain échange avec l'équipe pour ne rien refaire. `nobody` : aucun ordinateur n'a les droits qu'il faut. */
+export type FlowDuty = { by: 'here'; waiting: boolean } | { by: 'nobody' } | { by: 'other'; owner: string; label: string };
+
 export interface FlowRecord {
   id: string;
   name: string;
@@ -67,6 +70,8 @@ export interface FlowRecord {
   enabled: boolean;
   /** Pourquoi il n'agit plus (statut ou champ retiré de la méthode…) ; `null` : il est bon. */
   problem: string | null;
+  /** Projet partagé, automatisme d'échéance : l'ordinateur qui s'en charge. `null` : sans objet. */
+  duty: FlowDuty | null;
   rev: number;
   updatedAt: Timestamp;
 }
@@ -103,6 +108,8 @@ export const flowsParams = {
   'flow.remove': z.strictObject({ projectId: id, id, rev: revSchema }),
   /** Annule une suppression récente : tel qu'il était, échéances déjà traitées comprises. */
   'flow.restore': z.strictObject({ projectId: id, id }),
+  /** Projet partagé : cet ordinateur se charge désormais des échéances de cet automatisme. */
+  'flow.takeOver': z.strictObject({ projectId: id, id, rev: revSchema }),
   /** Automatismes d'échéance de tous les projets en cours, au jour du poste : une fois par élément et par échéance. */
   'flow.runDue': z.strictObject({}).default({}),
 };
@@ -113,7 +120,9 @@ export interface FlowsResults {
   'flow.setEnabled': FlowsState;
   'flow.remove': FlowsState;
   'flow.restore': FlowsState;
-  'flow.runDue': { done: number; failed: number };
+  'flow.takeOver': FlowsState;
+  /** `waiting` : des échéances attendent un échange avec l'équipe. */
+  'flow.runDue': { done: number; failed: number; waiting: boolean };
 }
 
 export type FlowsApi = ModuleApi<typeof flowsParams, FlowsResults>;
