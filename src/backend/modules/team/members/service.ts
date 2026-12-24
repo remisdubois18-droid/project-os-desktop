@@ -9,7 +9,7 @@ import { awayFromQueue } from '../../../shared/call-place';
 import type { ModuleContext } from '../../types';
 import { deviceCard } from '../keys/envelope';
 import { drawIdentity, forgetIdentity } from '../keys/identity';
-import { sharedProjects } from '../rights/shared-projects';
+import { isErased, sharedProjects } from '../rights/shared-projects';
 import { Entrance } from './entrance';
 import { instantOf, Membership } from './membership';
 import { lastSeenAt, teamCards, teamPort } from './ports';
@@ -137,8 +137,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const admin = members.some((m) => m.id === memberId && m.admin);
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'fr');
   const projects = sharedProjects(s, state, memberId);
-  // Tous les accès comptent, ceux d'un projet effacé compris : un profil qui sert ne se supprime pas.
-  const accesses = state.listProjects().filter((p) => admin || state.accessOf(p, memberId).kind !== 'none').flatMap((p) => members.map((m) => state.accessOf(p, m.id)));
+  const accesses = state.listProjects().filter((p) => !isErased(s, p) && (admin || state.accessOf(p, memberId).kind !== 'none')).flatMap((p) => members.map((m) => state.accessOf(p, m.id)));
   return {
     kind: 'active',
     id: teamId,

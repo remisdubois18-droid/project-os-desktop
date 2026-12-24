@@ -4,6 +4,7 @@ import type { TeamProjectScope } from '../../../../core/contracts/team';
 import { teamScopeKey } from '../../../../core/contracts/team';
 import { UP_TO_DATE_MS, type TeamPlaces } from '../../../../core/team/places';
 import { TEAM_RUBRICS, teamRightAtLeast } from '../../../../core/team/profiles';
+import type { TeamState } from '../../../../core/team/acts';
 import { lotAuthor } from '../../../../core/team/rights/author';
 import { projectKey, projectRight, rightOn, type ProjectRight } from '../../../../core/team/rights/judge';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -37,8 +38,17 @@ export function linkedScope(session: WorkspaceSession, here: Me, projectId: stri
  * pas employer pour dire ce qu'il peut y lire ou y écrire.
  */
 export function managedScope(session: WorkspaceSession, here: Me, projectId: string): TeamProjectScope | null {
-  return linkedScope(session, here, projectId) ?? sharedScope(here, projectId) ?? (isTeamAdmin(here) ? (scopesOf(here, projectId)[0] ?? null) : null);
+  const [linked, shared] = [linkedScope(session, here, projectId), sharedScope(here, projectId)];
+  const open = [linked, shared].find((p) => p && here.state.accessOf(p, here.memberId).kind !== 'none');
+  return open ?? linked ?? shared ?? (isTeamAdmin(here) ? (scopesOf(here, projectId)[0] ?? null) : null);
 }
+
+/**
+ * Membres qui ont encore un ordinateur dans l'équipe. Des ordinateurs qui se sont retirés l'un l'autre comptent : la personne n'est pas partie, un
+ * administrateur va les départager.
+ */
+export const presentMembers = (state: TeamState): Set<string> =>
+  new Set([...state.listDevices().filter((d) => !d.removed).map((d) => d.device.memberId), ...state.listConflicts().map((c) => c.memberId)]);
 
 export const isTeamAdmin = ({ state, memberId }: Me): boolean => state.listMembers().some((m) => m.id === memberId && m.admin && !m.removed);
 
