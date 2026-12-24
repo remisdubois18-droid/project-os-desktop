@@ -73,6 +73,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ouvre une rubrique de son menu.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
   l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
+- Rappels : la case d’une liste à cocher n’est plus « en retard » quand sa tâche est terminée ou annulée.
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
   une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
 - Automatismes en équipe : un seul ordinateur vérifie les échéances d’un projet partagé, et l’écran dit lequel. Un automatisme ne
