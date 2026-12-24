@@ -15,7 +15,7 @@ import { subscribeCardEvents } from './automation-events';
 import { runDueRepeat, undoDueRun, type DueCall } from './automation-due';
 import { inOneLot } from './one-lot';
 import { readButtonContext, LENT_REASON } from './automation-run';
-import { dueAdvanced, dueLentRefused, dueOffNote, duePartial, dueRefused, dueUndone, dueUndoPartial, DUE_PAUSED_NOTE, DUE_PROJECT_PAUSED_NOTE } from './automation-due-messages';
+import { dueAdvanced, dueLentRefused, dueOffNote, duePartial, dueRefused, dueReused, dueUndone, dueUndoPartial, DUE_PAUSED_NOTE, DUE_PROJECT_PAUSED_NOTE } from './automation-due-messages';
 import { loadDueDays, STATION } from './use-automations';
 import { readScreenScope } from './use-current-person';
 
@@ -57,6 +57,7 @@ export async function advanceDue(cur: { projectId: string; def: MethodDefinition
     if (!out.started) return { text: dueRefused(out.refusal ?? 'l’avance n’a pas pu démarrer.'), run: null };
     const lent = out.failures.some((f) => f.reason === LENT_REASON);
     const off = dueOffNote(ctx, out.next, out.nextDue);
+    if (out.status === 'done' && out.reused) return { text: dueReused(out.next!.ref, out.archived), run: out.run };
     if (out.status === 'done') return { text: dueAdvanced(out.nextDue!, out.skipped, out.archived, off, out.counted ? { every: repeat.every, origin: out.counted.origin } : undefined), run: out.run };
     return { text: lent ? dueLentRefused : duePartial(out.next ? out.nextDue : null, out.failures[0]?.message ?? 'une étape a échoué.', out.archived, off), run: out.run && out.next ? out.run : null };
   } catch (e) {

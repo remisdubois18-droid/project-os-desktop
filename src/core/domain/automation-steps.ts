@@ -456,6 +456,23 @@ export function runIdFor(kind: RunKind, sourceId: string, occurrenceOn: string):
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-7${hex.slice(13, 16)}-${((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16)}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
+/**
+ * Clé d'une avance d'échéance (D-564) : la date, puis « #2 », « #3 »… quand la même échéance avance de nouveau. Le numéro est dans la clé, donc
+ * dans l'identifiant : deux postes qui avancent de nouveau la même échéance obtiennent encore la même ligne.
+ */
+export const occurrenceKey = (dueOn: string, nth: number): string => (nth === 1 ? dueOn : `${dueOn}#${nth}`);
+export const occurrenceOf = (key: string): { dueOn: string; nth: number } => {
+  const [dueOn = '', nth] = key.split('#');
+  return { dueOn, nth: Number(nth ?? 1) };
+};
+
+/**
+ * Cette avance empêche-t-elle `cardId` d'avancer ? Non si elle a été annulée, si elle s'est arrêtée sans carte suivante (`hasNext`), ou si elle
+ * partait d'une autre carte de la série, dont l'échéance était la même.
+ */
+export const holdsDue = (run: { cardId: string | null; status: RunStatus }, cardId: string, hasNext: boolean): boolean =>
+  run.cardId === cardId && run.status !== 'undone' && (run.status !== 'partial' || hasNext);
+
 /* ------------------------------------------------------------------------------------------------ Bilan (effects) */
 
 export type EffectValue = string | number | boolean | null | { column: string | null; rank: string | null };

@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { toApiError, withBatch } from '../../../api/client';
+import { undoWithGesture } from '../status-repeat/status-repeat-screen';
 import { undoMove, type DoneMove } from './move-undo';
 import { movedBack, UNDO_CHANGED_SINCE, UNDO_GONE } from './kanban-undo-messages';
 
@@ -37,8 +38,11 @@ export function useMoveUndo(a: { projectId: string; viewKey: string; active: boo
     done.current = done.current.filter((m) => m !== move);
     const ref = move.item.ref;
     try {
-      if (await undoMove(move, withBatch)) {
-        const text = movedBack(ref, move.fromColumn?.label ?? null);
+      // Avant d'ouvrir le lot : une création encore en cours attendrait sa fin.
+      const next = (await move.next) ?? null;
+      const back = await withBatch(async (inBatch) => ((await undoMove(move, (fn) => fn(inBatch))) ? { said: await undoWithGesture(inBatch, move.item.projectId, [next]) } : null));
+      if (back) {
+        const text = [movedBack(ref, move.fromColumn?.label ?? null), ...back.said].join(' ');
         latest.current.info(text);
         latest.current.say(text);
         latest.current.onBack(move.item.id);

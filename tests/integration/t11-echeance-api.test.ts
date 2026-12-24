@@ -156,6 +156,29 @@ describe('T11b — cocher « Terminé » : l’occurrence est rangée telle quel
     expect((await w.app.call('board.getDone', { projectId: w.projectId })).done.map((d) => d.itemId)).toContain(w.card.id);
   }, 180_000);
 
+  it('annuler, puis cocher de nouveau : l’échéance avance encore ; la carte propre sortie des archives reprend sa place (D-564)', async () => {
+    const w = await world();
+    const undo = async () => {
+      const state = await w.app.call('automation.list', { projectId: w.projectId });
+      return undoDueRun(callOf(w.app), { ctx: await context(w.app, w.projectId), run: state.runs.find((r) => r.status === 'done')!, state });
+    };
+    const first = await tick(w, w.card.id, '2026-03-10');
+    expect(await undo()).toMatchObject({ status: 'undone' });
+    await w.app.call('board.setDone', { itemId: w.card.id, done: false });
+    const second = await tick(w, w.card.id, '2026-03-10');
+    expect(second).toMatchObject({ started: true, status: 'done', archived: true, nextDue: '2026-04-10' });
+    expect(second.next!.id).not.toBe(first.next!.id);
+    expect((await visible(w.app, w.projectId, w.card.title)).map((i) => i.id)).toEqual([second.next!.id]);
+    // La personne sort la seconde carte propre des archives : elle sert, aucune troisième n'est créée.
+    await undo();
+    await w.app.call('board.restoreCards', { projectId: w.projectId, viewKey: VIEW, cards: [{ itemId: second.next!.id, columnId: null }] });
+    const third = await tick(w, w.card.id, '2026-03-10');
+    expect(third).toMatchObject({ status: 'done', archived: true, reused: true, next: { id: second.next!.id } });
+    expect((await visible(w.app, w.projectId, w.card.title)).map((i) => i.id)).toEqual([second.next!.id]);
+    expect(await undo()).toMatchObject({ status: 'undone', failure: null });
+    expect((await w.app.call('automation.list', { projectId: w.projectId })).dueRepeats[0]!.cardId).toBe(w.card.id);
+  }, 240_000);
+
   it('annuler une avance plus ancienne alors qu’une plus récente existe : refusé sans rien écrire', async () => {
     const w = await world();
     const first = await tick(w, w.card.id, '2026-03-10');
