@@ -18,8 +18,9 @@ foreach ($tache in @($nom, "$nom - sauvegarde")) {
     if ($lu.Success) { $donnees = $lu.Groups[1].Value }
     $vers = [regex]::Match([string]$posee.Actions[0].Arguments, 'sauvegarder "([^"]+)"').Groups[1].Value
     if ($vers -ne '') {
-      # installer.ps1 ajoute lui-même le dernier dossier à ce qu'on donne à -Sauvegarde.
-      $copie = "La copie de nuit vers $vers est arrêtée. Pour la reprendre à la réinstallation, redonnez -Sauvegarde `"$([IO.Path]::GetDirectoryName($vers))`" avec -Reprendre."
+      # installer.ps1 ajoute lui-même le dernier dossier à ce qu'on donne à -Sauvegarde. Sans -Donnees, il chercherait l'équipe ailleurs.
+      $dossier = if ($donnees -ne '') { "-Donnees `"$donnees`" " } else { '' }
+      $copie = "La copie de nuit vers $vers est arrêtée. Pour la reprendre à la réinstallation, redonnez $dossier-Sauvegarde `"$([IO.Path]::GetDirectoryName($vers))`" -Reprendre."
       if ($posee.State -eq 'Running') { $copie += ' Elle était en cours : cette dernière copie est incomplète.' }
     }
     Stop-ScheduledTask -TaskName $tache

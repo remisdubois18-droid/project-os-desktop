@@ -31,16 +31,20 @@ describe('installateur du petit serveur', () => {
       "if ($PSBoundParameters.ContainsKey('Donnees') -and $Donnees -ne $enPlace) {\n    throw",
       'if (-not (Test-Path -LiteralPath $enPlace -PathType Container)) { throw',
       '$Donnees = $enPlace',
-      '$gardes = "$Donnees\\serveur\\reglages.json"',
       'Register-ScheduledTask -Force -TaskName $nom ');
   });
-  it('relance sans réglage : port et adresse du dernier démarrage réussi, sinon ceux de la tâche d’une installation ratée', () => {
+  it('relance sans réglage : port et adresse de la tâche, même après un démarrage raté, avant ceux que garde le dossier des données', () => {
     dansLOrdre(installer,
-      'if (Test-Path -LiteralPath $gardes) {\n  if ($Port -eq 0) { $Port = (Get-Content -Raw -LiteralPath $gardes | ConvertFrom-Json).port }\n}\nelse {',
-      `if ($Port -eq 0) { $Port = Relu $ancienne '" --port (\\d+)' }`,
-      `if ($Adresse -eq '') { $Adresse = Relu $ancienne '" --port \\d+ --adresse "([^"]+)"' }`,
+      // Au début de la ligne : quoi que contienne reglages.json, qui peut venir d'une autre machine.
+      `\nif ($Port -eq 0) { $Port = Relu $ancienne '" --port (\\d+)' }`,
+      `\nif ($Adresse -eq '') { $Adresse = Relu $ancienne '" --port \\d+ --adresse "([^"]+)"' }`,
+      '$gardes = "$Donnees\\serveur\\reglages.json"',
+      '\nif ($Port -eq 0 -and (Test-Path -LiteralPath $gardes)) { $Port = (Get-Content -Raw -LiteralPath $gardes | ConvertFrom-Json).port }',
       'if ($Port -eq 0) { $Port = 8743 }',
-      '$reglages = "--donnees `"$Donnees`" --port $Port"\n  if ($Adresse -ne \'\') { $reglages += " --adresse `"$Adresse`"" }');
+      '$reglages = "--donnees `"$Donnees`" --port $Port"\n  if ($Adresse -ne \'\') { $reglages += " --adresse `"$Adresse`"" }',
+      // La commande à copier reste à la fin.
+      "garde le port et l'adresse demandés : pour en changer, redonnez -Port ou -Adresse.",
+      'demarrer $reglages"\n}');
   });
   it('-Reprendre sans équipe à reprendre : refusé avant toute création, en disant où elle est quand elle se trouve', () => {
     dansLOrdre(installer,
@@ -49,9 +53,12 @@ describe('installateur du petit serveur', () => {
       // Seul le dossier des copies est là : -Reprendre n'est pas la suite pour un serveur neuf.
       'if (-not $aReprendre) { throw "Le dossier $dossier existe déjà. Pour une équipe neuve, choisissez-en un autre.',
       'Controler $Donnees $nom\nif ($Reprendre -and -not $aReprendre) {',
-      "'Donnez avec -Donnees le dossier où est la sauvegarde (celui qui contient le dossier serveur).'",
+      "'Donnez avec -Donnees le dossier où sont les données de l''équipe, ou leur sauvegarde (celui qui contient le dossier serveur).'",
       'Get-ChildItem -Directory -Force -LiteralPath $Donnees',
       '+ $copies) {',
+      // Après un retrait : les données à jour d'abord, la copie de la nuit d'avant seulement si elles sont perdues.
+      "if (-not $ancienne -and $copies -ne '' -and (AUneEquipe $copies)) {",
+      '$conseil = "Si les données de l\'équipe existent encore, donnez leur dossier avec -Donnees. Seulement si elles sont perdues,',
       'throw "Rien à reprendre dans $Donnees. $conseil"',
       'try {\n  Proteger $Donnees $nom');
   });
@@ -164,7 +171,9 @@ describe('retrait du petit serveur', () => {
   it('dit que la copie de nuit s’arrête, vers où elle allait et ce qu’il faut redonner, avant de retirer sa tâche', () => {
     dansLOrdre(desinstaller,
       `'sauvegarder "([^"]+)"').Groups[1].Value`,
-      'redonnez -Sauvegarde `"$([IO.Path]::GetDirectoryName($vers))`" avec -Reprendre."',
+      // Sans le dossier des données, la réinstallation chercherait l'équipe ailleurs, et ne trouverait que la copie de la nuit.
+      `$dossier = if ($donnees -ne '') { "-Donnees \`"$donnees\`" " } else { '' }`,
+      'redonnez $dossier-Sauvegarde `"$([IO.Path]::GetDirectoryName($vers))`" -Reprendre."',
       "if ($posee.State -eq 'Running') { $copie +=",
       'Unregister-ScheduledTask',
       "if ($copie -ne '') { Write-Host $copie }",

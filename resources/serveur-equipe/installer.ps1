@@ -138,10 +138,14 @@ function Proteger([string]$dossier, [string]$tache) {
 # Ce qui se voit d'avance est refusé avant de créer un dossier et d'arrêter le serveur en place.
 Controler $Donnees $nom
 if ($Reprendre -and -not $aReprendre) {
-  $conseil = if ($ancienne) { 'Copiez-y la sauvegarde entière, puis relancez.' } else { 'Donnez avec -Donnees le dossier où est la sauvegarde (celui qui contient le dossier serveur).' }
+  $conseil = if ($ancienne) { 'Copiez-y la sauvegarde entière, puis relancez.' } else { 'Donnez avec -Donnees le dossier où sont les données de l''équipe, ou leur sauvegarde (celui qui contient le dossier serveur).' }
   # Copiée avec son propre dossier, la sauvegarde est un dossier plus bas. Ou bien elle est restée dans celui des copies.
   foreach ($autre in @(Get-ChildItem -Directory -Force -LiteralPath $Donnees -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) + $copies) {
     if ($autre -ne '' -and (AUneEquipe $autre)) { $conseil = "Une équipe est dans $autre : copiez dans $Donnees tout ce que ce dossier contient, puis relancez." }
+  }
+  # Après un retrait, les données à jour sont souvent encore là : la copie de la nuit d'avant ne doit pas prendre leur place.
+  if (-not $ancienne -and $copies -ne '' -and (AUneEquipe $copies)) {
+    $conseil = "Si les données de l'équipe existent encore, donnez leur dossier avec -Donnees. Seulement si elles sont perdues, reprenez leur copie de nuit : copiez dans $Donnees tout ce que contient $copies, puis relancez."
   }
   throw "Rien à reprendre dans $Donnees. $conseil"
 }
@@ -152,15 +156,12 @@ if ($deNuit -and $deNuit.State -eq 'Running') {
   throw "La copie de nuit est en cours. Relancez quand elle est finie : d'ici là, le serveur de l'équipe continue. Pour ne pas attendre, coupez-la : Stop-ScheduledTask -TaskName '$nom - sauvegarde'. La copie suivante la complétera."
 }
 
-# Réglages non donnés : ceux du dernier démarrage réussi. Le serveur y relit seul son adresse. Sans démarrage réussi, ceux que garde la tâche.
+# Réglages non donnés : ceux de la tâche, donc les derniers demandés, même si ce démarrage a raté. Sinon ceux du dernier démarrage réussi, qui
+# peuvent venir d'une autre machine avec une sauvegarde. Le serveur y relit seul son adresse.
+if ($Port -eq 0) { $Port = Relu $ancienne '" --port (\d+)' }
+if ($Adresse -eq '') { $Adresse = Relu $ancienne '" --port \d+ --adresse "([^"]+)"' }
 $gardes = "$Donnees\serveur\reglages.json"
-if (Test-Path -LiteralPath $gardes) {
-  if ($Port -eq 0) { $Port = (Get-Content -Raw -LiteralPath $gardes | ConvertFrom-Json).port }
-}
-else {
-  if ($Port -eq 0) { $Port = Relu $ancienne '" --port (\d+)' }
-  if ($Adresse -eq '') { $Adresse = Relu $ancienne '" --port \d+ --adresse "([^"]+)"' }
-}
+if ($Port -eq 0 -and (Test-Path -LiteralPath $gardes)) { $Port = (Get-Content -Raw -LiteralPath $gardes | ConvertFrom-Json).port }
 if ($Port -eq 0) { $Port = 8743 }
 
 $coupe = $false
@@ -233,7 +234,7 @@ for ($i = 0; $i -lt 30 -and -not $repond; $i++) {
 }
 $ErrorActionPreference = 'Stop'
 if (-not $repond) {
-  throw "Le serveur est installé mais ne répond pas. Pour lire pourquoi, lancez : & `"$node`" `"$serveur`" demarrer $reglages"
+  throw "Le serveur est installé mais ne répond pas. Relancer ce script garde le port et l'adresse demandés : pour en changer, redonnez -Port ou -Adresse. Pour lire pourquoi il ne répond pas, lancez : & `"$node`" `"$serveur`" demarrer $reglages"
 }
 
 # Le port n'est ouvert que sur les réseaux d'entreprise et privés. Un réseau n'est jamais reclassé d'office : cela ouvre aussi le reste de la machine.
