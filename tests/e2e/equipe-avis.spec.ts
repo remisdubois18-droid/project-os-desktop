@@ -73,7 +73,7 @@ test('un avis à la fois, en tête de tout écran, jusqu’à « C’est vu »',
 test('retiré de l’équipe : dit hors de la page « Équipe », et un refus de « C’est vu » se lit', async () => {
   const retire = avis({ mark: marque('c'), kind: 'removed' });
   const { app, page } = await ouvrir({
-    'team.overview': { data: { kind: 'removed', teamName: 'Projets communs', removedAt: new Date().toISOString(), toSettle: false } },
+    'team.overview': { data: { kind: 'removed', teamName: 'Projets communs', removedAt: new Date().toISOString(), toSettle: false, projects: [] } },
     'team.notices': { data: [retire] },
     'team.readNotice': { refus: 'L’équipe est en train de changer. Réessayez dans un instant.' },
   });
