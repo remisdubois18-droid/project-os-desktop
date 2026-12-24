@@ -60,3 +60,6 @@ export function dropQuestion(e: TeamReviewEntry): { title: string; message: stri
   if (e.kind === 'refused') return { title: 'Écarter cette saisie ?', message: 'Elle ne pourra plus être relue ni proposée.' };
   return null;
 }
+
+/** Un guillemet ne reste jamais seul au bord d'une ligne. */
+export const joined = (text: string): string => text.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');

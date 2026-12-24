@@ -135,18 +135,18 @@ personne n’est sur la fiche : la personne a pu masquer sa présence, ou travai
 
 L’onglet **À vérifier** montre ce que l’équipe n’a pas pu réunir seule. Rien n’y est perdu, et rien ne s’y règle sans vous.
 Le nombre dans l’onglet compte ce que vous pouvez régler ou ranger. **Pour information** réunit ce qui est seulement à lire. Un choix qui
-attend une autre personne est montré à part, sans être compté. Les désaccords d’une
-même fiche sont réunis.
+attend une autre personne est montré à part, sans être compté. Les désaccords d’une même fiche sont réunis.
 
 - **Deux valeurs pour la même chose** : la plus récente s’affiche, l’autre est gardée à côté. **Garder** confirme la première,
   **Prendre celle-ci** la remplace. Votre choix vaut pour toute l’équipe et s’inscrit dans le Journal du projet.
 - **Supprimé par l’un, modifié par l’autre** : l’élément reste. **C’est vu** range l’avis ; **Supprimer quand même…** le met à la corbeille.
+  La personne qui l’avait modifié l’apprend. Un commentaire, une case ou une pièce jointe ajoutés pendant la suppression partent avec la fiche : un avis le dit.
 - **Une saisie que l’équipe n’a pas retenue**, par exemple parce que votre accès venait de changer : l’écran dit pourquoi et montre ce que
   vous aviez écrit. **Proposer à nouveau** la refait, depuis l’ordinateur où vous l’aviez faite.
   **Écarter…** la retire pour de bon, après une question. Vous seul voyez vos saisies refusées,
   sauf vos temps arrivés après la fin de votre accès : qui gère les temps du projet peut les ajouter.
 - **Un numéro ou un nom changé** : deux fiches créées en même temps avaient le même. L’avis dit l’ancien et le nouveau.
-- **Deux décisions sur le même jalon** : la dernière compte. Pour en changer, prenez une nouvelle décision dans le projet.
+- **Deux décisions sur le même jalon** : si l’étape est passée, c’est la décision favorable qui s’applique. Sinon, une nouvelle décision peut être prise dans le projet.
 
 Une fiche en désaccord le dit aussi, juste sous son statut. **C’est vu** ne range l’avis que sur cet ordinateur.
 
