@@ -6,7 +6,7 @@ import { placeRefusal, relinkText } from '../../src/renderer/features/team/team-
 
 const sheet = (ready = true): TeamSheetView => ({ id: 'feuille', mark: 'K7MQ-2R', printedAt: '2026-12-22T10:00:00.000Z', ready });
 const membre = (plus: object = {}) => ({ name: 'Ana Morel', me: true, sheet: null, devices: [{ id: 'neuf', label: 'Ordinateur neuf', here: true }], ...plus }) as unknown as TeamMemberView;
-const retour = (memberName: string, deviceLabel: string, here = false) => ({ memberName, deviceLabel, at: '2026-12-24T09:05:00.000Z', here }) as TeamActiveView['returns'][number];
+const retour = (memberName: string, deviceLabel: string, here = false) => ({ deviceId: deviceLabel, memberName, deviceLabel, at: '2026-12-24T09:05:00.000Z', here, waiting: false }) as TeamActiveView['returns'][number];
 const projets = (here: boolean) => [{ here }] as unknown as TeamActiveView['projects'];
 
 describe('la feuille, avant de s’en servir', () => {
@@ -66,7 +66,8 @@ describe('le retour sur un ordinateur neuf', () => {
     const returns = [retour('Ana Morel', 'Ordinateur neuf', true), retour('Bruno Vidal', 'Poste')];
     const dit = returnNotes({ returns, members: [membre()], projects: projets(false) });
     expect(dit.own).toMatch(/Vos projets partagés arrivent.*imprimez-en une autre\.$/);
-    expect(dit.others).toEqual([expect.stringContaining('Un ordinateur de Bruno Vidal est entré avec sa feuille de secours')]);
+    expect(dit.others).toEqual([{ deviceId: expect.any(String), text: expect.stringContaining('Un ordinateur de Bruno Vidal est entré avec sa feuille de secours') }]);
+    expect(returnNotes({ returns: returns.map((r) => ({ ...r, waiting: true })), members: [membre()], projects: [] }).others[0]!.text).toMatch(/Appelez la personne avant de répondre\.$/);
     expect(returnNotes({ returns, members: [membre()], projects: projets(true) }).own).not.toMatch(/projets/);
     expect(returnNotes({ returns, members: [membre({ sheet: sheet() })], projects: [] })).toMatchObject({ own: null, others: { length: 1 } });
     // Un autre de mes ordinateurs, entré avec ma feuille : ce n'est pas celui-ci, il se signale comme les autres.

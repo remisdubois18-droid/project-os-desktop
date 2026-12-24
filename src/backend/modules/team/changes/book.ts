@@ -692,6 +692,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     }
   }
 
+  /** Ordinateurs dont un envoi à l'équipe manquait au dernier passage. */
+  private unread: readonly string[] = [];
+
   private suspect(scope: string, deviceId: string): void {
     this.suspects.set(`${scope} ${deviceId}`, { scope, deviceId });
   }
@@ -799,12 +802,18 @@ export class TeamBook implements TeamLedger, TeamLog {
     });
   }
 
+  /** Rien de ce que l'équipe s'est envoyé ne manque au dernier passage, d'après la place et d'après les autres ordinateurs. */
+  private async hasRead(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<boolean> {
+    const isWhole = await local(() => this.unread.every((deviceId) => !this.membership.isAdmitted(deviceId)));
+    return isWhole && (await this.behindOthers(transport, signal, local, [TEAM])).length === 0;
+  }
+
   /**
    * Suites pas encore arrivées ici, d'une portée pas encore lue en entier, dont un ordinateur de l'équipe dit avoir reçu plus : le dossier partagé arrive
    * encore, et rien d'autre n'annonce ce qui manque.
    */
-  private async behindOthers(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<string[]> {
-    const fresh = await local(() => {
+  private async behindOthers(transport: TeamTransport, signal: AbortSignal, local: InBase, only?: string[]): Promise<string[]> {
+    const fresh = only ?? await local(() => {
       const state = this.membership.sheetInUse() === null ? this.membership.state() : null;
       return state ? scopesOf(state).map(teamScopeKey).filter((scope) => this.roleIn(state, scope) !== null && !this.chain.isLooked(scope)) : [];
     });
@@ -873,6 +882,7 @@ export class TeamBook implements TeamLedger, TeamLog {
       return;
     }
     const unread = await this.pull(transport, signal, local);
+    this.unread = unread;
     await this.fetchContents(transport, signal, local);
     await this.judge(local);
     if (await local(() => membership.sheetInUse() !== null)) {
@@ -900,7 +910,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     await this.settleForks(transport, signal, local);
     const found = await this.shareVersions(transport, signal, local);
     if (await local(() => membership.adoptProofs(found))) await this.judge(local);
-    await local(() => membership.settle());
+    // Une feuille a fait revenir quelqu'un : ce retour se redit une fois tout lu, annulation comprise. Un envoi absent ou abîmé le fait attendre.
+    const hasRead = !(await local(() => membership.confirmedReturns().length > 0)) || (await this.hasRead(transport, signal, local));
+    await local(() => membership.settle(hasRead));
     await entrance.pass(transport, signal);
     if (await local(() => this.isIn() && !this.isRenewing() && this.waiting())) await this.flush(transport, signal);
     await sheets.keep(transport, signal, await local(() => this.sent(TEAM)));

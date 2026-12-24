@@ -1,6 +1,6 @@
 /** Feuille de secours et pannes (D-546, D-547) : ce qu'une personne malveillante, ou un geste croisé, ne doit pas obtenir. Vrais postes, vrai dossier. */
 import { randomUUID } from 'node:crypto';
-import { cpSync, mkdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BOOK_TIMES } from '../../src/backend/modules/team/changes/book';
@@ -336,4 +336,73 @@ it('retirer l’ordinateur qui avait imprimé la feuille ne défait pas un retou
   await expect(ana.call('team.removeDevice', { deviceId: soi(grand).device_id })).rejects.toThrow(/vient de servir/);
   for (let i = 0; i < 2; i++) for (const o of [ana, bo, neuf]) await passage(o);
   expect(await postes(bo)).toEqual(['Poste Neuf']);
+}, 60_000);
+
+/** Feuille annulée par Bo, employée depuis une copie ; l'annulation est annoncée dans le dossier, mais son fichier n'est pas encore arrivé chez Ana. */
+async function annulationEnRoute() {
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo, true);
+  const papier = await imprime(bo);
+  await tour(ana, bo);
+  const { id } = (await feuilleDe(bo, 'Bo'))!;
+  const copie = join(env.root, 'copie');
+  cpSync(dossier, copie, { recursive: true });
+  const lots = join(dossier, '.project-os-equipe', soi(bo).device_id, 'team');
+  const avant = new Set(readdirSync(lots));
+  await bo.call('team.sheetCancel', { sheetId: id });
+  await passage(bo);
+  const retenus = readdirSync(lots).filter((nom) => !avant.has(nom));
+  expect(retenus.length).toBeGreaterThan(0);
+  const cache = join(env.root, 'cache');
+  mkdirSync(cache);
+  for (const nom of retenus) renameSync(join(lots, nom), join(cache, nom));
+  const neuf = await revient(papier, 'Neuf', undefined, { folderPath: copie });
+  await neuf.echange();
+  await termine(neuf, true);
+  for (let i = 0; i < 2; i++) await passage(neuf);
+  for (const d of [id, soi(neuf).device_id]) cpSync(join(copie, '.project-os-equipe', d), join(dossier, '.project-os-equipe', d), { recursive: true });
+  for (let i = 0; i < 3; i++) await ana.call('team.exchangeNow');
+  return { bo, neuf, arrive: () => { for (const nom of retenus) renameSync(join(cache, nom), join(lots, nom)); } };
+}
+
+it('un administrateur ne confirme un retour qu’une fois tout lu : une annulation déjà annoncée passe avant', async () => {
+  const { bo, arrive } = await annulationEnRoute();
+  expect((await ana.equipe()).returns).toMatchObject([{ memberName: 'Bo', deviceLabel: 'Poste Neuf', waiting: true }]);
+  expect(moi(ana).state()!.listUnconfirmedReturns()).toHaveLength(1);
+  arrive();
+  for (let i = 0; i < 3; i++) for (const o of [ana, bo]) await passage(o);
+  expect(await postes(ana, 'Bo')).toEqual(['Poste Bo']);
+  expect((await ana.equipe()).conflicts).toHaveLength(1);
+}, 60_000);
+
+it('« C’est bien cette personne » tranche sans attendre, et le retour ne s’annonce plus', async () => {
+  const { neuf, arrive } = await annulationEnRoute();
+  await ana.call('team.knowReturn', { deviceId: soi(neuf).device_id });
+  expect((await ana.equipe()).returns).toEqual([]);
+  expect(moi(ana).state()!.listUnconfirmedReturns()).toEqual([]);
+  await ana.call('team.exchangeNow');
+  arrive();
+  for (let i = 0; i < 2; i++) await passage(ana);
+  expect(await postes(ana, 'Bo')).toEqual(['Poste Neuf']);
+}, 60_000);
+
+it('un retour reste annoncé jusqu’à la réponse, même après trente jours, et seul un administrateur répond', async () => {
+  const { bo } = await projetPartage();
+  const cy = await ordinateur('Cy');
+  await admet(ana, cy);
+  await ana.call('team.setAdmin', { memberId: (await membre(bo)).id, admin: true });
+  const feuille = await imprime(ana);
+  await tour(bo, cy, ana);
+  const neuf = await revient(feuille, 'Neuf');
+  await neuf.echange();
+  await termine(neuf);
+  for (let i = 0; i < 2; i++) for (const o of [neuf, bo, cy]) await passage(o);
+  const deviceId = soi(neuf).device_id;
+  await expect(cy.call('team.knowReturn', { deviceId })).rejects.toThrow(/administrateur/);
+  vi.spyOn(bo.s, 'clockNow').mockReturnValue(new Date(Date.now() + 40 * 24 * 3_600_000).toISOString());
+  vi.spyOn(neuf.s, 'clockNow').mockReturnValue(new Date(Date.now() + 40 * 24 * 3_600_000).toISOString());
+  expect((await neuf.equipe()).returns).toEqual([]);
+  expect((await bo.equipe()).returns).toMatchObject([{ deviceId, waiting: false }]);
+  await bo.call('team.knowReturn', { deviceId });
+  expect((await bo.equipe()).returns).toEqual([]);
 }, 60_000);

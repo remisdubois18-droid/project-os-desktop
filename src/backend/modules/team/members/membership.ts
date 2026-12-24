@@ -33,6 +33,7 @@ export interface TeamSelf {
   since: string;
   entry: string | null;
   rescue: string | null;
+  known_returns: string;
   welcome: string;
 }
 
@@ -121,7 +122,7 @@ export class Membership {
     const self = this.s.db.get<TeamSelf>('SELECT * FROM team_self WHERE id = 1') ?? null;
     if (!this.writing || self?.status !== 'joining') return self;
     const before = placeSchema.nullable().parse((JSON.parse(self.entry!) as { before: unknown }).before);
-    return before && { ...before, status: 'active', entry: null, rescue: null };
+    return before && { ...before, status: 'active', entry: null, rescue: null, known_returns: '[]' };
   }
   rescueMark(): RescueMark | null {
     const text = this.self()?.rescue;
@@ -414,12 +415,13 @@ export class Membership {
   /**
    * Après une réception : complète les retraits à qui il manque une coupure, d'après les lots reçus et contrôlés ici, change et remet les clés dues.
    * Rend vrai si un lot est à envoyer. Coffre verrouillé, ou opération en plusieurs étapes en cours : ne fait rien, ce sera pour un passage suivant.
+   * `hasRead` : tout ce que la place annonce à l'équipe est lu. Sinon, un retour avec une feuille attend : son annulation est peut-être en route.
    */
-  settle(): boolean {
+  settle(hasRead = true): boolean {
     if (this.s.inBatch || this.standing() !== 'in' || this.identityState().state !== 'ready') return false;
     return this.s.tx(() => {
       const removals = this.useful(this.missingCuts(this.state()!, 'removals'));
-      const returns = this.confirmedReturns(removals);
+      const returns = hasRead ? this.confirmedReturns(removals) : [];
       const acts = [...removals, ...returns, ...this.useful(this.missingCuts(this.tryOut(removals).state, 'accesses'), removals), ...this.refills(this.state()!)];
       const plan = this.tryOut(acts);
       const due = this.turnsFor(plan);
@@ -461,10 +463,10 @@ export class Membership {
   }
 
   /** Retours avec une feuille de secours que cet ordinateur peut confirmer, au nom d'un administrateur : voir `listUnconfirmedReturns`. */
-  private confirmedReturns(after: readonly TeamAct[]): TeamAct[] {
+  confirmedReturns(after: readonly TeamAct[] = []): Extract<TeamAct, { kind: 'device-remove' }>[] {
     const [state, me] = [this.state()!, this.self()!.member_id];
     const isDone = (id: string): boolean => after.some((act) => act.kind === 'device-remove' && act.deviceId === id);
-    const acts = state.listUnconfirmedReturns().flatMap(({ memberId, deviceId }): TeamAct[] => (memberId === me || isDone(deviceId) ? [] : [{ kind: 'device-remove', deviceId, cut: {} }]));
+    const acts = state.listUnconfirmedReturns().flatMap(({ memberId, deviceId }) => (memberId === me || isDone(deviceId) ? [] : [{ kind: 'device-remove' as const, deviceId, cut: {} }]));
     if (acts.length === 0) return [];
     // Refusé si la personne a été nommée avant celle d'ici : elle seule en décide.
     const { refused } = this.tryOut([...after, ...acts]);

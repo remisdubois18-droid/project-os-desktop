@@ -2,11 +2,11 @@
 import type { TeamApi, TeamOverview } from '../../../../core/contracts/api/team';
 import type { Handlers, ModuleContext } from '../../types';
 import { placeText, readable } from '../transport/places';
-import { changeMember, createTeam, overviewOf, teamMembersOf } from './service';
+import { changeMember, createTeam, knowReturn, overviewOf, teamMembersOf } from './service';
 
 type MembersMethod =
   | 'team.overview' | 'team.create' | 'team.invite' | 'team.cancelInvitation' | 'team.join' | 'team.cancelJoin' | 'team.close'
-  | 'team.sheetPrepare' | 'team.sheetConfirm' | 'team.sheetCancel' | 'team.sheetUse' | 'team.sheetFinish' | 'team.answerRequest' | 'team.setAdmin' | 'team.removeMember' | 'team.removeDevice';
+  | 'team.sheetPrepare' | 'team.sheetConfirm' | 'team.sheetCancel' | 'team.sheetUse' | 'team.sheetFinish' | 'team.knowReturn' | 'team.answerRequest' | 'team.setAdmin' | 'team.removeMember' | 'team.removeDevice';
 
 /** Une demande d'entrée lit le dossier de l'équipe : au-delà, il ne répond pas. */
 const JOIN_MS = 60_000;
@@ -38,6 +38,7 @@ export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<Memb
     },
     'team.sheetUse': async (p) => after(await readable(() => members().rescue.begin({ words: p.passphrase, deviceLabel: p.deviceLabel, folderPath: placeText(p) }, AbortSignal.timeout(JOIN_MS)))),
     'team.sheetFinish': (p) => after(members().rescue.choose(p)),
+    'team.knowReturn': (p) => after(knowReturn(ctx.requireSession(), ctx, p.deviceId)),
     'team.answerRequest': (p) => after(entrance().answer(p.requestId, p.accept)),
     'team.setAdmin': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'admin', ...p })),
     'team.removeMember': async (p) => {

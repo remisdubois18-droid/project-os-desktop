@@ -55,6 +55,8 @@ export const teamParams = {
   'team.sheetUse': withPlace(z.strictObject({ passphrase: z.string().min(1).max(1024), deviceLabel: name, ...place })),
   /** `lost` : ordinateurs perdus, qui sortent. `anyway` : sans attendre les envois que d'autres ont reçus et qui manquent ici. */
   'team.sheetFinish': z.strictObject({ lost: z.array(idSchema).max(1000), anyway: z.boolean() }),
+  /** Un administrateur reconnaît la personne revenue avec sa feuille : ce retour ne s'annonce plus sur cet ordinateur. */
+  'team.knowReturn': z.strictObject({ deviceId: idSchema }),
   /** Réponse d'un administrateur, après avoir comparé le mot de contrôle. */
   'team.answerRequest': z.strictObject({ requestId: idSchema, accept: z.boolean() }),
   /** Refusé sur soi-même et sur quelqu'un nommé administrateur avant soi. */
@@ -251,8 +253,11 @@ export interface TeamActiveView {
    */
   invitations: TeamInvitationView[];
   requests: TeamRequestView[];
-  /** Ordinateurs entrés depuis peu avec une feuille de secours, le plus récent d'abord. `here` : celui-ci. Vide pour qui n'est pas administrateur. */
-  returns: { memberName: string; deviceLabel: string; at: string; here: boolean }[];
+  /**
+   * Ordinateurs entrés avec une feuille de secours, le plus récent d'abord : celui-ci (`here`) trente jours, les autres jusqu'à ce qu'on les reconnaisse
+   * (`team.knowReturn`) ou les retire. `waiting` : des envois manquent encore ici, dont peut-être une annulation. Vide pour qui n'est pas administrateur.
+   */
+  returns: { deviceId: string; memberName: string; deviceLabel: string; at: string; here: boolean; waiting: boolean }[];
   /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Avec une feuille annulée puis employée
    * (`isSheet`), seul l'ordinateur neuf attend. Vide pour les autres. */
   conflicts: TeamDeviceConflictView[];
@@ -326,6 +331,7 @@ export interface TeamResults {
   'team.sheetCancel': TeamOverview;
   'team.sheetUse': TeamOverview;
   'team.sheetFinish': TeamOverview;
+  'team.knowReturn': TeamOverview;
   'team.answerRequest': TeamOverview;
   'team.setAdmin': TeamOverview;
   'team.removeMember': TeamOverview;

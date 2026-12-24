@@ -135,15 +135,22 @@ export function TeamRescue({ rescue, onMove }: { rescue: TeamRescueView; onMove:
   );
 }
 
-/** Retours récents avec une feuille de secours : dits aux administrateurs, et à la personne qui vient de revenir. */
+/** Retours avec une feuille de secours : dits aux administrateurs jusqu'à leur réponse, et à la personne qui vient de revenir. */
 export function ReturnsPart({ team }: { team: TeamActiveView }) {
+  const runner = useTeamRunner();
   const { own, others } = returnNotes(team);
   if (own === null && others.length === 0) return null;
   return (
     <section className="team-returns" aria-label="Retours avec une feuille de secours" data-testid="team-returns">
       {own !== null && <p>{own}</p>}
-      {others.map((line) => (
-        <p key={line}>{line}</p>
+      <ErrorBanner error={runner.error} />
+      {others.map(({ deviceId, text }) => (
+        <div key={deviceId} className="team-return">
+          <p>{text}</p>
+          <Button disabled={runner.busy} onClick={() => void runner.run(() => call('team.knowReturn', { deviceId }))}>
+            C’est bien cette personne
+          </Button>
+        </div>
       ))}
       {others.length > 0 && <p className="muted small">Si la personne n’y est pour rien, retirez tout de suite cet ordinateur : dépliez les ordinateurs sur sa ligne, puis « Retirer… ».</p>}
     </section>
