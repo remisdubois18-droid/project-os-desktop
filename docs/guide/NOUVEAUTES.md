@@ -65,6 +65,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
 - Équipe : quitter l’équipe se dit aux autres, même après une coupure. Si vous revenez, votre projet et vos saisies restent à l’écran.
 - Équipe : un administrateur peut rendre le travail d’un ordinateur que la personne avait retiré trop tôt.
+- Équipe : deux méthodes de même nom court et de même version peuvent différer. Celle de l’équipe garde son nom, l’autre devient
+  « (autre contenu) ». Chaque projet suit toujours la sienne, avec tous ses champs.
+- Équipe : une valeur calculée, comme une durée, reste juste quand deux personnes changent les dates en même temps.
+- « À vérifier » nomme un champ que la méthode du projet n’a plus, avec la valeur saisie.
 - Équipe : si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même

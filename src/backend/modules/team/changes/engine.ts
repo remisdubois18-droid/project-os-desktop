@@ -4,6 +4,12 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_LIMITS, teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
+import type { FieldValues } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { applyFormulas } from '../../../../core/domain/expressions';
+import { applyFieldPatch } from '../../../../core/domain/fields';
+import { findType } from '../../../../core/domain/method-model';
+import { budgetToolFields } from '../../../../core/finance/budget-outlook';
 import { newId, setIdMaker } from '../../../../core/domain/ids';
 import { hasTeamRight } from '../../../../core/domain/project-writable';
 import { foldText } from '../../../../core/domain/text';
@@ -17,7 +23,7 @@ import type { WorkspaceSession } from '../../../workspace/session';
 import { fieldIssues } from '../../core/items';
 import { teamHere } from '../rights/port';
 import { ADMINS, ADMIN_TABLES, erasedProjectRow, erasedProjects, isErasureToTell, projectOwners } from './admin-scope';
-import { Arranger, type Place } from './arrange';
+import { Arranger, NO_METHOD, type FieldReader, type Place } from './arrange';
 import { Capture, openAs, partsOf, type Captured } from './capture';
 import { doubtReceived } from '../files/provenance';
 import type { Catalog, ExchangedTable, Row } from './catalog';
@@ -30,6 +36,7 @@ import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type Wa
 import { tidyScope, type ScopeReports } from './tidy';
 import { timesOf } from './time-rows';
 import { timeScopeOf } from './time-scope';
+import { keepTwinMethods, mendTwinMethods, type TwinPort } from './twin-methods';
 
 /** Un geste à juger, tous ses morceaux ensemble. `refs` : ses lots ; rien de ce qu'ils disent ne doit servir à les juger. */
 export interface JudgedLot {
@@ -156,16 +163,7 @@ export class TeamChanges {
     this.register = new Register(s.db);
     this.capture = new Capture(s.db, catalog, this.register);
     this.register.owners = () => projectOwners(this.teamOps(), teamHere(s)?.state ?? null);
-    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), () => this.mine(), (method) => {
-      try {
-        const definition = s.methods.definition(method.key, method.version);
-        return (typeKey, values) => fieldIssues(definition, typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null;
-      } catch (e) {
-        // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
-        if (PosError.is(e)) return () => [];
-        throw e;
-      }
-    }, (table, row, isMadeHere) => {
+    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), () => this.mine(), (method) => this.readFields(method), (table, row, isMadeHere) => {
       doubtReceived(s.db, table, row);
       catalog.byName.get(table)?.received?.written?.(s.db, row, isMadeHere);
     });
@@ -594,10 +592,50 @@ export class TeamChanges {
     this.settleCards(() => peopleAt(this.s.db, this.capture.touched(), shared));
     this.sealer?.sealNotes(this.capture.touched());
     const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin(), isAdmin: this.isAdmin() });
-    if (captured.length > 0) this.writeAll(captured);
+    if (captured.length > 0) this.writeAll(this.followsTwin ? captured : captured.map((c) => this.withFormerlyComputed(c)));
     // Une copie effacée ici : les arbitrages, eux, gardent le projet.
     const kept = this.capture.stillCited.splice(0);
     if (kept.length > 0) this.arrangeQuietly(() => this.arranger.settle(kept));
+  }
+
+  /** Le projet ne fait que retrouver sa méthode sous un autre nom court. */
+  private followsTwin = false;
+  /**
+   * Le projet change de méthode, et un champ n'y est plus calculé : la valeur montrée devient une saisie. Elle part, car le registre ne tient que la
+   * dernière valeur écrite, pas celle que chaque ordinateur calculait.
+   */
+  private withFormerlyComputed(c: Captured): Captured {
+    const at = c.rows.find((r) => r.table === 'projects' && r.kind === 'update' && r.cells.some((x) => x.column === 'method_key' || x.column === 'method_version'));
+    if (!at) return c;
+    const id = String(at.key[0]);
+    const before = foldRow(this.catalog.byName.get('projects')!, this.register.writes(c.scope, 'projects', keyText(at.key)), this.register.text).values;
+    const now = this.s.db.get<Row>('SELECT * FROM projects WHERE id = ?', id)!;
+    const [old, next] = [before, now].map((p) => this.readFields({ key: String(p.method_key), version: String(p.method_version) })) as [FieldReader, FieldReader];
+    const rows = new Map(c.rows.map((r) => [`${r.table} ${keyText(r.key)}`, r]));
+    const lost = (type: string | null): string[] => {
+      const still = new Set(next.computed(type, {}, '').names);
+      return old.computed(type, {}, '').names.filter((n) => !still.has(n));
+    };
+    const add = (table: string, row: Row, names: readonly string[]): void => {
+      if (names.length === 0) return;
+      const place = `${table} ${keyText([String(row.id)])}`;
+      const known = rows.get(place);
+      if (known && known.kind !== 'update') return;
+      const cells = known?.cells ?? [];
+      // Toute la colonne part déjà.
+      if (cells.some((x) => x.column === 'fields' && x.key === undefined)) return;
+      const fields = JSON.parse(String(row.fields)) as Record<string, unknown>;
+      const more = names.filter((n) => !cells.some((x) => x.column === 'fields' && x.key === n)).map((key): TeamCell => ({ column: 'fields', key, value: fields[key] === undefined ? null : JSON.stringify(fields[key]) }));
+      if (more.length > 0) rows.set(place, { table, key: [String(row.id)], kind: 'update', cells: [...cells, ...more] });
+    };
+    add('projects', now, lost(null));
+    const byType = new Map<string, string[]>();
+    for (const row of this.s.db.all<Row>('SELECT id, type_key, fields FROM items WHERE project_id = ? ORDER BY id', id)) {
+      const type = String(row.type_key);
+      if (!byType.has(type)) byType.set(type, lost(type));
+      add('items', row, byType.get(type)!);
+    }
+    return { ...c, rows: [...rows.values()] };
   }
 
   /** Une fiche citée pour la première fois dans un projet partagé prend, avant de partir, l'identifiant que l'équipe lui donnerait partout ; son nom part avec le projet. */
@@ -620,6 +658,16 @@ export class TeamChanges {
     }
     // Rien de retiré ni de mis de côté : la base montre déjà ce que disent les écritures.
     if (places.length > 0) this.arranger.settle(places, false);
+  }
+
+  private readFields(method: { key: string; version: string }): FieldReader {
+    try {
+      return readerOf(this.s.methods.definition(method.key, method.version));
+    } catch (e) {
+      // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
+      if (PosError.is(e)) return NO_METHOD;
+      throw e;
+    }
   }
 
   /** Lignes mises de côté que ces changements peuvent rendre à la vue, ou modifier. */
@@ -919,6 +967,13 @@ export class TeamChanges {
   /** Juge et montre une partie de ce qui attend, en une transaction ; vrai : il en reste peut-être. Sans effet pendant un geste en plusieurs étapes. */
   advance(): boolean {
     if (this.s.inBatch || this.s.isClosed || !this.law || !this.s.db.get("SELECT 1 AS x FROM team_ops WHERE state = 'waiting' LIMIT 1")) return false;
+    if (this.isAway()) return this.judgeWaiting();
+    keepTwinMethods(this.twins());
+    const moved = this.judgeWaiting();
+    if (moved) mendTwinMethods(this.twins());
+    return moved;
+  }
+  private judgeWaiting(): boolean {
     try {
       const moved = this.judgeSome(CHUNK_ROWS);
       // Un autre ordinateur a avancé : la cause est peut-être levée.
@@ -942,6 +997,34 @@ export class TeamChanges {
     }
     if (moved) this.faulty.clear();
     return moved;
+  }
+
+  private twins(): TwinPort {
+    return {
+      s: this.s,
+      catalog: this.catalog,
+      register: this.register,
+      chosenBy: (scope, project, method) => {
+        const writes = this.register.writes(scope, 'projects', keyText([project]));
+        const at = foldRow(this.catalog.byName.get('projects')!, writes, this.register.text).since.get('method_version');
+        const lot = writes.find((w) => w.stamp === at);
+        const seens = lot && this.register.seensOf(scope, lot);
+        const of = this.register.scopes().find((x) => x.key === scope)?.scope;
+        return seens && of ? this.seenBy(TEAM, 'method_versions', keyValues(method), { scope: of, refs: [lot], ...seens }) : null;
+      },
+      locally: (fn) => this.locally(fn),
+      share: (fn) => {
+        this.followsTwin = true;
+        try {
+          this.s.tx(fn);
+        } catch (e) {
+          // Un projet que la personne d'ici ne dirige pas : une autre s'en charge, et ses valeurs restent au registre.
+          if (!PosError.is(e)) throw e;
+        } finally {
+          this.followsTwin = false;
+        }
+      },
+    };
   }
 
   private examined = false;
@@ -1315,6 +1398,21 @@ export class TeamChanges {
     return view.presence === 'present' ? view.values : null;
   }
 }
+
+/** Avec les champs que l'outil Budget ajoute, comme à l'enregistrement d'une fiche. */
+const readerOf = (definition: MethodDefinition): FieldReader => ({
+  unknown: (typeKey, values) => fieldIssues(definition, typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null,
+  computed: (typeKey, values, title) => {
+    const type = typeKey === null ? undefined : findType(definition, typeKey);
+    const defs = typeKey === null ? definition.projectFields : [...(type?.fields ?? []), ...budgetToolFields(definition, typeKey)];
+    const names = defs.flatMap((d) => (d.formula ? [d.key] : []));
+    const now = applyFormulas(defs, values as FieldValues, title);
+    // Deux dates justes chacune de son côté peuvent donner une durée hors de ses bornes : vide, elle laisse la fiche se lire et se corriger.
+    const wrong = new Set(applyFieldPatch(defs, {}, now).issues.map((i) => (i.path ?? '').slice('fields.'.length)));
+    for (const n of names) if (wrong.has(n)) delete now[n];
+    return { names, values: now };
+  },
+});
 
 /** Ce que l'auteur d'un geste avait reçu dans une portée : la sienne, ou l'équipe. */
 export const viewpoint = (scope: string, lot: Viewed): OpRef & { seen: TeamSeen; stamp: string } => (scope === teamScopeKey(lot.scope) ? { ...lot.refs[0]!, seen: lot.seen, stamp: lot.stamp } : { deviceId: '', seq: 0, seen: lot.teamSeen, stamp: lot.stamp });

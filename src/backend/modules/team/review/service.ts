@@ -11,6 +11,7 @@ import { MILESTONE_DECISION_LABELS } from '../../../../core/decisions';
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { newId, UUID_PATTERN } from '../../../../core/domain/ids';
 import { findType } from '../../../../core/domain/method-model';
+import { twinKey } from '../../../../core/domain/method-twin';
 import { isProjectTrashed, projectWriteRefusal } from '../../../../core/domain/project-trash';
 import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { projectRight, type ProjectRight } from '../../../../core/team/rights/judge';
@@ -246,6 +247,9 @@ export class TeamReview {
       const others = [...refs.values()].map((ref) => this.said(scope, ref, text(from(ref), here))).sort((a, b) => (a.at < b.at ? 1 : -1));
       const label = [...new Set(cells.map((c) => this.texts.label(tbl, project, row, c)))].join(', ');
       const frozen = cells.some((c) => t.frozen.has(splitCell(c).column));
+      // Deux méthodes publiées sous le même nom court : une seule entrée, chez la personne dont la méthode a changé de nom.
+      const renamed = tbl === 'method_versions' && frozen ? this.renamedMethod(key, others.filter((o) => o.mine).map((o) => from(refs.get(o.key)!)('checksum'))) : null;
+      if (tbl === 'method_versions' && frozen && (renamed === null || !cells.includes('definition'))) return [];
       const computed = this.texts.isComputed(tbl, project, row, first.cell);
       // Une valeur calculée suit le choix fait sur ce dont elle dépend ; déjà juste, elle n'a rien à demander.
       if (computed && (settling.has(JSON.stringify([scope, tbl, key])) || !this.texts.isStale(tbl, project, row, first.cell))) return [];
@@ -256,7 +260,7 @@ export class TeamReview {
         this.make(['cell', scope, tbl, key, group[0]!], markOf(shownRef, [...refs.keys()].sort()), project, subject, {
           kind: 'value',
           field: label,
-          message: `${frozen
+          message: renamed ?? `${frozen
             ? 'Deux personnes l’ont écrit en même temps. Le premier texte reste : celui-ci ne se change plus.'
             : computed
               ? 'Cette valeur est calculée. Deux saisies faites en même temps l’ont calculée différemment.'
@@ -394,6 +398,12 @@ export class TeamReview {
     });
   }
 
+  private renamedMethod(key: string, checksums: readonly Value[]): string | null {
+    const [short, version] = keyValues(key);
+    const name = checksums.flatMap((sum) => this.s.db.get<{ name: string }>('SELECT name FROM method_versions WHERE method_key = ? AND version = ?', twinKey(String(short), String(sum)), version)?.name ?? [])[0];
+    return name === undefined ? null : `L’équipe avait déjà une méthode de même nom court et de même version. La vôtre s’appelle maintenant « ${name} », et vos projets la suivent toujours.`;
+  }
+
   private asides(): Found[] {
     const scopes = this.openScopes();
     const me = this.changes.register.writer()?.memberId;
@@ -452,7 +462,21 @@ export class TeamReview {
       const columns = Object.keys(wanted).map((c) => this.texts.label(a.tbl, null, row, c));
       return `${[...new Set(columns)].join(', ') || 'Un lien'} : l’élément choisi n’est plus là, la valeur est vide pour le moment.`;
     }
+    const hidden = a.hidden === 0 ? this.hiddenFields(a, row) : '';
+    if (hidden !== '') return `La méthode du projet n’a plus ces champs, ou n’accepte pas ces valeurs : ${hidden}. Elles ne sont plus montrées, mais l’équipe les garde.`;
     return 'Votre saisie n’est pas montrée : réunie avec celle d’une autre personne, elle n’est plus valable.';
+  }
+
+  /** Champs saisis que la fiche ne montre pas, avec leur valeur. */
+  private hiddenFields(a: AsideLine, row: Row): string {
+    if (a.tbl !== 'items') return '';
+    const read = (r: Row): Record<string, unknown> => JSON.parse(String(r.fields ?? '{}')) as Record<string, unknown>;
+    const now = read(row);
+    const project = this.project(String(row.project_id));
+    return Object.entries(read(this.foldedRow(a.scope, a.tbl, a.key)))
+      .filter(([name]) => !(name in now) && !this.texts.isComputed(a.tbl, project, row, `fields/${name}`))
+      .map(([name, value]) => `${this.texts.formerLabel(project, row, name)} (« ${this.texts.value(a.tbl, project, row, `fields/${name}`, JSON.stringify(value))} »)`)
+      .join(', ');
   }
 
   private refused(isRead: IsRead): Found[] {
