@@ -22,6 +22,7 @@ import { hostOf, originOf } from '../../../core/providers/endpoint';
 import { bindSecret } from '../../../core/providers/secret-binding';
 import { keyTokenPartsProblem, packKeyToken } from '../../../core/connectors/key-token';
 import { packSessionKey, sessionKeyPartsProblem } from '../../../core/connectors/session-key';
+import { twoWayAgendaAt } from './agenda/places';
 import { remoteProbe, remoteProblems } from './remote';
 import { DEFAULT_SHEET_NAME, EXCHANGE_FORMAT_MESSAGE, exchangeFormat, readExchange } from './files';
 import { plural } from '../../../core/domain/text';
@@ -197,6 +198,8 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       issues.push(...remoteProblems(remote));
       if (remote.kind === 'caldav' && kind !== 'calendar') issues.push('Une connexion CalDAV porte un agenda, pas un tableur d’échange.');
       if (remote.kind === 'caldav' && !connectorActivatable('caldav')) issues.push('Le connecteur CalDAV n’est pas encore testé : il ne peut pas être utilisé.');
+      // D-586 : un agenda sortant retire les événements qu'il ne connaît pas ; il ne partage pas un agenda relié dans les deux sens.
+      if (remote.kind === 'caldav' && twoWayAgendaAt(this.s.db, remote.url)) issues.push('Cet agenda est déjà relié dans les deux sens : retirez d’abord cette liaison, ou choisissez un autre agenda.');
       if (!source && kind === 'spreadsheet' && 'spreadsheet' in cfg && exchangeFormat(filePath) === 'xlsx' && !cfg.spreadsheet.sheet) {
         issues.push('Classeur distant : nommez la feuille synchronisée (elle ne peut pas être lue avant la première analyse).');
       }
