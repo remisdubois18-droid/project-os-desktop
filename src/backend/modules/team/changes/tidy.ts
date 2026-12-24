@@ -9,6 +9,8 @@ import type { Db } from '../../../db/sqlite';
 import type { Capture } from './capture';
 import type { Catalog, ExchangedTable } from './catalog';
 import { blankCells, keyValues, type Register } from './register';
+import { tidyTimes } from './time-rows';
+import { erasuresOf } from './time-scope';
 
 /** Ce que les autres ordinateurs encore dans l'équipe ont dit au même moment, dans une portée. */
 export interface ScopeReports {
@@ -40,6 +42,9 @@ export function tidyScope(db: Db, catalog: Catalog, register: Register, capture:
   // Ceux de l'équipe restent chez leur auteur, qui peut ainsi remettre un fichier disparu du dossier partagé.
   if (scope !== 'team') db.run('UPDATE team_ops SET envelope = NULL WHERE scope = ? AND device_id = ? AND seq <= ? AND envelope IS NOT NULL', scope, own, held);
 
+  const project = register.scopes().find((s) => s.key === scope)?.project ?? null;
+  if (project !== null && erasuresOf(scope) !== scope) return tidyTimes(db, scope, project);
+
   const known = db
     .all<{ device_id: string; seq: number; last: number }>(
       `SELECT DISTINCT p.device_id, p.seq, o.seq + o.part_of - o.part_n AS last FROM team_purged p JOIN team_ops o ON o.scope = p.scope AND o.device_id = p.device_id AND o.seq = p.seq
@@ -52,7 +57,6 @@ export function tidyScope(db: Db, catalog: Catalog, register: Register, capture:
   for (const p of known) db.run('UPDATE team_purged SET tidied = 1 WHERE scope = ? AND device_id = ? AND seq = ?', scope, p.device_id, p.seq);
   for (const r of db.all<{ id: string; purge_id: string }>('SELECT id, purge_id FROM team_purged WHERE scope = ? AND tidied = 1 ORDER BY stamp DESC', scope)) gone.set(r.id, r.purge_id);
 
-  const project = register.scopes().find((s) => s.key === scope)?.project ?? null;
   const whole = project !== null && gone.has(project);
   for (const table of catalog.tables) tidyTable(db, register, capture, scope, table, gone, whole, (l) => l.kind === 'purge' && known.some((p) => p.device_id === l.device_id && l.seq >= p.seq && l.seq <= p.last));
 

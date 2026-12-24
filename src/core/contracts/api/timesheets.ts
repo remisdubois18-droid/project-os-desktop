@@ -93,6 +93,8 @@ export interface TimesheetReviewPeriodRow {
   /** Trace du visa ou du refus : quand, par qui (ligne du visa ; jamais au Journal, B2). */
   decidedAt?: string;
   decidedBy?: string;
+  /** Des temps de la période ont changé depuis la décision (équipe, D-539) : le visa ne vaut plus et ne verrouille plus. */
+  changed?: true;
   /** Motif d'un refus. */
   reason?: string;
 }

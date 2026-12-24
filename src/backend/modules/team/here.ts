@@ -4,13 +4,16 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import { teamScopeKey } from '../../../core/contracts/team';
+import { TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
 import type { TeamActOp, TeamState } from '../../../core/team/acts';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, ModuleContext } from '../types';
 import { TeamBook } from './changes/book';
 import { openTeamChanges, teamChangesOf } from './changes/service';
+import { timeScopeOf } from './changes/time-scope';
 import { readIdentity } from './keys/identity';
+import { CardsFollower, memberCards, teamPeople } from './members/cards';
 import { Membership } from './members/membership';
 import { attachTeamPorts, type TeamPlaces } from './members/ports';
 import { teamMembersOf } from './members/service';
@@ -52,6 +55,9 @@ export function openTeam(session: WorkspaceSession, modules: readonly BackendMod
   changes.useLaw(teamLawOf(session));
   changes.whenAway(() => early.standing() === 'out');
   provideTeam(session, teamReader(session, early));
+  const people = teamPeople(session, changes);
+  session.service<TeamPeople>(TEAM_PEOPLE_SERVICE, () => people);
+  changes.forTeam(() => early.self()?.team_id ?? '', () => people.mine());
 }
 
 /** L'équipe d'après tous les lots jugés ici, ceux pas encore fermés compris. Recalculée seulement quand un lot a changé. */
@@ -95,7 +101,7 @@ function teamReader(session: WorkspaceSession, early: Membership): () => TeamHer
         // Ce qui a été écrit ici se cite par son empreinte : il faut le fermer d'abord.
         if (scope?.kind === 'project') book.sealScope(scope);
         const heads = book.received(key);
-        if (!heads && state.listProjects().some((p) => teamScopeKey(p) === key)) throw new PosError('CONFLICT', 'Cet ordinateur n’a pas encore lu tout ce projet partagé. Laissez un échange se faire, puis recommencez.');
+        if (!heads && state.listProjects().some((p) => teamScopeKey(p) === key || teamScopeKey(timeScopeOf(p)) === key)) throw new PosError('CONFLICT', 'Cet ordinateur n’a pas encore lu tout ce projet partagé. Laissez un échange se faire, puis recommencez.');
         return heads ?? {};
       },
       preview: (acts) => stateOf([...read().ops, { deviceId: self.device_id, ...changes.draft(), sha256: 'à venir', acts }]),
@@ -141,7 +147,9 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   };
   let running = '';
   let forgetting = false;
+  const cards = new CardsFollower(session, teamChangesOf(session));
   const book = new TeamBook(session, teamChangesOf(session), members, {
+    settled: () => cards.pass(),
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',
@@ -168,7 +176,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     },
     lastSeenAt: (deviceId) => exchange().lastSeenAt(deviceId),
   };
-  attachTeamPorts(session, { log: book, places });
+  attachTeamPorts(session, { log: book, places, cards: memberCards(session, teamChangesOf(session)) });
   wired.set(session, { book, membership });
   align();
 }

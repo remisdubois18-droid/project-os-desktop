@@ -44,7 +44,7 @@ const TABLES_FIGEES = [
   'extension_versions', 'extensions', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
   'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_unsaved_copies', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'method_draft_archive',
-  'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_distinct',
+  'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_cited', 'people_distinct',
   'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
@@ -433,8 +433,14 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   people_aliases: {
     person_id: ID,
+    absorbed_id: ID,
     position: technique('rang de l’écriture'),
     confirmed_at: DATE,
+  },
+  people_cited: {
+    project_id: ID,
+    person_id: ID,
+    capacities: technique('JSON : unité, période et capacité, sans nom'),
   },
   people_distinct: {
     decided_at: DATE,
@@ -781,6 +787,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     period_start: DATE,
     period_end: DATE,
     state: ETAT,
+    covered: technique('JSON : élément et jour, avec la quantité visée, sans nom'),
     created_at: DATE,
   },
 

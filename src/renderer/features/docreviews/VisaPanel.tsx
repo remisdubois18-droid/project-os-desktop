@@ -14,6 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { readSectionsToWrite } from '../projects/ExpectedDocuments';
 import type { ItemFieldMarksContext } from '../types';
 import { VisaPanelView, VisasUnread } from './VisaPanelView';
+import { hasTeamRight } from '../../../core/domain/project-writable';
 import { dayOfInstant } from '../../../core/domain/obligations';
 import { checkOpenDraft, checkVisaDraft, localToday, openCircuit, openParams, visaParams, type FieldIssue, type VersionChoice, type VisaMode } from './visa-model';
 import './docreviews.css';
@@ -64,6 +65,7 @@ export async function loadVisaRoles(projectId: string): Promise<ProjectRoleView[
 const DONE: Readonly<Record<string, string>> = {
   open: 'Circuit de visa ouvert.',
   inscribe: 'Le visa reçu est inscrit.',
+  give: 'Votre visa est donné.',
   change: 'Le visa est changé ; l’ancien visa et la cause sont gardés dans l’historique.',
   close: 'Circuit de visa clos. Le document n’a pas changé d’état.',
   renew: 'Circuit de visa ouvert sur la nouvelle version, avec les mêmes relecteurs.',
@@ -121,6 +123,8 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       // Le rôle au moment du visa (D-298) est calculé par le service au poste d'origine (relance 1, R1) : rien à envoyer.
       const extra = { today };
       if (mode.action === 'inscribe') void run('inscribe', () => call('docReview.inscribeVisa', visaParams('inscribe', mode.reviewerId, mode.draft, extra)));
+      else if (mode.action === 'give') void run('give', () => call('docReview.giveVisa', visaParams('give', mode.reviewerId, mode.draft)));
+      else if (mode.action === 'changeOwn') void run('change', () => call('docReview.changeVisa', visaParams('changeOwn', mode.reviewerId, mode.draft)));
       else void run('change', () => call('docReview.changeVisa', visaParams('change', mode.reviewerId, mode.draft, extra)));
     } else if (mode.kind === 'end') {
       const circuitId = mode.circuitId;
@@ -143,6 +147,7 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       error={error}
       fieldError={fieldError}
       notice={notice}
+      writable={!ctx.sheet || hasTeamRight(ctx.sheet, 'documents')}
       onMode={(next, issue = null) => {
         setMode(next);
         setFieldError(issue);

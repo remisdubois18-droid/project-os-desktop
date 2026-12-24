@@ -16,24 +16,25 @@ export const stateOf = (ops: readonly TeamActOp[]): TeamState =>
 export const CLE = `${'A'.repeat(43)}=`;
 export const membre = (p: Poste): string => p.changes.register.writer()!.memberId;
 export const ordinateur = (p: Poste): TeamDevice => ({ id: p.deviceId, memberId: membre(p), label: p.nom, signKey: CLE, exchangeKey: CLE, proof: `${'A'.repeat(86)}==` });
-export const fiche = (p: Poste, admin: boolean) => ({ id: membre(p), name: p.nom, personId: null, admin });
+export const fiche = (p: Poste, admin: boolean, personId: string | null = null) => ({ id: membre(p), name: p.nom, personId, admin });
 /** Un identifiant que cet ordinateur aurait pu faire. */
 export const idDe = (p: Poste): string => `${newId().slice(0, 24)}${idMark(p.deviceId)}`;
 export const partout = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(TEAM_RUBRICS.map((r) => [r, right]));
 
 /**
  * Ana ouvre l'équipe et partage un projet ; Bao a ces droits, Cleo tous en Modification. `avant` : ce qu'Ana fait avant d'être dans l'équipe.
- * `dansLePartage` : l'accès de Bao part avec le partage, comme à l'écran, donc avant la méthode du projet.
+ * `avecFiches` : chaque membre a sa fiche de personne, sous son identifiant de membre. `dansLePartage` : l'accès de Bao part avec le partage, comme à l'écran, donc avant la méthode du projet.
  */
-export async function equipe(cells: TeamProfileCells, methode: (p: Poste) => Promise<string> = () => Promise.resolve('builtin.simple'), { avant, dansLePartage = false }: { avant?: (app: BackendApp) => Promise<void>; dansLePartage?: boolean } = {}) {
+export async function equipe(cells: TeamProfileCells, methode: (p: Poste) => Promise<string> = () => Promise.resolve('builtin.simple'), { avant, dansLePartage = false, avecFiches = false }: { avant?: (app: BackendApp) => Promise<void>; dansLePartage?: boolean; avecFiches?: boolean } = {}) {
   const liste = (await ouvrir([{ nom: 'Ana', ...(avant ? { avant } : {}) }, { nom: 'Bao' }, { nom: 'Cleo' }])) as [Poste, Poste, Poste];
   const [a, b, c] = liste;
   for (const p of liste) {
     provideTeam(p.s, () => ({ state: stateOf(p.changes.teamOps()), memberId: membre(p), deviceId: p.deviceId, stateOf, nextRef: (scope: TeamScope) => ({ deviceId: p.deviceId, seq: (p.changes.received()[teamScopeKey(scope)]?.[p.deviceId] ?? 0) + 1, scope, teamSeen: p.changes.received().team! }) } as never));
     p.changes.useLaw(teamLawOf(p.s));
   }
-  a.changes.act([{ kind: 'open', name: 'Équipe', member: fiche(a, true), device: ordinateur(a) }]);
-  a.changes.act([b, c].flatMap((p): TeamAct[] => [{ kind: 'member-add', member: fiche(p, false) }, { kind: 'device-add', device: ordinateur(p) }]));
+  const sienne = (p: Poste): string | null => (avecFiches ? membre(p) : null);
+  a.changes.act([{ kind: 'open', name: 'Équipe', member: fiche(a, true, sienne(a)), device: ordinateur(a) }]);
+  a.changes.act([b, c].flatMap((p): TeamAct[] => [{ kind: 'member-add', member: fiche(p, false, sienne(p)) }, { kind: 'device-add', device: ordinateur(p) }]));
   const projet = (await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: await methode(a) })).id;
   const premiere = await creer(a, projet, 'Écrire le cahier des charges');
   const profil = { id: newId(), name: 'Profil de Bao', cells };

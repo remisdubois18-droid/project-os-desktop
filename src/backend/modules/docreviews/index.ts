@@ -21,6 +21,7 @@ function createDocReviewHandlers(ctx: ModuleContext): Handlers<keyof DocReviewsA
     },
     'docReview.changeVisa': (p) => c().changeVisa(p),
     'docReview.inscribeVisa': (p) => c().inscribeVisa(p),
+    'docReview.giveVisa': (p) => c().giveVisa(p),
     'docReview.close': (p) => c().close(p.circuitId),
     'docReview.withdraw': (p) => c().withdraw(p.circuitId),
     'docReview.renew': async (p) => {
