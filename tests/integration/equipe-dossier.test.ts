@@ -4,12 +4,13 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlin
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FOLDER_LIMITS, HEAD_FILE, runName, TEAM_DIR, TEAM_MARKER } from '../../src/backend/modules/team/transport/folder/layout';
+import { retirableUpTo, snapshotDue, type Situation } from '../../src/backend/modules/team/transport/folder/housekeeping';
 import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
 import { sharedFolders } from '../../src/backend/shared/folders';
-import { DossierEquipe, empreinte, jamais, lot, lots, textes } from '../helpers/equipe-dossier';
+import { DossierEquipe, empreinte, jamais, lot, lots, octets, textes } from '../helpers/equipe-dossier';
 
 let e: DossierEquipe;
-const projet = randomUUID();
+const projet = `project.${randomUUID()}.${randomUUID()}`;
 const ouvrir = (create: string | null = e.teamId) => sharedFolders.ask('/', e.partage, 'openTeamFolder', { folder: e.partage, create });
 
 beforeEach(async () => {
@@ -32,25 +33,25 @@ describe('dossier', () => {
     const fiche = join(e.partage, TEAM_DIR, TEAM_MARKER);
     const a = e.poste().transport;
     writeFileSync(fiche, '{');
-    await expect(a.heads(jamais)).rejects.toMatchObject({ details: { cause: 'markerDamaged' } });
+    await expect(a.heads(jamais)).rejects.toMatchObject({ reason: 'away', why: 'markerDamaged' });
     writeFileSync(fiche, JSON.stringify({ format: 'project-os/team-folder', version: 2, teamId: e.teamId, neuf: 1 }));
-    await expect(a.heads(jamais)).rejects.toMatchObject({ details: { cause: 'markerNewer' } });
+    await expect(a.heads(jamais)).rejects.toMatchObject({ reason: 'away', why: 'markerNewer' });
     renameSync(join(e.partage, TEAM_DIR), join(e.partage, 'vrai'));
     symlinkSync(join(e.partage, 'vrai'), join(e.partage, TEAM_DIR), 'junction');
-    await expect(a.heads(jamais)).rejects.toMatchObject({ details: { cause: 'notAFolder' } });
+    await expect(a.heads(jamais)).rejects.toMatchObject({ reason: 'away', why: 'notAFolder' });
   });
 
   it('lecteur débranché, dont il reste le point de montage vide : refusé, jamais rempli', async () => {
     const { transport } = e.poste();
     await transport.append('team', 1, lots(1, 2), jamais);
     renameSync(join(e.partage, TEAM_DIR), join(e.racine, 'ailleurs'));
-    await expect(transport.append('team', 3, lots(3, 3), jamais)).rejects.toMatchObject({ details: { cause: 'noTeam' } });
-    await expect(transport.getBlob({ scope: 'team', name: 'x' }, jamais)).rejects.toMatchObject({ details: { cause: 'noTeam' } });
+    await expect(transport.append('team', 3, lots(3, 3), jamais)).rejects.toMatchObject({ reason: 'away', why: 'noTeam' });
+    await expect(transport.getBlob({ scope: 'team', kind: 'file', name: 'x' }, jamais)).rejects.toMatchObject({ reason: 'away', why: 'noTeam' });
     expect(existsSync(join(e.partage, TEAM_DIR))).toBe(false);
     renameSync(join(e.racine, 'ailleurs'), join(e.partage, TEAM_DIR));
     await transport.append('team', 3, lots(3, 3), jamais);
     rmSync(e.partage, { recursive: true });
-    await expect(transport.heads(jamais)).rejects.toMatchObject({ details: { cause: 'gone' } });
+    await expect(transport.heads(jamais)).rejects.toMatchObject({ reason: 'away', why: 'gone' });
   });
 });
 
@@ -63,8 +64,8 @@ describe('lots', () => {
     await b.transport.append('team', 1, lots(1, 1, 'b'), jamais);
     const heads = await b.transport.heads(jamais);
     expect(heads).toHaveLength(3);
-    expect(heads).toContainEqual({ scope: 'team', deviceId: a.deviceId, seq: 4, sha256: empreinte(lot(4)) });
-    expect(heads).toContainEqual({ scope: projet, deviceId: a.deviceId, seq: 1, sha256: empreinte(lot(1, 'p')) });
+    expect(heads).toContainEqual({ scope: 'team', deviceId: a.deviceId, first: 1, seq: 4, sha256: empreinte(lot(4)) });
+    expect(heads).toContainEqual({ scope: projet, deviceId: a.deviceId, first: 1, seq: 1, sha256: empreinte(lot(1, 'p')) });
     expect(textes(await b.transport.read({ scope: 'team', deviceId: a.deviceId, from: 2, to: 9 }, jamais))).toEqual(textes(lots(2, 4)));
     expect(await b.transport.read({ scope: 'team', deviceId: a.deviceId, from: 5, to: 9 }, jamais)).toEqual([]);
     expect(await b.transport.read({ scope: projet, deviceId: b.deviceId, from: 1, to: 1 }, jamais)).toEqual([]);
@@ -77,8 +78,8 @@ describe('lots', () => {
     await transport.append('team', 1, lots(1, 3), jamais);
     await transport.append('team', 2, lots(2, 2), jamais);
     expect(e.fichiers()).toEqual(avant);
-    await expect(transport.append('team', 5, lots(5, 5), jamais)).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'gap', last: 3 } });
-    await expect(transport.append('team', 3, lots(3, 4, 'copie'), jamais)).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'taken', seq: 3 } });
+    await expect(transport.append('team', 5, lots(5, 5), jamais)).rejects.toMatchObject({ reason: 'gap', last: 3 });
+    await expect(transport.append('team', 3, lots(3, 4, 'copie'), jamais)).rejects.toMatchObject({ reason: 'taken' });
     // À cheval : ce qui est déjà là est reconnu, le reste s'ajoute.
     await transport.append('team', 2, lots(2, 6), jamais);
     expect(textes(await transport.read({ scope: 'team', deviceId, from: 1, to: 6 }, jamais))).toEqual(textes(lots(1, 6)));
@@ -88,7 +89,7 @@ describe('lots', () => {
     const { transport, deviceId } = e.poste();
     await transport.append('team', 1, lots(1, 1_200), jamais);
     expect(e.fichiers().filter((f) => f.endsWith('.lots'))).toHaveLength(3);
-    const gros = Array.from({ length: 8 }, (_, i) => Buffer.alloc(FOLDER_LIMITS.envelopeBytes - i, i));
+    const gros = lots(1_201, 1_208, 'a', 8 * 1024 * 1024);
     await transport.append('team', 1_201, gros, jamais);
     const lus: Uint8Array[] = [];
     let appels = 0;
@@ -100,14 +101,14 @@ describe('lots', () => {
       appels += 1;
     }
     expect(appels).toBeGreaterThan(1);
-    expect(lus.map(empreinte)).toEqual([...lots(1, 1_200), ...gros].map(empreinte));
+    expect(lus.map(octets)).toEqual([...lots(1, 1_200), ...gros].map(octets));
   });
 
   it('identifiants étrangers refusés avant tout accès', async () => {
     const { transport, deviceId } = e.poste();
-    for (const scope of ['../team', 'TEAM', '']) await expect(transport.append(scope, 1, lots(1, 1), jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
+    for (const scope of ['../team', 'TEAM', '', projet.slice(0, -1), `${projet}/..`]) await expect(transport.append(scope, 1, lots(1, 1), jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(transport.read({ scope: 'team', deviceId: '..', from: 1, to: 1 }, jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
-    for (const name of ['../x', 'A', 'a.b', '']) await expect(transport.putBlob({ scope: 'team', name }, lot(1), jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
+    for (const name of ['../x', 'A', 'a b', '']) await expect(transport.putBlob({ scope: 'team', kind: 'file', name }, lot(1), jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(() => new (transport.constructor as new (o: object) => unknown)({ teamId: e.teamId, deviceId: `${deviceId}/..` })).toThrow();
   });
 });
@@ -170,52 +171,87 @@ describe('fichiers abîmés ou perdus', () => {
     await a.transport.append('team', 3, lots(3, 5), jamais);
     rmSync(join(e.partage, TEAM_DIR), { recursive: true });
     cpSync(join(e.racine, 'veille'), join(e.partage, TEAM_DIR), { recursive: true });
-    await expect(a.transport.append('team', 6, lots(6, 6), jamais)).rejects.toMatchObject({ details: { reason: 'gap', last: 2 } });
+    await expect(a.transport.append('team', 6, lots(6, 6), jamais)).rejects.toMatchObject({ reason: 'gap', last: 2 });
     expect((await a.transport.heads(jamais))[0]!.seq).toBe(2);
     await a.transport.append('team', 3, lots(3, 6), jamais);
     expect((await a.transport.heads(jamais))[0]!.seq).toBe(6);
   });
 });
 
-describe('contenus, instantanés, ménage', () => {
-  it('contenu trouvé chez qui l’a ; absent : null ; abîmé chez l’un, pris chez l’autre', async () => {
+describe('contenus et ménage', () => {
+  it('contenu trouvé chez qui l’a ; absent : null ; abîmé chez l’un, pris chez l’autre ; chacun ne retire que le sien', async () => {
     const [a, b, c] = [e.poste(), e.poste(), e.poste()];
-    const ref = { scope: projet, name: 'con' };
-    expect(await c.transport.getBlob(ref, jamais)).toBeNull();
-    await a.transport.putBlob(ref, lot(7), jamais);
-    await b.transport.putBlob(ref, lot(7), jamais);
-    truncateSync(e.dossier(a.deviceId, projet, 'contenus', 'c-con'), 30);
-    truncateSync(e.dossier(b.deviceId, projet, 'contenus', 'c-con'), 30);
-    expect(await c.transport.getBlob(ref, jamais)).toBeNull();
-    await b.transport.putBlob(ref, lot(7), jamais);
-    expect(Buffer.from((await c.transport.getBlob(ref, jamais))!)).toEqual(lot(7));
-    expect(await b.transport.dropBlob(ref, jamais)).toBe(true);
-    expect(await c.transport.getBlob(ref, jamais)).toBeNull();
-    await c.transport.putBlob({ scope: 'team', name: 'vide' }, new Uint8Array(), jamais);
-    expect(await a.transport.getBlob({ scope: 'team', name: 'vide' }, jamais)).toHaveLength(0);
+    const ref = { scope: projet, kind: 'file', name: 'con.' } as const;
+    const lu = async () => {
+      const bytes = await c.transport.getBlob(ref, jamais);
+      return bytes && Buffer.from(bytes).toString('utf8');
+    };
+    expect(await lu()).toBeNull();
+    await a.transport.putBlob(ref, Buffer.from('contenu chiffré'), jamais);
+    await b.transport.putBlob(ref, Buffer.from('contenu chiffré'), jamais);
+    truncateSync(e.dossier(a.deviceId, projet, 'contenus', 'c-con..bin'), 30);
+    expect(await lu()).toBe('contenu chiffré');
+    truncateSync(e.dossier(b.deviceId, projet, 'contenus', 'c-con..bin'), 30);
+    expect(await lu()).toBeNull();
+    await b.transport.putBlob(ref, Buffer.from('contenu chiffré'), jamais);
+    await a.transport.removeBlob(ref, jamais);
+    expect(await lu()).toBe('contenu chiffré');
+    await b.transport.removeBlob(ref, jamais);
+    await b.transport.removeBlob(ref, jamais);
+    expect(await lu()).toBeNull();
   });
 
-  it('les deux derniers instantanés restent ; les lots retirés sont dits tels, le dernier reste', async () => {
+  it('liste des demandes d’entrée et des instantanés de tous, avec leur taille', async () => {
     const [a, b] = [e.poste(), e.poste()];
-    for (let n = 1; n <= 5; n++) await a.transport.append('team', n, lots(n, n), jamais);
-    const faits = [];
-    for (let n = 1; n <= 3; n++) faits.push(await a.transport.putSnapshot('team', { [a.deviceId]: n }, lot(n, 'instantané'), jamais));
-    await b.transport.acknowledge({ team: { [a.deviceId]: 5 } }, jamais);
-    const signes = await b.transport.overview(jamais);
-    expect(signes.find((s) => s.deviceId === a.deviceId)!.scopes.team!.snapshots).toEqual(faits.slice(1));
-    expect(signes.find((s) => s.deviceId === b.deviceId)).toMatchObject({ received: { team: { [a.deviceId]: 5 } }, lastSign: expect.any(Number) as number });
-    expect(await b.transport.getSnapshot(a.deviceId, 'team', faits[0]!.name, jamais)).toBeNull();
-    expect(empreinte((await b.transport.getSnapshot(a.deviceId, 'team', faits[2]!.name, jamais))!)).toBe(faits[2]!.sha256);
+    for (const taille of [0, 9, 10, 99, 100, 12_345]) await a.transport.putBlob({ scope: projet, kind: 'snapshot', name: `t${taille}` }, Buffer.alloc(taille), jamais);
+    await b.transport.putBlob({ scope: projet, kind: 'snapshot', name: 't9' }, Buffer.alloc(9), jamais);
+    await b.transport.putBlob({ scope: 'team', kind: 'join', name: 'demande' }, Buffer.from('?'), jamais);
+    writeFileSync(e.dossier(a.deviceId, projet, 'instantanes', 'Copie de c-t9.bin'), 'x');
+    expect(await b.transport.listBlobs(projet, 'snapshot', jamais)).toEqual([0, 100, 10, 12_345, 9, 99].sort((x, y) => (`t${x}` < `t${y}` ? -1 : 1)).map((size) => ({ name: `t${size}`, size })));
+    expect(await a.transport.listBlobs('team', 'join', jamais)).toEqual([{ name: 'demande', size: 1 }]);
+    expect(await a.transport.listBlobs('team', 'file', jamais)).toEqual([]);
+  });
 
-    expect(await a.transport.retire('team', 3, jamais)).toBe(4);
-    await expect(b.transport.read({ scope: 'team', deviceId: a.deviceId, from: 2, to: 5 }, jamais)).rejects.toMatchObject({ details: { reason: 'retired' } });
-    expect(textes(await b.transport.read({ scope: 'team', deviceId: a.deviceId, from: 4, to: 5 }, jamais))).toEqual(textes(lots(4, 5)));
-    await expect(a.transport.append('team', 2, lots(2, 2), jamais)).rejects.toMatchObject({ details: { reason: 'retired', first: 4 } });
-    expect(await a.transport.retire('team', 99, jamais)).toBe(5);
-    const relance = e.poste(a.deviceId).transport;
-    await relance.append('team', 6, lots(6, 6), jamais);
-    expect((await b.transport.heads(jamais))[0]).toMatchObject({ seq: 6 });
-    expect((await b.transport.overview(jamais)).find((s) => s.deviceId === a.deviceId)!.scopes.team).toMatchObject({ first: 5, seq: 6, snapshots: faits.slice(1) });
+  it('lots retirés : dits tels, le premier gardé annoncé, le dernier jamais retiré', async () => {
+    const [a, b] = [e.poste(), e.poste()];
+    for (let n = 1; n <= 5; n++) await a.transport.append(projet, n, lots(n, n), jamais);
+    await b.transport.acknowledge({ [projet]: { [a.deviceId]: 5 } }, jamais);
+    expect(await a.transport.signs(jamais)).toEqual([{ deviceId: b.deviceId, at: expect.any(String) as string, received: { [projet]: { [a.deviceId]: 5 } } }]);
+    await a.transport.retire(projet, 3, jamais);
+    const lire = (from: number) => b.transport.read({ scope: projet, deviceId: a.deviceId, from, to: 5 }, jamais);
+    await expect(lire(2)).rejects.toMatchObject({ reason: 'retired' });
+    expect(textes(await lire(4))).toEqual(textes(lots(4, 5)));
+    expect(await b.transport.heads(jamais)).toMatchObject([{ first: 4, seq: 5 }]);
+    await expect(a.transport.append(projet, 2, lots(2, 2), jamais)).rejects.toMatchObject({ reason: 'retired', last: 5 });
+    await a.transport.retire(projet, 99, jamais);
+    await e.poste(a.deviceId).transport.append(projet, 6, lots(6, 6), jamais);
+    expect(await b.transport.heads(jamais)).toMatchObject([{ first: 5, seq: 6 }]);
+    await expect(a.transport.retire('team', 1, jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('quand retirer, quand refaire un instantané', () => {
+  const jour = (n: number) => new Date(Date.UTC(2027, 0, 1) + n * 86_400_000).toISOString();
+  const signe = (deviceId: string, n: number, recu: number) => ({ deviceId, at: jour(n), received: { p: { moi: recu } } });
+  const base: Situation = { scope: 'p', devices: new Set(['moi', 'b', 'c']), signs: [signe('moi', 100, 0), signe('b', 99, 40), signe('c', 50, 30)], snapshots: [{ moi: 10 }, { moi: 35, b: 2 }, { moi: 38, b: 2 }] };
+
+  it('rien sans deux instantanés ; sinon ce que tous ont reçu et que les deux derniers contiennent', () => {
+    expect(retirableUpTo({ ...base, snapshots: [{ moi: 38 }] }, 'moi')).toBe(0);
+    expect(retirableUpTo(base, 'moi')).toBe(30);
+    // Absent depuis plus de 90 jours, ou sans droit aujourd'hui : ne retient plus rien.
+    expect(retirableUpTo({ ...base, signs: [signe('moi', 100, 0), signe('b', 99, 40), signe('c', 9, 30)] }, 'moi')).toBe(35);
+    expect(retirableUpTo({ ...base, devices: new Set(['moi', 'b']) }, 'moi')).toBe(35);
+    expect(retirableUpTo({ ...base, signs: [...base.signs, { deviceId: 'b', at: jour(100), received: {} }] }, 'moi')).toBe(0);
+  });
+
+  it('un seul ordinateur désigné, puis n’importe lequel', () => {
+    const tetes = (seq: number) => [{ scope: 'p', deviceId: 'moi', first: 1, seq, sha256: '' }];
+    const tous = new Set(['moi', 'b']);
+    expect(snapshotDue(base, tetes(537), 'b', tous)).toBe(false);
+    expect(snapshotDue(base, tetes(538), 'b', tous)).toBe(true);
+    expect(snapshotDue(base, tetes(538), 'moi', tous)).toBe(false);
+    expect(snapshotDue(base, tetes(538), 'moi', new Set(['moi']))).toBe(true);
+    expect(snapshotDue(base, tetes(1_038), 'moi', tous)).toBe(true);
   });
 });
 

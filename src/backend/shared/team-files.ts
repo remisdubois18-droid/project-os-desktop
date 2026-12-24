@@ -7,7 +7,7 @@ import { lstat, mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { teamFolderRefusal } from '../modules/team/transport/folder/causes';
-import { blobFile, BLOBS_DIR, FOLDER_LIMITS, HEAD_FILE, isDeviceId, MAX_DEVICES, markerText, parseMarker, RECEIVED_FILE, TEAM_DIR, TEAM_MARKER } from '../modules/team/transport/folder/layout';
+import { FOLDER_LIMITS, HEAD_FILE, isDeviceId, MAX_DEVICES, markerText, parseMarker, RECEIVED_FILE, TEAM_DIR, TEAM_MARKER } from '../modules/team/transport/folder/layout';
 import { removeTemporary, sweepLeftovers, temporaryFor } from '../util/temp-files';
 import { contentOf, copyToNew, stampOf } from './files-io';
 import { folderPresence } from './folder-probe';
@@ -237,16 +237,28 @@ export async function dropTeamFiles({ names, ...at }: TeamSub & { names: readonl
   return gone;
 }
 
-/** Ordinateurs qui ont déposé ce contenu. */
-export async function whoHolds({ scope, name, ...place }: TeamPlace & { scope: string; name: string }, tick: Tick): Promise<string[]> {
+/** Fichiers d'un même sous-dossier chez tous les ordinateurs, avec leur taille ; `name` : celui-là seulement. */
+export async function findTeamFiles({ sub, name, ...place }: TeamPlace & { sub: readonly string[]; name: string | null }, tick: Tick): Promise<{ deviceId: string; name: string; size: number }[]> {
   await requireTeam(place);
-  const devices = (await readdir(join(place.folder, TEAM_DIR))).filter(isDeviceId).slice(0, MAX_DEVICES);
-  const found: string[] = [];
+  const devices = (await readdir(join(place.folder, TEAM_DIR))).filter(isDeviceId).sort().slice(0, MAX_DEVICES);
+  const found: { deviceId: string; name: string; size: number }[] = [];
   await sideBySide(devices, async (deviceId) => {
+    const at = { ...place, deviceId, sub };
     tick.alive();
-    if ((await lstatOrNull(join(pathOf({ ...place, deviceId, sub: [scope, BLOBS_DIR] }), blobFile(name))))?.isFile()) found.push(deviceId);
+    try {
+      if (!(await reach(at, false))) return;
+    } catch (e) {
+      // Un lien chez l'un ne cache pas ce que les autres ont déposé.
+      if (PosError.is(e)) return;
+      throw e;
+    }
+    for (const file of name === null ? await readdir(pathOf(at)) : [name]) {
+      tick.alive();
+      const st = await lstatOrNull(join(pathOf(at), file));
+      if (st?.isFile()) found.push({ deviceId, name: file, size: st.size });
+    }
   });
   tick.alive();
   await requireTeam(place);
-  return found.sort();
+  return found.sort((a, b) => (a.deviceId + a.name < b.deviceId + b.name ? -1 : 1));
 }

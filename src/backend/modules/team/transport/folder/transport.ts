@@ -9,17 +9,17 @@
 import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PosError } from '../../../../../core/contracts/errors';
-import type { TeamBlobRef, TeamHead, TeamSeen, TeamTransport } from '../../../../../core/contracts/team';
+import { TEAM_BLOB_KINDS, TeamTransportError, type TeamBlobRef, type TeamHead, type TeamSign, type TeamTransport } from '../../../../../core/contracts/team';
 import { awayFromQueue, inBackground } from '../../../../shared/call-place';
 import { sharedFolders, type SharedFolders } from '../../../../shared/folders';
 import type { GestureArgs, GestureName, GestureResult } from '../../../../shared/gestures';
 import { locationOf } from '../../../../shared/location';
 import { SHARED_FOLDER_RULES } from '../../../../shared/rules';
 import { withPassage } from '../../../../workspace/passage';
-import { teamFolderCause, teamFolderRefusal } from './causes';
+import { teamFolderCause, TeamFolderAway } from './causes';
 import {
-  blobFile, BLOBS_DIR, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lastStretch, openContainer, packContainer, parseHead, parseReceived,
-  receivedText, runName, runsOf, TEAM_DIR, type Head, type HeadScope, type Received, type Run, type SnapshotInfo,
+  BLOB_DIRS, blobFile, blobNameOf, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lastStretch, openContainer, packContainer, parseHead, parseReceived,
+  payloadSize, receivedText, runName, runsOf, sealDigest, TEAM_DIR, type Head, type HeadScope, type Received, type Run,
 } from './layout';
 
 /** Rythme de l'écoute ; les essais le raccourcissent. */
@@ -38,35 +38,10 @@ export interface TeamFolderOptions {
   shared?: SharedFolders;
 }
 
-/** Ce qu'on sait d'un ordinateur par ses fiches. */
-export interface DeviceSigns {
-  deviceId: string;
-  /** Dernière fois qu'il a dit ce qu'il a reçu (ms, horloge du serveur) ; `null` : jamais. */
-  lastSign: number | null;
-  scopes: Record<string, HeadScope>;
-  received: Received;
-}
-
-/** Instantanés et ménage : ce dont une équipe a besoin en plus du contrat `TeamTransport`. */
-export interface TeamHousekeeping {
-  /** Dit aux autres les lots appliqués ici, dans toutes les portées. Aussi un signe de vie : au moins une fois par jour. */
-  acknowledge(received: Received, signal: AbortSignal): Promise<void>;
-  overview(signal: AbortSignal): Promise<DeviceSigns[]>;
-  /** Dépose un instantané chiffré et signé ; `seen` : ce qu'il contient, les lots de cet ordinateur compris. Les deux derniers sont gardés. */
-  putSnapshot(scope: string, seen: TeamSeen, bytes: Uint8Array, signal: AbortSignal): Promise<SnapshotInfo>;
-  /** `null` : retiré depuis, ou abîmé ; en prendre un autre. */
-  getSnapshot(deviceId: string, scope: string, name: string, signal: AbortSignal): Promise<Uint8Array | null>;
-  /** Retire les lots de **cet** ordinateur jusqu'à `upTo` ; le dernier reste toujours. Rend le premier numéro encore là (0 : aucun lot). */
-  retire(scope: string, upTo: number, signal: AbortSignal): Promise<number>;
-  /** Retire un contenu que cet ordinateur a déposé. `false` : il est tenu, à refaire. */
-  dropBlob(ref: TeamBlobRef, signal: AbortSignal): Promise<boolean>;
-}
-
-const emptyScope = (): HeadScope => ({ first: 0, seq: 0, sha256: null, snapshots: [] });
-const conflict = (message: string, details: object): PosError => new PosError('CONFLICT', message, details);
+const emptyScope = (): HeadScope => ({ first: 0, seq: 0, sha256: null });
 const isUnfit = (e: unknown): boolean => PosError.is(e) && e.code === 'VALIDATION';
 
-export class FolderTransport implements TeamTransport, TeamHousekeeping {
+export class FolderTransport implements TeamTransport {
   private readonly shared: SharedFolders;
   /** Dernière fiche lue de chaque ordinateur, tant qu'elle ne change pas. */
   private readonly heads_ = new Map<string, { stamp: string; at: number; head: Head | null }>();
@@ -92,8 +67,8 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
       if (this.mine === null || (own?.n ?? 0) < this.tried) await this.alone(() => this.settleOwn(signal, true));
       const all = [...this.heads_.entries()].map(([deviceId, { head }]) => ({ deviceId, scopes: deviceId === this.o.deviceId ? this.mine?.scopes : head?.scopes }));
       if (!this.heads_.has(this.o.deviceId) && this.mine !== null) all.push({ deviceId: this.o.deviceId, scopes: this.mine.scopes });
-      return all.flatMap(({ deviceId, scopes }) =>
-        Object.entries(scopes ?? {}).flatMap(([scope, { seq, sha256 }]) => (seq > 0 && sha256 !== null ? [{ scope, deviceId, seq, sha256 }] : [])));
+      return all.sort((a, b) => (a.deviceId < b.deviceId ? -1 : 1)).flatMap(({ deviceId, scopes }) =>
+        Object.entries(scopes ?? {}).flatMap(([scope, { first, seq, sha256 }]) => (seq > 0 && sha256 !== null ? [{ scope, deviceId, first, seq, sha256 }] : [])));
     });
   }
 
@@ -105,7 +80,7 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
       const { envelopes, damaged } = await this.collect(deviceId, scope, runs, from, to, signal);
       if (envelopes.length > 0) return envelopes;
       if (damaged) throw new PosError('STORAGE', 'Un envoi d’un ordinateur de l’équipe est abîmé dans le dossier partagé. Les envois suivants de cet ordinateur attendent.', { reason: 'damaged', scope, deviceId, seq: from });
-      if (runs.some((r) => r.from > from)) throw new PosError('NOT_FOUND', 'Ces envois ont déjà quitté le dossier de l’équipe. L’état complet doit être repris.', { reason: 'retired', scope, deviceId, seq: from });
+      if (runs.some((r) => r.from > from)) throw retired();
       return [];
     });
   }
@@ -120,21 +95,83 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
     });
   }
 
-  putBlob({ scope, name }: TeamBlobRef, bytes: Uint8Array, signal: AbortSignal): Promise<void> {
-    return this.call(signal, async () => {
-      this.requireNames(scope, undefined, name);
-      await this.alone(() => this.placeBlob(scope, name, bytes, signal));
+  acknowledge(received: Received, signal: AbortSignal): Promise<void> {
+    return this.call(signal, () =>
+      this.alone(async () => {
+        this.receipts += 1;
+        const text = receivedText(this.o.teamId, this.o.deviceId, received, this.receipts);
+        if (Buffer.byteLength(text) > FOLDER_LIMITS.receivedBytes || parseReceived(text, this.o.teamId, this.o.deviceId) === null) throw new PosError('VALIDATION', 'Liste des envois reçus invalide ou trop longue.');
+        await this.writeSheet(text, true, signal);
+      }));
+  }
+  private receipts = Math.floor(Math.random() * 61);
+
+  /** `at` : horloge du serveur, la même pour tous. */
+  signs(signal: AbortSignal): Promise<TeamSign[]> {
+    return this.call(signal, async () =>
+      (await this.ask('readTeamSheets', { ...this.place, known: {}, received: true }, signal)).flatMap(({ deviceId, at, text }) => {
+        const received = parseReceived(text ?? '', this.o.teamId, deviceId);
+        return received === null ? [] : [{ deviceId, at: new Date(at).toISOString(), received }];
+      }));
+  }
+
+  retire(scope: string, upTo: number, signal: AbortSignal): Promise<void> {
+    return this.call(signal, () => {
+      this.requireNames(scope);
+      if (scope === 'team') throw new PosError('VALIDATION', 'Les envois de la portée « équipe » se gardent tous.');
+      return this.alone(async () => {
+        const head = await this.settleOwn(signal, false);
+        const runs = await this.runs(this.o.deviceId, scope, signal);
+        const last = lastStretch(runs)?.last ?? 0;
+        const leaving = runs.filter((r) => r.to <= upTo && r.to < last);
+        if (leaving.length === 0) return;
+        const first = lastStretch(runs.filter((r) => !leaving.includes(r)))!.first;
+        // La fiche d'abord : personne ne vient plus chercher ce qui part.
+        await this.writeHead({ ...head.scopes, [scope]: { ...(head.scopes[scope] ?? emptyScope()), first } }, signal);
+        await this.drop([scope], leaving.map((r) => r.name), signal);
+      });
     });
   }
 
-  getBlob({ scope, name }: TeamBlobRef, signal: AbortSignal): Promise<Uint8Array | null> {
+  putBlob(ref: TeamBlobRef, bytes: Uint8Array, signal: AbortSignal): Promise<void> {
     return this.call(signal, async () => {
-      this.requireNames(scope, undefined, name);
-      for (const deviceId of await this.ask('whoHolds', { ...this.place, scope, name }, signal)) {
-        const bytes = await this.blobOf(deviceId, scope, name, signal);
-        if (bytes !== null) return bytes;
+      const { sub, file } = this.blobAt(ref);
+      if (bytes.length > FOLDER_LIMITS.blobBytes) throw new PosError('VALIDATION', 'Ce contenu est trop gros pour être échangé avec l’équipe.', { reason: 'tooBig' });
+      const parts = packContainer({ teamId: this.o.teamId, deviceId: this.o.deviceId, scope: ref.scope, name: file }, [bytes]);
+      await this.alone(() => this.placeFile(sub, file, parts, true, signal));
+    });
+  }
+
+  /** Déposé par plusieurs ordinateurs : le premier exemplaire entier. */
+  getBlob(ref: TeamBlobRef, signal: AbortSignal): Promise<Uint8Array | null> {
+    return this.call(signal, async () => {
+      const { sub, file } = this.blobAt(ref);
+      for (const { deviceId } of await this.ask('findTeamFiles', { ...this.place, sub, name: file }, signal)) {
+        const parts = await this.fetch(deviceId, sub, file, ref.scope, FOLDER_LIMITS.blobBytes, signal);
+        if (parts !== 'absent' && parts?.[0]) return parts[0];
       }
       return null;
+    });
+  }
+
+  listBlobs(scope: string, kind: TeamBlobRef['kind'], signal: AbortSignal): Promise<{ name: string; size: number }[]> {
+    return this.call(signal, async () => {
+      const { sub } = this.blobAt({ scope, kind, name: '-' });
+      const found = new Map<string, { name: string; size: number }>();
+      for (const file of await this.ask('findTeamFiles', { ...this.place, sub, name: null }, signal)) {
+        const name = blobNameOf(file.name);
+        const size = payloadSize({ teamId: this.o.teamId, deviceId: file.deviceId, scope, name: file.name }, file.size);
+        if (name !== null && size !== null && !found.has(name)) found.set(name, { name, size });
+      }
+      return [...found.values()].sort((a, b) => (a.name < b.name ? -1 : 1));
+    });
+  }
+
+  /** Seulement ce que **cet** ordinateur a déposé : l'exemplaire d'un autre reste. */
+  removeBlob(ref: TeamBlobRef, signal: AbortSignal): Promise<void> {
+    return this.call(signal, async () => {
+      const { sub, file } = this.blobAt(ref);
+      if ((await this.alone(() => this.drop(sub, [file], signal))) === 0) throw new TeamFolderAway('busy');
     });
   }
 
@@ -168,100 +205,23 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
     };
   }
 
-  /* ------------------------------------------------------------------ Instantanés et ménage */
-
-  acknowledge(received: Received, signal: AbortSignal): Promise<void> {
-    return this.call(signal, () =>
-      this.alone(async () => {
-        this.receipts += 1;
-        const text = receivedText(this.o.teamId, this.o.deviceId, received, this.receipts);
-        if (Buffer.byteLength(text) > FOLDER_LIMITS.receivedBytes || parseReceived(text, this.o.teamId, this.o.deviceId) === null) throw new PosError('VALIDATION', 'Liste des envois reçus invalide ou trop longue.');
-        await this.writeSheet(text, true, signal);
-      }));
-  }
-  private receipts = Math.floor(Math.random() * 61);
-
-  overview(signal: AbortSignal): Promise<DeviceSigns[]> {
-    return this.call(signal, async () => {
-      await this.refresh(signal);
-      const signs = new Map([...this.heads_].map(([deviceId, { head }]): [string, DeviceSigns] => [deviceId, { deviceId, lastSign: null, scopes: head?.scopes ?? {}, received: {} }]));
-      for (const sheet of await this.ask('readTeamSheets', { ...this.place, known: {}, received: true }, signal)) {
-        const received = parseReceived(sheet.text ?? '', this.o.teamId, sheet.deviceId);
-        if (received === null) continue;
-        signs.set(sheet.deviceId, { deviceId: sheet.deviceId, scopes: signs.get(sheet.deviceId)?.scopes ?? {}, lastSign: sheet.at, received });
-      }
-      return [...signs.values()];
-    });
-  }
-
-  putSnapshot(scope: string, seen: TeamSeen, bytes: Uint8Array, signal: AbortSignal): Promise<SnapshotInfo> {
-    return this.call(signal, () => {
-      this.requireNames(scope);
-      return this.alone(async () => {
-        const head = await this.settleOwn(signal, false);
-        const sha256 = digest(bytes);
-        const info: SnapshotInfo = { name: `${SNAPSHOT}${head.n + 1}-${sha256.slice(0, 16)}`, size: bytes.length, sha256, seen };
-        await this.placeBlob(scope, info.name, bytes, signal);
-        const now = head.scopes[scope] ?? emptyScope();
-        const snapshots = [...now.snapshots.filter((s) => s.name !== info.name), info].slice(-FOLDER_LIMITS.snapshots);
-        await this.writeHead({ ...head.scopes, [scope]: { ...now, snapshots } }, signal);
-        // La fiche d'abord : un instantané annoncé est toujours là. Ce qui n'est plus annoncé part, restes d'un arrêt compris.
-        const at = this.own(scope, BLOBS_DIR);
-        const [names] = await this.ask('listTeamDirs', { ...this.place, dirs: [at] }, signal);
-        const old = names!.filter((n) => n.startsWith(blobFile(SNAPSHOT)) && !snapshots.some((s) => blobFile(s.name) === n));
-        await this.drop(at, old, signal);
-        return info;
-      });
-    });
-  }
-
-  getSnapshot(deviceId: string, scope: string, name: string, signal: AbortSignal): Promise<Uint8Array | null> {
-    return this.call(signal, () => {
-      this.requireNames(scope, deviceId, name);
-      return this.blobOf(deviceId, scope, name, signal);
-    });
-  }
-
-  retire(scope: string, upTo: number, signal: AbortSignal): Promise<number> {
-    return this.call(signal, () => {
-      this.requireNames(scope);
-      return this.alone(async () => {
-        const head = await this.settleOwn(signal, false);
-        const runs = await this.runs(this.o.deviceId, scope, signal);
-        const last = lastStretch(runs)?.last ?? 0;
-        const leaving = runs.filter((r) => r.to <= upTo && r.to < last);
-        const first = lastStretch(runs.filter((r) => !leaving.includes(r)))?.first ?? 0;
-        if (leaving.length === 0) return first;
-        // La fiche d'abord : personne ne vient plus chercher ce qui part.
-        await this.writeHead({ ...head.scopes, [scope]: { ...(head.scopes[scope] ?? emptyScope()), first } }, signal);
-        await this.drop(this.own(scope), leaving.map((r) => r.name), signal);
-        return first;
-      });
-    });
-  }
-
-  dropBlob({ scope, name }: TeamBlobRef, signal: AbortSignal): Promise<boolean> {
-    return this.call(signal, async () => {
-      this.requireNames(scope, undefined, name);
-      return this.alone(async () => (await this.drop(this.own(scope, BLOBS_DIR), [blobFile(name)], signal)) === 1);
-    });
-  }
-
   /* ------------------------------------------------------------------ Dossier de cet ordinateur */
 
   private async appendOwn(scope: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal): Promise<void> {
+    const sealed = sealDigest(envelopes.at(-1)!);
+    if (sealed === null) throw new PosError('VALIDATION', 'Ce qui est déposé n’est pas un envoi à l’équipe.');
     const head = await this.settleOwn(signal, false);
     const runs = await this.runs(this.o.deviceId, scope, signal);
     const { first, last } = lastStretch(runs) ?? { first: 1, last: 0 };
-    if (from > last + 1) throw conflict('Le dossier de l’équipe n’a pas tous les envois précédents de cet ordinateur.', { reason: 'gap', scope, last });
-    if (from < first) throw conflict('Ces envois ont déjà quitté le dossier de l’équipe.', { reason: 'retired', scope, first, last });
+    if (from > last + 1) throw new TeamTransportError('gap', 'Le dossier de l’équipe n’a pas tous les envois précédents de cet ordinateur.', last);
+    if (from < first) throw retired(last);
     let same = 0;
     // Déjà déposés : chacun doit être le même. Un fichier abîmé ne dit rien, il est redéposé.
     while (from + same <= last && same < envelopes.length) {
       const { envelopes: there } = await this.collect(this.o.deviceId, scope, runs, from + same, Math.min(last, from + envelopes.length - 1), signal);
       if (there.length === 0) break;
       there.forEach((bytes, i) => {
-        if (digest(bytes) !== digest(envelopes[same + i]!)) throw this.taken(scope, from + same + i);
+        if (digest(bytes) !== digest(envelopes[same + i]!)) throw taken(last);
       });
       same += there.length;
     }
@@ -269,32 +229,22 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
     const end = from + envelopes.length - 1;
     const now = head.scopes[scope] ?? emptyScope();
     if (end < last && now.seq === last) return;
-    const sha256 = end >= last ? digest(envelopes.at(-1)!) : await this.lastDigest(scope, runs, last, signal);
+    const sha256 = end >= last ? sealed : await this.lastDigest(scope, runs, last, signal);
     if (now.seq === Math.max(end, last) && now.sha256 === sha256) return;
     await this.writeHead({ ...head.scopes, [scope]: { ...now, first: lastStretch(runs)?.first ?? from, seq: Math.max(end, last), sha256 } }, signal);
-  }
-
-  private taken(scope: string, seq: number): PosError {
-    return conflict('Un autre envoi porte déjà ce numéro : cet Espace de travail a été restauré ou copié.', { reason: 'taken', scope, seq });
   }
 
   private async placeRun(scope: string, run: { from: number; to: number; envelopes: Uint8Array[] }, signal: AbortSignal): Promise<void> {
     const name = runName(run.from, run.to);
     const parts = packContainer({ teamId: this.o.teamId, deviceId: this.o.deviceId, scope, name }, run.envelopes);
-    if ((await this.placeFile(this.own(scope), name, parts, false, signal)) !== 'taken') return;
+    if ((await this.placeFile([scope], name, parts, false, signal)) !== 'taken') return;
     // Ce nom a déjà un autre contenu : un envoi arrivé après coup, ou un fichier abîmé, le seul qui se remplace.
     const { envelopes } = await this.collect(this.o.deviceId, scope, [{ name, from: run.from, to: run.to }], run.from, run.to, signal);
-    if (envelopes.some((e, i) => digest(e) !== digest(run.envelopes[i]!))) throw this.taken(scope, run.from);
-    if (envelopes.length < run.envelopes.length) await this.placeFile(this.own(scope), name, parts, true, signal);
+    if (envelopes.some((e, i) => digest(e) !== digest(run.envelopes[i]!))) throw taken(run.from - 1);
+    if (envelopes.length < run.envelopes.length) await this.placeFile([scope], name, parts, true, signal);
   }
 
-  private async placeBlob(scope: string, name: string, bytes: Uint8Array, signal: AbortSignal): Promise<void> {
-    if (bytes.length > FOLDER_LIMITS.blobBytes) throw new PosError('VALIDATION', 'Ce contenu est trop gros pour être échangé avec l’équipe.', { reason: 'tooBig' });
-    const file = blobFile(name);
-    await this.placeFile(this.own(scope, BLOBS_DIR), file, packContainer({ teamId: this.o.teamId, deviceId: this.o.deviceId, scope, name: file }, [bytes]), true, signal);
-  }
-
-  private async placeFile(at: { deviceId: string; sub: string[] }, name: string, parts: readonly Uint8Array[], replace: boolean, signal: AbortSignal): Promise<'written' | 'same' | 'taken'> {
+  private async placeFile(sub: string[], name: string, parts: readonly Uint8Array[], replace: boolean, signal: AbortSignal): Promise<'written' | 'same' | 'taken'> {
     this.o.requireOwned();
     return withPassage(this.o.workspace, async (source) => {
       const output = await open(source, 'wx', 0o600);
@@ -304,20 +254,19 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
         await output.close();
       }
       this.o.requireOwned();
-      return this.ask('placeTeamFile', { ...this.place, ...at, source, name, replace }, signal);
+      return this.ask('placeTeamFile', { ...this.place, deviceId: this.o.deviceId, sub, source, name, replace }, signal);
     });
   }
 
   /**
    * Fiche de cet ordinateur, refaite d'après ses fichiers si elle manque ou s'ils disent autre chose : un arrêt entre un dépôt et sa fiche, un
-   * dossier restauré. `publish` : écrite aussitôt si elle a changé.
+   * dossier restauré. Celle du serveur est alors remplacée. `again` : même si tout paraissait en ordre.
    */
-  private async settleOwn(signal: AbortSignal, publish: boolean): Promise<Head> {
+  private async settleOwn(signal: AbortSignal, again: boolean): Promise<Head> {
     const { deviceId } = this.o;
-    const before = this.heads_.get(deviceId)?.head ?? null;
-    if (this.mine !== null && !publish) return this.mine;
+    if (this.mine !== null && !again) return this.mine;
     if (this.mine === null && !this.heads_.has(deviceId)) await this.refresh(signal);
-    const read = this.heads_.get(deviceId)?.head ?? before;
+    const read = this.heads_.get(deviceId)?.head ?? null;
     const [scopes] = await this.ask('listTeamDirs', { ...this.place, dirs: [{ deviceId, sub: [] }] }, signal);
     const known = scopes!.filter(isScope).slice(0, FOLDER_LIMITS.scopes);
     const dirs = known.length === 0 ? [] : await this.ask('listTeamDirs', { ...this.place, dirs: known.map((scope) => ({ deviceId, sub: [scope] })) }, signal);
@@ -326,19 +275,19 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
       const runs = runsOf(dirs[i]!);
       const { first, last } = lastStretch(runs) ?? { first: 0, last: 0 };
       const said = this.mine?.scopes[scope] ?? read?.scopes[scope] ?? emptyScope();
-      found[scope] = { first, seq: last, sha256: last === 0 ? null : said.seq === last && said.sha256 !== null ? said.sha256 : await this.lastDigest(scope, runs, last, signal), snapshots: said.snapshots };
+      found[scope] = { first, seq: last, sha256: last === 0 ? null : said.seq === last && said.sha256 !== null ? said.sha256 : await this.lastDigest(scope, runs, last, signal) };
     }
     this.tried = Math.max(this.tried, read?.n ?? 0);
     const settled: Head = { format: 'project-os/team-head', version: 1, teamId: this.o.teamId, deviceId, n: Math.max(this.tried, 1), scopes: found };
     this.mine = settled;
     const same = read !== null && read.n === settled.n && sameScopes(read.scopes, found);
-    if (publish && !same && known.length > 0) await this.writeHead(found, signal);
+    if (!same && known.length > 0) await this.writeHead(found, signal);
     return this.mine;
   }
 
   private async lastDigest(scope: string, runs: readonly Run[], last: number, signal: AbortSignal): Promise<string | null> {
     const { envelopes } = await this.collect(this.o.deviceId, scope, runs, last, last, signal);
-    return envelopes[0] === undefined ? null : digest(envelopes[0]);
+    return envelopes[0] === undefined ? null : sealDigest(envelopes[0]);
   }
 
   private async writeHead(scopes: Record<string, HeadScope>, signal: AbortSignal): Promise<void> {
@@ -357,10 +306,10 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
     await this.ask('writeTeamSheet', { ...this.place, deviceId: this.o.deviceId, text, received }, signal);
   }
 
-  private async drop(at: { deviceId: string; sub: string[] }, names: string[], signal: AbortSignal): Promise<number> {
+  private async drop(sub: string[], names: string[], signal: AbortSignal): Promise<number> {
     if (names.length === 0) return 0;
     this.o.requireOwned();
-    return this.ask('dropTeamFiles', { ...this.place, ...at, names }, signal);
+    return this.ask('dropTeamFiles', { ...this.place, deviceId: this.o.deviceId, sub, names }, signal);
   }
 
   /* ------------------------------------------------------------------ Lecture */
@@ -408,11 +357,6 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
     }
   }
 
-  private async blobOf(deviceId: string, scope: string, name: string, signal: AbortSignal): Promise<Uint8Array | null> {
-    const parts = await this.fetch(deviceId, [scope, BLOBS_DIR], blobFile(name), scope, FOLDER_LIMITS.blobBytes, signal);
-    return parts === 'absent' ? null : (parts?.[0] ?? null);
-  }
-
   /** Apporte un contenant sur ce poste et l'ouvre ; `null` : abîmé. */
   private fetch(deviceId: string, sub: string[], name: string, scope: string, maxBytes: number, signal: AbortSignal): Promise<(Uint8Array | null)[] | null | 'absent'> {
     return withPassage(this.o.workspace, async (target) => {
@@ -435,12 +379,13 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
     return { folder: this.o.folder, teamId: this.o.teamId };
   }
 
-  private own(...sub: string[]): { deviceId: string; sub: string[] } {
-    return { deviceId: this.o.deviceId, sub };
+  private requireNames(scope: string, deviceId?: string): void {
+    if (!isScope(scope) || (deviceId !== undefined && !isDeviceId(deviceId))) throw new PosError('VALIDATION', 'Portée ou ordinateur invalide.');
   }
 
-  private requireNames(scope: string, deviceId?: string, blob?: string): void {
-    if (!isScope(scope) || (deviceId !== undefined && !isDeviceId(deviceId)) || (blob !== undefined && !isBlobName(blob))) throw new PosError('VALIDATION', 'Portée, ordinateur ou contenu invalide.');
+  private blobAt({ scope, kind, name }: TeamBlobRef): { sub: string[]; file: string } {
+    if (!isScope(scope) || !TEAM_BLOB_KINDS.includes(kind) || !isBlobName(name)) throw new PosError('VALIDATION', 'Contenu invalide.');
+    return { sub: [scope, BLOB_DIRS[kind]], file: blobFile(name) };
   }
 
   private async ask<N extends GestureName>(name: N, args: GestureArgs<N>, signal: AbortSignal | undefined): Promise<GestureResult<N>> {
@@ -474,19 +419,20 @@ export class FolderTransport implements TeamTransport, TeamHousekeeping {
   }
 }
 
-const SNAPSHOT = 'instantane-';
+const retired = (last?: number) => new TeamTransportError('retired', 'Ces envois ont déjà quitté le dossier de l’équipe. L’état complet doit être repris.', last);
+const taken = (last: number) => new TeamTransportError('taken', 'Un autre envoi porte déjà ce numéro : cet Espace de travail a été restauré ou copié.', last);
 const WRITES: ReadonlySet<GestureName> = new Set(['placeTeamFile', 'writeTeamSheet', 'dropTeamFiles']);
 
 /** Une erreur du disque dite avec sa raison : le dossier de l'équipe, ou le disque de cet ordinateur. */
 function explained(e: unknown, name: GestureName, workspace: string): unknown {
-  if (PosError.is(e)) return e;
+  const cause = teamFolderCause(e, WRITES.has(name));
+  if (PosError.is(e)) return cause === null ? e : new TeamFolderAway(cause);
   const { code, path } = e as NodeJS.ErrnoException;
   // Lire le dossier ne remplit pas un disque : c'est celui du poste.
   if (path?.startsWith(workspace) || (name === 'bring' && ['ENOSPC', 'EDQUOT'].includes(code ?? ''))) {
     return new PosError('STORAGE', 'Le disque de cet ordinateur n’a pas pu être écrit ou lu : les échanges de l’équipe attendent. Vérifiez la place libre.', { reason: 'localDisk', code });
   }
-  const cause = teamFolderCause(e, WRITES.has(name));
-  return cause === null ? e : teamFolderRefusal(cause);
+  return cause === null ? e : new TeamFolderAway(cause);
 }
 
 const sameScopes = (a: Record<string, HeadScope>, b: Record<string, HeadScope>): boolean => {
