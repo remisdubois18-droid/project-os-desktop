@@ -4,9 +4,8 @@ import type { ApiParsedParams } from '../../../core/contracts/api';
 import type { PersonalReminder } from '../../../core/contracts/api/reminders';
 import { newId } from '../../../core/domain/ids';
 import { addDays } from '../../../core/domain/dates';
-import { findType, findWorkflow, roleDate } from '../../../core/domain/method-model';
+import { findType, findWorkflow, roleDate, stateCategory } from '../../../core/domain/method-model';
 import { withProjectCode } from '../../../core/domain/qualified-ref';
-import { isDoneStatus } from '../../../core/domain/status-repeat';
 import { reminderInstant, REMINDERS_MAX, type ReminderWhen } from '../../../core/reminders/personal';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -169,12 +168,14 @@ export class RemindersService {
     };
   }
 
-  /** Un rappel d'échéance n'a plus d'objet une fois l'élément terminé ou le projet arrêté ; un moment choisi par la personne sonne toujours. */
+  /** Un rappel d'échéance n'a plus d'objet une fois l'élément terminé ou annulé, ou le projet arrêté ; un moment choisi par la personne sonne toujours. */
   private waitingOf(r: Row, due: string | null): PersonalReminder['waiting'] {
     if (due === null) return 'no-due';
     if (r.project_status !== 'active') return 'project';
     const def = this.s.methods.definition(r.method_key!, r.method_version!);
-    return (r.marked === 1 && !findWorkflow(def, r.type_key!)) || isDoneStatus(def, r.type_key!, r.state) ? 'done' : undefined;
+    if (!findWorkflow(def, r.type_key!)) return r.marked === 1 ? 'done' : undefined;
+    const category = stateCategory(def, r.type_key!, r.state);
+    return category === 'done' || category === 'cancelled' ? category : undefined;
   }
 
   private dueOf(r: Row): string | null {
@@ -190,6 +191,7 @@ export class RemindersService {
 const REFUSED: Record<NonNullable<PersonalReminder['waiting']>, string> = {
   'no-due': 'Cet élément n’a pas d’échéance : choisissez une date.',
   done: 'Cet élément est terminé : choisissez une date.',
+  cancelled: 'Cet élément est annulé : choisissez une date.',
   project: 'Ce projet n’est plus en cours : choisissez une date.',
 };
 
