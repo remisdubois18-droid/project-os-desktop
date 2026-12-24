@@ -254,7 +254,7 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
   }
 
   const { sides, toChoose, choosesHere } = T.sidesOf(opened);
-  const canTake = picked !== null && !opened.settled && (!opened.motiveRequired || motive.trim().length >= 2);
+  const canTake = picked !== null && !opened.settled && (!opened.motiveRequired || T.motiveLongEnough(motive));
   const side = (value: string, title: string, label: string, body: React.ReactNode, usable = true) => (
     <section key={value} className="open-folder-side" aria-label={title}>
       <h3>{title}</h3>
