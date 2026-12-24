@@ -203,14 +203,14 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen 
       </p>
       {[...new Set([...gestures.projects, ...(carried ? [carried] : [])])].map((id) => {
         const data = everyProject.find((p) => p.project.id === id);
-        return data && <ProjectDates key={id} data={data} shift={gestures.queue.find((s) => s.projectId === id) ?? null} onTaken={taken} />;
+        return data && <ProjectDates key={id} data={data} latest={id === gestures.projects[0]} shift={gestures.queue.find((s) => s.projectId === id) ?? null} onTaken={taken} />;
       })}
     </div>
   );
 }
 
 /** Gestes de date d'un projet : ceux de son propre calendrier. Un geste part quand ses jours et ses liens sont lus. */
-function ProjectDates({ data, shift, onTaken }: { data: ProjectTasks; shift: Shift | null; onTaken: (shift: Shift) => void }) {
+function ProjectDates({ data, latest, shift, onTaken }: { data: ProjectTasks; /** Projet du dernier geste. */ latest: boolean; shift: Shift | null; onTaken: (shift: Shift) => void }) {
   const { project, def, items } = data;
   const ctx = useMemo(() => ({ project, method: { definition: def }, items: items.map((i) => named(data, i)) }), [data, project, def, items]);
   const move = useCalendarMove(ctx, [...new Set(data.tasks.map((t) => t.item.typeKey))], '');
@@ -222,5 +222,6 @@ function ProjectDates({ data, shift, onTaken }: { data: ProjectTasks; shift: Shi
     else move.moveTo(shift.itemId, addDays(shift.to, shift.days), shift.byKeyboard);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shift, move.ready]);
-  return move.bar;
+  // Un projet précédent ne garde sa phrase que si elle offre encore « Annuler ».
+  return latest || move.undoable ? move.bar : null;
 }

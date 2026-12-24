@@ -2,6 +2,15 @@
 @layer apparence {
 /* Les cinq colonnes tiennent sur un écran courant : une carte se glisse d'un bout à l'autre sans faire défiler. */
 .all-tasks .kanban { --kanban-col-min: 200px; align-items: stretch; }
+.all-tasks-columns { display: none; }
+/* Rangé par projet : une ligne de titres pour tous. Fenêtre plus étroite : les colonnes défilent, chacune garde son titre. */
+@media (min-width: 1100px) {
+  .all-tasks-columns { position: sticky; top: 0; z-index: 3; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .all-tasks-columns > .kanban-col-header { margin: 0; padding: 0 12px; }
+  .all-tasks-columns > .is-blocking > span:first-child { color: var(--danger); }
+  .all-tasks-group .kanban { --kanban-col-min: 130px; }
+  .all-tasks-group .kanban-col-header:not(:focus) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 }
 @layer ecrans {
 .all-tasks > .page-header .gantt-switch { flex: none; align-self: center; }

@@ -96,6 +96,20 @@ export function AllTasksBoard({ projects, everyProject, byProject, onByProject, 
         </label>,
       )}
       {projects.length === 0 && <EmptyState title="Aucune tâche avec ces filtres">« Tout montrer » les retire.</EmptyState>}
+      {/* Rangé par projet : les noms des colonnes une seule fois, en vue pendant le défilement. Chaque colonne garde le sien pour la lecture. */}
+      {byProject && projects.length > 0 && (
+        <div className="all-tasks-columns" aria-hidden="true">
+          {columns.map((c) => {
+            const count = groups.reduce((n, g) => n + g.cards[c].length, 0);
+            return (
+              <div key={c} className={`kanban-col-header${c === 'blocked' && count > 0 ? ' is-blocking' : ''}`}>
+                <span>{COMMON_LABELS[c]}</span>
+                <span className="count">{count}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {groups.map((g, i) => {
         if (projects.length === 0) return null;
         const content = (
@@ -189,7 +203,7 @@ function Column({ column, owner, cards, slice, back, today, dragging, accepts, o
   const name = `Colonne ${COMMON_LABELS[column]}`;
   return (
     <section
-      className={`kanban-col${over && accepts ? ' drop-target' : ''}${column === 'done' ? ' cat-done' : ''}${column === 'blocked' ? ' is-blocking' : ''}`}
+      className={`kanban-col${over && accepts ? ' drop-target' : ''}${column === 'done' ? ' cat-done' : ''}${column === 'blocked' && cards.length > 0 ? ' is-blocking' : ''}`}
       aria-label={owner ? `${name}, ${owner.project.name}` : name}
       data-column={column}
       onDragOver={(e) => {

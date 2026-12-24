@@ -124,6 +124,10 @@ test('le Kanban de tous les projets suit les règles de chaque projet et reste l
   await main.getByRole('button', { name: 'Tout montrer' }).click();
   await main.getByLabel('Ranger par projet').check();
   await expect(main.getByRole('heading', { name: /Paie 2027/, level: 2 })).toBeVisible();
+  // Noms des colonnes écrits une seule fois, en vue pendant le défilement.
+  await expect(main.locator('.all-tasks-columns')).toBeVisible();
+  // Plus rien de bloqué ici : « Bloqué » n’est pas en rouge.
+  await expect(main.locator('.all-tasks-columns > .is-blocking')).toHaveCount(0);
   await photo(page, 'par-projet');
   await main.getByLabel('Ranger par projet').uncheck();
 
