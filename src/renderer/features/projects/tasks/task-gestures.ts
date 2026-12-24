@@ -9,6 +9,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { isEmpty } from '../../../../core/domain/empty';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import type { Atomic, CallFn } from '../../../api/atomic';
+import { refusalText } from '../../../api/refusal';
 
 export interface Skipped {
   ref: string;
@@ -43,15 +44,17 @@ async function attempt<T>(skipped: Skipped[], ref: string, write: () => Promise<
   try {
     return await write();
   } catch (e) {
-    const { code, message, details } = e as { code?: string; message?: string; details?: { batch?: string; issues?: { message: string }[] } };
-    if (!code || !ITEM_REFUSALS.has(code) || details?.batch) throw e;
-    skipped.push({ ref, why: details?.issues?.map((i) => i.message).join(' ') || (message ?? 'refusé') });
+    // Erreur de l'écran (`ApiError` : `issues`, `reasons`) ou du service (le détail est la liste des problèmes) : la raison précise est dite.
+    const { code, message, details, issues, reasons } = e as { code?: string; message?: string; details?: { batch?: string } | { message: string }[]; issues?: { message: string }[]; reasons?: string[] };
+    if (!code || !ITEM_REFUSALS.has(code) || (details && 'batch' in details && details.batch)) throw e;
+    skipped.push({ ref, why: refusalText({ message: message ?? 'refusé', issues: issues ?? (Array.isArray(details) ? details : []), reasons: reasons ?? [] }) });
     return null;
   }
 }
 const NO_CHANGE = 'a déjà cette valeur';
 export const CHANGED_SINCE = 'a changé depuis';
 const IN_BIN = 'est dans la corbeille';
+export const ERASED = 'est supprimé définitivement';
 
 /** Écrit `patchOf(élément)` sur chaque élément ; `null` ou une valeur déjà en place : l'élément n'est pas touché. */
 export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[], patchOf: (item: Item) => TaskPatch | { why: string }, def?: MethodDefinition): Promise<GestureResult> {
@@ -253,6 +256,23 @@ export async function setLabel(call: CallFn, projectId: string, labelId: string,
 /** Le type de l'élément a cette information, et elle se saisit (une formule se calcule). */
 export const typeHasField = (def: MethodDefinition, item: Item, key: string): boolean => !!findType(def, item.typeKey)?.fields.some((f) => f.key === key && !f.formula);
 
+/**
+ * Annule le passage lui-même (D-605) : le motif et l'ancienneté d'un blocage reviennent avec le statut, et aucune mesure ne compte l'aller
+ * et le retour. `false` : ce passage ne s'annule pas ainsi (trop ancien, document ou réunion, champ ou statut changé depuis), rien n'est écrit.
+ */
+async function undoneTransition(call: CallFn, item: Item, from: string): Promise<boolean> {
+  try {
+    await call('items.undoTransition', { id: item.id, rev: item.rev, to: from });
+    return true;
+  } catch (e) {
+    const { code, details } = e as { code?: string; details?: { batch?: string } };
+    if ((code === 'FORBIDDEN' || code === 'CONFLICT') && !details?.batch) return false;
+    throw e;
+  }
+}
+/** Éléments qu'un geste défait toucherait. */
+export const undoneIds = (undo: TaskUndo): string[] => (undo.kind === 'label' ? undo.ids : undo.rows.map((r) => r.id));
+
 /** Défait un geste, dans un lot. Rend ce qui n'a pas pu l'être, avec la raison. */
 export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promise<{ restored: number; skipped: Skipped[]; restoredIds: string[] }> {
   return atomic(async (call) => {
@@ -264,8 +284,16 @@ export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promi
     const skipped: Skipped[] = [];
     // À rebours : un parent déplacé puis son enfant se défont dans l'autre sens.
     for (const row of [...undo.rows].reverse()) {
-      const item = await call('items.get', { id: row.id });
       const keep = (why: string) => void skipped.push({ ref: row.ref, why });
+      // Effacé pour de bon entre-temps (corbeille vidée) : dit, et les autres sont rendus.
+      const item = await call('items.get', { id: row.id }).catch((e: unknown) => {
+        if ((e as { code?: string }).code !== 'NOT_FOUND') throw e;
+        return null;
+      });
+      if (!item) {
+        keep(ERASED);
+        continue;
+      }
       const put = async (write: () => Promise<Item>) => void ((await attempt(skipped, row.ref, write)) && restoredIds.push(item.id));
       if (undo.kind === 'deleted') {
         if (!item.deletedAt) keep('est déjà restauré');
@@ -287,9 +315,16 @@ export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promi
         else await put(() => call('items.setParent', { id: item.id, parentId: before }));
       } else {
         const { from, to, values } = row as (typeof undo.rows)[number];
-        const back = item.state === to ? (await call('items.availableTransitions', { id: item.id })).find((o) => o.to === from) : undefined;
-        if (item.state !== to) keep(CHANGED_SINCE);
-        else if (!back?.allowed) keep(reasonOf(back));
+        if (item.state !== to) {
+          keep(CHANGED_SINCE);
+          continue;
+        }
+        if (await undoneTransition(call, item, from)) {
+          restoredIds.push(item.id);
+          continue;
+        }
+        const back = (await call('items.availableTransitions', { id: item.id })).find((o) => o.to === from);
+        if (!back?.allowed) keep(reasonOf(back));
         else {
           const done = await attempt(skipped, row.ref, () => call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }));
           if (!done) continue;

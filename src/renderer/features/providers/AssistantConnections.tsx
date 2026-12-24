@@ -18,7 +18,8 @@ import { DATA_CLASS_KEYS, type DataClassKey } from '../../../core/providers/data
 import { call, platform } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { VerificationPanel } from './VerificationPanel';
-import { CopyButton, UsageLine } from './conversation-parts';
+import { UsageLine } from './conversation-parts';
+import { CopyButton } from '../../components/CopyButton';
 import { MoreHelp } from '../../components/MoreHelp';
 import { CheckSign } from '../../components/icons';
 import { RichLinkButton } from '../../components/rich-editor/RichLinkButton';

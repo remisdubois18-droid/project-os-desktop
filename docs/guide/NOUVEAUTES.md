@@ -16,6 +16,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Champ « Plusieurs personnes » : une fiche peut citer plusieurs personnes, par exemple des participants. Chacune retrouve l’élément dans
   « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui. Une liste, un Kanban
   et la frise du Planning se regroupent par ce champ.
+- Changement de version d’une méthode : chaque statut nouveau a sa colonne dans le Kanban, au bon endroit.
+- Changement de version : Project OS nomme les automatismes et les tableaux qui ne serviront plus. Il dit aussi quand des éléments
+  supprimés le bloquent, et ce qu’il faut faire. Les personnes nouvelles et le champ de la personne suivie sont annoncés.
+- Changer le type d’un champ garde les valeurs quand rien ne se perd. Les valeurs retirées se lisent en clair.
+- Un texte qui devient « Plusieurs personnes » reprend les personnes déjà connues, même écrites sans accent. « / » sépare aussi deux noms.
+- Annuler un changement de version rend les personnes sous leur nom d’aujourd’hui. Plusieurs changements s’annulent l’un après l’autre.
+- Kanban : « Commencer avec les statuts de la méthode » crée des colonnes qui suivent vraiment les statuts.
+- Une carte créée depuis un modèle garde les champs encore valables. Les champs non repris et chaque raison d’un refus sont affichés.
+- Un tableau dont les éléments n’existent plus dans la méthode reste dans « Tableaux du projet », où vous pouvez le retirer.
+- Studio : la simulation signale une condition qui cite un statut ou un choix retiré. L’éditeur le montre au lieu d’un autre choix.
+- « Essayer ma méthode » garde votre saisie quand une carte est refusée ou quand vous changez de type.
 - Studio, onglet « Formulaire » : chaque section tient sur une ligne et s’ouvre d’un clic. L’aperçu de la fiche se voit plus vite.
 - Vues : une méthode peut limiter une vue à une période, par exemple les échéances des 30 prochains jours, retards compris ou non.
   La période avance avec le calendrier. « Tout montrer » lève la limite. Une liste prévient quand elle cache ce que vous venez d’ajouter.
@@ -39,25 +50,38 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Supprimer un projet partagé : la fenêtre dit chez qui il disparaîtra aussi, et ce que chacun perdrait à l’effacement. Un bouton
   arrête d’abord le partage, pour que chacun garde sa copie. Les durées de conservation n’effacent plus un projet partagé.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
-  opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
+  opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution. Les rapports disent
+  les opportunités à part.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
-  imprévus est comparée aux risques. Une courbe montre les dépenses mois par mois, passées et à venir.
+  imprévus est comparée aux risques. Une courbe montre les dépenses mois par mois, passées et à venir. Les tableaux
+  larges se lisent aussi en PDF.
 - Décisions d’un projet : une date limite, une date de relecture, les options étudiées et les conséquences. Le retard se
-  voit en jours. Une décision peut être remplacée par une nouvelle, et une action se crée depuis la décision.
+  voit en jours. Une décision peut être remplacée par une nouvelle, et une action se crée depuis la décision. Le retard d’une
+  décision se voit aussi dans le tableau de bord, les rappels et le portefeuille. Un projet clôturé ne compte plus.
 - Changements d’un projet : les demandes les plus urgentes et les réponses en retard viennent en premier. L’enveloppe du
   projet est montrée avant et après, si toutes les hausses étaient acceptées.
 - Livrables d’un projet : un nouvel onglet « Suivi des livrables » pour remettre, valider, valider avec réserves ou
-  refuser. Chaque remise et chaque refus restent visibles, et chaque réserve est suivie jusqu’à sa levée.
+  refuser. Chaque remise et chaque refus restent visibles, et chaque réserve est suivie jusqu’à sa levée. Un livrable
+  remis paraît dans « Mon travail » de la personne qui le valide.
 - « Exporter… » écrit les risques, les décisions, les changements ou les livrables d’un projet en PDF ou en Excel.
+- Un projet déjà créé garde la version de sa méthode. Budget, RAID, décisions, changements et livrables disent ce que la
+  version suivante leur ajoute, avec un lien vers « Version de la méthode ».
 - Gantt : un tableau à gauche des barres, à changer d’un clic. Titre, personne, début, fin, durée et avancement sont à la
   hauteur de chaque barre, et une ligne en bas ajoute une tâche. Ce qui est bloqué est en rouge, ce qui est en retard en jaune.
+- Gantt, corrections : une tâche déplacée garde sa durée, même depuis un jour chômé. Le recalcul écrit exactement les dates
+  montrées. Une tâche commencée ne bouge plus toute seule, et un lien posé sur un groupe vaut pour ses sous-tâches.
+- Gantt au clavier : tout le tableau se parcourt et se corrige sans souris. Un élément terminé est montré à 100 %.
 - Dates imposées : dans la fiche d’une tâche, dites qu’elle ne peut pas commencer avant une date, ou qu’elle doit finir au
-  plus tard à une autre. Une date limite prévient sans rien bloquer. « Pourquoi cette date ? » dit ce qui retient la tâche.
+  plus tard à une autre. Une date limite prévient sans rien bloquer. « Pourquoi cette date ? » dit ce qui retient la tâche,
+  même dans un autre projet. Un geste qui dépasse une de ces dates le signale, dans tous les affichages.
 - Plan de l’équipe : dans le Planning, le bouton « Équipe » montre une ligne par personne, avec ses tâches, ses absences et
-  ses jours pris. Glissez une tâche d’une personne à l’autre pour la lui donner.
+  ses jours pris. Glissez une tâche d’une personne à l’autre pour la lui donner. Les jours pris ailleurs sont les mêmes partout.
 - Calendrier : une tâche de plusieurs jours est une barre, du début à la fin. Les jours fériés portent leur nom, les absences
-  se voient, un « + » dans une case ajoute une tâche, et « Liste » donne le mois ligne par ligne.
+  se voient, un « + » dans une case ajoute une tâche, et « Liste » donne le mois ligne par ligne. Une tâche a les mêmes dates
+  dans le Calendrier, la Frise et le Gantt.
 - Échange avec Microsoft Project : les contraintes de date et les dates limites partent et reviennent avec le planning.
+  L’import reconnaît les fins et les responsables. Un aller et retour ne crée pas de doublon, et « Annuler » remet l’avancement d’avant.
+- Export d’une vue : le début, l’échéance et le responsable y sont écrits. Dans la frise en PDF, un jalon est un losange.
 - Agenda dans les deux sens : un projet et un agenda (Nextcloud, Outlook, Google…) s’échangent leurs dates. Vous voyez chaque
   changement avant de l’accepter, et vous tranchez quand les deux côtés ont changé. Outlook demande l’accord du service informatique.
 - Nouveaux outils à relier : Jira Data Center, Azure DevOps en ligne, Asana et Todoist. GLPI 11 se relie aussi par sa page de
@@ -68,6 +92,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   aux documents, réponses des invités et annulation d’une invitation.
 - Connecteurs : vos changements peuvent repartir vers Jira, GitLab, OpenProject, Redmine, GitHub, Trello ou Azure DevOps. Vous
   l’activez, vous voyez l’ancienne et la nouvelle valeur, puis vous donnez votre accord à chaque envoi.
+- Connecteurs, corrections : effacer définitivement un projet fonctionne aussi quand un de ses jalons est suivi dans un agenda. Un
+  événement déjà dans l’agenda n’est plus envoyé en double. L’événement d’un élément effacé reste proposé au retrait, et un ticket
+  dont vous avez effacé l’élément n’est pas recréé sans votre choix.
+- Agenda relié : « Comparer » refait la comparaison et garde vos choix. Un même choix peut servir à tout un groupe. Vous pouvez
+  garder la valeur de Project OS quand l’agenda a changé, et changer de compte sans perdre les liens. Un gros envoi montre où il en
+  est et peut s’arrêter : ce qui est parti reste fait, le reste est proposé à la comparaison suivante.
+- Envoi dans un canal : chaque date porte son vrai nom, avec les heures d’une réunion. Le point d’avancement cite les fins d’étape
+  prévues. La fenêtre reste ouverte jusqu’au résultat de l’envoi.
+- Invitations par la messagerie : les heures, le fuseau et le lieu de la réunion sont repris. Une annulation dont l’issue est inconnue
+  peut être renvoyée. Un compte de messagerie peut être retiré du poste.
+- Retirer un compte ou un dossier relié demande confirmation. Pour un compte, l’écran dit d’abord ce qui s’en sert.
 - Connecteurs sous Windows : un serveur interne est reconnu quand le certificat de votre organisation est installé dans Windows. Un
   certificat refusé est dit clairement, et rien n’est alors envoyé.
 - Fichiers en ligne : le nom proposé pour enregistrer un fichier sur ce poste est toujours accepté par Windows.
@@ -79,17 +114,20 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   fiche. Les cases à cocher se cochent sur la carte. Une carte peut porter une couleur ou une de ses images.
 - Kanban, colonnes : une couleur, une consigne écrite sous le nom et un nombre minimum de cartes.
 - Kanban, annuler un déplacement : « Annuler » s’affiche après chaque carte déplacée, et Ctrl + Z fait pareil. La carte
-  retrouve sa colonne, sa place, son statut et son responsable.
+  retrouve sa colonne, sa place, son statut et son responsable. Plusieurs cartes déplacées ou un tri s’annulent aussi.
+- Kanban, règles automatiques : quand les cartes du tableau ont des statuts, la fenêtre dit que ces règles n’agissent pas et
+  ouvre les automatismes du projet.
 - Kanban, plusieurs tableaux : « Tableaux du projet… », dans le menu du tableau, en ajoute un avec ses colonnes et ses
   cartes. Une carte peut être dans deux tableaux et reste la même.
 - Kanban, « Mesures du tableau » : les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.
 - « Rechercher ou demander » : vous pouvez filtrer par état, personne, échéance ou type, et écarter un mot. Une recherche
   utile s’enregistre sous un nom et se rouvre d’un clic. Des recherches toutes prêtes sont proposées.
 - Raccourcis clavier : Ctrl + / montre la liste complète sans quitter l’écran. Dans un projet, Ctrl + Maj + 1 à 8
-  ouvre une rubrique de son menu.
+  ouvre un des huit volets de son menu.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
   l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
 - Rappels sous Windows : une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
+- Rappels : la case d’une liste à cocher n’est plus « en retard » quand sa tâche est terminée ou annulée.
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
   une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
 - Automatismes en équipe : un seul ordinateur vérifie les échéances d’un projet partagé, et l’écran dit lequel. Un automatisme ne
@@ -100,10 +138,15 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Assistant IA : un bouton « Arrêter » pendant la réponse, « Copier la réponse », et « Reprendre la conversation » sur une
   réponse gardée. La consommation du mois est affichée sous la connexion.
 - Copier une saisie retrouvée, le repère d’une personne ou un ordre du jour fonctionne de nouveau.
+- Fermer une fenêtre où vous avez tapé un texte pose d’abord une question, avec Échap, la croix, « Fermer » ou un clic à côté. Un
+  commentaire commencé et vos temps de la semaine sont protégés de la même façon.
+- Partir avec un raccourci comme Ctrl + 1, ou fermer l’application, enregistre d’abord la case où vous écrivez, comme un clic ailleurs.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à
   venir sont dessinées dans le temps, avec le nombre de jours de retard. Un retard est maintenant en jaune partout.
+- Tableau de bord d’un projet : « À venir » annonce aussi les risques, les problèmes et les documents. Un jalon dont la date est
+  passée y est dit, comme dans le Portefeuille. « À venir » est repris dans le fichier exporté et se règle dans « Personnaliser ».
 - Kanban : des cartes plus faciles à lire. Une carte bloquée porte un bandeau rouge qui dit depuis combien de jours, un
   retard s’écrit en jours. Un clic sur les initiales change le responsable, un clic ailleurs ouvre la fiche. Au-dessus du
   tableau, un clic sur une personne ne montre que ses cartes.
@@ -115,6 +158,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   jours ; dans le Planning, un trait jaune va de l’échéance à aujourd’hui.
 - « Mon travail » : les sept prochains jours en cases, à ouvrir d’un clic. Ce qui est bloqué vient ensuite, en rouge,
   avec le motif. Les retards sont écrits en jours, et « Mes projets » montre où en est chaque projet.
+- « Mon travail », « Ce qui me concerne » : tout ce dont vous êtes responsable y est, documents et risques compris. « Tous mes
+  projets » reste choisi quand vous revenez d’une fiche.
+- Page « Projets » : un projet clôturé ou archivé n’annonce plus de retard, et « Modifié le » suit ce qui change dans le projet.
+- Clôture d’un projet : la fenêtre dit aussi quels rappels resteront. Ensuite, les notes et images d’un diaporama se lisent
+  seulement. Mise à la corbeille : elle n’annonce plus de faux conflit.
 - Portefeuille : les projets bloqués viennent en premier, puis ceux en retard. Une barre montre l’avancement de chacun ;
   le graphique s’ouvre sous le tableau.
 - Risques d’un projet : la liste vient en premier, du plus critique au moins critique, avec la personne en charge. La
@@ -132,8 +180,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Un point se marque « Traité » ou « Reporté » en séance. Les points laissés de côté sont proposés à la réunion suivante, et
   « Suites des réunions » réunit tout ce qui en est sorti, avec le responsable et l’échéance.
 - Écran d’accueil : le nom de l’application et un dessin à gauche, une seule chose à faire à droite, écrite en grand. Vos
-  Espaces de travail sont de grandes lignes à cliquer. Les fenêtres ont un titre plus grand et moins de traits. Un écran
-  encore vide porte un petit dessin au lieu d’un cadre en pointillé.
+  Espaces de travail sont de grandes lignes à cliquer. Les fenêtres ont un titre plus grand et moins de traits, et un double
+  clic sur un bouton ne les referme plus aussitôt. Un écran encore vide porte un petit dessin au lieu d’un cadre en pointillé.
 - Paramètres : chaque page se lit de la même façon, le nom du réglage à gauche et ce qui se règle à droite. La page
   « Sauvegarde et restauration » dit d’abord de quand date la dernière sauvegarde.
 - Studio : chaque carte de méthode montre ses étapes en une petite frise. L’éditeur de méthode est plus calme, et ses
@@ -141,12 +189,21 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Listes d’un projet : cochez une tâche pour la terminer, cliquez dans une case pour changer une date ou un responsable.
   Choisissez plusieurs lignes pour les changer d’un coup, avec « Annuler ». Le bouton « Affichage… » regroupe les lignes,
   choisit les colonnes et garde vos vues sous un nom.
+- Listes et exports : une colonne comme « Sprint » ou « Fournisseur » montre la référence et le titre de l’élément lié. Les grands
+  nombres se lisent par milliers, et un montant porte sa devise.
 - « Mon travail » a un plan du jour. Écrivez une phrase comme « appeler Paul demain 30 min #projet » : l’application en tire la
   date, la durée et le projet, et vous montre ce qu’elle a compris. Sans projet, la tâche reste personnelle.
 - « Mon travail » : terminez une tâche d’une case, reportez-la ou mettez-la dans votre plan sans ouvrir sa fiche. Tous les
   retards se reportent en une fois.
+- Tableau libre : une carte datée se retrouve dans « Mon travail », dans votre plan du jour et dans la recherche par échéance.
+  Cochée « Terminé » ou archivée, elle n’est plus à faire, et son rappel de la veille s’arrête. Un automatisme peut la dater.
+  Une tâche reprise de Microsoft Planner y garde son échéance.
+- Tableau libre : l’encart « Cartes » du tableau de bord laisse de côté les cartes terminées ou archivées. La page « Projets » dit
+  combien le tableau a d’éléments, et un rapport n’écrit plus « 0 en retard » quand rien n’est suivi.
 - Temps passé : un minuteur se lance depuis la fiche d’une tâche ou le plan du jour, et se voit sur tous les écrans. Le temps
-  s’ajoute aussi à la main dans la fiche, quand la méthode du projet suit la charge.
+  s’ajoute aussi à la main dans la fiche, quand la méthode du projet suit la charge. Si un temps change pendant que vous remplissez
+  la feuille de la semaine, vous choisissez lequel garder. Des temps tapés dans « Mon travail » ne se perdent plus sans question.
+- Cases à cocher et tâches du jour : tapez-en plusieurs à la suite, sans attendre. Un texte refusé vous est rendu.
 - Une tâche peut revenir chaque année, certains jours de la semaine (le lundi et le jeudi) ou un jour précis du mois (le 2e
   mardi, le dernier vendredi). La fiche dit tout de suite la date suivante.
 - Fiche d’une tâche : les dépendances se voient et s’ajoutent dans la fiche. Les sous-éléments montrent leur statut, leur
@@ -213,6 +270,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ligne réécrite ou ajoutée hors de Project OS ; il donne une « empreinte de fin » à noter pour comparer plus tard.
   L'ouverture d'un grand espace ne relit plus toutes ses données à chaque fois : la base refuse d'elle-même une donnée
   abîmée.
+- Journal : la colonne « Élément » dit toujours de quoi il s’agit, par exemple « Jours de travail de Marie modifiés ». Elle montrait parfois un code.
+- Historique d’un projet : « Exceptions justifiées uniquement » cherche dans tout l’historique, même ancien. Chaque ligne dit de quoi
+  elle parle, en français. Les changements des jours de travail se lisent en clair, avec leurs dates.
 - Kanban : une colonne de centaines de cartes s'affiche plus vite et prend moins de mémoire ; les cartes éloignées
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier
@@ -239,7 +299,6 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Sécurité des fichiers : un fichier ou un dossier hors de votre espace n’est lu ou écrit que si vous l’avez choisi
   avec « Parcourir… ». Un chemin tapé ou collé fait apparaître une fenêtre « Autoriser Project OS à … ? » (Annuler par
   défaut). Un lien vers un autre fichier n’est plus ajouté aux documents : choisissez le fichier lui-même.
-- Désinstallation : une case, décochée au départ, permet d'effacer aussi les réglages et les clés gardées sur le poste ; vos espaces et vos sauvegardes ne sont jamais touchés. Quatre fiches d'exploitation expliquent comment installer, mettre à jour, déplacer un espace et désinstaller.
 - Désinstallation : une case, décochée au départ, permet d'effacer aussi les réglages et les clés gardées sur le poste (pas proposée pour une installation « pour tous les utilisateurs ») ; vos espaces et vos sauvegardes ne sont jamais touchés. Quatre fiches d'exploitation expliquent comment installer, mettre à jour, déplacer un espace et désinstaller.
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
@@ -375,6 +434,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Un espace qui garde beaucoup de documents s'ouvre aussi vite qu'un espace vide : les fichiers sont contrôlés en
   arrière-plan, et « Vérifier les fichiers » (page Sauvegarde) les relit tous à la demande.
 - Un projet supprimé peut être effacé définitivement depuis « Projets », rubrique « Supprimés », en retapant son nom.
+- Suppression définitive : un point d’avancement gardé perd aussi la prochaine action et la prochaine réunion effacées. Les points
+  déjà gardés sont nettoyés à l’ouverture de l’espace.
 - Import d'un planning : deux tâches de même nom ne sont plus fusionnées ni ignorées, et l'aperçu annonce les lignes
   ignorées.
 - Après un arrêt brutal pendant une copie, les fichiers que plus rien ne cite ne partent plus dans les sauvegardes ;
@@ -595,6 +656,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Liste des personnes, « Tout ce qui la concerne » : cherche le nom d’une personne et ses autres écritures dans tout
   l’espace (champs, commentaires, notes, comptes rendus, Journal) et l’enregistre dans un fichier chiffré, pour répondre à
   une demande d’accès. Un surnom ou une faute de frappe n’est pas trouvé : le résultat est à relire par une personne.
+- Renommer ou fusionner une personne met son nom à jour partout où elle est choisie, y compris dans les réunions, les visas attendus,
+  le portefeuille, les modèles de carte et les filtres. Un compte rendu validé, un visa donné et le Journal gardent le nom du jour.
+- Liste des personnes : une personne déjà renommée peut être fusionnée avec une autre, et son ancien nom la suit.
+- Retirer une personne retire aussi son taux et sa capacité. Le retrait est refusé tant qu’elle est choisie quelque part, par
+  exemple dans une réunion à venir ou un programme.
 - Paramètres, nouvelle rubrique « Durées de conservation » : combien d’années garder un projet après sa clôture. Rien ne
   change tant que vous n’avez rien choisi. La durée choisie signale d’abord les projets dépassés ; l’effacement à
   l’échéance s’active par un second geste, avec deux rappels (30 jours, puis 7 jours avant), le gel d’un projet et une copie
@@ -624,6 +690,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Durées de conservation : geler un projet, changer la durée ou la retirer reste possible pendant la copie de sécurité qui
   précède un effacement. Un projet gelé à ce moment n’est pas effacé, et la durée est relue avant d’effacer. Geler un projet
   déjà effacé : le message le dit et indique où est la copie.
+- Durées de conservation : « Ouvrir pour exporter » mène droit à la carte « Archive du projet » de la Fiche projet.
 - Espace repris par un autre poste, puis refermé là-bas : le premier poste n’y écrit plus rien avant de l’avoir fermé et
   rouvert, et le dit. Ses sauvegardes programmées s’arrêtent aussi. Une coupure du réseau n’écarte personne.
 - Compte rendu : ce que vous tapez juste après avoir enregistré (Ctrl + S) n’est plus perdu, et le curseur reste où vous écriviez.
@@ -636,6 +703,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   porte déjà ce nom, l’écran prévient et propose d’en changer.
 - Avant une transcription en ligne ou un résumé de réunion par une IA, l’écran dit qui traite les données et où.
 - « Voir les éléments supprimés » ouvre la corbeille à chaque fois, même si vous y êtes déjà allé.
+- Une fois un élément supprimé définitivement, l’annonce qui proposait de l’« Annuler » disparaît. Si vous annulez un geste sur plusieurs
+  éléments, ceux qui restent reviennent, et l’écran nomme les autres.
 - Réglages avancés d’une méthode : les transitions, les contrôles et les réglages rares sont repliés, une ligne chacun.
 - Budget, tableau de bord et portefeuille : un bloc replié qui contient une alerte le dit sur son titre, avec le nombre.
 - Communications et « Impacts et fins réelles » : une page encore vide tient en un écran. Le texte d’envoi des comptes rendus
@@ -665,6 +734,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   place. Un message qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu’à ce que vous la fermiez.
 - Planning : la colonne des noms est plus large et le titre d’une barre reste lisible sur les jours non travaillés. « Exporter la
   frise en PDF… » se trouve maintenant dans la fenêtre « Exporter… ».
+- Dupliquer un projet reprend aussi la contrainte de date, la date limite, la personne et la date de chaque case, et la couleur de couverture.
+  La fenêtre dit maintenant tout ce qui est repris, budget et documents compris. Copier un élément
+  ou un tableau garde aussi la contrainte et la date limite, comme une échéance qui se répète.
 - Fiche d’un élément : les parties de la colonne de droite sont espacées et séparées par un trait.
 - Un bouton indisponible se reconnaît à son contour en pointillé et reste lisible.
 - Couleurs : le rouge signale un retard, un blocage ou une erreur. « Haute » est maintenant une pastille neutre en gras, et le chemin
@@ -712,6 +784,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Copie d’une réunion reçue dans un ancien espace : le bouton « Récupérer » de ses pièces jointes est retiré, il ne pouvait plus marcher.
 - Dossier partagé coupé ou fichier ouvert ailleurs : le message dit maintenant ce qui se passe vraiment, et l’ancien fichier reste
   intact. Après une coupure, vous pouvez enregistrer de nouveau sous le même nom.
+- Partage de projets : le contenu du dossier partagé et « Actualiser » sont dans la page dès que le dossier est choisi. Un dossier vide ou
+  injoignable se voit donc tout de suite.
+- « Retrouver le dossier… » d’un projet : sans mot de passe ni feuille de secours, la fenêtre dit quel bouton choisir pour continuer.
 - Serveur de fichiers muet : la liste des projets, les réunions et la fermeture de Project OS n’attendent plus le contrôle du dossier
   d’un projet. Ce dossier est dit « ne répond pas », puis redevient joignable sans relancer l’application.
 - Document enregistré pendant une coupure du serveur : au retour, le dossier et Project OS disent la même chose. Un fichier non
@@ -720,9 +795,14 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   seul quand le dossier répond de nouveau.
 - Un projet rangé dans son propre dossier y garde aussi une copie complète : tâches, réunions, décisions. Elle se fait toute seule et ne se
   lit pas sans Project OS. La Fiche projet en donne la date, et dit quand elle attend.
+- Reprendre un projet sans l’accord de l’autre personne : les fenêtres annoncent un motif de 3 à 500 caractères, la longueur vraiment acceptée.
 - Temps passés : « moi » est votre fiche de la liste des personnes, comme dans Mon travail, même si elle ne porte pas le nom de votre profil.
   Les temps déjà saisis sur une autre fiche y restent : fusionnez les deux fiches si c’est vous.
 - Export anonymisé : quelques noms y restaient lisibles, ils sont remplacés comme les autres. Par exemple, la personne à qui un projet a été prêté.
+- Un export chiffré se rouvre : « Ouvrir un export chiffré », dans « Sauvegarde et restauration » et à l’accueil. Il dit ce que le fichier
+  contient, puis en enregistre une copie en clair si vous le demandez. Avant, rien ne relisait un export des données ou du Journal.
+- Export anonymisé : les noms gardés dans un modèle de carte, un affichage, un arbitrage ou le Journal y sont remplacés aussi,
+  même quand la personne a quitté la liste.
 - « Ouvrir le projet d’un dossier… », à l’accueil et dans Projets : sur un nouvel ordinateur, un second poste ou chez un collègue, le dossier
   du projet et la feuille de secours suffisent à le retrouver. S’il a changé des deux côtés, vous comparez et choisissez ; l’autre suite est gardée,
   jusqu’à ce que vous supprimiez définitivement quelque chose dans ce projet (l’écran prévient).
@@ -737,6 +817,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
 - Jours de travail et choix d’une personne : « moi » est aussi votre fiche de la liste des personnes, et non le nom de votre profil.
   Les absences déjà notées sous un autre nom y restent : l’écran le dit, pour que vous les notiez aussi sur votre fiche.
+- Jours de travail : les absences d’une personne renommée ou fusionnée comptent toujours, au planning comme dans les échéances.
+- Connecteurs et imports : l’ancien nom d’une personne y est lu comme son nom d’aujourd’hui, sans annoncer de changement.
 - Une extension qui lit vos données et peut les envoyer sur Internet ne lit plus qu’un seul projet à la fois, jamais tout l’espace. Pour un
   autre projet, « Choisir le projet à lire… » demande un nouvel accord, qui remplace le précédent. Un accord déjà donné sur tout l’espace ou
   sur plusieurs projets n’ouvre plus rien : choisissez un projet.
@@ -760,6 +842,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Vous pouvez travailler ou fermer pendant ce temps. Le Journal le note à la fin.
 - Page Sauvegarde, sous « Autres gestes » : « Fichiers gardés sans usage » montre les fichiers chiffrés que plus rien ne cite. Project OS ne les
   supprime jamais seul : vous le faites avec « Supprimer… ».
+- Page Sauvegarde : elle dit que vos tâches personnelles et votre plan du jour sont dans la sauvegarde, pas dans un export. Elle ne parle
+  plus des demandes de congé, retirées de l’application.
 - Après une restauration, si l’ouverture de l’Espace de travail est d’abord refusée, la fenêtre demande ensuite son mot de passe et montre où le saisir.
 - Sauvegarder, contrôler ou restaurer sur un dossier partagé dont le serveur se tait : Project OS le dit et ne se fige plus. La sauvegarde
   précédente reste intacte.
@@ -770,10 +854,14 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Les mêmes mots partout. « Espace de travail » s’écrit en entier : c’est le dossier de votre PC qui contient tous vos projets. Les huit
   parties du menu d’un projet s’appellent des volets. « Exporter le dossier d’un projet » devient « Exporter une archive du projet (à lire) ».
   Rien ne change dans vos données ni dans les fichiers déjà exportés. Le guide répond à « Où sont mes données ? ».
+- Archive d’un projet : l’index se lit sans Project OS avec les actions, les risques et les autres éléments, les réunions et leurs
+  comptes rendus. Il nomme l’auteur de chaque version et le dossier de chaque document. Ce qui manque est nommé, une ligne par sujet.
 - Fin d’un enregistrement de réunion : « Le son est en train d’être gardé… » reste affiché jusqu’à ce que ce soit fait, même pour une longue réunion.
 - Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
   dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.
 - Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
+- Textes corrigés : les écrans et l’aide citent le vrai nom des boutons, des onglets et des pages, et disent ce qui se passe vraiment.
+  Par exemple : le Kanban, les jours de travail, la sauvegarde, l’export et la clôture.
 - Documents : « Écrire une page » ouvre une page neuve dans l’application, vide ou avec un point de départ. Titres, listes, cases à
   cocher, encadrés et tableaux s’ajoutent en tapant « / ». Les blocs se déplacent à la souris. La page est un vrai fichier Word.
 - Documents : rangez-les dans des dossiers, en les glissant ou depuis leur page. La liste se trie et se filtre par statut.
@@ -782,6 +870,24 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   note par ligne de texte, des votes et un minuteur. Les notes choisies deviennent des tâches en un geste.
 - Une page s’enregistre aussi en OpenDocument, page web, Markdown ou texte, et peut partir d’un fichier Markdown ou texte.
 - Visas : une nouvelle version se fait viser par les mêmes relecteurs en un geste. La liste des documents dit les visas attendus.
+- Texte non enregistré : si l’application s’arrête, le texte d’un document, d’un tableau blanc ou d’un schéma est gardé. Vous le
+  reprenez à la réouverture. Une page Word s’enregistre par Ctrl + S sans quitter l’écriture.
+- Page Word : « Modifier dans Project OS » ouvre tout de suite l’écriture. Une image à fond transparent se lit en thème sombre.
+- Tableau blanc et schémas : « Ouvrir la tâche » mène à la tâche reliée, et un double clic modifie le texte. La gomme se glisse en
+  travers des tracés. Carte d’idées et procédure ont « Rétablir » (Ctrl + Y). Deux couloirs ne portent plus le même nom.
+- Page Word : la ligne où vous écrivez reste toujours visible. Un refus d’enregistrer se lit juste au-dessus du bouton.
+  Abandonner son brouillon demande une confirmation.
+- Coller dans une page : listes, cases à cocher et cellules de plusieurs lignes gardent leur forme. Copier un passage verrouillé
+  donne son texte entier.
+- « Partir d’un fichier… » dit quand le fichier est vide ou trop gros, et quand les numéros d’une liste changent. Un fichier
+  OpenDocument écrit par LibreOffice garde son titre, ses cases, ses citations et son code.
+- Tableau blanc : avec les outils Flèche et Vote, les notes ne bougent plus. Une flèche se tire aussi d’un glisser. Un changement
+  fait pendant l’enregistrement reste à enregistrer.
+- Visas : la liste dit « 1 défavorable », en jaune. Un projet clos ou un document supprimé n’offre plus de bouton de visa et dit pourquoi.
+- Documents : la recherche ignore les accents et montre le bon passage. « 1 500,00 € » et « 1500 € » ne sont plus vus comme un écart.
+- Régénérer un document propose aussi les valeurs saisies dans Project OS. Une version dit si elle a été écrite ici ou fusionnée.
+- Modèles de documents : un total de la méthode se choisit comme donnée. Un modèle de compte rendu montre une réunion d’exemple.
+- Créer un livrable : la rubrique et les statuts portent les noms de votre méthode.
 - Documents : dans une page, ajoutez des images, colorez ou surlignez des mots, et alignez le texte. Une image se choisit, se colle
   ou se dépose. Le fichier Word, le PDF, la page web et l’OpenDocument les reprennent.
 - Documents : une page peut partir d’une page web ou d’un fichier OpenDocument, en plus de Markdown et du texte.
@@ -810,6 +916,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   les tâches concernées. Partez d’un modèle, puis ajoutez vos propres graphiques et tableaux.
 - Portefeuille, « Programmes et objectifs » : chaque programme a sa fiche, avec son enveloppe, ses dates et ses projets. Donnez-lui
   des objectifs à atteindre, notez les mesures : l’application dit si vous êtes dans les temps.
+- Portefeuille : une demande ou un arbitrage en cours de saisie ne se ferme plus sans question. Un projet créé depuis une demande en
+  reprend les notes, et son coût tant que son budget est vide. Un projet clôturé n’y compte plus ni retard ni blocage.
 - Équipe, temps et charge : dans un projet partagé, les temps passés, les affectations et les capacités arrivent chez vos collègues.
   Les taux et les notes des temps restent sur votre ordinateur. Un visa se rouvre si des temps changent après lui. Quand une
   personne n’a plus accès au projet, « Choisir qui reprend… » donne à quelqu’un d’autre son travail encore ouvert.

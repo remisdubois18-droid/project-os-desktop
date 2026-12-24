@@ -48,7 +48,7 @@ export function MyWorkFullList({
   return (
     <Modal title={title} onClose={onClose} wide>
       <p className="muted small">
-        {scope === 'mine' ? 'Éléments qui vous concernent, dans vos projets actifs.' : 'Éléments de vos projets actifs.'}
+        {scope === 'mine' ? 'Éléments dont vous êtes responsable et actions où votre nom figure, dans vos projets actifs.' : 'Éléments de vos projets actifs.'}
       </p>
       <div className="view-toolbar" role="group" aria-label="Filtres de la liste">
         <label className="sr-only" htmlFor={`${base}-search`}>

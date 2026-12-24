@@ -99,7 +99,8 @@ export function ButtonEditorDialog({ scope, initial, columns, templates, labelNa
   const [steps, setSteps] = useState<Draft[]>(start ? start.steps.map((s) => toDraft(s, firstColumn, firstLabel)) : []);
   const [startSteps] = useState(steps);
   // Verrouillage de l'espace (FDP-04) : étapes ajoutées, retirées ou déplacées par des boutons, qu'une copie ne rendrait pas.
-  useLockGuard(steps !== startSteps, 'refuse');
+  const built = steps !== startSteps;
+  useLockGuard(built, 'refuse');
   const [adding, setAdding] = useState<StepKind>('done');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -134,6 +135,7 @@ export function ButtonEditorDialog({ scope, initial, columns, templates, labelNa
     <Modal
       title={initial ? EDITOR_TITLE_EDIT : EDITOR_TITLE_NEW}
       onClose={onClose}
+      unsaved={built && !busy}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} data-testid="automation-editor-cancel">

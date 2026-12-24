@@ -5,6 +5,7 @@ import { dragCarriesColumn } from '../../../../core/domain/board-arrange';
 import { dropIntent } from '../../../../core/domain/board-status';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import { call, toApiError, withBatch } from '../../../api/client';
+import { refusal } from '../../../api/refusal';
 import { planFilteredDrop, planFilteredKeyMove } from './kanban-filter';
 import { FOLD_SKIPPED } from './kanban-fold-messages';
 import { announceEdge, announcePosition } from './kanban-messages';
@@ -14,7 +15,7 @@ import type { BoardScope, DoneColumn } from './kanban-scope';
 import { publishCardMoved } from './rules-events';
 import type { BoardFocus } from './use-board-focus';
 import type { LimitGuard } from './use-limit-guard';
-import type { SideWrite } from './move-undo';
+import type { DoneMove, SideWrite } from './move-undo';
 import type { MoveUndo } from './use-move-undo';
 import type { useStatusDrop } from './use-status-follow';
 
@@ -29,6 +30,8 @@ export interface CardMove {
   plan: { rank: string | null; position: number; total: number };
   /** Nom de l'endroit d'arrivée, pour l'annonce et le message. */
   label: string;
+  /** Nom de l'endroit de départ, quand ce n'est pas celui de la colonne (tableau regroupé). */
+  fromLabel?: string;
   /** Phrase ajoutée à l'annonce. */
   note?: string | null;
   also?: SideWrite | undefined;
@@ -71,18 +74,20 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
   const rawPlacement = (itemId: string): string | null => board.board?.placements.find((p) => p.itemId === itemId)?.columnId ?? null;
 
   /** Retient le geste validé ; rend de quoi porter « Annuler » sur son annonce. */
-  const keep = ({ item, column, plan, also }: CardMove, state: string | null = null) => {
+  const keep = ({ item, column, plan, also, fromLabel }: CardMove, state: string | null = null, next?: DoneMove['next']) => {
     const from = columns.find((c) => c.cards.some((x) => x.id === item.id));
     const run = undo.remember({
       viewKey: view.key,
       item,
       rawColumn: rawPlacement(item.id),
       fromColumn: from && !from.provisional ? { key: from.key, label: from.label } : null,
+      fromLabel,
       toColumn: column && column.key !== from?.key ? column.key : null,
       rank: plan.rank,
       state,
       changes: also?.changes ?? [],
       base: also?.base,
+      next,
     });
     // Le statut d'un document ou d'une réunion ne s'annule pas (D-605) : le bouton n'est pas proposé.
     const traits = state === null ? [] : (def.objectTypes.find((t) => t.key === item.typeKey)?.traits ?? []);
@@ -109,8 +114,8 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       setLive(announce);
       return true;
     } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
+      const { title, lines } = refusal(toApiError(e));
+      toast.error(title, lines);
       return false;
     }
   };
@@ -141,8 +146,8 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       if (byKeyboard.current) claimFocus(item.id);
       return true;
     } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
+      const { title, lines } = refusal(toApiError(e));
+      toast.error(title, lines);
       return false;
     }
   };
@@ -160,7 +165,7 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
     const intent = goes;
     if (intent?.kind !== 'transition') return place(move, column, announce);
     const note = [move.note, limitNote(column, item.id)].filter(Boolean).join(' ') || null;
-    return statusDrop.start({ item, to: intent.to, stateLabels, column: { key: column.key, label }, fromColumnLabel: from?.label ?? '', rawColumn: rawPlacement(item.id), rank: plan.rank, position: plan.position, total: plan.total, limitAsk: limitAskFor(column, item), note, also, onWritten: (before) => toast.success(`${item.ref} → ${label}`, keep({ ...move, item: before }, intent.to)) });
+    return statusDrop.start({ item, to: intent.to, stateLabels, column: { key: column.key, label }, fromColumnLabel: from?.label ?? '', rawColumn: rawPlacement(item.id), rank: plan.rank, position: plan.position, total: plan.total, limitAsk: limitAskFor(column, item), note, also, onWritten: (before, next) => toast.success(`${item.ref} → ${label}`, keep({ ...move, item: before }, intent.to, next)) });
   };
 
   const failure = (e: unknown) => toast.error(e instanceof Error && e.message === RANK_OVERFLOW_MESSAGE ? RANK_OVERFLOW_MESSAGE : 'Cette carte ne peut pas être placée ici.');

@@ -15,7 +15,8 @@ import { AgendaReview, RunResult } from './AgendaReview';
 import { runLine } from './review';
 import { sourceLabel } from './sources';
 
-type View = { id: string; kind: 'review' | 'edit' | 'history' } | null;
+/** `round` : numéro de la comparaison demandée ; un nouveau « Comparer » sur la même ligne la refait. */
+type View = { id: string; kind: 'review' | 'edit' | 'history'; round?: number } | null;
 
 function History({ id }: { id: string }) {
   const runs = useQuery(() => call('connectors.agendaRuns', { id }), [id], (n) => n.some((x) => x.entityKind === 'connector_sync'));
@@ -54,7 +55,7 @@ function SecretField({ c, onDone }: { c: AgendaConnection; onDone: () => void })
           })
         }
       >
-        Enregistrer le mot de passe
+        {c.server?.auth === 'bearer' ? 'Enregistrer le jeton' : 'Enregistrer le mot de passe'}
       </Button>
       <ErrorBanner error={error} />
     </>
@@ -95,7 +96,7 @@ function Detach({ c, onClose, onDone }: { c: AgendaConnection; onClose: () => vo
 
 export function AgendaPanel({ projectId, creating, onCreatingChange }: { projectId?: string; creating: boolean; onCreatingChange: (creating: boolean) => void }) {
   const uid = useId();
-  const list = useQuery(() => call('connectors.agendaConnections', projectId ? { projectId } : {}), [projectId], (n) => n.some((x) => ['connector', 'connector_sync', 'project'].includes(x.entityKind)));
+  const list = useQuery(() => call('connectors.agendaConnections', projectId ? { projectId } : {}), [projectId], (n) => n.some((x) => ['connector', 'connector_sync', 'project', 'google_account', 'm365_account'].includes(x.entityKind)));
   const [view, setView] = useState<View>(null);
   const [detaching, setDetaching] = useState<AgendaConnection | null>(null);
   const items = list.data ?? [];
@@ -126,7 +127,7 @@ export function AgendaPanel({ projectId, creating, onCreatingChange }: { project
                   <strong>{c.label}</strong> — {sourceLabel(c.provider)}, « {c.calendarLabel} »{projectId ? '' : ` — ${c.projectName}`}
                 </span>
                 <div className="connectors-actions">
-                  <Button size="sm" variant="primary" disabled={c.secret === 'missing'} aria-label={`Comparer l’agenda « ${c.label} »`} onClick={() => setView({ id: c.id, kind: 'review' })}>
+                  <Button size="sm" variant="primary" disabled={c.secret === 'missing' || c.account?.removed} aria-label={`Comparer l’agenda « ${c.label} »`} onClick={() => setView((v) => ({ id: c.id, kind: 'review', round: (v?.round ?? 0) + 1 }))}>
                     Comparer
                   </Button>
                   <OtherActions label="Autres actions">
@@ -148,10 +149,16 @@ export function AgendaPanel({ projectId, creating, onCreatingChange }: { project
                 <span>
                   {plural(c.linked, 'élément suivi', 'éléments suivis')}. {c.lastRun ? `Mis à jour le ${formatDateTime(c.lastRun.at)} par ${c.lastRun.by} : ${runLine(c.lastRun.counts)}.` : 'Jamais mis à jour.'}
                 </span>
-                {c.secret === 'missing' && <Badge tone="warning">Mot de passe à saisir</Badge>}
+                {c.secret === 'missing' && <Badge tone="warning">{c.server?.auth === 'bearer' ? 'Jeton à saisir' : 'Mot de passe à saisir'}</Badge>}
+                {c.account?.removed && <Badge tone="warning">Compte retiré</Badge>}
               </div>
+              {c.account?.removed && open !== 'edit' && (
+                <p role="status">
+                  Le compte « {c.account.label} » a été retiré : plus rien n’est échangé. Dans « Autres actions », ouvrez « Réglages » et choisissez un autre compte.
+                </p>
+              )}
               {c.secret === 'missing' && <SecretField c={c} onDone={() => list.reload()} />}
-              {open === 'review' && <AgendaReview key={`${c.id}-${c.rev}`} connection={c} onClose={() => setView(null)} onApplied={() => list.reload()} />}
+              {open === 'review' && <AgendaReview key={`${c.id}-${c.rev}`} connection={c} round={view?.round ?? 0} onClose={() => setView(null)} onApplied={() => list.reload()} />}
               {open === 'edit' && (
                 <AgendaEdit
                   connection={c}

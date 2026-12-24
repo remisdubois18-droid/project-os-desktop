@@ -7,8 +7,9 @@ import { closeSync, fstatSync, openSync, readSync } from '../../util/fs';
 import { extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
+import { isDiagramFileName } from '../../../core/diagrams';
 import { derivePdf, notesOf } from './conversions';
-import { previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
+import { DIAGRAM_ELSEWHERE, previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
 import type { Documents } from './on-shares';
 import { viewKindOf, type ViewKind } from '../../../core/documents/view-formats';
 import { sha256 as sha256Hex } from '../../util/hash';
@@ -81,6 +82,7 @@ export function decideViewable(fileName: string, size: number): ViewKind {
   const kind = viewKindOf(fileName);
   if (!kind) {
     const ext = extname(fileName).toLowerCase();
+    if (isDiagramFileName(fileName)) throw new PosError('UNSUPPORTED', DIAGRAM_ELSEWHERE, { extension: ext });
     throw new PosError('UNSUPPORTED', `Le format « ${ext || 'sans extension'} » ne peut pas être vu dans l’application. Pour lire le texte, essayez « Aperçu du texte » ; sinon ouvrez le fichier dans l’éditeur du poste.`, { extension: ext });
   }
   if (size > READ_TOOL_MAX_BYTES) throw previewTooLarge(fileName);

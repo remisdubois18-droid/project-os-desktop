@@ -8,6 +8,7 @@ import type { WorkflowDef } from '../../core/contracts/method';
 import { findState } from '../../core/domain/method-model';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
+import { rowGestureFocus } from './gesture-focus';
 import { Button, ErrorBanner } from './ui';
 import { useRunner } from './use-runner';
 
@@ -32,6 +33,10 @@ export function TransitionButtons({
     <span className="transition-buttons">
       {options.map((o, i) => {
         const direct = o.allowed && !o.commentRequired;
+        const pass = (button: HTMLElement) => {
+          const end = rowGestureFocus(button);
+          void run(() => call('items.transition', { id: item.id, rev: item.rev, to: o.to }), `${item.ref} : ${findState(workflow, o.to)?.label ?? o.label}`).then((done) => end(!!done));
+        };
         return (
           <Button
             key={o.to}
@@ -39,7 +44,7 @@ export function TransitionButtons({
             variant={i === 0 ? 'secondary' : 'ghost'}
             disabled={busy}
             title={direct ? undefined : 'Ce changement demande un commentaire ou une information : il se fait sur la fiche.'}
-            onClick={() => (direct ? void run(() => call('items.transition', { id: item.id, rev: item.rev, to: o.to }), `${item.ref} : ${findState(workflow, o.to)?.label ?? o.label}`) : openItem(item.id))}
+            onClick={(e) => (direct ? pass(e.currentTarget) : openItem(item.id))}
           >
             {o.label}
             <span className="sr-only"> {item.ref}</span>

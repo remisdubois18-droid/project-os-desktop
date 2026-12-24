@@ -12,7 +12,7 @@ import type { MethodDefinition, ViewDef } from '../../src/core/contracts/method'
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../src/core/domain/view-table';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
-import { wbsModel } from '../../src/renderer/features/projects/wbs/wbs-model';
+import { lostParents, wbsModel } from '../../src/renderer/features/projects/wbs/wbs-model';
 import { rollupTexts, WbsTreeTable } from '../../src/renderer/features/projects/wbs/WbsTreeView';
 import { ListTreeChoice } from '../../src/renderer/features/projects/wbs/ListTreeSwitch';
 
@@ -58,6 +58,14 @@ const compact = (m: ReturnType<typeof wbsModel>) =>
 describe('BAO-2 — modèle de l’arbre', () => {
   it('mêmes éléments que la vue ; parent d’un autre type : racine, « parent hors de cette vue »', () => {
     expect(compact(wbsModel(base))).toEqual(['1 A-1 n1 1/3 ouvert', '1.1 A-2 n2 1/2', '1.2 A-3 n2 2/2 ouvert', '1.2.1 A-4 n3 1/1', '2 A-5 n1 2/3', '3 A-7 n1 3/3 parent_outside']);
+  });
+
+  it('parent absent des éléments lus : « supprimé » s’il est connu supprimé, sinon « introuvable »', () => {
+    const orphan = { ...seul, id: 'orphelin', ref: 'A-9', parentId: 'parti' };
+    const all9 = { ...base, items: [seul, orphan], kept: new Set(['seul', 'orphelin']) };
+    expect(lostParents(all9.items)).toEqual(['parti']);
+    expect(wbsModel(all9).rows.map((r) => r.detached)).toEqual([undefined, 'parent_missing']);
+    expect(wbsModel({ ...all9, deletedIds: new Set(['parti']) }).rows.map((r) => r.detached)).toEqual([undefined, 'parent_deleted']);
   });
 
   it('filtre : un élément retenu garde ses ancêtres, marqués « hors filtre » ; le numéro reste celui de l’arbre complet', () => {

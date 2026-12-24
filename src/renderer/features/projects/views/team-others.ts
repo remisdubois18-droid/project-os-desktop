@@ -1,8 +1,11 @@
 /** Tâches datées des autres projets en cours, pour le plan de l'équipe (D-558) : lues seulement quand la personne les demande. */
-import { findType, stateCategory } from '../../../../core/domain/method-model';
-import { planningSpan } from '../../../../core/domain/workday-spans';
-import { assigneeOf } from '../../../../core/reminders/compute';
-import { call } from '../../../api/client';
+import type { ProjectSummary } from '../../../../core/contracts/entities';
+import { hiddenIds, withoutArchived } from '../../../../core/domain/board-archive';
+import { toIsoDate } from '../../../../core/domain/dates';
+import { planTasks } from '../../../../core/domain/team-plan';
+import { scopeFor, viewShows } from '../../../../core/domain/view-start';
+import { call, toApiError } from '../../../api/client';
+import { isCopy } from '../copy-text';
 
 export interface OtherTask {
   id: string;
@@ -12,24 +15,38 @@ export interface OtherTask {
   start: string;
   end: string;
 }
+export interface OtherTasks {
+  tasks: OtherTask[];
+  /** Projets qui n'ont pas pu être lus : l'écran le dit, leurs tâches manquent. */
+  unread: number;
+}
 
-export async function readOtherTasks(projectId: string): Promise<OtherTask[]> {
+export async function readOtherTasks(projectId: string): Promise<OtherTasks> {
   const projects = (await call('projects.list', { status: ['active'] })).filter((p) => p.id !== projectId && p.handedBack === undefined);
-  const lists = await Promise.all(
-    projects.map(async (p) => {
-      const [detail, items] = await Promise.all([call('projects.get', { id: p.id }), call('items.list', { projectId: p.id })]);
-      const def = detail.method.definition;
-      // Un parent résume ses sous-éléments : le compter en plus d'eux doublerait la charge.
-      const parents = new Set(items.map((i) => i.parentId).filter(Boolean));
-      return items.flatMap((i): OtherTask[] => {
-        if (parents.has(i.id)) return [];
-        const person = assigneeOf(def, i);
-        const span = planningSpan(def, i);
-        const category = stateCategory(def, i.typeKey, i.state);
-        if (!person || !span || category === 'done' || category === 'cancelled' || findType(def, i.typeKey)?.roles?.due === undefined) return [];
-        return [{ id: i.id, title: i.title, project: p.name, person, ...span }];
-      });
-    }),
+  const today = toIsoDate(new Date());
+  const read = await Promise.all(
+    projects.map((p) =>
+      // Un projet retiré entre les deux lectures n'a plus de tâches ; un autre échec ne cache pas les projets lus.
+      tasksOf(p, today).catch((e: unknown) => (toApiError(e).code === 'NOT_FOUND' ? [] : null)),
+    ),
   );
-  return lists.flat();
+  return { tasks: read.flatMap((tasks) => tasks ?? []), unread: read.filter((tasks) => tasks === null).length };
+}
+
+/** Tâches ouvertes que le projet montre dans son propre plan : mêmes types, même archive, même condition de vue ; sans le filtre de la personne. */
+async function tasksOf(p: ProjectSummary, today: string): Promise<OtherTask[]> {
+  const def = (await call('projects.get', { id: p.id })).method.definition;
+  const views = def.views.filter((v) => v.kind === 'timeline');
+  if (views.length === 0) return [];
+  const copy = isCopy(p);
+  const [planned, archive] = await Promise.all([
+    call('items.list', { projectId: p.id, typeKeys: [...new Set(views.flatMap((v) => v.typeKeys))] }),
+    copy ? { cards: [], columns: [] } : call('board.getArchive', { projectId: p.id }),
+  ]);
+  const shown = withoutArchived(planned, hiddenIds(archive.cards, archive.columns)).filter((i) =>
+    views.some((v) => v.typeKeys.includes(i.typeKey) && viewShows(def, scopeFor(v, copy), i, today)),
+  );
+  return planTasks(def, planned, shown).tasks.flatMap(({ id, person, start, end, closed, item }) =>
+    person && !closed ? [{ id, title: item.title, project: p.name, person, start, end }] : [],
+  );
 }

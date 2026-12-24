@@ -345,7 +345,7 @@ propres états « réussi » et « en échec ».
 - **Préparer une campagne** crée une exécution par cas de test coché ; un cas de test qui a déjà une exécution dans la
   campagne n’en reçoit pas une seconde (la page le dit ; pour le rejouer, créez l’exécution vous-même). **Annuler** met
   les exécutions créées à la corbeille, sauf celles déjà modifiées (la page le dit). 
-- **Réserves** : ouvertes, bloquantes et levées, avec la personne qui les a saisies et leur origine (réunion ou campagne).
+- **Réserves** : ouvertes, bloquantes et levées, avec la personne qui les a saisies et leur origine (réunion, campagne ou livrable).
   Une réserve se **lève dans sa fiche**, par une personne : l’onglet n’a pas de bouton pour le faire. Les réserves écrites
   dans une décision de jalon « validé avec réserves » sont citées telles quelles, avec les réserves déjà suivies, leur état et
   leurs actions reliées ; **Suivre ces réserves…** en fait des réserves suivies une à une (voir « Suivre les réserves une à
@@ -478,6 +478,9 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   l’enveloppe à sa valeur d’avant, **seulement si** elle vaut encore la valeur relevée ; si quelqu’un l’a changée depuis,
   elle n’est pas touchée (« L’enveloppe a changé depuis le report : elle n’est pas remise. ») ). Une ligne gardée (changée
   depuis le report) garde aussi l’enveloppe relevée.
+- **Ligne du report supprimée** : à la corbeille, elle est nommée (« ligne supprimée B-6 ») et son montant ne compte plus dans
+  **Écarts au budget et décisions**. Restaurez-la, ou supprimez-la définitivement pour reporter la demande à nouveau. Supprimer la
+  ligne ne baisse pas l’enveloppe : l’aperçu suivant prévient qu’elle a déjà été relevée. Il en va de même pour une économie libérée.
 
 - **Effet d’une économie approuvée** : sur la rangée d’une économie
   approuvée, la phrase « Impact sur le coût négatif (économie) : montré, jamais reporté. » reste, et **Choisir l’effet** ouvre un panneau
@@ -499,7 +502,8 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
 ## Clôturer, archiver, rouvrir
 
 Onglet **Fiche projet** : le panneau de clôture liste les contrôles (par exemple « Aucune action ne reste ouverte. »).
-**Clôturer le projet…** demande un **Bilan de clôture**. Le projet clôturé passe **en lecture seule** et reste
+**Clôturer le projet…** demande un **Bilan de clôture**, et dit ce qui reste ouvert et combien de vos rappels à date fixe resteront
+dans « Rappels ». Le projet clôturé passe **en lecture seule** et reste
 consultable (filtre « Clôturés » de la liste des projets).
 
 ![Projet clôturé](images/13-cloture.webp)
@@ -514,7 +518,8 @@ ce qui reste à produire. En tête : livrables à valider, en retard, validés, 
 
 - **Remettre** : le livrable passe à « À valider ».
 - **Valider** : le livrable est validé. Un commentaire est possible.
-- **Avec réserves** : le livrable est validé, et chaque ligne écrite devient une réserve à lever, reliée au livrable.
+- **Avec réserves** : le livrable est validé, et chaque ligne écrite devient une réserve à lever, reliée au livrable. Une liste
+  collée est nettoyée comme pour un jalon : puces, numéros et doublons sont retirés.
 - **Refuser** : dites ce qui doit être repris ; le livrable revient en rédaction.
 - **Détail** : critères de validation, documents, réserves, puis chaque remise et chaque refus avec sa date.
 

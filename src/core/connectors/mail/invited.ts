@@ -5,31 +5,74 @@
  * RFC 5546 (§ 3.2.3 et 3.2.5) : une réponse porte l'identifiant de l'événement et l'invité, avec son choix ; une annulation
  * porte le même identifiant et une révision plus grande.
  */
+import { OUTCOME_UNKNOWN } from '../send-choice';
+
 export interface InvitationTrace {
   /** Plus ancien d'abord ; seulement les envois aboutis ou d'issue inconnue. */
   at: string;
   recipients: readonly string[];
   cancel: boolean;
+  /** Issue inconnue : le message a pu être remis, ou non. */
+  unknown?: boolean;
 }
 
 const same = (a: string) => a.trim().toLowerCase();
 
 export interface InvitedState {
-  /** Personnes qui ont une invitation en cours dans leur agenda. */
+  /** Personnes qui ont une invitation en cours dans leur agenda, ou dont l'annulation n'est pas sûre. */
   invited: string[];
   /** Parmi elles, absentes de la dernière invitation envoyée : à prévenir. */
   dropped: string[];
+  /**
+   * Parmi elles, dont l'annulation a une issue inconnue : ni prévenues, ni à prévenir pour de bon. L'annulation se renvoie ;
+   * reçue deux fois, elle ne change rien (même événement, révision plus grande).
+   */
+  uncertain: string[];
 }
 
 export function invitedState(traces: readonly InvitationTrace[]): InvitedState {
-  const last = new Map<string, { address: string; cancel: boolean }>();
+  const last = new Map<string, { address: string; cancelled: boolean; uncertain: boolean }>();
   let latest: Set<string> | null = null;
   for (const t of traces) {
-    for (const r of t.recipients) last.set(same(r), { address: r.trim(), cancel: t.cancel });
+    for (const r of t.recipients) {
+      const before = last.get(same(r));
+      // Une invitation d'issue inconnue n'efface pas le doute laissé par une annulation d'issue inconnue.
+      const uncertain = t.cancel ? t.unknown === true : t.unknown === true && before?.uncertain === true;
+      // Déjà annulée pour de bon : une annulation de plus n'y change rien.
+      const cancelled = t.cancel && (!t.unknown || before?.cancelled === true);
+      last.set(same(r), { address: r.trim(), cancelled, uncertain: uncertain && !cancelled });
+    }
     if (!t.cancel) latest = new Set(t.recipients.map(same));
   }
-  const invited = [...last.values()].filter((x) => !x.cancel).map((x) => x.address);
-  return { invited, dropped: invited.filter((a) => latest !== null && !latest.has(same(a))) };
+  const open = [...last.values()].filter((x) => !x.cancelled);
+  const invited = open.map((x) => x.address);
+  const uncertain = open.filter((x) => x.uncertain).map((x) => x.address);
+  return { invited, dropped: invited.filter((a) => latest !== null && !latest.has(same(a)) && !uncertain.includes(a)), uncertain };
+}
+
+/** Ce que la trace d'un compte dit d'un envoi, pour `openInvitations`. */
+export interface AccountSend {
+  at: string;
+  recipients: readonly string[];
+  outcome: 'sent' | 'failed';
+  error: string | null;
+  meetingId?: string | null;
+  kind?: 'mail' | 'invitation';
+  cancel?: boolean;
+}
+
+/**
+ * Réunions dont des invités ont encore une invitation partie par ce compte (connecteurs-11) : le compte retiré, plus rien ne
+ * permet de l'annuler ni de lire les réponses. `sends` : les envois du compte, du plus récent au plus ancien.
+ */
+export function openInvitations(sends: readonly AccountSend[]): { meetingId: string; invited: number }[] {
+  const traces = new Map<string, InvitationTrace[]>();
+  for (const s of [...sends].reverse()) {
+    const unknown = s.outcome === 'failed' && (s.error ?? '').startsWith(OUTCOME_UNKNOWN);
+    if (s.kind !== 'invitation' || !s.meetingId || (s.outcome === 'failed' && !unknown)) continue;
+    traces.set(s.meetingId, [...(traces.get(s.meetingId) ?? []), { at: s.at, recipients: s.recipients, cancel: s.cancel === true, unknown }]);
+  }
+  return [...traces].map(([meetingId, t]) => ({ meetingId, invited: invitedState(t).invited.length })).filter((x) => x.invited > 0);
 }
 
 export type ReplyStatus = 'accepted' | 'declined' | 'tentative';

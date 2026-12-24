@@ -44,6 +44,14 @@ export function plural(n: number, one: string, many: string, zero?: string): str
   return `${n} ${n > 1 ? many : one}`;
 }
 
+/**
+ * « de » devant un nom de personne : « d’Inès », « de Paul ». Le h, muet ou non, garde « de » ; le y ne s'élide que devant une consonne
+ * (« d’Yves », « de Yasmine »).
+ */
+export function ofName(name: string): string {
+  return /^(?:[aeiouœæ]|y[b-df-hj-np-tv-xz])/.test(foldText(name.trimStart())) ? `d’${name}` : `de ${name}`;
+}
+
 /** Taille d'un fichier en mots : « 512 o », « 1,5 Ko », « 20 Mo » ; seule règle du logiciel (RCI-09). */
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;

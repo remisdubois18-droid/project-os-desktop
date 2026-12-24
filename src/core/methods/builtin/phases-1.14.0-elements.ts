@@ -83,7 +83,7 @@ export const phasesObjectTypes_1_14_0: ObjectTypeDef[] = [
         { key: 'etude', label: 'Options, conséquences et suite', fields: ['options_etudiees', 'consequences', 'personnes_consultees', 'date_revue'], collapsed: true },
       ],
     },
-    roles: { date: 'date_decision', assignee: 'decideur', description: 'description' },
+    roles: { date: 'date_decision', due: 'date_limite', assignee: 'decideur', description: 'description' },
   },
   {
     key: 'changement',

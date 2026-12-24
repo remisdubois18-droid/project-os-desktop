@@ -6,12 +6,15 @@
  */
 import { handedBackRefusalText } from '../../../core/domain/relay-text';
 import { PosError } from '../../../core/contracts/errors';
-import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindKind, LeftBehindRecord, MigrationRecord, Project } from '../../../core/contracts/entities';
+import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindKind, LeftBehindRecord, MigrationRecord, MigrationStop, Project } from '../../../core/contracts/entities';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
+import { STOPPED_FLOWS_SERVICE, type StoppedFlows } from '../../../core/domain/flows';
 import { findType } from '../../../core/domain/method-model';
-import { settleMigratedPersons } from './person-names';
-import { migrateFieldValues, migrateState, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
+import { boardsStoppedBy } from '../../../core/domain/project-boards';
+import { absentPersons, arrivingPersons, keptPersons, settleMigratedPersons } from './person-names';
+import { migrateFieldValues, migrateState, movedRoles, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
 import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, evidenceOf as evidenceRuleOf, leftBehindOf, meetingObligations, RESERVES_EXCLUDED_LABEL, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
 import type { MethodModel } from '../../../core/domain/method-reader';
 import { logTech } from '../../app/tech-log';
@@ -74,6 +77,8 @@ interface Snapshot {
   /** État des phases avant la migration (stu-T4) ; absent d'un instantané plus ancien. */
   phases?: PhaseRowSnapshot[];
   items: { id: string; fields: FieldValues; state: string | null; rev: number; phase?: string | null }[];
+  /** Ce que chaque module a changé en suivant la nouvelle version (studio-1) ; absent : rien, ou instantané d'avant. */
+  modules?: Record<string, unknown>;
 }
 
 export class ProjectMigrationService {
@@ -205,6 +210,28 @@ export class ProjectMigrationService {
     return out;
   }
 
+  /** Automatismes (D-603) et tableaux ajoutés (D-606) du projet que la version visée arrête : annoncés, jamais bloquants. */
+  private stopsOf(projectId: string, from: MethodDefinition, to: MethodDefinition): MigrationStop[] {
+    const flows = this.s.service<StoppedFlows>(STOPPED_FLOWS_SERVICE, () => () => [])(projectId, from, to);
+    const boards = boardsStoppedBy(from, to, this.s.projects.boards(projectId));
+    return [...flows.map((f) => ({ kind: 'flow' as const, ...f })), ...boards.map((b) => ({ kind: 'board' as const, name: b.name, why: b.why }))];
+  }
+
+  /** Personnes que le passage inscrira : un texte qui devient « Personne » ou « Plusieurs personnes » (D-613). */
+  private newPeople(project: Project, items: readonly Item[], from: MethodDefinition, to: MethodDefinition): string[] {
+    const moved = (a: readonly FieldDef[], b: readonly FieldDef[], values: FieldValues, title: string) => ({ from: a, to: b, values: migrateFieldValues([...a], [...b], values, title).values });
+    const names = arrivingPersons(this.s, [
+      ...items.flatMap((i) => {
+        const [a, b] = [findType(from, i.typeKey), findType(to, i.typeKey)];
+        return a && b ? [moved(a.fields, b.fields, i.fields, i.title)] : [];
+      }),
+      moved(from.projectFields, to.projectFields, project.fields, project.name),
+    ]);
+    if (names.length === 0) return [];
+    const shown = names.slice(0, 5).map((n) => `« ${n} »`).join(', ');
+    return [`${plural(names.length, 'personne entrera', 'personnes entreront')} dans la liste des personnes : ${shown}${names.length > 5 ? '…' : '.'}`];
+  }
+
   plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string, resolutions?: Record<string, LeftBehindDecision>): CheckedMigrationPlan {
     const project = this.s.projects.get(projectId);
     const key = this.targetKey(project, toKey, toVersion);
@@ -216,19 +243,25 @@ export class ProjectMigrationService {
       throw new PosError('VALIDATION', `${what} est archivée : elle ne peut pas être la cible d’un changement de version.`);
     }
     const from = this.s.projects.methodOf(project);
+    const items = this.allItems(projectId);
     const plan = planMethodMigration({
       projectId,
       from,
       to: target.definition,
       projectName: project.name,
       projectFields: project.fields,
-      items: this.allItems(projectId),
+      items,
       mappings,
       currentPhase: project.currentPhase,
       phaseStates: this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ? ORDER BY position', projectId).map((r) => ({ key: r.phase_key, status: r.status })),
       leftBehind: this.leftBehindItems(project, key, toVersion, resolutions),
     });
-    plan.impacts = this.impactsOf(project, this.s.methods.model(project.methodKey, project.methodVersion), this.s.methods.model(key, toVersion));
+    plan.impacts = [
+      ...this.impactsOf(project, this.s.methods.model(project.methodKey, project.methodVersion), this.s.methods.model(key, toVersion)),
+      ...movedRoles(from, target.definition, items),
+      ...this.newPeople(project, items, from, target.definition),
+    ];
+    plan.stops = this.stopsOf(projectId, from, target.definition);
     if (isProjectTrashed(project)) plan.blocking.push('Ce projet est supprimé : restaurez-le avant de changer sa version de méthode.');
     else if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
     else if (this.s.handedBack(project.id)) plan.blocking.push('Le projet a été rendu depuis ce poste : il ne peut pas y changer de version de méthode.');
@@ -352,6 +385,11 @@ export class ProjectMigrationService {
         who,
         project.id,
       );
+      // Avant l'événement « migré » : ce que les modules inscrivent au Journal n'empêche pas le retour à l'ancienne version.
+      for (const [id, m] of this.s.projectMigrationHooks) {
+        const saved = m.afterProjectMigrate!(this.s, { projectId: project.id, from, to, toVersion: params.toVersion, migrationId, now });
+        if (saved !== undefined) snapshot.modules = { ...snapshot.modules, [id]: saved };
+      }
       const ev = this.s.record({
         projectId: project.id,
         entityKind: 'project',
@@ -408,17 +446,48 @@ export class ProjectMigrationService {
 
   /**
    * Annulable tant que rien n'a été fait dans le projet depuis la migration. Un ancien refus d'accès inscrit à l'historique
-   * (`access_denial`) n'est pas un geste : il ne compte pas. Un ancien changement de droits ou de propriétaire compte (CH-207).
+   * (`access_denial`) n'est pas un geste : il ne compte pas. Un ancien changement de droits ou de propriétaire compte (CH-207). Un passage
+   * suivant déjà annulé ne compte pas non plus : le projet est revenu où il était. Projet reçu par fichier sans la version quittée : rien où revenir.
    */
   private revertible(row: MigrationRow): boolean {
-    if (row.reverted_at) return false;
-    const later = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ? AND entity_kind <> 'access_denial' AND ${liveEvent(this.s.db, 'events')}`, row.project_id, row.event_seq);
+    if (row.reverted_at || !this.knowsVersionLeft(row)) return false;
+    const later = this.s.db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ? AND entity_kind <> 'access_denial' AND ${liveEvent(this.s.db, 'events')}
+        AND NOT EXISTS (SELECT 1 FROM project_migrations m WHERE m.id = events.correlation_id AND m.project_id = events.project_id AND m.reverted_at IS NOT NULL)`,
+      row.project_id,
+      row.event_seq,
+    );
     return Number(later?.n ?? 0) === 0;
+  }
+
+  private knowsVersionLeft(row: MigrationRow): boolean {
+    const snap = this.snapshotOf(row);
+    try {
+      this.s.methods.definition(snap.project.method_key ?? row.from_key ?? this.s.projects.get(row.project_id).methodKey, snap.project.method_version);
+      return true;
+    } catch (e) {
+      if (e instanceof PosError && e.code === 'NOT_FOUND') return false;
+      throw e;
+    }
+  }
+
+  private snapshotOf(row: MigrationRow): Snapshot {
+    return parseJson<Snapshot>(row.snapshot, { project: { method_version: row.from_version, fields: {}, rev: 0 }, items: [] });
+  }
+
+  /** Personnes retirées de la liste depuis, que le retour arrière y remettrait. */
+  private peopleBack(row: MigrationRow, key: string): string[] {
+    const snap = this.snapshotOf(row);
+    const before = this.s.methods.definition(snap.project.method_key ?? key, snap.project.method_version);
+    const types = new Map(this.s.db.all<{ id: string; type_key: string }>('SELECT id, type_key FROM items WHERE project_id = ?', row.project_id).map((r) => [r.id, r.type_key]));
+    return absentPersons(this.s, [{ defs: before.projectFields, values: snap.project.fields }, ...snap.items.map((i) => ({ defs: findType(before, types.get(i.id) ?? '')?.fields ?? [], values: i.fields }))]);
   }
 
   private record(row: MigrationRow): MigrationRecord {
     // Colonnes de core.0011 (stu-T4) ; repli prudent sur la clé du projet si elles sont vides.
     const key = row.from_key && row.to_key ? null : this.s.projects.get(row.project_id).methodKey;
+    const revertible = this.revertible(row);
+    const peopleBack = revertible ? this.peopleBack(row, row.from_key ?? key!) : [];
     return {
       id: row.id,
       projectId: row.project_id,
@@ -430,7 +499,8 @@ export class ProjectMigrationService {
       by: row.by,
       revertedAt: row.reverted_at,
       revertedBy: row.reverted_by,
-      revertible: this.revertible(row),
+      revertible,
+      ...(peopleBack.length ? { peopleBack } : {}),
     };
   }
 
@@ -541,21 +611,26 @@ export class ProjectMigrationService {
       if (!this.revertible(row)) {
         throw new PosError('CONFLICT', 'Le projet a été modifié depuis le changement de version : le retour automatique n’est plus possible.');
       }
-      const snap = parseJson<Snapshot>(row.snapshot, { project: { method_version: row.from_version, fields: {}, rev: 0 }, items: [] });
+      const snap = this.snapshotOf(row);
+      const backKey = snap.project.method_key ?? row.from_key ?? project.methodKey;
+      const before = this.s.methods.definition(backKey, snap.project.method_version);
+      // Les valeurs gardées citent les personnes d'alors : elles reviennent sous leur nom d'aujourd'hui.
+      const settle = keptPersons(this.s);
       const now = this.s.now();
       const who = this.s.actor.name;
       for (const saved of snap.items) {
         const current = this.s.items.get(saved.id);
         const savedPhase = saved.phase ?? null;
+        const fields = settle(findType(before, current.typeKey)?.fields ?? [], saved.fields);
         const changes = [
-          ...diffRecords(current.fields, saved.fields, 'fields.'),
+          ...diffRecords(current.fields, fields, 'fields.'),
           ...diffRecords({ state: current.state }, { state: saved.state }),
           ...diffRecords({ phase: current.phase }, { phase: savedPhase }),
         ];
         if (changes.length === 0 && !this.storedOtherwise(saved.id, saved.fields)) continue;
         this.s.db.run(
           'UPDATE items SET fields = ?, state = ?, phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
-          JSON.stringify(saved.fields),
+          JSON.stringify(fields),
           saved.state,
           savedPhase,
           now,
@@ -564,12 +639,12 @@ export class ProjectMigrationService {
         );
         this.s.record({ projectId: project.id, entityKind: 'item', entityId: saved.id, action: 'migration_reverted', changes, data: { ref: current.ref }, correlationId: row.id });
       }
-      const backKey = snap.project.method_key ?? row.from_key ?? project.methodKey;
+      for (const [id, saved] of Object.entries(snap.modules ?? {})) this.s.projectMigrationHooks.get(id)?.afterProjectMigrationRevert?.(this.s, { projectId: project.id, migrationId: row.id, now, saved });
       this.s.db.run(
         'UPDATE projects SET method_key = ?, method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         backKey,
         snap.project.method_version,
-        JSON.stringify(snap.project.fields),
+        JSON.stringify(settle(before.projectFields, snap.project.fields)),
         snap.project.current_phase ?? null,
         now,
         who,

@@ -12,11 +12,12 @@ import {
   REDO_COMMAND, RootNode, SET_TEXT_FORMAT_COMMAND, TEXT_TYPE_TO_FORMAT, TextNode, UNDO_COMMAND, mergeRegister,
   type LexicalEditor, type TextFormatType,
 } from 'lexical';
-import type { NativeBlock, NativePicture, NativePictures } from '../../../../core/contracts/api/documents';
+import { NATIVE_LIMITS, type NativeBlock, type NativePicture, type NativePictures } from '../../../../core/contracts/api/documents';
 import { safeRichLink } from '../../../../core/domain/rich-text-links';
 import { RichLinkNode } from '../RichLinkNode';
 import { FORMATS, $nodeOf, inkStyle, paintOfStyle, type Placed } from './convert';
 import { newPictureId, pictureFilesOf, reusable } from './picture';
+import { plural } from '../../text';
 import { $isPageTextNode, PageTextNode } from './nodes';
 import {
   $applyStart, $enter, $insertPlaced, $keepPageBlocks, $moveBlocks, $pageNodeOf, $pageNodes, $pasteLink, $readSelection, $removeBlock, $restoreLocked, $selectedBlocks, $shiftDepth, $stopAtWidget, $toggleDone, blocksOfText, copyOf, plainOf,
@@ -34,8 +35,45 @@ let copied: { text: string; placed: Placed[]; inline: boolean; editor: LexicalEd
 export interface PageImages {
   known(): NativePictures;
   add(id: string, picture: NativePicture): void;
-  /** Une image copiée d'un autre document n'a pas pu entrer telle quelle. */
-  onRefused(): void;
+  /** Une partie de ce qui a été copié d'un autre document n'est pas entrée telle quelle ; dit une fois par collage. */
+  onRefused(loss: PasteLoss): void;
+}
+
+/** Ce qu'un collage n'a pas repris tel quel d'un autre document. */
+export interface PasteLoss {
+  /** Images que le fichier d'arrivée n'accepte pas. */
+  pictures: number;
+  /** Passages verrouillés arrivés en texte simple. */
+  plain: number;
+  /** Passages verrouillés sans texte : rien n'en arrive. */
+  empty: number;
+}
+
+/** Ce que l'écran dit d'un collage incomplet. */
+export function lossNotice({ pictures, plain, empty }: PasteLoss): string {
+  const out: string[] = [];
+  if (pictures === 1) out.push('Une image de l’autre document n’a pas été collée. Ajoutez-la ici par « Insérer », puis « Image ».');
+  if (pictures > 1) out.push(`${pictures} images de l’autre document n’ont pas été collées. Ajoutez-les ici par « Insérer », puis « Image ».`);
+  if (plain === 1) out.push('1 passage verrouillé de l’autre document a été collé en texte simple, sans sa mise en forme ni ses images.');
+  if (plain > 1) out.push(`${plain} passages verrouillés de l’autre document ont été collés en texte simple, sans leur mise en forme ni leurs images.`);
+  if (empty > 0) out.push(plural(empty, 'passage verrouillé sans texte n’a pas été collé.', 'passages verrouillés sans texte n’ont pas été collés.'));
+  return out.join(' ');
+}
+
+/** Aperçu d'un passage verrouillé sans texte, une image seule (`wordml-native.ts`). */
+const NO_TEXT = '[image]';
+
+/** Texte en paragraphes que le fichier accepte : coupé à une fin de ligne s'il y en a une. */
+function inParagraphs(text: string): string[] {
+  const out: string[] = [];
+  let at = 0;
+  while (text.length - at > NATIVE_LIMITS.text) {
+    const line = text.lastIndexOf('\n', at + NATIVE_LIMITS.text);
+    const end = line > at ? line : at + NATIVE_LIMITS.text;
+    out.push(text.slice(at, end));
+    at = line > at ? end + 1 : end;
+  }
+  return [...out, text.slice(at)];
 }
 
 function plainTextOf(event: unknown): string {
@@ -56,12 +94,13 @@ export function $pasteText(editor: LexicalEditor, raw: string, images: PageImage
     const present = new Set($pageNodes().map((n) => n.getOrigin().from));
     const same = copied.editor === editor;
     const { pictures } = copied;
+    const loss: PasteLoss = { pictures: 0, plain: 0, empty: 0 };
     /** Image copiée : la page la connaît, ou elle la reçoit. */
     const $picture = (p: Placed): Placed | null => {
       if (p.block.kind !== 'image' || images.known()[p.block.picture]) return p;
       const picture = pictures[p.block.picture];
       if (!picture || !reusable(picture)) {
-        images.onRefused();
+        loss.pictures++;
         return null;
       }
       const id = newPictureId();
@@ -69,13 +108,24 @@ export function $pasteText(editor: LexicalEditor, raw: string, images: PageImage
       return { ...p, block: { ...p.block, picture: id } };
     };
     const placed = copied.placed.flatMap((p): Placed[] => {
-      if (p.block.kind === 'locked') return [];
+      if (p.block.kind === 'locked') {
+        // Dans sa page, il n'est jamais parti : coupé avec le reste, il y revient de lui-même.
+        if (same) return [];
+        const shown = p.block.full ?? p.block.preview;
+        if (!shown.trim() || shown === NO_TEXT) {
+          loss.empty++;
+          return [];
+        }
+        loss.plain++;
+        return inParagraphs(shown).map((text) => ({ block: { kind: 'text', text, links: [], spans: [{ kind: 'text', text }] }, from: null, like: null }));
+      }
       if (same && p.from !== null && !present.has(p.from)) return [p];
       const copy = copyOf(p.block, same ? p.from : null, same ? p.like : null);
       const placedCopy = copy && $picture(copy);
       return placedCopy ? [placedCopy] : [];
     });
     $insertPlaced(placed, copied.inline);
+    if (loss.pictures + loss.plain + loss.empty > 0) images.onRefused(loss);
     return;
   }
   if (inCode && $isRangeSelection(selection)) {
@@ -83,7 +133,11 @@ export function $pasteText(editor: LexicalEditor, raw: string, images: PageImage
     return;
   }
   if ($pasteLink(text)) return;
-  $insertPlaced(blocksOfText(text).map((block) => ({ block, from: null, like: null })), !text.trim().includes('\n') && !/^\s*(?:[-*•]|\d+[.)]|#{1,3}|>|\[[ xX]?\])\s/.test(text));
+  const blocks = blocksOfText(text);
+  const [first] = blocks;
+  // Une seule ligne entre dans le texte, sauf si elle porte le signe d'une liste, d'un titre ou d'une citation.
+  const signed = (first?.kind === 'text' && !!first.role && first.role !== 'quote') || /^\s*(?:#{1,3}|>)\s/.test(text);
+  $insertPlaced(blocks.map((block) => ({ block, from: null, like: null })), !text.trim().includes('\n') && !signed);
 }
 
 /** Copie la sélection : texte lisible au presse-papiers, blocs en mémoire. */

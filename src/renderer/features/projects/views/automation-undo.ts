@@ -33,6 +33,8 @@ export async function undoRun(call: RunCall, a: { ctx: ButtonContext; runId: str
     // `items.list` ne rend pas les cartes supprimées : on les relit une à une pour dire leur référence.
     const item = ctx.items.find((i) => i.id === card.id) ?? ((await call('items.get', { id: card.id }).catch(() => null)) as (typeof ctx.items)[number] | null);
     const ref = item?.ref ?? '?';
+    // Créée par l'exécution et supprimée depuis : il n'y a plus rien à ranger, le reste revient (D-564).
+    if (card.created && item?.deletedAt) continue;
     if (!item || item.deletedAt) {
       out.kept.push({ ref, why: 'la carte est supprimée' });
       continue;

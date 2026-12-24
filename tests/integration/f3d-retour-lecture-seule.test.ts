@@ -123,7 +123,7 @@ describe('F3D — la copie rendue ne se modifie plus', () => {
     // La copie de Marie reste rendue, et un retour refait pour rien n'abîme rien chez Paul.
     await refusedReadOnly(edit(kit.marie, 'Après le rendu'));
     const useless = await call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true, redo: true });
-    expect((await inspectAt(pathIn(kit, useless), kit.paul)).blockers).toMatchObject([{ reason: 'already_current' }]);
+    expect((await inspectAt(pathIn(kit, useless), kit.paul)).blockers).toMatchObject([{ reason: 'changed_here' }]);
   });
 
   it('Donner est refusé (aperçu et don), sans rien écrire', async () => {

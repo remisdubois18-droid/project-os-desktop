@@ -3,8 +3,18 @@
  *
  * Aucune charge n'est à régler dans la méthode : un jour est « pris » dès qu'une tâche ouverte le couvre et que la personne travaille ce jour-là.
  * Plusieurs tâches le même jour sont comptées et montrées, jamais jugées : une tâche peut ne demander qu'une heure.
+ *
+ * `planTasks` est la seule règle qui dit quels éléments d'un projet sont des tâches du plan : le projet ouvert et les autres projets l'emploient, une
+ * personne a donc les mêmes jours pris d'où que l'on regarde.
  */
+import type { Item } from '../contracts/entities';
+import type { MethodDefinition } from '../contracts/method';
+import { assigneeOf } from '../reminders/work';
+import { findType, stateCategory } from './method-model';
+import { computeWbsRollups } from './wbs-rollup';
+import { buildWbsTree } from './wbs-tree';
 import { calendarFor, normalizeName, type WorkcalCalendars } from './workcal-resolve';
+import { planningSpan } from './workday-spans';
 import { workParts, type WorkCalendar } from './workdays';
 
 export interface TeamTask {
@@ -34,6 +44,25 @@ export interface TeamRow<T extends TeamTask> {
   worked: number;
   busy: number;
   several: number;
+}
+
+/**
+ * Tâches du plan d'un projet. `planned` : tous ses éléments des types de la vue Planning ; `shown` : ceux que la vue montre (ni archivés, ni cachés par
+ * sa condition). `undated` : montrés, mais sans date.
+ */
+export function planTasks(def: MethodDefinition, planned: readonly Item[], shown: readonly Item[]): { tasks: (TeamTask & { item: Item })[]; undated: number } {
+  const rollups = computeWbsRollups(def, buildWbsTree(planned).roots);
+  const tasks: (TeamTask & { item: Item })[] = [];
+  let undated = 0;
+  for (const item of shown) {
+    // Un type sans responsable n'est à personne. Un parent résume ses sous-éléments datés, comme sa barre du Gantt : le compter en plus doublerait ses jours.
+    if (!findType(def, item.typeKey)?.roles?.assignee || rollups.byId.get(item.id)?.dates) continue;
+    const span = planningSpan(def, item);
+    const category = stateCategory(def, item.typeKey, item.state);
+    if (span) tasks.push({ id: item.id, person: assigneeOf(def, item), ...span, closed: category === 'done' || category === 'cancelled', item });
+    else undated++;
+  }
+  return { tasks, undated };
 }
 
 const byName = (a: string, b: string): number => a.localeCompare(b, 'fr', { sensitivity: 'base' });

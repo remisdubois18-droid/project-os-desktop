@@ -69,7 +69,8 @@ problèmes reliés ; pour une action, le risque qu’elle traite ; pour un probl
 action de traitement** crée une action reliée au risque, avec son titre et ses mesures repris dans la description (la
 personne en charge et l’échéance se choisissent dans la fiche). **Le risque s’est réalisé** crée un problème relié,
 avec le titre, la description et les mesures du risque ; le risque garde son état : passez-le vous-même à l’état voulu
-(la page le rappelle). **Annuler** met l’élément créé à la corbeille et retire le lien, sauf s’il a été modifié depuis
+(la page le rappelle). Une opportunité n’a pas ce bouton : quand elle se réalise, ce n’est pas un problème.
+**Annuler** met l’élément créé à la corbeille et retire le lien, sauf s’il a été modifié depuis
 ; si le lien n’a pas pu être posé, **Relier à nouveau** le pose sans recréer l’élément. Les deux boutons sont aussi dans la **fiche du risque**, sous « Traitement ». Ces boutons n’apparaissent pas sur un projet clôturé ou archivé.
 
 **Problèmes.** Une méthode n’a pas de type « problème » d’office. Dans le Studio, onglet **Types d’éléments**, le cadre
@@ -83,7 +84,7 @@ avec le titre, la description et les mesures du risque ; le risque garde son ét
 
 **Revue des risques.** Dans le même cadre du Studio, **Revue des risques** se règle pour un type de risque déjà
 configuré dans le module Risques : champ de la **prochaine revue** (date), de la **dernière revue** (date, facultatif),
-**probabilité et impact résiduels** (listes avec les mêmes options, dans le même ordre, que la probabilité et l’impact ;
+**probabilité et impact après traitement** (listes avec les mêmes options, dans le même ordre, que la probabilité et l’impact ;
 sinon un message le dit) et un **écart proposé** en jours pour la prochaine revue, que la personne peut toujours changer.
 
 Dans l’onglet RAID, sous les risques, **Revues des risques** donne le nombre de revues en retard, à faire et à
@@ -95,7 +96,7 @@ planifier :
   lit, l’écart est compté en jours du calendrier et une phrase le dit ;
 - **À planifier** : aucune date de prochaine revue.
 
-La colonne **Résiduel** donne la criticité et le niveau résiduels, calculés par la même règle que le registre ; « non
+La colonne **Après traitement** donne la criticité et le niveau qui restent une fois le risque traité, calculés par la même règle que le registre ; « non
 coté » si une valeur manque, « non coté (criticité saisie, sans formule) » si la criticité de la méthode est saisie à
 la main. **Marquer revu** demande la date de la prochaine revue (proposée d’après l’écart réglé) et enregistre, en une
 seule modification de l’élément visible dans son historique, la date du jour comme dernière revue.
@@ -125,7 +126,9 @@ Dans **Risques et décisions**, **Registre des décisions** réunit toutes les d
 prendre, celles en retard et celles à relire.
 
 - **À décider avant le** et **À relire le** se remplissent sur la fiche de la décision. Une date limite passée se voit en
-  jaune, en jours. Une décision à relire paraît aussi dans les rappels.
+  jaune, en jours, dans le registre, le tableau de bord, RAID, les rappels et le portefeuille. Une décision à relire paraît aussi
+  dans les rappels.
+- Les décisions d’un projet clôturé ou archivé restent dans le registre commun. Elles ne comptent plus « à prendre » ni « en retard ».
 - **Détail** montre les options étudiées, les conséquences et les actions reliées.
 - **Créer une action**, dans le détail d’une décision prise, crée une action reliée qui reprend les conséquences.
 - **Remplacer cette décision** crée une nouvelle décision à prendre. L’ancienne reste valable tant que la nouvelle n’est
@@ -157,11 +160,15 @@ d’une ligne vers une autre, sans changer le total.
   virement compte seulement une fois **validé**, depuis la liste « Virements entre lignes » ou sa fiche. Le total du budget ne
   change pas, et la ligne garde son montant « au départ ».
 - Un virement validé dont une ligne a été supprimée ou annulée n’est pas compté : une alerte le dit.
+- Un virement qui retire plus que le montant prévu rend le prévu de la ligne négatif : une alerte le dit, et la ligne porte
+  « Prévu négatif ». Ce n’est un dépassement que si un montant est commandé ou payé.
 - **Quantité et prix unitaire** : quand le montant prévu est vide, il est calculé en multipliant les deux.
 - **Réserve pour imprévus** : une ligne de cette catégorie est suivie à part. Une phrase dit ce qu’il en reste et ce que les
   risques demandent.
 - **Dépenses cumulées, mois par mois**, sous « Détail des calculs » : le prévu, le commandé et le payé, puis en pointillé les
   dépenses à venir. Un montant sans date est indiqué sous la courbe.
+- **Paiement prévu le** donne le mois du prévu sur la courbe et son année dans les tableaux, avec le coût final estimé. Le
+  commandé et le payé gardent leur propre date.
 
 ### Graphiques du budget
 
@@ -249,12 +256,12 @@ montrée** (« cause d’un ancien champ, à confirmer dans l’outil »), mais 
 la confirmiez dans la boîte (elle y est préremplie) ou cliquiez « Marquer vu ». Un ancien champ de coût est lu de même
 tant que le coût de l’outil est vide. Une ancienne clé dont le champ a disparu est ignorée (le Studio dit « (ignoré) »).
 
-### Dépassements
+### Payé au-delà du commandé
 
-Sous les alertes de la rubrique « Budget », la section **« Dépassements »** liste les dépassements du payé au-delà du commandé des lignes du budget, par référence de ligne puis par date.
+Sous les alertes de la rubrique « Budget », la section **« Payé au-delà du commandé »** liste les dépassements du payé au-delà du commandé des lignes du budget, par référence de ligne puis par date.
 
 - **Repliée** (à chaque ouverture de l’onglet) : l’état présent seulement — les lignes en dépassement aujourd’hui, avec
-  « présent : à expliquer », « de 300 € », « expliqué », « vu » ou « revenue ».
+  « présent : à expliquer », « de 300 € », « expliqué », « vu » ou « revenu ».
 - **« Afficher les dépassements passés »** relit l’historique de chaque ligne et montre chaque dépassement, passé ou
   présent : sa date d’apparition, le payé et le commandé à ce moment, chaque cause écrite, chaque « vu » et chaque coût saisi
   avec sa date et **qui l’a fait**, puis sa disparition et sa raison (« commande relevée », « payé baissé ») ou « présent ».
@@ -275,7 +282,7 @@ Sous les alertes de la rubrique « Budget », la section **« Dépassements »**
 
 La section lit l’historique du projet : les dépassements passés de toutes les lignes.
 
-Le **même contenu** est dans l’export du budget (tableau « Dépassements », après les lignes : une ligne par geste, montants
+Le **même contenu** est dans l’export du budget (tableau « Payé au-delà du commandé », après les lignes : une ligne par geste, montants
 en nombres, dates en dates). Un fichier demandé sans l’historique dit
 « L’historique des dépassements n’est pas dans ce fichier. ».
 
@@ -286,8 +293,12 @@ d’avant sont moins sûrs (la section le dit). Une ligne copiée sans son histo
 
 ### Par année et par nature
 
-Chaque ligne compte pour l’**année civile de sa date** : le champ désigné par la méthode (Studio, bloc Finance, « Date
-de la ligne »), sinon la date ou l’échéance du type ; sans date, « Sans année ». Un graphique et un tableau **par
+Chaque ligne compte pour l’**année de son paiement prévu** (« Paiement prévu le »), avec son prévu, son coût final estimé et ses
+restes. Son commandé et son payé comptent pour l’année de sa date de commande. Exemple : une ligne commandée le 04/12/2026 et à payer
+le 13/01/2027 compte son commandé en 2026 et son prévu en 2027.
+
+Sans paiement prévu, ou si la méthode n’a pas ce champ, tout compte pour l’**année civile de sa date** : le champ désigné par la
+méthode (Studio, bloc Finance, « Date de la ligne »), sinon la date ou l’échéance du type ; sans date, « Sans année ». Un graphique et un tableau **par
 année** suivent le graphique par catégorie (le coût final estimé est dans le tableau, pas dans le graphique). Un
 tableau **par nature** apparaît quand la méthode désigne un champ liste de nature (Studio, « Nature (liste) ») ; la
 méthode d’exemple propose « Investissement » et « Fonctionnement », options modifiables.
@@ -310,12 +321,14 @@ forme « année : montant », séparée par « ; » ou un retour à la ligne : �
   quelle (« 2026 : 4 000 € » sur 10 000 € prévus : 2026 : 4 000 €, Non réparti : 6 000 €) ;
 - une ligne **sans date** dont la répartition est lisible prend ses années de la répartition elle-même ; sinon elle reste
   « Sans année » ;
+- une ligne dont le **paiement prévu** est daté peut aussi citer l’année de ce paiement. Sans répartition, tout son prévu va à cette
+  année, même si la ligne couvre plusieurs années ;
 - un prévu saisi négatif ne compte ni dans « Non réparti » ni dans les années de la répartition : il reste avec la ligne.
 
 Le commandé et le payé d’une ligne d’une seule année restent dans son année ; ceux d’une ligne sur plusieurs années, ou
 d’une ligne sans date à répartition lisible, vont en « **Année non connue** » (un montant saisi négatif y garde son signe).
-La ligne entière — son nombre, son coût final estimé, ses restes et son écart — compte dans la rangée qui porte son
-commandé et son payé ; les rangées nées de la seule répartition ne portent que du prévu. Pour chaque colonne, la somme des
+La ligne entière (son nombre, son coût final estimé, ses restes et son écart) compte à l’année de son paiement prévu, sinon dans la
+rangée qui porte son commandé et son payé ; les rangées nées de la seule répartition ne portent que du prévu. Pour chaque colonne, la somme des
 rangées égale les totaux du projet. Les tableaux par année de l’écran et de l’export ont les mêmes rangées.
 
 **Pièces d’achat liées à une ligne.** Quand la méthode a aussi le module « Marchés et achats », les commandes et les
@@ -350,6 +363,9 @@ criticité d’un risque), une **année est un nombre entier**, une **date est u
 traitement d’un risque), un libellé reste du texte (un libellé qui commence par « = », « + », « - » ou « @ » n’est
 jamais une formule). Le PDF écrit les mêmes valeurs, mises en forme.
 Un montant absent est écrit « — », jamais 0.
+
+Le PDF tient toujours dans la largeur de la page : l’écriture diminue quand le tableau est large. Une colonne vide pour
+toutes les lignes n’y est pas écrite, sauf les montants ; le classeur garde toutes les colonnes.
 
 La case **Inclure les risques** : cochée, le fichier ajoute le registre (tous les risques, un tableau par type de risque).
 
@@ -389,7 +405,7 @@ du projet ; « non calculé (aucune charge saisie) » ; « la méthode de ce pro
 partie seulement de la charge a un taux, le coût porte sur cette partie, et la charge sans taux est dite. Si la lecture
 du coût échoue, l’écran lit « **Coût des ressources non lu : sa lecture a échoué.** » : ce n’est pas un coût de 0, et le reste du budget est lu ; rouvrez le budget pour relire ce coût.
 
-Le **réalisé valorisé** (temps passés × taux) n’est pas relié dans cette version : aucun montant. L’export du budget
+Les temps passés ne sont pas comptés ici : leur coût se lit dans **Valeur acquise**. L’export du budget
 reprend ce bloc : le fichier contient donc le total du coût des ressources ; transmettez-le en connaissance de cause.
 
 Le coût des ressources n’a pas d’année (aucune ventilation par année).
@@ -569,7 +585,7 @@ suivent la personne gardée. Dans un projet clos, archivé ou à la corbeille, l
 restent enregistrées sous l’ancien identifiant), alors que ses temps y restent comptés sans nom et sans taux ; à la réouverture du projet, la prochaine
 modification d’un taux ou d’une affectation (sur n’importe quel projet) réécrit les parts sous la personne gardée, pas les temps. Si les deux avaient un taux, **aucun n’est appliqué** tant que vous n’en avez pas choisi un seul dans la fiche ressource
 (« Garder… », ou un nouveau taux) : ils ne sont jamais additionnés, et aucun n’est choisi à votre place. Quand une personne est retirée de la liste, sa part
-reste comptée dans la charge, « sans ressource » et sans coût, et l’onglet la dit « personne retirée de la liste » ; son taux n’est plus affiché ni appliqué.
+reste comptée dans la charge, « sans ressource » et sans coût, et l’onglet la dit « personne retirée de la liste » ; son taux et sa capacité sont effacés.
 La réinscrire sous le même nom n’en fait pas la même personne : affectez-la de nouveau.
 
 **Différence avec un champ calculé.** Le Studio sait déjà calculer un champ « Charge × Taux journalier » sur un élément, avec un taux saisi sur l’élément.
@@ -586,13 +602,7 @@ Limites :
   éléments terminés dans le coût total, pas dans le coût restant.
 - Un élément chargé qui a des sous-éléments chargés est compté deux fois dans la charge, donc dans le coût.
 - Dupliquer un élément ou un projet ne copie pas ses affectations.
-- Si une personne est renommée puis fusionnée avant toute nouvelle saisie dans cet onglet, ses affectations peuvent être dites « personne retirée de la
-  liste » au lieu de suivre la personne gardée : affectez-la de nouveau.
 - Dans la rubrique « Charge », un élément sans date affecté à deux personnes paraît deux fois dans « Charge non planifiée », une fois par part.
-- Le taux d’une personne retirée de la liste n’est plus affiché ni appliqué, mais il reste enregistré sur ce poste : aucun écran ne permet encore de
-  l’effacer.
-- Si une personne est retirée de la liste puis que son nom devient l’autre écriture d’une autre personne (par une fusion) avant toute nouvelle saisie dans
-  cet onglet, ses affectations et son taux suivent cette autre personne : vérifiez-les après une telle fusion.
 - La charge de chaque part est arrondie au centième. La somme des parts d’un élément peut donc différer de sa charge d’un centième : 1 jour réparti en trois
   parts de 33,33 % donne trois fois 0,33 jour.
 
@@ -632,18 +642,17 @@ peut revenir. Ce choix n’empêche pas de fusionner plus tard ces deux noms, vo
 Il vaut pour ces deux noms **écrits ainsi** : si l’un est renommé, ou fusionné sous un autre nom, une proposition nouvelle peut apparaître. Le signalement
 « Homonymie possible » du portefeuille (un même nom dans plusieurs projets) n’en dépend pas.
 
-Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; « deux personnes différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille) ; les « personnes distinctes » sont **gardées sur ce poste** ; dans une équipe, les fiches citées dans un projet partagé arrivent chez ses membres.
+Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; la désignation d’une action lit encore le nom exact, pas les autres écritures ; « deux personnes différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille) ; les « personnes distinctes » sont **gardées sur ce poste** ; dans une équipe, les fiches citées dans un projet partagé arrivent chez ses membres.
 
 La liste est **commune à l’Espace de travail**, pas à un projet. **Retirer** une personne efface aussi ses autres écritures, avec le
 nom de qui avait confirmé chaque fusion et la date : **rien n’en garde la trace** (aucune ligne au Journal, aucun
-historique), et cela ne se défait pas — il faut réinscrire la personne et refaire chaque fusion. Les éléments des projets,
-les capacités, les jours de travail et les « personnes distinctes » ne sont pas modifiés. Confirmer une fusion et retirer une personne passent
+historique), et cela ne se défait pas — il faut réinscrire la personne et refaire chaque fusion. **Son taux et sa
+capacité sont effacés aussi.** Les éléments des projets, les jours de travail et les « personnes distinctes » ne sont pas modifiés. Confirmer une fusion et retirer une personne passent
 toujours par une fenêtre de confirmation.
 
-Une fusion ne déplace **qu’une écriture à la fois**, celle que la fenêtre de confirmation cite : la fenêtre dit aussi si la personne gardée sera inscrite
-dans la liste et si l’écriture absorbée, quand c’était une personne inscrite, quitte la liste. Une « autre écriture » ne peut être ni gardée ni absorbée
-(gardez le nom de la personne, ou défaites d’abord la fusion) ; une personne qui a elle-même d’autres écritures n’est pas absorbée d’un
-bloc : chaque écriture se fusionne et se confirme une à une.
+Une fusion ne déplace **que ce que la fenêtre de confirmation cite** : l’écriture choisie et, si c’était une personne inscrite, ses autres écritures
+(son ancien nom après un renommage, par exemple). La fenêtre dit aussi si la personne gardée sera inscrite dans la liste, et si la personne absorbée
+la quitte. Une « autre écriture » ne peut être ni gardée ni absorbée seule : gardez le nom de la personne, ou défaites d’abord la fusion.
 
 Après une fusion confirmée :
 
@@ -667,8 +676,14 @@ Si cette écriture était une personne inscrite avant la fusion, défaire ne la 
 **Renommer** une personne remplace son nom dans tous les champs « personne » des projets, et son ancien nom reste une
 autre écriture de la personne (jours de travail notés sous l’ancien nom restent comptés ; la capacité, rangée sur la
 fiche, ne bouge pas). Le renommage réécrit aussi les rôles de projet et de jalon (et les absences et
-délégations), les responsables des cases de listes de contrôle et les personnes des étapes « Affecter » des boutons ;
-**retirer** une personne encore citée dans l’un d’eux est refusé, et le message dit où elle est citée.
+délégations), les responsables des cases de listes de contrôle et les personnes des étapes « Affecter » des boutons.
+Il suit aussi dans les automatismes, les modèles de carte, les filtres et les recherches enregistrés, les réunions
+(participants et intervenants), les visas attendus et le portefeuille (demandes, programmes, objectifs). La fusion suit
+les mêmes endroits. Ne changent jamais : un compte rendu validé, un visa donné, un arbitrage enregistré et le Journal.
+
+**Retirer** une personne encore choisie quelque part est refusé, et le message dit où elle est citée. N’empêchent pas le
+retrait : une réunion déjà tenue ou annulée, un visa donné, un modèle archivé, une recherche enregistrée, ses jours de travail,
+et le demandeur ou le commanditaire d’une demande, qui s’écrivent librement.
 
 L’export des données « sans les noms des autres » remplace aussi les noms de la liste, leurs autres écritures, le nom de qui a confirmé une fusion, et,
 pour les « personnes distinctes », les deux noms et le nom de qui l’a noté.
@@ -681,6 +696,9 @@ pendant que vous travaillez. Il se voit en haut de tous les écrans et continue 
 que vous pouvez corriger avant de l’enregistrer. Un seul minuteur tourne à la fois. Si le projet compte en jours, une journée vaut
 sept heures ; changez ce nombre dans la fenêtre si besoin.
 
+Avant de supprimer l’élément, ou de clôturer ou supprimer son projet, l’application dit que le minuteur tourne et propose d’enregistrer le
+temps d’abord. Sinon, le minuteur reste affiché : restaurez l’élément pour garder ce temps, ou arrêtez-le sans enregistrer.
+
 La rubrique **Temps** d’un projet est affichée quand la méthode du projet configure la charge. Elle sert à suivre l’**avancement** et le **reste à faire** des
 éléments, pas à évaluer les personnes : il n’y a ni classement, ni alerte de feuille non remplie, ni total comparé entre personnes.
 
@@ -690,6 +708,9 @@ la semaine du » changent de semaine. Rien n’est enregistré avant **Enregistr
 de chaque jour et de chaque élément. Au clavier, Tab passe d’une case à la suivante, et les flèches haut et bas changent de ligne dans le même jour.
 
 Les flèches sautent une case désactivée.
+
+Un temps enregistré peut changer pendant votre saisie, par exemple quand vous arrêtez le minuteur. La grille le dit sous le tableau. Vous
+choisissez alors : **Garder ma saisie** ou **Prendre le temps enregistré**. La feuille tous projets de « Mon travail » fait de même.
 
 Un temps saisi un **jour non travaillé** de la personne (jours de travail : week-end, fermeture, absence) est accepté ; l’écran le signale seulement.
 
@@ -849,7 +870,7 @@ Ce que le bloc ne fait pas, et ses limites :
 - les **notes** ne se saisissent pas ici : une case qui en porte une le signale (✎), et vider cette case retire aussi sa note — le bloc le dit
   avant l’envoi ; pour écrire une note, passez par la rubrique « Temps » du projet ;
 - un temps saisi un jour non travaillé est accepté et signalé, comme dans l’onglet ;
-- les cases **non enregistrées** ne sont gardées nulle part : elles sont perdues si vous changez de semaine, quittez « Mon travail » ou fermez l’application ;
+- les cases tapées attendent **Enregistrer la semaine** : si vous changez de semaine, quittez « Mon travail » ou fermez l’application avant, une question vous est posée ;
 - le bloc est placé **après les encarts** de « Mon travail » ; « Personnaliser » ne le déplace pas et ne le masque pas ; il se replie à chaque
   ouverture de l’écran. Il n’apparaît pas quand il n’a rien à montrer (aucun projet actif qui suive les temps, et aucun temps de la semaine) ;
 - les projets clôturés ou archivés n’y figurent pas ; une copie rendue non plus ; les projets dont la méthode ne configure pas la charge sont
@@ -1058,8 +1079,8 @@ projet, archivées comprises.
 **Tableau ou dessin.** Une Ishikawa et une matrice de décision portent, en haut de leur contenu, deux boutons **« Tableau »** et
 **« Dessin »** (le bouton choisi est enfoncé ; utilisables au clavier, Tab puis Entrée ou Espace). Le tableau reste la vue par défaut.
 
-- **Ishikawa en dessin** : l'effet à droite, les familles au-dessus et au-dessous, leurs causes en colonne ; une image, avec son plan textuel
-  dessous. Chaque famille est reliée directement à l'effet (pas d'arête centrale au trait près). Un texte de plus de 300 signes est raccourci dans
+- **Ishikawa en dessin** : l'effet à droite, les familles au-dessus et au-dessous, leurs causes en colonne ; une image à la largeur de
+  l’écran, juste sous les boutons, avec son plan textuel dessous. **Taille réelle** l’agrandit. Chaque famille est reliée directement à l'effet (pas d'arête centrale au trait près). Un texte de plus de 300 signes est raccourci dans
   le dessin (« … ») : l'écran le dit, et le texte complet reste dans le tableau.
 - **Matrice en dessin** : un second choix, **« Barres des scores »** (par défaut) ou **« Grille colorée »**. Les barres montrent le score pondéré
   de chaque option (même calcul que le tableau ; une option incomplète montre « — », jamais 0 ; « Ce score aide à comparer ; il ne décide pas. »

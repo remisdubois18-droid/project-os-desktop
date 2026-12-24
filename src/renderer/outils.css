@@ -76,7 +76,8 @@
 .calendar-chip > :is(.overdue-word, .blocked-word) { display: flex; align-items: center; gap: 4px; }
 .blocked-word { color: var(--danger); font-weight: var(--weight-strong); }
 .calendar-day-list .blocked-word { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
-.calendar-week-grid .calendar-chip { white-space: normal; overflow-wrap: anywhere; }
+/* Au bout d'une barre, la pastille reste sur une ligne (calendar-frise.css). */
+.calendar-week-grid li:not(.is-lane) > .calendar-chip { white-space: normal; overflow-wrap: anywhere; }
 @media (forced-colors: active) {
   .timeline-late-tail { border: 1px solid CanvasText; }
   .calendar-mode .btn[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; }

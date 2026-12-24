@@ -14,12 +14,11 @@ import { pendingRhythm, rhythmEdited } from './team-rhythm-messages';
 export const TEAM_TITLE = 'Jours de travail de l’équipe';
 export const TEAM_SECTION_ID = 'workdays-team';
 /**
- * Phrase exigée par D-158 : ce que ces jours changent aujourd'hui. CAL-j (Demande J2) : l'échéance des prêts s'y ajoute ; CAL-l (D-183 (1), D-184 QL-3) : les répétitions
- * « tous les N jours de travail » comptent ces jours ; restent en jours du calendrier les répétitions « tous les N jours, semaines ou mois », dont celles réglées avant
- * la mise à jour tant qu'on ne change pas leur façon de compter. La transition est close.
+ * Phrase exigée par D-158 : ce que ces jours changent aujourd'hui, d'après les calculs qui les lisent (`workcal.get`, `calendarFor`). Les répétitions autres que
+ * « tous les N jours de travail » (D-564 : semaine, mois, année, jours choisis, rang dans le mois) restent en jours du calendrier. La transition est close.
  */
 export const TEAM_PHRASE =
-  'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.';
+  'Ces jours comptent pour les règles et les boutons d’échéance, les rappels, les messages, le planning et les répétitions « tous les N jours de travail ». Ils comptent aussi pour la charge, les écarts des références, la revue des risques, le préavis des marchés, les jalons à surveiller et les prêts. Les autres répétitions restent en jours du calendrier : tous les N jours, semaines, mois ou années, jours de la semaine choisis, rang dans le mois.';
 export const TEAM_DEFAULT_NOTE = 'Personne n’a encore réglé ces jours : l’application compte du lundi au vendredi, avec les jours fériés de métropole.';
 export const TEAM_COPY_NOTE = 'Chaque changement est inscrit au Journal avec ses dates. Les jours d’une personne (rythme, absences) priment pour elle ; une fermeture de l’équipe vaut pour tous, sauf jour noté travaillé.';
 export const TEAM_COMPLEX_NOTE = 'Le rythme de l’équipe est particulier (demi-journées ou deux semaines) : il est gardé tel quel, les cases ci-dessous ne le changent pas.';

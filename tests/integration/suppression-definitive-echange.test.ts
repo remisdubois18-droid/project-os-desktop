@@ -31,7 +31,7 @@ describe('prêt', () => {
     const { paul, marie, seed } = kit;
     // Chez le prêteur seulement : un rappel sur l'élément, et un lien venu d'un autre projet.
     await call(paul.app, 'reminder.create', { itemId: seed.items.a2, note: '', when: { kind: 'at', at: '2099-01-01T08:00:00.000Z' } });
-    await call(paul.app, 'links.create', { projectId: seed.otherId, fromId: seed.items.other, toId: seed.items.a2, kind: 'depends_on' });
+    await call(paul.app, 'links.create', { projectId: seed.otherId, fromId: seed.items.other, toId: seed.items.withFile, kind: 'depends_on' });
     const files = sql<{ path: string }>(paul, 'SELECT relative_path AS path FROM card_files WHERE item_id = ?', seed.items.withFile).map((r) => join(paul.directory, ...r.path.split('/')));
     expect(files.filter((f) => existsSync(f))).toHaveLength(1);
     await lend(paul, marie, '2026-11-02');
@@ -48,7 +48,7 @@ describe('prêt', () => {
     expect(files.filter((f) => existsSync(f))).toEqual([]);
     expect(sql(paul, 'SELECT 1 FROM trash_pending_files')).toEqual([]);
     expect(sql(paul, 'SELECT 1 FROM personal_reminders')).toEqual([]);
-    expect(sql(paul, 'SELECT 1 FROM links WHERE to_id = ?', seed.items.a2)).toEqual([]);
+    expect(sql(paul, 'SELECT 1 FROM links WHERE to_id = ?', seed.items.withFile)).toEqual([]);
     intact(paul);
 
     // Le prêteur supprime à son tour, puis prête de nouveau : la copie de l'emprunteur suit.
@@ -69,13 +69,18 @@ describe('prêt', () => {
       const t = events(body);
       t.rows = t.rows.filter((r) => r[t.columns.indexOf('action')] !== 'purged');
     });
-    const changed = forgedCopy(kit, back, (body) => {
-      const t = events(body);
-      const [entity, summary] = ['entity_id', 'data'].map((c) => t.columns.indexOf(c)) as [number, number];
-      t.rows.find((r) => r[entity] === seed.items.a1)![summary] = '{"purged":"un jeton que rien n’explique"}';
-    });
+    /** Le passé d'un élément qui reste, effacé avec un jeton inventé, puis avec celui d'une vraie suppression. */
+    const rewritten = (token: (t: ReturnType<typeof events>) => string) =>
+      forgedCopy(kit, back, (body) => {
+        const t = events(body);
+        const [entity, changes, data] = ['entity_id', 'changes', 'data'].map((c) => t.columns.indexOf(c)) as [number, number, number];
+        const row = t.rows.find((r) => r[entity] === seed.items.decision)!;
+        [row[changes], row[data]] = ['[]', token(t)];
+      });
+    const invented = rewritten(() => '{"purged":"un jeton que rien n’explique"}');
+    const reused = rewritten((t) => t.rows.find((r) => r[t.columns.indexOf('entity_id')] === seed.items.a2)![t.columns.indexOf('data')]);
     const before = kit.state(paul);
-    for (const file of [untold, changed]) await expect(inspectAt(file, paul)).rejects.toMatchObject({ details: { reason: 'hostile' } });
+    for (const file of [untold, invented, reused]) await expect(inspectAt(file, paul)).rejects.toMatchObject({ details: { reason: 'hostile' } });
     expect(kit.state(paul)).toBe(before);
     expect((await inspectAt(back, paul)).canApply).toBe(true);
   });

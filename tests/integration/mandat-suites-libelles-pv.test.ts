@@ -95,7 +95,7 @@ describe('relance 1, R1 — copie prête reprise seulement si elle vaut pour la 
     const again = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_2_0, docTypeKey: 'document' });
     expect(again.ok).toBe(false);
     if (again.ok) return;
-    expect(again.message).toMatch(/^« Procès-verbal de mise en production \(modèle générique\) » est déjà prêt pour la version 2\.3\.0 de la méthode, et ses correspondances ne valent pas pour la version 2\.2\.0 de ce projet : /);
+    expect(again.message).toMatch(/^« Procès-verbal de mise en production \(modèle générique\) » est déjà prêt pour la version 2\.3\.0 de la méthode, et ses liens ne valent pas pour la version 2\.2\.0 de ce projet : /);
     expect(again.message).toContain('Rien n’a été écrit ni généré.');
     // Relance 2 (R1) : la copie publiée a ses liens figés ; le geste qui marche est une nouvelle version du modèle.
     expect(again.message).toContain('Version publiée : ses liens sont figés. Importez une nouvelle version pour les modifier.');

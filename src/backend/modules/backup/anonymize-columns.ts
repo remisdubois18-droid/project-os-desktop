@@ -2,7 +2,7 @@
  * Anonymisation de l'export — colonnes et champs qui portent une personne, une adresse, un identifiant ou un libellé ; pseudonymes (voir `anonymize.ts`, US-053).
  */
 import { UUID_PATTERN } from '../../../core/domain/ids';
-import type { FieldValue } from '../../../core/contracts/entities';
+import type { FieldValue, HistoryEvent } from '../../../core/contracts/entities';
 import type { WorkspaceSession } from '../../workspace/session';
 
 /** Forme des tables ligne à ligne telles que produites par `exportData` (écart EC-28). */
@@ -105,6 +105,22 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
   doc_review_reviewers: { given_as: ['delegations[].holder'] },
   // D-603 : personnes citées par un automatisme.
   flows: { spec: ['only[].name', 'then[].name'] },
+  // Personne posée par un bouton du tableau ; personnes d'un filtre gardé.
+  automation_buttons: { steps: ['steps[].name'] },
+  board_views: { config: ['filter.people[]'] },
+  // Simulation de charge jointe à un arbitrage : personne visée, autres personnes touchées, personne et parts avant et après.
+  portfolio_arbitrations: {
+    inputs: [
+      'workload.result.resource',
+      'workload.result.persons[].resource',
+      'workload.result.options[].projects[].moves[].resourceBefore',
+      'workload.result.options[].projects[].moves[].resourceAfter',
+      'workload.result.options[].writes[].fields.*',
+      'workload.result.options[].writes[].before.*',
+      'workload.result.options[].writes[].parts.before[].resource',
+      'workload.result.options[].writes[].parts.after[].resource',
+    ],
+  },
   // D-600 : responsable d'une recherche enregistrée.
   ui_preferences: { data: ['searches[].person.name'] },
 };
@@ -121,6 +137,52 @@ export function jsonPathValues(value: unknown, path: string): unknown[] {
     current = next;
   }
   return current;
+}
+
+/**
+ * Journal : où l'application écrit le nom d'une personne, hors champs de la méthode (relevés par leur genre). Une fois la personne remplacée,
+ * retirée ou renommée, son nom n'est souvent plus que là. Une action nouvelle qui nomme une personne s'ajoute ici ; l'essai
+ * `noms-export-anonyme` pose un nom unique à chaque endroit et n'en laisse aucun.
+ */
+const EVENT_NAME_CHANGES: readonly [action: RegExp, field: RegExp][] = [
+  // D-565 : intervenant d'un point d'ordre du jour.
+  [/^meetings\./, /^agenda\..+\.presenter$/],
+  [/^role_assigned$/, /^roles\.[^.]+$/],
+  [/^portfolio\./, /^(?:owner|sponsor|requester)$/],
+];
+/** Chemins lus dans les données d'un événement (forme de `PERSON_NAME_JSON_COLUMNS`). */
+const EVENT_NAME_DATA: readonly [action: RegExp, path: string][] = [
+  [/^(?:resources|workcal|ui)\./, 'person'],
+  [/^checklist/, 'Responsable avant'],
+  [/^checklist/, 'Responsable après'],
+  [/^docReview\./, 'reviewer.name'],
+  [/^docReview\./, 'reviewers[].name'],
+  [/^docReview\./, 'givenAs.delegations[].holder'],
+];
+/** Phrases du Journal qui portent un nom : chaque groupe pris est un nom. */
+const EVENT_NAME_PHRASES: readonly [action: RegExp, phrase: RegExp][] = [
+  [/^timesheets\.entries_set$/, /^Temps passés de (.+) saisis$/],
+  [/^meetings\.participant_/, /^Participant (?:ajouté|modifié|retiré) : (.+?)(?: \(adresse (?:ajoutée|modifiée|retirée)\))?$/],
+  [/^resources\.taken_over$/, / reprise par (.+) \(avant : (.+)\)$/],
+  // Personne renommée ou fusionnée : l'objet réécrit garde les deux noms.
+  [/./, /« ([^«»]+) » renommée « ([^«»]+) »$/],
+];
+/** Affectations d'un élément, « Nom 60 % » : le texte de chaque part. */
+const PART_TEXT = /^(.+) [\d\s.,]+ %$/;
+
+/** Valeurs du Journal qui portent le nom d'une personne, telles qu'écrites. */
+export function eventPersonNames(e: Pick<HistoryEvent, 'action' | 'changes' | 'data'>): unknown[] {
+  const out: unknown[] = [];
+  for (const c of e.changes ?? []) {
+    if (EVENT_NAME_CHANGES.some(([action, field]) => action.test(e.action) && field.test(c.field))) out.push(c.before, c.after);
+    if (e.action === 'resources.assignment_set' && c.field === 'assignments') {
+      for (const part of [c.before, c.after].flat()) if (typeof part === 'string') out.push(PART_TEXT.exec(part)?.[1]);
+    }
+  }
+  for (const [action, path] of EVENT_NAME_DATA) if (action.test(e.action)) out.push(...jsonPathValues(e.data, path));
+  const summary = (e.data as { summary?: unknown } | null)?.summary;
+  if (typeof summary === 'string') for (const [action, phrase] of EVENT_NAME_PHRASES) if (action.test(e.action)) out.push(...(phrase.exec(summary)?.slice(1) ?? []));
+  return out;
 }
 
 /**

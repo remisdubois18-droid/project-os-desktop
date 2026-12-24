@@ -84,7 +84,7 @@ export interface BoardMenuState {
   copy: boolean;
   /** Les étiquettes sont lues et modifiables. */
   canLabels: boolean;
-  /** T4a : l'archive des cartes est lue : l'entrée « Éléments archivés… » ouvre le panneau. */
+  /** T4a : l'archive des cartes est lue : l'entrée « Éléments archivés… » ouvre le panneau, en lecture seule sur un projet clos ou archivé. */
   canArchive?: boolean;
   /** T5a : « Choisir des cartes » : écriture possible sur le tableau, projet actif, hors copie reçue et hors repli ; absente quand le mode est déjà ouvert. */
   canSelect?: boolean;
@@ -121,7 +121,7 @@ export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   if (s.status === 'active' && !s.copy && s.canTemplates === true) keys.push('templates');
   if (!s.copy && s.canAutomations === true) keys.push('automations');
   if (!s.copy && s.canRules === true) keys.push('rules');
-  if (s.status === 'active' && !s.copy && s.canArchive === true) keys.push('archive');
+  if (!s.copy && s.canArchive === true) keys.push('archive');
   if (!s.copy && s.canCopyBoard === true) keys.push('copyBoard');
   if (!s.copy && s.canSaveModel === true) keys.push('saveModel');
   if (!s.copy && s.canPrint === true) keys.push('print');

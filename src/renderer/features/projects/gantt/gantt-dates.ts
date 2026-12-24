@@ -5,7 +5,6 @@
  * `toISOString` (décalage UTC). Aucune exception : une date illisible rend `null`.
  */
 import { dayNumber, fromDayNumber, isIsoDate, toIsoDate } from '../../../../core/domain/dates';
-import { workdayGap } from '../../../../core/domain/workday-spans';
 import { shiftWorkdays } from '../../../../core/domain/link-timing';
 import { isWorkday, type WorkCalendar } from '../../../../core/domain/workdays';
 
@@ -55,20 +54,19 @@ export function stepper(cal: WorkCalendar | null): (iso: string, n: number) => s
 }
 
 /**
- * Geste de souris aligné sur les jours de travail de la personne en charge (réponse à la question 5, relance 1) : la case visée (`anchor` décalé de
- * `diff` jours du calendrier) est ramenée au jour de travail suivant dans le sens du geste ; l'écart en jours de travail ainsi obtenu est appliqué à
- * chaque date écrite (`shiftWorkdays`), comme au clavier. Sans calendrier : jours du calendrier (la vue le dit).
+ * Jour visé par un geste de souris (réponse à la question 5, relance 1) : `anchor` décalé de `diff` jours du calendrier, ramené au jour de travail
+ * suivant de la personne en charge, dans le sens du geste. Sans calendrier : le jour visé tel quel (la vue le dit). `null` : aucun jour de travail trouvé.
  */
-export function dropShift(cal: WorkCalendar | null, anchor: string, diff: number): (iso: string) => string | null {
-  if (!cal || diff === 0) return (iso) => shiftDays(iso, diff);
-  const dir = diff > 0 ? 1 : -1;
+export function dropDay(cal: WorkCalendar | null, anchor: string, diff: number): string | null {
   let target = shiftDays(anchor, diff);
+  if (!cal || diff === 0) return target;
   try {
-    for (let i = 0; i < 366 && !isWorkday(cal, target); i += 1) target = shiftDays(target, dir);
+    for (let i = 0; i < 366; i += 1) {
+      if (isWorkday(cal, target)) return target;
+      target = shiftDays(target, diff > 0 ? 1 : -1);
+    }
   } catch {
-    return () => null;
+    // Hors de 2000 à 2999.
   }
-  const n = workdayGap(cal, anchor, target);
-  if (n === undefined || n === 0) return () => null;
-  return (iso) => shiftWorkdays(cal, iso, n);
+  return null;
 }

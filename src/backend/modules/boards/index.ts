@@ -5,10 +5,12 @@
  */
 import type { BoardApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { HIDDEN_CARDS_SERVICE, type HiddenCards } from '../../../core/domain/board-archive';
 import { BoardArchiveService } from './archive';
+import { followMethodVersion, undoMethodVersion } from './method-version';
 import { boardsMigrations } from './migrations';
 import { BoardService } from './service';
-import { BoardTemplateService } from './templates';
+import { BoardTemplateService, TemplatePersonNames } from './templates';
 import { BoardSortCopyService } from './sort-copy';
 import { BoardStatusChoiceService } from './status-choice';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
@@ -29,6 +31,7 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.get': (p) => b().get(p.projectId, p.viewKey),
     'board.createColumn': (p) => b().createColumn(p),
     'board.createColumns': (p) => b().createColumns(p),
+    'board.addStatusColumns': (p) => b().createStatusColumns(p),
     'board.updateColumn': (p) => b().updateColumn(p),
     'board.removeColumn': (p) => b().removeColumn(p),
     'board.placeCard': (p) => b().placeCard(p),
@@ -71,10 +74,15 @@ export const boardsModule: BackendModule = {
   id: 'boards',
   /** D-328 : les personnes du filtre d'un affichage gardé suivent leur fiche (renommage, fusion, retrait). */
   onSessionOpen(session) {
-    session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('boards.views', new ViewPersonNames(session));
+    const holders = session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders());
+    holders.add('boards.views', new ViewPersonNames(session));
+    holders.add('boards.templates', new TemplatePersonNames(session));
+    session.service<HiddenCards>(HIDDEN_CARDS_SERVICE, () => (projectId) => session.service('boards.archive', (s) => new BoardArchiveService(s)).hiddenCards(projectId));
     // Une carte n'a plus de couverture quand l'image qui en servait est retirée.
     cardFileFollowers(session).set('boards', (fileId) => session.db.run('DELETE FROM board_card_covers WHERE file_id = ?', fileId));
   },
+  /** Une carte partie avec la colonne archivée de son statut en sort quand son statut change (D-606). */
+  afterItemTransition: (session, e) => session.service('boards.archive', (s) => new BoardArchiveService(s)).leaveArchivedStatus(e.item, [e.from, e.to]),
   /** Suppression définitive (D-326) : place, état « terminée », archivage et couverture de la carte d'un élément effacé. */
   purgeItemData: (session, { itemIds }) => owned(...['board_placements', 'board_done', 'board_archived_cards', 'board_card_covers'].map((t) => deleteRowsWhere(session.db, t, 'item_id', itemIds))),
   migrations: boardsMigrations,
@@ -84,6 +92,9 @@ export const boardsModule: BackendModule = {
    * Dans la transaction de la création : captées et rejouées avec elle ; leurs identifiants passent par `newEntityId()`.
    */
   afterProjectCreate: (session, e) => session.service('boards', (s) => new BoardService(s)).createStartColumns(e.project),
+  /** Studio-1 : les tableaux suivent la nouvelle version de la méthode, et reviennent avec elle. */
+  afterProjectMigrate: (session, e) => followMethodVersion(session, e),
+  afterProjectMigrationRevert: (session, e) => undoMethodVersion(session, e),
   /**
    * Réplication : les tables sont répliquées, de portée projet (colonne `project_id` de la ligne, comme les listes à
    * cocher). Les écritures sont captées et rejouées ; l'identifiant d'une colonne libre est créé par

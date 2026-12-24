@@ -42,7 +42,8 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
   const [error, setError] = useState<ApiError | null>(null);
   const [startDraft] = useState(draft);
   // Verrouillage de l'espace (FDP-04) : lignes ajoutées ou retirées par des boutons, qu'une copie ne rendrait pas.
-  useLockGuard(draft !== startDraft, 'refuse');
+  const changed = draft !== startDraft;
+  useLockGuard(changed, 'refuse');
   const check = checkDraft(draft);
   const removed = item.parts.filter((p) => p.personId === null);
   const set = (k: number, patch: Partial<DraftPart>) => setDraft(draft.map((d, i) => (i === k ? { ...d, ...patch } : d)));
@@ -65,6 +66,7 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
     <Modal
       title={`Affecter — ${item.ref} ${item.title}`}
       onClose={onClose}
+      unsaved={changed && !busy}
       footer={
         <>
           <Button data-shortcut="save" variant="primary" onClick={() => void save()} disabled={busy || !check.ok} data-resources="enregistrer-affectations">
@@ -87,7 +89,7 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
       )}
       {people.length === 0 ? (
         <p className="small muted" role="note">
-          La liste des personnes est vide : inscrivez d’abord les personnes dans la liste des personnes (rubrique « Charge »).
+          Aucune personne n’est inscrite. Ajoutez-les d’abord dans le Portefeuille, rubrique « Liste des personnes ».
         </p>
       ) : (
         <div className="resources-parts" data-resources="parts">
@@ -267,7 +269,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
             </table>
           </div>
         )}
-        <p className="small muted">Le nom d’une personne ouvre sa fiche ressource. Les personnes viennent de la liste des personnes (rubrique « Charge »).</p>
+        <p className="small muted">Le nom d’une personne ouvre sa fiche ressource. Les personnes viennent du Portefeuille, rubrique « Liste des personnes ».</p>
       </section>
 
       {r.cost && (

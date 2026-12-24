@@ -15,6 +15,7 @@ import { formatAmount, roundAmount } from '../finance/format';
 import { otherUnitEstimatesText, otherUnitText, timesheetMeasures, unknownRemainingText, type TimesheetMeasuresInput } from '../timesheets';
 import { computeWbsRollups, WBS_NO_LOAD_TEXT } from './wbs-rollup';
 import { buildWbsTree } from './wbs-tree';
+import type { BoardMarks } from './work-due';
 
 export interface CockpitEntry {
   id: string;
@@ -53,6 +54,10 @@ export interface Cockpit {
   pendingDecisions: CockpitEntry[];
   nextMeeting: CockpitEntry | null;
   nextMilestone: CockpitEntry | null;
+  /** Éléments ouverts à échéance aujourd'hui ou plus tard : mêmes types que `overdue` ; un élément bloqué reste dans `blocked`. */
+  upcoming: CockpitEntry[];
+  /** Jalons ouverts dont la date est passée, du plus ancien au plus récent (`nextMilestone` ne montre que le prochain à venir). */
+  lateMilestones: CockpitEntry[];
   /** Vrai si la méthode ne définit aucun type de trait `milestone`. */
   noMilestoneType: boolean;
   /** Vrai si la méthode ne définit aucun type de trait `meeting`. */
@@ -63,7 +68,7 @@ export interface Cockpit {
 
 const OPEN: (StateCategory | null)[] = ['todo', 'active', null];
 
-function entry(def: MethodDefinition, item: Item, date: string | null): CockpitEntry {
+export function cockpitEntry(def: MethodDefinition, item: Item, date: string | null): CockpitEntry {
   const type = findType(def, item.typeKey);
   const state = findState(findWorkflow(def, item.typeKey), item.state);
   const assigneeKey = type?.roles?.assignee;
@@ -79,6 +84,19 @@ function entry(def: MethodDefinition, item: Item, date: string | null): CockpitE
   };
 }
 
+/**
+ * **Règle unique** des échéances : éléments ouverts, quel que soit leur type, dont le rôle « échéance » porte une date, par date puis par
+ * référence. « En retard » et « À venir » (tableau de bord, export) comme « À faire cette semaine » (« Mon travail ») la lisent : un risque
+ * qui passera en retard est annoncé avant.
+ */
+export function openDue(def: MethodDefinition, items: readonly Item[]): (CockpitEntry & { date: string })[] {
+  return items
+    .filter((i) => !i.deletedAt && OPEN.includes(findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null))
+    .map((i) => cockpitEntry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
+    .filter((e): e is CockpitEntry & { date: string } => e.date !== null)
+    .sort(byDateThenRef);
+}
+
 /** Ordre des références, créé une seule fois (EC-19, R-5) : même ordre que `localeCompare(…, 'fr', { numeric: true })`. */
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
@@ -91,23 +109,27 @@ function byDateThenRef(a: CockpitEntry, b: CockpitEntry): number {
  * Encart « liste d'une vue » d'un tableau de bord composé (UC-08, écart EC-13) : éléments des types de la vue dont la
  * catégorie d'état est retenue (éléments ouverts par défaut, types sans workflow compris), triés par date utile puis
  * par référence. Retourne le total et les `limit` premiers.
+ * `marks` : repères du tableau sur les cartes sans statuts ; une carte archivée n'est pas listée, une carte cochée « Terminé » compte comme
+ * terminée. Seul cet encart, qui liste une vue, les reçoit : aucun nombre du projet n'en dépend (D-66, D-69).
  */
 export function viewCardEntries(
   def: MethodDefinition,
   typeKeys: readonly string[],
   items: Item[],
-  opts: { categories?: readonly StateCategory[] | undefined; limit: number; /** Condition et période de la vue (D-597, D-612) : l'encart liste ce qu'elle montre. */ scope?: (ViewScope & { today: string }) | undefined },
+  opts: { categories?: readonly StateCategory[] | undefined; limit: number; /** Condition et période de la vue (D-597, D-612) : l'encart liste ce qu'elle montre. */ scope?: (ViewScope & { today: string }) | undefined; marks?: BoardMarks | null | undefined },
 ): { total: number; entries: CockpitEntry[] } {
   const wanted = opts.categories;
   const matches = items
     .filter((i) => !i.deletedAt && typeKeys.includes(i.typeKey) && (!opts.scope || viewShows(def, opts.scope, i, opts.scope.today)))
     .filter((i) => {
-      const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
+      const workflow = findWorkflow(def, i.typeKey);
+      if (!workflow && opts.marks?.archived.has(i.id)) return false;
+      const category = !workflow && opts.marks?.done.has(i.id) ? 'done' : (findState(workflow, i.state)?.category ?? null);
       // Sans catégorie (type sans workflow) : élément ouvert, retenu dès qu'un état ouvert l'est (NOUVEAU-C-10).
       if (!wanted) return OPEN.includes(category);
       return category === null ? wanted.some((c) => OPEN_STATE_CATEGORIES.includes(c)) : wanted.includes(category);
     })
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due', 'date', 'start')))
+    .map((i) => cockpitEntry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due', 'date', 'start')))
     .sort(byDateThenRef);
   return { total: matches.length, entries: matches.slice(0, opts.limit) };
 }
@@ -212,40 +234,41 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
 
   const progress = typeProgress(def, live, excluded);
 
-  const overdue = live
-    .filter((i) => isOpen(i))
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
-    .filter((e) => e.date !== null && e.date < today)
-    .sort(byDateThenRef);
+  const due = openDue(def, live);
+  const overdue = due.filter((e) => e.date < today);
 
   const blocked = live
     .filter((i) => findState(findWorkflow(def, i.typeKey), i.state)?.blocked === true)
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
+    .map((i) => cockpitEntry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
     .sort(byDateThenRef);
+  const blockedIds = new Set(blocked.map((e) => e.id));
 
   const openActions = live
     .filter((i) => hasTrait(i, 'action') && isOpen(i) && findState(findWorkflow(def, i.typeKey), i.state)?.blocked !== true)
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
+    .map((i) => cockpitEntry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
     .sort(byDateThenRef);
 
+  // À prendre : la date limite (rôle « échéance ») dit quand décider ; la date de décision, saisie d'avance, ne la masque pas.
   const pendingDecisions = live
     .filter((i) => hasTrait(i, 'decision') && isOpen(i))
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'date', 'due')))
+    .map((i) => cockpitEntry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due', 'date')))
     .sort(byDateThenRef);
 
-  const upcoming = (trait: 'meeting' | 'milestone') =>
+  const dated = (trait: 'meeting' | 'milestone') =>
     live
       .filter((i) => hasTrait(i, trait) && isOpen(i))
-      .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'date', 'due', 'start')))
-      .filter((e) => e.date !== null && e.date >= today)
-      .sort(byDateThenRef)[0] ?? null;
+      .map((i) => cockpitEntry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'date', 'due', 'start')))
+      .filter((e) => e.date !== null)
+      .sort(byDateThenRef);
+  const next = (list: CockpitEntry[]) => list.find((e) => e.date! >= today) ?? null;
+  const milestones = dated('milestone');
 
   const warnings = live
     .filter((i) => isOpen(i))
     .map((i) => {
       const type = findType(def, i.typeKey);
       const messages = type ? evaluateRules(type, { title: i.title, state: i.state, fields: i.fields }).warnings.map((w) => w.message) : [];
-      return { ...entry(def, i, roleDate(type, i.fields, 'due')), messages };
+      return { ...cockpitEntry(def, i, roleDate(type, i.fields, 'due')), messages };
     })
     .filter((e) => e.messages.length > 0)
     .sort(byDateThenRef);
@@ -259,8 +282,10 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     nextAction: openActions[0] ?? null,
     nextActionOnTime: openActions.find((a) => !overdue.some((o) => o.id === a.id)) ?? null,
     pendingDecisions,
-    nextMeeting: upcoming('meeting'),
-    nextMilestone: upcoming('milestone'),
+    nextMeeting: next(dated('meeting')),
+    nextMilestone: next(milestones),
+    upcoming: due.filter((e) => e.date >= today && !blockedIds.has(e.id)),
+    lateMilestones: milestones.filter((e) => e.date! < today),
     noMilestoneType: !def.objectTypes.some((t) => t.traits.includes('milestone')),
     noMeetingType: !def.objectTypes.some((t) => t.traits.includes('meeting')),
   };

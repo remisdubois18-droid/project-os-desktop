@@ -16,7 +16,7 @@ import { MoreHelp } from '../../MoreHelp';
 import { plural } from '../../text';
 import { $applyLink, $linkDraft, $removeLink, $selectedLink } from '../link-edit';
 import { LinkDialog, RichEditorBar, type LinkDraft } from '../RichEditorCore';
-import { LOAD_TAG, registerPage } from './behaviour';
+import { LOAD_TAG, lossNotice, registerPage } from './behaviour';
 import { $loadPage, $readPage, FORMATS } from './convert';
 import { newPictureId, preparePicture, type PictureFile } from './picture';
 import type { DraftBlock } from '../../../../core/documents/native-draft';
@@ -307,7 +307,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
         images: {
           known: () => live.current.pictures,
           add: (id, picture) => live.current.onPicture(id, picture),
-          onRefused: () => setNotice('Une image de l’autre document n’a pas été collée. Ajoutez-la ici par « Insérer », puis « Image ».'),
+          onRefused: (loss) => setNotice(lossNotice(loss)),
         },
         // Après la mise à jour en cours : un dépôt vient de placer le curseur.
         onPictures: (files) => void window.setTimeout(() => live.current.addPictures(files, true), 0),

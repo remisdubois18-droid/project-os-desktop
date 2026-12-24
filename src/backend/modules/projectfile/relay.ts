@@ -315,7 +315,7 @@ export interface HandBackInput {
  * du prêt), ferme la ligne `handed_back` et y met l'état commun, qui permettra de recevoir plus tard une mise à jour de l'autre.
  * Même ordre que le don : ligne, fichier, trace. Un projet déjà rendu (fichier écrit) donne `not_lent` et n'écrit rien. F3D (C7) : une
  * ligne rendue dont le fichier n'a pas été écrit peut être refaite : même état (la copie ne peut pas avoir changé), nouveau fichier de retour.
- * `redo` le demande aussi pour un fichier écrit : le même retour, à la même offre ; celui qui l'a déjà repris est dit « déjà à jour ».
+ * `redo` le demande aussi pour un fichier écrit : le même retour, à la même offre ; chez celui qui l'a déjà repris, il est refusé et rien ne change.
  */
 export async function handBackProject(input: HandBackInput, internals: DepositInternals = {}): Promise<ProjectFileHandedBack> {
   const { session } = input;

@@ -11,7 +11,7 @@ vi.mock('../../src/renderer/features/projects/projectNavAdapter', () => ({
   useViewTableOptions: () => ({ options: { query: '', hideClosed: false, sort: { key: 'ref', dir: 1 } }, set: () => undefined, resetNote: null }),
 }));
 vi.mock('../../src/renderer/features/projects/views/use-shared-filter', () => ({
-  useViewFilter: (_ctx: unknown, _types: unknown, rows: unknown[]) => ({ kept: rows, active: false, allowed: [], viewEmpties: () => false, archived: 0, labels: { state: null }, frameProps: {}, barProps: {} }),
+  useViewFilter: (_ctx: unknown, _types: unknown, rows: unknown[]) => ({ kept: rows, active: false, allowed: [], viewEmpties: () => false, archived: 0, datePassed: new Set(), labels: { state: null }, frameProps: {}, barProps: {} }),
 }));
 vi.mock('../../src/renderer/features/projects/views/module-columns', () => ({ useModuleColumnValues: () => ({ data: undefined, error: null }), ModuleCellView: () => null }));
 vi.mock('../../src/renderer/features/projects/views/view-actions', () => ({ ViewActions: () => null }));
@@ -31,8 +31,8 @@ const def = {
   views: [{ key: 'liste', label: 'Liste', kind: 'list', typeKeys: ['action'] }],
 };
 const item = (n: number) => ({ id: `i${n}`, projectId: 'p1', typeKey: 'action', ref: `A-${n}`, title: `Élément ${n}`, state: null, fields: {}, rank: `r${n}`, deletedAt: null, rev: 1 });
-const render = (count: number, copy = false): string => {
-  const ctx = { project: { id: 'p1', name: 'Travaux', status: 'active', ...(copy ? { copy: true } : {}) }, method: { definition: def }, items: Array.from({ length: count }, (_, k) => item(k + 1)), openItem: () => undefined };
+const render = (count: number, copy = false, others = 1): string => {
+  const ctx = { project: { id: 'p1', name: 'Travaux', status: 'active', ...(copy ? { copy: true } : {}) }, method: { definition: def }, items: [...Array.from({ length: count }, (_, k) => item(k + 1)), ...Array.from({ length: others }, (_, k) => ({ ...item(100 + k), typeKey: 'jalon' }))], openItem: () => undefined };
   return renderToStaticMarkup(createElement(ToastProvider, null, createElement(ListView, { view: def.views[0], ctx } as never)));
 };
 /** Texte du nombre, dans la barre d'outils de la liste. */
@@ -46,6 +46,8 @@ describe('nombre d’éléments de la vue Liste', () => {
     expect(html).not.toContain('que vous lisez');
     expect(countOf(render(1))).toBe('1 élément');
     expect(countOf(render(0))).toBe('Aucun élément');
+    // Le même nombre que celui du projet, déjà écrit sous son nom : pas répété.
+    expect(countOf(render(3, false, 0))).toBe('ABSENT');
   });
 
   it('copie reçue : le texte de la copie', () => {

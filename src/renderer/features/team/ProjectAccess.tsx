@@ -37,7 +37,8 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
   const list = useQuery(() => (project ? Promise.resolve([]) : call('projects.list')), []);
   const [chosen, setChosen] = useState('');
   const [access, setAccess] = useState<Readonly<Record<string, TeamAccess>>>({});
-  useLockGuard(chosen !== '' || Object.keys(access).length > 0, 'refuse');
+  const changed = chosen !== '' || Object.keys(access).length > 0;
+  useLockGuard(changed, 'refuse');
   const shared = new Set(team.projects.map((p) => p.id));
   const candidates = (list.data ?? []).filter((p) => p.status === 'active' && !shared.has(p.id));
   const projectId = project?.id ?? chosen;
@@ -54,6 +55,7 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
     <Modal
       title={project ? `Partager « ${project.name} »` : 'Partager un projet'}
       onClose={runner.busy ? stay : onClose}
+      unsaved={changed && !runner.busy}
       footer={
         <>
           <Button variant="primary" type="submit" form={id} disabled={projectId === '' || runner.busy}>
@@ -112,7 +114,7 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
       <>
         <ErrorBanner error={error} />
         <p>Ce projet n’est pas partagé : rien ne s’échange avec l’équipe.</p>
-        {view.canManage && <Button onClick={() => setSharing(true)}>Partager ce projet…</Button>}
+        {view.canManage && <Button onClick={() => setSharing(true)}>Partager avec l’équipe…</Button>}
         {sharing && <ShareDialog team={team} project={project} onClose={() => setSharing(false)} />}
       </>
     );

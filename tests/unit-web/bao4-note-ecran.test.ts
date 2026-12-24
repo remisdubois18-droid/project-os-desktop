@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { TimesheetWeek } from '../../src/core/contracts/api/timesheets';
 import { NOTE_READERS } from '../../src/core/timesheets';
-import { cellKey, cellNote, draftChanges, otherUnitGridText } from '../../src/renderer/features/timesheets/model';
+import { cellKey, cellNote, draftChanges, otherUnitGridText, typeCell } from '../../src/renderer/features/timesheets/model';
 import { NoteField } from '../../src/renderer/features/timesheets/NoteField';
 
 const MON = '2026-11-16';
@@ -18,6 +18,7 @@ const week: Pick<TimesheetWeek, 'rows' | 'days'> = {
   rows: [{ itemId: 'i-1', ref: 'A-1', title: 'Migration', typeKey: 'action', status: 'open', cells: [{ day: MON, quantity: 2, note: 'Préparé' }] }],
 };
 const k = (day: string) => cellKey('i-1', day);
+const type = (text: string) => typeCell(new Map(), week.rows[0]!, MON, text);
 
 describe('R-b : ce qui part à l’enregistrement', () => {
   it('la note affichée : celle tapée, sinon celle enregistrée', () => {
@@ -27,20 +28,20 @@ describe('R-b : ce qui part à l’enregistrement', () => {
   });
 
   it('une note seule changée envoie la case avec sa quantité ; une note inchangée (aux espaces près) n’envoie rien', () => {
-    expect(draftChanges(week, new Map(), new Map([[k(MON), 'Recette']])).entries).toEqual([{ itemId: 'i-1', day: MON, quantity: 2, note: 'Recette' }]);
+    expect(draftChanges(week, new Map(), new Map([[k(MON), 'Recette']])).entries).toEqual([{ itemId: 'i-1', day: MON, quantity: 2, expected: 2, note: 'Recette' }]);
     expect(draftChanges(week, new Map(), new Map([[k(MON), '  Préparé ']])).entries).toEqual([]);
-    expect(draftChanges(week, new Map(), new Map([[k(MON), '  ']])).entries).toEqual([{ itemId: 'i-1', day: MON, quantity: 2, note: null }]);
+    expect(draftChanges(week, new Map(), new Map([[k(MON), '  ']])).entries).toEqual([{ itemId: 'i-1', day: MON, quantity: 2, expected: 2, note: null }]);
     // Quantité seule changée : la note n'est pas envoyée (inchangée).
-    expect(draftChanges(week, new Map([[k(MON), '3']])).entries).toEqual([{ itemId: 'i-1', day: MON, quantity: 3 }]);
+    expect(draftChanges(week, type('3')).entries).toEqual([{ itemId: 'i-1', day: MON, quantity: 3, expected: 2 }]);
   });
 
   it('note tapée sur une case sans temps : signalée, rien n’est envoyé pour elle ; temps retiré sans toucher la note : simple retrait', () => {
     const c = draftChanges(week, new Map(), new Map([[k(TUE), 'Seule']]));
     expect(c.noteWithoutTime).toEqual([k(TUE)]);
     expect(c.entries).toEqual([]);
-    const cleared = draftChanges(week, new Map([[k(MON), '']]), new Map());
-    expect(cleared).toMatchObject({ entries: [{ itemId: 'i-1', day: MON, quantity: null }], noteWithoutTime: [] });
-    expect(draftChanges(week, new Map([[k(MON), '0']]), new Map([[k(MON), 'Gardée']])).noteWithoutTime).toEqual([k(MON)]);
+    const cleared = draftChanges(week, type(''), new Map());
+    expect(cleared).toMatchObject({ entries: [{ itemId: 'i-1', day: MON, quantity: null, expected: 2 }], noteWithoutTime: [] });
+    expect(draftChanges(week, type('0'), new Map([[k(MON), 'Gardée']])).noteWithoutTime).toEqual([k(MON)]);
   });
 
   it('note invalide (saut de ligne, plus de 500 caractères) : signalée, jamais envoyée', () => {

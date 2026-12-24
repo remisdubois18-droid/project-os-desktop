@@ -2,6 +2,7 @@
  * Calcul des rapports sur tous les projets (D-577) — pur : des lignes d'origine (`ReportFact`) et une composition donnent des valeurs.
  * Une valeur absente n'est jamais comptée pour zéro, deux devises ne s'additionnent pas ; ce qui est laissé de côté est dit en phrases.
  */
+import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../contracts/api/portfolio-demand';
 import {
   REPORT_DIM_LABELS,
   REPORT_MEASURE_DEFS,
@@ -10,6 +11,7 @@ import {
   REPORT_SOURCE_DEFS,
   type ReportDefinition,
   type ReportDim,
+  type ReportFilterName,
   type ReportGroup,
   type ReportKey,
   type ReportMeasure,
@@ -21,6 +23,7 @@ import {
   type ReportWidget,
   type ReportWidgetResult,
 } from '../contracts/api/portfolio-reports';
+import type { StateCategory } from '../contracts/method';
 import { plural } from '../domain/text';
 import { sumAmounts } from '../finance/format';
 
@@ -33,8 +36,9 @@ export interface ReportFact {
   title: string;
   project: string | null;
   due: string | null;
-  late: number;
-  blocked: number;
+  /** null : la méthode du projet ne suit pas les retards (ou les blocages). Ce n'est pas zéro. */
+  late: number | null;
+  blocked: number | null;
   dims: Partial<Record<ReportDim, ReportKey | null>>;
   /** Terminés et comptés (hors annulés) : leur rapport est la part terminée. */
   done: number;
@@ -44,6 +48,9 @@ export interface ReportFact {
   /** Devise des montants de la ligne ; null : aucun montant. */
   currency: string | null;
 }
+
+export const REPORT_CATEGORY_LABELS: Record<StateCategory, string> = { todo: 'À faire', active: 'En cours', done: 'Terminé', cancelled: 'Annulé' };
+export const REPORT_SITUATION_LABELS = { blocked: 'Bloqué', late: 'En retard', ontime: 'Dans les temps', nodate: 'Sans échéance', over: 'Projet clôturé ou archivé', closed: 'Terminé ou annulé' } as const;
 
 /** Nombre de catégories dessinées ; les suivantes sont réunies sous « Autres ». */
 const CHART_GROUPS = 12;
@@ -73,7 +80,7 @@ const EMPTY_LABELS: Record<ReportDim, string> = {
 
 /** Ordre propre à certains rangements : ce qui demande d'agir d'abord. Les autres vont du plus grand au plus petit. */
 const FIXED_ORDER: Partial<Record<ReportDim, readonly string[]>> = {
-  situation: ['blocked', 'late', 'ontime', 'nodate', 'closed'],
+  situation: ['blocked', 'late', 'ontime', 'nodate', 'over', 'closed'],
   category: ['todo', 'active', 'done', 'cancelled'],
   urgency: ['high', 'normal', 'low'],
 };
@@ -105,8 +112,10 @@ function widgetFacts(facts: readonly ReportFact[], def: ReportDefinition, w: Rep
 /** Valeur d'une mesure sur un ensemble de lignes ; `null` : rien à calculer. */
 export function measureOf(facts: readonly ReportFact[], measure: ReportMeasure, currency: string): number | null {
   if (measure === 'count') return facts.length;
-  if (measure === 'late') return facts.reduce((n, f) => n + f.late, 0);
-  if (measure === 'blocked') return facts.reduce((n, f) => n + f.blocked, 0);
+  if (measure === 'late' || measure === 'blocked') {
+    const followed = facts.flatMap((f) => f[measure] ?? []);
+    return facts.length > 0 && followed.length === 0 ? null : followed.reduce((n, v) => n + v, 0);
+  }
   if (measure === 'done_share') {
     const counted = facts.reduce((n, f) => n + f.counted, 0);
     return counted > 0 ? (facts.reduce((n, f) => n + f.done, 0) / counted) * 100 : null;
@@ -179,22 +188,62 @@ function bucketsOf(facts: readonly ReportFact[], dim: ReportDim, max: number, we
   return [...list.slice(0, cut), { key: OTHERS_KEY, label: `Autres (${rest.length})`, facts: rest.flatMap((b) => b.facts), keys: rest.flatMap((b) => b.keys), others: true }, ...empty];
 }
 
-/** Nom d'une valeur d'après les lignes présentes ; un mois se nomme toujours. */
-export function valueName(facts: readonly ReportFact[], dim: ReportDim, key: string): string {
-  if (key === '') return EMPTY_LABELS[dim];
-  if (isMonthDim(dim)) return monthLabel(key);
-  return facts.find((f) => keyOf(f, dim) === key)?.dims[dim]?.label ?? 'Valeur absente';
+/** Nom d'une valeur qu'aucune ligne comptée ne porte, et pourquoi. `null` : inconnue. */
+export type ReportLookup = (dim: ReportDim, key: string) => Pick<ReportFilterName, 'label' | 'why'> | null;
+
+/** Rangements dont les valeurs sont fixées par l'application : sans aucune ligne, elles existent toujours. */
+function fixedLabel(dim: ReportDim, key: string, source: ReportSource | undefined): string | undefined {
+  const of = (labels: Record<string, string>) => (Object.hasOwn(labels, key) ? labels[key] : undefined);
+  if (dim === 'category') return of(REPORT_CATEGORY_LABELS);
+  if (dim === 'situation') return of(REPORT_SITUATION_LABELS);
+  if (dim === 'urgency') return of(REQUEST_URGENCY_LABELS);
+  return dim === 'state' && source === 'requests' ? of(REQUEST_STATUS_LABELS) : undefined;
+}
+
+/** Valeurs des filtres qu'aucune ligne comptée ne porte, avec leur nom : un filtre ne se tait jamais sur ce qu'il vise. */
+function absentValues(facts: readonly ReportFact[], filters: readonly ReportReading[], lookup: ReportLookup): ReportFilterName[] {
+  const out = new Map<string, ReportFilterName>();
+  for (const f of filters) {
+    if (isMonthDim(f.dim)) continue;
+    const present = new Set(facts.filter((x) => f.source === undefined || x.source === f.source).map((x) => keyOf(x, f.dim)));
+    for (const key of f.keys) {
+      if (key === '' || present.has(key)) continue;
+      const fixed = fixedLabel(f.dim, key, f.source);
+      out.set(`${f.dim}:${key}`, { dim: f.dim, key, ...(fixed !== undefined ? { label: fixed, why: null } : (lookup(f.dim, key) ?? { label: 'Valeur absente', why: 'gone' as const })) });
+    }
+  }
+  return [...out.values()];
+}
+
+/** Nom d'une valeur choisie dans un filtre, présente ou non : le même à l'écran et dans le fichier. */
+export function filterLabel(run: Pick<ReportRun, 'options' | 'filterNames'>, dim: ReportDim, key: string): string {
+  const same = (o: ReportKey) => o.key === key;
+  return run.options[dim]?.find(same)?.label ?? run.filterNames.find((o) => o.dim === dim && same(o))?.label ?? (key === '' ? EMPTY_LABELS[dim] : isMonthDim(dim) ? monthLabel(key) : 'Valeur absente');
 }
 
 /** Tout ce qu'un cadre laisse de côté, en phrases : les mêmes à l'écran et dans le fichier. */
 export const widgetNotes = (r: Pick<ReportWidgetResult, 'notes' | 'ignored'>): string[] => [...r.notes, ...(r.ignored.length ? [`Non filtré par : ${r.ignored.map((d) => REPORT_DIM_LABELS[d].toLocaleLowerCase('fr')).join(', ')}.`] : [])];
 
-function runWidget(facts: readonly ReportFact[], def: ReportDefinition, w: ReportWidget, reading: readonly ReportReading[]): ReportWidgetResult {
+/** Ce qu'un projet ne suit pas : dit, jamais compté pour zéro. */
+const UNFOLLOWED: readonly ['blocked' | 'late', string][] = [
+  ['blocked', 'Blocages'],
+  ['late', 'Retards'],
+];
+
+function runWidget(facts: readonly ReportFact[], def: ReportDefinition, w: ReportWidget, reading: readonly ReportReading[], lookup: ReportLookup): ReportWidgetResult {
   let mine = widgetFacts(facts, def, w, reading);
   const count = mine.length;
   const notes: string[] = [];
   // Un titre écrit par l'application ne dit pas ce que le cadre laisse de côté ; celui de la personne est le sien.
-  if (!w.title) for (const f of w.filters) notes.push(`Seulement : ${f.keys.map((key) => valueName(facts.filter((x) => x.source === w.source), f.dim, key)).join(', ')}.`);
+  const mineAll = facts.filter((x) => x.source === w.source);
+  const absent = absentValues(mineAll, w.filters.map((f) => ({ ...f, source: w.source })), lookup);
+  const nameOf = (dim: ReportDim, key: string) =>
+    key === '' ? EMPTY_LABELS[dim] : isMonthDim(dim) ? monthLabel(key) : (absent.find((a) => a.dim === dim && a.key === key) ?? mineAll.find((x) => keyOf(x, dim) === key)!.dims[dim]!).label;
+  if (!w.title) for (const f of w.filters) notes.push(`Seulement : ${f.keys.map((key) => nameOf(f.dim, key)).join(', ')}.`);
+  else {
+    const silent = absent.filter((a) => a.why !== null);
+    if (silent.length > 0) notes.push(`Filtre à revoir : ${silent.map((a) => a.label).join(', ')}.`);
+  }
   const amounts = w.measures.filter((m) => REPORT_MEASURE_DEFS[m].unit === 'amount');
   const noun = REPORT_SOURCE_DEFS[w.source].noun;
   if (amounts.length > 0) {
@@ -206,6 +255,10 @@ function runWidget(facts: readonly ReportFact[], def: ReportDefinition, w: Repor
     const missing = mine.filter((f) => (f.nums[m] ?? null) === null).length;
     if (missing > 0) notes.push(`${plural(missing, ...noun)} sans « ${REPORT_MEASURE_DEFS[m].label} ».`);
   }
+  for (const m of ['late', 'blocked'] as const) {
+    const missing = w.measures.includes(m) ? mine.filter((f) => f[m] === null).length : 0;
+    if (missing > 0) notes.push(`${plural(missing, ...noun)} dont la méthode ne suit pas les ${m === 'late' ? 'retards' : 'blocages'}.`);
+  }
   const totals = w.measures.map((m) => measureOf(mine, m, def.currency));
   const base = {
     id: w.id,
@@ -214,6 +267,15 @@ function runWidget(facts: readonly ReportFact[], def: ReportDefinition, w: Repor
     count,
     ignored: [...new Set([...def.filters, ...reading].filter((f) => !concerns(w.source, f)).map((f) => f.dim))],
   };
+  /** Un projet qui n'est pas suivi se dit toujours ; des éléments, seulement là où ils laissent une valeur sans nombre. */
+  const unfollowed = (shown: readonly (readonly ReportFact[])[]) => {
+    for (const [m, what] of UNFOLLOWED) {
+      if (!w.measures.includes(m)) continue;
+      const missing = (w.source === 'projects' ? [mine] : shown.filter((list) => measureOf(list, m, def.currency) === null)).flat().filter((f) => f[m] === null).length;
+      if (missing > 0) notes.push(`${what} non suivis par la méthode : ${plural(missing, ...noun)}.`);
+    }
+  };
+  if (w.group === null) unfollowed([mine]);
   if (w.group === null) return { ...base, series: w.measures.map((m) => ({ key: m, label: REPORT_MEASURE_DEFS[m].label, measure: m, keys: [m] })), groups: [], notes };
 
   if (w.kind === 'line') {
@@ -225,6 +287,7 @@ function runWidget(facts: readonly ReportFact[], def: ReportDefinition, w: Repor
   const weight = (list: readonly ReportFact[]) => w.measures.map((m) => measureOf(list, m, def.currency) ?? -1);
   if (isMonthDim(w.group) && monthRange(mine.map((f) => keyOf(f, w.group!))).gaps) notes.push('Dates très éloignées : les années vides ne sont pas montrées.');
   const buckets = bucketsOf(mine, w.group, w.kind === 'table' ? TABLE_GROUPS : CHART_GROUPS, weight);
+  unfollowed(buckets.map((b) => b.facts));
   const splits = w.split === null ? null : bucketsOf(mine, w.split, REPORT_SERIES_MAX, weight);
   // Un détail par mois peut dépasser le nombre de couleurs : les plus anciens sont réunis.
   const kept = splits && splits.length > REPORT_SERIES_MAX ? foldFirst(splits, REPORT_SERIES_MAX) : splits;
@@ -258,7 +321,7 @@ export function dimOptions(facts: readonly ReportFact[], dim: ReportDim): Report
     .sort((a, b) => Number(a.key === '') - Number(b.key === '') || (fixed ? fixed.indexOf(a.key) - fixed.indexOf(b.key) : isMonthDim(dim) ? (a.key < b.key ? -1 : 1) : a.label.localeCompare(b.label, 'fr', { numeric: true })));
 }
 
-export function runReport(facts: readonly ReportFact[], def: ReportDefinition, reading: readonly ReportReading[]): ReportRun {
+export function runReport(facts: readonly ReportFact[], def: ReportDefinition, reading: readonly ReportReading[], lookup: ReportLookup = () => null): ReportRun {
   const uses = new Map<string, number>();
   for (const f of facts) if (f.currency !== null) uses.set(f.currency, (uses.get(f.currency) ?? 0) + 1);
   const options: ReportRun['options'] = {};
@@ -268,12 +331,14 @@ export function runReport(facts: readonly ReportFact[], def: ReportDefinition, r
   const theirs = facts.filter((f) => used.has(f.source));
   for (const source of used) for (const d of REPORT_SOURCE_DEFS[source].dims) if (!(d in options)) options[d] = dimOptions(theirs, d);
   return {
-    widgets: def.widgets.map((w) => runWidget(facts, def, w, reading)),
+    widgets: def.widgets.map((w) => runWidget(facts, def, w, reading, lookup)),
     options,
+    filterNames: absentValues(facts, [...def.filters, ...reading, ...def.widgets.flatMap((w) => w.filters.map((f) => ({ ...f, source: w.source })))], lookup),
     currencies: [...uses].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c),
   };
 }
 
+const isMarked = (n: number | null): boolean => (n ?? 0) > 0;
 const ROW_ORDER = new Intl.Collator('fr', { numeric: true });
 
 /** Lignes d'origine d'un cadre ou d'une de ses valeurs, les plus urgentes d'abord. */
@@ -282,7 +347,7 @@ export function reportRows(facts: readonly ReportFact[], def: ReportDefinition, 
   if (!w) return null;
   let mine = widgetFacts(facts, def, w, reading);
   const said: string[] = [];
-  const result = runWidget(facts, def, w, reading);
+  const result = runWidget(facts, def, w, reading, () => null);
   const narrow = (dim: ReportDim | null, key: string | undefined, entry: (ReportKey & { keys?: string[] }) | undefined) => {
     if (dim === null || key === undefined) return;
     const keys = entry?.keys ?? [key];
@@ -293,9 +358,9 @@ export function reportRows(facts: readonly ReportFact[], def: ReportDefinition, 
   narrow(w.split, split, result.series.find((s) => s.key === split));
   // Une mesure « en retard » ou « bloqués » se détaille par ce qu'elle compte.
   const only = w.measures.length === 1 ? w.measures[0]! : null;
-  if (only === 'late') mine = mine.filter((f) => f.late > 0);
-  if (only === 'blocked') mine = mine.filter((f) => f.blocked > 0);
-  const sorted = [...mine].sort((a, b) => Number(b.blocked > 0) - Number(a.blocked > 0) || Number(b.late > 0) - Number(a.late > 0) || (a.due === b.due ? 0 : (a.due ?? '9999') < (b.due ?? '9999') ? -1 : 1) || ROW_ORDER.compare(a.ref ?? a.title, b.ref ?? b.title));
+  if (only === 'late') mine = mine.filter((f) => isMarked(f.late));
+  if (only === 'blocked') mine = mine.filter((f) => isMarked(f.blocked));
+  const sorted = [...mine].sort((a, b) => Number(isMarked(b.blocked)) - Number(isMarked(a.blocked)) || Number(isMarked(b.late)) - Number(isMarked(a.late)) || (a.due === b.due ? 0 : (a.due ?? '9999') < (b.due ?? '9999') ? -1 : 1) || ROW_ORDER.compare(a.ref ?? a.title, b.ref ?? b.title));
   return {
     title: [result.title, ...said].join(' : '),
     measures: w.measures,
@@ -310,8 +375,8 @@ export function reportRows(facts: readonly ReportFact[], def: ReportDefinition, 
       state: f.dims.state?.label ?? null,
       person: f.dims.person?.label ?? null,
       due: f.due,
-      late: f.late > 0,
-      blocked: f.blocked > 0,
+      late: isMarked(f.late),
+      blocked: isMarked(f.blocked),
       values: w.measures.map((m) => measureOf([f], m, def.currency)),
     })),
   };

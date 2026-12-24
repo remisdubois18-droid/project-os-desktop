@@ -9,7 +9,9 @@ import type { Db } from '../../db/sqlite';
 import type { WorkcalCarried, WorkcalPart, WorkcalPerson, WorkcalProjectCalendar, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState, WorkcalTeam, WorkcalWithdrawn } from '../../../core/contracts/api/workcal';
 import { parseLentCopy, type LentCopyRow } from '../../../core/domain/workcal-lent';
 import { HOLIDAYS_ARE_HYPOTHESIS } from '../../../core/domain/public-holidays';
-import { calendarFor, calendarsOf, type CalendarOptions, type ResolvedCalendar, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
+import { calendarFor, calendarsOf, followPeople, type CalendarOptions, type ResolvedCalendar, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
+import { personResolver } from '../../../core/people';
+import { readPeopleDirectory } from '../people/read';
 
 export interface TeamRow {
   id: string;
@@ -112,14 +114,19 @@ function teamOf(team: TeamRow | undefined, days: TeamDayRow[], rhythms: TeamRhyt
   };
 }
 
-/** Lignes des personnes (actives et retirées), avec le nom affiché : celui du compte rattaché, sinon le nom saisi. */
-export function readPersonRows(db: Db): { people: PersonRow[]; days: PersonDayRow[]; rhythms: PersonRhythmRow[]; names: Map<string, string> } {
+/**
+ * Lignes des personnes (actives et retirées), avec le nom affiché : celui du compte rattaché, sinon le nom saisi, qui suit la personne renommée ou
+ * fusionnée (`followPeople`). `others` : ses autres écritures, pour la seule ligne comptée.
+ */
+export function readPersonRows(db: Db): { people: PersonRow[]; days: PersonDayRow[]; rhythms: PersonRhythmRow[]; names: Map<string, string>; others: Map<string, string[]> } {
   const people = db.all<PersonRow>('SELECT id, name, account, rhythm, removed_at, removed_by FROM workcal_people ORDER BY name, id');
   const accounts = new Map<string, string>(); // V1 individuelle (D-313) : aucun compte
-  const names = new Map(people.map((p) => [p.id, p.account !== null ? (accounts.get(p.account) ?? p.account) : p.name]));
+  const followed = followPeople(people.filter((p) => p.removed_at === null), personResolver(readPeopleDirectory(db)));
+  const names = new Map([...people, ...followed].map((p) => [p.id, p.account !== null ? (accounts.get(p.account) ?? p.account) : p.name]));
   return {
     people,
     names,
+    others: new Map(followed.flatMap((p) => (p.otherNames ? [[p.id, p.otherNames] as const] : []))),
     days: db.all<PersonDayRow>('SELECT id, person, kind, from_day, to_day, part, removed_at, removed_by FROM workcal_person_days ORDER BY person, from_day, to_day, part'),
     rhythms: db.all<PersonRhythmRow>('SELECT id, person, from_day, rhythm, removed_at, removed_by FROM workcal_person_rhythms ORDER BY person, from_day'),
   };
@@ -136,7 +143,8 @@ function peopleOf(db: Db, view: PeopleView | null): { people: WorkcalPerson[]; w
       const periods: WorkcalRhythmPeriod[] = rows.rhythms.filter((r) => r.person === p.id && r.removed_at === null).map((r) => ({ from: r.from_day, rhythm: parseRhythm(r.rhythm) }));
       // Dernier rythme saisi, même futur (compatibilité d'affichage) : il ne sert plus à compter dès qu'une période existe (CAL-r, Demande R1).
       const latest = periods.length === 0 ? null : periods[periods.length - 1]!.rhythm;
-      return { name: rows.names.get(p.id)!, account: p.account, rhythm: latest, rhythms: periods, off: days.filter((d) => d.kind === 'off').map(span).sort(order), worked: days.filter((d) => d.kind === 'worked').map(span).sort(order) };
+      const otherNames = rows.others.get(p.id);
+      return { name: rows.names.get(p.id)!, ...(otherNames ? { otherNames } : {}), account: p.account, rhythm: latest, rhythms: periods, off: days.filter((d) => d.kind === 'off').map(span).sort(order), worked: days.filter((d) => d.kind === 'worked').map(span).sort(order) };
     })
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const keep = new Set(mine.map((p) => p.id));
@@ -200,7 +208,8 @@ function readCarried1(db: Db, projectId: string): CarriedRead {
   const rows = db.all<LentCopyRow>('SELECT kind, name, data FROM workcal_project_copies WHERE project_id = ? ORDER BY kind, name', projectId);
   if (rows.length === 0) return { state: 'none' }; // prêt fait avant la mise à jour : aucun jour porté, les calendriers communs servent
   try {
-    return { state: 'ok', calendar: parseLentCopy(rows) };
+    const calendar = parseLentCopy(rows);
+    return { state: 'ok', calendar: { ...calendar, people: followPeople(calendar.people, personResolver(readPeopleDirectory(db))) } };
   } catch {
     return { state: 'unreadable' };
   }

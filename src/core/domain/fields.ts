@@ -7,7 +7,7 @@ import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
 import { isIsoDate } from './dates';
 import { clearDependents } from './field-rules';
-import { formatNumber, isFormattedNumber, numberBounds, textFormatIssue, withoutUnit } from './number-format';
+import { formatNumber, formatPlainNumber, isFormattedNumber, numberBounds, textFormatIssue, withoutUnit } from './number-format';
 import { parseNumber } from './values';
 
 export { isEmpty } from './empty';
@@ -30,6 +30,10 @@ export const namesIn = (value: unknown): string[] => (Array.isArray(value) ? val
 
 /** Signes qui séparent les noms dans un tableur ou un document : un nom qui en contient serait relu comme deux personnes. */
 export const NAME_SEPARATOR = /[,;|\r\n]/;
+/** Barre oblique isolée : elle sépare deux noms dans un texte écrit à la main (« Martin/Durand » reste un seul nom). */
+export const NAME_SLASH = /\s\/\s/;
+/** Noms d'un texte écrit à la main : import, champ de texte devenu une liste de personnes. */
+export const splitNames = (text: string): string[] => text.split(/[,;|\r\n]|\s\/\s/).map((n) => n.trim()).filter(Boolean);
 
 export interface NormalizeResult {
   values: FieldValues;
@@ -141,8 +145,21 @@ export function initialFieldValues(defs: FieldDef[], input: Record<string, unkno
   return applyFieldPatch(defs, {}, { ...defaults, ...input });
 }
 
-/** Libellé d'affichage d'une valeur (options, dates, booléens). */
-export function displayValue(def: FieldDef | undefined, value: FieldValue | undefined): string {
+/** Éléments d'un projet par identifiant : de quoi nommer celui que désigne un champ « lien vers un élément ». */
+export type ItemNames = ReadonlyMap<string, { ref: string; title: string }>;
+export const itemNames = (items: readonly { id: string; ref: string; title: string }[]): ItemNames => new Map(items.map((i) => [i.id, i]));
+
+/**
+ * L'élément que désigne un champ « lien vers un élément », écrit comme dans la liste de choix de la fiche et dans les documents
+ * (« S-1 — Sprint 1 »). Jamais son identifiant : « introuvable » s'il n'est plus dans le projet, « lié » si l'appelant n'a pas les noms.
+ */
+export function linkedText(id: string, names?: ItemNames): string {
+  const linked = names?.get(id);
+  return linked ? `${linked.ref} — ${linked.title}` : names ? 'élément introuvable' : 'élément lié';
+}
+
+/** Libellé d'affichage d'une valeur (options, dates, booléens, nombres, éléments liés). Pour un tableur : `exactValue`. */
+export function displayValue(def: FieldDef | undefined, value: FieldValue | undefined, names?: ItemNames): string {
   if (value === undefined || value === null) return '';
   if (!def) return Array.isArray(value) ? value.join(', ') : String(value);
   switch (def.type) {
@@ -159,8 +176,15 @@ export function displayValue(def: FieldDef | undefined, value: FieldValue | unde
       return /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : s;
     }
     case 'number':
-      return typeof value === 'number' && isFormattedNumber(def) ? formatNumber(def, value) : String(value);
+      return typeof value !== 'number' ? String(value) : isFormattedNumber(def) ? formatNumber(def, value) : formatPlainNumber(value);
+    case 'reference':
+      return value === '' ? '' : linkedText(String(value), names);
     default:
       return Array.isArray(value) ? value.join(', ') : String(value);
   }
+}
+
+/** Même valeur pour un tableur : un nombre y garde toutes ses décimales, sans espace ni unité, pour rester un nombre (D-595). */
+export function exactValue(def: FieldDef | undefined, value: FieldValue | undefined, names?: ItemNames): string {
+  return def?.type === 'number' && typeof value === 'number' ? String(value) : displayValue(def, value, names);
 }

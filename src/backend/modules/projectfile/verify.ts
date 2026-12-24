@@ -28,7 +28,7 @@ import { RowRules } from './row-rules';
 import { readSchema, type Schema } from './schema-info';
 import { completeOlderBody } from './older-file';
 import { relayInspection } from './relay';
-import { erasuresOf, planUpdate, type UpdatePlan } from './update';
+import { erasuresOf, planUpdate, UUID_IN_TEXT, type UpdatePlan } from './update';
 import { fileStatesOf } from './file-states';
 import { signatureView } from './judge';
 import { join } from 'node:path';
@@ -66,7 +66,6 @@ export interface Verified {
 
 const hostile = (): PosError => fileError('hostile');
 const DAY_MS = 86_400_000;
-const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 

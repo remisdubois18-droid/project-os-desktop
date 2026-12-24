@@ -1,11 +1,12 @@
 /**
  * Audit de simplicité (S4, D-450) : la page « Connecteurs » n'a qu'un bouton « Nouvelle connexion », qui demande ce que
- * l'on relie. Un fichier ou un outil est le choix proposé ; les comptes et les dossiers se choisissent ensuite.
+ * l'on relie. Un fichier est le choix proposé ; un outil, un compte ou un dossier se choisit ensuite.
  */
 import { expect, type Page } from '@playwright/test';
 
 const GENRES = {
-  fichier: 'Un fichier ou un outil (tableur, agenda, GitHub, Jira…)',
+  fichier: 'Un fichier (tableur ou agenda)',
+  outil: 'Un outil (GLPI, Jira…)',
   agenda: 'Un agenda, dans les deux sens (Nextcloud, Outlook…)',
   messagerie: 'Un compte de messagerie',
   microsoft: 'Un compte Microsoft 365',

@@ -26,8 +26,8 @@ import { loadTeamCalendar } from '../projects/views/use-plan-days';
 import type { ProjectContext } from '../types';
 import { days } from './format';
 import { loadDependencyLinks, loadReportedLinks, readFailed } from './load';
-import { budgetReportSetup, budgetTraces, envelopePreviewSentence, money, planningTraces } from './report-budget';
-import { applyReport, approveLabelOf, compareOf, loadApproverLinks, reportPlanOf, reportRowDays, reportWrites, undoReport, type ReportCall, type ReportData, type ReportOutcome, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
+import { budgetReportSetup, budgetTraces, envelopePreviewSentence, itemRefOf, money, planningTraces } from './report-budget';
+import { applyReport, approveLabelOf, compareOf, loadApproverLinks, reportPlanOf, reportRowDays, reportWrites, planWarnings, undoReport, type ReportCall, type ReportData, type ReportOutcome, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
 
 export const REPORT_RULE_NOTE =
   'Une demande approuvée dont l’impact sur le délai est positif peut être reportée : chaque élément concerné, non terminé et non annulé, est repoussé (début et échéance ensemble) de ce nombre de jours de travail de sa personne en charge (sinon de l’équipe), puis ses successeurs juste assez, comme dans le Gantt. Rien n’est avancé ; les jalons d’étape ne bougent pas ; l’état de la demande et les références ne changent pas. Un seul « Annuler » remet tout.';
@@ -36,7 +36,7 @@ export const REPORT_LINKS_UNREAD = 'Les éléments concernés ou les traces des 
 export const REPORT_DEPS_UNREAD = 'Les dépendances n’ont pas pu être lues : le report n’est pas offert, les successeurs ne seraient pas repoussés.';
 export const REPORT_NONE = 'Aucune demande approuvée.';
 export const REPORT_ALREADY = (refs: readonly string[]) =>
-  `Déjà reportée (${refs.join(', ')}) : un second report est refusé tant que ces traces existent. Limite : deux postes peuvent reporter la même demande avant synchronisation.`;
+  `Déjà reportée (${refs.join(', ')}) : un seul report par demande.`;
 export const REPORT_REFUSAL: Record<ReportRefusal | 'no_calendar', string> = {
   not_approved: 'Demande non approuvée : rien à reporter.',
   unset: 'Impact sur le délai non réglé pour ce type : rien à reporter.',
@@ -73,24 +73,30 @@ export interface Preview {
   plan: ReportPlan;
   writes: ReportWrite[];
   kept: { ref: string; why: G.KeptWhy | { text: string } }[];
+  /** Dates imposées et dates limites que le report ferait dépasser, par élément. */
+  broken: { id: string; text: string }[];
   note: string | null;
 }
+
+/** Éléments que le plan ne déplace pas ; celui qui n'est plus dans le projet n'a pas de référence à écrire. */
+const keptOf = (plan: Extract<ReportPlan, { status: 'ok' }>, refOf: (id: string) => string) => plan.kept.map((k) => ({ ref: k.reason === 'absent' ? 'un élément' : refOf(k.id), why: k.reason }));
 
 /** Aperçu du report d'une demande approuvée : plan du noyau, écritures sur les clés réelles, éléments non déplacés, mention des jours. Pur. */
 export function buildPreview(data: ReportData, change: ChangeRow, affects: readonly Link[]): Preview {
   const rowDays = reportRowDays(data);
   const affected = affects.filter((l) => l.fromId === change.id).map((l) => l.toId);
   const plan = reportPlanOf(data, { approved: change.status === 'approved', delay: change.delay }, affected, rowDays);
-  if (plan.status !== 'ok' || !data.team) return { change, plan, writes: [], kept: [], note: null };
+  if (plan.status !== 'ok' || !data.team) return { change, plan, writes: [], kept: [], broken: [], note: null };
   const byId = new Map<string, Item>(data.items.map((i) => [i.id, i]));
   const refOf = (id: string) => byId.get(id)?.ref ?? G.OTHER_PROJECT_END;
   const w = reportWrites(data.def, plan.steps, (id) => byId.get(id), rowDays, data.team.calendar);
-  const kept = [...plan.kept.map((k) => ({ ref: refOf(k.id), why: k.reason })), ...w.kept];
+  const kept = [...keptOf(plan, refOf), ...w.kept];
   return {
     change,
     plan,
     writes: w.writes,
     kept,
+    broken: planWarnings(data, plan),
     note: daysNote(plan.steps),
   };
 }
@@ -98,6 +104,9 @@ export function buildPreview(data: ReportData, change: ChangeRow, affects: reado
 /** Aperçu d'un report : éléments repoussés (concernés, puis successeurs), éléments non déplacés et pourquoi, mention des jours ; rien n'est écrit. */
 export function ReportPreview({ preview, busy, onConfirm, onClose }: { preview: Preview; busy: boolean; onConfirm: () => void; onClose: () => void }) {
   const refusal = planSentence(preview.plan);
+  const warning = (id: string) => preview.broken.filter((b) => b.id === id).map((b) => <div key={b.text} className="small text-warning">{b.text}</div>);
+  // Un parent n'a pas de ligne : sa barre suit ses sous-éléments.
+  const elsewhere = [...new Set(preview.broken.map((b) => b.id))].filter((id) => !preview.writes.some((w) => w.item.id === id));
   return (
     <div className="changes-report-preview" role="region" aria-label={`Aperçu du report de ${preview.change.ref}`} data-changes="report-apercu">
       <h3>Aperçu du report de {preview.change.ref}</h3>
@@ -127,13 +136,17 @@ export function ReportPreview({ preview, busy, onConfirm, onClose }: { preview: 
                         </td>
                         <td>{w.direct ? 'concerné par la demande' : 'successeur'}</td>
                         <td data-col="jours">{days(w.days)}</td>
-                        <td data-col="dates">{step ? (step.start === step.end ? formatDateFr(step.end) : `du ${formatDateFr(step.start)} au ${formatDateFr(step.end)}`) : ''}</td>
+                        <td data-col="dates">
+                          {step ? (step.start === step.end ? formatDateFr(step.end) : `du ${formatDateFr(step.start)} au ${formatDateFr(step.end)}`) : ''}
+                          {warning(w.item.id)}
+                        </td>
                       </tr>
                     );
                   })}
               </tbody>
             </table>
           </div>
+          {elsewhere.map(warning)}
           {preview.kept.length > 0 && <p className="small">{G.keptSentence(preview.kept)}</p>}
           {preview.note && <p className="small muted">{preview.note}</p>}
         </>
@@ -152,8 +165,8 @@ export function ReportPreview({ preview, busy, onConfirm, onClose }: { preview: 
   );
 }
 
-/** `affects` : liens « concerne » (`null` : lecture en échec ; `undefined` : pas encore lus). */
-export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; rows: readonly ChangeRow[]; affects: readonly Link[] | null | undefined }) {
+/** `affects` : liens « concerne » (`null` : lecture en échec ; `undefined` : pas encore lus) ; `trashed` : éléments à la corbeille visés par une trace. */
+export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: ProjectContext; rows: readonly ChangeRow[]; affects: readonly Link[] | null | undefined; trashed?: readonly Item[] }) {
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === projectId);
@@ -183,7 +196,9 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
   const writable = projectWritable(ctx.project, 'taches');
   const loading = reported.data === undefined || deps.data === undefined || team.data === undefined || affects === undefined;
   const itemById = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
-  const refOf = (id: string) => itemById.get(id)?.ref ?? G.OTHER_PROJECT_END;
+  // Éléments déjà reportés, toujours du projet : absents, ils sont supprimés ou hors de la copie tenue sur ce poste.
+  const refOf = (id: string) => itemById.get(id)?.ref ?? G.ABSENT_END;
+  const traceRefOf = itemRefOf(ctx.items, trashed, 'élément');
   const budgetKeys = budgetReportSetup(def).lineTypeKeys;
 
   const open = (change: ChangeRow) =>
@@ -222,6 +237,7 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
         r.written.length > 0 ? `${reportDone(r.written.length)} ${G.shiftedSentence(r.written)}` : '',
         r.failed ? G.shiftStopped(r.failed.ref, r.failed.why, r.failed.notWritten) : '',
         r.traceFailed.length > 0 ? `Trace du report non posée pour : ${r.traceFailed.map((t) => `${t.ref} (${t.why})`).join(', ')}.` : '',
+        ...preview.broken.map((b) => b.text),
       ];
       const nothing = r.undo.shift.steps.length === 0 && r.undo.linkIds.length === 0;
       setMessage({
@@ -293,14 +309,14 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
           {approved.map((row) => {
             const n = reportDays(true, row.delay);
             // Traces du planning seules : une trace vers une ligne budgétaire est celle du report au budget (étape 4).
-            const done = planningTraces(reported.data, row.id, ctx.items, budgetKeys);
+            const done = planningTraces(reported.data, row.id, [...ctx.items, ...trashed], budgetKeys);
             return (
               <li key={row.id} data-report={row.ref}>
                 <span className="ref">{row.ref}</span> {row.title} — {n.ok ? `+${days(n.days)}` : <span className="small muted">{REPORT_REFUSAL[n.status]}</span>}
                 {done.length > 0 && (
                   <span className="small muted" data-report-done>
                     {' '}
-                    {REPORT_ALREADY(done.map(refOf))}
+                    {REPORT_ALREADY(done.map(traceRefOf))}
                   </span>
                 )}
                 {n.ok && done.length === 0 && !blocked && (
@@ -358,7 +374,7 @@ export const MISSING_TEXT: Record<OptionMissing, string> = {
   cost_unset: 'impact sur le coût non réglé pour ce type',
   cost_unrated: 'impact sur le coût non chiffré',
   no_line_type: 'le budget de la méthode ne suit pas le prévu',
-  approver: 'personne qui approuve non désignée (« A » de la matrice RACI)',
+  approver: 'personne qui décide non désignée (« Qui décide » de la demande, ou « A » de la matrice RACI)',
   approver_unread: 'matrice RACI non lue : qui approuve n’est pas connu',
 };
 export const BUDGET_NOT_PLANNED = 'le budget de la méthode ne suit pas le prévu, rien ne serait reporté.';
@@ -369,6 +385,7 @@ export const NOTHING_MISSING = 'Rien : l’option peut être décidée.';
 export const NOTHING_MISSING_READONLY = 'Rien ne manque.';
 
 export function approverText(a: OptionApprover): string {
+  if (a.kind === 'decider') return a.name;
   if (a.kind === 'named') return `${a.names.join(', ')} (« A » de la matrice RACI)`;
   if (a.kind === 'none') return 'Aucun « A » à la matrice RACI pour cette demande.';
   if (a.kind === 'unread') return 'Matrice RACI non lue.';
@@ -383,12 +400,12 @@ export function endText(e: OptionEnd): string {
   return `${formatDateFr(e.before)} → ${formatDateFr(e.after)} (+${days(e.days)}).`;
 }
 
-export function planText(o: OptionComparison, refOf: (id: string) => string): string {
+export function planText(o: OptionComparison, refOf: (id: string) => string, broken: readonly { text: string }[] = []): string {
   const sentence = planSentence(o.plan);
   if (sentence !== null || o.plan.status !== 'ok') return sentence ?? '';
   const moved = G.shiftedSentence(o.plan.steps.map((s) => ({ ref: refOf(s.id), days: s.days })));
-  const kept = G.keptSentence(o.plan.kept.map((k) => ({ ref: refOf(k.id), why: k.reason })));
-  return [moved.charAt(0).toUpperCase() + moved.slice(1), kept.charAt(0).toUpperCase() + kept.slice(1)].filter((x) => x !== '').join(' ');
+  const kept = G.keptSentence(keptOf(o.plan, refOf));
+  return [moved.charAt(0).toUpperCase() + moved.slice(1), kept.charAt(0).toUpperCase() + kept.slice(1), ...broken.map((b) => b.text)].filter((x) => x !== '').join(' ');
 }
 
 export function budgetText(o: OptionComparison, currency: string): string {
@@ -437,6 +454,7 @@ export function OptionsCompareView({
   approveLabel,
   onOpen,
   reported = () => ({ planning: [], budget: [] }),
+  broken = () => [],
   writable = true,
 }: {
   /** Projet modifiable : sinon aucune invitation à décider. */
@@ -444,6 +462,8 @@ export function OptionsCompareView({
   comparison: OptionsComparison;
   /** Traces d'un report déjà posé (références des éléments) : planning et budget ne sont alors pas recalculés. */
   reported?: (id: string) => { planning: readonly string[]; budget: readonly string[] };
+  /** Dates imposées et dates limites que l'option ferait dépasser (`planWarnings`), comme l'aperçu seul. */
+  broken?: (o: OptionComparison) => readonly { text: string }[];
   currency: string;
   refOf: (id: string) => string;
   stateOf: (id: string) => string;
@@ -490,7 +510,7 @@ export function OptionsCompareView({
   };
   const rowsOf: { key: string; label: string; cell: (o: OptionComparison) => ReactNode }[] = [
     { key: 'decision', label: 'Décision', cell: decisionCell },
-    { key: 'planning', label: 'Effet sur le planning', cell: (o) => (reported(o.id).planning.length > 0 ? COMPARE_REPORTED(reported(o.id).planning) : planText(o, refOf)) },
+    { key: 'planning', label: 'Effet sur le planning', cell: (o) => (reported(o.id).planning.length > 0 ? COMPARE_REPORTED(reported(o.id).planning) : planText(o, refOf, broken(o))) },
     {
       key: 'jalons',
       label: 'Jalons repoussés',
@@ -559,12 +579,15 @@ export function OptionsCompareSection({
   ctx,
   rows,
   affects,
+  trashed = [],
   initial,
 }: {
   ctx: ProjectContext;
   rows: readonly ChangeRow[];
   /** Liens « concerne » (`null` : lecture en échec ; `undefined` : pas encore lus). */
   affects: readonly Link[] | null | undefined;
+  /** Éléments à la corbeille visés par une trace. */
+  trashed?: readonly Item[];
   /** Options choisies à l'ouverture (par défaut : aucune). */
   initial?: readonly [string, string];
 }) {
@@ -605,23 +628,13 @@ export function OptionsCompareSection({
   const ra = rowById.get(pick[0]);
   const rb = rowById.get(pick[1]);
   const comparable = !!ra && !!rb && ra.id !== rb.id && !!affects && !loading && !failed;
-  const comparison = useMemo(
-    () =>
-      comparable
-        ? compareOf(
-            {
-              def,
-              items: ctx.items,
-              dependencies: deps.data ?? [],
-              team: team.data ?? null,
-              dueDays: dueDays.data?.of,
-              project: ctx.project,
-              approvers: approvers.data ?? [],
-            },
-            [ra!, rb!],
-            affects ?? [],
-          )
-        : null,
+  const { comparison, broken } = useMemo(
+    () => {
+      if (!comparable) return { comparison: null, broken: new Map() };
+      const data = { def, items: ctx.items, dependencies: deps.data ?? [], team: team.data ?? null, dueDays: dueDays.data?.of, project: ctx.project, approvers: approvers.data ?? [] };
+      const compared = compareOf(data, [ra!, rb!], affects ?? []);
+      return { comparison: compared, broken: new Map(compared.options.map((o) => [o.id, planWarnings(data, o.plan)])) };
+    },
     [comparable, def, ctx.items, ctx.project, deps.data, team.data, dueDays.data, approvers.data, pick[0], pick[1], affects], // `ra` et `rb` viennent des éléments (`ctx.items`) et de la paire.
   );
   const body = (() => {
@@ -635,6 +648,7 @@ export function OptionsCompareSection({
     const view = (
       <OptionsCompareView
         comparison={comparison}
+        broken={(o) => broken.get(o.id) ?? []}
         currency={currency}
         refOf={refOf}
         stateOf={stateOf}
@@ -642,8 +656,8 @@ export function OptionsCompareSection({
         onOpen={(id) => ctx.openItem(id)}
         writable={projectWritable(ctx.project, 'taches')}
         reported={(id) => ({
-          planning: planningTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
-          budget: budgetTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
+          planning: planningTraces(reportedLinks.data, id, [...ctx.items, ...trashed], budgetKeys).map(itemRefOf(ctx.items, trashed, 'élément')),
+          budget: budgetTraces(reportedLinks.data, id, [...ctx.items, ...trashed], budgetKeys).map(itemRefOf(ctx.items, trashed)),
         })}
       />
     );

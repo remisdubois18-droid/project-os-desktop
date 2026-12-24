@@ -158,7 +158,7 @@ class Gatherer {
     const authors = t.text.filter((c) => AUTHOR.test(c) && c !== 'authorized_by');
     const isAuthor = authors.some((c) => typeof row[c] === 'string' && this.names.test(row[c] as string));
     // V-08 : texte non enregistré d'une autre personne que celle de ce poste.
-    const othersText = t.name === 'ui_unsaved_copies' && typeof row.kept_by === 'string' && row.kept_by !== this.reader;
+    const othersText = (t.name === 'ui_unsaved_copies' || t.name === 'ui_drafts') && typeof row.kept_by === 'string' && row.kept_by !== this.reader;
     if (isAuthor) {
       if (t.name === 'card_comments' && row.deleted_at === null) {
         this.add('commentaires', 'Commentaire écrit par elle', at, where, null, String(row.text ?? ''));

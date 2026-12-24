@@ -1,6 +1,7 @@
 /** Mise en forme lisible des événements d'historique d'un projet (onglet Historique, cockpit, fiche d'un objet). */
 import type { FieldValue, HistoryEvent, Item, LinkEnd, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { RULE_SUMMARY } from '../../../core/domain/automation-rule-text';
 import { displayValue } from '../../../core/domain/fields';
 import { timingChangeText } from '../../../core/domain/link-timing';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -9,6 +10,7 @@ import { findState, findType, findWorkflow } from '../../../core/domain/method-m
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
 import { budgetToolFieldDef, budgetToolFields } from '../../../core/finance/budget-outlook';
+import { KIND_LABELS } from '../../../core/journal/kind-labels';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, journalActionText } from './action-labels';
 import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
 import { isPurgedEventData, PURGED_EVENT_LABEL } from '../../../core/trash';
@@ -62,50 +64,20 @@ const MODULE_LABELS: Record<string, string> = {
 /** Origine d'une proposition (`sourceKind`) : table unique du noyau (Demande BAO-16-R5), réexportée pour les écrans. */
 export { PROPOSAL_SOURCE_LABELS } from '../../../core/journal/proposal-sources';
 
-/** Genres d'éléments des modules sans objet du noyau (historique d'un projet ; demandes K-1, M-1, K-8, M-5). */
-const MODULE_KIND_LABELS: Record<string, string> = {
-  document_folder: 'Dossier de documents',
-  access_account: 'Compte',
-  access_role: 'Rôle',
-  access_assignment: 'Attribution',
-  access_denial: 'Refus d’accès',
-  access_invitation: 'Invitation',
-  access_recovery: 'Clé de récupération',
-  provider: 'Fournisseur',
-  provider_run: 'Envoi à un assistant',
-  sync_point: 'Point de synchronisation',
-  recording: 'Enregistrement',
-  recording_consent: 'Accord d’enregistrement',
-  recording_transcript: 'Transcription',
-  recording_retention: 'Conservation des enregistrements',
-  recording_share: 'Partage de transcription',
-  recording_share_grant: 'Demande de partage',
-  recording_share_authorization: 'Autorisation de partage',
-  recording_share_gap: 'Écart avec le point',
-  project_file: 'Fichier du projet',
-  project_file_out: 'Fichier du projet déposé',
-  project_relay_out: 'Don ou prêt de projet',
-  project_signer_out: 'Personne reconnue',
-  team: 'Équipe',
-  project_relay: 'Reprise de projet',
-  profile: 'Nom de session',
-  element_pack: 'Ensemble d’éléments réutilisables',
-  board: 'Tableau',
-  label: 'Étiquette',
-  comment: 'Commentaire',
-  flow: 'Automatisme',
-  card_file: 'Pièce jointe',
-};
 export function actionLabel(ev: HistoryEvent): string {
   // Libellé propre au genre d'élément d'abord (partage des transcriptions, demande M-17).
   const byKind = KIND_ACTION_LABELS[ev.entityKind]?.[ev.action];
   if (byKind) return byKind.charAt(0).toLowerCase() + byKind.slice(1);
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
-  const journal = ev.action === 'access.station_policy_set' ? journalActionText(ev.action, ev.entityKind, ev.changes) : JOURNAL_ACTION_LABELS[ev.action];
+  const journal = ev.action === 'access.station_policy_set' ? journalActionText(ev.action, ev.entityKind, ev.changes) : JOURNAL_ACTION_LABELS[ruleSkipped(ev) ? 'rules.skipped' : ev.action];
   if (journal) return journal.charAt(0).toLowerCase() + journal.slice(1);
   const module = ev.action.includes('.') ? ev.action.split('.')[0]! : '';
   return MODULE_LABELS[module] ?? ev.action;
 }
+
+/** Ligne d'une règle qui n'a pas pu agir. Les anciennes ont été écrites sous « appliquée » : leur résumé fait foi, le Journal ne se réécrit pas. */
+const ruleSkipped = (ev: HistoryEvent): boolean =>
+  ev.action === 'rules.skipped' || (ev.action === 'rules.applied' && (ev.data as { summary?: unknown } | null)?.summary === RULE_SUMMARY.skippedRule);
 
 /** Résumé en français fourni par un module dans `data.summary`, s'il existe. */
 export function moduleSummary(ev: HistoryEvent): string | null {
@@ -113,12 +85,11 @@ export function moduleSummary(ev: HistoryEvent): string | null {
   if (isPurgedEventData(ev.data)) return PURGED_EVENT_LABEL;
   const summary = (ev.data as { summary?: unknown } | null)?.summary;
   if (!(typeof summary === 'string' && summary.trim())) return null;
-  // T12 : la ligne de la règle (lue par qui lit le projet entier) dit « par la règle … » ; la ligne de la carte, « par une règle » (aucun nom : leçon 1).
-  if (ev.action === 'rules.applied') {
-    const name = (ev.data as { Règle?: unknown } | null)?.Règle;
-    return typeof name === 'string' && name.trim() ? `${summary} : par la règle « ${name} »` : `${summary} : par une règle`;
-  }
-  return summary;
+  // T12 : la ligne de la règle (lue par qui lit le projet entier) dit son nom, si elle en a un ; celle de la carte ne le porte pas (leçon 1).
+  const name = (ev.data as { Règle?: unknown } | null)?.Règle;
+  if (typeof name !== 'string' || !name.trim()) return summary;
+  if (ruleSkipped(ev)) return `${summary} : « ${name} »`;
+  return ev.action === 'rules.applied' ? `${summary} : par la règle « ${name} »` : summary;
 }
 
 export function isDerogation(ev: HistoryEvent): boolean {
@@ -278,7 +249,7 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
     return { subject: dependency ? 'Dépendance' : 'Lien', detail: `${mark(from)} ${verb} ${mark(to)}${timing ? ` : ${timing}` : ''}` };
   }
   const type = item ? findType(def, item.typeKey) : undefined;
-  const subject = `${item?.ref ?? data.ref ?? MODULE_KIND_LABELS[ev.entityKind] ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
+  const subject = `${item?.ref ?? data.ref ?? KIND_LABELS[ev.entityKind] ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
   const summary = moduleSummary(ev);
   if (summary) return { subject, detail: summary };
   const changeText = (c: HistoryEvent['changes'][number]) => {

@@ -74,7 +74,7 @@ const BY_SERVICE: Record<string, string[]> = {
   recordings: ['recordings.extractActions'],
   communications: ['communications.copyStandard', 'communications.update', 'communications.archive'],
   checklist: ['checklist.toggle', 'checklist.rename', 'checklist.remove', 'checklist.move', 'checklist.renameList', 'checklist.removeList', 'checklist.moveList', 'checklist.setDetails', 'checklist.markConverted'],
-  board: ['board.createColumns', 'board.updateColumn', 'board.removeColumn', 'board.placeCard', 'board.setDisplay', 'board.resetDisplay', 'board.setLimit', 'board.setDone', 'board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.setIntakeColumn', 'board.moveAllCards', 'board.moveCards', 'board.sortColumn', 'board.copyColumn', 'board.saveTemplate', 'board.archiveTemplate', 'board.restoreTemplate', 'board.setStatusChoice', 'board.setColumnLook', 'board.setCover', 'board.saveView', 'board.removeView', 'board.setDefaultView', 'board.addBoard', 'board.updateBoard', 'board.retireBoard', 'board.restoreBoard'],
+  board: ['board.createColumns', 'board.addStatusColumns', 'board.updateColumn', 'board.removeColumn', 'board.placeCard', 'board.setDisplay', 'board.resetDisplay', 'board.setLimit', 'board.setDone', 'board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.setIntakeColumn', 'board.moveAllCards', 'board.moveCards', 'board.sortColumn', 'board.copyColumn', 'board.saveTemplate', 'board.archiveTemplate', 'board.restoreTemplate', 'board.setStatusChoice', 'board.setColumnLook', 'board.setCover', 'board.saveView', 'board.removeView', 'board.setDefaultView', 'board.addBoard', 'board.updateBoard', 'board.retireBoard', 'board.restoreBoard'],
   label: ['label.update', 'label.remove', 'label.attach', 'label.detach', 'label.setOnCards'],
   comment: ['comment.edit', 'comment.remove'],
   cardfile: ['cardfile.add', 'cardfile.remove'],
@@ -185,6 +185,7 @@ const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['connectors.channelSetAddress', 'connectors.channelArchive', 'connectors.channelSend'].map((m) => [m, 'canal de discussion du poste (D-588) : table propre au poste, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.keepUnsaved', 'ui.claimUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['ui.keepDraft', 'ui.discardDraft'].map((m) => [m, 'brouillon gardé pendant l’écriture, table propre au poste, aucune ligne de projet'])),
 };
 
 // BAO-17 (ajout seul, D-259) : priorités du portefeuille — la note d'un projet passe par `assertWritable` (balayage statique du
@@ -203,6 +204,9 @@ for (const m of ['portfolio.saveGoal', 'portfolio.measureGoal', 'portfolio.archi
 for (const m of ['portfolio.saveProgram', 'portfolio.archiveProgram']) EXCEPTIONS[m] = 'programme du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.saveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
+
+// D-586 : arrêt de l'envoi vers un agenda.
+EXCEPTIONS['connectors.agendaStop'] = 'arrêt d’une mise à jour en cours : aucune ligne écrite, l’application arrêtée est déjà gardée';
 
 // BAO-9 (ajout seul, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu — celle du projet passe par `assertWritable` dans
 // le service (`mailsend/service.ts`, balayage statique ; essai réel du projet clos : `bao9-phrase-droits`) ; celle de l'espace

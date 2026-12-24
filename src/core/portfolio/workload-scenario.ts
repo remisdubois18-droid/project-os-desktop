@@ -6,7 +6,7 @@
  *
  * Règles reprises, jamais recopiées :
  * - **report** : règles du lissage (`levelExclusion` : ni terminé, ni annulé, ni jalon, ni sans début ou sans fin, ni parent, ni charge qui ne suit
- *   pas ses dates) ; décalage de `n` jours de travail de la personne responsable, sinon de l'équipe (`shiftWorkdays`, comme le Gantt et le lissage) ;
+ *   pas ses dates) ; décalage de `n` jours de travail de la personne responsable, sinon de l'équipe (`shifted`, comme le Gantt et le lissage) ;
  *   tâches qui suivent dans le même projet repoussées par le plan du Gantt (`planSuccessorShift`) ; un lien vers un autre projet n'est jamais suivi
  *   (élément dit « touché », non déplacé) ; un élément déjà commencé est simulé, mais la réponse 7 du propriétaire (D-274) est rappelée s'il pousse
  *   une autre tâche ou la fin du projet ;
@@ -48,7 +48,7 @@ import type {
   WorkloadScenarioWrite,
 } from '../contracts/api/portfolio';
 import { formatDateFr, isIsoDate } from '../domain/dates';
-import { dayAfter, isMilestoneType, lastWorkdayAtOrBefore, shiftWorkdays } from '../domain/link-timing';
+import { dayAfter, isMilestoneType, lastWorkdayAtOrBefore, shifted } from '../domain/link-timing';
 import { findType, stateCategory } from '../domain/method-model';
 import { planSuccessorShift, type ShiftLink } from '../domain/successor-shift';
 import { planningSpan } from '../domain/workday-spans';
@@ -84,8 +84,9 @@ export const SCENARIO_RULES: readonly string[] = [
   'Reprise du retard : le reste d’un élément en retard est replacé du jour du serveur à la fin de la période en cours (ou des suivantes) ; la surcharge qui en résulte tient compte des autres charges de la personne.',
 ];
 
+/** Un élément commencé ne se repousse seul que sans toucher aux autres tâches ni à la fin du projet (D-274) : sinon, la personne confirme. */
 const D274_STARTED =
-  'Élément déjà commencé : la réponse 7 du propriétaire (D-274) ne permet de le repousser que sans toucher aux autres tâches ni à la fin du projet ; ce report les touche.';
+  'Élément déjà commencé : ce report repousse d’autres tâches ou la fin du projet.';
 
 type Assign = { resource: string; percent: number };
 
@@ -370,16 +371,16 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
       if (why) return `il ne peut pas être repoussé (${EXCLUSION_WORDS[why]})`;
       if (team === null) return 'jours de travail non lus : aucun report en jours de travail ne peut être simulé';
       const cal = task.calendar ?? team;
-      const start = shiftWorkdays(cal, task.start!, change.workdays);
-      const end = shiftWorkdays(cal, task.end!, change.workdays);
-      if (start === null || end === null) return 'le report sortirait des années 2000 à 2999';
+      const next = shifted(cal, { start: task.start!, end: task.end!, milestone: task.milestone }, change.workdays);
+      if (next === null) return 'le report sortirait des années 2000 à 2999';
+      const { start, end } = next;
       const ids = new Set(w.items.map((i) => i.id));
       const links: ShiftLink[] = (base.links ?? [])
         .filter((l) => ids.has(l.pred) || ids.has(l.succ))
         .map((l) => ({ pred: l.pred, succ: l.succ, ...(l.type ? { type: l.type } : {}), ...(l.lag ? { lag: l.lag } : {}), ...(!ids.has(l.pred) || !ids.has(l.succ) ? { external: true } : {}) }));
       const plan = planSuccessorShift({
         moved: { id: item.id, start, end },
-        tasks: tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, category: t.category, calendar: t.calendar, constraint: t.constraint ?? null })),
+        tasks: tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, category: t.category, started: t.started ?? false, calendar: t.calendar, constraint: t.constraint ?? null })),
         links,
         calendar: team,
         projectItemIds: ids,
@@ -465,6 +466,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
 }
 
 const keptWords: Record<string, string> = {
+  started: 'déjà commencée',
   done: 'terminée',
   cancelled: 'annulée',
   no_dates: 'sans dates',

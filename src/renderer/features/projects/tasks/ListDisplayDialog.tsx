@@ -1,11 +1,12 @@
 /** Fenêtre « Affichage » d'une liste (D-561) : regrouper, choisir et ranger les colonnes, garder une vue sous un nom. Chaque choix s'applique aussitôt. */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
 import { availableColumns, groupChoices } from '../../../../core/domain/list-display';
 import { viewColumn } from '../../../../core/domain/view-table';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { Sign } from '../../../components/icons';
 import { Button, FormField, Modal } from '../../../components/ui';
+import { viewNamed } from './list-views';
 import type { ListDisplayState } from './use-list-display';
 
 export interface ListDisplayDialogProps {
@@ -24,6 +25,10 @@ export interface ListDisplayDialogProps {
 export function ListDisplayDialog({ def, view, columns, display, state, withLabels, onChange, onReset, onClose }: ListDisplayDialogProps) {
   const [name, setName] = useState('');
   const [full, setFull] = useState(false);
+  const running = useRef(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  const taken = viewNamed(state.saved, name);
+  const warning = taken ? `Une vue « ${taken.name} » existe déjà : elle sera remplacée.` : '';
   const rest = availableColumns(def, view).filter((c) => !columns.includes(c));
   const setColumns = (next: string[]) => onChange({ ...display, columns: next });
   const swap = (at: number, by: 1 | -1) => {
@@ -31,12 +36,19 @@ export function ListDisplayDialog({ def, view, columns, display, state, withLabe
     [next[at], next[at + by]] = [next[at + by]!, next[at]!];
     setColumns(next);
   };
-  const save = (e: FormEvent) => {
+  const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    const ok = state.saveAs(name, { ...display, columns: [...columns] });
-    setFull(!ok);
-    if (ok) setName('');
+    if (!name.trim() || running.current) return;
+    running.current = true;
+    const done = await state.saveAs(name, { ...display, columns: [...columns] });
+    running.current = false;
+    setFull(done === 'full');
+    if (done === 'saved') setName('');
+  };
+  const forget = (gone: string) => {
+    // Le bouton utilisé va disparaître : le focus reste dans la fenêtre.
+    nameField.current?.focus();
+    void state.forget(gone);
   };
   return (
     <Modal
@@ -92,12 +104,15 @@ export function ListDisplayDialog({ def, view, columns, display, state, withLabe
           ))}
         </ul>
       </fieldset>
-      <form className="list-saved" onSubmit={save}>
-        <FormField label="Garder cet affichage sous un nom" htmlFor="list-save-name" hint="Colonnes, regroupement, tri et éléments masqués." error={full ? 'Vous avez déjà 20 vues pour cette liste. Supprimez-en une d’abord.' : undefined}>
-          <input id="list-save-name" type="text" maxLength={60} value={name} disabled={!state.keeps} onChange={(e) => setName(e.target.value)} />
+      <form className="list-saved" onSubmit={(e) => void save(e)}>
+        <FormField label="Garder cet affichage sous un nom" htmlFor="list-save-name" hint={warning || 'Colonnes, regroupement, tri et éléments masqués.'} error={full && !taken ? 'Vous avez déjà 20 vues pour cette liste. Supprimez-en une d’abord.' : undefined}>
+          <input ref={nameField} id="list-save-name" type="text" maxLength={60} value={name} disabled={!state.keeps} onChange={(e) => setName(e.target.value)} />
         </FormField>
+        <span className="sr-only" role="status">
+          {warning}
+        </span>
         <Button type="submit" disabled={!name.trim() || !state.keeps}>
-          Enregistrer la vue
+          {taken ? 'Remplacer la vue' : 'Enregistrer la vue'}
         </Button>
       </form>
       {state.saved.length > 0 && (
@@ -107,7 +122,7 @@ export function ListDisplayDialog({ def, view, columns, display, state, withLabe
               <button type="button" className="link-button" onClick={() => onChange(s.display)}>
                 {s.name}
               </button>
-              <Button size="sm" variant="ghost" aria-label={`Supprimer la vue ${s.name}`} onClick={() => state.forget(s.name)}>
+              <Button size="sm" variant="ghost" aria-label={`Supprimer la vue ${s.name}`} onClick={() => forget(s.name)}>
                 Supprimer
               </Button>
             </li>

@@ -7,7 +7,8 @@
  *
  * Lu : nom et titre du projet ; tâches (identifiants, nom, niveau et numéro hiérarchique, WBS, début, fin, durée en
  * heures, jalon, récapitulative, % achevé, notes, prédécesseurs avec leur décalage) ; D-337 : début et fin réels, début et
- * fin de la référence n° 0 (`Baseline` de numéro 0, le « planning de référence » de Microsoft Project) ; ressources (nom, initiales, groupe, courriel) ;
+ * fin de la référence n° 0 (`Baseline` de numéro 0, le « planning de référence » de Microsoft Project) ; D-559 : élément de Project OS d'où vient la
+ * tâche (champs texte personnalisés de notre export) ; ressources (nom, initiales, groupe, courriel) ;
  * affectations (noms des ressources de chaque tâche). La tâche récapitulative du projet (`UID` 0) et les tâches
  * vides (`IsNull`) ne sont pas des lignes. Rien n'est calculé au-delà du fichier (aucun calendrier appliqué).
  */
@@ -17,6 +18,7 @@ import type { CsvIssue, CsvTable } from './csv';
 import { DEFAULT_WORK_TIME, dependencyTypeOf, validMinutesPerDay, type PlanningTaskLinks } from './planning-links';
 import type { TaskScheduling } from '../domain/task-constraint';
 import { constraintFromFile } from './scheduling';
+import { PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, PROJECT_OS_FIELDS, type PlanningItemOrigin } from './planning-return';
 import { clipValue, joinBounded, PLANNING_LIMITS, quoteShort, valueCutMessage, type PlanningLimits } from './mpx';
 
 export interface MspdiTask {
@@ -51,6 +53,8 @@ export interface MspdiTask {
   baselineFinish?: string | null;
   /** D-559 : contrainte de date et date limite (`ConstraintType`, `ConstraintDate`, `Deadline`) ; absent : aucune. */
   scheduling?: TaskScheduling;
+  /** D-559 : élément de Project OS exporté dans cette tâche (`PROJECT_OS_FIELDS`) ; absent : tâche d'un autre outil. */
+  origin?: PlanningItemOrigin;
 }
 
 export interface MspdiResource {
@@ -181,6 +185,7 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
     set.add(name);
     assigned.set(task, set);
   }
+  const originOf = originReader(root);
   for (const t of elements(firstElement(root, 'Tasks') ?? root, 'Task')) {
     const uid = text(t, 'UID');
     if (uid === '0' || text(t, 'IsNull') === '1') continue;
@@ -216,8 +221,31 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
       actualFinish: dateOf(text(t, 'ActualFinish')),
       ...baselineOf(t),
       ...schedulingRead(t),
+      ...originOf(t),
     });
   }
+}
+
+/**
+ * D-559 : lit la référence et l'identifiant posés par notre export, si le fichier déclare ces deux champs personnalisés sous leur alias, et les dates
+ * réelles que l'export a remplies.
+ */
+function originReader(root: XmlElement): (t: XmlElement) => { origin?: PlanningItemOrigin } {
+  const declared = elements(firstElement(root, 'ExtendedAttributes') ?? root, 'ExtendedAttribute');
+  const fieldOf = (alias: string) => text(declared.find((d) => text(d, 'Alias') === alias), 'FieldID');
+  const refField = fieldOf(PROJECT_OS_FIELDS.ref.alias);
+  const idField = fieldOf(PROJECT_OS_FIELDS.id.alias);
+  if (!refField || !idField) return () => ({});
+  const filledField = fieldOf(PROJECT_OS_FIELDS.filledActuals.alias);
+  const heldField = fieldOf(PROJECT_OS_FIELDS.heldStart.alias);
+  return (t) => {
+    const values = elements(t, 'ExtendedAttribute');
+    const valueOf = (field: string) => text(values.find((v) => text(v, 'FieldID') === field), 'Value').slice(0, 64);
+    const [ref, id] = [valueOf(refField), valueOf(idField)];
+    const filledActuals = filledField ? valueOf(filledField) : '';
+    const heldStart = heldField ? valueOf(heldField) : '';
+    return ref && id ? { origin: { ref, id, ...(filledActuals ? { filledActuals } : {}), ...(heldStart ? { heldStart } : {}) } } : {};
+  };
 }
 
 /** D-559 : contrainte et date limite d'une tâche ; rien si le fichier n'en donne pas (ou une contrainte sans effet, `constraintFromFile`). */
@@ -234,14 +262,14 @@ export const MSPDI_TASK_HEADERS = [
   'Niveau hiérarchique',
   'Numéro hiérarchique',
   'WBS',
-  'Début',
-  'Fin',
+  PLANNING_START_HEADER,
+  PLANNING_END_HEADER,
   'Durée (h)',
   'Jalon',
   'Récapitulative',
   '% achevé',
   'Prédécesseurs',
-  'Noms des ressources',
+  PLANNING_PERSON_HEADER,
   'Notes',
   // D-337 : avancement réel et référence n° 0 (en fin de table : les colonnes d'avant gardent leur place).
   'Début réel',
@@ -270,6 +298,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
   const rows: CsvTable['rows'] = [];
   const planningLinks: PlanningTaskLinks[] = [];
   const planningScheduling: (TaskScheduling | null)[] = [];
+  const planningOrigins: (PlanningItemOrigin | null)[] = [];
   for (const [i, t] of p.tasks.entries()) {
     const line = i + 1;
     const where = `Tâche ${quoteShort(t.id || t.uid)}`;
@@ -309,6 +338,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
     rows.push({ line, cells, issue: t.name ? null : `${where} sans nom.` }); // identifiant cité coupé (MC17-R-2)
     // D-424 : liens structurés (identifiant unique cité, type, décalage), à côté de la colonne de texte.
     planningScheduling.push(t.scheduling ?? null);
+    planningOrigins.push(t.origin ?? null);
     planningLinks.push({
       key: t.uid,
       predecessors: t.predecessors.map((l) => ({
@@ -319,7 +349,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
       })),
     });
   }
-  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks, ...(planningScheduling.some(Boolean) ? { planningScheduling } : {}) };
+  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks, ...(planningScheduling.some(Boolean) ? { planningScheduling } : {}), ...(planningOrigins.some(Boolean) ? { planningOrigins } : {}) };
 }
 
 /** Tableau des ressources (une ressource = une ligne). */

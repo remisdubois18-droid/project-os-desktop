@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { reportsMigrations } from '../../src/backend/modules/reports/migrations';
 import { fromTemplate } from '../../src/core/surveys';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -179,6 +180,41 @@ describe('suppression définitive (DATA-05)', () => {
     const hist = await app.call('history.list', { entityId: projectId });
     expect(hist.some((h) => h.action === 'purged')).toBe(true);
   });
+
+  it('efface aussi la prochaine action et la prochaine réunion gardées par un point d’avancement', async () => {
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const action = await app.call('items.create', { projectId, typeKey: 'action', title: 'Dossier Zorglub', fields: { echeance: day(3) } });
+    const meeting = (await app.call('meetings.schedule', { projectId, title: 'Entretien Zorglub', date: day(2) })).meeting;
+    const point = await app.call('report.create', { projectId, reportDate: day(0), weather: 'good', weatherNote: '' });
+    const frozen = () => JSON.parse(db().get<{ snapshot: string }>('SELECT snapshot FROM progress_reports WHERE id = ?', point.id)!.snapshot).frozen;
+    expect(frozen()).toMatchObject({ nextAction: { id: action.id }, nextMeeting: { id: meeting.id } });
+
+    for (const id of [action.id, meeting.id]) await app.call('items.delete', { id, rev: (await app.call('items.get', { id })).rev });
+    await app.call('trash.empty', { projectId });
+    expect(frozen()).toMatchObject({ nextAction: null, nextMeeting: null });
+    expect(residue([action.id, meeting.id, 'Zorglub'])).toEqual([]);
+    expect((await app.call('report.get', { id: point.id })).id).toBe(point.id);
+  });
+
+  it('un point gardé par une version d’avant perd à l’ouverture le titre d’un élément déjà effacé, et lui seul', async () => {
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const gone = await app.call('items.create', { projectId, typeKey: 'action', title: 'Dossier Zorglub', fields: { echeance: day(3) } });
+    const meeting = (await app.call('meetings.schedule', { projectId, title: 'Comité vivant', date: day(2) })).meeting;
+    const point = await app.call('report.create', { projectId, reportDate: day(0), weather: 'good', weatherNote: '' });
+    const kept = db().get<{ snapshot: string }>('SELECT snapshot FROM progress_reports WHERE id = ?', point.id)!.snapshot;
+    await app.call('items.delete', { id: gone.id, rev: gone.rev });
+    await app.call('trash.empty', { projectId });
+    // Cliché tel que l'ancienne suppression définitive le laissait : listes nettoyées, prochaine action encore là.
+    const before = JSON.parse(kept);
+    db().run('UPDATE progress_reports SET snapshot = ? WHERE id = ?', JSON.stringify({ ...before, items: before.items.filter((i: { id: string }) => i.id !== gone.id) }), point.id);
+    const migration = reportsMigrations.find((m) => m.id === 'reports.0005_purged_next')!;
+    migration.up(db());
+    const { frozen } = JSON.parse(db().get<{ snapshot: string }>('SELECT snapshot FROM progress_reports WHERE id = ?', point.id)!.snapshot);
+    expect(frozen.nextAction).toBeNull();
+    expect(frozen.nextMeeting).toMatchObject({ id: meeting.id, title: 'Comité vivant' });
+    expect(residue(['Zorglub'])).toEqual([]);
+  });
+
   it('efface un élément né d’une proposition de réunion ; la réunion vivante perd seulement cette liaison', async () => {
     const meeting = (await app.call('meetings.schedule', { projectId, title: 'Réunion vivante', date: '2026-10-01' })).meeting;
     const p1 = await app.call('meetings.createProposal', { meetingId: meeting.id, targetTypeKey: 'action', title: 'Action issue Zorglub' });

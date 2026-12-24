@@ -30,6 +30,8 @@
 .team-bar.is-blocked { background: var(--danger-soft); color: var(--danger); font-weight: var(--weight-medium); }
 .team-bar.is-late { background: var(--warning-soft); color: var(--warning); font-weight: var(--weight-medium); }
 .team-bar.is-closed { background: var(--success-soft); color: var(--success); }
+/* Annulée : le gris de la Frise, et un trait sur le titre. */
+.team-bar.is-cancelled { background: var(--timeline-cancelled); color: var(--on-accent); text-decoration: line-through; }
 .team-bar.is-other { border: 1px dashed var(--border-strong); background: var(--surface); color: var(--muted); cursor: default; }
 .team-bar.is-cut-left { margin-left: 0; border-radius: 0 6px 6px 0; }
 .team-bar.is-cut-right { margin-right: 0; border-radius: 6px 0 0 6px; }

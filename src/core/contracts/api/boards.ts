@@ -211,6 +211,8 @@ export const boardParams = {
     viewKey,
     columns: z.array(z.strictObject({ label, rank })).min(1, 'Aucune colonne à ajouter.').max(BOARD_CREATE_MAX, `On ne crée pas plus de ${BOARD_CREATE_MAX} colonnes à la fois.`),
   }),
+  /** Les colonnes liées aux statuts de la méthode qui manquent à ce tableau (studio-1) ; rien ne manque : rien n'est écrit. */
+  'board.addStatusColumns': z.strictObject({ projectId: idSchema, viewKey }),
   'board.updateColumn': z
     .strictObject({ projectId: idSchema, id: idSchema, label: label.optional(), rank: rank.optional() })
     .refine((p) => p.label !== undefined || p.rank !== undefined, 'Rien à changer : donnez un nom ou une place.'),
@@ -397,7 +399,10 @@ export interface BoardTemplateRecord {
   typeKey: string;
   title: string;
   usable: boolean;
+  /** Champs que le type accepte encore ; ceux que la méthode a changés depuis sont dans `leftFields`. */
   fields: Record<string, string | number | boolean | string[] | null>;
+  /** Champs gardés par le modèle et que la carte ne reprendra pas (studio-4) : leur nom ; `partly` : une partie des choix est reprise. Absent : tout est repris. */
+  leftFields?: { label: string; partly?: true }[];
   labelNames: string[];
   entries: string[];
   createdAt: string;
@@ -421,6 +426,7 @@ export interface BoardResults {
   'board.get': BoardState;
   'board.createColumn': BoardState;
   'board.createColumns': BoardState;
+  'board.addStatusColumns': BoardState;
   'board.updateColumn': BoardState;
   'board.removeColumn': BoardState;
   'board.placeCard': BoardState;

@@ -1,7 +1,7 @@
 /**
  * BAO-8, relance 1 de 4a (D-271 ; UC-18, UC-37) — rendu (`react-dom/server`) à partir du vrai calcul (`computeBudget`) :
  * - états de la ligne (« Dépassement à expliquer (500 €) », « Dépassement de 500 € », « Dépassement expliqué »,
- *   « Dépassement vu », « revenue : traitée pour 500 € »), ancienne cause montrée avec « à confirmer dans l'outil » ;
+ *   « Dépassement vu », « revenu : traité pour 500 € »), ancienne cause montrée avec « à confirmer dans l'outil » ;
  * - boutons « Écrire la cause… » et « Marquer vu » selon la sorte et le projet modifiable ; boîte de dialogue préremplie (réponse 8) ;
  * - libellés de l'historique (CH-218) : jamais la clé technique ;
  * - Studio (CH-216) : case « Cause du dépassement obligatoire », lignes « lu en repli » et « (ignoré) », listes retirées.
@@ -69,13 +69,13 @@ describe('relance 1 — états de la ligne', () => {
     expect(r).toContain('data-finance="marquer-vu"');
   });
 
-  it('« Dépassement vu » ; « Dépassement expliqué » ; « revenue : traitée pour 500 € »', () => {
+  it('« Dépassement vu » ; « Dépassement expliqué » ; « revenu : traité pour 500 € »', () => {
     expect(plain(row(render(method(), [item('B-1', { ...F, [T.seen]: true, [T.treated]: 500 })]).html, 'B-1'))).toContain('Dépassement vu');
     const r = row(render(method(), [item('B-1', { ...F, [T.cause]: 'Licences ajoutées', [T.treated]: 500 })]).html, 'B-1');
     expect(plain(r)).toContain('Dépassement expliqué');
     expect(plain(r)).toContain('Cause : « Licences ajoutées »');
     expect(r).not.toContain('data-finance="marquer-vu"');
-    expect(plain(row(render(method(), [item('B-1', { ...F, montant_realise: 6800, [T.seen]: true, [T.treated]: 500 })]).html, 'B-1'))).toContain('Dépassement de 800,00 € — revenue : traitée pour 500,00 €');
+    expect(plain(row(render(method(), [item('B-1', { ...F, montant_realise: 6800, [T.seen]: true, [T.treated]: 500 })]).html, 'B-1'))).toContain('Dépassement de 800,00 € — revenu : traité pour 500,00 €');
   });
 
   it('ancienne cause : montrée avec « à confirmer dans l’outil » (info-bulle), alerte gardée (réponse 8)', () => {

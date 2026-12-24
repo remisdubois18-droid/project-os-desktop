@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
-import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { addTrialCard, addTrialColumns, moveTrialCard, newTrialProject, placeTrialCard, scenarioFirst, scenarioMaterial, type TrialMoveResult, type TrialProject } from '../../../core/studio/trial';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, FormField, Modal, Tabs } from '../../components/ui';
@@ -24,6 +24,7 @@ import {
   type TrialCardView,
 } from './trial-view';
 import './studio-guided.css';
+import { jsonEqual } from '../../../core/domain/canonical';
 import { toIsoDate } from '../../../core/domain/dates';
 import { changeField } from '../../../core/domain/field-rules';
 import { useShownFields } from '../../components/use-shown-fields';
@@ -32,10 +33,11 @@ import { askConfirm } from '../../components/confirm-dialog';
 export type TrialRefusal = Extract<TrialMoveResult, { ok: false }> & { to?: string };
 
 export interface TrialActions {
-  addCard(input: { typeKey: string; title: string; fields: Record<string, unknown> }): void;
+  /** Vrai si la carte est ajoutée ; refusée, la saisie reste à l'écran. */
+  addCard(input: { typeKey: string; title: string; fields: Record<string, unknown> }): boolean;
   move(cardId: string, to: string, opts: { comment?: string | undefined; derogation?: { reason: string } | undefined; fields?: FieldValues | undefined }): void;
   place(boardKey: string, cardId: string, columnId: string): void;
-  addColumns(boardKey: string, labels: string[]): void;
+  addColumns(boardKey: string, labels: string[]): boolean;
 }
 
 /** Type et valeurs d'une carte, pour les champs demandés au passage (D-596). */
@@ -127,6 +129,15 @@ function CardBox({ card, type, values, refusal, actions, placeIn }: { card: Tria
 
 /* ------------------------------------------------------------------------------------------------ Ajouter une carte */
 
+/** Valeurs qui restent quand on change de type d'élément : celles d'un même champ, du même genre et avec les mêmes choix. */
+export function sharedFields(from: readonly FieldDef[], to: readonly FieldDef[], values: Record<string, FieldValue>): Record<string, FieldValue> {
+  const same = (key: string) => {
+    const [a, b] = [from.find((f) => f.key === key), to.find((f) => f.key === key)];
+    return !!a && !!b && a.type === b.type && a.refType === b.refType && jsonEqual(a.options ?? [], b.options ?? []);
+  };
+  return Object.fromEntries(Object.entries(values).filter(([key]) => same(key)));
+}
+
 function AddCardForm({ def, onAdd, issues }: { def: MethodDefinition; onAdd: TrialActions['addCard']; issues: string[] }) {
   const [typeKey, setTypeKey] = useState(def.objectTypes[0]?.key ?? '');
   const [title, setTitle] = useState('');
@@ -143,8 +154,9 @@ function AddCardForm({ def, onAdd, issues }: { def: MethodDefinition; onAdd: Tri
             id="trial-type"
             value={typeKey}
             onChange={(e) => {
+              const next = def.objectTypes.find((t) => t.key === e.target.value);
               setTypeKey(e.target.value);
-              setFields({});
+              setFields(sharedFields(type.fields, next?.fields ?? [], fields));
             }}
           >
             {def.objectTypes.map((t) => (
@@ -167,7 +179,7 @@ function AddCardForm({ def, onAdd, issues }: { def: MethodDefinition; onAdd: Tri
         variant="primary"
         size="sm"
         onClick={() => {
-          onAdd({ typeKey, title, fields });
+          if (!onAdd({ typeKey, title, fields })) return;
           setTitle('');
           setFields({});
         }}
@@ -200,8 +212,7 @@ function AddColumns({ boardKey, onAdd }: { boardKey: string; onAdd: TrialActions
         size="sm"
         disabled={names.trim() === ''}
         onClick={() => {
-          onAdd(boardKey, names.split('\n'));
-          setNames('');
+          if (onAdd(boardKey, names.split('\n'))) setNames('');
         }}
       >
         Ajouter les colonnes
@@ -336,11 +347,12 @@ export function TrialPanel({
       const r = addTrialCard(project, input);
       if (!r.ok) {
         setAddIssues(r.issues?.map((i) => i.message) ?? [r.message]);
-        return;
+        return false;
       }
       setAddIssues([]);
       setNotice(null);
       setProject(r.project);
+      return true;
     },
     move: (cardId, to, opts) => {
       const r = moveTrialCard(project, cardId, to, { ...opts, today });
@@ -368,6 +380,7 @@ export function TrialPanel({
         setNotice(null);
         setProject(r.project);
       }
+      return r.ok;
     },
   };
 
@@ -375,6 +388,8 @@ export function TrialPanel({
     <Modal
       title={TRY_LABEL}
       onClose={onClose}
+      // Projet d'essai jetable : rien de ce qui y est tapé n'est à garder.
+      ownQuestion
       wide
       footer={
         <>

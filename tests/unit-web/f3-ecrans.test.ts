@@ -73,7 +73,7 @@ describe('F3 — prêts en cours : le texte de chaque état', () => {
   });
   it('les noms accessibles des boutons contiennent le nom du projet', () => {
     for (const a of ['handBack', 'redoReturn', 'extend', 'reclaim'] as const) expect(actionButtonName(a, 'Déménagement')).toContain('Déménagement');
-    expect(Object.values(ACTION_LABEL)).toEqual(['Rendre le projet', 'Prolonger', 'Reprendre la main']);
+    expect(Object.values(ACTION_LABEL)).toEqual(['Rendre le projet', 'Refaire le retour', 'Prolonger', 'Reprendre la main']);
   });
 });
 

@@ -61,7 +61,7 @@ describe('D-594 — visas', () => {
     const state = async () => (await app.call('docReview.list', { documentId })).circuits[0]!.reviewers.map((r) => [r.name, r.canInscribe, r.waitsFor]);
     expect(await state()).toEqual([['Alix', true, undefined], ['Sacha', false, 'Alix'], ['Noa', false, 'Alix']]);
     const give = (k: number, verdict: 'favorable' | 'unfavorable') => app.call('docReview.inscribeVisa', { reviewerId: c!.reviewers[k]!.id, verdict, reason: 'Vu', source: 'Courriel' });
-    await expect(give(1, 'favorable')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('celui de Alix vient d’abord') });
+    await expect(give(1, 'favorable')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('celui d’Alix vient d’abord') });
     await give(0, 'unfavorable');
     expect(await state()).toEqual([['Alix', false, undefined], ['Sacha', true, undefined], ['Noa', false, 'Sacha']]);
     expect(await app.call('docReview.pending', { projectId })).toMatchObject([{ given: 1, total: 3, waiting: ['Sacha'] }]);
@@ -84,7 +84,7 @@ describe('D-594 — visas', () => {
     expect(await app.call('docReview.pending', { projectId })).toEqual([]);
     const [c] = (await open(2, '2026-01-15')).circuits;
     await app.call('docReview.inscribeVisa', { reviewerId: c!.reviewers[0]!.id, verdict: 'favorable', source: 'Courriel' });
-    expect(await app.call('docReview.pending', { projectId })).toEqual([{ documentId, circuitId: c!.id, version: 2, given: 1, total: 2, waiting: ['Sacha'], dueOn: '2026-01-15' }]);
+    expect(await app.call('docReview.pending', { projectId })).toEqual([{ documentId, circuitId: c!.id, version: 2, given: 1, total: 2, reserves: 0, unfavorable: 0, waiting: ['Sacha'], dueOn: '2026-01-15' }]);
     await app.call('docReview.inscribeVisa', { reviewerId: c!.reviewers[1]!.id, verdict: 'favorable_with_reserves', reason: 'À préciser', source: 'Réunion' });
     expect(await app.call('docReview.pending', { projectId })).toEqual([]);
   });

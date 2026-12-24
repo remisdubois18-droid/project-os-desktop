@@ -12,6 +12,7 @@ import { dayOfInstant, isRolePerson, visaDayOf } from '../../../core/domain/obli
 import {
   CIRCUIT_STATE_LABELS,
   VISA_LABELS,
+  changeVisaLabel,
   checkCause,
   checkReviewers,
   checkSource,
@@ -134,9 +135,12 @@ export function circuitStateText(c: DocReviewCircuit): string {
   return c.state === 'open' ? `${CIRCUIT_STATE_LABELS.open} — ${summary}` : summary;
 }
 
-/** Ce que l'encart dit d'un relecteur. Un visa inscrit n'est jamais dit « posé par » le relecteur. */
+/**
+ * Ce que l'encart dit d'un relecteur. Un visa inscrit n'est jamais dit « posé par » le relecteur. Ici et dans les gestes, aucun « de »
+ * devant un nom de personne : « de Inès » se lit mal.
+ */
 export function reviewerText(r: DocReviewReviewer, formatDate: (iso: string) => string, shared = false): string {
-  if (r.verdict === null) return r.waitsFor ? `${r.name} : après le visa de ${r.waitsFor}` : `${r.name} : visa attendu`;
+  if (r.verdict === null) return r.waitsFor ? `${r.name} : visa attendu après ${r.waitsFor}` : `${r.name} : visa attendu`;
   return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: r.givenAt ? formatDate(r.givenAt) : 'date inconnue', shared });
 }
 
@@ -166,16 +170,16 @@ export function reviewerActions(r: DocReviewReviewer): { action: VisaAction; lab
   const out: { action: VisaAction; label: string }[] = [];
   if (r.mine) {
     if (r.canGive) out.push({ action: 'give', label: 'Donner mon visa' });
-    if (r.canChange) out.push({ action: 'changeOwn', label: 'Changer mon visa' });
+    if (r.canChange) out.push({ action: 'changeOwn', label: visaFormTitle('changeOwn', r.name) });
     return out;
   }
-  if (r.canInscribe) out.push({ action: 'inscribe', label: `Inscrire le visa reçu de ${r.name}` });
-  if (r.canChange) out.push({ action: 'change', label: `Changer le visa reçu de ${r.name}` });
+  if (r.canInscribe) out.push({ action: 'inscribe', label: visaFormTitle('inscribe', r.name) });
+  if (r.canChange) out.push({ action: 'change', label: visaFormTitle('change', r.name) });
   return out;
 }
 
 export const visaFormTitle = (action: VisaAction, name: string): string =>
-  action === 'give' ? 'Donner mon visa' : action === 'changeOwn' ? 'Changer mon visa' : action === 'inscribe' ? `Inscrire le visa reçu de ${name}` : `Changer le visa de ${name}`;
+  action === 'give' ? 'Donner mon visa' : action === 'inscribe' ? `Inscrire le visa reçu : ${name}` : changeVisaLabel(name, action === 'changeOwn');
 
 /**
  * Premier manque d'un brouillon de visa, avec les phrases du noyau ; `null` : rien à redire avant l'appel. `dates` (j4b) : jour

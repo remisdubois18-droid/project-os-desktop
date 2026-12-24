@@ -31,9 +31,23 @@ function eventReads(row: Row, projectId: string): boolean {
   }
 }
 
+/** Colonnes d'une table que les règles regardent, relevées une fois : un grand projet s'écrit aussi pendant une fermeture. */
+interface Watched {
+  ids: string[];
+  paths: string[];
+  /** Un chemin, ou un identifiant dont la forme n'est pas jugée ici et qui nomme un dossier. */
+  managed: boolean;
+}
+const watchedOf = (row: Row): Watched => {
+  const columns = Object.keys(row);
+  const paths = columns.filter((c) => PATH_COLUMNS.has(c));
+  return { ids: columns.filter((c) => (c === 'id' || c.endsWith('_id')) && !(c in NOT_A_ROW)), paths, managed: paths.length > 0 || columns.includes('template_id') };
+};
+
 export class RowRules {
   /** Lignes du fichier, et son projet. */
   readonly owned: Set<string>;
+  private readonly watched = new Map<string, Watched>();
   private readonly cited = new Map<string, string>();
   private readonly excused = new Map<string, string>();
   private readonly cardOf = new Map<string, unknown>();
@@ -45,10 +59,12 @@ export class RowRules {
 
   /** Vrai : la ligne se lira. Ses références se jugent à la fin (`broken`, `gone`). */
   accepts(table: string, row: Row): boolean {
-    for (const [c, v] of Object.entries(row)) {
+    let watched = this.watched.get(table);
+    if (!watched) this.watched.set(table, (watched = watchedOf(row)));
+    if (watched.paths.some((c) => typeof row[c] === 'string' && !pathIsSafe(row[c]))) return false;
+    for (const c of watched.ids) {
+      const v = row[c];
       if (typeof v !== 'string') continue;
-      if (PATH_COLUMNS.has(c) && !pathIsSafe(v)) return false;
-      if ((c !== 'id' && !c.endsWith('_id')) || c in NOT_A_ROW) continue;
       if (!UUID_PATTERN.test(v)) return false;
       if (c === 'id') {
         if (table !== 'events') this.owned.add(v);
@@ -62,7 +78,8 @@ export class RowRules {
       if (table === pair.parent) this.cardOf.set(String(row.id), row[pair.card]);
       else if (table === pair.child && row[pair.ref] != null) this.paired.push({ table, parent: String(row[pair.ref]), card: row[pair.card] });
     }
-    return hasManagedPath(table, row) && !hasMisleadingPath(row) && (table !== 'events' || eventReads(row, this.projectId));
+    if (watched.managed && (!hasManagedPath(table, row) || hasMisleadingPath(row))) return false;
+    return table !== 'events' || eventReads(row, this.projectId);
   }
 
   /** Toutes les lignes vues : table d'une ligne qui en désigne une absente du fichier, ou un parent d'une autre carte ; `null` s'il n'y en a pas. */
