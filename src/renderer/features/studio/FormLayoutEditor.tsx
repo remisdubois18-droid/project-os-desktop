@@ -23,6 +23,7 @@ import { Button, FormField } from '../../components/ui';
 import { Fold } from './Fold';
 import { fid } from './paths';
 import { MOTS } from './mots-methodes';
+import { isWideField } from '../../../core/domain/fields';
 
 const UNPLACED = '';
 
@@ -51,7 +52,7 @@ function FormPreview({ type }: { type: ObjectTypeDef }) {
         const grid = (
           <div className="form-grid">
             {section.fields.map((f) => (
-              <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
+              <div key={f.key} className={isWideField(f) ? 'span-2' : ''}>
                 <FormField label={f.label} htmlFor={`studio-preview-${type.key}-${f.key}`} required={f.required} hint={f.formula ? 'Calculé' : f.description}>
                   <FieldInput def={f} id={`studio-preview-${type.key}-${f.key}`} value={undefined} onChange={() => undefined} disabled />
                 </FormField>
