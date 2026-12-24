@@ -27,7 +27,7 @@ import { useRunner } from '../../../components/use-runner';
 const SENSITIVITY_LABELS: Record<M365AgendaEntry['sensitivity'], string> = { normal: 'normal', personal: 'personnel', private: 'privé', confidential: 'confidentiel' };
 
 /** Ce que le service informatique déclare dans Microsoft Entra pour les usages cochés. */
-export function Requirements({ uses }: { uses: { invitation: boolean; mail: boolean; files?: boolean; planner?: boolean } }) {
+export function Requirements({ uses }: { uses: { invitation: boolean; mail: boolean; files?: boolean; planner?: boolean; agenda?: boolean } }) {
   const r = m365Requirements(uses);
   return (
     <div className="small" aria-label="À déclarer par le service informatique" data-m365-requirements>
@@ -70,6 +70,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   const [mail, setMail] = useState(true);
   const [files, setFiles] = useState(false);
   const [planner, setPlanner] = useState(false);
+  const [agenda, setAgenda] = useState(false);
   const [authority, setAuthority] = useState('');
   const [graph, setGraph] = useState('');
   const { busy, error, run } = useRunner();
@@ -79,7 +80,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
         label: label.trim(),
         clientId: clientId.trim(),
         tenant: tenant.trim(),
-        uses: { invitation, mail, files, planner },
+        uses: { invitation, mail, files, planner, agenda },
         ...(authority.trim() ? { authority: authority.trim() } : {}),
         ...(graph.trim() ? { graph: graph.trim() } : {}),
       });
@@ -110,6 +111,9 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       <label className="connectors-check">
         <input type="checkbox" checked={planner} onChange={(e) => setPlanner(e.target.checked)} /> Tâches Planner (les proposer comme actions d’un projet)
       </label>
+      <label className="connectors-check">
+        <input type="checkbox" checked={agenda} onChange={(e) => setAgenda(e.target.checked)} /> Agenda dans les deux sens (échanger les dates d’un projet avec un agenda)
+      </label>
       <details>
         <summary>Adresses (nuage national ou souverain)</summary>
         <FormField label="Adresse de connexion" htmlFor={`${uid}-authority`} hint="Vide : https://login.microsoftonline.com">
@@ -119,7 +123,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
           <input id={`${uid}-graph`} value={graph} onChange={(e) => setGraph(e.target.value)} />
         </FormField>
       </details>
-      <Requirements uses={{ invitation, mail, files, planner }} />
+      <Requirements uses={{ invitation, mail, files, planner, agenda }} />
       <ErrorBanner error={error} />
       <div className="connectors-actions">
         <Button variant="primary" disabled={busy || !label.trim() || !clientId.trim() || !tenant.trim()} onClick={() => void submit()}>

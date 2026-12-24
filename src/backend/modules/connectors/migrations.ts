@@ -320,4 +320,67 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0015_agenda_deux_sens',
+    description: 'Connecteurs (D-586) : agendas reliés à un projet dans les deux sens, dernier état échangé de chaque événement, trace de chaque application',
+    up(db) {
+      db.exec(`
+        -- Un projet relié à un agenda. 'server' : JSON {url, auth, username, allowInsecure}, jamais de secret (coffre du poste,
+        -- clé connectors/agenda-<id>) ; NULL si l'agenda passe par un compte du poste ('account_id').
+        CREATE TABLE connector_agenda_connections (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          provider TEXT NOT NULL,
+          label TEXT NOT NULL,
+          server TEXT,
+          account_id TEXT,
+          calendar_id TEXT NOT NULL,
+          calendar_label TEXT NOT NULL,
+          include TEXT NOT NULL,
+          propose_new INTEGER NOT NULL CHECK (propose_new IN (0, 1)),
+          back_days INTEGER NOT NULL,
+          ahead_days INTEGER NOT NULL,
+          rev INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+        CREATE INDEX connector_agenda_connections_project ON connector_agenda_connections(project_id);
+        -- Dernier état échangé (base de la comparaison à trois points). 'own_key' : <objet>@project-os. 'base' NULL : à comparer
+        -- sans dernier état. 'state' unfollowed : objet que la personne ne veut pas suivre. 'origin' agenda : né dans l'agenda.
+        CREATE TABLE connector_agenda_links (
+          connection_id TEXT NOT NULL REFERENCES connector_agenda_connections(id),
+          own_key TEXT NOT NULL,
+          item_id TEXT,
+          event_id TEXT,
+          event_uid TEXT,
+          origin TEXT NOT NULL CHECK (origin IN ('project', 'agenda')),
+          state TEXT NOT NULL CHECK (state IN ('followed', 'unfollowed')),
+          base TEXT,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (connection_id, own_key)
+        );
+        CREATE INDEX connector_agenda_links_item ON connector_agenda_links(item_id);
+        -- Trace d'une application : 'counts' et 'lines' en JSON, sans titre, lieu ni texte d'un événement.
+        CREATE TABLE connector_agenda_runs (
+          id TEXT PRIMARY KEY,
+          connection_id TEXT NOT NULL REFERENCES connector_agenda_connections(id),
+          project_id TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          counts TEXT NOT NULL,
+          lines TEXT NOT NULL
+        );
+        CREATE INDEX connector_agenda_runs_connection ON connector_agenda_runs(connection_id, at);
+        CREATE TRIGGER connector_agenda_runs_no_update BEFORE UPDATE ON connector_agenda_runs BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’une application ne se modifie pas');
+        END;
+        CREATE TRIGGER connector_agenda_runs_no_delete BEFORE DELETE ON connector_agenda_runs BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’une application ne se supprime pas');
+        END;
+      `);
+    },
+  },
 ];
