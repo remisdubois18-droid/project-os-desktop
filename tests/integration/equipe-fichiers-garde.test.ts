@@ -1,0 +1,178 @@
+/** Fichiers des projets partagés (D-538) : ce qu'un membre au programme modifié n'obtient pas des autres ordinateurs. */
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, expect, it, vi } from 'vitest';
+import { openingZone } from '../../src/backend/modules/documents/origin-mark';
+import { receivedCopy } from '../../src/backend/modules/documents/received';
+import { FILE_TIMES, PART_BYTES, TeamFiles, type FileScope } from '../../src/backend/modules/team/files/files';
+import { closeContent, contentName, type ContentPlace } from '../../src/backend/modules/team/keys/content';
+import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
+import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
+import { newId } from '../../src/core/domain/ids';
+import { writeDocx } from '../fixtures/documents/docx-builder';
+import { ana, dossier, env, equipeAssemblee, membre, passage, projetPartage, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+
+equipeAssemblee();
+const TEMPS = { ...FILE_TIMES };
+afterEach(() => void Object.assign(FILE_TIMES, TEMPS));
+
+const empreinte = (octets: Uint8Array) => createHash('sha256').update(octets).digest('hex');
+const fichier = (nom: string, contenu: Uint8Array | string) => {
+  const chemin = join(env.root, nom);
+  writeFileSync(chemin, contenu);
+  return chemin;
+};
+const a = (o: Ordinateur, sha: string) => keptContentsOf(o.s.db)!.holds(sha);
+const deposes = (o: Ordinateur) =>
+  readdirSync(dossier, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile() && f.parentPath.endsWith('contenus') && f.parentPath.includes(soi(o).device_id))
+    .map((f) => f.name);
+const importe = async (o: Ordinateur, projectId: string, nom: string, contenu: Uint8Array | string) =>
+  (await o.call('documents.importFile', { projectId, typeKey: 'document', title: nom.replace(/\.\w+$/, ''), sourcePath: fichier(nom, contenu) })).item.id;
+const travail = (o: Ordinateur, documentId: string) => o.s.db.get<{ p: string }>('SELECT working_path AS p FROM document_details WHERE document_id = ?', documentId)!.p;
+const prive = async () => (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
+
+type Acces = { transport: Parameters<TeamFiles['after']>[0]; signal: AbortSignal; portee: FileScope };
+/** À la place de l'échange des fichiers de `o`, faire ceci avec ses vraies clés. */
+async function aLaPlace(o: Ordinateur, fais: (x: Acces) => Promise<void>): Promise<void> {
+  const espion = vi.spyOn(TeamFiles.prototype, 'after').mockImplementationOnce(async function (this: TeamFiles, transport, signal) {
+    await fais({ transport, signal, portee: (this as unknown as { scopes(): FileScope[] }).scopes().find((x) => x.project !== null)! });
+    return { more: false, later: false };
+  });
+  await o.echange();
+  expect(espion).toHaveBeenCalled();
+  espion.mockRestore();
+}
+const place = ({ teamId, scope }: FileScope, sha256: string, n: number): ContentPlace => ({ teamId, scope, sha256, part: { n, of: 1 } });
+
+it('un brouillon de modèle ne part pas, même cité par un collègue après un passage interrompu', async () => {
+  const { bo, projet } = await projetPartage();
+  const source = writeDocx(join(env.root, 'brouillon.docx'), 'BROUILLON');
+  const brouillon = readFileSync(source);
+  await ana.call('documents.importTemplate', { sourcePath: source, name: 'Brouillon', methodKey: 'builtin.simple', typeKey: 'document' });
+  for (const n of [1, 2, 3, 4]) await importe(ana, projet, `gros${n}.bin`, Buffer.alloc(PART_BYTES * 3 + n, n));
+  const modele = await bo.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'autre.docx')), name: 'Autre', methodKey: 'builtin.simple', typeKey: 'document' });
+  bo.marque();
+  bo.s.tx(() => bo.s.db.run("UPDATE document_template_versions SET status = 'published', published_at = created_at, published_by = created_by, sha256 = ?, size = ? WHERE template_id = ?", empreinte(brouillon), brouillon.length, modele.id));
+  // Un seul morceau par passage : Ana n'a pas fini d'envoyer quand la ligne de Bo arrive.
+  FILE_TIMES.afterMs = -1;
+  await tour(ana, bo, ana);
+  FILE_TIMES.afterMs = TEMPS.afterMs;
+  await tour(ana, bo, ana, bo);
+  // La ligne est bien arrivée chez Ana.
+  expect(ana.s.db.get<{ n: number }>("SELECT count(*) AS n FROM document_template_versions WHERE sha256 = ? AND status = 'published'", empreinte(brouillon))!.n).toBe(1);
+  expect(a(bo, empreinte(brouillon))).toBe(false);
+});
+
+it('la copie de travail d’un document reçu a la place que cet ordinateur lui donne', async () => {
+  const { bo, projet } = await projetPartage();
+  const partage = await importe(bo, projet, 'x.txt', 'contenu de Bo');
+  const secret = Buffer.from('PRIVE '.repeat(50));
+  const mien = await importe(ana, await prive(), 's.txt', secret);
+  await ana.call('documents.pathToOpen', { documentId: mien });
+  bo.marque();
+  bo.s.tx(() => bo.s.db.run('UPDATE document_details SET working_path = ? WHERE document_id = ?', 'files/lance-moi.bat', partage));
+  await tour(bo, ana);
+  expect(travail(ana, partage)).toMatch(new RegExp(`^files/documents/${partage}/[^/]+\\.txt$`));
+  const { path } = await ana.call('documents.pathToOpen', { documentId: partage });
+  expect(readFileSync(path, 'utf8')).toBe('contenu de Bo');
+  expect(existsSync(join(ana.espace, 'files', 'lance-moi.bat'))).toBe(false);
+  // Changée après coup, elle ne désigne pas non plus le fichier d'un autre projet.
+  bo.marque();
+  bo.s.tx(() => bo.s.db.run('UPDATE document_details SET working_path = ? WHERE document_id = ?', travail(ana, mien), partage));
+  await tour(bo, ana);
+  await ana.call('documents.syncExternal', { projectId: projet } as never);
+  await tour(ana, bo);
+  expect(travail(ana, partage)).not.toBe(travail(ana, mien));
+  expect(a(bo, empreinte(secret))).toBe(false);
+});
+
+it('le nom d’une copie de travail vient de la version, remis en forme, jamais avec l’extension d’un programme', () => {
+  expect(receivedCopy('d', 'v3-DOC-1 Plan v1.2.docx')).toBe('files/documents/d/DOC-1 Plan v1.2.docx');
+  expect(receivedCopy('d', 'v1-../../clé.txt')).toBe('files/documents/d/_.._clé.txt');
+  for (const nom of ['v1-lance.bat', 'v1-lance.docx.exe', 'v1-sans-extension', 'v1-drole.a b', 'v1-']) expect(receivedCopy('d', nom)).toBe('files/documents/d/document');
+});
+
+it('un fichier ajouté après un retrait ne se redépose jamais sous l’ancienne clé', async () => {
+  const { bo, projet } = await projetPartage();
+  let ancienne!: FileScope;
+  let transportDeBo!: FolderTransport;
+  await aLaPlace(bo, async ({ portee, transport }) => {
+    ancienne = portee;
+    transportDeBo = transport as FolderTransport;
+  });
+  await ana.call('team.removeMember', { memberId: (await membre(bo)).id });
+  await tour(ana, ana);
+  const contenu = Buffer.from('ajouté après le départ '.repeat(20));
+  await importe(ana, projet, 'apres.txt', contenu);
+  await tour(ana, ana);
+  const cle = ancienne.current!.key;
+  const demande = place(ancienne, empreinte(contenu), 1);
+  // Bo a encore le dossier partagé : il y laisse la demande de redépôt.
+  await transportDeBo.putBlob({ scope: ancienne.key, kind: 'file', name: contentName(demande, cle) }, closeContent(demande, cle, Buffer.alloc(1)), new AbortController().signal);
+  await ana.call('workspace.close');
+  await ana.demarre(false);
+  await tour(ana, ana);
+  expect(deposes(ana).length).toBeGreaterThan(0);
+  expect(deposes(ana).some((f) => f.includes(contentName(place(ancienne, empreinte(contenu), 0), cle)))).toBe(false);
+});
+
+it('la réponse d’un ordinateur ne dit pas s’il a un fichier cité par un autre', async () => {
+  const { bo, fiche } = await projetPartage();
+  const present = Buffer.from('présent chez Ana '.repeat(50));
+  const absent = Buffer.from('présent chez personne '.repeat(50));
+  await importe(ana, await prive(), 'p.txt', present);
+  const taille = 77;
+  for (const [i, c] of [present, absent].entries()) {
+    const { files } = await bo.call('cardfile.add', { itemId: fiche, sourcePath: fichier(`l${i}.pdf`, `leurre ${i}`) });
+    bo.marque();
+    bo.s.tx(() => bo.s.db.run('UPDATE card_files SET sha256 = ?, size = ? WHERE id = ?', empreinte(c), taille, files.at(-1)!.id));
+  }
+  const demandes: string[] = [];
+  await aLaPlace(bo, async ({ transport, signal, portee }) => {
+    const { key } = portee.current!;
+    for (const c of [present, absent]) {
+      const la = place(portee, empreinte(c), 0);
+      await transport.putBlob({ scope: portee.key, kind: 'file', name: contentName(la, key) }, closeContent(la, key, Buffer.alloc(taille)), signal);
+      demandes.push(contentName(place(portee, empreinte(c), 1), key));
+    }
+  });
+  await tour(ana);
+  await aLaPlace(bo, async ({ transport, signal, portee }) => {
+    const vus = new Set((await transport.listBlobs(portee.key, 'file', signal)).map((b) => b.name));
+    expect(demandes.map((d) => vus.has(d))).toEqual([true, true]);
+  });
+});
+
+it('une version venue d’un collègue ouvre le document comme un fichier reçu ; les siennes, non', async () => {
+  const { bo, projet } = await projetPartage();
+  const zone = (id: string) => openingZone(ana.s.db, id);
+  const seul = await importe(ana, projet, 'seul.txt', 'à moi');
+  const commun = await importe(ana, projet, 'commun.txt', 'à moi aussi');
+  await tour(ana, bo);
+  await bo.call('documents.importVersion', { documentId: commun, sourcePath: fichier('commun.txt', 'de Bo') } as never);
+  const deBo = await importe(bo, projet, 'bo.txt', 'de Bo');
+  await tour(bo, ana);
+  expect([zone(seul), zone(commun), zone(deBo)]).toEqual([0, 3, 3]);
+});
+
+it('un import reçu sans nom de fichier d’origine n’empêche ni la sauvegarde ni l’échange', async () => {
+  const { bo, projet } = await projetPartage();
+  const recu = await importe(bo, projet, 'x.txt', 'ordinaire');
+  const version = bo.s.db.get<{ id: string }>('SELECT id FROM document_versions WHERE document_id = ?', recu)!.id;
+  bo.marque();
+  const colonnes = bo.s.db.all<{ name: string }>("SELECT name FROM pragma_table_info('events')").map((c) => c.name).filter((n) => !['seq', 'id', 'data'].includes(n)).join(', ');
+  bo.s.tx(() => {
+    for (const fileName of [undefined, 12])
+      bo.s.db.run(`INSERT INTO events (id, data, ${colonnes}) SELECT ?, ?, ${colonnes} FROM events WHERE action = 'documents.imported' AND entity_id = ? LIMIT 1`, newId(), JSON.stringify({ original: { sha256: 'ab'.repeat(32), versionId: version, size: 500, fileName } }), recu);
+  });
+  await passage(bo);
+  await tour(ana);
+  await importe(ana, projet, 'h.txt', 'travail d’Ana');
+  await tour(ana);
+  expect(deposes(ana).length).toBeGreaterThan(0);
+  await ana.call('backup.create', { destination: join(env.root, 'c.posbackup'), password: 'une phrase assez longue' });
+  await ana.call('workspace.close');
+  await ana.demarre(false);
+});

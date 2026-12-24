@@ -276,12 +276,12 @@ export class TeamFiles {
   private async settle(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, there: Set<string>, how: { small: boolean; until: number }): Promise<boolean> {
     if (this.away.has(file.sha256)) return false;
     const place = whereIs(scope, file, there);
-    if (this.isHere(file)) {
+    if (this.isHere(file) && (await local(() => isKnown(this.s.db, scope.project, file.sha256)))) {
       // La taille annoncée n'est pas la sienne : cette ligne ne désigne aucun fichier.
       if ((this.here.get(file.sha256) ?? file.size) !== file.size) return true;
-      if (await local(() => isKnown(this.s.db, scope.project, file.sha256))) return this.deposit(transport, signal, local, scope, file, there, place, how.until);
+      return this.deposit(transport, signal, local, scope, file, there, place, how.until);
     }
-    // Un fichier d'ici, mis dans ce projet par quelqu'un d'autre : le prendre prouve qu'il l'a, et n'en connaît pas seulement l'empreinte.
+    // Un fichier d'ici, mis dans ce projet par quelqu'un d'autre, se traite comme un fichier absent : le prendre prouve qu'il l'a.
     if (how.small || place === null || Date.now() < (this.unreadable.get(sizedKey(file)) ?? 0)) return false;
     return this.fetch(transport, signal, local, scope, file, place, how.until);
   }
@@ -292,14 +292,14 @@ export class TeamFiles {
   private async deposit(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, there: Set<string>, place: ScopeKey | null, until: number): Promise<boolean> {
     // Un dépôt d'ici sert aussi une ligne neuve : l'effacer un jour attendra les deux.
     await local(() => this.noteOwners(scope.key, file));
-    // Quelqu'un n'a pas pu lire ce qui est là : cet ordinateur redépose le sien, une fois.
-    const asked = scope.keys.find(({ key }) => there.has(unreadableName(scope, file, key)));
+    const key = scope.current;
+    if (key === null) return place !== null;
+    // Quelqu'un n'a pas pu lire ce qui est là : cet ordinateur redépose le sien, une fois, et toujours sous la clé en service.
+    const isAsked = (k: ScopeKey): boolean => there.has(unreadableName(scope, file, k.key));
     const of = partsOf(file.size);
     const at = `${scope.key} ${file.sha256}`;
-    const again = asked !== undefined && (this.redone.get(at) ?? 0) <= of;
-    if (place !== null && !again) return true;
-    const key = again ? asked : scope.current;
-    if (key === null) return false;
+    const again = isAsked(key) && (this.redone.get(at) ?? 0) <= of;
+    if (place !== null && !again && (place.keyId === key.keyId || !scope.keys.some(isAsked))) return true;
     const names = range(of).map((n) => contentName(placeOf(scope, file, n), key.key));
     const list = of > 1 ? contentName(listPlace(scope, file), key.key) : null;
     const missing = new Set(range(of).filter((n) => (again && n >= (this.redone.get(at) ?? 0)) || !there.has(names[n]!)));
@@ -463,7 +463,7 @@ export class TeamFiles {
     if (bytes === null) return this.sayUnreadable(transport, signal, local, scope, file, key);
     this.moved += 1;
     await local(() => this.s.tx(() => (keepContent(this.s, file, { bytes }), this.arrived(scope, file))));
-    await this.readable(transport, signal, local, scope, file, key);
+    await this.readable(transport, signal, local, scope, file);
     return true;
   }
 
@@ -501,7 +501,7 @@ export class TeamFiles {
         await removePrivate(partial);
       }
       this.badLists.delete(sizedKey(file));
-      await this.readable(transport, signal, local, scope, file, key);
+      await this.readable(transport, signal, local, scope, file);
       return true;
     }
   }
@@ -529,12 +529,15 @@ export class TeamFiles {
     await transport.putBlob({ scope: scope.key, kind: 'file', name }, closeContent(askPlace(scope, file), key, Buffer.alloc(1)), signal);
     return false;
   }
-  private async readable(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, key: Uint8Array): Promise<void> {
+  /** Lu : les demandes d'ici, sous toutes les clés, n'ont plus lieu d'être. */
+  private async readable(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted): Promise<void> {
     this.unreadable.delete(sizedKey(file));
-    const name = unreadableName(scope, file, key);
-    if (!(await local(() => this.s.db.get('SELECT 1 AS x FROM team_files_sent WHERE scope = ? AND name = ?', scope.key, name)))) return;
-    await transport.removeBlob({ scope: scope.key, kind: 'file', name }, signal);
-    await local(() => this.s.tx(() => this.s.db.run('DELETE FROM team_files_sent WHERE scope = ? AND name = ?', scope.key, name)));
+    for (const { key } of scope.keys) {
+      const name = unreadableName(scope, file, key);
+      if (!(await local(() => this.s.db.get('SELECT 1 AS x FROM team_files_sent WHERE scope = ? AND name = ?', scope.key, name)))) continue;
+      await transport.removeBlob({ scope: scope.key, kind: 'file', name }, signal);
+      await local(() => this.s.tx(() => this.s.db.run('DELETE FROM team_files_sent WHERE scope = ? AND name = ?', scope.key, name)));
+    }
   }
 
   private arrived({ project }: Followed, file: Wanted): void {
@@ -673,10 +676,10 @@ const askPlace = (scope: FileScope, file: Wanted): ContentPlace => extraPlace(sc
 const listPlace = (scope: FileScope, file: Wanted): ContentPlace => extraPlace(scope, file, 1);
 const unreadableName = (scope: FileScope, file: Wanted, key: Uint8Array): string => contentName(askPlace(scope, file), key);
 
-/** Clé sous laquelle tout le fichier est déposé ; `null` : aucune. Un nom ne prouve pas ce qu'il y a dessous. */
+/** Clé sous laquelle tout le fichier est déposé, celle en service d'abord ; `null` : aucune. Un nom ne prouve pas ce qu'il y a dessous. */
 function whereIs(scope: Followed, file: Wanted, there: ReadonlySet<string>): ScopeKey | null {
   const of = partsOf(file.size);
-  return scope.keys.find(({ key }) => (of === 1 || there.has(contentName(listPlace(scope, file), key))) && range(of).every((n) => there.has(contentName(placeOf(scope, file, n), key)))) ?? null;
+  return [...(scope.current ? [scope.current] : []), ...scope.keys].find(({ key }) => (of === 1 || there.has(contentName(listPlace(scope, file), key))) && range(of).every((n) => there.has(contentName(placeOf(scope, file, n), key)))) ?? null;
 }
 
 /** Rend la main entre deux blocs. */

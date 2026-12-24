@@ -108,7 +108,10 @@ export class TeamChanges {
   ) {
     this.register = new Register(s.db);
     this.capture = new Capture(s.db, catalog, this.register);
-    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), (table, row) => doubtReceived(s.db, table, row));
+    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), (table, row, isMadeHere) => {
+      doubtReceived(s.db, table, row);
+      catalog.byName.get(table)?.received?.written?.(s.db, row, isMadeHere);
+    });
     this.schema = sha256(JSON.stringify(s.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
     this.afterErasing = () => trash().removeNotedFiles();
     if (this.register.writer()) this.start();

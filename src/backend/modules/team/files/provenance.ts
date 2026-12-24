@@ -42,13 +42,13 @@ export function noteKnown(db: Db, project: string | null, content: string): void
   db.run('DELETE FROM team_files_doubted WHERE of_project = ? AND content = ?', placeOf(project), content);
 }
 
-/** Projet, ligne et empreinte de tout ce que citent les projets partagés, et les modèles. */
+/** Projet, ligne et empreinte de tout ce que citent les projets partagés, et les modèles publiés : un brouillon n'est qu'à son auteur. */
 const CITED = `
   SELECT project_id AS place, id AS owner, sha256 AS content FROM document_versions
   UNION ALL SELECT v.project_id, v.id, c.sha256 FROM stored_contents c JOIN document_versions v ON v.id = c.owner_id WHERE c.use = '${DOCUMENT_USES.original}'
   UNION ALL SELECT project_id, id, sha256 FROM card_files
   UNION ALL SELECT project_id, id, sha256 FROM meeting_attachments
-  UNION ALL SELECT '', id, sha256 FROM document_template_versions`;
+  UNION ALL SELECT '', id, sha256 FROM document_template_versions WHERE status = 'published'`;
 
 /**
  * Note les fichiers mis ici dans un projet partagé : aucune ligne de l'équipe, encore douteuse, ne les y a cités. Une seule suffit à les retenir, même

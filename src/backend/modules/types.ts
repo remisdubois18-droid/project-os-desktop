@@ -120,6 +120,16 @@ export interface ReplicationDeclaration {
   stationEventKinds?: readonly string[];
   /** Fichiers gérés désignés par les lignes d'une table : pris dans le fichier de projet, vérifiés à la lecture. */
   managedFiles?: readonly ManagedFilesDeclaration[];
+  /** Tables dont ce poste complète ou suit les lignes écrites par l'échange d'une équipe (D-538). */
+  received?: Readonly<Record<string, ReceivedRows>>;
+}
+
+export type ReceivedRow = Readonly<Record<string, unknown>>;
+export interface ReceivedRows {
+  /** Colonnes propres à ce poste, jamais échangées, et leur valeur dans une ligne neuve. */
+  own?: Readonly<Record<string, (row: ReceivedRow) => string>>;
+  /** Ligne écrite par l'échange, dans la même transaction. `isMadeHere` : aucun autre ordinateur ne l'a créée. */
+  written?(db: Db, row: ReceivedRow, isMadeHere: () => boolean): void;
 }
 
 /* ------------------------------------------------------------------ Portées des tables */
