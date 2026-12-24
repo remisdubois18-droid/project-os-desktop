@@ -82,7 +82,7 @@ it('un administrateur qui n’a pas accès au projet le rend aussi ; rien ne se 
   const dan = await ordinateur('Dan');
   await admet(ana, dan, true);
   await cree(bo, projet, 'De Bo, ensuite');
-  await tour(bo, cy);
+  await tour(bo, cy, dan);
   await ecrit(bo2, [retire(bo)]);
   await tour(dan, cy, dan, cy);
   expect(projets(dan, cy)).toEqual([0, 0]);
@@ -117,6 +117,63 @@ it.each([true, false])('ce que l’ordinateur retiré écrit après que les admi
     expect([etat(o).listProjects(), etat(o).accessOf(scope, qui(dan)), etat(o).accessOf(scope, qui(cy)).kind]).toEqual([[scope], { kind: 'none' }, 'profile']);
   }
   for (const o of [ana, cy]) expect(await o.fiches(projet)).toEqual(['De Bo']);
+}, 240_000);
+
+it.each([
+  ['après que l’administrateur a appris le retrait', false, ['De Bo']],
+  ['avant le retrait, et reçu du second ordinateur seulement', true, ['De Bo', 'Ensuite']],
+])('une fiche écrite %s : rendue seulement dans le second cas', async (_quand, avant, fiches) => {
+  const { bo, bo2, cy, projet } = await partage({ recu: true });
+  if (avant) {
+    await cree(bo, projet, 'Ensuite');
+    await tour(bo, bo2);
+  }
+  await bo2.call('team.removeDevice', { deviceId: id(bo) });
+  await tour(bo2, ana, cy, bo2, ana, cy);
+  if (!avant) {
+    await cree(bo, projet, 'Ensuite');
+    await envoie(bo);
+    // Reçue par tous, elle attend chez eux ; le retrait redit ne la rend pas.
+    await tour(ana, cy, ana, cy);
+  }
+  await ana.call('team.removeDevice', { deviceId: id(bo) });
+  for (let i = 0; i < 4; i++) await tour(ana, cy, bo2);
+  for (const o of [ana, cy, bo2]) expect(await o.fiches(projet)).toEqual(fiches);
+}, 240_000);
+
+it.each(['admis après le retrait', 'éteint pendant ce temps'])('un administrateur %s ne rend rien d’ici et n’efface rien ; un autre, à jour, rend tout', async (cas) => {
+  const { bo, bo2, cy, projet } = await partage();
+  const dan = await ordinateur('Dan');
+  if (cas !== 'admis après le retrait') await admet(ana, dan, true);
+  await cree(bo, projet, 'Ensuite');
+  await tour(bo, ana, cy);
+  await ecrit(bo2, [retire(bo)]);
+  await tour(ana, cy, ana, cy);
+  if (cas === 'admis après le retrait') await admet(ana, dan, true);
+  await tour(dan, ana, cy, dan);
+  const avant = moi(dan).ops().length;
+  await expect(dan.call('team.removeDevice', { deviceId: id(bo) })).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'teamBehind' } });
+  expect(moi(dan).ops()).toHaveLength(avant);
+  await ana.call('team.removeDevice', { deviceId: id(bo) });
+  for (let i = 0; i < 3; i++) await tour(ana, dan, cy);
+  for (const o of [ana, cy]) expect(await o.fiches(projet)).toEqual(['De Bo', 'Ensuite']);
+}, 240_000);
+
+it('ce que cite un ordinateur lui-même retiré ne compte pas dans le projet rendu', async () => {
+  const { bo, bo2, cy, projet, scope } = await partage({ recu: true });
+  const bo3 = await ordinateur('Bo3');
+  await admet(bo, bo3, false, qui(bo));
+  await tour(bo, bo2, bo3, ana, cy, bo, bo2, bo3, ana, cy);
+  const vieille = cle(bo3);
+  for (const o of [bo, bo3]) await bo2.call('team.removeDevice', { deviceId: id(o) });
+  await tour(bo2, ana, cy, bo2, ana, cy);
+  await cree(bo, projet, 'Trop tard');
+  await envoie(bo);
+  await ecrit(bo3, [{ kind: 'device-remove', deviceId: id(bo), cut: { [teamScopeKey(scope)]: { [id(bo)]: { seq: 999, sha256: 'a'.repeat(64) } } } }], vieille);
+  await tour(ana, cy, ana, cy);
+  await ana.call('team.removeDevice', { deviceId: id(bo) });
+  for (let i = 0; i < 4; i++) await tour(ana, cy, bo2);
+  for (const o of [ana, cy, bo2]) expect(await o.fiches(projet)).toEqual(['De Bo']);
 }, 240_000);
 
 it.each([true, false])('un partage arrêté par la personne le reste, même rouvert après son retrait (partage et arrêt connus du second : %s)', async (recu) => {

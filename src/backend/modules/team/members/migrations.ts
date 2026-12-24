@@ -63,4 +63,11 @@ export const membersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'team.0301_held',
+    description: 'Mode équipe : ce que cet ordinateur tenait d’un ordinateur retiré quand il a appris ce retrait',
+    up(db) {
+      db.exec("ALTER TABLE team_acts ADD COLUMN held TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(held))");
+    },
+  },
 ];
