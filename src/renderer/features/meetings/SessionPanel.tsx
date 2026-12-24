@@ -6,6 +6,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { type AgendaPoint, type Attachment, type MeetingDetail } from '../../../core/contracts/api/meetings';
 import { call, hasBridge } from '../../api/client';
+import { askConfirm } from '../../components/confirm-dialog';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
@@ -153,6 +154,16 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
   const restore = async (a: Attachment) => {
     if (await run(() => call('meetings.restoreAttachmentFile', { id: a.id }), `Fichier rétabli : ${a.fileName}`)) onRefresh?.();
   };
+  const remove = async (a: Attachment) => {
+    const kept = keptInFolder(a, a.file.state);
+    const ok = await askConfirm({
+      title: 'Retirer cette pièce jointe ?',
+      message: `« ${a.fileName} » ne sera plus joint à la réunion.${kept || ' La copie faite pour la réunion est supprimée ; le fichier d’origine n’est pas touché.'}`,
+      confirmLabel: 'Retirer la pièce jointe',
+      cancelLabel: 'Garder la pièce jointe',
+    });
+    if (ok) await run(() => call('meetings.removeAttachment', { id: a.id }), `Pièce jointe retirée.${kept}`);
+  };
   const missingCount = detail.attachments.filter((a) => (a.file.state === 'missing' && a.file.awaited !== 'coming') || a.file.state === 'inaccessible').length;
   return (
     <section className="meetings-block" aria-labelledby="meetings-att-h">
@@ -200,7 +211,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
                     </Button>
                   )}
                   {editable && (
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeAttachment', { id: a.id }), `Pièce jointe retirée.${keptInFolder(a, a.file.state)}`)} aria-label={`Retirer ${a.fileName}`}>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(a)} aria-label={`Retirer ${a.fileName}`}>
                       Retirer
                     </Button>
                   )}
