@@ -19,14 +19,16 @@ import { MailPanel } from './MailPanel';
 // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu de l'espace (messagerie du projet et Outlook).
 import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
 import { AgendaPanel } from './agenda/AgendaPanel';
+import { GooglePanel } from './google/GooglePanel';
 import { MicrosoftPanel } from './microsoft';
 import { PagesPanel } from './panels/PagesPanel';
 import { remoteKindSlot } from './sources/registry';
+import { StoragePanel } from './storage/StoragePanel';
 import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 import { plural } from '../../components/text';
 
-type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'new-agenda' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
+type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'new-agenda' } | { kind: 'new-google' } | { kind: 'new-storage' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
 
 /**
  * Audit de simplicité (S4, D-450) : un seul bouton « Nouvelle connexion », qui demande d'abord ce que l'on relie. Le
@@ -38,9 +40,13 @@ export const NEW_CONNECTION_GENRES = [
   { mode: 'new-agenda', label: 'Un agenda, dans les deux sens (Nextcloud, Outlook…)' },
   { mode: 'new-mail', label: 'Un compte de messagerie' },
   { mode: 'new-m365', label: 'Un compte Microsoft 365' },
+  { mode: 'new-google', label: 'Un compte Google (Agenda, Drive)' },
+  { mode: 'new-storage', label: 'Un dossier Nextcloud ou WebDAV' },
 ] as const;
+type NewConnectionMode = (typeof NEW_CONNECTION_GENRES)[number]['mode'];
+const isNewMode = (kind: Mode['kind']): kind is NewConnectionMode => NEW_CONNECTION_GENRES.some((g) => g.mode === kind);
 
-function NewConnectionGenre({ mode, onChange }: { mode: Mode['kind']; onChange: (mode: (typeof NEW_CONNECTION_GENRES)[number]['mode']) => void }) {
+function NewConnectionGenre({ mode, onChange }: { mode: Mode['kind']; onChange: (mode: NewConnectionMode) => void }) {
   const uid = useId();
   return (
     <fieldset className="connectors-fieldset connectors-new-genre" data-connection-genre>
@@ -111,7 +117,7 @@ export function ConnectorsPage() {
         </Button>
       </header>
 
-      {(mode.kind === 'new' || mode.kind === 'new-mail' || mode.kind === 'new-m365' || mode.kind === 'new-agenda') && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
+      {isNewMode(mode.kind) && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
       {mode.kind === 'new' && <ConnectionForm onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'none' })} />}
 
       {list.loading && !list.data && <Spinner />}
@@ -255,6 +261,8 @@ export function ConnectorsPage() {
       <AgendaPanel creating={mode.kind === 'new-agenda'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-agenda' } : { kind: 'none' })} />
       <MailPanel creating={mode.kind === 'new-mail'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-mail' } : { kind: 'none' })} />
       <MicrosoftPanel creating={mode.kind === 'new-m365'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-m365' } : { kind: 'none' })} />
+      <GooglePanel creating={mode.kind === 'new-google'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-google' } : { kind: 'none' })} />
+      <StoragePanel creating={mode.kind === 'new-storage'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-storage' } : { kind: 'none' })} />
       {/* Réglage rare (S4) : la phrase d'envoi du compte rendu, repliée. */}
       <OtherActions label="Texte d’envoi des comptes rendus">
         <MinutesPhraseSettings level="workspace" />

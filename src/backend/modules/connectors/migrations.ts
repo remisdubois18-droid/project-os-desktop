@@ -383,4 +383,43 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0016_google',
+    description: 'Connecteurs (D-587) : comptes Google et dossiers Nextcloud ou WebDAV de ce poste, sans aucun jeton ni mot de passe',
+    up(db) {
+      db.exec(`
+        -- Compte Google de ce poste : identifiant d'application saisi par l'organisation, usages. Jetons et code secret de
+        -- l'application au coffre du poste seulement. auth_state = 'reconnect' : plus aucun jeton conservé n'est envoyé.
+        CREATE TABLE connector_google_accounts (
+          id TEXT PRIMARY KEY,
+          label TEXT NOT NULL,
+          client_id TEXT NOT NULL,
+          uses TEXT NOT NULL,
+          username TEXT,
+          auth_state TEXT CHECK (auth_state IS NULL OR auth_state = 'reconnect'),
+          owner_id TEXT NOT NULL,
+          rev INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+        -- Dossier Nextcloud ou WebDAV de ce poste ; mot de passe d'application au coffre du poste, lié à l'adresse.
+        CREATE TABLE connector_storage_accounts (
+          id TEXT PRIMARY KEY,
+          label TEXT NOT NULL,
+          url TEXT NOT NULL,
+          username TEXT NOT NULL,
+          owner_id TEXT NOT NULL,
+          rev INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+      `);
+    },
+  },
 ];
