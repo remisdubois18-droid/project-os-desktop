@@ -36,6 +36,11 @@ export class Chain {
       this.db.get<{ sha256: string }>('SELECT sha256 FROM team_links WHERE scope = ?1 AND device_id = ?2 AND seq = ?3 UNION ALL SELECT sha256 FROM team_ops WHERE scope = ?1 AND device_id = ?2 AND seq = ?3 AND sha256 IS NOT NULL LIMIT 1', scope, deviceId, seq)?.sha256 ?? null
     );
   }
+  /** Dernier lot d'un ordinateur, portée par portée. */
+  headsFrom(deviceId: string): Record<string, TeamHeads> {
+    const rows = this.db.all<Link & { scope: string }>('SELECT scope, max(seq) AS seq, sha256 FROM team_links WHERE device_id = ? GROUP BY scope', deviceId);
+    return Object.fromEntries(rows.map(({ scope, seq, sha256 }) => [scope, { [deviceId]: { seq, sha256 } }]));
+  }
   /** Derniers lots de tous dans une portée, ceux d'ici compris une fois fermés. */
   heads(scope: string): TeamHeads {
     const heads: TeamHeads = {};
