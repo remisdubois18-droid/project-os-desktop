@@ -19,7 +19,7 @@ import { noteOurs } from '../files/provenance';
 import type { FilesPort } from '../../types';
 import type { TeamLog } from '../members/ports';
 import type { TeamMembers } from '../members/service';
-import { isOneDevice } from '../transport/folder/causes';
+import { eachApart, isOneDevice } from '../transport/folder/causes';
 import type { InBase, OutgoingLots, OwnLots, TeamLedger } from '../transport/ledger';
 import { Chain, type Link } from './chain';
 import type { AsideOp, TeamChanges, Unsealed } from './engine';
@@ -27,6 +27,8 @@ import type { AsideOp, TeamChanges, Unsealed } from './engine';
 const TEAM = 'team';
 const TEAM_SCOPE: TeamScope = { kind: 'team' };
 const RUN_BYTES = 32 * 1024 * 1024;
+/** « équipe » d'abord : ses lots disent les droits et portent les clés des autres. */
+const teamFirst = (scopes: Iterable<string>): string[] => [...scopes].sort((a, b) => Number(b === TEAM) - Number(a === TEAM));
 /** Lots ouverts par transaction. */
 const OPENED = 200;
 
@@ -284,7 +286,7 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   outgoing(): OutgoingLots[] {
     if (this.halted || this.isRenewing() || !this.isIn() || !this.identity()) return [];
-    return this.lotsToSend([...this.ready.keys()].sort((a, b) => Number(b === TEAM) - Number(a === TEAM)));
+    return this.lotsToSend(teamFirst(this.ready.keys()));
   }
   private lotsToSend(scopes: readonly string[]): OutgoingLots[] {
     return scopes.flatMap((scope) => {
@@ -345,10 +347,15 @@ export class TeamBook implements TeamLedger, TeamLog {
     return own.filter((x) => x.scope === TEAM || (!this.isRenewing() && (x.open === 0 || this.roleIn(state, x.scope) === 'read'))).reduce((n, x) => n + x.n, 0);
   }
 
-  /** Dépose, à côté des lots fermés, les contenus qu'ils citent ; un lot n'est prêt qu'ensuite. */
+  /** Dépose, à côté des lots fermés, les contenus qu'ils citent ; un lot n'est prêt qu'ensuite. Un contenu tenu ne retient que sa portée. */
   private async placeContents(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
-    const own = await local(() => this.s.db.all<{ scope: string; seq: number }>('SELECT scope, max(seq) AS seq FROM team_ops WHERE device_id = ? AND sha256 IS NOT NULL GROUP BY scope', this.deviceId()));
-    for (const { scope, seq } of own) {
+    const own = await local(() => {
+      const made = this.s.db.all<{ scope: string; seq: number }>('SELECT scope, max(seq) AS seq FROM team_ops WHERE device_id = ? AND sha256 IS NOT NULL GROUP BY scope', this.deviceId());
+      // Pendant un changement d'identité, seule la portée « équipe » part : le contenu d'un projet ne le retient pas.
+      return new Map(made.filter(({ scope }) => scope === TEAM || !this.isRenewing()).map(({ scope, seq }) => [scope, seq]));
+    });
+    await eachApart(teamFirst(own.keys()).map((scope) => async () => {
+      const seq = own.get(scope)!;
       const from = await local(() => Math.max(this.sent(scope), this.ready.get(scope) ?? 0));
       const cited = await local(() => this.s.db.all<{ seq: number; cells: string }>("SELECT seq, cells FROM team_rows WHERE scope = ? AND device_id = ? AND seq > ? AND seq <= ? AND cells LIKE '%\"large\"%' ORDER BY seq", scope, this.deviceId(), from, seq));
       for (const { seq: at, cells } of cited) {
@@ -368,19 +375,23 @@ export class TeamBook implements TeamLedger, TeamLog {
         }
       }
       this.ready.set(scope, Math.max(seq, from));
-    }
+    }));
   }
 
   /** Ferme et dépose tout ce qui peut partir. */
   private async flush(transport: TeamTransport, signal: AbortSignal): Promise<void> {
     await this.base(() => this.sealAll());
-    await this.placeContents(transport, signal, this.base);
-    for (;;) {
-      const [next] = await this.base(() => this.lotsToSend(this.isRenewing() ? [TEAM] : [...this.ready.keys()].sort((a, b) => Number(b === TEAM) - Number(a === TEAM))));
-      if (!next) return;
-      await transport.append(next.scope, next.from, next.envelopes, signal);
-      await this.base(() => this.deposited(next.scope, next.from + next.envelopes.length - 1));
-    }
+    await eachApart([
+      () => this.placeContents(transport, signal, this.base),
+      async () => {
+        for (;;) {
+          const [next] = await this.base(() => this.lotsToSend(this.isRenewing() ? [TEAM] : teamFirst(this.ready.keys())));
+          if (!next) return;
+          await transport.append(next.scope, next.from, next.envelopes, signal);
+          await this.base(() => this.deposited(next.scope, next.from + next.envelopes.length - 1));
+        }
+      },
+    ]);
   }
   async send(transport: TeamTransport, signal: AbortSignal): Promise<void> {
     await this.flush(transport, signal);
@@ -622,9 +633,15 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (this.halted || (await local(() => membership.self()?.status)) !== 'active') return;
     await this.settleForks(transport, signal, local);
     await local(() => membership.settle());
-    await entrance.pass(transport, signal);
-    if (await local(() => this.isIn() && !this.isRenewing() && this.waiting())) await this.flush(transport, signal);
-    if (await local(() => this.mayPlaceFiles())) this.hooks.filesLeft(await this.files.after(transport, signal, local));
+    await eachApart([
+      () => entrance.pass(transport, signal),
+      async () => {
+        if (await local(() => this.isIn() && !this.isRenewing() && this.waiting())) await this.flush(transport, signal);
+      },
+      async () => {
+        if (await local(() => this.mayPlaceFiles())) this.hooks.filesLeft(await this.files.after(transport, signal, local));
+      },
+    ]);
   }
 
   private mayPlaceFiles(): boolean {
