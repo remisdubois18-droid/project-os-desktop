@@ -11,7 +11,6 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, ModuleContext } from '../types';
 import { TeamBook } from './changes/book';
 import { openTeamChanges, teamChangesOf } from './changes/service';
-import { timeScopeOf } from './changes/time-scope';
 import { readIdentity } from './keys/identity';
 import { settleNotices } from './life/notices';
 import { CardsFollower, memberCards, teamPeople } from './members/cards';
@@ -103,9 +102,7 @@ function teamReader(session: WorkspaceSession, early: Membership): () => TeamHer
         const scope = changes.register.scopes().find((x) => x.key === key)?.scope;
         // Ce qui a été écrit ici se cite par son empreinte : il faut le fermer d'abord.
         if (scope?.kind === 'project') book.sealScope(scope);
-        const heads = book.received(key);
-        if (!heads && state.listProjects().some((p) => teamScopeKey(p) === key || teamScopeKey(timeScopeOf(p)) === key)) throw new PosError('CONFLICT', 'Cet ordinateur n’a pas encore lu tout ce projet partagé. Laissez un échange se faire, puis recommencez.');
-        return heads ?? {};
+        return book.received(key);
       },
       preview: (acts) => stateOf([...read().ops, { deviceId: self.device_id, ...changes.draft(), sha256: 'à venir', acts }]),
       act: sign,

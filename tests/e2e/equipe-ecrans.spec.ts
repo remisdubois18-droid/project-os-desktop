@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import type { TeamAccess } from '../../src/core/contracts/team';
 import type { TeamProjectView } from '../../src/core/contracts/api/team';
 import { launch, sandbox, shot } from './app';
-import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, repondre, SERVEUR, type Reponses } from './helpers/equipe';
+import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, projetVu, repondre, SERVEUR, type Reponses } from './helpers/equipe';
 import { rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
@@ -164,7 +164,7 @@ test('dernier administrateur, refus lisible et panne d’échange', async () => 
 test('partager un projet, changer un accès, et le lire dans la Fiche projet', async () => {
   const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() } });
   const acces = (nadia: TeamAccess): TeamProjectView => ({ projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: nadia }, { memberId: ID.hugo, access: { kind: 'none' } }] });
-  const partage = equipe({ projects: [{ id: projet, name: 'Refonte du portail', here: true, ownerNames: ['Camille Martin'], memberCount: 2 }] });
+  const partage = equipe({ projects: [projetVu({ id: projet })] });
   const modification = acces({ kind: 'profile', profileId: ID.modification });
   await repondre(app, {
     'team.project': { data: { ...modification, shared: false, access: [] } },
@@ -193,6 +193,63 @@ test('partager un projet, changer un accès, et le lire dans la Fiche projet', a
     await retirer.getByRole('button', { name: 'Retirer l’accès' }).click();
     await expect(carte.getByLabel('Accès de Nadia Leroy')).toHaveValue('none');
     expect(await dernierAppel(app, 'team.setAccess')).toEqual({ projectId: projet, memberId: ID.nadia, access: { kind: 'none' } });
+  } finally {
+    await app.close();
+  }
+});
+
+test('un administrateur règle les accès d’un projet qu’il n’a pas reçu, et s’en nomme responsable (D-548)', async () => {
+  const recu = '00000000-0000-4000-8000-0000000000f1'; // aucun projet d'ici
+  const acces = (moi: TeamAccess): TeamProjectView => ({ projectId: recu, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: moi }, { memberId: ID.nadia, access: { kind: 'owner' } }, { memberId: ID.hugo, access: { kind: 'none' } }] });
+  const liste = (ownerNames: string[]) => equipe({ projects: [projetVu({ id: recu, name: 'Projet partagé par Nadia Leroy le 24/12/2026 à 10:15', here: false, notice: 'closed', ownerNames, ownerIds: ownerNames.map((n) => (n === 'Camille Martin' ? ID.camille : ID.nadia)), memberCount: ownerNames.length })] });
+  const { app, page } = await ouvrir({
+    'team.overview': { data: liste(['Nadia Leroy']) },
+    'team.exchange': { data: echange() },
+    'team.project': { data: acces({ kind: 'none' }) },
+    'team.setAccess': { data: acces({ kind: 'owner' }), next: { 'team.project': acces({ kind: 'owner' }), 'team.overview': liste(['Camille Martin', 'Nadia Leroy']) } },
+  });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('tab', { name: 'Projets partagés' }).click();
+    await page.locator('[data-shared-project]').getByRole('button', { name: /^Accès au projet/ }).click();
+    const reglage = fenetre(page, /^Accès à/);
+    await expect(reglage.getByLabel('Accès de Nadia Leroy')).toHaveValue('owner');
+    await reglage.getByLabel('Accès de Camille Martin').selectOption('owner');
+    await fenetre(page, 'Devenir responsable du projet ?').getByRole('button', { name: 'Devenir responsable' }).click();
+    await expect(reglage.getByLabel('Accès de Camille Martin')).toHaveValue('owner');
+    expect(await dernierAppel(app, 'team.setAccess')).toEqual({ projectId: recu, memberId: ID.camille, access: { kind: 'owner' } });
+    // Rien de ce projet n'est ici : aucune lecture ne doit échouer dans la fenêtre.
+    await expect(page.getByText('introuvable')).toHaveCount(0);
+    await expect(page.locator('[data-shared-project]')).toContainText('Responsables : Camille Martin, Nadia Leroy');
+  } finally {
+    await app.close();
+  }
+});
+
+test('la liste des projets partagés dit où en est chaque copie, et quel projet n’a plus de responsable (D-548)', async () => {
+  const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() } });
+  const autre = (n: number): string => `00000000-0000-4000-8000-0000000000f${n}`;
+  const projects = [
+    projetVu({ id: projet, ownerNames: [], ownerIds: [] }),
+    projetVu({ id: autre(1), name: 'Site public', notice: 'copy' }),
+    projetVu({ id: autre(2), name: 'Ancien site', here: false, notice: 'trashed' }),
+    projetVu({ id: autre(3), name: 'Projet partagé par Nadia Leroy le 24/12/2026 à 10:15', here: false }),
+  ];
+  await repondre(app, {
+    'team.overview': { data: equipe({ projects }) },
+    'team.project': { data: { projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind: 'none' } }, { memberId: ID.nadia, access: { kind: 'none' } }] } },
+  });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('tab', { name: 'Projets partagés' }).click();
+    const ligne = (nom: string | RegExp) => page.locator('[data-shared-project]').filter({ hasText: nom });
+    await expect(ligne('Refonte du portail')).toContainText('Ce projet n’a plus de responsable. Nommez-en un, vous par exemple.');
+    await expect(ligne('Site public')).toContainText('Une autre copie de ce projet est déjà sur cet ordinateur. Rien ne s’échange avec elle.');
+    await expect(ligne('Ancien site')).toContainText('À la corbeille.');
+    await expect(ligne(/^Projet partagé par Nadia/)).toContainText('Pas encore reçu sur cet ordinateur.');
+    await shot(page, 'equipe-projets-etats');
+    await ligne('Refonte du portail').getByRole('button', { name: /^Accès au projet/ }).click();
+    await expect(fenetre(page, /^Accès à/)).toContainText('Ce projet n’a plus de responsable.');
   } finally {
     await app.close();
   }

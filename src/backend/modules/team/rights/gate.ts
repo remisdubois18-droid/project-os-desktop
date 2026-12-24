@@ -4,25 +4,67 @@ import type { TeamProjectScope } from '../../../../core/contracts/team';
 import { teamScopeKey } from '../../../../core/contracts/team';
 import { UP_TO_DATE_MS, type TeamPlaces } from '../../../../core/team/places';
 import { TEAM_RUBRICS, teamRightAtLeast } from '../../../../core/team/profiles';
+import type { TeamState } from '../../../../core/team/acts';
 import { lotAuthor } from '../../../../core/team/rights/author';
 import { projectKey, projectRight, rightOn, type ProjectRight } from '../../../../core/team/rights/judge';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ProjectTeamNames } from '../../types';
+import { teamChangesOf } from '../changes/service';
 import { teamHere, type TeamHere } from './port';
+
+/** La personne de cet ordinateur, dans l'état de son équipe. */
+type Me = Pick<TeamHere, 'state' | 'memberId'>;
 
 /**
  * La portée partagée d'un projet. Deux ordinateurs ont pu partager le même projet : celle ouverte à la personne d'abord. Un collègue qui partage
  * sa copie sans rien ouvrir à la personne ne touche pas au projet qu'elle tient ici : `null`.
  */
-export function sharedScope(here: TeamHere, projectId: string): TeamProjectScope | null {
-  const scopes = here.state.listProjects().filter((p) => p.id === projectId).sort((a, b) => (teamScopeKey(a) < teamScopeKey(b) ? -1 : 1));
+export function sharedScope(here: Me, projectId: string): TeamProjectScope | null {
+  const scopes = scopesOf(here, projectId);
   return scopes.find((p) => here.state.accessOf(p, here.memberId).kind !== 'none') ?? scopes.find((p) => here.state.tookPart(p, here.memberId)) ?? null;
 }
 
-/** Droits de la personne de cet ordinateur dans un projet ; `null` : projet non partagé, rien n'est limité. */
+/**
+ * La portée sous laquelle la copie d'ici s'échange. Une copie arrivée autrement, ou rendue à la personne, n'en a pas : l'équipe ne la limite pas, et rien
+ * de ce qui s'y écrit ne part.
+ */
+export function linkedScope(session: WorkspaceSession, here: Me, projectId: string): TeamProjectScope | null {
+  const { register } = teamChangesOf(session);
+  return scopesOf(here, projectId).find((p) => register.isOpen(teamScopeKey(p))) ?? null;
+}
+
+/**
+ * La portée dont cette personne règle les accès. Un administrateur les règle aussi pour un projet qu'il ne lit pas, reçu ici ou non (D-535, D-548) : à ne
+ * pas employer pour dire ce qu'il peut y lire ou y écrire.
+ */
+export function managedScope(session: WorkspaceSession, here: Me, projectId: string): TeamProjectScope | null {
+  const [linked, shared] = [linkedScope(session, here, projectId), sharedScope(here, projectId)];
+  const open = [linked, shared].find((p) => p && here.state.accessOf(p, here.memberId).kind !== 'none');
+  return open ?? linked ?? shared ?? (isTeamAdmin(here) ? (scopesOf(here, projectId)[0] ?? null) : null);
+}
+
+/**
+ * Membres qui ont encore un ordinateur dans l'équipe. Des ordinateurs qui se sont retirés l'un l'autre comptent : la personne n'est pas partie, un
+ * administrateur va les départager.
+ */
+export const presentMembers = (state: TeamState): Set<string> =>
+  new Set([...state.listDevices().filter((d) => !d.removed).map((d) => d.device.memberId), ...state.listConflicts().map((c) => c.memberId)]);
+
+export const isTeamAdmin = ({ state, memberId }: Me): boolean => state.listMembers().some((m) => m.id === memberId && m.admin && !m.removed);
+
+/** Nomme et retire un responsable, et arrête le partage. Mêmes règles que `readAccess` de l'état de l'équipe. */
+export function namesOwners(here: Me, scope: TeamProjectScope): boolean {
+  const sharer = here.state.listDevices().find((d) => d.device.id === scope.by)?.device.memberId;
+  return isTeamAdmin(here) || (sharer === here.memberId && here.state.accessOf(scope, here.memberId).kind === 'owner');
+}
+
+const scopesOf = (here: Me, projectId: string): TeamProjectScope[] =>
+  here.state.listProjects().filter((p) => p.id === projectId).sort((a, b) => (teamScopeKey(a) < teamScopeKey(b) ? -1 : 1));
+
+/** Droits de la personne de cet ordinateur dans un projet ; `null` : la copie d'ici ne s'échange pas, rien n'est limité. */
 export function myRights(session: WorkspaceSession, projectId: string): ProjectTeamRights | null {
   const here = teamHere(session);
-  const scope = here && sharedScope(here, projectId);
+  const scope = here && linkedScope(session, here, projectId);
   if (!here || !scope) return null;
   const verdict = lotAuthor(here.state, here.nextRef(scope));
   const right = (verdict.ok ? verdict.author.projects.get(projectKey(scope)) : undefined) ?? projectRight({});
@@ -32,7 +74,7 @@ export function myRights(session: WorkspaceSession, projectId: string): ProjectT
 /** Les noms avec lesquels le prochain lot de cette personne sera jugé ; `null` : projet non partagé, ou lot refusé d'avance. */
 export function namesOf(session: WorkspaceSession, projectId: string): ProjectTeamNames | null {
   const here = teamHere(session);
-  const scope = here && sharedScope(here, projectId);
+  const scope = here && linkedScope(session, here, projectId);
   if (!here || !scope) return null;
   const verdict = lotAuthor(here.state, here.nextRef(scope));
   if (!verdict.ok) return null;
@@ -51,7 +93,7 @@ const shown = (right: ProjectRight): ProjectTeamRights => ({ owner: right.owner,
 /** Ordinateurs qui peuvent se charger d'un travail automatique dans ce projet ; `null` : projet non partagé. `heardAt` : dernier échange réussi depuis l'ouverture. */
 export function placesOf(session: WorkspaceSession, projectId: string, heardAt: string | null): TeamPlaces | null {
   const here = teamHere(session);
-  const scope = here && sharedScope(here, projectId);
+  const scope = here && linkedScope(session, here, projectId);
   if (!here || !scope) return null;
   const profiles = new Map(here.state.listProfiles().map((p) => [p.id, p.cells]));
   const members = new Map(here.state.listMembers().map((m) => [m.id, m.name]));

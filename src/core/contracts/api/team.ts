@@ -134,6 +134,24 @@ export interface TeamDeviceConflictView {
   devices: { id: string; label: string }[];
 }
 
+export interface TeamSharedProjectView {
+  id: string;
+  name: string;
+  /** Reçu sur cet ordinateur, et hors de la corbeille. */
+  here: boolean;
+  /**
+   * `copy` : une autre copie de ce projet est déjà ici, rien ne s'échange avec elle ; `trashed` : à la corbeille ; `closed` : la personne n'y a pas
+   * accès, elle le voit parce qu'elle est administratrice. Absent : le projet s'échange, ou va arriver.
+   */
+  notice?: 'copy' | 'trashed' | 'closed';
+  /** Responsables qui ont encore un ordinateur dans l'équipe. Vide : plus personne ne peut remettre une clé à qui en a besoin. */
+  ownerNames: string[];
+  ownerIds: string[];
+  /** Comme dans `TeamProjectView`. */
+  canNameOwners: boolean;
+  memberCount: number;
+}
+
 export interface TeamActiveView {
   kind: 'active';
   id: string;
@@ -142,8 +160,8 @@ export interface TeamActiveView {
   admin: boolean;
   members: TeamMemberView[];
   profiles: TeamProfileView[];
-  /** Projets partagés connus ici. `here` : déjà reçu sur cet ordinateur. */
-  projects: { id: string; name: string; here: boolean; ownerNames: string[]; memberCount: number }[];
+  /** Projets partagés ouverts à la personne ; tous pour un administrateur. */
+  projects: TeamSharedProjectView[];
   /**
    * Invitations et demandes : toutes pour un administrateur ; pour les autres, celles faites sur cet ordinateur pour leur propre second
    * ordinateur, qu'ils confirment eux-mêmes.
