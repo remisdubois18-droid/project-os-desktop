@@ -290,6 +290,7 @@ export class WorkspaceManager {
     if (accepted) attachAcceptedFolders(db, accepted);
     this.attachContents(db, directory);
     const writes = pendingWritesOf(session);
+    for (const m of this.opts.modules) m.onSessionStart?.(session, this.opts.modules);
     for (const m of this.opts.modules) m.onSessionOpen?.(session);
     writes.start();
     return session;

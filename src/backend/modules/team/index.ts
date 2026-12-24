@@ -3,6 +3,8 @@
  * Méthodes d'API : `team.*` (contrat : src/core/contracts/api/team.ts, D-536).
  */
 import type { BackendModule } from '../types';
+import { changesMigrations, CHANGES_STATION_TABLES } from './changes/migrations';
+import { openTeamChanges } from './changes/service';
 import { createMembersHandlers } from './members/handlers';
 import { membersMigrations } from './members/migrations';
 import { createRightsHandlers } from './rights/handlers';
@@ -11,8 +13,9 @@ import { createTransportHandlers } from './transport/handlers';
 
 export const teamModule: BackendModule = {
   id: 'team',
-  migrations: [...membersMigrations],
+  migrations: [...changesMigrations, ...membersMigrations],
+  onSessionStart: openTeamChanges,
   beforeClose: settleTeamExchange,
   createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx) }),
-  replication: { stationTables: ['team_self', 'team_acts', 'team_invitations'], stationEventKinds: ['team'] },
+  replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations'], stationEventKinds: ['team'] },
 };
