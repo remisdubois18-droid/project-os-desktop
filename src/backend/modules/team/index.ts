@@ -7,18 +7,19 @@ import { changesMigrations, CHANGES_STATION_TABLES } from './changes/migrations'
 import { openTeamChanges, teamChangesOf } from './changes/service';
 import { createMembersHandlers } from './members/handlers';
 import { myRights } from './rights/gate';
+import { membersMigrations } from './members/migrations';
 import { createRightsHandlers } from './rights/handlers';
 import { teamLawOf } from './rights/law';
 import { createTransportHandlers } from './transport/handlers';
 
 export const teamModule: BackendModule = {
   id: 'team',
-  migrations: [...changesMigrations],
-  replication: { stationTables: [...CHANGES_STATION_TABLES] },
+  migrations: [...changesMigrations, ...membersMigrations],
   onSessionStart: (session, modules) => {
     openTeamChanges(session, modules);
     teamChangesOf(session).useLaw(teamLawOf(session));
   },
   teamRightsOf: myRights,
   createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx) }),
+  replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations'], stationEventKinds: ['team'] },
 };
