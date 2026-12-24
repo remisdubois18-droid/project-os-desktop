@@ -305,7 +305,7 @@ describe('panneau « Effet de l’économie »', () => {
 
   it('enveloppe déjà baissée pour une ligne supprimée depuis : « Libérer » le dit, « Réaffecter » n’y touche pas', () => {
     const again = { ...preview(), already: 'yes' as const };
-    const warn = `Attention : l’enveloppe a déjà été baissée de ${eur(500)} pour une ligne supprimée depuis. Si vous confirmez, elle le sera une seconde fois.`;
+    const warn = `Attention : l’enveloppe a déjà été baissée de ${eur(500)} pour une ligne supprimée depuis. Vérifiez que ce n’était pas pour cette demande avant de confirmer.`;
     expect(panel(again, 'release', 'b1')).toContain(warn);
     expect(panel(again, 'reallocate', 'b1', 'b2')).not.toContain('Attention');
     expect(panel(preview(), 'release', 'b1')).not.toContain('Attention');

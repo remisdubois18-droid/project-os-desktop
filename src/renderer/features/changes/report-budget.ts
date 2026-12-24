@@ -127,7 +127,7 @@ export type EnvelopeAlready = 'yes' | 'no' | 'unread';
 /** Avertissement de l'aperçu quand l'enveloppe a déjà bougé pour cette demande ; `null` sinon. */
 export function envelopeAlreadySentence(already: EnvelopeAlready | undefined, delta: number, currency: string): string | null {
   const done = delta > 0 ? 'relevée' : 'baissée';
-  if (already === 'yes') return `Attention : l’enveloppe a déjà été ${done} de ${money(Math.abs(delta), currency)} pour une ligne supprimée depuis. Si vous confirmez, elle le sera une seconde fois.`;
+  if (already === 'yes') return `Attention : l’enveloppe a déjà été ${done} de ${money(Math.abs(delta), currency)} pour une ligne supprimée depuis. Vérifiez que ce n’était pas pour cette demande avant de confirmer.`;
   if (already === 'unread') return `L’historique n’a pas pu être lu : vérifiez que l’enveloppe n’a pas déjà été ${done} pour cette demande.`;
   return null;
 }

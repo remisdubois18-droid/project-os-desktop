@@ -65,7 +65,7 @@ describe('configuration recommandée et validation', () => {
     const b = computeBudget(simpleMethod, resolveFinanceConfig(simpleMethod), []);
     expect(b.configured).toBe(false);
     expect(b.explanations[0]!.text).toContain('ne suit pas de budget');
-    expect(computeWorkload(simpleMethod, resolveFinanceConfig(simpleMethod), []).explanations[0]).toContain('ne configure pas la charge');
+    expect(computeWorkload(simpleMethod, resolveFinanceConfig(simpleMethod), []).explanations[0]).toContain('ne suit pas la charge');
   });
 
   it('refuse un bloc vide, sans montant, en double ou mal typé', () => {
