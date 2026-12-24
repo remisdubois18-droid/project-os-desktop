@@ -2,8 +2,7 @@
  * Dernière relecture (UC-30) : l'urne d'un sondage couvre toute la fenêtre, bandeau d'enregistrement compris. Le micro n'y reste jamais
  * ouvert : pause d'abord, avec l'accord de la personne. Une pause que l'espace refuse de noter laisse un écran juste et une reprise possible.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CaptureStreamEvents } from '../../src/renderer/features/recordings/capture-lifecycle';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createLiveCapture, type LiveCapture, type LiveCaptureDeps } from '../../src/renderer/features/recordings/live-capture';
 
 /** Enregistreur du navigateur, réduit à ce que la capture en utilise. */
@@ -50,13 +49,10 @@ let refuse: Record<string, Error>;
 let status: string;
 let note: string | null;
 let recorder: FakeRecorder;
-let events: CaptureStreamEvents;
-let micOpen: boolean;
 let clock: number;
 let capture: LiveCapture;
 
 const names = () => calls.map((c) => c.method.replace('recordings.', ''));
-const sent = () => calls.filter((c) => c.method === 'recordings.appendCapture').map((c) => new TextDecoder().decode(c.p.chunk as Uint8Array));
 const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
 };
@@ -66,7 +62,6 @@ beforeEach(() => {
   refuse = {};
   status = 'active';
   note = null;
-  micOpen = false;
   clock = 1_000_000;
   let n = 0;
   const call = async (method: string, p: Record<string, unknown>) => {
@@ -80,10 +75,8 @@ beforeEach(() => {
   capture = createLiveCapture({
     call: call as unknown as LiveCaptureDeps['call'],
     recorderType: () => ({ recorder: 'audio/webm;codecs=opus', mime: 'audio/webm' }),
-    open: async (_source, e) => {
-      micOpen = true;
-      events = e;
-      return { stream: {} as MediaStream, setEnabled: () => undefined, release: () => void (micOpen = false) } as never;
+    open: async () => {
+      return { stream: {} as MediaStream, setEnabled: () => undefined, release: () => undefined } as never;
     },
     createRecorder: () => (recorder = new FakeRecorder()) as unknown as MediaRecorder,
     now: () => clock,
