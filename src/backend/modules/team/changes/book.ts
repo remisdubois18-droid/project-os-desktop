@@ -14,7 +14,6 @@ import type { WorkspaceSession } from '../../../workspace/session';
 import { closeContent, contentName, notePlace, openContent, openNote } from '../keys/content';
 import { isSignedBy, openOp, readEnvelope, sealDigest, sealOp, type ReadEnvelope } from '../keys/envelope';
 import type { DeviceIdentity } from '../keys/identity';
-import { timeScopeOf } from './time-scope';
 import { scopesOf, type Keyring, type PendingAct, type ScopeKey } from '../keys/scope-keys';
 import { TeamFiles, type FileScope } from '../files/files';
 import { noteOurs } from '../files/provenance';
@@ -24,10 +23,13 @@ import type { TeamMembers } from '../members/service';
 import { isOneDevice } from '../transport/folder/causes';
 import type { InBase, OutgoingLots, OwnLots, TeamLedger } from '../transport/ledger';
 import { Chain, type Link } from './chain';
+import { ADMINS } from './admin-scope';
+import { timeScopeOf } from './time-scope';
 import type { AsideOp, TeamChanges, Unsealed } from './engine';
 
 const TEAM = 'team';
 const TEAM_SCOPE: TeamScope = { kind: 'team' };
+const ADMINS_SCOPE: TeamScope = { kind: 'admins' };
 const RUN_BYTES = 32 * 1024 * 1024;
 /** `heldMs` : temps laissé à un envoi annoncé, le temps qu'un dossier synchronisé l'apporte. `textsMs` : entre deux contrôles des textes longs déposés. */
 export const BOOK_TIMES = { heldMs: 3_600_000, textsMs: 10 * 60_000, versionsMs: 5 * 60_000 };
@@ -76,6 +78,11 @@ export class TeamBook implements TeamLedger, TeamLog {
   private readonly suspects = new Map<string, { scope: string; deviceId: string }>();
   /** Portées dont la lecture est incomplète, et depuis quand, quels que soient les ordinateurs en cause : ils pourraient sinon se relayer. */
   private readonly heldSince = new Map<string, number>();
+  /** Portées dont la dernière lecture était incomplète. */
+  private adminsHeld = false;
+  /** Depuis quand cette personne administre l'équipe, vu de cette session ; et si le portefeuille d'ici est donné aux autres administrateurs. */
+  private adminSince: number | null = null;
+  private portfolioShared: string | null = null;
   /** Dernier contrôle des textes longs, et où reprendre leur relecture. */
   private textsAt = -Infinity;
   private textsFrom = 0;
@@ -412,10 +419,18 @@ export class TeamBook implements TeamLedger, TeamLog {
     // Ce qu'un ordinateur écarté dépose encore, ou celui qu'il inscrit, ne se lira jamais : personne ne l'attend.
     const state = this.membership.state();
     const present = state && new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
-    const lots = [...this.s.db.all<{ deviceId: string; n: number }>(`SELECT device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND ${LIVE} GROUP BY device_id`), ...this.chain.countClosed()];
+    // De même pour les demandes et les arbitrages, chez qui n'administre plus l'équipe.
+    const lost = this.roleIn(state, ADMINS) === 'read' ? '' : ADMINS;
+    const lots = [...this.s.db.all<{ scope: string; deviceId: string; n: number }>(`SELECT scope, device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND scope <> ? AND ${LIVE} GROUP BY scope, device_id`, lost), ...this.chain.countClosed(lost)].filter((l) => l.scope !== ADMINS || this.isAdminDevice(l.deviceId));
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
-    const outdated = this.s.db.all<{ d: string }>(`SELECT DISTINCT device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND ${LIVE}`).some(({ d }) => present === null || present.has(d));
+    const outdated = this.s.db.all<{ scope: string; d: string }>(`SELECT DISTINCT scope, device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND scope <> ? AND ${LIVE}`, lost).some(({ scope, d }) => (scope !== ADMINS || this.isAdminDevice(d)) && (present === null || present.has(d)));
     return { toSend, waiting, outdated };
+  }
+  /** N'importe qui peut déposer dans la portée des administrateurs ; seul ce qui vient de l'un d'eux s'attend. */
+  private isAdminDevice(deviceId: string): boolean {
+    const state = this.membership.state();
+    const memberId = state?.listDevices().find((d) => d.device.id === deviceId && !d.removed)?.device.memberId;
+    return state?.listMembers().some((m) => m.id === memberId && m.admin && !m.removed) ?? false;
   }
   private unsent(): number {
     const state = this.membership.state();
@@ -571,7 +586,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     this.suspects.set(`${scope} ${deviceId}`, { scope, deviceId });
   }
 
-  /** Suit les projets ouverts à la personne, et rend à chacun sa copie quand un partage s'arrête. Vrai : il y en a à lire depuis le début. */
+  /** Suit les projets ouverts à la personne, et le portefeuille si elle administre l'équipe ; rend à chacun sa copie quand un partage s'arrête. Vrai : il y en a à lire depuis le début. */
   private followProjects(): boolean {
     const state = this.membership.state();
     const self = this.membership.self();
@@ -581,6 +596,13 @@ export class TeamBook implements TeamLedger, TeamLog {
     const keys = new Set(shared.map(teamScopeKey));
     for (const { key, scope } of register.scopes()) if (scope.kind === 'project' && !keys.has(key)) this.changes.unfollow(key);
     let more = false;
+    if (!register.isOpen(ADMINS) && state.readersOf(ADMINS_SCOPE).some((d) => d.id === self.device_id)) {
+      this.s.tx(() => {
+        this.changes.follow(ADMINS_SCOPE);
+        this.chain.dropScope(ADMINS);
+      });
+      more = true;
+    }
     for (const scope of shared) {
       const key = teamScopeKey(scope);
       if (register.isOpen(key) || register.scopes().some((x) => x.project === scope.id) || !state.readersOf(scope).some((d) => d.id === self.device_id)) continue;
@@ -656,7 +678,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     await local(() => {
       const state = this.membership.state();
       const held = this.stillHeld(troubled);
-      for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) if (!held.has(scope)) this.chain.look(scope);
+      this.adminsHeld = [...troubled].some((at) => at.startsWith(`${ADMINS} `) && this.isAdminDevice(at.slice(ADMINS.length + 1)));
+      // Une portée sans rôle ici n'a pas été lue : qui devient administrateur ensuite ne doit pas la croire vide.
+      for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) if (!held.has(scope) && this.roleIn(state, scope) !== null) this.chain.look(scope);
     });
   }
 
@@ -713,6 +737,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     await local(() => {
       if (this.halted || !this.isIn()) return;
       this.shareCommon();
+      this.sharePortfolio();
       this.giveAgain();
       this.hooks.settled?.();
       this.sealAll();
@@ -730,8 +755,8 @@ export class TeamBook implements TeamLedger, TeamLog {
     await local(() => membership.settle());
     await entrance.pass(transport, signal);
     if (await local(() => this.isIn() && !this.isRenewing() && this.waiting())) await this.flush(transport, signal);
-    if (await local(() => this.mayPlaceFiles())) this.hooks.filesLeft(await this.files.after(transport, signal, local));
     await this.keepTexts(transport, signal, local);
+    if (await local(() => this.mayPlaceFiles())) this.hooks.filesLeft(await this.files.after(transport, signal, local));
   }
 
   /**
@@ -797,6 +822,24 @@ export class TeamBook implements TeamLedger, TeamLog {
       this.changes.shareTeamData();
       this.s.db.run('UPDATE team_book SET shared = 1');
     });
+  }
+
+  /**
+   * Le portefeuille d'ici part vers les autres administrateurs, une fois lu ce qu'ils en ont : la même ligne, venue d'une copie de cette base, se
+   * récrirait sinon par-dessus la leur. Un lot dont la clé manque ne retient que `BOOK_TIMES.heldMs`.
+   */
+  private sharePortfolio(): void {
+    const me = this.membership.self()?.member_id ?? null;
+    if (this.role(ADMINS) !== 'read') return void ([this.adminSince, this.portfolioShared] = [null, null]);
+    // Retirée puis admise de nouveau, une personne revient sous une autre identité.
+    if (this.portfolioShared !== me) this.portfolioShared = null;
+    this.adminSince ??= performance.now();
+    const isRead = !this.adminsHeld && !this.chain.closedDevices(ADMINS).some((id) => this.isAdminDevice(id));
+    if (this.portfolioShared === null && (isRead || performance.now() - this.adminSince >= BOOK_TIMES.heldMs)) {
+      this.changes.shareAdminData();
+      this.portfolioShared = me;
+    }
+    this.changes.tellErasures();
   }
 
   /* ---------------------------------------------------------------- Base restaurée */

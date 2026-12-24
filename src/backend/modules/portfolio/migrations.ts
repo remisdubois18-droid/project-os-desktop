@@ -269,4 +269,93 @@ export const portfolioMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'portfolio.0009_projets_absents',
+    description: 'D-543 : une demande ou un arbitrage reçu d’un autre administrateur peut citer un projet absent de cet ordinateur',
+    up(db) {
+      // Tables refaites sans clé étrangère vers `projects`. Les tables filles d'abord : retirer leur parente laisserait des références en défaut.
+      const requestColumns =
+        'id, ref, seq, title, requester, direction, sponsor, need, expected_result, constraints, desired_date, urgency, estimate, program_id, status, project_id, converted_at, created_at, created_by, updated_at, updated_by, rev, cost, currency, load_days, owner, answer_due';
+      db.exec(`
+        CREATE TABLE portfolio_requests_new (
+          id TEXT PRIMARY KEY,
+          ref TEXT NOT NULL UNIQUE,
+          seq INTEGER NOT NULL UNIQUE,
+          title TEXT NOT NULL,
+          requester TEXT NOT NULL DEFAULT '',
+          direction TEXT NOT NULL DEFAULT '',
+          sponsor TEXT NOT NULL DEFAULT '',
+          need TEXT NOT NULL DEFAULT '',
+          expected_result TEXT NOT NULL DEFAULT '',
+          constraints TEXT NOT NULL DEFAULT '',
+          desired_date TEXT,
+          urgency TEXT NOT NULL DEFAULT 'normal' CHECK (urgency IN ('low', 'normal', 'high')),
+          estimate TEXT NOT NULL DEFAULT '',
+          program_id TEXT REFERENCES portfolio_programs (id),
+          status TEXT NOT NULL CHECK (status IN ('new', 'qualifying', 'accepted', 'simple', 'rejected', 'postponed', 'converted')),
+          project_id TEXT,
+          converted_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1,
+          cost REAL CHECK (cost IS NULL OR cost >= 0),
+          currency TEXT NOT NULL DEFAULT '€',
+          load_days REAL CHECK (load_days IS NULL OR load_days >= 0),
+          owner TEXT NOT NULL DEFAULT '',
+          answer_due TEXT,
+          CHECK ((status = 'converted') = (project_id IS NOT NULL))
+        );
+        INSERT INTO portfolio_requests_new (${requestColumns}) SELECT ${requestColumns} FROM portfolio_requests ORDER BY rowid;
+        CREATE TABLE portfolio_request_scores_new (
+          request_id TEXT NOT NULL REFERENCES portfolio_requests_new (id),
+          criterion_id TEXT NOT NULL REFERENCES portfolio_criteria (id),
+          score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 5),
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          PRIMARY KEY (request_id, criterion_id)
+        );
+        INSERT INTO portfolio_request_scores_new SELECT request_id, criterion_id, score, updated_at, updated_by FROM portfolio_request_scores ORDER BY rowid;
+        CREATE TABLE portfolio_request_decisions_new (
+          id TEXT PRIMARY KEY,
+          request_id TEXT NOT NULL REFERENCES portfolio_requests_new (id),
+          outcome TEXT NOT NULL CHECK (outcome IN ('accepted', 'simple', 'rejected', 'postponed')),
+          note TEXT NOT NULL,
+          decided_at TEXT NOT NULL,
+          decided_by TEXT NOT NULL
+        );
+        INSERT INTO portfolio_request_decisions_new SELECT id, request_id, outcome, note, decided_at, decided_by FROM portfolio_request_decisions ORDER BY rowid;
+        CREATE TABLE portfolio_arbitration_projects_new (
+          arbitration_id TEXT NOT NULL REFERENCES portfolio_arbitrations (id),
+          project_id TEXT NOT NULL,
+          position INTEGER NOT NULL,
+          note TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY (arbitration_id, project_id)
+        );
+        INSERT INTO portfolio_arbitration_projects_new SELECT arbitration_id, project_id, position, note FROM portfolio_arbitration_projects ORDER BY rowid;
+
+        DROP TABLE portfolio_request_scores;
+        DROP TABLE portfolio_request_decisions;
+        DROP TABLE portfolio_requests;
+        DROP TABLE portfolio_arbitration_projects;
+        ALTER TABLE portfolio_requests_new RENAME TO portfolio_requests;
+        ALTER TABLE portfolio_request_scores_new RENAME TO portfolio_request_scores;
+        ALTER TABLE portfolio_request_decisions_new RENAME TO portfolio_request_decisions;
+        ALTER TABLE portfolio_arbitration_projects_new RENAME TO portfolio_arbitration_projects;
+
+        CREATE UNIQUE INDEX portfolio_requests_project ON portfolio_requests (project_id) WHERE project_id IS NOT NULL;
+        CREATE INDEX portfolio_request_decisions_request ON portfolio_request_decisions (request_id, decided_at);
+        CREATE INDEX portfolio_arbitration_projects_project ON portfolio_arbitration_projects (project_id);
+        CREATE TRIGGER portfolio_request_decisions_immutable BEFORE UPDATE ON portfolio_request_decisions
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: décision sur une demande'); END;
+        CREATE TRIGGER portfolio_request_decisions_no_delete BEFORE DELETE ON portfolio_request_decisions
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: décision sur une demande'); END;
+        CREATE TRIGGER portfolio_arbitration_projects_immutable BEFORE UPDATE ON portfolio_arbitration_projects
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: arbitrage enregistré'); END;
+        CREATE TRIGGER portfolio_arbitration_projects_no_delete BEFORE DELETE ON portfolio_arbitration_projects
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: arbitrage enregistré'); END;
+      `);
+    },
+  },
 ];

@@ -10,9 +10,11 @@ import type { ChangeNotice, EntityKind } from '../../../../core/contracts/entiti
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { scrubPurgedJson, type PurgedEventData } from '../../../../core/trash';
 import { newId } from '../../../../core/domain/ids';
+import { rowWithoutProjects } from '../../../../core/portfolio/shared-rows';
 import type { TrashPort } from '../../../../core/trash/port';
 import { quoteIdent as q, SqliteDb, type Db } from '../../../db/sqlite';
 import { extendEventChain, forgetChainCheck, lastEventSeq, rebuildEventChain } from '../../../workspace/event-chain';
+import { ADMINS, erasedProjects } from './admin-scope';
 import type { Capture } from './capture';
 import type { Catalog, ExchangedTable, Row, UniqueRule, Value } from './catalog';
 import { foldRow, type RowView } from './fold';
@@ -241,7 +243,7 @@ class Pass {
   }
 
   private add(table: string, key: string, scope: string): boolean {
-    if (!this.projects.has(scope) || this.isErased(scope)) return false;
+    if (!this.projects.has(scope) || this.isErased(scope) || (scope === ADMINS && table === 'projects')) return false;
     const rows = this.todo.get(table) ?? new Map<string, string>();
     if (rows.get(key) === scope) return false;
     // Relevé avant toute écriture du passage : un parent retiré ensuite ne dirait plus à quel projet tient la ligne.
@@ -388,13 +390,16 @@ class Pass {
   }
 
   private entryOf(table: ExchangedTable, scope: string, key: string): Entry {
-    const writes = this.register.writes(scope, table.name, key);
+    const writes = this.register.counted(scope, table.name, key, this.register.writes(scope, table.name, key));
+    // Une création qui l'emporte, ou n'est plus acceptée, change aussi les projets de l'arbitrage.
+    if (table.name === 'portfolio_arbitrations') for (const k of this.register.arbitrated(String(keyValues(key)[0]))) this.add('portfolio_arbitration_projects', k, scope);
     const kept = table.name === 'events' ? writes.filter((w) => w.kind !== 'purge') : writes;
     let view = foldRow(table, kept, this.register.text);
     const rowOf = (v: RowView): Row | null => {
       if (v.presence !== 'present' || !table.travels(v.values)) return null;
       // Les temps d'une fiche effacée pour de bon partent avec elle, même écrits sans l'avoir su.
       if (table.scope === 'time' && this.purgedIn(erasuresOf(scope)).row('items', String(v.values.item_id))) return null;
+      if (table.scope === 'admins') return rowWithoutProjects(table.name, { ...v.values }, this.projectsGone());
       const row = table.name === 'events' ? this.withoutErased(scope, v.values) : { ...v.values };
       if (table.scrubbed.length > 0) {
         const ids = new Set(this.purgedIn(scope).named.keys());
@@ -669,6 +674,12 @@ class Pass {
     return known;
   }
 
+  private gone: ReadonlySet<string> | null = null;
+  /** Projets effacés pour de bon, d'après les administrateurs ou d'après ce que cet ordinateur en sait déjà. */
+  private projectsGone(): ReadonlySet<string> {
+    return (this.gone ??= new Set([...this.purgedIn(ADMINS).named.keys(), ...erasedProjects(this.db, () => this.register.owners())]));
+  }
+
   /** Un événement perd son contenu s'il porte sur un objet effacé, ou s'il en cite un ; le jeton est celui de la plus ancienne suppression. */
   private withoutErased(scope: string, want: Row): Row {
     const purged = this.purgedIn(scope).named;
@@ -826,7 +837,16 @@ class Pass {
     // Un brouillon d'ici n'est pas à l'équipe.
     if (!e.table.travels(now)) return true;
     if (e.table.name === 'projects' || (e.table.name === 'method_versions' && now.origin === 'builtin')) return true;
+    if (e.table.scope === 'admins') return this.isCitedHere(e.table, now);
     return e.table.scope === 'team' && this.isCited(e.table, now);
+  }
+
+  /** Un programme cité par le classement d'un projet, ou par une demande restée sur cet ordinateur. */
+  private isCitedHere(table: ExchangedTable, now: Row): boolean {
+    if (table.name === 'portfolio_programs' && this.db.get('SELECT 1 AS x FROM portfolio_project_class WHERE program_id = ?1 UNION ALL SELECT 1 FROM portfolio_goals WHERE program_id = ?1 LIMIT 1', now.id)) return true;
+    return (this.catalog.childrenOf.get(table.name) ?? []).some(({ table: child, reference: r }) =>
+      this.db.all<Row>(`SELECT * FROM ${q(child.name)} WHERE ${r.from.map((x) => `${q(x)} = ?`).join(' AND ')}`, ...r.to.map((x) => now[x])).some((c) => this.home(child, keyOf(child, c)) === null),
+    );
   }
 
   /** Les lignes qui citaient une ligne retirée se règlent ensuite. */
@@ -845,7 +865,7 @@ class Pass {
     this.written.add(`${e.table.name} ${e.key}`);
     const projectId = this.projects.get(e.scope) ?? null;
     // Les écrans relisent la liste des personnes quand l'Espace de travail change.
-    const kind = e.table.name === 'events' ? String(row.entity_kind) : isCardTable(e.table.name) || e.table.name === CITED ? 'workspace' : 'project';
+    const kind = e.table.name === 'events' ? String(row.entity_kind) : isCardTable(e.table.name) || e.table.name === CITED || e.table.scope === 'admins' ? 'workspace' : 'project';
     const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: kind as EntityKind, entityId: projectId ?? 'team', projectId, action: 'updated' };
     const text = JSON.stringify(notice);
     if (this.told.has(text)) return;

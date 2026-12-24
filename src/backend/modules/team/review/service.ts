@@ -26,15 +26,17 @@ import { decisionPlace } from '../../../../core/quality/reserve-follow';
 import { dbStamp, quoteIdent as q } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { ADMINS } from '../changes/admin-scope';
 import type { ExchangedTable, Row, Value } from '../changes/catalog';
 import type { AsideOp, TeamChanges } from '../changes/engine';
 import { cellId, foldRow, type Write } from '../changes/fold';
 import { keyText, keyValues, type OpHeader } from '../changes/register';
 import { teamChangesOf } from '../changes/service';
 import { projectOf } from '../changes/time-scope';
+import { portfolioSharing } from '../portfolio-sharing';
 import { myRights } from '../rights/gate';
 import { teamHere } from '../rights/port';
-import { ReviewTexts, shorten, splitCell } from './texts';
+import { ReviewTexts, shorten, splitCell, together } from './texts';
 
 /** Où est une entrée. `of` : table échangée, ou la sorte de saisie refusée ; `cell` : première case du groupe. */
 type Place = readonly [kind: 'cell' | 'gone' | 'aside' | 'lot' | 'unsent' | 'milestone' | 'late', scope: string, of: string, key: string, cell: string];
@@ -134,17 +136,22 @@ export class TeamReview {
   /** La ligne d'après les saisies retenues, même si elle ne se montre pas ici. */
   private foldedRow(scope: string, table: string, key: string): Row {
     const { register } = this.changes;
-    return { ...this.keyRow(table, key), ...foldRow(this.table(table), register.writes(scope, table, key), register.text).values };
+    return { ...this.keyRow(table, key), ...foldRow(this.table(table), register.counted(scope, table, key, register.writes(scope, table, key)), register.text).values };
   }
 
+  /** Portées dont la personne peut régler quelque chose : ce que les administrateurs s'échangent attend les administrateurs. */
   private openScopes(): Map<string, string | null> {
-    return new Map(this.changes.register.scopes().map((x) => [x.key, x.project ?? ('id' in x.scope ? x.scope.id : null)]));
+    return new Map(this.changes.register.scopes().filter((x) => x.key !== ADMINS || this.isAdmin()).map((x) => [x.key, x.project ?? ('id' in x.scope ? x.scope.id : null)]));
+  }
+  private isAdmin(): boolean {
+    return portfolioSharing(this.s) === 'admins';
   }
   private project(id: string | null): Project | null {
     return id !== null && this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', id) ? this.s.projects.get(id) : null;
   }
   /** Pourquoi la personne ne peut pas régler cette ligne ici, ou `null`. Le droit exact se juge de toute façon à l'écriture. */
   private refusalToSettle(project: Project | null, table: string, row: Row, cells: readonly string[] = [], right: TeamCellRight = 'edit'): string | null {
+    if (this.table(table).scope === 'admins') return this.isAdmin() ? null : 'Seuls les administrateurs de l’équipe peuvent la régler.';
     if (!project) return null;
     // Clôturer ou rouvrir un projet se règle aussi quand il est clôturé.
     const closed = table === 'projects' && cells.includes('status') ? null : projectWriteRefusal(project);
@@ -225,17 +232,17 @@ export class TeamReview {
       if (!row || this.isTrashed(tbl, row)) return [];
       const t = this.table(tbl);
       const project = this.project(scopes.get(scope)!);
-      const cells = lines.map((l) => l.cell);
       const group = this.groupOf(t, first.cell);
+      const cells = lines.map((l) => l.cell).sort((a, b) => group.indexOf(a) - group.indexOf(b));
       const shownRef = JSON.parse(first.shown) as OpRef;
       const refs = new Map(lines.flatMap((l) => (JSON.parse(l.others) as OpRef[]).map((r) => [`${r.deviceId}:${r.seq}`, r])));
       const text = (read: (cell: string) => Value, against: (cell: string) => Value): string =>
-        [...new Set(cells.map((c) => this.texts.value(tbl, project, row, c, read(c), against(c))))].filter((x) => x !== '').join(', ');
+        together(cells.map((c) => ({ cell: c, text: this.texts.value(tbl, project, row, c, read(c), against(c)) })));
       const here = (c: string): Value => this.shownValue(row, c);
       const from = (ref: OpRef) => (c: string): Value => this.written(scope, ref, tbl, key, c)?.value ?? null;
       const shown = this.said(scope, shownRef, text(here, from([...refs.values()].reduce((a, b) => (this.sameStart(here(first.cell), from(b)(first.cell)) < this.sameStart(here(first.cell), from(a)(first.cell)) ? b : a)))));
       const others = [...refs.values()].map((ref) => this.said(scope, ref, text(from(ref), here))).sort((a, b) => (a.at < b.at ? 1 : -1));
-      const label = [...new Set((cells.length > 1 ? group.filter((c) => cells.includes(c)) : cells).map((c) => this.texts.label(tbl, project, row, c)))].join(', ');
+      const label = [...new Set(cells.map((c) => this.texts.label(tbl, project, row, c)))].join(', ');
       const frozen = cells.some((c) => t.frozen.has(splitCell(c).column));
       const computed = this.texts.isComputed(tbl, project, row, first.cell);
       // Une valeur calculée suit le choix fait sur ce dont elle dépend ; déjà juste, elle n'a rien à demander.
@@ -388,8 +395,9 @@ export class TeamReview {
   private asides(): Found[] {
     const scopes = this.openScopes();
     const me = this.changes.register.writer()?.memberId;
-    // « twin » : la même chose saisie deux fois, une seule se montre ; « taken » : identifiant d'un autre projet. Rien à en faire.
-    return this.s.db.all<AsideLine>("SELECT scope, tbl, key, reason, hidden, wanted, shown FROM team_aside WHERE reason NOT IN ('twin', 'taken') AND tbl <> 'events'").flatMap((a) => {
+    // « twin » : la même chose saisie deux fois, une seule se montre ; « taken » : identifiant d'un autre projet. Rien à en faire, sauf
+    // d'une demande : elle disparaît en entier.
+    return this.s.db.all<AsideLine>("SELECT scope, tbl, key, reason, hidden, wanted, shown FROM team_aside WHERE (reason NOT IN ('twin', 'taken') OR (reason = 'twin' AND tbl = 'portfolio_requests')) AND tbl <> 'events'").flatMap((a) => {
       if (!scopes.has(a.scope)) return [];
       const authors = this.s.db.all<{ m: string; at: string }>(
         "SELECT o.member_id AS m, max(o.at) AS at FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE r.scope = ? AND r.tbl = ? AND r.key = ? AND o.state = 'accepted' GROUP BY o.member_id",
@@ -435,6 +443,7 @@ export class TeamReview {
         ? `Le numéro ${String(before)} était déjà pris par une saisie plus ancienne : c’est maintenant le ${now}.`
         : `« ${String(before)} » était déjà pris par une saisie plus ancienne : c’est maintenant « ${String(now)} ».`;
     }
+    if (a.reason === 'twin') return 'Votre demande n’est pas montrée : une autre demande est déjà devenue ce projet.';
     if (a.reason === 'cycle') return a.tbl === 'links' ? 'Cette dépendance n’est pas montrée : avec une autre, ajoutée au même moment, elle tournerait en rond.' : 'Deux rattachements faits au même moment tournaient en rond : le plus récent est retiré.';
     if (a.reason === 'parent') return 'Votre saisie n’est pas montrée : ce dont elle fait partie a été retiré. Elle revient si l’élément revient.';
     if (a.reason === 'reference') {
@@ -488,9 +497,9 @@ export class TeamReview {
       more = true;
       lines.length = MAX_LINES;
     }
-    const barred = !this.changes.register.isOpen(place[1]) || (place[1] !== 'team' && project === null) ? '' : this.barredRedo(place[1], useful, project, here);
+    const barred = !this.changes.register.isOpen(place[1]) || (place[1] !== 'team' && place[1] !== ADMINS && project === null) ? '' : this.barredRedo(place[1], useful, project, here);
     // Refusée faute d'accès : l'écran l'empêche d'ordinaire, l'accès a donc changé entre-temps. Ce qui aide est de savoir s'il est revenu.
-    const byAccess = /^(Ce geste demande|Ce projet vous est ouvert|Ce projet partagé ne vous)/.test(why);
+    const byAccess = place[1] !== ADMINS && /^(Ce geste demande|Ce projet vous est ouvert|Ce projet partagé ne vous)/.test(why);
     const open = this.changes.register.isOpen(place[1]);
     const closed = project && open && useful.every((r) => r.table !== 'projects') ? projectWriteRefusal(project) : null;
     const back = byAccess && open && project !== null && this.refusalToRedo(project, useful) === null;
@@ -501,7 +510,7 @@ export class TeamReview {
       : byAccess
         ? 'Votre accès au projet a changé avant l’arrivée de cette saisie. Demandez l’accès à la personne responsable du projet.'
         : why.trim().replace(/[.\s]*$/, '.');
-    const message = `${said} Votre saisie n’est pas dans le projet ; elle est gardée ici.${barred ? ` ${barred}` : ''}${useful.some((r) => r.table === HOURS) && barred !== null && !this.mayGive(project) ? ' Donnez ces temps à la personne responsable du projet : elle peut les ajouter.' : ''}`;
+    const message = `${said} Votre saisie n’est pas dans le ${place[1] === ADMINS ? 'portefeuille' : 'projet'} ; elle est gardée ici.${barred ? ` ${barred}` : ''}${useful.some((r) => r.table === HOURS) && barred !== null && !this.mayGive(project) ? ' Donnez ces temps à la personne responsable du projet : elle peut les ajouter.' : ''}`;
     const now = useful.map((r) => this.rowOf(r.table, keyText(r.key)));
     return [
       this.make(place, markOf(why, now, barred), project, useful.every((r) => r.table === HOURS) ? { ...this.texts.subject(main.table, this.rowFor(main)), text: 'Vos temps' } : this.texts.subject(main.table, this.rowFor(main)), { kind: 'refused', message, lines, more, at, mine: true, actions: barred === null ? ['again', 'seen'] : ['seen'] }, markOf(why)),
@@ -642,7 +651,13 @@ export class TeamReview {
     if (r.kind === 'delete' || r.kind === 'purge' || (trashed && r.kind === 'update' && this.valueOf(trashed) !== null)) return [{ label: `${prefix}Suppression`, text: 'Supprimer', now: here ? 'Toujours là' : 'Déjà retiré' }];
     const lines = r.cells.flatMap((c) => {
       const value = this.valueOf(c);
-      if (t.quiet.has(c.column) || t.key.includes(c.column) || c.column === t.trash || (r.kind === 'insert' && (HIDDEN_AT_BIRTH.has(c.column) || value === null))) return [];
+      // Le portefeuille n'a pas de corbeille : ses lignes se mettent de côté.
+      if (c.column === 'archived_at' && t.scope === 'admins' && r.kind === 'update') {
+        const said = (at: Value): string => (at === null ? 'Non' : 'Oui');
+        return here && said(here.archived_at ?? null) === said(value) ? [] : [{ label: `${prefix}Mise de côté`, text: said(value), now: here ? said(here.archived_at ?? null) : null }];
+      }
+      if (t.quiet.has(c.column) || t.key.includes(c.column) || c.column === t.trash || (r.kind === 'insert' && (HIDDEN_AT_BIRTH.has(c.column) || value === null || value === ''))) return [];
+      if (r.kind === 'insert' && c.column === 'currency' && (row[t.together.get(c.column)?.[0] ?? ''] ?? null) === null) return [];
       const cell = cellId(c);
       // Personne n'a saisi une valeur calculée, ni l'empreinte d'un contenu.
       if (this.texts.isComputed(r.table, project, row, cell) || c.column === 'checksum') return [];
@@ -927,7 +942,7 @@ export class TeamReview {
     const text = `Saisies faites en même temps. ${table === 'items' || table === 'projects' ? '' : `${entry.subject}. `}${summary}`;
     if (entry.itemId !== null) this.s.record({ projectId: entry.projectId, entityKind: 'item', entityId: entry.itemId, action: 'team.settled', data: { summary: text } });
     else if (entry.projectId !== null) this.s.record({ projectId: entry.projectId, entityKind: 'project', entityId: entry.projectId, action: 'team.settled', data: { summary: text } });
-    else this.s.record({ projectId: null, entityKind: 'team', entityId: 'team', action: 'team.settled', data: { summary: text } });
+    else this.s.record({ projectId: null, ...(portfolioEntity(place) ?? { entityKind: 'team', entityId: 'team' }), action: 'team.settled', data: { summary: text } });
   }
 
   read(entries: readonly { id: string; mark: string }[]): void {
@@ -946,20 +961,22 @@ export class TeamReview {
     this.s.db.run('INSERT INTO team_review_read (scope, id, mark) VALUES (?, ?, ?) ON CONFLICT (scope, id) DO UPDATE SET mark = excluded.mark', scope, id, mark);
   }
   /** Référence changée par un doublon : son auteur l'inscrit au Journal en la lisant, une fois, depuis l'ordinateur qui a créé la fiche. */
-  private noteNumber({ place: [kind, scope, table, key], entry }: Found): void {
-    if (kind !== 'aside' || table !== 'items' || entry.itemId === null || entry.projectId === null) return;
+  private noteNumber({ place, entry }: Found): void {
+    const [kind, scope, table, key] = place;
+    const entity = table === 'items' && entry.itemId !== null && entry.projectId !== null ? { entityKind: 'item' as const, entityId: entry.itemId } : portfolioEntity(place);
+    if (kind !== 'aside' || !entity) return;
     const { register } = this.changes;
-    const born = register.writes(scope, table, key).find((w) => w.kind === 'insert');
+    const born = register.counted(scope, table, key, register.writes(scope, table, key)).find((w) => w.kind === 'insert');
     const reason = this.s.db.get<{ reason: string }>('SELECT reason FROM team_aside WHERE scope = ? AND tbl = ? AND key = ?', scope, table, key)?.reason;
     if (reason !== 'number' || born?.deviceId !== register.writer()?.deviceId) return;
     try {
-      this.s.projects.assertWritable(this.s.projects.get(entry.projectId));
+      if (entry.projectId !== null) this.s.projects.assertWritable(this.s.projects.get(entry.projectId));
     } catch (e) {
       // Projet clôturé, prêté ou en Lecture : lire l'avis reste permis, sans trace.
       if (PosError.is(e)) return;
       throw e;
     }
-    this.s.record({ projectId: entry.projectId, entityKind: 'item', entityId: entry.itemId, action: 'team.renumbered', data: { summary: `Référence en double. ${entry.message}` } });
+    this.s.record({ projectId: entry.projectId, ...entity, action: 'team.renumbered', data: { summary: `Référence en double. ${entry.message}` } });
   }
 
   again(id: string, mark: string): void {
@@ -992,7 +1009,17 @@ const MAX_LINES = 12;
 const ADDITIONS = [['card_comments', 'votre commentaire'], ['checklist_items', 'votre case à cocher'], ['card_files', 'votre pièce jointe']] as const;
 const REDONE = 'refaite';
 /** À la création, ce qui ne dit rien à la personne. */
-const HIDDEN_AT_BIRTH = new Set(['project_id', 'item_id', 'list_id', 'type_key', 'origin', 'method_element', 'meeting_id', 'document_id']);
+const HIDDEN_AT_BIRTH = new Set(['project_id', 'item_id', 'list_id', 'type_key', 'origin', 'method_element', 'meeting_id', 'document_id', 'request_id', 'arbitration_id']);
+/** Ligne du portefeuille que le Journal nomme. */
+const PORTFOLIO_ENTITIES = {
+  portfolio_programs: 'portfolio_program',
+  portfolio_selections: 'portfolio_selection',
+  portfolio_requests: 'portfolio_request',
+  portfolio_request_scores: 'portfolio_request',
+  portfolio_arbitrations: 'portfolio_arbitration',
+} as const;
+const portfolioEntity = ([, , table, key]: Place): { entityKind: (typeof PORTFOLIO_ENTITIES)[keyof typeof PORTFOLIO_ENTITIES]; entityId: string } | null =>
+  Object.hasOwn(PORTFOLIO_ENTITIES, table) ? { entityKind: PORTFOLIO_ENTITIES[table as keyof typeof PORTFOLIO_ENTITIES], entityId: String(keyValues(key)[0]) } : null;
 const refOf = (key: string): OpRef => {
   const at = key.lastIndexOf(':');
   return { deviceId: key.slice(0, at), seq: Number(key.slice(at + 1)) };

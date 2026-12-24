@@ -31,6 +31,8 @@ export function rowsProblem(catalog: Catalog, scope: TeamScope, rows: readonly T
 const NAMES_FOLDER = new Set(['items', 'document_versions', 'document_templates', 'document_template_versions', 'card_files', 'meeting_attachments']);
 
 function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unknown: RowsProblem, highest: number): RowsProblem | null {
+  // Aux administrateurs, un projet effacé se dit sans rien d'autre.
+  if (scope.kind === 'admins' && table.name === 'projects') return row.kind === 'purge' && row.cells.length === 0 && row.key.length === 1 && UUID_PATTERN.test(String(row.key[0])) ? null : 'wrong';
   if (table.scope !== scope.kind) return unknown;
   const project = projectOf(scope);
   if (row.key.length !== table.key.length) return 'wrong';

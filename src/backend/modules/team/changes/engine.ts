@@ -6,6 +6,7 @@ import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_LIMITS, teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { newId, setIdMaker } from '../../../../core/domain/ids';
 import { hasTeamRight } from '../../../../core/domain/project-writable';
+import { foldText } from '../../../../core/domain/text';
 import type { TeamActOp } from '../../../../core/team/acts';
 import { formatHlc, initialHlc, isAhead, parseHlc, receive, tick } from '../../../../core/team/hlc';
 import { covers, extendHeads, forkedDevices, isWellDated, sawOp, type OpRef } from '../../../../core/team/merge';
@@ -13,6 +14,8 @@ import type { TrashPort } from '../../../../core/trash/port';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { fieldIssues } from '../../core/items';
+import { teamHere } from '../rights/port';
+import { ADMINS, ADMIN_TABLES, erasedProjectRow, erasedProjects, isErasureToTell, projectOwners } from './admin-scope';
 import { Arranger, type Place } from './arrange';
 import { Capture, openAs, partsOf, type Captured } from './capture';
 import { doubtReceived } from '../files/provenance';
@@ -116,6 +119,7 @@ export class TeamChanges {
   ) {
     this.register = new Register(s.db);
     this.capture = new Capture(s.db, catalog, this.register);
+    this.register.owners = () => projectOwners(this.teamOps(), teamHere(s)?.state ?? null);
     this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), () => this.mine(), (method) => {
       try {
         const definition = s.methods.definition(method.key, method.version);
@@ -136,6 +140,11 @@ export class TeamChanges {
   whenAway(isAway: () => boolean): void {
     this.isAway = isAway;
   }
+  /** La personne de cet ordinateur administre-t-elle l'équipe ? */
+  forAdmin(isAdmin: () => boolean): void {
+    this.isAdmin = isAdmin;
+  }
+  private isAdmin: () => boolean = () => false;
   /** Équipe dont les fiches de personnes prennent l'identifiant ; `mine` : celle du membre de cet ordinateur. */
   forTeam(teamId: () => string, mine: () => string | null): void {
     this.teamId = teamId;
@@ -246,6 +255,75 @@ export class TeamChanges {
       this.commit();
       this.writeAll(this.capture.whole({ kind: 'team' }, this.arranger.shown(TEAM)));
     });
+  }
+
+  /**
+   * Partage avec les administrateurs ce que cet ordinateur a de demandes et d'arbitrages, et qu'ils n'ont pas : par qui le devient, une fois lu ce
+   * qu'ils ont déjà. Une ligne qui ne peut pas partir (saisie abîmée, ou reçue autrefois d'un autre) reste ici sans retenir les autres.
+   */
+  shareAdminData(): void {
+    this.s.tx(() => {
+      this.commit();
+      this.joinCriteria();
+      const captured = this.capture.whole({ kind: 'admins' });
+      const own = captured.find((c) => c.scope === ADMINS);
+      const fresh = own?.rows.filter((r) => !this.register.knows(ADMINS, r.table, keyText(r.key))) ?? [];
+      if (!own || fresh.length === 0) return;
+      const share = (rows: TeamRow[]): boolean => {
+        try {
+          this.s.tx(() => this.writeAll([{ scope: ADMINS, rows, files: filesOf(rows, own.files) }]));
+          return true;
+        } catch (e) {
+          if (!PosError.is(e)) throw e;
+          return false;
+        }
+      };
+      // Les critères que ces notes citent, d'abord.
+      this.writeAll(captured.filter((c) => c !== own));
+      if (share(fresh)) return;
+      // Une demande part avec ses notes et ses décisions, un arbitrage avec ses projets.
+      const families = new Map<string, TeamRow[]>();
+      for (const table of ADMIN_TABLES) {
+        for (const r of fresh.filter((x) => x.table === table)) {
+          const parent = r.cells.find((c) => c.column === 'request_id' || c.column === 'arbitration_id');
+          const root = String(parent && 'value' in parent ? parent.value : r.key[0]);
+          families.set(root, [...(families.get(root) ?? []), r]);
+        }
+      }
+      for (const rows of families.values()) share(rows);
+    });
+  }
+
+  /** Dit aux administrateurs les projets que cet ordinateur sait effacés pour de bon, et que leurs arbitrages citent encore. */
+  tellErasures(): void {
+    const { db } = this.s;
+    const mark = JSON.stringify([db.get('SELECT count(*) AS n FROM team_purged'), db.get("SELECT count(*) AS n, max(rowid) AS last FROM team_ops WHERE scope = 'admins'")]);
+    if (mark === this.erasuresTold) return;
+    const due = erasedProjects(db, () => this.register.owners()).filter((id) => isErasureToTell(db, id));
+    if (due.length > 0) this.s.tx(() => this.writeAll([{ scope: ADMINS, rows: due.map(erasedProjectRow), files: [] }]));
+    this.erasuresTold = mark;
+  }
+  private erasuresTold = '';
+
+  /**
+   * Un critère d'ici que l'équipe a déjà, de même nom et de même sens : ses notes passent au sien. Deux critères « Valeur » laisseraient sans score toutes
+   * les demandes, faute d'une note à chacun.
+   */
+  private joinCriteria(): void {
+    const { db } = this.s;
+    const all = db.all<{ id: string; name: string; direction: string }>('SELECT id, name, direction FROM portfolio_criteria WHERE archived_at IS NULL ORDER BY created_at, id');
+    const of = (c: { name: string; direction: string }): string => `${c.direction} ${foldText(c.name)}`;
+    const isTheirs = (id: string): boolean => this.register.knows(TEAM, 'portfolio_criteria', keyText([id]));
+    const theirs = new Map(all.filter((c) => isTheirs(c.id)).reverse().map((c) => [of(c), c.id]));
+    for (const c of all) {
+      const twin = theirs.get(of(c));
+      if (twin === undefined || isTheirs(c.id)) continue;
+      for (const table of ['portfolio_request_scores', 'portfolio_scores']) {
+        db.run(`UPDATE OR IGNORE ${table} SET criterion_id = ? WHERE criterion_id = ?`, twin, c.id);
+        db.run(`DELETE FROM ${table} WHERE criterion_id = ?`, c.id);
+      }
+      db.run('DELETE FROM portfolio_criteria WHERE id = ?', c.id);
+    }
   }
 
   /** Fait entrer ces fiches de la liste d'ici dans celle de l'équipe ; rend leurs identifiants, dans le même ordre. */
@@ -403,8 +481,11 @@ export class TeamChanges {
     if (scopes.length === 0) return;
     const shared = new Set(scopes.flatMap((x) => x.project ?? []));
     this.settleCards(() => peopleAt(this.s.db, this.capture.touched(), shared));
-    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), scopes.some((x) => x.key === TEAM) && !this.isAway());
+    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin(), isAdmin: this.isAdmin() });
     if (captured.length > 0) this.writeAll(captured);
+    // Une copie effacée ici : les arbitrages, eux, gardent le projet.
+    const kept = this.capture.stillCited.splice(0);
+    if (kept.length > 0) this.arrangeQuietly(() => this.arranger.settle(kept));
   }
 
   /** Une fiche citée pour la première fois dans un projet partagé prend, avant de partir, l'identifiant que l'équipe lui donnerait partout ; son nom part avec le projet. */
@@ -1039,8 +1120,8 @@ export class TeamChanges {
     }
     // Un texte long est à part : la ligne ne dit pas ce qu'il cite.
     for (const t of this.catalog.tables) {
-      if (t.scrubbed.length === 0) continue;
-      const keys = new Set(ids.flatMap(({ id }) => db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ? AND tbl = ? AND (instr(cells, ?) > 0 OR instr(cells, '\"large\"') > 0)", scope, t.name, id).map((r) => r.key)));
+      if (scope === ADMINS ? t.scope !== 'admins' : t.scrubbed.length === 0) continue;
+      const keys = new Set(ids.flatMap(({ id }) => db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ?1 AND tbl = ?2 AND (instr(cells, ?3) > 0 OR instr(key, ?3) > 0 OR instr(cells, '\"large\"') > 0)", scope, t.name, id).map((r) => r.key)));
       for (const key of keys) out.push({ scope, table: t.name, key });
     }
     return out;

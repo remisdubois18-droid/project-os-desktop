@@ -4,7 +4,8 @@
  * impose. Ce qui manque (score, coût, charge) n'est jamais inventé : l'élément reste dehors et l'écran dit pourquoi. Deux devises ne
  * s'additionnent pas. Le résultat est une proposition, jamais une décision.
  */
-import type { PortfolioSelection, SelectionCandidate, SelectionKind, SelectionMode } from '../contracts/api/portfolio-selection';
+import type { PortfolioSelection, SelectionCandidate, SelectionEntry, SelectionKind, SelectionMode } from '../contracts/api/portfolio-selection';
+import { plural } from '../domain/text';
 import { roundAmount, sumAmounts } from '../finance/format';
 
 export type SelectionLimits = Pick<PortfolioSelection, 'budget' | 'currency' | 'loadDays' | 'entries'>;
@@ -25,6 +26,8 @@ export const SELECTION_REASON_LABELS: Record<SelectionReason, string> = {
   over_load: 'Demande plus de jours que ce qui reste',
   better_mix: 'Un autre ensemble rapporte plus',
 };
+
+export const SELECTION_MODE_LABELS: Record<SelectionMode, string> = { auto: 'Automatique', in: 'Toujours retenir', out: 'Toujours écarter' };
 
 export interface SelectionRow {
   kind: SelectionKind;
@@ -137,6 +140,14 @@ function bestSubset(options: readonly Option[], budget: number, load: number, ma
 }
 
 export const selectionKey = (x: { kind: SelectionKind; id: string }): string => `${x.kind}:${x.id}`;
+
+/** Projets d'un essai que cet ordinateur ne compte pas, clos ou absents : reçu d'un autre administrateur (D-543), l'essai n'a pas ici le même résultat. */
+export function uncountedProjects(entries: readonly SelectionEntry[], candidates: readonly SelectionCandidate[]): number {
+  const here = new Set(candidates.map(selectionKey));
+  return entries.filter((e) => e.kind === 'project' && !here.has(selectionKey(e))).length;
+}
+export const uncountedText = (n: number): string =>
+  `${plural(n, 'projet de cet essai ne compte pas : il est clos, ou absent de cet ordinateur', 'projets de cet essai ne comptent pas : ils sont clos, ou absents de cet ordinateur')}.`;
 
 export function solveSelection(limits: SelectionLimits, candidates: readonly SelectionCandidate[], maxSteps = MAX_STEPS): SelectionOutcome {
   const entries = new Map(limits.entries.map((e) => [selectionKey(e), e]));

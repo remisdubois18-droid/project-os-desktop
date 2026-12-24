@@ -21,7 +21,7 @@ import { checksumOf } from '../../util/hash';
 import { documentsFolderOf, requireDataIntegrity, requiredFiles } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { asideEvents } from '../../workspace/aside-events';
-import { isStationHistory, stationDataOf } from './station-data';
+import { isStationHistory, stationDataOf, withoutPortfolioEvents } from './station-data';
 import { rowVerdict, scopedTables, type ScopeReader } from './scopes';
 import type { BackendModule } from '../types';
 import { fileError, type ReadFile } from './read';
@@ -328,8 +328,9 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const header = read.header;
   const judged = parseProjectFileBody(read.bodyValue, read.limits);
   if (!judged.ok) throw hostile();
-  const body = judged.body;
-  crossCheck(header, body);
+  // Recoupé tel que le fichier le porte ; rien de ce qui suit ne voit les événements du portefeuille d'un fichier plus ancien (D-543).
+  crossCheck(header, judged.body);
+  const body = withoutPortfolioEvents(judged.body);
   const schema = readSchema(session.db);
   const { classes } = classifyTables(modules, schema);
   checkCompatibility(session, header, body, schema, classes);

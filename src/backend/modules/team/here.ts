@@ -56,7 +56,12 @@ export function openTeam(session: WorkspaceSession, modules: readonly BackendMod
   const early = new Membership(session, NO_VAULT);
   changes.useLaw(teamLawOf(session));
   changes.whenAway(() => early.standing() === 'out');
-  provideTeam(session, teamReader(session, early));
+  const reader = teamReader(session, early);
+  changes.forAdmin(() => {
+    const here = early.standing() === 'in' ? reader() : null;
+    return here !== null && here.state.listMembers().some((m) => m.id === here.memberId && m.admin && !m.removed);
+  });
+  provideTeam(session, reader);
   const people = teamPeople(session, changes);
   session.service<TeamPeople>(TEAM_PEOPLE_SERVICE, () => people);
   changes.forTeam(() => early.self()?.team_id ?? '', () => people.mine());

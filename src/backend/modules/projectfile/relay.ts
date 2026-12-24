@@ -17,6 +17,7 @@ import { dueText } from '../../../core/domain/relay-text';
 import { documentsFolderOf } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
+import { isKeptState } from './common-state';
 import { fabricateProjectFile, refusal, type BuildInternals } from './service';
 import { PLACEHOLDER_SIGNING } from './signature';
 import { carriedStateOf, readCalendarOf } from '../workcal/read';
@@ -351,7 +352,7 @@ export async function handBackProject(input: HandBackInput, internals: DepositIn
     open: (f) => {
       if (redo) {
         // L'état gardé par la ligne est celui du rendu : si l'état fabriqué est autre, rien n'est écrit.
-        if (f.common!.headEventId !== open.state_head_event_id || f.common!.events !== open.state_events || f.common!.rowsSha256 !== open.state_rows_sha256) {
+        if (!isKeptState(db, input.modules, f.common, open)) {
           throw refusal('VALIDATION', 'handed_back_redo', PROJECT_FILE_PHRASES.handed_back_redo);
         }
         return;
