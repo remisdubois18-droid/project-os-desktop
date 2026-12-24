@@ -219,3 +219,24 @@ describe('plan', () => {
     expect(plan.skipped.labelsUnused).toBe(2);
   });
 });
+
+describe('champs sous condition (D-595)', () => {
+  const type: ObjectTypeDef = {
+    ...types.find((t) => t.key === 'action')!,
+    fields: [
+      { key: 'urgent', label: 'Urgent', type: 'boolean' },
+      { key: 'limite', label: 'Date limite', type: 'date', requiredWhen: { op: 'eq', field: 'urgent', value: true } },
+      { key: 'domaine', label: 'Domaine', type: 'enum', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }] },
+      { key: 'cause', label: 'Cause', type: 'enum', optionsFrom: 'domaine', options: [{ key: 'x', label: 'X', parents: ['a'] }] },
+    ],
+  };
+  const copy = (fields: FieldValues) => ok(input({ types: [type], typeKeys: ['action'], items: [it_({ id: 'a1', fields })], dates: { mode: 'clear' } })).items[0]!.fields;
+  it('une date exigée dans la situation de l’élément est gardée, sinon vidée', () => {
+    expect(copy({ urgent: true, limite: '2026-02-01' })).toEqual({ urgent: true, limite: '2026-02-01' });
+    expect(copy({ urgent: false, limite: '2026-02-01' })).toEqual({ urgent: false });
+  });
+  it('un choix qui ne va plus avec sa liste est laissé vide', () => {
+    expect(copy({ domaine: 'b', cause: 'x' })).toEqual({ domaine: 'b' });
+    expect(copy({ domaine: 'a', cause: 'x' })).toEqual({ domaine: 'a', cause: 'x' });
+  });
+});

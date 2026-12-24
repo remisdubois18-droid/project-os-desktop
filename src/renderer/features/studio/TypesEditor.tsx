@@ -286,6 +286,7 @@ function TypeEditor({
             fields={type.fields}
             idBase={[...base, 'fields']}
             types={def.objectTypes}
+            states={def.workflows.find((w) => w.key === type.workflow)?.states ?? []}
             scopeLabel={type.label}
             onChange={(fields) => setType({ ...type, fields })}
             onRemove={(key) => onChange(removeTypeField(def, type.key, key))}

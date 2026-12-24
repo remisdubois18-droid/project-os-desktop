@@ -634,6 +634,8 @@ export const coreParams = {
     comment: shortText(2000).optional(),
     /** Dérogation justifiée à des conditions non remplies (transition déclarée `derogable`). */
     derogation: z.strictObject({ reason: shortText(2000).min(1) }).optional(),
+    /** Réponses aux champs demandés par ce passage (`TransitionOption.ask`, D-596), écrites avec le statut ; tout autre champ est refusé. */
+    fields: fieldValuesSchema.optional(),
     /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
     rank: rankSchema.optional(),
   }),
