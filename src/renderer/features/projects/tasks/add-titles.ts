@@ -45,9 +45,6 @@ export function titlesPaste(e: PasteEvent, max = PASTE_TITLES_MAX): { lines: str
   return read.ok ? { lines: read.lines } : { why: refusalText(read.refusal, max) };
 }
 
-/** Raisons d'un refus, les plus précises d'abord : champ exigé, règle de la méthode, sinon le message. */
-export const refusalReasons = (e: { issues: readonly { message: string }[]; reasons: readonly string[]; message: string }): readonly string[] => (e.issues.length > 0 ? e.issues.map((i) => i.message) : e.reasons.length > 0 ? e.reasons : [e.message]);
-
 /** Un sous-élément par titre, dans l'ordre, tous ou aucun. Même étape que le parent : découper une tâche ne la fait pas changer d'étape. */
 export const addChildren = (atomic: Atomic<CallFn>, parent: Item, titles: readonly string[]): Promise<Item[]> =>
   atomic(async (call) => {

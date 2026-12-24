@@ -75,7 +75,7 @@ describe('passage 7 : une seule lecture de colonne, la règle d’affichage en �
 });
 
 describe('fenêtre « Colonnes… » : les rangements affichés', () => {
-  const layout = { follows: true, statusColumns: [{ columnId: 'k1', stateKey: 'a_faire' }, { columnId: 'k2', stateKey: 'en_cours' }], visibleIds: new Set(['k1', 'k2', 'k3']), knownIds: new Set(['k1', 'k2', 'k3']) };
+  const layout = { follows: true, statusColumns: [{ columnId: 'k1', stateKey: 'a_faire' }, { columnId: 'k2', stateKey: 'en_cours' }], archivedStatusColumns: [], visibleIds: new Set(['k1', 'k2', 'k3']), knownIds: new Set(['k1', 'k2', 'k3']) };
   it('« Oui » : rangements effectifs ; « Non » : les rangements lus', () => {
     const items = [item('t1', 'en_cours'), item('t3', 'en_cours')];
     expect(shownPlacements(items, [{ itemId: 't3', columnId: 'k3' }], layout)).toEqual([{ itemId: 't1', columnId: 'k2' }, { itemId: 't3', columnId: 'k3' }]);
@@ -90,8 +90,8 @@ describe('fenêtre « Colonnes… » : les rangements affichés', () => {
     expect(groupedMoveSplit(cards, 'k2', layout)).toEqual({ moved: 1, kept: 2 });
     expect(groupedMoveSplit(cards, 'k3', layout)).toEqual({ moved: 3, kept: 0 });
     expect(groupedMoveSplit(cards, 'k2', { ...layout, follows: false })).toEqual({ moved: 3, kept: 0 });
-    expect(T.groupedKept(2, 'Bloquée')).toBe('2 cartes rangées dans « Bloquée » ; elles gardent leur statut et restent dans la colonne de leur statut.');
-    expect(T.groupedKept(1, 'Bloquée')).toBe('1 carte rangée dans « Bloquée » ; elle garde son statut et reste dans la colonne de son statut.');
+    expect(T.groupedKept(2, 'Bloquée')).toBe('2 cartes gardent leur statut : elles s’affichent dans la colonne de leur statut, pas dans « Bloquée ».');
+    expect(T.groupedKept(1, 'Bloquée')).toBe('1 carte garde son statut : elle s’affiche dans la colonne de son statut, pas dans « Bloquée ».');
   });
 });
 

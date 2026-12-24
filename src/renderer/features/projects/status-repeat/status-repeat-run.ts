@@ -15,10 +15,11 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import type { RepeatRule } from '../../../../core/domain/automation-dates';
 import { serializeEffects, type RunEffects } from '../../../../core/domain/automation-steps';
-import { findType } from '../../../../core/domain/method-model';
+import { layoutFromBoard, stateOfColumn, statusColumnOf, type StatusLayout } from '../../../../core/domain/board-status';
+import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { isDoneStatus, isStatusType, nextActionFields, NOT_AT_DONE_STATE, planNextAction } from '../../../../core/domain/status-repeat';
 import type { ButtonContext } from '../views/automation-run';
-import { planCopyPlacements, runCardCopy, type CopyCall } from '../views/card-copy-run';
+import { planCopyPlacements, runCardCopy, type CopyCall, type CopyPlacement } from '../views/card-copy-run';
 import { STATUS_UNDO_ALREADY, STATUS_UNDO_CHANGED, STATUS_UNDO_NEWER, STATUS_UNDO_KEPT } from './status-repeat-messages';
 
 export type StatusCall = CopyCall;
@@ -97,6 +98,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
   let placement = null as Parameters<typeof runCardCopy>[3];
   try {
     const board = (await call('board.get', { projectId: ctx.projectId, viewKey: ctx.viewKey })) as BoardState;
+    const archivedColumnIds = new Set(ctx.columns.filter((c) => c.archived).map((c) => c.id));
     const types = new Set(ctx.def.views.find((v) => v.key === ctx.viewKey)?.typeKeys ?? []);
     const plans = planCopyPlacements(
       {
@@ -104,7 +106,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
         columns: board.columns.map((c) => ({ id: c.id, label: c.label, rank: c.rank })),
         placements: board.placements.map((p) => ({ itemId: p.itemId, columnId: p.columnId })),
         limits: (board.limits ?? []).map((l) => ({ columnKey: l.columnKey, limit: l.limit })),
-        archivedColumnIds: new Set(ctx.columns.filter((c) => c.archived).map((c) => c.id)),
+        archivedColumnIds,
         archivedCardIds: ctx.archivedCards,
         intakeId: ctx.intakeId,
         items: ctx.items.filter((i) => types.has(i.typeKey)),
@@ -112,7 +114,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
       },
       [item.id],
     );
-    placement = plans.byOriginal.get(item.id) ?? null;
+    placement = nextPlacement(plans.byOriginal.get(item.id) ?? null, layoutFromBoard(board, archivedColumnIds), findWorkflow(ctx.def, item.typeKey)?.initial ?? null);
   } catch (e) {
     const f = errOf(e);
     result.failures.push({ stage: 'place', message: f.message, reason: f.reason });
@@ -150,6 +152,15 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
     result.status = null;
   }
   return result;
+}
+
+/**
+ * Une colonne qui porte un statut ne reçoit pas l'action suivante, qui repart au statut de départ : elle va dans la colonne de ce statut, ou
+ * avec les cartes nouvelles s'il n'en a pas. Sinon l'Historique dirait « placée dans « Terminée » » d'une action à faire. Une colonne libre se garde.
+ */
+function nextPlacement(under: CopyPlacement | null, layout: StatusLayout | null, start: string | null): CopyPlacement | null {
+  if (!under?.columnId || !layout || stateOfColumn(layout, under.columnId) === null) return under;
+  return { ...under, columnId: statusColumnOf(layout, start) ?? null };
 }
 
 /**

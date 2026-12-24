@@ -5,7 +5,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Item } from '../../src/core/contracts/entities';
 import { PASTE_TITLES_MAX } from '../../src/core/domain/board-paste';
 import type { Atomic, CallFn } from '../../src/renderer/api/atomic';
-import { addChildren, refusalReasons, titlesPaste, tooLongPaste, undoAdded } from '../../src/renderer/features/projects/tasks/add-titles';
+import { addChildren, titlesPaste, tooLongPaste, undoAdded } from '../../src/renderer/features/projects/tasks/add-titles';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
 
@@ -87,9 +87,4 @@ describe('avec la vraie application', () => {
     await expect(add(titles(141))).rejects.toMatchObject({ message: expect.stringContaining('200') });
     expect((await app.call('checklist.list', { itemId: parent.id })).total).toBe(60);
   });
-});
-
-it('raison d’un refus : le champ exigé avant la phrase générale', () => {
-  expect(refusalReasons({ issues: [{ message: '« Lot » est obligatoire.' }], reasons: [], message: 'Certaines valeurs sont invalides.' })).toEqual(['« Lot » est obligatoire.']);
-  expect(refusalReasons({ issues: [], reasons: [], message: 'Ce projet est clôturé.' })).toEqual(['Ce projet est clôturé.']);
 });

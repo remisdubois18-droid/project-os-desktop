@@ -153,6 +153,11 @@ describe('4d — étapes sans marque (réponse 16) : le même dépassement', () 
     expect(texts[0]).toBe('dépassement apparu le 01/03/2026 (payé 6 500,00 €, commandé 6 000,00 €), « vu » pour 500,00 € le 03/03/2026 par A, ligne annulée du 12/04/2026 au 13/04/2026, présent : vu');
   });
 
+  it('annulation de la ligne elle-même défaite (D-605) : aucune étape « ligne annulée »', () => {
+    const cancelled = state('2026-04-12', 'B', 'demande', 'annulee');
+    const { eps } = episodes([created('2026-03-01', 'A', F0), cancelled, { ...state('2026-04-12', 'B', 'annulee', 'demande'), data: { undo: true } }]);
+    expect(eps).toMatchObject([{ present: true, steps: [] }]);
+  });
   it('ligne encore annulée : étape ouverte « ligne annulée depuis le … », pas de dépassement présent', () => {
     const { eps, texts } = episodes([created('2026-03-01', 'A', F0), state('2026-04-12', 'B', 'demande', 'annulee')]);
     expect(eps[0]).toMatchObject({ present: false, steps: [{ kind: 'cancelled', to: null }] });

@@ -73,15 +73,17 @@ describe('mode « Oui » : listes affichées', () => {
     await call(app, 'board.sortColumn', { projectId: projet.id, viewKey: VIEW, columnId: enCours, criterion: 'title', cards: [{ itemId: t1.id, rank: 'Y5' }] });
   });
 
-  it('colonne des cartes nouvelles : seules les cartes sans rangement valable et sans colonne-statut visible sont envoyées', async () => {
+  it('colonne des cartes nouvelles : seules les cartes neuves dont la colonne de départ est archivée sont envoyées', async () => {
     const { app, projet, t1, t2, t3, aFaire, enCours, bloquee } = await setup(true);
+    const at = { projectId: projet.id, viewKey: VIEW };
+    // « À faire » part avec T-2 et T-3, qu'elle montre ; une carte neuve n'a plus de colonne de départ : elle va aux cartes nouvelles.
+    await rejected(call(app, 'board.setIntakeColumn', { ...at, columnId: enCours, previousId: aFaire, cardIds: [t1.id, t2.id, t3.id] }), 'VALIDATION');
+    await call(app, 'board.setIntakeColumn', { ...at, columnId: enCours, previousId: aFaire, cardIds: [] });
+    await call(app, 'board.archiveColumn', { ...at, id: aFaire });
     const t4 = await app.call('items.create', { projectId: projet.id, typeKey: 'tache', title: 'Relance' });
-    const fresh = await app.call('items.transition', { id: t4.id, rev: t4.rev, to: 'en_cours' });
-    await app.call('items.transition', { id: fresh.id, rev: fresh.rev, to: 'bloquee' });
-    await call(app, 'board.archiveColumn', { projectId: projet.id, viewKey: VIEW, id: bloquee });
-    await rejected(call(app, 'board.setIntakeColumn', { projectId: projet.id, viewKey: VIEW, columnId: enCours, previousId: aFaire, cardIds: [t1.id, t2.id, t3.id, t4.id] }), 'VALIDATION');
-    await call(app, 'board.setIntakeColumn', { projectId: projet.id, viewKey: VIEW, columnId: enCours, previousId: aFaire, cardIds: [t4.id] });
-    expect(app.requireSession().db.all('SELECT item_id, column_id FROM board_placements')).toEqual([{ item_id: t4.id, column_id: aFaire }]);
+    await rejected(call(app, 'board.setIntakeColumn', { ...at, columnId: bloquee, previousId: enCours, cardIds: [t2.id, t3.id, t4.id] }), 'VALIDATION');
+    await call(app, 'board.setIntakeColumn', { ...at, columnId: bloquee, previousId: enCours, cardIds: [t4.id] });
+    expect((await call(app, 'board.get', at)).placements.map((p: { itemId: string; columnId: string }) => [p.itemId, p.columnId]).sort()).toEqual([[t2.id, aFaire], [t3.id, aFaire], [t4.id, enCours]].sort());
   });
 });
 
