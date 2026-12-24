@@ -45,7 +45,7 @@ export interface KanbanLabelsDialogProps {
   /** Créer, poser et gérer les étiquettes. */
   /** Poser une étiquette sur la carte. */
   canEdit: boolean;
-  /** Créer, renommer et supprimer les étiquettes du projet : rubrique Pilotage dans un projet partagé (D-535). */
+  /** Renommer et supprimer les étiquettes du projet (en créer une est ouvert à qui modifie quelque chose) : rubrique Pilotage dans un projet partagé (D-535). */
   project: Pick<Project, 'teamRights'>;
   onClose: () => void;
   /** État à jour rendu par un appel : le tableau l'adopte tout de suite. */
@@ -223,7 +223,7 @@ export function KanbanLabelsDialog({ item, projectId, state, canEdit, project, o
         </form>
       )}
 
-      {canManage && (
+      {canEdit && (
         <form className="kanban-labels-new" onSubmit={(e) => void create(e)}>
           <h3>{NEW_LABEL}</h3>
           <FormField label={NEW_LABEL_FIELD} htmlFor="kanban-label-new-name">

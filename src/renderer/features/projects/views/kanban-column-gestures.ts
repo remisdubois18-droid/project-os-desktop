@@ -199,7 +199,7 @@ export function columnGestures(scope: BoardScope, { open, show, work, setWork, s
   };
   /** Copie la colonne, avec ou sans ses cartes, en entier ou pas du tout (`column-copy-run.ts`, DATA-01, D-351). */
   const confirmCopy = async (col: DoneColumn, choice: { name: string; withCards: boolean }) => {
-    if (moveLocked) return;
+    if (moveLocked && choice.withCards) return;
     setWork({ copying: true, copyError: null });
     let newId: string | null = null;
     try {
