@@ -141,7 +141,7 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
     await ongletProjet(page, 'RAID', { exact: true });
     await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
     await dialog.getByLabel('Titre').fill('Retard du prestataire');
-    await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
+    await dialog.getByLabel('Probabilité', { exact: true }).selectOption({ label: 'Probable' });
     await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Fort' });
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
