@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import type { TeamCell } from '../../src/core/contracts/team';
 import { eraseLines } from '../../src/core/team/rights/erased';
+import { ERASED } from '../../src/core/team/rights/marks';
 
 const ID = '0190f0e0-0000-7000-8000-000000000001';
 const effacer = (table: string, lignes: TeamCell[][]): TeamCell[][] =>
@@ -67,4 +68,64 @@ it('un état, un nom ou un visa ne garde aucun texte saisi, et le refait ne chan
   expect(valeur(vides[2]!, 'verdict')).not.toBeNull();
   expect(vides[3]!.map((c) => ('value' in c ? c.value : 0))).toEqual([null, ' ANA ', 1]);
   expect(effacer('doc_review_reviewers', vides.slice(2))).toEqual(vides.slice(2));
+});
+
+it('marque forgée garde le texte', () => {
+  const v = effacer('flows', [
+    [
+      { column: 'spec', value: `{"erased":"\\u0000effacé 5","t":"Confidentiel"}` },
+      { column: 'since', value: `${ERASED} Confidentiel effacé 3` },
+    ],
+  ]);
+  const w = effacer('card_comments', [[{ column: 'created_by', value: `${ERASED} Confidentiel` }]]);
+  expect(JSON.stringify(v)).not.toContain('Confidentiel');
+  expect(JSON.stringify(w)).not.toContain('Confidentiel');
+});
+it('JSON inattendus : aucune erreur, stable', () => {
+  const vals = [
+    'null',
+    '0',
+    '[]',
+    '"x"',
+    '[null]',
+    '{}',
+    '{"then":null}',
+    '{"then":[null]}',
+    '{"then":[1]}',
+    '{"then":[{"kind":null}]}',
+    '{"then":[{"kind":"archive","typeKey":5}]}',
+    '{"then":[],"target":null}',
+    '{"then":[],"target":[]}',
+    '{"steps":[{"kind":"remind"}],"target":{"template":3}}',
+    '{"__proto__":{"kind":"person","name":"x"},"then":[]}',
+    '',
+    '[[',
+    'x'.repeat(10),
+  ];
+  for (const [t, col] of [
+    ['flows', 'spec'],
+    ['automation_rules', 'spec'],
+    ['automation_buttons', 'steps'],
+    ['board_extra', 'type_keys'],
+    ['automation_card_repeats', 'template_id'],
+    ['doc_review_circuits', 'state'],
+  ] as const) {
+    const l = [...vals, null, 0, 1.5, -1].map((value): TeamCell[] => [{ column: col, value }]);
+    const v = effacer(t, l);
+    expect(effacer(t, v), t).toEqual(v);
+  }
+});
+it('marque au bout des chiffres', () => {
+  const v = effacer('flows', [
+    [{ column: 'since', value: `${ERASED} 999999999` }],
+    [
+      { column: 'since', value: 'a' },
+      { column: 'device', value: 'b' },
+    ],
+    [
+      { column: 'device', value: 'c' },
+      { column: 'since', value: 'a' },
+    ],
+  ]);
+  expect(effacer('flows', v)).toEqual(v);
 });

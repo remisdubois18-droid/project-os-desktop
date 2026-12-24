@@ -54,7 +54,7 @@ export function eraseLines(table: string, keyColumns: readonly string[], lines: 
     const unproven = unprovenColumn(table, key, cells);
     return cells.map((c): TeamCell => {
       if (isFact(c)) return c;
-      if (acting && marks && !Object.hasOwn(CODES, c.column) && !LABELS.has(c.column)) return marks.acting(table, c, acting.does);
+      if (acting && marks && !(Object.hasOwn(CODES, c.column) && PLAIN_COLUMNS[table]!.has(c.column)) && !LABELS.has(c.column)) return marks.acting(table, c, acting.does);
       return erasedCell(table, c, key[keyColumns.indexOf(c.column)], members, unproven);
     });
   });
@@ -65,7 +65,7 @@ function unprovenColumn(table: string, key: TeamRow['key'], cells: readonly Team
   const derived = PROJECT_TABLE_RULES[table]?.derived;
   if (typeof derived !== 'object') return null;
   const from = derived.from.map((column) => cells.find((c) => c.column === column && c.key === undefined)).map((c) => c && ('value' in c ? c.value : ERASED));
-  if (from.some((v) => v === null || v === undefined)) return null;
+  if (from.includes(null)) return null;
   return from.every((v) => typeof v === 'string') && derived.id(...(from as string[])) === key[0] ? '' : derived.from.at(-1)!;
 }
 
@@ -77,6 +77,8 @@ function erasedCell(table: string, cell: TeamCell, keyPart: string | number | un
   if (table === 'doc_review_reviewers' && column === 'verdict') return empty ? cell : { column, value: ERASED };
   const derived = PROJECT_TABLE_RULES[table]?.derived;
   if (cell.key === undefined && unproven !== null && typeof derived === 'object' && derived.from.includes(column)) return unproven === '' ? cell : blank(ERASED);
+  // Un interrupteur se contrôle dans toutes les tables.
+  if ((column === 'enabled' || column === 'paused') && !PLAIN_COLUMNS[table]?.has(column)) return blank('value' in cell ? CODES[column]!(cell.value) : ERASED);
   if (!PLAIN_COLUMNS[table]?.has(column)) return blank(null);
   // Un texte à part, ou un morceau, dans une colonne qui n'en admet pas : la case garde de quoi être refusée.
   if (!('value' in cell) || cell.key !== undefined) return { column, key: '', value: null };
