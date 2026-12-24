@@ -195,7 +195,7 @@ test('partager un projet, changer un accès, et le lire dans la Fiche projet', a
     await page.getByRole('button', { name: 'Partager un projet…' }).click();
     await expect(partager).toContainText('Tous vos projets en cours sont déjà partagés.');
     await expect(partager.getByText('Personne d’autre ne verra')).toHaveCount(0);
-    await partager.getByRole('button', { name: 'Annuler' }).click();
+    await partager.getByText('Fermer', { exact: true }).click();
 
     await page.locator('[data-shared-project]').getByRole('button', { name: 'Refonte du portail', exact: true }).click();
     await ongletProjet(page, 'Fiche projet');
