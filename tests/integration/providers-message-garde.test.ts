@@ -167,7 +167,7 @@ describe('sonde P10 rejouée : un serveur recopie le texte envoyé dans son mess
     const c = await connection();
     const r = await runMeeting(c.id);
     expect(r.run.outcome).toBe('failed');
-    expect(r.run.error).toContain(`Invalid request near: Compte rendu :\n\n${SENT} [${MARK}]`);
+    expect(r.run.error).toMatch(new RegExp(`Invalid request near: Date du jour : \\d{4}-\\d{2}-\\d{2}\\n\\nCompte rendu :\\n\\n${`${SENT} [${MARK}]`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'u'));
     expect(leaks(await app.call('providers.runs', {}))).toEqual([]);
     expect(leaks(await app.call('history.list', { limit: 1000 }))).toEqual([]);
     expect(leaksInWorkspace()).toEqual([]);

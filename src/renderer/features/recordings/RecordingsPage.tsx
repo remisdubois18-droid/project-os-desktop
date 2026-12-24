@@ -369,7 +369,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
                   <ExtractionGapsNotice gaps={preview.assistant.consentGaps} />
                   <p className="small">
                     Destination : <strong>{preview.assistant.config.destination}</strong> — {preview.assistant.size} caractères
-                    {preview.assistant.requests.length > 1 ? ` en ${preview.assistant.requests.length} parties` : ''} (la transcription et des consignes fixes).
+                    {preview.assistant.requests.length > 1 ? ` en ${preview.assistant.requests.length} parties` : ''} (la transcription, une date et des consignes fixes).
                   </p>
                   {preview.previous.length > 0 && (
                     <div className="banner banner-warning" role="alert">

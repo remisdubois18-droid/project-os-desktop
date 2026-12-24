@@ -175,3 +175,41 @@ describe('assistant-8 : suite d’une conversation avec « Tous les projets »',
     expect(text).not.toContain('Vasseur');
   });
 });
+
+describe('assistant-20 : « Réunion — actions » compte les jours à partir d’une date dite', () => {
+  const REPORT = 'Mia envoie le devis avant vendredi.';
+  const meeting = async (projectId: string) => (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-12-18' })).meeting.id;
+  const input = (configId: string, projectId: string, sourceItemId?: string) => ({ configId, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: REPORT, ...(sourceItemId ? { sourceItemId } : {}) });
+
+  it('réunion choisie : sa date part avant le compte rendu, et l’aperçu la nomme', async () => {
+    const p = await project('Refonte');
+    const id = await ia.connect({ online: true, assistants: ['meeting-actions'] });
+    const demand = input(id, p, await meeting(p));
+    const preview = await app.call('providers.preview', demand);
+    expect(messageOf(preview.request.body)).toBe(`Date de la réunion : 2026-12-18\n\nCompte rendu :\n\n${REPORT}`);
+    expect(preview.dataSent).toContain('la date de la réunion choisie : 2026-12-18');
+    const run = await app.call('providers.run', { ...demand, fingerprint: preview.fingerprint });
+    expect(ia.bodies().at(-1)).toBe(preview.request.body);
+    expect(run.run.outcome).toBeDefined();
+  });
+
+  it('aucune réunion choisie : la date du jour part, et l’aperçu la nomme', async () => {
+    const p = await project('Refonte');
+    const preview = await app.call('providers.preview', input(await ia.connect({ assistants: ['meeting-actions'] }), p));
+    expect(messageOf(preview.request.body)).toBe(`Date du jour : ${TODAY}\n\nCompte rendu :\n\n${REPORT}`);
+    expect(preview.dataSent).toContain(`la date du jour : ${TODAY}`);
+  });
+
+  it('accord donné avant l’ajout de cette date : elle ne part pas, et l’aperçu dit quoi faire', async () => {
+    const p = await project('Refonte');
+    const id = await ia.connect({ assistants: ['meeting-actions'] });
+    const db = app.requireSession().db;
+    const consent = JSON.parse(db.get<{ consent: string }>('SELECT consent FROM provider_configs WHERE id = ?', id)!.consent) as { kinds: string[] };
+    db.run('UPDATE provider_configs SET consent = ? WHERE id = ?', JSON.stringify({ ...consent, kinds: ['meeting.text', 'meeting.transcription', 'instructions.fixed'] }), id);
+    const preview = await app.call('providers.preview', input(id, p, await meeting(p)));
+    expect(messageOf(preview.request.body)).not.toContain('2026-12-18');
+    expect(preview.dataSent).toContain(`la date du jour : ${TODAY}`);
+    expect(preview.dataSent.join(' ')).toContain('La date de la réunion ne part pas');
+    expect(preview.dataSent.join(' ')).toContain('Renouvelez');
+  });
+});
