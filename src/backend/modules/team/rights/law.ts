@@ -129,9 +129,11 @@ class RightsLaw implements TeamLaw {
       if (!other?.removed || !author || memberNameKey(other.name) !== memberNameKey(author.name)) return false;
       return changes.teamOps().some((op) => op.acts.some((act, i) => act.kind === 'member-remove' && act.memberId === memberId && !state.refusedActs.get(`${op.deviceId} ${op.seq}`)?.includes(i)) && (lot.teamSeen[op.deviceId] ?? 0) >= op.seq);
     };
+    // Un autre ordinateur de la même personne, que l'auteur connaissait : après une restauration, elle redonne ses saisies sous une identité neuve.
+    const own = (deviceId: string): boolean => deviceId === lot.deviceId || (memberOf.get(deviceId) === lot.memberId && isKnownTo(state, lot, deviceId));
     return {
-      // Ou par un autre ordinateur de la même personne, que l'auteur connaissait : après une restauration, elle redonne ses saisies sous une identité neuve.
-      made: (id) => isMadeBy(id, lot.deviceId) || [...memberOf].some(([deviceId, memberId]) => memberId === lot.memberId && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
+      made: (id) => isMadeBy(id, lot.deviceId) || [...memberOf.keys()].some((deviceId) => isMadeBy(id, deviceId) && own(deviceId)),
+      ownDevice: own,
       madeByOther: (id) => [...memberOf].some(([deviceId, memberId]) => isMadeBy(id, deviceId) && !isAuthor(memberId) && isKnownTo(state, lot, deviceId)),
       known: (table, key) => birth(table, key) !== null,
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,

@@ -8,6 +8,7 @@ import { roundAmount } from '../../finance/format';
 import { normalizeName } from '../../domain/workcal-resolve';
 import { PERSON_NAME_MAX } from '../../people';
 import { arbitrationRef, requestRef } from '../../portfolio/shared-rows';
+import { isSealed, isWrap } from '../sealed';
 import { TIME_DAY_MAX, TIME_DAY_MIN, TIME_QUANTITY_MAX } from '../../timesheets';
 
 type Check = (value: TeamValue) => boolean;
@@ -33,6 +34,9 @@ const CHECKS: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
   timesheets_remaining: { remaining: from(0, TIME_QUANTITY_MAX) },
   timesheets_visas: { period_start: isDay, period_end: isDay, state: among('approved', 'refused') },
   resources_assignments: { percent: from(0, 100, true) },
+  sealed_notes: { day: isDay, sealed: isSealed },
+  sealed_rates: { sealed: isSealed },
+  sealed_keys: { wrap: isWrap },
   people: { name: isPersonName },
   resources_capacities: { capacity: from(0, Number.MAX_SAFE_INTEGER) },
   portfolio_programs: { name: isText, starts_on: isIsoDate, ends_on: isIsoDate, envelope: isAmount },
