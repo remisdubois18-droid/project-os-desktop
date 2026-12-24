@@ -18,7 +18,7 @@ import { newId } from '../../../../core/domain/ids';
 import { plural } from '../../../../core/domain/text';
 import { REKEYED_BASE } from '../../../../core/connectors';
 import { pointerGet } from '../../../../core/connectors/descriptor';
-import { itemValue, readTarget, showTarget, type TargetValue, type ValueContext } from '../../../../core/connectors/values';
+import { itemValue, readTarget, showTarget, spellings, type TargetValue, type ValueContext } from '../../../../core/connectors/values';
 import { isCutCell, outgoingText, recordCells, sameOutgoing, type ColumnChange, type StatusMap } from '../../../../core/connectors/writeback';
 import { checksumOf } from '../../../util/hash';
 import { parseJson } from '../../../util/json';
@@ -53,6 +53,9 @@ interface ReadRecord {
   revision: string | null;
 }
 type Base = Record<string, unknown>;
+
+/** Valeur changée depuis le dernier échange ; une personne renommée ou fusionnée n'est pas un changement. */
+const changedSince = (ctx: ValueContext, target: string, value: TargetValue, known: unknown, fp: Fingerprint): boolean => !spellings(ctx, target, value).some((v) => known === fp(target, v));
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const NOT_SENT = 'Rien n’a été envoyé pour cette ligne.';
@@ -103,8 +106,8 @@ export class WritebackService extends WritebackSettingsService {
     if (theirs.ok && sameOutgoing(field.kind, mine, theirs.value)) return null;
     const known = base?.[field.target];
     const lost = base !== null && (known === undefined || known === REKEYED_BASE);
-    const mineChanged = base === null || lost || known !== fp(field.target, mine);
-    const theirsChanged = base !== null && (lost || !theirs.ok || known !== fp(field.target, theirs.value));
+    const mineChanged = base === null || lost || changedSince(ctx, field.target, mine, known, fp);
+    const theirsChanged = base !== null && (lost || !theirs.ok || changedSince(ctx, field.target, theirs.value, known, fp));
     const change: WritebackChange = { target: field.target, label: field.label, before: this.showCell(field, cell, statuses), after: showTarget(ctx, field.target, mine), state: 'send', choice: null, note: null };
     if (!mineChanged) return { change: { ...change, state: 'tool', note: 'Changé dans l’outil seulement : la prochaine lecture le reprendra.' }, out: null };
     if (isCutCell(cell)) return { change: { ...change, before: `${cell.slice(0, 200)}…`, state: 'blocked', note: 'Texte de l’outil trop long pour être lu en entier : il n’est jamais réécrit.' }, out: null };
@@ -136,7 +139,7 @@ export class WritebackService extends WritebackSettingsService {
       if (!item || item.deletedAt || !link.row_key) return [];
       const base = parseJson<Base>(link.base, {});
       const pending = unknown.filter((u) => u.kind === 'update' && u.item_id === item.id);
-      return pending.length || fields.some((f) => base[f.target] !== fp(f.target, itemValue(item, f.target))) ? [{ item, base, toolId: link.row_key, pending }] : [];
+      return pending.length || fields.some((f) => changedSince(ctx, f.target, itemValue(item, f.target), base[f.target], fp)) ? [{ item, base, toolId: link.row_key, pending }] : [];
     });
     // Un envoi d'issue inconnue est relu en premier : il ne doit pas attendre derrière une longue liste.
     candidates.sort((a, b) => Number(b.pending.length > 0) - Number(a.pending.length > 0));
