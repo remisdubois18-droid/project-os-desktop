@@ -36,7 +36,7 @@ import { prefillFromReport, prefillSentence, requestSeanceReport } from './Prepa
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
 import { FollowUps } from './FollowUps';
-import { NO_REPEAT, RepeatFields, repeatToSend, type RepeatChoice } from './RepeatFields';
+import { NO_REPEAT, RepeatFields, repeatToSend, useWorkdays, type RepeatChoice } from './RepeatFields';
 import { useRunner } from '../../components/use-runner';
 import './meetings-frise.css';
 
@@ -354,7 +354,8 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const hours = hoursToSend(startTime, endTime);
   /** D-566 : répétition, facultative ; toute la série est créée d'un coup. */
   const [repetition, setRepetition] = useState<RepeatChoice>(NO_REPEAT);
-  const repeat = repeatToSend(repetition, date);
+  const workdays = useWorkdays(ctx.project.id);
+  const repeat = repeatToSend(repetition, date, null, workdays.calendar);
   /** Mandat D-288, ti-invitation (TI-0) : invitation lue (titre, date, heure, lien, plateforme), ou refus dit. */
   const [invitation, setInvitation] = useState<MeetingInvitation | null>(null);
   const [invitationRefusal, setInvitationRefusal] = useState<string | null>(null);
@@ -524,7 +525,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         )}
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
-        {!starter && objectType?.roles?.date && <RepeatFields idPrefix="meetings-schedule" date={date} choice={repetition} onChange={setRepetition} />}
+        {!starter && objectType?.roles?.date && <RepeatFields idPrefix="meetings-schedule" date={date} choice={repetition} onChange={setRepetition} workdays={workdays} />}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
           <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
             {types.map((t, i) => (
@@ -584,7 +585,8 @@ function NextMeeting({ m, today, onOpen }: { m: MeetingSummary; today: string; o
   );
 }
 
-function MeetingRow({ m, ctx, selected, onSelect, today, toClose }: { m: MeetingSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; today: string; toClose?: { writable: boolean } }) {
+export function MeetingRow({ m, ctx, selected, onSelect, today, toClose }: { m: MeetingSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; today: string; toClose?: { writable: boolean } }) {
+  const delay = m.date ? meetingDelay(m.date, today) : null;
   return (
     <li>
       <button type="button" className={`meetings-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={m.item.ref}>
@@ -594,9 +596,15 @@ function MeetingRow({ m, ctx, selected, onSelect, today, toClose }: { m: Meeting
         </span>
         <span className="meetings-row-meta small">
           {m.date ? <span className="sr-only">{formatDateFr(m.date)}</span> : 'Sans date'}
-          {m.date && meetingDelay(m.date, today) && <strong className="meetings-row-delay">{meetingDelay(m.date, today)}</strong>}
-          {m.hours && <span data-meeting-hours>{`, ${hoursText(m.hours)}`}</span>}
-          <span className={m.date && !m.hours && !meetingDelay(m.date, today) ? 'sr-only' : undefined}> · </span>
+          {delay && <strong className="meetings-row-delay">{delay}</strong>}
+          {m.hours && (
+            <span data-meeting-hours>
+              {/* Réunion passée : rien ne se voit avant l'heure, la virgule ne sert qu'à la lecture à voix haute (la date y est dite). */}
+              <span className={m.date && !delay ? 'sr-only' : undefined}>, </span>
+              {hoursText(m.hours)}
+            </span>
+          )}
+          <span className={m.date && !m.hours && !delay ? 'sr-only' : undefined}> · </span>
           {m.meetingTypeLabel}
           {m.pendingProposals > 0 && ` · ${plural(m.pendingProposals, 'proposition en attente', 'propositions en attente')}`}
           {m.seriesId && ' · se répète'}

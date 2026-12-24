@@ -96,7 +96,8 @@ export type AgendaOutcome = (typeof AGENDA_OUTCOMES)[number];
 export const AGENDA_DURATION_MAX = 600;
 
 /**
- * D-566 : répétition d'une réunion. `month` : le même quantième ; `month_weekday` : le même jour au même rang (« le 2e mardi »).
+ * D-566 : répétition d'une réunion. `day` : jour de travail du projet (ni fin de semaine, ni jour fermé ou férié, selon ses réglages) ;
+ * `month` : le même quantième ; `month_weekday` : le même jour au même rang (« le 2e mardi »).
  * `count` compte la première réunion ; `until` : dernière date possible.
  */
 export const REPEAT_UNITS = ['day', 'week', 'month', 'month_weekday'] as const;
@@ -776,7 +777,7 @@ export const meetingsParams = {
     access: z.literal(true).optional(),
     participants: z.literal(true).optional(),
     agenda: z.literal(true).optional(),
-    /** Décale les suivantes d'autant de jours. */
+    /** Décale les suivantes d'autant de jours ; de jours de travail pour une série « chaque jour de travail ». */
     shiftDays: z.number().int().min(-60).max(60).optional(),
   }),
   /** D-566 : met à la corbeille les réunions suivantes de la série où rien n'a encore été écrit. */

@@ -4,8 +4,11 @@
  */
 import { useState, type DragEvent, type FormEvent } from 'react';
 import { AGENDA_DURATION_MAX, AGENDA_PURPOSES, type AgendaPoint, type AgendaPurpose, type MeetingDetail, type Preparation } from '../../../core/contracts/api/meetings';
+import { findType } from '../../../core/domain/method-model';
 import { AGENDA_PURPOSE_LABELS, agendaPlanWords, agendaText, agendaTotals, minutesLabel, plannedStarts } from '../../../core/meetings/agenda-plan';
+import { meetingPlace } from '../../../core/meetings/place';
 import { call } from '../../api/client';
+import { askConfirm } from '../../components/confirm-dialog';
 import { dayInWords, formatDate } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { useDirtyGuard } from '../../components/leave-guard';
@@ -14,6 +17,8 @@ import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
 import { hoursText } from './BeforeSession';
+import { readRecoveryCopy } from './common';
+import { privateTextOf } from './PrivateNotes';
 import './agenda.css';
 
 /** Minutes saisies : `null` pour un champ vide, `undefined` si ce n'est pas un temps possible. */
@@ -32,6 +37,17 @@ export function orderAfterDrop(ids: readonly string[], moved: string, target: st
   const next = ids.filter((id) => id !== moved);
   next.splice(to, 0, moved);
   return next;
+}
+
+/** Ce que le retrait d'un point fait perdre, en mots ; `null` : rien, le point se retire sans question. */
+export function pointLossWords(p: { title: string; notes: string; unsaved: string; privateNote: string; proposals: number }): string | null {
+  const texts = [p.notes.trim() && 'ses notes', p.unsaved.trim() && p.unsaved !== p.notes && 'des notes pas encore enregistrées', p.privateNote.trim() && 'votre note privée'].filter(Boolean);
+  const words = [
+    ...(texts.length ? [`Seront effacés avec « ${p.title} » : ${texts.join(', ')}. Ce geste ne s’annule pas.`] : []),
+    ...(p.proposals === 1 ? ['Une proposition faite depuis ce point est gardée, mais ne citera plus ce point.'] : []),
+    ...(p.proposals > 1 ? [`${p.proposals} propositions faites depuis ce point sont gardées, mais ne citeront plus ce point.`] : []),
+  ];
+  return words.length ? words.join('\n') : null;
 }
 
 function PointForm({ point, people, onDone }: { point: AgendaPoint; people: readonly string[]; onDone: () => void }) {
@@ -170,17 +186,32 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
   const copy = () =>
     void run(
       () =>
-        navigator.clipboard.writeText(
-          agendaText({
+        call('shell.copyText', {
+          text: agendaText({
             title: detail.meeting.title,
             when: detail.date ? `${dayInWords(detail.date)}${detail.hours ? `, ${hoursText(detail.hours)}` : ''}` : null,
-            place: null,
+            place: meetingPlace(findType(ctx.method.definition, detail.meeting.typeKey), detail.meeting.fields) || null,
             points,
             hours: detail.hours,
           }),
-        ),
+        }),
       'Ordre du jour copié : collez-le dans votre message',
     );
+  const remove = async (p: AgendaPoint) => {
+    // Lus au moment du geste : la note privée n'est pas dans la réunion, et des notes tapées en séance sans être enregistrées ne
+    // sont que dans leur copie de secours. Lecture impossible : l'erreur est dite, rien n'est retiré.
+    const read = await run(async () => ({ priv: await call('meetings.privateNotes', { meetingId }), copy: await readRecoveryCopy(`notes:${p.id}`) }));
+    if (!read) return;
+    const loss = pointLossWords({
+      title: p.title,
+      notes: p.notes,
+      unsaved: read.copy?.value ?? '',
+      privateNote: privateTextOf(read.priv, p.id),
+      proposals: detail.proposals.filter((x) => x.agendaId === p.id).length,
+    });
+    if (loss && !(await askConfirm({ title: 'Retirer ce point ?', message: loss, confirmLabel: 'Retirer le point', cancelLabel: 'Garder le point' }))) return;
+    await run(() => call('meetings.removeAgendaPoint', { id: p.id }), 'Point retiré');
+  };
 
   return (
     <section className="meetings-block" aria-labelledby="meetings-agenda-h">
@@ -259,7 +290,7 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
                           <Button size="sm" variant="ghost" onClick={() => setEditing(p.id)} aria-label={`Modifier le point « ${p.title} »`}>
                             Modifier
                           </Button>
-                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeAgendaPoint', { id: p.id }), 'Point retiré')} aria-label={`Retirer le point « ${p.title} »`}>
+                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(p)} aria-label={`Retirer le point « ${p.title} »`}>
                             Retirer
                           </Button>
                         </>

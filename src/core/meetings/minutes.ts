@@ -66,6 +66,8 @@ export interface MinutesInput {
   meeting: Item;
   agenda: AgendaPoint[];
   participants: Participant[];
+  /** Participants notés en texte dans la fiche, la liste étant vide (voir `notedParticipants`) : repris sans leur inventer de présence. */
+  notedParticipants?: string | undefined;
   generalNotes: string;
   /** Propositions dont la source est la réunion, ou rattachées à elle par un assistant (source `ai`). */
   proposals: Proposal[];
@@ -303,7 +305,7 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
   const typeLabel = (key: string) => findType(method, key)?.label ?? key;
   switch (kind) {
     case 'participants':
-      return participantsBody(input.participants);
+      return participantsBody(input.participants) || (input.notedParticipants ? `Présence non renseignée : ${input.notedParticipants}` : '');
     case 'agenda':
       return agenda.map(agendaMinutesLine).join('\n');
     case 'facts': {

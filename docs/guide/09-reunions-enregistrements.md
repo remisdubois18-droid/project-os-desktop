@@ -95,7 +95,7 @@ précédente n’a été marqué. Un compte rendu en préparation, ou une réuni
 ### Une réunion qui se répète
 
 Dans **Planifier une réunion**, choisissez une **Répétition** : chaque semaine, toutes les deux semaines, chaque mois à la
-même date, chaque mois le même jour (« le deuxième mardi »), tous les trois mois ou chaque jour. Donnez un nombre de
+même date, chaque mois le même jour (« le deuxième mardi »), tous les trois mois ou chaque jour de travail. Donnez un nombre de
 réunions, ou une dernière date. L’écran dit combien de réunions seront créées et de quand à quand. Une série compte 60 réunions au plus.
 
 Chaque réunion de la série est une vraie réunion, avec son ordre du jour, ses notes et son compte rendu. Dans l’onglet
@@ -107,7 +107,8 @@ Chaque réunion de la série est une vraie réunion, avec son ordre du jour, ses
 - **Arrêter la série…** : les réunions suivantes vont à la corbeille. Celles où l’on a déjà écrit, ou qui ont un
   enregistrement, sont gardées.
 
-Un jour férié n’est pas évité : déplacez la réunion concernée comme n’importe quelle autre.
+**Chaque jour de travail** suit les jours travaillés de l’équipe : ni fin de semaine, ni jour férié ou fermé. Avec les autres
+rythmes, ces jours ne sont pas évités : l’écran les annonce, et vous déplacez la réunion concernée comme n’importe quelle autre.
 
 ### Préparation : horaire, lieu et enregistrement
 

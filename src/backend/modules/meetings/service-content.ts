@@ -501,6 +501,9 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       this.assertAgendaWritable(c);
       this.s.db.run('UPDATE meeting_proposals SET agenda_id = NULL WHERE agenda_id = ?', id);
       this.s.db.run('DELETE FROM meeting_agenda WHERE id = ?', id);
+      // Sur ce poste, sa note privée et sa saisie pas encore enregistrée partent avec lui : l'écran l'a dit avant.
+      this.s.db.run('DELETE FROM meeting_private_notes WHERE meeting_id = ? AND agenda_id = ?', c.meeting.id, id);
+      this.s.db.run('DELETE FROM meeting_unsaved_copies WHERE copy_key = ?', `notes:${id}`);
       if (row.item_id && !this.s.db.get('SELECT 1 FROM meeting_agenda WHERE meeting_id = ? AND item_id = ?', c.meeting.id, row.item_id)) {
         const link = this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind: AGENDA_LINK_KIND }).find((l) => l.fromId === c.meeting.id && l.toId === row.item_id);
         if (link) this.s.links.delete(link.id);
