@@ -10,9 +10,9 @@ import { teamScopeKey, type TeamHead, type TeamTransport } from '../../../../cor
 import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { deviceCard, isSignedBy, readEnvelope } from '../keys/envelope';
-import { drawIdentity, readIdentity, type DeviceIdentity } from '../keys/identity';
+import { drawIdentity, forgetIdentity, readIdentity, type DeviceIdentity } from '../keys/identity';
 import type { Entrance } from './entrance';
-import type { Membership } from './membership';
+import type { Membership, TeamSelf } from './membership';
 import { teamPort } from './ports';
 import { quietTx } from './quiet';
 
@@ -36,31 +36,50 @@ export class Renewal {
     const late = heads.filter((h) => log.ownDigest(h.scope, h.seq) !== h.sha256);
     if (late.length === 0 && self.next_device_id === null) return false;
     for (const head of late) await this.requireOwn(head, found.identity, transport, signal);
+    // Notée avant la reprise des lots, qui efface le retard : un arrêt entre les deux ferait garder l'ancienne identité.
+    const next = await this.nextIdentity(found.identity);
     if (late.length > 0) await log.recover(heads, transport, signal);
     // Entre-temps retiré de l'équipe : l'ancienne identité n'a plus rien à inscrire.
     if (this.team.standing() !== 'in') return false;
 
-    const next = this.nextIdentity(found.identity);
     await quietTx(this.s, () => {
-      this.s.db.run('UPDATE team_self SET next_device_id = ? WHERE id = 1', next.deviceId);
       const known = this.team.state()!.listDevices().some((d) => d.device.id === next.deviceId);
       if (!known) this.team.commit('team.renewDevice', [{ kind: 'device-add', device: deviceCard(next, self.member_id, self.device_label) }]);
     });
     // L'identité neuve ne sert qu'une fois inscrite chez tous : un arrêt ici reprend au passage suivant, avec la même.
-    await log.send(transport, signal);
-    await quietTx(this.s, () => {
+    // Un geste fait pendant l'envoi porte encore l'ancienne : il part avant le changement, sinon personne ne le recevrait jamais.
+    for (let tries = 0; tries < 5; tries += 1) {
+      await log.send(transport, signal);
+      if (await this.change(self, next)) return true;
+    }
+    return false;
+  }
+
+  /** Faux : un lot de l'ancienne identité attend encore. */
+  private change(self: TeamSelf, next: DeviceIdentity): Promise<boolean> {
+    return quietTx(this.s, () => {
+      const log = teamPort(this.s, 'log');
+      if (log.waiting()) return false;
       this.s.db.run('UPDATE team_self SET device_id = ?, next_device_id = NULL WHERE id = 1 AND device_id = ?', next.deviceId, self.device_id);
       this.entrance.dropAll();
       log.begin({ teamId: self.team_id, deviceId: next.deviceId });
       this.entrance.tell('device_renew', { name: self.name, device: self.device_label });
+      return true;
     });
-    return true;
   }
 
-  private nextIdentity(old: DeviceIdentity): DeviceIdentity {
+  private async nextIdentity(old: DeviceIdentity): Promise<DeviceIdentity> {
     const id = this.team.self()!.next_device_id;
     const kept = id === null ? null : readIdentity(this.secrets, old.teamId, id);
-    return kept?.state === 'ready' ? kept.identity : drawIdentity(this.secrets, old.teamId);
+    if (kept?.state === 'ready') return kept.identity;
+    const next = drawIdentity(this.secrets, old.teamId);
+    try {
+      await quietTx(this.s, () => this.s.db.run('UPDATE team_self SET next_device_id = ? WHERE id = 1 AND device_id = ?', next.deviceId, old.deviceId));
+    } catch (e) {
+      forgetIdentity(this.secrets, next.deviceId);
+      throw e;
+    }
+    return next;
   }
 
   /** Le transport ne fait pas foi : sans un lot vraiment signé par cet ordinateur, on ne change rien. */

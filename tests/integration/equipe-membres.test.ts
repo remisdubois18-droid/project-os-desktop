@@ -1,10 +1,11 @@
 /** D-533 : création, invitation, ordinateurs, retraits et base restaurée, entre de vrais Espaces de travail. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sealEntry, openEntry, entryRef, drawNonce, commitmentOf, digestOf } from '../../src/backend/modules/team/members/entry-blobs';
-import { deviceCard, readEnvelope } from '../../src/backend/modules/team/keys/envelope';
+import { deviceCard, isDeviceCard, readEnvelope } from '../../src/backend/modules/team/keys/envelope';
+import { signBytes } from '../../src/backend/modules/team/keys/curves';
 import { drawIdentity } from '../../src/backend/modules/team/keys/identity';
 import { MemorySecretStore, vaultLockedError } from '../../src/backend/app/secrets';
-import type { TeamAct } from '../../src/core/contracts/team';
+import { teamDeviceText, teamScopeKey, type TeamAct } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { admit, passAll, SharedPlace, TestPost } from '../helpers/equipe';
@@ -273,7 +274,7 @@ describe('projets partagés', () => {
     write(bo, [{ ...open, access: { kind: 'none' } }]);
     expect(await settled([bo, cy, ana])).toEqual([[], [], []]);
     expect([projectKey(bo) !== first, projectKey(cy)]).toEqual([true, null]);
-    expect(() => write(cy, [open])).toThrow(/droits dans l’équipe/);
+    expect(() => write(cy, [open])).toThrow(/place dans l’équipe/);
 
     write(bo, [open]);
     write(bo, [{ kind: 'project-unshare', project, cut: {} }]);
@@ -362,5 +363,209 @@ describe('coffre et base', () => {
   it('base copiée sur un autre ordinateur : les gestes y sont refusés, un code l’y ajoute', async () => {
     ana.store.delete(`team/device.${ana.members.membership.self()!.device_id}`);
     await expect(ana.call('team.invite', { who: newcomer('Bo') })).rejects.toThrow(/vient d’un autre ordinateur/);
+  });
+});
+
+describe('relecture de sécurité', () => {
+  const join = async (by: TestPost, p: TestPost, code: string) => {
+    await by.pass();
+    await p.call('team.join', { code, deviceLabel: 'P', folderPath: at });
+    await passAll([p, by, p], 1);
+  };
+  /** Ramène ces tables d'un poste à un état gardé, comme une sauvegarde restaurée. */
+  const snapshot = (p: TestPost) => {
+    const kept = ['team_self', 'team_acts', 'team_invitations', 'essai_lots', 'essai_moi'].map((t) => [t, p.session.db.all<Record<string, unknown>>(`SELECT * FROM ${t}`)] as const);
+    return () => {
+      for (const [t, rows] of kept) {
+        p.session.db.run(`DELETE FROM ${t}`);
+        for (const r of rows) p.session.db.run(`INSERT INTO ${t} (${Object.keys(r).join(', ')}) VALUES (${Object.keys(r).map(() => '?').join(', ')})`, ...Object.values(r));
+      }
+    };
+  };
+  const memberId = (p: TestPost) => p.members.membership.self()!.member_id;
+  const deviceId = (p: TestPost) => p.members.membership.self()!.device_id;
+
+  it('un retrait cite les lots reçus et contrôlés ici, jamais une annonce du dossier ; une portée non suivie ne se dit pas vide', async () => {
+    const bo = await post('bo');
+    await admit(ana, bo, newcomer('Bo'));
+    const [project, other] = [newId(), newId()].map((id) => ({ kind: 'project' as const, id, by: deviceId(bo) }));
+    bo.session.tx(() => bo.members.membership.commit('essai', [{ kind: 'project-share', project: project! }, { kind: 'project-share', project: other! }]));
+    await passAll([bo, ana]);
+    const head = { seq: 3, sha256: 'a'.repeat(64) };
+    ana.log.elsewhere.set(teamScopeKey(project!), { [deviceId(bo)]: head });
+    ana.log.follows = (scope) => !scope.includes(other!.id);
+    const known = { [deviceId(ana)]: ana.log.lastSeq(deviceId(ana)), [deviceId(bo)]: ana.log.lastSeq(deviceId(bo)) };
+    await ana.call('team.removeMember', { memberId: memberId(bo) });
+    await passAll([ana, bo]);
+    const state = ana.members.membership.state()!;
+    const judge = (scope: typeof project, seq: number) => state.judge({ scope: scope!, deviceId: deviceId(bo), seq, teamSeen: known }).ok;
+    expect([judge(project, 3), judge(project, 4), judge(project, 500)]).toEqual([true, false, false]);
+    // Personne ici ne sait où en est l'autre projet : le trou reste dit, il n'efface pas le travail honnête.
+    expect(state.openCuts().map((c) => teamScopeKey(c.scope))).toEqual(expect.arrayContaining([teamScopeKey(other!)]));
+    expect(state.openCuts().some((c) => teamScopeKey(c.scope) === teamScopeKey(project!))).toBe(false);
+  });
+
+  it('admis, mais jamais inscrit : la personne peut renoncer, puis entrer avec un autre code', async () => {
+    const [bo, cy] = [await post('bo'), await post('cy')];
+    await admit(ana, bo, newcomer('Bo', true));
+    await passAll([ana, bo]);
+    await join(bo, cy, (await bo.call('team.invite', { who: newcomer('Cy') })).code);
+    const [request] = (await bo.view()).requests;
+    await ana.call('team.removeMember', { memberId: memberId(bo) });
+    await ana.pass();
+    await bo.call('team.answerRequest', { requestId: request!.id, accept: true });
+    // La réponse part ; l'inscription, elle, est refusée par tous.
+    await bo.members.entrance.pass(place.transport(deviceId(bo)), AbortSignal.timeout(5_000));
+    await passAll([cy, ana, cy]);
+    expect((await cy.call('team.overview')).kind).toBe('joining');
+    await expect(cy.call('team.join', { code: 'x', deviceLabel: 'P', folderPath: at })).rejects.toThrow();
+    expect(await cy.call('team.cancelJoin')).toEqual({ kind: 'none' });
+    await admit(ana, cy, newcomer('Cy'));
+    expect((await cy.view()).members.map((m) => m.name)).toEqual(['Ana', 'Cy']);
+  });
+
+  it('partir, demander à revenir, renoncer, puis revenir : l’équipe est là', async () => {
+    const cy = await post('cy');
+    await admit(ana, cy, newcomer('Cy'));
+    const id = memberId(cy);
+    const before = cy.store.keys();
+    await cy.call('team.removeMember', { memberId: id });
+    await passAll([cy, ana]);
+    await join(ana, cy, (await ana.call('team.invite', { who: { kind: 'member', memberId: id } })).code);
+    // L'identité de l'ordinateur retiré ne reste pas au coffre.
+    expect(cy.store.keys().filter((k) => before.includes(k) && k.includes('device'))).toEqual([]);
+    await cy.call('team.cancelJoin');
+    const [old] = (await ana.view()).requests;
+    await ana.call('team.answerRequest', { requestId: old!.id, accept: false });
+    await passAll([ana, cy]);
+    await admit(ana, cy, { kind: 'member', memberId: id });
+    expect((await cy.view()).members.map((m) => [m.name, m.devices.length])).toEqual([['Ana', 1], ['Cy', 1]]);
+  });
+
+  it('base restaurée : le tirage dévoilé pour une demande ne l’est pas pour une autre', async () => {
+    const [bo, eve] = [await post('bo'), await post('eve')];
+    const { code } = await ana.call('team.invite', { who: newcomer('Bo') });
+    await ana.pass();
+    const restore = snapshot(ana);
+    await join(ana, bo, code);
+    expect((await ana.view()).requests).toHaveLength(1);
+    restore();
+    place.blobs.delete(blob(code, 'request'));
+    place.blobs.delete(blob(code, 'reveal'));
+    await join(ana, eve, code);
+    expect([(await ana.view()).requests, place.blobs.has(blob(code, 'reveal'))]).toEqual([[], false]);
+    // La même demande, elle, se reprend.
+    restore();
+    const again = bo.members.membership.self()!;
+    const entry = JSON.parse(again.entry!) as { offer: never; request: never };
+    place.blobs.set(blob(code, 'request'), sealEntry(code, 'request', entry.request));
+    await ana.pass();
+    expect((await ana.view()).requests).toHaveLength(1);
+  });
+
+  it.each(['recover', 'send'] as const)('identité neuve : un arrêt pendant « %s » se reprend, et un geste fait pendant l’envoi arrive', async (step) => {
+    const bo = await post('bo');
+    await admit(ana, bo, newcomer('Bo'));
+    await passAll([ana, bo]);
+    const restore = snapshot(ana);
+    const old = deviceId(ana);
+    await ana.call('team.invite', { who: newcomer('Cy') });
+    await ana.call('team.setAdmin', { memberId: memberId(bo), admin: true });
+    await passAll([ana, bo]);
+    restore();
+    const real = ana.log[step].bind(ana.log) as (...args: unknown[]) => Promise<void>;
+    ana.log[step] = async (...args: unknown[]) => {
+      await real(...args);
+      throw new Error('arrêt');
+    };
+    await expect(ana.pass()).rejects.toThrow('arrêt');
+    let pending = true;
+    ana.log[step] = real;
+    const send = ana.log.send.bind(ana.log);
+    ana.log.send = async (...args) => {
+      await send(...args);
+      if (pending) {
+        pending = false;
+        await ana.call('team.setAdmin', { memberId: memberId(bo), admin: false });
+      }
+    };
+    await passAll([ana, bo]);
+    expect(deviceId(ana)).not.toBe(old);
+    expect([(await ana.view()), (await bo.view())].map((v) => v.members.find((m) => m.name === 'Bo')!.admin)).toEqual([false, false]);
+    expect(ana.store.keys().filter((k) => k.includes('device'))).toHaveLength(2);
+    await ana.call('team.setAdmin', { memberId: memberId(bo), admin: true });
+    await passAll([ana, bo]);
+    expect((await bo.view()).admin).toBe(true);
+  });
+
+  it('600 projets partagés : un second ordinateur entre, et reçoit toutes les clés en quelques passages', async () => {
+    const ana2 = await post('ana2');
+    const projects = Array.from({ length: 600 }, () => ({ kind: 'project' as const, id: newId(), by: deviceId(ana) }));
+    ana.session.tx(() => ana.members.membership.commit('essai', projects.map((project) => ({ kind: 'project-share', project }))));
+    await passAll([ana], 4);
+    await admit(ana, ana2, { kind: 'member', memberId: memberId(ana) });
+    await passAll([ana, ana2], 4);
+    const { membership } = ana2.members;
+    expect(projects.filter((p) => membership.ring().current(membership.state()!, p) === null)).toEqual([]);
+  }, 120_000);
+
+  it('une clé d’échange nulle ne s’inscrit pas', () => {
+    const identity = drawIdentity(new MemorySecretStore(), newId());
+    const card = { ...deviceCard(identity, newId(), 'P'), exchangeKey: Buffer.alloc(32).toString('base64') };
+    const signed = { ...card, proof: signBytes(identity.signing, Buffer.from(teamDeviceText(identity.teamId, card), 'utf8')) };
+    expect([isDeviceCard(identity.teamId, signed), isDeviceCard(identity.teamId, deviceCard(identity, newId(), 'P'))]).toEqual([false, true]);
+  });
+
+  it('coffre abîmé : un code fait revenir l’ordinateur', async () => {
+    const bo = await post('bo');
+    await admit(ana, bo, newcomer('Bo'));
+    bo.store.set(`team/device.${deviceId(bo)}`, 'abîmé');
+    await expect(bo.call('team.invite', { who: { kind: 'member', memberId: memberId(bo) } })).rejects.toThrow(/illisibles/);
+    await admit(ana, bo, { kind: 'member', memberId: memberId(bo) });
+    expect(keyOf(bo)).toBe(keyOf(ana));
+  });
+
+  it('acceptée juste avant la fin du code, la personne entre après ; sa demande ne reste pas dans le dossier', async () => {
+    const bo = await post('bo');
+    await join(ana, bo, (await ana.call('team.invite', { who: newcomer('Bo') })).code);
+    await ana.call('team.answerRequest', { requestId: (await ana.view()).requests[0]!.id, accept: true });
+    const later = new Date(Date.now() + 8 * 24 * 60 * 60_000).toISOString();
+    for (const p of [ana, bo]) p.session.clockNow = () => later;
+    await passAll([bo, ana, bo, ana]);
+    expect((await bo.view()).members).toHaveLength(2);
+    expect([...place.blobs.keys()]).toEqual([]);
+  });
+
+  it('un retrait fait par un ordinateur volé ne devient pas définitif tout seul : l’autre peut encore répondre, et revenir', async () => {
+    const [bo, bo2] = [await post('bo'), await post('bo2')];
+    await admit(ana, bo, newcomer('Bo'));
+    await admit(bo, bo2, { kind: 'member', memberId: memberId(bo) });
+    await passAll([ana, bo, bo2]);
+    await bo2.call('team.removeDevice', { deviceId: deviceId(bo) });
+    await passAll([bo2, ana], 3);
+    expect((await ana.view()).members.find((m) => m.name === 'Bo')!.devices.map((d) => d.id)).toEqual([deviceId(bo2)]);
+    await bo.call('team.removeDevice', { deviceId: deviceId(bo2) });
+    await bo.log.send(place.transport(deviceId(bo)), AbortSignal.timeout(5_000));
+    await passAll([ana], 2);
+    expect((await ana.view()).conflicts).toHaveLength(1);
+    await ana.call('team.removeDevice', { deviceId: deviceId(bo2) });
+    await passAll([ana], 2);
+    expect((await ana.view()).members.find((m) => m.name === 'Bo')!.devices.map((d) => d.id)).toEqual([deviceId(bo)]);
+  });
+  it('deux ordinateurs qui se retirent l’un l’autre : un administrateur le voit, et rend celui qui n’est pas perdu', async () => {
+    const [bo, bo2] = [await post('bo'), await post('bo2')];
+    await admit(ana, bo, newcomer('Bo'));
+    await admit(bo, bo2, { kind: 'member', memberId: memberId(bo) });
+    await passAll([ana, bo, bo2]);
+    const [one, two] = [deviceId(bo), deviceId(bo2)];
+    await bo.call('team.removeDevice', { deviceId: two });
+    await bo2.call('team.removeDevice', { deviceId: one });
+    await bo.log.send(place.transport(one), AbortSignal.timeout(5_000));
+    await bo2.log.send(place.transport(two), AbortSignal.timeout(5_000));
+    await passAll([ana]);
+    expect((await ana.view()).conflicts.map((c) => [c.memberName, c.devices.map((d) => d.id).sort()])).toEqual([['Bo', [one, two].sort()]]);
+    const after = await ana.call('team.removeDevice', { deviceId: two });
+    expect(after).toMatchObject({ conflicts: [] });
+    expect((await ana.view()).members.find((m) => m.name === 'Bo')!.devices.map((d) => d.id)).toEqual([one]);
   });
 });

@@ -9,7 +9,7 @@ import {
 } from '../../../../core/contracts/team';
 import { canonicalJson } from '../../../../core/domain/canonical';
 import type { TeamProofs } from '../../../../core/team/acts';
-import { signBytes, verifyBytes } from './curves';
+import { isExchangeKey, signBytes, verifyBytes } from './curves';
 import type { DeviceIdentity } from './identity';
 
 const sha256 = (data: Uint8Array | string): string => createHash('sha256').update(data).digest('hex');
@@ -98,7 +98,7 @@ export function deviceCard(identity: DeviceIdentity, memberId: string, label: st
   return { ...card, proof: signBytes(identity.signing, utf8(teamDeviceText(identity.teamId, card))) };
 }
 
-export const isDeviceCard = (teamId: string, device: TeamDevice): boolean => deviceIdOf(device.signKey) === device.id && verifyBytes(device.signKey, utf8(teamDeviceText(teamId, device)), device.proof);
+export const isDeviceCard = (teamId: string, device: TeamDevice): boolean => deviceIdOf(device.signKey) === device.id && isExchangeKey(device.exchangeKey) && verifyBytes(device.signKey, utf8(teamDeviceText(teamId, device)), device.proof);
 
 /** Contrôles de clés que demande le calcul de l'équipe. Il les refait à chaque passage : le résultat est gardé. `signKeyOf` : voir `TeamActs`. */
 export function teamProofs(teamId: string, signKeyOf: (deviceId: string) => string | null): TeamProofs {
