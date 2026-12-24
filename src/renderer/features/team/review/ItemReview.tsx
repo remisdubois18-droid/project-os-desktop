@@ -12,10 +12,9 @@ export function ItemReview({ ctx }: { ctx: ItemFieldMarksContext }) {
   if (entries.length === 0) return <ErrorBanner error={runner.error} />;
   return (
     <section className="team-review team-review-item" aria-label={REVIEW_LABEL} data-testid="item-review">
-      <ErrorBanner error={runner.error} />
-      {ctx.dirty && <p className="muted small">Enregistrez d’abord vos modifications pour choisir une valeur.</p>}
+      {ctx.dirty && <p className="muted small">Quittez le champ pour l’enregistrer, puis choisissez une valeur.</p>}
       {entries.map((e) => (
-        <ReviewCard key={e.id} entry={e} runner={runner} inItem locked={ctx.dirty === true} />
+        <ReviewCard key={e.id} entries={[e]} runner={runner} inItem locked={ctx.dirty === true} />
       ))}
     </section>
   );
