@@ -1704,7 +1704,8 @@ Dans le panneau du bouton **Rappels**, après les rappels du jour, la section **
 Vos propres gestes n’y figurent jamais. Un commentaire supprimé, ou une mention retirée en modifiant le commentaire, ne vous
 concerne plus. Chaque ligne ouvre l’élément. Les lignes que vous n’avez pas encore vues sont marquées **« Nouveau »** et comptées à
 côté du bouton (« Pour vous 2 ») ; **Tout marquer comme vu** les marque vues. Ce compteur est **à part** : le nombre du bouton
-« Rappels » et la notification de bureau ne changent pas.
+« Rappels » ne change pas. Dans une [équipe](17-equipe.md), une notification de l’ordinateur dit combien de nouveautés arrivent quand vous
+êtes dans une autre fenêtre.
 
 À savoir :
 

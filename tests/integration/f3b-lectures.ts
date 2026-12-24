@@ -281,6 +281,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'shell.notifyBoardCards',
   'shell.notifyDesktop',
   'shell.notifyPersonal',
+  'shell.notifyForYou',
   'shell.expectPersonal',
   'shell.openExternal',
   'shell.openPath',

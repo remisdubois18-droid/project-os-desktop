@@ -1,5 +1,5 @@
 /** Onglet « Membres » : qui est dans l'équipe, avec quels ordinateurs, et les invitations encore ouvertes. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { TeamActiveView, TeamDeviceView, TeamMemberView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { Avatar } from '../../components/Avatar';
@@ -10,7 +10,9 @@ import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
-import { agoText, hasLeft, KEEPS_RECEIVED, lastSeenOf, sortMembers } from './team-texts';
+import { PresenceSetting } from './Presence';
+import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
+import { agoText, hasLeft, KEEPS_RECEIVED, lastSeenOf, presentText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -47,7 +49,7 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
   );
 }
 
-function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView; member: TeamMemberView; runner: Runner; onAddDevice: () => void }) {
+function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void }) {
   /** Ses ordinateurs se sont retirés l'un l'autre : la question est en tête de page. */
   const conflict = team.conflicts.some((c) => c.memberId === member.id);
   /** A quitté l'équipe : à retirer, ou à qui redonner un code. */
@@ -98,7 +100,13 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
         </span>
         <span className="muted small">
           {conflict ? 'Ordinateurs à départager' : gone ? 'Plus d’ordinateur dans l’équipe' : member.projectCount === 0 ? 'Aucun projet partagé' : plural(member.projectCount, 'projet partagé', 'projets partagés')}
-          {!member.me && !gone && !conflict && ` · ${seen === null ? 'aucun signe pour le moment' : `vu ${agoText(seen)}`}`}
+          {!member.me && !gone && !conflict && present && (
+            <>
+              {' · '}
+              <strong className="team-here">{presentText(present, team.projects)}</strong>
+            </>
+          )}
+          {!member.me && !gone && !conflict && !present && ` · ${seen === null ? 'aucun signe pour le moment' : `vu ${agoText(seen)}`}`}
         </span>
       </div>
       {member.devices.length > 0 && !conflict && <Devices team={team} member={member} runner={runner} />}
@@ -110,6 +118,8 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
 export function MembersPart({ team, folderPath }: { team: TeamActiveView; folderPath: string | null }) {
   const runner = useTeamRunner();
   const [inviting, setInviting] = useState<{ member: TeamMemberView | null } | null>(null);
+  const present = byPerson(usePresence().present);
+  useEffect(refreshPresence, []);
   const cancel = async (id: string, name: string) => {
     const ok = await askConfirm({
       title: 'Annuler cette invitation ?',
@@ -132,9 +142,10 @@ export function MembersPart({ team, folderPath }: { team: TeamActiveView; folder
       <ErrorBanner error={runner.error} />
       <ul className="team-list">
         {sortMembers(team.members).map((m) => (
-          <MemberRow key={m.id} team={team} member={m} runner={runner} onAddDevice={() => setInviting({ member: m })} />
+          <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} />
         ))}
       </ul>
+      <PresenceSetting />
       {team.invitations.length > 0 && (
         <section aria-label="Invitations en attente">
           <h3>Invitations en attente</h3>

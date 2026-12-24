@@ -9,6 +9,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Vie d’équipe : la page « Équipe » dit qui est là, et une fiche dit qui l’a ouverte ou la modifie. « Mon travail » montre ce que
+  vos collègues vous ont confié. Une notification signale une mention. Vous pouvez masquer votre présence.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
