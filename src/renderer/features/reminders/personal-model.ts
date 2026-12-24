@@ -13,6 +13,7 @@ const WAITING: Record<NonNullable<PersonalReminder['waiting']>, string> = {
   'no-due': 'En attente : l’élément n’a plus d’échéance',
   done: 'En attente : l’élément est terminé',
   cancelled: 'En attente : l’élément est annulé',
+  archived: 'En attente : la carte est archivée',
   project: 'En attente : le projet n’est plus en cours',
 };
 

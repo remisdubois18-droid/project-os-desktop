@@ -39,7 +39,7 @@ import { Sign } from '../../components/icons';
 const NO_DRAFT: Draft = new Map();
 const NO_PERSON =
   'Aucune fiche de la liste des personnes n’est marquée « moi » ni ne porte le nom de votre profil. Vos temps ne peuvent pas être rattachés à vous ici. Inscrivez-vous dans la liste des personnes, ou saisissez dans la rubrique « Temps » d’un projet en choisissant la personne. Aucune personne n’est créée automatiquement.';
-const LOST_NOTE = 'Une case tapée n’est gardée qu’une fois enregistrée : l’application vous prévient avant de changer de semaine ou de quitter cette page.';
+const WAIT_NOTE = 'Les cases tapées attendent « Enregistrer la semaine ». Si vous changez de semaine ou d’écran avant, une question vous est posée.';
 
 export interface WeekAllViewProps {
   ids: string;
@@ -355,7 +355,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
               )}
               {editable && (
                 <p className="muted small" data-timesheets="tous-brouillon">
-                  {LOST_NOTE} Les notes se saisissent dans la rubrique « Temps » de chaque projet ; les temps ne se visent pas ici.
+                  {WAIT_NOTE} Les notes se saisissent dans la rubrique « Temps » de chaque projet ; les temps ne se visent pas ici.
                 </p>
               )}
             </form>

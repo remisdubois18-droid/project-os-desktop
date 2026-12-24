@@ -336,6 +336,7 @@ export class SearchService {
       for (const r of this.s.db.all<{ meeting_id: string; name: string }>(SQL.meetingParticipants, project.id)) (participants.get(r.meeting_id) ?? participants.set(r.meeting_id, []).get(r.meeting_id)!).push(r.name);
     }
     const archived = archivedSet;
+    const marked = new Set(this.s.db.all<{ item_id: string }>(SQL.doneCards, project.id).map((r) => r.item_id));
     const today = this.s.today();
     const criteria = p.criteria ?? {};
     const excluded = excludedWords(criteria);
@@ -355,7 +356,7 @@ export class SearchService {
         if (!wants(kind)) continue;
         const values = parseFields(item.fields || '{}');
         if (!values && !isMeeting) continue; // fiche illisible : la ligne est ignorée, jamais une exception
-        const facts = searchFacts(def, { typeKey: item.type_key, state: item.state, fields: values ?? {} }, today);
+        const facts = searchFacts(def, { typeKey: item.type_key, state: item.state, fields: values ?? {} }, today, marked.has(item.id));
         if (!factsMatch(criteria, facts, today)) continue;
         // « Sans responsable » : seulement ce qui peut en avoir un (une réunion n'en a pas).
         if (criteria.people?.length === 0 && !type.roles?.assignee) continue;

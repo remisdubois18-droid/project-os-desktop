@@ -5,10 +5,14 @@
  */
 import type { PortfolioProjectRow } from '../../../core/contracts/api/portfolio';
 import type { ProjectSummary } from '../../../core/contracts/entities';
+import { plural } from '../../../core/domain/text';
 
 /** Phrase au survol des nombres de la carte. */
 export const WORK_COUNTS_TITLE =
   'Comptés comme l’avancement du tableau de bord et du portefeuille : le travail (actions, livrables, jalons et documents, quand la méthode en déclare). Les autres éléments (parties prenantes, marchés, cas de test…) n’y entrent pas.';
+
+/** Projet dont aucun élément n'a de statut (tableau libre) : l'avancement ne compte rien, « 0 terminé » tromperait. */
+const NO_STATUS_TITLE = 'Aucun de ces éléments n’a de statut : ils ne comptent pas dans l’avancement.';
 
 export function cardWorkCounts(p: Pick<ProjectSummary, 'counts' | 'work'>): { open: number; done: number } {
   return p.work ? { open: p.work.open, done: p.work.done } : { open: p.counts.todo + p.counts.active, done: p.counts.done };
@@ -17,4 +21,12 @@ export function cardWorkCounts(p: Pick<ProjectSummary, 'counts' | 'work'>): { op
 /** Éléments en retard par projet, d'après le portefeuille ; projets actifs seulement : un projet clôturé ou archivé n'alerte plus, quel que soit le filtre. */
 export function lateCounts(rows: readonly Pick<PortfolioProjectRow, 'projectId' | 'status' | 'overdue'>[]): ReadonlyMap<string, number> {
   return new Map(rows.flatMap((r) => (r.status === 'active' && r.overdue.applicable ? [[r.projectId, r.overdue.value.length] as const] : [])));
+}
+
+/** Nombres écrits sur la carte, et leur phrase au survol. */
+export function workCountsLine(p: Pick<ProjectSummary, 'counts' | 'work'>): { text: string; title: string } {
+  const { total, none } = p.counts;
+  if (total > 0 && none === total) return { text: plural(total, 'élément', 'éléments'), title: NO_STATUS_TITLE };
+  const { open, done } = cardWorkCounts(p);
+  return { text: `${open} en cours ou à faire · ${plural(done, 'terminé', 'terminés')}`, title: WORK_COUNTS_TITLE };
 }

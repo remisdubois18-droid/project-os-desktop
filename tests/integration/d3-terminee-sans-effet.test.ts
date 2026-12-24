@@ -109,7 +109,8 @@ describe('cocher ne change aucun nombre du projet (D-66)', () => {
 // `team/changes/catalog.ts` (D-532) : dit de quoi dépend une ligne de ces tables pour l'échanger entre ordinateurs, sans rien en calculer.
 // `team/rights` (D-535) : dit quel droit demande l'écriture de ces tables ; les lignes d'un lot y sont jugées, jamais lues dans la base.
 // `team/review/words.ts` (D-537) : le mot montré pour chaque table échangée, quand deux saisies sont à vérifier.
-const MENTION_ONLY = new Set(['src/core/journal/action-labels.ts', 'src/backend/modules/team/changes/catalog.ts', 'src/backend/modules/team/review/words.ts', 'src/core/team/rights/tables.ts']);
+// `projectfile/references.ts` : dit quelle ligne désigne chaque colonne `*_id` du fichier du projet, sans lire ces tables.
+const MENTION_ONLY = new Set(['src/backend/modules/projectfile/references.ts', 'src/core/journal/action-labels.ts', 'src/backend/modules/team/changes/catalog.ts', 'src/backend/modules/team/review/words.ts', 'src/core/team/rights/tables.ts']);
 /** Où la lecture de la marque est permise : le module `boards`, son contrat, le calcul du tableau et les écrans attribués. */
 const READERS = [
   'src/backend/modules/boards/',
@@ -145,6 +146,13 @@ const READERS = [
   // retire par `board.setDone`, comme dans le Kanban du projet ; jamais un calcul du projet.
   'src/renderer/features/all-tasks/data.ts',
   'src/renderer/features/all-tasks/ProjectMover.tsx',
+  // Échéance d'une carte d'un tableau libre (`core/domain/work-due.ts`) : une carte cochée n'est plus un travail à faire pour la personne
+  // (« Mon travail », plan du jour, recherche filtrée, rappel personnel, automatismes). Lecture seule ; jamais un nombre du projet.
+  'src/backend/workspace/board-marks.ts',
+  'src/backend/modules/search/sources.ts',
+  'src/renderer/features/my-work/data.ts',
+  // Encart d'une vue (« Cartes ») : il liste ce que la vue montre, comme son export ; `computeCockpit` ne reçoit rien de ces repères.
+  'src/renderer/features/projects/CockpitView.tsx',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

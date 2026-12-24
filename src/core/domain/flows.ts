@@ -9,6 +9,7 @@ import { addDays, formatDateFr, toIsoDate } from './dates';
 import { displayValue, isEmpty, normalizeFieldValue } from './fields';
 import { decideCreation } from './item-decisions';
 import { findState, findType, findWorkflow, roleDate, roleField, stateCategory } from './method-model';
+import { isClosedItem } from './work-due';
 import { plural } from './text';
 
 /** Exécutions par heure glissante et par projet : même plafond que les règles du Kanban (D-112). */
@@ -42,7 +43,9 @@ export const dateFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) 
 export const valueFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && !['person', 'people', 'reference', 'date'].includes(f.type));
 
 export const dueOf = (type: ObjectTypeDef | undefined, item: Pick<Item, 'fields'>): string | null => roleDate(type, item.fields, 'due', 'date');
-export const hasDue = (t: ObjectTypeDef): boolean => !!(roleField(t, 'due') ?? roleField(t, 'date'));
+/** Champ que `dueOf` lit : une carte sans statuts range son échéance en « date ». */
+export const dueFieldOf = (t: ObjectTypeDef | undefined): FieldDef | undefined => roleField(t, 'due') ?? roleField(t, 'date');
+export const hasDue = (t: ObjectTypeDef): boolean => !!dueFieldOf(t);
 
 /* ------------------------------------------------------------------------------------------------ Ce qu'il cite existe-t-il ? */
 
@@ -103,7 +106,7 @@ function actionProblem(a: FlowAction, def: MethodDefinition, type: ObjectTypeDef
     case 'create': {
       const made = findType(def, a.typeKey);
       if (!made || made.traits.includes('meeting') || made.traits.includes('document')) return 'Le type d’élément à créer n’existe pas dans la méthode du projet, ou se crée par son propre écran.';
-      if (a.days !== null && !roleField(made, 'due')) return 'Le type d’élément à créer n’a pas d’échéance.';
+      if (a.days !== null && !hasDue(made)) return 'Le type d’élément à créer n’a pas d’échéance.';
       const missing = refusedCreation(made, def, { person: a.samePerson && !!roleField(type, 'assignee'), due: a.days === null ? null : addDays(today, a.days) });
       return missing && `Un élément « ${made.label} » ne peut pas être créé ainsi. ${missing}`;
     }
@@ -123,18 +126,13 @@ export function conditionHolds(c: FlowCondition, item: Pick<Item, 'state' | 'fie
   return same(value, c.kind === 'person' ? c.name : c.value) === c.is;
 }
 
-export const isClosed = (def: MethodDefinition, item: Pick<Item, 'typeKey' | 'state'>): boolean => {
-  const c = stateCategory(def, item.typeKey, item.state);
-  return c === 'done' || c === 'cancelled';
-};
-
 /** Un sous-élément, avec la case « Terminé » du tableau pour un type sans statuts. */
 export interface SubItem extends Pick<Item, 'typeKey' | 'state'> {
   marked: boolean;
 }
 /** « Tous ses sous-éléments sont terminés » : plus aucun d'ouvert, et un au moins vraiment terminé. Tous annulés, rien n'a été fait. */
 export const subItemsDone = (def: MethodDefinition, items: readonly SubItem[]): boolean =>
-  items.every((i) => i.marked || isClosed(def, i)) && items.some((i) => i.marked || stateCategory(def, i.typeKey, i.state) === 'done');
+  items.every((i) => i.marked || isClosedItem(def, i, false)) && items.some((i) => i.marked || stateCategory(def, i.typeKey, i.state) === 'done');
 
 /**
  * Vrai si l'automatisme d'échéance doit agir : le jour visé est venu. Jour manqué, application fermée : il agit à l'ouverture suivante.
@@ -224,7 +222,7 @@ export function flowRecipes(def: MethodDefinition): FlowRecipe[] {
   if (!type || decidedByPeople(type)) return [];
   const states = findWorkflow(def, type.key)?.states ?? [];
   const done = states.find((s) => s.category === 'done');
-  const due = roleField(type, 'due');
+  const due = dueFieldOf(type);
   const base = { typeKey: type.key, only: [] };
   const all: (FlowRecipe | false)[] = [
     hasDue(type) && { key: 'due-soon', label: 'Me prévenir 3 jours avant une échéance', spec: { ...base, when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: 'Échéance le {échéance} : {titre}' }] } },

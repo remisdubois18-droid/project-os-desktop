@@ -516,6 +516,20 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
   }
 
   /**
+   * `write` change un nom de personne dans la réunion. Compte rendu déjà validé : il garde le nom du jour, et son brouillon, à jour avant, le reste.
+   * Pas encore validé : le brouillon écrit toujours l'ancien nom, il est à régénérer.
+   */
+  keepingPublished(meeting: { id: string; deleted_at: string | null }, write: () => void): void {
+    const draft = meeting.deleted_at === null && this.s.db.get('SELECT 1 AS x FROM meeting_minutes WHERE meeting_id = ?', meeting.id) ? this.draft(meeting.id) : null;
+    const c = draft?.sourceFingerprint ? this.context(meeting.id) : null;
+    const fresh = c !== null && draft !== null && !this.draftSourceChanged(c, draft);
+    write();
+    if (!fresh) return;
+    const input = this.minutesInput(c, this.meetingTypeFor(c), this.details(meeting.id)?.general_notes ?? '');
+    this.s.db.run('UPDATE meeting_minutes_drafts SET source_fingerprint = ? WHERE meeting_id = ?', fingerprintMinutesSource(input, sha256), meeting.id);
+  }
+
+  /**
    * Sections « éléments » du brouillon telles que générées (texte de la dernière génération, sinon texte du brouillon pour un
    * brouillon ancien), en JSON `[{ key, body }]` ; `null` si le type de réunion n'en a pas.
    */

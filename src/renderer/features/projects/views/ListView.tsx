@@ -17,7 +17,8 @@ import { availableColumns, groupList, weekEndOf, type ListGroup } from '../../..
 import { projectWritable } from '../../../../core/domain/project-writable';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
-import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import { isLinkColumn, viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import { itemNames } from '../../../../core/domain/fields';
 import { startGroup, startOptions } from '../../../../core/domain/view-start';
 import { MoreButton, useSlices } from '../../../components/slices';
 import { useStableCallbacks } from '../../../components/stable-callbacks';
@@ -108,6 +109,9 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     setOptions({ ...options, sort: sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: 1 } });
 
   const ownRows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
+  // Un élément lié est nommé, jamais montré par son identifiant.
+  const linkColumns = columns.filter((c) => isLinkColumn(def, view, c));
+  const names = useMemo(() => itemNames(ctx.items), [ctx.items]);
   // Filtre commun des vues (TL3) : s'ajoute à la recherche et au masquage de cette liste ; ne change aucune donnée.
   const filter = useViewFilter(ctx, view, ownRows);
   const rows = filter.kept;
@@ -116,7 +120,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     () => ({ total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived }),
     [ownRows, rows, filter.narrowed, filter.byView, filter.archived],
   );
-  // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
+  // Retard : règle du noyau (R1), ou échéance passée d'une carte sans statuts (TL1) ; affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
   const lateColumn = columns.includes('state') ? 'state' : 'title';
   // Colonne d'écran « Étiquettes » (T8) : après les colonnes de la méthode, jamais dans l'export ni dans le tri ; seulement si l'une
@@ -317,7 +321,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     def={def}
                     columns={columns}
                     cells={Object.fromEntries(columns.filter((c) => isModuleColumn(c)).map((c) => [c, cells?.[c]?.[i.id]]))}
-                    lateColumn={late.has(i.id) ? lateColumn : null}
+                    links={Object.fromEntries(linkColumns.map((c) => [c, viewCellText(def, i, c, null, names)]))}
+                    lateColumn={late.has(i.id) || filter.datePassed.has(i.id) ? lateColumn : null}
                     labels={showLabels ? labels.labelsOf(i.id) : null}
                     writable={writable}
                     selected={picked.has(i.id)}

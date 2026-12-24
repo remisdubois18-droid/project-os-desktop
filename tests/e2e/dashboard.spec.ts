@@ -62,8 +62,8 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await expect(added.getByRole('alert')).toContainText('la valeur retenue reste 6');
   await added.getByLabel('Éléments listés (au plus)').fill('6');
   await expect(added.getByRole('alert')).toHaveCount(0);
-  // Douze encarts : l'encart ajouté, dernier, monte de onze places (intégration D-260 : « Météo du projet » en plus).
-  for (let i = 0; i < 11; i++) await page.getByRole('button', { name: 'Monter l’encart Actions en cours' }).click();
+  // Treize encarts : l'encart ajouté, dernier, monte de douze places.
+  for (let i = 0; i < 12; i++) await page.getByRole('button', { name: 'Monter l’encart Actions en cours' }).click();
   await expect(list.locator(':scope > li').first()).toHaveAttribute('data-dashboard-card', 'view:actions');
   // D-363 : encart d'une vue reprise par l'écran « Réunions » (son lien ouvre cet écran, sur l'onglet de la vue).
   await page.getByLabel('Encart à ajouter au tableau de bord').selectOption({ label: 'Liste de la vue « Registre des réunions »' });

@@ -10,7 +10,7 @@
  * valorisé (BAO-4) ; aucune méthode de l'API ni aucun écran ne l'expose.
  */
 import type { ResourcesApi } from '../../../core/contracts/api';
-import { RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_CAPACITIES_SERVICE, RESOURCE_RATES_SERVICE, type ResourceAssignmentsSource, type ResourceCapacitiesSource, type ResourceRatesSource } from '../../../core/resources';
+import { RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_CAPACITIES_SERVICE, RESOURCE_RATES_SERVICE, RESOURCES_PEOPLE_SERVICE, type ResourceAssignmentsSource, type ResourceCapacitiesSource, type ResourceRatesSource, type ResourcesPeoplePort } from '../../../core/resources';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import { resourcesMigrations } from './migrations';
@@ -50,6 +50,7 @@ export const resourcesModule: BackendModule = {
     session.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, (s) => ({ stored: () => service(s).storedRates() }));
     // D-328 : la capacité unique de chaque personne, lue par la charge des projets et du portefeuille.
     session.service<ResourceCapacitiesSource>(RESOURCE_CAPACITIES_SERVICE, (s) => ({ list: () => service(s).workloadCapacities() }));
+    session.service<ResourcesPeoplePort>(RESOURCES_PEOPLE_SERVICE, (s) => ({ personRemoved: (id, cited) => service(s).personRemoved(id, cited) }));
   },
   replication: {
     stationTables: ['resources_rates', 'resources_assignments', 'resources_known_people', 'resources_capacities'],

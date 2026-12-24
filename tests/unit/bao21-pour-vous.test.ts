@@ -59,6 +59,19 @@ const project = (events: HistoryEvent[], over: Partial<ActivityProjectInput> = {
 });
 const kinds = (lines: ReturnType<typeof computeForYou>['lines']) => lines.map((l) => `${l.kind}:${l.itemId}`);
 
+describe('« Pour vous » : personne renommée ou fusionnée', () => {
+  const renamed: ActivityMe = { actorId: LUCIE, name: 'Lucie Morel', otherNames: ['Lucie'] };
+  it('un collègue corrige mon nom : aucune action ne m’est dite « confiée » pour autant', () => {
+    const e = [created('i1', { responsable: 'Lucie' }, 'lucie'), updated('i1', [{ field: 'fields.responsable', before: 'Lucie', after: 'Lucie Morel' }])];
+    expect(computeForYou([project(e)], renamed, PEOPLE).lines).toEqual([]);
+  });
+
+  it('une action confiée sous mon ancien nom reste dite, à sa date', () => {
+    const e = [created('i1', { responsable: 'Lucie' }), updated('i1', [{ field: 'fields.responsable', before: 'Lucie', after: 'Lucie Morel' }], 'lucie')];
+    expect(computeForYou([project(e)], renamed, PEOPLE).lines).toEqual([expect.objectContaining({ kind: 'assigned', itemId: 'i1', seq: e[0]!.seq })]);
+  });
+});
+
 describe('« Pour vous » : mentions', () => {
   it('mention de moi par un autre : une ligne, titre et référence de l’événement', () => {
     const r = computeForYou([project([comment('added', 'i1', 'c1', 'Bonjour @Lucie')])], lucie, PEOPLE);

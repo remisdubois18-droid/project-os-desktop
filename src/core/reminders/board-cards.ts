@@ -10,12 +10,12 @@ import { withProjectCode } from '../domain/qualified-ref';
 import { BOARD_LEAD_DAYS, type BoardLeadDays } from '../contracts/api/shell';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { cardHasDoneBox } from '../domain/board-done';
 import { cardDatePassedIds } from '../domain/card-dates';
 import { lateCount } from '../domain/checklist-cases';
 import { dayNumber, isIsoDate } from '../domain/dates';
 import { findType, roleDate } from '../domain/method-model';
 import { plural } from '../domain/text';
+import { isFreeCard } from '../domain/work-due';
 import { assigneeOf, reminderWork, resolveCalendarOf, type CalendarOfPerson, type ReminderLine } from './compute';
 
 /** Avances proposées pour « Me prévenir » : la liste fermée du contrat `shell.*`. */
@@ -63,14 +63,6 @@ function byDateThenRef(a: ReminderLine, b: ReminderLine): number {
   return REF_ORDER.compare(a.ref ?? '', b.ref ?? '');
 }
 
-/** La carte est-elle de celles que le Kanban rappelle à part (type, sans le contrôle de la date) ? */
-function isBoardCardType(def: MethodDefinition, typeKey: string): boolean {
-  const type = findType(def, typeKey);
-  if (!type || !cardHasDoneBox(def, typeKey)) return false;
-  if (type.roles?.due) return false; // une échéance de tâche est déjà lue par les rappels du projet
-  return !type.traits.some((t) => t === 'milestone' || t === 'meeting' || t === 'decision');
-}
-
 /**
  * Cartes retenues et datées d'un projet, réduites à ce que le calcul lit : la référence, le titre et la date
  * (les autres champs sont retirés ; le responsable est gardé quand il est écrit : ses jours de travail comptent, CAL-e). Supprimées, copies et dates invalides sont exclues. Le chargeur ne lit la marque
@@ -79,7 +71,7 @@ function isBoardCardType(def: MethodDefinition, typeKey: string): boolean {
 export function boardCardItems(def: MethodDefinition, items: readonly Item[]): Item[] {
   const out: Item[] = [];
   for (const i of items) {
-    if (i.deletedAt || i.copy || !isBoardCardType(def, i.typeKey)) continue;
+    if (i.deletedAt || i.copy || !isFreeCard(def, i.typeKey)) continue;
     const type = findType(def, i.typeKey);
     const date = roleDate(type, i.fields, 'date');
     if (date === null) continue;

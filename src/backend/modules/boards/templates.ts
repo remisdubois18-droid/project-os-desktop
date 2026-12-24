@@ -1,7 +1,7 @@
 /**
  * Service des modèles de carte (T5b, UC-16, UC-37, UC-42). Un modèle appartient au projet et suit son fichier (trois tables
  * répliquées de portée projet : le modèle, ses étiquettes **par leur nom**, ses cases). On l'enregistre depuis une carte, on l'archive,
- * on le restaure ; on ne le modifie pas et on ne le supprime jamais. Aucune carte, aucune étape, aucun nombre du projet ne change
+ * on le restaure ; on ne le modifie pas (seul un nom de personne y suit sa fiche) et on ne le supprime jamais. Aucune carte, aucune étape, aucun nombre du projet ne change
  * (D-66) : créer une carte depuis un modèle passe par `items.create` (suite de l'écran), pas par ici.
  *
  * Une ligne de Journal par geste, de genre `board`, rattachée au projet, de résumé **sans nom, sans titre, sans nombre**.
@@ -12,8 +12,8 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { BoardTemplateRecord, BoardTemplatesState } from '../../../core/contracts/api/boards';
-import type { Project } from '../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { FieldValues, Project } from '../../../core/contracts/entities';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { cleanLine } from '../../../core/domain/board-paste';
 import {
   fittingFields,
@@ -27,8 +27,10 @@ import {
   templatesTooMany,
   validateTemplateDraft,
 } from '../../../core/domain/board-templates';
+import { NAME_SEPARATOR } from '../../../core/domain/fields';
 import { decideCreation } from '../../../core/domain/item-decisions';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { listedRenameRefusal, listsPerson, replacePersonValues, usesPerson, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface TemplateRow {
@@ -150,5 +152,41 @@ export class BoardTemplateService {
 
   private record(project: Project, summary: string, action: string): void {
     this.s.record({ projectId: project.id, entityKind: 'board', entityId: project.id, action: `board.${action}`, data: { summary } });
+  }
+}
+
+/** D-328 : personnes choisies dans les champs d'un modèle de carte, réécrites au renommage et à la fusion ; un modèle archivé suit le nom sans compter. */
+export class TemplatePersonNames implements PersonNameHolder {
+  readonly what = ['modèle de carte', 'modèles de carte'] as const;
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private citing(name: string): { row: TemplateRow; defs: readonly FieldDef[]; fields: FieldValues }[] {
+    return this.s.db.all<TemplateRow>('SELECT * FROM board_card_templates ORDER BY project_id, created_at, id').flatMap((row) => {
+      const read = readTemplate({ id: row.id, typeKey: row.type_key, title: row.title, fields: row.fields, labelNames: [], entries: [] });
+      const defs = findType(this.s.projects.methodOf(this.s.projects.get(row.project_id)), row.type_key)?.fields ?? [];
+      const fields = (read.usable ? read.fields : {}) as FieldValues;
+      return usesPerson(defs, fields, name) ? [{ row, defs, fields }] : [];
+    });
+  }
+
+  usage(name: string): number {
+    return this.citing(name).filter(({ row }) => row.archived_at === null).length;
+  }
+
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
+    let n = 0;
+    for (const { row, defs, fields } of this.citing(from)) {
+      const next = replacePersonValues(defs, fields, from, to);
+      if (!next || this.s.handedBack(row.project_id) || within?.(row.project_id) === false) continue;
+      this.s.projects.assertLentConfirmed({ id: row.project_id });
+      if (NAME_SEPARATOR.test(to) && listsPerson(defs, fields, from)) {
+        const message = listedRenameRefusal(from, to);
+        throw new PosError('VALIDATION', message, [{ path: 'name', message }]);
+      }
+      this.s.db.run('UPDATE board_card_templates SET fields = ? WHERE id = ?', JSON.stringify(next), row.id);
+      this.s.record({ projectId: row.project_id, entityKind: 'board', entityId: row.project_id, action: 'board.templateSaved', data: { summary: TEMPLATE_SAVED_SUMMARY }, correlationId });
+      n += 1;
+    }
+    return n;
   }
 }

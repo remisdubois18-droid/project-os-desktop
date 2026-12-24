@@ -27,7 +27,7 @@ import {
 import type { MethodDefinition } from '../contracts/method';
 import { resolveFinanceConfig } from '../finance/config';
 import type { ButtonSpec } from './automation-steps';
-import { calendarFor, calendarsOf, normalizeName, sameName, type WorkcalCalendars } from './workcal-resolve';
+import { calendarFor, calendarsOf, normalizeName, personNamed, type WorkcalCalendars } from './workcal-resolve';
 
 /** Ligne de la copie telle que la base la range (sans son identifiant, tiré à l'écriture). */
 export interface LentCopyRow {
@@ -118,15 +118,11 @@ export function buildLentCopy(source: { team: WorkcalTeam; people: readonly Work
       data: JSON.stringify({ source: t.source, rhythm: t.rhythm, rhythms: t.rhythms ?? [], closed: t.closed, worked: t.worked, alsaceMoselle: t.alsaceMoselle, holidaysOff: t.holidaysOff }),
     },
   ];
-  const done = new Set<string>();
   for (const name of [...new Set(names.map(normalizeName).filter((n) => n !== ''))].sort()) {
-    const candidates = source.people.filter((p) => sameName(p.name, name));
-    const chosen = candidates.find((p) => p.account != null) ?? candidates[0];
+    const chosen = personNamed(source.people, name);
     if (!chosen || !personDays(chosen)) continue;
-    const shown = normalizeName(chosen.name);
-    if (done.has(shown)) continue;
-    done.add(shown);
-    rows.push({ kind: 'person', name: shown, data: JSON.stringify({ rhythms: chosen.rhythms, off: chosen.off, worked: chosen.worked }) });
+    // Le nom écrit dans le projet : c'est lui que l'emprunteur cherchera, même s'il est une autre écriture de la personne.
+    rows.push({ kind: 'person', name, data: JSON.stringify({ rhythms: chosen.rhythms, off: chosen.off, worked: chosen.worked }) });
   }
   return rows;
 }
