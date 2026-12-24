@@ -145,10 +145,7 @@ class RightsLaw implements TeamLaw {
     const seens = chosen && register.seensOf(scope, chosen);
     // Un lot qui tait un lot de l'équipe dont dépend ce choix ne se rejugerait pas avec lui : il n'a pas de méthode connue.
     if (!seens || Object.entries(seens.teamSeen).some(([deviceId, seq]) => (lot.teamSeen[deviceId] ?? 0) < seq)) return null;
-    // La sienne d'abord : une autre, datée d'avant, a pu lui arriver entre-temps.
-    const own = register.writes(TEAM, 'method_versions', id).find((w) => w.kind === 'insert' && w.deviceId === chosen.deviceId && w.seq <= (seens.teamSeen[w.deviceId] ?? 0));
-    const cell = own?.cells.find((c) => c.column === 'definition');
-    const definition = cell ? ('large' in cell ? register.text(cell.large) : cell.value) : this.changes.seenBy(TEAM, 'method_versions', [key, version], { scope: lot.scope, refs: [chosen], ...seens })?.definition;
+    const definition = this.changes.seenBy(TEAM, 'method_versions', [key, version], { scope: lot.scope, refs: [chosen], ...seens })?.definition;
     return typeof definition === 'string' ? this.factsOf(definition) : null;
   }
 

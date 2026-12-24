@@ -456,6 +456,8 @@ describe('version de méthode réécrite', () => {
     expect((await a.app.call('items.get', { id: f.id })).title).toBe('F');
     a.recevoir(sienne);
     expect((await a.app.call('items.get', { id: f.id })).title).toBe('F');
-    expect(miseDeCote(a, 'method_versions')).toEqual([{ reason: 'twin', hidden: 0 }]);
+    // Le projet suit toujours la sienne, sous un autre nom court (`twin-methods.ts`).
+    expect((await a.app.call('projects.get', { id: prive } as never)).project.methodKey).toMatch(/^essai\.commune_[0-9a-f]{8}$/);
+    expect(miseDeCote(a, 'method_versions')).toEqual([]);
   }, 90_000);
 });
