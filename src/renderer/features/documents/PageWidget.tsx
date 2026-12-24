@@ -83,7 +83,7 @@ export function PageWidget({ block: b, id, index, onChange, onBelow, rowsFrom, c
 const SIZES: readonly [number, string][] = [[25, 'Un quart de la page'], [50, 'La moitié de la page'], [75, 'Trois quarts de la page'], [100, 'Toute la largeur']];
 
 /** Image : ce qu'elle montre, sa taille et sa place, écrits sous elle. */
-function ImageWidget({ block: b, id, index, onChange }: PageWidgetProps & { block: Extract<NativeBlock, { kind: 'image' }> }) {
+function ImageWidget({ block: b, id, onChange }: PageWidgetProps & { block: Extract<NativeBlock, { kind: 'image' }> }) {
   const size = SIZES.find(([part]) => Math.abs((PAGE_WIDTH * part) / 100 - b.width) < 1)?.[0] ?? '';
   const place = (align: string) => {
     const { align: _was, ...rest } = b;
@@ -96,14 +96,14 @@ function ImageWidget({ block: b, id, index, onChange }: PageWidgetProps & { bloc
         <FormField label="Description de l’image" htmlFor={id}>
           <input id={id} value={b.alt} maxLength={1000} placeholder="Ce qu’elle montre, pour qui ne la voit pas" onChange={(e) => onChange({ block: { ...b, alt: e.target.value } })} />
         </FormField>
-        <FormField label="Taille" htmlFor={`${id}-size`}>
-          <select id={`${id}-size`} aria-label={`Taille de l’image, bloc ${index + 1}`} value={size} onChange={(e) => onChange({ block: { ...b, ...sizedTo(b, (PAGE_WIDTH * Number(e.target.value)) / 100) } })}>
+        <FormField label="Taille de l’image" htmlFor={`${id}-size`}>
+          <select id={`${id}-size`} value={size} onChange={(e) => onChange({ block: { ...b, ...sizedTo(b, (PAGE_WIDTH * Number(e.target.value)) / 100) } })}>
             {size === '' && <option value="" disabled>{`${Math.round(b.width)} mm de large`}</option>}
             {SIZES.map(([part, name]) => <option key={part} value={part}>{name}</option>)}
           </select>
         </FormField>
-        <FormField label="Place" htmlFor={`${id}-place`}>
-          <select id={`${id}-place`} aria-label={`Place de l’image, bloc ${index + 1}`} value={b.align === 'justify' ? '' : (b.align ?? '')} onChange={(e) => place(e.target.value)}>
+        <FormField label="Place de l’image" htmlFor={`${id}-place`}>
+          <select id={`${id}-place`} value={b.align === 'justify' ? '' : (b.align ?? '')} onChange={(e) => place(e.target.value)}>
             <option value="">À gauche</option>
             <option value="center">Au centre</option>
             <option value="right">À droite</option>
