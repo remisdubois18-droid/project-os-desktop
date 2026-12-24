@@ -428,7 +428,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
       const due = roleDateOf(slot, i.fields, 'due');
       if (due !== null && due < today) overdue.push({ id: i.id, ref: i.ref, title: i.title, date: due });
       const t = slot?.type;
-      if (t?.traits.includes('decision')) decisions.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'date', 'due') });
+      if (t?.traits.includes('decision')) decisions.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'due', 'date') });
       if (t?.traits.includes('milestone')) {
         const d = roleDateOf(slot, i.fields, 'date', 'due', 'start');
         if (d !== null && d >= today) {

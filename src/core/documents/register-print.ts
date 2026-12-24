@@ -69,7 +69,7 @@ export function decisionsTables(entries: readonly DecisionEntry[], today: string
   };
   return [
     {
-      columns: ['Date', 'Réf.', 'Décision', 'Issue', 'Qui a décidé', 'Pourquoi et suite'],
+      columns: ['Date', 'Réf.', 'Décision', 'Issue', 'Décideur', 'Pourquoi et suite'],
       rows: entries.map((e) => {
         const f = e.followUp;
         return [

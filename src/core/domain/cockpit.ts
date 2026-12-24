@@ -228,9 +228,10 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
     .sort(byDateThenRef);
 
+  // À prendre : la date limite (rôle « échéance ») dit quand décider ; la date de décision, saisie d'avance, ne la masque pas.
   const pendingDecisions = live
     .filter((i) => hasTrait(i, 'decision') && isOpen(i))
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'date', 'due')))
+    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due', 'date')))
     .sort(byDateThenRef);
 
   const upcoming = (trait: 'meeting' | 'milestone') =>

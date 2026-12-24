@@ -520,7 +520,6 @@ export const phasesMethod_1_14_0: MethodDefinition = {
         {
           typeKey: 'decision',
           reasonField: 'motif',
-          dueField: 'date_limite',
           reviewField: 'date_revue',
           optionsField: 'options_etudiees',
           consequencesField: 'consequences',
