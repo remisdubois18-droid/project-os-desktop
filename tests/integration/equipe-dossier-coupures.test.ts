@@ -37,14 +37,14 @@ afterEach(() => {
 async function seance(a: ReturnType<DossierEquipe['poste']>): Promise<void> {
   await a.transport.append('team', 1, lots(1, 2), jamais);
   await a.transport.append('team', 3, lots(3, 4), jamais);
-  await a.transport.putBlob({ scope: 'team', name: 'contenu' }, lots(1, 1)[0]!, jamais);
+  await a.transport.putBlob({ scope: 'team', kind: 'file', name: 'contenu' }, lots(1, 1)[0]!, jamais);
   await a.transport.acknowledge({ team: {} }, jamais);
 }
 async function verifier(a: ReturnType<DossierEquipe['poste']>): Promise<void> {
   const b = e.poste();
   expect(await b.transport.heads(jamais)).toMatchObject([{ deviceId: a.deviceId, seq: 4 }]);
   expect(textes(await b.transport.read({ scope: 'team', deviceId: a.deviceId, from: 1, to: 4 }, jamais))).toEqual(textes(lots(1, 4)));
-  expect(textes([(await b.transport.getBlob({ scope: 'team', name: 'contenu' }, jamais))!])).toEqual(textes(lots(1, 1)));
+  expect(textes([(await b.transport.getBlob({ scope: 'team', kind: 'file', name: 'contenu' }, jamais))!])).toEqual(textes(lots(1, 1)));
 }
 
 it('coupure franche à chaque accès au disque : refus dit, puis tout repart sans perte, sans double, sans reste', async () => {
@@ -66,7 +66,7 @@ it('coupure franche à chaque accès au disque : refus dit, puis tout repart san
     Object.assign(partage, { racine: e.partage, appels: [], coupe: false, coupeAu: n });
     const refus = await seance(a).then(() => null, (err: unknown) => err);
     // Seul le retrait d'un provisoire, ou un relevé facultatif, peut échouer sans être dit.
-    if (refus !== null) expect(refus, `accès ${n}`).toMatchObject({ details: { cause: 'location' } });
+    if (refus !== null) expect(refus, `accès ${n}`).toMatchObject({ why: 'location' });
     Object.assign(partage, { coupe: false, coupeAu: 0 });
     // Une fois sur deux, l'application a été relancée entre-temps.
     await seance(n % 2 === 0 ? a : e.poste(a.deviceId));
@@ -84,7 +84,7 @@ it.each(GESTES.flatMap((geste) => [[geste, false], [geste, true]] as const))('se
   const a = e.poste();
   muet.muetA = geste;
   muet.faitQuandMeme = faitQuandMeme;
-  await expect(seance(a)).rejects.toMatchObject({ details: { reason: 'notReachable' } });
+  await expect(seance(a)).rejects.toMatchObject({ reason: 'away', why: 'noAnswer' });
   muet.muetA = null;
   await muet.revenu();
   await seance(a);
@@ -109,11 +109,11 @@ it('abandon demandé : le geste rend la main avec la raison, la file des écritu
 it('fichier refusé par le serveur : dit « tenu » ou « pas le droit d’écrire »', async () => {
   const a = e.poste();
   muet.refus = (geste) => geste === 'placeTeamFile';
-  await expect(seance(a)).rejects.toMatchObject({ details: { cause: 'busy' } });
+  await expect(seance(a)).rejects.toMatchObject({ why: 'busy' });
   muet.codeRefus = 'EACCES';
-  await expect(seance(a)).rejects.toMatchObject({ details: { cause: 'noWrite' } });
+  await expect(seance(a)).rejects.toMatchObject({ why: 'noWrite' });
   muet.codeRefus = 'ENOSPC';
-  await expect(seance(a)).rejects.toMatchObject({ details: { cause: 'full' } });
+  await expect(seance(a)).rejects.toMatchObject({ why: 'full' });
   muet.refus = null;
   await seance(a);
   await verifier(a);
@@ -121,9 +121,11 @@ it('fichier refusé par le serveur : dit « tenu » ou « pas le droit d’écri
 
 it('trois ordinateurs, envois coupés au hasard : chacun lit la même suite de tous', async () => {
   const postes = [e.poste(), e.poste(), e.poste()];
-  const portees = ['team', randomUUID()];
+  const portees = ['team', `project.${randomUUID()}.${randomUUID()}`];
   let graine = 7;
-  const hasard = () => (graine = (graine * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+  const hasard = () => (graine = (graine * 48_271) % 2_147_483_647) / 2_147_483_647;
+  let coupures = 0;
+  let refus = 0;
   partage.racine = e.partage;
   await Promise.all(postes.map(async (p, i) => {
     for (const scope of portees) {
@@ -133,17 +135,21 @@ it('trois ordinateurs, envois coupés au hasard : chacun lit la même suite de t
           await p.transport.append(scope, depose + 1, lots(depose + 1, depose + n, `${i}`), jamais);
           depose += n;
         } catch (err) {
-          expect(err).toMatchObject({ details: { cause: 'location' } });
+          expect(err).toMatchObject({ why: 'location' });
+          refus += 1;
+          Object.assign(partage, { coupe: false, coupeAu: 0 });
         }
-        if (hasard() < 0.4) {
-          Object.assign(partage, { appels: [], coupeAu: 1 + Math.floor(hasard() * 40) });
-          setTimeout(() => Object.assign(partage, { coupe: false, coupeAu: 0 }), 5);
+        if (coupures < 60 && partage.coupeAu === 0) {
+          coupures += 1;
+          Object.assign(partage, { appels: [], coupeAu: 1 + Math.floor(hasard() * 120) });
         }
       }
     }
   }));
   Object.assign(partage, { coupe: false, coupeAu: 0 });
-  await new Promise((fait) => setTimeout(fait, 20));
+  expect(refus).toBeGreaterThan(30);
+  // Chacun remet sa fiche à jour à son passage suivant, puis tous voient tout.
+  for (const p of postes) await p.transport.heads(jamais);
   for (const p of postes) {
     expect(await p.transport.heads(jamais)).toHaveLength(6);
     for (const scope of portees) for (const [i, de] of postes.entries()) {

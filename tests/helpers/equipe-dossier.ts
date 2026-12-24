@@ -5,13 +5,27 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
 import { TEAM_DIR } from '../../src/backend/modules/team/transport/folder/layout';
+import { teamEnvelopeSchema, teamSealText } from '../../src/core/contracts/team';
 import type { SharedFolders } from '../../src/backend/shared/folders';
 
 export const jamais = new AbortController().signal;
-export const empreinte = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
-/** Enveloppe factice : le transport ne lit rien. */
-export const lot = (n: number, qui = 'a', taille = 40): Uint8Array => Buffer.from(`lot ${n} de ${qui} `.padEnd(taille, '.'));
-export const lots = (de: number, a: number, qui = 'a', taille = 40): Uint8Array[] => Array.from({ length: a - de + 1 }, (_, i) => lot(de + i, qui, taille));
+const AUTEUR = '00000000-0000-4000-8000-000000000001';
+const zeros = (octets: number) => Buffer.alloc(octets).toString('base64');
+/** Enveloppe de bonne forme, au contenu factice : le transport n'en juge rien. `taille` : octets du contenu. */
+export function lot(n: number, qui = 'a', taille = 30): Uint8Array {
+  const header = {
+    format: 'project-os/team-op', version: 1, teamId: AUTEUR, scope: { kind: 'team' }, deviceId: AUTEUR, seq: n, previous: n === 1 ? null : '0'.repeat(64),
+    stamp: `${'0'.repeat(15)}:0000:${AUTEUR}`, seen: {}, teamSeen: {}, keyId: AUTEUR,
+  };
+  return Buffer.from(JSON.stringify({ header, iv: zeros(12), tag: zeros(16), data: Buffer.from(`lot ${n} de ${qui} `.padEnd(taille, '.')).toString('base64'), signature: zeros(64) }));
+}
+export const lots = (de: number, a: number, qui = 'a', taille?: number): Uint8Array[] => Array.from({ length: a - de + 1 }, (_, i) => lot(de + i, qui, taille));
+export const octets = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+/** Empreinte d'un lot, recalculée d'après le contrat. */
+export function empreinte(envoi: Uint8Array): string {
+  const { data, ...reste } = teamEnvelopeSchema.parse(JSON.parse(Buffer.from(envoi).toString('utf8')));
+  return octets(Buffer.from(teamSealText({ ...reste, data: octets(Buffer.from(data)) })));
+}
 export const textes = (envois: readonly Uint8Array[]) => envois.map((e) => Buffer.from(e).toString('utf8'));
 
 export class DossierEquipe {

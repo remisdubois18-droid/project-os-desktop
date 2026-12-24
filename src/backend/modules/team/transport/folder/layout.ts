@@ -5,23 +5,23 @@
  *     .project-os-equipe/
  *       equipe.json                  de quelle équipe est ce dossier ; écrit une fois, jamais remplacé
  *       <ordinateur>/                seul cet ordinateur y écrit
- *         ou-j-en-suis.json          son dernier lot dans chaque portée, et ses instantanés
- *         recu.json                  ce qu'il a appliqué des autres
- *         <portée>/lots-<de>-<à>.lots    suite de lots, jamais réécrite
- *         <portée>/contenus/c-<nom>      fichier chiffré ou instantané
+ *         ou-j-en-suis.json          premier et dernier lots gardés de chaque portée
+ *         recu.json                  ce qu'il a reçu des autres
+ *         <portée>/lots-<de>-<à>.lots          suite de lots, jamais réécrite
+ *         <portée>/contenus/c-<nom>.bin        contenu chiffré ; de même dans « instantanes » et « entrees »
  *
  * Rien n'y est lisible : identifiants au hasard, numéros, tailles, empreintes de contenus chiffrés.
  */
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { TEAM_LIMITS, teamSeenSchema, type TeamSeen } from '../../../../../core/contracts/team';
+import { TEAM_LIMITS, TEAM_SCOPE_KEY_PATTERN, teamSealSchema, teamSealText, teamSeenSchema, type TeamBlobRef, type TeamSeen } from '../../../../../core/contracts/team';
 import { UUID_PATTERN } from '../../../../../core/domain/ids';
 
 export const TEAM_DIR = '.project-os-equipe';
 export const TEAM_MARKER = 'equipe.json';
 export const HEAD_FILE = 'ou-j-en-suis.json';
 export const RECEIVED_FILE = 'recu.json';
-export const BLOBS_DIR = 'contenus';
+export const BLOB_DIRS: Readonly<Record<TeamBlobRef['kind'], string>> = { file: 'contenus', snapshot: 'instantanes', join: 'entrees' };
 
 export const FOLDER_LIMITS = {
   markerBytes: 4 * 1024,
@@ -37,23 +37,33 @@ export const FOLDER_LIMITS = {
   readBytes: 64 * 1024 * 1024,
   containerHeaderBytes: 128 * 1024,
   scopes: 4_096,
-  /** Instantanés gardés par ordinateur et par portée. */
-  snapshots: 2,
 } as const;
 
 const uuid = z.string().regex(UUID_PATTERN).refine((v) => v === v.toLowerCase());
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 const count = z.int().min(0);
-const scope = z.union([z.literal('team'), uuid]);
+const scope = z.string().regex(TEAM_SCOPE_KEY_PATTERN);
 
 export const isDeviceId = (name: string): boolean => uuid.safeParse(name).success;
 export const isScope = (name: string): boolean => scope.safeParse(name).success;
 /** Nom de contenu : minuscules seulement, car Windows ne distingue pas les majuscules. */
-export const isBlobName = (name: string): boolean => /^[a-z0-9][a-z0-9_-]{0,127}$/.test(name);
-/** Le préfixe écarte les noms que Windows se réserve (`con`, `nul`…). */
-export const blobFile = (name: string): string => `c-${name}`;
+export const isBlobName = (name: string): boolean => /^[a-z0-9_.-]{1,128}$/.test(name);
+/** Le préfixe écarte les noms que Windows se réserve (`con`, `nul`…), le suffixe un point final, qu'il retire. */
+export const blobFile = (name: string): string => `c-${name}.bin`;
+export const blobNameOf = (file: string): string | null => {
+  const name = /^c-(.+)\.bin$/.exec(file)?.[1];
+  return name !== undefined && isBlobName(name) ? name : null;
+};
 
 export const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
+
+/** Empreinte d'un lot telle que le contrat la définit (`teamSealText`) ; `null` : ce n'est pas une enveloppe. */
+export function sealDigest(envelope: Uint8Array): string | null {
+  const { data, ...rest } = (jsonOf(Buffer.from(envelope).toString('utf8')) ?? {}) as { data?: unknown };
+  if (typeof data !== 'string') return null;
+  const seal = teamSealSchema.safeParse({ ...rest, data: digest(Buffer.from(data)) });
+  return seal.success ? digest(Buffer.from(teamSealText(seal.data))) : null;
+}
 
 /* ------------------------------------------------------------------ Suites de lots */
 
@@ -114,9 +124,18 @@ export interface ContainerOf {
   name: string;
 }
 
-export function packContainer(of: ContainerOf, parts: readonly Uint8Array[]): Uint8Array[] {
-  const head = { format: 'project-os/team-container', version: 1, ...of, parts: parts.map((p) => [p.length, digest(p)]) };
-  return [Buffer.from(`${JSON.stringify(head)}\n`), ...parts];
+const containerHead = ({ teamId, deviceId, scope: at, name }: ContainerOf, parts: readonly (readonly [number, string])[]): Buffer =>
+  Buffer.from(`${JSON.stringify({ format: 'project-os/team-container', version: 1, teamId, deviceId, scope: at, name, parts })}\n`);
+export const packContainer = (of: ContainerOf, parts: readonly Uint8Array[]): Uint8Array[] => [containerHead(of, parts.map((p) => [p.length, digest(p)] as const)), ...parts];
+
+/** Taille du contenu d'un contenant d'un seul morceau, d'après celle du fichier ; `null` : trop petit pour en être un. */
+export function payloadSize(of: ContainerOf, fileSize: number): number | null {
+  const bare = containerHead(of, [[0, digest(new Uint8Array())]]).length - 1;
+  for (let digits = 1; digits <= 12; digits++) {
+    const size = fileSize - bare - digits;
+    if (size >= 0 && String(size).length === digits) return size;
+  }
+  return null;
 }
 
 /** Morceaux d'un contenant, `null` à la place de chacun de ceux qui sont abîmés ; `null` : ce n'est pas le contenant attendu. */
@@ -151,9 +170,6 @@ export function parseMarker(text: string): { teamId: string } | 'markerNewer' | 
   return data.version > 1 ? 'markerNewer' : { teamId: data.teamId };
 }
 
-const snapshotSchema = z.strictObject({ name: z.string().refine(isBlobName), size: count, sha256, seen: teamSeenSchema });
-/** Instantané déposé : ce qu'il contient de chaque ordinateur, son auteur compris. */
-export type SnapshotInfo = z.infer<typeof snapshotSchema>;
 const headSchema = z.strictObject({
   format: z.literal('project-os/team-head'),
   version: z.literal(1),
@@ -161,8 +177,8 @@ const headSchema = z.strictObject({
   deviceId: uuid,
   /** Numéro de cette fiche : une écriture restée en suspens sur un serveur muet peut en remettre une ancienne. */
   n: z.int().min(1),
-  /** `first` : premier lot encore là ; `seq` : le dernier ; 0 : aucun lot. */
-  scopes: z.record(scope, z.strictObject({ first: count, seq: count, sha256: sha256.nullable(), snapshots: z.array(snapshotSchema).max(FOLDER_LIMITS.snapshots) })),
+  /** `first` : premier lot encore là ; `seq` : le dernier, `sha256` son empreinte (`null` : il est abîmé) ; 0 : aucun lot. */
+  scopes: z.record(scope, z.strictObject({ first: count, seq: count, sha256: sha256.nullable() })),
 });
 export type Head = z.infer<typeof headSchema>;
 export type HeadScope = Head['scopes'][string];

@@ -1,6 +1,7 @@
 /** Raisons pour lesquelles le dossier d'équipe ne sert pas, avec la phrase à montrer. Aucune n'empêche de travailler : les envois attendent. */
 import { PosError } from '../../../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES } from '../../../../../core/contracts/project-folder';
+import { TeamTransportError } from '../../../../../core/contracts/team';
 import { TEAM_DIR } from './layout';
 
 export const TEAM_FOLDER_CAUSES = {
@@ -23,6 +24,13 @@ export type TeamFolderCause = keyof typeof TEAM_FOLDER_CAUSES;
 
 export const teamFolderRefusal = (cause: TeamFolderCause, path?: string): PosError =>
   new PosError(cause === 'noWrite' || cause === 'noAccess' ? 'FORBIDDEN' : 'NOT_FOUND', TEAM_FOLDER_CAUSES[cause], { reason: 'teamFolder', cause, ...(path === undefined ? {} : { path }) });
+
+/** Le dossier ne sert pas pour l'instant : le contrat dit `away`, `why` dit pourquoi. */
+export class TeamFolderAway extends TeamTransportError {
+  constructor(readonly why: TeamFolderCause) {
+    super('away', TEAM_FOLDER_CAUSES[why]);
+  }
+}
 
 /** Raison d'attendre que dit cette erreur ; `null` : le dossier n'est pas en cause. `writing` : c'est une écriture qui est refusée. */
 export function teamFolderCause(e: unknown, writing = true): TeamFolderCause | null {
