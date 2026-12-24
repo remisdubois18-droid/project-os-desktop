@@ -655,6 +655,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   cocher, encadrés et tableaux s’ajoutent en tapant « / ». Les blocs se déplacent à la souris. La page est un vrai fichier Word.
 - Documents : rangez-les dans des dossiers, en les glissant ou depuis leur page. La liste se trie et se filtre par statut.
   Un document montre aussi ceux auxquels il est lié.
+- Tableau blanc : des sections qui emportent leur contenu, le choix de plusieurs éléments à aligner, grouper ou dupliquer, une
+  note par ligne de texte, des votes et un minuteur. Les notes choisies deviennent des tâches en un geste.
 - Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
 - Demandes : un tableau par statut où l’on glisse les cartes, à côté de la liste. Chaque demande peut avoir un
   responsable, une date de réponse promise, un coût et une charge en jours. Les réponses en retard se voient en jaune, en

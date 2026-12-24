@@ -19,7 +19,7 @@
  * restent les mêmes objets d'un état à l'autre : la pile d'annulation ne recopie jamais leurs octets.
  */
 import { PosError } from '../../../core/contracts/errors';
-import { checkWhiteboard, DIAGRAM_LIMITS, displayLabel, WHITEBOARD_IMAGE_SCHEMA_VERSION, WHITEBOARD_SCHEMA_VERSION, whiteboardImageText, whiteboardNodeColor, type DiagramColor, type WhiteboardEdge, type WhiteboardImage, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStroke, type WhiteboardStrokeWidth } from '../../../core/diagrams';
+import { checkWhiteboard, DIAGRAM_LIMITS, displayLabel, whiteboardImageText, whiteboardNodeColor, whiteboardVersionOf, type DiagramColor, type WhiteboardEdge, type WhiteboardImage, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStroke, type WhiteboardStrokeWidth } from '../../../core/diagrams';
 import { cleanLabel, freeId } from './model-ops';
 
 /** Libellé de la couleur par défaut d'un élément : celle que rend la règle du noyau (`whiteboardNodeColor`), jamais recopiée (CH-12 ;
@@ -28,7 +28,7 @@ export function defaultColorLabel(shape: WhiteboardShape, colorLabels: Readonly<
   return colorLabels[whiteboardNodeColor({ shape })];
 }
 
-export type WhiteboardOpResult = { ok: true; model: WhiteboardModel; selected: string | null; message: string } | { ok: false; message: string };
+export type WhiteboardOpResult = { ok: true; model: WhiteboardModel; selected: string | null; /** Plusieurs éléments à choisir ensuite (D-592) ; absent : `selected` seul. */ selection?: readonly string[]; message: string } | { ok: false; message: string };
 
 /** États gardés pour l'annulation : même valeur voulue que `UNDO_MAX` de l'éditeur des schémas (`DiagramEditor.tsx`). */
 export const WHITEBOARD_UNDO_MAX = 50;
@@ -42,14 +42,30 @@ export function pushUndo(stack: readonly WhiteboardModel[], base: WhiteboardMode
  * Premier identifiant libre d'un élément (`n1`, `n2`…) ou, avec le préfixe `s`, d'un tracé : libre parmi les éléments **et**
  * les tracés (le noyau refuse un tracé qui porte l'identifiant d'un élément, et réciproquement).
  */
-export function newWhiteboardId(model: Pick<WhiteboardModel, 'nodes' | 'strokes' | 'images'>, prefix: 'n' | 's' | 'i' = 'n'): string {
-  return freeId(new Set([...model.nodes.map((n) => n.id), ...model.strokes.map((s) => s.id), ...(model.images ?? []).map((i) => i.id)]), prefix);
+export function newWhiteboardId(model: Pick<WhiteboardModel, 'nodes' | 'strokes' | 'images' | 'sections'>, prefix: 'n' | 's' | 'i' | 'z' = 'n'): string {
+  return freeId(new Set([...model.nodes.map((n) => n.id), ...model.strokes.map((s) => s.id), ...(model.images ?? []).map((i) => i.id), ...(model.sections ?? []).map((z) => z.id)]), prefix);
 }
 
-const refuse = (message: string): WhiteboardOpResult => ({ ok: false, message });
+export const refuse = (message: string): WhiteboardOpResult => ({ ok: false, message });
 
-/** Revalide le modèle modifié par le noyau (validation seule) et rend `next` lui-même ; la règle enfreinte est dite. */
-function finish(next: WhiteboardModel, selected: string | null, message: string): WhiteboardOpResult {
+/**
+ * Met le modèle en ordre avant la validation : version due par le contenu (`whiteboardVersionOf`, D-592), et groupe d'un seul membre
+ * défait. Un modèle déjà en ordre est rendu tel quel : la pile d'annulation partage ses listes.
+ */
+function tidy(model: WhiteboardModel): WhiteboardModel {
+  const members = new Map<string, number>();
+  for (const m of [...model.nodes, ...(model.images ?? [])]) if (m.group !== undefined) members.set(m.group, (members.get(m.group) ?? 0) + 1);
+  const alone = (m: { group?: string | undefined }) => m.group !== undefined && members.get(m.group) === 1;
+  let next = model;
+  if (next.nodes.some(alone)) next = { ...next, nodes: next.nodes.map((n) => (alone(n) ? without(n, 'group') : n)) };
+  if (next.images?.some(alone)) next = { ...next, images: next.images.map((i) => (alone(i) ? without(i, 'group') : i)) };
+  const schemaVersion = whiteboardVersionOf(next);
+  return next.schemaVersion === schemaVersion ? next : { ...next, schemaVersion };
+}
+
+/** Revalide le modèle modifié par le noyau (validation seule) et rend le modèle mis en ordre ; la règle enfreinte est dite. */
+export function finish(draft: WhiteboardModel, selected: string | null, message: string): WhiteboardOpResult {
+  const next = tidy(draft);
   try {
     checkWhiteboard(next);
   } catch (e) {
@@ -59,10 +75,11 @@ function finish(next: WhiteboardModel, selected: string | null, message: string)
 }
 
 /** Nom d'un élément dans une phrase : sa première ligne. */
-const q = (node: Pick<WhiteboardNode, 'label'>) => `« ${displayLabel(node.label.split('\n')[0] ?? '')} »`;
+export const q = (node: Pick<WhiteboardNode, 'label'>) => `« ${displayLabel(node.label.split('\n')[0] ?? '')} »`;
+const LOCKED = ' est verrouillé : déverrouillez-le d’abord.';
 const find = (model: WhiteboardModel, id: string) => model.nodes.find((n) => n.id === id);
 const withNode = (model: WhiteboardModel, id: string, change: (n: WhiteboardNode) => WhiteboardNode): WhiteboardModel => ({ ...model, nodes: model.nodes.map((n) => (n.id === id ? change(n) : n)) });
-const without = <T extends object, K extends keyof T>(value: T, key: K): T => {
+export const without = <T extends object, K extends keyof T>(value: T, key: K): T => {
   const copy = { ...value };
   delete copy[key];
   return copy;
@@ -108,6 +125,7 @@ export function renameElement(model: WhiteboardModel, id: string, text: string):
 export function removeElement(model: WhiteboardModel, id: string): WhiteboardOpResult {
   const node = find(model, id);
   if (!node) return refuse('Élément introuvable.');
+  if (node.locked) return refuse(`${q(node)}${LOCKED}`);
   const edges = model.edges.filter((e) => e.from !== id && e.to !== id);
   const next: WhiteboardModel = { ...model, nodes: model.nodes.filter((n) => n.id !== id), edges: edges.length === model.edges.length ? model.edges : edges };
   return finish(next, null, `${q(node)} supprimé.`);
@@ -117,6 +135,7 @@ export function removeElement(model: WhiteboardModel, id: string): WhiteboardOpR
 export function placeElement(model: WhiteboardModel, id: string, x: number, y: number): WhiteboardOpResult {
   const node = find(model, id);
   if (!node) return refuse('Élément introuvable.');
+  if (node.locked) return refuse(`${q(node)}${LOCKED}`);
   const px = spot(x);
   const py = spot(y);
   if (px === null || py === null) return refuse('Position non valide.');
@@ -136,6 +155,7 @@ export function moveElement(model: WhiteboardModel, id: string, dx: number, dy: 
 export function resizeElement(model: WhiteboardModel, id: string, box: { x: number; y: number; w: number; h: number }): WhiteboardOpResult {
   const node = find(model, id);
   if (!node) return refuse('Élément introuvable.');
+  if (node.locked) return refuse(`${q(node)}${LOCKED}`);
   const [x, y, w, h] = [spot(box.x), spot(box.y), spot(box.w), spot(box.h)];
   if (x === null || y === null || w === null || h === null) return refuse('Taille non valide.');
   return finish(withNode(model, id, (n) => ({ ...n, x, y, w, h })), id, `${q(node)} redimensionné.`);
@@ -202,12 +222,12 @@ const findImage = (model: WhiteboardModel, id: string) => model.images?.find((i)
 const qi = (image: Pick<WhiteboardImage, 'label'>) => whiteboardImageText(image);
 
 /**
- * Modèle portant ces images : version 3 et champ `images` s'il en reste, version 2 sans le champ sinon. Les clés gardent
+ * Modèle portant ces images : champ `images` s'il en reste, absent sinon ; la version suit (`whiteboardVersionOf`). Les clés gardent
  * l'ordre du format.
  */
 function withImages(model: WhiteboardModel, images: WhiteboardImage[]): WhiteboardModel {
-  const base = { kind: model.kind, nodes: model.nodes, edges: model.edges, strokes: model.strokes };
-  return images.length > 0 ? { schemaVersion: WHITEBOARD_IMAGE_SCHEMA_VERSION, ...base, images } : { schemaVersion: WHITEBOARD_SCHEMA_VERSION, ...base };
+  const next: WhiteboardModel = { schemaVersion: model.schemaVersion, kind: model.kind, nodes: model.nodes, edges: model.edges, strokes: model.strokes, ...(images.length > 0 ? { images } : {}), ...(model.sections ? { sections: model.sections } : {}) };
+  return { ...next, schemaVersion: whiteboardVersionOf(next) };
 }
 const withImage = (model: WhiteboardModel, id: string, change: (i: WhiteboardImage) => WhiteboardImage): WhiteboardModel => withImages(model, (model.images ?? []).map((i) => (i.id === id ? change(i) : i)));
 
@@ -240,6 +260,7 @@ export function addImage(model: WhiteboardModel, id: string, image: Pick<Whitebo
 export function removeImage(model: WhiteboardModel, id: string): WhiteboardOpResult {
   const image = findImage(model, id);
   if (!image) return refuse('Image introuvable.');
+  if (image.locked) return refuse('Cette image est verrouillée : déverrouillez-la d’abord.');
   return finish(withImages(model, (model.images ?? []).filter((i) => i.id !== id)), null, `${qi(image)} : supprimée.`);
 }
 
@@ -247,6 +268,7 @@ export function removeImage(model: WhiteboardModel, id: string): WhiteboardOpRes
 export function placeImage(model: WhiteboardModel, id: string, x: number, y: number): WhiteboardOpResult {
   const image = findImage(model, id);
   if (!image) return refuse('Image introuvable.');
+  if (image.locked) return refuse('Cette image est verrouillée : déverrouillez-la d’abord.');
   const px = spot(x);
   const py = spot(y);
   if (px === null || py === null) return refuse('Position non valide.');
@@ -266,6 +288,7 @@ export function moveImage(model: WhiteboardModel, id: string, dx: number, dy: nu
 export function resizeImage(model: WhiteboardModel, id: string, w: number, h: number): WhiteboardOpResult {
   const image = findImage(model, id);
   if (!image) return refuse('Image introuvable.');
+  if (image.locked) return refuse('Cette image est verrouillée : déverrouillez-la d’abord.');
   const pw = spot(w);
   const ph = spot(h);
   if (pw === null || ph === null) return refuse('Taille non valide.');
