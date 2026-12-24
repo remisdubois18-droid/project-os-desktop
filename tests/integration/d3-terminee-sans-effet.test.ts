@@ -140,6 +140,10 @@ const READERS = [
   // D-603 : pour un type sans statuts, « terminé » se dit par cette case ; les automatismes et les rappels de la personne la lisent comme un statut terminé.
   'src/backend/modules/flows/service.ts',
   'src/backend/modules/reminders/service.ts',
+  // D-614 (« Toutes les tâches ») : Kanban de tous les projets ; la marque y range la carte dans « Terminé », et le déplacement la pose ou la
+  // retire par `board.setDone`, comme dans le Kanban du projet ; jamais un calcul du projet.
+  'src/renderer/features/all-tasks/data.ts',
+  'src/renderer/features/all-tasks/ProjectMover.tsx',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
