@@ -27,8 +27,9 @@ export interface VisibleColumn {
   cardIds: string[];
 }
 
-/** Pourquoi les colonnes ne peuvent pas servir à regrouper les éléments d'une vue : pas de tableau, plusieurs, ou aucun tableau commun à ces éléments. */
-export type ColumnsUnavailable = 'none' | 'several' | 'mixed';
+/** Pourquoi les colonnes ne peuvent pas servir à regrouper les éléments d'une vue : aucun tableau, seulement des tableaux ajoutés
+ * au projet (`added`), plusieurs, ou aucun tableau commun à ces éléments. */
+export type ColumnsUnavailable = 'none' | 'added' | 'several' | 'mixed';
 export type ColumnsSource = { ok: true; view: ViewDef } | { ok: false; reason: ColumnsUnavailable };
 
 /**
@@ -38,7 +39,7 @@ export type ColumnsSource = { ok: true; view: ViewDef } | { ok: false; reason: C
  */
 export function columnsSource(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'>): ColumnsSource {
   const boards = def.views.filter((v) => v.kind === 'kanban' && ownBoardOf(v) === null);
-  if (boards.length === 0) return { ok: false, reason: 'none' };
+  if (boards.length === 0) return { ok: false, reason: def.views.some((v) => v.kind === 'kanban') ? 'added' : 'none' };
   if (boards.length > 1) return { ok: false, reason: 'several' };
   const board = boards[0]!;
   const shared = view.typeKeys.some((k) => board.typeKeys.includes(k));

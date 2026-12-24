@@ -5,18 +5,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
-import { dayLongName, monthOf, shiftMonths, shiftWeeks, weekOf, weekTitle } from '../../../../core/domain/calendar-weeks';
-import { calendarPlace, dayLanes, endingAfter, weekLanes, type WeekLanes } from '../../../../core/domain/calendar-spans';
+import { endingAfter } from '../../../../core/domain/calendar-spans';
+import { dayLongName } from '../../../../core/domain/calendar-weeks';
 import { dayMark, type DayMark } from '../../../../core/domain/day-marks';
-import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { toIsoDate } from '../../../../core/domain/dates';
 import { shownSpans, spanTypeKeys } from '../../../../core/domain/wbs-rollup';
 import { calendarFor } from '../../../../core/domain/workcal-resolve';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { DAYS_UNREAD, useProjectCalendars } from './use-project-calendars';
-import { findType, stateCategory } from '../../../../core/domain/method-model';
-import { Button } from '../../../components/ui';
-import { Sign } from '../../../components/icons';
-import { LateWords, blockedWords, overdueIds } from '../../../components/overdue';
+import { findType } from '../../../../core/domain/method-model';
+import { blockedWords, overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import { hasItemRight } from '../../../../core/domain/project-writable';
 import type { ProjectContext, ViewExportScope } from '../../types';
@@ -28,32 +26,14 @@ import { ViewHidesAll } from './FilterHidesAll';
 import { viewStartFields } from './use-view-condition';
 import { FILTER_EMPTY_CALENDAR, VIEW_EMPTY_DATED } from './kanban-filter-messages';
 import { useViewFilter } from './use-shared-filter';
-import { MilestoneWord } from '../milestones/MilestoneWord';
 import { shownDateKey } from '../calendar-move/calendar-move-plan';
 import { useCalendarMove } from '../calendar-move/use-calendar-move';
 import { PARENT_FIXED } from '../gantt/gantt-messages';
 import { CalendarDayDialog, useDayDialogFocus } from './CalendarDayDialog';
-import {
-  DAY_NAMES, MODE_GROUP, MODE_LIST, MODE_MONTH, OFF_DAY, addName, announceAdded, MODE_WEEK, NEXT_MONTH, NEXT_WEEK, PREVIOUS_MONTH, PREVIOUS_WEEK, START_FIXED, TODAY_BUTTON, laterTitle, moreName, moreText, weekHeader,
-} from './calendar-messages';
+import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, listDays, placeEntry, shownMonth } from './CalendarGrid';
+import { START_FIXED, addName, announceAdded, laterTitle } from './calendar-messages';
 import { CALENDAR_DEFAULT, useDisplay, type CalendarDisplay } from './view-display-memory';
-import { CalendarList, DayAbsences, DayAdd, SpanTail, fixedChipProps, type CalendarEntry } from './CalendarParts';
-import './calendar-week.css';
-import './calendar-frise.css';
-
-const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-const MAX_PER_DAY = 4;
-/** Plafond de pastilles par jour dans la semaine (la ligne est plus haute : mesuré à 1280×813 px). */
-const MAX_PER_DAY_WEEK = 10;
-/** Lignes gardées aux éléments de plusieurs jours, sur celles d'une case : il reste toujours une place pour les autres. */
-const LANES = 3;
-const LANES_WEEK = 7;
-
-/** Jours de barre à partir de `iso`, jusqu'à la veille de l'échéance ou au dimanche : la place du titre. */
-function tailDays(iso: string, monday: string, end: string): number {
-  const day = (d: string): number => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
-  return Math.min(day(end), day(monday) + 7) - day(iso);
-}
+import { CalendarList, DayAdd } from './CalendarParts';
 
 export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -63,7 +43,6 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const [display, setDisplay] = useDisplay<CalendarDisplay>('calendar', ctx.project.id, view.key, CALENDAR_DEFAULT);
   const mode = display.mode;
   const anchor = display.anchor ?? today;
-  const month = useMemo(() => monthOf(anchor), [anchor]);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [pendingItem, setPendingItem] = useState<string | null>(null);
   const modeButton = useRef<HTMLButtonElement>(null);
@@ -84,29 +63,16 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const spans = useMemo(() => shownSpans(def, ctx.items, spanTypeKeys(def, view)), [def, ctx.items, view]);
   // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
   const filter = useViewFilter(ctx, view, viewItems);
-  const { byDate, undated, long } = useMemo(() => {
-    const map = new Map<string, Item[]>();
-    // D-557 : éléments de plusieurs jours, du début au jour de la pastille.
-    const long: (CalendarEntry & { id: string })[] = [];
-    let none = 0;
-    for (const i of filter.kept) {
-      const place = calendarPlace(def, i, spans);
-      if (!place) {
-        none++;
-        continue;
-      }
-      const { start, day } = place;
-      map.set(day, [...(map.get(day) ?? []), i]);
-      if (start < day) long.push({ id: i.id, item: i, start, end: day, person: assigneeOf(def, i) });
-    }
-    return { byDate: map, undated: none, long };
-  }, [filter.kept, def, spans]);
+  const entries = useMemo(() => filter.kept.flatMap((i) => placeEntry(def, i, spans) ?? []), [filter.kept, def, spans]);
+  const undated = filter.kept.length - entries.length;
+  const shown = shownMonth(anchor);
 
   // Jours non travaillés, fériés et absences des responsables du projet (D-557) ; non lus : le calendrier reste comme avant.
   const people = useMemo(() => new Set(viewItems.map((i) => assigneeOf(def, i)).filter((n): n is string => !!n)), [viewItems, def]);
   const { calendars: days, failed: daysUnread } = useProjectCalendars(ctx.project.id);
   const team = useMemo(() => (days ? calendarFor(null, days) : null), [days]);
   const markOf = (iso: string): DayMark | undefined => (days && team ? dayMark(iso, team, days, people) : undefined);
+  const colorOf = (i: Item): string => typeColor(def, i.typeKey);
   const isAction = (typeKey: string): boolean => findType(def, typeKey)?.traits.includes('action') === true;
   const [addDay, setAddDay] = useState<string | null>(null);
   /** Types que la case peut créer : ceux de la vue qui ont une date ; les actions d'abord. */
@@ -130,22 +96,6 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const [fixedNote, setFixedNote] = useState('');
   useEffect(() => setFixedNote(''), [ctx.items]);
   const fixedWhy = (i: Item): string | null => (!move.canMove(i) ? null : spans.parentIds.has(i.id) ? PARENT_FIXED : shownDateKey(def, i) === null ? START_FIXED : null);
-
-  const week = weekOf(anchor);
-  const first = new Date(month.y, month.m, 1);
-  const offset = (first.getDay() + 6) % 7;
-  const start = new Date(month.y, month.m, 1 - offset);
-  const cells = Array.from({ length: 42 }, (_, k) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + k));
-  const weeks = [0, 1, 2, 3, 4, 5].map((w) => cells.slice(w * 7, w * 7 + 7)).filter((w, idx) => idx < 5 || w[0]!.getMonth() === month.m);
-  const shift = (delta: number) => setDisplay({ mode, anchor: mode === 'week' ? shiftWeeks(anchor, delta) : shiftMonths(anchor, delta) });
-  const title = mode === 'week' ? weekTitle(anchor) : `${MONTH_NAMES[month.m]} ${month.y}`;
-  const setMode = (next: CalendarDisplay['mode']) => setDisplay({ mode: next, anchor: display.anchor });
-  /** Mode « Liste » : jours du mois qui portent un élément, dans l'ordre ; ce qui finit après le mois est à part. */
-  const monthKey = `${month.y}-${String(month.m + 1).padStart(2, '0')}`;
-  const listDays = [...byDate.keys()]
-    .filter((iso) => iso.slice(0, 7) === monthKey)
-    .sort()
-    .map((iso) => ({ iso, mark: markOf(iso), entries: byDate.get(iso)!.map((item) => long.find((e) => e.id === item.id) ?? { item, start: iso, end: iso, person: assigneeOf(def, item) }) }));
   const moreSelector = useCallback((iso: string) => `[data-date="${iso}"] .calendar-more`, []);
   useDayDialogFocus(openDay, modeButton, moreSelector);
   const closeDialog = useCallback(() => setOpenDay(null), []);
@@ -159,84 +109,22 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
 
   // Un élément daté est celui que la vue sait placer, comme `byDate`.
   const viewEmptied = filter.viewEmpties((i) => spans.of(i) !== null);
-  const placed = filter.kept.length - undated;
+  const placed = entries.length;
   // Ce que l'export peut offrir (TL3C, P2) : « affiché » = ce que le filtre retient, quel que soit le mois visible et le nombre de pastilles
   // par jour, éléments sans date compris (ils sont dans le fichier) ; « tout » = les éléments des types de la vue, archivés compris.
   const exportScope = useMemo<ViewExportScope>(
     () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived, undated }),
     [viewItems, filter.kept, filter.narrowed, filter.byView, filter.archived, undated],
   );
-  const dayCell = (iso: string, dayOfMonth: number, outside: boolean, cap: number, lanes: WeekLanes, monday: string) => {
-    const all = byDate.get(iso) ?? [];
-    const slots = dayLanes(iso, long, lanes);
-    // Un élément qui finit ici est à sa ligne ; les autres suivent, dans la place qui reste.
-    const list = all.filter((i) => !lanes.laneOf.has(i.id));
-    const room = Math.max(0, cap - slots.length);
-    const unseen = Math.max(0, list.length - room) + long.filter((e) => lanes.hidden.has(e.id) && e.start <= iso && iso < e.end).length;
-    const mark = markOf(iso);
-    return (
-      <td key={iso} className={`${outside ? 'outside' : ''} ${iso === today ? 'today' : ''}${mark?.off === 'full' ? ' is-off' : ''}`} data-date={iso} {...move.cellProps(iso)}>
-        <div className="calendar-day-head">
-          <div className="calendar-day-number">{dayOfMonth}</div>
-          {mark?.off === 'full' && !mark.holiday && <span className="sr-only">{OFF_DAY}</span>}
-          {mark?.holiday && (
-            <span className="calendar-holiday" title={mark.holiday}>
-              {mark.holiday}
-            </span>
-          )}
-          <DayAbsences mark={mark} />
-          {move.can && addTypes.length > 0 && (
-            <button type="button" className="calendar-add" tabIndex={iso === today ? 0 : -1} aria-label={addName(dayLongName(iso))} title={addName(dayLongName(iso))} onClick={() => setAddDay(iso)}>
-              +
-            </button>
-          )}
-        </div>
-        {addDay === iso && <DayAdd iso={iso} def={def} typeKeys={addTypes} onAdd={(k, t) => addItem(iso, k, t)} onClose={() => setAddDay(null)} />}
-        <ul className="calendar-items">
-          {[...slots, ...list.slice(0, room)].map((slot, k) => {
-            if (slot === null) return <li key={`vide-${k}`} className="calendar-gap" aria-hidden="true" />;
-            const entry = 'item' in slot ? slot : null;
-            const i = entry ? entry.item : (slot as Item);
-            if (entry && entry.end !== iso) return <SpanTail key={i.id} entry={entry} def={def} first={entry.start === iso} titled={entry.start === iso || iso === monday ? tailDays(iso, monday, entry.end) : 0} onOpen={() => ctx.openItem(i.id)} />;
-            const cat = stateCategory(def, i.typeKey, i.state);
-            const fixed = fixedWhy(i);
-            return (
-              <li key={i.id} data-item-ref={i.ref} className={entry ? `is-lane${iso === monday ? '' : ' is-lane-end'}` : undefined}>
-                <button
-                  type="button"
-                  className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}
-                  style={{ borderLeftColor: typeColor(def, i.typeKey) }}
-                  onClick={() => ctx.openItem(i.id)}
-                  {...move.chipProps(i)}
-                  {...(fixed === null ? {} : fixedChipProps(() => setFixedNote(fixed)))}
-                  title={`${i.ref} — ${i.title}${blocked.has(i.id) ? ` (${blocked.get(i.id)!.toLowerCase()})` : ''}${late.has(i.id) ? ' (en retard)' : ''}`}
-                >
-                  {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
-                  {blocked.has(i.id) && <span className="blocked-word" data-blocked="true"><Sign kind="blocked" />{blocked.get(i.id)} </span>}
-                  {late.has(i.id) && (
-                    <span className={blocked.has(i.id) ? 'sr-only' : 'overdue-word'} data-overdue="true">
-                      <LateWords due={iso} today={today} />{' '}
-                    </span>
-                  )}
-                  <MilestoneWord def={def} typeKey={i.typeKey} />
-                  <span className="ref">{i.ref}</span> <span className="calendar-chip-title">{i.title}</span>
-                  {entry && <span className="sr-only"> depuis le {formatDateFr(entry.start)}</span>}
-                </button>
-              </li>
-            );
-          })}
-          {unseen > 0 && (
-            <li className="small muted">
-              {/* Le texte visible reste « +N autres » ; le nom accessible y ajoute le jour. Ouvre la liste complète du jour. */}
-              <button type="button" className="calendar-more" aria-label={moreName(unseen, dayLongName(iso))} onClick={() => setOpenDay(iso)}>
-                {moreText(unseen)}
-              </button>
-            </li>
-          )}
-        </ul>
-      </td>
-    );
-  };
+  /** Bouton « + » d'une case et sa saisie. */
+  const addIn = (iso: string) => ({
+    button: move.can && addTypes.length > 0 && (
+      <button type="button" className="calendar-add" tabIndex={iso === today ? 0 : -1} aria-label={addName(dayLongName(iso))} title={addName(dayLongName(iso))} onClick={() => setAddDay(iso)}>
+        +
+      </button>
+    ),
+    form: addDay === iso && <DayAdd iso={iso} def={def} typeKeys={addTypes} onAdd={(k, t) => addItem(iso, k, t)} onClose={() => setAddDay(null)} />,
+  });
 
   return (
     <div className="view calendar" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
@@ -244,30 +132,9 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       <KanbanFilterBar {...filter.barProps} />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       <div className="view-toolbar">
-        <Button size="sm" onClick={() => shift(-1)} aria-label={mode === 'week' ? PREVIOUS_WEEK : PREVIOUS_MONTH}>
-          ‹
-        </Button>
-        <Button size="sm" onClick={() => setDisplay({ mode, anchor: null })}>
-          {TODAY_BUTTON}
-        </Button>
-        <Button size="sm" onClick={() => shift(1)} aria-label={mode === 'week' ? NEXT_WEEK : NEXT_MONTH}>
-          ›
-        </Button>
-        <span className="calendar-mode" role="group" aria-label={MODE_GROUP}>
-          {/* Boutons natifs : le composant commun ne passe pas de référence ; le focus de repli va au bouton du mode courant. */}
-          <button type="button" className="btn btn-secondary btn-sm" ref={mode === 'month' ? modeButton : undefined} aria-pressed={mode === 'month'} onClick={() => setMode('month')}>
-            {MODE_MONTH}
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" ref={mode === 'week' ? modeButton : undefined} aria-pressed={mode === 'week'} onClick={() => setMode('week')}>
-            {MODE_WEEK}
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" ref={mode === 'list' ? modeButton : undefined} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>
-            {MODE_LIST}
-          </button>
-        </span>
-        <h2 className="calendar-title" aria-live="polite">
-          {title}
-        </h2>
+        <CalendarArrows display={display} today={today} onDisplay={setDisplay} />
+        <CalendarModes display={display} onDisplay={setDisplay} current={modeButton} />
+        <CalendarTitle display={display} today={today} />
         <span className="legend">
           {view.typeKeys.map((k) => (
             <span key={k} className="legend-item">
@@ -284,53 +151,37 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           {FILTER_EMPTY_CALENDAR}
         </p>
       )}
-      {/* Cadre défilant (UI-12) : la grille garde ~80 px par jour plutôt que d'écraser le texte ; la barre
-          d'outils au-dessus ne défile pas avec. Focalisable (D-336, RGAA 7.3) : en fenêtre étroite, le défilement se fait aussi
-          au clavier quand aucune case n'a de contrôle. */}
       {mode === 'list' ? (
-        <CalendarList days={listDays} later={{ title: laterTitle(title), entries: endingAfter(monthKey, long) }} def={def} late={late} blocked={blocked} today={today} onOpen={ctx.openItem} />
+        <CalendarList later={{ title: laterTitle(shown.name), entries: endingAfter(shown.key, entries.filter((e) => e.start < e.end)) }} days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} defOf={() => def} colorOf={colorOf} late={late} blocked={blocked} today={today} onOpen={(i) => ctx.openItem(i.id)} />
       ) : (
-      <div className="calendar-wrap" tabIndex={0} role="region" aria-label="Grille du calendrier">
-      <table aria-label="Calendrier" className={mode === 'week' ? 'calendar-grid calendar-week-grid' : 'calendar-grid'}>
-        <thead>
-          <tr>
-            {mode === 'week'
-              ? week.days.map((iso, k) => (
-                  <th key={iso} scope="col" aria-label={dayLongName(iso)}>
-                    {weekHeader(DAY_NAMES[k]!, Number(iso.slice(8, 10)))}
-                  </th>
-                ))
-              : DAY_NAMES.map((d) => (
-                  <th key={d} scope="col">
-                    {d}
-                  </th>
-                ))}
-          </tr>
-        </thead>
-        <tbody>
-          {mode === 'week' ? (
-            <tr>{week.days.map((iso) => dayCell(iso, Number(iso.slice(8, 10)), false, MAX_PER_DAY_WEEK, weekLanes(week.days, long, LANES_WEEK), week.days[0]!))}</tr>
-          ) : (
-            weeks.map((weekCells, w) => {
-              const isos = weekCells.map(toIsoDate);
-              const lanes = weekLanes(isos, long, LANES);
-              return <tr key={w}>{weekCells.map((day, k) => dayCell(isos[k]!, day.getDate(), day.getMonth() !== month.m, MAX_PER_DAY, lanes, isos[0]!))}</tr>;
-            })
-          )}
-        </tbody>
-      </table>
-      </div>
+        <CalendarGrid
+          mode={mode}
+          anchor={anchor}
+          today={today}
+          entries={entries}
+          defOf={() => def}
+          late={late}
+          blocked={blocked}
+          markOf={markOf}
+          move={move}
+          fixed={{ why: fixedWhy, say: setFixedNote }}
+          colorOf={colorOf}
+          add={addIn}
+          onOpen={(i) => ctx.openItem(i.id)}
+          onMore={setOpenDay}
+        />
       )}
       {openDay !== null && (
         <CalendarDayDialog
           iso={openDay}
-          items={[...(byDate.get(openDay) ?? []), ...long.filter((e) => e.start <= openDay && openDay < e.end).map((e) => e.item)]}
-          def={def}
+          items={entriesOfDay(entries, openDay).map((e) => e.item)}
+          defOf={() => def}
+          colorOf={colorOf}
           late={late}
           blocked={blocked}
           onClose={closeDialog}
-          onOpenItem={(id) => {
-            setPendingItem(id);
+          onOpenItem={(i) => {
+            setPendingItem(i.id);
             setOpenDay(null);
           }}
         />
