@@ -189,3 +189,77 @@ describe('studio-11 — les valeurs qui seront retirées se lisent', () => {
     });
   });
 });
+
+describe('studio-14 — un passage annulé n’empêche pas d’annuler celui d’avant', () => {
+  it('trois passages, défaits l’un après l’autre : la valeur retirée au premier revient', async () => {
+    const p = await projet();
+    const a = await action(p, 'Relire le devis', { note: 4 });
+    await publier(chantier('1.1.0', { champs: sans('note') }));
+    await publier(chantier('1.2.0', { champs: sans('note', 'urgent') }));
+    await publier(chantier('1.3.0', { champs: sans('note', 'urgent', 'cause'), bloquee: false }));
+    for (const v of ['1.1.0', '1.2.0', '1.3.0']) await passer(p, v);
+    const annuler = async (toVersion: string) => {
+      const m = (await app.call('projects.migrations', { id: p.id })).find((x) => x.toVersion === toVersion)!;
+      expect(m, toVersion).toMatchObject({ revertible: true });
+      await app.call('projects.revertMigration', { id: p.id, rev: (await lire(p)).rev, migrationId: m.id });
+    };
+    // Tant que le dernier passage est en place, le premier ne s'annule pas.
+    expect((await app.call('projects.migrations', { id: p.id })).map((m) => m.revertible)).toEqual([true, false, false]);
+    for (const v of ['1.3.0', '1.2.0', '1.1.0']) await annuler(v);
+    expect((await valeurs(a.id)).note).toBe(4);
+    expect((await lire(p)).methodVersion).toBe('1.0.0');
+  });
+
+  it('un geste fait entre deux passages compte toujours', async () => {
+    const p = await projet();
+    await publier(chantier('1.1.0', { champs: sans('note') }));
+    await publier(chantier('1.2.0', { champs: sans('note', 'urgent') }));
+    await passer(p);
+    await action(p, 'Nouvelle action');
+    await passer(p, '1.2.0');
+    await revenir(p);
+    expect((await app.call('projects.migrations', { id: p.id })).map((m) => m.revertible)).toEqual([false, false]);
+  });
+});
+
+describe('studio-16 et studiv-4 — un texte devenu « Plusieurs personnes » prend les fiches connues', () => {
+  const passerEn = async (remarque: string, connues: string[]) => {
+    const p = await projet({ comite: connues });
+    const a = await action(p, 'Relire le devis', { remarque });
+    await publier(chantier('1.1.0', { champs: enType('remarque', 'people') }));
+    const annonce = (await plan(p)).impacts!.filter((l) => l.includes('liste des personnes'));
+    await passer(p);
+    return { annonce, noms: (await valeurs(a.id)).remarque, liste: (await personnes()).map((x) => x.name).sort() };
+  };
+
+  it('casse et accents : la fiche existante, aucune de plus ; seul le nom nouveau est annoncé', async () => {
+    const r = await passerEn('Nadia BENALI; Ines Moreau; Paul Neuf', ['Nadia Benali', 'Inès Moreau']);
+    expect(r.noms).toEqual(['Nadia Benali', 'Inès Moreau', 'Paul Neuf']);
+    expect(r.liste).toEqual(['Inès Moreau', 'Nadia Benali', 'Paul Neuf']);
+    expect(r.annonce).toEqual(['1 personne entrera dans la liste des personnes : « Paul Neuf ».']);
+  });
+
+  it('une barre oblique entre deux espaces sépare deux noms ; collée, elle fait partie du nom', async () => {
+    const r = await passerEn('Karim Haddad / Inès Moreau, Martin/Durand', ['Karim Haddad', 'Inès Moreau']);
+    expect(r.noms).toEqual(['Karim Haddad', 'Inès Moreau', 'Martin/Durand']);
+    expect(r.liste).toEqual(['Inès Moreau', 'Karim Haddad', 'Martin/Durand']);
+  });
+
+  it('rien de nouveau : rien n’est annoncé', async () => {
+    expect((await passerEn('Nadia BENALI', ['Nadia Benali'])).annonce).toEqual([]);
+  });
+});
+
+describe('montev-3 — la personne suivie change de champ', () => {
+  it('le dit, avec le nombre d’éléments à compléter', async () => {
+    const def = chantier('1.0.0');
+    const suivi = (version: string, assignee: string): MethodDefinition => ({ ...def, key: 'essai.suivi', version, objectTypes: def.objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: [...t.fields, { key: 'decideur', label: 'Qui décide', type: 'person' as const }], roles: { ...t.roles, assignee } } : t)) });
+    await publier(suivi('1.0.0', 'relecteur'));
+    await publier(suivi('1.1.0', 'decideur'));
+    const p = await app.call('projects.create', { name: 'Suivi', methodKey: 'essai.suivi', methodVersion: '1.0.0' });
+    await action(p, 'Relire le devis', { relecteur: 'Zoé Unique' });
+    await action(p, 'Sans personne');
+    const label = def.objectTypes.find((t) => t.key === 'action')!.label;
+    expect((await plan(p)).impacts).toEqual([`« ${label} » : la personne suivie devient « Qui décide », à remplir dans 1 élément.`]);
+  });
+});

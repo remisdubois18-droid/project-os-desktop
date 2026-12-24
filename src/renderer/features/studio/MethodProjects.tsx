@@ -5,7 +5,7 @@
  */
 import { useContext, useMemo, useState } from 'react';
 import type { MethodVersionSummary, MigrationPlan, ProjectSummary } from '../../../core/contracts/entities';
-import { latestPublished, methodUses, moveNotes, moveObstacles, moveTogether, type MoveOutcome } from '../../../core/studio/method-projects';
+import { brokenTemplates, latestPublished, methodUses, moveNotes, moveObstacles, moveTogether, type MoveOutcome } from '../../../core/studio/method-projects';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, Modal, Spinner } from '../../components/ui';
@@ -85,7 +85,7 @@ function MoveProjectsDialog({ methodKey, imported, projects, version: latest, on
   // Liste et version figées à l'ouverture : un projet passé quitte la liste de la page, pas celle de la fenêtre.
   const [list] = useState(projects);
   const [version] = useState(latest);
-  const templates = useQuery(() => call('documents.checkMethodVersion', { methodKey, version }), [methodKey, version], () => false);
+  const templates = useQuery(() => call('documents.checkMethodVersion', { methodKey, version }).then(brokenTemplates), [methodKey, version], () => false);
   const checks = useQuery(
     async () => {
       const out = new Map<string, Check>();

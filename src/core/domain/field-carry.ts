@@ -4,7 +4,7 @@
  */
 import type { FieldValue } from '../contracts/entities';
 import type { FieldDef } from '../contracts/method';
-import { displayValue, NAME_SEPARATOR, namesIn } from './fields';
+import { displayValue, namesIn, splitNames } from './fields';
 import { withoutUnit } from './number-format';
 import { parseDate, parseNumber } from './values';
 
@@ -31,7 +31,7 @@ function textOf(from: FieldDef, value: FieldValue): string | null {
       return namesIn(value).join(', ');
     case 'multienum': {
       const labels = (Array.isArray(value) ? value : []).map((key) => displayValue({ ...from, type: 'enum' }, key));
-      return labels.length > 1 && labels.some((l) => NAME_SEPARATOR.test(l)) ? null : labels.join(', ');
+      return labels.length > 1 && labels.some((l) => l.includes(',')) ? null : labels.join(', ');
     }
     // L'identifiant d'un élément lié ne veut rien dire dans un texte.
     case 'reference':
@@ -49,7 +49,7 @@ function readText(to: FieldDef, raw: string): FieldValue | null {
       return raw;
     // Séparation d'un import.
     case 'people':
-      return raw.split(new RegExp(NAME_SEPARATOR.source, 'g')).map((n) => n.trim()).filter(Boolean);
+      return splitNames(raw);
     case 'number':
       return exactNumber(withoutUnit(to, text));
     case 'date': {

@@ -28,8 +28,13 @@ export const isWideField = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'l
 /** Noms cités par la valeur d'un champ de personne. */
 export const namesIn = (value: unknown): string[] => (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string' && v.trim() !== '');
 
-/** Signes qui séparent les noms dans un tableur ou un document : un nom qui en contient serait relu comme deux personnes. */
-export const NAME_SEPARATOR = /[,;|\r\n]/;
+/**
+ * Signes qui séparent les noms dans un tableur ou un document : un nom qui en contient serait relu comme deux personnes. La barre oblique ne
+ * sépare qu'entre deux espaces : « Martin/Durand » reste un seul nom.
+ */
+export const NAME_SEPARATOR = /[,;|\r\n]|\s\/\s/;
+/** Noms d'un texte, séparés par ces signes. */
+export const splitNames = (text: string): string[] => text.split(new RegExp(NAME_SEPARATOR.source, 'g')).map((n) => n.trim()).filter(Boolean);
 
 export interface NormalizeResult {
   values: FieldValues;

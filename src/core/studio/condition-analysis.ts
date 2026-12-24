@@ -99,6 +99,31 @@ function valueProblem(field: string, value: Scalar, scope: ConditionScope, order
   return null;
 }
 
+/** Conditions simples d'une condition, dans l'ordre d'écriture. */
+function leaves(c: Condition): Condition[] {
+  if (c.op === 'all' || c.op === 'any') return c.conditions.flatMap(leaves);
+  return c.op === 'not' ? leaves(c.condition) : [c];
+}
+
+/** Statuts et choix cités par la condition et absents de la méthode : « le statut « bloquee » », « le choix « rouge » de « Couleur » ». */
+export function goneValues(condition: Condition, scope: Pick<ConditionScope, 'fields' | 'states'>): string[] {
+  return leaves(condition).flatMap((c) => {
+    if (c.op === 'filled' || c.op === 'linked' || !('field' in c) || 'otherField' in c) return [];
+    const s: ConditionScope = { ...scope, typeLabel: '', fromState: null };
+    const domain = domainOf(c.field, s);
+    if (!domain) return [];
+    return (c.op === 'in' ? c.values : 'value' in c ? [c.value] : [])
+      .filter((v): v is string => typeof v === 'string' && !domain.includes(v))
+      .map((v) => (c.field === 'state' ? `le statut « ${v} »` : `le choix « ${v} » de « ${fieldLabel(c.field, s)} »`));
+  });
+}
+
+/** Champs cités et absents de la liste donnée. */
+export function unknownFields(condition: Condition, fields: readonly FieldDef[]): string[] {
+  const known = (key: string) => key === 'title' || key === 'state' || fields.some((f) => f.key === key);
+  return leaves(condition).flatMap((c) => (c.op === 'linked' || !('field' in c) ? [] : [c.field, ...('otherField' in c ? [c.otherField] : [])])).filter((k) => !known(k));
+}
+
 function cmp(a: number | string, b: number | string): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   const sa = String(a);

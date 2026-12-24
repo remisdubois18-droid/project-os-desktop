@@ -104,8 +104,9 @@ export function addToast(shown: Toast[], next: Toast): Toast[] {
   const kept = all.filter((t) => t.tone === 'error' || withGesture(t) || withGesture(next));
   const previous = all.find((t) => t.tone !== 'error' && !withGesture(t));
   if (previous && !withGesture(next) && previous.at !== undefined && next.at !== undefined && next.at - previous.at < SAME_GESTURE_MS) {
-    const lines = [...(previous.lines ?? []), next.title].filter((l) => l !== previous.title);
-    return [...kept, { ...next, title: previous.title, ...(lines.length > 0 ? { lines } : {}) }];
+    const lines = [...new Set([...(previous.lines ?? []), next.title])].filter((l) => l !== previous.title);
+    // La seconde part de la première annonce : une suite de gestes rapides ne s'entasse pas sous un même titre.
+    return [...kept, { ...next, at: previous.at, title: previous.title, ...(lines.length > 0 ? { lines } : {}) }];
   }
   const gestures = [...kept, next].filter((t) => t.tone !== 'error' && withGesture(t));
   const tooOld = new Set(gestures.slice(0, Math.max(0, gestures.length - MAX_GESTURE_TOASTS)));
