@@ -65,7 +65,7 @@ const TYPE = {
 const itemOf = (fields: Props) => ({ id: 'r1', typeKey: 'reunion', title: 'Comité de suivi', fields: { jour: '2027-01-12', ...fields } });
 /** Ce que rend `meetings.get`. */
 const setMeeting = (over: Props = {}, fields: Props = {}) => {
-  S.data['meetings.get'] = { meeting: itemOf(fields), hours: { start: '10:00', end: '11:15', timeZone: STATION }, accessLink: null, minutesVersions: [], ...over };
+  S.data['meetings.get'] = { meeting: itemOf(fields), date: String(fields.jour ?? '2027-01-12'), hours: { start: '10:00', end: '11:15', timeZone: STATION }, accessLink: null, minutesVersions: [], ...over };
 };
 
 beforeEach(() => {
@@ -89,7 +89,7 @@ describe.each([
       category: null,
       editable: true,
     };
-    const s = playScreen(root, { ctx }, ['MeetingInvitationMail', 'InvitationMailForm', 'Invite', 'ExactPreview']);
+    const s = playScreen(root, { ctx }, ['InvitationMailForm', 'Invite', 'InvitationGap', 'ExactPreview']);
     const hint = () => String(s.render().find((e) => e.props.label === 'Début')!.props.hint);
     const values = () => ['date', 'start', 'end', 'location', 'body'].map((f) => s.value(`u-${f}`));
     return { ...s, hint, values };
@@ -103,17 +103,19 @@ describe.each([
   it('réunion de 10:00 à 11:15 avec un lien : tout est déjà rempli, et part tel quel', async () => {
     setMeeting({ accessLink: LINK });
     const s = open();
-    expect(s.values()).toEqual(['2027-01-12', '10:00', '11:15', LINK, '']);
+    expect(s.values().slice(0, 4)).toEqual(['2027-01-12', '10:00', '11:15', LINK]);
+    expect(s.value('u-body')).toBe(`Invitation à la réunion « Comité de suivi ».\nQuand : le 12/01/2027, 10 h 00 – 11 h 15 (fuseau ${STATION})\nLieu : ${LINK}`);
     expect(s.hint()).toBe(`Heures de ce poste (${STATION}).`);
     s.write(guests, 'alice@exemple.test');
     await s.click('Voir l’invitation exacte');
     expect(asked()).toMatchObject({ start: '2027-01-12T10:00', end: '2027-01-12T11:15', timeZone: STATION, location: LINK });
   });
 
-  it('avec un lieu, le lien part dans le texte, qui reste modifiable', () => {
+  it('avec un lieu, le lien le suit et part aussi dans le texte, qui reste modifiable', () => {
     setMeeting({ accessLink: LINK }, { lieu: 'Salle 2' });
     const s = open();
-    expect(s.values().slice(3)).toEqual(['Salle 2', `Lien pour rejoindre la réunion : ${LINK}`]);
+    expect(s.value('u-location')).toBe(`Salle 2 — ${LINK}`);
+    expect(s.value('u-body')).toContain(`Lieu : Salle 2 — ${LINK}`);
     s.write('u-body', 'À bientôt.');
     expect(s.value('u-body')).toBe('À bientôt.');
   });
@@ -135,18 +137,21 @@ describe.each([
     delete S.data['meetings.get'];
     expect(open().hint()).not.toContain(none);
     S.failed.add('meetings.get');
-    expect(open().hint()).toContain('n’ont pas pu être lus');
+    expect(open().hint()).toContain('n’a pas pu être lu');
     expect(open().hint()).not.toContain(none);
   });
 
-  it('heures lues après une saisie : la saisie reste, le reste se remplit', () => {
+  it('heures lues après une saisie : l’horaire saisi reste, l’écart est dit, le lien arrive dans le texte', () => {
     delete S.data['meetings.get'];
     const s = open();
     expect(s.value('u-start')).toBe('');
     s.write('u-start', '09:30');
+    s.write('u-end', '10:30');
     s.write('u-location', 'Salle 7');
     setMeeting({ accessLink: LINK });
-    expect(s.values()).toEqual(['2027-01-12', '09:30', '11:15', 'Salle 7', `Lien pour rejoindre la réunion : ${LINK}`]);
+    expect(s.values().slice(0, 4)).toEqual(['2027-01-12', '09:30', '10:30', 'Salle 7']);
+    expect(s.value('u-body')).toContain(`Lien pour rejoindre la réunion : ${LINK}`);
+    expect(s.button('Reprendre l’horaire de la réunion')).toBeDefined();
   });
 
   it('la réunion change d’horaire pendant l’aperçu : le non touché suit, l’aperçu et l’accord sont vidés pour de bon', async () => {

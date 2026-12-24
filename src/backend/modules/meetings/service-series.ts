@@ -287,7 +287,9 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
       const type = findType(def, i.typeKey);
       const category = stateCategory(def, i.typeKey, i.state);
       // « À décider avant le » ne vaut que tant que la décision est à prendre, comme au registre des décisions.
-      const decideBefore = category === 'done' || category === 'cancelled' ? null : (decisions.get(i.id)?.due ?? null);
+      // La méthode peut aussi donner à ce champ le rôle d'échéance : une décision prise n'en a plus pour autant.
+      const decision = decisions.get(i.id);
+      const settled = category === 'done' || category === 'cancelled';
       const assignee = roleValue(type, 'assignee', i.fields);
       const m = origin.get(i.id)!;
       return {
@@ -298,7 +300,7 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
         stateLabel: findState(findWorkflow(def, i.typeKey), i.state)?.label ?? i.state,
         category,
         assignee: assignee ? displayValue(roleField(type, 'assignee'), assignee as string) : null,
-        due: roleDate(type, i.fields, 'due') ?? decideBefore,
+        due: decision && settled ? null : (roleDate(type, i.fields, 'due') ?? decision?.due ?? null),
         meeting: { id: m.item.id, ref: m.item.ref, title: m.item.title, date: m.date },
       };
     });
