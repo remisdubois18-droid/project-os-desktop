@@ -107,7 +107,7 @@ const PLACE_NOTES = { folder: 'Personne d’autre que l’équipe ne peut lire c
 /** Pannes où la réponse est souvent d'indiquer un autre endroit : le geste se montre. */
 const ELSEWHERE_KINDS: readonly (string | undefined)[] = ['unreachable', 'otherTeam', 'other'];
 
-/** `isOffered` : la première ligne de la page propose déjà ce geste, la rubrique reste fermée. */
+/** `isOffered` : la première ligne de la page propose déjà ce geste, il n'est pas répété ici. */
 function PlacePart({ place, problem, isOffered, onMove }: { place: Place; problem: TeamExchangeView['problem']; isOffered: boolean; onMove: () => void }) {
   return (
     <OtherActions label={place === null ? 'Endroit des échanges' : PLACE_LABELS[place.kind]} openWhen={!isOffered && (place === null || ELSEWHERE_KINDS.includes(problem?.kind))}>
@@ -119,7 +119,7 @@ function PlacePart({ place, problem, isOffered, onMove }: { place: Place; proble
           <p className="muted small">{PLACE_NOTES[place.kind]}</p>
         </>
       )}
-      <Button onClick={onMove}>{place === null ? 'Indiquer l’endroit…' : 'Changer d’endroit…'}</Button>
+      {!isOffered && <Button onClick={onMove}>{place === null ? 'Indiquer l’endroit…' : 'Changer d’endroit…'}</Button>}
     </OtherActions>
   );
 }
