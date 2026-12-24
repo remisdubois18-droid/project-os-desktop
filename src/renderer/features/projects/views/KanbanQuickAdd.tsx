@@ -16,10 +16,10 @@ import { call, toApiError, withBatch } from '../../../api/client';
 import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext } from '../../types';
-import { writeChanges } from './kanban-grid';
+import { publishChanges, writeChanges } from './kanban-grid';
 import { KanbanPasteDialog } from './KanbanPasteDialog';
 import { addedNotOnTop } from './kanban-menu-messages';
-import { PASTE_IN_GROUP, PASTE_TOP_FORM, pasteLimit, pasteNeedsSheet, pasteRefusal } from './kanban-paste-messages';
+import { FULL_SHEET_GROUP, PASTE_IN_GROUP, PASTE_TOP_FORM, pasteLimit, pasteNeedsSheet, pasteRefusal } from './kanban-paste-messages';
 import { usePasteCards, type PasteCall } from './use-paste-cards';
 import { publishCardCreated } from './rules-events';
 import { needsFullSheet, QUICK_ADD_CANCEL, QUICK_ADD_FIELD, QUICK_ADD_FULL, QUICK_ADD_OPEN, QUICK_ADD_SUBMIT, QUICK_ADD_TYPE, titleTooLong } from './kanban-messages';
@@ -122,7 +122,9 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     const wanted = group?.changes(typeKey);
     const fields = wanted?.ok ? Object.assign({}, ...wanted.changes.map((c) => c.fields ?? {})) : {};
     ctx.createItem(typeKey, { ...(title.trim() ? { title: title.trim() } : {}), ...(Object.keys(fields).length > 0 ? { fields } : {}) });
-    if (message) toast.info(message);
+    const rest = wanted?.ok === true && wanted.changes.some((c) => c.attach !== undefined || c.phase !== undefined);
+    const lines = [message, rest ? FULL_SHEET_GROUP : undefined].filter(Boolean).join(' ');
+    if (lines) toast.info(lines);
     close();
   };
 
@@ -180,6 +182,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
       });
       if (top && place && topRankFailed) toast.error(addedNotOnTop(created.ref, stateLabel), []);
       publishCardCreated(ctx.project.id, created.id); // T12a : la carte est créée et rangée — les règles de la personne se réveillent
+      if (wanted) publishChanges(ctx.project.id, created.id, wanted.changes);
       onCreated?.(created, true);
       titleNow.current = '';
       setTitle('');

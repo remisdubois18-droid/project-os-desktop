@@ -11,7 +11,8 @@ import { BoardService } from './service';
 import { BoardTemplateService } from './templates';
 import { BoardSortCopyService } from './sort-copy';
 import { BoardStatusChoiceService } from './status-choice';
-import { BoardLookService } from './look';
+import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
+import { BoardLookService, ViewPersonNames } from './look';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & string> {
@@ -61,6 +62,10 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
 
 export const boardsModule: BackendModule = {
   id: 'boards',
+  /** D-328 : les personnes du filtre d'un affichage gardé suivent leur fiche (renommage, fusion, retrait). */
+  onSessionOpen(session) {
+    session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('boards.views', new ViewPersonNames(session));
+  },
   /** Suppression définitive (D-326) : place, état « terminée », archivage et couverture de la carte d'un élément effacé. */
   purgeItemData: (session, { itemIds }) => owned(...['board_placements', 'board_done', 'board_archived_cards', 'board_card_covers'].map((t) => deleteRowsWhere(session.db, t, 'item_id', itemIds))),
   migrations: boardsMigrations,

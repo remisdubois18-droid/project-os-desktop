@@ -37,7 +37,7 @@ import {
   DIRECTION_CONTROL_REFUSAL,
 } from '../../../core/domain/card-notes';
 import { PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
-import { COVER_IMAGE_MAX_BYTES, isCoverImage } from '../../../core/domain/board-look';
+import { COVER_IMAGE_MAX_BYTES, COVER_TOO_BIG, isCoverImage } from '../../../core/domain/board-look';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { removeQuietly } from '../../util/files';
@@ -173,7 +173,7 @@ export class CardFileService {
     if (!row) throw new PosError('NOT_FOUND', CARD_FILE_NOT_FOUND_MESSAGE);
     this.card(row.item_id);
     if (!isCoverImage(row.file_name)) throw new PosError('VALIDATION', 'Cette pièce jointe n’est pas une image.');
-    if (Number(row.size) > COVER_IMAGE_MAX_BYTES) throw new PosError('VALIDATION', 'Cette image dépasse 5 Mo : elle ne peut pas servir de couverture.');
+    if (Number(row.size) > COVER_IMAGE_MAX_BYTES) throw new PosError('VALIDATION', COVER_TOO_BIG);
     return onShares(this.s, () => {
       const path = this.toFile(row).absolutePath;
       if (path === null || !existsSync(path)) throw new PosError('NOT_FOUND', 'Cette image n’est pas sur ce poste.');

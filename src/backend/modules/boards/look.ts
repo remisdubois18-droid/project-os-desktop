@@ -12,6 +12,9 @@ import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import type { FlowStep } from '../../../core/domain/board-flow';
 import { limitProblem } from '../../../core/domain/board-limits';
 import {
+  COLUMN_NOTE_MAX,
+  COVER_IMAGE_MAX_BYTES,
+  COVER_TOO_BIG,
   NOTE_PROBLEM,
   VIEWS_PER_BOARD_MAX,
   columnLookSummary,
@@ -25,6 +28,8 @@ import {
   viewSavedSummary,
 } from '../../../core/domain/board-look';
 import { isLabelColor, displayColor } from '../../../core/domain/labels';
+import { sameName } from '../../../core/domain/workcal-resolve';
+import type { PersonNameHolder } from '../../../core/people/fields';
 import { hasInvisibleChar } from '../../../core/domain/text';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -47,6 +52,9 @@ function parseConfig(text: string): BoardViewConfig | null {
     return null;
   }
 }
+
+/** Consigne relue : bornée et sans caractère invisible, même dans un projet reçu d'un tiers. */
+const readNote = (text: string): string => (hasInvisibleChar(text, { lineBreaks: true }) ? '' : text.slice(0, COLUMN_NOTE_MAX));
 
 export class BoardLookService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -73,7 +81,7 @@ export class BoardLookService {
          WHERE l.project_id = ? AND l.view_key = ? ORDER BY l.column_id`,
         project.id, view.key,
       )
-      .map((r) => ({ columnId: r.column_id, color: r.color === null ? null : displayColor(r.color), note: r.note, minCards: r.min_cards === null ? null : Number(r.min_cards) }));
+      .map((r) => ({ columnId: r.column_id, color: r.color === null ? null : displayColor(r.color), note: readNote(r.note), minCards: r.min_cards === null ? null : Number(r.min_cards) }));
     return { projectId: project.id, viewKey: view.key, columns, covers: this.covers(project.id), views: this.views(project.id, view.key) };
   }
 
@@ -99,7 +107,7 @@ export class BoardLookService {
     let opened = false;
     return this.viewRows(projectId, viewKey).flatMap((r) => {
       const config = parseConfig(r.config);
-      if (!config) return [];
+      if (!config || !validateViewName(r.name, []).ok) return [];
       // Deux postes ont pu choisir chacun le leur : un seul s'applique, le plus ancien.
       const isDefault = Number(r.is_default) === 1 && !opened;
       opened ||= isDefault;
@@ -146,9 +154,10 @@ export class BoardLookService {
       const color = cover && 'color' in cover ? cover.color : null;
       const fileId = cover && 'fileId' in cover ? cover.fileId : null;
       if (fileId !== null) {
-        const file = this.s.db.get<{ file_name: string }>('SELECT file_name FROM card_files WHERE id = ? AND item_id = ?', fileId, item.id);
+        const file = this.s.db.get<{ file_name: string; size: number }>('SELECT file_name, size FROM card_files WHERE id = ? AND item_id = ?', fileId, item.id);
         if (!file) throw new PosError('NOT_FOUND', 'Cette pièce jointe n’est plus sur la carte.');
         if (!isCoverImage(file.file_name)) throw new PosError('VALIDATION', 'Une couverture est une image : PNG, JPEG, GIF ou WebP.');
+        if (Number(file.size) > COVER_IMAGE_MAX_BYTES) throw new PosError('VALIDATION', COVER_TOO_BIG);
       }
       const row = this.s.db.get<{ color: string | null; file_id: string | null }>('SELECT color, file_id FROM board_card_covers WHERE item_id = ?', item.id);
       if ((row?.color ?? null) !== color || (row?.file_id ?? null) !== fileId) {
@@ -223,16 +232,16 @@ export class BoardLookService {
     const { project, view } = this.board(projectId, viewKey, false);
     const items = this.s.db
       .all<{ id: string; type_key: string; state: string | null; created_at: string }>('SELECT id, type_key, state, created_at FROM items WHERE project_id = ? AND deleted_at IS NULL ORDER BY id', project.id)
-      .filter((i) => view.typeKeys.includes(i.type_key));
+      .filter((i) => view.typeKeys.includes(i.type_key) && !Number.isNaN(Date.parse(i.created_at)));
     const steps = new Map<string, FlowStep[]>(items.map((i) => [i.id, []]));
-    const events = this.s.db.all<{ entity_id: string; at: string; changes: string }>(
-      `SELECT entity_id, at, changes FROM events WHERE project_id = ? AND entity_kind = 'item' AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,
+    const events = this.s.db.all<{ entity_id: string; action: string; at: string; changes: string }>(
+      `SELECT entity_id, action, at, changes FROM events WHERE project_id = ? AND entity_kind = 'item' AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,
       project.id,
     );
     for (const e of events) {
       const own = steps.get(e.entity_id);
       const change = own && stateChange(e.changes);
-      if (own && change) own.push({ at: e.at, ...change });
+      if (own && change) own.push({ at: e.at, ...change, ...(e.action === 'migrated' || e.action === 'migration_reverted' ? { renamed: true } : {}) });
     }
     return { projectId: project.id, viewKey: view.key, cards: items.map((i) => ({ itemId: i.id, createdAt: i.created_at, state: i.state, steps: steps.get(i.id)! })) };
   }
@@ -244,4 +253,35 @@ function stateChange(changes: string): { from: string | null; to: string | null 
   if (!change) return null;
   const key = (v: unknown) => (typeof v === 'string' ? v : null);
   return { from: key(change.before), to: key(change.after) };
+}
+
+/** D-328 : personnes du filtre des affichages gardés, réécrites au renommage et à la fusion (un événement par affichage touché). */
+export class ViewPersonNames implements PersonNameHolder {
+  readonly what = ['affichage gardé de tableau', 'affichages gardés de tableau'] as const;
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private rows(name: string): { id: string; projectId: string; name: string; config: BoardViewConfig }[] {
+    return this.s.db.all<{ id: string; project_id: string; name: string; config: string }>('SELECT id, project_id, name, config FROM board_views ORDER BY project_id, id').flatMap((r) => {
+      const config = parseConfig(r.config);
+      return config?.filter?.people.some((p) => sameName(p, name)) ? [{ id: r.id, projectId: r.project_id, name: r.name, config }] : [];
+    });
+  }
+
+  usage(name: string): number {
+    return this.rows(name).length;
+  }
+
+  replace(from: string, to: string, correlationId: string): number {
+    let n = 0;
+    for (const r of this.rows(from)) {
+      const filter = r.config.filter!;
+      const people = [...new Set(filter.people.map((p) => (sameName(p, from) ? to : p)))];
+      if (JSON.stringify(people) === JSON.stringify(filter.people) || this.s.handedBack(r.projectId)) continue;
+      this.s.projects.assertLentConfirmed({ id: r.projectId });
+      this.s.db.run('UPDATE board_views SET config = ?, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...r.config, filter: { ...filter, people } }), this.s.now(), this.s.actor.name, r.id);
+      this.s.record({ projectId: r.projectId, entityKind: 'board', entityId: r.projectId, action: 'board.viewSaved', data: { summary: `Affichage « ${r.name} » : « ${from} » renommée « ${to} »` }, correlationId });
+      n += 1;
+    }
+    return n;
+  }
 }

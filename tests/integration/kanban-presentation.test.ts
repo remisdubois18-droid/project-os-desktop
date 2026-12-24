@@ -73,6 +73,16 @@ describe('colonnes', () => {
     await expect(app.call('board.setColumnLook', { ...look, note: 'x' })).rejects.toBeInstanceOf(PosError);
   });
 
+  it('la limite ne passe pas sous le minimum ; une consigne forgée est bornée à la lecture', async () => {
+    const { app, columns, at } = await setup();
+    const look = { ...at, columnId: columns[0]!.id, color: null, note: 'Courte', minCards: 3 };
+    await app.call('board.setColumnLook', look);
+    expect(await rejected(app.call('board.setLimit', { ...at, columnKey: columns[0]!.id, limit: 2 }), 'VALIDATION')).toContain('(3)');
+    await app.call('board.setLimit', { ...at, columnKey: columns[0]!.id, limit: 3 });
+    const db = app.requireSession().db;
+    db.run('UPDATE board_column_looks SET note = ?', 'x'.repeat(5000));
+    expect((await app.call('board.getLook', at)).columns[0]!.note).toHaveLength(300);
+  });
   it('copier une colonne emporte sa présentation', async () => {
     const { app, columns, at } = await setup();
     await app.call('board.setColumnLook', { ...at, columnId: columns[0]!.id, color: 'bleu', note: 'Consigne', minCards: 1 });
@@ -96,6 +106,11 @@ describe('couvertures', () => {
     expect((await app.call('board.setCover', { itemId: card.id, cover: null })).cover).toBeNull();
   });
 
+  it('refus : image de plus de 5 Mo', async () => {
+    const { app, card } = await setup();
+    const big = (await app.call('cardfile.add', { itemId: card.id, sourcePath: file('grande.png', Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)])) })).files[0]!;
+    expect(await rejected(app.call('board.setCover', { itemId: card.id, cover: { fileId: big.id } }), 'VALIDATION')).toContain('5 Mo');
+  });
   it('refus : pièce d’une autre carte, fichier qui n’est pas une image, image déguisée', async () => {
     const { app, project, card } = await setup();
     const second = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Autre' });
@@ -137,6 +152,15 @@ describe('affichages gardés', () => {
     expect((await boardEvents(app, project.id)).filter((x) => x.startsWith('board.view'))).toHaveLength(7);
   });
 
+  it('une personne renommée l’est aussi dans le filtre gardé', async () => {
+    const { app, project, at } = await setup();
+    const nadia = (await app.call('people.add', { name: 'Nadia Benali' })) as { people: { id: string; name: string }[] };
+    const filter = { text: '', labelIds: [], noLabel: false, people: ['Nadia Benali', 'Autre personne'], noPerson: false, due: [], done: 'all' as const, mine: false };
+    await app.call('board.saveView', { ...at, name: 'Nadia', config: { ...config(), filter } });
+    await app.call('people.rename', { id: nadia.people.find((p) => p.name === 'Nadia Benali')!.id, name: 'Nadia Morel' });
+    expect((await app.call('board.getLook', at)).views[0]!.config.filter?.people).toEqual(['Nadia Morel', 'Autre personne']);
+    expect((await boardEvents(app, project.id)).filter((x) => x === 'board.viewSaved')).toHaveLength(2);
+  });
   it('refus : nom vide ou déjà pris, vingt au plus, autre projet ; une ligne illisible est écartée', async () => {
     const { app, other, at } = await setup();
     await rejected(app.call('board.saveView', { ...at, name: '  ', config: config() }), 'VALIDATION');

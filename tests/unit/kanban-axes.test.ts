@@ -34,7 +34,7 @@ const labelsOf = (axis: Parameters<typeof axisGroups>[0], ctx: AxisContext) => a
 
 describe('axes proposés', () => {
   it('les axes courants, puis les champs à choix de la méthode, sans doublon', () => {
-    expect(axisChoices(ctxOf([])).map((c) => c.label)).toEqual(['Responsable', 'Priorité', 'Échéance', 'Étiquette', 'Type', 'Phase', 'Urgent', 'Domaine', 'Coût']);
+    expect(axisChoices(ctxOf([])).map((c) => c.label)).toEqual(['Responsable', 'Priorité', 'Échéance', 'Étiquette', 'Type', 'Étape', 'Urgent', 'Domaine', 'Coût']);
     expect(axisChoices(ctxOf([], { typeKeys: ['note'], labels: [] })).map((c) => c.key)).toEqual(['phase']);
   });
   it('un axe disparu de la méthode est ignoré', () => {

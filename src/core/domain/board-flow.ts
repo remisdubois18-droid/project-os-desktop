@@ -10,6 +10,8 @@ export interface FlowStep {
   at: string;
   from: string | null;
   to: string | null;
+  /** Changement de version de la méthode : la carte n'a pas bougé, son statut a changé de nom. */
+  renamed?: boolean;
 }
 
 export interface FlowCard {
@@ -63,6 +65,11 @@ export function staysOf(card: FlowCard): { state: string | null; from: string; t
   const steps = [...card.steps].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).filter((s) => s.from !== s.to);
   const out: { state: string | null; from: string; to: string | null }[] = [{ state: steps[0]?.from ?? card.state, from: card.createdAt, to: null }];
   for (const s of steps) {
+    if (s.renamed) {
+      // Changement de version de la méthode : le statut change de nom, la carte n'a pas bougé.
+      for (const stay of out) if (stay.state === s.from) stay.state = s.to;
+      continue;
+    }
     out[out.length - 1]!.to = s.at;
     out.push({ state: s.to, from: s.at, to: null });
   }

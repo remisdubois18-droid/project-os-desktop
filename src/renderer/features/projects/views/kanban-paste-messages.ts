@@ -46,3 +46,5 @@ export function pasteRefusal(refusal: PasteRefusal): string {
       return 'Le texte collé ne contient aucune ligne à créer.';
   }
 }
+/** D-550 : la fiche complète reprend les champs de la case, pas l'étiquette ni la phase. */
+export const FULL_SHEET_GROUP = 'L’étiquette ou l’étape de cette ligne reste à choisir dans la fiche.';

@@ -24,7 +24,7 @@ export function KanbanFlowDialog({ cards, failed, states, items, today, onOpen, 
   const [period, setPeriod] = useState<FlowPeriod>(30);
   const report = useMemo(() => (cards ? flowReport(cards, states, period, today) : null), [cards, states, period, today]);
   const byId = new Map(items.map((i) => [i.id, i]));
-  const still = cards ? stillCards(cards, states, today).filter((c) => byId.has(c.itemId)) : [];
+  const still = cards ? stillCards(cards.filter((c) => byId.has(c.itemId)), states, today) : [];
   const label = (key: string) => states.find((s) => s.key === key)?.label ?? key;
   const weeks: ChartModel | null = report && {
     title: 'Cartes terminées par semaine',

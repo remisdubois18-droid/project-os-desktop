@@ -3,7 +3,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import type { BoardCover } from '../../../../core/contracts/api/boards';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { isCoverImage } from '../../../../core/domain/board-look';
+import { COVER_IMAGE_MAX_BYTES, isCoverImage } from '../../../../core/domain/board-look';
 import type { LabelColorKey } from '../../../../core/domain/labels';
 import { findType } from '../../../../core/domain/method-model';
 import { call, toApiError } from '../../../api/client';
@@ -73,7 +73,9 @@ export function CardFormModal({ title, submit, busy, disabled = false, error, on
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 
-export function KanbanQuickEdit({ item, def, onClose, onSaved }: { item: Item; def: MethodDefinition; onClose: () => void; onSaved: () => void }) {
+/** `item` est relu pendant la saisie : la fiche de l'ouverture sert de base, pour qu'une modification faite entre-temps soit refusée, jamais effacée. */
+export function KanbanQuickEdit({ item: now, def, onClose, onSaved }: { item: Item; def: MethodDefinition; onClose: () => void; onSaved: () => void }) {
+  const [item] = useState(now);
   const id = useId();
   const people = usePeople();
   const type = findType(def, item.typeKey);
@@ -158,7 +160,7 @@ export function KanbanCoverDialog({ item, cover, onClose, onSaved }: { item: Ite
   const files = useQuery(() => call('cardfile.list', { itemId: item.id }), [item.id]);
   const [choice, setChoice] = useState<Choice>(() => (!cover ? null : 'color' in cover ? { color: cover.color } : { fileId: cover.fileId }));
   const { busy, error, save } = useSave(onSaved);
-  const images = (files.data?.files ?? []).filter((f) => isCoverImage(f.fileName));
+  const images = (files.data?.files ?? []).filter((f) => isCoverImage(f.fileName) && f.size <= COVER_IMAGE_MAX_BYTES);
   return (
     <CardFormModal title={`Couverture de ${item.ref}`} submit="Enregistrer" busy={busy} error={error} onSubmit={() => void save(() => call('board.setCover', { itemId: item.id, cover: choice }))} onClose={onClose}>
       <KanbanColorChoice name="kanban-cover-color" value={choice && 'color' in choice ? choice.color : choice ? '' : null} none="Aucune" onChange={(color) => setChoice(color ? { color } : null)} />
@@ -166,7 +168,7 @@ export function KanbanCoverDialog({ item, cover, onClose, onSaved }: { item: Ite
         <legend>Image jointe à la carte</legend>
         {files.data === undefined && !files.failed && <Spinner />}
         {files.failed && <p className="small muted">Les pièces jointes n’ont pas pu être lues.</p>}
-        {files.data !== undefined && images.length === 0 && <p className="small muted">Aucune image. Ajoutez-en une dans les pièces jointes de la fiche.</p>}
+        {files.data !== undefined && images.length === 0 && <p className="small muted">Aucune image de 5 Mo au plus. Ajoutez-en une dans les pièces jointes de la fiche.</p>}
         <div className="kanban-cover-choices">
           {images.map((f) => (
             <label key={f.id}>

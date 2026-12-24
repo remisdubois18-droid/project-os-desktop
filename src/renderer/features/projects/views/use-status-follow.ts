@@ -125,7 +125,7 @@ export interface StatusDropRequest {
   /** Phrase ajoutée à l'annonce (limite atteinte, colonne repliée sautée). */
   note: string | null;
   /** Écrit avec le passage : les valeurs du groupe d'arrivée d'un tableau regroupé (D-550) ; un refus annule tout. */
-  also?: ((call: CallFn, item: Item) => Promise<void>) | undefined;
+  also?: { write: (call: CallFn, item: Item) => Promise<void>; written: () => void } | undefined;
 }
 
 interface Pending {
@@ -184,7 +184,7 @@ export function useStatusDrop(opts: {
             ...(text && !derogation ? { comment: text } : {}),
             ...(text && derogation ? { derogation: { reason: text } } : {}),
           });
-          await req.also?.(inBatch, done);
+          await req.also?.write(inBatch, done);
           if (req.rawColumn !== req.column.key) {
             try {
               await inBatch('board.placeCard', { itemId: req.item.id, viewKey: opts.viewKey, columnId: req.column.key });
@@ -206,6 +206,7 @@ export function useStatusDrop(opts: {
       // la carte est arrivée dans la colonne de son statut même si son rangement n'a pas pu être écrit.
       publishStatusReached({ projectId: opts.projectId, itemId: moved.id, state: moved.state });
       publishCardMoved(opts.projectId, moved.id);
+      req.also?.written();
       const outcome = dropOutcome(req, labelOf(req, moved.state), notPlaced);
       if (outcome.error) opts.toastError(outcome.error);
       opts.say(outcome.say);

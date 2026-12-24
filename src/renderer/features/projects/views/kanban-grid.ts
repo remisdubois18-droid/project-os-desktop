@@ -7,6 +7,7 @@ import { axisGroups, groupKeysOf, mergeChanges, planAxisChange, type AxisCard, t
 import type { CallFn } from '../../../api/client';
 import { orderColumn } from './kanban-order';
 import type { ShownColumn } from './kanban-scope';
+import { publishLabelPosed } from './rules-events';
 
 export interface GridColumn extends AxisGroup {
   /** Colonne du tableau ; `null` : groupe d'un autre axe. */
@@ -86,6 +87,11 @@ export function startCell(grid: BoardGrid, typeKey: string): Pick<GridCell, 'lan
 export function cellLabel(grid: BoardGrid, cell: Pick<GridCell, 'lane' | 'column'>): string {
   const name = (groups: readonly AxisGroup[], key: string) => groups.find((g) => g.key === key)?.label ?? '';
   return [name(grid.columns, cell.column), name(grid.lanes, cell.lane)].filter(Boolean).join(', ');
+}
+
+/** Une fois le lot validé : une étiquette posée par le geste réveille les règles de la personne, comme depuis la fenêtre « Étiquettes ». */
+export function publishChanges(projectId: string, itemId: string, changes: readonly AxisChange[]): void {
+  for (const c of changes) if (c.attach) publishLabelPosed(projectId, itemId, c.attach);
 }
 
 /** Écrit les changements sur la carte, dans le lot du geste. */
