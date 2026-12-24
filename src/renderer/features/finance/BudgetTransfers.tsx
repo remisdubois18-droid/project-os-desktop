@@ -149,7 +149,8 @@ export function BudgetCurveChart({ summary, today }: { summary: BudgetSummary; t
         <p className="small muted">Datés après ce mois, dessinés le moment venu : {later.map((k) => `${label(k)} ${formatMoney(curve.later[k])} ${summary.currency}`).join(', ')}.</p>
       )}
       <HowComputed testId="finance-curve-how">
-        Chaque montant est placé au mois de sa date : paiement prévu, commande, paiement. Les dépenses à venir ajoutent au payé ce qui reste jusqu’au coût final estimé.
+        Le prévu est placé au mois de son paiement prévu, sinon à la date de la ligne. Le commandé et le payé sont placés à la date de la ligne ou de leurs pièces. Les dépenses à venir ajoutent au payé ce qui reste jusqu’au coût final estimé.
+        {summary.lines.some((l) => !l.excluded && l.plannedByYear?.length) && ' Une répartition par année ne donne pas de mois : la courbe garde la ligne entière.'}
       </HowComputed>
     </section>
   );

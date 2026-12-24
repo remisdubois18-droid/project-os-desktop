@@ -29,7 +29,7 @@ import { findType } from '../domain/method-model';
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
 import { linkedPiecesText } from './budget';
-import { paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
+import { budgetPlannedDate, paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
 import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
 import { riskLevelText } from '../risks/register';
 import { formatMoney, roundAmount } from './format';
@@ -127,7 +127,7 @@ export function budgetAlertLabel(a: BudgetAlert): string {
 
 /** La colonne « Année » (écran) ou « Date » (export) des lignes n'a de sens que si une ligne porte une date. */
 export function hasLineDates(summary: BudgetSummary): boolean {
-  return !!summary.outlook && summary.lines.some((l) => l.date !== null && l.date !== undefined);
+  return !!summary.outlook && summary.lines.some((l) => budgetPlannedDate(l) !== null);
 }
 
 export interface BudgetExportInput {
@@ -299,6 +299,8 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
 
     const showDate = hasLineDates(s);
     // Sous-étape 4c-2 : « Fin de la ligne » seulement si une ligne en porte une ; signal de la répartition dans « Alerte » (mêmes mots qu'à l'écran).
+    // D-571 : sans cette colonne, « Date » 2026 à côté d'« Année » 2027 se lirait comme une erreur.
+    const showPayDate = s.lines.some((l) => l.plannedDate);
     const showEnd = showDate && s.lines.some((l) => l.endDate != null);
     const natures = !!o?.natureConfigured;
     const lineCols = lineMeasures(s);
@@ -313,14 +315,14 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     };
     blocks.push({
       heading: counted('Lignes', s.lines.length),
-      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(showEnd ? ['Fin de la ligne'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte', ...(showPieces ? LINKED_PIECES_COLUMNS : [])],
+      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', ...(showPayDate ? ['Paiement prévu le'] : []), 'Année'] : []), ...(showEnd ? ['Fin de la ligne'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte', ...(showPieces ? LINKED_PIECES_COLUMNS : [])],
       rows: s.lines.map((l) => [
         text(l.ref),
         text(l.title),
         text(l.typeLabel),
         text(l.stateLabel),
         text(l.budgetCategoryLabel),
-        ...(showDate ? [day(l.date), numeric(l.year)] : []),
+        ...(showDate ? [day(l.date), ...(showPayDate ? [day(l.plannedDate)] : []), numeric(l.year)] : []),
         ...(showEnd ? [day(l.endDate ?? null)] : []),
         ...(natures ? [text(l.natureLabel)] : []),
         ...lineCols.map((m) => money(l[m.key])),
