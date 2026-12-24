@@ -53,5 +53,5 @@ Le texte est le même que dans l'application (`src/core/ui/lexique.ts`) : un ess
 - Les détails techniques (numéros de format, contrôles de la base, identifiants) vont derrière un bouton « Détails ».
 - Pas de mots d'équipe : l'application s'utilise seule, sur un poste. On évite « en équipe », « autres postes » et « point de
   synchronisation » ; un projet se passe à quelqu'un par fichier.
-- « Carte » reste le mot du tableau Kanban et de ce qui s'y rattache (modèle de carte, carte d'exemple, créer une carte depuis
-  une case, rappels « Cartes du tableau ») ; partout ailleurs, la fiche et les listes disent « élément ».
+- « Carte » reste le mot du tableau Kanban et de ce qui s'y rattache (modèle de carte, carte d'exemple, rappels
+  « Cartes du tableau ») ; partout ailleurs, la fiche et les listes disent « élément ».

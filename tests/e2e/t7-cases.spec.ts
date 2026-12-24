@@ -1,7 +1,7 @@
 /**
  * T7b — la case se précise (UC-16 partiel, UC-42) : un responsable et une échéance par case enregistrés au départ du champ, « En retard » en
  * mots (date passée fixe : 2020-01-01, jamais « aujourd'hui »), « 1 case en retard » sur la carte du tableau sans recharger (rien sur une
- * carte « Terminé » : essai d'écran `t7-ecrans.test.ts`, la case « Terminé » n'existe pas dans la méthode simple), « Créer une carte » depuis la case (fenêtre, colonne, carte sous l'original, « Carte créée : A-3 », « Ouvrir »),
+ * carte « Terminé » : essai d'écran `t7-ecrans.test.ts`, la case « Terminé » n'existe pas dans la méthode simple), « Créer un élément » depuis la case (fenêtre, colonne, carte sous l'original, « Élément créé : A-3 », « Ouvrir »),
  * relance, colonne de 154 px. Cliquer puis attendre l'état (L4).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -103,14 +103,14 @@ test('responsable, échéance, « En retard », « 1 case en retard », créer u
   expect(fit.over).toBeLessThanOrEqual(0);
   console.log(`[t7b] largeur de la ligne des repères : ${Math.round(fit.width)} px`);
 
-  // Créer une carte depuis la case « Faire valider » (échéance lointaine : la carte ne sera pas en retard).
+  // Créer un élément depuis la case « Faire valider » (échéance lointaine : la carte ne sera pas en retard).
   await card(page, 'A-1').locator('.kanban-card-open').click();
-  const convertButton = block.getByRole('button', { name: 'Créer une carte depuis la case « Faire valider »' });
+  const convertButton = block.getByRole('button', { name: 'Créer un élément depuis la case « Faire valider »' });
   await convertButton.click();
   const win = page.getByTestId('convert-window');
-  await expect(win).toContainText('Titre de la carte : « Faire valider »');
+  await expect(win).toContainText('Titre de l’élément : « Faire valider »');
   await expect(win).toContainText('L’échéance de la case est reprise');
-  await expect(win).toContainText('l’un après l’autre');
+  await expect(win).toContainText('si l’un échoue, rien n’est créé');
   await expect(win).not.toContainText('en retard');
   await shot(page, 't7b-02-fenetre');
   // Échap ferme ; le focus revient au bouton de la case.
@@ -118,15 +118,15 @@ test('responsable, échéance, « En retard », « 1 case en retard », créer u
   await expect(win).toBeHidden();
   await expect(convertButton).toBeFocused();
   await convertButton.click();
-  await page.getByRole('button', { name: 'Créer la carte' }).click();
+  await page.getByRole('button', { name: 'Créer l’élément' }).click();
   await expect(win).toBeHidden();
-  await expect(block.getByTestId('convert-status')).toContainText('Carte créée : A-3, notée sur la case.');
+  await expect(block.getByTestId('convert-status')).toContainText('Élément créé : A-3, noté sur la case.');
   const entry = block.locator('[data-checklist-entry="Faire valider"]');
-  await expect(entry.getByTestId('checklist-case-converted')).toContainText('Carte créée : A-3');
-  await expect(entry.getByRole('button', { name: /Créer une carte/ })).toHaveCount(0);
+  await expect(entry.getByTestId('checklist-case-converted')).toContainText('Élément créé : A-3');
+  await expect(entry.getByRole('button', { name: /Créer un élément/ })).toHaveCount(0);
   // La case n'est ni retirée ni cochée ; une seconde conversion n'est pas proposée.
   await expect(block.getByRole('checkbox', { name: 'Case « Faire valider »' })).not.toBeChecked();
-  await expect(block.getByRole('button', { name: 'Ouvrir la carte A-3' })).toBeFocused();
+  await expect(block.getByRole('button', { name: 'Ouvrir l’élément A-3' })).toBeFocused();
   await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
   await expect(card(page, 'A-3')).toBeVisible();
@@ -146,9 +146,9 @@ test('responsable, échéance, « En retard », « 1 case en retard », créer u
   const again = page.getByRole('dialog').getByTestId('checklist-block');
   await expect(again.getByLabel('Responsable de la case « Écrire le scénario »')).toHaveValue('Camille');
   await expect(again.getByLabel('Échéance de la case « Écrire le scénario »')).toHaveValue('2020-01-01');
-  await expect(again.locator('[data-checklist-entry="Faire valider"]').getByTestId('checklist-case-converted')).toContainText('Carte créée : A-3');
+  await expect(again.locator('[data-checklist-entry="Faire valider"]').getByTestId('checklist-case-converted')).toContainText('Élément créé : A-3');
   // « Ouvrir » ouvre la carte créée dans la fiche.
-  await again.getByRole('button', { name: 'Ouvrir la carte A-3' }).click();
+  await again.getByRole('button', { name: 'Ouvrir l’élément A-3' }).click();
   await expect(page.getByRole('dialog').locator('#item-title')).toHaveValue('Faire valider');
   await fermerFiche(page.getByRole('dialog'));
   await app.close();

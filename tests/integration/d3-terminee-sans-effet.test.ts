@@ -137,6 +137,9 @@ const READERS = [
   // dans le chargeur de l'écran des rappels ; le calcul du projet (cockpit, rappels du projet, portefeuille…) ne cite toujours jamais la marque
   // (l'essai suivant le prouve). Passage accordé par ORCH le 2026-10-30.
   'src/renderer/features/reminders/data.ts',
+  // D-602, D-603 : un rappel lié à l'échéance et un automatisme d'échéance se taisent sur une carte terminée ; jamais un calcul du projet.
+  'src/backend/modules/reminders/service.ts',
+  'src/backend/modules/flows/service.ts',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

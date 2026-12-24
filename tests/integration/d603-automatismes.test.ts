@@ -112,6 +112,21 @@ describe('D-603 — automatismes d’un projet', () => {
     expect((await etat()).runs.map((r) => r.itemTitle)).toEqual(['Bientôt', 'Bientôt']);
   });
 
+  it('échéance : rien pour un élément annulé, ni pour une carte sans statuts marquée « Terminé »', async () => {
+    const { app, regle, action, vers } = await monde();
+    const dropped = await action('Abandonnée', { echeance: today });
+    await vers(dropped.id, 'annulee');
+    await regle({ when: { kind: 'due', days: 0 }, then: [{ kind: 'remind', text: '{titre}' }] });
+    const board = await app.call('projects.create', { name: 'Tableau', methodKey: 'builtin.board' });
+    const card = (title: string) => app.call('items.create', { projectId: board.id, typeKey: 'carte', title, fields: { echeance: today } });
+    await card('À rendre');
+    const done = await card('Rendue');
+    await app.call('board.setDone', { itemId: done.id, done: true });
+    await app.call('flow.save', { projectId: board.id, name: 'Le jour dit', spec: { typeKey: 'carte', when: { kind: 'due', days: 0 }, only: [], then: [{ kind: 'remind', text: '{titre}' }] } });
+    expect(await app.call('flow.runDue')).toEqual({ done: 1, failed: 0, waiting: false });
+    expect((await app.call('reminder.list')).map((r) => r.note)).toEqual(['À rendre']);
+  });
+
   it('pause, arrêt et plafond de l’heure', async () => {
     const { app, p, regle, action, etat } = await monde();
     let s = await regle({ when: { kind: 'created' }, then: [{ kind: 'comment', text: 'Bonjour' }] });

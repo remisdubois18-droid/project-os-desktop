@@ -1,4 +1,6 @@
 /** Textes de l'arbre du découpage (BAO-2, D-259) : un seul endroit, en français. */
+import { plural } from '../../../components/text';
+
 export const SWITCH_LABEL = 'Affichage de la liste';
 export const SWITCH_LIST = 'Liste';
 export const SWITCH_TREE = 'Arbre';
@@ -34,6 +36,9 @@ export const DETACHED_TEXT: Readonly<Record<string, string>> = {
 
 export const movedText = (ref: string, parentRef: string | null): string =>
   parentRef ? `${ref} est maintenant sous ${parentRef}.` : `${ref} est maintenant à la racine.`;
+export const addedText = (refs: readonly string[], parentRef: string): string => (refs.length === 1 ? `${refs[0]} créé sous ${parentRef}.` : `${refs.length} sous-éléments créés sous ${parentRef}.`);
+/** Après « Annuler » d'un ajout. */
+export const removedText = (n: number): string => (n === 0 ? 'Rien n’a été annulé.' : `C’est annulé : ${plural(n, 'sous-élément mis', 'sous-éléments mis')} à la corbeille.`);
 export const undoneText = (ref: string): string => `Annulé : ${ref} est revenu à sa place.`;
 export const undoRefusedText = (ref: string, why: string): string => `Impossible d’annuler pour ${ref} : ${why}`;
 export const indentImpossible = 'Aucune ligne de même niveau au-dessus : impossible d’abaisser.';

@@ -7,6 +7,7 @@
 import type { Link, PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
 import { decisionReviewDeadlines, SUPERSEDES_LINK_KIND } from '../../../core/decisions/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
+import { isClosed } from '../../../core/domain/flows';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { calendarOfPersons, computeReminders, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
 import { call } from '../../api/client';
@@ -111,7 +112,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
       try {
         const { counts } = await call('checklist.counts', { projectId: summary.id });
         lateCards = items
-          .filter((i) => !i.deletedAt && !i.copy && lateCount(counts[i.id]?.dues ?? [], today) > 0)
+          .filter((i) => !i.deletedAt && !i.copy && !isClosed(detail.method.definition, i) && lateCount(counts[i.id]?.dues ?? [], today) > 0)
           .map((i) => ({ id: i.id, ref: i.ref, title: i.title, dues: counts[i.id]!.dues }));
       } catch {
         // Cases non lues : seules les lignes des cases manquent, les autres rappels restent.

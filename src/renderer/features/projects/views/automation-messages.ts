@@ -95,7 +95,7 @@ export const STEP_PERSON_NAME = 'Nom de la personne';
 export const STEP_COMMENT_TEXT = 'Texte du commentaire (2 000 signes au plus)';
 
 export const CARD_SECTION = 'Boutons';
-export const CARD_NONE = 'Aucun bouton pour cette carte.';
+export const CARD_NONE = 'Aucun bouton pour cet élément.';
 export const CARD_ARCHIVED_NOTE = 'Cette carte est archivée : restaurez-la avant d’utiliser un bouton.';
 export const CARD_MANAGE = 'Gérer les boutons du tableau…';
 
