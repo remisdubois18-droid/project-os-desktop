@@ -16,7 +16,7 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { exportResponses, exportResults } from './export';
 import { readForm, readSurveyFile, writeFormFile, writeResponseFile } from './files';
 import { surveysMigrations } from './migrations';
-import { purgeProjectBallots, purgeSurveyItemData, purgeSurveys, restoreSurvey, surveysInTrash, SurveyService } from './service';
+import { dropClosedBallots, purgeProjectBallots, purgeSurveyItemData, purgeSurveys, restoreSurvey, surveysInTrash, SurveyService } from './service';
 
 function createSurveyHandlers(ctx: ModuleContext): Handlers<keyof SurveysApi & string> {
   const svc = () => ctx.requireSession().service('surveys', (s) => new SurveyService(s));
@@ -48,6 +48,11 @@ export const surveysModule: BackendModule = {
   id: 'surveys',
   migrations: surveysMigrations,
   createHandlers: createSurveyHandlers,
+  // Sondage de cette urne clos par un autre poste : la clôture arrive par l'échange de l'équipe ou par le fichier du projet.
+  onSessionOpen: (session) => {
+    dropClosedBallots(session);
+    session.onChange(() => dropClosedBallots(session));
+  },
   // Corbeille commune (DATA-03, D-326) : sondages retirés, restaurés ou supprimés définitivement par le module `trash`.
   trashSources: [{ kind: 'survey', list: surveysInTrash, restore: restoreSurvey, purge: purgeSurveys }],
   purgeItemData: (session, scope) => purgeSurveyItemData(session, scope.projectId, scope.itemIds),
