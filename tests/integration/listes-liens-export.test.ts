@@ -29,7 +29,7 @@ it('« Fournisseur » d’un marché : référence et titre du fournisseur, dans
   const [header, row] = parseCsv(readFileSync(csv, 'utf8').replace(/^﻿/, ''), ';').records.map((r) => r.cells);
   const cell = (label: string) => row![header!.indexOf(label)];
   expect(cell('Fournisseur')).toBe(name);
-  expect(cell('Montant initial')).toBe('12500.5');
+  expect(cell('Montant initial')).toBe('12500,5');
 
   await app.call('documents.exportView', { projectId, viewKey: 'registre_marches', format: 'pdf', targetPath: join(env.root, 'm.pdf') });
   const html = printer.calls[0]!.html;

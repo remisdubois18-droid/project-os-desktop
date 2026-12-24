@@ -28,9 +28,9 @@ async function gestures(fileName: string): Promise<string> {
   const { VersionGestures } = await import('../../src/renderer/features/documents/VersionGestures');
   const target = { documentId: 'd1', versionId: 'v2', version: 2, fileName, title: 'Carte', runner: { run: vi.fn(), busy: false, error: null, setError: vi.fn() } };
   const nothing = () => undefined;
-  return renderToStaticMarkup(createElement(VersionGestures, { target: target as never, v: version(2, fileName) as never, shown: false, native: false, defaultOpen: true, onView: nothing, onConsult: nothing, onReadNative: nothing, onShowGaps: nothing })).replace(/<[^>]*>/g, ' ');
+  return renderToStaticMarkup(createElement(VersionGestures, { target: target as never, v: version(2, fileName) as never, shown: false, native: false, defaultOpen: true, onView: nothing, onConsult: nothing, onReadNative: nothing, onShowGaps: nothing })).split(/<[^>]*>/).join(' ');
 }
-const buttons = (html: string) => [...html.matchAll(/<button[^>]*class="([^"]*)"[^>]*>(.*?)<\/button>/g)].map((m) => ({ primary: m[1]!.includes('btn-primary'), text: m[2]!.replace(/<[^>]*>/g, '') }));
+const buttons = (html: string) => [...html.matchAll(/<button[^>]*class="([^"]*)"[^>]*>(.*?)<\/button>/g)].map((m) => ({ primary: m[1]!.includes('btn-primary'), text: m[2]!.split(/<[^>]*>/).join('') }));
 /** Boutons principaux de l'en-tête du document. */
 const primary = (html: string) => buttons(html.slice(0, html.indexOf('</header>'))).filter((b) => b.primary).map((b) => b.text);
 

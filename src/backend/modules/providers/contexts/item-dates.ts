@@ -35,11 +35,14 @@ export const limitOf = (m: DatedMethod, item: Dated, today: string): DecisionLim
 export function itemDates(m: DatedMethod, item: Dated, today: string): { dates: { role: string; value: string }[]; late: boolean } {
   const type = findType(m.method, item.typeKey);
   const limit = limitOf(m, item, today);
+  // L'échéance d'une décision est sa date limite : un seul mot, et jamais deux fois la même date.
+  const decision = type?.traits.includes('decision') === true;
   return {
     dates: [
       ...DATE_ROLES.flatMap(([role, label]) => {
         const value = type ? roleValue(type, role, item.fields) : null;
-        return isIsoDate(value) ? [{ role: label, value }] : [];
+        if (!isIsoDate(value) || (decision && role === 'due' && value === limit?.date)) return [];
+        return [{ role: decision && role === 'due' ? DECISION_LIMIT_LABEL : label, value }];
       }),
       ...(limit ? [{ role: DECISION_LIMIT_LABEL, value: limit.date }] : []),
     ],

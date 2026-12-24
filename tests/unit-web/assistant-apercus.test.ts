@@ -22,7 +22,7 @@ const config = (sendsOutside: boolean) => ({ id: 'c', label: 'C', providerLabel:
 const ask = (kind: string, content: string, sendsOutside = true) =>
   ({ config: config(sendsOutside), assistant: { kind, label: kind }, dataKinds: [], sent: [], notSent: [], notices: ['Mention.'], size: 10, costs: '', request: request(bodyOf(content)) }) as unknown as AskPreview;
 const html = (el: ReactElement) => renderToStaticMarkup(el);
-const textOf = (markup: string) => markup.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
+const textOf = (markup: string) => markup.split(/<[^>]+>/).join('').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
 const marked = (markup: string) => [...markup.matchAll(/<mark[^>]*>([^<]*)<\/mark>/g)].map((m) => m[1]);
 
 describe('« Administration »', () => {

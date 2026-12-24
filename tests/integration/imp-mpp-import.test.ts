@@ -71,7 +71,8 @@ describe('.mpp par l’assistant d’import', () => {
     const path = copy('sample98.mpp');
     const r = await preview(path, { sheet: 'Ressources' });
     expect(r.source.sheet).toBe('Ressources');
-    expect(r.rows.map((x) => x.cells[0]?.raw)).toEqual(['1', '2']);
+    // Dans un planning, « N° » est un numéro de ligne, jamais une référence : seul le nom est proposé.
+    expect(r.rows.map((x) => x.cells[0]?.raw)).toEqual(['First Resource', 'Second Resource']);
     expect(r.columns.map((c) => c.header)).toContain('Initiales');
     expect((await preview(path, { sheet: 'Autre' })).problems).toContainEqual(expect.stringContaining('Table inconnue'));
   });

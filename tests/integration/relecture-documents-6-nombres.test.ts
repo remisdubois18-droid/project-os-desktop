@@ -56,7 +56,7 @@ async function generer(sourcePath = writeDocx(join(env.root, 'modele.docx'), BOD
 }
 /** Signes d'espace ramenés à l'espace du clavier. */
 const plain = (t: string | null) => t?.replace(/[\u00a0\u202f]/g, ' ') ?? null;
-const lignes = (d: DocumentDetail) => readPart(d.versions.at(-1)!.absolutePath).split('</w:p>').map((x) => plain(x.replace(/<[^>]*>/g, ''))!.trim()).filter(Boolean);
+const lignes = (d: DocumentDetail) => readPart(d.versions.at(-1)!.absolutePath).split('</w:p>').map((x) => plain(x.split(/<[^>]*>/).join(''))!.trim()).filter(Boolean);
 const ecarts = async (d: DocumentDetail) => (await app.call('documents.divergences', { documentId: d.item.id })).divergences.map((x) => ({ key: x.key, kind: x.kind, doc: plain(x.documentValue), data: plain(x.referenceValue), applicable: x.applicable }));
 async function ecrire(d: DocumentDetail, textes: Record<string, string>) {
   const { path } = await app.call('documents.pathToOpen', { documentId: d.item.id });

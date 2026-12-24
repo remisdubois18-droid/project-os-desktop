@@ -62,12 +62,12 @@ describe('SCHEMAS T0 — figure : modèle revalidé, SVG écrit par le noyau', (
     const tags = html.match(/<[^>]*>/g) ?? [];
     for (const tag of tags) expect(tag).toMatch(/^<\/?[a-zA-Z!][a-zA-Z0-9]*(\s+[a-zA-Z][a-zA-Z0-9:-]*(="[^"<>]*")?)*\s*\/?>$/);
     // Hors des balises, plus aucun chevron : un libellé n'a ouvert ni fermé aucune balise.
-    expect(html.replace(/<[^>]*>/g, '')).not.toMatch(/[<>]/);
+    expect(html.split(/<[^>]*>/).join('')).not.toMatch(/[<>]/);
     const svg = html.slice(html.indexOf('<svg '), html.indexOf('</svg>') + 6);
     const names = new Set((svg.match(/<[a-zA-Z]+/g) ?? []).map((t) => t.slice(1)));
     expect([...names].sort()).toEqual(['desc', 'g', 'line', 'polygon', 'rect', 'svg', 'text', 'title', 'tspan']);
     const attributes = new Set([...svg.matchAll(/\s([a-zA-Z][a-zA-Z0-9:-]*)="/g)].map((m) => m[1]!));
-    for (const name of attributes) expect(name).not.toMatch(/^on|href|src/i);
+    for (const name of attributes) expect(name).not.toMatch(/(?:^on)|href|src/i);
     // Les libellés sont là, en texte échappé ; aucun n'apparaît brut.
     expect(svg).toContain('&lt;script&gt;');
     expect(svg).toContain('&quot; onload=&quot;alert(1)');
@@ -96,7 +96,8 @@ describe('SCHEMAS T0 — figure : modèle revalidé, SVG écrit par le noyau', (
     expect(() => printHtml({ ...tuned, figures: [{ model: big as never }] })).toThrowError(/dépasse 20 Mio/);
     // Avec assez de place, la même figure passe.
     expect(printHtml({ ...doc(n - 10, 0), figures: [{ model: big as never }] })).toContain('<svg ');
-  });
+    // Quatre documents de 20 Mio écrits en entier : quinze secondes sur un poste chargé.
+  }, 90_000);
 
   it('pas plus de figures que la borne', () => {
     const figures = Array.from({ length: PRINT_MAX_FIGURES + 1 }, () => ({ model: sampleMindmap() }));

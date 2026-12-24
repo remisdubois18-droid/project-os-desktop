@@ -16,7 +16,7 @@ const attributesOf = (svg: string) => [...new Set([...svg.matchAll(/\s([a-zA-Z][
 
 function assertSafeSvg(svg: string): void {
   for (const tag of tagsOf(svg)) expect(tag).toMatch(TAG);
-  expect(svg.replace(/<[^>]*>/g, '')).not.toMatch(/[<>]/);
+  expect(svg.split(/<[^>]*>/).join('')).not.toMatch(/[<>]/);
   expect(svg).not.toMatch(/<script|<foreignObject|<iframe|<image|<use|<style|<a[\s>]|<animate|<set[\s>]/i);
   for (const name of attributesOf(svg)) expect(name).not.toMatch(/^on|href|^src$|^style$/i);
   // Aucune valeur d'attribut ne référence une ressource (un libellé peut contenir ces mots : il reste du texte).

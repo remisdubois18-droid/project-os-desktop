@@ -16,6 +16,7 @@ import { editDocx, readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { gesteVersion } from './helpers/documents';
 import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -282,7 +283,7 @@ test('mandat-doc-h — version reçue : « Comparer avec la version 1 » en lect
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);
-  await docView.getByRole('button', { name: 'Lire la version 2 dans Project OS' }).click();
+  await gesteVersion(docView, 2, 'Lire la version 2 dans Project OS');
   const editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-version', '2');
   await editor.getByTestId('native-menu').click();

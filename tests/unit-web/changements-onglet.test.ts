@@ -74,7 +74,7 @@ describe('onglet Changements', () => {
   });
 
   it('statut : le classement est dit après le nom, sauf s’il le répète', () => {
-    const cell = (ref: string) => new RegExp(`data-change-ref="${ref}"[^]*?</td><td>([^]*?)</td>`).exec(render(withBlock(BLOCK)))![1]!.replace(/<[^>]+>/g, '').trim();
+    const cell = (ref: string) => new RegExp(`data-change-ref="${ref}"[^]*?</td><td>([^]*?)</td>`).exec(render(withBlock(BLOCK)))![1]!.split(/<[^>]+>/).join('').trim();
     expect(['C1', 'C3', 'C4'].map(cell)).toEqual(['Approuvée', 'Demandée (en attente)', 'Rejetée (non comptée)']);
   });
 
