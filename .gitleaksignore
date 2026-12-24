@@ -14,3 +14,12 @@ c05a68d953c63a6191adefab1d737e3c6236dec4:tests/helpers/ia-en-ligne.ts:generic-ap
 c05a68d953c63a6191adefab1d737e3c6236dec4:tests/unit/ia-anon-relance1-valeurs.test.ts:generic-api-key:76
 c05a68d953c63a6191adefab1d737e3c6236dec4:tests/unit/ia-anon-relance1-valeurs.test.ts:generic-api-key:90
 d6f1d96b1f58a8dd8583543ad2d045e4c6eba1cc:tests/integration/assistant-accord-montants.test.ts:generic-api-key:15
+# Relecture d'ensemble : empreinte publique d'une migration, prise pour une clé à cause de son nom ; mot de passe inventé d'un essai.
+4466abb453ac6202e5a582cf194c65a52b2728ef:tests/unit/migrations-frozen.test.ts:generic-api-key:496
+084f67422433351882154b80c4a6192fd218b8a0:tests/integration/export-chiffre-ouvrir.test.ts:generic-api-key:18
+# D-619 : noms de migrations dans l'espace d'essai et les fichiers de projet de la 0.9.1 (« meetings.0008_access_private_notes »).
+021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet.json:generic-api-key:42
+021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet-pret.posprojet:generic-api-key:1
+021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet-pret.posprojet:generic-api-key:2
+021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet-projet.posprojet:generic-api-key:1
+021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet-projet.posprojet:generic-api-key:2
