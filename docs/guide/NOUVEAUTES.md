@@ -40,9 +40,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Équipe : un avis en haut de l’écran dit qu’un collègue vous a ouvert un projet, ou a changé ou retiré votre accès. Un partage
   arrêté ou un retrait de l’équipe s’annonce aussi. L’avis reste jusqu’à « C’est vu ».
 - Équipe : une heure fausse ou une version différente de Project OS se dit aussitôt, avec le nom de l’ordinateur et quoi faire.
+- Équipe : une personne en Lecture peut commenter un élément et répondre à une mention, sans rien changer d’autre au projet.
 - Équipe : le modèle de document choisi pour un livrable est désormais le même pour toutes les personnes de l’équipe.
 - Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
+- Équipe : quitter l’équipe se dit aux autres, même après une coupure. Si vous revenez, votre projet et vos saisies restent à l’écran.
 - Équipe : si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même

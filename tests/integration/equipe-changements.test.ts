@@ -125,7 +125,7 @@ describe('effacement définitif', () => {
     for (const [p, q] of [[a!, b!], [b!, a!]] as const) {
       expect(p.changes.tidy(cle, { deposited: 1e6, others: [{ deviceId: q.deviceId, received: vus(q), made: vus(p)[q.deviceId]!, teamMade: 0 }] })).toBe(true);
       expect([...traces(p, 'Secret-Alpha'), ...traces(p, 'Secret-Beta')]).toEqual([]);
-      expect(p.changes.birth(cle, 'items', [fiche], { scope, refs: [{ deviceId: p.deviceId, seq: 1e6 }], seen: vus(p), teamSeen: {} })).toMatchObject({ row: { id: fiche, project_id: projet, type_key: 'action' } });
+      expect(p.changes.birth(cle, 'items', [fiche], { scope, refs: [{ deviceId: p.deviceId, seq: 1e6 }], seen: vus(p), teamSeen: {}, stamp: '9' })).toMatchObject({ row: { id: fiche, project_id: projet, type_key: 'action' } });
     }
     // Le ménage ne change rien à ce qu'on voit, et la suite se réunit toujours.
     memeEtat([a!, b!], scope);
@@ -167,7 +167,7 @@ describe('ce que l’équipe refuse', () => {
     const law: TeamLaw = {
       judge: (lot) => (lot.deviceId === b!.deviceId && lot.scope.kind === 'project' && !ouvert ? 'lecture' : null),
       guards: () => false,
-      isOut: () => false,
+      isOut: () => false, between: () => [], mayBear: () => true,
       reopened: (lot) => {
         ouvert = lot.acts.length > 0;
         return [{ scope: teamScopeKey(scope), deviceId: b!.deviceId, from: 1 }];
@@ -184,19 +184,17 @@ describe('ce que l’équipe refuse', () => {
     memeEtat([a!, b!], scope);
   });
 
-  it('un lot daté avant ce qu’il cite, ou mal formé, compte comme reçu sans rien changer ; les suivants passent', async () => {
+  it('un lot daté avant le précédent du même ordinateur, ou mal formé, compte comme reçu sans rien changer ; les suivants passent', async () => {
     const { postes: [a, b], fiche } = await partage('Ana', 'Bao');
-    await modifier(b!, fiche, { title: 'Un' });
-    await modifier(b!, fiche, { title: 'Deux' });
-    await modifier(b!, fiche, { title: 'Trois' });
-    const [un, deux, trois] = b!.envoyer() as [Envoi, Envoi, Envoi];
+    for (const title of ['Un', 'Deux', 'Trois', 'Quatre']) await modifier(b!, fiche, { title });
+    const [un, deux, trois, quatre] = b!.envoyer() as [Envoi, Envoi, Envoi, Envoi];
     const avant = { ...parseHlc(un.header.stamp), wall: 1 };
     const inconnue: TeamCell = { column: 'inventee', value: 'x' };
-    a!.recevoir([{ ...un, header: { ...un.header, stamp: formatHlc(avant) } }, { ...deux, op: { ...deux.op, rows: deux.op.rows.map((r) => ({ ...r, cells: [...r.cells, inconnue] })) } }]);
+    a!.recevoir([un, { ...deux, header: { ...deux.header, stamp: formatHlc(avant) } }, { ...trois, op: { ...trois.op, rows: trois.op.rows.map((r) => ({ ...r, cells: [...r.cells, inconnue] })) } }]);
     expect(refus(a!).sort()).toEqual(['dated', 'malformed']);
-    expect(lire(a!, fiche).title).toBe('Écrire le cahier des charges');
-    a!.recevoir([trois]);
-    expect(lire(a!, fiche).title).toBe('Trois');
+    expect(lire(a!, fiche).title).toBe('Un');
+    a!.recevoir([quatre]);
+    expect(lire(a!, fiche).title).toBe('Quatre');
   });
 });
 

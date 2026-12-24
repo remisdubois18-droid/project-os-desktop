@@ -57,7 +57,13 @@ export function openTeam(session: WorkspaceSession, modules: readonly BackendMod
   const early = new Membership(session, NO_VAULT);
   changes.useLaw(teamLawOf(session));
   changes.whenAway(() => early.standing() === 'out');
-  provideTeam(session, teamReader(session, early));
+  changes.whenReturning((writer) => (early.self()?.device_id ?? writer) !== writer);
+  const here = teamReader(session, early);
+  provideTeam(session, here);
+  changes.forksFrom(() => {
+    const state = here()?.state;
+    return (scope, deviceId) => state?.forkedFrom(scope, deviceId) ?? null;
+  });
   const people = teamPeople(session, changes);
   session.service<TeamPeople>(TEAM_PEOPLE_SERVICE, () => people);
   changes.forTeam(() => early.self()?.team_id ?? '', () => people.mine());
