@@ -142,10 +142,11 @@ export class ProjectTakeOver {
         strangers: survey.strangers,
         continuations,
         unreadable: survey.unreadable,
+        newer: survey.newer,
         otherKey: survey.otherKey,
         more: survey.more,
         hereAt: here?.at ?? null,
-        settled: project.mine && !project.keyChanged && here !== null && row !== null && this.sameFolder(row, shown) && continuations.length === 0 && survey.strangers.length === 0,
+        settled: project.mine && !project.keyChanged && here !== null && row !== null && this.sameFolder(row, shown) && continuations.length === 0 && survey.strangers.length === 0 && survey.newer === 0,
         motiveRequired: !project.mine,
       };
     });

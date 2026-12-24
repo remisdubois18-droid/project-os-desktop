@@ -14,6 +14,7 @@ import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { fieldIssues } from '../../core/items';
 import { Arranger, type Place } from './arrange';
+import { arrive, isArriving, settleArrival } from './arrival';
 import { Capture, openAs, partsOf, type Captured } from './capture';
 import { doubtReceived } from '../files/provenance';
 import type { Catalog, Row } from './catalog';
@@ -270,6 +271,10 @@ export class TeamChanges {
   }
   isTeamCard(person: string): boolean {
     return isTeamCard(this.register, person);
+  }
+  /** Fin de l'entrée dans l'équipe d'un Espace de travail déjà rempli. */
+  settleArrival(): void {
+    settleArrival(this.s, this.register, this.mine());
   }
   /** Rangement propre à ce poste : rien de ce que `fn` écrit ne part. */
   locally(fn: () => void): void {
@@ -752,6 +757,7 @@ export class TeamChanges {
     let settled = false;
     this.asReceiver(() => {
       const places: Place[] = [];
+      const arriving = isArriving(this.s.db, this.requireWriter().deviceId);
       for (let moved = true; moved && judged < limit; ) {
         moved = false;
         for (const { key, scope } of this.scopesInOrder()) {
@@ -767,6 +773,7 @@ export class TeamChanges {
           }
         }
       }
+      if (arriving && judged > 0) arrive(this.s);
       if (places.length === 0) return;
       // Une fois par ouverture, tout : une version plus récente de l'application lit peut-être ce que l'ancienne avait mis de côté.
       this.arranger.settle(places, !this.examined);

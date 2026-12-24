@@ -26,7 +26,7 @@ export const OFFER_RHYTHM = { kind: 'weekly', day: 5, time: '12:00' } as const;
 /** Copies gardées par la copie proposée à la création (même défaut qu'un nouveau réglage dans l'écran de sauvegarde). */
 export const OFFER_KEEP = 10;
 /** Repères de l'écran « Sauvegarde et restauration » (`anchor` de la route) : carte à montrer à l'arrivée. */
-export const BACKUP_ANCHORS = { save: 'backup-save', schedule: 'backup-schedule' } as const;
+export const BACKUP_ANCHORS = { save: 'backup-save', schedule: 'backup-schedule', autos: 'backup-autos' } as const;
 
 /** Relecture périodique : les seuils (7 et 30 jours, fin d'un report) passent aussi quand l'application reste ouverte. */
 const REREAD_MS = 60 * 60 * 1000;

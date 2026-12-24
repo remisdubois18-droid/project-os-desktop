@@ -47,6 +47,11 @@ Si un code fait sur cet ordinateur attend déjà cette personne, Project OS dema
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
 compare alors les mots entre ses deux ordinateurs.
 
+**Si la personne se servait déjà de Project OS**, elle garde ses projets. À son entrée :
+
+- les **jours de travail** de l’équipe remplacent ceux réglés sur son ordinateur. **À vérifier** montre les anciens, le Journal en garde la liste ;
+- la **capacité** qu’elle avait réglée pour elle-même reste, et part à l’équipe.
+
 ## Partager un projet
 
 Onglet **Projets partagés**, bouton **Partager un projet…**, ou carte **Partage avec l’équipe** de la **Fiche projet**. Pour chaque personne,
@@ -59,6 +64,10 @@ choisissez :
 
 Un accès changé vaut tout de suite. L’écran demande de confirmer avant d’ouvrir le projet à une personne, de nommer un responsable ou de
 retirer un accès.
+
+**Un projet déjà échangé par fichier** : un projet que vous avez prêté ou donné ne se partage pas, ni un projet qu’on vous a prêté. Reprenez-le
+d’abord, ou demandez à qui le tient de le partager. Si l’équipe partage un projet dont vous aviez déjà une copie, les deux ne se mélangent pas :
+**À vérifier** le dit. Supprimez votre copie définitivement pour recevoir celle de l’équipe.
 
 **À savoir :** une personne retirée garde ce qu’elle a déjà reçu sur ses ordinateurs. Plus rien ne lui est envoyé ensuite.
 

@@ -38,6 +38,7 @@ import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/sha
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
 import { folderReport, trackedProjects, watchBackup } from './last-copies';
 import { ReminderStore, noteSavedFolders } from './reminder';
+import { closeUpdateNotice, lastUpdateVersion, noteOpening, updateNotice, type FinishedUpdate } from './update-notice';
 import { ScheduleRunner, attachSchedule, copiesPlacement } from './schedule';
 import { beforeErasureCopies, beforeUpdateCopies, lastManualBefore, scheduledCopies } from './erased-copies';
 import { declareFileLost, explainBackupRefusal, filesToCheck, replaceDamagedFile } from './damaged-files';
@@ -185,6 +186,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
         createdBy: null,
         reason: 'before-migration',
         pendingMigrations: input.pending,
+        ...(input.leftOut ? { leftOut: input.leftOut } : {}),
         sourceDatabase: await databaseFingerprint(workspacePaths(input.directory).db, input.signal),
         now,
         ...(encryption !== null ? { encryption } : {}),
@@ -260,7 +262,9 @@ function cleanAutoTemps(directory: string): string[] {
  * copies sont effacées (RCD-09, FSE-11). Tenue en mémoire : après un arrêt brutal, la conservation attend la mise à jour
  * suivante (rien n'est effacé sans preuve).
  */
-const awaitingUpdate = new Map<string, { fileName: string; pending: string[]; since: string; states: ReadonlyMap<string, string> }>();
+const awaitingUpdate = new Map<string, { fileName: string; pending: string[]; since: string; from: string | null; states: ReadonlyMap<string, string> }>();
+/** Mise à jour prouvée d'une session, à dire à la personne une fois l'espace rattaché (`update-notice.ts`). */
+const finishedUpdates = new WeakMap<WorkspaceSession, FinishedUpdate>();
 
 /** Marge de l'horloge entre l'écriture de la copie et l'inscription des migrations (mêmes secondes, autre source d'heure). */
 const APPLIED_SLACK_MS = 60_000;
@@ -278,6 +282,7 @@ function keepRecentBeforeUpdateCopies(s: WorkspaceSession): void {
     const appliedAt = new Map(rows.map((r) => [r.id, Date.parse(r.applied_at)]));
     const since = Date.parse(written.since) - APPLIED_SLACK_MS;
     if (!written.pending.every((id) => (appliedAt.get(id) ?? Number.NaN) >= since)) return;
+    finishedUpdates.set(s, { from: written.from, copy: written.fileName });
     const deleted = pruneBeforeUpdateCopies(s.info.directory, written.fileName, BEFORE_UPDATE_KEEP, written.states);
     if (deleted.length === 0) return;
     const count = deleted.length;
@@ -368,14 +373,16 @@ export const backupModule: BackendModule = {
     const key = resolve(input.directory);
     awaitingUpdate.delete(key);
     const since = new Date().toISOString();
+    const from = lastUpdateVersion(input.db);
     const written = await backupBeforeMigrate(input);
     const states = await statesOfCopies(input.directory, (keyId) => input.secrets?.get(autoSecretKey(keyId)) ?? null);
-    awaitingUpdate.set(key, { fileName: basename(written), pending: [...input.pending], since, states });
+    awaitingUpdate.set(key, { fileName: basename(written), pending: [...input.pending], since, from, states });
   },
   onSessionOpen: (session) => {
     cleanAutoTemps(session.info.directory);
     keepRecentBeforeUpdateCopies(session);
   },
+  onWorkspaceReady: (session, ctx) => noteOpening(new ReminderStore(ctx.app.opts.settingsDir), session, finishedUpdates.get(session)),
   createHandlers: (ctx): Handlers<keyof BackupApi & string> => {
     const ops = new OperationTracker();
     // Sauvegarde programmée (P8b) : minuteur dans l'application de bureau seulement.
@@ -729,6 +736,8 @@ export const backupModule: BackendModule = {
         return removeUncitedFiles(s);
       },
       'backup.reminderAnswer': (p) => schedule.answerReminder(p.answer),
+      'backup.updateNotice': () => updateNotice(new ReminderStore(ctx.app.opts.settingsDir), ctx.requireSession()),
+      'backup.updateNoticeClose': () => closeUpdateNotice(new ReminderStore(ctx.app.opts.settingsDir), ctx.requireSession()),
 
       'backup.auditQuery': (p) => audit(ctx.requireSession()).query(p),
       'backup.auditFacets': () => audit(ctx.requireSession()).facets(),

@@ -55,7 +55,7 @@ export function purgeProject(s: WorkspaceSession, modules: readonly BackendModul
   const project = s.projects.get(projectId);
   if (!isProjectTrashed(project)) throw new PosError('VALIDATION', PROJECT_NOT_TRASHED_MESSAGE);
   if (project.status !== 'active') throw new PosError('FORBIDDEN', PROJECT_NOT_ACTIVE_MESSAGE);
-  s.projects.assertLentConfirmed(project);
+  s.projects.assertRemovable(project);
   const held = s.service<RetentionHolds>(RETENTION_HOLDS_PORT, () => ({ reason: () => null })).reason(projectId);
   if (held !== null) throw new PosError('FORBIDDEN', `Ce projet est gelé (motif : ${held}) : dégelez-le dans « Durées de conservation » avant de l’effacer. Rien n’a été effacé.`);
   if (confirmName.trim() !== project.name.trim()) throw new PosError('VALIDATION', PROJECT_NAME_MISMATCH_MESSAGE);

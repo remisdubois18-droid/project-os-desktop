@@ -171,6 +171,8 @@ const DECLARED_EXCEPTIONS = [
   // D-532 : les tables échangées dans une équipe suivent le classement et l'ordre du fichier du projet (portées déclarées des modules), et les
   // projets d'une ligne se trouvent de la même façon. Rien n'est recopié.
   { from: 'backend/modules/team/changes/ownership.ts', to: 'backend/modules/projectfile/scopes.ts', names: ['resolveProjectPath'] },
+  // D-619 : à l'entrée dans une équipe, les jours de travail d'ici sont dits au Journal avec les mots de leur module.
+  { from: 'backend/modules/team/changes/arrival.ts', to: 'backend/modules/workcal/service.ts', names: ['dropTeamDays', 'teamDayLines'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/select.ts', names: ['classifyTables', 'orderByDependencies'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/schema-info.ts', names: ['primaryKeyOf', 'readSchema', 'ForeignKeyInfo'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/station-data.ts', names: ['isStationHistory', 'stationDataOf'] },

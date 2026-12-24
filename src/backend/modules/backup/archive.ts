@@ -30,7 +30,7 @@ import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/share
 import { attachBackupControl, detachProjectFolders, projectFoldersOf, type FolderBackup } from '../../workspace/project-folders';
 import { orphanPaths } from '../../workspace/orphan-files';
 import { DOCUMENT_USES, documentContents, keptDocument, STATION_USES, stationContents, type DocumentContent } from '../../workspace/document-contents';
-import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
+import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, writeDeclaredLost, type FileProblem, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_BASE_FORMAT_VERSION,
   BACKUP_FORMAT,
@@ -337,6 +337,11 @@ export interface CreateArchiveInput {
   createdBy: { id: string; name: string } | null;
   reason: BackupReason;
   pendingMigrations?: string[];
+  /**
+   * Fichiers absents ou modifiés, laissés de côté à la demande de la personne avant une mise à jour (D-619). Dans l'instantané de l'archive
+   * seulement, ils sont notés comme déclarés perdus : la sauvegarde se restaure sans eux, et ils reviennent seuls si leur fichier est remis.
+   */
+  leftOut?: readonly FileProblem[];
   /** Empreinte du fichier de la base au moment de la copie (V-11), écrite dans le manifeste. */
   sourceDatabase?: string | undefined;
   now?: Date;
@@ -460,6 +465,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       // Dossiers de projet (D-485) : un projet restauré est rangé dans l'Espace de travail restauré. Sans cela, la copie et l'original se
       // serviraient du même dossier. Un dossier encore en place se reprend par « Retrouver le dossier… ».
       detachProjectFolders(marking, folders?.projects ?? [], now.toISOString());
+      writeDeclaredLost(marking, ...(input.leftOut ?? []).map(({ table, path, sha256, size }) => ({ table, path, sha256, size, declaredAt: now.toISOString() })));
       // Sans dossier réglé, une note héritée d'une restauration ne doit pas survivre : tout est dans l'archive.
       if (sharedFolder !== null) outside = [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && !throughStore.has(f.path)).map((f) => f.path))].sort();
       if (outside.length > 0) {

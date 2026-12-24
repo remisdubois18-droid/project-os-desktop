@@ -31,6 +31,8 @@ export interface WholeReread extends Reread {
 
 function headerOf(line: Uint8Array, ring: ProjectKeyring): ProjectFileHeader {
   const parsed = parseProjectFileHeader(line, PROJECT_COPY_LIMITS);
+  // Fermée avec la clé du projet, mais d'un format que cette version ne connaît pas : elle n'est pas abîmée.
+  if (!parsed.ok && parsed.reason === 'too_new') throw copyError('tooNew');
   if (!parsed.ok || parsed.header.project.id !== ring.projectId || verifyHeaderSignature(parsed.header, projectCopySignatureDomain(ring.folderId)).kind !== 'valid') throw copyError('altered');
   return parsed.header;
 }
@@ -87,6 +89,9 @@ export async function rereadCopy(dir: AppDir, name: string, ring: ProjectKeyring
 
 /** Le fichier a répondu, mais il n'est pas une copie que l'on puisse croire. Un dossier muet ou un Espace de travail fermé n'en dit rien. */
 export const isUnbelievable = (e: unknown): boolean => PosError.is(e) && !['WORKSPACE_NOT_OPEN', 'WORKSPACE_LOCKED'].includes(e.code) && !isWaiting(e);
+
+/** La copie vient d'une version plus récente de Project OS. */
+export const isTooNew = (e: unknown): boolean => PosError.is(e) && e.code === 'UNSUPPORTED' && (e.details as { reason?: unknown } | undefined)?.reason === 'tooNew';
 
 /** Première ligne, en clair, d'un fichier chiffré : à quel dossier et à quel projet il dit être. Sans clé, rien ne le prouve encore. */
 export async function sealedHeaderOf(dir: AppDir, name: string): Promise<ProjectSealedHeader | null> {

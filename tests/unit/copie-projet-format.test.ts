@@ -182,7 +182,7 @@ describe('fichier de clé', () => {
     expect(kind('null')).toBe('damaged');
     expect(kind(Buffer.from([0xff, 0xfe]))).toBe('damaged');
     expect(kind(JSON.stringify({ ...file, ajout: 1 }))).toBe('damaged');
-    expect(kind(JSON.stringify({ ...file, formatVersion: 2 }))).toBe('tooNew');
+    expect(kind(JSON.stringify({ ...file, formatVersion: 3 }))).toBe('tooNew');
     expect(parseKeyFile(serializeKeyFile(file), { ...id, folderId: randomUUID() }).kind).toBe('otherFolder');
     expect(folderIdOfKeyFile(projectKeyFileName(id.folderId))).toBe(id.folderId);
     for (const name of ['cle-.json', `cle-${'x'.repeat(36)}.json`, `${projectKeyFileName(id.folderId)}.tmp`]) expect(folderIdOfKeyFile(name)).toBeNull();
