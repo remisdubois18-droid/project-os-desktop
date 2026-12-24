@@ -52,15 +52,28 @@ export function whiteboardWithGroups(model: WhiteboardModel, ids: readonly strin
   return [...new Set([...ids, ...members.filter((m) => m.group !== undefined && groups.has(m.group)).map((m) => m.id)])];
 }
 
-/** Tout ce qui bouge quand ces éléments bougent : leurs groupes, et le contenu des sections. */
+/** Tout ce qui bouge quand ces éléments bougent : le contenu des sections, et les groupes en entier, même à cheval sur un bord. */
 export function whiteboardMovedWith(model: WhiteboardModel, ids: readonly string[]): Set<string> {
+  const sections = new Map((model.sections ?? []).map((s) => [s.id, s]));
   const out = new Set<string>();
-  const queue = whiteboardWithGroups(model, ids);
-  for (const id of queue) {
-    if (out.has(id)) continue;
-    out.add(id);
-    const section = model.sections?.find((s) => s.id === id);
-    if (section) queue.push(...whiteboardSectionContents(model, section));
+  let wave = whiteboardWithGroups(model, ids);
+  while (wave.length > 0) {
+    wave.forEach((id) => out.add(id));
+    const inside = wave.flatMap((id) => { const s = sections.get(id); return s ? whiteboardSectionContents(model, s) : []; });
+    wave = inside.length === 0 ? [] : whiteboardWithGroups(model, [...new Set(inside)]).filter((id) => !out.has(id));
   }
   return out;
 }
+
+/** Ce qu'un déplacement emporte vraiment : un élément verrouillé reste en place, sauf dans une section qui bouge. */
+export function whiteboardDragged(model: WhiteboardModel, ids: readonly string[]): string[] {
+  const locked = new Set([...model.nodes, ...(model.images ?? []), ...(model.sections ?? [])].filter((x) => x.locked).map((x) => x.id));
+  return [...whiteboardMovedWith(model, whiteboardWithGroups(model, ids).filter((id) => !locked.has(id)))].filter((id) => !locked.has(id) || !ids.includes(id) || heldBySection(model, id, ids, locked));
+}
+
+/** L'élément est dans une section choisie et libre : il la suit. */
+const heldBySection = (model: WhiteboardModel, id: string, ids: readonly string[], locked: ReadonlySet<string>) =>
+  (model.sections ?? []).some((s) => ids.includes(s.id) && !locked.has(s.id) && whiteboardSectionContents(model, s).includes(id));
+
+/** Sections de la plus grande à la plus petite : une section posée dans une autre se dessine après elle. */
+export const whiteboardSectionsInOrder = (model: WhiteboardModel): WhiteboardSection[] => [...(model.sections ?? [])].sort((a, b) => b.w * b.h - a.w * a.h);

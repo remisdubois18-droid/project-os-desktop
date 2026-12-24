@@ -366,7 +366,7 @@ export function whiteboardSvg(model: WhiteboardModel, options: DiagramSvgOptions
   const summary = `Tableau blanc : ${plural(model.nodes.length, 'élément', 'éléments')}, ${plural(model.edges.length, 'flèche', 'flèches')}, ${plural(model.strokes.length, 'tracé à main levée', 'tracés à main levée')}${images.length > 0 ? `, ${plural(images.length, 'image', 'images')}` : ''}${model.sections ? `, ${plural(model.sections.length, 'section', 'sections')}` : ''}.`;
   parts.push(el('desc', {}, escapeXml(summary)));
   parts.push(el('rect', { x: 0, y: 0, width, height, fill: '#ffffff' }));
-  for (const s of model.sections ?? []) parts.push(sectionSvg(s, at));
+  for (const s of [...(model.sections ?? [])].sort((a, b) => b.w * b.h - a.w * a.h)) parts.push(sectionSvg(s, at));
   for (const i of images) parts.push(imageSvg(i, at));
   for (const link of links(model)) parts.push(linkSvg(link, shift));
   for (const n of model.nodes) parts.push(nodeSvg(n, at));

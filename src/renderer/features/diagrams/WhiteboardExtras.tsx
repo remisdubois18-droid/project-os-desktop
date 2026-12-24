@@ -140,16 +140,21 @@ export interface TasksFromNotesProps {
   model: WhiteboardModel;
   ids: readonly string[];
   dirty: boolean;
+  /** Un enregistrement est déjà parti. */
+  saving: boolean;
   documentId: string;
   baseVersion: number;
   /** Modèle à jour, saisie en cours comprise ; `null` : saisie refusée. */
   current(): WhiteboardModel | null;
-  saved(result: TasksFromNotesResult): void;
+  /** `base` : modèle envoyé ; l'écran peut avoir changé depuis. */
+  saved(result: TasksFromNotesResult & { base: WhiteboardModel }): void;
+  /** Enregistrement en cours : l'écran n'en lance pas un second. */
+  onBusy(busy: boolean): void;
   announce(message: string): void;
 }
 
 /** Notes choisies changées en éléments du projet, reliés, et tableau blanc enregistré : tout ou rien. */
-export function TasksFromNotes({ ctx, model, ids, dirty, documentId, baseVersion, current, saved, announce }: TasksFromNotesProps) {
+export function TasksFromNotes({ ctx, model, ids, dirty, saving, documentId, baseVersion, current, saved, onBusy, announce }: TasksFromNotesProps) {
   const types = branchTaskTypes(ctx.method.definition);
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
   const [busy, setBusy] = useState(false);
@@ -159,14 +164,16 @@ export function TasksFromNotes({ ctx, model, ids, dirty, documentId, baseVersion
     const base = current();
     if (!base) return;
     setBusy(true);
+    onBusy(true);
     try {
       const result = await withBatch((send) => runTasksFromNotes(send as unknown as BranchCall, { projectId: ctx.project.id, documentId, baseVersion, model: base, ids, typeKey }));
-      saved(result);
+      saved({ ...result, base });
       announce(`${plural(result.refs.length, 'élément créé et relié', 'éléments créés et reliés')} : ${result.refs.join(', ')}. Version ${result.version} enregistrée.`);
     } catch (e) {
       announce(notSavedSentence(atomicWhy(e)));
     } finally {
       setBusy(false);
+      onBusy(false);
     }
   };
   return (
@@ -180,7 +187,7 @@ export function TasksFromNotes({ ctx, model, ids, dirty, documentId, baseVersion
           </select>
         </FormField>
       )}
-      <Button size="sm" disabled={busy} onClick={() => void run()}>{count > 1 ? 'Créer et relier' : 'Créer et relier la note'}</Button>
+      <Button size="sm" disabled={busy || saving} onClick={() => void run()}>{count > 1 ? 'Créer et relier' : 'Créer et relier la note'}</Button>
     </details>
   );
 }

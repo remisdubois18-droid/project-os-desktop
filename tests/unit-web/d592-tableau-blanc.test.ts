@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkWhiteboard, emptyWhiteboard, WHITEBOARD_TEMPLATES, whiteboardFromTemplate, whiteboardMovedWith, whiteboardOutline, whiteboardSvg, type WhiteboardModel } from '../../src/core/diagrams';
 import { addNotes, addSection, alignMany, clearVotes, distributeMany, duplicateMany, groupMany, lockMany, moveMany, removeMany, resizeSection, ungroupMany, voteNote, voteRanking } from '../../src/renderer/features/diagrams/whiteboard-arrange-ops';
-import { addElement, addStroke, linkElements, moveElement, removeElement, setNoteItem, type WhiteboardOpResult } from '../../src/renderer/features/diagrams/whiteboard-ops';
+import { addElement, addStroke, linkElements, moveElement, plainLines, removeElement, setNoteItem, type WhiteboardOpResult } from '../../src/renderer/features/diagrams/whiteboard-ops';
 import { noteTitle, runTasksFromNotes } from '../../src/renderer/features/diagrams/tasks-from-notes';
 
 const ok = (r: WhiteboardOpResult): WhiteboardModel => {
@@ -61,8 +61,26 @@ describe('D-592 — sections', () => {
     expect(copied.sections).toHaveLength(2);
     expect(copied.nodes).toHaveLength(4);
     expect(copied.edges).toEqual([{ from: 'n1', to: 'n2' }, { from: 'n3', to: 'n4' }]);
-    expect(copied.nodes[2]).toEqual({ id: 'n3', label: 'Note 1', shape: 'note', x: 524, y: 60 });
+    expect(copied.nodes[2]).toEqual({ id: 'n3', label: 'Note 1', shape: 'note', x: 20, y: 444 });
     expect([...whiteboardMovedWith(copied, ['z1'])].sort()).toEqual(['n1', 'n2', 'z1']);
+  });
+
+  it('copie d’une section qui a des voisines : posée sur aucune, elle ne prend le contenu d’aucune', () => {
+    let m = ok(addNotes(whiteboardFromTemplate('ideas'), 'A', 480, 60));
+    for (const ids of [['z1'], ['z1', 'z2']]) {
+      const r = duplicateMany(m, ids);
+      const copies = r.ok ? r.selection! : [];
+      expect(copies).toHaveLength(ids.length);
+      expect([...whiteboardMovedWith(ok(r), copies)]).not.toContain('n1');
+      m = ok(r);
+    }
+  });
+
+  it('groupe à cheval sur le bord : il suit en entier ; élément verrouillé : il suit la section, même choisi avec elle', () => {
+    let m = ok(addSection(board([40, 60], [900, 60], [40, 200]), 0, 0));
+    m = ok(lockMany(ok(groupMany(m, ['n1', 'n2'])), ['n3'], true));
+    expect(ok(moveMany(m, ['z1'], 10, 0)).nodes.map((n) => n.x)).toEqual([50, 910, 50]);
+    expect(ok(moveMany(m, ['z1', 'n1', 'n2', 'n3'], 10, 0)).nodes.map((n) => n.x)).toEqual([50, 910, 50]);
   });
 
   it('plan : hors section d’abord, puis chaque section et son contenu ; image dessinée', () => {
@@ -88,7 +106,8 @@ describe('D-592 — plusieurs éléments', () => {
     const aligned = ok(alignMany(grouped, ['n1', 'n2', 'n3'], 'bottom'));
     expect(aligned.nodes.map((n) => n.y)).toEqual([50, 90, 90]);
     const locked = ok(alignMany(ok(lockMany(m, ['n2'], true)), ['n1', 'n2'], 'top'));
-    expect(at(locked, 'n2')).toEqual([500, 40]);
+    expect([at(locked, 'n1'), at(locked, 'n2')]).toEqual([[0, 40], [500, 40]]);
+    expect(alignMany(locked, ['n1', 'n2'], 'top')).toMatchObject({ ok: false, message: 'Ces éléments sont déjà alignés.' });
     expect(alignMany(m, ['n1'], 'top')).toMatchObject({ ok: false });
     expect(distributeMany(m, ['n1', 'n2'], 'x')).toMatchObject({ ok: false });
   });
@@ -113,6 +132,10 @@ describe('D-592 — plusieurs éléments', () => {
     expect(voteRanking(voted).map((n) => n.id)).toEqual(['n2', 'n1']);
     expect(ok(clearVotes(voted))).toEqual(ok(made));
   });
+});
+
+it('texte collé dans un champ de plusieurs lignes : les lignes restent', () => {
+  expect(plainLines('Un\r\nDeux\tbis\u2028Trois')).toBe('Un\nDeux bis\nTrois');
 });
 
 describe('D-592 — notes changées en tâches', () => {

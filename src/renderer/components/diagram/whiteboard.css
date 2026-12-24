@@ -112,6 +112,7 @@
   border-color: var(--focus);
 }
 
+.whiteboard-canvas .diagram-canvas:focus { outline: none; }
 /* D-592 : sections, votes, verrou, choix de plusieurs éléments. */
 .whiteboard-canvas .react-flow__node-whiteboardSection {
   padding: 0;

@@ -20,7 +20,7 @@
  */
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { applyNodeChanges, Background, Controls, Handle, NodeResizer, Position, ReactFlow, SelectionMode, type AriaLabelConfig, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
-import { DIAGRAM_LIMITS, WHITEBOARD_LIMITS, whiteboardMovedWith, type DiagramColor, type WhiteboardModel, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
+import { DIAGRAM_LIMITS, WHITEBOARD_LIMITS, whiteboardDragged, type DiagramColor, type WhiteboardModel, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
 import { toolShape, toWhiteboardFlowEdges, toWhiteboardFlowImages, toWhiteboardFlowNodes, toWhiteboardFlowSections, type WhiteboardAnyFlowNode, type WhiteboardImageData, type WhiteboardNodeData, type WhiteboardSectionData, type WhiteboardTool } from './whiteboard-flow';
 import { Sign } from '../icons';
 import WhiteboardInk from './whiteboard-ink';
@@ -102,6 +102,7 @@ const WhiteboardImageView = memo(function WhiteboardImageView({ id, data, select
   return (
     <div className={`whiteboard-image${selected ? ' is-selected' : ''}`} data-whiteboard-image={id} data-selected={selected ? 'true' : 'false'}>
       <img src={data.src} alt={data.alt} draggable={false} />
+      {data.locked && <Lock />}
     </div>
   );
 });
@@ -128,6 +129,8 @@ const WhiteboardSectionView = memo(function WhiteboardSectionView({ id, data, se
     </div>
   );
 });
+
+const encloses = (f: { x: number; y: number; w: number; h: number }, n: WhiteboardAnyFlowNode) => n.position.x >= f.x && n.position.y >= f.y && n.position.x + (n.width ?? 0) <= f.x + f.w && n.position.y + (n.height ?? 0) <= f.y + f.h;
 
 const NODE_TYPES = { whiteboard: WhiteboardNodeView, whiteboardImage: WhiteboardImageView, whiteboardSection: WhiteboardSectionView };
 
@@ -210,6 +213,14 @@ export default function WhiteboardCanvas({
   const drag = useRef<{ seeds: string[]; from: Map<string, { x: number; y: number }> } | null>(null);
   /** Cadre de choix en cours (Maj + glisser) : la brique tient le choix jusqu'à son relâchement. */
   const framing = useRef(false);
+  /** Point de départ du geste et cadre tiré, en points du dessin. */
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const frame = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+  /** Éléments touchés par le cadre ; une section seulement si le cadre l'entoure : tracé dedans, il choisit ce qu'elle contient. */
+  const framed = (all: WhiteboardAnyFlowNode[]): string[] => {
+    const f = frame.current;
+    return all.filter((n) => n.selected && (n.type !== 'whiteboardSection' || (f !== null && encloses(f, n)))).map((n) => n.id);
+  };
   // Phrase du crayon (refus, tracé coupé), montrée sous le canevas jusqu'au geste suivant.
   const [inkNotice, setInkNotice] = useState<string | null>(null);
   // Outil flèche : élément de départ choisi, en attente de l'élément d'arrivée.
@@ -236,7 +247,13 @@ export default function WhiteboardCanvas({
   const shown = inkNotice ?? notice;
   return (
     <div className={`whiteboard-canvas whiteboard-canvas--${tool}`} data-tool={tool}>
-      <div className="diagram-canvas" ref={root} role="group" aria-label={`Dessin du tableau blanc « ${label} »`} data-testid="whiteboard-canvas" onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); /* Maj étendrait la sélection du texte de la page. */ }} data-color-mode={colorMode}>
+      <div className="diagram-canvas" ref={root} role="group" aria-label={`Dessin du tableau blanc « ${label} »`} data-testid="whiteboard-canvas" tabIndex={-1} onMouseDownCapture={(e) => {
+          // Le dessin prend la saisie : un texte en cours est validé (perte de focus) et Ctrl + D, Suppr agissent ensuite sur le choix.
+          root.current?.focus({ preventScroll: true });
+          // Maj étendrait la sélection du texte de la page.
+          if (e.shiftKey) e.preventDefault();
+          from.current = flow.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }) ?? null;
+        }} data-color-mode={colorMode}>
         <ResizeEnd.Provider value={onResize}>
           <ReactFlow
             nodes={nodes}
@@ -253,9 +270,11 @@ export default function WhiteboardCanvas({
               )
             }
             onSelectionStart={() => void (framing.current = true)}
-            onSelectionEnd={() => {
+            onSelectionEnd={(event) => {
+              const [a, b] = [from.current, flow.current?.screenToFlowPosition({ x: event.clientX, y: event.clientY })];
+              frame.current = a && b ? { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) } : null;
               framing.current = false;
-              onSelectMany?.(flow.current?.getNodes().filter((n) => n.selected).map((n) => n.id) ?? []);
+              onSelectMany?.(framed(flow.current?.getNodes() ?? []));
             }}
             onNodeClick={(event, node) => {
               if (tool === 'vote' && editing) {
@@ -297,7 +316,7 @@ export default function WhiteboardCanvas({
             }}
             onNodeDragStart={(_event, node) => {
               const seeds = Array.isArray(chosen) && chosen.includes(node.id) ? [...chosen] : [node.id];
-              const moved = whiteboardMovedWith(model, seeds);
+              const moved = new Set(whiteboardDragged(model, seeds));
               drag.current = { seeds, from: new Map(fromModel.filter((n) => moved.has(n.id)).map((n) => [n.id, n.position])) };
             }}
             onNodeDrag={(_event, node) => {
@@ -330,6 +349,7 @@ export default function WhiteboardCanvas({
             panOnDrag={selecting}
             disableKeyboardA11y
             deleteKeyCode={null}
+            elevateNodesOnSelect={false}
             selectionKeyCode={selecting ? 'Shift' : null}
             selectionMode={SelectionMode.Partial}
             multiSelectionKeyCode={null}

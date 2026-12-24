@@ -2,7 +2,7 @@
  * Gestes d'un tableau blanc sur plusieurs éléments, sections, groupes, verrous et votes (D-592). Mêmes règles que
  * `whiteboard-ops.ts` : fonctions pures, modèle neuf revalidé par le noyau, phrase annoncée, refus qui dit pourquoi.
  */
-import { DIAGRAM_LIMITS, WHITEBOARD_LIMITS, WHITEBOARD_SECTION_SIZE, whiteboardBoxOf, whiteboardMovedWith, whiteboardWithGroups, type DiagramColor, type WhiteboardImage, type WhiteboardModel, type WhiteboardNode, type WhiteboardSection } from '../../../core/diagrams';
+import { DIAGRAM_LIMITS, WHITEBOARD_LIMITS, WHITEBOARD_SECTION_SIZE, whiteboardBoxOf, whiteboardDragged, whiteboardMovedWith, whiteboardWithGroups, type DiagramColor, type WhiteboardImage, type WhiteboardModel, type WhiteboardNode, type WhiteboardSection } from '../../../core/diagrams';
 import { plural } from '../../../core/domain/text';
 import { cleanLabel } from './model-ops';
 import { cleanNoteText, finish, newWhiteboardId, q, refuse, without, type WhiteboardOpResult } from './whiteboard-ops';
@@ -32,11 +32,8 @@ function shiftBy(model: WhiteboardModel, by: ReadonlyMap<string, readonly [numbe
 /** Déplace ces éléments avec leurs groupes et le contenu des sections. Un élément verrouillé reste en place, sauf dans une section qui bouge. */
 export function moveMany(model: WhiteboardModel, ids: readonly string[], dx: number, dy: number): WhiteboardOpResult {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) return refuse('Position non valide.');
-  const free = whiteboardWithGroups(model, ids).filter((id) => !isLocked(model, id));
-  if (free.length === 0) return refuse(ids.length === 0 ? NOTHING : 'Ce qui est choisi est verrouillé : déverrouillez-le d’abord.');
-  // Les groupes sont déjà développés : `whiteboardMovedWith` n'ajoute que le contenu des sections (et les membres libres).
-  const kept = new Set(whiteboardWithGroups(model, ids).filter((id) => isLocked(model, id)));
-  const moved = [...whiteboardMovedWith(model, free)].filter((id) => !kept.has(id));
+  if (whiteboardDragged(model, ids).length === 0) return refuse(ids.length === 0 ? NOTHING : 'Ce qui est choisi est verrouillé : déverrouillez-le d’abord.');
+  const moved = whiteboardDragged(model, ids);
   const step = [Math.round(dx), Math.round(dy)] as const;
   return choose(finish(shiftBy(model, new Map(moved.map((id) => [id, step]))), null, `${elements(moved.length)} déplacé${moved.length > 1 ? 's' : ''}.`), ids);
 }
@@ -57,9 +54,12 @@ const COPY_STEP = 24;
 export function duplicateMany(model: WhiteboardModel, ids: readonly string[]): WhiteboardOpResult {
   const all = whiteboardMovedWith(model, ids);
   if (all.size === 0) return refuse(NOTHING);
-  const wide = Math.max(0, ...(model.sections ?? []).filter((s) => ids.includes(s.id)).map((s) => s.w));
-  // Une section copiée va à côté : posée sur l'autre, elle prendrait son contenu.
-  const [dx, dy] = wide > 0 ? [wide + COPY_STEP, 0] : [COPY_STEP, COPY_STEP];
+  // Une section copiée va sous tout le dessin : posée sur une autre, elle prendrait son contenu.
+  const boxes = (of: Iterable<string>) => [...of].flatMap((id) => whiteboardBoxOf(model, id) ?? []);
+  const everything = boxes([...model.nodes, ...(model.images ?? []), ...(model.sections ?? []), ...model.strokes].map((x) => x.id));
+  const [dx, dy] = model.sections?.some((s) => all.has(s.id))
+    ? [0, Math.ceil(Math.max(...everything.map((b) => b.y + b.h)) - Math.min(...boxes(all).map((b) => b.y))) + COPY_STEP]
+    : [COPY_STEP, COPY_STEP];
   const next: WhiteboardModel = { ...model, nodes: [...model.nodes], edges: [...model.edges], strokes: [...model.strokes] };
   const renamed = new Map<string, string>();
   const groups = new Map<string, string>();
@@ -116,14 +116,19 @@ function blocks(model: WhiteboardModel, ids: readonly string[]) {
     out.push({ moved: [...whiteboardMovedWith(model, members)], fixed: members.some((m) => isLocked(model, m)), x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y });
   }
   // Un élément choisi avec la section qui le contient suit la section, et n'est pas rangé une seconde fois.
-  return out.filter((b) => !out.some((o) => o !== b && o.moved.length > b.moved.length && b.moved.every((m) => o.moved.includes(m))));
+  const covered = out.map((b) => ({ b, all: new Set(b.moved) })).filter((o) => o.b.moved.length > 1);
+  return out.filter((b) => !covered.some((o) => o.b !== b && o.b.moved.length > b.moved.length && b.moved.every((m) => o.all.has(m))));
 }
 
 export function alignMany(model: WhiteboardModel, ids: readonly string[], side: AlignSide): WhiteboardOpResult {
   const list = blocks(model, ids);
   if (list.length < 2) return refuse('Choisissez au moins deux éléments à aligner.');
-  const [left, top] = [Math.min(...list.map((b) => b.x)), Math.min(...list.map((b) => b.y))];
-  const [right, bottom] = [Math.max(...list.map((b) => b.x + b.w)), Math.max(...list.map((b) => b.y + b.h))];
+  // Un élément verrouillé sert de repère : les autres viennent à lui.
+  const fixed = list.filter((b) => b.fixed);
+  if (fixed.length > 1) return refuse('Plusieurs éléments choisis sont verrouillés : gardez-en un seul comme repère.');
+  const marks = fixed.length > 0 ? fixed : list;
+  const [left, top] = [Math.min(...marks.map((b) => b.x)), Math.min(...marks.map((b) => b.y))];
+  const [right, bottom] = [Math.max(...marks.map((b) => b.x + b.w)), Math.max(...marks.map((b) => b.y + b.h))];
   const by = new Map<string, readonly [number, number]>();
   for (const b of list) {
     if (b.fixed) continue;
@@ -131,6 +136,7 @@ export function alignMany(model: WhiteboardModel, ids: readonly string[], side: 
     const dy = side === 'top' ? top - b.y : side === 'bottom' ? bottom - b.y - b.h : side === 'middle' ? (top + bottom) / 2 - b.y - b.h / 2 : 0;
     for (const id of b.moved) by.set(id, [dx, dy]);
   }
+  if ([...by.values()].every(([dx, dy]) => Math.round(dx) === 0 && Math.round(dy) === 0)) return refuse('Ces éléments sont déjà alignés.');
   return choose(finish(shiftBy(model, by), null, `Éléments alignés : ${ALIGN_LABELS[side].toLowerCase()}.`), ids);
 }
 

@@ -15,7 +15,7 @@
  */
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
 import { plural } from '../../../core/domain/text';
-import { displayLabel, NOTE_PADDING, whiteboardImageDataUrl, whiteboardImageText, whiteboardNodeBox, whiteboardNodeColor, whiteboardOutlineEntries, type DiagramColor, type WhiteboardImage, type WhiteboardModel, type WhiteboardShape } from '../../../core/diagrams';
+import { displayLabel, NOTE_PADDING, whiteboardImageDataUrl, whiteboardImageText, whiteboardNodeBox, whiteboardNodeColor, whiteboardOutlineEntries, whiteboardSectionsInOrder, type DiagramColor, type WhiteboardImage, type WhiteboardModel, type WhiteboardShape } from '../../../core/diagrams';
 
 /** Outils du tableau blanc : liste fermée. */
 export const WHITEBOARD_TOOLS = ['select', 'rect', 'ellipse', 'diamond', 'note', 'text', 'section', 'arrow', 'pen', 'eraser', 'vote'] as const;
@@ -81,7 +81,7 @@ export function toWhiteboardFlowNodes(model: WhiteboardModel, chosen: Whiteboard
       selected: isChosen(chosen, n.id),
       focusable: false,
       zIndex: 1,
-      ariaLabel: `${names.get(n.id) ?? displayLabel(n.label)}${task ? `, reliée à la tâche ${task}` : ''}`,
+      ariaLabel: `${names.get(n.id) ?? displayLabel(n.label)}${task ? `, reliée à la tâche ${task}` : ''}${n.locked ? ', position verrouillée' : ''}`,
     };
   });
 }
@@ -91,6 +91,7 @@ export interface WhiteboardImageData extends Record<string, unknown> {
   src: string;
   /** Texte de remplacement : la description de l'image, ou « Image sans description ». */
   alt: string;
+  locked: boolean;
 }
 
 export type WhiteboardImageFlowNode = Node<WhiteboardImageData, 'whiteboardImage'>;
@@ -107,7 +108,7 @@ export type WhiteboardAnyFlowNode = WhiteboardFlowNode | WhiteboardImageFlowNode
 /** Nœuds des sections (D-592), sous tout le reste. Seul le bandeau du titre se prend : le fond laisse passer les gestes. */
 export function toWhiteboardFlowSections(model: WhiteboardModel, chosen: WhiteboardChosen, readOnly: boolean): WhiteboardSectionFlowNode[] {
   // La plus grande d'abord : une section posée dans une autre reste au-dessus, donc prenable.
-  return [...(model.sections ?? [])].sort((a, b) => b.w * b.h - a.w * a.h).map((s) => ({
+  return whiteboardSectionsInOrder(model).map((s) => ({
     id: s.id,
     type: 'whiteboardSection',
     position: { x: s.x, y: s.y },
@@ -147,7 +148,7 @@ export function toWhiteboardFlowImages(model: WhiteboardModel, chosen: Whiteboar
       id: image.id,
       type: 'whiteboardImage',
       position: { x: image.x, y: image.y },
-      data: { src, alt },
+      data: { src, alt, locked: image.locked === true },
       width: image.w,
       height: image.h,
       draggable: !readOnly && !image.locked,
