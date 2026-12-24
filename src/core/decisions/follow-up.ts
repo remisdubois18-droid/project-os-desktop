@@ -36,7 +36,7 @@ export interface DecisionFollowUp {
 }
 
 const configOf = (raid: RaidConfig | null, typeKey: string): RaidDecisionConfig | undefined => raid?.decisions?.find((d) => d.typeKey === typeKey);
-const dateIn = (item: Item, key: string | undefined): string | null => {
+const dateIn = (item: Pick<Item, 'fields'>, key: string | undefined): string | null => {
   const v = key ? item.fields[key] : undefined;
   return isIsoDate(v) ? v : null;
 };
@@ -82,6 +82,21 @@ export function decisionFollowUps(def: MethodDefinition, raid: RaidConfig | null
     if (f.due || f.review || f.options || f.consequences || f.replaces.length + f.replacedBy.length + f.replacing.length + f.actions.length > 0) out.set(it.id, f);
   }
   return out;
+}
+
+/** Date limite d'une décision encore à prendre. */
+export interface DecisionLimit {
+  date: string;
+  /** Jour passé : même règle que `decisionAlert`. */
+  late: boolean;
+}
+
+/** Date limite (« À décider avant le ») d'une décision encore à prendre ; `null` pour une décision prise ou abandonnée, sans date, ou pour un autre élément. */
+export function decisionLimit(def: MethodDefinition, raid: RaidConfig | null, item: Pick<Item, 'typeKey' | 'state' | 'fields'>, today: string): DecisionLimit | null {
+  if (!findType(def, item.typeKey)?.traits.includes('decision')) return null;
+  const date = dateIn(item, configOf(raid, item.typeKey)?.dueField);
+  const category = stateCategory(def, item.typeKey, item.state);
+  return date && category !== 'done' && category !== 'cancelled' ? { date, late: date < today } : null;
 }
 
 /** Ce qui presse sur une décision : date limite dépassée (`late`) ou proche (`soon`), relecture à faire (`review`). */

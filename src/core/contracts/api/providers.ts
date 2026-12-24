@@ -101,9 +101,18 @@ const askPerimeter = z.strictObject({
  * Échanges précédents d'une conversation avec l'assistant Projet (chantier ASSISTANT-IA-CLAUDE) : du plus ancien au plus
  * récent, tels que l'écran les a reçus. Ils partent dans la même demande, neutralisés et bornés par le serveur
  * (`context-pack.ts`), et entrent dans l'empreinte de l'aperçu comme le reste du corps envoyé.
+ *
+ * `sources` (assistant « Tous les projets ») : sources vérifiées de cette réponse, `ref` et `label` d'`AskSourceRef`. Un repère
+ * (« T-1 ») vaut pour sa seule demande : dans l'échange rappelé, le serveur le remplace par ce qu'il désignait alors.
  */
 const askHistory = z
-  .array(z.strictObject({ question: z.string().trim().min(1).max(ASK_QUESTION_MAX), answer: z.string().max(ASK_HISTORY_ANSWER_MAX) }))
+  .array(
+    z.strictObject({
+      question: z.string().trim().min(1).max(ASK_QUESTION_MAX),
+      answer: z.string().max(ASK_HISTORY_ANSWER_MAX),
+      sources: z.array(z.strictObject({ ref: z.string().min(1).max(200), label: z.string().max(2000) })).max(200).optional(),
+    }),
+  )
   .max(ASK_HISTORY_MAX);
 /** Demande à l'assistant Projet : un seul projet. */
 const askProjectInput = {

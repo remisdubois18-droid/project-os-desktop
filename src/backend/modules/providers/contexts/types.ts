@@ -42,6 +42,11 @@ export interface AskContext {
   entries: ContextEntry[];
   /** Texte exact envoyé comme message de l'utilisateur (instructions, données entre balises, question). */
   text: string;
+  /**
+   * Compteurs écrits par l'application dans ce texte (« | éléments en retard : 3 | »), avec leurs séparateurs : jamais pris pour un
+   * montant par le masquage. Jamais un libellé, un nom ni un montant.
+   */
+  protect?: string[];
   /** Mentions fixes montrées à l'aperçu. */
   notices: string[];
   /** Mention à rendre aussi dans la réponse ; `null` si le contexte est complet. */
@@ -80,7 +85,7 @@ export interface ContextBuilder {
    * `options.token` : jeton du délimiteur d'un aperçu, repris à l'envoi pour que le corps envoyé soit celui de l'aperçu.
    * `options.classes` (T15) : classes de données cochées par l'administrateur et couvertes par l'accord de la connexion ;
    * absent : aucune (le minimum seul). Un constructeur qui ne lit pas de champs d'éléments l'ignore. `options.today` : jour
-   * local du poste (AAAA-MM-JJ), utilisé par l'assistant « Tous les projets » (retards, jalons).
+   * local du poste (AAAA-MM-JJ), écrit dans la demande des assistants « Projet » et « Tous les projets » (retards, jalons).
    */
   build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[]; today?: string }): Promise<AskContext>;
 }
