@@ -16,6 +16,12 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   fiche. Les cases à cocher se cochent sur la carte. Une carte peut porter une couleur ou une de ses images.
 - Kanban, colonnes : une couleur, une consigne écrite sous le nom et un nombre minimum de cartes.
 - Kanban, « Mesures du tableau » : les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.
+- Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle
+  récent est proposé et essayé tout seul. Avec votre compte ChatGPT, le modèle est choisi aussi, et un bouton montre votre
+  usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.
+- Assistant IA : un bouton « Arrêter » pendant la réponse, « Copier la réponse », et « Reprendre la conversation » sur une
+  réponse gardée. La consommation du mois est affichée sous la connexion.
+- Copier une saisie retrouvée ou le repère d’une personne fonctionne de nouveau.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à

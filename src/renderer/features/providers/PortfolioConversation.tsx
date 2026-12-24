@@ -10,13 +10,14 @@
  * - rien n'est modifié : cet assistant ne propose aucun changement. La réponse n'est pas officielle.
  */
 import { useEffect, useId, useRef, useState } from 'react';
-import type { AskPreview, AskResult, AskSourceRef, ProviderConfig } from '../../../core/contracts/api/providers';
+import type { AskPreview, AskResult, AskSourceRef, ProviderAnswer, ProviderConfig } from '../../../core/contracts/api/providers';
 import { ASK_HISTORY_MAX, ASK_QUESTION_MAX } from '../../../core/providers/ask';
 import { localFirst } from '../../../core/providers/local-first';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { AnswerView } from './AnswerView';
+import { SentDetails, StopButton, usageChanged } from './conversation-parts';
 import { dataClassesSummary } from './DataSettingsPanel';
 import { PreviewView, failureText } from './ProjectAssistantPanel';
 import { previewSignature } from './AssistantConversation';
@@ -35,12 +36,14 @@ export const PORTFOLIO_STARTERS: readonly { label: string; question: string }[] 
   { label: 'Ce qui est en retard', question: 'Qu’est-ce qui est en retard dans mes projets, et depuis quand ?' },
   { label: 'Les risques à surveiller', question: 'Quels risques faut-il surveiller en priorité dans mes projets ?' },
   { label: 'Les décisions en attente', question: 'Quelles décisions restent à prendre dans mes projets ?' },
+  { label: 'Préparer mon point hebdomadaire', question: 'Prépare mon point hebdomadaire : par projet, ce qui a avancé, ce qui bloque et ce que je dois décider.' },
 ];
 
 interface Turn {
   key: number;
   question: string;
-  preview: AskPreview;
+  /** `null` pour une réponse gardée, reprise. */
+  preview: AskPreview | null;
   result: AskResult | null;
 }
 
@@ -122,6 +125,7 @@ export function PortfolioConversation({ connections, onOpenSource }: PortfolioCo
       throw e;
     } finally {
       kept.reload();
+      usageChanged();
     }
     if (conv !== conversation.current) return;
     setTurns((t) => t.map((x) => (x.key === key ? { ...x, result } : x)));
@@ -149,6 +153,16 @@ export function PortfolioConversation({ connections, onOpenSource }: PortfolioCo
     setApproved(null);
     setError(null);
   };
+  /** Reprend une réponse gardée (D-582) : elle ouvre une nouvelle conversation, dont la première question remontre l'aperçu. */
+  const resume = (a: ProviderAnswer) => {
+    if (!a.answer || a.question === null) return;
+    restart();
+    const run = { id: a.runId, errorKind: null } as AskResult['run'];
+    const result: AskResult = { run, answer: a.answer, error: null, warnings: a.warnings, proposals: [] };
+    setTurns([{ key: nextKey.current++, question: a.question, preview: null, result }]);
+    setFocusAnswer((n) => n + 1);
+  };
+
   const lastAnswered = [...turns].reverse().find((t) => t.result !== null);
 
   return (
@@ -202,7 +216,10 @@ export function PortfolioConversation({ connections, onOpenSource }: PortfolioCo
               <strong>Vous :</strong> <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.question}</span>
             </p>
             {t.result === null ? (
-              <p className="muted small">L’assistant réfléchit…</p>
+              <div className="providers-actions">
+                <span className="muted small">L’assistant réfléchit…</span>
+                {t.preview && <StopButton configId={t.preview.config.id} />}
+              </div>
             ) : t.result.answer ? (
               <div {...(t === lastAnswered ? { 'data-answer-current': '' } : {})}>
                 <AnswerView
@@ -219,13 +236,10 @@ export function PortfolioConversation({ connections, onOpenSource }: PortfolioCo
               </div>
             ) : (
               <div className="banner banner-error" role="alert" data-answer-failed {...(t === lastAnswered ? { 'data-answer-current': '' } : {})}>
-                <strong>Aucune réponse.</strong> {failureText(t.result.run.errorKind)} Vous pouvez réessayer.
+                <strong>Aucune réponse.</strong> {failureText(t.result.run.errorKind)} {t.result.run.errorKind === 'cancelled' ? '' : 'Vous pouvez réessayer.'}
               </div>
             )}
-            <details className="providers-details" data-turn-sent>
-              <summary>Voir ce qui est parti</summary>
-              <PreviewView preview={t.preview} />
-            </details>
+            <SentDetails preview={t.preview} />
           </div>
         ))}
       </div>
@@ -312,6 +326,9 @@ export function PortfolioConversation({ connections, onOpenSource }: PortfolioCo
                     </p>
                     <AnswerView text={a.answer.text} sources={a.answer.sources} notices={a.answer.notices} warnings={a.warnings} knownItemIds={[]} onOpenItem={() => undefined} onOpenSource={onOpenSource} />
                     <div className="providers-actions">
+                      <Button size="sm" disabled={busy} onClick={() => resume(a)}>
+                        Reprendre la conversation
+                      </Button>
                       <Button size="sm" onClick={() => setQuestion(a.question ?? '')}>
                         Reposer cette question
                       </Button>

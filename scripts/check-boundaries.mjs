@@ -117,7 +117,7 @@ const DECLARED_EXCEPTIONS = [
   {
     from: 'backend/modules/providers/chatgpt-account.ts',
     to: 'backend/modules/connectors/oauth.ts',
-    names: ['OAuthError', 'refreshTokens', 'startAuthorization', 'OAuthProvider', 'OAuthTokens', 'PendingAuthorization'],
+    names: ['OAuthError', 'refreshTokens', 'revokeToken', 'startAuthorization', 'OAuthProvider', 'OAuthTokens', 'PendingAuthorization'],
   },
   { from: 'backend/modules/providers/chatgpt-account.ts', to: 'backend/modules/connectors/oauth-browser.ts', names: ['openAuthorization', 'OAuthBrowser'] },
   // D-490 : accès directs au disque dans un fichier qui connaît le chemin d'un dossier partagé (règle `HOLDS_SHARED_PATH`). Tous ceux-ci ne
