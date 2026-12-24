@@ -347,8 +347,11 @@ export interface TeamTransport {
   /** Retire ses **propres** lots jusqu'à `upTo` compris, jamais le dernier, jamais dans la portée « équipe ». */
   retire(scope: string, upTo: number, signal: AbortSignal): Promise<void>;
   putBlob(ref: TeamBlobRef, bytes: Uint8Array, signal: AbortSignal): Promise<void>;
-  /** `null` : le transport ne l'a pas (encore). */
-  getBlob(ref: TeamBlobRef, signal: AbortSignal): Promise<Uint8Array | null>;
+  /**
+   * `null` : le transport ne l'a pas (encore). Plusieurs ordinateurs peuvent déposer le même nom : `fits` dit si un exemplaire est le bon, sinon le
+   * transport essaie le suivant. Sans lui, un faux exemplaire masquerait le vrai.
+   */
+  getBlob(ref: TeamBlobRef, signal: AbortSignal, fits?: (bytes: Uint8Array) => boolean): Promise<Uint8Array | null>;
   listBlobs(scope: string, kind: TeamBlobRef['kind'], signal: AbortSignal): Promise<{ name: string; size: number }[]>;
   removeBlob(ref: TeamBlobRef, signal: AbortSignal): Promise<void>;
   /** Prévient qu'il y a peut-être du neuf ; rend l'arrêt de l'écoute. */

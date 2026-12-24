@@ -1,6 +1,6 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
+import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleStatus, ScheduleView } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
@@ -413,13 +413,17 @@ function ScheduleState({ data }: { data: ScheduleView }) {
 }
 
 /** La question qu'on vient poser à cette page, répondue en tête (D-518) : de quand date la dernière sauvegarde, et la prochaine est-elle programmée ? */
-export function LastBackupLine({ lastSuccessAt, stale, configured }: { lastSuccessAt: string | null; stale: boolean; configured: boolean }) {
+export function LastBackupLine({ lastSuccessAt, stale, schedule }: { lastSuccessAt: string | null; stale: boolean; schedule: ScheduleStatus | null }) {
+  // Réglée, mais arrêtée (coffre verrouillé, espace déplacé, réglage d'un autre poste…) : ne jamais la dire active.
+  const stopped = schedule !== null && schedule !== 'off' && schedule !== 'ready';
+  const words = stopped
+    ? 'La sauvegarde programmée ne se fait pas : la raison est donnée plus bas'
+    : schedule && (schedule === 'ready' ? 'Sauvegarde programmée active' : 'Aucune sauvegarde programmée');
   return (
-    <p className={lastSuccessAt === null || stale ? 'backup-last is-due' : 'backup-last'} data-testid="backup-last">
+    <p className={lastSuccessAt === null || stale || stopped ? 'backup-last is-due' : 'backup-last'} data-testid="backup-last">
       <strong>{lastSuccessAt === null ? 'Aucune sauvegarde pour le moment' : `Dernière sauvegarde ${sinceWords(lastSuccessAt)}`}</strong>
       <span>
-        {lastSuccessAt !== null && `${formatDateTime(lastSuccessAt)} · `}
-        {configured ? 'Sauvegarde programmée active' : 'Aucune sauvegarde programmée'}
+        {[lastSuccessAt && formatDateTime(lastSuccessAt), words].filter(Boolean).join(' · ')}
       </span>
     </p>
   );
@@ -427,9 +431,11 @@ export function LastBackupLine({ lastSuccessAt, stale, configured }: { lastSucce
 
 function LastBackup() {
   const freshness = useQuery(() => call('backup.freshness'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
+  // Un dossier lent à répondre ne retarde que la fin de la ligne.
+  const schedule = useQuery(() => call('backup.scheduleGet'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   if (freshness.failed) return <ErrorBanner error={freshness.error} title="La date de la dernière sauvegarde n’a pas pu être lue" />;
   const { data } = freshness;
-  return data ? <LastBackupLine lastSuccessAt={data.lastSuccessAt} stale={data.stale} configured={data.configured} /> : null;
+  return data ? <LastBackupLine lastSuccessAt={data.lastSuccessAt} stale={data.stale || data.unscheduled !== null} schedule={schedule.failed ? null : (schedule.data?.status ?? null)} /> : null;
 }
 
 /** Copies de sécurité d'avant mise à jour gardées après une mise à jour réussie (`BEFORE_UPDATE_KEEP` du module de sauvegarde). */
