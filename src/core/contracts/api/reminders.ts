@@ -25,8 +25,8 @@ export interface PersonalReminder {
   when: ReminderWhen;
   /** Instant du rappel ; `null` : il attend, et `waiting` dit pourquoi. */
   at: string | null;
-  /** Rappel lié à l'échéance qui ne sonnera pas : échéance retirée, élément terminé ou annulé, projet clôturé ou archivé. */
-  waiting?: 'no-due' | 'done' | 'cancelled' | 'project';
+  /** Rappel lié à l'échéance qui ne sonnera pas : échéance retirée, élément terminé, projet clôturé ou archivé. */
+  waiting?: 'no-due' | 'done' | 'project';
   /** Vrai une fois signalé pour cet instant : il reste dans la liste jusqu'à « Fait ». */
   notified: boolean;
   rev: number;
