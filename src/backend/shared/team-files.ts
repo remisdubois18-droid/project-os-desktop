@@ -259,14 +259,19 @@ const ifUnfit = (e: unknown): null => {
 
 /**
  * Retire des fichiers du dossier de cet ordinateur, dans l'ordre donné. Le premier qui est tenu arrête le geste : il ne reste ainsi jamais de
- * trou entre deux suites de lots. Rend le nombre de fichiers qui ne sont plus là.
+ * trou entre deux suites de lots. Rend le nombre de fichiers qui ne sont plus là. `under` : fichier qui contient tout ce qui part ; s'il n'est plus là, ou plus
+ * le même (serveur remis à une sauvegarde), rien d'autre ne part.
  */
-export async function dropTeamFiles({ names, ...at }: TeamSub & { names: readonly string[] }, tick: Tick): Promise<number> {
+export async function dropTeamFiles({ names, under, ...at }: TeamSub & { names: readonly string[]; under?: { name: string; size: number; at: number } }, tick: Tick): Promise<number> {
   await requireTeam(at);
   if (!(await reach(at, false))) return names.length;
   let gone = 0;
   for (const name of names) {
     tick.alive();
+    if (under !== undefined) {
+      const st = await lstatOrNull(join(pathOf(at), under.name));
+      if (!st?.isFile() || st.size !== under.size || st.mtimeMs !== under.at) return gone;
+    }
     try {
       await unlink(join(pathOf(at), name));
     } catch (e) {
