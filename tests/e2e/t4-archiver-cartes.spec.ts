@@ -276,7 +276,7 @@ test('archiver depuis la fiche ; supprimée puis restaurée de la corbeille, la 
   await expect(page.locator(':focus')).not.toHaveCount(0);
   expect(await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { tagName: string } } }).document.activeElement.tagName)).not.toBe('BODY');
 
-  // Le panneau ouvre la fiche d'une carte archivée : « Cette carte est archivée du tableau » et « Restaurer ».
+  // Le panneau ouvre la fiche d'une carte archivée : « Cet élément est archivé du tableau » et « Restaurer ».
   let dialog = await openPanel(page, 1);
   await expect(dialog).toContainText('C-1');
   await page.keyboard.press('Escape');

@@ -56,28 +56,28 @@ describe('T7a : textes des listes à cocher', () => {
     expect(text.cardLateBadge(1)).toBe('1 case en retard');
     expect(text.cardLateBadge(2)).toBe('2 cases en retard');
   });
-  it('T7b : « Carte créée : C-12 », texte neutre sans référence, noms accessibles qui nomment la case', () => {
-    expect(text.convertedWith('C-12')).toBe('Carte créée : C-12');
-    expect(text.CONVERTED_NEUTRAL).toBe('Carte créée');
-    expect(text.convertButtonName('Écrire')).toBe('Créer une carte depuis la case « Écrire »');
+  it('T7b : « Élément créé : C-12 », texte neutre sans référence, noms accessibles qui nomment la case', () => {
+    expect(text.convertedWith('C-12')).toBe('Élément créé : C-12');
+    expect(text.CONVERTED_NEUTRAL).toBe('Élément créé');
+    expect(text.convertButtonName('Écrire')).toBe('Créer un élément depuis la case « Écrire »');
     expect(text.caseWhoField('Écrire')).toBe('Responsable de la case « Écrire »');
     expect(text.caseDueField('Écrire')).toBe('Échéance de la case « Écrire »');
     expect(text.CASE_WHO_LABEL).toBe('Responsable');
     expect(text.CASE_DUE_LABEL).toBe('Pour le');
   });
-  it('T7b : la fenêtre dit que l’opération n’est pas atomique et que rien d’autre n’est copié (promesse vraie)', () => {
-    expect(text.CONVERT_NOT_ATOMIC).toContain('l’un après l’autre');
+  it('T7b : la fenêtre dit que l’élément et sa référence vont ensemble et que rien d’autre n’est copié (promesse vraie)', () => {
+    expect(text.CONVERT_NOT_ATOMIC).toContain('si l’un échoue, rien n’est créé');
     expect(text.CONVERT_NOT_ATOMIC).toContain('Annuler');
     expect(text.CONVERT_KEEPS).toContain('non cochée');
-    expect(text.convertTitleLine('Écrire')).toBe('Titre de la carte : « Écrire »');
-    expect(text.convertColumnLine('En cours')).toBe('La carte sera rangée sous la carte d’origine, dans la colonne « En cours ».');
+    expect(text.convertTitleLine('Écrire')).toBe('Titre de l’élément : « Écrire »');
+    expect(text.convertColumnLine('En cours')).toBe('Sur le tableau, sa carte sera rangée sous celle de l’élément d’origine, dans la colonne « En cours ».');
     expect(text.convertLimit('En cours', 5, 4)).toBe('La colonne « En cours » aura 5 cartes pour une limite de 4 : la carte y sera rangée quand même.');
   });
   it('T7b : phrases de résultat', () => {
     const ok = text.convertOutcome({ itemRef: 'A-3', placed: true, marked: true, failures: [] });
-    expect(ok).toBe('Carte créée : A-3, notée sur la case.');
-    expect(text.convertOutcome({ itemRef: null, placed: false, marked: false, failures: [{ stage: 'create', message: 'Refus.' }] })).toBe('La carte n’a pas été créée : Refus.');
-    expect(text.convertOutcome({ itemRef: 'A-3', placed: false, marked: true, failures: [{ stage: 'place', message: 'Refus.' }] })).toContain('Elle n’a pas été rangée');
+    expect(ok).toBe('Élément créé : A-3, noté sur la case.');
+    expect(text.convertOutcome({ itemRef: null, placed: false, marked: false, failures: [{ stage: 'create', message: 'Refus.' }] })).toBe('L’élément n’a pas été créé : Refus.');
+    expect(text.convertOutcome({ itemRef: 'A-3', placed: false, marked: true, failures: [{ stage: 'place', message: 'Refus.' }] })).toContain('Sa carte n’a pas été rangée');
     expect(text.convertOutcome({ itemRef: 'A-3', placed: true, marked: false, failures: [{ stage: 'mark', message: 'Refus.' }] })).toContain('rien n’est perdu');
   });
 });

@@ -613,14 +613,14 @@ Sous chaque case de la fiche, deux champs facultatifs : **Responsable** (un nom,
 - **Journal.** « Responsable de case changé sur A-4 », « Échéance de case changée sur A-4 » : le résumé **ne cite ni le nom ni la date** ; l'ancienne et la nouvelle valeur sont dans le détail de l'événement.
 - **Mise à jour.** Ces champs s'ajoutent par une **migration à sens unique** (comme les listes) : les fichiers de projet déjà déposés sont à refaire.
 
-### Créer une carte depuis une case
+### Créer un élément depuis une case
 
-Sur une case, le bouton **Créer une carte** ouvre une fenêtre qui dit : **le titre** de la carte (le texte de la case, tel quel), **la colonne** où elle sera rangée (juste sous la carte d'origine, dans son tableau), l'**échéance** et le **responsable** repris quand le type de carte a ces champs (sinon la fenêtre le dit), et que **les trois gestes se suivent l'un après l'autre : s'il en échoue un, les précédents restent faits** et la phrase le dit. Il n'y a pas d'« Annuler » après coup.
+Sur une case, le bouton **Créer un élément** ouvre une fenêtre qui dit : **son titre** (le texte de la case, tel quel), **la colonne** où sa carte sera rangée (juste sous celle de l'élément d'origine, dans son tableau), l'**échéance** et le **responsable** repris quand le type a ces champs (sinon la fenêtre le dit). L'élément et sa référence sur la case **vont ensemble : si l'un échoue, rien n'est créé**. Il n'y a pas d'« Annuler » après coup.
 
 - **Ce qui est repris.** Le texte de la case (titre), son responsable et son échéance. **Rien d'autre** : ni étiquette, ni commentaire, ni autre case.
-- **La case** n'est ni retirée ni cochée : elle affiche **« Carte créée : A-12 »** et un bouton **Ouvrir**. Elle ne peut
-  pas être convertie deux fois. Si la carte créée est supprimée, la case dit seulement « Carte créée », sans référence ni bouton ; restaurée, la référence revient.
-- **Les nombres du projet.** La carte créée compte **comme toute carte neuve** : +1 carte. Si l'échéance reprise est passée et que le type a une échéance de tâche, c'est **+1 retard au cockpit** (la fenêtre le dit avant de créer) ; pour une carte de tableau sans échéance de tâche, elle entre dans « Cartes du tableau » des rappels. Aucun autre nombre ne bouge.
+- **La case** n'est ni retirée ni cochée : elle affiche **« Élément créé : A-12 »** et un bouton **Ouvrir**. Elle ne peut
+  pas être convertie deux fois. Si l'élément créé est supprimé, la case dit seulement « Élément créé », sans référence ni bouton ; restauré, la référence revient.
+- **Les nombres du projet.** L'élément créé compte **comme tout élément neuf**. Si l'échéance reprise est passée et que le type a une échéance de tâche, c'est **+1 retard dans le tableau de bord** (la fenêtre le dit avant de créer) ; sans échéance de tâche, sa carte entre dans « Cartes du tableau » des rappels. Aucun autre nombre ne bouge.
 - **Limites.** Pas de case retirée à la conversion (refusée ici pour ne rien perdre), pas de glisser de la case sur le tableau.
 
 ### Description d'une carte

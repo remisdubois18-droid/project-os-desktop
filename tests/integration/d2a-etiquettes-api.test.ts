@@ -171,7 +171,7 @@ describe('label.attach / label.detach (d)', () => {
     for (let i = 0; i < 11; i++) ids.push((await create(app, alpha.id, `E${i}`)).labels.find((l) => l.name === `E${i}`)!.id);
     for (let i = 0; i < 10; i++) await app.call('label.attach', { itemId: a1.id, labelId: ids[i]! });
     const e = await rejected(app.call('label.attach', { itemId: a1.id, labelId: ids[10]! }), 'VALIDATION');
-    expect(e.message).toBe('Une carte porte au plus 10 étiquettes : enlevez-en une avant d’en poser une autre.');
+    expect(e.message).toBe('Un élément porte au plus 10 étiquettes : enlevez-en une avant d’en poser une autre.');
     expect((await get(app, alpha.id)).assignments).toHaveLength(10);
   });
   it('étiquette et carte de projets différents refusées ; carte ou étiquette inconnue ; carte supprimée', async () => {

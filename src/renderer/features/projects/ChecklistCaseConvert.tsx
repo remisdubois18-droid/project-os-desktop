@@ -1,5 +1,5 @@
 /**
- * Fenêtre « Créer une carte » d'une case (T7b, UC-16 partiel) : dit le titre de la carte (le texte de la case, tel quel), la colonne où elle
+ * Fenêtre « Créer un élément » d'une case (T7b, UC-16 partiel) : dit le titre de l'élément (le texte de la case, tel quel), la colonne où elle
  * sera rangée (sous la carte d'origine), l'échéance et le responsable repris, et — si l'échéance reprise est passée — que la carte comptera
  * comme en retard. La suite d'opérations est `case-convert-run.ts` (sans React), écrite en un seul lot (DATA-01, D-314 : rien si elle échoue). Échap
  * ferme ; le focus revient au bouton de la case (la fenêtre rend le focus au contrôle qui l'avait, L5). « Aujourd'hui » est un paramètre.

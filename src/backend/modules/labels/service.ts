@@ -38,9 +38,9 @@ interface AssignmentRow {
 }
 
 const UNKNOWN_LABEL = 'Cette étiquette n’existe plus : rouvrez la fenêtre et recommencez.';
-const OTHER_PROJECT = 'Cette étiquette et cette carte ne sont pas du même projet.';
-const UNKNOWN_CARD = 'Une carte de la liste n’existe pas dans ce projet : rouvrez le tableau et recommencez.';
-const DELETED_CARD = 'Une carte de la liste est supprimée : restaurez-la d’abord depuis les éléments supprimés.';
+const OTHER_PROJECT = 'Cette étiquette et cet élément ne sont pas du même projet.';
+const UNKNOWN_CARD = 'Un élément choisi n’existe pas dans ce projet : rouvrez la vue et recommencez.';
+const DELETED_CARD = 'Un élément choisi est supprimé : restaurez-le d’abord depuis les éléments supprimés.';
 const BAD_COLOR = 'Choisissez une couleur de la palette.';
 
 const toRecord = (r: LabelRow): LabelRecord => ({ id: r.id, name: r.name, color: r.color });
@@ -155,7 +155,7 @@ export class LabelService {
       if (label.project_id !== item.projectId) throw new PosError('VALIDATION', OTHER_PROJECT);
       const present = this.s.db.get<AssignmentRow>('SELECT item_id, label_id FROM label_assignments WHERE item_id = ? AND label_id = ?', item.id, label.id);
       if (present) return this.state(project.id);
-      if (item.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : restaurez-la avant de lui poser une étiquette.');
+      if (item.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de lui poser une étiquette.');
       const full = validateAttachCount(Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM label_assignments WHERE item_id = ?', item.id)?.n ?? 0));
       if (full) throw new PosError('VALIDATION', full);
       this.s.db.run('INSERT INTO label_assignments (item_id, label_id, project_id, created_at, created_by) VALUES (?, ?, ?, ?, ?)', item.id, label.id, project.id, this.s.now(), this.s.actor.name);
