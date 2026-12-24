@@ -3,16 +3,17 @@
  * reçu avant d'être montré, par la même fonction (`judgeLot`, D-535).
  */
 import { PosError } from '../../../../core/contracts/errors';
-import type { MethodDefinition } from '../../../../core/contracts/method';
 import { teamScopeKey, type TeamAct, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
+import { BUILTIN_METHODS } from '../../../../core/methods/builtin';
 import type { TeamOpRef, TeamRefusal, TeamState } from '../../../../core/team/acts';
-import type { OpRef } from '../../../../core/team/merge';
+import { sawOp, type OpRef } from '../../../../core/team/merge';
 import { lotAuthor } from '../../../../core/team/rights/author';
-import { judgeLot, refusalMessage, type RightsFacts } from '../../../../core/team/rights/judge';
+import { judgeLot, refusalMessage, type MethodFacts, type RightsFacts } from '../../../../core/team/rights/judge';
 import { isGuarded, TEAM_TABLE_RULES } from '../../../../core/team/rights/tables';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { JudgedLot, TeamChanges, TeamLaw } from '../changes/engine';
-import { isMadeBy } from '../changes/register';
+import { foldRow } from '../changes/fold';
+import { isMadeBy, keyText } from '../changes/register';
 import { teamChangesOf } from '../changes/service';
 import { teamHere, type TeamHere } from './port';
 
@@ -28,12 +29,14 @@ const TEAM_REFUSALS: Readonly<Record<TeamRefusal, string>> = {
 const HARMLESS: ReadonlySet<TeamAct['kind']> = new Set(['open', 'member-add', 'device-add', 'key-turn']);
 const TEAM = 'team';
 
+const BUILTIN = new Map(BUILTIN_METHODS.map((m) => [keyText([m.key, m.version]), m]));
+
 export function teamLawOf(session: WorkspaceSession): TeamLaw {
   return new RightsLaw(session);
 }
 
 class RightsLaw implements TeamLaw {
-  private readonly traits = new Map<string, ReadonlyMap<string, readonly string[]>>();
+  private readonly methods = new Map<string, MethodFacts | null>();
   constructor(private readonly s: WorkspaceSession) {}
 
   judge(lot: JudgedLot): string | null {
@@ -110,32 +113,66 @@ class RightsLaw implements TeamLaw {
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.
       value: (table, key, column) => (scope === TEAM && TEAM_TABLE_RULES[table] ? changes.seenBy(scope, table, key, lot)?.[column] : birth(table, key)?.row[column]) ?? null,
+      seen: (table, key, column) => changes.seenBy(scope, table, key, lot)?.[column] ?? null,
       itemType: (id) => {
         const type = birth('items', [id])?.row.type_key;
         return typeof type === 'string' ? type : null;
       },
       projectMethod: (id) => {
         const project = changes.seenBy(scope, 'projects', [id], lot);
-        return project ? { key: String(project.method_key), version: String(project.method_version) } : null;
+        return project && this.methodOf(lot, id, String(project.method_key), String(project.method_version));
       },
-      typeTraits: ({ key, version }) => this.traitsOf(this.definitionFor(lot, key, version)),
     };
   }
 
-  /** La méthode telle que l'équipe la connaît ; une méthode fournie qu'elle n'a pas encore se lit ici. */
-  private definitionFor(lot: JudgedLot, key: string, version: string): string | null {
-    const shared = this.changes.seenBy(TEAM, 'method_versions', [key, version], lot)?.definition;
-    if (typeof shared === 'string') return shared;
-    return this.s.db.get<{ definition: string }>('SELECT definition FROM method_versions WHERE method_key = ? AND version = ?', key, version)?.definition ?? null;
+  /**
+   * La méthode du projet. Fournie avec Project OS, elle se lit dans le logiciel. Une autre a le contenu qu'avait la personne responsable en la
+   * choisissant pour ce projet : deux membres peuvent envoyer chacun le leur sous le même numéro.
+   */
+  private methodOf(lot: JudgedLot, projectId: string, key: string, version: string): MethodFacts | null {
+    const id = keyText([key, version]);
+    const builtin = BUILTIN.get(id);
+    if (builtin) return this.factsOf(id, () => builtin);
+    const { register } = this.changes;
+    const scope = teamScopeKey(lot.scope);
+    const chosen = this.setBy(lot, 'projects', keyText([projectId]), 'method_version');
+    const seens = chosen && register.seensOf(scope, chosen);
+    if (!seens) return null;
+    // La sienne d'abord : une autre, datée d'avant, a pu lui arriver entre-temps.
+    const own = register.writes(TEAM, 'method_versions', id).find((w) => w.kind === 'insert' && w.deviceId === chosen.deviceId && w.seq <= (seens.teamSeen[w.deviceId] ?? 0));
+    const cell = own?.cells.find((c) => c.column === 'definition');
+    const definition = cell ? ('large' in cell ? register.text(cell.large) : cell.value) : this.changes.seenBy(TEAM, 'method_versions', [key, version], { scope: lot.scope, refs: [chosen], ...seens })?.definition;
+    return typeof definition === 'string' ? this.factsOf(definition, () => JSON.parse(definition)) : null;
   }
 
-  private traitsOf(definition: string | null): ReadonlyMap<string, readonly string[]> | null {
-    if (definition === null) return null;
-    const known = this.traits.get(definition);
-    if (known) return known;
-    const traits = new Map((JSON.parse(definition) as MethodDefinition).objectTypes.map((t) => [t.key, t.traits]));
-    this.traits.set(definition, traits);
-    return traits;
+  /** Le lot qui a donné à cette colonne, dans la portée du geste, la valeur que son auteur voyait ; `null` : il n'en voyait pas. */
+  private setBy(lot: JudgedLot, table: string, key: string, column: string): OpRef | null {
+    const { register, catalog } = this.changes;
+    const at = { ...lot.refs[0]!, seen: lot.seen };
+    const writes = register.writes(teamScopeKey(lot.scope), table, key).filter((w) => sawOp(at, w));
+    const stamp = foldRow(catalog.byName.get(table)!, writes, register.text).since.get(column);
+    return writes.find((w) => w.stamp === stamp) ?? null;
+  }
+
+  private factsOf(id: string, read: () => unknown): MethodFacts | null {
+    let facts = this.methods.get(id);
+    if (facts === undefined) this.methods.set(id, (facts = readMethod(read)));
+    return facts;
+  }
+}
+
+/** `null` : contenu illisible. Il ne doit jamais arrêter le jugement des lots suivants. */
+function readMethod(read: () => unknown): MethodFacts | null {
+  try {
+    const { objectTypes, views } = read() as { objectTypes: Record<string, unknown>[]; views: Record<string, unknown>[] };
+    const lists = (of: Record<string, unknown>[], column: string): Map<string, readonly string[]> => {
+      const all = of.map((x): [string, string[]] => [x.key as string, x[column] as string[]]);
+      if (!all.every(([key, list]) => typeof key === 'string' && Array.isArray(list) && list.every((v) => typeof v === 'string'))) throw new Error('Méthode illisible.');
+      return new Map(all);
+    };
+    return { traits: lists(objectTypes, 'traits'), boards: lists(views.filter((v) => v.kind === 'kanban'), 'typeKeys') };
+  } catch {
+    return null;
   }
 }
 
