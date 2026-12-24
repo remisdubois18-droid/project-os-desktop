@@ -5,6 +5,8 @@
  */
 import type { TeamCell, TeamRow } from '../../../../core/contracts/team';
 import { detailWithoutProjects, rowWithoutProjects } from '../../../../core/portfolio/shared-rows';
+import type { TeamActOp, TeamState } from '../../../../core/team/acts';
+import { memberNameKey } from '../../../../core/team/rights/judge';
 import type { Db } from '../../../db/sqlite';
 import { isMadeBy, type Register } from './register';
 
@@ -25,46 +27,59 @@ export const isAdminTable = (table: string): boolean => NAMES.has(table);
 
 export const erasedProjectRow = (projectId: string): TeamRow => ({ table: 'projects', key: [projectId], kind: 'purge', cells: [] });
 
-/** Des lignes des administrateurs citent-elles ce projet ? Un texte long est à part : la ligne ne dit pas ce qu'il cite. */
-const citesProject = (db: Db, projectId: string): boolean =>
-  db.get(
-    `SELECT 1 AS x FROM team_rows r WHERE r.scope = 'admins' AND r.tbl <> 'projects' AND (instr(r.key, ?1) > 0 OR instr(r.cells, ?1) > 0
-     OR EXISTS (SELECT 1 FROM json_each(r.cells) c JOIN team_texts t ON t.sha256 = json_extract(c.value, '$.large') WHERE instr(t.text, ?1) > 0)) LIMIT 1`,
-    projectId,
-  ) !== undefined;
+/** Ordinateurs dont une ligne des administrateurs cite ce projet. Un texte long est à part : la ligne ne dit pas ce qu'il cite. */
+const citingDevices = (db: Db, projectId: string): string[] =>
+  db
+    .all<{ d: string }>(
+      `SELECT DISTINCT r.device_id AS d FROM team_rows r WHERE r.scope = 'admins' AND r.tbl <> 'projects' AND (instr(r.key, ?1) > 0 OR instr(r.cells, ?1) > 0
+       OR EXISTS (SELECT 1 FROM json_each(r.cells) c JOIN team_texts t ON t.sha256 = json_extract(c.value, '$.large') WHERE instr(t.text, ?1) > 0))`,
+      projectId,
+    )
+    .map((r) => r.d);
 
 /** Vrai : l'effacement de ce projet reste à dire aux autres administrateurs. */
 export const isErasureToTell = (db: Db, projectId: string): boolean =>
-  db.get("SELECT 1 AS x FROM team_purged WHERE scope = 'admins' AND id = ?", projectId) === undefined && citesProject(db, projectId);
+  db.get("SELECT 1 AS x FROM team_purged WHERE scope = 'admins' AND id = ?", projectId) === undefined && citingDevices(db, projectId).length > 0;
 
-/** Membres qui ont un jour partagé ce projet, ou dont un ordinateur l'a créé. */
-function sharersOf(db: Db): (projectId: string) => Set<string> {
-  const acts = db.all<{ kind: string; device: string; member: string | null; project: string | null }>(
-    `SELECT a.value ->> '$.kind' AS kind, coalesce(a.value ->> '$.project.by', a.value ->> '$.device.id') AS device, a.value ->> '$.device.memberId' AS member, a.value ->> '$.project.id' AS project
-     FROM team_ops o, json_each(o.acts) a WHERE o.scope = 'team' AND o.state <> 'waiting' AND a.value ->> '$.kind' IN ('open', 'device-add', 'project-share')`,
-  );
-  const memberOf = new Map(acts.filter((a) => a.member !== null).map((a) => [a.device, a.member!]));
-  return (id) =>
-    new Set([
-      ...acts.filter((a) => a.kind === 'project-share' && a.project === id).map((a) => memberOf.get(a.device) ?? a.device),
-      ...[...memberOf].filter(([deviceId]) => isMadeBy(id, deviceId)).map(([, memberId]) => memberId),
-    ]);
+/** À qui est un projet, d'après les actes acceptés de l'équipe. Une personne admise de nouveau est la même sous ses deux identités. */
+export interface ProjectOwners {
+  /** Membres qui ont un jour partagé ce projet, ou dont un ordinateur l'a créé. */
+  ofProject(projectId: string): ReadonlySet<string>;
+  ofDevice(deviceId: string): string;
+}
+export function projectOwners(ops: readonly TeamActOp[], state: TeamState | null): ProjectOwners {
+  const acts = ops.flatMap((op) => op.acts.filter((_, i) => !state?.refusedActs.get(`${op.deviceId} ${op.seq}`)?.includes(i)));
+  const memberOf = new Map(acts.flatMap((a) => (a.kind === 'open' || a.kind === 'device-add' ? [[a.device.id, a.device.memberId] as const] : [])));
+  const members = state?.listMembers() ?? [];
+  const present = new Map(members.filter((m) => !m.removed).map((m) => [memberNameKey(m.name), m.id]));
+  const now = new Map(members.map((m) => [m.id, m.removed ? (present.get(memberNameKey(m.name)) ?? m.id) : m.id]));
+  const ofDevice = (deviceId: string): string => {
+    const memberId = memberOf.get(deviceId) ?? deviceId;
+    return now.get(memberId) ?? memberId;
+  };
+  return {
+    ofDevice,
+    ofProject: (id) => new Set([...acts.flatMap((a) => (a.kind === 'project-share' && a.project.id === id ? [a.project.by] : [])), ...[...memberOf.keys()].filter((deviceId) => isMadeBy(id, deviceId))].map(ofDevice)),
+  };
 }
 
 /**
- * Une copie qui s'efface n'est pas le projet qui s'efface : chez une autre personne, il vit peut-être encore. Effacé ici, c'est bien le projet s'il n'a
- * jamais été à personne d'autre que `me`, le membre de cet ordinateur ; appris par la portée du projet, s'il n'a jamais été qu'à une personne.
+ * Une copie qui s'efface n'est pas le projet qui s'efface : chez une autre personne, il vit peut-être encore. Effacé ici, c'est bien le projet s'il n'est
+ * à personne d'autre que `me`, le membre de cet ordinateur. Un projet d'avant l'équipe, jamais partagé, ne dit pas à qui il est : il est à `me` si lui
+ * seul l'a cité.
  */
-const isWhole = (sharers: ReadonlySet<string>, me: string | null, here: boolean): boolean =>
-  sharers.size === 0 ? here : sharers.size === 1 && (!here || (me !== null && sharers.has(me)));
-export const isWholeHere = (db: Db, projectId: string, me: string | null): boolean => isWhole(sharersOf(db)(projectId), me, true);
+export function isWholeHere(db: Db, owners: ProjectOwners, projectId: string, me: string | null): boolean {
+  const known = owners.ofProject(projectId);
+  const all = known.size > 0 ? [...known] : citingDevices(db, projectId).map((d) => owners.ofDevice(d));
+  return me !== null && all.every((m) => m === me);
+}
 
-/** Projets dont cet ordinateur sait l'effacement, par leur propre portée ou par `noteErasure`. */
-export function erasedProjects(db: Db, me: string | null): string[] {
-  const known = db.all<{ id: string; here: number }>("SELECT id, max(device_id = '') AS here FROM team_purged WHERE scope LIKE 'project.' || id || '.%' OR (scope = 'team' AND device_id = '') GROUP BY id");
+/** Projets dont cet ordinateur sait l'effacement : par leur propre portée, s'ils n'ont jamais été qu'à une personne, ou par `noteErasure`. */
+export function erasedProjects(db: Db, owners: () => ProjectOwners): string[] {
+  const known = db.all<{ id: string; noted: number }>("SELECT id, max(device_id = '') AS noted FROM team_purged WHERE scope LIKE 'project.' || id || '.%' OR (scope = 'team' AND device_id = '') GROUP BY id");
   if (known.length === 0) return [];
-  const sharers = sharersOf(db);
-  return known.filter((r) => isWhole(sharers(r.id), me, r.here === 1)).map((r) => r.id);
+  const { ofProject } = owners();
+  return known.filter((r) => r.noted === 1 || ofProject(r.id).size === 1).map((r) => r.id);
 }
 
 /** Garde de quoi dire cet effacement le jour où cette personne administrera de nouveau l'équipe : aucun lot ne le porte (ordinateur vide, numéro 0). */

@@ -131,7 +131,7 @@ describe('projet créé depuis une demande', () => {
     expect(contexte({ kind: 'none' })).toContain('DEM-001');
   });
   it('dans une équipe, ou si rien ne dit qu’il n’y en a pas, elle tait la demande', () => {
-    for (const team of [{ kind: 'active' }, { kind: 'removed' }, { kind: 'joining' }, ECHEC]) expect(contexte(team), JSON.stringify(team)).toBe('Urgence indiquée : normale.');
+    for (const team of [{ kind: 'active' }, { kind: 'removed' }, { kind: 'joining' }, ECHEC]) expect(contexte(team), JSON.stringify(team)).toBeNull();
   });
   it('l’assistant attend de le savoir', () => {
     expect(contexte(undefined)).toBeNull();

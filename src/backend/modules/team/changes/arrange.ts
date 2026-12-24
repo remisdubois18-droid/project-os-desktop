@@ -652,7 +652,7 @@ class Pass {
   private gone: ReadonlySet<string> | null = null;
   /** Projets effacés pour de bon, d'après les administrateurs ou d'après ce que cet ordinateur en sait déjà. */
   private projectsGone(): ReadonlySet<string> {
-    return (this.gone ??= new Set([...this.purgedIn(ADMINS).keys(), ...erasedProjects(this.db, this.register.writer()?.memberId ?? null)]));
+    return (this.gone ??= new Set([...this.purgedIn(ADMINS).keys(), ...erasedProjects(this.db, () => this.register.owners())]));
   }
 
   /** Un événement perd son contenu s'il porte sur un objet effacé, ou s'il en cite un ; le jeton est celui de la plus ancienne suppression. */
