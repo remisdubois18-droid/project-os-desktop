@@ -707,12 +707,13 @@ dépassé est alors annoncé par un bandeau **30 jours** à l’avance, puis rap
 - **Ouvrir pour exporter** : la fiche du projet permet d’enregistrer son dossier complet
   ([voir plus haut](#exporter-une-archive-du-projet-à-lire)) ;
 - **Geler…** : un motif est obligatoire (contentieux, versement aux archives) ; le projet n’est plus ni annoncé ni effacé tant
-  que vous ne choisissez pas **Dégeler**, et ne s’efface pas non plus à la main ;
+  que vous ne choisissez pas **Dégeler**, et ne s’efface pas non plus à la main. Le gel ne vaut que sur cet ordinateur : un projet
+  partagé peut encore être effacé chez tout le monde par un responsable. Faites d’abord arrêter le partage ;
 - **Effacer maintenant…** : proposé pour un projet dont la durée est dépassée ; il faut taper son nom.
 
 **Ce qui part.** Le projet, ses éléments, réunions, enregistrements, documents et fichiers, et la fiche d’une personne qui
 n’est plus citée nulle part ailleurs. **Ce qui n’est jamais touché** : un projet en cours ou rouvert, un projet gelé, un projet
-prêté, donné ou rendu, et le texte d’un autre projet qui cite la personne. Le Journal garde la date, l’auteur et la nature de ses
+prêté, donné ou rendu, un projet partagé avec votre équipe (arrêtez d’abord le partage), et le texte d’un autre projet qui cite la personne. Le Journal garde la date, l’auteur et la nature de ses
 lignes, sans leur contenu.
 
 **La copie de sécurité.** Juste avant chaque effacement, une copie chiffrée de l’Espace de travail est écrite dans son dossier

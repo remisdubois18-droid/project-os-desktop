@@ -12,6 +12,7 @@ describe('libellés', () => {
   });
   it('phrase de ce qui sera imprimé : nombres, échelle, regroupement, non planifiés', () => {
     expect(timelinePrintHeadline(3, 1, 'week', 'assignee')).toBe('Seront imprimés : 3 éléments datés et 1 élément non planifié — frise par semaine, regroupée par responsable.');
+    expect(timelinePrintHeadline(1, 0, 'day', 'field:equipe', 'Participants')).toBe('Seront imprimés : 1 élément daté — frise par jour, regroupée par « Participants ».');
     expect(timelinePrintHeadline(1, 0, 'day', 'none')).toBe('Seront imprimés : 1 élément daté — frise par jour.');
   });
   it('résultat', () => {
