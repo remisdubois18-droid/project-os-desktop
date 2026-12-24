@@ -1010,7 +1010,7 @@ export class TeamChanges {
         const lot = writes.find((w) => w.stamp === at);
         const seens = lot && this.register.seensOf(scope, lot);
         const of = this.register.scopes().find((x) => x.key === scope)?.scope;
-        return seens && of ? this.seenBy(TEAM, 'method_versions', keyValues(method), { scope: of, refs: [lot], ...seens }) : null;
+        return seens && of ? this.seenBy(TEAM, 'method_versions', keyValues(method), { scope: of, refs: [lot], stamp: lot.stamp, ...seens }) : null;
       },
       locally: (fn) => this.locally(fn),
       share: (fn) => {

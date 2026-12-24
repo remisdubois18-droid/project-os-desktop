@@ -67,7 +67,7 @@ it('un projet partagé passe du dossier au serveur, et continue de s’échanger
 
 it('équipe née sur le serveur : un geste arrive chez l’autre en quelques secondes, sans rien demander', async () => {
   const [eva, noe] = [await ordinateur('Eva'), await ordinateur('Noé')];
-  Object.assign(EXCHANGE_TIMES, { soonMs: 200, openMs: 50 });
+  Object.assign(EXCHANGE_TIMES, { soonMs: 200, againMs: 200, openMs: 50 });
   SERVER_WATCH.pauseMs = 20;
   await eva.call('team.create', { name: 'É', memberName: 'Eva', personId: null, deviceLabel: 'P', serverAddress: await serveur.adresseNeuve() });
   await eva.echange();

@@ -59,7 +59,7 @@ const unreachable = (folder: string, why: string) => `Le dossier des documents �
 const SILENCE = 'il ne répond plus (serveur ou lecteur réseau coupé ?).';
 const ABSENT = 'il est introuvable (lecteur réseau déconnecté, dossier déplacé ou supprimé ?).';
 
-const NO_RIGHT = 'votre compte n’y a pas le droit d’écrire.';
+const NO_RIGHT = 'votre compte n’y a pas le droit d’écrire, ou pas celui de renommer et de retirer un fichier.';
 const FULL = (folder: string) => `Le dossier des documents « ${folder} » est plein : libérez de la place, puis réessayez.`;
 
 const witnessIn = (folder: string): string => temporaryFor(join(folder, '.projectos-controle'));

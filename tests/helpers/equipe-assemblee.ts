@@ -122,7 +122,7 @@ export const portee = (o: Ordinateur): string => o.s.db.get<{ scope: string }>("
 /** À appeler en tête du fichier d'essais : Ana ouvre l'équipe avant chacun. Rien ne part de lui-même, chaque passage est demandé par l'essai. */
 export function equipeAssemblee(): void {
   beforeEach(async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 3_600_000, openMs: 3_600_000, retryMs: 3_600_000, retryAtMostMs: 3_600_000, answerMs: 60_000, closeMs: 60_000 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 3_600_000, againMs: 3_600_000, openMs: 3_600_000, retryMs: 3_600_000, retryAtMostMs: 3_600_000, answerMs: 60_000, closeMs: 60_000 });
     TEAM_WATCH.everyMs = 3_600_000;
     env = testEnv();
     dossier = join(env.root, 'partage');

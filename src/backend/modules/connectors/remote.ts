@@ -23,7 +23,7 @@ import { keyTokenAuthorization } from '../../../core/connectors/key-token';
 import { checkEndpoint, hostOf } from '../../../core/providers/endpoint';
 import { TransportError, boundedFetch, type BoundedResponse } from '../../../core/providers/transport';
 import { sha256 } from '../../util/hash';
-import { certificateCause, isCertificateRefusal } from './certificate';
+import { certificateCause, isCertificateRefusal } from '../../util/certificate';
 import { caldavGet, caldavProbe, caldavProblems, caldavPut, caldavRestore, type CaldavSnapshot, type DavSend } from './caldav';
 
 export const REMOTE_TIMEOUT_MS = 30_000;

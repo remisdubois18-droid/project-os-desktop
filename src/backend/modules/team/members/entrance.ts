@@ -21,7 +21,7 @@ import {
 } from './entry-blobs';
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
 import { lineOf } from '../rights/journal';
-import { isOneDevice } from '../transport/folder/causes';
+import { eachApart } from '../transport/folder/causes';
 import type { Membership } from './membership';
 import { teamCards, teamPort } from './ports';
 import { forgetOnceKept, quietTx } from './quiet';
@@ -304,17 +304,9 @@ export class Entrance {
     if (standing === 'out') this.s.tx(() => this.dropAll());
     // Une base copiée sur un autre ordinateur n'a pas à répondre à la place du premier ; coffre verrouillé : au passage suivant.
     else if (standing !== 'in' || this.team.identityState().state !== 'ready') return;
-    let held: { error: unknown } | null = null;
-    for (const row of this.s.db.all<InvitationRow>('SELECT * FROM team_invitations ORDER BY created_at, id')) {
-      try {
-        await this.passInvitation(row, transport, signal);
-      } catch (e) {
-        // Un fichier tenu ou illisible ne gêne que cette invitation ; une panne du dossier entier arrête tout.
-        if (!isOneDevice(e)) throw e;
-        held ??= { error: e };
-      }
-    }
-    if (held) throw held.error;
+    // Un fichier tenu ou illisible ne gêne que cette invitation.
+    const rows = this.s.db.all<InvitationRow>('SELECT * FROM team_invitations ORDER BY created_at, id');
+    await eachApart(rows.map((row) => () => this.passInvitation(row, transport, signal)));
   }
 
   private async passInvitation(row: InvitationRow, transport: TeamTransport, signal: AbortSignal): Promise<void> {

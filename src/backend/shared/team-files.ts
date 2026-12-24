@@ -78,10 +78,11 @@ async function requireSame(at: TeamSub): Promise<void> {
 }
 
 /**
- * Donne à `temp` son nom dans le dossier de cet ordinateur. Windows refuse avec le même code (`EPERM`) un fichier tenu par un autre programme, un fichier
+ * Donne à `temp` son nom dans le dossier de l'équipe. Windows refuse avec le même code (`EPERM`) un fichier tenu par un autre programme, un fichier
  * en lecture seule et un manque de droit. Ici, le provisoire vient d'être écrit dans ce dossier : le droit d'écrire est là, c'est donc un fichier qui est
  * tenu ou protégé. Celui qui est déjà à cette place ou, pour un nom neuf, celui qui vient d'être créé.
- * Limite : un dossier où l'on peut créer un fichier, mais pas le renommer, est dit de même. La phrase renvoie alors à la personne qui le gère.
+ * Limite : le droit de renommer, contrôlé au choix du dossier (`folderWritable`) et perdu depuis, est dit de même. La phrase renvoie alors à la
+ * personne qui gère le dossier.
  */
 async function nameOwn(place: typeof renameOver, temp: string, target: string): Promise<void> {
   try {
@@ -117,8 +118,8 @@ export async function openTeamFolder({ folder, create }: { folder: string; creat
       tick.alive();
       // Deux créations en même temps : la première garde la place, la relecture dit laquelle.
       const marker = join(dir, TEAM_MARKER);
-      if ((await lstatOrNull(marker))?.size === 0) await renameOver(temp, marker);
-      else await placeNew(temp, marker).catch((e: unknown) => (codeOf(e) === 'EEXIST' ? undefined : Promise.reject(e as Error)));
+      if ((await lstatOrNull(marker))?.size === 0) await nameOwn(renameOver, temp, marker);
+      else await nameOwn(placeNew, temp, marker).catch((e: unknown) => (codeOf(e) === 'EEXIST' ? undefined : Promise.reject(e as Error)));
     } finally {
       removeTemporary(temp);
     }
@@ -204,6 +205,9 @@ export async function writeTeamSheet({ text, sheet, ...at }: TeamPlace & { devic
   const own = { ...at, sub: [] };
   await reach(own, true);
   const target = join(pathOf(own), SHEETS[sheet].name);
+  // Le témoin du contrôle et celui d'`equipe.json`, s'ils étaient tenus alors, puis ceux d'ici.
+  sweepLeftovers(at.folder);
+  sweepLeftovers(join(at.folder, TEAM_DIR));
   sweepLeftovers(dirname(target));
   tick.alive();
   const temp = temporaryFor(target);
