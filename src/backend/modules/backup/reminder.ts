@@ -49,6 +49,9 @@ const answerSchema = z.object({
   offerAnsweredAt: z.string().optional(),
   snoozedUntil: z.string().optional(),
   firstSeenAt: z.string().optional(),
+  /** Dernière version du logiciel qui a ouvert l'espace sur ce poste, et mise à jour encore à dire (`update-notice.ts`). */
+  opened: z.object({ version: z.string(), directory: z.string() }).optional(),
+  updated: z.object({ version: z.string(), directory: z.string(), copy: z.string(), size: z.number() }).optional(),
 });
 const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), z.unknown()) });
 export type ReminderAnswers = z.infer<typeof answerSchema>;
