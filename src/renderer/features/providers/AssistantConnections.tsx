@@ -10,13 +10,15 @@
  * « Services d’IA ».
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { DataClassesState } from '../../../core/contracts/api/assistantSettings';
 import type { ProviderConfig, ProviderTestResult } from '../../../core/contracts/api/providers';
 import { CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID } from '../../../core/providers/claude-code';
 import { assistantModels, isServiceAddress, KEY_SERVICE_IDS, keyService } from '../../../core/providers/key-services';
 import { CONSENT_ASSISTANTS, consentAssistants } from '../../../core/providers/consent';
-import { DATA_CLASS_KEYS, type DataClassKey } from '../../../core/providers/data-classes';
+import { DATA_CLASS_KEYS, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
 import { call, platform } from '../../api/client';
-import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { VerificationPanel } from './VerificationPanel';
 import { CopyButton, UsageLine } from './conversation-parts';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -66,10 +68,10 @@ export function consentText(c: ProviderConfig): string {
   return `J’accepte que mes questions et les éléments des projets que j’interroge partent chez ${who}, hors de ce poste, après masquage des noms de personnes. Je pourrai désactiver l’assistant à tout moment.`;
 }
 
-/** Classes proposées cochées (la personne les décoche avant l'accord si elle le souhaite). */
+/** Classes proposées cochées tant que rien n'est réglé (la personne les décoche avant l'accord si elle le souhaite). */
 const PROPOSED_CLASSES: readonly DataClassKey[] = ['project.long-text', 'project.people'];
 export const CLASS_TEXT: Record<DataClassKey, string> = {
-  'project.long-text': 'Descriptions et textes longs des éléments (recommandé : sans eux, l’assistant ne voit que les titres, états et dates)',
+  'project.long-text': 'Descriptions et textes longs des éléments (recommandé : sans eux, l’assistant ne voit que les titres, statuts et dates)',
   'project.people': 'Personnes nommées dans les éléments (responsable, participants…), masquées avant l’envoi',
   'project.amounts': 'Montants (budget prévu, engagé, réalisé)',
 };
@@ -90,30 +92,56 @@ export function isActive(c: ProviderConfig | null): boolean {
   return !!c && c.enabled && consentAssistants(c.consent).includes('project');
 }
 
-/** Accord : classes de données, case explicite, activation de tous les assistants (comme la connexion par clé). */
+/** Autres connexions activées dont l'accord ne couvre pas ce choix : leurs questions seront refusées tant qu'il n'est pas redonné. */
+const accordsToGiveAgain = (setting: DataClassesState, configId: string, classes: readonly DataClassKey[]) =>
+  setting.accords.filter((a) => a.configId !== configId && classes.some((k) => !a.covered.includes(k)));
+
+/**
+ * Accord : classes de données, case explicite, activation de tous les assistants (comme la connexion par clé). Le réglage des données
+ * est commun à toutes les connexions : les cases montrent celui en place, qui n'est réécrit que si le choix change.
+ */
 export function ConsentBlock({ config, busy, run, title, onActivated }: { config: ProviderConfig; busy: boolean; run: (fn: () => Promise<void>) => Promise<void>; title: string; onActivated?: () => void }) {
-  const [classes, setClasses] = useState<DataClassKey[]>([...PROPOSED_CLASSES]);
+  const setting = useQuery(() => call('assistantSettings.dataClasses', undefined), [], (n) => n.some((x) => x.entityKind === 'provider'));
+  const [draft, setDraft] = useState<DataClassKey[] | null>(null);
   const [accepted, setAccepted] = useState(false);
+  const inPlace = setting.data?.setAt ? setting.data.classes.filter((c) => c.allowed).map((c) => c.key) : null;
+  const classes = draft ?? inPlace ?? [...PROPOSED_CLASSES];
+  const changes = inPlace === null || !sameClasses(classes, inPlace);
+  const again = setting.data && changes ? accordsToGiveAgain(setting.data, config.id, classes) : [];
   return (
     <div className="assistant-consent" data-claude-consent>
       <h3>{title}</h3>
-      <p className="small muted">Toujours : votre question, le nom et l’étape du projet, et pour chaque élément sa référence, son type, son titre, son état, son étape et ses dates. En plus, si vous le cochez :</p>
-      {DATA_CLASS_KEYS.map((k) => (
-        <label key={k} className="checkbox-row">
-          <input type="checkbox" checked={classes.includes(k)} onChange={(e) => setClasses((c) => (e.target.checked ? DATA_CLASS_KEYS.filter((x) => x === k || c.includes(x)) : c.filter((x) => x !== k)))} /> {CLASS_TEXT[k]}
-        </label>
-      ))}
+      <p className="small muted">Toujours : votre question, le nom et l’étape du projet, et pour chaque élément sa référence, son type, son titre, son statut, son étape et ses dates. En plus, si vous le cochez :</p>
+      {setting.data ? (
+        <>
+          {DATA_CLASS_KEYS.map((k) => (
+            <label key={k} className="checkbox-row">
+              <input type="checkbox" checked={classes.includes(k)} onChange={(e) => setDraft(DATA_CLASS_KEYS.filter((x) => (x === k ? e.target.checked : classes.includes(x))))} /> {CLASS_TEXT[k]}
+            </label>
+          ))}
+          <p className="small muted">Ce choix vaut pour toutes les connexions.</p>
+          {again.length > 0 && (
+            <p className="small" role="status" data-accords-again>
+              Il faudra redonner l’accord, dans « Services d’IA », pour : {again.map((a) => a.label).join(', ')}.
+            </p>
+          )}
+        </>
+      ) : setting.error ? (
+        <ErrorBanner error={setting.error} />
+      ) : (
+        <Spinner />
+      )}
       <label className="checkbox-row">
         <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> {consentText(config)}
       </label>
       <div className="providers-actions">
         <Button
           variant="primary"
-          disabled={busy || !accepted}
+          disabled={busy || !accepted || !setting.data}
           onClick={() =>
             run(async () => {
               const enabled = await call('providers.enable', { id: config.id, rev: config.rev, consent: true, assistants: [...CONSENT_ASSISTANTS] });
-              await call('assistantSettings.setDataClasses', { classes });
+              if (changes) await call('assistantSettings.setDataClasses', { classes });
               if (classes.length) await call('assistantSettings.acceptDataClasses', { configId: enabled.id, classes, consent: true });
               setAccepted(false);
               onActivated?.();
@@ -165,7 +193,7 @@ export function Finish({ config, busy, setBusy, run, onChanged, title, extra }: 
   const testOk = !!config.lastTest?.ok && !!config.lastTest.current;
   return (
     <>
-      {testOk && !active && <ConsentBlock config={config} busy={busy} run={run} title={title} />}
+      {testOk && !active && <ConsentBlock key={config.id} config={config} busy={busy} run={run} title={title} />}
       {testOk && <VerificationPanel config={config} disabled={busy} onBusy={setBusy} onDone={() => onChanged()} />}
       <div className="providers-actions">
         {active && (

@@ -52,7 +52,7 @@ function KeyService({ id, config, onChanged }: { id: KeyServiceId; config: Provi
   const showKeyForm = !config?.hasKey || !config.lastTest?.ok || editKey;
   const shown = test ?? (config?.lastTest && !config.lastTest.ok ? config.lastTest : null);
   const picker = config?.hasKey ? (
-    <ModelPicker config={config} busy={busy} run={run} onTest={setTest} hint={`Liste lue auprès de ${s.company}. Changer de modèle demande de redonner votre accord.`} />
+    <ModelPicker config={config} busy={busy} run={run} onTest={setTest} hint={`Liste lue chez ${s.company}. Changer de modèle demande de redonner votre accord.`} />
   ) : null;
   return (
     <>
