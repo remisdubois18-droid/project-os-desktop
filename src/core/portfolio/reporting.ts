@@ -255,10 +255,6 @@ function runWidget(facts: readonly ReportFact[], def: ReportDefinition, w: Repor
     const missing = mine.filter((f) => (f.nums[m] ?? null) === null).length;
     if (missing > 0) notes.push(`${plural(missing, ...noun)} sans « ${REPORT_MEASURE_DEFS[m].label} ».`);
   }
-  for (const m of ['late', 'blocked'] as const) {
-    const missing = w.measures.includes(m) ? mine.filter((f) => f[m] === null).length : 0;
-    if (missing > 0) notes.push(`${plural(missing, ...noun)} dont la méthode ne suit pas les ${m === 'late' ? 'retards' : 'blocages'}.`);
-  }
   const totals = w.measures.map((m) => measureOf(mine, m, def.currency));
   const base = {
     id: w.id,
