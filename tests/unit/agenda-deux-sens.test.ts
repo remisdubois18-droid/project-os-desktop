@@ -33,7 +33,9 @@ describe('comparaison à trois points', () => {
     expect(fieldsToWrite(row, {})).toEqual({ toProject: ['place'], toAgenda: ['when'], open: ['title'] });
     expect(agendaTotals([row], {})).toMatchObject({ toProject: 1, toAgenda: 1, open: 1 });
     expect(fieldsToWrite(row, { conflicts: { [conflictKey(row.id, 'title')]: 'agenda' } }).toProject).toEqual(['title', 'place']);
-    expect(choicesProblem([row], { conflicts: { [conflictKey(row.id, 'place')]: 'agenda' } })).toMatch(/ne correspond plus/);
+    // Une valeur changée dans l'agenda peut être refusée : celle de Project OS y repart. L'inverse n'est pas proposé.
+    expect(fieldsToWrite(row, { conflicts: { [conflictKey(row.id, 'place')]: 'project' } })).toMatchObject({ toProject: [], toAgenda: ['when', 'place'] });
+    expect(choicesProblem([row], { conflicts: { [conflictKey(row.id, 'when')]: 'agenda' } })).toMatch(/ne correspond plus/);
     expect(choicesProblem([row], { rows: { [row.id]: 'remove' } })).toMatch(/ne correspond plus/);
   });
 
@@ -76,12 +78,12 @@ describe('comparaison à trois points', () => {
   it('série, événement né ailleurs, agenda en lecture seule : jamais écrits d’office', () => {
     const mine = meeting({ title: 'Changé' });
     const series = run({ objects: [mine], links: [link(o)], events: [event(o, { recurring: true })] }).rows[0]!;
-    expect(series.changes).toEqual([]);
+    expect(series).toMatchObject({ decision: 'skip', allowed: ['skip'], changes: [{ field: 'title', direction: 'none', options: [] }] });
     expect(series.notes.join(' ')).toMatch(/série/);
     expect(run({ objects: [mine], links: [link(o)], events: [event(o, { ownKey: null })] }).rows[0]).toMatchObject({ decision: 'skip', allowed: ['apply', 'skip'] });
     // Lien né dans l'agenda : la prudence reste, même si l'événement porte une clé.
     expect(run({ objects: [mine], links: [{ ...link(o), foreign: true }], events: [event(o)] }).rows[0]).toMatchObject({ decision: 'skip', allowed: ['apply', 'skip'] });
-    expect(run({ objects: [mine], links: [link(o)], events: [event(o)], writable: false }).rows[0]!.changes).toEqual([]);
+    expect(run({ objects: [mine], links: [link(o)], events: [event(o)], writable: false }).rows[0]!).toMatchObject({ allowed: ['skip'], changes: [{ direction: 'none' }] });
     expect(run({ objects: [o], writable: false }).rows).toEqual([]);
   });
 

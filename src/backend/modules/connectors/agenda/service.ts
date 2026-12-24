@@ -44,7 +44,7 @@ import {
   type AgendaRow,
   type AgendaRowSource,
 } from '../../../../core/connectors/agenda/plan';
-import { AgendaConflictError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaEvent, type AgendaPort, type AgendaProvider } from '../../../../core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaEvent, type AgendaPort, type AgendaProvider } from '../../../../core/connectors/agenda/port';
 import { addDays, toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow, roleDate, typesWithTrait } from '../../../../core/domain/method-model';
@@ -153,6 +153,19 @@ const WHAT: Readonly<Record<Exclude<AgendaDecision, 'skip'>, string>> = {
   unfollow: 'Arrêt du suivi',
   follow: 'Reprise du suivi',
 };
+
+/** Liens dont l'objet n'est plus lu dans le projet : effacé définitivement, étape retirée de la méthode, type qui n'est plus suivi. */
+function orphans(project: Project, links: readonly AgendaLink[], known: { objects: readonly AgendaObject[]; gone: readonly AgendaGone[] }): AgendaGone[] {
+  const keys = new Set([...known.objects, ...known.gone].map((x) => x.key));
+  return links
+    .filter((l) => !keys.has(l.key))
+    .map((l): AgendaGone => {
+      const base = { key: l.key, itemId: l.itemId, ref: null, title: l.base?.title ?? '' };
+      if (l.key.startsWith(`${project.id}-`)) return { ...base, kind: 'milestone', reason: 'Cette étape n’existe plus dans la méthode du projet.' };
+      // Le lien d'un élément effacé ne garde aucun contenu (`connectors/purge.ts`).
+      return { ...base, kind: 'action', erased: true, reason: l.itemId ? 'Cet élément n’est plus suivi dans le projet.' : 'Cet élément a été effacé définitivement du projet.' };
+    });
+}
 
 export class AgendaService {
   /** Applications en cours : une à la fois par liaison. */
@@ -484,7 +497,8 @@ export class AgendaService {
         const links = this.s.db.all<LinkRow>('SELECT * FROM connector_agenda_links WHERE connection_id = ?', row.id).map(
           (l): AgendaLink => ({ key: l.own_key, itemId: l.item_id, eventId: l.event_id, foreign: l.origin === 'agenda', state: l.state, base: parseJson<AgendaBase | null>(l.base ?? 'null', null) }),
         );
-        return { project, def, links, ...this.dated(project, def) };
+        const dated = this.dated(project, def);
+        return { project, def, links, ...dated, gone: [...dated.gone, ...orphans(project, links, dated)] };
       };
       const fetched = new Map<string, AgendaEvent | null>();
       for (const eventId of linksToCheck({ ...read(), events, from, to, include })) fetched.set(eventId, await port.get({ calendarId: row.calendar_id, id: eventId }));
@@ -587,7 +601,11 @@ export class AgendaService {
     switch (decision) {
       case 'send':
       case 'recreate': {
-        const w = await a.port.create({ calendarId, draft: newDraft(o!, a.project.name) });
+        const w = await a.port.create({ calendarId, draft: newDraft(o!, a.project.name) }).catch((err: unknown) => {
+          // Sans dernier état : la comparaison suivante montre les deux valeurs, et la personne choisit.
+          if (err instanceof AgendaExistsError) this.keep(a.row.id, { key: o!.key, itemId: o!.itemId, eventId: err.event.id, uid: err.event.uid, foreign: false, state: 'followed', base: null });
+          throw err;
+        });
         this.keep(a.row.id, { key: o!.key, itemId: o!.itemId, eventId: w.id, uid: w.uid, foreign: false, state: 'followed', base: nextBase(null, o!, [], []) });
         return;
       }
@@ -664,7 +682,7 @@ export class AgendaService {
     if (moved) {
       const row = this.s.db.get<MeetingHoursColumns>('SELECT start_time, end_time, time_zone FROM meeting_details WHERE meeting_id = ?', seen.id);
       const current = meetingHoursOfRow(row);
-      if (whenKey(current && isKnownTimeZone(current.timeZone) ? { date: o.when.date, ...current } : { date: o.when.date }) !== whenKey(o.when)) throw new PosError('CONFLICT', 'Les heures de cette réunion ont changé entre-temps. Relancez l’analyse.');
+      if (whenKey(current && isKnownTimeZone(current.timeZone) ? { date: o.when.date, ...current } : { date: o.when.date }) !== whenKey(o.when)) throw new PosError('CONFLICT', 'Les heures de cette réunion ont changé entre-temps. Cliquez de nouveau sur « Comparer ».');
       await this.meetings.setHours(seen.id, hours(next.when));
     }
     try {

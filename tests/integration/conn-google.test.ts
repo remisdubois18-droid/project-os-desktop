@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { googleAgendaPort } from '../../src/backend/modules/connectors/google/agenda-port';
-import { AgendaConflictError, AgendaUnknownOutcomeError, type AgendaDraft, type AgendaPort } from '../../src/core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaDraft, type AgendaPort } from '../../src/core/connectors/agenda/port';
 import { GOOGLE_SCOPES, type GoogleUses } from '../../src/core/connectors/google/config';
 import type { GoogleAccount } from '../../src/core/contracts/api/connectors-google';
 import type { ChangeNotice } from '../../src/core/contracts/entities';
@@ -298,8 +298,11 @@ describe('Google Agenda : port', () => {
     sim.fail = { match: 'POST /calendar', reset: true };
     await expect(port.create({ calendarId: CAL, draft: DRAFT })).rejects.toBeInstanceOf(AgendaUnknownOutcomeError);
     expect(sim.events.get(CAL)).toHaveLength(1);
+    // Un second envoi reconnaît l'événement par sa clé, au lieu d'en écrire un autre.
+    await expect(port.create({ calendarId: CAL, draft: DRAFT })).rejects.toBeInstanceOf(AgendaExistsError);
+    expect(sim.events.get(CAL)).toHaveLength(1);
     sim.fail = { match: 'POST /calendar', status: 503 };
-    await expect(port.create({ calendarId: CAL, draft: DRAFT })).rejects.toBeInstanceOf(AgendaUnknownOutcomeError);
+    await expect(port.create({ calendarId: CAL, draft: { ...DRAFT, ownKey: 'autre@project-os' } })).rejects.toBeInstanceOf(AgendaUnknownOutcomeError);
     expect(sim.calls('POST', '/calendar')).toHaveLength(2);
   });
 
@@ -477,6 +480,18 @@ describe('agenda dans les deux sens avec un compte Google', () => {
     await app.call('connectors.agendaApply', { id: c.id, fingerprint: send.fingerprint, choices: {}, consent: true });
     return { a, c: (await app.call('connectors.agendaConnections'))[0]! };
   }
+
+  it('agenda relié de nouveau, événement hors de la période : aucun second événement', async () => {
+    const { a, c } = await linked();
+    const [event] = sim.events.get(TEAM)!;
+    Object.assign(event!, { start: { date: '2027-09-01' }, end: { date: '2027-09-02' }, etag: '"deplace"' });
+    await app.call('connectors.agendaArchive', { id: c.id, rev: c.rev });
+    const again = await app.call('connectors.agendaCreate', { projectId, provider: 'google', accountId: a.id, calendarId: TEAM, label: 'Agenda commun', ...settings });
+    const send = await app.call('connectors.agendaAnalyse', { id: again.id });
+    const run = await app.call('connectors.agendaApply', { id: again.id, fingerprint: send.fingerprint, choices: {}, consent: true });
+    expect([run.lines[0]!.outcome, sim.events.get(TEAM)!.length]).toEqual(['changed', 1]);
+    expect((await app.call('connectors.agendaAnalyse', { id: again.id })).rows).toMatchObject([{ kind: 'linked', changes: [{ direction: 'conflict', agenda: '01/09/2027' }] }]);
+  });
 
   it('un compte dit ce qui se sert de lui : agendas, et ce que Google annulerait avec lui', async () => {
     const { a } = await linked();

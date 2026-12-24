@@ -152,6 +152,8 @@ export interface SheetInput {
    */
   followedElsewhere?: ReadonlyMap<string, string>;
   links: SheetLink[];
+  /** Enregistrements dont l'objet a été effacé définitivement (clés de ligne) : jamais recréés d'office. */
+  erasedKeys?: readonly string[];
   /**
    * Liens du projet (table des liens), pour les conditions de transition `linked` par genre de lien. Absents : une
    * telle condition échoue avec un message clair (jamais un passage silencieux) ; la voie par champ `reference`
@@ -470,6 +472,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
       // `first_synchronisation`) ; le lien posé garde ensuite le numéro du nouvel outil (`incomingUids`).
       const sourceTitles = input.mode === 'incoming' && first && (colIdx.get('title') ?? -1) >= 0;
       const unlinkedSource: number[] = [];
+      const erased = new Set((input.erasedKeys ?? []).map(keyOf));
       const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
       for (const [k, lines] of linesByKey) {
         const live = liveByKey.get(k) ?? [];
@@ -507,6 +510,12 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         if (byRef) {
           pairs.set(i, { item: byRef, by: 'ref' });
           paired.add(byRef.id);
+          continue;
+        }
+        if (incoming && erased.has(k)) {
+          const n = note(i);
+          n.proposeSkip = true;
+          n.warnings.push('Vous avez effacé définitivement l’élément repris de cet enregistrement : il n’est pas recréé sans votre choix.');
           continue;
         }
         if (incoming) {

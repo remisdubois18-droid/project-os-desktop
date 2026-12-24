@@ -492,6 +492,8 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0018_messagerie_comptes': '502028971f0ac7df156569f9ac770614b8421f177506e3b888cf09bc4af8954e',
   // D-589 : réglages et trace du renvoi vers un outil ; tables créées vides, aucune lecture.
   'connectors.0019_renvoi_outils': '5cd257fcb6667dcb9338f85ff2b6eaa6c02b27b5bd4478b271f38e6bdb4d76ad',
+  // Clés du coffre à retirer après un effacement : table créée vide, aucune lecture.
+  'connectors.0020_secrets_a_oublier': '98c65c67f95cf98efb880b1c2279997381a8d0650d02db9b31df399d87bd72d7',
   // Équipe : registre des changements échangés (D-532).
   'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
   // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.

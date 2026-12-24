@@ -47,6 +47,8 @@ export interface AgendaGone {
   ref: string | null;
   title: string;
   reason: string;
+  /** Élément effacé définitivement : ni sa nature ni son titre ne sont gardés, ceux de l'événement sont montrés. */
+  erased?: boolean;
 }
 
 export interface AgendaBase {
@@ -104,8 +106,9 @@ export interface AgendaChange {
   base: string | null;
   project: string;
   agenda: string;
-  direction: 'to_project' | 'to_agenda' | 'conflict';
-  /** Choix permis sur un conflit. */
+  /** `none` : écart montré, que Project OS ne peut écrire nulle part. */
+  direction: 'to_project' | 'to_agenda' | 'conflict' | 'none';
+  /** Choix permis : à faire sur un conflit ; facultatif sur une valeur de l'agenda, reprise sinon. */
   options: AgendaResolution[];
 }
 
@@ -142,7 +145,7 @@ export interface AgendaPlan {
   sources: Map<string, AgendaRowSource>;
   /** Objets reliés sans aucun écart. */
   unchanged: number;
-  /** Événements écrits par un autre projet de Project OS : ni proposés, ni touchés. */
+  /** Événements écrits par Project OS pour un objet que ce projet ne connaît pas : ni proposés, ni touchés. */
   otherProjects: number;
 }
 
@@ -196,10 +199,9 @@ function readOnlyReason(e: AgendaEvent, writable: boolean): string | null {
 function compare(o: AgendaObject, e: AgendaEvent, base: AgendaBase | null, p: AgendaPlanInput): { changes: AgendaChange[]; notes: string[]; stale: boolean } {
   const notes: string[] = [];
   const changes: AgendaChange[] = [];
-  const locked = readOnlyReason(e, p.writable);
+  const readOnly = readOnlyReason(e, p.writable);
   let stale = !base;
-  let blocked = false;
-  const add = (field: AgendaField, b: string | null, pv: string, av: string, shown: { base: string | null; project: string; agenda: string }, canPull: boolean) => {
+  const add = (field: AgendaField, b: string | null, pv: string, av: string, shown: { base: string | null; project: string; agenda: string }, canPull: boolean, locked = readOnly) => {
     if (pv === av) {
       if (b !== pv) stale = true;
       return;
@@ -207,12 +209,11 @@ function compare(o: AgendaObject, e: AgendaEvent, base: AgendaBase | null, p: Ag
     const projectMoved = b === null || b !== pv;
     const agendaMoved = b === null || b !== av;
     if (!projectMoved && !canPull) return;
-    const direction = projectMoved && agendaMoved && canPull ? 'conflict' : projectMoved ? 'to_agenda' : 'to_project';
-    if (direction === 'to_agenda' && locked) {
-      blocked = true;
-      return;
-    }
-    changes.push({ field, label: AGENDA_FIELD_LABELS[field], ...shown, direction, options: direction === 'conflict' ? (locked ? ['agenda', 'ignore'] : ['project', 'agenda', 'ignore']) : [] });
+    const wanted = projectMoved && agendaMoved && canPull ? 'conflict' : projectMoved ? 'to_agenda' : 'to_project';
+    const direction = wanted === 'to_agenda' && locked ? 'none' : wanted;
+    if (direction === 'none' && !notes.includes(locked!)) notes.push(locked!);
+    const options: AgendaResolution[] = direction === 'conflict' ? (locked ? ['agenda', 'ignore'] : ['project', 'agenda', 'ignore']) : direction === 'to_project' && !locked ? ['agenda', 'project'] : [];
+    changes.push({ field, label: AGENDA_FIELD_LABELS[field], ...shown, direction, options });
   };
   if (!e.private) {
     const [pt, at] = [clean(o.title), eventTitle(e, o.ref)];
@@ -225,12 +226,15 @@ function compare(o: AgendaObject, e: AgendaEvent, base: AgendaBase | null, p: Ag
   if (aw) {
     const label = (w: AgendaWhen) => (o.kind === 'meeting' ? whenLabel(w, p.stationZone) : formatDateFr(w.date));
     add('when', base ? whenKey(base.when) : null, whenKey(o.when), whenKey(aw), { base: base ? label(base.when) : null, project: label(o.when), agenda: label(aw) }, true);
-  } else notes.push('L’événement passe minuit ou n’a pas de durée : une réunion ne peut pas porter ces heures. La date n’est pas comparée.');
+  } else {
+    // Heures qu'une réunion ne peut pas porter : seul le premier jour se compare, et l'événement n'est pas réécrit.
+    const day = firstDay(e);
+    add('when', base?.when.date ?? null, o.when.date, day, { base: base ? formatDateFr(base.when.date) : null, project: formatDateFr(o.when.date), agenda: formatDateFr(day) }, true, readOnly ?? 'L’événement passe minuit ou n’a pas de durée : Project OS n’en reprend que le jour, et ne le modifie pas.');
+  }
   if (o.place !== null && !e.private) {
     const [pp, ap] = [clean(o.place), clean(e.location).slice(0, TITLE_MAX)];
     add('place', base ? clean(base.place ?? '') : null, pp, ap, { base: base ? (base.place ?? '') : null, project: pp, agenda: ap }, true);
   }
-  if (blocked && locked) notes.push(locked);
   return { changes, notes, stale };
 }
 
@@ -267,8 +271,12 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
     }
     // Événement né ailleurs : l'écrire peut prévenir ses invités, donc jamais d'office.
     const foreign = e.ownKey === null || link?.foreign === true;
-    const foreignWrite = foreign && changes.some((c) => c.direction !== 'to_project');
+    const foreignWrite = foreign && changes.some((c) => c.direction === 'to_agenda' || c.options.includes('project'));
     if (foreignWrite) notes.push('Cet événement n’a pas été écrit par Project OS. S’il a des invités, votre agenda peut les prévenir d’un changement.');
+    if (changes.every((c) => c.direction === 'none')) {
+      push({ ...shown(o), kind: 'linked', changes, notes, decision: 'skip', allowed: ['skip'] }, source);
+      return;
+    }
     push({ ...shown(o), kind: 'linked', changes, notes, decision: foreign && changes.some((c) => c.direction === 'to_agenda') ? 'skip' : 'apply', allowed: ['apply', 'skip'] }, source);
   };
 
@@ -303,21 +311,22 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
   // 2. Objets reliés qui n'ont plus leur place dans l'agenda.
   for (const g of p.gone) {
     const link = links.get(g.key);
-    if (!includeOf(p.include, g.kind)) continue;
+    if (!g.erased && !includeOf(p.include, g.kind)) continue;
     const event = (link?.eventId ? (byId.get(link.eventId) ?? p.fetched.get(link.eventId)) : undefined) ?? byOwn.get(g.key);
     if (event) taken.add(event.id);
     if (!event || event.cancelled || link?.state === 'unfollowed') continue;
     const own = event.ownKey !== null && !link?.foreign;
     const locked = readOnlyReason(event, p.writable);
+    const kind = g.erased && !isDay(event.start) ? 'meeting' : g.kind;
     push(
       {
         id: `object:${g.key}`,
         kind: 'gone_in_project',
-        objectKind: g.kind,
+        objectKind: kind,
         itemId: g.itemId,
         ref: g.ref,
-        title: g.title,
-        when: whenLabel(eventWhen(event, g.kind, [p.stationZone], p.stationZone), p.stationZone),
+        title: g.erased ? createdTitle(event) : g.title,
+        when: whenLabel(eventWhen(event, kind, [p.stationZone], p.stationZone), p.stationZone),
         notes: [`${g.reason} L’événement est toujours dans l’agenda.`, ...(own && locked ? [locked] : []), ...(own ? [] : ['Il n’a pas été écrit par Project OS : retirez-le vous-même de l’agenda si besoin.'])],
         decision: 'skip',
         allowed: own && !locked ? ['skip', 'remove', 'unfollow'] : ['skip', 'unfollow'],
@@ -337,8 +346,15 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
     }
     strangers.push(e);
   }
+  // Même titre et même moment que la réunion qui serait créée depuis l'événement : c'est elle, déjà créée par une liaison d'avant.
   const twin = (e: AgendaEvent) =>
-    e.private ? undefined : free.find((o) => o.kind === 'meeting' && clean(o.title).toLocaleLowerCase('fr') === eventTitle(e, o.ref).toLocaleLowerCase('fr') && whenKey(eventWhen(e, 'meeting', [...(hasHours(o.when) ? [o.when.timeZone] : []), p.stationZone], p.stationZone)) === whenKey(o.when));
+    free.find((o) => {
+      if (o.kind !== 'meeting') return false;
+      const title = e.private ? PRIVATE_TITLE : eventTitle(e, o.ref) || UNTITLED;
+      if (clean(o.title).toLocaleLowerCase('fr') !== title.toLocaleLowerCase('fr')) return false;
+      const at = eventWhen(e, 'meeting', [...(hasHours(o.when) ? [o.when.timeZone] : []), p.stationZone], p.stationZone);
+      return at ? whenKey(at) === whenKey(o.when) : firstDay(e) === o.when.date;
+    });
   const linkable = new Set<string>();
   for (const e of strangers) {
     const o = twin(e);
@@ -389,7 +405,7 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
 export interface AgendaChoices {
   /** Ligne → décision parmi celles permises ; absente : décision proposée. */
   rows?: Record<string, AgendaDecision> | undefined;
-  /** `<ligne>|<champ>` → choix d'un conflit ; absent : à trancher, ce champ n'est pas touché. */
+  /** `<ligne>|<champ>` → choix entre les deux valeurs ; absent : un conflit reste à trancher, une valeur de l'agenda est reprise. */
   conflicts?: Record<string, AgendaResolution> | undefined;
 }
 
@@ -401,7 +417,9 @@ export function fieldsToWrite(row: Pick<AgendaRow, 'id' | 'decision' | 'changes'
   const out = { toProject: [] as AgendaField[], toAgenda: [] as AgendaField[], open: [] as AgendaField[] };
   if (decisionOf(row, c) !== 'apply') return out;
   for (const x of row.changes) {
-    const choice = x.direction === 'conflict' ? c.conflicts?.[conflictKey(row.id, x.field)] : x.direction === 'to_project' ? 'agenda' : 'project';
+    if (x.direction === 'none') continue;
+    const chosen = c.conflicts?.[conflictKey(row.id, x.field)];
+    const choice = x.direction === 'conflict' ? chosen : x.direction === 'to_project' ? (chosen ?? 'agenda') : 'project';
     if (choice === 'agenda') out.toProject.push(x.field);
     else if (choice === 'project') out.toAgenda.push(x.field);
     else if (choice === undefined) out.open.push(x.field);
@@ -449,7 +467,7 @@ export function equalFields(o: AgendaObject, e: AgendaEvent, stationZone: string
   const out: AgendaField[] = [];
   if (!e.private && clean(o.title) === eventTitle(e, o.ref)) out.push('title');
   const at = eventWhen(e, o.kind, [...(hasHours(o.when) ? [o.when.timeZone] : []), stationZone], stationZone);
-  if (at && whenKey(at) === whenKey(o.when)) out.push('when');
+  if (at ? whenKey(at) === whenKey(o.when) : firstDay(e) === o.when.date) out.push('when');
   if (o.place === null || (!e.private && clean(o.place) === clean(e.location).slice(0, TITLE_MAX))) out.push('place');
   return out;
 }
@@ -458,7 +476,7 @@ export function equalFields(o: AgendaObject, e: AgendaEvent, stationZone: string
 export function pulled(o: AgendaObject, e: AgendaEvent, fields: readonly AgendaField[], stationZone: string): AgendaObject {
   const next = { ...o };
   if (fields.includes('title')) next.title = eventTitle(e, o.ref);
-  if (fields.includes('when')) next.when = eventWhen(e, o.kind, [...(hasHours(o.when) ? [o.when.timeZone] : []), stationZone], stationZone) ?? o.when;
+  if (fields.includes('when')) next.when = eventWhen(e, o.kind, [...(hasHours(o.when) ? [o.when.timeZone] : []), stationZone], stationZone) ?? { ...o.when, date: firstDay(e) };
   if (fields.includes('place') && o.place !== null) next.place = clean(e.location).slice(0, TITLE_MAX);
   return next;
 }

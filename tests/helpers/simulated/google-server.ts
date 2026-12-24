@@ -129,6 +129,11 @@ export async function startSimulatedGoogle(): Promise<SimulatedGoogle> {
     const id = parts[3];
     if (req.method !== 'GET' && !scope.split(' ').includes('https://www.googleapis.com/auth/calendar.events')) return apiError(res, 403, 'insufficientPermissions');
     if (!id && req.method === 'GET') {
+      const wanted = q.get('privateExtendedProperty');
+      if (wanted) {
+        const [name, value] = [wanted.slice(0, wanted.indexOf('=')), wanted.slice(wanted.indexOf('=') + 1)];
+        return send(res, 200, { kind: 'calendar#events', timeZone: 'Europe/Paris', ...page(all.filter((e) => e.status !== 'cancelled' && ((e.extendedProperties as Json | undefined)?.private as Json | undefined)?.[name] === value), q, 'items') });
+      }
       const at = (e: Json, k: string) => Date.parse(((m) => String(m.dateTime ?? `${String(m.date)}T00:00:00Z`))((e[k] ?? {}) as Json));
       const from = Date.parse(q.get('timeMin')!);
       const to = Date.parse(q.get('timeMax')!);

@@ -34,13 +34,27 @@ function Changes({ row, choices, onResolve }: { row: AgendaRow; choices: AgendaC
                   ))}
                 </div>
               </fieldset>
-            ) : c.direction === 'to_project' ? (
+            ) : c.direction === 'none' ? (
               <>
-                {c.label}, dans le projet : « {c.project || 'vide'} » devient « {c.agenda || 'vide'} »
+                {c.label}. Agenda : « {c.agenda || 'vide'} ». Project OS : « {c.project || 'vide'} ».
+              </>
+            ) : c.direction === 'to_project' && choices.conflicts?.[key] !== 'project' ? (
+              <>
+                {c.label}, dans le projet : « {c.project || 'vide'} » devient « {c.agenda || 'vide'} »{' '}
+                {c.options.includes('project') && (
+                  <Button size="sm" onClick={() => onResolve(key, 'project')} aria-label={`${RESOLUTION_LABELS.project} : ${c.label}, ${row.title}`}>
+                    {RESOLUTION_LABELS.project}
+                  </Button>
+                )}
               </>
             ) : (
               <>
-                {c.label}, dans l’agenda : « {c.agenda || 'vide'} » devient « {c.project || 'vide'} »
+                {c.label}, dans l’agenda : « {c.agenda || 'vide'} » devient « {c.project || 'vide'} »{' '}
+                {c.direction === 'to_project' && (
+                  <Button size="sm" onClick={() => onResolve(key, 'agenda')} aria-label={`${RESOLUTION_LABELS.agenda} : ${c.label}, ${row.title}`}>
+                    {RESOLUTION_LABELS.agenda}
+                  </Button>
+                )}
               </>
             )}
           </li>
@@ -196,7 +210,7 @@ export function AgendaReview({ connection, round, onClose, onApplied }: { connec
           </p>
           <p className="muted small">
             Du {formatDateFr(analysis.from)} au {formatDateFr(addDays(analysis.to, -1))}. {plural(analysis.unchanged, 'élément déjà à jour', 'éléments déjà à jour')}.
-            {analysis.otherProjects > 0 && ` ${plural(analysis.otherProjects, 'événement d’un autre projet, laissé tel quel', 'événements d’autres projets, laissés tels quels')}.`}
+            {analysis.otherProjects > 0 && ` ${plural(analysis.otherProjects, 'événement de Project OS que ce projet ne connaît pas, laissé tel quel', 'événements de Project OS que ce projet ne connaît pas, laissés tels quels')}.`}
             {!analysis.writable && ' Agenda en lecture seule.'}
           </p>
           {analysis.problem && <p className="connectors-warning">{analysis.problem}</p>}

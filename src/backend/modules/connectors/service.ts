@@ -166,7 +166,8 @@ export class ConnectorService extends ConnectorSettings {
         table: problems.length ? { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] } : agenda?.table ?? reading?.table ?? file?.table ?? null,
         unreadable: problems.length > 0,
         items,
-        links: links.map((l) => ({ itemId: l.item_id!, rowKey: l.row_key ?? '', base: parseJson<SheetLink['base']>(l.base, {}) })),
+        links: links.flatMap((l) => (l.item_id === null ? [] : [{ itemId: l.item_id, rowKey: l.row_key ?? '', base: parseJson<SheetLink['base']>(l.base, {}) }])),
+        erasedKeys: links.flatMap((l) => (l.item_id === null && l.row_key !== null ? [l.row_key] : [])),
         // Outil connecté remplacé (D-310 Q9) : un objet encore suivi par une autre connexion active n'est pas rapproché par titre.
         ...(isSrc ? { followedElsewhere: this.followedElsewhere(conn) } : {}),
         projectLinks: this.s.links.list({ projectId: project.id }),
@@ -684,7 +685,7 @@ export class ConnectorService extends ConnectorSettings {
       if (sheet!.incomingUids && !sourceUid) throw new PosError('INTERNAL', 'UID absent du lien entrant : synchronisation annulée.');
       this.s.db.run(
         `INSERT INTO connector_links (connection_id, entry_key, item_id, row_key, base, sync_id) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (connection_id, entry_key) DO UPDATE SET row_key = excluded.row_key, base = excluded.base, sync_id = excluded.sync_id`,
+         ON CONFLICT (connection_id, entry_key) DO UPDATE SET item_id = excluded.item_id, row_key = excluded.row_key, base = excluded.base, sync_id = excluded.sync_id`,
         conn.id,
         sourceUid ?? item.id,
         item.id,
