@@ -84,7 +84,7 @@ export function sharedWarning(reach: SharedReach, gesture: 'delete' | 'erase'): 
 }
 /** Les échanges chiffrés d'un projet partagé restent là où l'équipe échange (D-534, limites). */
 export const ERASE_KEEPS_LOTS =
-  'Ses fichiers quittent aussi l’endroit où l’équipe échange. Ses textes y restent, chiffrés : Project OS ne les montre plus à personne.';
+  'Ses fichiers quittent aussi l’endroit où l’équipe échange, à mesure que chaque ordinateur se connecte. Ses textes y restent, chiffrés : Project OS ne les montre plus à personne.';
 export const STOP_SHARING_BUTTON = 'Arrêter le partage';
 /** `null` : on ne sait pas encore si la personne peut arrêter le partage. */
 export function stopSharingAdvice(reach: SharedReach): string | null {

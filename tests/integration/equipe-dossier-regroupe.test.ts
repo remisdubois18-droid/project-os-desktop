@@ -1,5 +1,5 @@
 /** Petites suites de lots réunies dans une plus large (D-534) : mêmes lots, bien moins de fichiers, et jamais un lot perdu en route. */
-import { existsSync, readdirSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FOLDER_LIMITS, GROUP_LOTS, HEAD_FILE, parseRunName, runName, runsOf, toGroup } from '../../src/backend/modules/team/transport/folder/layout';
@@ -284,6 +284,15 @@ describe('arrêts et lectures au même moment', () => {
     for (let i = 0; i < 3; i++) await a.transport.group(jamais);
     expect(suites(a)).toHaveLength(55);
     expect(suites(a, autre).length).toBeLessThan(10);
+  });
+
+  it('un dossier au nom d’une suite n’empêche pas de réunir les autres', async () => {
+    const a = e.poste();
+    await unParUn(a, 1, 130);
+    mkdirSync(e.dossier(a.deviceId, projet, runName(3, 4)));
+    await reunir(a);
+    expect(suites(a).length).toBeLessThan(40);
+    expect(textes(await toutLire(e.poste(), a))).toEqual(textes(lots(1, 130)));
   });
 
   it('la taille du dossier compte chaque ordinateur, lots et contenus', async () => {

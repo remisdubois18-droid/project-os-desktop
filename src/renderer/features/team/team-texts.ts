@@ -60,8 +60,8 @@ export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): 
   if (e.running && e.incoming)
     return {
       tone: 'busy',
-      title: `Réception en cours : ${Math.floor((e.incoming.done / e.incoming.total) * 100)} %`,
-      detail: `${e.incoming.done.toLocaleString('fr-FR')} modifications reçues sur ${e.incoming.total.toLocaleString('fr-FR')}. Vous pouvez travailler, ou fermer Project OS : la suite reprendra là où elle en est.`,
+      title: 'Réception en cours…',
+      detail: `${e.incoming.done.toLocaleString('fr-FR')} modifications reçues, ${(e.incoming.total - e.incoming.done).toLocaleString('fr-FR')} encore à recevoir. Vous pouvez travailler, ou fermer Project OS : la suite reprendra là où elle en est.`,
     };
   if (e.running) return { tone: 'busy', title: 'Échange en cours…', detail: last };
   if (e.toSend > 0) return { tone: 'busy', title: `${records(e.toSend)} à envoyer`, detail: last };

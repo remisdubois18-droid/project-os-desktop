@@ -283,7 +283,7 @@ export async function dropTeamFiles({ names, under, ...at }: TeamSub & { names: 
   return gone;
 }
 
-/** Taille et date de fichiers de cet ordinateur ; `null` : absent, ou autre chose qu'un fichier. */
+/** Taille et date de fichiers de cet ordinateur ; `null` : absent. Un dossier ou un lien à cette place a une taille sans fin : il ne sera jamais réuni. */
 export async function sizeTeamFiles({ names, ...at }: TeamSub & { names: readonly string[] }, tick: Tick): Promise<({ size: number; at: number } | null)[]> {
   await requireTeam(at);
   if (!(await reach(at, false))) return names.map(() => null);
@@ -291,7 +291,7 @@ export async function sizeTeamFiles({ names, ...at }: TeamSub & { names: readonl
   await sideBySide([...names.entries()], async ([i, name]) => {
     tick.alive();
     const st = await lstatOrNull(join(pathOf(at), name));
-    if (st?.isFile()) out[i] = { size: st.size, at: st.mtimeMs };
+    if (st !== null) out[i] = { size: st.isFile() ? st.size : Number.MAX_SAFE_INTEGER, at: st.mtimeMs };
   });
   return out;
 }

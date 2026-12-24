@@ -15,6 +15,7 @@ import type { ModuleContext } from '../../types';
 import { folderProblem, isOneDevice, TeamFolderAway, teamFolderRefusal } from './folder/causes';
 import { FolderTransport } from './folder/transport';
 import { carryTeam } from './carry';
+import { Incoming, receiveInParts } from './incoming';
 import type { InBase, TeamLedger } from './ledger';
 import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type TeamPlaceSetting } from './place';
 import { addressOf, isServerPlace, lookAtServer, readable, serverSetting, transportTo, type PlaceAt } from './places';
@@ -96,10 +97,6 @@ const LOST: Problem = {
   kind: 'damaged',
   message: 'Ce que cet ordinateur envoie disparaît de l’endroit où l’équipe échange. Demandez à la personne qui le gère de vérifier qui peut y écrire.',
 };
-/** Lots gardés d'un coup, environ une seconde de travail. */
-const RECEIVE_LOTS = 200;
-/** En dessous, la réception est finie avant d'être lue à l'écran. */
-const TOLD_LOTS = 400;
 /** Passages de suite avant de tenir une attente pour anormale. */
 const STALLED_PASSES = 3;
 /** Autant de pertes en `lostMs` se disent ; une seule, comme après une sauvegarde remise, jamais. */
@@ -351,11 +348,11 @@ export class TeamExchange {
       let whole = true;
       this.again = false;
       this.incoming = undefined;
-      const tell = (done: number, total: number): void => {
-        if (!signal.aborted) this.incoming = { done, total };
-      };
+      const incoming = new Incoming((id) => !who.door || who.door.signKeyOf(id) !== null, (view) => {
+        if (!signal.aborted) this.incoming = view;
+      });
       try {
-        done = await new Pass(this.s, transport, who, signal, this.said, (said) => (this.said = said), tell).run();
+        done = await new Pass(this.s, transport, who, signal, this.said, (said) => (this.said = said), incoming).run();
         await this.readSigns(transport, signal);
       } catch (e) {
         whole = false;
@@ -439,8 +436,6 @@ class Pass {
   private made = new Map<string, number>();
   private lost = false;
   private missing = false;
-  /** Lots reçus pendant ce passage, et ceux qui étaient à recevoir. */
-  private incoming = { done: 0, total: 0 };
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -449,7 +444,7 @@ class Pass {
     private readonly signal: AbortSignal,
     private readonly said: { text: string; at: number } | null,
     private readonly say: (said: { text: string; at: number }) => void,
-    private readonly tell: (done: number, total: number) => void,
+    private readonly incoming: Incoming,
   ) {
     this.ledger = who.ledger;
   }
@@ -461,11 +456,12 @@ class Pass {
     const others = heads.filter((h) => h.deviceId !== this.who.deviceId);
     // La portée « équipe » dit lesquelles des autres se lisent ici : le compte se fait en deux fois.
     for (const wave of [others.filter((h) => rank(h.scope) === 0), others.filter((h) => rank(h.scope) > 0)]) {
-      await this.countIncoming(wave);
+      await this.incoming.count(ledger, local, wave);
       for (const head of wave) await this.take(head);
     }
+    this.incoming.end();
     // Le contenu d'un seul lot ne se dépose pas : ce lot attend, les autres portées passent.
-    await this.unlessOneFile(async () => ledger.prepare?.(transport, signal, local));
+    await this.unlessOneFile(async () => ledger.prepare?.(transport, signal, local, this.incoming));
     await this.deposit(stuck);
     const received = await local(() => ledger.received());
     const text = JSON.stringify(received);
@@ -496,14 +492,6 @@ class Pass {
     return this.s.outsideOperation(fn);
   };
 
-  /** Pour l'écran seulement, donc sans les fiches d'inconnus, qui annoncent ce qu'elles veulent. */
-  private async countIncoming(heads: readonly TeamHead[]): Promise<void> {
-    const { door } = this.who;
-    const more = await this.local(() => heads.filter((h) => !door || door.signKeyOf(h.deviceId) !== null)
-      .reduce((n, h) => n + h.seq + 1 - (this.ledger.next(h) ?? h.seq + 1), 0));
-    this.incoming.total = this.incoming.done + more;
-  }
-
   /** Lots d'un ordinateur, tranche par tranche. */
   private async take(head: TeamHead): Promise<void> {
     const { scope, deviceId, seq } = head;
@@ -523,13 +511,7 @@ class Pass {
           this.stall(deviceId);
           return;
         }
-        // Par petites parts : les gestes de la personne passent entre deux, et un arrêt ne perd que la dernière.
-        for (let i = 0; i < envelopes.length; i += RECEIVE_LOTS) {
-          const part = envelopes.slice(i, i + RECEIVE_LOTS);
-          await this.local(() => this.ledger.receive(scope, deviceId, from + i, part));
-          this.incoming.done += part.length;
-          if (this.incoming.total >= TOLD_LOTS) this.tell(Math.min(this.incoming.done, this.incoming.total), this.incoming.total);
-        }
+        await receiveInParts(this.ledger, this.local, head, from, envelopes, this.incoming);
         before = from;
       }
     } catch (e) {
