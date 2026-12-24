@@ -1,0 +1,105 @@
+/**
+ * CONTRAT DE MODULE « myday » (D-562, D-563, UC-16, UC-18) : le plan du jour d'une personne, ses tâches personnelles sans projet et le
+ * minuteur en cours. **Propre au poste** : ni dans le fichier d'un projet, ni au Journal, ni partagé. Le minuteur ne garde que l'élément
+ * et l'heure de départ ; le temps lui-même s'enregistre par `timesheets.set`.
+ */
+import { z } from 'zod';
+import type { Timestamp } from '../entities';
+import { isIsoDate } from '../../domain/dates';
+import { idSchema, noParams, type ModuleApi } from './common';
+
+export const OWN_TASK_TITLE_MAX = 500;
+/** Une journée planifiée : très au-delà de l'usage, borne contre une entrée fabriquée. */
+export const DAY_ENTRIES_MAX = 200;
+export const TASK_MINUTES_MAX = 24 * 60;
+
+export type DayKind = 'item' | 'own';
+
+/** Tâche personnelle : sans projet, visible sur ce poste seulement. */
+export interface OwnTask {
+  id: string;
+  title: string;
+  dueOn: string | null;
+  high: boolean;
+  minutes: number | null;
+  doneAt: Timestamp | null;
+}
+
+/** Élément de projet placé dans un jour. */
+export interface PlannedItem {
+  projectId: string;
+  projectName: string;
+  projectCode: string | null;
+  ref: string;
+  title: string;
+  typeKey: string;
+  dueOn: string | null;
+  /** Terminé ou annulé dans le projet. */
+  closed: boolean;
+}
+
+/** Une ligne du plan : un élément ou une tâche personnelle, prévu un seul jour à la fois. */
+export interface DayEntry {
+  kind: DayKind;
+  id: string;
+  day: string;
+  minutes: number | null;
+  item?: PlannedItem;
+}
+
+export interface RunningTimer {
+  itemId: string;
+  projectId: string;
+  projectName: string;
+  ref: string;
+  title: string;
+  startedAt: Timestamp;
+}
+
+export interface MyDay {
+  /** Plan de tous les jours, dans l'ordre choisi. Un élément supprimé ou d'un projet qui n'est plus actif n'y paraît pas. */
+  entries: DayEntry[];
+  /** Tâches personnelles ouvertes, puis les 50 dernières terminées. */
+  tasks: OwnTask[];
+  timer: RunningTimer | null;
+}
+
+const day = z.string().refine(isIsoDate, 'Date attendue au format AAAA-MM-JJ.');
+const kind = z.enum(['item', 'own']);
+const minutes = z.number().int().min(1, 'La durée est d’au moins une minute.').max(TASK_MINUTES_MAX, 'Une durée ne dépasse pas 24 heures.');
+const title = z.string().trim().min(1, 'Écrivez ce qu’il y a à faire.').max(OWN_TASK_TITLE_MAX, `Un titre a ${OWN_TASK_TITLE_MAX} signes au plus.`);
+const target = z.strictObject({ kind, id: idSchema });
+
+export const mydayParams = {
+  'myday.get': noParams,
+  /** `day` : jour où la tâche est aussi placée dans le plan. */
+  'myday.addTask': z.strictObject({ title, dueOn: day.nullable(), high: z.boolean(), minutes: minutes.nullable(), day: day.nullable() }),
+  'myday.updateTask': z.strictObject({ id: idSchema, title: title.optional(), dueOn: day.nullable().optional(), high: z.boolean().optional() }),
+  'myday.setTaskDone': z.strictObject({ id: idSchema, done: z.boolean() }),
+  'myday.removeTask': z.strictObject({ id: idSchema }),
+  /** Place des lignes à la fin d'un jour ; une ligne déjà prévue ailleurs change de jour. */
+  'myday.plan': z.strictObject({ day, targets: z.array(target).min(1).max(DAY_ENTRIES_MAX) }),
+  'myday.unplan': target,
+  /** Ordre voulu des lignes données ; les autres lignes ne bougent pas. */
+  'myday.order': z.strictObject({ targets: z.array(target).min(1).max(DAY_ENTRIES_MAX) }),
+  'myday.setMinutes': z.strictObject({ kind, id: idSchema, minutes: minutes.nullable() }),
+  'myday.startTimer': z.strictObject({ itemId: idSchema }),
+  /** Arrête le minuteur de cet élément sans rien enregistrer d'autre. */
+  'myday.clearTimer': z.strictObject({ itemId: idSchema }),
+};
+
+export interface MyDayResults {
+  'myday.get': MyDay;
+  'myday.addTask': OwnTask;
+  'myday.updateTask': OwnTask;
+  'myday.setTaskDone': OwnTask;
+  'myday.removeTask': OwnTask;
+  'myday.plan': { planned: number };
+  'myday.unplan': { removed: boolean };
+  'myday.order': { moved: number };
+  'myday.setMinutes': { minutes: number | null };
+  'myday.startTimer': RunningTimer;
+  'myday.clearTimer': { cleared: boolean };
+}
+
+export type MyDayApi = ModuleApi<typeof mydayParams, MyDayResults>;

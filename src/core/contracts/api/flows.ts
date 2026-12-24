@@ -1,0 +1,119 @@
+/**
+ * CONTRAT DE MODULE « flows » (D-603, UC-16, UC-37) : automatismes d'un projet, « Quand… si… alors… », sur tous les types d'élément.
+ * Une liste fermée de déclencheurs, de conditions et de gestes, jamais un texte qui s'exécute. Le geste de la personne, l'automatisme et sa trace
+ * sont écrits dans la même transaction. Les règles des cartes sans statut du Kanban restent au module « rules » (D-112).
+ */
+import { z } from 'zod';
+import type { FieldValue, Timestamp } from '../entities';
+import { keySchema } from '../method';
+import { idSchema as id, revSchema, type ModuleApi } from './common';
+
+export const FLOW_NAME_MAX = 80;
+export const FLOW_TEXT_MAX = 2000;
+export const FLOW_TITLE_MAX = 200;
+export const FLOW_CONDITIONS_MAX = 3;
+export const FLOW_ACTIONS_MAX = 5;
+export const FLOW_DAYS_MAX = 365;
+export const FLOWS_PER_PROJECT_MAX = 50;
+
+const value = z.union([z.string().max(FLOW_TEXT_MAX), z.number(), z.boolean(), z.array(z.string().max(200)).max(100), z.null()]) satisfies z.ZodType<FieldValue>;
+const days = z.number().int().min(-FLOW_DAYS_MAX).max(FLOW_DAYS_MAX);
+const text = z.string().trim().min(1).max(FLOW_TEXT_MAX);
+const person = z.string().trim().min(1).max(200);
+
+export const FlowTriggerSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('created') }),
+  /** Statut atteint ; `null` : n'importe quel changement de statut. */
+  z.strictObject({ kind: z.literal('state'), to: keySchema.nullable() }),
+  z.strictObject({ kind: z.literal('field'), field: keySchema }),
+  /** Jours après l'échéance ; un nombre négatif : avant. */
+  z.strictObject({ kind: z.literal('due'), days }),
+  /** Le dernier sous-élément encore ouvert vient d'être terminé. */
+  z.strictObject({ kind: z.literal('children') }),
+]);
+export const FlowConditionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('state'), is: z.boolean(), state: keySchema }),
+  z.strictObject({ kind: z.literal('value'), is: z.boolean(), field: keySchema, value }),
+  z.strictObject({ kind: z.literal('person'), is: z.boolean(), field: keySchema, name: person }),
+  z.strictObject({ kind: z.literal('filled'), is: z.boolean(), field: keySchema }),
+]);
+export const FlowActionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('state'), to: keySchema }),
+  /** `null` : vide le champ. */
+  z.strictObject({ kind: z.literal('value'), field: keySchema, value }),
+  z.strictObject({ kind: z.literal('person'), field: keySchema, name: person }),
+  /** Date du jour plus `days`. */
+  z.strictObject({ kind: z.literal('date'), field: keySchema, days }),
+  z.strictObject({ kind: z.literal('comment'), text }),
+  z.strictObject({ kind: z.literal('remind'), text: text.max(200) }),
+  z.strictObject({ kind: z.literal('create'), typeKey: keySchema, title: z.string().trim().min(1).max(FLOW_TITLE_MAX), days: days.nullable(), samePerson: z.boolean(), child: z.boolean() }),
+]);
+export const FlowSpecSchema = z.strictObject({
+  typeKey: keySchema,
+  when: FlowTriggerSchema,
+  only: z.array(FlowConditionSchema).max(FLOW_CONDITIONS_MAX),
+  then: z.array(FlowActionSchema).min(1).max(FLOW_ACTIONS_MAX),
+});
+export type FlowTrigger = z.infer<typeof FlowTriggerSchema>;
+export type FlowCondition = z.infer<typeof FlowConditionSchema>;
+export type FlowAction = z.infer<typeof FlowActionSchema>;
+export type FlowSpec = z.infer<typeof FlowSpecSchema>;
+
+export interface FlowRecord {
+  id: string;
+  name: string;
+  /** `null` : contenu illisible. */
+  spec: FlowSpec | null;
+  enabled: boolean;
+  /** Pourquoi il n'agit plus (statut ou champ retiré de la méthode…) ; `null` : il est bon. */
+  problem: string | null;
+  rev: number;
+  updatedAt: Timestamp;
+}
+
+export interface FlowRun {
+  id: string;
+  flowId: string;
+  flowName: string;
+  itemId: string;
+  itemRef: string;
+  itemTitle: string;
+  /** `failed` : rien n'a été écrit par l'automatisme, `detail` dit pourquoi. `capped` : limite de l'heure atteinte. */
+  status: 'done' | 'failed' | 'capped';
+  detail: string;
+  at: Timestamp;
+}
+
+export interface FlowsState {
+  projectId: string;
+  /** Pause du projet, commune aux boutons et aux règles du Kanban (`automation.setPaused`). */
+  paused: boolean;
+  usedInHour: number;
+  capPerHour: number;
+  flows: FlowRecord[];
+  /** Les plus récentes d'abord. */
+  runs: FlowRun[];
+}
+
+export const flowsParams = {
+  'flow.list': z.strictObject({ projectId: id }),
+  /** Sans `id` : nouvel automatisme. */
+  'flow.save': z.strictObject({ projectId: id, id: id.optional(), rev: revSchema.optional(), name: z.string().trim().max(FLOW_NAME_MAX), spec: FlowSpecSchema, enabled: z.boolean().optional() }),
+  'flow.setEnabled': z.strictObject({ projectId: id, id, rev: revSchema, enabled: z.boolean() }),
+  'flow.remove': z.strictObject({ projectId: id, id, rev: revSchema }),
+  /** Annule une suppression récente : tel qu'il était, échéances déjà traitées comprises. */
+  'flow.restore': z.strictObject({ projectId: id, id }),
+  /** Automatismes d'échéance de tous les projets en cours, au jour du poste : une fois par élément et par échéance. */
+  'flow.runDue': z.strictObject({}).default({}),
+};
+
+export interface FlowsResults {
+  'flow.list': FlowsState;
+  'flow.save': FlowsState;
+  'flow.setEnabled': FlowsState;
+  'flow.remove': FlowsState;
+  'flow.restore': FlowsState;
+  'flow.runDue': { done: number; failed: number };
+}
+
+export type FlowsApi = ModuleApi<typeof flowsParams, FlowsResults>;

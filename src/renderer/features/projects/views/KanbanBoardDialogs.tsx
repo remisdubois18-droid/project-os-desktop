@@ -1,6 +1,7 @@
 /** Fenêtres du tableau Kanban entier (RCI-10) : étiquettes, archive, clôture, copie, modèle, impression, export, règles, automatismes, modèles de carte. */
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { Item } from '../../../../core/contracts/entities';
+import { itemRightNote, projectWritable, teamRightNote } from '../../../../core/domain/project-writable';
 import { addWouldExceed } from '../../../../core/domain/board-limits';
 import { ExportProjectPanel } from '../../../components/ExportProjectPanel';
 import { EXPORT_CLOSE, EXPORT_TITLE } from '../../../components/export-project-messages';
@@ -37,7 +38,6 @@ export interface KanbanBoardDialogsProps {
   focus: BoardFocus;
   guard: LimitGuard;
   gestures: ReturnType<typeof columnGestures>;
-  readOnly: boolean;
   labels: LabelsUiState;
   onLabelsState: (next: LabelState) => void;
   onLabelsAnnounce: (text: string) => void;
@@ -51,7 +51,7 @@ export interface KanbanBoardDialogsProps {
   hiddenByFilter: (item: Item) => boolean;
 }
 
-export function KanbanBoardDialogs({ ctx, scope, open, show, focus, guard, gestures, readOnly, labels, onLabelsState, onLabelsAnnounce, closure, rules, automations, templates, countedIn, hiddenCards, hiddenByFilter }: KanbanBoardDialogsProps) {
+export function KanbanBoardDialogs({ ctx, scope, open, show, focus, guard, gestures, labels, onLabelsState, onLabelsAnnounce, closure, rules, automations, templates, countedIn, hiddenCards, hiddenByFilter }: KanbanBoardDialogsProps) {
   const { navigate } = useNavigation();
   const { projectId, view, def, board, visibleBoard, allItems, archive, columns, shownColumns, intakeKey, moveLocked } = scope;
   const { labelsFor } = open;
@@ -69,6 +69,7 @@ export function KanbanBoardDialogs({ ctx, scope, open, show, focus, guard, gestu
           projectId={projectId}
           state={labels.state}
           canEdit={labels.canEdit}
+          project={ctx.project}
           onClose={() => {
             // La carte de la fenêtre peut être sortie du filtre par la pose : sa pastille n'existe plus, le focus va au bouton « Filtrer ».
             const gone = labelsFor !== null && hiddenByFilter(labelsFor);
@@ -89,7 +90,9 @@ export function KanbanBoardDialogs({ ctx, scope, open, show, focus, guard, gestu
           onRestoreColumn={archive.restoreColumn}
           ready={archive.ready}
           failed={archive.failed}
-          readOnly={readOnly}
+          readOnly={!projectWritable(ctx.project)}
+          restoreNote={(typeKey) => itemRightNote(ctx.project, def, typeKey, 'delete')}
+          columnNote={teamRightNote(ctx.project, 'pilotage', 'delete')}
           onRestore={archive.restore}
           limitNote={gestures.restoredLimitNote}
           onClose={gestures.closeArchivePanel}
@@ -130,6 +133,7 @@ export function KanbanBoardDialogs({ ctx, scope, open, show, focus, guard, gestu
         view={view}
         projectId={projectId}
         locked={moveLocked}
+        project={ctx.project}
         columnInfo={(key) => {
           const col = columns.find((c) => c.key === key);
           if (!col) return null;

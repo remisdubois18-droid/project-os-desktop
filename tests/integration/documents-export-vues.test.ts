@@ -130,6 +130,24 @@ describe('export d’une vue de la méthode (documents.exportView)', () => {
     expect((await app.call('documents.exportView', { projectId, viewKey: 'actions', format: 'xlsx', targetPath: q, options: { ...options, query: 'recenser' } })).rows).toBe(1);
   });
 
+  it('liste regroupée : les lignes suivent l’ordre des groupes, un élément à deux étiquettes une seule fois (D-561)', async () => {
+    const items = await app.call('items.list', { projectId, typeKeys: ['action'] });
+    const by = (title: string) => items.find((i) => i.title === title)!;
+    const { labels } = await app.call('label.create', { projectId, name: 'Urgent', color: 'rouge' });
+    const both = (await app.call('label.create', { projectId, name: 'Zone', color: 'bleu' })).labels.find((l) => l.name === 'Zone')!;
+    for (const id of [labels[0]!.id, both.id]) await app.call('label.setOnCards', { projectId, labelId: id, itemIds: [by('Rédiger le cahier').id], attached: true });
+    const target = join(env.root, 'groupes.csv');
+    const options: ViewTableOptions = { query: '', hideClosed: false, sort: { key: 'ref', dir: 1 } };
+    const refs = async (groupBy?: string) => {
+      const r = await app.call('documents.exportView', { projectId, viewKey: 'actions', format: 'csv', targetPath: target, overwrite: true, options: { ...options, ...(groupBy ? { groupBy } : {}) } } as never);
+      expect(r.rows).toBe(3);
+      return csvTable(target).slice(1).map((row) => row[0]);
+    };
+    const [a, b, c] = ['Recenser les besoins', '=SOMME(A1;A2)', 'Rédiger le cahier'].map((t) => by(t).ref);
+    expect(await refs()).toEqual([a, b, c]);
+    expect(await refs('label')).toEqual([c, a, b]);
+  });
+
   it('colonne calculée par un module (« À examiner » des documents) exportée comme à l’écran (formats:ods:export)', async () => {
     // Document géré dont le fichier de travail est modifié hors application : la colonne calculée a une valeur.
     const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), title: 'Note reçue' });

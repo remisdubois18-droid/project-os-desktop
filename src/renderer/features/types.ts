@@ -33,7 +33,7 @@ export interface ProjectContext {
   /** Ouvre la fiche d'un objet existant. */
   openItem(id: string): void;
   /** Ouvre le formulaire de création d'un objet du type donné, avec valeurs initiales facultatives. */
-  createItem(typeKey: string, preset?: { title?: string; fields?: Record<string, unknown> }): void;
+  createItem(typeKey: string, preset?: { title?: string; phase?: string; fields?: Record<string, unknown> }): void;
   /**
    * Affiche l'onglet de module de clé donnée (`ProjectTab.key`), s'il est disponible pour le projet. `opening` (tranche l3-1b,
    * facultatif) : paramètre d'ouverture remis à cet onglet seul (`opening` ci-dessous), tant qu'il reste affiché.

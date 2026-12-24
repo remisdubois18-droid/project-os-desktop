@@ -41,7 +41,7 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
           workspace={false}
           onOpen={open}
           onOpenItem={ctx.openItem}
-          project={writable ? { id: projectId, method: ctx.method.definition } : null}
+          project={writable ? { id: projectId, method: ctx.method.definition, teamRights: ctx.project.teamRights } : null}
           actions={
             <>
               {reg.data.entries.length > 0 && <RegisterExportButton register="decisions" project={ctx.project} />}

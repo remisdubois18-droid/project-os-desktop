@@ -23,6 +23,7 @@ import {
   repeatModeOf,
   REPEAT_EVERY_MAX,
   REPEAT_UNITS,
+  RULE_UNIT_MESSAGE,
   validateRule,
   WORKDAY_BOUNDS_MESSAGE,
   WORKDAY_NONE_MESSAGE,
@@ -42,6 +43,9 @@ export interface CardRepeatRule {
   /** Échéance de la carte créée : `null` aucune ; 0 le jour même de la date ; N jours de travail après cette date (CAL-f). */
   dueOffset: number | null;
 }
+
+/** Cadences d'une carte qui se répète : sa première date porte tout le réglage. « Jours choisis » et « 2e mardi » restent à l'échéance d'une tâche (D-564). */
+export const CARD_REPEAT_UNITS = ['day', 'workday', 'week', 'month', 'year'] as const satisfies readonly RepeatUnit[];
 
 export type RepeatCheck = { ok: true; value: CardRepeatRule } | { ok: false; message: string };
 
@@ -64,6 +68,7 @@ export function validateRepeat(raw: unknown): RepeatCheck {
   if (!isIsoDate(o.firstOn)) return { ok: false, message: REPEAT_FIRST_MESSAGE };
   const seq = validateRule({ unit: o.unit, every: o.every, anchorDay: Number(o.firstOn.slice(8, 10)) });
   if (!seq.ok) return { ok: false, message: seq.message };
+  if (!(CARD_REPEAT_UNITS as readonly RepeatUnit[]).includes(seq.value.unit)) return { ok: false, message: RULE_UNIT_MESSAGE };
   // En jours de travail, la première date va de 2000-01-01 à 2999-12-31 (CAL-l) : hors bornes, refusée, jamais corrigée.
   if (seq.value.unit === 'workday' && (o.firstOn < MIN_DATE || o.firstOn > MAX_DATE)) return { ok: false, message: WORKDAY_BOUNDS_MESSAGE };
   const off = o.dueOffset;

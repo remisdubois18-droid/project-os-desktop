@@ -8,6 +8,7 @@ import { useState } from 'react';
 import type { DiagramModel } from '../../../core/diagrams';
 import { atomicWhy, call, notSavedSentence, runAtomically, withBatch, type Atomic } from '../../api/client';
 import { Button, FormField } from '../../components/ui';
+import { hasItemRight } from '../../../core/domain/project-writable';
 import type { ProjectContext } from '../types';
 import type { OpResult } from './model-ops';
 import { branchTaskTypes, runTaskFromBranch, taskFromBranchSentence, unsavedLink, type BranchCall } from './task-from-branch-run';
@@ -30,7 +31,7 @@ export interface TaskFromBranchProps {
 
 export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, documentId, baseVersion, apply, current, saved, announce }: TaskFromBranchProps) {
   const projectId = ctx.project.id;
-  const types = branchTaskTypes(ctx.method.definition);
+  const types = branchTaskTypes(ctx.method.definition).filter((t) => hasItemRight(ctx.project, ctx.method.definition, t.key));
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
   const [busy, setBusy] = useState(false);
 

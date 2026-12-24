@@ -1,0 +1,14 @@
+@layer apparence {
+/* Temps passé (D-562) : le minuteur en tête d'écran, la partie « Temps passé » d'une fiche, la fenêtre de saisie. */
+.timer-banner { display: flex; align-items: center; gap: 10px; margin: 16px 36px 0; padding: 8px 12px 8px 14px; border-radius: var(--radius); background: var(--primary-soft); color: var(--primary); }
+.timer-banner > strong { flex: none; min-width: 6ch; font-variant-numeric: tabular-nums; }
+.timer-banner > .link-button { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--text); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.timer-banner > .btn { flex: none; }
+@media (max-width: 900px) { .timer-banner { margin: 12px 12px 0; } }
+.item-time-facts { display: grid; gap: 6px; margin: 0 0 8px; }
+.item-time-facts .progress-line { width: 100%; }
+.item-time-over { color: var(--warning); font-weight: var(--weight-medium); }
+.item-time-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.time-dialog-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 16px; }
+@media (forced-colors: active) { .timer-banner { border: 1px solid CanvasText; } }
+}
