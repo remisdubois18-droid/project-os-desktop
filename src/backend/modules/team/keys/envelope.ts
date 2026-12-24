@@ -99,9 +99,9 @@ export function teamIdOfKey(key: Uint8Array): string {
 }
 export const deviceIdOf = (signKey: string): string => teamIdOfKey(Buffer.from(signKey, 'base64'));
 
-/** Fiche de cet ordinateur, signée par lui, telle que l'équipe l'inscrit. */
-export function deviceCard(identity: DeviceIdentity, memberId: string, label: string): TeamDevice {
-  const card = { id: identity.deviceId, memberId, label, signKey: identity.signing.publicKey, exchangeKey: identity.exchange.publicKey, proof: '' };
+/** Fiche de cet ordinateur, signée par lui, telle que l'équipe l'inscrit. `rescue` : celle d'une feuille de secours (D-547), signée avec le reste. */
+export function deviceCard(identity: DeviceIdentity, memberId: string, label: string, rescue = false): TeamDevice {
+  const card = { id: identity.deviceId, memberId, label, signKey: identity.signing.publicKey, exchangeKey: identity.exchange.publicKey, proof: '', ...(rescue ? { rescue } : {}) };
   return { ...card, proof: signBytes(identity.signing, utf8(teamDeviceText(identity.teamId, card))) };
 }
 

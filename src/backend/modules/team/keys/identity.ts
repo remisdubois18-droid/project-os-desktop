@@ -37,13 +37,18 @@ export function drawIdentity(secrets: SecretStore, teamId: string): DeviceIdenti
   if (!secrets.available()) throw vaultOutOfService();
   const signing = drawPair('ed25519');
   const identity: DeviceIdentity = { teamId, deviceId: deviceIdOf(signing.publicKey), signing, exchange: drawPair('x25519') };
+  keepIdentity(secrets, identity);
+  return identity;
+}
+/** Garde dans le coffre une identité tirée ailleurs : celle d'une feuille de secours (D-547), le temps de s'en servir. */
+export function keepIdentity(secrets: SecretStore, identity: DeviceIdentity): void {
+  const { teamId } = identity;
   try {
     secrets.set(entryOf(identity.deviceId), JSON.stringify({ v: 1, teamId, signing: secretOf(identity.signing), exchange: secretOf(identity.exchange) }));
   } catch (e) {
     if (isVaultLockedError(e)) throw e;
     throw vaultOutOfService();
   }
-  return identity;
 }
 
 /** `none` : cet ordinateur n'a pas cette identité (base copiée depuis un autre) ; `damaged` : entrée abîmée, jamais réécrite ; `unavailable` : coffre hors service. */

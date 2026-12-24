@@ -131,6 +131,8 @@ export class TeamState {
   private readonly keyHolders = new Map<string, Set<string>>();
   /** Lots qui inscrivent chaque ordinateur au nom de chaque personne. */
   private readonly enrolments = new Map<string, (OpRef & { memberId: string })[]>();
+  /** Feuilles de secours (D-547), par ordinateur : le seul lot que chacune a signé dans la portée « équipe », ou `null` si elle a écrit autre chose. */
+  private readonly sheets = new Map<string, TeamActOp | null>();
   /** Premier numéro en double, par portée et ordinateur. */
   private readonly forks = new Map<string, number>();
   /** Lots qui portent la preuve d'un double, par ordinateur. */
@@ -153,12 +155,15 @@ export class TeamState {
     const accepted = new Set<TeamAct>([open]);
     for (const op of all) for (const act of op.acts) if (act.kind === 'device-add' && proofs.device(act.device)) push(this.enrolments, act.device.id, { deviceId: op.deviceId, seq: op.seq, memberId: act.device.memberId });
     this.readForks(all, teamId, proofs, accepted);
+    // Une fiche se signe avec sa propre clé : si une seule le dit, c'est une feuille, quoi qu'en dise une autre.
+    for (const op of all) for (const act of op.acts) if (act.kind === 'device-add' && act.device.rescue && proofs.device(act.device)) this.sheets.set(act.device.id, null);
     const byDevice = new Map<string, TeamActOp[]>();
     for (const op of all) {
       const at = pair(op.deviceId, String(op.seq));
       if (this.sha256s.has(at)) throw new Error('Deux versions du même lot : une seule se garde.');
       this.sha256s.set(at, op.sha256);
       push(byDevice, op.deviceId, op);
+      if (this.sheets.has(op.deviceId) && op.seq === 1) this.sheets.set(op.deviceId, op);
     }
 
     // Les administrateurs, par rang : quand vient le tour d'un membre, tout ce qui peut le toucher est déjà connu.
@@ -228,6 +233,13 @@ export class TeamState {
   listDevices(): { device: TeamDevice; removed: boolean }[] {
     return [...this.devices.values()].map(({ device }) => ({ device, removed: this.isDeviceOut(device.id) }));
   }
+  isSheet(deviceId: string): boolean {
+    return this.sheets.has(deviceId);
+  }
+  /** De même, sans les feuilles de secours : les ordinateurs dont on attend un signe, ou sur lesquels quelqu'un peut travailler. */
+  listComputers(): { device: TeamDevice; removed: boolean }[] {
+    return this.listDevices().filter(({ device }) => !this.sheets.has(device.id));
+  }
   /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre, sans qu'un administrateur ait encore dit lequel est perdu. */
   listConflicts(): { memberId: string; deviceIds: [string, string] }[] {
     const removedBy = (target: string, by: string): boolean => (this.ownRemovals.get(target) ?? []).some((c) => c.by.deviceId === by);
@@ -277,10 +289,10 @@ export class TeamState {
     const at = pair(teamScopeKey(project), memberId);
     return [...(this.accessChanges.get(at) ?? []), ...(this.lesserAccessChanges.get(at) ?? [])].some((c) => c.value.kind !== 'none');
   }
-  /** Ordinateurs à qui remettre la clé d'une portée. */
+  /** Ordinateurs à qui remettre la clé d'une portée. Une feuille de secours ne lit que la portée « équipe ». */
   readersOf(scope: TeamScope): TeamDevice[] {
     return this.listDevices()
-      .filter(({ device: { memberId }, removed }) => !removed && (scope.kind === 'team' || (scope.kind === 'admins' ? this.isAdmin(memberId) : this.accessOf({ ...scope, kind: 'project' }, memberId).kind !== 'none')))
+      .filter(({ device: { id, memberId }, removed }) => !removed && (scope.kind === 'team' || (!this.sheets.has(id) && (scope.kind === 'admins' ? this.isAdmin(memberId) : this.accessOf({ ...scope, kind: 'project' }, memberId).kind !== 'none'))))
       .map(({ device }) => device);
   }
   /**
@@ -300,6 +312,8 @@ export class TeamState {
     const open: { deviceId: string; scope: TeamScope }[] = [];
     for (const { device } of this.devices.values()) {
       const { id: deviceId, memberId } = device;
+      // Une feuille n'écrit dans aucune de ces portées : rien n'y est à couper.
+      if (this.sheets.has(deviceId)) continue;
       const removals = this.removalsOf(deviceId, memberId).filter((c) => !c.self);
       const out = this.isDeviceOut(deviceId);
       /** Des actes qui écartent cet ordinateur de la portée, aucun ne la cite. */
@@ -384,8 +398,9 @@ export class TeamState {
   }
 
   /** Lot écarté par un double ou par un retrait déjà connu. */
-  private outOf(ref: TeamOpRef, memberId: string): 'forked' | 'removed' | null {
+  private outOf(ref: TeamOpRef, memberId: string): 'forked' | 'removed' | 'access' | null {
     const key = teamScopeKey(ref.scope);
+    if (this.sheets.has(ref.deviceId) && !this.isSheetLot(ref, memberId)) return 'access';
     // Un administrateur a dit lui-même jusqu'où il a reçu cet ordinateur : ce qu'en disait un autre de la même personne, peut-être volé, ne compte plus.
     const isRestated = ref.scope.kind !== 'team' && (this.deviceRemovals.get(ref.deviceId) ?? []).some((c) => c.cut[key]);
     const own = this.ownRemovals.get(ref.deviceId);
@@ -396,6 +411,24 @@ export class TeamState {
     if (!pin || ref.seq > pin.seq) return 'forked';
     // Portée « équipe » : la version tenue ici est-elle celle du témoin ? Ailleurs, l'appelant compare avec `wantedVersions`.
     return ref.scope.kind !== 'team' || this.sha256s.get(pair(ref.deviceId, String(pin.seq))) === pin.sha256 ? null : 'forked';
+  }
+
+  /**
+   * Une feuille de secours ne signe qu'un lot, son premier : un ordinateur neuf de la même personne entre, d'autres d'elle sortent, la feuille en dernier, et la
+   * clé de l'équipe est remise au nouveau. Qui trouve la feuille n'en tire donc rien de plus, et rien d'autre ne s'y glisse.
+   */
+  private isSheetLot({ scope, deviceId, seq }: TeamOpRef, memberId: string): boolean {
+    if (scope.kind !== 'team' || seq !== 1) return false;
+    const [add, ...rest] = this.sheets.get(deviceId)?.acts ?? [];
+    // Pas encore écrit : `judge` peut le demander d'avance.
+    if (add === undefined) return true;
+    if (add.kind !== 'device-add' || add.device.memberId !== memberId || this.sheets.has(add.device.id)) return false;
+    const removed = rest.filter((act) => act.kind === 'device-remove');
+    const isTheirs = (id: string): boolean => id === deviceId || this.devices.get(id)?.device.memberId === memberId || (this.enrolments.get(id) ?? []).some((e) => e.memberId === memberId);
+    return (
+      removed.length > 0 && removed.every((act, i) => rest[i] === act && isTheirs(act.deviceId)) && removed.findIndex((act) => act.deviceId === deviceId) === removed.length - 1 &&
+      rest.slice(removed.length).every((act) => act.kind === 'key-turn' && act.scope.kind === 'team' && act.for.every((w) => w.deviceId === add.device.id))
+    );
   }
 
   /**
@@ -560,7 +593,8 @@ export class TeamState {
         return true;
       case 'device-add': {
         const { device } = act;
-        if (this.devices.has(device.id) || this.isRepeated(act, op) || !(device.memberId === authorId || over(device.memberId)) || !proofs.device(device)) return false;
+        // Personne n'inscrit la feuille de secours d'un autre.
+        if (this.devices.has(device.id) || this.isRepeated(act, op) || !(device.memberId === authorId || (over(device.memberId) && !this.sheets.has(device.id))) || !proofs.device(device)) return false;
         this.devices.set(device.id, { device, added: { deviceId: op.deviceId, seq: op.seq }, act });
         return true;
       }
@@ -685,6 +719,7 @@ export class TeamState {
   private wasReaderAs(memberId: string, scope: TeamScope, deviceId: string, op: TeamActOp, seen: TeamSeen): boolean {
     if (this.removalsOf(deviceId, memberId).some((c) => knows(seen, c)) || this.forkedBy.get(deviceId)?.some((by) => (seen[by.deviceId] ?? 0) >= by.seq)) return false;
     if (scope.kind === 'team') return true;
+    if (this.sheets.has(deviceId)) return false;
     const at = { ...this.asKnownBy(op), teamSeen: seen };
     if (scope.kind === 'admins') return this.isAdminFor(memberId, at);
     const project = teamScopeKey({ ...scope, kind: 'project' });
