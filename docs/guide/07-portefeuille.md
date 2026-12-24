@@ -89,7 +89,19 @@ Le fichier contient les projets affichés, puis les totaux de tous les projets e
 
 ## Toutes les tâches
 
-Cette rubrique réunit les tâches de tous vos projets actifs. Vous les suivez et les déplacez sans ouvrir chaque projet.
+Cette rubrique réunit les tâches de tous vos projets actifs. Vous les suivez et les déplacez sans ouvrir chaque projet. Rien n’est copié :
+ce que vous changez ici change dans le projet.
+
+En haut à droite, choisissez l’affichage :
+
+| Vous voulez | Affichage |
+|---|---|
+| Voir où en est chaque tâche et changer son statut | **Kanban** |
+| Voir ce qui tombe tel jour et changer une date | **Calendrier** |
+| Comparer les périodes, projet par projet | **Planning** |
+
+Partout, vous lisez le code du projet, ou son nom s’il n’a pas de code. Un clic sur un élément ouvre sa fiche dans son projet.
+Fermez la fiche pour revenir ici.
 
 ### Le Kanban de tous les projets
 
@@ -113,21 +125,44 @@ Pour déplacer une carte :
 - Le menu **…** de la carte, ou un clic droit, puis **Déplacer vers…**.
 - **Alt + flèche gauche** ou **Alt + flèche droite**, au clavier.
 
-Un clic sur la carte ouvre sa fiche dans son projet. Fermez la fiche pour revenir ici.
+### Le calendrier de tous les projets
+
+Choisissez **Mois**, **Semaine** ou **Liste**. Un même jour montre d’abord les blocages, puis les retards, puis le reste, projet par projet.
+
+Pour changer une date :
+
+1. Glissez l’élément sur un autre jour, ou sélectionnez-le et faites **Alt + flèche**. Il garde sa durée.
+2. Lisez la phrase sous la grille. Elle propose **Annuler**, et **Repousser les suivantes** si d’autres tâches ne suivent plus.
+
+**+3 autres**, dans un jour chargé, ouvre la liste entière de ce jour. Les éléments sans date sont comptés au-dessus de la grille.
+
+![Un mois, avec les tâches de trois projets](images/img-toutes-calendrier.webp)
+
+### Le planning de tous les projets
+
+Chaque projet a sa partie, avec ses éléments rangés par date de début. Un clic sur le titre du projet le replie. Il dit alors combien
+d’éléments sont bloqués ou en retard.
+
+**Affichage** règle l’échelle : par jour, par semaine ou par mois. Vous pouvez aussi y **Montrer les éléments terminés**, cachés au départ.
+
+Ce planning se lit seulement. Pour changer une date, ouvrez la fiche ou passez au **Calendrier**.
 
 ### Filtrer les tâches
+
+Les filtres servent aux trois affichages.
 
 - **Projet** et **Responsable** gardent les tâches d’un projet, d’une personne ou « Sans responsable ».
 - **Échéance** propose « En retard », « Dans les 7 jours » et « Sans échéance ».
 - **Rechercher** lit le code du projet, la référence et le titre.
-- **Ranger par projet** fait un tableau par projet, l’un sous l’autre. Une carte reste alors dans son projet.
+- **Ranger par projet**, dans le Kanban, fait un tableau par projet, l’un sous l’autre. Une carte reste alors dans son projet.
 
 Le compteur dit combien de tâches restent, par exemple « 3 sur 12 tâches ». **Tout montrer** enlève les filtres. Vos filtres restent
 jusqu’à la fermeture de l’application.
 
 **À savoir :**
 
-- Seules les tâches paraissent. Les risques, les exigences et les incidents restent dans leur projet.
+- Le Kanban montre seulement les tâches. Les risques, les exigences et les incidents gardent leur tableau dans leur projet.
+- Le Calendrier et le Planning ajoutent les jalons, et ce que montrent déjà le calendrier ou le planning de chaque projet.
 - Les cartes archivées, annulées ou à la corbeille ne paraissent pas. Celles des projets clos non plus.
 - Une carte qui ne peut pas bouger reste à sa place. Un message en donne la raison.
 - Une carte sans statut va seulement de **Sans statut** à **Terminé**, et retour.

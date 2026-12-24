@@ -174,10 +174,10 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'all-tasks',
     from: ['all-tasks'],
     steps: [
-      'Dans la partie « Portefeuille », ouvrez « Toutes les tâches ».',
-      'Filtrez par projet, par responsable ou par échéance. « Ranger par projet » fait une ligne pour chaque projet.',
-      'Faites glisser une carte vers une autre colonne : son statut change aussi dans son projet.',
-      'Cliquez une carte pour ouvrir sa fiche. En la fermant, vous revenez ici.',
+      'Dans la partie « Portefeuille », ouvrez « Toutes les tâches ». En haut à droite, choisissez « Kanban », « Calendrier » ou « Planning ».',
+      'Filtrez par projet, par responsable ou par échéance. Dans le Kanban, « Ranger par projet » fait un tableau pour chaque projet.',
+      'Dans le Kanban, glissez une carte vers une autre colonne : son statut change aussi dans son projet. Dans le Calendrier, glisser change la date.',
+      'Cliquez un élément pour ouvrir sa fiche. En la fermant, vous revenez ici.',
     ],
   },
   {

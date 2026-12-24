@@ -164,7 +164,7 @@ Le menu se partage en deux quand la fenêtre est petite, quand vous agrandissez 
 Cette partie montre tous vos projets à la fois. Le [chapitre 7](07-portefeuille.md) la décrit. Les rubriques à connaître d’abord :
 
 - **Projets** : la liste de vos projets, où vous en créez un nouveau.
-- **Toutes les tâches** : un seul Kanban pour les tâches de tous vos projets actifs. Filtrez-le par projet, responsable ou échéance.
+- **Toutes les tâches** : un Kanban, un calendrier et un planning pour tous vos projets actifs. Filtrez par projet, responsable ou échéance.
 - **Équipe** : créez une équipe, invitez vos collègues et partagez des projets avec eux ([chapitre 17](17-equipe.md)).
 - **Réunions** et **Enregistrements** : ceux de tous vos projets, réunis ([chapitre 9](09-reunions-enregistrements.md)).
 

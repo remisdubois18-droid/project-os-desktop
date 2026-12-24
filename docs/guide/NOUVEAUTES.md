@@ -7,7 +7,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### En bref
 
 - Travaillez à plusieurs : créez une équipe, invitez vos collègues et partagez les projets de votre choix. Chacun garde ses données chez lui.
-- « Mon travail » réunit votre plan du jour, vos retards et les sept prochains jours. « Toutes les tâches » réunit tous vos projets en un Kanban.
+- « Mon travail » réunit votre plan du jour, vos retards et les sept prochains jours. « Toutes les tâches » réunit tous vos
+  projets en un Kanban, un calendrier et un planning.
 - Changez une tâche dans la liste, dans le Kanban ou dans le Gantt, sans ouvrir sa fiche. « Annuler » revient en arrière.
 - Suivez jusqu’au bout les risques, le budget, les décisions et les livrables d’un projet.
 - Dans le Portefeuille, composez vos rapports, suivez vos programmes et choisissez les projets selon le budget.
@@ -76,6 +77,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - L’échelle s’adapte à la durée du projet. Vous pouvez aussi la choisir : par jour, par semaine ou par mois.
 - « Dates imposées », dans une fiche, fixe un début au plus tôt ou une fin au plus tard. Une date limite prévient sans rien bloquer.
 - « Pourquoi cette date ? » dit ce qui retient une tâche. Dans le Gantt, « Recalculer le planning… » replace les tâches après votre accord.
+- « Toutes les tâches » a aussi un calendrier et un planning communs. Dans le calendrier, glisser un élément change sa date dans son projet.
 - Le bouton « Équipe » du Planning montre une ligne par personne, avec ses tâches et ses absences. Glissez une tâche pour la confier à une autre.
 - Le Calendrier montre les jours fériés, les absences et les tâches de plusieurs jours. « + » ajoute une tâche, « Liste » détaille le mois.
 - La Frise s’exporte en PDF, par « Exporter… ». L’échange avec Microsoft Project garde les liens, les dates imposées et les dates limites.
