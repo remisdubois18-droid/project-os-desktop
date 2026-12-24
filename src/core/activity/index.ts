@@ -3,6 +3,7 @@
  * (`history.list`). « Moi » est l'acteur du poste pour l'auteur d'un geste, le nom de la personne pour une mention ou une
  * désignation. Rien n'est deviné : une désignation ou un circuit dont le début n'est pas lu ne fait aucune ligne.
  */
+import { UUID_PATTERN } from '../domain/ids';
 import { withProjectCode } from '../domain/qualified-ref';
 import { designatedOn, designationFieldsOf } from '../people/designation';
 import type { FieldValues, HistoryEvent } from '../contracts/entities';
@@ -17,6 +18,8 @@ export interface ActivityMe {
   actorId: string;
   /** Nom de la personne : comparé à l'égalité stricte aux champs « personne ». */
   name: string;
+  /** Fin des identifiants faits par ses ordinateurs, dans une équipe (D-540) : ses gestes faits ailleurs sont aussi les siens. */
+  ownMarks?: readonly string[];
 }
 
 export interface ActivityProjectInput {
@@ -113,7 +116,11 @@ export function computeForYou(
   opts: { since?: string } = {},
 ): ActivityResult {
   const mentionsUnread = people === null;
-  const mine = (e: HistoryEvent) => e.actorId === me.actorId;
+  // Un profil qui a fait un geste sur un de ses ordinateurs est le sien : ses gestes d'avant l'équipe, sans marque, sont reconnus aussi.
+  const marks = me.ownMarks ?? [];
+  const actors = new Set<string | null>([me.actorId]);
+  if (marks.length > 0) for (const { events } of projects) for (const e of events) if (e.actorId !== null && UUID_PATTERN.test(e.actorId) && marks.some((mark) => e.id.endsWith(mark))) actors.add(e.actorId);
+  const mine = (e: HistoryEvent) => actors.has(e.actorId);
   const meIndexes = new Set<number>();
   (people ?? []).forEach((p, i) => {
     if (sameName(p.name, me.name)) meIndexes.add(i);

@@ -241,6 +241,8 @@ interface ProjectNavSession {
   tab: string | null;
   /** S6 (D-443) : dernière rubrique ouverte dans chaque espace, reprise quand on revient dans cet espace. */
   spaceTabs: Map<ProjectSpace, string>;
+  /** Vues dont la personne a levé la condition (D-597). */
+  lifted: Set<string>;
   /** Options d'affichage mémorisées par vue Liste. */
   viewOptions: Map<string, ViewSession>;
   /** Filtre commun des quatre vues (TL3, D-84) et la clé sous laquelle il a été posé ; `null` : aucun filtre. */
@@ -257,7 +259,7 @@ function sessionFor(projectId: string): ProjectNavSession {
   for (const key of sessions.keys()) if (key !== projectId) sessions.delete(key);
   let s = sessions.get(projectId);
   if (!s) {
-    s = { tab: null, spaceTabs: new Map(), viewOptions: new Map(), filter: null };
+    s = { tab: null, spaceTabs: new Map(), lifted: new Set(), viewOptions: new Map(), filter: null };
     sessions.set(projectId, s);
   }
   return s;
@@ -311,6 +313,15 @@ export function rememberFilter(projectId: string, accountKey: string | null, fil
   sessionFor(projectId).filter = { accountKey, value: normalizeFilter(filter) };
 }
 
+/** La personne a-t-elle demandé à tout voir dans cette vue, malgré sa condition (D-597) ? Pour la session. */
+export const conditionLifted = (projectId: string, viewKey: string): boolean => sessionFor(projectId).lifted.has(viewKey);
+
+export function liftCondition(projectId: string, viewKey: string, lifted: boolean): void {
+  const s = sessionFor(projectId).lifted;
+  if (lifted) s.add(viewKey);
+  else s.delete(viewKey);
+}
+
 /** Dit une fois à l'écran qu'un filtre mémorisé devenu incompatible a été remis à zéro (UI-10). */
 export const VIEW_OPTIONS_RESET_NOTE = 'Le tri a été remis à zéro : la colonne choisie n’est plus proposée par cette vue.';
 
@@ -323,11 +334,13 @@ export function viewOptions(
   projectId: string,
   viewKey: string,
   validSortKeys: readonly string[],
+  /** Départ choisi par la méthode (D-597) ; absent : référence croissante, tout montré. */
+  start: ViewTableOptions = DEFAULT_VIEW_TABLE_OPTIONS,
 ): { options: ViewTableOptions; resetNote: string | null } {
   const session = sessionFor(projectId);
   let entry = session.viewOptions.get(viewKey);
   if (!entry) {
-    entry = { options: { ...DEFAULT_VIEW_TABLE_OPTIONS, sort: { ...DEFAULT_VIEW_TABLE_OPTIONS.sort } }, resetNote: null };
+    entry = { options: { ...start, sort: { ...start.sort } }, resetNote: null };
     session.viewOptions.set(viewKey, entry);
   }
   if (!validSortKeys.includes(entry.options.sort.key)) {
@@ -345,8 +358,8 @@ export function rememberViewOptions(projectId: string, viewKey: string, options:
  * Options d'affichage d'une vue Liste, reprises de la session à l'arrivée et mémorisées à chaque changement.
  * `resetNote` annonce une remise à zéro incompatible ; il disparaît dès que la personne retouche les filtres.
  */
-export function useViewTableOptions(projectId: string, viewKey: string, validSortKeys: readonly string[]) {
-  const [{ options, resetNote }, setState] = useState(() => viewOptions(projectId, viewKey, validSortKeys));
+export function useViewTableOptions(projectId: string, viewKey: string, validSortKeys: readonly string[], start?: ViewTableOptions) {
+  const [{ options, resetNote }, setState] = useState(() => viewOptions(projectId, viewKey, validSortKeys, start));
   const set = (next: ViewTableOptions) => {
     rememberViewOptions(projectId, viewKey, next);
     setState({ options: next, resetNote: null });

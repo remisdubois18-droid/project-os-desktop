@@ -333,6 +333,7 @@ function VersionsCompareMerge({ d, writable, onSaved }: { d: DocumentDetail; wri
           key={`${shown.common.versionId}:${plan.kept.versionId}:${plan.other.versionId}`}
           base={shown.common}
           mine={plan.mine}
+          pictures={plan.other.pictures}
           theirs={plan.kept}
           mineEdit={plan.mineEdit}
           note=""

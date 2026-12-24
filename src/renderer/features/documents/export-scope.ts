@@ -86,20 +86,21 @@ export function exportSentences(scope: ViewExportScope, restriction: ListRestric
   const name = VIEW_NAMES[kind];
   const archived = scope.archived > 0 ? ` ${plural(scope.archived, 'carte archivée n’est pas affichée', 'cartes archivées ne sont pas affichées')}.` : '';
   const shownText = shown === 0 ? 'ne montre aucune ligne' : `montre ${lines(shown)}`;
+  const what = scope.byView ? 'la condition de la vue' : 'le filtre';
   let headline: string;
   if (!exportChoiceOffered(scope)) {
     headline = all === 0 ? `${name.subject} ne contient aucune ligne : le fichier n’aura que les titres des colonnes.` : all === 1 ? `${name.subject} compte 1 ligne : elle sera exportée.` : `${name.subject} compte ${all} lignes : toutes seront exportées.`;
   } else if (scope.filterActive && shown === all && scope.archived === 0) headline = `Un filtre est actif, mais il ne masque aucune ligne : ${name.low} en montre ${all}.`;
-  else headline = `${scope.filterActive ? `Un filtre est actif : ${name.low}` : name.subject} ${shownText} sur ${all}.${archived}`;
+  else headline = `${scope.filterActive ? `${scope.byView ? 'La vue a une condition' : 'Un filtre est actif'} : ${name.low}` : name.subject} ${shownText} sur ${all}.${archived}`;
   // Calendrier : les éléments sans date que le filtre retient ne sont pas dans la grille, mais ils sont dans le fichier (TL3C, P2).
   const undated = kind === 'calendar' ? (scope.undated ?? 0) : 0;
   if (undated > 0) headline += ` ${plural(undated, 'élément sans date est absent de la grille mais présent', 'éléments sans date sont absents de la grille mais présents')} dans le fichier.`;
   const own = restrictionPhrase(restriction);
-  const tail = [own ? `avec ${own} en cours` : scope.filterActive ? 'sans le filtre' : null, own && scope.filterActive ? 'sans le filtre' : null, scope.archived > 0 ? 'archivées comprises' : null].filter(Boolean);
+  const tail = [own ? `avec ${own} en cours` : scope.filterActive ? `sans ${what}` : null, own && scope.filterActive ? `sans ${what}` : null, scope.archived > 0 ? 'archivées comprises' : null].filter(Boolean);
   return {
     headline,
     all: `Toutes les lignes ${name.of} (${all})${tail.length ? `, ${tail.join(', ')}` : ''}`,
-    shown: `Seulement ce qui est affiché (${shown})${scope.filterActive ? ', avec le filtre' : ''}`,
+    shown: `Seulement ce qui est affiché (${shown})${scope.filterActive ? `, avec ${what}` : ''}`,
     shownDisabled: shownDisabledReason(scope),
   };
 }

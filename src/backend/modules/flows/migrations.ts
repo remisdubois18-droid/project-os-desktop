@@ -50,4 +50,12 @@ export const flowsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'flows.0002_device',
+    description: 'Automatismes d’un projet partagé : l’ordinateur qui se charge des échéances',
+    up(db) {
+      // Vide : réglé hors d'une équipe ; l'ordinateur qui a partagé le projet s'en charge.
+      db.exec('ALTER TABLE flows ADD COLUMN device TEXT');
+    },
+  },
 ];

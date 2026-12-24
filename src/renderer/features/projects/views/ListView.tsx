@@ -18,6 +18,7 @@ import { projectWritable } from '../../../../core/domain/project-writable';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import { startGroup, startOptions } from '../../../../core/domain/view-start';
 import { MoreButton, useSlices } from '../../../components/slices';
 import { useStableCallbacks } from '../../../components/stable-callbacks';
 import { plural } from '../../../components/text';
@@ -30,7 +31,8 @@ import { typesOf } from './common';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
-import { FILTER_EMPTY_LIST } from './kanban-filter-messages';
+import { ViewHidesAll } from './FilterHidesAll';
+import { FILTER_EMPTY_LIST, VIEW_EMPTY_FOUND, VIEW_EMPTY_LIST } from './kanban-filter-messages';
 import { LIST_LABELS_HEADER } from './list-labels-messages';
 import { useModuleColumnValues } from './module-columns';
 import { useViewFilter } from './use-shared-filter';
@@ -53,7 +55,6 @@ const NO_GESTURES = {
   save: async (_item: Item, _edit: CellEdit): Promise<boolean> => false,
   done: (_rowKey: string, _column: string, _refocus: boolean): void => undefined,
 };
-const DEFAULT_SORT = { key: 'ref', dir: 1 } as const;
 /** Une liste sans regroupement est un seul groupe sans en-tête. */
 const wholeList = (items: Item[]): ListGroup[] => [{ key: '', label: '', items, preset: null }];
 
@@ -97,7 +98,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const cells = computed.data;
   // UI-10 : recherche, masquage et tri mémorisés pour la session — la liste filtrée est retrouvée à la
   // fermeture d'une fiche ou au retour sur le projet ; un tri devenu incompatible est remis à zéro et dit.
-  const { options, set: setOptions, resetNote } = useViewTableOptions(ctx.project.id, view.key, availableColumns(def, view));
+  const { options, set: setOptions, resetNote } = useViewTableOptions(ctx.project.id, view.key, availableColumns(def, view), startOptions(def, view));
   const { query, hideClosed, sort } = options;
   const setQuery = (q: string) => setOptions({ ...options, query: q });
   const setHideClosed = (h: boolean) => setOptions({ ...options, hideClosed: h });
@@ -106,12 +107,12 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
 
   const ownRows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
   // Filtre commun des vues (TL3) : s'ajoute à la recherche et au masquage de cette liste ; ne change aucune donnée.
-  const filter = useViewFilter(ctx, view.typeKeys, ownRows);
+  const filter = useViewFilter(ctx, view, ownRows);
   const rows = filter.kept;
   // Ce que l'export de la Liste peut offrir (TL3B) : « tout » = `ownRows` (recherche et masquage de la Liste, sans le filtre), « affiché » = `rows`.
   const scope = useMemo<ViewExportScope>(
-    () => ({ total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.active, archived: filter.archived }),
-    [ownRows, rows, filter.active, filter.archived],
+    () => ({ total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived }),
+    [ownRows, rows, filter.narrowed, filter.byView, filter.archived],
   );
   // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
@@ -126,10 +127,15 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const sliceKey = `${ctx.project.id} ${view.key}`;
   const limit = slices.limitOf(sliceKey);
   // Affichage de la personne : colonnes et regroupement se gardent ; tri et masquage restent ceux de la session (UI-10).
-  const display: ListDisplay = { columns: chosen ?? null, groupBy: saved.current?.groupBy ?? 'none', sort, hideClosed };
+  const display: ListDisplay = { columns: chosen ?? null, groupBy: saved.current?.groupBy ?? startGroup(def, view), sort, hideClosed };
   const show = (next: ListDisplay) => {
     saved.setCurrent(next);
     if (next.hideClosed !== hideClosed || next.sort.key !== sort.key || next.sort.dir !== sort.dir) setOptions({ ...options, hideClosed: next.hideClosed, sort: next.sort });
+  };
+  // Retour au départ de la méthode (D-597) : la personne n'a plus rien choisi ; la recherche en cours reste.
+  const resetDisplay = () => {
+    saved.setCurrent(null);
+    setOptions({ ...startOptions(def, view), query });
   };
   const today = toIsoDate(new Date());
   const labelList = labels.state?.labels;
@@ -198,7 +204,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const shownIds = shownGroups.flatMap((g) => g.shown.map((i) => i.id));
   const width = columns.length + (showLabels ? 1 : 0);
   const canAdd = writable && types.length > 0;
-  const addForm = (key: string, preset: NonNullable<ListGroup['preset']>) => adding === key && <ListAdd key={key} id="list-add-title" ctx={ctx} types={types} preset={preset} onClose={() => setAdding(null)} />;
+  const addForm = (key: string, preset: NonNullable<ListGroup['preset']>) => adding === key && <ListAdd key={key} id="list-add-title" ctx={ctx} types={types} preset={preset} view={view} onClose={() => setAdding(null)} />;
   const fold = (key: string) => {
     const next = new Set(folded);
     if (!next.delete(key)) next.add(key);
@@ -240,9 +246,11 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       {computed.error && <ErrorBanner error={computed.error} />}
       {writable && chosenRows.length > 0 && <ListBulkBar def={def} items={chosenRows} all={ctx.items} labels={labelList ?? []} gestures={tasks} onClear={() => setPicked(new Set())} />}
       {tasks.dialog}
-      {dialog && <ListDisplayDialog def={def} view={view} columns={columns} display={display} state={saved} withLabels={(labelList ?? []).length > 0} onChange={show} onReset={() => show({ columns: null, groupBy: 'none', sort: { ...DEFAULT_SORT }, hideClosed: false })} onClose={() => setDialog(false)} />}
+      {dialog && <ListDisplayDialog def={def} view={view} columns={columns} display={display} state={saved} withLabels={(labelList ?? []).length > 0} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
       {rows.length === 0 ? (
-        copy ? (
+        filter.viewEmpties() ? (
+          <ViewHidesAll text={query.trim() || hideClosed ? VIEW_EMPTY_FOUND : VIEW_EMPTY_LIST} condition={filter.barProps.condition} />
+        ) : copy ? (
           <EmptyState title={COPY_EMPTY_TITLE}>{COPY_EMPTY_DETAIL}</EmptyState>
         ) : (
           filter.active && ownRows.length > 0 ? (

@@ -93,7 +93,9 @@ describe('Relevé de préservation sur la ligne d’une version (S14-b)', () => 
     // seule word/document.xml change). Aucun n'est dit perdu.
     const locked = doc.blocks.filter((b) => b.kind === 'locked').map((b) => ('reason' in b ? b.reason : ''));
     expect(locked.every((r) => r.length > 0)).toBe(true);
-    expect(locked).toEqual(expect.arrayContaining(['commentaire de relecture', 'image ou objet']));
+    expect(locked).toContain('commentaire de relecture');
+    // L'image seule dans son paragraphe se montre depuis D-608.
+    expect(doc.blocks.some((b) => b.kind === 'image')).toBe(true);
     const edits: NativeEditBlock[] = doc.blocks.map((_, i) => ({ kind: 'keep', from: i }));
     const target = doc.blocks.findIndex((b) => b.kind === 'text' && b.text.startsWith('Responsable'));
     expect(target, JSON.stringify(doc.blocks.map((b) => [b.kind, 'text' in b ? b.text : 'reason' in b ? b.reason : '']))).toBeGreaterThan(0);

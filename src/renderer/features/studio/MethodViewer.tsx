@@ -5,6 +5,7 @@
  * partie de `MethodDefinitionView` est un bloc replié dont le titre dit le nombre ; aucun nom interne (nom court de la
  * méthode, des types, des champs) n'est montré d'emblée : ils sont rangés dans « Détails techniques », replié.
  */
+import { viewStartWords } from '../../../core/studio/method-words';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { describeCondition, describeConditions } from '../../../core/studio/condition-builder';
@@ -187,6 +188,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                     )
                   </span>
                 )}
+                {viewStartWords(def, v).length > 0 && <span className="muted small"> À l’ouverture : {viewStartWords(def, v).join(' · ')}</span>}
               </li>
             ))}
           </ul>

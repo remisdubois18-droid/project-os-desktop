@@ -27,6 +27,7 @@ import {
   type ReviewerFacts,
   type VisaStanding,
   type VisaVerdict,
+  whoseTurn,
 } from '../../../core/doc-reviews';
 import type { WorkspaceSession } from '../../workspace/session';
 import { provideReviewEvidence } from '../core/phases';
@@ -38,6 +39,8 @@ interface CircuitRow {
   version_id: string;
   version: number;
   due_on: string | null;
+  /** D-610 : 1, relecteurs l'un après l'autre. */
+  in_turn: number;
   state: CircuitState;
   created_by_actor_id: string;
   ended_by_actor_id: string | null;
@@ -72,6 +75,7 @@ export interface OpenInput {
   version: number;
   reviewers: readonly { name: string }[];
   dueOn?: string | undefined;
+  inTurn?: boolean | undefined;
 }
 
 export interface VisaInput {
@@ -163,6 +167,7 @@ export class DocReviewService {
           version: Number(c.version),
           versionId: c.version_id,
           dueOn: c.due_on,
+          ...(Number(c.in_turn) === 1 ? { inTurn: true as const } : {}),
           state: c.state,
           openedByName: this.actorName(c.created_by_actor_id),
           openedAt: c.created_at,
@@ -171,6 +176,7 @@ export class DocReviewService {
           rev: Number(c.rev),
           reviewers: rows.map((r): DocReviewReviewer => {
             const f = reviewerFacts(r);
+            const waitsFor = this.waitsFor(c, r, rows);
             return {
               id: r.id,
               position: Number(r.position),
@@ -187,13 +193,21 @@ export class DocReviewService {
               // j4b : membres présents seulement s'ils ont une valeur (la réponse d'un visa d'avant ne change pas).
               ...(standingOf(r.given_as) ? { givenAs: standingOf(r.given_as)! } : {}),
               ...(r.received_on ? { receivedOn: r.received_on } : {}),
-              canInscribe: guardInscribe(facts, f, me).ok,
+              canInscribe: guardInscribe(facts, f, me, waitsFor).ok,
+              ...(waitsFor === null ? {} : { waitsFor }),
               canChange: guardChange(facts, f, me).ok,
             };
           }),
         };
       }),
     };
+  }
+
+  /** D-610 : relecteur à attendre avant `r`, dans un circuit ouvert « l'un après l'autre ». */
+  private waitsFor(c: CircuitRow, r: ReviewerRow, rows: readonly ReviewerRow[]): string | null {
+    if (Number(c.in_turn) !== 1 || c.state !== 'open' || r.verdict !== null) return null;
+    const turn = whoseTurn(rows);
+    return turn && turn.id !== r.id ? turn.reviewer_name : null;
   }
 
   private record(d: { item: Item; project: Project }, action: string, c: Pick<CircuitRow, 'id' | 'version'>, summary: string, more: Record<string, unknown> = {}): void {
@@ -293,9 +307,9 @@ export class DocReviewService {
       const id = this.s.newEntityId();
       const now = this.s.now();
       this.s.db.run(
-        `INSERT INTO doc_review_circuits (id, project_id, document_id, version_id, version, due_on, state, created_by_actor_id, ended_by_actor_id, created_at, ended_at, rev)
-         VALUES (?, ?, ?, ?, ?, ?, 'open', ?, NULL, ?, NULL, 1)`,
-        id, d.project.id, d.item.id, input.versionId, input.version, dueOn, this.s.actor.id, now,
+        `INSERT INTO doc_review_circuits (id, project_id, document_id, version_id, version, due_on, in_turn, state, created_by_actor_id, ended_by_actor_id, created_at, ended_at, rev)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, NULL, ?, NULL, 1)`,
+        id, d.project.id, d.item.id, input.versionId, input.version, dueOn, input.inTurn ? 1 : 0, this.s.actor.id, now,
       );
       reviewers.forEach((r, position) => {
         this.s.db.run(
@@ -306,6 +320,7 @@ export class DocReviewService {
       });
       this.record(d, 'opened', { id, version: input.version }, reviewEventSummary({ kind: 'opened', version: input.version, reviewers: reviewers.length, dueOn }), {
         ...(dueOn === null ? {} : { dueOn }),
+        ...(input.inTurn ? { inTurn: true } : {}),
         reviewers,
       });
       return this.thread(d.item.id);
@@ -324,15 +339,15 @@ export class DocReviewService {
       if (input.version < Number(circuit.version)) throw new PosError('VALIDATION', `La version ${input.version} est plus ancienne que celle de ce circuit de visa.`);
       const reviewers = this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', circuit.id).map((r) => ({ name: r.reviewer_name }));
       if (circuit.state === 'open') this.end(circuit.id, 'closed');
-      return this.open({ documentId: circuit.document_id, versionId: input.versionId, version: input.version, reviewers, dueOn: input.dueOn }, detail);
+      return this.open({ documentId: circuit.document_id, versionId: input.versionId, version: input.version, reviewers, dueOn: input.dueOn, inTurn: Number(circuit.in_turn) === 1 }, detail);
     });
   }
 
   /** D-594 : circuits ouverts du projet auxquels il manque un visa. */
   pending(projectId: string): DocReviewPending[] {
     this.s.projects.get(projectId);
-    const rows = this.s.db.all<{ id: string; document_id: string; version: number; due_on: string | null; name: string; verdict: string | null }>(
-      `SELECT c.id, c.document_id, c.version, c.due_on, r.reviewer_name AS name, r.verdict FROM doc_review_circuits c JOIN doc_review_reviewers r ON r.circuit_id = c.id
+    const rows = this.s.db.all<{ id: string; document_id: string; version: number; due_on: string | null; in_turn: number; name: string; verdict: string | null }>(
+      `SELECT c.id, c.document_id, c.version, c.due_on, c.in_turn, r.reviewer_name AS name, r.verdict FROM doc_review_circuits c JOIN doc_review_reviewers r ON r.circuit_id = c.id
        WHERE c.project_id = ? AND c.state = 'open' ORDER BY c.id, r.position, r.id`,
       projectId,
     );
@@ -343,8 +358,8 @@ export class DocReviewService {
       if (!kept.has(r.document_id)) continue;
       const p = out.get(r.id) ?? { documentId: r.document_id, circuitId: r.id, version: Number(r.version), given: 0, total: 0, waiting: [], dueOn: r.due_on };
       p.total++;
-      if (r.verdict === null) p.waiting.push(r.name);
-      else p.given++;
+      if (r.verdict !== null) p.given++;
+      else if (Number(r.in_turn) !== 1 || p.waiting.length === 0) p.waiting.push(r.name);
       out.set(r.id, p);
     }
     return [...out.values()].filter((p) => p.waiting.length > 0);
@@ -416,7 +431,8 @@ export class DocReviewService {
     return this.s.tx(() => {
       const { reviewer, circuit } = this.reviewer(input.reviewerId);
       const d = this.writable(circuit.document_id);
-      this.pass(guardInscribe(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id));
+      const rows = this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', circuit.id);
+      this.pass(guardInscribe(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id, this.waitsFor(circuit, reviewer, rows)));
       const source = this.pass(checkSource(input.source));
       const reason = this.reasonOf(input.verdict, input.reason);
       const receivedOn = this.receivedOn(input.receivedOn, circuit);

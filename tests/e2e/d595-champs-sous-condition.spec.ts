@@ -117,5 +117,21 @@ test('D-595, D-596 : du Studio à la fiche', async () => {
   await expect(dialog.getByLabel('Clos le')).not.toHaveValue('');
   await expect(dialog.getByLabel('Solution')).toHaveValue('Pilote remis à jour');
   await fermerFiche(dialog);
+
+  // Depuis la liste : rouvrir d'une case, puis terminer redemande la solution, et « Annuler » remet celle d'avant.
+  const ligne = page.locator('.view-list tr[data-item-ref="A-1"]');
+  const statut = ligne.locator('[data-cell$=" state"]');
+  await ligne.getByRole('checkbox', { name: /termin/i }).click();
+  await expect(statut).not.toContainText('Terminée');
+  await ligne.getByRole('checkbox', { name: /termin/i }).click();
+  await expect(dialog).toContainText('A-1 : passer à « Terminée »');
+  await dialog.getByLabel('Solution').fill('Écran remplacé');
+  await shot(page, 'd596-03-depuis-la-liste');
+  await dialog.getByRole('button', { name: 'Changer le statut' }).click();
+  await expect(statut).toContainText('Terminée');
+  await page.getByRole('button', { name: 'Annuler' }).last().click();
+  await expect(statut).not.toContainText('Terminée');
+  await ligne.getByRole('button', { name: /Écran noir/ }).first().click();
+  await expect(dialog.getByLabel('Solution')).toHaveValue('Pilote remis à jour');
   await app.close();
 });

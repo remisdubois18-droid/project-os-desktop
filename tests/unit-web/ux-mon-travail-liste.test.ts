@@ -96,6 +96,8 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 vi.mock('../../src/renderer/components/toast', () => ({
   useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }),
 }));
+// « Confié par vos collègues » (D-540) a ses propres essais.
+vi.mock('../../src/renderer/features/my-work/MyWorkHanded', () => ({ HANDED_TITLE: '', HandedOver: () => null, useHandedOver: () => [] }));
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({ usePrefs: () => null }));
 // Le plan du jour (D-563) a ses propres essais.
 vi.mock('../../src/renderer/features/projects/time/my-day-store', () => ({ useMyDay: () => ({ data: undefined }), writeMyDay: () => Promise.resolve() }));

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import type { TeamAccess } from '../../src/core/contracts/team';
 import type { TeamProjectView } from '../../src/core/contracts/api/team';
 import { launch, sandbox, shot } from './app';
-import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, repondre, type Reponses } from './helpers/equipe';
+import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, repondre, SERVEUR, type Reponses } from './helpers/equipe';
 import { rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
@@ -310,6 +310,108 @@ test('un administrateur parti ne compte pas : le dernier présent ne peut pas qu
     await rubrique(page, 'Projets');
     await rubrique(page, 'Équipe');
     await expect(page.getByText('attendez sa réponse avant de recommencer ici')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('créer une équipe sur un petit serveur (D-541) : l’adresse suffit, un refus se lit et garde la saisie', async () => {
+  const surServeur = echange({ place: { kind: 'server', address: SERVEUR } });
+  const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } }, 'team.create': { refus: 'Ce serveur est neuf : collez l’adresse entière, avec son code d’installation.' } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'Créer une équipe…' }).click();
+    const creer = fenetre(page, 'Créer une équipe');
+    await creer.getByLabel('Nom de l’équipe').fill('Projets communs');
+    await creer.getByLabel('Votre nom dans l’équipe').fill('Camille Martin');
+    await creer.getByRole('radio', { name: 'Un petit serveur' }).check();
+    await expect(creer.getByRole('button', { name: 'Choisir le dossier…' })).toHaveCount(0);
+    await expect(creer.getByRole('button', { name: 'Créer l’équipe' })).toBeDisabled();
+    await creer.getByLabel('Adresse du serveur').fill(SERVEUR);
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await creer.getByRole('button', { name: 'Créer l’équipe' }).click();
+    await expect(creer.getByRole('alert')).toContainText('avec son code d’installation');
+    await expect(creer.getByLabel('Adresse du serveur')).toHaveValue(SERVEUR);
+    await shot(page, 'equipe-serveur-creer', { hideNotifications: true });
+
+    await repondre(app, { 'team.create': { data: equipe(), next: { 'team.overview': equipe(), 'team.exchange': surServeur } } });
+    await creer.getByLabel('Adresse du serveur').fill(`  ${SERVEUR}&code=ABCD  `);
+    await creer.getByRole('button', { name: 'Créer l’équipe' }).click();
+    await expect(page.getByRole('heading', { name: 'Équipe « Projets communs »' })).toBeVisible();
+    expect(await dernierAppel(app, 'team.create')).toEqual({ name: 'Projets communs', memberName: 'Camille Martin', personId: null, deviceLabel: 'Ordinateur de Camille Martin', serverAddress: `${SERVEUR}&code=ABCD` });
+
+    // L'adresse à donner est celle du serveur, à copier d'un geste.
+    const invitation = { id: ID.invitation, name: 'Camille Martin', forMemberId: ID.camille, admin: false, createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 86_400_000).toISOString() };
+    await repondre(app, { 'team.invite': { data: { code: 'K7QF-2MRT-9XWD', invitation } }, 'shell.copyText': { data: null } });
+    await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
+    await page.getByRole('menuitem', { name: 'Ajouter un ordinateur…' }).click();
+    await fenetre(page, 'Ajouter un ordinateur pour Camille Martin').getByRole('button', { name: 'Obtenir le code' }).click();
+    const code = fenetre(page, 'Code pour Camille Martin');
+    await expect(code).toContainText('colle l’adresse du serveur');
+    await expect(code).not.toContainText('dossier');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await code.getByRole('button', { name: 'Copier l’adresse' }).click();
+    await expect.poll(() => dernierAppel(app, 'shell.copyText')).toEqual({ text: SERVEUR });
+    await shot(page, 'equipe-serveur-code', { hideNotifications: true });
+  } finally {
+    await app.close();
+  }
+});
+
+test('rejoindre une équipe par l’adresse de son serveur ; changer de choix vide l’endroit', async () => {
+  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
+  const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'J’ai reçu un code…' }).click();
+    const entrer = fenetre(page, 'Rejoindre une équipe');
+    await entrer.getByLabel('Code reçu').fill('ABCD-EFGH');
+    await entrer.getByLabel('Nom de cet ordinateur').fill('Portable');
+    await entrer.getByRole('button', { name: 'Choisir le dossier…' }).click();
+    await expect(entrer.getByRole('button', { name: 'Demander à entrer' })).toBeEnabled();
+    await entrer.getByRole('radio', { name: 'Un petit serveur' }).check();
+    await expect(entrer.getByRole('button', { name: 'Demander à entrer' })).toBeDisabled();
+    await entrer.getByLabel('Adresse du serveur').fill(SERVEUR);
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await entrer.getByRole('button', { name: 'Demander à entrer' }).click();
+    await expect(page.getByTestId('team-joining')).toContainText('Demande envoyée');
+    expect(await dernierAppel(app, 'team.join')).toEqual({ code: 'ABCD-EFGH', deviceLabel: 'Portable', serverAddress: SERVEUR });
+  } finally {
+    await app.close();
+  }
+});
+
+test('passer du dossier au serveur : ce qui n’a pas suivi est dit, et la page montre le serveur', async () => {
+  const surServeur = echange({ place: { kind: 'server', address: SERVEUR } });
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() }, 'team.movePlace': { data: { ...surServeur, carried: 'nothing' }, next: { 'team.exchange': surServeur } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'Dossier partagé de l’équipe' }).click();
+    await page.getByRole('button', { name: 'Changer d’endroit…' }).click();
+    const changer = fenetre(page, 'Échanger à un autre endroit');
+    await expect(changer.getByRole('radio', { name: 'Un dossier partagé' })).toBeChecked();
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await changer.getByRole('radio', { name: 'Un petit serveur' }).check();
+    await changer.getByLabel('Adresse du serveur').fill(SERVEUR);
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-serveur-changer', { hideNotifications: true });
+    await changer.getByRole('button', { name: 'Échanger à cet endroit' }).click();
+    const note = fenetre(page, 'Tout n’a pas suivi');
+    await expect(note).toContainText('rien n’en a été repris');
+    await expect(note.getByRole('button', { name: 'J’ai compris' })).toBeFocused();
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await note.getByRole('button', { name: 'J’ai compris' }).click();
+    expect(await dernierAppel(app, 'team.movePlace')).toEqual({ serverAddress: SERVEUR });
+    await expect(page.getByRole('button', { name: 'Serveur de l’équipe', exact: true })).toBeVisible();
+    await expect(page.getByText(SERVEUR)).toBeVisible();
+
+    // Panne : le titre nomme le serveur, pas un dossier.
+    await repondre(app, { 'team.exchange': { data: { ...surServeur, problem: { kind: 'unreachable', message: 'Le serveur de l’équipe ne répond pas.', since: new Date().toISOString() } } } });
+    await expect(page.getByTestId('team-exchange')).toContainText('Serveur de l’équipe injoignable', { timeout: 15_000 });
+
+    // Endroit inconnu : la page le demande d'elle-même.
+    await repondre(app, { 'team.exchange': { data: echange({ place: null }) } });
+    await expect(page.getByRole('button', { name: 'Indiquer l’endroit…' })).toBeVisible({ timeout: 15_000 });
   } finally {
     await app.close();
   }
