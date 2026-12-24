@@ -22,6 +22,7 @@ import { api, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { deplierPlusOptions } from './helpers/blocs-replies';
+import { echapSansEnregistrer } from './helpers/quitter';
 
 interface Item {
   id: string;
@@ -166,7 +167,7 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
     if (how === 'Annuler') {
       await tabUntilFocused(run.page, opened.getByRole('button', { name: 'Annuler', exact: true }));
       await run.page.keyboard.press('Enter');
-    } else await run.page.keyboard.press('Escape');
+    } else await echapSansEnregistrer(run.page); // le nombre tapé : une question d'abord
     await expect(opened, `fenêtre fermée par ${how}`).toHaveCount(0);
     await expect(dialog, `« Automatisations » reste ouverte après ${how}`).toBeVisible();
     await expect(change, `focus rendu au bouton de la ligne après ${how}`).toBeFocused();
@@ -315,7 +316,7 @@ test('échéance qui se répète : « Changer la façon de compter… » (jours 
     if (how === 'Annuler') {
       await tabUntilFocused(page, opened.getByRole('button', { name: 'Annuler', exact: true }));
       await page.keyboard.press('Enter');
-    } else await page.keyboard.press('Escape');
+    } else await echapSansEnregistrer(page);
     await expect(opened, `fenêtre fermée par ${how}`).toHaveCount(0);
     await expect(section, `la fiche reste ouverte après ${how}`).toBeVisible();
     await expect(change, `focus rendu au bouton après ${how}`).toBeFocused();
