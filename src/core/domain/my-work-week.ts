@@ -18,7 +18,7 @@ import { findType, roleDate } from './method-model';
  */
 export function dueThisWeek(def: MethodDefinition, items: Item[], today: string, weekEnd: string): CockpitEntry[] {
   // Définition partielle (méthode réduite, double d'essai) : aucun type, donc rien à montrer, sans planter le chargement.
-  const typeKeys = (def.objectTypes ?? []).filter((t) => t.roles?.due).map((t) => t.key);
+  const typeKeys = (def.objectTypes ?? []).filter((t) => t.roles?.due && !t.traits.includes('decision')).map((t) => t.key); // les décisions ont leur propre encart
   if (typeKeys.length === 0) return [];
   const byId = new Map(items.map((i) => [i.id, i]));
   return viewCardEntries(def, typeKeys, items, { limit: items.length }).entries.filter((e) => {
@@ -34,7 +34,7 @@ export function dueThisWeek(def: MethodDefinition, items: Item[], today: string,
  * référence). Mêmes types que « À faire cette semaine » : ce sont les éléments de travail datés par la méthode.
  */
 export function openWithDue(def: MethodDefinition, items: Item[]): CockpitEntry[] {
-  const typeKeys = (def.objectTypes ?? []).filter((t) => t.roles?.due).map((t) => t.key);
+  const typeKeys = (def.objectTypes ?? []).filter((t) => t.roles?.due && !t.traits.includes('decision')).map((t) => t.key); // les décisions ont leur propre encart
   if (typeKeys.length === 0) return [];
   return viewCardEntries(def, typeKeys, items, { limit: items.length }).entries;
 }

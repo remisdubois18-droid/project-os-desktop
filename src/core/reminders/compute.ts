@@ -220,7 +220,13 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     // 6. Échéances des modules : les aides de `MODULE_DEADLINES`, après tous les autres groupes.
     for (const helper of MODULE_DEADLINES) {
       for (const d of helper(def, items, today, calOf, p.links)) {
-        if (placed.has(d.item.id) || !byId.has(d.item.id)) continue;
+        if (!byId.has(d.item.id)) continue;
+        if (placed.has(d.item.id)) {
+          // Livrable remis, déjà en retard ou proche : sa ligne dit qu'une réponse est attendue, et de qui.
+          const line = helper === deliverableAcceptDeadlines ? REMINDER_GROUP_ORDER.flatMap((k) => lines[k]).find((l) => l.itemId === d.item.id && l.projectId === p.id) : undefined;
+          if (line) line.title = d.title;
+          continue;
+        }
         add('modules', d.item, d.date);
         lines.modules[lines.modules.length - 1]!.title = d.title;
       }

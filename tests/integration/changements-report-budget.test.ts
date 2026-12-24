@@ -275,7 +275,7 @@ describe('ligne du report supprimée', () => {
     expect(await envelopeOf(app, project.id)).toBe(11000);
     expect(await already(project.id, change.id)).toBe('yes');
     expect(((B.envelopeAlreadySentence as AnyFn)('yes' as never, 1000 as never, '€' as never) as string).replace(/\s/g, ' ')).toBe(
-      'Attention : l’enveloppe a déjà été relevée de 1 000,00 € pour une ligne supprimée depuis. Si vous confirmez, elle le sera une seconde fois.',
+      'Attention : l’enveloppe a déjà été relevée de 1 000,00 € pour une ligne supprimée depuis. Vérifiez que ce n’était pas pour cette demande avant de confirmer.',
     );
     // Remise à la main : plus rien à dire.
     await setEnvelope(app, project.id, 10000);

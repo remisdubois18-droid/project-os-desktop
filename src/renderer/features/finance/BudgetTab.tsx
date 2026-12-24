@@ -144,7 +144,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const envelopeWhere = envelopeSection ? `Fiche projet › ${envelopeSection.label}` : 'Fiche projet';
   const explanation = (key: string) => s.explanations.find((e) => e.key === key);
   // Dépassements du payé déjà vus : sortis des alertes, toujours listés plus bas.
-  const seenOverruns = s.lines.filter((l) => l.paidOverrun && !paidOverrunAlertKind(l.paidOverrun)).length;
+  const seenOverruns = s.lines.filter((l) => !l.excluded && l.paidOverrun && !paidOverrunAlertKind(l.paidOverrun)).length;
   const kpis = [
     ...s.measures.filter((m) => m.available).map((m) => ({ key: m.key, label: `Total ${m.label.toLowerCase()}`, value: s.totals[m.key] })),
     ...(['committed', 'actual'] as const)

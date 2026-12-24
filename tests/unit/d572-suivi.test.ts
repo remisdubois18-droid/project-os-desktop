@@ -17,6 +17,7 @@ import { resolveFinanceConfig } from '../../src/core/finance/config';
 import { compareBaseline } from '../../src/core/domain/baselines';
 import { actualEndRows } from '../../src/core/changes/actual-ends';
 import { computeReminders } from '../../src/core/reminders/compute';
+import { referenceSpans } from '../../src/core/domain/reference-spans';
 import { isMilestoneType } from '../../src/core/domain/link-timing';
 import { planningSpan } from '../../src/core/domain/workday-spans';
 import { planMove } from '../../src/renderer/features/projects/gantt/gantt-model';
@@ -78,6 +79,8 @@ describe('décisions', () => {
     expect(planningSpan(def, both)).toEqual({ start: '2026-06-12', end: '2026-06-12' });
     expect(planningSpan(def, limit)).toEqual({ start: '2026-06-30', end: '2026-06-30' });
     expect(isMilestoneType(def, 'decision')).toBe(true);
+    // Référence prise, rien n'a changé : la même période, aucun faux écart.
+    expect(referenceSpans(def, { added: [], changed: [] }, [both]).get(both.id)).toEqual(planningSpan(def, both));
     // Déplacer écrit la date montrée, jamais l'autre.
     expect(planMove(def, both, () => '2026-06-15')).toMatchObject({ ok: true, fields: { date_decision: '2026-06-15' } });
     expect(planMove(def, limit, () => '2026-07-01')).toMatchObject({ ok: true, fields: { date_limite: '2026-07-01' } });
@@ -254,6 +257,9 @@ describe('livrables', () => {
     const done = item('livrable', 'valide', { valideur: 'Camille' });
     const items = [mine, other, done];
     expect(deliverablesToAccept(def, items, 'Camille').map((e) => [e.id, e.date])).toEqual([[mine.id, '2026-07-01']]);
+    const late = item('livrable', 'a_valider', { valideur: 'Camille', echeance: '2026-06-01' });
+    const pressed = computeReminders([{ id: 'p', name: 'P', definition: def, items: [late] }], TODAY).groups;
+    expect(pressed.flatMap((g) => g.lines.map((l) => [g.key, l.title]))).toEqual([['overdue', `Livrable à valider par Camille : ${late.title}`]]);
     const { groups } = computeReminders([{ id: 'p', name: 'P', definition: def, items }], TODAY);
     expect(groups.find((g) => g.key === 'modules')!.lines.map((l) => l.title)).toEqual([`Livrable à valider par Camille : ${mine.title}`, `Livrable à valider par Dominique : ${other.title}`]);
   });
