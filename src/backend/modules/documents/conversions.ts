@@ -5,7 +5,7 @@
  *   conversion vers le format OOXML de la même famille ; le fichier converti suit ensuite le chemin ordinaire (adaptateur,
  *   budget de nœuds, contenu actif, métadonnées), comme un fichier importé : le résultat du convertisseur n'est jamais cru.
  */
-import { closeSync, lstatSync, openSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from '../../util/fs';
+import { closeSync, lstatSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync, writeSync } from '../../util/fs';
 import { basename, extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { ConverterFamily } from '../../../core/contracts/api/documents';
@@ -24,6 +24,7 @@ import type { DocumentService } from './service';
 import { slideNotes } from './pptx';
 import { withOutboundSource } from './pptx-outbound';
 import { LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
+import { removeWorkDirectory } from '../../util/files';
 import { PREVIEW_PREFIX, PrivateDir, temporaryFolder } from '../../util/private-dir';
 
 const WHAT = 'Export PDF';
@@ -234,7 +235,7 @@ export function conversionNote(c: LegacyConversion): string {
 /**
  * Si `sourcePath` est un format binaire ancien, le convertit (copie isolée) en un fichier temporaire du format OOXML de
  * la même famille, portant le même nom de base, puis appelle `fn` avec ce fichier ; sinon appelle `fn` avec le fichier
- * d'origine. Le fichier temporaire est toujours supprimé ; l'original n'est jamais modifié.
+ * d'origine. Le fichier temporaire est supprimé ensuite, sans changer la réponse s'il résiste ; l'original n'est jamais modifié.
  */
 export async function withImportableSource<T>(sourcePath: string, fn: (path: string, conversion: LegacyConversion | null) => T | Promise<T>): Promise<T> {
   const legacy = LEGACY_FORMATS[extname(sourcePath).toLowerCase()];
@@ -249,7 +250,8 @@ export async function withImportableSource<T>(sourcePath: string, fn: (path: str
     writeFileSync(converted, data);
     return await fn(converted, { from, converter: converter.title });
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    // Dossier encore tenu (antivirus, Windows) : ce que `fn` a enregistré reste valable, le lancement suivant le retire.
+    await removeWorkDirectory(dir);
   }
 }
 
@@ -334,7 +336,7 @@ async function convertedPieceText(sourcePath: string, what: string, preview?: st
     }
     return { paragraphs, converter: converter.title };
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    await removeWorkDirectory(dir);
   }
 }
 
@@ -356,7 +358,7 @@ export async function withPublisherText<T>(sourcePath: string, fn: (path: string
     const read = await convertedPieceText(snapshot, `Import du texte de « ${basename(sourcePath)} »`);
     return await fn(snapshot, { text: read.paragraphs.filter((p) => p.trim() !== '').join('\n'), note: `${PUB_TEXT_NOTICE} Convertisseur : ${read.converter}.` });
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    await removeWorkDirectory(dir);
   }
 }
 
@@ -378,11 +380,7 @@ async function withPdfText<T>(sourcePath: string, fn: (path: string, read?: Conv
     const read = await readPdfText(snapshot);
     return await fn(snapshot, { text: read.text, note: read.note ?? '' });
   } finally {
-    try {
-      rmSync(dir, { recursive: true, force: true });
-    } catch {
-      // instantané encore tenu (antivirus, Windows) : l'import reste valable
-    }
+    await removeWorkDirectory(dir);
   }
 }
 
