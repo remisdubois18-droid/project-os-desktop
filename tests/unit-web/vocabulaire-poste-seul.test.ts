@@ -32,6 +32,8 @@ const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
   { fichier: 'shell/Welcome.tsx', ligne: 'rouvrir l’Espace de travail sur un autre poste', raison: 'rouvrir l’espace sur un nouveau PC (mot de passe)' },
   { fichier: 'features/providers/AdminAssistantPanel.tsx', ligne: 'sur un autre poste', raison: 'réglages d’assistant propres au PC' },
   { fichier: 'features/providers/AssistantConsentChoices.tsx', ligne: 'sur un autre poste, elles sont à régler', raison: 'réglages d’assistant propres au PC' },
+  { fichier: 'features/extensions/CodePanel.tsx', ligne: 'Donné sur un autre poste : sans effet ici.', raison: 'accord d’extension propre au PC (D-584)' },
+  { fichier: 'features/extensions/CodePanel.tsx', ligne: "? 'sur un autre poste' : 'poste non noté'", raison: 'exécution d’extension faite sur un autre PC (D-584)' },
   { fichier: 'features/providers/ProviderDialog.tsx', ligne: 'vers un autre poste', raison: 'service d’IA installé sur un autre ordinateur du réseau' },
   { fichier: 'features/connectors/ConnectionForm.tsx', ligne: 'vers un autre poste', raison: 'service installé sur un autre ordinateur du réseau' },
   { fichier: 'features/connectors/SyncPanel.tsx', ligne: 'autre session ou autre poste', raison: 'clé d’une connexion chiffrée pour un autre PC' },

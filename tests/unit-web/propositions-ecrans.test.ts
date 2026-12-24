@@ -23,7 +23,7 @@ vi.mock('react', async (orig) => {
   const real = await orig<typeof import('react')>();
   const either = <K extends 'useState' | 'useRef' | 'useMemo' | 'useEffect'>(name: K) =>
     ((...args: unknown[]) => (fake.on ? (fake[name] as (...a: unknown[]) => unknown)(...args) : (real[name] as (...a: unknown[]) => unknown)(...args))) as never;
-  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useEffect: either('useEffect'), useId: () => 'id' };
+  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useEffect: either('useEffect'), useSyncExternalStore: ((...args: unknown[]) => (fake.on ? (args[1] as () => unknown)() : (real.useSyncExternalStore as (...a: unknown[]) => unknown)(...args))) as never, useId: () => 'id' };
 });
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),

@@ -10,17 +10,16 @@
  *   est refusée à l'écran (texte consultable sous un dépli) ;
  * - rien n'est modifié : cet assistant ne propose aucun changement. La réponse n'est pas officielle.
  */
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import type { AskSourceRef, ProviderConfig } from '../../../core/contracts/api/providers';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { AnswerView } from './AnswerView';
 import { PendingPreview, QuestionForm, SentDetails, StopButton } from './conversation-parts';
-import { eraseAnswer, useAskEnded, useConversation, writeDraft } from './conversation-store';
+import { eraseAnswer, useAskEnded, useConversation } from './conversation-store';
 import { dataClassesSummary } from './DataSettingsPanel';
 import { failureText } from './ProjectAssistantPanel';
-import { onAssistantQuestion, takeAssistantQuestion } from '../../shell/menu/assistant-request';
 
 export const PORTFOLIO_ASSISTANT = 'portfolio' as const;
 export const PORTFOLIO_TASK = 'portfolio.question' as const;
@@ -52,12 +51,6 @@ export function PortfolioConversation({ connections, onOpenSource }: PortfolioCo
     task: PORTFOLIO_TASK,
     question,
   }));
-  // S8 (D-444) : question écrite dans « Rechercher ou demander », avant l'affichage ou pendant ; recopiée en entier, jamais envoyée toute seule.
-  useEffect(() => {
-    const asked = takeAssistantQuestion();
-    if (asked !== null) writeDraft(PORTFOLIO_ASSISTANT, asked);
-    return onAssistantQuestion((q) => writeDraft(PORTFOLIO_ASSISTANT, q));
-  }, []);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<ApiError | null>(null);
   const kept = useQuery(() => call('providers.answers', undefined), [], () => false);

@@ -212,7 +212,17 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       const inServiceSig = inService ? storedSignature(inService.signature) : null;
       const identicalPackage = inService?.sha256 === archive.checksum;
       const sameKey = signature.info.status === 'valid' && inServiceSig?.status === 'valid' && inServiceSig.fingerprint === signature.info.fingerprint;
-      const grantsNeedReconfirmation = manifest.execution !== undefined && existingGrants.length > 0 && !identicalPackage && !sameKey;
+      const noIdentity = manifest.execution !== undefined && !identicalPackage && !sameKey;
+      const grantsNeedReconfirmation = noIdentity && existingGrants.length > 0;
+      // Accords donnés ailleurs : ils ne se reconduisent pas ici, leur retrait est annoncé.
+      const elsewhere = unrevoked.length - existingGrants.length;
+      if (noIdentity && elsewhere > 0) {
+        findings.push({
+          severity: 'warning',
+          code: 'grants_elsewhere_dropped',
+          message: `Ce paquet n’a aucune identité commune avec la version installée : ${elsewhere > 1 ? `les ${elsewhere} accords qui ne valent pas ici seront retirés` : 'l’accord qui ne vaut pas ici sera retiré'}. Redonnez ${elsewhere > 1 ? 'ces accords' : 'cet accord'} là où l’extension doit fonctionner.`,
+        });
+      }
       const permissionRequests = this.permissionRequests(manifest, row ?? null);
       if (grantsNeedReconfirmation) {
         // Les accords existants ne sont pas « déjà accordés » pour ce paquet : ils sont à reconduire explicitement.

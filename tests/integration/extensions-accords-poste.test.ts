@@ -154,7 +154,9 @@ describe('même dossier ouvert tour à tour par deux postes', () => {
   it('mise à jour sans identité commune : l’accord de l’autre poste ne passe pas au nouveau code', async () => {
     await install(a, [READ]);
     const b = await pass(a, 'poste-b');
-    await install(b, [], { version: '1.1.0' });
+    const { inspection } = await install(b, [], { version: '1.1.0' });
+    // Le retrait est annoncé avant l'installation.
+    expect(inspection.findings.find((f) => f.code === 'grants_elsewhere_dropped')?.severity).toBe('warning');
     const back = await pass(b, 'poste-a');
     expect(await grants(back)).toEqual([]);
     expect((await reads(back)).ok).toBe(false);
