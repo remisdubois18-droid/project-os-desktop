@@ -195,7 +195,7 @@ export class TeamExchange {
   /** Dernier passage connu : rien n'est demandé au réseau. */
   view(): TeamExchangeView {
     if (this.who === null) return { place: null, running: false, lastOkAt: null, toSend: 0, waiting: 0, problem: null };
-    const { toSend, waiting } = this.who.ledger.counts();
+    const { toSend, waiting, files } = this.who.ledger.counts();
     return {
       place: this.place === null ? null : 'server' in this.place ? { kind: 'server', address: this.place.server } : { kind: 'folder', folderPath: this.place.folder },
       running: this.pass !== null,
@@ -203,6 +203,7 @@ export class TeamExchange {
       toSend,
       waiting,
       problem: this.problem,
+      ...(files ? { files } : {}),
     };
   }
 
