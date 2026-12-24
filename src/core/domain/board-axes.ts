@@ -231,6 +231,7 @@ export function planAxisChange(axis: BoardAxis, card: AxisCard, from: string, to
   }
   const type = ctx.def.objectTypes.find((t) => t.key === card.typeKey);
   const field = fieldOf(type, axis);
+  if ((!type || !field) && value === null) return { ok: true, change: null };
   if (!type || !field) return refuse(`${type?.label ?? 'Cette carte'} : ce type n’a pas cette information.`);
   if (field.formula) return refuse(`« ${field.label} » est calculé : il ne se change pas à la main.`);
   if (axis === 'due') {

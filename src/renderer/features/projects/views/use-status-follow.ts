@@ -16,7 +16,7 @@ import { useEffect, useState } from 'react';
 import type { BoardState, BoardStatusChoice } from '../../../../core/contracts/api/boards';
 import type { Item, TransitionOption } from '../../../../core/contracts/entities';
 import { effectivePlacements, followsStatusOf, stateOfColumn, type StatusLayout } from '../../../../core/domain/board-status';
-import { call, toApiError, withBatch } from '../../../api/client';
+import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
 import { publishStatusReached } from '../status-repeat/status-events';
 import { publishCardMoved } from './rules-events';
 import { choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
@@ -124,6 +124,8 @@ export interface StatusDropRequest {
   limitAsk: string | null;
   /** Phrase ajoutée à l'annonce (limite atteinte, colonne repliée sautée). */
   note: string | null;
+  /** Écrit avec le passage : les valeurs du groupe d'arrivée d'un tableau regroupé (D-550) ; un refus annule tout. */
+  also?: ((call: CallFn, item: Item) => Promise<void>) | undefined;
 }
 
 interface Pending {
@@ -182,6 +184,7 @@ export function useStatusDrop(opts: {
             ...(text && !derogation ? { comment: text } : {}),
             ...(text && derogation ? { derogation: { reason: text } } : {}),
           });
+          await req.also?.(inBatch, done);
           if (req.rawColumn !== req.column.key) {
             try {
               await inBatch('board.placeCard', { itemId: req.item.id, viewKey: opts.viewKey, columnId: req.column.key });

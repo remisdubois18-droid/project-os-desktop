@@ -26,6 +26,7 @@ export const BOARD_MENU_NAME = 'Menu du tableau';
 
 export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   columns: 'Colonnes…',
+  flow: 'Mesures du tableau…',
   foldAll: FOLD_ALL_ENTRY,
   unfoldAll: UNFOLD_ALL_ENTRY,
   labels: 'Étiquettes…',
@@ -62,6 +63,7 @@ export const COLUMN_ENTRY: Record<ColumnMenuKey, string> = {
   fold: FOLD_ENTRY,
   copy: COPY_ENTRY,
   limit: LIMIT_BUTTON,
+  look: 'Couleur, consigne et minimum…',
   selectAll: SELECT_COLUMN_ENTRY,
   moveAll: MOVE_ALL_ENTRY,
   archiveCards: ARCHIVE_ALL_ENTRY,
