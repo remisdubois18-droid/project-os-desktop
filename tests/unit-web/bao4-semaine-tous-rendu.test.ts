@@ -168,7 +168,7 @@ describe('BAO-4 étape 3 : panneau replié', () => {
 describe('BAO-4 étape 3 : grille dépliée', () => {
   it('lignes groupées par projet, en-têtes de colonnes et de lignes, groupe nommé par le projet ; totaux du jour par unité', () => {
     const html = view(all([alpha(), beta()], { notTracked: 2, failed: 1 }));
-    expect(html).toContain('<caption>');
+    expect(html).toContain('<caption class="sr-only">');
     expect(html.match(/<th scope="col"/g)?.length).toBe(9);
     expect(html).toMatch(/<tbody[^>]*data-project="a"[^>]*aria-label="Alpha, temps en h"/);
     expect(html).toMatch(/<tbody[^>]*data-project="b"[^>]*aria-label="Beta, temps en j"/);

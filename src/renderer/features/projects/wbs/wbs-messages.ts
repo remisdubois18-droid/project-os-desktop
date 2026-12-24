@@ -19,6 +19,8 @@ export const UNDO = 'Annuler';
 export const SECTION_TITLE = 'Découpage';
 export const PARENT_LABEL = 'Parent';
 export const PARENT_NONE = '(aucun : à la racine)';
+/** Le lien est gardé tant que le parent peut être restauré. */
+export const PARENT_GONE = 'parent supprimé';
 export const CHILDREN_LABEL = 'Sous-éléments';
 export const CHILDREN_NONE = 'Aucun sous-élément.';
 export const ADD_CHILD = 'Ajouter un sous-élément';
@@ -29,7 +31,7 @@ export const ADD_CHILD_TITLE = 'Titre du sous-élément';
 
 export const DETACHED_TEXT: Readonly<Record<string, string>> = {
   cycle: 'boucle reçue : rangé à la racine',
-  parent_deleted: 'parent supprimé',
+  parent_deleted: PARENT_GONE,
   parent_missing: 'parent introuvable',
   parent_outside: 'parent hors de cette vue',
 };

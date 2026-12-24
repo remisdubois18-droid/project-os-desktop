@@ -14,7 +14,7 @@ import { formatDateFr, isIsoDate, toIsoDate } from '../../../core/domain/dates';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount } from '../../../core/finance/format';
-import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitEstimatesText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
+import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitEstimatesText, otherUnitText, lateItemsText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
@@ -209,7 +209,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       <ErrorBanner error={error} title="Temps non enregistrés." />
       <div className="table-wrap">
         <table className="table timesheets-grid" ref={table} data-timesheets="grille">
-          <caption>
+          <caption className="sr-only">
             Temps de {person.name}, en {unit} — {weekTitle(week.days[0]!)}
           </caption>
           <thead>
@@ -271,7 +271,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       )}
       {(week.review?.refusals ?? []).map((r) => (
         <p key={`${r.start}|${r.end}`} className="timesheets-note" role="note" data-timesheets="refus">
-          {refusalText(r)}
+          {refusalText(r, own ? null : person.name)}
         </p>
       ))}
       <div id={noteId} className="timesheets-note-zone">
@@ -391,7 +391,8 @@ export function ReplanSection({ data, ctx }: { data: Pick<Loaded, 'summary' | 'c
         : null,
     [loaded, ctx.method.definition, data.summary, data.calendars, shares.data],
   );
-  if (!q.data || list === null || list.text === null) return null;
+  const entries = list?.entries.filter((e) => !dismissed.has(e.itemId)) ?? [];
+  if (!q.data || list === null || entries.length === 0) return null;
   const apply = async (e: ReplanEntry, date: string) => {
     if (!e.endKey) return;
     setBusy(true);
@@ -406,8 +407,8 @@ export function ReplanSection({ data, ctx }: { data: Pick<Loaded, 'summary' | 'c
   return (
     <ReplanView
       ids={ids}
-      text={list.text}
-      entries={list.entries.filter((e) => !dismissed.has(e.itemId))}
+      text={lateItemsText(entries.length) ?? ''}
+      entries={entries}
       canApply={projectWritable(ctx.project, 'taches')}
       unit={data.summary.unit ?? ''}
       asOf={data.summary.asOf}
@@ -487,7 +488,7 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
       <h2 id="timesheets-summary-title">Prévu, réalisé, reste à faire et écart par élément</h2>
       <p className="muted small">
         Prévu : la charge saisie sur l’élément. Réalisé : la somme des temps saisis, toutes personnes confondues. Reste à faire : prévu moins réalisé, jamais
-        négatif, tant qu’il n’est pas réestimé par la personne en charge de l’élément ou par un responsable du projet. Écart : réalisé plus reste à faire, moins
+        négatif, tant qu’il n’est pas réestimé. Écart : réalisé plus reste à faire, moins
         prévu. Un élément terminé compte dans la charge totale et la charge réalisée, pas dans la charge restante (reste nul). Un élément annulé est retiré
         du prévu : son prévu reste écrit sur sa ligne sans entrer dans la charge totale, ses temps restent dans la charge réalisée ; il n’a ni reste ni écart.
       </p>
@@ -688,7 +689,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
         <h2 id={`${ids}-title`}>Feuille de temps de la semaine</h2>
         <p className="timesheets-purpose" role="note" data-timesheets="usage">
           Les temps servent à suivre l’avancement et le reste à faire des éléments, pas à évaluer les personnes.{' '}
-          Vous saisissez les temps de toute personne de la liste.{' '}
+          {projectWritable(ctx.project, 'temps') && 'Vous saisissez les temps de toute personne de la liste. '}
           Si le projet est partagé avec votre équipe, ses membres reçoivent ces temps ; les notes restent sur ce poste.
         </p>
         {data.calendars === null && <p className="timesheets-note" role="note" data-timesheets="jours-non-lus">{WORKDAYS_UNREAD}</p>}
@@ -736,6 +737,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
         <p className="timesheets-week" aria-live="polite" data-timesheets="titre-semaine">
           <strong>{weekTitle(week.days[0]!)}</strong>
           {shown ? ` — ${shown.name}` : ''}
+          {shown && week.unit ? `, temps en ${week.unit}` : ''}
         </p>
         {shown ? (
           <Grid key={`${shown.id}:${week.days[0]}`} data={data} ctx={ctx} onSaved={reload} />

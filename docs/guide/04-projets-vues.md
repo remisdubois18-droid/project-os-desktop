@@ -155,7 +155,7 @@ Dans un projet modifiable, la vue **Liste** se remplit et se corrige sans ouvrir
 Les éléments annulés et supprimés sont hors des cumuls. Les cumuls portent sur les éléments **que vous voyez** dans la vue.
 
 **Supprimer un parent** est permis : la confirmation dit combien de sous-éléments remontent à la racine. Ils gardent leur
-parent, marqué « parent supprimé ou hors de votre vue » ; restaurer le parent les remet à leur place.
+parent, marqué « parent supprimé » ; restaurer le parent les remet à leur place.
 
 **Limites.**
 - Le Gantt montre l'arbre (voir « Le Gantt ») ; pas d'arbre dans les exports pour l'instant.

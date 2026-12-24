@@ -7,6 +7,7 @@
  * tourne contre lui.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TEAM_RUBRICS } from '../../src/core/team/profiles';
 import type { TimesheetWeek, TimesheetWeekRow } from '../../src/core/contracts/api/timesheets';
 import { READ_ONLY_PROJECT } from '../../src/renderer/features/timesheets/model';
 
@@ -220,6 +221,12 @@ describe('BAO-4 étape 3 : chargement de la semaine tous projets', () => {
     const text = JSON.stringify(data);
     for (const hidden of ['perdu', 'casse', 'rendu', 'Erreur interne']) expect(text, hidden).not.toContain(hidden);
     expect(unitTotalsText(unitTotals(data.projects, new Map()))).toBe('1 j');
+  });
+
+  it('projet partagé : ses propres temps se saisissent sans la Modification des temps, comme dans la rubrique « Temps » ; en lecture seule, non', async () => {
+    const shared = (rights: object) => ({ teamRights: { owner: false, rights: { ...Object.fromEntries(TEAM_RUBRICS.map((r) => [r, 'read'])), ...rights } } }) as unknown as Partial<Listed>;
+    backend({ projects: [project('a', shared({ taches: 'edit' })), project('b', shared({}))], weeks: { a: week('a', 'j', [row('x')]), b: week('b', 'j', [row('y', [[MON, 1]])]) } });
+    expect((await loadWeekAll(MON)).projects.map((p) => p.access.editable)).toEqual([true, false]);
   });
 
   it('ordre de lecture stable : les projets sont rangés par nom, quel que soit l’ordre de `projects.list`', async () => {
