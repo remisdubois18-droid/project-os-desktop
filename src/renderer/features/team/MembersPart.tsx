@@ -16,13 +16,14 @@ import { notYetReceived, toHandOver } from './leave-texts';
 import { LeaveDialog } from './LeaveDialog';
 import { MemberProjects } from './MemberProjects';
 import { PresenceSetting } from './Presence';
+import { RenameDialog, type Renamed } from './RenameDialog';
 import { RestoreDialog } from './RestoreDialog';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
 import { CancelSheetDialog, MySheet } from './SheetPart';
 import { ADMIN_CAN, agoText, closeQuestion, cutQuestion, hasLeft, lastSeenOf, ofPerson, presentText, projectsText, restoreText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
-function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
+function Devices({ team, member, runner, onRename }: { team: TeamActiveView; member: TeamMemberView; runner: Runner; onRename: (target: Renamed) => void }) {
   const remove = async (d: TeamDeviceView) => {
     const ok = await askConfirm({
       title: `Retirer « ${d.label} » ?`,
@@ -48,6 +49,11 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
               {d.here && <span className="muted"> (celui-ci)</span>}
             </span>
             <span className="muted small">{d.here ? '' : d.lastSeenAt === null ? 'Pas encore d’échange' : `Vu ${agoText(d.lastSeenAt)}`}</span>
+            {member.me && team.relink === null && (
+              <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => onRename({ kind: 'device', id: d.id })} aria-label={`Renommer l’ordinateur ${d.label}`}>
+                Renommer…
+              </Button>
+            )}
             {/* Retirer son propre dernier ordinateur, c'est quitter l'équipe : ce geste est dans le menu. */}
             {(member.me ? member.devices.length > 1 && team.relink === null : team.admin) && (
               <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void remove(d)} aria-label={`Retirer l’ordinateur ${d.label}`}>
@@ -76,7 +82,7 @@ async function restore(runner: Runner, member: TeamMemberView, { deviceId, label
   if (ok) await runner.run(() => call('team.removeDevice', { deviceId }), `Le travail de « ${label} » revient`);
 }
 
-function MemberRow({ team, member, place, present, runner, onAddDevice, onProjects, onClose, onLateRestore }: { team: TeamActiveView; member: TeamMemberView; place: TeamExchangeView['place']; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onProjects: () => void; onClose: () => void; onLateRestore: (work: TeamRestorableView) => void }) {
+function MemberRow({ team, member, place, present, runner, onAddDevice, onRename, onProjects, onClose, onLateRestore }: { team: TeamActiveView; member: TeamMemberView; place: TeamExchangeView['place']; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onRename: (target: Renamed) => void; onProjects: () => void; onClose: () => void; onLateRestore: (work: TeamRestorableView) => void }) {
   /** Ses propres gestes, sauf si cet ordinateur reste à relier. */
   const mine = member.me && team.relink === null;
   /** Ses ordinateurs se sont retirés l'un l'autre : la question est en tête de page. */
@@ -121,6 +127,7 @@ function MemberRow({ team, member, place, present, runner, onAddDevice, onProjec
     ...(team.admin || mine ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice, ...senior }] : []),
     ...(team.admin
       ? [
+          { key: 'rename', label: 'Renommer…', onSelect: () => onRename({ kind: 'member', id: member.id }) },
           ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin(), ...senior }]),
           ...(theirs ? [{ key: 'sheet', label: 'Annuler sa feuille de secours…', onSelect: () => setCancelling(true) }] : []),
         ]
@@ -153,7 +160,7 @@ function MemberRow({ team, member, place, present, runner, onAddDevice, onProjec
         </span>
         {theirs && <span className="muted small">Feuille de secours imprimée le {formatDayOf(theirs.printedAt)}</span>}
       </div>
-      {!conflict && <Devices team={team} member={member} runner={runner} />}
+      {!conflict && <Devices team={team} member={member} runner={runner} onRename={onRename} />}
       {entries.length > 0 ? <MenuButton floating bare label={<Sign kind="more" />} ariaLabel={`Gestes pour ${member.name}`} entries={entries} /> : <span className="team-row-end" />}
       {leaving && <LeaveDialog team={team} member={member} onClose={() => setLeaving(false)} />}
       {mine && team.admin && <MySheet me={member} place={place} />}
@@ -170,6 +177,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
   const shown = team.members.find((m) => m.id === showing);
   // Personne retirée entre-temps : la fenêtre ne doit pas revenir seule.
   if (showing !== null && !shown) setShowing(null);
+  const [renaming, setRenaming] = useState<Renamed | null>(null);
   const present = byPerson(usePresence().present);
   useEffect(refreshPresence, []);
   const advice = adminsAdvice(team);
@@ -198,7 +206,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
       <ErrorBanner error={runner.error} />
       <ul className="team-list">
         {sortMembers(team.members).map((m) => (
-          <MemberRow key={m.id} team={team} member={m} place={place} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onProjects={() => setShowing(m.id)} onClose={() => void close()} onLateRestore={(work) => setRestoring({ person: m.name, work })} />
+          <MemberRow key={m.id} team={team} member={m} place={place} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onRename={setRenaming} onProjects={() => setShowing(m.id)} onClose={() => void close()} onLateRestore={(work) => setRestoring({ person: m.name, work })} />
         ))}
       </ul>
       {restoring && <RestoreDialog {...restoring} onClose={() => setRestoring(null)} />}
@@ -227,6 +235,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
       {team.members.length > 1 ? <PresenceSetting /> : <p className="muted">Personne d’autre pour le moment. Invitez une personne, puis partagez un projet avec elle.</p>}
       {shown && <MemberProjects key={shown.id} team={team} member={shown} onClose={() => setShowing(null)} />}
       {inviting && <InviteDialog team={team} place={place} member={inviting.member} onClose={() => setInviting(null)} />}
+      {renaming && <RenameDialog team={team} target={renaming} onClose={() => setRenaming(null)} />}
     </>
   );
 }

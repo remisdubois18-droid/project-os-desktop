@@ -244,7 +244,7 @@ export class TestPost {
       lastSeenAt: () => null,
     };
     // Ce registre réduit n'échange aucune fiche.
-    attachTeamPorts(this.session, { log: this.log, places, cards: { cardOf: (_name, personId) => personId, share: () => undefined } });
+    attachTeamPorts(this.session, { log: this.log, places, cards: { cardOf: (_name, personId) => personId, share: () => undefined, rename: () => undefined } });
     return this;
   }
   get session(): WorkspaceSession {

@@ -70,6 +70,14 @@ export const teamParams = {
   /** Tranche aussi un conflit (`TeamActiveView.conflicts`) : l'ordinateur donné est le perdu, le travail de l'autre revient. */
   /** `notStolen` : la personne dit que l'ordinateur, déjà retiré par son autre ordinateur, n'a été ni perdu ni volé ; tout son travail revient. */
   'team.removeDevice': z.strictObject({ deviceId: idSchema, notStolen: z.boolean().optional() }),
+  /**
+   * D-549. L'équipe et une personne : par un administrateur ; un ordinateur : par la personne à qui il est. Le nom, présent ou passé, d'une autre personne
+   * de l'équipe est refusé. Le nouveau nom d'une personne est aussi celui de sa fiche.
+   */
+  'team.rename': z.strictObject({
+    target: z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('team') }), z.strictObject({ kind: z.literal('member'), id: idSchema }), z.strictObject({ kind: z.literal('device'), id: idSchema })]),
+    name,
+  }),
 
   /* ---- Droits : lot « droits » (D-535) */
   /** `profileId` nul : profil nouveau. */
@@ -427,6 +435,7 @@ export interface TeamResults {
   'team.setAdmin': TeamOverview;
   'team.removeMember': TeamOverview;
   'team.removeDevice': TeamOverview;
+  'team.rename': TeamOverview;
   'team.saveProfile': TeamOverview;
   'team.removeProfile': TeamOverview;
   'team.project': TeamProjectView;

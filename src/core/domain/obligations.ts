@@ -160,6 +160,8 @@ export interface EvidenceCircuit {
 export interface EvidenceReviewer {
   accountId: string | null;
   name: string;
+  /** Autres noms de la même personne, renommée depuis (D-549). */
+  otherNames?: readonly string[];
   verdict: string | null;
   givenAt?: string | null | undefined;
   receivedOn?: string | null | undefined;
@@ -258,9 +260,9 @@ const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' '
  * Le relecteur est-il la personne attribuée au rôle ? Comparés par le nom ; une ancienne attribution avec compte
  * (avant D-428) se compare encore par ce compte, pour que les visas déjà donnés gardent leur valeur.
  */
-export function isRolePerson(role: EvidenceRole, reviewer: { accountId: string | null; name: string }): boolean {
+export function isRolePerson(role: EvidenceRole, reviewer: { accountId: string | null; name: string; otherNames?: readonly string[] | undefined }): boolean {
   if (role.accountId) return reviewer.accountId === role.accountId;
-  return reviewer.accountId === null && role.person !== null && sameName(reviewer.name, role.person);
+  return reviewer.accountId === null && role.person !== null && [reviewer.name, ...(reviewer.otherNames ?? [])].some((name) => sameName(name, role.person!));
 }
 
 /* ------------------------------------------------------------------ Visa par délégation (mandat D-288, j4b ; D-297, D-298, D-301) */
@@ -365,7 +367,7 @@ function delegationRefusals(role: EvidenceRole, planned: readonly string[], revi
  * d'origine et contrôle celle que l'écran envoie ; l'encart la relit telle que gardée. Pas de filtre par jalon : le relevé dit ce que
  * la personne tenait, la preuve au jalon juge ensuite (M1).
  */
-export function visaStandingOf(reviewer: { accountId: string | null; name: string }, roles: readonly EvidenceRoleSource[], day: string): VisaStanding {
+export function visaStandingOf(reviewer: { accountId: string | null; name: string; otherNames?: readonly string[] }, roles: readonly EvidenceRoleSource[], day: string): VisaStanding {
   const inMethod = roles.filter((x) => x.inMethod !== false);
   const held = inMethod.filter((x) => x.person !== null && isRolePerson(x, reviewer)).map((x) => ({ key: x.key, label: x.label }));
   const delegations: VisaStanding['delegations'] = [];
@@ -477,6 +479,7 @@ export function evidenceFactsOf(
   const reviewerOf = (r: EvidenceReviewer): EvidenceReviewer => ({
     accountId: r.accountId,
     name: r.name,
+    ...(r.otherNames ? { otherNames: r.otherNames } : {}),
     verdict: r.verdict,
     ...(r.givenAt ? { givenAt: r.givenAt } : {}),
     ...(r.receivedOn ? { receivedOn: r.receivedOn } : {}),

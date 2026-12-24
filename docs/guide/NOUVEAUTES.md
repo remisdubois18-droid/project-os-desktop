@@ -60,6 +60,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Équipe : un partage arrêté puis repris avec moins de droits relie de nouveau les copies. Ce qui dépasse vos droits va dans « À vérifier ».
 - Équipe : un projet qui ne vous est plus ouvert le dit et se retire de votre ordinateur. En quittant l’équipe, vous gardez la main sur vos projets.
 - Équipe : « Ses projets… », dans le menu d’une personne, montre à quoi elle a accès et lui ouvre plusieurs projets en une fois.
+- Équipe : vous pouvez changer le nom de l’équipe, d’une personne ou de votre ordinateur. Une personne renommée garde ce qui lui était
+  demandé sous son ancien nom.
 - Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
 - Équipe, retrait d’un administrateur : un administrateur peut en retirer un autre, même la personne qui a créé l’équipe. Elle voit qui l’a
   retirée, et quand. Si deux administrateurs se retirent l’un l’autre, un troisième choisit. Nommez-en donc trois.
