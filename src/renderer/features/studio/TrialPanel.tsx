@@ -4,8 +4,8 @@
  * aucune méthode d'API et ne stocke rien : fermer la fenêtre fait tout disparaître.
  */
 import { useState } from 'react';
-import type { FieldValue } from '../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { addTrialCard, addTrialColumns, moveTrialCard, newTrialProject, placeTrialCard, scenarioFirst, scenarioMaterial, type TrialMoveResult, type TrialProject } from '../../../core/studio/trial';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, FormField, Modal, Tabs } from '../../components/ui';
@@ -25,22 +25,38 @@ import {
 } from './trial-view';
 import './studio-guided.css';
 import { toIsoDate } from '../../../core/domain/dates';
+import { changeField } from '../../../core/domain/field-rules';
+import { useShownFields } from '../../components/use-shown-fields';
 import { askConfirm } from '../../components/confirm-dialog';
 
 export type TrialRefusal = Extract<TrialMoveResult, { ok: false }> & { to?: string };
 
 export interface TrialActions {
   addCard(input: { typeKey: string; title: string; fields: Record<string, unknown> }): void;
-  move(cardId: string, to: string, opts: { comment?: string | undefined; derogation?: { reason: string } | undefined }): void;
+  move(cardId: string, to: string, opts: { comment?: string | undefined; derogation?: { reason: string } | undefined; fields?: FieldValues | undefined }): void;
   place(boardKey: string, cardId: string, columnId: string): void;
   addColumns(boardKey: string, labels: string[]): void;
 }
 
+/** Type et valeurs d'une carte, pour les champs demandés au passage (D-596). */
+function cardData(project: TrialProject, id: string): { type: ObjectTypeDef | undefined; values: FieldValues } {
+  const card = project.cards.find((c) => c.id === id);
+  return { type: project.def.objectTypes.find((t) => t.key === card?.typeKey), values: card?.fields ?? {} };
+}
+
 /* --------------------------------------------------------------------------------------------------- Une carte */
 
-function CardBox({ card, refusal, actions, placeIn }: { card: TrialCardView; refusal: TrialRefusal | undefined; actions: TrialActions; placeIn?: { boardKey: string; columns: { id: string; label: string }[]; current: string } }) {
+function CardBox({ card, type, values, refusal, actions, placeIn }: { card: TrialCardView; type: ObjectTypeDef | undefined; values: FieldValues; refusal: TrialRefusal | undefined; actions: TrialActions; placeIn?: { boardKey: string; columns: { id: string; label: string }[]; current: string } }) {
   const [comment, setComment] = useState('');
   const [reason, setReason] = useState('');
+  // D-596 : les champs demandés par les passages proposés, une seule fois chacun ; chaque passage n'emporte que les siens.
+  const asked = [...new Set(card.options.flatMap((o) => (o.ask ?? []).map((a) => a.field)))].flatMap((k) => type?.fields.filter((f) => f.key === k) ?? []);
+  const [answers, setAnswers] = useState<FieldValues>({});
+  const given = { ...values, ...answers };
+  const answersFor = (to: string): { fields?: FieldValues } => {
+    const keys = (card.options.find((o) => o.to === to)?.ask ?? []).map((a) => a.field).filter((k) => answers[k] !== undefined);
+    return keys.length ? { fields: Object.fromEntries(keys.map((k) => [k, answers[k]!])) } : {};
+  };
   const needsComment = card.options.some((o) => o.commentRequired);
   return (
     <article className="trial-card" data-card={card.ref} aria-label={`Carte ${card.ref}`}>
@@ -58,10 +74,15 @@ function CardBox({ card, refusal, actions, placeIn }: { card: TrialCardView; ref
               <input value={comment} onChange={(e) => setComment(e.target.value)} />
             </label>
           )}
+          {asked.map((f) => (
+            <FormField key={f.key} label={`${f.label} (demandé par ${card.options.filter((o) => o.ask?.some((a) => a.field === f.key)).map((o) => `« ${o.label} »`).join(', ')})`} htmlFor={`trial-ask-${card.id}-${f.key}`}>
+              <FieldInput def={{ ...f, required: false }} id={`trial-ask-${card.id}-${f.key}`} value={given[f.key]} siblings={given} onChange={(v) => setAnswers({ ...answers, [f.key]: v })} />
+            </FormField>
+          ))}
           {card.options.some((o) => o.linkedNotTried) && <p className="small" data-linked="true">{LINKED_NOT_TRIED}</p>}
           <div className="trial-options">
             {card.options.map((o) => (
-              <Button key={o.to} size="sm" data-passage={o.to} aria-label={`${card.ref} : ${o.label}`} onClick={() => actions.move(card.id, o.to, { ...(comment.trim() !== '' ? { comment } : {}) })}>
+              <Button key={o.to} size="sm" data-passage={o.to} aria-label={`${card.ref} : ${o.label}`} onClick={() => actions.move(card.id, o.to, { ...(comment.trim() !== '' ? { comment } : {}), ...answersFor(o.to) })}>
                 {o.label}
               </Button>
             ))}
@@ -93,7 +114,7 @@ function CardBox({ card, refusal, actions, placeIn }: { card: TrialCardView; ref
                 Motif de l’exception justifiée
                 <input value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
-              <Button size="sm" disabled={reason.trim() === ''} onClick={() => actions.move(card.id, refusal.to!, { ...(comment.trim() !== '' ? { comment } : {}), derogation: { reason } })}>
+              <Button size="sm" disabled={reason.trim() === ''} onClick={() => actions.move(card.id, refusal.to!, { ...(comment.trim() !== '' ? { comment } : {}), derogation: { reason }, ...answersFor(refusal.to!) })}>
                 Passer avec une exception justifiée
               </Button>
             </div>
@@ -111,6 +132,7 @@ function AddCardForm({ def, onAdd, issues }: { def: MethodDefinition; onAdd: Tri
   const [title, setTitle] = useState('');
   const [fields, setFields] = useState<Record<string, FieldValue>>({});
   const type = def.objectTypes.find((t) => t.key === typeKey);
+  const shown = useShownFields(type?.fields ?? [], fields, { title, state: def.workflows.find((w) => w.key === type?.workflow)?.initial ?? null }, typeKey);
   if (!type) return <p className="muted">Cette méthode n’a encore aucune sorte d’élément : ajoutez-en dans les réglages avancés, partie « Types d’éléments ».</p>;
   return (
     <section className="trial-add" aria-label="Ajouter une carte">
@@ -135,9 +157,9 @@ function AddCardForm({ def, onAdd, issues }: { def: MethodDefinition; onAdd: Tri
         <FormField label={type.titleLabel ?? 'Titre'} htmlFor="trial-title">
           <input id="trial-title" value={title} onChange={(e) => setTitle(e.target.value)} />
         </FormField>
-        {type.fields.map((f) => (
+        {shown.map((f) => (
           <FormField key={f.key} label={f.label} htmlFor={`trial-f-${f.key}`}>
-            <FieldInput def={f} id={`trial-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} />
+            <FieldInput def={f} id={`trial-f-${f.key}`} value={fields[f.key]} siblings={fields} onChange={(v) => setFields(changeField(type.fields, fields, f.key, v))} />
           </FormField>
         ))}
       </div>
@@ -233,6 +255,7 @@ export function TrialBody({
                   <CardBox
                     key={card.id}
                     card={card}
+                    {...cardData(project, card.id)}
                     refusal={refusals[card.id]}
                     actions={actions}
                     {...(b.board.mode === 'free' ? { placeIn: { boardKey: b.board.key, columns: b.columns.filter((x) => !x.provisional).map((x) => ({ id: x.id, label: x.label })), current: c.id } } : {})}
@@ -253,7 +276,7 @@ export function TrialBody({
         <section className="trial-board" aria-label="Autres cartes">
           <h4>Autres cartes</h4>
           {outside.map((card) => (
-            <CardBox key={card.id} card={card} refusal={refusals[card.id]} actions={actions} />
+            <CardBox key={card.id} card={card} {...cardData(project, card.id)} refusal={refusals[card.id]} actions={actions} />
           ))}
         </section>
       )}
@@ -320,7 +343,7 @@ export function TrialPanel({
       setProject(r.project);
     },
     move: (cardId, to, opts) => {
-      const r = moveTrialCard(project, cardId, to, opts);
+      const r = moveTrialCard(project, cardId, to, { ...opts, today });
       setNotice(null);
       if (!r.ok) {
         setRefusals({ ...refusals, [cardId]: { ...r, to } });

@@ -61,7 +61,24 @@ export function remapExpression(e: Expression, map: KeyMap): Expression {
 export function remapField(f: FieldDef, map: KeyMap): FieldDef {
   const next: FieldDef = { ...f, key: map.get(f.key) ?? f.key };
   if (f.formula) next.formula = remapExpression(f.formula, map);
+  if (f.visibleWhen) next.visibleWhen = remapCondition(f.visibleWhen, map);
+  if (f.requiredWhen) next.requiredWhen = remapCondition(f.requiredWhen, map);
+  if (f.optionsFrom) next.optionsFrom = map.get(f.optionsFrom) ?? f.optionsFrom;
   return next;
+}
+
+/** Champs dont dépend un champ : sa formule, ses conditions d'affichage et d'obligation, la liste dont dépend la sienne (D-595). */
+export function citedByField(f: FieldDef): string[] {
+  return [
+    ...(f.formula ? expressionFields(f.formula) : []),
+    ...[f.visibleWhen, f.requiredWhen].flatMap((c) => (c ? conditionFields(c) : [])),
+    ...(f.optionsFrom ? [f.optionsFrom] : []),
+  ];
+}
+
+/** Champs que cite une transition : ses conditions, les champs demandés et ceux qu'elle met à jour (D-596). */
+export function citedByTransition(t: TransitionDef): string[] {
+  return [...(t.conditions ?? []).flatMap(conditionFields), ...(t.ask ?? []).map((a) => a.field), ...(t.set ?? []).map((e) => e.field)];
 }
 
 export function remapWorkflow(w: WorkflowDef, map: KeyMap): WorkflowDef {
@@ -70,23 +87,29 @@ export function remapWorkflow(w: WorkflowDef, map: KeyMap): WorkflowDef {
 }
 
 export function remapTransition(t: TransitionDef, map: KeyMap): TransitionDef {
-  return t.conditions ? { ...t, conditions: t.conditions.map((c) => remapCondition(c, map)) } : t;
+  const field = <T extends { field: string }>(x: T): T => ({ ...x, field: map.get(x.field) ?? x.field });
+  return {
+    ...t,
+    ...(t.conditions ? { conditions: t.conditions.map((c) => remapCondition(c, map)) } : {}),
+    ...(t.ask ? { ask: t.ask.map(field) } : {}),
+    ...(t.set ? { set: t.set.map(field) } : {}),
+  };
 }
 
 /* ------------------------------------------------------------------------ Champs supposés */
 
 /**
- * Clés de champs citées par les conditions d'un workflow (pseudo-champs exclus). `fields` : champs disponibles ;
+ * Clés de champs citées par les transitions d'un workflow (pseudo-champs exclus). `fields` : champs disponibles ;
  * `category` n'est une clé de champ que si l'un d'eux porte cette clé (règle du noyau).
  */
 export function workflowFieldKeys(w: WorkflowDef, fields: readonly FieldDef[] = []): string[] {
-  const keys = (w.transitions ?? []).flatMap((t) => (t.conditions ?? []).flatMap(conditionFields));
+  const keys = (w.transitions ?? []).flatMap(citedByTransition);
   const realCategory = fields.some((f) => f.key === CATEGORY);
   return [...new Set(keys.filter((k) => !PSEUDO_FIELDS.has(k) && (k !== CATEGORY || realCategory)))];
 }
 
 /**
- * Fermeture des champs nécessaires : les champs demandés, puis ceux dont dépendent leurs formules (champs calculés
+ * Fermeture des champs nécessaires : les champs demandés, puis ceux dont ils dépendent (`citedByField`, champs
  * intermédiaires compris). Ordre : celui des champs de la source.
  */
 export function fieldClosure(keys: readonly string[], fields: readonly FieldDef[]): FieldDef[] {
@@ -95,8 +118,7 @@ export function fieldClosure(keys: readonly string[], fields: readonly FieldDef[
   const visit = (k: string) => {
     if (needed.has(k) || !byKey.has(k)) return;
     needed.add(k);
-    const f = byKey.get(k)!;
-    if (f.formula) for (const dep of expressionFields(f.formula)) visit(dep);
+    for (const dep of citedByField(byKey.get(k)!)) visit(dep);
   };
   keys.forEach(visit);
   return fields.filter((f) => needed.has(f.key));
@@ -203,23 +225,24 @@ export function planFields(source: readonly FieldDef[], target: ObjectTypeDef | 
     map.set(f.key, key);
     pending.push({ ...f, key });
   }
-  // Une copie calculée qui cite un champ écarté n'est pas insérée (sa formule garderait une clé sans rapport), et ainsi
+  // Une copie qui cite un champ écarté (formule, condition, liste) n'est pas insérée (elle garderait une clé sans rapport), et ainsi
   // de suite pour les copies qui en dépendent (revue R2-G-1).
   const dropped = new Set(skipped.map((x) => x.key));
   for (let changed = true; changed; ) {
     changed = false;
     for (const f of pending) {
       const source = candidates.find((c) => map.get(c.key) === f.key);
-      if (!source?.formula || dropped.has(source.key)) continue;
-      const cited = expressionFields(source.formula).filter((k) => dropped.has(k));
+      if (!source || dropped.has(source.key)) continue;
+      const cited = citedByField(source).filter((k) => dropped.has(k));
       if (cited.length === 0) continue;
       dropped.add(source.key);
-      skipped.push({ key: source.key, label: f.label, reason: `sa formule cite un champ non inséré (${cited.join(', ')})` });
+      skipped.push({ key: source.key, label: f.label, reason: `${source.formula && expressionFields(source.formula).some((k) => dropped.has(k)) ? 'sa formule cite' : 'ses réglages citent'} un champ non inséré (${cited.join(', ')})` });
       map.delete(source.key);
       changed = true;
     }
   }
   const kept = pending.filter((f) => [...map.values()].includes(f.key));
-  const added = kept.map((f) => (f.formula ? { ...f, formula: remapExpression(f.formula, map) } : f));
+  // `f.key` est déjà la clé de la copie : seules les clés citées sont remplacées.
+  const added = kept.map((f) => ({ ...remapField(f, map), key: f.key }));
   return { map, reused, added, skipped };
 }

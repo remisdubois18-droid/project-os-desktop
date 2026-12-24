@@ -23,7 +23,7 @@
  * (dites non essayées : elles échouent avec la raison du moteur, `linkedNotTried` le signale), les rappels, les crochets
  * de transition, les vues Planning et Calendrier. Voir « Limites » de la fiche.
  */
-import type { FieldValues, Item } from '../contracts/entities';
+import type { FieldValues, Item, TransitionOption } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { Condition, FieldDef, MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
 import {
@@ -124,6 +124,8 @@ export interface TrialOption {
   commentRequired: boolean;
   reasons: string[];
   derogable: boolean;
+  /** Champs demandés au passage (D-596). */
+  ask?: TransitionOption['ask'];
   /** Une condition « objets liés » de ce passage n'est pas jugée par l'essai. */
   linkedNotTried: boolean;
 }
@@ -137,6 +139,9 @@ export function trialOptions(p: TrialProject, cardId: string): TrialOption[] {
   return transitionOptions(workflow, card, type.fields, type.key).map((o) => ({ ...o, linkedNotTried: linkedOnTransition(workflow, type, card.state, o.to) }));
 }
 
+/** Jour des mises à jour automatiques quand l'écran n'en donne pas. */
+const TRIAL_TODAY = '2026-01-01';
+
 export type TrialMoveResult =
   | { ok: true; project: TrialProject; card: TrialCard; comment: string | null; derogation: { reason: string; unmetConditions: string[] } | null; linkedNotTried: boolean }
   | { ok: false; message: string; reasons: string[]; derogable: boolean; linkedNotTried: boolean };
@@ -149,7 +154,8 @@ export function moveTrialCard(
   p: TrialProject,
   cardId: string,
   to: string,
-  opts: { comment?: string | undefined; derogation?: { reason: string } | undefined } = {},
+  /** `today` et `me` : pour les mises à jour automatiques (D-596) ; l'écran donne le jour et le nom de la personne. */
+  opts: { comment?: string | undefined; derogation?: { reason: string } | undefined; fields?: Record<string, unknown> | undefined; today?: string; me?: string } = {},
 ): TrialMoveResult {
   const refused = (message: string): TrialMoveResult => ({ ok: false, message, reasons: [message], derogable: false, linkedNotTried: false });
   const card = p.cards.find((c) => c.id === cardId);
@@ -158,9 +164,9 @@ export function moveTrialCard(
   const workflow = type ? findWorkflow(p.def, type.key) : undefined;
   if (!type || !workflow) return refused('Ce type d’élément n’a pas de statuts : une carte se place dans une colonne.');
   const linkedNotTried = linkedOnTransition(workflow, type, card.state, to);
-  const decision = decideTransition({ workflow, type, item: card, to, comment: opts.comment, derogation: opts.derogation });
+  const decision = decideTransition({ workflow, type, item: card, to, comment: opts.comment, derogation: opts.derogation, fields: opts.fields, today: opts.today ?? TRIAL_TODAY, me: opts.me ?? 'Vous' });
   if (!decision.allowed) return { ok: false, message: decision.message, reasons: decision.reasons, derogable: decision.derogable, linkedNotTried };
-  const moved: TrialCard = { ...card, state: to };
+  const moved: TrialCard = { ...card, state: to, fields: decision.values ?? card.fields };
   return {
     ok: true,
     card: moved,
