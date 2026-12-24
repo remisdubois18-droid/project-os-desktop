@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import type { BudgetLine, BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { RiskRegister } from '../../src/core/contracts/api/risks';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { displayValue } from '../../src/core/domain/fields';
 import type { PrintDocument } from '../../src/core/documents/print-html';
 import { printHtml } from '../../src/core/documents/print-html';
 import { amountFormatCode, printWorkbook, type PrintWorkbookTyped } from '../../src/core/documents/print-workbook';
@@ -404,7 +405,7 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
     reg.rows[0]!.treatment = [
       { key: 'plan', label: 'Plan', value: 'Relancer' },
       { key: 'echeance', label: 'Échéance du traitement', value: '05/11/2026' },
-      { key: 'cout', label: 'Coût estimé', value: '12.5' },
+      { key: 'cout', label: 'Coût estimé', value: displayValue({ key: 'cout', label: 'Coût estimé', type: 'number' }, 12.5) },
       // Champ texte qui ressemble à une date et à un nombre : reste du texte.
       { key: 'note', label: 'Note', value: '05/11/2026' },
     ];
@@ -426,7 +427,7 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
     const { doc, typed } = budgetExportDocument({ ...input, risks: [reg], method });
     const ti = doc.tables.length - 1;
     const t = doc.tables[ti]!;
-    expect(t.rows[0]!.slice(-4)).toEqual(['Relancer', '05/11/2026', '12.5', '05/11/2026']);
+    expect(t.rows[0]!.slice(-4)).toEqual(['Relancer', '05/11/2026', '12,5', '05/11/2026']);
     expect(typed.tables[ti]![0]!.slice(-4)).toEqual([null, { kind: 'date', value: '2026-11-05' }, { kind: 'number', value: 12.5 }, null]);
     // Sans valeur : « — » et aucune valeur typée ; criticité absente : texte.
     expect(t.rows[1]!.slice(-4)).toEqual(['—', '—', '—', '—']);

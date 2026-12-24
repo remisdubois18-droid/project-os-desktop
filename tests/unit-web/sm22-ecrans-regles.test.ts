@@ -245,6 +245,13 @@ describe('SM-22 (1) — une règle de la méthode en phrase : SI … ALORS …, 
     expect(champ(apres, 'input', `Valeur de la condition 1 ${nom}`)).toBeUndefined();
     expect(texte(apres)).toContain('« Urgent » n’est pas renseigné');
   });
+  it('une condition sur le titre se lit « Titre » dans la liste, jamais la première question', () => {
+    const def: Souple = structuredClone(DEF);
+    def.conditionalRules[0].when = { op: 'filled', field: 'title' };
+    const question = champ(phrase({}, 'regle_dp', def), 'select', `Question de la condition 1 ${nom}`);
+    expect(question!.props.value).toBe('q:title');
+    expect(lister(question)[0]).toBe('Titre');
+  });
   it('une décision de point : les quatre états en toutes lettres', () => {
     const def: Souple = structuredClone(DEF);
     def.conditionalRules[0].when = { op: 'point', point: 'sortie_etude', is: 'refused' };

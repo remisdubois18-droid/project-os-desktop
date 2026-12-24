@@ -17,7 +17,7 @@ import { simulateMethod, type SimulationReport } from '../../../core/studio/simu
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Sign } from '../../components/icons';
-import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { DraftNotKept, useDraftCopy, useWaitingDrafts, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { MenuButton } from '../../components/Menu';
 import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, Modal, Spinner, TabGroups, Tabs } from '../../components/ui';
@@ -155,7 +155,9 @@ export function DraftEditor({
 
   // Coupure (coupures-5) : le brouillon modifié est gardé pendant la frappe et proposé à la réouverture. L'empreinte d'où il part l'accompagne :
   // si le brouillon a été enregistré ailleurs depuis, l'enregistrement ouvre le choix habituel au lieu de l'écraser.
-  const copy = useDraftCopy({ kind: 'method', subjectId: `${methodKey}@${version}`, baseVersion: 0, dirty, stamp: def, read: () => JSON.stringify({ definition: def!, baseChecksum } satisfies KeptMethod) });
+  const keptStamp = useMemo(() => ({ def, baseChecksum }), [def, baseChecksum]);
+  const waiting = useWaitingDrafts({ kind: 'method', subjectId: `${methodKey}@${version}` }).drafts.length > 0;
+  const copy = useDraftCopy({ kind: 'method', subjectId: `${methodKey}@${version}`, baseVersion: 0, dirty, stamp: keptStamp, read: () => JSON.stringify({ definition: def!, baseChecksum } satisfies KeptMethod) });
 
   // Garde de fermeture : tant que cet éditeur est affiché, une fermeture de la fenêtre avec un brouillon modifié ouvre le
   // dialogue ; sans modification, la fenêtre se ferme directement (leave-guard.ts répond sans rien demander).
@@ -329,7 +331,8 @@ export function DraftEditor({
     const { definition, baseChecksum: from } = JSON.parse(kept.content) as KeptMethod;
     copy.adopt(kept.id);
     setDef(definition);
-    setWork({ baseChecksum: from });
+    // Même contenu que l'écran (coupure juste après un enregistrement) : l'empreinte lue ici reste la bonne.
+    if (canonicalJson(definition) !== saved) setWork({ baseChecksum: from });
   };
   const stepBack = (direction: 'undo' | 'redo') => {
     const r = direction === 'undo' ? undoChange(history.current, def) : redoChange(history.current, def);
@@ -524,6 +527,8 @@ export function DraftEditor({
         return;
       }
     }
+    // Une version publiée ne se modifie plus : le texte gardé ne serait plus jamais proposé.
+    if (waiting) return setWork({ error: new ApiError('CONFLICT', 'Un texte non enregistré vous attend en haut de la page. Reprenez-le ou supprimez-le, puis publiez.'), failed: 'publish' });
     setWork({ impact: null, impactError: null });
     setWindows({ publishing: true });
     call('documents.checkMethodVersion', { methodKey, version }).then(
@@ -750,6 +755,14 @@ export function DraftEditor({
 
       {otherKeysError && <p className="muted small">Les noms courts des autres versions de la méthode n’ont pas pu être relus : une étape neuve ne peut pas être garantie différente de celles-ci.</p>}
       <RevealContext.Provider value={reveal}>
+      {undo && (
+        <div className="banner banner-info studio-undo">
+          Étape « {undo.label} » retirée.{' '}
+          <Button size="sm" onClick={undoRemove}>
+            {FRISE.undoRemove}
+          </Button>
+        </div>
+      )}
       {mode === 'simple' && (
         <>
           <PhaseTimeline
@@ -766,14 +779,6 @@ export function DraftEditor({
             focusKey={timelineFocus}
             onFocused={() => setView({ timelineFocus: null })}
           />
-          {undo && (
-            <div className="banner banner-info studio-undo">
-              Étape « {undo.label} » retirée.{' '}
-              <Button size="sm" onClick={undoRemove}>
-                {FRISE.undoRemove}
-              </Button>
-            </div>
-          )}
           {stepKey && (
             <StepPanel
               def={def}

@@ -102,10 +102,10 @@ test('essai par scénarios : maquette, écarts écrits, 300 ms, aucun appel, auc
   await un.getByLabel('Fournisseur externe').selectOption({ label: 'Non' });
   await deux.getByLabel('Le projet contient des données personnelles').selectOption({ label: 'Non' });
   await deux.getByLabel('Fournisseur externe').selectOption({ label: 'Oui' });
-  mesures.push(await changerEtMesurer(page, 'Scénario 2', 'Criticité du projet', 'critique', 'Réunion « Réunion de bilan » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).'));
+  mesures.push(await changerEtMesurer(page, 'Scénario 2', 'Criticité du projet', 'critique', 'Réunion « Réunion de bilan » : obligatoire seulement dans Scénario 2 (facultative dans Scénario 1).'));
 
   await expect(dialog).toContainText('Document « Analyse des données personnelles » : obligatoire seulement dans Scénario 1 (facultatif dans Scénario 2).');
-  await expect(dialog).toContainText('Réunion « Réunion de lancement » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).');
+  await expect(dialog).toContainText('Réunion « Réunion de lancement » : obligatoire seulement dans Scénario 2 (facultative dans Scénario 1).');
   await expect(un).toContainText('Analyse des données personnelles obligatoire');
   await expect(deux).toContainText('Réunion de lancement obligatoire');
   await expect(un).toContainText('Pour passer cette étape');
@@ -123,7 +123,7 @@ test('essai par scénarios : maquette, écarts écrits, 300 ms, aucun appel, auc
   // L'onglet des cartes est toujours là.
   await dialog.getByRole('tab', { name: 'Cartes', exact: true }).click();
   await expect(dialog).toContainText('Ceci est un projet d’essai : il n’existe qu’à l’écran.');
-  await dialog.locator('button.btn', { hasText: /^Fermer$/ }).click();
+  await dialog.getByRole('button', { name: 'Continuer à modifier' }).click();
   await expect(dialog).toBeHidden();
 
   // Rien n'est sorti de la fenêtre.
