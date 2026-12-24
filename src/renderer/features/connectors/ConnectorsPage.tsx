@@ -20,6 +20,7 @@ import { MailPanel } from './MailPanel';
 import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
 import { AgendaPanel } from './agenda/AgendaPanel';
 import { GooglePanel } from './google/GooglePanel';
+import { ChannelsPanel } from './channels/ChannelsPanel';
 import { MicrosoftPanel } from './microsoft';
 import { PagesPanel } from './panels/PagesPanel';
 import { remoteKindSlot } from './sources/registry';
@@ -28,7 +29,7 @@ import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 import { plural } from '../../components/text';
 
-type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'new-agenda' } | { kind: 'new-google' } | { kind: 'new-storage' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
+type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'new-agenda' } | { kind: 'new-google' } | { kind: 'new-storage' } | { kind: 'new-channel' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
 
 /**
  * Audit de simplicité (S4, D-450) : un seul bouton « Nouvelle connexion », qui demande d'abord ce que l'on relie. Le
@@ -42,6 +43,7 @@ export const NEW_CONNECTION_GENRES = [
   { mode: 'new-m365', label: 'Un compte Microsoft 365' },
   { mode: 'new-google', label: 'Un compte Google (Agenda, Drive)' },
   { mode: 'new-storage', label: 'Un dossier Nextcloud ou WebDAV' },
+  { mode: 'new-channel', label: 'Un canal de discussion (Teams, Slack…)' },
 ] as const;
 type NewConnectionMode = (typeof NEW_CONNECTION_GENRES)[number]['mode'];
 const isNewMode = (kind: Mode['kind']): kind is NewConnectionMode => NEW_CONNECTION_GENRES.some((g) => g.mode === kind);
@@ -263,6 +265,7 @@ export function ConnectorsPage() {
       <MicrosoftPanel creating={mode.kind === 'new-m365'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-m365' } : { kind: 'none' })} />
       <GooglePanel creating={mode.kind === 'new-google'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-google' } : { kind: 'none' })} />
       <StoragePanel creating={mode.kind === 'new-storage'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-storage' } : { kind: 'none' })} />
+      <ChannelsPanel creating={mode.kind === 'new-channel'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-channel' } : { kind: 'none' })} />
       {/* Réglage rare (S4) : la phrase d'envoi du compte rendu, repliée. */}
       <OtherActions label="Texte d’envoi des comptes rendus">
         <MinutesPhraseSettings level="workspace" />

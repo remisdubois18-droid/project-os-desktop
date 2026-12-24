@@ -175,6 +175,7 @@ export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_google_accounts: new Set(['label']),
   connector_storage_accounts: new Set(['label']),
   connector_mail_accounts: new Set(['label']),
+  connector_channels: new Set(['label']),
   connector_connections: new Set(['label']),
   // D-586 : nom donné à l'agenda relié, et nom de l'agenda chez le service (souvent celui d'une personne).
   connector_agenda_connections: new Set(['label', 'calendar_label']),

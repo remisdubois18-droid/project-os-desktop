@@ -88,6 +88,9 @@ BY_SERVICE.connectors!.push('connectors.m365InviteSend', 'connectors.m365MailSen
 // Planner comme actions — `microsoft/service-suite.ts` passe par `assertWritable` avant tout envoi ou toute création (essais réels :
 // `conn-m365-suite.test.ts`).
 BY_SERVICE.connectors!.push('connectors.m365DepositSend', 'connectors.m365PlannerImport');
+// D-588 (ajout seul) : relier un canal et reprendre une pièce reçue comme document passent par `assertWritable` (`channels/service.ts`,
+// `mail/inbox.ts`).
+BY_SERVICE.connectors!.push('connectors.channelCreate', 'connectors.mailFileImport');
 
 // D-587 (ajout seul) : dépôt dans Google Drive ou un dossier WebDAV — `storage/service.ts` passe par `assertWritable` avant
 // tout échange (essai : `conn-storage-webdav.test.ts`, « projet clos »).
@@ -155,7 +158,8 @@ const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['extensions.install', 'extensions.disable', 'extensions.enable', 'extensions.uninstall', 'extensions.create', 'extensions.setPolicy'].map((m) => [m, 'gestion des extensions du poste, aucun projet'])),
   'extensions.run': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   'extensions.panelAction': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
-  ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend', 'connectors.mailConnect', 'connectors.mailDisconnect', 'connectors.mailSetFolder'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['connectors.channelSetAddress', 'connectors.channelArchive', 'connectors.channelSend'].map((m) => [m, 'canal de discussion du poste (D-588) : table propre au poste, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.keepUnsaved', 'ui.claimUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
 };

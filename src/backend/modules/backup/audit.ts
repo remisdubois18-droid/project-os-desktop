@@ -108,6 +108,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   ui_template: 'Modèle d’équipe',
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
+  connector_channel: 'Canal de discussion',
   m365_account: 'Compte Microsoft 365',
   m365_send: 'Envoi par Microsoft 365',
   m365_file: 'Dépôt sur Microsoft 365',

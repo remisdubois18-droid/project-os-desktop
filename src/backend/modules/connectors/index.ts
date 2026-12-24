@@ -13,23 +13,22 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
 import { twinOf } from './exchange-place';
 import { connectorsMigrations } from './migrations';
-import { MailService } from './mail-service';
-import { M365_STATION_EVENT_KINDS, microsoftHandlers, ports } from './microsoft/handlers';
+import { mailHandlers, mailService } from './mail/handlers';
+import { channelHandlers } from './channels/handlers';
+import { M365_STATION_EVENT_KINDS, microsoftHandlers } from './microsoft/handlers';
 import { GOOGLE_STATION_EVENT_KINDS, googleHandlers } from './google/handlers';
-import type { MinutesPiecePorts } from './minutes-piece';
 import { connectorCatalog } from './service-support';
 import { ConnectorService } from './service';
 import { agendaHandlers } from './agenda/handlers';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 const service = (s: WorkspaceSession, secrets: SecretStore) => s.service('connectors', (x) => new ConnectorService(x, secrets));
-const mail = (s: WorkspaceSession, secrets: SecretStore, p: MinutesPiecePorts) => s.service('connectors.mail', (x) => new MailService(x, secrets, p));
 
 export const connectorsModule: BackendModule = {
   id: 'connectors',
   /** Suppression définitive (D-326) : liens de synchronisation d'un élément effacé, envois de courriel d'une réunion effacée. */
   purgeItemData: (session, { itemIds }) =>
-    owned(deleteRowsWhere(session.db, 'connector_links', 'item_id', itemIds), deleteRowsWhere(session.db, 'connector_mail_sends', 'meeting_id', itemIds), deleteRowsWhere(session.db, 'connector_m365_sends', 'meeting_id', itemIds), deleteRowsWhere(session.db, 'connector_agenda_links', 'item_id', itemIds)),
+    owned(deleteRowsWhere(session.db, 'connector_links', 'item_id', itemIds), deleteRowsWhere(session.db, 'connector_mail_sends', 'meeting_id', itemIds), deleteRowsWhere(session.db, 'connector_m365_sends', 'meeting_id', itemIds), deleteRowsWhere(session.db, 'connector_agenda_links', 'item_id', itemIds), deleteRowsWhere(session.db, 'connector_channel_sends', 'item_id', itemIds), deleteRowsWhere(session.db, 'connector_mail_files', 'document_id', itemIds)),
   // Onglet de projet « Connecteurs » affiché seulement pour un projet qui a une connexion (écart EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM connector_connections WHERE project_id = ? UNION ALL SELECT 1 FROM connector_agenda_connections WHERE project_id = ? LIMIT 1', projectId, projectId),
   migrations: connectorsMigrations,
@@ -37,8 +36,9 @@ export const connectorsModule: BackendModule = {
   //   de ce poste, copies de sauvegarde locales, base de la comparaison à trois points), comme leurs copies d'échange ;
   // - messagerie : du projet (serveurs sans secret ; mot de passe dans le coffre de chaque poste).
   replication: {
+    // Canaux de discussion (D-588) : propres au poste, comme leur adresse, gardée au coffre du poste.
     // CONN-M365 (passage borné, 2026-11-18) : comptes Microsoft 365 et traces de leurs envois, propres au poste (jetons au coffre du poste).
-    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_google_accounts', 'connector_storage_accounts'],
+    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_google_accounts', 'connector_storage_accounts', 'connector_channels', 'connector_channel_sends'],
     stationFileDirs: ['connectors'],
     // CONN-M365, relance 1 (I3) : la vie du compte Microsoft 365 (genre `m365_account`) ne quitte pas le poste.
     stationEventKinds: [...M365_STATION_EVENT_KINDS, ...GOOGLE_STATION_EVENT_KINDS],
@@ -46,6 +46,7 @@ export const connectorsModule: BackendModule = {
   tableScopes: {
     connector_mail_accounts: { kind: 'project', project: { column: 'project_id' } },
     connector_mail_proposals: { kind: 'project', project: { column: 'account_id', via: [{ table: 'connector_mail_accounts', key: 'id', column: 'project_id' }] } },
+    connector_mail_files: { kind: 'project', project: { column: 'account_id', via: [{ table: 'connector_mail_accounts', key: 'id', column: 'project_id' }] } },
     connector_mail_sends: { kind: 'project', project: { column: 'account_id', via: [{ table: 'connector_mail_accounts', key: 'id', column: 'project_id' }] } },
   },
   createHandlers: (ctx): Handlers<keyof ConnectorsApi & string> => {
@@ -81,22 +82,26 @@ export const connectorsModule: BackendModule = {
       // Sortie d'une clé de comparaison absente ou illisible (CF-FINALISATION T1 = CF-Tb).
       'connectors.rekeyLinks': (p) => svc().rekeyLinks(p),
       // Messagerie IMAP/SMTP (mission 4 (b)) : lecture seule, propositions à valider, envoi confirmé.
-      'connectors.mailAccounts': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).list(p ?? {}),
-      'connectors.mailCreate': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).create(p),
-      'connectors.mailArchive': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).archive(p),
-      'connectors.mailSetSecret': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).setSecret(p),
-      'connectors.mailTest': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).test(p.id),
-      'connectors.mailMessages': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).messages(p),
-      'connectors.mailPropose': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).propose(p),
-      'connectors.mailPreviewSend': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).previewSend(p),
-      'connectors.mailSend': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).send(p),
-      'connectors.mailSends': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).sends(p.id),
+      'connectors.mailAccounts': (p) => mailService(ctx).list(p ?? {}),
+      'connectors.mailCreate': (p) => mailService(ctx).create(p),
+      'connectors.mailArchive': (p) => mailService(ctx).archive(p),
+      'connectors.mailSetSecret': (p) => mailService(ctx).setSecret(p),
+      'connectors.mailTest': (p) => mailService(ctx).test(p.id),
+      'connectors.mailMessages': (p) => mailService(ctx).messages(p),
+      'connectors.mailPropose': (p) => mailService(ctx).propose(p),
+      'connectors.mailPreviewSend': (p) => mailService(ctx).previewSend(p),
+      'connectors.mailSend': (p) => mailService(ctx).send(p),
+      'connectors.mailSends': (p) => mailService(ctx).sends(p.id),
       // Microsoft 365 par Graph (chantier CONN-M365 ; passage borné du moment A du 2026-11-18).
       ...microsoftHandlers(ctx),
       // Agenda dans les deux sens (D-586).
       ...agendaHandlers(ctx),
       // Google, dossiers Nextcloud et WebDAV (D-587).
       ...googleHandlers(ctx),
+      // Canaux de discussion (D-588).
+      ...channelHandlers(ctx),
+      // Messagerie, suites (D-588) : connexion par compte, dossiers, pièces reçues, réponses des invités.
+      ...mailHandlers(ctx),
     };
   },
 };
