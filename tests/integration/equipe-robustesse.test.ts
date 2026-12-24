@@ -5,7 +5,7 @@ import { newId } from '../../src/core/domain/ids';
 import { formatHlc, parseHlc } from '../../src/core/team/hlc';
 import type { TeamLaw } from '../../src/backend/modules/team/changes/engine';
 import { sha256 } from '../../src/backend/util/hash';
-import { verifyEventChain } from '../../src/backend/workspace/event-chain';
+import { forgetChainCheck, verifyEventChain } from '../../src/backend/workspace/event-chain';
 import { creer, echanger, effacer, fermerPostes, lire, memeEtat, modifier, partage, regles, supprimer, type Envoi, type Poste } from '../helpers/postes';
 
 afterEach(fermerPostes);
@@ -294,5 +294,141 @@ describe('reprendre', () => {
     const stamp = parseHlc(lot.header.stamp);
     a!.recevoir([{ ...lot, header: { ...lot.header, stamp: formatHlc({ ...stamp, wall: stamp.wall - 1 }) } }]);
     expect(a!.s.db.all("SELECT 1 AS x FROM team_conflicts WHERE tbl = 'events'").length).toBeGreaterThan(0);
+  });
+
+  it('une ligne figée ne se réécrit pas non plus en connaissance de cause', async () => {
+    const { postes: [a, b], fiche } = await partage('Ana', 'Bao');
+    await modifier(a!, fiche, { title: 'Un' });
+    echanger([a!, b!]);
+    const evenement = a!.s.db.get<{ id: string; actor_name: string }>('SELECT id, actor_name FROM events WHERE entity_id = ? ORDER BY seq DESC LIMIT 1', fiche)!;
+    a!.recevoir([await fabriquer(b!, fiche, [{ table: 'events', key: [evenement.id], kind: 'insert', cells: cases(b!, 'events', evenement.id, { actor_name: 'Falsifié' }) }])]);
+    expect(a!.s.db.get('SELECT actor_name FROM events WHERE id = ?', evenement.id)).toEqual({ actor_name: evenement.actor_name });
+    expect(a!.s.db.all("SELECT cell FROM team_conflicts WHERE tbl = 'events'")).toEqual([{ cell: 'actor_name' }]);
+    expect(verifyEventChain(a!.s.db)).toMatchObject(saine);
+    a!.recevoir([await fabriquer(b!, fiche, [{ table: 'events', key: [evenement.id], kind: 'delete', cells: [] }])]);
+    expect(refus(a!)).toEqual(['malformed']);
+  });
+});
+
+describe('seconde relecture', () => {
+  it('un projet ne part ni en corbeille ni ailleurs par un retrait', async () => {
+    const { postes: [a, b], scope, projet, fiche } = await partage('Ana', 'Bao');
+    a!.recevoir([await fabriquer(b!, fiche, [{ table: 'projects', key: [projet], kind: 'delete', cells: [] }])]);
+    expect(refus(a!)).toEqual(['malformed']);
+    // Tout ce qu'a écrit qui l'a partagé est refusé après coup : le projet reste, hors de la corbeille.
+    let coupe = false;
+    b!.changes.useLaw({ judge: (lot) => (coupe && lot.scope.kind === 'project' && lot.deviceId === a!.deviceId ? 'coupure' : null), isOut: () => false, reopened: (lot) => { coupe ||= lot.acts.length > 0; return [{ scope: teamScopeKey(scope), deviceId: a!.deviceId, from: 1 }]; } });
+    b!.changes.act([{ kind: 'project-share', project: scope } as never]);
+    expect(b!.s.db.get('SELECT deleted_at FROM projects WHERE id = ?', projet)).toEqual({ deleted_at: null });
+  });
+
+  it('partager de nouveau : une étiquette remise part, un effacement définitif reste définitif', async () => {
+    const { postes: [a, b], scope, projet, fiche } = await partage('Ana', 'Bao');
+    const effacee = await creer(a!, projet, 'Titre-Confidentiel');
+    const etiquette = newId();
+    const poser = (): void => a!.s.tx(() => { a!.s.db.run("INSERT INTO label_assignments (item_id, label_id, project_id, created_at, created_by) VALUES (?, ?, ?, ?, 'Ana')", fiche, etiquette, projet, a!.s.now()); });
+    a!.s.tx(() => { a!.s.db.run("INSERT INTO labels (id, project_id, name, color, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'Urgent', 'red', ?, 'Ana', ?, 'Ana')", etiquette, projet, a!.s.now(), a!.s.now()); });
+    const poses = (p: Poste): number => p.s.db.get<{ n: number }>('SELECT count(*) AS n FROM label_assignments')!.n;
+    poser();
+    a!.s.tx(() => { a!.s.db.run('DELETE FROM label_assignments'); });
+    echanger([a!, b!]);
+    a!.changes.unfollow(teamScopeKey(scope));
+    poser();
+    await supprimer(a!, effacee.id);
+    await effacer(a!, projet, effacee.id);
+    // Pendant ce temps, un collègue la modifie : elle ne revient pas.
+    await modifier(b!, effacee.id, { fields: { description: 'Encore utile' } });
+    a!.changes.shareProject(projet);
+    echanger([a!, b!]);
+    expect([a!, b!].map(poses)).toEqual([1, 1]);
+    for (const p of [a!, b!]) {
+      expect(p.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', effacee.id)).toBeUndefined();
+      expect(JSON.stringify(p.s.db.all('SELECT changes, data FROM events'))).not.toContain('Titre-Confidentiel');
+      expect(verifyEventChain(p.s.db)).toMatchObject(saine);
+    }
+    memeEtat([a!, b!], scope);
+  });
+
+  it('un identifiant copié d’un autre projet ne prend pas la place de la vraie écriture', async () => {
+    const { postes: [a, b], fiche } = await partage('Ana', 'Bao');
+    const autre = (await a!.app.call('projects.create', { name: 'Autre', code: 'AUTRE', methodKey: 'builtin.simple' })).id;
+    b!.changes.follow(a!.changes.shareProject(autre));
+    const vraie = await creer(a!, autre, 'Avant');
+    echanger([a!, b!]);
+    // Les deux lots, dans les deux projets, sont réglés au même passage.
+    const faux = await fabriquer(b!, fiche, [{ table: 'items', key: [vraie.id], kind: 'delete', cells: [] }]);
+    await modifier(b!, vraie.id, { title: 'Après' });
+    a!.recevoir([faux, ...b!.envoyer()]);
+    expect(lire(a!, vraie.id)).toMatchObject({ title: 'Après', projectId: autre });
+  });
+
+  it('le ménage nettoie aussi les textes longs', async () => {
+    const { postes: [a, b], scope, projet } = await partage('Ana', 'Bao');
+    const cle = teamScopeKey(scope);
+    const partie = await creer(a!, projet, 'Titre-Effacé');
+    // Une copie d'état assez longue pour voyager à part.
+    const copie = JSON.stringify({ items: [{ id: partie.id, title: 'Titre-Effacé' }], note: 'x'.repeat(TEAM_LIMITS.cellChars) });
+    a!.s.tx(() => { a!.s.db.run("INSERT INTO project_baselines (id, project_id, number, label, captured_at, captured_by, snapshot) VALUES (?, ?, 1, 'Référence', ?, 'Ana', ?)", newId(), projet, a!.s.now(), copie); });
+    await supprimer(a!, partie.id);
+    await effacer(a!, projet, partie.id);
+    echanger([a!, b!]);
+    const textes = (): string => JSON.stringify(a!.s.db.all('SELECT text FROM team_texts'));
+    expect(textes()).toContain('Titre-Effacé');
+    expect(a!.changes.tidy(cle, { deposited: 1e6, others: [{ deviceId: b!.deviceId, received: b!.changes.received()[cle]!, made: 0, teamMade: 0 }] })).toBe(true);
+    expect(textes()).not.toContain('Titre-Effacé');
+    expect(a!.s.db.get<{ snapshot: string }>('SELECT snapshot FROM project_baselines')!.snapshot).not.toContain('Titre-Effacé');
+    memeEtat([a!, b!], scope);
+  });
+
+  it('retirer une ligne du Journal ne blanchit pas une réécriture d’avant, et un effacement refusé laisse le Journal juste', async () => {
+    const { postes: [a, b], scope, projet, fiche } = await partage('Ana', 'Bao');
+    const cle = teamScopeKey(scope);
+    resteAFaire(a!, projet, fiche);
+    let refuse = false;
+    a!.changes.useLaw({ judge: (lot) => (refuse && lot.deviceId === b!.deviceId ? 'coupure' : null), isOut: () => false, reopened: (lot) => { refuse ||= lot.acts.length > 0; return [{ scope: cle, deviceId: b!.deviceId, from: 1 }]; } });
+    await supprimer(b!, fiche);
+    await effacer(b!, projet, fiche);
+    echanger([a!, b!]);
+    await a!.app.call('projects.create', { name: 'Privé', code: 'PRIVE', methodKey: 'builtin.simple' });
+    expect(verifyEventChain(a!.s.db)).toMatchObject(saine);
+    const dernier = a!.s.db.get<{ seq: number }>('SELECT max(seq) AS seq FROM events')!.seq;
+    // Réécrit hors du logiciel : protections retirées, puis remises à l'identique.
+    const gardes = a!.s.db.all<{ name: string; sql: string }>("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'events' AND sql LIKE '%BEFORE UPDATE%'");
+    for (const g of gardes) a!.s.db.exec(`DROP TRIGGER ${g.name}`);
+    a!.s.db.run("UPDATE events SET actor_name = 'Réécrit' WHERE seq = ?", dernier);
+    for (const g of gardes) a!.s.db.exec(g.sql);
+    forgetChainCheck(a!.s.db);
+    expect(verifyEventChain(a!.s.db)).toMatchObject({ altered: 1, firstAlteredSeq: dernier });
+    a!.changes.act([{ kind: 'project-share', project: scope } as never]);
+    expect(lire(a!, fiche).id).toBe(fiche);
+    expect(verifyEventChain(a!.s.db)).toMatchObject({ altered: 1, unchained: 0, firstAlteredSeq: dernier });
+  });
+
+  it('modifiée par qui la voyait présente, une fiche supprimée au même moment reste', async () => {
+    const { postes: [a, b, c], scope, fiche } = await partage('Ana', 'Bao', 'Cleo');
+    await supprimer(a!, fiche);
+    await modifier(b!, fiche, { title: 'De Bao' });
+    echanger([a!, b!, c!]);
+    expect(lire(c!, fiche).title).toBe('De Bao');
+    await modifier(c!, fiche, { title: 'De Cleo' });
+    await supprimer(a!, fiche);
+    echanger([a!, b!, c!]);
+    memeEtat([a!, b!, c!], scope);
+    expect(lire(a!, fiche).title).toBe('De Cleo');
+  });
+
+  it('un lot resté en panne est repris dès qu’un autre ordinateur a avancé', async () => {
+    const { postes: [a, b, c], projet, fiche } = await partage('Ana', 'Bao', 'Cleo');
+    let vuCleo = false;
+    a!.changes.useLaw(regles((lot) => {
+      if (lot.deviceId === c!.deviceId) vuCleo = true;
+      else if (lot.deviceId === b!.deviceId && !vuCleo) throw new TypeError('imprévu');
+      return null;
+    }));
+    await modifier(b!, fiche, { title: 'De Bao' });
+    await creer(c!, projet, 'De Cleo');
+    a!.recevoir([...b!.envoyer(), ...c!.envoyer()]);
+    expect(attentes(a!)).toEqual([]);
+    expect(lire(a!, fiche).title).toBe('De Bao');
   });
 });

@@ -54,14 +54,14 @@ export function tidyScope(db: Db, catalog: Catalog, register: Register, capture:
 
   const project = register.scopes().find((s) => s.key === scope)?.project ?? null;
   const whole = project !== null && gone.has(project);
-  for (const table of catalog.tables) tidyTable(db, capture, scope, table, gone, whole, (l) => l.kind === 'purge' && known.some((p) => p.device_id === l.device_id && l.seq >= p.seq && l.seq <= p.last));
+  for (const table of catalog.tables) tidyTable(db, register, capture, scope, table, gone, whole, (l) => l.kind === 'purge' && known.some((p) => p.device_id === l.device_id && l.seq >= p.seq && l.seq <= p.last));
 
   const cited = new Set(db.all<{ cells: string }>("SELECT cells FROM team_rows WHERE cells LIKE '%\"large\"%'").flatMap((r) => (JSON.parse(r.cells) as TeamCell[]).flatMap((c) => ('large' in c ? [c.large] : []))));
   for (const { sha256 } of db.all<{ sha256: string }>('SELECT sha256 FROM team_texts')) if (!cited.has(sha256)) db.run('DELETE FROM team_texts WHERE sha256 = ?', sha256);
   return true;
 }
 
-function tidyTable(db: Db, capture: Capture, scope: string, table: ExchangedTable, gone: Map<string, string>, whole: boolean, erased: (l: Line) => boolean): void {
+function tidyTable(db: Db, register: Register, capture: Capture, scope: string, table: ExchangedTable, gone: Map<string, string>, whole: boolean, erased: (l: Line) => boolean): void {
   const lines = db.all<Line>('SELECT device_id, seq, n, key, kind, cells FROM team_rows WHERE scope = ? AND tbl = ?', scope, table.name);
   const write = (l: Line, cells: readonly TeamCell[]): void => {
     const text = JSON.stringify(cells);
@@ -70,6 +70,12 @@ function tidyTable(db: Db, capture: Capture, scope: string, table: ExchangedTabl
   const cellsOf = (l: Line): TeamCell[] => JSON.parse(l.cells) as TeamCell[];
   if (whole) return lines.forEach((l) => write(l, blankCells(cellsOf(l))));
   if (table.name === 'events') return lines.forEach((l) => write(l, withoutErased(capture, table, l, cellsOf(l), gone)));
+  const withoutIds = (c: TeamCell): TeamCell => {
+    if (!table.scrubbed.includes(c.column)) return c;
+    if ('value' in c) return typeof c.value === 'string' ? { ...c, value: scrubPurgedJson(c.value, ids) ?? c.value } : c;
+    const text = register.hasText(c.large) ? scrubPurgedJson(register.text(c.large), ids) : null;
+    return text === null ? c : { ...c, large: register.keepText(text) };
+  };
   const byKey = new Map<string, Line[]>();
   for (const l of lines) byKey.set(l.key, [...(byKey.get(l.key) ?? []), l]);
   const parents = new Set(table.references.filter((r) => r.required && r.from.length === 1).map((r) => r.from[0]!));
@@ -82,7 +88,7 @@ function tidyTable(db: Db, capture: Capture, scope: string, table: ExchangedTabl
       // Ce qui en dépendait part à son tour : les tables se suivent, parentes d'abord.
       if (id !== null && !gone.has(id)) gone.set(id, '');
     } else if (table.scrubbed.length > 0) {
-      for (const l of all) write(l, cellsOf(l).map((c) => (table.scrubbed.includes(c.column) && 'value' in c && typeof c.value === 'string' ? { ...c, value: scrubPurgedJson(c.value, ids) ?? c.value } : c)));
+      for (const l of all) write(l, cellsOf(l).map(withoutIds));
     }
   }
 }
