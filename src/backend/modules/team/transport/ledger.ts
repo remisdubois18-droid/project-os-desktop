@@ -6,7 +6,9 @@
  * d'un trait, hors de tout geste de l'écran. Chacun écrit dans sa propre transaction. L'état de la base fait foi : un passage coupé n'importe où
  * se rejoue en entier, sans double.
  */
+import type { TeamFilesLeft } from '../../../../core/contracts/api/team';
 import type { TeamHead, TeamSeen, TeamTransport } from '../../../../core/contracts/team';
+import type { TeamHeld } from './held';
 
 /** Suite de lots de cet ordinateur, dans une portée. */
 export interface OutgoingLots {
@@ -69,8 +71,13 @@ export interface TeamLedger {
    * dit rien. Son premier signe apprend à qui l'a invité que la réponse est arrivée.
    */
   received(): Record<string, TeamSeen> | null;
-  /** Pour l'écran, sans calcul long : lots faits ici et pas déposés ; lots reçus qui en attendent un autre. `outdated` : l'un vient d'un Project OS plus récent. */
-  counts(): { toSend: number; waiting: number; outdated?: boolean };
+  /**
+   * Pour l'écran, sans calcul long : lots faits ici et pas déposés ; lots reçus qui en attendent un autre ; fichiers qui restent, s'il y en a.
+   * `filesLeft` : le passage des fichiers n'est pas fini.
+   */
+  counts(): { toSend: number; waiting: number; filesLeft?: boolean; files?: TeamFilesLeft };
+  /** Ce qui attend pour une raison certaine ; `null` : rien. */
+  held?(): TeamHeld | null;
 
   /**
    * Avant les dépôts : les contenus que citent les lots à déposer (`putBlob`). Un lot ne cite ainsi jamais un contenu absent. Toute lecture

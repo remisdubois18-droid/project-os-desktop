@@ -72,8 +72,8 @@ export class Capture {
   }
 
   /** Lignes écrites depuis le dernier relevé ; les notes restent. */
-  touched(): { table: ExchangedTable; key: string }[] {
-    return this.db.all<{ tbl: string; key: string }>(`SELECT tbl, key FROM ${TOUCHED}`).map((r) => ({ table: this.table(r.tbl), key: r.key }));
+  touched(): { table: ExchangedTable; key: string; isNew: boolean }[] {
+    return this.db.all<{ tbl: string; key: string; isNew: number }>(`SELECT tbl, key, old IS NULL AS isNew FROM ${TOUCHED}`).map((r) => ({ table: this.table(r.tbl), key: r.key, isNew: r.isNew === 1 }));
   }
 
   /** Effet net de la transaction en cours, par portée (l'équipe d'abord), et notes effacées. `projects` : portées ouvertes, par `openAs`. `open` : celles
@@ -319,7 +319,7 @@ class Collected {
 
 const scrubbed = (text: Value, ids: ReadonlySet<string>): Value => (typeof text === 'string' ? (scrubPurgedJson(text, ids) ?? text) : text);
 
-const isErased = (row: Row): boolean => {
+export const isErased = (row: Row): boolean => {
   try {
     return typeof row.data === 'string' && isPurgedEventData(JSON.parse(row.data));
   } catch {

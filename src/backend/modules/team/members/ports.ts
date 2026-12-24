@@ -10,7 +10,7 @@
  * 4. `membership.settle()`, puis `entrance.pass(transport, signal)`, puis un envoi s'il reste des lots.
  */
 import { PosError } from '../../../../core/contracts/errors';
-import type { TeamAct, TeamHead, TeamHeads, TeamTransport } from '../../../../core/contracts/team';
+import type { TeamAct, TeamCut, TeamHead, TeamHeads, TeamScope, TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { DeviceIdentity } from '../keys/identity';
@@ -35,11 +35,17 @@ export interface TeamLog {
   send(transport: TeamTransport, signal: AbortSignal): Promise<void>;
   /** Reste-t-il un lot numéroté sous l'identité d'ici, pas encore déposé ? */
   waiting(): boolean;
+  /** Portées où des lots de cet ordinateur ont été refusés ici, sans dépasser le numéro `until`. */
+  refusedFrom(deviceId: string, until: (scope: string) => number): TeamScope[];
   /**
    * Dernier lot reçu ici de chaque ordinateur dans cette portée, signature et suite contrôlées, refusés compris ; `null` : portée non suivie ici. Jamais
    * ce que le transport annonce : un retrait cite ces lots, et une annonce fausse laisserait la personne retirée continuer à écrire.
    */
   received(scope: string): TeamHeads | null;
+  /** Dernier lot tenu ici de cet ordinateur, projet par projet, que la portée soit lue, contrôlée ou pas encore parcourue en entier. */
+  heldFrom(deviceId: string): TeamCut;
+  /** Empreinte du lot tenu ici sous ce numéro ; `null` : il n'y est pas. */
+  digestOf(scope: string, head: { deviceId: string; seq: number }): string | null;
   /**
    * Actes des lots de l'équipe reçus et contrôlés, mais pas encore jugés, ou encore fermés si `keyOf` a leur clé. Ils ne changent pas l'équipe ; une clé
    * remise ou la preuve d'un double s'y contrôle pourtant seule, et peut lever ce qui les retient. `mark` : change avec eux.

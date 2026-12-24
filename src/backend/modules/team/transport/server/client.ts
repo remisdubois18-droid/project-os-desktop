@@ -10,6 +10,7 @@ import type { z } from 'zod';
 import {
   serverRefusalSchema, serverStateSchema, TEAM_SERVER_FORMAT, TEAM_SERVER_VERSION, type ServerAddress, type ServerRefusal, type ServerState,
 } from '../../../../../core/contracts/team-server';
+import { isCertificateRefusal } from '../../../../util/certificate';
 import { TeamServerAway, type TeamServerCause } from './causes';
 
 /** Délais ; les essais les raccourcissent. */
@@ -65,9 +66,6 @@ class PinnedAgent extends Agent {
     return undefined;
   }
 }
-
-/** Erreurs de la négociation TLS avec un certificat ordinaire. */
-const isCertificate = (code: string): boolean => /^(CERT_|ERR_TLS_|DEPTH_ZERO|SELF_SIGNED|UNABLE_TO_)/.test(code);
 
 export class ServerClient {
   private readonly agent: PinnedAgent;
@@ -204,6 +202,6 @@ function refusalOf(status: number, body: Buffer): Error {
 function explained(e: unknown): Error {
   const code = (e as NodeJS.ErrnoException).code;
   if (e instanceof TeamServerAway || typeof code !== 'string') return e as Error;
-  const why: TeamServerCause = isCertificate(code) ? 'certificate' : code === 'EPROTO' || code.startsWith('ERR_SSL') || code.startsWith('HPE_') ? 'notServer' : 'unreachable';
+  const why: TeamServerCause = isCertificateRefusal(code) ? 'certificate' : code === 'EPROTO' || code.startsWith('ERR_SSL') || code.startsWith('HPE_') ? 'notServer' : 'unreachable';
   return new TeamServerAway(why);
 }

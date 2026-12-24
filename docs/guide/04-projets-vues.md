@@ -580,7 +580,7 @@ dans la rubrique « Documents ». Un fichier modifié sur votre poste depuis son
 
 **Ce que ces deux blocs ne font pas.** Les compteurs ne se voient **que sur le tableau** (ni la Liste, ni le Planning, ni le
 Calendrier, ni l’export des vues) ; le texte des commentaires n’est pas dans la recherche du tableau ; pas de réponse à un
-commentaire, pas de « @nom », pas de rappel ni de notification. Les deux fonctions s’ajoutent par une **mise à jour des données à sens unique** : un Espace de travail mis à jour ne se rouvre pas avec une version plus ancienne.
+commentaire. Les deux fonctions s’ajoutent par une **mise à jour des données à sens unique** : un Espace de travail mis à jour ne se rouvre pas avec une version plus ancienne.
 
 **Mentionner une personne.** Dans « Votre commentaire » (et en modifiant un commentaire), tapez **@** : une liste propose les
 personnes de l’écran (votre nom, complété par la liste des personnes). Elle se
@@ -993,7 +993,7 @@ Une **règle automatique** fait toute seule, à votre place, un petit geste que 
 
 **Ce que fait une règle ne réveille pas une autre règle.** Seul **votre geste** réveille les règles d'événement (les règles d'échéance, elles, agissent à l'ouverture de l'application) : ranger une carte (glisser-déposer, Alt+flèches, y compris quand le chef de projet a choisi que le statut suit la colonne et que le dépôt change le statut : une seule fois par dépôt), en ajouter une par l'ajout rapide, poser une étiquette (depuis la fiche ou la fenêtre des étiquettes), cocher « Terminé ». Une règle qui range une carte dans une colonne n'en réveille donc aucune autre, et une règle qui pose l'étiquette qui la réveille n'agit qu'une fois.
 
-**Ce qui ne réveille aucune règle** : choisir plusieurs cartes et les déplacer ou les étiqueter d'un coup, copier une carte ou une colonne, coller des lignes, restaurer une carte archivée ou supprimée, trier une colonne et annuler le tri, appuyer sur un bouton. Une règle n'agit que **sur ce poste, au moment où vous faites le geste** (ou, pour une règle d'échéance, quand vous ouvrez l'application) : rien ne tourne quand l'application est fermée, et rien ne part de l'ordinateur.
+**Ce qui ne réveille aucune règle** : choisir plusieurs cartes et les déplacer ou les étiqueter d'un coup, copier une carte ou une colonne, coller des lignes, restaurer une carte archivée ou supprimée, trier une colonne et annuler le tri, appuyer sur un bouton. Une règle agit **au moment du geste, sur l'ordinateur de la personne qui le fait**. Une règle d'échéance agit à l'ouverture de l'application. Rien ne tourne quand l'application est fermée. Dans un projet partagé, la règle vaut pour tous, et ce qu'elle change arrive chez vos collègues.
 
 **Une règle refusée ne défait pas votre geste.** Si l'application refuse ce que la règle voulait faire, la règle est
 sautée (le Journal le dit : « n'a pas pu agir : la modification a été refusée »), et votre geste, lui, reste fait. Une règle sautée ou faite en partie dit pourquoi dans la fenêtre

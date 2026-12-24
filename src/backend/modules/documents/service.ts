@@ -36,7 +36,7 @@ import { applyCarriedValues, carryOverEventSuffix, carryOverSentence } from '../
 import type { ListRestriction } from '../../../core/contracts/api/documents';
 import { plural } from '../../../core/domain/text';
 import { provideDocumentEvidence } from '../core/phases';
-import { type CarryOverParam, type ConvertedPieceText, DOCUMENT_ENTITY, type DetailsRow, type PreparedPieceContent, RESTRICTION_REPORT_KEY, type ReleveStaging, type VersionPlan, restrictionMap, storedRestriction, workingFileName, writtenIds } from './service-support';
+import { type CarryOverParam, type ConvertedPieceText, DOCUMENT_ENTITY, type DetailsRow, type PreparedPieceContent, RESTRICTION_REPORT_KEY, type ReleveStaging, type VersionPlan, restrictionMap, storedRestriction, versionRead, workingFileName, writtenIds } from './service-support';
 import { refuseProgramFile, removeQuietly, removeTemp } from './copy-io';
 import { applyMergedValues, MERGE_REPORT_KEY, mergeNotice, storedMerge, type StoredMerge } from '../../../core/documents/merge-list';
 import { DocumentReuse } from './service-reuse';
@@ -65,6 +65,7 @@ export class DocumentService extends DocumentReuse {
     title?: string | undefined;
     fields?: FieldValues | undefined;
     templateVersion?: number | undefined;
+    templateVersionId?: string | undefined;
     carryOver?: CarryOverParam | undefined;
     restrictLists?: ListRestriction[] | undefined;
     /** D-345 (`documents.generateMerged`) : valeurs d'une ligne de liste, nouveau document seulement. */
@@ -94,12 +95,7 @@ export class DocumentService extends DocumentReuse {
         const t = this.templateRow(p.templateId);
         if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le pour l’utiliser de nouveau.');
         this.requireAssociation(t, 'générer un document');
-        const published = this.templateVersions(t.id).filter((v) => v.status === 'published');
-        // Projet historique : une version publiée antérieure peut être choisie explicitement.
-        const tv = p.templateVersion ? published.find((v) => Number(v.version) === p.templateVersion) : published[published.length - 1];
-        if (!tv) {
-          throw new PosError('VALIDATION', p.templateVersion ? `Le modèle « ${t.name} » n’a pas de version publiée ${p.templateVersion}.` : `Le modèle « ${t.name} » n’a aucune version publiée.`);
-        }
+        const tv = this.publishedVersion(t, p);
         const project = this.s.projects.get(p.projectId);
         this.s.projects.assertWritable(project);
         if (!this.serving(t, project)) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);
@@ -379,7 +375,7 @@ export class DocumentService extends DocumentReuse {
    * qu'`importVersion` (relevé d'une copie de travail modifiée hors application d'abord, dans la même transaction). `baseVersion` est
    * exigée : si une version plus récente existe, rien n'est écrit (`CONFLICT`). Le contenu est validé par le noyau avant toute écriture.
    */
-  saveDiagramVersion(p: { documentId: string; baseVersion: number; content: unknown; note?: string | undefined }): DocumentDetail {
+  saveDiagramVersion(p: { documentId: string; baseVersion: number; baseVersionId?: string | undefined; content: unknown; note?: string | undefined }): DocumentDetail {
     const encoded = encodeDiagram(p.content);
     const content = Buffer.from(encoded.bytes);
     const text = diagramOutline(encoded.model);
@@ -396,18 +392,22 @@ export class DocumentService extends DocumentReuse {
         }
         let next = this.nextVersion(c.item.id);
         const latest = next - 1;
-        if (!Number.isInteger(p.baseVersion) || p.baseVersion !== latest) {
+        const rows = this.versionRows(c.item.id);
+        const latestRow = rows.at(-1);
+        const baseRow = versionRead(rows, p.baseVersion, p.baseVersionId);
+        if (!latestRow || baseRow?.id !== latestRow.id) {
+          const base = Number(baseRow?.version ?? p.baseVersion);
           throw new PosError(
             'CONFLICT',
-            p.baseVersion < latest
-              ? `Ce schéma a déjà une version ${latest}, plus récente que la version ${p.baseVersion} que vous modifiez : rien n’a été enregistré. Rouvrez le schéma pour repartir de la dernière version.`
-              : `La version ${p.baseVersion} de ce schéma n’existe pas (dernière version : ${latest}) : rien n’a été enregistré.`,
-            { baseVersion: p.baseVersion, latestVersion: latest },
+            baseRow || base < latest
+              ? `Ce schéma a déjà une version ${latest}, plus récente que la version ${base} que vous modifiez : rien n’a été enregistré. Rouvrez le schéma pour repartir de la dernière version.`
+              : `La version ${base} de ce schéma n’existe pas (dernière version : ${latest}) : rien n’a été enregistré.`,
+            { baseVersion: base, latestVersion: latest, latestVersionId: latestRow?.id },
           );
         }
         const plans: VersionPlan[] = [];
         if (releve) plans.push(this.planFileVersion(c.item, c.details, releve.staged, 'external', releve.text, releve.note, next++));
-        plans.push(this.planFileVersion(c.item, c.details, content, 'imported', text, p.note ?? null, next));
+        plans.push({ ...this.planFileVersion(c.item, c.details, content, 'imported', text, p.note ?? null, next), madeFrom: latestRow.id });
         for (const plan of plans) this.writeVersion(plan, c.details, written);
         if (releve) this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0]!.number}`, { ref: c.item.ref, version: plans[0]!.number });
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} du schéma enregistrée`, { ref: c.item.ref, version: next });

@@ -19,7 +19,7 @@ import {
   fromTemplate,
   type SurveyMode,
 } from '../../../core/surveys';
-import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
+import { hasTeamRight, isShared, projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -34,13 +34,14 @@ import { askDuplicateChoice, sendWithDuplicateChoice } from './duplicate';
 import {
   COPY_BALLOT_NOTE,
   NAMED_ENTRY_NOTE,
-  OTHER_STATION_NOTE,
   REMOVE_OPEN_ANONYMOUS,
   SEND_CANCELLED,
+  SHARED_NAMED_NOTE,
+  SHARED_OPEN_ANONYMOUS,
   THRESHOLD_HINT,
   URN_CODE_HINT,
-  URN_ELSEWHERE_NOTE,
   BACKUP_OPEN_NOTE,
+  openNotes,
 } from './messages';
 import { QuestionsEditor, type DraftValues } from './QuestionsEditor';
 import { SummaryView } from './SummaryView';
@@ -54,6 +55,7 @@ export function NewSurveyDialog({
   onClose,
   onCreated,
   meetingId,
+  shared = false,
   title,
   note,
 }: {
@@ -62,6 +64,8 @@ export function NewSurveyDialog({
   onCreated: (s: Survey) => void;
   /** Facultatif (panneau d'une réunion) : réunion à laquelle le sondage est rattaché à sa création. */
   meetingId?: string;
+  /** Projet partagé avec une équipe : dire qui répondra, et qui lira. */
+  shared?: boolean | undefined;
   /** Facultatif : titre de la fenêtre. */
   title?: string;
   /** Facultatif : une phrase de note, en fin de fenêtre. */
@@ -118,6 +122,11 @@ export function NewSurveyDialog({
           </label>
         ))}
         <p className="small muted">Nominatif : chaque réponse porte le nom du répondant. Anonyme : aucun nom, réponses par l’urne ou par recopie de bulletins, synthèse après la clôture seulement. Le mode est figé à l’ouverture du sondage.</p>
+        {mode === 'named' && shared && (
+          <p className="small muted" role="note" data-survey="nominatif-partage">
+            {SHARED_NAMED_NOTE}
+          </p>
+        )}
       </fieldset>
       {mode === 'anonymous' && (
         <>
@@ -128,7 +137,7 @@ export function NewSurveyDialog({
               {THRESHOLD_HINT}
             </div>
           </div>
-          <AnonymityNotice />
+          <AnonymityNotice shared={shared} />
         </>
       )}
       {note && (
@@ -410,6 +419,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
   const removeNote = teamRightNote(project, 'pilotage', 'delete') ?? undefined;
   // Répondre reste ouvert à qui peut modifier quelque chose dans le projet.
   const mayAnswer = projectWritable(project);
+  const shared = isShared(project);
 
   const run = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
     setBusy(true);
@@ -428,6 +438,8 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
   if (detail.error) return <ErrorBanner error={detail.error} />;
   if (!survey) return <p className="small muted">Ce sondage n’a pas pu être lu.</p>;
   const anonymous = survey.mode === 'anonymous';
+  // Tant que le sondage est ouvert, `updatedBy` est la personne qui l'a ouvert : rien ne le réécrit.
+  const notes = openNotes({ mode: survey.mode, urn: survey.urn, shared, mayAnswer, reader: project.status === 'active' && !hasTeamRight(project), openedBy: survey.updatedBy });
   const save = async (values: DraftValues): Promise<boolean> => {
     const r = await run(() => call('survey.update', { id: survey.id, rev: survey.rev, questionnaire: values.questionnaire, mode: values.mode, threshold: values.threshold }));
     if (r) toast.success('Brouillon enregistré');
@@ -435,7 +447,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
   };
   const open = async () => {
     const message = anonymous
-      ? 'Une fois ouvert, le questionnaire, le mode et le seuil ne changent plus. Ce poste devient le poste de l’urne : les bulletins y restent jusqu’à la clôture. Un sondage anonyme clos ne se rouvre pas.'
+      ? `Une fois ouvert, le questionnaire, le mode et le seuil ne changent plus. Ce poste devient le poste de l’urne : les bulletins y restent jusqu’à la clôture. Un sondage anonyme clos ne se rouvre pas.${shared ? ` ${SHARED_OPEN_ANONYMOUS}` : ''}`
       : 'Une fois ouvert, le questionnaire et le mode ne changent plus.';
     if (!(await askConfirm({ title: 'Ouvrir ce sondage ?', message, confirmLabel: 'Ouvrir le sondage', cancelLabel: 'Le laisser en brouillon', danger: false }))) return;
     // L'ouverture dit ce qu'elle fige (questionnaire, mode, seuil) : elle est refusée si le sondage a changé depuis.
@@ -482,7 +494,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
       {survey.state === 'draft' && (
         <>
           <fieldset className="survey-draft" disabled={!writable} aria-label="Questionnaire">
-            <QuestionsEditor key={`${survey.id}-${survey.rev}`} survey={survey} busy={busy} onSave={save} />
+            <QuestionsEditor key={`${survey.id}-${survey.rev}`} survey={survey} shared={shared} busy={busy} onSave={save} />
           </fieldset>
           <p className="survey-actions">
             <Button variant="primary" disabled={busy || !writable} onClick={() => void open()}>
@@ -508,6 +520,11 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
               <p className="small muted" role="note" data-survey="sauvegarde">
                 {BACKUP_OPEN_NOTE}
               </p>
+              {notes.top && (
+                <p className="small muted" role="note" data-survey="urne-ici-partage">
+                  {notes.top}
+                </p>
+              )}
               <p className="survey-actions">
                 <Button variant="primary" disabled={busy || !mayAnswer} onClick={() => setAskCode(true)}>
                   Ouvrir l’urne
@@ -525,12 +542,14 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
             </>
           ) : (
             <p className="banner banner-info" role="note" data-survey="urne-ailleurs">
-              {URN_ELSEWHERE_NOTE}
+              {notes.top}
             </p>
           )}
-          <p className="small muted" role="note">
-            {OTHER_STATION_NOTE}
-          </p>
+          {notes.bottom && (
+            <p className="small muted" role="note">
+              {notes.bottom}
+            </p>
+          )}
         </section>
       )}
 
@@ -539,22 +558,29 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
           <p data-survey="compteur">
             <strong>{survey.responses ?? 0}</strong> réponse{(survey.responses ?? 0) > 1 ? 's' : ''} reçue{(survey.responses ?? 0) > 1 ? 's' : ''}.
           </p>
+          {notes.top && (
+            <p className="banner banner-info" role="note" data-survey="repondre-lecture">
+              {notes.top}
+            </p>
+          )}
           {mayAnswer && (
             <details className="survey-recopy" open>
               <summary>Saisir une réponse</summary>
               <EntryForm survey={survey} onRecorded={() => detail.reload()} replaceNote={removeNote} />
             </details>
           )}
-          {mayAnswer && <FilePanel survey={survey} replaceNote={removeNote} />}
+          {mayAnswer && <FilePanel survey={survey} shared={shared} replaceNote={removeNote} />}
           <p className="survey-actions">
             <Button disabled={busy || !writable} onClick={() => void close()}>
               Clore le sondage
             </Button>
           </p>
           <ResponsesList survey={survey} mayRemove={mayRemove} />
-          <p className="small muted" role="note">
-            {OTHER_STATION_NOTE}
-          </p>
+          {notes.bottom && (
+            <p className="small muted" role="note">
+              {notes.bottom}
+            </p>
+          )}
         </>
       )}
 
@@ -642,6 +668,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
       {creating && (
         <NewSurveyDialog
           projectId={projectId}
+          shared={isShared(ctx.project)}
           onClose={() => setCreating(false)}
           onCreated={(s) => {
             setCreating(false);

@@ -161,6 +161,14 @@ export function mergeDraft(draft: readonly DraftBlock[]): DraftBlock[] {
   });
 }
 
+/**
+ * Le même texte, repéré dans une autre version que celle d'où il part (`mine` : `alignSavedVersion`) : chaque bloc et chaque ligne de tableau
+ * a son rang dans la version commune d'une fusion.
+ */
+export function draftAgainst(draft: readonly Pick<DraftBlock, 'key' | 'block'>[], mine: readonly NativeMergeMine[]): DraftBlock[] {
+  return draft.map(({ key, block }, i) => ({ key, block, from: mine[i]!.from, dirty: true, ...(block.kind === 'table' ? { rowsFrom: block.rows.map((_, n) => mine[i]!.rowsFrom?.[n] ?? null) } : {}) }));
+}
+
 /** Blocs du brouillon (`mergeDraft`) au format de la fusion. */
 export function draftForMerge(draft: readonly DraftBlock[]): NativeMergeMine[] {
   return draft.map((d): NativeMergeMine => {

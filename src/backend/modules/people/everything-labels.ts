@@ -12,6 +12,10 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   actors: ['fiche', 'Nom de session'],
   resources_capacities: ['fiche', 'Capacité'],
   resources_rates: ['fiche', 'Taux'],
+  resources_project_rates: ['fiche', 'Taux dans un projet partagé'],
+  sealed_rates: ['fiche', 'Taux dans un projet partagé, illisible sauf pour ses responsables'],
+  sealed_notes: ['suivi', 'Note d’un temps passé, illisible sauf pour ses lecteurs'],
+  sealed_keys: ['suivi', 'Clé remise pour lire des notes de temps'],
   resources_known_people: ['fiche', 'Personne connue des ressources'],
   workcal_people: ['fiche', 'Rythme de travail'],
   workcal_person_days: ['fiche', 'Jours de la personne'],
@@ -147,6 +151,7 @@ export const WHOLE_ROW: ReadonlySet<string> = new Set([
   'people_cited',
   'resources_capacities',
   'resources_rates',
+  'resources_project_rates',
   'resources_assignments',
   'timesheets_entries',
   'timesheets_visas',
@@ -206,6 +211,8 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'team_sent',
   'team_looked',
   'team_links',
+  'team_kept',
+  'team_given',
   'team_unsent',
   'team_files_sent',
   'team_files_known',
@@ -214,6 +221,9 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'team_review_kept',
   'team_review_read',
   'team_review_redone',
+  'team_notices_seen',
+  'team_shown_notes',
+  'team_drawn_keys',
 ]);
 
 export const COLUMN_WORDS: Readonly<Record<string, string>> = {

@@ -173,7 +173,7 @@ describe('ce qui ne se montre pas', () => {
 });
 
 /** Colonnes dites « Contenu » : listes, réglages et renvois internes, sans mot d'usage. */
-const SANS_MOT = /^(data|payload|expected|origin|origin_ref|origin_marks|fields|snapshot|config|spec|settings|counts|links|effects|results|project_id|.*_key|.*_ref|.*_id|source.*|decision_.*|generated_sections|encoding|delimiter|file_.*|relative_path|size|sha256|series.*|key|given_as|inscribed|change_cause|urn_station|started_.*|nonce|account|decision_confirmation|scope|format|method_element|state|anchor_day|undone|from_version|to_version|at|by|event_seq|carried_from|template_id|target_card|occurrence_on|rule|card|next_card)$/;
+const SANS_MOT = /^(data|payload|expected|origin|origin_ref|origin_marks|fields|snapshot|config|spec|sealed|wrap|settings|counts|links|effects|results|project_id|.*_key|.*_ref|.*_id|source.*|decision_.*|generated_sections|encoding|delimiter|file_.*|relative_path|size|sha256|series.*|key|given_as|inscribed|change_cause|urn_station|started_.*|nonce|account|decision_confirmation|scope|format|method_element|state|anchor_day|undone|from_version|to_version|at|by|event_seq|carried_from|template_id|target_card|occurrence_on|rule|card|next_card)$/;
 
 it('chaque table et chaque colonne échangée a un mot pour la personne, ou est rangée ici', async () => {
   const [a] = await postes('Ana');

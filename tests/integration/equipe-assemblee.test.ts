@@ -121,7 +121,7 @@ describe('une équipe par un dossier partagé', () => {
     const modification = (await ana.equipe()).profiles.find((p) => p.name === 'Modification')!;
     const memberId = (await membre(bo)).id;
     await tour(ana, bo, ana);
-    EXCHANGE_TIMES.soonMs = 20;
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, againMs: 20 });
     const part = async (quoi: string, geste: () => Promise<unknown>): Promise<void> => {
       await geste();
       await vi.waitFor(async () => expect([quoi, await ana.call('team.exchange')]).toMatchObject([quoi, { toSend: 0, running: false, problem: null }]), 5_000);

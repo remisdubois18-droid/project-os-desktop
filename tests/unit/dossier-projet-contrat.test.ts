@@ -22,7 +22,7 @@ describe('fiche d’identité', () => {
   });
 
   it('une version plus récente est reconnue, même avec des champs inconnus', () => {
-    expect(parseProjectFolderMarker(JSON.stringify({ ...marker(), formatVersion: 2, nouveau: true }))).toEqual({ kind: 'newer' });
+    expect(parseProjectFolderMarker(JSON.stringify({ ...marker(), formatVersion: 3, nouveau: true }))).toEqual({ kind: 'newer' });
   });
 
   it.each([

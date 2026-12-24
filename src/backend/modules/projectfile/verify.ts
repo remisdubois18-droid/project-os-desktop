@@ -363,6 +363,8 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
 
   const P = header.project.id;
   const blockers: ProjectFileBlocker[] = [];
+  // Projet que l'équipe apporte déjà, reçu ou en chemin : un fichier en ferait une seconde suite. La copie du dossier du projet n'est pas un passage.
+  if (!input.folder && session.teamRightsOf?.(session, P)) blockers.push({ reason: 'team_received', message: PROJECT_FILE_PHRASES.team_received });
   const present = !!session.db.get('SELECT 1 AS x FROM projects WHERE id = ?', P);
   const eventTable = body.tables.find((t) => t.name === 'events')!;
   const fileEvents = eventTable.rows.map((r) => String(r[eventTable.columns.indexOf('id')]));

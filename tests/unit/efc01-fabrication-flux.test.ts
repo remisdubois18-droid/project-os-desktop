@@ -50,8 +50,9 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
   it('le petit serveur d’équipe part avec l’installateur : fabriqué, son empreinte écrite, les deux déposés, et dit dans la remise', () => {
     const installateur = bloc('installateur');
     const [construit, depose] = [installateur.indexOf('node scripts/build-team-server.mjs --windows'), installateur.indexOf('uses: actions/upload-artifact@')];
-    expect(construit).toBeGreaterThan(installateur.indexOf('node scripts/dist-win-complet.mjs'));
-    expect(depose).toBeGreaterThan(construit);
+    // Il télécharge Node : fait avant toute étape longue, un échec ne perd pas des installateurs déjà construits.
+    expect(construit).toBeGreaterThan(installateur.indexOf('npm.cmd ci'));
+    for (const longue of ['fetch-local-stt.mjs', 'prepare-composants.mjs', 'dist-win.mjs', 'dist-win-complet.mjs']) expect(installateur.indexOf(`node scripts/${longue}`), longue).toBeGreaterThan(construit);
     expect(installateur.slice(construit, depose)).toMatch(/node scripts\/build-team-server\.mjs --windows\n\s+if \(\$LASTEXITCODE -ne 0\) \{ exit \$LASTEXITCODE \}/);
     // Le même nom que celui que donne la construction.
     expect(installateur).toContain('Get-Item "release/Project-OS-Serveur-equipe-$version-windows.zip"');
@@ -63,7 +64,7 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
   it('essai sur un vrai poste : la consigne protège l’Espace de travail avant l’installation', () => {
     const page = readFileSync('docs/exploitation/REMISE_INSTALLATEUR.md', 'utf8');
     const consigne = page.slice(page.indexOf("\n## Avant d'installer un essai sur son poste\n"));
-    const etapes = ['1. **Sauvegardez** votre vrai', "2. **Créez un Espace de travail d'essai et ouvrez-le.**", '3. **Quittez complètement**', 'Installez ensuite'].map((e) => consigne.indexOf(e));
+    const etapes = ['3. **Sauvegardez** votre vrai', '5. **Gardez l\'installateur', "7. **Créez un Espace de travail d'essai et ouvrez-le.**", '8. **Quittez complètement**', 'Installez ensuite'].map((e) => consigne.indexOf(e));
     expect(Math.min(...etapes)).toBeGreaterThan(0);
     expect(etapes).toEqual([...etapes].sort((a, b) => a - b));
   });

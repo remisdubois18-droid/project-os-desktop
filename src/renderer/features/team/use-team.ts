@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import type { TeamActiveView, TeamExchangeView, TeamOverview } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { useQuery, type QueryState } from '../../api/hooks';
+import { askConfirm } from '../../components/confirm-dialog';
 import { useRunner, type Runner } from '../../components/use-runner';
 
 const listeners = new Set<() => void>();
@@ -23,7 +24,7 @@ export function useReread(reload: () => void, everyMs: number): void {
 
 /** Rythme d'un écran de l'équipe ouvert, et celui du bandeau, présent partout. */
 export const PAGE_EVERY_MS = 5_000;
-export const BANNER_EVERY_MS = 60_000;
+export const BANNER_EVERY_MS = 10_000;
 const never = () => false;
 
 /** `place` : relue aussi quand il change (l'écran affiché, pour le bandeau), pour ne pas contredire la page quittée. */
@@ -68,3 +69,9 @@ function settled(): void {
 
 /** Fermeture d'une fenêtre pendant son geste : sans effet, sinon le résultat ou le refus ne serait lu par personne. */
 export const stay = (): void => undefined;
+
+/** Fermer une fenêtre de saisie, par son bouton ou par Échap : la question n'est posée que si un choix a changé. */
+export const closeAsking = (changed: boolean, close: () => void) => (): void => {
+  if (!changed) return close();
+  void askConfirm({ title: 'Quitter sans enregistrer ?', message: 'Vos choix ne seront pas gardés.', confirmLabel: 'Quitter sans enregistrer', cancelLabel: 'Continuer la saisie' }).then((ok) => ok && close());
+};

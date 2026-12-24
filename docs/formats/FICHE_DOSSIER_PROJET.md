@@ -45,6 +45,8 @@ Y passent aussi des fichiers provisoires (essai d'écriture, préparation de la 
 - Contrat strict : un champ en plus, en moins ou mal formé rend la fiche **illisible**. Elle n'est jamais réécrite d'office.
 - `formatVersion` plus grand que celui connu : le dossier est refusé et la fiche n'est pas modifiée ; il faut mettre Project OS à
   jour. Tout changement de champ augmente ce numéro.
+- **Projet partagé avec une équipe (D-538)** : `formatVersion` vaut 2, et un champ de plus, `teamId`, nomme l'équipe (UUID). Une fiche au format 1
+  reste celle d'un projet tenu seul. Une version de Project OS d'avant refuse le format 2, sans y toucher.
 - `projectName` sert à la personne qui ouvre la fiche. Il n'est jamais comparé, et ne suit pas un changement de nom du projet.
 - La fiche s'écrit dans un fichier provisoire, puis se publie d'un seul coup et se relit. Une fiche déjà présente n'est remplacée
   que par la reprise d'un dossier (voir plus bas).
@@ -155,7 +157,7 @@ n'a lieu qu'à l'ouverture, avant un geste qui écrit, et sur « Réessayer ».
   dossier des documents commun (D-33) ou le dossier d'un autre projet ; qui porte déjà une fiche ; situé sous un dossier qui en porte
   une. Un dossier de serveur ou synchronisé est signalé, jamais refusé.
 - **« Retrouver le dossier… »**, même `folderId` et même Espace de travail : seul le chemin connu change, rien n'est écrit dans le dossier.
-- **Reprise** : quand l'Espace de travail ne connaît pas (ou plus) le dossier, par exemple après une restauration, la fiche est
+- **Reprise** (hors équipe) : quand l'Espace de travail ne connaît pas (ou plus) le dossier, par exemple après une restauration, la fiche est
   réécrite avec un **nouveau** `folderId`. Un dossier ne sert ainsi qu'à un Espace de travail à la fois : le précédent voit
   « Dossier repris ailleurs ». Si la fiche nomme un autre Espace de travail, ou un autre dossier du même projet, ses copies sont d'abord
   ouvertes et comparées à ce qui est ici.
@@ -166,6 +168,21 @@ n'a lieu qu'à l'ouverture, avant un geste qui écrit, et sur « Réessayer ».
 - **Projet clôturé ou rendu** : seuls « Retrouver le dossier… », « Remettre la fiche », « Utiliser ce dossier » et la fin d'un déplacement
   commencé restent permis. Les autres gestes sont refusés par la partie locale, pas seulement cachés.
 - **« Remettre la fiche »** : si la fiche a été effacée ou renommée, elle est réécrite avec le même `folderId`.
+
+## Dossier tenu à plusieurs (D-538)
+
+Tous les ordinateurs d'une équipe qui ont ce projet partagé acceptent une fiche qui nomme cette équipe, quel que soit `workspaceId`. Celui que
+`workspaceId` nomme **tient** le dossier : il y dépose la copie chiffrée du projet et y range ce que personne n'a rangé.
+
+- **La fiche passe au format 2** quand les fichiers d'un projet partagé sont tous rangés dans le dossier choisi, ou au premier passage de l'ordinateur qui
+  la tient si le partage vient après. D'ici là, un collègue est prévenu : annuler le rangement ne lui retire donc rien.
+- **« Retrouver le dossier… »** chez un collègue rattache les fichiers sans rien écrire. **« Prendre le relais… »** écrit une fiche neuve, avec un nouveau
+  `folderId` : l'ancien ordinateur voit qu'il n'y dépose plus rien, et garde l'usage du dossier.
+- **« Ramener dans l'Espace de travail »** ne retire rien du dossier. L'effacement du projet par toute l'équipe le vide, depuis l'ordinateur qui le tient.
+- **Partage arrêté** : les autres lisent que le projet n'est plus partagé avec eux, et peuvent « Reprendre sans le dossier… ». La fiche garde son format.
+  Tant qu'elle nomme l'équipe, « Ramener » laisse le dossier entier et le dit. « Retrouver le dossier… » reconnaît ensuite ses fichiers, sans double.
+- Un compte rendu s'écrit depuis l'ordinateur où il a été validé ; celui qui tient le dossier écrit les autres.
+- Colonnes propres au poste, dans `project_folders` : `kept` (cet ordinateur tient le dossier) et `team` (équipe que nomme la fiche).
 
 ## Limites
 

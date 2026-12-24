@@ -87,6 +87,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'team.checkPlace',
   'team.exchange',
   'team.handedOver',
+  // D-618 : avis de l'équipe, calculés à la lecture.
+  'team.notices',
   'team.overview',
   'team.presence',
   'team.project',
@@ -128,6 +130,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.oneStatus',
   'documents.pathToOpen',
   'documents.prepareFileOpen',
+  'documents.opened',
   'documents.previewFile',
   'documents.previewPdf',
   'documents.previewTemplate',

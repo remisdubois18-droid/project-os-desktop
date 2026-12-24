@@ -11,6 +11,7 @@ import { rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { phrasesARevoir } from './helpers/phrases';
 import { appelPont } from './helpers/pont';
+import { TEAM_RUBRICS } from '../../src/core/team/profiles';
 
 test('projet partagé : supprimer et effacer nomment les personnes ; arrêter le partage garde leur copie', async () => {
   const s = sandbox();
@@ -27,7 +28,7 @@ test('projet partagé : supprimer et effacer nomment les personnes ; arrêter le
     const vue = (over: Partial<TeamProjectView> = {}): TeamProjectView => ({
       projectId: id,
       shared: true,
-      mine: null,
+      mine: Object.fromEntries(TEAM_RUBRICS.map((r) => [r, 'delete'])) as TeamProjectView['mine'],
       canManage: true,
       canNameOwners: true,
       access: [ID.camille, ID.nadia].map((memberId) => ({ memberId, access: { kind: 'owner' } })),

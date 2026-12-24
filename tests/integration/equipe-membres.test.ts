@@ -1,5 +1,5 @@
 /** D-533 : création, invitation, ordinateurs, retraits et base restaurée, entre de vrais Espaces de travail. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sealEntry, openEntry, entryRef, drawNonce, commitmentOf, digestOf } from '../../src/backend/modules/team/members/entry-blobs';
 import { deviceCard, isDeviceCard, readEnvelope } from '../../src/backend/modules/team/keys/envelope';
 import { signBytes } from '../../src/backend/modules/team/keys/curves';
@@ -118,6 +118,25 @@ describe('fraude à l’entrée', () => {
     await passAll([bo, ana]);
     expect((await ana.view()).requests.map((r) => r.deviceLabel)).toEqual(['Eve']);
     expect(await bo.call('team.overview')).toMatchObject({ kind: 'joining', controlWord: null, refused: expect.stringMatching(/Un autre ordinateur/) });
+  });
+  it('la réponse arrive pendant que l’invité la cherche : elle est bien pour lui, à ce passage ou au suivant', async () => {
+    const { bo, code } = await start();
+    await bo.call('team.join', { code, deviceLabel: 'F', folderPath: at });
+    await passAll([bo, ana], 1);
+    const name = blob(code, 'reveal');
+    const reveal = place.blobs.get(name)!;
+    place.blobs.delete(name);
+    const get = vi.spyOn(place.blobs, 'get').mockImplementation(function (this: Map<string, Uint8Array>, key) {
+      const found = Map.prototype.get.call(this, key) as Uint8Array | undefined;
+      // Déposée juste après la première lecture.
+      if (key === name && !found) this.set(name, reveal);
+      return found;
+    });
+    await bo.pass();
+    expect(get).toHaveBeenCalledWith(name);
+    expect(await bo.call('team.overview')).toMatchObject({ kind: 'joining', refused: null });
+    await bo.pass();
+    expect(await bo.call('team.overview')).toMatchObject({ controlWord: (await ana.view()).requests[0]!.controlWord, refused: null });
   });
   it('quelqu’un au milieu qui change la demande : les mots diffèrent, et la fausse réponse ne vaut rien', async () => {
     const { bo, code, offer } = await start();
@@ -580,7 +599,7 @@ describe('relecture de sécurité', () => {
     const bo = await post('bo');
     await admit(ana, bo, newcomer('Bo'));
     bo.store.set(`team/device.${deviceId(bo)}`, 'abîmé');
-    await expect(bo.call('team.invite', { who: { kind: 'member', memberId: memberId(bo) } })).rejects.toThrow(/illisibles/);
+    await expect(bo.call('team.invite', { who: { kind: 'member', memberId: memberId(bo) } })).rejects.toThrow(/ne peut plus ouvrir les échanges de l’équipe/);
     await admit(ana, bo, { kind: 'member', memberId: memberId(bo) });
     expect(keyOf(bo)).toBe(keyOf(ana));
   });

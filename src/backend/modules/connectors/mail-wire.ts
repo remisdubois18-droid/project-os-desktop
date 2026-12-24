@@ -22,7 +22,7 @@ import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { PosError } from '../../../core/contracts/errors';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { OUTCOME_UNKNOWN } from '../../../core/connectors/send-choice';
-import { isCertificateRefusal } from './certificate';
+import { isCertificateRefusal } from '../../util/certificate';
 
 export type MailSecurity = 'tls' | 'starttls' | 'none';
 
@@ -140,7 +140,11 @@ class Wire {
 /** Nom du serveur sans crochets (adresse IPv6). */
 const bareHost = (s: MailServer) => s.host.trim().replace(/^\[|\]$/g, '');
 
-/** Contrôle du certificat, le même en liaison directe et après STARTTLS. Nom de serveur TLS seulement hors adresse IP (MC86-M-8 ; une adresse IP n'est pas un nom SNI). */
+/**
+ * Contrôle du certificat, à donner aussi à une liaison déjà ouverte (STARTTLS) : sans hôte, Node compare le certificat d'une adresse IP au nom
+ * « localhost ». `rejectUnauthorized` : aucune variable d'environnement ne coupe le contrôle (D-617). Nom de serveur TLS seulement hors adresse IP
+ * (MC86-M-8 ; une adresse IP n'est pas un nom SNI).
+ */
 const tlsCheck = (host: string) => ({ host, rejectUnauthorized: true, ...(isIP(host) ? {} : { servername: host }) });
 
 async function open(s: MailServer, deadline: number): Promise<Wire> {

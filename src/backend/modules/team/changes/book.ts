@@ -7,38 +7,44 @@
  */
 import { z } from 'zod';
 import { PosError } from '../../../../core/contracts/errors';
-import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamHead, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamCut, type TeamHead, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
+import { isAhead, MAX_AHEAD_MS, parseHlc } from '../../../../core/team/hlc';
 import { boundedHeads } from '../../../../core/team/devices';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { closeContent, contentName, notePlace, openContent, openNote } from '../keys/content';
 import { isSignedBy, openOp, readEnvelope, sealDigest, sealOp, type ReadEnvelope } from '../keys/envelope';
 import type { DeviceIdentity } from '../keys/identity';
+import { releaseProjects } from '../rights/departure';
 import { scopesOf, type Keyring, type PendingAct, type ScopeKey } from '../keys/scope-keys';
 import { TeamFiles, type FileScope } from '../files/files';
 import { noteOurs } from '../files/provenance';
 import type { FilesPort } from '../../types';
 import type { TeamLog } from '../members/ports';
 import type { TeamMembers } from '../members/service';
-import { isOneDevice } from '../transport/folder/causes';
+import type { TeamHeld } from '../transport/held';
+import { eachApart } from '../transport/folder/causes';
 import type { InBase, OutgoingLots, OwnLots, TeamLedger } from '../transport/ledger';
 import { Chain, type Link } from './chain';
 import { ADMINS } from './admin-scope';
-import { timeScopeOf } from './time-scope';
 import type { AsideOp, TeamChanges, Unsealed } from './engine';
+import { Citations, fullBudget, ifThere, isLocal, Relay, Taker, type Budget, type MissingLot, type Span, type Taken } from './relay';
+import { timeScopeOf } from './time-scope';
 
 const TEAM = 'team';
 const TEAM_SCOPE: TeamScope = { kind: 'team' };
 const ADMINS_SCOPE: TeamScope = { kind: 'admins' };
 const RUN_BYTES = 32 * 1024 * 1024;
-/** `heldMs` : temps laissé à un envoi annoncé, le temps qu'un dossier synchronisé l'apporte. `textsMs` : entre deux contrôles des textes longs déposés. */
-export const BOOK_TIMES = { heldMs: 3_600_000, textsMs: 10 * 60_000, versionsMs: 5 * 60_000 };
+/** `heldMs` : temps laissé à un envoi annoncé, le temps qu'un dossier synchronisé l'apporte. `textsMs` : entre deux contrôles des textes longs déposés. `relayMs` : entre deux contrôles des lots à redonner. */
+export const BOOK_TIMES = { heldMs: 3_600_000, textsMs: 10 * 60_000, versionsMs: 5 * 60_000, relayMs: 5 * 60_000 };
 /** Textes relus à chaque contrôle. */
 const TEXTS_REREAD = 5;
 /** Note où un ordinateur dépose ses versions de lots contestés (`shareVersions`). */
 const VERSIONS = 'versions';
 export const VERSIONS_LIMITS = { most: 50 };
 const VERSIONS_BYTES = 8 * 1024 * 1024;
+/** « équipe » d'abord : ses lots disent les droits et portent les clés des autres. */
+const teamFirst = (scopes: Iterable<string>): string[] => [...scopes].sort((a, b) => Number(b === TEAM) - Number(a === TEAM));
 /** Lots ouverts par transaction. */
 const OPENED = 200;
 
@@ -51,6 +57,8 @@ export interface TeamBookHooks {
   restart(): void;
   /** Tout ce qui était reçu est montré : ce qui en découle ici peut s'écrire, avant l'envoi. */
   settled?(): void;
+  /** Cet ordinateur n'est plus dans l'équipe. */
+  left?(): void;
   /** Vrai : l'identité de cet ordinateur-là est dans le coffre de celui-ci. */
   isMine(deviceId: string): boolean;
   /** Fichiers encore à échanger (D-538) : un passage de plus, tout de suite ou un peu plus tard. */
@@ -63,6 +71,16 @@ const LIVE = 'NOT EXISTS (SELECT 1 FROM team_scopes s WHERE s.scope = team_ops.s
 export class TeamBook implements TeamLedger, TeamLog {
   readonly chain: Chain;
   private readonly files: TeamFiles;
+  private readonly citations: Citations;
+  private readonly relay: Relay;
+  private readonly taker = new Taker();
+  private relayAt = -Infinity;
+  /** D'où repart la recherche des lots cités : une fausse suite ne prend pas la place des autres. */
+  private missingFrom = 0;
+  /** Lots d'ordinateurs écartés, au-delà de leur limite, que d'autres citent et qui existent vraiment. */
+  private readonly proven = new Map<string, number>();
+  /** Portées déjà reprises depuis que la personne les lit. */
+  private readonly reading = new Set<string>();
   private readonly base: InBase;
   /** Une autre copie de cette base écrit sous la même identité, ou l'identité vient de changer : plus rien ne part d'ici là. */
   private halted = false;
@@ -104,6 +122,9 @@ export class TeamBook implements TeamLedger, TeamLog {
   ) {
     this.files = new TeamFiles(s, port, () => this.fileScopes());
     this.chain = new Chain(s.db);
+    this.citations = new Citations(s.db, this.chain);
+    this.relay = new Relay(s.db);
+    changes.whenForked((scope, ref) => this.isVouched(scope, ref));
     this.base = async (fn) => {
       while (!s.isClosed && s.inBatch) await new Promise((done) => setTimeout(done, 100));
       if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');
@@ -132,7 +153,16 @@ export class TeamBook implements TeamLedger, TeamLog {
     return this.identity() && this.membership.ring();
   }
   private isIn(): boolean {
-    return this.membership.standing() === 'in';
+    return this.membership.standing() === 'in' && this.isOwnWriter();
+  }
+  /** Faux : l'ordinateur revient dans l'équipe, et ses saisies se rangent encore sous son ancienne identité. */
+  private isOwnWriter(): boolean {
+    return this.membership.self()?.device_id === this.deviceId();
+  }
+  /** Parti de lui-même : ce qu'il a fermé avant part encore, son départ compris. Retiré par un autre, rien ne part plus. */
+  private hasQuit(): boolean {
+    const own = this.deviceId();
+    return this.isOut() && this.membership.ops().some((op) => op.deviceId === own && isExit(op.acts, own));
   }
   /** Une identité neuve est en train de remplacer celle-ci : seule la portée « équipe » part encore sous l'ancienne. */
   private isRenewing(): boolean {
@@ -147,8 +177,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     const self = this.membership.self();
     if (!self || !state) return null;
     if (this.scopesNow?.state !== state) {
-      const all = scopesOf(state);
       const checks = this.isIn() && state.listMembers().some((m) => m.id === self.member_id && m.admin && !m.removed);
+      // Un projet tombé avec un ordinateur retiré se contrôle encore chez un administrateur : lui seul peut le rendre, d'après ce qu'il a reçu.
+      const all = [...scopesOf(state), ...(checks ? state.fallenProjects().flatMap((x) => [x, timeScopeOf(x)]) : [])];
       this.scopesNow = { state, checks, all: new Map(all.map((x) => [teamScopeKey(x), x])), mine: new Set(all.filter((x) => state.readersOf(x).some((d) => d.id === self.device_id)).map(teamScopeKey)) };
     }
     const { all, mine, checks } = this.scopesNow;
@@ -172,6 +203,9 @@ export class TeamBook implements TeamLedger, TeamLog {
   begin({ teamId, deviceId }: { teamId: string; deviceId: string }): void {
     const { db } = this.s;
     const writer = this.changes.register.writer();
+    const isBack = writer !== undefined && writer !== null && writer.deviceId !== deviceId && db.get<{ team_id: string }>('SELECT team_id FROM team_book')?.team_id === teamId;
+    // De retour, mais pas encore inscrit ici : ses saisies restent à l'écran jusqu'à `takeOver`, qui les redonne d'un seul coup.
+    if (isBack && this.membership.standing() !== 'in') return;
     if (db.get<{ team_id: string }>('SELECT team_id FROM team_book')?.team_id !== teamId) {
       if (writer) this.changes.leave();
       this.chain.clear();
@@ -179,16 +213,34 @@ export class TeamBook implements TeamLedger, TeamLog {
       db.run('INSERT INTO team_book (id, team_id) VALUES (1, ?)', teamId);
     } else if (writer && writer.deviceId !== deviceId) {
       // Ce qui n'est pas parti sous l'ancienne identité repartira sous la neuve.
+      const left = this.isLeaving();
+      const sent = this.sent(TEAM);
       for (const { key } of this.changes.register.scopes()) this.keepAside(key, this.sent(key));
+      this.putAside(this.changes.setAsideClosed((key) => this.sent(key)));
+      this.membership.drop(writer.deviceId, sent + 1);
+      if (left) db.run('INSERT INTO team_unsent (op) VALUES (?)', JSON.stringify({ left: writer.deviceId }));
       db.run('DELETE FROM team_sent');
     }
     this.changes.begin(deviceId, this.membership.self()!.member_id);
+    if (writer && writer.deviceId !== deviceId) this.changes.turnedOver(writer.deviceId);
     this.ready.clear();
+    this.scopesNow = null;
     this.halted = true;
     if (this.isIn()) this.giveAgain();
   }
+  /** L'inscription de cet ordinateur est arrivée : il écrit désormais sous sa nouvelle identité. */
+  private takeOver(): void {
+    const self = this.membership.self();
+    if (this.isOwnWriter() || self?.status !== 'active' || this.membership.standing() !== 'in') return;
+    this.s.tx(() => this.begin({ teamId: self.team_id, deviceId: self.device_id }));
+    this.resume();
+    this.justBack = true;
+  }
+  /** Les lots de l'ancienne identité ne sont pas encore relus au dossier : une base restaurée a pu les perdre, et une coupure les ôterait à tous. */
+  private justBack = false;
 
   draft(): Pick<TeamActOp, 'seq' | 'stamp' | 'seen'> {
+    this.takeOver();
     // Les autres lots de l'équipe doivent être fermés : celui d'actes en cite la suite, et l'état de l'équipe les veut tous.
     const key = this.currentTeamKey();
     if (key) this.sealTeam(key);
@@ -198,6 +250,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   write({ method, acts, identity, key }: LogWrite): TeamActOp {
+    // Après le départ, plus rien ne se ferme ici.
+    if (isExit(acts, this.deviceId())) this.sealAll();
     const current = this.membership.ops().length === 0 ? key : this.currentTeamKey();
     if (current) this.sealTeam(current, identity);
     const waiting = this.changes.nextTeamToSeal();
@@ -213,6 +267,13 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   ownDigest(scope: string, seq: number): string | null {
     return this.changes.register.op(scope, { deviceId: this.deviceId(), seq })?.sha256 ?? null;
+  }
+
+  refusedFrom(deviceId: string, until: (scope: string) => number): TeamScope[] {
+    return this.s.db
+      .all<{ scope: string; descriptor: string; first: number }>("SELECT s.scope, s.descriptor, min(o.seq) AS first FROM team_ops o JOIN team_scopes s ON s.scope = o.scope WHERE o.device_id = ? AND o.state = 'refused' GROUP BY s.scope", deviceId)
+      .filter(({ scope, first }) => first <= until(scope))
+      .map((r) => JSON.parse(r.descriptor) as TeamScope);
   }
 
   waiting(): boolean {
@@ -265,10 +326,21 @@ export class TeamBook implements TeamLedger, TeamLog {
   received(scope?: string): TeamHeads | null | Record<string, TeamSeen> {
     return scope === undefined ? this.receipt() : this.headsOf(scope);
   }
+  heldFrom(deviceId: string): TeamCut {
+    return this.chain.headsFrom(deviceId);
+  }
+  digestOf(scope: string, { deviceId, seq }: { deviceId: string; seq: number }): string | null {
+    return this.chain.digest(scope, deviceId, seq);
+  }
   private headsOf(scope: string): TeamHeads | null {
     const role = this.role(scope);
-    if (role === null || (role === 'check' && !this.chain.isLooked(scope))) return null;
+    if (role === null || (!this.chain.isLooked(scope) && (role === 'check' || !this.startedHere(scope)))) return null;
     return this.chain.heads(scope);
+  }
+  /** L'équipe se lit en premier, et un projet partagé d'ici n'avait rien avant. Tout le reste a pu commencer sans cet ordinateur. */
+  private startedHere(key: string): boolean {
+    const scope = this.changes.register.scopes().find((x) => x.key === key)?.scope;
+    return key === TEAM || (scope !== undefined && 'by' in scope && scope.by === this.membership.self()?.device_id);
   }
   private receipt(): Record<string, TeamSeen> | null {
     const state = this.membership.state();
@@ -287,6 +359,16 @@ export class TeamBook implements TeamLedger, TeamLog {
   private currentTeamKey(): ScopeKey | null {
     const state = this.membership.state();
     return state && (this.ring()?.current(state, TEAM_SCOPE) ?? null);
+  }
+  /**
+   * La clé en service, sinon la plus récente tenue ici : la neuve est peut-être dans un lot qui attend justement la preuve d'un double. Seulement pour une note
+   * qui ne dit rien de plus que les en-têtes du dossier.
+   */
+  private latestTeamKey(state: TeamState): ScopeKey | null {
+    const ring = this.ring();
+    const keyId = state.keyIdsOf(TEAM_SCOPE).findLast((id) => ring?.get(TEAM_SCOPE, id));
+    const last = keyId === undefined ? null : ring!.get(TEAM_SCOPE, keyId);
+    return this.currentTeamKey() ?? (last ? { keyId: keyId!, key: last } : null);
   }
   private sealTeam(key: ScopeKey, identity: DeviceIdentity | null = this.identity()): void {
     if (!identity) return;
@@ -347,6 +429,8 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   own(): Record<string, OwnLots> {
     this.foreign.clear();
+    // Pas encore sous sa nouvelle identité : le transport n'a rien d'elle, et l'ancienne n'a rien perdu.
+    if (!this.isOwnWriter()) return {};
     const own = this.s.db.all<{ scope: string; made: number }>('SELECT scope, max(seq) AS made FROM team_ops WHERE device_id = ? GROUP BY scope', this.deviceId());
     return Object.fromEntries(
       own.map(({ scope, made }) => {
@@ -358,14 +442,16 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   outgoing(): OutgoingLots[] {
     if (this.halted || this.isRenewing() || !this.identity()) return [];
-    // Partir se dit aux autres : le poste est déjà sorti quand son dernier lot s'envoie.
-    if (!this.isIn()) return this.isLeaving() ? this.lotsToSend([TEAM]) : [];
-    return this.lotsToSend([...this.ready.keys()].sort((a, b) => Number(b === TEAM) - Number(a === TEAM)));
+    if (this.isIn()) return this.lotsToSend(teamFirst(this.ready.keys()));
+    // Le départ part en dernier : qui le lit trouve déjà le reste.
+    return this.hasQuit() ? this.lotsToSend([...this.ready.keys()].sort((a, b) => Number(a === TEAM) - Number(b === TEAM))) : [];
+  }
+  private isOut(): boolean {
+    return this.membership.standing() === 'out';
   }
   /** Le retrait de cet ordinateur, écrit ici, n'est pas encore parti. */
   private isLeaving(): boolean {
     const own = this.deviceId();
-    if (own === null || this.membership.standing() !== 'out') return false;
     const unsent = this.s.db.all<{ acts: string }>("SELECT acts FROM team_ops WHERE scope = 'team' AND device_id = ? AND seq > ? AND sha256 IS NOT NULL", own, this.sent(TEAM));
     return unsent.some(({ acts }) => (JSON.parse(acts) as TeamAct[]).some((act) => act.kind === 'device-remove' && act.deviceId === own));
   }
@@ -412,19 +498,44 @@ export class TeamBook implements TeamLedger, TeamLog {
     return verdict;
   }
 
-  counts(): { toSend: number; waiting: number; outdated: boolean } {
-    const toSend = this.isIn() ? this.unsent() : 0;
+  /** Des fichiers n'ont pas eu le temps de passer. */
+  private filesLeft = false;
+  counts(): ReturnType<TeamLedger['counts']> {
+    const toSend = this.isIn() ? this.unsent() : this.hasQuit() ? this.closedUnsent() : 0;
+    const files = this.isIn() ? this.files.remaining() : null;
+    const left = files ? { files } : {};
     // Ordinateur retiré : ce qui restait fermé le restera.
-    if (this.membership.standing() === 'out') return { toSend, waiting: 0, outdated: false };
+    if (this.isOut()) return { toSend, waiting: 0, ...left };
     // Ce qu'un ordinateur écarté dépose encore, ou celui qu'il inscrit, ne se lira jamais : personne ne l'attend.
     const state = this.membership.state();
     const present = state && new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
-    // De même pour les demandes et les arbitrages, chez qui n'administre plus l'équipe.
-    const lost = this.roleIn(state, ADMINS) === 'read' ? '' : ADMINS;
+    const lost = this.unreadAdmins();
     const lots = [...this.s.db.all<{ scope: string; deviceId: string; n: number }>(`SELECT scope, device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND scope <> ? AND ${LIVE} GROUP BY scope, device_id`, lost), ...this.chain.countClosed(lost)].filter((l) => l.scope !== ADMINS || this.isAdminDevice(l.deviceId));
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
-    const outdated = this.s.db.all<{ scope: string; d: string }>(`SELECT DISTINCT scope, device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND scope <> ? AND ${LIVE}`, lost).some(({ scope, d }) => (scope !== ADMINS || this.isAdminDevice(d)) && (present === null || present.has(d)));
-    return { toSend, waiting, outdated };
+    return { toSend, waiting, filesLeft: this.filesLeft, ...left };
+  }
+  private closedUnsent(): number {
+    return this.s.db.get<{ n: number }>('SELECT count(*) AS n FROM team_ops o LEFT JOIN team_sent d ON d.scope = o.scope WHERE o.device_id = ? AND o.sha256 IS NOT NULL AND o.seq > coalesce(d.seq, 0)', this.deviceId())!.n;
+  }
+
+  held(): TeamHeld | null {
+    if (this.membership.standing() === 'out') return null;
+    const now = Date.parse(this.s.clockNow());
+    const early = (stamp: string): boolean => isAhead(parseHlc(stamp), now);
+    const present = new Set(this.membership.state()?.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
+    const lots = this.s.db.all<{ scope: string; d: string; reason: string; stamp: string }>(`SELECT scope, device_id AS d, reason, stamp FROM team_ops WHERE state = 'waiting' AND reason IN ('version', 'clock') AND scope <> ? AND ${LIVE} ORDER BY rowid`, this.unreadAdmins()).filter(({ scope, d }) => present.has(d) && (scope !== ADMINS || this.isAdminDevice(d)));
+    const by = (test: (lot: { reason: string; stamp: string }) => boolean): string[] => [...new Set(lots.filter(test).map(({ d }) => d))];
+    // Le dernier lot d'ici dans chaque portée : s'il en reste à fermer, il en est, et sa date est la plus tardive.
+    const own = this.changes.register
+      .scopes()
+      .flatMap(({ key }) => this.s.db.get<{ stamp: string; sha256: string | null }>('SELECT stamp, sha256 FROM team_ops WHERE scope = ? AND device_id = ? ORDER BY seq DESC LIMIT 1', key, this.deviceId()) ?? [])
+      .reduce((last, l) => (l.sha256 === null && l.stamp > last ? l.stamp : last), '');
+    const held = { newer: by((l) => l.reason === 'version'), ahead: by((l) => l.reason === 'clock' && early(l.stamp)), until: own !== '' && early(own) ? new Date(parseHlc(own).wall - MAX_AHEAD_MS).toISOString() : null };
+    return held.newer.length + held.ahead.length > 0 || held.until !== null ? held : null;
+  }
+  /** Portée des administrateurs quand rien ne s'y lit ici : ses demandes et ses arbitrages ne s'attendent pas. */
+  private unreadAdmins(): string {
+    return this.roleIn(this.membership.state(), ADMINS) === 'read' ? '' : ADMINS;
   }
   /** N'importe qui peut déposer dans la portée des administrateurs ; seul ce qui vient de l'un d'eux s'attend. */
   private isAdminDevice(deviceId: string): boolean {
@@ -443,10 +554,15 @@ export class TeamBook implements TeamLedger, TeamLog {
     return own.filter((x) => x.scope === TEAM || (!this.isRenewing() && (x.open === 0 || this.roleIn(state, x.scope) === 'read'))).reduce((n, x) => n + x.n, 0);
   }
 
-  /** Dépose, à côté des lots fermés, les contenus qu'ils citent ; un lot n'est prêt qu'ensuite. */
+  /** Dépose, à côté des lots fermés, les contenus qu'ils citent ; un lot n'est prêt qu'ensuite. Un contenu tenu ne retient que sa portée. */
   private async placeContents(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
-    const own = await local(() => this.s.db.all<{ scope: string; seq: number }>('SELECT scope, max(seq) AS seq FROM team_ops WHERE device_id = ? AND sha256 IS NOT NULL GROUP BY scope', this.deviceId()));
-    for (const { scope, seq } of own) {
+    const own = await local(() => {
+      const made = this.s.db.all<{ scope: string; seq: number }>('SELECT scope, max(seq) AS seq FROM team_ops WHERE device_id = ? AND sha256 IS NOT NULL GROUP BY scope', this.deviceId());
+      // Pendant un changement d'identité, seule la portée « équipe » part : le contenu d'un projet ne le retient pas.
+      return new Map(made.filter(({ scope }) => scope === TEAM || !this.isRenewing()).map(({ scope, seq }) => [scope, seq]));
+    });
+    await eachApart(teamFirst(own.keys()).map((scope) => async () => {
+      const seq = own.get(scope)!;
       const from = await local(() => Math.max(this.sent(scope), this.ready.get(scope) ?? 0));
       const cited = await local(() => this.s.db.all<{ seq: number; cells: string }>("SELECT seq, cells FROM team_rows WHERE scope = ? AND device_id = ? AND seq > ? AND seq <= ? AND cells LIKE '%\"large\"%' ORDER BY seq", scope, this.deviceId(), from, seq));
       for (const { seq: at, cells } of cited) {
@@ -466,23 +582,27 @@ export class TeamBook implements TeamLedger, TeamLog {
         }
       }
       this.ready.set(scope, Math.max(seq, from));
-    }
+    }));
   }
 
   /** Ferme et dépose tout ce qui peut partir. */
   private async flush(transport: TeamTransport, signal: AbortSignal): Promise<void> {
     await this.base(() => this.sealAll());
-    await this.placeContents(transport, signal, this.base);
-    for (;;) {
-      const [next] = await this.base(() => this.lotsToSend(this.isRenewing() ? [TEAM] : [...this.ready.keys()].sort((a, b) => Number(b === TEAM) - Number(a === TEAM))));
-      if (!next) return;
-      await transport.append(next.scope, next.from, next.envelopes, signal);
-      await this.base(() => this.deposited(next.scope, next.from + next.envelopes.length - 1));
-    }
+    await eachApart([
+      () => this.placeContents(transport, signal, this.base),
+      async () => {
+        for (;;) {
+          const [next] = await this.base(() => this.lotsToSend(this.isRenewing() ? [TEAM] : teamFirst(this.ready.keys())));
+          if (!next) return;
+          await transport.append(next.scope, next.from, next.envelopes, signal);
+          await this.base(() => this.deposited(next.scope, next.from + next.envelopes.length - 1));
+        }
+      },
+    ]);
   }
   async send(transport: TeamTransport, signal: AbortSignal): Promise<void> {
     await this.flush(transport, signal);
-    if (await this.base(() => this.waiting())) throw new PosError('CONFLICT', 'Des envois à l’équipe attendent encore une clé. Project OS réessaiera.');
+    if (await this.base(() => this.waiting())) throw new PosError('CONFLICT', 'Des envois attendent encore. Project OS réessaiera.');
   }
 
   /* ---------------------------------------------------------------- Recevoir (TeamLedger) */
@@ -491,7 +611,10 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (this.membership.self()?.status !== 'active' || head.deviceId === this.deviceId() || this.role(head.scope) === null) return null;
     if (this.role(head.scope) === 'read') this.chain.dropUnread(head.scope, head.deviceId);
     const last = this.chain.last(head.scope, head.deviceId);
-    if (!last || head.seq > last.seq) return (last?.seq ?? 0) + 1;
+    if (!last || head.seq > last.seq) {
+      const from = (last?.seq ?? 0) + 1;
+      return from > this.readUpTo(head.scope, head.deviceId) ? null : from;
+    }
     const known = this.chain.digest(head.scope, head.deviceId, head.seq);
     if (known !== null && known !== head.sha256) this.suspect(head.scope, head.deviceId);
     return null;
@@ -502,6 +625,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (role === null) return;
     if (role === 'read') this.chain.dropUnread(scope, deviceId);
     let last: Link | null = this.chain.last(scope, deviceId);
+    const upTo = this.readUpTo(scope, deviceId);
     let i = 0;
     let bad = false;
     const store = (): boolean =>
@@ -514,6 +638,7 @@ export class TeamBook implements TeamLedger, TeamLog {
           // Un lot juste, mais à la place d'un autre : la suite ne se lirait jamais, sans rien dire.
           if (header.seq !== from + i) return (bad = true);
           if (header.seq <= (last?.seq ?? 0)) continue;
+          if (header.seq > upTo) return true;
           if (header.seq !== (last?.seq ?? 0) + 1) return true;
           const verdict = this.membership.verify(read);
           if (verdict === 'unknown') return false;
@@ -543,6 +668,157 @@ export class TeamBook implements TeamLedger, TeamLog {
     const read = readEnvelope(bytes);
     if (!read || !isFrom(read, scope, deviceId)) throw damaged();
     return read;
+  }
+
+  private present(): ReadonlyMap<string, string> {
+    return new Map((this.membership.state()?.listDevices() ?? []).filter((d) => !d.removed).map(({ device }) => [device.id, device.memberId]));
+  }
+  /**
+   * Un ordinateur écarté se lit jusqu'où les administrateurs l'ont dit, puis jusqu'au lot qu'attend un autre lot tenu ici, si sa suite existe (`takeMissing`).
+   * Au-delà, rien n'en vaudra jamais.
+   */
+  private readUpTo(scope: string, deviceId: string): number {
+    const end = this.membership.state()?.lastCounted(scope, deviceId) ?? null;
+    if (end === null) return Infinity;
+    // Un administrateur lit aussi ce qui était déjà au dossier quand il a appris le retrait : il peut avoir à le rendre.
+    const before = this.roleIn(this.membership.state(), scope) !== null && this.scopesNow?.checks ? this.membership.lastInTime(deviceId)(scope) : 0;
+    return Math.max(end, before, this.proven.get(`${scope} ${deviceId}`) ?? 0);
+  }
+  /**
+   * L'auteur de ce lot est écarté, et une autre personne a jugé ce même lot : l'attendre bloquerait tout ce qu'elle a écrit depuis. Tant que son auteur est
+   * en place, l'attente reste : elle fait chercher la preuve des deux versions.
+   */
+  private isVouched(scope: string, { deviceId, seq }: { deviceId: string; seq: number }): boolean {
+    const present = this.present();
+    if (present.size === 0 || present.has(deviceId)) return false;
+    const author = this.membership.memberOf(deviceId);
+    return [...this.citations.of(scope, deviceId)].some(([by, heads]) => this.membership.memberOf(by) !== author && heads.some((head) => head.seq >= seq && this.chain.digest(scope, deviceId, head.seq) === head.sha256));
+  }
+
+  /** Le droit de lire est revenu : ce qui n'a été que contrôlé est à reprendre, même chez qui n'a plus rien dans le dossier. */
+  private rereadOpened(): void {
+    for (const { key } of this.changes.register.scopes()) {
+      if (this.role(key) !== 'read') this.reading.delete(key);
+      else if (!this.reading.has(key)) {
+        this.chain.dropAllUnread(key);
+        this.reading.add(key);
+      }
+    }
+  }
+
+  /**
+   * Lots absents que cite le prochain geste à juger de chaque ordinateur : ceux qui suivent attendent derrière lui, et une fausse citation ne retient ainsi que
+   * son auteur. Dans un projet contrôlé sans être lu, rien ne se juge : les derniers lots cités.
+   */
+  private missingLots(): MissingLot[] {
+    const own = this.deviceId();
+    const state = this.membership.state();
+    const found = new Map<string, MissingLot>();
+    const note = (scope: string, deviceId: string, head: Link): void => {
+      const last = this.chain.last(scope, deviceId)?.seq ?? 0;
+      // À partir d'un double prouvé, rien ne s'attend plus de cet ordinateur (`TeamChanges.isMissing`) : seule compte la version retenue, plus bas.
+      if (deviceId !== own && this.role(scope) !== null && head.seq > last && last < (state?.forkedFrom(scope, deviceId) ?? Infinity) - 1) found.set(`${scope} ${deviceId} ${head.seq} ${head.sha256}`, { scope, deviceId, head });
+    };
+    const blocked = this.s.db.all<{ scope: string; deviceId: string; of: number; judged: number }>(
+      `SELECT w.scope, w.device_id AS deviceId, coalesce(h.seq, 0) AS judged, coalesce(o.part_of, 1) AS of
+       FROM (SELECT scope, device_id FROM team_ops WHERE state = 'waiting' UNION SELECT scope, device_id FROM team_links WHERE envelope IS NOT NULL) w
+       LEFT JOIN team_heads h ON h.scope = w.scope AND h.device_id = w.device_id
+       LEFT JOIN team_ops o ON o.scope = w.scope AND o.device_id = w.device_id AND o.seq = coalesce(h.seq, 0) + 1`,
+    );
+    for (const { scope, deviceId, judged, of } of blocked) {
+      if (this.role(scope) === null) continue;
+      for (const { seen, teamSeen } of this.chain.headers(scope, deviceId, judged + 1, judged + of)) {
+        for (const [id, head] of Object.entries(seen)) note(scope, id, head);
+        for (const [id, head] of Object.entries(teamSeen)) note(TEAM, id, head);
+      }
+    }
+    for (const { scope, deviceId, by } of this.citations.all()) if (this.role(scope) === 'check') for (const heads of by.values()) note(scope, deviceId, heads.at(-1)!);
+    // Deux versions prouvées : celle que l'équipe a retenue, si elle n'est pas ici.
+    for (const scope of state ? scopesOf(state) : []) {
+      const key = teamScopeKey(scope);
+      if (this.role(key) !== null) for (const { deviceId, seq, sha256 } of state!.wantedVersions(scope)) if (deviceId !== own && this.chain.digest(key, deviceId, seq) !== sha256) found.set(`${key} ${deviceId} ${seq} ${sha256}`, { scope: key, deviceId, head: { seq, sha256 } });
+    }
+    return [...found.values()];
+  }
+  /** Prend les lots cités que le dossier ne montre pas, ou pas encore, comme à lire. Vrai : quelque chose a avancé. */
+  private async takeMissing(transport: TeamTransport, signal: AbortSignal, local: InBase, budget: Budget): Promise<boolean> {
+    const teamId = await local(() => this.membership.self()?.team_id);
+    const missing = teamId === undefined ? [] : await local(() => this.missingLots());
+    this.taker.keepOnly(missing);
+    const names = new Map<string, ReadonlySet<string>>();
+    const start = this.missingFrom;
+    let moved = false;
+    for (let i = 0; i < missing.length && budget.lots > 0 && budget.bytes > 0; i++) {
+      this.missingFrom = (start + i + 1) % missing.length;
+      const want = missing[(start + i) % missing.length]!;
+      const { scope, deviceId, head } = want;
+      const known = await local(() => ({
+        digest: (seq: number) => this.chain.digest(scope, deviceId, seq),
+        verify: (read: ReadEnvelope) => this.membership.verify(read),
+        replaces: (seq: number, path: readonly Link[]) => this.mayReplace(scope, deviceId, seq, path),
+        beyond: head.seq > this.readUpTo(scope, deviceId),
+      }));
+      if (!names.has(scope)) names.set(scope, new Set((await ifThere(transport.listBlobs(scope, 'file', signal)))?.map((b) => b.name)));
+      const taken = await ifThere(this.taker.take(teamId!, want, known, names.get(scope)!, BOOK_TIMES.relayMs, budget, transport, signal, local));
+      if (taken === null) continue;
+      const before = await local(() => this.chain.last(scope, deviceId)?.sha256 ?? null);
+      const double = 'double' in taken ? taken.double : await ifThere(local(() => this.storeTaken(want, taken)));
+      if (double && (await local(() => this.membership.adoptProofs(this.proofWith(double))))) moved = true;
+      if ((await local(() => this.chain.last(scope, deviceId)?.sha256 ?? null)) !== before) moved = true;
+    }
+    return moved;
+  }
+  /** Range une suite reprise chez d'autres. Rend le scellé d'une autre version d'un lot tenu ici, si elle ne peut pas le remplacer. */
+  private storeTaken({ scope, deviceId, head }: MissingLot, { from, lots, path }: Extract<Taken, { lots: unknown }>): ReadEnvelope['seal'] | null {
+    // La base a pu avancer depuis la recherche.
+    if (from > (this.chain.last(scope, deviceId)?.seq ?? 0) + 1) return null;
+    const reads = lots.map((bytes) => readEnvelope(bytes)!);
+    const news = reads.findIndex((read, i) => this.chain.digest(scope, deviceId, from + i) !== read.sha256);
+    if (news < 0) return null;
+    const first = from + news;
+    const isNew = this.chain.digest(scope, deviceId, first) === null;
+    if (!isNew && !this.mayReplace(scope, deviceId, first, path)) return reads[news]!.seal;
+    // Elle se tient du lot cité jusqu'à ceux d'ici : le reste peut aussi se lire chez son auteur.
+    const at = `${scope} ${deviceId}`;
+    this.proven.set(at, Math.max(this.proven.get(at) ?? 0, head.seq));
+    if (isNew) this.receive(scope, deviceId, first, lots.slice(news));
+    else this.replaceFrom(scope, deviceId, first, lots.slice(news));
+    return null;
+  }
+  /** La version citée remplace celle d'ici : le double est prouvé, et l'équipe n'en a pas retenu une autre. */
+  private mayReplace(scope: string, deviceId: string, seq: number, path: readonly Link[]): boolean {
+    const state = this.membership.state();
+    if (!state?.isForkedAt(scope, { deviceId, seq })) return false;
+    const known = this.roleIn(state, scope) !== null ? this.scopesNow?.all.get(scope) : undefined;
+    const pin = state.wantedVersions(known ?? TEAM_SCOPE).find((w) => w.deviceId === deviceId);
+    return !pin || path.some((l) => l.sha256 === pin.sha256);
+  }
+  private replaceFrom(scope: string, deviceId: string, first: number, lots: readonly Uint8Array[]): void {
+    this.s.tx(() => {
+      if (this.changes.register.isOpen(scope)) this.changes.forgetAfter(scope, deviceId, first - 1);
+      this.chain.dropFrom(scope, deviceId, first);
+      if (scope === TEAM) this.membership.drop(deviceId, first);
+    });
+    this.receive(scope, deviceId, first, lots);
+  }
+  /** Redépose ce que d'autres ont vu cité et n'ont pas reçu. */
+  private async giveMissing(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
+    if (performance.now() - this.relayAt < BOOK_TIMES.relayMs) return;
+    const mine = await local(() => {
+      const self = this.membership.self();
+      if (!self || !this.isIn() || !this.identity()) return null;
+      const present = new Set(this.present().keys());
+      present.delete(this.deviceId());
+      const state = this.membership.state()!;
+      const pins = scopesOf(state).flatMap((scope): Span[] => {
+        const key = teamScopeKey(scope);
+        return this.role(key) !== 'read' ? [] : state.wantedVersions(scope).flatMap(({ deviceId, seq, sha256 }) => (this.chain.digest(key, deviceId, seq) === sha256 ? [{ scope: key, deviceId, from: Math.min(seq, state.forkedFrom(key, deviceId) ?? seq), to: seq }] : []));
+      });
+      return { teamId: self.team_id, present, pins, scopes: new Set(this.changes.register.scopes().map((x) => x.key).filter((scope) => this.role(scope) === 'read')) };
+    });
+    if (!mine) return;
+    await this.relay.give(mine.teamId, mine.present, mine.scopes, mine.pins, transport, signal, local);
+    this.relayAt = performance.now();
   }
 
   /** Une demande d'instantané ne peut pas encore arriver : aucun lot n'est retiré du transport. */
@@ -580,6 +856,8 @@ export class TeamBook implements TeamLedger, TeamLog {
       moved = this.changes.advance() || opened;
       this.syncTeam();
     }
+    // Tout de suite : l'endroit des échanges peut refuser la suite du passage à un ordinateur retiré.
+    releaseProjects(this.s);
   }
 
   private suspect(scope: string, deviceId: string): void {
@@ -613,8 +891,9 @@ export class TeamBook implements TeamLedger, TeamLog {
   private follow(state: TeamState, scope: TeamProjectScope): boolean {
     const memberOf = (id: string): string | undefined => state.listDevices().find(({ device }) => device.id === id)?.device.memberId;
     const before = this.changes.register.lastScopeOf(scope.id);
-    // Partagé de nouveau par la même personne : la copie d'ici vient d'elle.
-    if (before?.kind === 'project' && memberOf(before.by) === memberOf(scope.by)) return this.changes.resume(scope, before);
+    // Partagé de nouveau par la même personne : la copie d'ici vient d'elle. Effacée entre-temps, elle se reçoit du début.
+    const isHere = this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', scope.id) !== undefined;
+    if (isHere && before?.kind === 'project' && memberOf(before.by) === memberOf(scope.by)) return this.changes.resume(scope, before, this.membership.self()!.since);
     try {
       this.s.tx(() => {
         this.changes.follow(scope, this.hooks.isMine(scope.by));
@@ -642,11 +921,14 @@ export class TeamBook implements TeamLedger, TeamLog {
   /** Lit ce qu'une inscription, un partage ou une clé vient de rendre lisible, jusqu'à ce que plus rien n'avance. */
   private async pull(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
     await this.judge(local);
-    await local(() => this.followProjects());
+    await local(() => (this.followProjects(), this.rereadOpened()));
+    const budget = fullBudget();
     const troubled = new Set<string>();
+    let announced: TeamHead[] = [];
     for (let moved = true; moved; ) {
       moved = false;
       const heads = (await transport.heads(signal)).sort((a, b) => Number(b.scope === TEAM) - Number(a.scope === TEAM));
+      announced = heads;
       for (const head of heads) {
         const { scope, deviceId, seq } = head;
         try {
@@ -674,13 +956,52 @@ export class TeamBook implements TeamLedger, TeamLog {
       }
       await this.judge(local);
       if (await local(() => this.followProjects())) moved = true;
+      await local(() => this.rereadOpened());
+      if (!moved && (await this.takeMissing(transport, signal, local, budget))) {
+        await this.judge(local);
+        moved = true;
+      }
     }
+    for (const at of await this.behindOthers(transport, signal, local)) troubled.add(at);
     await local(() => {
       const state = this.membership.state();
       const held = this.stillHeld(troubled);
       this.adminsHeld = [...troubled].some((at) => at.startsWith(`${ADMINS} `) && this.isAdminDevice(at.slice(ADMINS.length + 1)));
-      // Une portée sans rôle ici n'a pas été lue : qui devient administrateur ensuite ne doit pas la croire vide.
-      for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) if (!held.has(scope) && this.roleIn(state, scope) !== null) this.chain.look(scope);
+      if (held.size === 0) this.membership.caughtUp(announced);
+      // Ce qui ne se suit plus ici sera à relire en entier si le droit de le suivre revient : qui devient administrateur ne doit pas croire sa portée vide.
+      for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) {
+        if (this.roleIn(state, scope) === null) this.chain.unlook(scope);
+        else if (!held.has(scope)) this.chain.look(scope);
+      }
+    });
+  }
+
+  /**
+   * Suites pas encore arrivées ici, d'une portée pas encore lue en entier, dont un ordinateur de l'équipe dit avoir reçu plus : le dossier partagé arrive
+   * encore, et rien d'autre n'annonce ce qui manque.
+   */
+  private async behindOthers(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<string[]> {
+    const fresh = await local(() => {
+      const state = this.membership.state();
+      return state ? scopesOf(state).map(teamScopeKey).filter((scope) => this.roleIn(state, scope) !== null && !this.chain.isLooked(scope)) : [];
+    });
+    if (fresh.length === 0) return [];
+    let signs;
+    try {
+      signs = await transport.signs(signal);
+    } catch {
+      signal.throwIfAborted();
+      // Ce que les autres ont reçu ne se lit pas : ces portées attendent, et le reste du passage continue.
+      return local(() => fresh.map((scope) => `${scope} ${this.deviceId()}`));
+    }
+    return local(() => {
+      const present = new Set(this.membership.state()?.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
+      const said = signs.filter((sign) => present.has(sign.deviceId));
+      return fresh.flatMap((scope) => {
+        const heads = this.chain.heads(scope);
+        const missing = said.flatMap(({ received }) => Object.entries(received[scope] ?? {}).filter(([deviceId, seq]) => seq > (heads[deviceId]?.seq ?? 0)));
+        return missing.map(([deviceId]) => `${scope} ${deviceId}`);
+      });
     });
   }
 
@@ -733,9 +1054,15 @@ export class TeamBook implements TeamLedger, TeamLog {
     await this.pull(transport, signal, local);
     await this.fetchContents(transport, signal, local);
     await this.judge(local);
+    await local(() => {
+      this.justBack = false;
+      if (this.isIn()) this.removeLeft();
+      this.takeOver();
+    });
     if (await renewal.pass(transport, signal)) return this.hooks.restart();
     await local(() => {
-      if (this.halted || !this.isIn()) return;
+      if (this.halted) return;
+      if (!this.isIn()) return this.hooks.left?.();
       this.shareCommon();
       this.sharePortfolio();
       this.giveAgain();
@@ -752,24 +1079,36 @@ export class TeamBook implements TeamLedger, TeamLog {
     await this.settleForks(transport, signal, local);
     const found = await this.shareVersions(transport, signal, local);
     if (await local(() => membership.adoptProofs(found))) await this.judge(local);
-    await local(() => membership.settle());
-    await entrance.pass(transport, signal);
-    if (await local(() => this.isIn() && !this.isRenewing() && this.waiting())) await this.flush(transport, signal);
-    await this.keepTexts(transport, signal, local);
-    if (await local(() => this.mayPlaceFiles())) this.hooks.filesLeft(await this.files.after(transport, signal, local));
+    await local(() => !this.justBack && membership.settle());
+    await eachApart([
+      () => entrance.pass(transport, signal),
+      async () => {
+        if (await local(() => this.isIn() && !this.isRenewing() && this.waiting())) await this.flush(transport, signal);
+      },
+      () => this.keepTexts(transport, signal, local),
+      async () => {
+        if (!(await local(() => this.mayPlaceFiles()))) return;
+        this.filesLeft = true;
+        const left = await this.files.after(transport, signal, local);
+        this.filesLeft = left.more;
+        this.hooks.filesLeft(left);
+      },
+      () => this.giveMissing(transport, signal, local),
+    ]);
   }
 
   /**
-   * Redépose les textes longs que d'autres citent et que cet ordinateur a lus. Leur auteur a pu ne les remettre qu'à un seul poste, ou les retirer : les lots
+   * Redépose les textes longs cités et tenus ici, les siens compris. Leur auteur a pu ne les remettre qu'à un seul poste, ou les retirer : les lots
    * qui les citent, et ceux qui viennent après, attendraient sinon pour toujours chez les autres. Un texte effacé pour de bon n'est plus ici, et ne repart pas.
    */
   private async keepTexts(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
     if (performance.now() - this.textsAt < BOOK_TIMES.textsMs || !(await local(() => this.isIn() && this.identity() !== null))) return;
     const held = await local(() => {
       const texts = new Map<string, { scope: string; place: Parameters<typeof closeContent>[0]; key: Buffer }>();
-      for (const { scope, deviceId, seq, sha256 } of this.changes.receivedTexts()) {
+      for (const { scope, deviceId, seq, sha256 } of this.changes.citedTexts()) {
         const seal = this.role(scope) === 'read' ? this.chain.seal(scope, deviceId, seq) : null;
-        const header = seal === null ? null : (JSON.parse(seal) as ReadEnvelope['seal']).header;
+        const own = deviceId === this.deviceId() ? this.changes.envelopes(scope, seq, 1).find((e) => e.seq === seq) : undefined;
+        const header = seal !== null ? (JSON.parse(seal) as ReadEnvelope['seal']).header : (own && readEnvelope(Buffer.from(own.envelope, 'utf8'))?.envelope.header);
         const key = header && this.ring()?.get(header.scope, header.keyId);
         if (!header || !key) continue;
         const place = { teamId: header.teamId, scope: header.scope, sha256 };
@@ -847,12 +1186,30 @@ export class TeamBook implements TeamLedger, TeamLog {
   private keepAside(scope: string, kept: number): void {
     // Avant que ces lignes ne partent : revenues, elles passeraient pour celles d'un autre.
     noteOurs(this.s.db);
-    for (const op of this.changes.setAside(scope, kept)) this.s.db.run('INSERT INTO team_unsent (op) VALUES (?)', JSON.stringify(op));
+    this.putAside(this.changes.setAside(scope, kept));
+  }
+  private putAside(ops: ReturnType<TeamChanges['setAside']>): void {
+    for (const { reason, ...op } of ops) this.s.db.run('INSERT INTO team_unsent (op, reason) VALUES (?, ?)', JSON.stringify(op), reason);
+  }
+  /**
+   * Parti sans l'avoir envoyé, puis revenu : l'ancien ordinateur est encore inscrit chez les autres, il se retire d'ici. Entré comme une autre personne, on ne le
+   * peut pas : un administrateur retire l'ancienne.
+   */
+  private removeLeft(): void {
+    for (const { n, op } of this.s.db.all<{ n: number; op: string }>("SELECT n, op FROM team_unsent WHERE json_extract(op, '$.left') IS NOT NULL")) {
+      const { left } = JSON.parse(op) as { left: string };
+      this.s.tx(() => {
+        const here = this.membership.state()?.listDevices().find((d) => d.device.id === left);
+        if (here && !here.removed && here.device.memberId === this.membership.self()?.member_id) this.membership.commit('team.removeDevice', [{ kind: 'device-remove', deviceId: left, cut: this.membership.receivedFrom(left) }]);
+        this.s.db.run('DELETE FROM team_unsent WHERE n = ?', n);
+      });
+    }
   }
   /** Redonne les saisies mises de côté. Une saisie que ses droits ne permettent plus reste de côté, avec la raison. */
   private giveAgain(): void {
     for (const { n, op: text } of this.s.db.all<{ n: number; op: string }>('SELECT n, op FROM team_unsent WHERE reason IS NULL ORDER BY n')) {
-      const op = JSON.parse(text) as AsideOp;
+      const op = JSON.parse(text) as AsideOp | { left: string };
+      if ('left' in op) continue;
       if (!this.changes.register.isOpen(op.scope)) continue;
       try {
         this.s.tx(() => {
@@ -964,7 +1321,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     const mine = await local(() => {
       const identity = this.identity();
       const state = this.membership.state();
-      const key = state && this.isIn() ? this.currentTeamKey() : null;
+      const key = state && this.isIn() ? this.latestTeamKey(state) : null;
       return identity && state && key ? { identity, key, versions: this.contested(), devices: state.listDevices().filter((d) => !d.removed && d.device.id !== identity.deviceId).map((d) => d.device.id), keys: this.ring()!.keysOf(TEAM_SCOPE) } : null;
     });
     if (!mine) return [];
@@ -1076,22 +1433,12 @@ export class TeamBook implements TeamLedger, TeamLog {
       const holds = reads.slice(at).every((r, i) => r !== null && this.membership.verify(r) === 'ok' && (at + i === 0 ? r.envelope.header.previous === null : r.envelope.header.previous === reads[at + i - 1]?.sha256));
       if (!holds) return;
       const first = reads[at]!.envelope.header.seq;
-      if (this.changes.register.isOpen(scope)) this.changes.forgetAfter(scope, deviceId, first - 1);
-      this.s.tx(() => {
-        this.chain.dropFrom(scope, deviceId, first);
-        if (scope === TEAM) this.membership.drop(deviceId, first);
-      });
-      this.receive(scope, deviceId, first, lots.slice(at));
+      this.replaceFrom(scope, deviceId, first, lots.slice(at));
     });
     await this.judge(local);
   }
 }
 
-/** Un fichier illisible ou tenu par quelqu'un n'arrête que lui, jamais le reste du passage. */
-const ifThere = <T>(asked: Promise<T>): Promise<T | null> => asked.catch((e: unknown) => {
-  if (!isLocal(e)) throw e;
-  return null;
-});
 /** Scellés d'une note de `shareVersions` ; vide : illisible, ou rien d'utile. */
 function sealsIn(note: Buffer | null): ReadEnvelope['seal'][] {
   if (note === null || note.byteLength > VERSIONS_BYTES) return [];
@@ -1101,7 +1448,6 @@ function sealsIn(note: Buffer | null): ReadEnvelope['seal'][] {
     return [];
   }
 }
+const isExit = (acts: readonly TeamAct[], deviceId: string): boolean => acts.some((act) => act.kind === 'device-remove' && act.deviceId === deviceId);
 const isFrom = (read: ReadEnvelope | null, scope: string, deviceId: string): boolean => read?.envelope.header.deviceId === deviceId && teamScopeKey(read.envelope.header.scope) === scope;
-/** L'erreur ne dit rien des autres ordinateurs, ni du dossier entier. */
-const isLocal = (e: unknown): boolean => (e instanceof TeamTransportError && e.reason !== 'away') || isOneDevice(e);
 const damaged = (): TeamTransportError => new TeamTransportError('damaged', 'Dans le dossier de l’équipe, un envoi ne vient pas de l’ordinateur qu’il nomme. Il est ignoré, et les suivants de cet ordinateur attendent.');

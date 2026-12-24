@@ -19,7 +19,8 @@ powershell -ExecutionPolicy Bypass -File .\installer.ps1 -Adresse serveur-equipe
 ```
 
 Le script règle les accès du dossier des données, ouvre le port sur les réseaux d'entreprise et privés, puis démarre le serveur. Celui-ci
-redémarre avec la machine, sous un compte de service sans pouvoir particulier. La dernière ligne affichée est l'adresse.
+redémarre avec la machine, sous un compte de service sans pouvoir particulier. Le script dit enfin où va la copie de nuit, et la dernière ligne
+est l'adresse.
 
 | Réglage | Effet |
 |---|---|
@@ -27,12 +28,13 @@ redémarre avec la machine, sous un compte de service sans pouvoir particulier. 
 | `-Port` | Port d'écoute, 8743 par défaut. |
 | `-Donnees` | Dossier des données, `C:\ProgramData\Project OS Serveur` par défaut. Une mise à jour garde le dossier en place. |
 | `-Sauvegarde` | Copie chaque nuit à 2 h, dans le sous-dossier `Project OS Serveur` de ce disque ou de ce dossier. Jamais dans les données. |
-| `-Reprendre` | Accepte des dossiers déjà là, après une réinstallation ou une copie remise. |
+| `-Reprendre` | Accepte des dossiers déjà là, après une réinstallation ou une copie remise. Refuse s'il n'y a pas d'équipe dans le dossier des données. |
 
 Pour `-Sauvegarde`, donnez un disque entier, ou un dossier réservé aux administrateurs. La copie contient la clé du serveur.
 
 **Mettre à jour** : relancez `installer.ps1` de la nouvelle version, sans réglage. Le serveur garde son dossier de données, son adresse et sa
-copie de nuit. **Retirer** : `desinstaller.ps1` ; les données restent, et le script dit où.
+copie de nuit. Pendant la copie de nuit, le script refuse et le dit : relancez-le quand elle est finie. **Retirer** : `desinstaller.ps1` ; les
+données restent, et le script dit où. Il arrête aussi la copie de nuit, et dit comment la redonner.
 
 **Changer le dossier des données** : lancez `desinstaller.ps1`, celui que vous venez de décompresser et non celui de `Program Files`, qui peut
 être plus ancien. Copiez les données dans le nouveau dossier, puis relancez `installer.ps1` avec `-Donnees`, `-Reprendre` et, si vous en aviez
@@ -161,11 +163,18 @@ l'adresse sans code peut aller à tout le monde.
 - Elle a deux dossiers, `serveur` et `.project-os-equipe`. Sous Linux, le second est caché : prenez bien les deux.
 - Elle garde aussi ce que le serveur a effacé depuis, et grossit donc avec le temps. Surveillez sa taille.
 - Pour la remettre, arrêtez le serveur (sous Windows, voir plus haut), et assurez-vous avec `verifier` qu'il ne répond plus. Videz le dossier
-  des données et copiez-y la sauvegarde. Relancez ensuite : sous Windows, `installer.ps1` avec `-Reprendre`. L'adresse reste la même, et chaque
-  ordinateur redépose ce qui manque.
+  des données et copiez-y tout ce que contient la sauvegarde, dont son dossier `serveur`. Relancez ensuite : sous Windows, `installer.ps1` avec
+  `-Reprendre`. L'adresse reste la même, et chaque ordinateur redépose ce qui manque.
 - Après la remise d'une copie ancienne, demandez à un administrateur de l'équipe d'ouvrir Project OS. D'ici là, les ordinateurs retirés depuis
   cette copie sont de nouveau admis.
 - Le nom ou le port de la machine a changé ? Donnez la nouvelle adresse : chacun la colle dans « Changer d'endroit… ».
+
+**Sur une machine Windows neuve** : copiez la sauvegarde sur un disque, par exemple dans `E:\Equipe`, qui contient alors le dossier `serveur`.
+Donnez ce dossier avec `-Donnees`. Redonnez aussi `-Sauvegarde` : la copie de nuit ne suit pas d'une machine à l'autre.
+
+```
+powershell -ExecutionPolicy Bypass -File .\installer.ps1 -Donnees E:\Equipe -Reprendre -Sauvegarde D:\
+```
 
 ## Passer d'un dossier partagé au serveur, et retour
 

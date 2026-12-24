@@ -19,7 +19,8 @@ export function moveLabel({ place, problem }: Pick<TeamExchangeView, 'place' | '
   return problem?.kind === 'otherTeam' || (problem?.kind === 'unreachable' && place.kind === 'folder') ? 'Changer d’endroit…' : null;
 }
 
-export function ExchangeLine({ exchange: q, onMove }: { exchange: QueryState<TeamExchangeView | null>; onMove?: () => void }) {
+/** `held` : ce qui retient des modifications d'ici, à dire seulement s'il y en a à envoyer. */
+export function ExchangeLine({ exchange: q, held = null, onMove }: { exchange: QueryState<TeamExchangeView | null>; held?: string | null; onMove?: () => void }) {
   const runner = useTeamRunner();
   /** Lu à voix haute seulement après « Échanger maintenant » : l'état change sinon à chaque minute. */
   const [told, setTold] = useState('');
@@ -44,6 +45,7 @@ export function ExchangeLine({ exchange: q, onMove }: { exchange: QueryState<Tea
         <div>
           <strong>{s.title}</strong>
           <span>{s.detail}</span>
+          {held !== null && q.data.toSend > 0 && q.data.problem === null && <span>{held}</span>}
         </div>
         {move !== null && <Button onClick={onMove}>{move}</Button>}
         <Button aria-disabled={runner.busy} onClick={() => void exchangeNow()}>

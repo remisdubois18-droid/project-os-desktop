@@ -77,6 +77,11 @@ describe('où une copie peut aller', () => {
     for (const code of ['UNKNOWN', 'ENOENT']) {
       expect(targetRefusal('C:\\Equipe', '\\\\serveur\\absent\\Equipe', true, rend(code)), code).toMatch(/^Le dossier partagé \\\\serveur\\absent\\ est introuvable/);
     }
+    // Machine éteinte ou réseau coupé : pareil pour la personne. Pour une lettre de lecteur, l'erreur est rendue telle quelle.
+    for (const code of ['ENETUNREACH', 'EHOSTUNREACH', 'EHOSTDOWN', 'ETIMEDOUT', 'ECONNREFUSED']) {
+      expect(targetRefusal('C:\\Equipe', '\\\\serveur\\partage\\Equipe', true, rend(code)), code).toMatch(/^Le dossier partagé \\\\serveur\\partage\\ est introuvable/);
+      expect(targetRefusal('C:\\Equipe', 'Z:\\Equipe', true, rend(code)), code).toBeNull();
+    }
     // Un refus d'accès garde son erreur : la copie qui suit la dit.
     for (const code of ['EPERM', 'EACCES']) expect(targetRefusal('C:\\Equipe', '\\\\serveur\\partage\\Equipe', true, rend(code)), code).toBeNull();
   });

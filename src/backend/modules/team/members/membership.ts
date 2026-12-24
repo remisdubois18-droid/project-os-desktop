@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { PosError } from '../../../../core/contracts/errors';
-import { TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamScope } from '../../../../core/contracts/team';
+import { TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamHead, type TeamHeads, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
 import { admittedDevices, boundedHeads, maybeAdmins, REFILLS, type Admitted } from '../../../../core/team/devices';
 import { covers, seqsOf } from '../../../../core/team/merge';
@@ -65,6 +65,17 @@ const refusal = (acts: readonly TeamAct[]): PosError => {
   }
   return new PosError('FORBIDDEN', 'Votre place dans l’équipe ne permet pas ce geste. Rien n’a changé.', { reason: 'teamActs' });
 };
+
+/**
+ * Ce qui était tenu d'un ordinateur retiré en apprenant son retrait ; `after` : dernier lot que le dossier annonçait alors de lui, projet par projet, tenu
+ * ou non (`null` : le dossier n'a pas encore été lu en entier depuis).
+ */
+interface Held {
+  then: TeamCut;
+  after: Record<string, number> | null;
+}
+/** Retraits ôtés pour être reçus de nouveau : ils ne sont pas appris de nouveau. */
+const dropped = new WeakMap<WorkspaceSession, Map<string, string>>();
 
 export class Membership {
   private known: Known | null = null;
@@ -239,7 +250,7 @@ export class Membership {
       throw new PosError('CONFLICT', 'Cet Espace de travail vient d’un autre ordinateur : celui-ci n’est pas encore dans l’équipe. Demandez un code d’invitation pour l’y ajouter.', { reason: 'teamOtherDevice' });
     }
     if (found.state === 'unavailable') throw vaultOutOfService();
-    throw new PosError('VALIDATION', 'Les clés de l’équipe sont illisibles dans le coffre de cet ordinateur. Demandez un code d’invitation pour l’ajouter de nouveau.', { reason: 'teamVault' });
+    throw new PosError('VALIDATION', 'Cet ordinateur ne peut plus ouvrir les échanges de l’équipe. Demandez un nouveau code pour l’ajouter.', { reason: 'teamVault' });
   }
 
   /** Clés de portée tenues ici. Demande le coffre ; en mémoire seulement. */
@@ -295,15 +306,25 @@ export class Membership {
    * l'équipe a besoin de la suite entière. Déjà là : sans effet.
    */
   receive(op: TeamActOp): void {
+    const out = op.acts.flatMap((act) => (act.kind === 'device-remove' && act.deviceId !== op.deviceId ? [act.deviceId] : []));
+    const held = dropped.get(this.s)?.get(op.sha256) ?? JSON.stringify(Object.fromEntries(out.map((id): [string, Held] => [id, { then: teamPort(this.s, 'log').heldFrom(id), after: null }])));
     this.s.db.run(
-      'INSERT INTO team_acts (team_id, device_id, seq, sha256, stamp, seen, acts) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (team_id, device_id, seq) DO NOTHING',
-      this.self()!.team_id, op.deviceId, op.seq, op.sha256, op.stamp, JSON.stringify(op.seen), JSON.stringify(op.acts),
+      'INSERT INTO team_acts (team_id, device_id, seq, sha256, stamp, seen, acts, held) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (team_id, device_id, seq) DO NOTHING',
+      this.self()!.team_id, op.deviceId, op.seq, op.sha256, op.stamp, JSON.stringify(op.seen), JSON.stringify(op.acts), held,
     );
   }
 
   /** Retire les lots d'un ordinateur à partir de `from`, avant de ranger la version qui compte (`TeamState.wantedVersions`, `TeamLog.recover`). */
   drop(deviceId: string, from: number): void {
+    const kept = dropped.get(this.s) ?? new Map<string, string>();
+    dropped.set(this.s, kept);
+    for (const r of this.s.db.all<{ sha256: string; held: string }>("SELECT sha256, held FROM team_acts WHERE team_id = ? AND device_id = ? AND seq >= ? AND held <> '{}'", this.self()!.team_id, deviceId, from)) kept.set(r.sha256, r.held);
     this.s.db.run('DELETE FROM team_acts WHERE team_id = ? AND device_id = ? AND seq >= ?', this.self()!.team_id, deviceId, from);
+  }
+
+  /** L'équipe accepterait-elle ces actes, signés d'ici ? */
+  mayCommit(acts: readonly TeamAct[]): boolean {
+    return this.tryOut(acts).refused.length === 0;
   }
 
   /** Signe et range ces actes, avec les clés à remettre ou à changer à cause d'eux, en un seul lot. Dans la transaction en cours. */
@@ -402,6 +423,64 @@ export class Membership {
   /** Tout ce que cet ordinateur-ci a reçu de celui-là, projet par projet. */
   receivedFrom(deviceId: string): TeamCut {
     return this.cutAt(scopesOf(this.state()!).filter((scope) => scope.kind !== 'team'), (id) => id === deviceId);
+  }
+  /**
+   * Coupure d'un ordinateur que la même personne avait déjà retiré, pour en rendre le travail : la suite a pu être écrite après, elle n'y est pas. Elle cite
+   * tous ses projets, même tombés avec lui : aucun poste n'a ensuite à compléter, d'après ce qu'il a reçu depuis. `null` : cet ordinateur-ci a appris le
+   * premier retrait avant d'avoir lu ce que l'autre avait déjà envoyé ; il effacerait du travail honnête que d'autres tiennent. `notStolen` : tout ce qui est
+   * reçu ici au moment de la réponse ; `null` tant que ce qui était au dossier en apprenant le retrait n'est pas tout lu.
+   */
+  cutInTime(deviceId: string, notStolen = false): TeamCut | null {
+    const state = this.state()!;
+    const inTime = this.inTime(deviceId);
+    const received = teamPort(this.s, 'log').heldFrom(deviceId);
+    const projects = [...state.listProjects(), ...state.sharesToRestate(deviceId)];
+    const cut: TeamCut = {};
+    for (const scope of projects.flatMap((project) => [project, { ...project, kind: 'time' as const }]).map(teamScopeKey)) {
+      const { head: known, after, isSure, isRead } = inTime(scope);
+      const last = received[scope]?.[deviceId];
+      if (notStolen ? !isRead || Math.max(last?.seq ?? 0, known?.seq ?? 0) < after : !isSure) return null;
+      const head = notStolen && last && last.seq > (known?.seq ?? 0) ? last : known;
+      cut[scope] = head ? { [deviceId]: head } : {};
+    }
+    return { ...this.cutAt([{ kind: 'admins' }], (id) => id === deviceId), ...cut };
+  }
+  /**
+   * Dernier lot écrit à temps par un ordinateur que la même personne a retiré : ce qui était tenu ici en apprenant ce retrait, ou ce qu'il cite s'il va plus
+   * loin. `isSure` : rien de plus n'était alors au dossier.
+   */
+  private inTime(deviceId: string): (scope: string) => { head: TeamHeads[string] | null; after: number; isSure: boolean; isRead: boolean } {
+    const own = this.state()!.ownCutsOf(deviceId);
+    const learnt = this.s.db
+      .all<{ device_id: string; seq: number; held: string }>("SELECT device_id, seq, held FROM team_acts WHERE team_id = ? AND held <> '{}' ORDER BY n", this.self()!.team_id)
+      .find((r) => own.some(({ by }) => by.deviceId === r.device_id && by.seq === r.seq));
+    const held = learnt && (JSON.parse(learnt.held) as Record<string, Held>)[deviceId];
+    return (scope) => {
+      const mine = held?.then[scope]?.[deviceId];
+      const isMine = mine !== undefined && teamPort(this.s, 'log').digestOf(scope, { deviceId, seq: mine.seq }) === mine.sha256;
+      const heads = [...(isMine ? [mine] : []), ...own.flatMap((c) => c.cut[scope]?.[deviceId] ?? [])];
+      const head = heads.sort((a, b) => b.seq - a.seq)[0] ?? null;
+      return { head, after: held?.after?.[scope] ?? 0, isRead: held?.after !== null, isSure: held?.after != null && (head?.seq ?? 0) >= (held.after[scope] ?? 0) };
+    };
+  }
+  /** Numéro du dernier lot qui a pu être écrit avant le premier retrait, projet par projet. */
+  lastInTime(deviceId: string): (scope: string) => number {
+    if (this.state()!.ownCutsOf(deviceId).length === 0) return () => 0;
+    const inTime = this.inTime(deviceId);
+    return (scope) => {
+      const { head, after } = inTime(scope);
+      return Math.max(head?.seq ?? 0, after);
+    };
+  }
+  /** Le dossier vient d'être lu en entier : ce qui était déjà là en apprenant un retrait, et ce qui viendra plus tard, se distinguent désormais. */
+  caughtUp(announced: readonly TeamHead[]): void {
+    const teamId = this.self()?.team_id;
+    if (teamId === undefined) return;
+    for (const { n, held } of this.s.db.all<{ n: number; held: string }>("SELECT n, held FROM team_acts WHERE team_id = ? AND held LIKE '%\"after\":null%'", teamId)) {
+      const known = JSON.parse(held) as Record<string, Held>;
+      for (const [id, h] of Object.entries(known)) h.after ??= Object.fromEntries(announced.filter((a) => a.deviceId === id && a.scope !== 'team').map((a) => [a.scope, a.seq]));
+      this.s.db.run('UPDATE team_acts SET held = ? WHERE n = ?', JSON.stringify(known), n);
+    }
   }
 
   /** Parmi ces actes, ceux que les autres accepteraient et qui referment quelque chose : les autres reviendraient à chaque passage. */

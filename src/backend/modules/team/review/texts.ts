@@ -34,7 +34,7 @@ const ITEM_COLUMNS = ['item_id', 'meeting_id', 'document_id', 'target_item_id', 
 const NAME_COLUMNS = ['title', 'name', 'text', 'label', 'file_name', 'reviewer_name', 'person'] as const;
 /** Ce qu'une ligne peut citer, avec de quoi le nommer. */
 const NAMED = [
-  ['checklist_lists', 'title'], ['document_folders', 'name'], ['board_columns', 'label'], ['labels', 'name'], ['card_files', 'file_name'], ['projects', 'name'], ['portfolio_programs', 'name'],
+  ['checklist_lists', 'title'], ['document_folders', 'name'], ['board_columns', 'label'], ['labels', 'name'], ['card_files', 'file_name'], ['document_templates', 'name'], ['projects', 'name'], ['portfolio_programs', 'name'],
   ['portfolio_criteria', 'name'], ['portfolio_requests', "ref || ' « ' || title || ' »'"], ['portfolio_arbitrations', "ref || ' « ' || title || ' »'"],
 ] as const;
 /** Détails d'une demande ou d'un arbitrage : ce dont la ligne fait partie, et ce qu'elle nomme. */
@@ -91,10 +91,20 @@ export class ReviewTexts {
       if (from && to) return { text: `Lien vers ${this.itemText(to)}, dans ${this.itemText(from)}`, itemId: from.deleted_at === null ? from.id : null };
     }
     const item = ITEM_COLUMNS.map((c) => this.item(row[c])).find((i) => i !== null) ?? null;
-    const name = NAME_COLUMNS.map((c) => row[c]).find((v): v is string => typeof v === 'string' && v.trim() !== '');
+    const name = table === 'document_template_links' ? this.deliverable(row) : NAME_COLUMNS.map((c) => row[c]).find((v): v is string => typeof v === 'string' && v.trim() !== '');
     const ref = table === 'portfolio_requests' || table === 'portfolio_arbitrations' ? ` ${String(row.ref ?? '')}`.trimEnd() : '';
     const word = `${rowWord(table)}${ref}${name ? ` « ${shorten(renderPlain(name).replace(/\s+/g, ' ').trim(), NAME_MAX)} »` : ''}`;
     return { text: item ? `${word}, dans ${this.itemText(item)}` : word, itemId: item && item.deleted_at === null ? item.id : null };
+  }
+
+  /** Nom du livrable auquel un modèle est rattaché, lu dans la dernière version de la méthode qui le demande. */
+  private deliverable(row: Row): string | undefined {
+    const versions = this.s.methods.list({ includeDrafts: true }).filter((m) => m.key === row.method_key).reverse();
+    for (const m of versions) {
+      const found = this.s.methods.get(m.key, m.version).definition.deliverables?.find((d) => d.id === row.deliverable_id);
+      if (found) return found.label;
+    }
+    return undefined;
   }
 
   private method(project: Project | null): MethodDefinition | null {
@@ -129,6 +139,17 @@ export class ReviewTexts {
     if (key === null) return columnWord(table, column) ?? 'Contenu';
     if (column === 'role_assignments') return this.method(project)?.projectRoles?.find((r) => r.key === key)?.label ?? 'Rôle du projet';
     return this.fieldDef(table, project, row, key)?.label ?? 'Champ de la fiche';
+  }
+
+  /** Nom d'un champ que la méthode du projet n'a plus : celui d'une autre de ses versions. */
+  formerLabel(project: Project | null, row: Row, key: string): string {
+    const known = this.fieldDef('items', project, row, key)?.label;
+    if (known !== undefined || !project) return known ?? key;
+    for (const { definition } of this.s.db.all<{ definition: string }>("SELECT definition FROM method_versions WHERE method_key = ? AND status <> 'draft' ORDER BY published_at DESC", project.methodKey)) {
+      const label = (JSON.parse(definition) as MethodDefinition).objectTypes.find((t) => t.key === row.type_key)?.fields.find((f) => f.key === key)?.label;
+      if (label !== undefined) return label;
+    }
+    return key;
   }
 
   /** `value` : comme dans la case ; pour une clé, le texte JSON. `against` : l'autre valeur ; d'un contenu long ou détaillé, montre ce qui les distingue. */
