@@ -1,0 +1,198 @@
+/**
+ * CONTRAT DE MODULE « team » (D-536) : ce que les écrans de l'équipe demandent à la partie locale. Ce que s'échangent les ordinateurs est
+ * ailleurs : `src/core/contracts/team.ts`. Aucune clé ni aucune empreinte ne passe ici. Qui répond : voir chaque groupe.
+ *
+ * Une méthode qui change quelque chose rend l'équipe relue, pour que l'écran montre tout de suite le résultat. Les noms et les mots viennent
+ * des personnes ; les refus sont des erreurs ordinaires, avec un message lisible.
+ */
+import { z } from 'zod';
+import { TEAM_CELL_RIGHTS, TEAM_RUBRICS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../team/profiles';
+import type { TeamAccess } from '../team';
+import { teamAccessSchema } from '../team';
+import { idSchema, noParams, type ModuleApi } from './common';
+
+const name = z.string().trim().min(1).max(200);
+const folderPath = z.string().min(1).max(4096);
+
+/** Par où passent les échanges. Le petit serveur s'ajoute avec son lot (D-541). */
+const teamPlaceSchema = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('folder'), folderPath })]);
+export type TeamPlaceInput = z.infer<typeof teamPlaceSchema>;
+
+export const teamParams = {
+  /* ---- Membres et ordinateurs : lot « membres et clés » (D-533) */
+  /** L'équipe de cet Espace de travail, telle que cet ordinateur la connaît. Lecture locale : ne touche jamais au réseau. */
+  'team.overview': noParams,
+  'team.create': z.strictObject({ name, memberName: name, personId: idSchema.nullable(), deviceLabel: name, place: teamPlaceSchema }),
+  /** Code à usage unique, valable sept jours. `memberId` : un ordinateur de plus pour une personne déjà membre. */
+  'team.invite': z.strictObject({ who: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('new'), name, personId: idSchema.nullable(), admin: z.boolean() }),
+    z.strictObject({ kind: z.literal('member'), memberId: idSchema }),
+  ]) }),
+  'team.cancelInvitation': z.strictObject({ invitationId: idSchema }),
+  /** Demande d'entrée avec un code reçu. L'Espace de travail ne doit pas déjà avoir une équipe. */
+  'team.join': z.strictObject({ code: z.string().trim().min(1).max(200), deviceLabel: name, place: teamPlaceSchema }),
+  /** Renonce à une demande d'entrée en attente ou refusée. */
+  'team.cancelJoin': noParams,
+  /** Réponse d'un administrateur, après avoir comparé le mot de contrôle. */
+  'team.answerRequest': z.strictObject({ requestId: idSchema, accept: z.boolean() }),
+  'team.setAdmin': z.strictObject({ memberId: idSchema, admin: z.boolean() }),
+  'team.removeMember': z.strictObject({ memberId: idSchema }),
+  'team.removeDevice': z.strictObject({ deviceId: idSchema }),
+
+  /* ---- Droits : lot « droits » (D-535) */
+  /** `profileId` nul : profil nouveau. */
+  'team.saveProfile': z.strictObject({ profileId: idSchema.nullable(), name, cells: z.partialRecord(z.enum(TEAM_RUBRICS), z.enum(TEAM_CELL_RIGHTS)) }),
+  /** Refusé tant qu'une personne a ce profil. */
+  'team.removeProfile': z.strictObject({ profileId: idSchema }),
+  /** Le partage d'un projet, et ce que la personne de cet ordinateur peut y faire. */
+  'team.project': z.strictObject({ projectId: idSchema }),
+  /** Partage un projet : la personne en devient responsable ; `access` ouvre le projet à d'autres dans le même geste. */
+  'team.shareProject': z.strictObject({ projectId: idSchema, access: z.array(z.strictObject({ memberId: idSchema, access: teamAccessSchema })).max(256) }),
+  /** Arrête le partage : chacun garde ce qu'il a déjà reçu, plus rien ne s'échange. */
+  'team.unshareProject': z.strictObject({ projectId: idSchema }),
+  /** Refusé s'il ne resterait aucun responsable du projet. */
+  'team.setAccess': z.strictObject({ projectId: idSchema, memberId: idSchema, access: teamAccessSchema }),
+
+  /* ---- Échanges : lot « dossier partagé » (D-534), puis « petit serveur » (D-541) */
+  /** Ce dossier peut-il servir à une équipe, et y en a-t-il déjà une ? Bornée dans le temps. */
+  'team.checkPlace': z.strictObject({ place: teamPlaceSchema }),
+  /** Où en sont les échanges. Lecture locale du dernier passage : ne touche jamais au réseau. */
+  'team.exchange': noParams,
+  /** « Échanger maintenant » : attend la fin du passage, bornée dans le temps. Une panne se lit dans `problem`, jamais en erreur. */
+  'team.exchangeNow': noParams,
+  /** Le dossier a changé de place : même équipe, vérifiée avant d'être adoptée. */
+  'team.movePlace': z.strictObject({ place: teamPlaceSchema }),
+};
+
+export interface TeamDeviceView {
+  id: string;
+  label: string;
+  /** Cet ordinateur-ci. */
+  here: boolean;
+  addedAt: string;
+  /** Dernier signe reçu de lui ; `null` : rien encore. */
+  lastSeenAt: string | null;
+}
+
+export interface TeamMemberView {
+  id: string;
+  name: string;
+  personId: string | null;
+  admin: boolean;
+  /** La personne de cet ordinateur. */
+  me: boolean;
+  devices: TeamDeviceView[];
+  /** Projets partagés ouverts à cette personne et connus de cet ordinateur. */
+  projectCount: number;
+}
+
+export interface TeamInvitationView {
+  id: string;
+  /** Personne invitée, ou membre qui ajoute un ordinateur. */
+  name: string;
+  forMemberId: string | null;
+  admin: boolean;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** Demande d'entrée reçue avec un code valable, à confirmer par un administrateur. */
+export interface TeamRequestView {
+  id: string;
+  name: string;
+  forMemberId: string | null;
+  deviceLabel: string;
+  /** Mot affiché aussi sur l'ordinateur qui demande. */
+  controlWord: string;
+  askedAt: string;
+}
+
+export interface TeamProfileView {
+  id: string;
+  name: string;
+  cells: TeamProfileCells;
+  /** Nombre d'accès qui s'en servent, tous projets connus. */
+  usedBy: number;
+}
+
+export interface TeamActiveView {
+  kind: 'active';
+  id: string;
+  name: string;
+  /** La personne de cet ordinateur est administratrice de l'équipe. */
+  admin: boolean;
+  members: TeamMemberView[];
+  profiles: TeamProfileView[];
+  /** Projets partagés connus ici. `here` : déjà reçu sur cet ordinateur. */
+  projects: { id: string; name: string; here: boolean; ownerNames: string[]; memberCount: number }[];
+  /** Vides pour une personne qui n'est pas administratrice. */
+  invitations: TeamInvitationView[];
+  requests: TeamRequestView[];
+}
+
+export type TeamOverview =
+  | { kind: 'none' }
+  /** `refused` : un administrateur a dit non, ou le code n'est plus valable. */
+  | { kind: 'joining'; teamName: string | null; deviceLabel: string; controlWord: string; askedAt: string; refused: string | null }
+  /** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
+  | { kind: 'removed'; teamName: string; removedAt: string }
+  | TeamActiveView;
+
+/** Partage d'un projet, vu de cet ordinateur. */
+export interface TeamProjectView {
+  projectId: string;
+  shared: boolean;
+  /** Droit de la personne de cet ordinateur sur chaque rubrique ; `null` : projet non partagé, rien n'est limité. */
+  mine: Record<TeamRubric, TeamRight> | null;
+  /** La personne peut partager ce projet, changer les accès et arrêter le partage. */
+  canManage: boolean;
+  /** Toutes les personnes de l'équipe, celles sans accès comprises (`{ kind: 'none' }`). Vide sans équipe. */
+  access: { memberId: string; access: TeamAccess }[];
+}
+
+/** `empty` : le dossier convient, sans équipe ; `team` : une équipe y échange déjà ; `unusable` : la raison est dans `message`. */
+export interface TeamPlaceCheck {
+  state: 'empty' | 'team' | 'unusable';
+  message: string | null;
+}
+
+export type TeamProblemKind = 'unreachable' | 'readOnly' | 'full' | 'otherTeam' | 'needsUpdate' | 'damaged' | 'other';
+export interface TeamExchangeView {
+  /** `null` : pas d'équipe. */
+  place: { kind: 'folder'; folderPath: string } | null;
+  running: boolean;
+  /** Dernier passage réussi, dans les deux sens. */
+  lastOkAt: string | null;
+  /** Enregistrements faits ici, pas encore déposés. */
+  toSend: number;
+  /** Reçus mais pas encore appliqués, parce qu'il manque un envoi d'un autre ordinateur. */
+  waiting: number;
+  /** Panne en cours ; les gestes ordinaires n'en dépendent jamais. `message` : phrase entière, lisible. */
+  problem: { kind: TeamProblemKind; message: string; since: string } | null;
+}
+
+export interface TeamResults {
+  'team.overview': TeamOverview;
+  'team.create': TeamOverview;
+  /** Le code ne se relit pas ensuite : il est montré une fois. */
+  'team.invite': { code: string; invitation: TeamInvitationView };
+  'team.cancelInvitation': TeamOverview;
+  'team.join': TeamOverview;
+  'team.cancelJoin': TeamOverview;
+  'team.answerRequest': TeamOverview;
+  'team.setAdmin': TeamOverview;
+  'team.removeMember': TeamOverview;
+  'team.removeDevice': TeamOverview;
+  'team.saveProfile': TeamOverview;
+  'team.removeProfile': TeamOverview;
+  'team.project': TeamProjectView;
+  'team.shareProject': TeamProjectView;
+  'team.unshareProject': TeamProjectView;
+  'team.setAccess': TeamProjectView;
+  'team.checkPlace': TeamPlaceCheck;
+  'team.exchange': TeamExchangeView;
+  'team.exchangeNow': TeamExchangeView;
+  'team.movePlace': TeamExchangeView;
+}
+
+export type TeamApi = ModuleApi<typeof teamParams, TeamResults>;
