@@ -1,6 +1,8 @@
 /** D-548 : un administrateur règle les accès d'un projet de l'équipe que son ordinateur n'a jamais reçu. Vraie équipe, vrai dossier partagé. */
+import { readdirSync, renameSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { admet, ana, equipeAssemblee, membre, ordinateur, profil, renomme, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, equipeAssemblee, membre, ordinateur, parFichier, passage, profil, renomme, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 
@@ -14,6 +16,16 @@ async function projetDeBo(): Promise<{ bo: Ordinateur; projet: string; fiche: st
   await tour(bo, ana, bo, ana);
   return { bo, projet, fiche };
 }
+/** Lots de projet annoncés dans le dossier partagé, mais pas encore arrivés jusqu'ici. Rend de quoi les faire arriver. */
+function lotsEnChemin(projet: string): () => void {
+  const equipe = join(dossier, '.project-os-equipe');
+  const postes = readdirSync(equipe, { withFileTypes: true }).filter((d) => d.isDirectory());
+  const ici = postes.flatMap((d) => readdirSync(join(equipe, d.name)).filter((n) => n.includes(projet)).map((n) => join(equipe, d.name, n)));
+  expect(ici.length).toBeGreaterThan(1);
+  for (const chemin of ici) renameSync(chemin, `${chemin}.en-chemin`);
+  return () => ici.forEach((chemin) => renameSync(`${chemin}.en-chemin`, chemin));
+}
+
 const acces = (vue: { access: { memberId: string; access: { kind: string } }[] }, id: string) => vue.access.find((a) => a.memberId === id)?.access.kind;
 
 describe('un administrateur sans accès au projet', () => {
@@ -78,6 +90,53 @@ describe('un administrateur sans accès au projet', () => {
     expect((await ana.call('team.exchange')).toSend + (await cleo.call('team.exchange')).toSend).toBe(0);
   }, 90_000);
 
+  describe('tant que son ordinateur n’a pas lu tout le projet, il n’y change l’accès de personne', () => {
+    /** Dan a déjà travaillé dans le projet de Bo ; Cléo n'y a pas accès. */
+    async function travailDeDan() {
+      const { bo, projet } = await projetDeBo();
+      const [cleo, dan] = [await ordinateur('Cléo'), await ordinateur('Dan')];
+      await admet(ana, cleo);
+      await admet(ana, dan);
+      await tour(bo, ana);
+      const lui = (await membre(dan)).id;
+      await bo.call('team.setAccess', { projectId: projet, memberId: lui, access: { kind: 'profile', profileId: (await profil('Modification')).id } });
+      await tour(bo, dan, bo, dan);
+      await dan.call('items.create', { projectId: projet, typeKey: 'action', title: 'De Dan' });
+      await tour(dan, bo, ana, cleo);
+      const enLecture = { projectId: projet, memberId: lui, access: { kind: 'profile', profileId: (await profil('Lecture')).id } } as const;
+      return { bo, cleo, dan, projet, enLecture };
+    }
+
+    it('responsable depuis un instant : ce qui a déjà été fait reste chez tous', async () => {
+      const { bo, dan, projet, enLecture } = await travailDeDan();
+      await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(ana)).id, access: { kind: 'owner' } });
+      const arrivent = lotsEnChemin(projet);
+      await passage(ana);
+      await expect(ana.call('team.setAccess', enLecture)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('pas encore lu tout ce projet') });
+      arrivent();
+      await tour(ana, bo, ana);
+      expect(await ana.fiches(projet)).toEqual(['De Dan', 'Écrite avant']);
+      await ana.call('team.setAccess', enLecture);
+      await tour(ana, bo, dan, ana, bo);
+      for (const o of [ana, bo, dan]) expect(await o.fiches(projet), o.nom).toEqual(['De Dan', 'Écrite avant']);
+    }, 90_000);
+
+    it('administrateur depuis un instant : de même', async () => {
+      const { bo, cleo, dan, projet, enLecture } = await travailDeDan();
+      await ana.call('team.setAdmin', { memberId: (await membre(cleo)).id, admin: true });
+      await tour(ana);
+      const arrivent = lotsEnChemin(projet);
+      await passage(cleo);
+      expect((await cleo.equipe()).admin).toBe(true);
+      await expect(cleo.call('team.setAccess', enLecture)).rejects.toMatchObject({ code: 'CONFLICT' });
+      arrivent();
+      await tour(cleo);
+      await cleo.call('team.setAccess', enLecture);
+      await tour(cleo, bo, dan, bo);
+      for (const o of [bo, dan]) expect(await o.fiches(projet), o.nom).toEqual(['De Dan', 'Écrite avant']);
+    }, 90_000);
+  });
+
   it('arrête le partage : la réponse le dit, le projet quitte la liste et reste chez Bo', async () => {
     const { bo, projet } = await projetDeBo();
     expect(await ana.call('team.unshareProject', { projectId: projet })).toMatchObject({ projectId: projet, shared: false, canManage: false });
@@ -88,6 +147,43 @@ describe('un administrateur sans accès au projet', () => {
     expect(await bo.fiches(projet)).toEqual(['Écrite avant']);
     await renomme(bo, (await bo.call('items.list', { projectId: projet }))[0]!.id, 'Toujours à Bo');
     expect((await bo.call('team.project', { projectId: projet })).canManage).toBe(true);
+  }, 90_000);
+
+  it('distingue deux projets qu’il n’a pas reçus, et ferme ou ouvre un accès même sans responsable', async () => {
+    const { bo, projet } = await projetDeBo();
+    const cleo = await ordinateur('Cléo');
+    await admet(ana, cleo);
+    const autre = (await bo.call('projects.create', { name: 'Second projet', code: 'SEC', methodKey: 'builtin.simple' })).id;
+    await bo.call('team.shareProject', { projectId: autre, access: [] });
+    await tour(bo, ana);
+    const { projects } = await ana.equipe();
+    expect(projects.map((p) => p.id).sort()).toEqual([projet, autre].sort());
+    for (const p of projects) expect(p).toMatchObject({ here: false, notice: 'closed', name: expect.stringMatching(/^Projet partagé par Bo le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2}$/) });
+
+    await ana.call('team.removeMember', { memberId: (await membre(bo)).id });
+    await tour(ana, cleo);
+    expect((await ana.equipe()).projects.map((p) => p.ownerIds)).toEqual([[], []]);
+    const elle = (await membre(cleo)).id;
+    const lecture = { kind: 'profile', profileId: (await profil('Lecture')).id } as const;
+    expect(acces(await ana.call('team.setAccess', { projectId: projet, memberId: elle, access: lecture }), elle)).toBe('profile');
+    expect(acces(await ana.call('team.setAccess', { projectId: projet, memberId: elle, access: { kind: 'none' } }), elle)).toBe('none');
+    // Un responsable en place ne se retire pas sans remplaçant.
+    const moi = (await membre(ana)).id;
+    await ana.call('team.setAccess', { projectId: projet, memberId: moi, access: { kind: 'owner' } });
+    await expect(ana.call('team.setAccess', { projectId: projet, memberId: moi, access: { kind: 'none' } })).rejects.toMatchObject({ code: 'CONFLICT' });
+  }, 90_000);
+
+  it('garde à part la copie qu’il tenait déjà : la liste le dit, et elle reste modifiable', async () => {
+    const { bo, projet, fiche } = await projetDeBo();
+    await parFichier(bo, ana, projet);
+    expect((await ana.equipe()).projects).toMatchObject([{ id: projet, name: 'Projet de Bo', here: true, notice: 'copy', ownerNames: ['Bo'] }]);
+    await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(ana)).id, access: { kind: 'owner' } });
+    await bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'De Bo, ensuite' });
+    await renomme(ana, fiche, 'Changée à part');
+    await tour(ana, bo, ana, bo);
+    expect((await ana.equipe()).projects).toMatchObject([{ id: projet, notice: 'copy' }]);
+    expect(await ana.fiches(projet)).toEqual(['Changée à part']);
+    expect(await bo.fiches(projet)).toEqual(['De Bo, ensuite', 'Écrite avant']);
   }, 90_000);
 
   it('un membre sans accès, lui, ne voit ni ne règle rien', async () => {

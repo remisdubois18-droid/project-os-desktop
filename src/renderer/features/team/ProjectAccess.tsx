@@ -10,6 +10,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { ProjectPresence } from './Presence';
+import { COPY_APART, orphanNote } from './project-texts';
 import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, hasLeft, rightsLines, sortMembers } from './team-texts';
 import { PAGE_EVERY_MS, useReread, stay, useTeamRunner } from './use-team';
 
@@ -137,9 +138,12 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
   };
   const shown = sortMembers(team.members).filter((m) => (view.canManage && !hasLeft(team, m)) || accessOfMember(m).kind !== 'none');
   const { mine } = view;
+  const orphan = !team.members.some((m) => accessOfMember(m).kind === 'owner' && !hasLeft(team, m));
   return (
     <>
       <ErrorBanner error={runner.error ?? error} />
+      {team.projects.some((p) => p.id === project.id && p.notice === 'copy') && <p>{COPY_APART}</p>}
+      {orphan && <p className="text-warning">{orphanNote(team, view.canNameOwners)}</p>}
       {!view.canManage && mine && (
         <p>
           <strong>Ce que vous pouvez faire :</strong> {rightsLines((r) => mine[r]).join(' · ')}
