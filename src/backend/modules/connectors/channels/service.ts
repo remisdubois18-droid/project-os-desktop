@@ -25,7 +25,7 @@ import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, type AccordWords } from '../accord';
 import { stationZone } from '../agenda/ports';
-import { placeField } from '../agenda/service';
+import { placeField } from '../../../../core/connectors/invitation-when';
 import { postToChannel } from './post';
 
 export const CHANNEL_ENTITY = 'connector_channel';
