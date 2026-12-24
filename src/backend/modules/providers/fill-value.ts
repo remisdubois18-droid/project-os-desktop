@@ -12,6 +12,7 @@
  * désigne un élément du type visé ; la valeur écrite est l'identifiant de cet élément. Les titres ne servent jamais à
  * désigner un élément. Sans la liste envoyée (`convertFillReply`), une référence n'est jamais convertie.
  */
+import { writtenNumber } from '../../../core/domain/number-format';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
 import { isIsoDate } from '../../../core/domain/dates';
@@ -77,8 +78,8 @@ export function currentAsText(def: FieldDef, value: FieldValue | undefined): str
   if (value === undefined || value === null || value === '') return null;
   // Champ « référence » : la valeur est un identifiant, jamais joint ; la référence se lit dans la liste (`currentReference`).
   if (def.type === 'reference') return null;
-  // Une date reste au format de la réponse attendue (AAAA-MM-JJ), les autres valeurs à leur libellé d'affichage.
-  const text = def.type === 'date' ? String(value) : displayValue(def, value);
+  // Une date reste au format de la réponse attendue (AAAA-MM-JJ), un nombre sans présentation s'écrit exact (« 12500 »), les autres valeurs à leur libellé d'affichage.
+  const text = def.type === 'date' ? String(value) : typeof value === 'number' ? writtenNumber(def, value) : displayValue(def, value);
   return text.trim() ? text : null;
 }
 

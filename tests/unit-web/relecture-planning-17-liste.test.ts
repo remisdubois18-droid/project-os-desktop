@@ -82,6 +82,7 @@ describe('le focus reste dans la liste pendant l’écriture et après elle', ()
     await screen.draw();
     focus(button('Saisir l’avancement réel de A-1'));
     await person.key('Enter');
+    await screen.calm(); // l'ouverture passe par la garde des saisies en cours
     await person.type('40');
     focus(screen.part('gantt-progress-submit'));
     await send();
