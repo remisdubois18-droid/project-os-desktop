@@ -89,6 +89,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   venir sont dessinées dans le temps, avec le nombre de jours de retard. Un retard est maintenant en jaune partout.
 - Tableau de bord d’un projet : « À venir » annonce aussi les risques, les problèmes et les documents. Un jalon dont la date est
   passée y est dit, comme dans le Portefeuille. « À venir » est repris dans le fichier exporté et se règle dans « Personnaliser ».
+  Si la méthode compose son propre tableau de bord, ajoutez d’abord cet encart dans « Méthodes ».
 - Kanban : des cartes plus faciles à lire. Une carte bloquée porte un bandeau rouge qui dit depuis combien de jours, un
   retard s’écrit en jours. Un clic sur les initiales change le responsable, un clic ailleurs ouvre la fiche. Au-dessus du
   tableau, un clic sur une personne ne montre que ses cartes.
