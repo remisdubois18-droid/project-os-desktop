@@ -227,6 +227,13 @@ export class TeamExchange {
     return this.view();
   }
 
+  /** Un passage entier vient d'aboutir : ce que la place avait est lu ici. */
+  async readNow(): Promise<boolean> {
+    if (this.transport === null) return false;
+    const { problem, running } = await this.now();
+    return problem === null && !running;
+  }
+
   /** Avant la fermeture : un dernier dépôt, s'il reste quelque chose à envoyer et que rien ne dit que la place est en panne. */
   async settle(ms: number): Promise<void> {
     if (this.who === null) return;

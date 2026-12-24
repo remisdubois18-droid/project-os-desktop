@@ -51,6 +51,18 @@ export class Sheets {
     return { words, mark: recoveryMark(secret.signing.publicKey), printedAt, teamName: name, memberName: member.name };
   }
 
+  /** Une feuille de la personne est encore bonne : la suivante la remplacera. */
+  replaces(): boolean {
+    return this.team.sheets().some((d) => d.memberId === this.team.self()?.member_id);
+  }
+  /** Annuler une feuille qui vient de servir défait un retour : les nouvelles de l'équipe se lisent d'abord. */
+  async requireFresh(): Promise<void> {
+    this.inTeam();
+    if (!(await teamPort(this.s, 'places').read())) {
+      throw new PosError('CONFLICT', 'L’équipe ne répond pas : cette feuille a peut-être déjà servi. Réessayez quand l’échange aura repris. Rien n’a changé.', { reason: 'teamSilent' });
+    }
+  }
+
   /** La personne tient sa feuille : elle entre dans l'équipe, et remplace la précédente dans le même geste. */
   confirm(mark: string): void {
     this.s.tx(() => {

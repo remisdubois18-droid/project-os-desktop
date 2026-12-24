@@ -165,7 +165,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
       <div className="team-part-head">
         <h2>{plural(team.members.length, 'personne', 'personnes')}</h2>
         {team.admin && (
-          <Button variant="primary" onClick={() => setInviting({ member: null })}>
+          <Button variant={team.requests.length > 0 ? undefined : 'primary'} onClick={() => setInviting({ member: null })}>
             Inviter une personne…
           </Button>
         )}

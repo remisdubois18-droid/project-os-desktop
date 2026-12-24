@@ -261,6 +261,17 @@ export class TeamState {
     return [...crossed, ...[...this.cancelledReturns.values()].filter(isOpen)];
   }
   /**
+   * Ordinateurs sortis par une feuille de secours, sans annulation connue et sans qu'un administrateur l'ait encore dit lui aussi. Il le redit : l'ordinateur
+   * perdu, peut-être volé, ne défait plus ce retour par une annulation tardive.
+   */
+  listUnconfirmedReturns(): { memberId: string; deviceId: string }[] {
+    return [...this.ownRemovals].flatMap(([deviceId, changes]) => {
+      const memberId = this.devices.get(deviceId)?.device.memberId;
+      const isOpen = memberId !== undefined && !this.memberRemovals.has(memberId) && !this.sheets.has(deviceId) && !this.deviceRemovals.has(deviceId);
+      return isOpen && changes.some((c) => this.sheets.has(c.by.deviceId)) ? [{ memberId, deviceId }] : [];
+    });
+  }
+  /**
    * Écarté par un autre ordinateur de la même personne, seul à dire jusqu'où valent ses lots dans au moins une portée : un administrateur peut redire ce
    * retrait d'après ce qu'il a reçu lui-même (`outOf`).
    */
@@ -511,7 +522,8 @@ export class TeamState {
      */
     const cancels = (l: (typeof limits)[number], sheet: string): boolean => l.target === sheet && !isFrom(l.op, sheet) && !this.sheets.has(l.by) && !isSettled(l.op, sheet);
     const isFrom = (op: TeamActOp, id: string): boolean => origins(op).some((at) => at.deviceId === id);
-    const isSettled = (op: TeamActOp, sheet: string): boolean => origins(op).some((at) => this.deviceRemovals.has(at.deviceId) && limits.some((l) => l.target === at.deviceId && isFrom(l.op, sheet)));
+    /** Un administrateur qui avait reçu le lot de la feuille a retiré l'ordinateur qui l'annule. Un retrait d'avant ne tranche rien. */
+    const isSettled = (op: TeamActOp, sheet: string): boolean => origins(op).some((at) => (this.deviceRemovals.get(at.deviceId) ?? []).some((c) => (c.seen[sheet] ?? 0) > 0) && limits.some((l) => l.target === at.deviceId && isFrom(l.op, sheet)));
     /** Feuille annulée d'où vient ce lot : la sienne, ou celle qui a fait entrer son ordinateur. */
     const cancelledSheet = (op: TeamActOp): string | undefined => origins(op).find((at) => this.sheets.has(at.deviceId) && limits.some((l) => cancels(l, at.deviceId)))?.deviceId;
     /** Retrait qui vient d'une feuille annulée : il ne compte pas, sauf entre les ordinateurs qu'elle a fait entrer. */
@@ -536,7 +548,7 @@ export class TeamState {
         if (limits.some((l) => l.by === target && cancels(l, sheet))) this.cancelledReturns.set(pair(target, sheet), { memberId, deviceIds: [target, sheet] });
         continue;
       }
-      if (by !== target && settledAgainst(op, target)) continue;
+      if (by !== target && (this.sheets.has(target) ? isSettled(op, target) : settledAgainst(op, target))) continue;
       const self = by === target;
       push(this.ownRemovals, target, self ? { ...change, cut: {}, self } : change);
       this.ownRemovalActs.add(act);

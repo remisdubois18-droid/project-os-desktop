@@ -202,8 +202,9 @@ export class Rescue {
     if (state.isForkedAt('team', { deviceId: mark.deviceId, seq: 1 })) return 'twice';
     const mine = mark.lot === null ? null : readEnvelope(Buffer.from(mark.lot, 'base64'))?.sha256;
     if (!this.team.ops().some((op) => op.deviceId === mark.deviceId && op.seq === 1 && op.sha256 === mine)) return 'used';
-    // Personne ne peut trancher pour la personne qui a créé l'équipe : l'annulation est définitive.
-    return state.founderId === this.team.self()!.member_id ? 'cancelled' : 'crossed';
+    // Personne ne tranche pour la personne qui a créé l'équipe, ni quand l'ordinateur qui a annulé la feuille est sorti par un autre des siens.
+    const isOpen = state.founderId !== this.team.self()!.member_id && state.listConflicts().some((c) => c.deviceIds.includes(mark.deviceId));
+    return isOpen ? 'crossed' : 'cancelled';
   }
 
   /** Y renonce : la place d'avant revient. Pas une fois le lot de la feuille signé : il est peut-être déjà parti. */

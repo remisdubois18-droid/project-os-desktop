@@ -419,7 +419,8 @@ export class Membership {
     if (this.s.inBatch || this.standing() !== 'in' || this.identityState().state !== 'ready') return false;
     return this.s.tx(() => {
       const removals = this.useful(this.missingCuts(this.state()!, 'removals'));
-      const acts = [...removals, ...this.useful(this.missingCuts(this.tryOut(removals).state, 'accesses'), removals), ...this.refills(this.state()!)];
+      const returns = this.confirmedReturns(removals);
+      const acts = [...removals, ...returns, ...this.useful(this.missingCuts(this.tryOut(removals).state, 'accesses'), removals), ...this.refills(this.state()!)];
       const plan = this.tryOut(acts);
       const due = this.turnsFor(plan);
       if (acts.length + due.turns.length === 0) return false;
@@ -457,6 +458,17 @@ export class Membership {
       }
     }
     return [...acts.values()].filter((act) => !('cut' in act) || Object.keys(act.cut).length > 0).slice(0, CUTS);
+  }
+
+  /** Retours avec une feuille de secours que cet ordinateur peut confirmer, au nom d'un administrateur : voir `listUnconfirmedReturns`. */
+  private confirmedReturns(after: readonly TeamAct[]): TeamAct[] {
+    const [state, me] = [this.state()!, this.self()!.member_id];
+    const isDone = (id: string): boolean => after.some((act) => act.kind === 'device-remove' && act.deviceId === id);
+    const acts = state.listUnconfirmedReturns().flatMap(({ memberId, deviceId }): TeamAct[] => (memberId === me || isDone(deviceId) ? [] : [{ kind: 'device-remove', deviceId, cut: {} }]));
+    if (acts.length === 0) return [];
+    // Refusé si la personne a été nommée avant celle d'ici : elle seule en décide.
+    const { refused } = this.tryOut([...after, ...acts]);
+    return acts.filter((_act, i) => !refused.includes(after.length + i)).slice(0, CUTS);
   }
 
   /**
