@@ -21,6 +21,10 @@
 .frise-due { display: grid; gap: 1px; text-align: right; }
 .frise-row.is-late .frise-due strong { color: var(--warning); }
 .frise-row.is-blocked .frise-due strong { color: var(--danger); }
+/* Frise de moins de 437 px : une date proche d'aujourd'hui passerait sous le mot. */
+@container frise (max-width: 920px) {
+  .frise-axis .is-close { display: none; }
+}
 @container frise (max-width: 640px) {
   .frise-axis, .frise-row .frise-track { display: none; }
   .frise-row { grid-template-columns: minmax(0, 1fr) auto; }

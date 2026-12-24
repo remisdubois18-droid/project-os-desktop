@@ -48,7 +48,7 @@ versions, le son des réunions et les fichiers importés sont chiffrés. Pour le
 synchronisé. Un Espace de travail créé avant que Project OS ne protège les Espaces de travail n’est protégé qu’avec votre accord : à son
 ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un Espace de travail
 déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’Espace de travail apparaît
-en bas de la barre de gauche et l’application s’ouvre dans la partie **Ma journée**, sur l’écran **Mon travail** (voir
+dans la barre de gauche et l’application s’ouvre dans la partie **Ma journée**, sur l’écran **Mon travail** (voir
 ci-dessous). L’Espace de travail
 est détaillé au [chapitre 2](02-espace-sauvegarde.md).
 
@@ -160,7 +160,8 @@ complète de l’application, vous arrivez de nouveau sur **Mon travail**.
 montre le nombre de rappels du jour. En bas, toujours visibles : **Studio**, **Paramètres** et **Aide**, puis le nom de l’Espace de
 travail (**Changer** en ouvre un autre) et le vôtre (**Modifier** change votre nom). Chaque entrée du menu porte une petite icône, à
 côté de son libellé ; la couleur ne remplace jamais le texte. Dans une petite fenêtre, les cinq parties, la recherche et
-**Rappels** sont dans une barre en haut.
+**Rappels** sont dans une barre en haut ; le nom de l’Espace de travail est alors en tête du menu, et le bouton du bas dit
+**Changer d’Espace de travail**.
 
 Sur une fenêtre étroite (moins d’environ 720 px de large), la barre latérale se replie derrière un bouton **Menu**
 en haut du contenu : ouvrez-le (ou appuyez sur Entrée) pour déplier le menu par-dessus la page ; **Échap** ou un

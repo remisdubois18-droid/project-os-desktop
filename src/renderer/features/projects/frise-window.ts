@@ -36,17 +36,17 @@ export function friseWindow(spans: readonly FriseSpan[], today: string): FriseWi
   return { from, days: weeks * WEEK, marks: Array.from({ length: Math.ceil(weeks / step) }, (_, i) => addDays(from, i * step * WEEK)) };
 }
 
-/** Largeur prise par une date et par le mot « Aujourd’hui », en part de la frise (environ 90 px et 50 px sur 450). */
-const ROOM_BEFORE = 20;
-const ROOM_AFTER = 12;
+/** Place à laisser avant et après le mot « Aujourd’hui », en part de la frise (environ 90 px et 50 px) : frise de 437 px et plus ;
+ *  puis `tight`, la plus étroite montrée (240 px, sous 920 px de tableau : `dashboard-frise.css`). */
+const ROOM = { wide: { before: 20, after: 12 }, tight: { before: 38, after: 21 } };
 
 /** Lundis à écrire en tête : ceux qui ne toucheraient pas le mot « Aujourd’hui ». Une date s'écrit à droite de son repère : elle
  *  demande plus de place avant ce mot qu'après. */
-export function axisMarks(w: FriseWindow, today: string): string[] {
+export function axisMarks(w: FriseWindow, today: string, size: keyof typeof ROOM = 'wide'): string[] {
   const now = frisePlace(w, today);
   return w.marks.filter((m) => {
     const gap = frisePlace(w, m) - now;
-    return gap < 0 ? -gap >= ROOM_BEFORE : gap >= ROOM_AFTER;
+    return gap < 0 ? -gap >= ROOM[size].before : gap >= ROOM[size].after;
   });
 }
 
