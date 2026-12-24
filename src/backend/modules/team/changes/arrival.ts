@@ -15,7 +15,7 @@ import { keyText, type Register } from './register';
 
 export const arrivalMigrations: Migration[] = [
   {
-    id: 'team.0206_arrival',
+    id: 'team.0207_arrival',
     description: 'Mode équipe : jours de travail remplacés à l’entrée dans l’équipe, et capacité que la personne avait réglée pour elle-même',
     up(db) {
       // `Arrival` ; vide si l'entrée n'a rien remplacé. Part avec le reste quand cet ordinateur change d'équipe.
