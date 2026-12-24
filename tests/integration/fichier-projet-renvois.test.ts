@@ -1,8 +1,8 @@
 /**
  * Un renvoi vers une ligne disparue ne rend pas le fichier du projet illisible : réunions qui se répètent (D-566), couverture dont l'image est
- * retirée (D-552), tableau retiré dont l'étiquette est supprimée (D-606).
+ * retirée (D-552), tableau retiré dont l'étiquette est supprimée (D-606). Et ce qui ne se relirait pas ne s'écrit pas.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -92,5 +92,13 @@ describe('fichier du projet : renvois', () => {
     };
     expect(await cites(newId())).toBeNull();
     expect(await cites(hers)).toMatchObject({ code: 'VALIDATION', details: { reason: 'hostile' } });
+  });
+
+  it('un renvoi que le lecteur refuserait : rien n’est écrit, et c’est dit', async () => {
+    const { db } = paul.app.requireSession();
+    db.run('INSERT INTO label_assignments (item_id, label_id, project_id, created_at, created_by) VALUES (?, ?, ?, ?, ?)', cardId, newId(), projectId, '2026-12-22T10:00:00.000Z', 'Paul');
+    const filePath = join(env.root, 'illisible.posprojet');
+    expect(await refusal(call(paul, 'projectfile.build', { projectId, filePath, plain: true }))).toMatchObject({ code: 'VALIDATION', details: { reason: 'unwritable' } });
+    expect(existsSync(filePath)).toBe(false);
   });
 });

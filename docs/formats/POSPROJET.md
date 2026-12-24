@@ -49,7 +49,7 @@ Repris : les tables de portée *projet* ou *lien* **déclarées par les modules*
 | chaîne | 2 Mio (unités UTF-16) |
 | identifiants de migration ; entrées d'inventaire | 2 000 ; 50 000 |
 
-Un projet au-delà est **refusé à la fabrication**, avec la phrase qui dit la borne, jamais tronqué. **Mesure** (projet synthétique de 5 000 éléments et 60 000 événements) : 16,6 Mo, fabrication 0,9 s, aperçu 1,5 s, application 2,0 s, mémoire résidente +186 à +257 Mo ; à cette densité la borne de lignes correspond à ≈ 65 Mio, soit la borne de fichier.
+Un projet au-delà est **refusé à la fabrication**, avec la phrase qui dit la borne, jamais tronqué. De même, une ligne que le lecteur refuserait (règles 7 ci-dessous, les mêmes à l'écriture : `row-rules.ts`) arrête la fabrication (`unwritable`) : aucun fichier n'est écrit, la copie du dossier attend et le dit, et le journal technique nomme la table. **Mesure** (projet synthétique de 5 000 éléments et 60 000 événements) : 16,6 Mo, fabrication 0,9 s, aperçu 1,5 s, application 2,0 s, mémoire résidente +186 à +257 Mo ; à cette densité la borne de lignes correspond à ≈ 65 Mio, soit la borne de fichier.
 
 ## Ordre des contrôles d'un fichier reçu (`inspect`, puis `apply`)
 
