@@ -1,7 +1,7 @@
 /** Contrôle d'un dossier de projet : existe-t-il, est-ce bien le sien, peut-on y écrire. Tourne dans le programme à part (`gestures.ts`). */
 import { readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { relative } from 'node:path';
-import type { MarkerReading, ProjectFolderCause, ProjectFolderMarker } from '../../core/contracts/project-folder';
+import { markerTeam, type MarkerReading, type ProjectFolderCause, type ProjectFolderMarker } from '../../core/contracts/project-folder';
 import { locationOf } from './location';
 import { codeOf, ensureDir, hasLinkedDir, isAbsent, readMarker, temporaryIn } from './marker';
 import type { Tick } from './tick';
@@ -56,15 +56,20 @@ export async function writeRefusal(folder: string): Promise<ProjectFolderCause |
   }
 }
 
-/** Ce que la fiche doit dire : ce projet, ce dossier, cet Espace de travail (une copie de l'Espace de travail n'a pas le sien). */
+/**
+ * Ce que la fiche doit dire : ce projet, ce dossier, cet Espace de travail (une copie de l'Espace de travail n'a pas le sien). Ou bien ce projet et
+ * cette équipe (D-538) : le dossier est tenu à plusieurs, quel que soit l'ordinateur qui y dépose la copie du projet.
+ */
 export interface Expected {
   projectId: string;
   folderId: string;
   workspaceId: string;
+  /** Équipe avec laquelle le projet est partagé ici ; `null` : aucune, ou bien seul le dossier de cet Espace de travail convient. */
+  teamId: string | null;
 }
 
 export const isExpected = (m: ProjectFolderMarker, expected: Expected): boolean =>
-  m.projectId === expected.projectId && m.folderId === expected.folderId && m.workspaceId === expected.workspaceId;
+  m.projectId === expected.projectId && ((m.folderId === expected.folderId && m.workspaceId === expected.workspaceId) || (expected.teamId !== null && markerTeam(m) === expected.teamId));
 
 export function markerCause(reading: MarkerReading, expected: Expected): ProjectFolderCause | null {
   if (reading.kind === 'newer') return 'markerNewer';

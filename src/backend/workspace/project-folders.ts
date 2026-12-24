@@ -61,6 +61,10 @@ export interface ProjectFolderAccess {
   ready(projectId: string): Promise<void> | null;
   /** Pour une page relue souvent : comme `ready`, mais n'attend presque pas un dossier qui ne répondait déjà pas. */
   glance(projectId: string): Promise<void> | null;
+  /** Dossier tenu à plusieurs (D-538) ; `keeper` : cet ordinateur y dépose la copie du projet. `null` : dossier tenu seul, ou pas de dossier. */
+  together(projectId: string): { keeper: boolean } | null;
+  /** Documents du dossier ouverts dans un autre logiciel, ici ou chez un collègue ; `by` : le nom que ce logiciel a écrit. */
+  openedIn(projectId: string): Promise<{ documentId: string; by: string | null }[]>;
   /** Un contrôle vient de réussir : une lecture synchrone dans le dossier est permise. */
   fresh(projectId: string): boolean;
   /** Le dossier du projet ne peut pas être lu : le refus à rendre. */
@@ -133,6 +137,8 @@ export interface ProjectFolderSources {
   /** Comptes rendus validés d'un projet, dans l'ordre de leur validation. */
   minutes?: (projectId: string) => ValidatedMinutes[];
   minutesContent?: (id: string) => Buffer;
+  /** Dossier tenu à plusieurs : note de quelle version part chaque copie du dossier ; `refresh` : remet aussi à jour celles qu'un collègue a dépassées. */
+  followCopies?: (projectId: string, refresh: boolean) => Promise<void>;
 }
 const sources = new WeakMap<Db, ProjectFolderSources>();
 export const attachFolderSources = (db: Db, more: ProjectFolderSources): void => void sources.set(db, { ...sources.get(db), ...more });

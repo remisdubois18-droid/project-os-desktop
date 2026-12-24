@@ -1,7 +1,7 @@
 /**
  * Documents — versions : lecture, écriture des fichiers de version, originaux gardés, copie de travail à ouvrir (US-053).
  */
-import { inView, lstatSync } from '../../util/fs';
+import { inView, lstatSync, readdirSync } from '../../util/fs';
 import { basename, dirname, extname } from 'node:path';
 import type { ApartVersionView, Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
@@ -29,12 +29,13 @@ import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type Prepare
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
 import { projectFoldersOf } from '../../workspace/project-folders';
+import { editorLocksOf, nameKey } from '../../workspace/editor-locks';
 import { keptDocument, originalContents, originalRel } from '../../workspace/document-contents';
 import { awaitedField, awaitedState } from '../../workspace/awaited-contents';
 import { setAsideUncitedVersion } from '../../workspace/orphan-files';
 
 /** Fichier du dossier d'un projet : là, ou vraiment absent. Un serveur qui tombe est un refus, jamais une absence (`existsSync` confond les deux). */
-function presentIn(path: string): boolean {
+export function presentIn(path: string): boolean {
   try {
     lstatSync(path);
     return true;
@@ -71,7 +72,9 @@ export abstract class DocumentVersions extends DocumentRendering {
     // Copie remplacée par un lien, ou dans un dossier remplacé par un lien : jamais lue ; recréée à l'ouverture si seule la
     // copie est un lien (sinon l'ouverture est refusée : bandeau alors inexact, limite dite).
     if (this.copyLink(details.working_path)) return 'missing';
-    const check = this.checkFile(this.abs(details.working_path), this.copyReference(details.document_id, latest), reuse);
+    let check = this.checkFile(this.abs(details.working_path), this.copyReference(details.document_id, latest), reuse);
+    // Dossier tenu à plusieurs : une copie remplacée par une version d'un collègue n'est pas une modification.
+    if (check === 'different' && this.versionInFolder(details, reuse) !== null) check = 'same';
     // Présent mais illisible (tenu par un autre logiciel, serveur qui tombe) : dans le dossier d'un projet, jamais dit introuvable.
     if (check === 'unreadable' && this.projectPlace(details.working_path) !== null) return 'unreachable';
     // Même règle pour le dossier des documents : quand il ne répond plus, aucun fichier n'est dit supprimé.
@@ -882,6 +885,42 @@ export abstract class DocumentVersions extends DocumentRendering {
     }
     folders.requireWritable(details.project_id);
     this.requirePresentCopy(details);
+    // D-538 : remplacer un fichier qu'un collègue a sous les yeux lui ferait enregistrer, ensuite, un contenu sans cette version.
+    if (folders.together(details.project_id) !== null && this.isOpenElsewhere(place.path)) {
+      throw new PosError('CONFLICT', `« ${basename(place.path)} » est ouvert dans un autre logiciel, ici ou chez un collègue. Attendez qu’il soit fermé, puis réessayez. Rien n’a été enregistré.`, { projectFolder: true, documentOpen: true, documentId: details.document_id });
+    }
+  }
+
+  /** La copie de travail de ce document est ouverte dans un logiciel qui le dit. */
+  isOpenInProgram(documentId: string): boolean {
+    const details = this.details(documentId);
+    if (!details || this.copyLink(details.working_path) !== null) return false;
+    const path = this.abs(details.working_path);
+    return presentIn(path) && this.isOpenElsewhere(path);
+  }
+
+  /** Un éditeur a posé son fichier de verrou à côté de ce document. */
+  protected isOpenElsewhere(path: string): boolean {
+    const names = new Set(readdirSync(dirname(path)).map(nameKey));
+    return editorLocksOf(basename(path)).some((lock) => names.has(lock));
+  }
+
+  /**
+   * Dossier tenu à plusieurs (D-538) : version, connue ici, dont la copie du dossier a le contenu. Un collègue peut l'avoir remplacée ; la base de cet
+   * ordinateur ne le sait pas encore. `null` : contenu inconnu, ou dossier tenu seul.
+   */
+  protected versionInFolder(details: DetailsRow, reuse: boolean): VersionRow | null {
+    if (projectFoldersOf(this.s.db)?.together(details.project_id) == null || this.projectPlace(details.working_path) === null) return null;
+    const path = this.abs(details.working_path);
+    const size = lstatSync(path, { throwIfNoEntry: false })?.size;
+    return this.versionRows(details.document_id).reverse().find((v) => Number(v.size) === size && this.checkFile(path, v, reuse) === 'same') ?? null;
+  }
+
+  /** Le contenu du dossier est une version connue : c'est d'elle que part la copie. Rend faux si son contenu est inconnu. */
+  protected followFolder(details: DetailsRow): boolean {
+    const found = this.versionInFolder(details, false);
+    if (found !== null && this.baseOf(details.document_id)?.versionId !== found.id) this.setBase(details.document_id, found);
+    return found !== null;
   }
 
   /** Fichier d'un document dans le dossier de son projet : présent, et atteint sans lien. */
@@ -926,8 +965,10 @@ export abstract class DocumentVersions extends DocumentRendering {
     const place = folders.placeOf(details.working_path);
     if (place !== null) {
       this.requirePresentCopy(details);
+      const together = folders.together(details.project_id) !== null;
+      if (together) this.followFolder(details);
       const base = this.baseOf(details.document_id);
-      if (base && base.versionId !== latest.id && this.checkFile(place.path, base, false) === 'same') {
+      if (base && base.versionId !== latest.id && this.checkFile(place.path, base, false) === 'same' && !(together && this.isOpenElsewhere(place.path))) {
         this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie de travail n’en est pas rafraîchie');
         this.digests.delete(place.path);
       }
@@ -974,6 +1015,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     if (this.contentPath(latest, 'document_versions') === this.abs(latest.relative_path)) this.assertFolderInPlace(documentId, dirname(latest.relative_path), true);
     else if (!projectFoldersOf(this.s.db)?.hasFolder(c.project.id)) this.assertFolderInPlace(documentId, `files/documents/${documentId}`, true);
     const inProject = this.projectCopyToOpen(c.details, latest);
+    this.openedHere.add(documentId);
     if (inProject !== null) return { path: inProject, readOnly: false };
     // Copie seule remplacée par un lien (décision (B)) : traitée comme absente ; le lien lui-même est retiré, jamais ce
     // qu'il vise, puis la copie recréée sans lui : rien n'est lu ni écrit à travers lui.

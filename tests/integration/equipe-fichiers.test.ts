@@ -334,7 +334,9 @@ describe('Fichiers d’un projet partagé', () => {
     expect(inspectFilesOnDisk(ana.s.db, ana.espace, false, true).problems).toEqual([]);
     const range = join(env.root, 'dossier-projet');
     mkdirSync(range);
-    await expect(ana.call('projectfolder.move', { projectId: projet, folderPath: range })).rejects.toThrow('pas encore arrivé');
+    // Le dossier d'un projet partagé n'attend pas ce document : il y sera rangé quand son contenu sera là.
+    await ana.call('projectfolder.move', { projectId: projet, folderPath: range });
+    await expect(ana.call('documents.pathToOpen', { documentId: id })).rejects.toThrow('pas encore arrivé');
     for (const f of readdirSync(range, { recursive: true, withFileTypes: true })) if (f.isFile()) expect(readFileSync(join(f.parentPath, f.name)).equals(secret)).toBe(false);
   });
 

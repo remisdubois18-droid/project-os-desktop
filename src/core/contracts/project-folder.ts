@@ -15,7 +15,10 @@ import { UUID_PATTERN } from '../domain/ids';
 /** Nom de la fiche d'identité, à la racine du dossier du projet. */
 export const PROJECT_FOLDER_MARKER = 'projet-project-os.json';
 export const PROJECT_FOLDER_FORMAT = 'project-os/project-folder';
-export const PROJECT_FOLDER_VERSION = 1;
+/** Fiche d'un dossier qui ne sert qu'à un Espace de travail ; celle d'un dossier tenu à plusieurs (D-538) nomme en plus l'équipe. */
+export const PROJECT_FOLDER_VERSION_ALONE = 1;
+/** Dernière forme connue. */
+export const PROJECT_FOLDER_VERSION = 2;
 /** Taille au-delà de laquelle une fiche n'est pas lue. */
 export const PROJECT_FOLDER_MARKER_MAX_BYTES = 16 * 1024;
 
@@ -35,18 +38,22 @@ export type ProjectFolderDir = keyof typeof PROJECT_FOLDER_DIRS;
 const uuid = z.string().regex(UUID_PATTERN);
 
 /** Fiche d'identité : en clair, sans nom de compte ni d'ordinateur, sans chemin. */
-export const projectFolderMarkerSchema = z.strictObject({
+const markerFields = {
   format: z.literal(PROJECT_FOLDER_FORMAT),
-  formatVersion: z.literal(PROJECT_FOLDER_VERSION),
   /** Identifiant propre au dossier ; il change quand un autre Espace de travail reprend le dossier. */
   folderId: uuid,
   projectId: uuid,
   /** Nom du projet au jour où la fiche a été écrite : pour la personne qui lit la fiche, jamais comparé. */
   projectName: z.string().min(1).max(500),
-  /** Espace de travail auquel le dossier est rattaché. */
+  /** Espace de travail auquel le dossier est rattaché ; dans un dossier tenu à plusieurs, celui qui y dépose la copie chiffrée du projet. */
   workspaceId: uuid,
   createdAt: z.iso.datetime(),
-});
+};
+export const projectFolderMarkerSchema = z.discriminatedUnion('formatVersion', [
+  z.strictObject({ ...markerFields, formatVersion: z.literal(PROJECT_FOLDER_VERSION_ALONE) }),
+  /** `teamId` : tout ordinateur de cette équipe où le projet est partagé se sert du dossier. */
+  z.strictObject({ ...markerFields, formatVersion: z.literal(PROJECT_FOLDER_VERSION), teamId: uuid }),
+]);
 export type ProjectFolderMarker = z.infer<typeof projectFolderMarkerSchema>;
 
 /** Fiche lue : valable, écrite par une version plus récente (jamais modifiée), ou illisible. */
@@ -66,6 +73,9 @@ export function parseProjectFolderMarker(text: string): MarkerReading {
   const parsed = projectFolderMarkerSchema.safeParse(raw);
   return parsed.success ? { kind: 'ok', marker: parsed.data } : { kind: 'damaged' };
 }
+
+/** Équipe qui tient ce dossier à plusieurs ; `null` : il ne sert qu'à un Espace de travail. */
+export const markerTeam = (marker: ProjectFolderMarker): string | null => (marker.formatVersion === PROJECT_FOLDER_VERSION ? marker.teamId : null);
 
 export const serializeProjectFolderMarker = (marker: ProjectFolderMarker): string => `${JSON.stringify(projectFolderMarkerSchema.parse(marker), null, 2)}\n`;
 
@@ -113,6 +123,10 @@ export const PROJECT_FOLDER_CAUSES = {
     status: 'otherProject',
     message: 'Ce dossier a été repris par un autre Espace de travail, ou remplacé. Choisissez « Retrouver le dossier… » pour montrer le bon.',
   },
+  notShared: {
+    status: 'otherProject',
+    message: 'Ce projet n’est plus partagé avec vous : son dossier ne sert plus ici. Choisissez « Reprendre sans le dossier… » pour garder vos documents.',
+  },
 } as const satisfies Readonly<Record<string, { status: Exclude<ProjectFolderStatus, 'workspace' | 'reachable'>; message: string }>>;
 export type ProjectFolderCause = keyof typeof PROJECT_FOLDER_CAUSES;
 
@@ -139,6 +153,10 @@ export interface ProjectFolderState {
   removalsPending: boolean;
   /** Comptes rendus validés pas encore écrits dans le dossier (absent, ou en lecture seule). */
   minutesWaiting: number;
+  /** Le projet est partagé avec une équipe : son dossier se tient à plusieurs. */
+  shared: boolean;
+  /** Cet ordinateur dépose la copie chiffrée du projet dans le dossier ; faux dans un dossier tenu par un collègue. */
+  keeper: boolean;
 }
 
 /** Déplacement en cours. `copying` : rien n'a basculé, il se reprend ou s'annule. `switched` : il reste d'anciens fichiers à ranger. */

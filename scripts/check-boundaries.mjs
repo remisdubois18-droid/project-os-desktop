@@ -47,6 +47,11 @@ const DECLARED_EXCEPTIONS = [
   // D-485 : le dossier choisi pour un projet est signalé s'il est synchronisé par un service en ligne, par la même détection que l'Espace de
   // travail et les sauvegardes, sans la recopier.
   { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/backup/synced-folder.ts', names: ['detectSyncedFolder'] },
+  // D-538 : un document ouvert dans Word ou LibreOffice part avec le signe de présence de l'équipe, par la porte prévue pour les autres modules.
+  { from: 'backend/modules/documents/opened.ts', to: 'backend/modules/team/life/presence.ts', names: ['teamPresenceOf'] },
+  // D-538 : dans un dossier tenu à plusieurs, chaque ordinateur n'écrit que les comptes rendus validés chez lui ; c'est la marque de leur
+  // identifiant qui le dit, lue par la même fonction que l'échange.
+  { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/team/changes/register.ts', names: ['isMadeBy'] },
   // D-485 : la copie chiffrée d'un projet est un fichier du projet (même fabrication, même lecture, même signature), et sa clé ne se pose dans
   // le dossier du projet que par l'accès borné du module des dossiers. Aucun des deux n'est recopié.
   { from: 'backend/modules/projectcopy/clear.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess'] },
