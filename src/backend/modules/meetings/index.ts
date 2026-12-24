@@ -16,6 +16,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { attachFolderSources, folderFileName, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
 import { type MinutesRow, toVersion } from './service-support';
+import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
+import { MeetingPersonNames } from './person-names';
 import { MeetingService } from './service';
 import { deriveSlideDeckPdf, PreviewStore } from '../documents/conversions';
 import { slideEffects } from '../documents/pptx';
@@ -194,7 +196,9 @@ export const meetingsModule: BackendModule = {
   migrations: meetingsMigrations,
   createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, createMeetingsHandlers(ctx), WAIT_FOR_FOLDER),
   /** Comptes rendus validés, pour le dossier du projet (D-485) : versions publiées seulement, jamais une réunion supprimée. */
-  onSessionOpen: ({ db }) =>
+  onSessionOpen: (session) => {
+    const { db } = session;
+    session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('meetings', new MeetingPersonNames(session));
     attachFolderSources(db, {
       minutes: (projectId) =>
         db
@@ -207,7 +211,8 @@ export const meetingsModule: BackendModule = {
         const row = db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!;
         return minutesFile(db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ?', row.meeting_id)!, toVersion(row));
       },
-    }),
+    });
+  },
   /** Clôture (UC-30, SCR-A2b) : brouillon du compte rendu généré dans la transaction de la transition. */
   afterItemTransition: (session, e) => session.service('meetings', (s) => new MeetingService(s)).generateMinutesOnClosure(e.item.id, e.to),
   /**
