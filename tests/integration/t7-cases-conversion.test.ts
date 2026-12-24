@@ -1,5 +1,5 @@
 /**
- * T7b, étape 10 (UC-16 partiel, UC-42) : « Créer une carte » depuis une case, suite sans React (`case-convert-run.ts`) contre le vrai module.
+ * T7b, étape 10 (UC-16 partiel, UC-42) : « Créer un élément » depuis une case, suite sans React (`case-convert-run.ts`) contre le vrai module.
  * La carte existe dans la bonne colonne, sous la carte d'origine, avec le texte de la case pour titre (500 signes : aucune coupe), le
  * responsable et l'échéance repris quand le type les a ; +1 carte exactement ; l'échec de la 2ᵉ opération laisse une carte non rangée,
  * celui de la 3ᵉ une case sans référence, et les phrases le disent. Aucune date du jour : dates fixes, « aujourd'hui » injecté.
@@ -75,7 +75,7 @@ describe('T7b : créer une carte depuis une case', () => {
     const list = await app.call('checklist.list', { itemId: origin.id });
     expect(list.entries[0]).toMatchObject({ converted: true, convertedItemId: made.id, done: false, text: long });
     expect(list.total).toBe(1);
-    expect(convertOutcome({ itemRef: made.ref, placed: r.placed, marked: r.marked, failures: r.failures })).toBe(`Carte créée : ${made.ref}, notée sur la case.`);
+    expect(convertOutcome({ itemRef: made.ref, placed: r.placed, marked: r.marked, failures: r.failures })).toBe(`Élément créé : ${made.ref}, noté sur la case.`);
     // Rien d'autre n'est copié : aucune case, aucun commentaire sur la carte créée.
     expect((await app.call('checklist.list', { itemId: made.id })).total).toBe(0);
     expect((await app.call('comment.list', { itemId: made.id })).count).toBe(0);
@@ -129,8 +129,8 @@ describe('T7b : créer une carte depuis une case', () => {
     expect(r).toMatchObject({ placed: false, marked: true });
     expect((await app.call('checklist.list', { itemId: origin.id })).entries[0]!.convertedItemId).toBe(r.item!.id);
     const sentence = convertOutcome({ itemRef: r.item!.ref, placed: r.placed, marked: r.marked, failures: r.failures });
-    expect(sentence).toContain(`La carte ${r.item!.ref} a été créée.`);
-    expect(sentence).toContain('Elle n’a pas été rangée sous la carte d’origine');
+    expect(sentence).toContain(`L’élément ${r.item!.ref} a été créé.`);
+    expect(sentence).toContain('Sa carte n’a pas été rangée sous celle de l’élément d’origine');
   });
 
   it('échec de la note sur la case (3ᵉ opération) : la carte existe, la case reste sans référence et peut encore être convertie, la phrase le dit', async () => {
@@ -164,6 +164,6 @@ describe('T7b : créer une carte depuis une case', () => {
     const r = await runCaseConvert(refuse, origin as Item, type, { id: entry.id, text: 'Case', assignee: null, dueOn: null }, null);
     expect(r.item).toBeNull();
     expect((await app.call('items.list', { projectId: simple.id })).length).toBe(before);
-    expect(convertOutcome({ itemRef: null, placed: false, marked: false, failures: r.failures })).toBe('La carte n’a pas été créée : Création refusée.');
+    expect(convertOutcome({ itemRef: null, placed: false, marked: false, failures: r.failures })).toBe('L’élément n’a pas été créé : Création refusée.');
   });
 });

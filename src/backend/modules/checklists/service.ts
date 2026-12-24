@@ -103,7 +103,7 @@ export class ChecklistService {
 
   private listRow(id: string): ListRow {
     const row = this.s.db.get<ListRow>('SELECT * FROM checklist_lists WHERE id = ?', id);
-    if (!row) throw new PosError('NOT_FOUND', 'Liste introuvable : rouvrez la carte et recommencez.', { id });
+    if (!row) throw new PosError('NOT_FOUND', 'Liste introuvable : rouvrez la fiche et recommencez.', { id });
     return row;
   }
 
@@ -231,12 +231,12 @@ export class ChecklistService {
       const label = text.trim();
       if (isBlankText(label)) throw new PosError('VALIDATION', 'Le texte de la case est obligatoire.', [{ path: 'text', message: 'Le texte de la case est obligatoire.' }]);
       const count = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM checklist_items WHERE item_id = ?', itemId)?.n ?? 0);
-      if (count >= CHECKLIST_MAX_ENTRIES) throw new PosError('VALIDATION', `Une action porte au plus ${CHECKLIST_MAX_ENTRIES} cases.`);
+      if (count >= CHECKLIST_MAX_ENTRIES) throw new PosError('VALIDATION', `Un élément porte au plus ${CHECKLIST_MAX_ENTRIES} cases.`);
       let list: ListRow;
       if (listId !== undefined) {
         // Refus neutre : liste inconnue ou d'une autre carte, même phrase (aucun oracle d'existence).
         const found = this.s.db.get<ListRow>('SELECT * FROM checklist_lists WHERE id = ? AND item_id = ?', listId, itemId);
-        if (!found) throw new PosError('NOT_FOUND', 'Liste introuvable : rouvrez la carte et recommencez.');
+        if (!found) throw new PosError('NOT_FOUND', 'Liste introuvable : rouvrez la fiche et recommencez.');
         list = found;
       } else {
         // Ancienne forme (sans liste) : la première liste de la carte ; sinon la liste par défaut, créée ici.
@@ -320,7 +320,7 @@ export class ChecklistService {
       const a = this.writable(itemId);
       const title = this.checkedTitle(rawTitle);
       const n = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM checklist_lists WHERE item_id = ?', itemId)?.n ?? 0);
-      if (n >= CHECKLIST_MAX_LISTS) throw new PosError('VALIDATION', `Une carte porte au plus ${CHECKLIST_MAX_LISTS} listes.`);
+      if (n >= CHECKLIST_MAX_LISTS) throw new PosError('VALIDATION', `Un élément porte au plus ${CHECKLIST_MAX_LISTS} listes.`);
       const id = this.s.newEntityId();
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -422,13 +422,13 @@ export class ChecklistService {
       const a = this.writable(row.item_id);
       const existing = row.converted_item_id ?? null;
       // Une seule carte par case, refus clair.
-      if (existing !== null) throw new PosError('CONFLICT', 'Cette case a déjà une carte.');
+      if (existing !== null) throw new PosError('CONFLICT', 'Un élément a déjà été créé depuis cette case.');
       const target = this.s.db.get<{ project_id: string; deleted_at: string | null }>('SELECT project_id, deleted_at FROM items WHERE id = ?', itemId);
       if (!target || target.project_id !== row.project_id || target.deleted_at) {
-        throw new PosError('VALIDATION', 'Cette carte ne peut pas être liée à la case.');
+        throw new PosError('VALIDATION', 'Cet élément ne peut pas être lié à la case.');
       }
       this.s.db.run('UPDATE checklist_items SET converted_item_id = ?, updated_at = ?, updated_by = ? WHERE id = ?', itemId, this.s.now(), this.s.actor.name, id);
-      this.record(a, 'converted', `Carte créée depuis une case de ${a.item.ref}`, id, { 'Case': row.text });
+      this.record(a, 'converted', `Élément créé depuis une case de ${a.item.ref}`, id, { 'Case': row.text });
       return this.build(row.item_id);
     });
   }

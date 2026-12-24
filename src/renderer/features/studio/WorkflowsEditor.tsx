@@ -502,7 +502,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
         </Button>
       </form>
       <p className="muted small">
-        La catégorie est la seule signification connue du logiciel : « Terminé » et « Annulé » closent l’élément dans les vues et le cockpit.
+        La catégorie est la seule signification connue du logiciel : « Terminé » et « Annulé » closent l’élément dans les vues et le tableau de bord.
       </p>
 
       <h3>Transitions</h3>

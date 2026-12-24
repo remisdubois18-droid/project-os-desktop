@@ -19,7 +19,7 @@ describe('phrases-clés', () => {
     expect(M.PANEL_TITLE).toBe('Éléments archivés');
     expect(M.ARCHIVE_ENTRY).toBe('Éléments archivés…');
     expect(BOARD_ENTRY.archive).toBe('Éléments archivés…');
-    expect(M.ITEM_ARCHIVED).toBe('Cette carte est archivée du tableau.');
+    expect(M.ITEM_ARCHIVED).toBe('Cet élément est archivé du tableau.');
     expect(M.CARD_ARCHIVED).toBe('Carte archivée');
     expect(M.CARD_ARCHIVED_BAR_UNDO).toBe('Annuler');
     expect(M.RESTORE_BUTTON).toBe('Restaurer');
