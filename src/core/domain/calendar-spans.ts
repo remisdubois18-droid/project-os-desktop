@@ -64,3 +64,9 @@ export function calendarPlace(def: MethodDefinition, item: Item, spans: ShownSpa
   const day = own ?? span.end;
   return { start: day === span.end ? span.start : day, day };
 }
+
+/** Éléments qui touchent le mois `month` (« AAAA-MM ») et finissent après lui : la liste du mois les dit à part, la fin la plus proche d'abord. */
+export function endingAfter<T extends SpanItem>(month: string, items: readonly T[]): T[] {
+  const key = (i: T): string => `${i.end} ${i.start}`;
+  return items.filter((i) => i.start.slice(0, 7) <= month && i.end.slice(0, 7) > month).sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+}

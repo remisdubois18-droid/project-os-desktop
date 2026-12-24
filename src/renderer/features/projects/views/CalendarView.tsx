@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { dayLongName, monthOf, shiftMonths, shiftWeeks, weekOf, weekTitle } from '../../../../core/domain/calendar-weeks';
-import { calendarPlace, dayLanes, weekLanes, type WeekLanes } from '../../../../core/domain/calendar-spans';
+import { calendarPlace, dayLanes, endingAfter, weekLanes, type WeekLanes } from '../../../../core/domain/calendar-spans';
 import { dayMark, type DayMark } from '../../../../core/domain/day-marks';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import { shownSpans } from '../../../../core/domain/wbs-rollup';
@@ -34,7 +34,7 @@ import { useCalendarMove } from '../calendar-move/use-calendar-move';
 import { PARENT_FIXED } from '../gantt/gantt-messages';
 import { CalendarDayDialog, useDayDialogFocus } from './CalendarDayDialog';
 import {
-  DAY_NAMES, MODE_GROUP, MODE_LIST, MODE_MONTH, OFF_DAY, addName, announceAdded, MODE_WEEK, NEXT_MONTH, NEXT_WEEK, PREVIOUS_MONTH, PREVIOUS_WEEK, START_FIXED, TODAY_BUTTON, moreName, moreText, weekHeader,
+  DAY_NAMES, MODE_GROUP, MODE_LIST, MODE_MONTH, OFF_DAY, addName, announceAdded, MODE_WEEK, NEXT_MONTH, NEXT_WEEK, PREVIOUS_MONTH, PREVIOUS_WEEK, START_FIXED, TODAY_BUTTON, laterTitle, moreName, moreText, weekHeader,
 } from './calendar-messages';
 import { CALENDAR_DEFAULT, useDisplay, type CalendarDisplay } from './view-display-memory';
 import { CalendarList, DayAbsences, DayAdd, SpanTail, fixedChipProps, type CalendarEntry } from './CalendarParts';
@@ -140,9 +140,10 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const shift = (delta: number) => setDisplay({ mode, anchor: mode === 'week' ? shiftWeeks(anchor, delta) : shiftMonths(anchor, delta) });
   const title = mode === 'week' ? weekTitle(anchor) : `${MONTH_NAMES[month.m]} ${month.y}`;
   const setMode = (next: CalendarDisplay['mode']) => setDisplay({ mode: next, anchor: display.anchor });
-  /** Mode « Liste » : jours du mois qui portent un élément, dans l'ordre. */
+  /** Mode « Liste » : jours du mois qui portent un élément, dans l'ordre ; ce qui finit après le mois est à part. */
+  const monthKey = `${month.y}-${String(month.m + 1).padStart(2, '0')}`;
   const listDays = [...byDate.keys()]
-    .filter((iso) => iso.slice(0, 7) === `${month.y}-${String(month.m + 1).padStart(2, '0')}`)
+    .filter((iso) => iso.slice(0, 7) === monthKey)
     .sort()
     .map((iso) => ({ iso, mark: markOf(iso), entries: byDate.get(iso)!.map((item) => long.find((e) => e.id === item.id) ?? { item, start: iso, end: iso, person: assigneeOf(def, item) }) }));
   const moreSelector = useCallback((iso: string) => `[data-date="${iso}"] .calendar-more`, []);
@@ -287,7 +288,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           d'outils au-dessus ne défile pas avec. Focalisable (D-336, RGAA 7.3) : en fenêtre étroite, le défilement se fait aussi
           au clavier quand aucune case n'a de contrôle. */}
       {mode === 'list' ? (
-        <CalendarList days={listDays} def={def} late={late} blocked={blocked} today={today} onOpen={ctx.openItem} />
+        <CalendarList days={listDays} later={{ title: laterTitle(title), entries: endingAfter(monthKey, long) }} def={def} late={late} blocked={blocked} today={today} onOpen={ctx.openItem} />
       ) : (
       <div className="calendar-wrap" tabIndex={0} role="region" aria-label="Grille du calendrier">
       <table aria-label="Calendrier" className={mode === 'week' ? 'calendar-grid calendar-week-grid' : 'calendar-grid'}>
