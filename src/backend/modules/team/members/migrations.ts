@@ -27,16 +27,17 @@ export const membersMigrations: Migration[] = [
           -- Clés de l'équipe remises à l'entrée (actes key-turn, JSON), enfermées pour cet ordinateur : elles ouvrent les premiers lots.
           welcome TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(welcome))
         );
-        -- Actes de la portée « équipe », un rang par lot reçu ou écrit ici.
+        -- Actes de la portée « équipe », un rang par lot reçu ou écrit ici. Ceux d'une équipe quittée restent tant qu'on n'entre pas dans une autre.
         CREATE TABLE team_acts (
           n INTEGER PRIMARY KEY,
+          team_id TEXT NOT NULL,
           device_id TEXT NOT NULL,
           seq INTEGER NOT NULL,
           sha256 TEXT NOT NULL,
           stamp TEXT NOT NULL,
           seen TEXT NOT NULL CHECK (json_valid(seen)),
           acts TEXT NOT NULL CHECK (json_valid(acts)),
-          UNIQUE (device_id, seq)
+          UNIQUE (team_id, device_id, seq)
         );
         -- Invitations faites sur cet ordinateur : lui seul peut recevoir la demande. Le code y reste tant qu'il sert ; jamais exporté.
         CREATE TABLE team_invitations (

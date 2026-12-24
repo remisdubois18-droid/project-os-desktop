@@ -20,7 +20,7 @@ export interface DeviceIdentity {
 }
 
 /** Ce que le coffre dit d'une identité, sans jamais en créer une ni demander à l'ouvrir. */
-export type IdentityState = { state: 'ready'; identity: DeviceIdentity } | { state: 'none' } | { state: 'locked' } | { state: 'unavailable' };
+export type IdentityState = { state: 'ready'; identity: DeviceIdentity } | { state: 'none' } | { state: 'locked' } | { state: 'damaged' } | { state: 'unavailable' };
 
 const storedSchema = z.strictObject({ v: z.literal(1), teamId: z.string(), signing: z.string(), exchange: z.string() });
 
@@ -29,36 +29,41 @@ function entryOf(deviceId: string): string {
   return `team/device.${deviceId}`;
 }
 
-const unavailable = (): PosError =>
+export const vaultOutOfService = (): PosError =>
   new PosError('VALIDATION', 'Le coffre à mots de passe de cet ordinateur ne peut pas garder les clés de l’équipe. Rien n’a changé. Ouvrez Paramètres, puis Coffre, pour le mettre en service.', { reason: 'teamVault' });
 
 /** Tire une identité et la garde dans le coffre. Coffre verrouillé : son erreur remonte telle quelle (l'écran demande à l'ouvrir) et rien n'est écrit. */
 export function drawIdentity(secrets: SecretStore, teamId: string): DeviceIdentity {
-  if (!secrets.available()) throw unavailable();
+  if (!secrets.available()) throw vaultOutOfService();
   const signing = drawPair('ed25519');
   const identity: DeviceIdentity = { teamId, deviceId: deviceIdOf(signing.publicKey), signing, exchange: drawPair('x25519') };
   try {
     secrets.set(entryOf(identity.deviceId), JSON.stringify({ v: 1, teamId, signing: secretOf(identity.signing), exchange: secretOf(identity.exchange) }));
   } catch (e) {
     if (isVaultLockedError(e)) throw e;
-    throw unavailable();
+    throw vaultOutOfService();
   }
   return identity;
 }
 
-/** `none` : cet ordinateur n'a pas cette identité (base copiée depuis un autre) ; `unavailable` : coffre hors service ou entrée abîmée, jamais réécrite. */
+/** `none` : cet ordinateur n'a pas cette identité (base copiée depuis un autre) ; `damaged` : entrée abîmée, jamais réécrite ; `unavailable` : coffre hors service. */
 export function readIdentity(secrets: SecretStore, teamId: string, deviceId: string): IdentityState {
+  let text: string | null;
   try {
-    const text = secrets.get(entryOf(deviceId));
+    text = secrets.get(entryOf(deviceId));
     if (text === null) return secrets.available() ? { state: 'none' } : { state: 'unavailable' };
-    const stored = storedSchema.parse(JSON.parse(text));
-    const signing = pairFrom('ed25519', stored.signing);
-    if (stored.teamId !== teamId || deviceIdOf(signing.publicKey) !== deviceId) return { state: 'unavailable' };
-    return { state: 'ready', identity: { teamId, deviceId, signing, exchange: pairFrom('x25519', stored.exchange) } };
   } catch (e) {
     return isVaultLockedError(e) ? { state: 'locked' } : { state: 'unavailable' };
   }
+  try {
+    const stored = storedSchema.parse(JSON.parse(text));
+    const signing = pairFrom('ed25519', stored.signing);
+    if (stored.teamId !== teamId || deviceIdOf(signing.publicKey) !== deviceId) return { state: 'damaged' };
+    return { state: 'ready', identity: { teamId, deviceId, signing, exchange: pairFrom('x25519', stored.exchange) } };
+  } catch {
+    return { state: 'damaged' };
+  }
 }
 
-/** Efface une identité qui ne sert plus : demande d'entrée abandonnée, ordinateur retiré. */
+/** Efface une identité qui ne sert plus : demande d'entrée abandonnée, ou ordinateur retiré qui entre de nouveau dans une équipe. */
 export const forgetIdentity = (secrets: SecretStore, deviceId: string): boolean => secrets.delete(entryOf(deviceId));

@@ -34,16 +34,16 @@ export async function createTeam(s: WorkspaceSession, ctx: ModuleContext, p: { n
   const { membership, entrance } = teamMembersOf(s, ctx);
   entrance.requireFree();
   const places = teamPort(s, 'places');
-  const log = teamPort(s, 'log');
   const [teamId, memberId] = [newId(), newId()];
+  const gone = entrance.goneDevice();
   const identity = drawIdentity(ctx.secrets, teamId);
   try {
     await awayFromQueue(() => places.open(p.folderPath, 'empty', { teamId, deviceId: identity.deviceId }));
     s.tx(() => {
       entrance.requireFree();
-      entrance.leaveBehind(teamId);
+      entrance.leaveBehind();
       s.db.run(`INSERT INTO team_self (id, status, team_id, name, root, member_id, device_id, device_label, since) VALUES (1, 'active', ?, ?, '', ?, ?, ?, ?)`, teamId, p.name, memberId, identity.deviceId, p.deviceLabel, s.now());
-      log.begin({ teamId, deviceId: identity.deviceId });
+      entrance.begin({ teamId, deviceId: identity.deviceId });
       membership.open('team.create', [
         { kind: 'open', name: p.name, member: { id: memberId, name: p.memberName, personId: p.personId, admin: true }, device: deviceCard(identity, memberId, p.deviceLabel) },
         ...TEAM_BASE_PROFILES.map(({ name, cells }) => ({ kind: 'profile-set' as const, profile: { id: newId(), name, cells }, cut: {} })),
@@ -55,6 +55,7 @@ export async function createTeam(s: WorkspaceSession, ctx: ModuleContext, p: { n
     forgetIdentity(ctx.secrets, identity.deviceId);
     throw e;
   }
+  if (gone !== null) forgetIdentity(ctx.secrets, gone);
   places.soon();
 }
 
@@ -69,7 +70,9 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
     const state = membership.state();
     if (!state || membership.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
     const live = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
-    const device = change.kind === 'removeDevice' ? live.find((d) => d.id === change.deviceId) : undefined;
+    // Deux ordinateurs qui se sont retirés l'un l'autre : un administrateur dit lequel est perdu, et l'autre revient.
+    const rivals = change.kind === 'removeDevice' ? membership.rivals().flat() : [];
+    const device = change.kind === 'removeDevice' ? [...live, ...rivals].find((d) => d.id === change.deviceId) : undefined;
     const memberId = change.kind === 'removeDevice' ? device?.memberId : change.memberId;
     const member = state.listMembers().find((m) => m.id === memberId && !m.removed);
     if (!member) throw new PosError('NOT_FOUND', change.kind === 'removeDevice' ? 'Cet ordinateur n’est plus dans l’équipe.' : 'Cette personne n’est plus dans l’équipe.');
@@ -154,5 +157,6 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
       .sort(byName),
     invitations: entrance.invitations(),
     requests: entrance.requests(),
+    conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label })) })) : [],
   };
 }

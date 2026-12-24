@@ -111,6 +111,14 @@ class TestLog implements TeamLog {
 
   ownDigest = (scope: string, seq: number): string | null => (scope === 'team' ? this.row(this.me().device_id, seq)?.sha256 ?? null : null);
 
+  waiting = (): boolean => this.db.get('SELECT 1 FROM essai_lots WHERE sent = 0 AND device_id = ?', this.me().device_id) !== undefined;
+  /** Les lots des projets, que ce registre réduit ne porte pas, sont posés par l'essai. */
+  readonly elsewhere = new Map<string, TeamHeads>();
+  received = (scope: string): TeamHeads | null =>
+    scope === 'team' ? Object.fromEntries(this.db.all<{ device_id: string; n: number }>('SELECT device_id, max(seq) AS n FROM essai_lots GROUP BY device_id').map((r) => [r.device_id, { seq: r.n, sha256: this.row(r.device_id, r.n)!.sha256 }])) : this.elsewhere.has(scope) || this.follows(scope) ? this.elsewhere.get(scope) ?? {} : null;
+  /** Suit une portée dont il a, ou a eu, une clé ou un droit ; ici : toutes, sauf celles que l'essai retire. */
+  follows = (_scope: string): boolean => true;
+
   async recover(heads: Parameters<TeamLog['recover']>[0], transport: TeamTransport, signal: AbortSignal): Promise<void> {
     const { device_id: id } = this.me();
     for (const head of heads) {
@@ -222,7 +230,7 @@ export class TestPost {
     await renewal.pass(transport(), signal);
     await this.log.send(transport(), signal);
     await this.log.receiveAll(transport(), signal);
-    membership.settle(await transport().heads(signal));
+    membership.settle();
     await entrance.pass(transport(), signal);
     await this.log.send(transport(), signal);
     await transport().acknowledge({}, signal);

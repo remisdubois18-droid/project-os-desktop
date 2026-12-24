@@ -44,7 +44,7 @@ describe('identité', () => {
     expect(store.keys()).toEqual([`team/device.${one.deviceId}`, `team/device.${two.deviceId}`].sort());
     const read = readIdentity(secrets, TEAM, one.deviceId);
     expect(read.state === 'ready' && [read.identity.signing.publicKey, read.identity.exchange.publicKey]).toEqual([one.signing.publicKey, one.exchange.publicKey]);
-    expect(readIdentity(secrets, OTHER, one.deviceId)).toEqual({ state: 'unavailable' });
+    expect(readIdentity(secrets, OTHER, one.deviceId)).toEqual({ state: 'damaged' });
     expect(forgetIdentity(secrets, one.deviceId)).toBe(true);
     expect(readIdentity(secrets, TEAM, one.deviceId)).toEqual({ state: 'none' });
     expect(readIdentity(secrets, TEAM, two.deviceId).state).toBe('ready');
@@ -58,7 +58,7 @@ describe('identité', () => {
     expect(() => drawIdentity(new MemorySecretStore(false), TEAM)).toThrow(/coffre/i);
     const store = new MemorySecretStore();
     store.set(`team/device.${OTHER}`, '{"v":1,"signing":"abc","exchange":"abc"}');
-    expect(readIdentity(store, TEAM, OTHER)).toEqual({ state: 'unavailable' });
+    expect(readIdentity(store, TEAM, OTHER)).toEqual({ state: 'damaged' });
   });
 });
 

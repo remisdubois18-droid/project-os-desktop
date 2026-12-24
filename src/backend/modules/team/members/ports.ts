@@ -7,10 +7,10 @@
  * 2. `renewal.pass(transport, signal)` avant tout envoi : une base restaurée prend une identité neuve ;
  * 3. envoi et réception des lots ; chaque lot de la portée « équipe » reçu passe par `membership.verify`, puis `membership.receive` dans la
  *    transaction qui le garde. Un lot de lignes de cette portée, reçu ou écrit ici, y passe aussi, sans acte ;
- * 4. `membership.settle(heads)`, puis `entrance.pass(transport, signal)`, puis un envoi s'il reste des lots.
+ * 4. `membership.settle()`, puis `entrance.pass(transport, signal)`, puis un envoi s'il reste des lots.
  */
 import { PosError } from '../../../../core/contracts/errors';
-import type { TeamAct, TeamHead, TeamTransport } from '../../../../core/contracts/team';
+import type { TeamAct, TeamHead, TeamHeads, TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { DeviceIdentity } from '../keys/identity';
@@ -20,7 +20,7 @@ import type { ScopeKey } from '../keys/scope-keys';
 export interface TeamLog {
   /**
    * Les lots suivants d'ici sont ceux de cet ordinateur, dans cette équipe. Une autre équipe que la précédente : le registre repart de zéro. La même,
-   * sous une identité neuve : il garde tout, et redonne sous elle les saisies mises de côté par `recover`. Dans la transaction de l'appelant.
+   * même après une demande d'entrée abandonnée, ou sous une identité neuve : il garde tout, et redonne sous elle les saisies mises de côté par `recover`. Dans la transaction de l'appelant.
    */
   begin(at: { teamId: string; deviceId: string }): void;
   /** Numéro, date et lots reçus du prochain lot de la portée « équipe » ; ne réserve rien. `seen` : liste entière, hors ses propres lots. */
@@ -31,8 +31,15 @@ export interface TeamLog {
   ownDigest(scope: string, seq: number): string | null;
   /** Base en retard sur ce que cet ordinateur a déjà déposé : reprend ces lots, et met de côté les siens, jamais partis, qui portent les mêmes numéros. */
   recover(heads: readonly TeamHead[], transport: TeamTransport, signal: AbortSignal): Promise<void>;
-  /** Dépose ce qui attend dans la portée « équipe » ; lève si tout n'est pas parti. */
+  /** Dépose tout ce qui attend sous l'identité d'ici, dans toutes les portées ; lève si tout n'est pas parti. */
   send(transport: TeamTransport, signal: AbortSignal): Promise<void>;
+  /** Reste-t-il un lot numéroté sous l'identité d'ici, pas encore déposé ? */
+  waiting(): boolean;
+  /**
+   * Dernier lot reçu ici de chaque ordinateur dans cette portée, signature et suite contrôlées, refusés compris ; `null` : portée non suivie ici. Jamais
+   * ce que le transport annonce : un retrait cite ces lots, et une annonce fausse laisserait la personne retirée continuer à écrire.
+   */
+  received(scope: string): TeamHeads | null;
 }
 
 /** Place de l'équipe, fournie par le lot 4 (dossier partagé), puis par le petit serveur. Ses refus sont des `PosError` lisibles. */

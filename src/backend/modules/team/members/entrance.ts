@@ -25,6 +25,8 @@ import { quietTx } from './quiet';
 
 const DAYS = 7;
 const DAY_MS = 24 * 60 * 60_000;
+/** Une réponse faite juste avant la fin du code reste à prendre : l'ordinateur accepté est déjà inscrit dans l'équipe. */
+const ANSWER_DAYS = 30;
 
 interface InvitationRow {
   id: string;
@@ -48,6 +50,18 @@ interface InvitationRow {
 /** Demande d'entrée faite par cet ordinateur. */
 const entrySchema = z.strictObject({ code: z.string(), offer: offerSchema, request: requestSchema, placed: z.boolean(), words: z.string().nullable(), refused: z.string().nullable() });
 type Entry = z.infer<typeof entrySchema>;
+
+/** Tirages déjà dévoilés, et pour quelle demande : dans le coffre, voir `mayReveal`. */
+const REVEALED = 'team/revealed';
+const revealedSchema = z.array(z.strictObject({ id: z.string(), request: z.string(), until: z.string() }));
+function readRevealed(text: string | null): z.infer<typeof revealedSchema> | null {
+  if (text === null) return [];
+  try {
+    return revealedSchema.parse(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
 
 const EXPIRED = 'Ce code d’invitation n’est plus valable. Demandez-en un autre à un administrateur de l’équipe.';
 const REFUSED = 'Un administrateur a refusé cette demande. Demandez-lui un nouveau code si c’est une erreur.';
@@ -170,13 +184,14 @@ export class Entrance {
     const now = this.s.clockNow();
     if (offer.expiresAt <= now) throw new PosError('VALIDATION', EXPIRED, { reason: 'teamCodeExpired' });
     const identity = drawIdentity(this.secrets, offer.teamId);
+    const gone = this.goneDevice();
     try {
       await awayFromQueue(() => places.open(folderPath, 'team', { teamId: offer.teamId, deviceId: identity.deviceId }));
       const entry: Entry = { code, offer, request: { v: 1, device: deviceCard(identity, offer.memberId, deviceLabel), nonce: drawNonce(), askedAt: now }, placed: false, words: null, refused: null };
       this.s.tx(() => {
         // Relu dans la transaction : une autre fenêtre a pu créer une équipe pendant la lecture du dossier.
         this.requireFree();
-        this.leaveBehind(offer.teamId);
+        this.leaveBehind();
         this.s.db.run(
           `INSERT INTO team_self (id, status, team_id, name, root, member_id, device_id, device_label, since, entry) VALUES (1, 'joining', ?, ?, ?, ?, ?, ?, ?, ?)`,
           offer.teamId, offer.teamName, offer.root, offer.memberId, identity.deviceId, deviceLabel, now, JSON.stringify(entry),
@@ -188,6 +203,7 @@ export class Entrance {
       forgetIdentity(this.secrets, identity.deviceId);
       throw e;
     }
+    if (gone !== null) forgetIdentity(this.secrets, gone);
     places.soon();
   }
 
@@ -195,16 +211,24 @@ export class Entrance {
   requireFree(): void {
     const standing = this.team.standing();
     if (standing === 'none' || standing === 'out') return;
-    if (standing === 'joining') throw new PosError('CONFLICT', 'Une demande d’entrée est déjà en cours. Renoncez-y d’abord.', { reason: 'teamJoining' });
-    if (this.team.identityState().state !== 'none') throw new PosError('CONFLICT', 'Cet Espace de travail a déjà une équipe. Quittez-la d’abord, ou créez un autre Espace de travail.', { reason: 'teamAlready' });
+    if (standing === 'joining' || standing === 'waiting') throw new PosError('CONFLICT', 'Une demande d’entrée est déjà en cours. Renoncez-y d’abord.', { reason: 'teamJoining' });
+    const { state } = this.team.identityState();
+    if (state !== 'none' && state !== 'damaged') throw new PosError('CONFLICT', 'Cet Espace de travail a déjà une équipe. Quittez-la d’abord, ou créez un autre Espace de travail.', { reason: 'teamAlready' });
   }
 
-  /** Oublie l'équipe d'avant. La même équipe, sous une identité neuve : ses actes restent. */
-  leaveBehind(nextTeamId: string | null): void {
-    const before = this.team.self();
+  /** Identité d'un ordinateur retiré : une fois une autre équipe demandée ou créée, plus rien ne s'en sert. */
+  goneDevice(): string | null {
+    return this.team.standing() === 'out' ? this.team.self()!.device_id : null;
+  }
+  /** Quitte la place d'avant. Les actes reçus restent, comme les lots du registre, jusqu'à l'entrée dans une autre équipe (`begin`). */
+  leaveBehind(): void {
     this.s.db.run('DELETE FROM team_self');
     this.s.db.run('DELETE FROM team_invitations');
-    if (before && before.team_id !== nextTeamId) this.s.db.run('DELETE FROM team_acts');
+  }
+  /** L'ordinateur écrit désormais dans cette équipe : ce qui restait d'une autre s'en va, ici et au registre. Dans la transaction en cours. */
+  begin(at: { teamId: string; deviceId: string }): void {
+    this.s.db.run('DELETE FROM team_acts WHERE team_id <> ?', at.teamId);
+    teamPort(this.s, 'log').begin(at);
   }
 
   entry(): { teamName: string; deviceLabel: string; controlWord: string | null; askedAt: string; refused: string | null } | null {
@@ -216,11 +240,13 @@ export class Entrance {
     return text ? entrySchema.parse(JSON.parse(text)) : null;
   }
 
+  /** Renonce à la demande, ou à une entrée acceptée que l'équipe n'a jamais confirmée ici (invitation retirée entre-temps, fausse équipe). */
   cancelJoin(): void {
     const self = this.team.self();
-    if (self?.status !== 'joining') return;
+    const standing = this.team.standing();
+    if (!self || (standing !== 'joining' && standing !== 'waiting')) return;
     this.s.tx(() => {
-      this.leaveBehind(null);
+      this.leaveBehind();
       teamPort(this.s, 'places').forget();
       this.tell('join_cancel', { name: self.name });
     });
@@ -232,6 +258,10 @@ export class Entrance {
   /** Dépose et relève ce qui attend. Une panne du transport remonte à la boucle ; ce qui est fait reste fait. */
   async pass(transport: TeamTransport, signal: AbortSignal): Promise<void> {
     if (this.team.self()?.status === 'joining') return this.passAsNewcomer(transport, signal);
+    const standing = this.team.standing();
+    if (standing === 'out') this.s.tx(() => this.dropAll());
+    // Une base copiée sur un autre ordinateur n'a pas à répondre à la place du premier ; coffre verrouillé : au passage suivant.
+    else if (standing !== 'in' || this.team.identityState().state !== 'ready') return;
     for (const row of this.s.db.all<InvitationRow>('SELECT * FROM team_invitations ORDER BY created_at, id')) await this.passInvitation(row, transport, signal);
   }
 
@@ -239,7 +269,8 @@ export class Entrance {
     const now = this.s.clockNow();
     const request = row.request === null ? null : (JSON.parse(row.request) as EntryRequest);
     const arrived = row.status === 'answered' && row.placed === 'answer' && (await transport.signs(signal)).some((sign) => sign.deviceId === request?.device.id);
-    if (row.status === 'closed' || row.expires_at <= now || arrived) {
+    const until = new Date(Date.parse(row.expires_at) + (row.status === 'answered' ? ANSWER_DAYS * DAY_MS : 0)).toISOString();
+    if (row.status === 'closed' || until <= now || arrived) {
       for (const step of ['offer', 'reveal', 'answer'] as const) await transport.removeBlob(entryRef(row.code, step), signal);
       await quietTx(this.s, () => {
         this.s.db.run('DELETE FROM team_invitations WHERE id = ?', row.id);
@@ -262,8 +293,26 @@ export class Entrance {
       if (kept) await this.passInvitation({ ...row, status: 'asked', request: JSON.stringify(asked), placed: 'offer' }, transport, signal);
       return;
     }
+    if (row.placed === 'offer' && !this.mayReveal(row, digestOf(request))) {
+      await quietTx(this.s, () => this.s.db.run(`UPDATE team_invitations SET status = 'closed' WHERE id = ?`, row.id));
+      return this.passInvitation({ ...row, status: 'closed' }, transport, signal);
+    }
     if (row.placed === 'offer') await this.place(row, 'reveal', sealEntry(row.code, 'reveal', { v: 1, nonce: row.nonce, request: digestOf(request) }), transport, signal);
     if (row.status === 'answered' && row.placed !== 'answer') await this.place(row, 'answer', sealEntry(row.code, 'answer', JSON.parse(row.answer!) as EntryAnswer), transport, signal);
+  }
+  /**
+   * Un tirage ne se dévoile que pour une demande. Le coffre s'en souvient, pas la base : restaurée, elle le dévoilerait pour une seconde demande, choisie
+   * par quelqu'un qui connaît déjà le tirage.
+   */
+  private mayReveal(row: InvitationRow, request: string): boolean {
+    const now = this.s.clockNow();
+    const known = readRevealed(this.secrets.get(REVEALED));
+    const kept = (known ?? []).filter((r) => r.until > now);
+    const before = kept.find((r) => r.id === row.id);
+    if (before) return before.request === request;
+    this.secrets.set(REVEALED, JSON.stringify([...kept, { id: row.id, request, until: row.expires_at }]));
+    // Mémoire abîmée : on ne sait plus. Cette invitation se ferme, les suivantes repartent d'une mémoire neuve.
+    return known !== null;
   }
   private async place(row: InvitationRow, step: EntryStep, bytes: Uint8Array, transport: TeamTransport, signal: AbortSignal): Promise<void> {
     await transport.putBlob(entryRef(row.code, step), bytes, signal);
@@ -273,7 +322,8 @@ export class Entrance {
 
   private async passAsNewcomer(transport: TeamTransport, signal: AbortSignal): Promise<void> {
     const entry = this.readEntry();
-    if (!entry || entry.refused !== null) return;
+    // Un code dépassé peut encore recevoir la réponse faite juste avant sa fin.
+    if (!entry || (entry.refused !== null && entry.refused !== EXPIRED)) return;
     const { code, offer, request } = entry;
     const keep = async (change: Partial<Entry>, action?: string): Promise<void> => {
       Object.assign(entry, change);
@@ -300,9 +350,11 @@ export class Entrance {
     }
     const answer = await read('answer');
     if (!answer || !isAnswerOf(offer, request, answer)) {
-      if (offer.expiresAt <= this.s.clockNow()) await keep({ refused: EXPIRED }, 'join_refused');
+      if (entry.refused === null && offer.expiresAt <= this.s.clockNow()) await keep({ refused: EXPIRED }, 'join_refused');
       return;
     }
+    // La demande a servi : elle ne reste pas dans le dossier.
+    await transport.removeBlob(entryRef(code, 'request'), signal);
     if (!answer.accepted) return keep({ refused: REFUSED }, 'join_refused');
     // Des clés remises sans mots de contrôle à comparer ne viennent pas d'un échange honnête.
     if (entry.words === null) return;
@@ -315,7 +367,7 @@ export class Entrance {
     await quietTx(this.s, () => {
       const { changes } = this.s.db.run(`UPDATE team_self SET status = 'active', entry = NULL, since = ?, welcome = ? WHERE id = 1 AND status = 'joining' AND device_id = ?`, this.s.clockNow(), JSON.stringify(answer.keys), request.device.id);
       if (changes === 0) return;
-      teamPort(this.s, 'log').begin({ teamId: offer.teamId, deviceId: request.device.id });
+      this.begin({ teamId: offer.teamId, deviceId: request.device.id });
       this.tell('join', { name: offer.teamName });
     });
   }

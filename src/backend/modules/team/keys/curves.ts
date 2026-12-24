@@ -42,5 +42,16 @@ export function verifyBytes(publicKey: string, message: Uint8Array, signature: s
   }
 }
 
+const probe = drawPair('x25519');
+/** Une clé d'échange qui donne un secret nul bloquerait toute remise de clé à l'équipe : la réponse est la même sur chaque ordinateur. */
+export function isExchangeKey(text: string): boolean {
+  try {
+    agree(probe, text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Secret commun X25519. Lève si la clé de l'autre est mal formée ou donne un secret nul (point d'ordre faible, refusé par OpenSSL). */
 export const agree = (mine: Pair, theirs: string): Buffer => diffieHellman({ privateKey: mine.privateKey, publicKey: importPublic('x25519', theirs) });
