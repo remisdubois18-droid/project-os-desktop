@@ -636,6 +636,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Liste des personnes, « Tout ce qui la concerne » : cherche le nom d’une personne et ses autres écritures dans tout
   l’espace (champs, commentaires, notes, comptes rendus, Journal) et l’enregistre dans un fichier chiffré, pour répondre à
   une demande d’accès. Un surnom ou une faute de frappe n’est pas trouvé : le résultat est à relire par une personne.
+- Renommer ou fusionner une personne met son nom à jour partout où elle est choisie, y compris dans les réunions, les visas attendus,
+  le portefeuille, les modèles de carte et les filtres. Un compte rendu validé, un visa donné et le Journal gardent le nom du jour.
+- Liste des personnes : une personne déjà renommée peut être fusionnée avec une autre, et son ancien nom la suit.
+- Retirer une personne retire aussi son taux et sa capacité. Le retrait est refusé tant qu’elle est choisie quelque part, par
+  exemple dans une réunion à venir ou un programme.
 - Paramètres, nouvelle rubrique « Durées de conservation » : combien d’années garder un projet après sa clôture. Rien ne
   change tant que vous n’avez rien choisi. La durée choisie signale d’abord les projets dépassés ; l’effacement à
   l’échéance s’active par un second geste, avec deux rappels (30 jours, puis 7 jours avant), le gel d’un projet et une copie
@@ -776,6 +781,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Export anonymisé : quelques noms y restaient lisibles, ils sont remplacés comme les autres. Par exemple, la personne à qui un projet a été prêté.
 - Un export chiffré se rouvre : « Ouvrir un export chiffré », dans « Sauvegarde et restauration » et à l’accueil. Il dit ce que le fichier
   contient, puis en enregistre une copie en clair si vous le demandez. Avant, rien ne relisait un export des données ou du Journal.
+- Export anonymisé : les noms gardés dans un modèle de carte, un affichage, un arbitrage ou le Journal y sont remplacés aussi,
+  même quand la personne a quitté la liste.
 - « Ouvrir le projet d’un dossier… », à l’accueil et dans Projets : sur un nouvel ordinateur, un second poste ou chez un collègue, le dossier
   du projet et la feuille de secours suffisent à le retrouver. S’il a changé des deux côtés, vous comparez et choisissez ; l’autre suite est gardée,
   jusqu’à ce que vous supprimiez définitivement quelque chose dans ce projet (l’écran prévient).
@@ -790,6 +797,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
 - Jours de travail et choix d’une personne : « moi » est aussi votre fiche de la liste des personnes, et non le nom de votre profil.
   Les absences déjà notées sous un autre nom y restent : l’écran le dit, pour que vous les notiez aussi sur votre fiche.
+- Jours de travail : les absences d’une personne renommée ou fusionnée comptent toujours, au planning comme dans les échéances.
+- Connecteurs et imports : l’ancien nom d’une personne y est lu comme son nom d’aujourd’hui, sans annoncer de changement.
 - Une extension qui lit vos données et peut les envoyer sur Internet ne lit plus qu’un seul projet à la fois, jamais tout l’espace. Pour un
   autre projet, « Choisir le projet à lire… » demande un nouvel accord, qui remplace le précédent. Un accord déjà donné sur tout l’espace ou
   sur plusieurs projets n’ouvre plus rien : choisissez un projet.

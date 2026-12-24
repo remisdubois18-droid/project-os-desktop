@@ -18,6 +18,7 @@ import { IMPORT_MAX_ROWS } from '../contracts/api/imports';
 import type { FieldValue, FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { jsonEqual } from '../domain/canonical';
+import { currentName, type PersonResolver } from '../people';
 import { applyFieldPatch, displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { columnValueChoices, convertCell, normalizeLabel, readTargetCell } from './convert';
@@ -59,6 +60,8 @@ export interface PlanInput {
   retainedKeys?: readonly { itemId: string; key: string; source: string | null }[];
   /** D-337 (`keepProgress`) : jour du poste (AAAA-MM-JJ) auquel l'avancement repris est contrôlé ; absent : aucun avancement repris. */
   today?: string;
+  /** Liste des personnes : une autre écriture lue dans le fichier vaut le nom de la fiche, comme à l'écriture (D-319). */
+  people?: PersonResolver | undefined;
 }
 
 /** Ligne planifiée : aperçu + ce que l'exécution doit écrire. */
@@ -256,6 +259,7 @@ export function buildPlan(input: PlanInput): Plan {
     const known = keysOf.get(it.id);
     return !!known && known.size > 0 && !known.has(normalizeKey(key));
   };
+  const personName = currentName(input.people);
   const lookupRef = (ref: string) => {
     const it = byRef.get(ref.trim().toUpperCase());
     return it ? { id: it.id, typeKey: it.typeKey } : null;
@@ -314,7 +318,7 @@ export function buildPlan(input: PlanInput): Plan {
         return;
       }
       // Lecture de la cellule : règle commune de l'import et des connecteurs (CH-31).
-      const read = readTargetCell(t, f, raw, { valueMap: settings.valueMappings?.[key], lookupRef });
+      const read = readTargetCell(t, f, raw, { valueMap: settings.valueMappings?.[key], lookupRef, personName });
       if (t.kind === 'title') {
         if (read.error) errors.push({ column: header, message: read.error });
         else if (read.value !== null) titleValue = read.value as string;
@@ -352,7 +356,7 @@ export function buildPlan(input: PlanInput): Plan {
       for (const [key, value] of Object.entries(returned.values)) {
         const f = rowType.fields.find((x) => x.key === key && !x.formula);
         if (!f) continue;
-        const c = convertCell(f, value);
+        const c = convertCell(f, value, { personName });
         if (c.error) errors.push({ column: null, message: c.error });
         else patch[key] = c.value;
       }

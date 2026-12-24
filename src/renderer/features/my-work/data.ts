@@ -36,6 +36,7 @@ import { deliverablesToAccept } from '../../../core/deliverables/for-acceptor';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { dueThisWeek, openWithDue } from '../../../core/domain/my-work-week';
+import { sameName } from '../../../core/domain/workcal-resolve';
 import { isWorkday } from '../../../core/domain/workdays';
 import { searchFold } from '../../../core/domain/search-text';
 import { holderAbsenceText } from '../../../core/domain/role-absence';
@@ -101,10 +102,13 @@ export interface StageExit {
   reserved?: { role: string; absence: string | null };
 }
 
-/** Personne de l'écran, reconnue par son nom exact. */
+/** Personne de l'écran, reconnue par son nom exact ou une autre écriture de sa fiche (ancien nom, fusion). */
 export interface Me {
   name: string;
+  otherNames?: readonly string[];
 }
+const namesOf = (me: Me | null): readonly string[] => (me && me.name !== '' ? [me.name, ...(me.otherNames ?? [])] : []);
+const isMe = (me: Me | null, name: string | null | undefined): boolean => namesOf(me).some((n) => sameName(n, name));
 
 /** Ligne d'une liste ; `accept` : livrable remis que la personne de l'écran doit valider. */
 export type WorkEntry = CockpitEntry & { accept?: true };
@@ -451,7 +455,7 @@ export function stageExitOf(def: MethodDefinition, o: PhaseOverview, me: Me | nu
   if (!current) return null;
   const roleKey = def.phases.find((ph) => ph.key === current.key)?.exit?.deciderRole;
   const role = roleKey ? o.roles?.find((r) => r.key === roleKey) : undefined;
-  const mine = !!me && !!role?.person && role.person === me.name;
+  const mine = isMe(me, role?.person);
   return {
     phaseKey: current.key,
     label: o.milestoneLabel ?? current.label,
@@ -543,7 +547,7 @@ export async function currentPerson(): Promise<Me | null> {
   try {
     const list = await call('people.list', undefined).catch(() => null);
     const own = list?.people.find((p) => p.me);
-    if (own) return { name: own.name };
+    if (own) return { name: own.name, ...(own.aliases.length > 0 ? { otherNames: own.aliases.map((a) => a.name) } : {}) };
     const name = (await call('profile.get')).name.trim();
     return name ? { name } : null;
   } catch {
@@ -572,7 +576,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
   // Ce qui me concerne (PIL-M) : éléments à mon nom parmi les éléments lus ; réunions dont je suis participant, parmi celles de la
   // semaine et les sources des propositions ; participants non lus : la réunion n'est pas comptée, et c'est dit (`meetingsUnread`).
   const def = detail?.method.definition;
-  const itemIds = me && def ? items.filter((i) => concernsPerson({ typeKey: i.typeKey, subject: { fields: i.fields } }, me.name, def)).map((i) => i.id) : [];
+  const itemIds = def ? items.filter((i) => namesOf(me).some((n) => concernsPerson({ typeKey: i.typeKey, subject: { fields: i.fields } }, n, def))).map((i) => i.id) : [];
   const toCheck = [...new Set([...week.map((m) => m.item.id), ...proposals.filter((x) => x.sourceKind === 'meeting' && x.sourceId).map((x) => x.sourceId!)])];
   const meetingIds: string[] = [];
   let meetingsUnread = false;
@@ -581,7 +585,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
       ensureLatest(isLatest);
       try {
         const detail = await call('meetings.get', { meetingId });
-        if (detail.participants.some((p) => p.name === me.name)) meetingIds.push(meetingId);
+        if (detail.participants.some((p) => isMe(me, p.name))) meetingIds.push(meetingId);
       } catch (e) {
         // Réunion source à la corbeille : sa proposition attend encore, mais rien n'a échoué.
         const { code } = e as { code?: unknown };
@@ -590,7 +594,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
     }
   }
   // Livrables remis dont je suis la personne qui valide (D-574) : une réponse attendue de moi, comme une décision.
-  const toAccept: WorkEntry[] = def && me && me.name !== '' && !project.copy ? deliverablesToAccept(def, items, me.name).map((e) => ({ ...e, accept: true as const })) : [];
+  const toAccept: WorkEntry[] = def && !project.copy ? deliverablesToAccept(def, items, namesOf(me)).map((e) => ({ ...e, accept: true as const })) : [];
   // Fin de l'étape courante (X-F1, EXT-F-1) : projet à étapes seulement ; un échec est dit. Même
   // lecture pour la sortie d'étape des jalons à surveiller (X-F2) : un seul appel.
   const phased = (withExits || watchCtx !== null) && !!def && def.phases.length > 0;
@@ -661,6 +665,6 @@ async function watchOf(
     ctx.today,
     ctx.common,
     edges,
-  ).map((l) => ({ ...l, mine: l.itemId === null ? !!exit?.mine && exit.phaseKey === l.phaseKey : !!me && me.name !== '' && l.assignee === me.name }));
+  ).map((l) => ({ ...l, mine: l.itemId === null ? !!exit?.mine && exit.phaseKey === l.phaseKey : isMe(me, l.assignee) }));
   return { lines, unread };
 }

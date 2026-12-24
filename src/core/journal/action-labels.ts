@@ -238,6 +238,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'docReview.visaGiven': 'Visa posé',
   'docReview.visaChanged': 'Visa changé',
   'docReview.visaInscribed': 'Visa reçu inscrit',
+  'docReview.reviewerRenamed': 'Relecteur renommé',
   'docReview.closed': 'Circuit de visa clos',
   'docReview.withdrawn': 'Circuit de visa retiré',
   // Boutons du Kanban (T11a) : le nom du bouton et les nombres sont dans le détail de l'événement, le résumé n'en porte aucun.
