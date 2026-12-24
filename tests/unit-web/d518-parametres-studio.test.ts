@@ -56,7 +56,7 @@ describe('dernière sauvegarde, en tête de la page', () => {
 
 describe('frise des étapes sur les cartes de méthode', () => {
   const gallery = buildGallery({ methods: [] });
-  const html = renderToStaticMarkup(createElement(MethodGallery, { gallery, onPath: () => undefined, onAction: () => undefined, onLibrary: () => undefined }));
+  const html = renderToStaticMarkup(createElement(MethodGallery, { gallery, query: '', onQuery: () => undefined, onPath: () => undefined, onAction: () => undefined, onLibrary: () => undefined }));
 
   it('autant de barres que d’étapes, cachées aux lecteurs d’écran : les étapes sont écrites dessous', () => {
     const card = html.slice(html.indexOf('<h3>Cycle en V</h3>'));

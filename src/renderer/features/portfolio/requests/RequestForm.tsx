@@ -51,7 +51,7 @@ const valuesOf = (r: PortfolioRequest | null): FormValues => ({
 });
 
 /** Nombre facultatif : vide → `null` ; illisible ou négatif → la phrase à montrer sous le champ. */
-function optionalNumber(text: string): { value: number | null; error?: string } {
+export function optionalNumber(text: string): { value: number | null; error?: string } {
   if (!text.trim()) return { value: null };
   const p = parseNumber(text);
   if (!p.ok) return { value: null, error: p.error };
