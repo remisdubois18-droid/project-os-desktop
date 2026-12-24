@@ -113,7 +113,7 @@ describe('PIL-P — personnes proposées', () => {
     }
   });
 
-  it('le cadre de l’espace ne pose le contexte qu’autour des écrans des projets, de « Mon travail » et des réunions', () => {
+  it('le cadre de l’espace ne pose le contexte qu’autour des écrans des projets, de « Mon travail », des réunions et des rubriques qui choisissent une personne', () => {
     // Garde de structure (D-PIL-13) : les rubriques (`route.kind === 'section'`, dont le Studio) restent hors du contexte.
     const src = layoutSource;
     // Un seul fournisseur dans le cadre (un second, autour des rubriques, serait vu ici) ; le Studio est vérifié en e2e.
@@ -123,7 +123,9 @@ describe('PIL-P — personnes proposées', () => {
     expect(open).toBeGreaterThan(-1);
     const inside = src.slice(open, close);
     for (const kind of ["'my-work'", "'meetings'", "'projects'", "'project'"]) expect(inside).toContain(`route.kind === ${kind}`);
-    expect(inside).not.toContain("route.kind === 'section'");
-    expect(src.slice(close)).toContain("route.kind === 'section'");
+    // D-575 : seules les rubriques de `PEOPLE_SECTIONS` y sont rendues ; le Studio n'en fait pas partie.
+    for (const line of inside.split('\n').filter((l) => l.includes("route.kind === 'section'"))) expect(line).toContain('PEOPLE_SECTIONS.has(current.key) && current.render()');
+    expect(/PEOPLE_SECTIONS[^=]*= new Set\(\[([^\]]*)\]\)/.exec(src)![1]).toBe("'requests', 'portfolio'");
+    expect(src.slice(close)).toContain("route.kind === 'section' && current && !PEOPLE_SECTIONS.has(current.key)");
   });
 });
