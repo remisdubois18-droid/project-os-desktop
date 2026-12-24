@@ -155,6 +155,31 @@ describe('qui est là', () => {
     expect(await vus(ana)).toEqual([]);
   });
 
+  it('pendant la fermeture, un dernier battement de l’écran ne redépose rien', async () => {
+    const { bo } = await projetPartage();
+    await ici(ana);
+    await ici(bo);
+    await tourne(bo, ana);
+    await service(bo).leave();
+    await ici(bo);
+    await tourne(bo, ana);
+    expect(await vus(ana)).toEqual([]);
+  });
+
+  it('un retrait qui échoue est refait au tour suivant', async () => {
+    const { bo } = await projetPartage();
+    await ici(ana);
+    await ici(bo);
+    await tourne(bo, ana);
+    const beside = vi.spyOn(teamExchangeOf(bo.s, bo.app.settings), 'beside').mockResolvedValue(null);
+    await bo.call('team.setPresence', { shown: false });
+    await tourne(bo, ana);
+    expect(await vus(ana)).toHaveLength(1);
+    beside.mockRestore();
+    await tourne(bo, ana);
+    expect(await vus(ana)).toEqual([]);
+  });
+
   it('place en panne : rien n’attend, rien ne lève, et l’état des échanges ne change pas', async () => {
     const { bo } = await projetPartage();
     await ici(bo);

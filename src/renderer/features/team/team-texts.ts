@@ -162,7 +162,7 @@ export const knownName = (name: string | undefined): string => (name === undefin
 /* ------------------------------------------------------------------ Présence (D-540) */
 
 export const PRESENCE_LABEL = 'Montrer à l’équipe quand je suis là et la fiche que j’ai ouverte';
-export const HIDDEN_NOTE = 'Seules les personnes qui ont accès au projet voient la fiche ouverte. Rien n’est gardé. Si vous la décochez, vous ne voyez plus non plus qui est là.';
+export const HIDDEN_NOTE = 'Seules les personnes qui ont accès au projet voient la fiche ouverte. Rien n’est gardé. Si vous décochez la case, vous ne voyez plus non plus qui est là. Le choix vaut pour cet ordinateur.';
 export const HERE_NOW = 'Là maintenant';
 
 export interface SheetLine {
