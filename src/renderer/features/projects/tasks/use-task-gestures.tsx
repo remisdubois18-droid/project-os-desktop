@@ -16,7 +16,7 @@ import { Button, FormField, Modal } from '../../../components/ui';
 import { linkAdvance, publishStatusReached, takeAdvance } from '../status-repeat/status-events';
 import { TransitionAskFields, useTransitionAnswers } from '../transition-ask';
 import { undoStatus } from '../status-repeat/status-repeat-screen';
-import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, isChecked, setLabel, stateByLabel, undoGesture, type GestureResult, type NeedsAnswers, type Skipped, type StatusAnswers, type TaskPatch, type TaskUndo } from './task-gestures';
+import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, isChecked, setLabel, stateByLabel, undoGesture, undoneIds, type GestureResult, type NeedsAnswers, type Skipped, type StatusAnswers, type TaskPatch, type TaskUndo } from './task-gestures';
 
 const nameOf = (items: readonly Item[]) => (items.length === 1 ? `« ${items[0]!.title} » (${items[0]!.ref})` : plural(items.length, 'élément', 'éléments'));
 
@@ -70,7 +70,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
       toast.error('Rien n’a changé', [skippedLine(r.skipped)]);
       return false;
     }
-    toast.success([text, skippedLine(r.skipped)].filter(Boolean).join(' '), r.undo ? { actions: [{ label: 'Annuler', run: () => undo(r.undo!) }] } : undefined);
+    toast.success([text, skippedLine(r.skipped)].filter(Boolean).join(' '), r.undo ? { actions: [{ label: 'Annuler', run: () => undo(r.undo!) }], about: undoneIds(r.undo) } : undefined);
     return true;
   };
   /** Les gestes s'écrivent l'un après l'autre, dans l'ordre où la personne les fait : aucun n'est oublié. */

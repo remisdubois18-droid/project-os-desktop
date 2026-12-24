@@ -52,6 +52,7 @@ async function attempt<T>(skipped: Skipped[], ref: string, write: () => Promise<
 const NO_CHANGE = 'a déjà cette valeur';
 export const CHANGED_SINCE = 'a changé depuis';
 const IN_BIN = 'est dans la corbeille';
+export const ERASED = 'est supprimé définitivement';
 
 /** Écrit `patchOf(élément)` sur chaque élément ; `null` ou une valeur déjà en place : l'élément n'est pas touché. */
 export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[], patchOf: (item: Item) => TaskPatch | { why: string }, def?: MethodDefinition): Promise<GestureResult> {
@@ -253,6 +254,9 @@ export async function setLabel(call: CallFn, projectId: string, labelId: string,
 /** Le type de l'élément a cette information, et elle se saisit (une formule se calcule). */
 export const typeHasField = (def: MethodDefinition, item: Item, key: string): boolean => !!findType(def, item.typeKey)?.fields.some((f) => f.key === key && !f.formula);
 
+/** Éléments qu'un geste défait toucherait. */
+export const undoneIds = (undo: TaskUndo): string[] => (undo.kind === 'label' ? undo.ids : undo.rows.map((r) => r.id));
+
 /** Défait un geste, dans un lot. Rend ce qui n'a pas pu l'être, avec la raison. */
 export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promise<{ restored: number; skipped: Skipped[]; restoredIds: string[] }> {
   return atomic(async (call) => {
@@ -264,8 +268,16 @@ export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promi
     const skipped: Skipped[] = [];
     // À rebours : un parent déplacé puis son enfant se défont dans l'autre sens.
     for (const row of [...undo.rows].reverse()) {
-      const item = await call('items.get', { id: row.id });
       const keep = (why: string) => void skipped.push({ ref: row.ref, why });
+      // Effacé pour de bon entre-temps (corbeille vidée) : dit, et les autres sont rendus.
+      const item = await call('items.get', { id: row.id }).catch((e: unknown) => {
+        if ((e as { code?: string }).code !== 'NOT_FOUND') throw e;
+        return null;
+      });
+      if (!item) {
+        keep(ERASED);
+        continue;
+      }
       const put = async (write: () => Promise<Item>) => void ((await attempt(skipped, row.ref, write)) && restoredIds.push(item.id));
       if (undo.kind === 'deleted') {
         if (!item.deletedAt) keep('est déjà restauré');
