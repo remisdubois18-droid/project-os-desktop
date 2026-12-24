@@ -30,6 +30,7 @@ import { registerXlsbPageConverter } from '../modules/documents/xlsb';
 import { TEST_SERVERS } from '../shared/location';
 import { projectFoldersOf } from '../workspace/project-folders';
 import { documentsFolderOf } from '../workspace/integrity';
+import { trustWindowsAuthorities } from './authorities';
 import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeMessage, NodeOut, SettingsPatch } from './protocol';
 import { ChosenFiles } from './chosen-files';
 import type { RpcPeer } from './rpc';
@@ -131,6 +132,8 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     // OPS-N02 : version et construction à chaque démarrage, erreurs non rattrapées de la partie locale.
     logTech({ code: 'APP_STARTED', process: 'backend', version: init.appVersion, build: init.appBuild?.commit });
     watchUncaught(logTech);
+    // D-617 : avant tout échange avec un serveur.
+    trustWindowsAuthorities();
     configureSqliteBinding(init.sqliteBinding);
     registerNodeProcessHost(relayedNodeHost(peer));
     // SAP-06 : texte des PDF reçus lu dans une fenêtre cachée en bac à sable du processus principal (octets passés, jamais le chemin).

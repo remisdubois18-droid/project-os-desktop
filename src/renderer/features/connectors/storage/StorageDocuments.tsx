@@ -6,6 +6,7 @@
 import { useId, useState } from 'react';
 import { STORAGE_EXPORT_LABELS, type StorageEntry, type StorageExportFormat } from '../../../../core/connectors/storage/files';
 import type { StorageDepositPreview, StorageFolder, StorageKind, StoragePlaces } from '../../../../core/contracts/api/connectors-google';
+import { portableFileName } from '../../../../core/domain/archive-paths';
 import { formatSize } from '../../../../core/domain/text';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -15,6 +16,15 @@ import { useRunner } from '../../../components/use-runner';
 interface Source {
   kind: StorageKind;
   id: string;
+}
+
+/**
+ * Nom proposé pour enregistrer un fichier en ligne sur ce poste. Google et Nextcloud acceptent « Réunion 10:00 » ou « Bilan 12/10/2026 »,
+ * que Windows refuse ou coupe. L'extension d'origine est gardée ; un document Google prend celle du format choisi.
+ */
+export function proposedFileName(name: string, format?: StorageExportFormat): string {
+  const extension = format ? '' : (/(?!^)\.[A-Za-z0-9]{1,15}$/.exec(name)?.[0] ?? '');
+  return `${portableFileName(name.slice(0, name.length - extension.length), 'Document', 120)}${format ? `.${format}` : extension}`;
 }
 
 function Deposit({ source, folder, onDone }: { source: Source; folder: StorageFolder; onDone: () => void }) {
@@ -136,7 +146,7 @@ export function StorageDocuments({ source, title, hint }: { source: Source; titl
   const fetchFile = (placeId: string, e: StorageEntry, format?: StorageExportFormat) =>
     run(async () => {
       setNotice(null);
-      const target = await call('shell.chooseSaveTarget', { title: 'Reprendre le fichier sur ce poste', defaultPath: format ? `${e.name}.${format}` : e.name });
+      const target = await call('shell.chooseSaveTarget', { title: 'Reprendre le fichier sur ce poste', defaultPath: proposedFileName(e.name, format) });
       if (!target) return;
       const got = await call('connectors.storageFetch', { ...source, placeId, itemId: e.id, ...(format ? { format } : {}), targetPath: target.path, ...(target.replaceConfirmed ? { overwrite: true } : {}) });
       setNotice(`« ${got.fileName} » enregistré sur ce poste (${got.filePath}). Pour l’ajouter à un projet : « Documents », puis « Ajouter un document… ».`);
