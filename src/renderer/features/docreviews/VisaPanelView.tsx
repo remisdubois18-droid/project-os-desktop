@@ -74,12 +74,12 @@ export interface VisaPanelViewProps {
   onSubmit: () => void;
 }
 
-function ReviewerLine({ r, roles, actions }: { r: DocReviewReviewer; roles?: readonly ProjectRoleView[] | null | undefined; actions: React.ReactNode }) {
+function ReviewerLine({ r, roles, shared, actions }: { r: DocReviewReviewer; shared: boolean; roles?: readonly ProjectRoleView[] | null | undefined; actions: React.ReactNode }) {
   const changed = changedText(r, formatDateTime);
   const role = reviewerRoleText(r, roles);
   return (
     <li className="doc-visas-reviewer" data-testid={`visa-reviewer-${r.id}`} data-visa-verdict={r.verdict ?? 'none'}>
-      <span className={r.verdict === null ? 'muted' : undefined}>{reviewerText(r, formatDateTime)}</span>
+      <span className={r.verdict === null ? 'muted' : undefined}>{reviewerText(r, formatDateTime, shared)}</span>
       {role && (
         <span className="small doc-visas-detail" data-testid="visa-reviewer-role">
           {role}
@@ -103,7 +103,7 @@ function SectionsNote({ sections, version }: { sections: ReadonlyMap<number, num
   );
 }
 
-function CircuitBlock({ c, currentVersion, sections, roles, renderActions }: { c: DocReviewCircuit; currentVersion: number | null; sections?: ReadonlyMap<number, number> | null | undefined; roles?: readonly ProjectRoleView[] | null | undefined; renderActions?: (r: DocReviewReviewer) => React.ReactNode }) {
+function CircuitBlock({ c, shared, currentVersion, sections, roles, renderActions }: { c: DocReviewCircuit; shared: boolean; currentVersion: number | null; sections?: ReadonlyMap<number, number> | null | undefined; roles?: readonly ProjectRoleView[] | null | undefined; renderActions?: (r: DocReviewReviewer) => React.ReactNode }) {
   const notice = versionNotice(c.version, currentVersion);
   return (
     <div className="doc-visas-circuit" data-testid={`visa-circuit-${c.id}`} data-circuit-state={c.state}>
@@ -126,7 +126,7 @@ function CircuitBlock({ c, currentVersion, sections, roles, renderActions }: { c
       <SectionsNote sections={sections} version={c.version} />
       <ul className="doc-visas-list">
         {c.reviewers.map((r) => (
-          <ReviewerLine key={r.id} r={r} roles={roles} actions={renderActions ? renderActions(r) : null} />
+          <ReviewerLine key={r.id} r={r} shared={shared} roles={roles} actions={renderActions ? renderActions(r) : null} />
         ))}
       </ul>
     </div>
@@ -334,6 +334,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
       {current && (
         <CircuitBlock
           c={current}
+          shared={list.members !== undefined}
           currentVersion={p.currentVersion}
           sections={p.sections}
           roles={p.roles}
@@ -389,7 +390,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
         <details className="doc-visas-past" data-testid="visa-past">
           <summary>Circuits précédents ({past.length})</summary>
           {past.map((c) => (
-            <CircuitBlock key={c.id} c={c} currentVersion={null} sections={p.sections} roles={p.roles} />
+            <CircuitBlock key={c.id} c={c} shared={list.members !== undefined} currentVersion={null} sections={p.sections} roles={p.roles} />
           ))}
         </details>
       )}

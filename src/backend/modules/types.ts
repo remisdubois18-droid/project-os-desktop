@@ -371,7 +371,7 @@ export interface ProjectTeamNames {
   mine: string;
   /** Noms des autres membres de l'équipe, par `memberNameKey`. */
   others: ReadonlySet<string>;
-  /** Noms des membres qui ont accès au projet, à proposer. */
+  /** Noms des membres qui peuvent donner leur visa (Modification des Documents), à proposer. */
   members: string[];
 }
 export type TeamNamesOf = (session: WorkspaceSession, projectId: string) => ProjectTeamNames | null;

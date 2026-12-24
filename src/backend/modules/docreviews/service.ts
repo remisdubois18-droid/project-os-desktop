@@ -486,11 +486,10 @@ export class DocReviewService {
       const d = this.writable(circuit.document_id);
       const team = this.standing(circuit.project_id);
       this.pass(guardChange(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id, team));
-      const mine = isOwnVisa(reviewerFacts(reviewer), team);
-      const own = mine && input.source === undefined && input.receivedOn === undefined;
+      const own = isOwnVisa(reviewerFacts(reviewer), team) && input.source === undefined && input.receivedOn === undefined;
       const cause = this.pass(checkCause(input.cause));
-      // Une date de visa reçu sur un visa donné soi-même demande aussi sa source.
-      const keeps = input.source === undefined && !(mine && reviewer.source === null);
+      // Un visa donné par le relecteur n'a pas de source : le changer pour un visa reçu la demande.
+      const keeps = input.source === undefined && reviewer.source !== null;
       const source = own ? null : keeps ? reviewer.source : this.pass(checkSource(input.source));
       const reason = this.reasonOf(input.verdict, input.reason);
       // j4b : nouvelle date (déclarée si elle est dite, sinon celle du changement) et nouveau relevé ; les anciens restent à l'historique.
