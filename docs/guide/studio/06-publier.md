@@ -24,6 +24,7 @@
 - La publication est irréversible. Pour changer la méthode ensuite, vous créerez une
   [nouvelle version](07-creer-une-nouvelle-version.md).
 - Vos projets actuels gardent leur version.
+- Dans une équipe, tout le monde ne peut pas publier. Voyez [qui peut quoi](../17-equipe.md#ce-qui-est-réglé-pour-toute-léquipe).
 - La note de version est montrée avec votre nom et la date. Elle ne se modifie plus.
 - S’il reste des points à vérifier, le bouton le dit : « malgré 5 points à vérifier ».
 - Un modèle de document peut ne plus correspondre à la méthode. Cochez alors
