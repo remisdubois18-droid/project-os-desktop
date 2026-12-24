@@ -258,6 +258,11 @@ export class TeamState {
     const restated = this.deviceRemovals.get(deviceId) ?? [];
     return own.some((c) => restated.length === 0 || Object.keys(c.cut).some((scope) => !restated.some((r) => r.cut[scope]))) || this.sharesToRestate(deviceId).length > 0;
   }
+  /** Un administrateur a déjà redit ce retrait pour ce projet : ce qui en reste écarté l'est à raison. */
+  isRestated(deviceId: string, project: TeamProjectScope): boolean {
+    const key = teamScopeKey(project);
+    return this.lastBack(deviceId, key) > 0 || (this.deviceRemovals.get(deviceId) ?? []).some((c) => c.cut[key]);
+  }
   /** Retraits de cet ordinateur par un autre de la même personne : leur lot, et ce qu'il cite, qu'on ne croit que d'un ordinateur encore là. */
   ownCutsOf(deviceId: string): { by: OpRef; cut: TeamCut }[] {
     return (this.ownRemovals.get(deviceId) ?? []).filter((c) => !c.self).map(({ by, cut }) => ({ by, cut: this.isDeviceOut(by.deviceId) ? {} : cut }));
@@ -271,6 +276,11 @@ export class TeamState {
     const stopped = new Set(this.ops.flatMap((op) => (op.deviceId === deviceId ? op.acts.flatMap((act) => (act.kind === 'project-unshare' ? [teamScopeKey(act.project)] : [])) : [])));
     const down = [...this.fallen].flatMap(([key, { op, project, isBack }]) => (mine.includes(op) && !isBack && !stopped.has(key) ? [project] : []));
     return mine.some((op) => this.isOutByOwn(op)) ? [...down, ...this.listProjects().filter((project) => project.by === deviceId)] : down;
+  }
+  /** Projets tombés avec un ordinateur qu'un autre de la même personne a retiré, qu'un administrateur peut encore rendre. */
+  fallenProjects(): TeamProjectScope[] {
+    const live = new Set(this.listProjects().map(teamScopeKey));
+    return [...this.ownRemovals.keys()].flatMap((id) => (this.isCutByOwn(id) ? this.sharesToRestate(id) : [])).filter((project) => !live.has(teamScopeKey(project)));
   }
   listProfiles(): { id: string; name: string; cells: TeamProfileCells }[] {
     return [...this.profileChanges].flatMap(([id, changes]) => {
@@ -512,7 +522,7 @@ export class TeamState {
     const settledAgainst = (op: TeamActOp, target: string): boolean => origins(op).some((at) => this.deviceRemovals.has(at.deviceId) && limits.some((l) => l.by === target && l.target === at.deviceId));
     for (const op of mine) {
       if (this.outOf(refOf(op), memberId) || knewItWasOut(op)) continue;
-      for (const act of op.acts) if (act.kind === 'device-remove' && own.has(act.deviceId)) limits.push({ by: op.deviceId, target: act.deviceId, op, act, change: changeOf(op, act, true as const, act.cut) });
+      for (const act of op.acts) if (act.kind === 'device-remove' && !act.notStolen && own.has(act.deviceId)) limits.push({ by: op.deviceId, target: act.deviceId, op, act, change: changeOf(op, act, true as const, act.cut) });
     }
     for (const { by, target, op, act, change } of limits) {
       if (by !== target && settledAgainst(op, target)) continue;
@@ -674,6 +684,8 @@ export class TeamState {
       case 'device-remove': {
         const memberId = this.devices.get(act.deviceId)?.device.memberId;
         if (!(memberId === undefined ? admin : over(memberId))) return false;
+        // Encore inconnu ici, il a pu être inscrit par sa personne, lue après : ses inscriptions disent déjà si c'est l'auteur.
+        if (act.notStolen && memberId === undefined && (this.enrolments.get(act.deviceId) ?? [{ memberId: authorId }]).some((e) => e.memberId === authorId)) return false;
         push(this.deviceRemovals, act.deviceId, changeOf(op, act, true as const, act.cut));
         return true;
       }

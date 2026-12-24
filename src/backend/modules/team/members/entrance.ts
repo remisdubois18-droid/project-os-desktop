@@ -330,6 +330,7 @@ export class Entrance {
       });
       return;
     }
+    await this.placeAgain(row, transport, signal);
     if (row.status === 'open') {
       if (row.placed === null) await this.place(row, 'offer', sealEntry(row.code, 'offer', JSON.parse(row.offer) as EntryOffer), transport, signal);
       const offer = JSON.parse(row.offer) as EntryOffer;
@@ -351,6 +352,23 @@ export class Entrance {
     }
     if (row.placed === 'offer') await this.place(row, 'reveal', sealEntry(row.code, 'reveal', { v: 1, nonce: row.nonce, request: digestOf(request) }), transport, signal);
     if (row.status === 'answered' && row.placed !== 'answer') await this.place(row, 'answer', sealEntry(row.code, 'answer', JSON.parse(row.answer!) as EntryAnswer), transport, signal);
+  }
+  /**
+   * Un contenu déposé n'est plus là : une sauvegarde plus ancienne a été remise, ou l'équipe a changé de place. Il se redépose. Le tirage ne
+   * l'est que pour la demande à laquelle il a déjà servi.
+   */
+  private async placeAgain(row: InvitationRow, transport: TeamTransport, signal: AbortSignal): Promise<void> {
+    const { code, placed } = row;
+    if (placed === null) return;
+    const request = row.request === null ? null : digestOf(JSON.parse(row.request) as EntryRequest);
+    const steps: [EntryStep, EntryContents[EntryStep]][] = [['offer', JSON.parse(row.offer) as EntryOffer]];
+    if (request !== null && placed !== 'offer') steps.push(['reveal', { v: 1, nonce: row.nonce, request }]);
+    if (placed === 'answer') steps.push(['answer', JSON.parse(row.answer!) as EntryAnswer]);
+    for (const [step, content] of steps) {
+      const wanted = digestOf(content);
+      if ((await readEntry(transport, code, step, (found) => digestOf(found) === wanted, signal)) !== null) continue;
+      if (step !== 'reveal' || this.mayReveal(row, request!)) await transport.putBlob(entryRef(code, step), sealEntry(code, step, content), signal);
+    }
   }
   /**
    * Un tirage ne se dévoile que pour une demande. Le coffre s'en souvient, pas la base : restaurée, elle le dévoilerait pour une seconde demande, choisie
@@ -398,6 +416,9 @@ export class Entrance {
         // La réponse à notre demande a pu arriver entre les deux lectures.
         if (!isOurs(reveal)) return keep({ refused: TAKEN }, 'join_refused');
         await keep({ words: wordsOf(offer, request, reveal.nonce) }, 'join_words');
+      } else if ((await readEntry(transport, code, 'offer', (found) => digestOf(found) === digestOf(offer), signal)) !== null && !(await readEntry(transport, code, 'request', (found) => digestOf(found) === digestOf(request), signal))) {
+        // Perdue avant que l'équipe l'ait lue : une sauvegarde plus ancienne a été remise, ou l'équipe a changé de place.
+        await transport.putBlob(entryRef(code, 'request'), sealEntry(code, 'request', request), signal);
       }
     }
     const answer = await readEntry(transport, code, 'answer', (found) => isAnswerOf(offer, request, found), signal);

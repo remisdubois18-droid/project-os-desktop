@@ -1,5 +1,5 @@
 /** Services « membres et clés » d'un Espace de travail ouvert (D-533) : ce que les lots voisins et les gestionnaires emploient. */
-import type { TeamActiveView, TeamOverview } from '../../../../core/contracts/api/team';
+import type { TeamActiveView, TeamOverview, TeamRestorableView } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import { teamScopeKey, type TeamAct } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
@@ -11,7 +11,7 @@ import type { ModuleContext } from '../../types';
 import { deviceCard } from '../keys/envelope';
 import { drawIdentity, forgetIdentity } from '../keys/identity';
 import { projectsLeft, releaseProjects } from '../rights/departure';
-import { isErased, sharedProjects } from '../rights/shared-projects';
+import { isErased, sharedProjects, unnamed } from '../rights/shared-projects';
 import { Entrance } from './entrance';
 import { instantOf, Membership } from './membership';
 import { lastSeenAt, teamCards, teamPort } from './ports';
@@ -89,8 +89,27 @@ function accessesToRestate(s: WorkspaceSession, membership: Membership, state: T
   });
 }
 
+/** Ordinateurs retirés par un autre de la même personne, dont l'équipe n'a plus le travail, et les projets où il reviendrait (`isCutByOwn`). */
+function restorableDevices(s: WorkspaceSession, membership: Membership, state: TeamState): TeamRestorableView[] {
+  const names = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects').map((p) => [p.id, p.name]));
+  const rivals = new Set(membership.rivals().flat().map((d) => d.id));
+  const me = membership.self()!.member_id;
+  const shared = new Set(state.listProjects().map(teamScopeKey));
+  return state.listDevices().flatMap(({ device: { id: deviceId, memberId, label } }) => {
+    if (memberId === me || rivals.has(deviceId) || !state.isCutByOwn(deviceId)) return [];
+    const cut = membership.cutInTime(deviceId);
+    const removal = { kind: 'device-remove' as const, deviceId, cut: cut ?? membership.receivedFrom(deviceId) };
+    const back = accessesToRestate(s, membership, state, removal).flatMap((act) => (act.kind === 'access-set' ? [act.project] : []));
+    // Un lot écrit après un retrait fait à raison reste refusé : il n'y a rien à rendre pour lui.
+    const refused = teamPort(s, 'log').refusedFrom(deviceId, membership.lastInTime(deviceId)).filter((scope) => scope.kind === 'project' && shared.has(teamScopeKey(scope)));
+    const found = new Map([...back, ...refused].flatMap((scope) => (scope.kind === 'project' && !state.isRestated(deviceId, scope) && !isErased(s, scope) ? [[scope.id, scope] as const] : [])));
+    const projects = [...found].map(([id, scope]) => ({ id, name: names.get(id) ?? unnamed(s, state, scope) })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    return projects.length === 0 || !membership.mayCommit([removal]) ? [] : [{ memberId, deviceId, label, late: cut === null, projects }];
+  });
+}
+
 /** Ce que la personne demande sur un membre : relu dans la transaction, puis écrit d'un seul lot. */
-export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { kind: 'admin'; memberId: string; admin: boolean } | { kind: 'remove'; memberId: string } | { kind: 'removeDevice'; deviceId: string }): void {
+export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { kind: 'admin'; memberId: string; admin: boolean } | { kind: 'remove'; memberId: string } | { kind: 'removeDevice'; deviceId: string; notStolen?: boolean }): void {
   const { membership, entrance } = teamMembersOf(s, ctx);
   s.tx(() => {
     const state = membership.state();
@@ -128,11 +147,13 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
       if (last && theirs.length === 1) {
         throw new PosError('CONFLICT', 'C’est le seul ordinateur du dernier administrateur. Nommez d’abord un autre administrateur, ou ajoutez un autre ordinateur.', { reason: 'teamLastAdmin' });
       }
-      const cut = restated ? membership.cutInTime(change.deviceId) : {};
+      if (change.notStolen && !restated) throw new PosError('CONFLICT', 'Il n’y a plus de travail à rendre pour cet ordinateur. Rien n’a changé.');
+      const cut = restated ? membership.cutInTime(change.deviceId, change.notStolen) : {};
+      if (!cut && change.notStolen) throw new PosError('CONFLICT', 'Le travail de cet ordinateur arrive encore. Réessayez après le prochain échange. Rien n’a changé.', { reason: 'teamBehind' });
       if (!cut) {
         throw new PosError('CONFLICT', 'Rendre ce travail d’ici en effacerait une partie : cet ordinateur était en retard quand il a appris le retrait. Demandez à un autre administrateur. Rien n’a changé.', { reason: 'teamBehind' });
       }
-      const removal = { kind: 'device-remove' as const, deviceId: change.deviceId, cut };
+      const removal = { kind: 'device-remove' as const, deviceId: change.deviceId, cut, ...(change.notStolen && { notStolen: true as const }) };
       const { op } = membership.commit('team.removeDevice', restated ? [removal, ...accessesToRestate(s, membership, state, removal)] : [removal]);
       entrance.tell('device_remove', { name: member.name, device: device!.label }, op);
     }
@@ -190,5 +211,6 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     invitations: entrance.invitations(),
     requests: entrance.requests(),
     conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label })) })) : [],
+    restorable: admin ? restorableDevices(s, membership, state) : [],
   };
 }

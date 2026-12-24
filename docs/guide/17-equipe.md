@@ -330,3 +330,7 @@ Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur
 d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit
 lequel est perdu ; le travail de l’autre revient. En attendant, leurs projets se consultent seulement. Si un seul de vos ordinateurs est sorti
 de l’équipe, vos projets s’y consultent seulement aussi : vous les modifiez sur l’autre.
+
+Une personne a retiré trop tôt son autre ordinateur, et son travail a disparu chez les autres ? Un administrateur ouvre le menu de cette personne, puis
+**Rendre le travail de…**. La question nomme les projets concernés. L’ordinateur retiré, lui, ne revient pas.
+Si votre ordinateur a appris ce retrait en retard, il demande d’abord si l’autre a été perdu ou volé. Dans le doute, laissez un autre administrateur le faire.

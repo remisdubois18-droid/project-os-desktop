@@ -46,7 +46,8 @@ export const teamParams = {
    */
   'team.removeMember': z.strictObject({ memberId: idSchema }),
   /** Tranche aussi un conflit (`TeamActiveView.conflicts`) : l'ordinateur donné est le perdu, le travail de l'autre revient. */
-  'team.removeDevice': z.strictObject({ deviceId: idSchema }),
+  /** `notStolen` : la personne dit que l'ordinateur, déjà retiré par son autre ordinateur, n'a été ni perdu ni volé ; tout son travail revient. */
+  'team.removeDevice': z.strictObject({ deviceId: idSchema, notStolen: z.boolean().optional() }),
 
   /* ---- Droits : lot « droits » (D-535) */
   /** `profileId` nul : profil nouveau. */
@@ -143,6 +144,17 @@ export interface TeamDeviceConflictView {
   devices: { id: string; label: string }[];
 }
 
+/** Ordinateur qu'un autre de la même personne a retiré trop tôt : un administrateur peut rendre à l'équipe ce qui y avait été fait. */
+export interface TeamRestorableView {
+  memberId: string;
+  deviceId: string;
+  label: string;
+  /** Cet ordinateur-ci a appris le retrait en retard : il ne sait pas ce qui a été écrit après, et ne rend le travail qu'avec `notStolen`. */
+  late: boolean;
+  /** Seulement les projets encore à rendre : ceux dont le partage ou le travail reviendrait. */
+  projects: { id: string; name: string }[];
+}
+
 /** Qui a accès à un projet partagé, et ce que la personne de cet ordinateur peut y régler. */
 export interface TeamProjectRules {
   /** La personne peut partager ce projet, ou changer l'accès des personnes qui n'en sont pas responsables. */
@@ -191,6 +203,8 @@ export interface TeamActiveView {
   requests: TeamRequestView[];
   /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Vide pour les autres. */
   conflicts: TeamDeviceConflictView[];
+  /** Pour un administrateur seulement, jamais ses propres ordinateurs. Rendre : `team.removeDevice`, qui redit le retrait. */
+  restorable: TeamRestorableView[];
 }
 
 export type TeamOverview =
