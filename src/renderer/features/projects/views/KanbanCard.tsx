@@ -10,6 +10,7 @@ import type { Item, ModuleCell } from '../../../../core/contracts/entities';
 import type { LabelRecord } from '../../../../core/domain/labels';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { HIDDEN_BY_DEFAULT, type CardDetail } from '../../../../core/domain/board-display';
+import { isRollupColumn, rollupColumn } from '../../../../core/domain/rollups';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
@@ -93,6 +94,9 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
   const step = stepMention(i, stateLabels);
   const show = (detail: CardDetail) => !hidden.includes(detail);
   const extras = extraFields.flatMap((key) => {
+    const total = type?.rollups?.find((r) => rollupColumn(r.key) === key);
+    const cell = total && computed?.[key]?.[i.id];
+    if (total) return cell?.text ? [{ key, label: total.label, text: cell.text }] : [];
     const field = type?.fields.find((f) => f.key === key);
     const text = displayValue(field, i.fields[key]);
     return field && text !== '' ? [{ key, label: field.label, text }] : [];
@@ -192,7 +196,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
         ) : null}
         {since !== undefined ? <span className="kanban-card-since">{since === 0 ? 'Arrivée aujourd’hui' : `Ici depuis ${plural(since, 'jour', 'jours')}`}</span> : null}
         {priority && show('priority') ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
-        {computedKeys.map((key) => (
+        {computedKeys.filter((key) => !isRollupColumn(key)).map((key) => (
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />
         ))}
         <KanbanCardBadges itemRef={i.ref} counts={counts} hasDescription={hasDescription} hideLate={done?.isDone === true} checklist={show('checklist')} others={show('counts')} cases={choice ? undefined : { open: casesOpen, controls: casesId, onToggle: () => setCasesOpen((o) => !o) }} />

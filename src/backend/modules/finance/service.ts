@@ -27,7 +27,7 @@ export class FinanceService {
   budget(projectId: string): BudgetSummary {
     const { project, def } = this.methodOf(projectId);
     // Recette d'appel partagée avec le filtre d'accès (COORD-FUITES-D268, relance 4, m5).
-    return projectBudget(def, this.s.items.list({ projectId }), project.fields);
+    return projectBudget(def, this.s.items.listReadable({ projectId }), project.fields);
   }
 
   workload(projectId: string): WorkloadSummary {
@@ -46,7 +46,7 @@ export class FinanceService {
     const assignments = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE).forProject(projectId);
     // BAO-4 : restes à faire connus (lus par le serveur, par la clé du module `timesheets`) — un élément qui a des temps ou un reste réestimé compte pour son reste ; sans module, rien ne change.
     const remaining = this.s.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE).forProject(projectId);
-    const summary = computeWorkload(def, state, this.s.items.list({ projectId }), applied, this.workDays(projectId), people, assignments, remaining);
+    const summary = computeWorkload(def, state, this.s.items.listReadable({ projectId }), applied, this.workDays(projectId), people, assignments, remaining);
     const charged = new Set(summary.resources.flatMap((r) => (r.resource !== null && r.capacity === null ? [r.resource] : [])));
     return { ...summary, ignoredCapacities: ignored.filter((c) => charged.has(c.resource)) };
   }

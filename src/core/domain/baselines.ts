@@ -2,7 +2,7 @@
 import type { BaselineComparison, BaselineItem, BaselineMilestone, Item, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { jsonEqual } from './canonical';
-import { dayNumber } from './dates';
+import { dayNumber, isIsoDate } from './dates';
 import { displayValue } from './fields';
 import { findState, findType, findWorkflow, roleDate } from './method-model';
 
@@ -57,6 +57,20 @@ export function compareBaseline(def: MethodDefinition, baselineItems: BaselineIt
     if (changes.length) changed.push({ id: b.id, ref: b.ref, title: c.title, changes });
   }
   return { added, removed, changed };
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isText = (v: unknown): boolean => typeof v === 'string';
+const isTextOrNone = (v: unknown): boolean => v == null || typeof v === 'string';
+const isDayOrNone = (v: unknown): boolean => v == null || (typeof v === 'string' && isIsoDate(v));
+
+/** Vrai si `compareBaseline` et `compareMilestones` savent lire cet instantané enregistré ; jalons absents d'une référence ancienne. */
+export function isBaselineSnapshot(snapshot: unknown): boolean {
+  if (!isRecord(snapshot) || !Array.isArray(snapshot.items) || (snapshot.milestones != null && !Array.isArray(snapshot.milestones))) return false;
+  return (
+    snapshot.items.every((i) => isRecord(i) && [i.id, i.ref, i.typeKey, i.title].every(isText) && isTextOrNone(i.state) && isDayOrNone(i.start) && isDayOrNone(i.due) && isRecord(i.fields)) &&
+    ((snapshot.milestones ?? []) as unknown[]).every((m) => isRecord(m) && isText(m.phaseKey) && isText(m.label) && isDayOrNone(m.plannedEnd))
+  );
 }
 
 /** Dates prévues des jalons de sortie de phase au moment de la référence (écart EC-27). */

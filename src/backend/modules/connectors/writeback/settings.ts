@@ -161,7 +161,7 @@ export abstract class WritebackSettingsService extends ConnectorServiceBase {
       rights: t.adapter.rights,
       guard: t.adapter.guard,
       unknown: this.unknownSends(id).length,
-      creatable: read && s.enabled ? this.creatable(t, this.s.items.list({ projectId: t.project.id })).slice(0, MAX_CREATABLE).map((i) => ({ itemId: i.id, ref: i.ref, title: i.title })) : [],
+      creatable: read && s.enabled ? this.creatable(t, this.s.items.listReadable({ projectId: t.project.id })).slice(0, MAX_CREATABLE).map((i) => ({ itemId: i.id, ref: i.ref, title: i.title })) : [],
     };
   }
 

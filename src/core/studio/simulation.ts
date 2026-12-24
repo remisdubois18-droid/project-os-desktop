@@ -54,6 +54,7 @@ export const SIMULATION_RULES = [
   'unused_workflow',
   'type_without_view',
   'unusable_view',
+  'empty_rollup',
   'free_board',
   'impossible_rule',
   'formula_problem',
@@ -376,6 +377,16 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
       });
     }
   });
+
+  // Total (D-611) dont la condition ne peut plus être vraie, par exemple après le retrait d'un statut.
+  def.objectTypes.forEach((t, i) =>
+    (t.rollups ?? []).forEach((r, j) => {
+      const source = def.objectTypes.find((x) => x.key === r.typeKey);
+      if (!r.where || !source) return;
+      const why = impossibleReasons([r.where], { typeLabel: source.label, fields: source.fields, states: def.workflows.find((w) => w.key === source.workflow)?.states ?? [], fromState: null });
+      if (why.length > 0) findings.push({ rule: 'empty_rollup', severity: 'warning', path: `objectTypes[${i}].rollups[${j}]`, message: `Le total « ${r.label} » ne comptera jamais rien : sa condition est impossible. ${why.join(' ')}` });
+    }),
+  );
 
   def.views.forEach((v, i) => {
     const p = `views[${i}]`;
