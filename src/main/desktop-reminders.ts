@@ -9,6 +9,7 @@ import { appendFileSync } from 'node:fs';
 import { logTech } from '../backend/app/tech-log';
 import type { DesktopReminderSkip, ReminderCounts, ReminderSettings } from '../core/contracts/api/shell';
 import { plural } from '../core/domain/text';
+import { LOCKED_REMINDER_TEXT, lockedReminderDue, lockedReminderSettled, type LockedReminderState } from './background';
 
 export type { ReminderCounts, ReminderSettings };
 
@@ -30,6 +31,26 @@ export interface ReminderNotification {
 export interface NotificationPort {
   isSupported(): boolean;
   create(options: { title: string; body: string }): ReminderNotification;
+}
+
+/** Demande l'affichage. Faux si le système refuse tout de suite ; `refused` s'il refuse après la réponse. */
+export function displayNotification(port: NotificationPort, options: { title: string; body: string }, clicked: () => void, refused: () => void): boolean {
+  if (!port.isSupported()) return false;
+  let answered = false;
+  let failed = false;
+  try {
+    const n = port.create(options);
+    n.onClick(clicked);
+    n.onFailed?.(() => {
+      failed = true;
+      if (answered) refused();
+    });
+    n.show();
+  } catch {
+    return false;
+  }
+  answered = true;
+  return !failed;
 }
 
 /** Phrase du rappel, dans l'ordre des groupes du centre ; `null` si rien n'est à signaler. Seuls les nombres y entrent. */
@@ -70,6 +91,9 @@ export const INVITE_TRIES = 3;
 export class DesktopReminders {
   private personalAt: string | null = null;
   private inviteTries = 0;
+  /** Jour de la dernière invitation de 9 h (D-316), ou jour où elle n'a plus lieu d'être ; en mémoire du processus. */
+  private lockedDay: string | null = null;
+  private lockedTries = { day: '', count: 0 };
   /** Garde « au lancement » : en mémoire du processus, donc ni rechargement de l'interface ni réouverture d'espace n'en émettent un second. */
   private done = false;
 
@@ -135,10 +159,31 @@ export class DesktopReminders {
     const at = this.personalAt;
     if (at === null || s.workspaceOpen || s.opening || Date.parse(at) > s.now.getTime()) return false;
     this.personalAt = null;
-    this.inviteTries++;
-    return this.show(PERSONAL_INVITE, () => {
-      if (this.inviteTries < INVITE_TRIES) this.personalAt ??= at;
-    }).shown;
+    return this.invite(PERSONAL_INVITE, ++this.inviteTries, () => (this.personalAt ??= at));
+  }
+
+  /** La personne a eu son Espace de travail ouvert à l'heure du rappel ou après : pas d'invitation de 9 h ce jour-là. */
+  settleLocked(day: string): void {
+    this.lockedDay = day;
+  }
+
+  /** Invitation de 9 h, Espace de travail resté verrouillé (D-316) : une fois par jour, sans nombre ni titre. Refusée, elle est refaite aussi. */
+  inviteLocked(s: Omit<LockedReminderState, 'lastDay'>): boolean {
+    if (lockedReminderSettled(s)) this.settleLocked(s.today);
+    if (!lockedReminderDue({ ...s, lastDay: this.lockedDay })) return false;
+    this.lockedDay = s.today;
+    if (this.lockedTries.day !== s.today) this.lockedTries = { day: s.today, count: 0 };
+    return this.invite(LOCKED_REMINDER_TEXT, ++this.lockedTries.count, () => (this.lockedDay = null));
+  }
+
+  /** Espace de travail verrouillé : `again` redemande l'invitation refusée par le système, tout de suite ou après coup, tant qu'il reste un essai. */
+  private invite(body: string, tries: number, again: () => void): boolean {
+    const refused = (): void => {
+      if (tries < INVITE_TRIES) again();
+    };
+    const { shown, reason } = this.show(body, refused);
+    if (reason === 'unsupported') refused();
+    return shown;
   }
 
   private show(body: string, refused: () => void = () => undefined): { shown: boolean; reason?: DesktopReminderSkip } {
@@ -146,24 +191,8 @@ export class DesktopReminders {
     return this.display(body, refused) ? { shown: true } : { shown: false, reason: 'unsupported' };
   }
 
-  /** Demande l'affichage. Faux si le système refuse tout de suite ; `refused` s'il refuse après la réponse. */
   private display(body: string, refused: () => void): boolean {
-    if (!this.deps.port.isSupported()) return false;
-    let answered = false;
-    let failed = false;
-    try {
-      const n = this.deps.port.create({ title: this.deps.title, body });
-      n.onClick(this.deps.focusWindow);
-      n.onFailed?.(() => {
-        failed = true;
-        if (answered) refused();
-      });
-      n.show();
-    } catch {
-      return false;
-    }
-    answered = true;
-    return !failed;
+    return displayNotification(this.deps.port, { title: this.deps.title, body }, this.deps.focusWindow, refused);
   }
 }
 
