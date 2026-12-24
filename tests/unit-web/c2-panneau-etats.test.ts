@@ -94,12 +94,13 @@ describe('C2 — notice et accord', () => {
     expect(withForm).toContain('data-notice="to-complete"');
     expect(withForm).toContain('data-form="brouillon"');
   });
-  it('accord à donner : résumé de trois lignes et case d’information ; accord en vigueur : plus de case', () => {
+  it('accord à donner : notice entière et case d’information ; accord en vigueur : plus de case', () => {
     const notice = { ...DEFAULT_NOTICE, purpose: 'CR', controller: 'Direction', contact: 'p@x.fr' };
     const todo = renderToStaticMarkup(h(NoticeStepView, { notice, consentInForce: false, informed: false, onInformed: noop, form: null }));
     expect(todo).toContain('Les participants ont reçu l’information ci-dessus');
     expect(todo).toContain('premier geste');
-    expect(todo.match(/<dt>/g)).toHaveLength(3);
+    // G-reunions-16 : la case dit « l’information ci-dessus », donc les cinq champs de la notice sont montrés.
+    expect(todo.match(/<dt>/g)).toHaveLength(5);
     const done = renderToStaticMarkup(h(NoticeStepView, { notice, consentInForce: true, informed: false, onInformed: noop, form: null }));
     expect(done).not.toContain('type="checkbox"');
   });

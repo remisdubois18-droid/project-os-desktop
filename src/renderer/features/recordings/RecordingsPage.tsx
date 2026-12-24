@@ -8,13 +8,13 @@
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
+import type { CaptureSummary, RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
-import { DEFAULT_NOTICE, placeholdersSentence } from './NoticeStep';
+import { DEFAULT_NOTICE, NoticeSummary, placeholdersSentence } from './NoticeStep';
 import { rubriqueLabel } from './transcription-rubrique';
 import { takeFreshResult, TranscribeStep, type Access } from './TranscribeStep';
 import { EMPTY_RESULT, REVIEW_SENTENCE } from './transcription-text';
@@ -410,6 +410,11 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
   );
 }
 
+/** Durée du son capté par le micro pour cet enregistrement (secondes) ; `null` : fichier importé. */
+export function captureSecondsOf(captures: readonly Pick<CaptureSummary, 'recordingId' | 'seconds'>[], recordingId: string): number | null {
+  return captures.find((c) => c.recordingId === recordingId)?.seconds ?? null;
+}
+
 export function RecordingCard({
   rec,
   onChanged,
@@ -423,6 +428,7 @@ export function RecordingCard({
   /** Dans le panneau « Transcription » de la réunion : ni partage, ni ligne d'état du moteur (le panneau la montre). */
   compact?: boolean;
   access?: Access;
+  /** `captureSecondsOf` : un son du micro est dit « enregistré », un fichier « importé » (G-reunions-14). */
   captureSeconds?: number | null;
   /** Ce que le disque n'a pas rendu de ce son, après une interruption. */
   lost?: string | null;
@@ -442,7 +448,7 @@ export function RecordingCard({
         </>
       ) : (
         <p>
-          <strong>{rec.fileName}</strong> — {Math.ceil(rec.size / 1024)} Ko — importé le {formatDateTime(rec.createdAt)} par {rec.createdBy}{' '}
+          <strong>{rec.fileName}</strong> — {Math.ceil(rec.size / 1024)} Ko — {captureSeconds == null ? 'importé' : 'enregistré'} le {formatDateTime(rec.createdAt)} par {rec.createdBy}{' '}
           {rec.audioDeletedAt && <AudioDeletedBadge rec={rec} />}
         </p>
       )}
@@ -556,22 +562,7 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
       <fieldset className="recordings-box">
         <legend>Accord d’enregistrement</legend>
         {s.notice ? (
-          <dl className="recordings-notice" aria-label="Notice aux participants">
-            <dt>Finalité</dt>
-            <dd>{s.notice.purpose}</dd>
-            <dt>Responsable</dt>
-            <dd>{s.notice.controller}</dd>
-            <dt>Destinataires</dt>
-            <dd>{s.notice.recipients || '—'}</dd>
-            <dt>À qui s’adresser</dt>
-            <dd>{s.notice.contact}</dd>
-            {s.notice.other && (
-              <>
-                <dt>Autres informations</dt>
-                <dd>{s.notice.other}</dd>
-              </>
-            )}
-          </dl>
+          <NoticeSummary notice={s.notice} />
         ) : (
           <p className="recordings-warning">Aucune notice : renseignez-la dans les réglages ci-dessus avant tout accord.</p>
         )}
@@ -594,7 +585,7 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
         <legend>Audio</legend>
         <p className="small muted">
           Importez un fichier audio existant{settings.data && ` (${settings.data.limits.extensions.join(', ')}), ${Math.round(settings.data.limits.maxBytes / 1024 / 1024)} Mo au plus`} ; la
-          capture du micro se fait depuis la réunion (panneau « Enregistrement »).
+          capture du micro se fait depuis la réunion (panneau « Transcription »).
         </p>
         <Button
           disabled={busy || !s.recordingConsent}
@@ -614,7 +605,7 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
         ) : (
           <ul className="recordings-list">
             {s.recordings.map((r) => (
-              <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} />
+              <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} captureSeconds={captureSecondsOf(s.captures, r.id)} />
             ))}
           </ul>
         )}

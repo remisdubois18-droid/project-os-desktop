@@ -18,8 +18,8 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import type { MeetingPanelContext } from '../types';
-import { RecordingCard } from './RecordingsPage';
-import { CAPTURE_SOURCE_LABELS, captureSourceStore, useCaptureSource } from './capture-lifecycle';
+import { captureSecondsOf, RecordingCard } from './RecordingsPage';
+import { CAPTURE_SOURCE_LABELS, captureSourceStore, SYSTEM_AUDIO_SUPPORT, useCaptureSource } from './capture-lifecycle';
 import { captureClock, liveCapture, otherCaptureText, useCapturedSeconds, useLiveCapture } from './live-capture';
 import { MIC_TEST_BLOCKS_CAPTURE, useMicrophoneTestActive } from './MicrophoneTest';
 import { Sign } from '../../components/icons';
@@ -43,7 +43,7 @@ export function CaptureSourceChoice({ meetingId, disabled }: { meetingId: string
       ))}
       <span className="small muted">
         {' '}
-        « Micro et son du poste » : pour une visio tenue dans l’outil d’un autre, les voix entendues dans votre casque sont mêlées à votre micro. Windows (macOS à vérifier) ; un casque évite l’écho. Aucune image n’est enregistrée.
+        « Micro et son du poste » : pour une visio tenue dans l’outil d’un autre, les voix entendues dans votre casque sont mêlées à votre micro. {SYSTEM_AUDIO_SUPPORT} Un casque évite l’écho. Aucune image n’est enregistrée.
       </span>
     </fieldset>
   );
@@ -225,7 +225,7 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
       {!integrated && s.recordings.length > 0 && (
         <ul className="recordings-list">
           {s.recordings.map((r) => (
-            <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} />
+            <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} captureSeconds={captureSecondsOf(s.captures, r.id)} />
           ))}
         </ul>
       )}
