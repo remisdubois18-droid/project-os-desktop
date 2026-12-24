@@ -120,7 +120,7 @@ export class WritebackService extends WritebackSettingsService {
   async prepare(id: string, choices: WritebackChoices): Promise<WritebackPreparation> {
     const { t, s, fields } = this.ready(id);
     // Un envoi en cours a sa trace `pending` : elle ne se relit pas avant la fin.
-    if (this.inFlight.has(id)) throw new PosError('CONFLICT', 'Un renvoi est en cours pour cette connexion : attendez sa fin.');
+    if (this.inFlight.has(id)) throw new PosError('CONFLICT', 'Un renvoi ou une synchronisation est en cours pour cette connexion : attendez sa fin.');
     const access = this.access(t);
     const items = this.s.items.list({ projectId: t.project.id, includeDeleted: true });
     const byId = new Map(items.map((i) => [i.id, i]));
@@ -292,7 +292,7 @@ export class WritebackService extends WritebackSettingsService {
     if (!plan || plan.connectionId !== p.id || Date.now() - plan.at > ACCORD_MINUTES * 60_000)
       throw new PosError('CONFLICT', `Cette préparation n’est plus valable : elle sert une seule fois, pendant ${ACCORD_MINUTES} minutes. Préparez de nouveau le renvoi. Rien n’a été envoyé.`);
     if (plan.connRev !== Number(t.conn.rev) || plan.settingsRev !== s.rev) throw new PosError('CONFLICT', 'La connexion ou les réglages du renvoi ont changé : préparez de nouveau le renvoi. Rien n’a été envoyé.');
-    if (this.inFlight.has(p.id)) throw new PosError('CONFLICT', 'Un renvoi est déjà en cours pour cette connexion. Rien n’a été envoyé.');
+    if (this.inFlight.has(p.id)) throw new PosError('CONFLICT', 'Un renvoi ou une synchronisation est déjà en cours pour cette connexion. Rien n’a été envoyé.');
     if (!plan.lines.some((l) => l.line.status === 'ready')) throw new PosError('VALIDATION', 'Aucune ligne n’est prête : rien n’a été envoyé.');
     const access = this.access(t);
     this.inFlight.add(p.id);

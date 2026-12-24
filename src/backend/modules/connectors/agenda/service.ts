@@ -74,6 +74,7 @@ interface ConnectionRow {
   label: string;
   server: string | null;
   account_id: string | null;
+  owner_id: string;
   calendar_id: string;
   calendar_label: string;
   include: string;
@@ -172,6 +173,13 @@ export class AgendaService {
   private active(id: string): ConnectionRow {
     const r = this.row(id);
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Cet agenda n’est plus relié au projet.');
+    return r;
+  }
+
+  /** Un agenda ne sert qu'à la personne qui l'a relié, comme un compte Google ou Microsoft 365 : c'est son mot de passe. */
+  private mine(id: string): ConnectionRow {
+    const r = this.active(id);
+    if (r.owner_id !== this.s.actor.id) throw new PosError('FORBIDDEN', `Cet agenda a été relié sous un autre profil (${r.created_by}). Détachez-le, puis reliez-le sous votre profil. Rien n’a été lu ni écrit.`);
     return r;
   }
 
@@ -298,14 +306,15 @@ export class AgendaService {
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
-        `INSERT INTO connector_agenda_connections (id, project_id, provider, label, server, account_id, calendar_id, calendar_label, include, propose_new, back_days, ahead_days, rev, created_at, created_by, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+        `INSERT INTO connector_agenda_connections (id, project_id, provider, label, server, account_id, owner_id, calendar_id, calendar_label, include, propose_new, back_days, ahead_days, rev, created_at, created_by, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
         id,
         p.projectId,
         p.provider,
         p.label.trim(),
         server ? JSON.stringify(server) : null,
         server ? null : p.accountId!,
+        this.s.actor.id,
         calendar.id,
         calendar.label,
         JSON.stringify(p.include),
@@ -347,7 +356,7 @@ export class AgendaService {
   }
 
   setSecret(p: { id: string; secret: string }): AgendaConnection {
-    const r = this.active(p.id);
+    const r = this.mine(p.id);
     const server = this.serverOf(r);
     if (!server || server.auth === 'none') throw new PosError('VALIDATION', 'Cet agenda ne demande pas de mot de passe ici.');
     this.secrets.set(secretKey(r.id), bindSecret(p.secret, originOf(server.url) ?? '', accountOf(server)));
@@ -431,7 +440,7 @@ export class AgendaService {
   }
 
   private async prepare(id: string): Promise<Prepared> {
-    const row = this.active(id);
+    const row = this.mine(id);
     try {
       const include = parseJson<AgendaInclude>(row.include, { actions: false, meetings: false, milestones: false });
       const port = this.portOf({ provider: row.provider, accountId: row.account_id ?? undefined, server: this.serverOf(row) ?? undefined, secret: this.secretOf(row) ?? undefined });
@@ -553,7 +562,7 @@ export class AgendaService {
         return;
       }
       case 'link':
-        this.keep(a.row.id, { key: o!.key, itemId: o!.itemId, eventId: e!.id, uid: e!.uid, foreign: e!.ownKey === null, state: 'followed', base: nextBase(link?.base ?? null, o!, equalFields(o!, e!, a.zone), []) });
+        this.keep(a.row.id, { key: o!.key, itemId: o!.itemId, eventId: e!.id, uid: e!.uid, foreign: link?.foreign ?? e!.ownKey === null, state: 'followed', base: nextBase(link?.base ?? null, o!, equalFields(o!, e!, a.zone), []) });
         return;
       case 'apply':
         await this.exchange(a, row, src, choices);

@@ -45,6 +45,16 @@ describe('événements Google', () => {
     const body = googleEventBody({ ownKey: 'k', title: 't', description: '', location: '', start: { date: '2026-07-01' }, end: { date: '2026-07-02' } }, { colorId: '3', extendedProperties: { private: { autre: '1' }, shared: { s: '2' } } });
     expect(body).toMatchObject({ colorId: '3', start: { date: '2026-07-01' }, extendedProperties: { private: { autre: '1', projectOsKey: 'k' }, shared: { s: '2' } } });
   });
+  it('événement né dans l’agenda : jamais marqué, et ses longs textes inchangés ne sont pas coupés', () => {
+    const long = { ...raw, description: 'd'.repeat(9000), location: 'l'.repeat(1200) };
+    const e = readGoogleEvent(long, 'UTC')!.event;
+    const draft = { ownKey: 'k', title: 'Autre titre', description: e.description, location: e.location, start: e.start, end: e.end };
+    const body = googleEventBody(draft, long);
+    expect(body).toMatchObject({ summary: 'Autre titre', description: long.description, location: long.location });
+    expect(readGoogleEvent({ ...body, id: 'e' }, 'UTC')!.event.ownKey).toBeNull();
+    const ours = { ...long, extendedProperties: { private: { projectOsKey: 'k' } } };
+    expect(readGoogleEvent(googleEventBody(draft, ours), 'UTC')!.event.ownKey).toBe('k');
+  });
   it('période en jours civils, fin exclue', () => {
     const day = (from: string, to: string) => ({ start: { date: from }, end: { date: to } });
     expect(touches(day('2026-07-01', '2026-07-02'), '2026-07-02', '2026-07-03')).toBe(false);

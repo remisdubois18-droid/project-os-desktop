@@ -147,6 +147,7 @@ describe('GLPI 11 par sa page de connexion', () => {
     expect(stored()).toBe(true);
     const moved = await app.call('connectors.update', { id: c.id, rev: c.rev, remote: { ...c.remote!, username: 'autre-client' } });
     expect(moved.login!.state).toBe('disconnected');
+    expect(stored()).toBe(false);
     glpi.log.length = 0;
     await analyse(c.id);
     expect(glpi.log).toHaveLength(0);

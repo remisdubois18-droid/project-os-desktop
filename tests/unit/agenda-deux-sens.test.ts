@@ -79,6 +79,8 @@ describe('comparaison à trois points', () => {
     expect(series.changes).toEqual([]);
     expect(series.notes.join(' ')).toMatch(/série/);
     expect(run({ objects: [mine], links: [link(o)], events: [event(o, { ownKey: null })] }).rows[0]).toMatchObject({ decision: 'skip', allowed: ['apply', 'skip'] });
+    // Lien né dans l'agenda : la prudence reste, même si l'événement porte une clé.
+    expect(run({ objects: [mine], links: [{ ...link(o), foreign: true }], events: [event(o)] }).rows[0]).toMatchObject({ decision: 'skip', allowed: ['apply', 'skip'] });
     expect(run({ objects: [mine], links: [link(o)], events: [event(o)], writable: false }).rows[0]!.changes).toEqual([]);
     expect(run({ objects: [o], writable: false }).rows).toEqual([]);
   });

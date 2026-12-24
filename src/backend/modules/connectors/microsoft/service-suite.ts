@@ -29,6 +29,7 @@ import { plural } from '../../../../core/domain/text';
 import { scrubSecrets } from '../../../../core/providers/transport';
 import { isVaultLockedError } from '../../../app/secrets';
 import { writeFileAtomic } from '../../../util/files';
+import { INTERNET_ZONE, writeZoneMark } from '../../../util/zone-mark';
 import { checksumOf, sha256 } from '../../../util/hash';
 import { isWithinDirectory } from '../../../util/paths';
 import { documentsFolderOf } from '../../../workspace/integrity';
@@ -321,6 +322,8 @@ export class MicrosoftSuiteService extends MicrosoftService {
     const nowExists = existsSync(p.targetPath);
     if (nowExists && !p.overwrite) throw new PosError('CONFLICT', 'Ce fichier est apparu sur ce poste pendant la lecture : il n’est pas remplacé. Rien n’a été écrit.');
     writeFileAtomic(p.targetPath, bytes, { failure: 'Le fichier n’a pas pu être écrit sur ce poste.' });
+    // Fichier venu d'ailleurs (D-377) : Office l'ouvre en lecture protégée.
+    writeZoneMark(p.targetPath, INTERNET_ZONE);
     const name = typeof meta.name === 'string' && meta.name ? meta.name : basename(p.targetPath);
     return { filePath: p.targetPath, fileName: name, size: bytes.byteLength, sha256: sha256(bytes), replaced: nowExists };
   }

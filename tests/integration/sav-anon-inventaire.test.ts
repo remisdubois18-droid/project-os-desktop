@@ -208,7 +208,6 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     id: ID,
     project_id: ID,
     provider: ETAT,
-    calendar_id: limite('adresse ou identifiant de l’agenda chez le service ; l’identifiant de connexion y est remplacé'),
     include: technique('ce qui est échangé (JSON de booléens)'),
     propose_new: ETAT,
     back_days: technique('période lue, en jours'),

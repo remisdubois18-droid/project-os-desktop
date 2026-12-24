@@ -334,6 +334,7 @@ export const connectorsMigrations: Migration[] = [
           label TEXT NOT NULL,
           server TEXT,
           account_id TEXT,
+          owner_id TEXT NOT NULL,
           calendar_id TEXT NOT NULL,
           calendar_label TEXT NOT NULL,
           include TEXT NOT NULL,

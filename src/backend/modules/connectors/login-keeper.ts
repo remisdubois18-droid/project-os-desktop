@@ -99,7 +99,7 @@ export abstract class LoginKeeper<T extends { id: string }> {
     if (this.pending.get(id) !== entry) return;
     this.pending.delete(id);
     if (!(e instanceof OAuthError && e.kind === 'cancelled')) this.lastError.set(id, e instanceof OAuthError ? e.message : 'La connexion n’a pas abouti.');
-    this.changed(id, false);
+    this.tell(id, false);
   }
 
   private complete(t: T, entry: object, tokens: OAuthTokens): void {
@@ -113,7 +113,23 @@ export abstract class LoginKeeper<T extends { id: string }> {
       return this.fail(t.id, entry, new OAuthError('protocol', isVaultLockedError(e) ? 'Le coffre à mots de passe est verrouillé : déverrouillez-le, puis reconnectez-vous.' : 'Les jetons n’ont pas pu être gardés dans le coffre du poste.'));
     }
     this.pending.delete(t.id);
-    this.changed(t.id, true);
+    if (this.tell(t.id, true)) return;
+    // Compte ou connexion retiré pendant l'attente : ses jetons ne restent pas.
+    try {
+      this.secrets.delete(this.tokenKey(t.id));
+    } catch {
+      /* coffre verrouillé : ces jetons ne sont rendus à personne, leur compte n'existe plus */
+    }
+  }
+
+  /** Vrai si l'annonce a abouti. Le retour du navigateur arrive hors de toute demande : personne n'attraperait l'erreur. */
+  private tell(id: string, connected: boolean): boolean {
+    try {
+      this.changed(id, connected);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private store(t: T, tokens: OAuthTokens): OAuthRecord {
