@@ -1669,7 +1669,7 @@ Vous choisissez vous-même quand un élément doit revenir devant vous.
 À savoir :
 
 - Un rappel posé par rapport à l’échéance la suit : si la date change, le rappel change aussi. Il attend si
-  l’échéance est retirée, si l’élément est terminé ou annulé, ou si le projet n’est plus en cours. L’élément rouvert, il revient.
+  l’échéance est retirée, si l’élément est terminé ou si le projet n’est plus en cours.
 - La notification donne un nombre, jamais un titre ni votre note. Elle dépend de la case **Notification de bureau**.
 - Si l’Espace de travail est verrouillé à l’heure choisie, une notification vous invite à l’ouvrir. Si Project OS est fermé, le
   rappel vous attend à l’ouverture suivante.

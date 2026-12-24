@@ -79,13 +79,6 @@ describe('lecture des cases en retard', () => {
     expect(r.caseProjects[0]!.cards.map((x) => x.id)).toEqual(['3']);
   });
 
-  it('éléments terminés ou annulés par leur statut exclus : une tâche close ne sonne plus', async () => {
-    const base = world({ counts: { '1': c([PAST]), '2': c([PAST]), '3': c([PAST]) } });
-    impl = (method, params) => (method === 'items.list' ? [item('1', { state: 'terminee' }), item('2', { state: 'annulee' }), item('3')] : base(method, params));
-    const r = await load();
-    expect(r.caseProjects[0]!.cards.map((x) => x.id)).toEqual(['3']);
-  });
-
   it('lecture en échec : pas de ligne, pas de levée, le reste du chargement est intact', async () => {
     impl = world({ countsFail: true });
     const r = await load();

@@ -6,7 +6,7 @@ import { newId } from '../../../core/domain/ids';
 import { addDays } from '../../../core/domain/dates';
 import { findType, roleDate } from '../../../core/domain/method-model';
 import { withProjectCode } from '../../../core/domain/qualified-ref';
-import { closedAs } from '../../../core/reminders/closed';
+import { isDoneStatus } from '../../../core/domain/status-repeat';
 import { reminderInstant, REMINDERS_MAX, type ReminderWhen } from '../../../core/reminders/personal';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -24,7 +24,6 @@ interface Row {
   ref: string | null;
   type_key: string | null;
   state: string | null;
-  board_done: number;
   project_status: string | null;
   fields: string | null;
   project_name: string | null;
@@ -33,7 +32,7 @@ interface Row {
   method_version: string | null;
 }
 
-const SELECT = `SELECT r.*, i.title, i.ref, i.type_key, i.state, EXISTS (SELECT 1 FROM board_done d WHERE d.item_id = i.id) AS board_done, i.fields, p.name AS project_name, p.status AS project_status, p.code, p.method_key, p.method_version
+const SELECT = `SELECT r.*, i.title, i.ref, i.type_key, i.state, i.fields, p.name AS project_name, p.status AS project_status, p.code, p.method_key, p.method_version
   FROM personal_reminders r LEFT JOIN items i ON i.id = r.item_id LEFT JOIN projects p ON p.id = r.project_id`;
 const LIVE = '(r.item_id IS NULL OR (i.deleted_at IS NULL AND p.deleted_at IS NULL AND i.id IS NOT NULL AND p.id IS NOT NULL))';
 
@@ -159,11 +158,11 @@ export class RemindersService {
     };
   }
 
-  /** Un rappel d'échéance n'a plus d'objet une fois l'élément terminé ou annulé, ou le projet arrêté ; un moment choisi par la personne sonne toujours. */
+  /** Un rappel d'échéance n'a plus d'objet une fois l'élément terminé ou le projet arrêté ; un moment choisi par la personne sonne toujours. */
   private waitingOf(r: Row, due: string | null): PersonalReminder['waiting'] {
     if (due === null) return 'no-due';
     if (r.project_status !== 'active') return 'project';
-    return closedAs(this.s.methods.definition(r.method_key!, r.method_version!), { typeKey: r.type_key!, state: r.state, boardDone: r.board_done === 1 }) ?? undefined;
+    return isDoneStatus(this.s.methods.definition(r.method_key!, r.method_version!), r.type_key!, r.state) ? 'done' : undefined;
   }
 
   private dueOf(r: Row): string | null {
@@ -179,7 +178,6 @@ export class RemindersService {
 const REFUSED: Record<NonNullable<PersonalReminder['waiting']>, string> = {
   'no-due': 'Cet élément n’a pas d’échéance : choisissez une date.',
   done: 'Cet élément est terminé : choisissez une date.',
-  cancelled: 'Cet élément est annulé : choisissez une date.',
   project: 'Ce projet n’est plus en cours : choisissez une date.',
 };
 
