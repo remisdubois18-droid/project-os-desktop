@@ -1,14 +1,14 @@
 name: Sécurité du code
 
 # SEC-N13 (audit du 2026-12-16, décision D-426) : analyse de sécurité du code (CodeQL, gratuite sur un dépôt public) et
-# recherche de secrets (gitleaks) sur chaque PR vers main et chaque push sur main. Aucun passage programmé ni récurrent
+# recherche de secrets (gitleaks) sur chaque PR vers main ou version-2 et chaque push sur ces branches. Aucun passage programmé ni récurrent
 # (choix du propriétaire). Versions des actions et de gitleaks fixées ; gitleaks est téléchargé depuis sa version
 # officielle GitHub et son empreinte SHA-256 est vérifiée avant usage.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, version-2]
   push:
-    branches: [main]
+    branches: [main, version-2]
   # EFC-03 (audit du 21/12/2026) : prêt pour une file de fusion sur main, si le propriétaire en règle une.
   merge_group:
 

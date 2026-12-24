@@ -10,7 +10,7 @@ name: Parcours d'écran
 #   Playwright dans le journal de la tâche.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, version-2]
     paths:
       - .github/workflows/parcours-ecran.yml
   workflow_dispatch:

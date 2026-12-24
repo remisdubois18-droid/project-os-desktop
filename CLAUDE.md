@@ -5,6 +5,7 @@ Lis `README.md`, `docs/STATUS.md`, `docs/PRODUCT_VISION.md`, `docs/DECISIONS.md`
 ## Vérité et traçabilité
 
 - Ce dépôt porte le produit complet (application Electron, essais, documentation) ; `main` à jour est la base de tout travail. Inspecte l'état réel avant d'affirmer qu'une fonction existe.
+- Exception, branche `version-2` (D-530) : le mode équipe et les fonctions nouvelles partent de `version-2` à jour et y reviennent par une demande. Rien ne va de `version-2` vers `main` sans accord du propriétaire ; `main` est reporté dans `version-2` par la coordination de la branche. Une décision s'y écrit dans `docs/decisions/D-<numéro>.md` seulement.
 - Sépare dans tes rapports : décision confirmée, hypothèse, proposition, résultat vérifié, point ouvert.
 - Le catalogue UC-01 à UC-42 est le périmètre cible, pas la preuve que tout doit être construit dans une seule session.
 - N'invente pas de règle métier propre à une organisation à partir d'une ancienne archive. La méthodologie d'une organisation est un pack facultatif, jamais une règle codée dans le noyau.
