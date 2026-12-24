@@ -1,7 +1,9 @@
 /** T8b — règle unique de regroupement des cartes : par responsable, par étiquette, par colonne ; ordre, « sans … », aucun groupe vide, données hostiles. */
 import { describe, expect, it } from 'vitest';
 import { cutColumnName } from '../../src/core/domain/board';
-import { distinctCount, groupCards, type GroupLabel } from '../../src/core/domain/card-groups';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { distinctCount, groupByPeople, groupCards, type GroupLabel } from '../../src/core/domain/card-groups';
+import { citedPeople, labelInSentence, peopleGroupFields, withoutField } from '../../src/core/domain/people-groups';
 import { sortLabels } from '../../src/core/domain/labels';
 
 const cards = (n: number) => Array.from({ length: n }, (_, k) => ({ id: `c${k + 1}` }));
@@ -129,5 +131,38 @@ describe('noms, données hostiles et propriétés', () => {
     const t = readFileSync('src/core/domain/card-groups.ts', 'utf8');
     expect(t.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/new Date\(|Date\.now|from '\.\.\/\.\.\/renderer/);
     expect(t).not.toMatch(/renderer/);
+  });
+});
+
+describe('par champ « Plusieurs personnes » (D-613)', () => {
+  const type = (key: string, label: string, ...fields: object[]) => ({ key, label, fields });
+  const people = { key: 'equipe', label: 'Participants', type: 'people' };
+  const method = (...objectTypes: object[]) => ({ objectTypes }) as unknown as MethodDefinition;
+  it('chaque champ de ce genre est proposé une fois, dans l’ordre de la méthode, et lui seul', () => {
+    const def = method(type('action', 'Action', people, { key: 'resp', label: 'Pilote', type: 'person' }), type('autre', 'Autre', { ...people, label: 'Équipe' }));
+    expect(peopleGroupFields(def, ['autre', 'action', 'absent'])).toEqual([{ key: 'field:equipe', label: 'Participants' }]);
+    expect(peopleGroupFields(def, [])).toEqual([]);
+  });
+  it('deux choix ne portent jamais le même nom', () => {
+    const def = method(type('action', 'Action', people, { key: 'resp', label: 'Responsable', type: 'people' }), type('lot', 'Lot', { ...people, key: 'invites' }));
+    expect(peopleGroupFields(def, ['action', 'lot']).map((f) => f.label)).toEqual(['Participants (Action)', 'Responsable (Action)', 'Participants (Lot)']);
+  });
+  it('un élément est sous chaque personne, une fois ; ordre alphabétique ; personne en dernier ; compté une fois', () => {
+    const def = method(type('action', 'Action', people), type('solo', 'Solo', { ...people, type: 'person' }), type('note', 'Note', { ...people, type: 'longtext' }), type('choix', 'Choix', { ...people, type: 'enum' }));
+    const cards = [
+      { id: 'a', typeKey: 'action', fields: { equipe: ['Zoé', 'Élise', ' Zoé '] } },
+      { id: 'b', typeKey: 'action', fields: { equipe: ['Zoé'] } },
+      { id: 'c', typeKey: 'action', fields: {} },
+      { id: 'd', typeKey: 'solo', fields: { equipe: 'Fanny' } },
+      // Même clé, mais ni un texte ni un choix n'est une personne.
+      { id: 'e', typeKey: 'note', fields: { equipe: 'Un texte\nsur deux lignes' } },
+      { id: 'f', typeKey: 'choix', fields: { equipe: 'interne' } },
+    ];
+    const groups = groupByPeople(cards, (c) => citedPeople(def, c, 'equipe'));
+    expect(groups.map((g) => [g.label, g.ids.join(''), g.none])).toEqual([['Élise', 'a', false], ['Fanny', 'd', false], ['Zoé', 'ab', false], ['', 'cef', true]]);
+    expect(distinctCount(groups)).toBe(6);
+  });
+  it('un sigle garde ses majuscules au milieu d’une phrase', () => {
+    expect([labelInSentence('Participants'), labelInSentence('À prévenir'), labelInSentence('MOA et partenaires'), withoutField('MOA')]).toEqual(['participants', 'à prévenir', 'MOA et partenaires', 'Sans MOA']);
   });
 });
