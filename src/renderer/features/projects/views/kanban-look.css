@@ -46,7 +46,7 @@ button.kanban-card-count:hover { background: var(--surface-2); color: var(--text
 
 /* Fenêtres */
 .kanban-form { display: grid; gap: 14px; }
-.kanban-form p { margin: 0; }
+.kanban-form p, .kanban-form .form-field { margin: 0; }
 .kanban-form-error { color: var(--danger); }
 .kanban-form-check, .kanban-form-choices label { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; }
 .kanban-form-choices { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
