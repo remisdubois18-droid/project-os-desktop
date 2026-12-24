@@ -109,6 +109,8 @@ const SettingsSchema = z.object({
   ])).catch({}),
   /** Les collègues d'une équipe voient quand la personne est là et ce qu'elle a ouvert (D-540). Faux : elle ne voit plus non plus qui est là. */
   teamPresence: z.boolean().catch(true),
+  /** Dossier marqué pour une équipe neuve, tant que sa création n'a pas abouti (D-532) : le même geste la reprend, sinon ce dossier serait celui d'une autre. */
+  teamStarting: z.record(z.string(), z.object({ teamId: z.string(), folder: z.string() })).catch({}),
   /**
    * Nom de session confirmé au premier geste de partage, puis modifiable une seule fois (F2, UC-37) : réglage de ce poste, jamais
    * synchronisé. `null` = non confirmé (le nom se change librement). `.catch` : une valeur illisible ne fait perdre ni le profil ni
@@ -143,7 +145,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 /** FSE-09 (audit du 21/12/2026) : copie de secours des réglages, réécrite après chaque enregistrement réussi. */
 export const SETTINGS_COPY_FILE = 'settings.copie.json';

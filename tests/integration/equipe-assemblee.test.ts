@@ -2,9 +2,10 @@
 import { createHash } from 'node:crypto';
 import { cpSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { vaultLockedError } from '../../src/backend/app/secrets';
+import { VAULT_LOOK } from '../../src/backend/modules/team/here';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import { Ordinateur, admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, projetPartage, renomme, tour } from '../helpers/equipe-assemblee';
 import { lotOf } from '../helpers/lot-ecran';
@@ -182,6 +183,26 @@ describe('une équipe par un dossier partagé', () => {
     await bo.demarre(false);
     await tour(bo, ana);
     expect(await ana.fiches(projet)).toContain('Coffre fermé');
+  }, 60_000);
+
+  it('coffre hors service : la raison est dite, et les échanges reprennent dès son retour', async () => {
+    const { bo, projet } = await projetPartage();
+    await bo.call('workspace.close');
+    const { get, available } = bo.coffre;
+    Object.assign(bo.coffre, { get: () => null, available: () => false });
+    const attente = VAULT_LOOK.everyMs;
+    VAULT_LOOK.everyMs = 20;
+    try {
+      await bo.demarre(false);
+      await bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'Coffre absent' });
+      expect((await bo.call('team.exchangeNow')).problem?.message).toMatch(/coffre/i);
+      Object.assign(bo.coffre, { get, available });
+      await vi.waitFor(async () => expect((await bo.call('team.exchangeNow')).problem).toBeNull(), { timeout: 10_000 });
+    } finally {
+      VAULT_LOOK.everyMs = attente;
+    }
+    await tour(bo, ana);
+    expect(await ana.fiches(projet)).toContain('Coffre absent');
   }, 60_000);
 
   it('un seul geste de plusieurs écritures arrive en entier', async () => {
