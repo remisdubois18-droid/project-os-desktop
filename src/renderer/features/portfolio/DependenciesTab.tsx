@@ -13,6 +13,7 @@ import type { ProjectContext } from '../types';
 import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, endRef, endRefAlone, Rules, todayIso } from './shared';
 import { plural } from '../../components/text';
+import { UncountedNotice } from '../../components/UncountedNotice';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { isDefaultTiming, timingShort } from '../../../core/domain/link-timing';
 import { DependencySlipDialog } from './DependencySlipDialog';
@@ -127,6 +128,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="portfolio portfolio-tab">
       <ErrorBanner error={error} title="Dépendance non retirée." />
+      <UncountedNotice counts={q.data.unreadable} />
       <p className="portfolio-summary" data-portfolio="conflits-projet">
         {plural(outgoing.length, 'dépendance', 'dépendances')} de ce projet, dont <strong>{conflicts} en conflit</strong> ;{' '}
         {incoming.length === 0 ? 'aucun élément d’un autre projet ne dépend de ce projet.' : `${plural(incoming.length, 'élément d’un autre projet dépend', 'éléments d’autres projets dépendent')} de ce projet.`}

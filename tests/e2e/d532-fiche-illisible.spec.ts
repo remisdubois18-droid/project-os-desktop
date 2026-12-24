@@ -1,9 +1,11 @@
-/** D-532 : une fiche que l'application ne sait pas lire se dit en tête du projet, avec sa référence, la raison et quoi faire. */
+/** D-532 : une fiche que l'application ne sait pas lire se dit en tête du projet, avec sa référence, la raison et quoi faire ; à l'impression et au portefeuille aussi. */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { openWorkspaceDbWithPassword } from '../helpers/backend';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const MOT = 'essai-chiffrement';
 
@@ -56,5 +58,20 @@ test('le projet dit qu’une fiche manque, et laquelle', async () => {
   await shot(page, 'd532-fiche-illisible-2');
   await page.getByRole('button', { name: 'Fermer' }).last().click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // La phrase est hors de la zone imprimée du tableau de bord : le titre imprimé la porte.
+  await ongletProjet(page, 'Tableau de bord');
+  const titre = page.locator('[data-print-root="dashboard"] .print-heading');
+  await expect(titre).toBeHidden();
+  await page.evaluate(`document.documentElement.classList.add('pos-printing'); document.querySelector('[data-print-root="dashboard"]').setAttribute('data-print-active', '')`);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByTestId('unreadable-items')).toBeHidden();
+  await expect(titre.getByText('1 fiche de ce projet ne peut pas être lue en entier. Cette page peut donc être incomplète.')).toBeVisible();
+  await page.evaluate(`document.documentElement.classList.remove('pos-printing'); document.querySelector('[data-print-root="dashboard"]').removeAttribute('data-print-active')`);
+  await page.emulateMedia({ media: null });
+
+  await rubrique(page, 'Vue d’ensemble');
+  await expect(page.getByTestId('uncounted-items')).toHaveText('1 fiche du projet « Site public » ne se lit pas : elle n’est pas comptée.');
+  await shot(page, 'd532-fiche-illisible-3');
   await app.close();
 });

@@ -6,9 +6,10 @@
  * est coupé seul : la référence, le projet et « [supprimé] » restent toujours lisibles (MC18-VSDX-3). Une extrémité de
  * remplacement (charge servie par le lien, L5-4) ou réduite (objet non lu d'un autre projet, étape 1b d'EQUIPE-DROITS) est une
  * forme borne : sa charge seule, « non consultable ici » en place du projet — jamais de nom ni de statut de projet cible (§6,
- * REP-20261009-1030).
+ * REP-20261009-1030). Fiches liées qui ne se lisent pas (D-532) : une forme sans lien par projet, en tête, les dit.
  */
 import { codedRef } from '../domain/qualified-ref';
+import { uncountedSentence } from '../domain/unreadable-items';
 import type { DependencyEnd, DependencyOverview } from '../contracts/api/portfolio';
 import { REPLACEMENT_END_LABEL } from './dependencies';
 import { VSDX_LIMITS, type VsdxGraph, type VsdxNode } from '../formats/vsdx-writer';
@@ -28,6 +29,7 @@ export function dependencyGraph(overview: DependencyOverview, title: string): Vs
     return `${head}${title.length > room ? `${title.slice(0, Math.max(1, room - 1))}…` : title}${tail}`;
   };
   const nodes = new Map<string, VsdxNode>();
+  for (const u of overview.unreadable ?? []) nodes.set(`note:${u.projectId}`, { id: `note:${u.projectId}`, label: oneLine(uncountedSentence(u)) });
   const add = (end: DependencyEnd) => {
     if (!nodes.has(end.itemId)) nodes.set(end.itemId, { id: end.itemId, label: label(end) });
   };
