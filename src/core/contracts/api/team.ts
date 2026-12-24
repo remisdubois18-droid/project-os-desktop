@@ -36,9 +36,14 @@ export const teamParams = {
   'team.cancelJoin': noParams,
   /** Réponse d'un administrateur, après avoir comparé le mot de contrôle. */
   'team.answerRequest': z.strictObject({ requestId: idSchema, accept: z.boolean() }),
+  /** Refusé sur soi-même et sur quelqu'un nommé administrateur avant soi. */
   'team.setAdmin': z.strictObject({ memberId: idSchema, admin: z.boolean() }),
-  /** Par un administrateur ; ou par la personne elle-même, qui quitte l'équipe. Refusé pour le dernier administrateur. */
+  /**
+   * Par un administrateur ; ou par la personne elle-même, qui quitte l'équipe : cela s'écrit, dans les échanges, comme le retrait de tous ses
+   * ordinateurs. Refusé pour le dernier administrateur, et sur quelqu'un nommé administrateur avant soi.
+   */
   'team.removeMember': z.strictObject({ memberId: idSchema }),
+  /** Tranche aussi un conflit (`TeamActiveView.conflicts`) : l'ordinateur donné est le perdu, le travail de l'autre revient. */
   'team.removeDevice': z.strictObject({ deviceId: idSchema }),
 
   /* ---- Droits : lot « droits » (D-535) */
@@ -117,6 +122,12 @@ export interface TeamProfileView {
   usedBy: number;
 }
 
+export interface TeamDeviceConflictView {
+  memberId: string;
+  memberName: string;
+  devices: { id: string; label: string }[];
+}
+
 export interface TeamActiveView {
   kind: 'active';
   id: string;
@@ -127,9 +138,11 @@ export interface TeamActiveView {
   profiles: TeamProfileView[];
   /** Projets partagés connus ici. `here` : déjà reçu sur cet ordinateur. */
   projects: { id: string; name: string; here: boolean; ownerNames: string[]; memberCount: number }[];
-  /** Vides pour une personne qui n'est pas administratrice. */
+  /** Ces trois listes : vides pour une personne qui n'est pas administratrice. */
   invitations: TeamInvitationView[];
   requests: TeamRequestView[];
+  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. */
+  conflicts: TeamDeviceConflictView[];
 }
 
 export type TeamOverview =
@@ -149,9 +162,9 @@ export interface TeamProjectView {
   shared: boolean;
   /** Droit de la personne de cet ordinateur sur chaque rubrique ; `null` : projet non partagé, rien n'est limité. */
   mine: Record<TeamRubric, TeamRight> | null;
-  /** La personne peut partager ce projet, changer les accès et arrêter le partage. */
+  /** La personne peut partager ce projet, ou changer l'accès des personnes qui n'en sont pas responsables. */
   canManage: boolean;
-  /** La personne peut aussi nommer ou retirer un responsable, et arrêter le partage : administrateur, ou qui a partagé le projet. */
+  /** Administrateur, ou celui qui a partagé le projet : nomme et retire aussi un responsable, et peut arrêter le partage. */
   canNameOwners: boolean;
   /** Toutes les personnes de l'équipe, celles sans accès comprises (`{ kind: 'none' }`). Vide sans équipe. */
   access: { memberId: string; access: TeamAccess }[];
