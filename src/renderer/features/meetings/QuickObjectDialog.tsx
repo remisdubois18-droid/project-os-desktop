@@ -1,7 +1,7 @@
 /**
  * Saisir un objet en séance (UC-30) : formulaire du type choisi (mêmes champs que la fiche), création par
- * `items.create`, puis inscription à l'ordre du jour (`meetings.addAgendaPoint { itemId }`) : l'objet devient son
- * propre point, relié à la réunion par le lien existant. Les types proposés viennent de la méthode du projet ;
+ * `items.create` avec son lien « issu de la réunion » (`produced_by`), puis inscription à l'ordre du jour
+ * (`meetings.addAgendaPoint { itemId }`) : l'objet devient son propre point. Les types proposés viennent de la méthode du projet ;
  * rien n'est codé ici sur leur nature.
  *
  * Mandat D-288, tranche seance-points (L2bis-E1) : ouvert pendant la projection d'une pièce de la réunion, le formulaire garde
@@ -15,7 +15,7 @@ import type { FieldValue, FieldValues, Item } from '../../../core/contracts/enti
 import { changeField } from '../../../core/domain/field-rules';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { useShownFields } from '../../components/use-shown-fields';
-import { call } from '../../api/client';
+import { call, withBatch, type Atomic, type CallFn } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -41,15 +41,22 @@ export interface QuickObjectProgress {
 }
 
 /**
- * Saisie d'un élément en séance : création (`items.create`), inscription à l'ordre du jour (`meetings.addAgendaPoint`), puis, si
- * une pièce était présentée, sa provenance en note du point (`meetings.updateAgendaPoint`). `progress` garde chaque étape réussie.
+ * Saisie d'un élément en séance : création (`items.create`) et lien vers la réunion dans un même lot (`atomic`), inscription à
+ * l'ordre du jour (`meetings.addAgendaPoint`), puis, si une pièce était présentée, sa provenance en note du point
+ * (`meetings.updateAgendaPoint`). `progress` garde chaque étape réussie.
  */
 export async function createQuickObject(
   input: { projectId: string; meetingId: string; typeKey: string; title: string; fields: FieldValues; presented: PresentedPiece | null },
   progress: QuickObjectProgress,
   ask: typeof call = call,
+  atomic: Atomic<CallFn> = withBatch,
 ): Promise<{ item: Item; point: AgendaPoint }> {
-  if (!progress.item) progress.item = await ask('items.create', { projectId: input.projectId, typeKey: input.typeKey, title: input.title, fields: input.fields });
+  // Ensemble ou pas du tout : sans ce lien, l'élément manquerait aux suites de la réunion.
+  progress.item ??= await atomic(async (c) => {
+    const made = await c('items.create', { projectId: input.projectId, typeKey: input.typeKey, title: input.title, fields: input.fields });
+    await c('links.create', { projectId: input.projectId, fromId: made.id, toId: input.meetingId, kind: 'produced_by' });
+    return made;
+  });
   const item = progress.item;
   if (!progress.point) progress.point = await ask('meetings.addAgendaPoint', { meetingId: input.meetingId, itemId: item.id });
   const point = progress.point;

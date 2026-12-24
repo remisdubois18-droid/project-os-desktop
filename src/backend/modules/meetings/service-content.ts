@@ -46,7 +46,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       participants: this.participants(meetingId),
       attachments: this.attachments(meetingId),
       proposals: this.meetingProposals(c),
-      produced: this.produced(c),
+      produced: this.outcomes(c),
       minutesDraft: this.draftWithFreshness(c, meetingId),
       minutesVersions: this.versions(meetingId),
       modality: details?.modality ?? null,
@@ -54,6 +54,12 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       hours: meetingHoursOfRow(details),
       series: details?.series_id ? { id: details.series_id, unit: details.series_unit ?? 'week', interval: Number(details.series_interval ?? 1), origin: details.series_origin ?? null, meetings: this.seriesRows(c, details) } : null,
     };
+  }
+
+  /** Éléments nés en réunion, puis décisions qui y ont été prises sans y être nées (`decided_in`) ; jamais deux fois le même. */
+  private outcomes(c: MeetingContext): Item[] {
+    const born = this.produced(c);
+    return [...born, ...this.decidedHereOf(c, new Map(born.map((i) => [i.id, i])))];
   }
 
   preparation(meetingId: string): Preparation {

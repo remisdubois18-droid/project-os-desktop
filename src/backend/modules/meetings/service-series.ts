@@ -2,14 +2,17 @@
  * Réunions — d'une réunion à l'autre (D-566) : réunions qui se répètent, points repris de la réunion précédente, suites de toutes les
  * réunions du projet. Chaque réunion d'une série reste une réunion ordinaire : la série n'est qu'un lien entre elles.
  */
-import type { AgendaPoint, MeetingDetail, MeetingFollowUp, MeetingRepeat } from '../../../core/contracts/api/meetings';
+import type { AgendaPoint, MeetingDetail, MeetingFollowUp, MeetingRepeat, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { FieldValues } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { decisionFollowUps } from '../../../core/decisions/follow-up';
 import { addDays, isIsoDate } from '../../../core/domain/dates';
 import { displayValue } from '../../../core/domain/fields';
-import { findState, findType, findWorkflow, roleField, roleValue, stateCategory } from '../../../core/domain/method-model';
+import { findState, findType, findWorkflow, roleDate, roleField, roleValue, stateCategory } from '../../../core/domain/method-model';
 import { foldText, plural } from '../../../core/domain/text';
+import { compareMeetings } from '../../../core/meetings/order';
 import { patternDate, repeatWords, SERIES_MAX, seriesDates } from '../../../core/meetings/recurrence';
+import { DECIDED_IN, resolveRaidConfig } from '../../../core/raid';
 import { MeetingContent } from './service-content';
 import type { AgendaRow, DetailsRow, MeetingContext } from './service-support';
 import { hasTable } from './spoken';
@@ -241,35 +244,40 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
   followUps(projectId: string): MeetingFollowUp[] {
     const def = this.s.projects.methodOf(this.s.projects.get(projectId));
     const meetings = new Map(this.list(projectId).map((m) => [m.item.id, m]));
-    const origin = new Map<string, NonNullable<ReturnType<typeof meetings.get>>>();
-    // Élément cité par plusieurs réunions : la plus ancienne l'a fait naître.
-    for (const l of this.s.links.list({ projectId, kind: 'produced_by' })) {
-      const m = meetings.get(l.toId);
-      if (!m) continue;
-      const known = origin.get(l.fromId);
-      if (!known || (m.date ?? '') < (known.date ?? '')) origin.set(l.fromId, m);
+    const origin = new Map<string, MeetingSummary>();
+    const moment = (m: MeetingSummary) => ({ date: m.date, hours: m.hours, ref: m.item.ref });
+    // Né en réunion, ou décision prise en réunion : même sens (de l'élément vers la réunion), une seule ligne par élément. Relié à
+    // plusieurs réunions, il est rattaché à la plus ancienne. Un élément seulement à l'ordre du jour n'a aucun de ces deux liens.
+    for (const kind of ['produced_by', DECIDED_IN]) {
+      for (const l of this.s.links.list({ projectId, kind })) {
+        const m = meetings.get(l.toId);
+        if (!m) continue;
+        const known = origin.get(l.fromId);
+        if (!known || compareMeetings(moment(m), moment(known)) < 0) origin.set(l.fromId, m);
+      }
     }
     if (origin.size === 0) return [];
-    return this.s.items
-      .listReadable({ projectId, ids: [...origin.keys()] })
-      .filter((i) => i.projectId === projectId)
-      .map((i) => {
-        const type = findType(def, i.typeKey);
-        const due = roleValue(type, 'due', i.fields);
-        const assignee = roleValue(type, 'assignee', i.fields);
-        const m = origin.get(i.id)!;
-        return {
-          itemId: i.id,
-          ref: i.ref,
-          title: i.title,
-          typeLabel: type?.label ?? i.typeKey,
-          stateLabel: findState(findWorkflow(def, i.typeKey), i.state)?.label ?? i.state,
-          category: stateCategory(def, i.typeKey, i.state),
-          assignee: assignee ? displayValue(roleField(type, 'assignee'), assignee as string) : null,
-          due: isIsoDate(due) ? due : null,
-          meeting: { id: m.item.id, ref: m.item.ref, title: m.item.title, date: m.date },
-        };
-      });
+    const items = this.s.items.listReadable({ projectId, ids: [...origin.keys()] });
+    const decisions = decisionFollowUps(def, resolveRaidConfig(def).config, items, []);
+    return items.map((i) => {
+      const type = findType(def, i.typeKey);
+      const category = stateCategory(def, i.typeKey, i.state);
+      // « À décider avant le » ne vaut que tant que la décision est à prendre, comme au registre des décisions.
+      const decideBefore = category === 'done' || category === 'cancelled' ? null : (decisions.get(i.id)?.due ?? null);
+      const assignee = roleValue(type, 'assignee', i.fields);
+      const m = origin.get(i.id)!;
+      return {
+        itemId: i.id,
+        ref: i.ref,
+        title: i.title,
+        typeLabel: type?.label ?? i.typeKey,
+        stateLabel: findState(findWorkflow(def, i.typeKey), i.state)?.label ?? i.state,
+        category,
+        assignee: assignee ? displayValue(roleField(type, 'assignee'), assignee as string) : null,
+        due: roleDate(type, i.fields, 'due') ?? decideBefore,
+        meeting: { id: m.item.id, ref: m.item.ref, title: m.item.title, date: m.date },
+      };
+    });
   }
 
   /** Ordre complet des points, tel que glissé à l'écran. */
