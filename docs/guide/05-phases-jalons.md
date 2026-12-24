@@ -514,7 +514,8 @@ ce qui reste à produire. En tête : livrables à valider, en retard, validés, 
 
 - **Remettre** : le livrable passe à « À valider ».
 - **Valider** : le livrable est validé. Un commentaire est possible.
-- **Avec réserves** : le livrable est validé, et chaque ligne écrite devient une réserve à lever, reliée au livrable.
+- **Avec réserves** : le livrable est validé, et chaque ligne écrite devient une réserve à lever, reliée au livrable. Une liste
+  collée est nettoyée comme pour un jalon : puces, numéros et doublons sont retirés.
 - **Refuser** : dites ce qui doit être repris ; le livrable revient en rédaction.
 - **Détail** : critères de validation, documents, réserves, puis chaque remise et chaque refus avec sa date.
 

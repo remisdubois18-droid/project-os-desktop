@@ -61,14 +61,17 @@ describe('livrable remis, refusé, puis validé avec réserves', () => {
     l = await app.call('items.get', { id: l.id });
     expect(l.state).toBe('en_redaction');
     l = await passer(l, 'a_valider');
-    expect(await answerDeliverable(call, def, l, cfg, 'reserves', 'Logo flou\n\n Texte à relire ')).toEqual({ reserves: 2 });
+    // Une puce seule n'est pas une réserve : rien n'est validé.
+    await expect(answerDeliverable(call, def, l, cfg, 'reserves', '- \n;')).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('items.get', { id: l.id })).state).toBe('a_valider');
+    expect(await answerDeliverable(call, def, l, cfg, 'reserves', '- Logo flou\n\n• Texte à relire \n- Logo flou')).toEqual({ reserves: 2 });
 
     const [items, links, events] = await Promise.all([app.call('items.list', { projectId }), app.call('links.list', { projectId, kind: 'reserve_on' }), app.call('history.list', { entityId: l.id, kinds: ['item'] })]);
     const [row] = deliverableRows(def, resolveDeliverablesConfig(def).config, items, links, TODAY);
     expect(row).toMatchObject({ status: 'accepted', late: 0 });
     expect(row!.reserves.map((r) => [r.title, r.done])).toEqual([['Logo flou', false], ['Texte à relire', false]]);
     expect(deliverableSteps(cfg, events).map((s) => [s.kind, s.comment])).toEqual([
-      ['accepted', 'Validé avec réserves : Logo flou\n\n Texte à relire'],
+      ['accepted', 'Validé avec réserves : - Logo flou\n\n• Texte à relire \n- Logo flou'],
       ['submitted', null],
       ['refused', 'Couleurs à revoir'],
       ['submitted', null],
