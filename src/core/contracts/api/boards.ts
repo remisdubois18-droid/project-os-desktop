@@ -44,6 +44,10 @@
  *   pose une valeur absolue ; `BoardState.statusChoice` (le choix du projet) et `BoardState.statusColumns` (colonnes de départ existantes
  *   de la vue, archivées comprises) ne sont rendus que pour un tableau à statuts communs. Le dépôt lui-même passe par `items.transition`
  *   (mêmes droits et conditions que la fiche) : le tableau ne calcule rien au rejeu ; l'affichage dérive de `core/domain/board-status.ts`.
+ * - D-551, D-552 (ajout seul) : présentation du tableau, enregistrée dans le projet et sans effet sur les cartes. Trois tables répliquées de
+ *   portée projet : `board_column_looks` (couleur, consigne, minimum d'une colonne), `board_card_covers` (couverture d'une carte : une couleur
+ *   ou une image parmi ses pièces jointes) et `board_views` (affichages gardés sous un nom). Toutes les écritures posent des valeurs absolues.
+ * - D-553 (ajout seul) : `board.getFlow` relit au Journal les changements de statut des cartes du tableau ; aucune écriture, aucune table.
  */
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
@@ -53,6 +57,10 @@ import { ARCHIVE_MAX_CARDS } from '../../domain/board-archive';
 import { TEMPLATE_ENTRIES_MAX, TEMPLATE_ENTRY_MAX, TEMPLATE_LABEL_NAME_MAX, TEMPLATE_LABELS_MAX, TEMPLATE_TITLE_MAX } from '../../domain/board-templates';
 import { fieldValuesSchema, idSchema, replayIdSchema, type ModuleApi } from './common';
 import { SORT_CRITERIA } from '../../domain/board-sort';
+import { COLUMN_NOTE_MAX, MIN_PROBLEM, VIEW_NAME_MAX, type ColumnLook } from '../../domain/board-look';
+import { CARD_DETAILS, EXTRA_FIELDS_MAX, type BoardDisplay } from '../../domain/board-display';
+import { LABEL_COLORS, type LabelColorKey } from '../../domain/labels';
+import type { FlowCard } from '../../domain/board-flow';
 
 export type { BoardDoneRecord };
 
@@ -165,6 +173,33 @@ const label = z
   .refine((v) => !BOARD_LABEL_CONTROL.test(v), BOARD_LABEL_CONTROL_MESSAGE);
 /** Nom d'affichage d'une étape : vide ou blanc = nom de la méthode. */
 const displayLabel = z.string().trim().max(BOARD_LABEL_MAX, `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.`).nullable();
+
+const paletteColor = z.enum(LABEL_COLORS.map((c) => c.key) as [LabelColorKey, ...LabelColorKey[]]);
+const shortKey = z.string().min(1).max(120);
+/** Contenu d'un affichage gardé : l'affichage du tableau et, s'il a été gardé avec, le filtre. */
+const boardViewConfigSchema = z.strictObject({
+  display: z.strictObject({
+    lanes: shortKey.nullable(),
+    columns: shortKey.nullable(),
+    hideEmpty: z.boolean(),
+    hidden: z.array(z.enum(CARD_DETAILS)).max(CARD_DETAILS.length),
+    fields: z.array(shortKey).max(EXTRA_FIELDS_MAX),
+    compact: z.boolean(),
+    sum: shortKey.nullable(),
+  }) satisfies z.ZodType<BoardDisplay>,
+  filter: z
+    .strictObject({
+      text: z.string().max(200),
+      labelIds: z.array(z.string().max(200)).max(200),
+      noLabel: z.boolean(),
+      people: z.array(z.string().max(200)).max(200),
+      noPerson: z.boolean(),
+      due: z.array(z.string().max(20)).max(10),
+      done: z.enum(['all', 'hide', 'only']),
+      mine: z.boolean(),
+    })
+    .nullable(),
+});
 
 export const boardParams = {
   'board.get': z.strictObject({ projectId: idSchema, viewKey }),
@@ -292,7 +327,55 @@ export const boardParams = {
   'board.restoreTemplate': z.strictObject({ projectId: idSchema, id: replayIdSchema, typeKey: z.string().min(1).max(100) }),
   /** l3-6 (D-293 Q28) : le chef de projet choisit si déplacer une carte change son statut (valeur absolue, par projet). */
   'board.setStatusChoice': z.strictObject({ projectId: idSchema, followsStatus: z.boolean() }),
+  /** D-551, D-552 : présentation du tableau (colonnes, couvertures, affichages gardés). */
+  'board.getLook': z.strictObject({ projectId: idSchema, viewKey }),
+  /** Couleur, consigne et minimum d'une colonne, posés ensemble ; tout vide : la colonne revient à sa présentation de départ. */
+  'board.setColumnLook': z.strictObject({
+    projectId: idSchema,
+    viewKey,
+    columnId: idSchema,
+    color: paletteColor.nullable(),
+    note: z.string().trim().max(COLUMN_NOTE_MAX, `La consigne compte ${COLUMN_NOTE_MAX} caractères au plus.`),
+    minCards: z.number({ error: MIN_PROBLEM }).int(MIN_PROBLEM).min(BOARD_LIMIT_MIN, MIN_PROBLEM).max(BOARD_LIMIT_MAX, MIN_PROBLEM).nullable(),
+  }),
+  /** Couverture d'une carte : une couleur, ou une de ses pièces jointes ; `null` : aucune. */
+  'board.setCover': z.strictObject({
+    itemId: idSchema,
+    cover: z.union([z.strictObject({ color: paletteColor }), z.strictObject({ fileId: idSchema })]).nullable(),
+  }),
+  /** Garder un affichage : sans `id`, il est créé ; avec `id`, son nom et son contenu sont remplacés. */
+  'board.saveView': z.strictObject({ projectId: idSchema, viewKey, id: idSchema.optional(), name: z.string().max(VIEW_NAME_MAX * 2), config: boardViewConfigSchema }),
+  'board.removeView': z.strictObject({ projectId: idSchema, viewKey, id: idSchema }),
+  /** Affichage appliqué à l'ouverture du tableau ; `null` : l'affichage de départ. */
+  'board.setDefaultView': z.strictObject({ projectId: idSchema, viewKey, id: idSchema.nullable() }),
+  /** D-553 : statuts passés des cartes du tableau, relus au Journal. */
+  'board.getFlow': z.strictObject({ projectId: idSchema, viewKey }),
 };
+
+export type BoardViewConfig = z.infer<typeof boardViewConfigSchema>;
+
+export interface BoardSavedView {
+  id: string;
+  name: string;
+  config: BoardViewConfig;
+  isDefault: boolean;
+}
+
+export type BoardCover = { itemId: string } & ({ color: LabelColorKey } | { fileId: string; fileName: string });
+
+export interface BoardLookState {
+  projectId: string;
+  viewKey: string;
+  columns: ({ columnId: string } & ColumnLook)[];
+  covers: BoardCover[];
+  views: BoardSavedView[];
+}
+
+export interface BoardFlowState {
+  projectId: string;
+  viewKey: string;
+  cards: FlowCard[];
+}
 
 /** Un modèle de carte tel que l'écran le lit (T5b) : texte nettoyé et borné ; `usable: false` : illisible (champs forgés ou hors bornes), seul le titre est montré. */
 export interface BoardTemplateRecord {
@@ -348,6 +431,13 @@ export interface BoardResults {
   'board.archiveTemplate': { changed: boolean };
   'board.restoreTemplate': { changed: boolean };
   'board.setStatusChoice': { projectId: string; statusChoice: BoardStatusChoice };
+  'board.getLook': BoardLookState;
+  'board.setColumnLook': BoardLookState;
+  'board.setCover': { itemId: string; cover: BoardCover | null };
+  'board.saveView': BoardSavedView;
+  'board.removeView': null;
+  'board.setDefaultView': null;
+  'board.getFlow': BoardFlowState;
 }
 
 export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;

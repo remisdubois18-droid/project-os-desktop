@@ -389,14 +389,26 @@ const IN_MENU = '[role="menu"], [role="menuitem"], [contenteditable=""], [conten
  * l'interrupteur coupé ou non lu l'empêchent.
  */
 export function shortcutAction(e: KeyEventLike, enabled: boolean, dialogOpen: boolean): ShortcutAction {
+  const key = singleKey(e, ['f', 'x'], enabled, dialogOpen);
+  return key === null ? null : key === 'f' ? 'open' : 'clear';
+}
+
+/** Touches d'une carte (D-554) : `e` modifie, `d` déplace, `l` ouvre les étiquettes ; mêmes règles et même interrupteur que `f` et `x`. */
+export function cardShortcut(e: KeyEventLike, enabled: boolean, dialogOpen: boolean): 'edit' | 'move' | 'labels' | null {
+  const key = singleKey(e, ['e', 'd', 'l'], enabled, dialogOpen);
+  return key === null ? null : key === 'e' ? 'edit' : key === 'd' ? 'move' : 'labels';
+}
+
+/** La touche simple, parmi `keys`, que l'écran peut servir ; `null` sinon. */
+function singleKey(e: KeyEventLike, keys: readonly string[], enabled: boolean, dialogOpen: boolean): string | null {
   if (!enabled || dialogOpen || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing) return null;
   const key = e.key.toLowerCase();
-  if (key !== 'f' && key !== 'x') return null;
+  if (!keys.includes(key)) return null;
   const t = e.target;
   if (t) {
     if (t.tagName && EDITABLE_TAGS.includes(t.tagName.toUpperCase())) return null;
     if (t.isContentEditable === true) return null;
     if (typeof t.closest === 'function' && t.closest(IN_MENU)) return null;
   }
-  return key === 'f' ? 'open' : 'clear';
+  return key;
 }

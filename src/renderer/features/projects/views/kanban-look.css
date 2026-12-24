@@ -1,0 +1,102 @@
+@layer ecrans {
+/* Présentation du tableau (D-550 à D-554) : lignes, couvertures, consigne de colonne, cases sur la carte, fenêtres. Jetons seulement. */
+
+/* Tableau regroupé : une seule grille, les lignes n'ont pas de boîte à elles pour que les colonnes restent alignées. */
+.kanban.is-grouped { --kanban-tracks: repeat(var(--kanban-count), minmax(min(var(--kanban-col-min, 200px), 100%), 1fr)); display: grid; gap: 8px 12px; }
+.kanban-lane { grid-column: 1 / -1; display: grid; gap: 8px 12px; }
+.kanban-lane-head { grid-column: 1 / -1; border-bottom: 1px solid var(--border); padding-top: 8px; }
+.kanban-lane-head > button { position: sticky; left: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px 4px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--size-lead); font-weight: var(--weight-strong); cursor: pointer; }
+.kanban-lane-count { font-weight: var(--weight-normal); }
+.kanban-grid-empty { grid-column: 1 / -1; margin: 0; }
+
+/* Couleur de colonne : un trait en haut, le nom reste écrit. */
+[data-column-color], [data-cover-color] { --tint: var(--label-gris-border); --tint-bg: var(--label-gris-bg); }
+[data-column-color='bleu'], [data-cover-color='bleu'] { --tint: var(--label-bleu-border); --tint-bg: var(--label-bleu-bg); }
+[data-column-color='vert'], [data-cover-color='vert'] { --tint: var(--label-vert-border); --tint-bg: var(--label-vert-bg); }
+[data-column-color='jaune'], [data-cover-color='jaune'] { --tint: var(--label-jaune-border); --tint-bg: var(--label-jaune-bg); }
+[data-column-color='orange'], [data-cover-color='orange'] { --tint: var(--label-orange-border); --tint-bg: var(--label-orange-bg); }
+[data-column-color='rouge'], [data-cover-color='rouge'] { --tint: var(--label-rouge-border); --tint-bg: var(--label-rouge-bg); }
+[data-column-color='violet'], [data-cover-color='violet'] { --tint: var(--label-violet-border); --tint-bg: var(--label-violet-bg); }
+[data-column-color='rose'], [data-cover-color='rose'] { --tint: var(--label-rose-border); --tint-bg: var(--label-rose-bg); }
+.kanban-col[data-column-color] { box-shadow: inset 0 4px 0 var(--tint); }
+.kanban-col-note { display: grid; gap: 4px; margin: 0 6px 8px; color: var(--text-2); }
+.kanban-col-note p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.kanban-col-total { font-weight: var(--weight-strong); }
+.kanban-col-missing { display: inline-flex; align-items: center; gap: 6px; color: var(--late-text); font-weight: var(--weight-medium); }
+
+/* Champs ajoutés sur la carte */
+.kanban-card-fields { display: grid; gap: 2px; color: var(--text-2); }
+.kanban-card-fields > div { display: flex; gap: 6px; }
+.kanban-card-fields dt { color: var(--muted); }
+.kanban-card-fields dt::after { content: ' :' / ''; }
+.kanban-card-fields dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Cases ouvertes sur la carte */
+button.kanban-card-count { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 4px 6px; margin: -4px -6px; border-radius: 6px; min-height: 24px; }
+button.kanban-card-count:hover { background: var(--surface-2); color: var(--text); }
+.kanban-card-checklist { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); cursor: default; }
+.kanban-card-checklist p { margin: 0 0 2px; }
+.kanban-card-checklist label { display: flex; align-items: flex-start; gap: 8px; min-height: 24px; cursor: pointer; }
+.kanban-card-checklist [data-checked='true'] span { color: var(--muted); text-decoration: line-through; }
+
+/* Affichages gardés, et périodes des mesures */
+.kanban-views { display: flex; flex-wrap: wrap; gap: 6px; }
+.kanban-views > button { min-height: 28px; padding: 3px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--size-small); cursor: pointer; }
+.kanban-views > button[aria-pressed='true'] { border-color: var(--primary); background: var(--primary-soft); color: var(--text); font-weight: var(--weight-strong); }
+
+/* Fenêtres */
+.kanban-form { display: grid; gap: 14px; }
+.kanban-form p, .kanban-form .form-field { margin: 0; }
+.kanban-form-error { color: var(--danger); }
+.kanban-form-check, .kanban-form-choices label { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; }
+.kanban-form-choices { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.kanban-form-choices legend { padding: 0; margin-bottom: 6px; font-size: var(--size-small); font-weight: var(--weight-strong); }
+.kanban-form-more > .kanban-form-choices { margin-top: 8px; }
+.kanban-cover-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; width: 100%; }
+.kanban-cover-choices label { display: grid; justify-items: start; gap: 4px; overflow-wrap: anywhere; }
+.kanban-cover-choices .kanban-cover-image { height: 80px; border-radius: 8px; }
+.kanban-cover-image { display: block; width: 100%; height: 120px; overflow: hidden; background: var(--surface-2); }
+.kanban-cover-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.kanban-views-edit { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.kanban-views-edit h3, .kanban-flow h3 { margin: 0; font-size: var(--size-body); }
+.kanban-views-edit ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.kanban-views-edit li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.kanban-views-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.kanban-views-new { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+
+/* Mesures */
+.kanban-flow { position: relative; display: grid; gap: 20px; }
+.kanban-flow section { display: grid; gap: 8px; }
+.kanban-flow-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0; }
+.kanban-flow-figures dt { color: var(--text-2); font-size: var(--size-small); }
+.kanban-flow-figures dd { display: grid; gap: 2px; margin: 0; }
+.kanban-flow-figures strong { font-size: var(--size-title); }
+.kanban-flow-still { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.kanban-flow-still li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.kanban-flow-stays { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px 16px; margin: 0; }
+.kanban-flow-stays > div { display: flex; justify-content: space-between; gap: 8px; }
+.kanban-flow-stays dd { margin: 0; font-weight: var(--weight-strong); }
+}
+
+@layer apparence {
+/* Ces règles passent après celles d'apparence.css, qui fixe la grille et la carte du tableau. */
+.kanban.is-grouped { grid-auto-flow: row; grid-template-columns: var(--kanban-tracks); gap: 8px 12px; }
+.kanban.is-grouped > .kanban-lane { grid-template-columns: subgrid; }
+.kanban.is-grouped > .kanban-col, .kanban-cell { min-height: 0; }
+.kanban-cell { min-height: 64px; align-self: stretch; }
+.kanban-grid-head { padding-bottom: 2px; }
+.kanban-grid-head .kanban-col-header { margin-bottom: 4px; }
+/* Dans une case, l'ajout se montre au survol ou au clavier ; toujours là sans souris. */
+@media (hover: hover) { .kanban-cell:not(:hover, :focus-within) > .kanban-add { opacity: 0; } }
+.kanban-cover { height: 32px; margin: -12px -13px 0; border-radius: 10px 10px 0 0; overflow: hidden; background: var(--tint-bg, transparent); box-shadow: inset 0 -3px 0 var(--tint, transparent); }
+.kanban-cover:not([data-cover-color]) { height: auto; box-shadow: none; }
+/* Image absente du poste ou illisible : la carte reste sans couverture. */
+.kanban-cover:not([data-cover-color]):empty { display: none; }
+.kanban-cover ~ .kanban-card-blocked { margin-top: 0; border-radius: 0; }
+.kanban-card.is-compact { gap: 4px; padding: 7px 10px; }
+.kanban-card.is-compact > .kanban-card-blocked, .kanban-card.is-compact > .kanban-cover { margin: -7px -10px 2px; padding: 3px 10px; }
+.kanban-card.is-compact > .kanban-cover { height: 10px; padding: 0; }
+.kanban-card.is-compact .kanban-cover-image { height: 48px; }
+.kanban-card.is-compact > .kanban-cover:not([data-cover-color]) { height: 48px; }
+.kanban-card.is-compact .kanban-card-title { font-size: var(--size-body); }
+}
