@@ -51,6 +51,7 @@ import { mailLoginProblems, MAIL_LOGIN_LABELS, type MailLogin, type MailLoginPro
 import type { MessageRef } from './mail/read';
 import { MailLogins, type LoginTarget } from './mail/login';
 import type { OAuthBrowser } from './oauth-browser';
+import { LIVE_PROJECT, assertCanSend } from './trashed';
 import { MINUTES_CONTENT_TYPES, minutesPiece, type MinutesPiecePorts, type Piece } from './minutes-piece';
 
 export const MAIL_ENTITY = 'mail_account';
@@ -420,8 +421,8 @@ export class MailService {
 
   list(p: { projectId?: string | undefined } = {}): MailAccount[] {
     const rows = p.projectId
-      ? this.s.db.all<AccountRow>('SELECT * FROM connector_mail_accounts WHERE project_id = ? ORDER BY created_at', p.projectId)
-      : this.s.db.all<AccountRow>('SELECT * FROM connector_mail_accounts ORDER BY created_at');
+      ? this.s.db.all<AccountRow>(`SELECT * FROM connector_mail_accounts WHERE ${LIVE_PROJECT} AND project_id = ? ORDER BY created_at`, p.projectId)
+      : this.s.db.all<AccountRow>(`SELECT * FROM connector_mail_accounts WHERE ${LIVE_PROJECT} ORDER BY created_at`);
     return rows.map((r) => this.toAccount(r));
   }
 
@@ -639,6 +640,7 @@ export class MailService {
    */
   private async prepared(p: SendAsk, minute: string, shown?: number): Promise<{ preview: MailSendPreview; ready: Ready; content: string }> {
     const r = this.active(p.id);
+    assertCanSend(this.s, r.project_id);
     if (p.invitation && p.minutes) throw new PosError('VALIDATION', 'Une invitation ne porte pas de compte rendu en pièce jointe : envoyez-les séparément. Rien n’a été envoyé.');
     if (p.cancelInvitation && (p.invitation || p.minutes)) throw new PosError('VALIDATION', 'Une annulation part seule, sans invitation ni compte rendu. Rien n’a été envoyé.');
     const plain = this.outgoing(r, p, this.stampOf(r, p, minute), null, shown);
@@ -716,6 +718,7 @@ export class MailService {
 
   private async sendReserved(p: SendAsk, preview: MailSendPreview, ready: Ready, content: string, reservation: AccordReservation): Promise<MailSendTrace> {
     const r = this.active(p.id);
+    assertCanSend(this.s, r.project_id);
     // Le message remis est celui de l'aperçu que l'empreinte vient de vérifier (BAO-9, étape 2) : même cachet, même
     // pièce — rien n'est recalculé ni refabriqué ici (ni second export).
     const { smtp, mail, piece, event } = ready;

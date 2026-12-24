@@ -23,6 +23,7 @@ import type { SecretStore } from '../../../app/secrets';
 import { checksumOf } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
+import { LIVE_PROJECT, assertCanSend } from '../trashed';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, type AccordWords } from '../accord';
 import { stationZone } from '../agenda/ports';
 import { placeField } from '../../../../core/connectors/invitation-when';
@@ -113,7 +114,7 @@ export class ChannelService {
 
   list(p: { projectId?: string | undefined; includeArchived?: boolean | undefined } = {}): ChannelSummary[] {
     return this.s.db
-      .all<Row>('SELECT * FROM connector_channels WHERE (? IS NULL OR project_id = ?) AND (? = 1 OR archived_at IS NULL) ORDER BY created_at, id', p.projectId ?? null, p.projectId ?? null, p.includeArchived ? 1 : 0)
+      .all<Row>(`SELECT * FROM connector_channels WHERE ${LIVE_PROJECT} AND (? IS NULL OR project_id = ?) AND (? = 1 OR archived_at IS NULL) ORDER BY created_at, id`, p.projectId ?? null, p.projectId ?? null, p.includeArchived ? 1 : 0)
       .map((r) => this.toSummary(r));
   }
 
@@ -210,10 +211,16 @@ export class ChannelService {
     }
   }
 
+  private sendable(id: string): Row {
+    const r = this.active(id);
+    assertCanSend(this.s, r.project_id);
+    return r;
+  }
+
   private async prepared(p: { id: string; content: ChannelContent }, minute: string): Promise<{ r: Row; url: string; preview: ChannelPreview; content: string }> {
-    const message = await this.message(this.active(p.id), p.content);
-    // Relu après l'attente : un canal retiré entre-temps n'envoie rien.
-    const r = this.active(p.id);
+    const message = await this.message(this.sendable(p.id), p.content);
+    // Relu après l'attente : un canal retiré, ou un projet supprimé entre-temps, n'envoie rien.
+    const r = this.sendable(p.id);
     const to = this.address(r);
     if (!to) throw new PosError('VALIDATION', NO_ADDRESS);
     const rendered = renderChannelMessage(r.tool, message);
