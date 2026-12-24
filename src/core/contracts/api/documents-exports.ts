@@ -108,6 +108,8 @@ export interface ScreenExportResult {
   truncated: number;
   sha256: string;
   replaced: boolean;
+  /** Ce que le fichier ne reprend pas, à dire à qui l'écrit et jamais dans le fichier. */
+  leftOut?: string;
 }
 
 export interface DocumentsExportsResults {

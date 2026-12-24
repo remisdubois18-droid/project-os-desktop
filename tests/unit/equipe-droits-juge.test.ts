@@ -59,6 +59,7 @@ const VUES: Record<string, Record<string, TeamValue>> = {
 };
 const facts: RightsFacts = {
   made: (id) => !id.startsWith('ailleurs'),
+  madeByOther: (id) => id.startsWith('ailleurs'),
   known: (table, key) => (table === 'items' ? Object.hasOwn(ITEMS, String(key[0])) : Object.hasOwn(ROWS, `${table}/${key.join(',')}`)),
   writer: (table, key) => (`${table}/${key.join(',')}` === 'card_comments/mine' ? ME : 'membre-2'),
   value: (table, key, column) => {
@@ -337,6 +338,21 @@ describe('ranger, répéter, supprimer définitivement', () => {
     expect(judge(author(everything), row('purge', 'projects', [P]))).toEqual({ code: 'owner' });
     expect(judge(owner, row('purge', 'projects', [P]))).toBeNull();
     expect(judge(edits, row('purge', 'links', ['k2']))).toBeNull();
+  });
+  it('le partage d’un projet emporte ses traces anciennes, sans rien supprimer', () => {
+    const everywhere = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(['pilotage', 'taches', 'risques', 'decisions', 'budget', 'reunions', 'documents', 'autres'].map((r) => [r, right])) as TeamProfileCells;
+    const project = row('insert', 'projects', [P], { id: P });
+    const trace = row('insert', 'trash_purges', ['x'], { id: 'x', project_id: P, events: 1 });
+    const refused = { code: 'unexpected', table: 'trash_purges' };
+    expect(judge(owner, project, trace)).toBeNull();
+    // Partagé de nouveau, ou en plusieurs gestes : la trace part sans le projet.
+    expect(judge(owner, trace)).toBeNull();
+    // Un membre aussi, s'il aurait pu faire cette suppression ; elle n'efface alors rien au Journal.
+    expect(judge(author(everywhere('delete')), trace)).toBeNull();
+    expect(judge(author(everywhere('edit')), trace)).toMatchObject({ code: 'right' });
+    expect(judge(author(everywhere('delete')), trace, row('purge', 'events', ['e1']))).toEqual(refused);
+    expect(judge(author(everywhere('delete')), project, trace)).not.toBeNull();
+    expect(judge(owner, project, row('purge', 'items', ['t1']))).toEqual({ code: 'unexpected', table: 'items' });
   });
   it('ne recrée pas une ligne d’import connue', () => {
     const all = author(Object.fromEntries(['pilotage', 'taches', 'risques', 'decisions', 'budget', 'reunions', 'documents', 'autres'].map((r) => [r, 'edit'])));

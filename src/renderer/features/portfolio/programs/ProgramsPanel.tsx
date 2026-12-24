@@ -24,6 +24,7 @@ import { ProgramFormDialog } from './ProgramForm';
 import { ProgramSheet } from './ProgramSheet';
 import { money, periodText } from './program-text';
 import '../demand.css';
+import { SharingNote } from '../SharingNote';
 import '../demand-frise.css';
 import '../reports/reports-frise.css';
 import './programs-frise.css';
@@ -199,6 +200,7 @@ export function ProgramsPanel({ today }: { today: string }) {
   return (
     <div className="portfolio-panel demand-programs">
       <ErrorBanner error={failed ?? error} />
+      <SharingNote />
       <UncountedNotice counts={overview.data.unreadable} />
       <section aria-label="Programmes">
         {active.length === 0 ? (

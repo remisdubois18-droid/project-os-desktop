@@ -8,6 +8,7 @@ import { SELECTION_MAX } from '../../../core/contracts/api/portfolio-selection';
 import type { ArbitrationSelection } from '../../../core/contracts/api/portfolio-demand';
 import { PosError } from '../../../core/contracts/errors';
 import { solveSelection } from '../../../core/portfolio/selection';
+import { detailWithoutProjects } from '../../../core/portfolio/shared-rows';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { listRequests } from './demand';
@@ -195,8 +196,8 @@ export function frozenSelection(s: WorkspaceSession, svc: PortfolioService, id: 
 export function purgeSelections(s: WorkspaceSession, projectId: string): number {
   let n = 0;
   for (const r of s.db.all<{ id: string; entries: string }>('SELECT id, entries FROM portfolio_selections WHERE instr(entries, ?) > 0', projectId)) {
-    const kept = parseJson<SelectionEntry[]>(r.entries, []).filter((e) => e.id !== projectId);
-    n += s.db.run('UPDATE portfolio_selections SET entries = ?, rev = rev + 1 WHERE id = ?', JSON.stringify(kept), r.id).changes;
+    const kept = detailWithoutProjects('portfolio_selections', 'entries', r.entries, new Set([projectId]));
+    n += s.db.run('UPDATE portfolio_selections SET entries = ?, rev = rev + 1 WHERE id = ?', kept, r.id).changes;
   }
   return n;
 }

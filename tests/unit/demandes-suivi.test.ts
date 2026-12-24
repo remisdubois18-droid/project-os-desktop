@@ -8,7 +8,7 @@ import { answerLateDays, columnOf, REQUEST_COLUMNS, requestMove, requestTotals, 
 const TODAY = '2031-03-10';
 const demande = (id: string, over: Partial<PortfolioRequest> = {}): PortfolioRequest => ({
   id, ref: `DEM-${id}`, title: `Demande ${id}`, requester: '', direction: '', sponsor: '', need: '', expectedResult: '', constraints: '', desiredDate: null, urgency: 'normal', estimate: '',
-  cost: null, currency: '€', loadDays: null, owner: '', answerBy: null, programId: null, status: 'new', projectId: null, convertedAt: null, scores: {}, score: null, rated: 0, total: 0, decisions: [],
+  cost: null, currency: '€', loadDays: null, owner: '', answerBy: null, programId: null, status: 'new', projectId: null, projectHere: false, convertedAt: null, scores: {}, score: null, rated: 0, total: 0, decisions: [],
   createdAt: `2031-03-0${id.slice(-1)}T09:00:00.000Z`, createdBy: 'Moi', updatedAt: '2031-03-09T09:00:00.000Z', updatedBy: 'Moi', rev: 1, ...over,
 });
 

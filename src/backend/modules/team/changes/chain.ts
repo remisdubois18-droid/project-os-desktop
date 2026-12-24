@@ -71,9 +71,9 @@ export class Chain {
   envelope(scope: string, sha256: string): string | null {
     return this.db.get<{ envelope: string | null }>('SELECT envelope FROM team_links WHERE scope = ? AND sha256 = ? AND envelope IS NOT NULL', scope, sha256)?.envelope ?? null;
   }
-  /** Lots fermés de chaque ordinateur, sans ceux d'une portée qui n'est plus partagée ici : plus rien ne les ouvrira. */
-  countClosed(): { deviceId: string; n: number }[] {
-    return this.db.all('SELECT device_id AS deviceId, count(*) AS n FROM team_links l WHERE envelope IS NOT NULL AND NOT EXISTS (SELECT 1 FROM team_scopes s WHERE s.scope = l.scope AND s.closed_at IS NOT NULL) GROUP BY device_id');
+  /** Lots fermés de chaque ordinateur, sans ceux d'une portée qui n'est plus partagée ici, ni de `lost` : plus rien ne les ouvrira. */
+  countClosed(lost: string): { scope: string; deviceId: string; n: number }[] {
+    return this.db.all('SELECT scope, device_id AS deviceId, count(*) AS n FROM team_links l WHERE envelope IS NOT NULL AND scope <> ? AND NOT EXISTS (SELECT 1 FROM team_scopes s WHERE s.scope = l.scope AND s.closed_at IS NOT NULL) GROUP BY scope, device_id', lost);
   }
   opened(scope: string, deviceId: string, seq: number): void {
     this.db.run('UPDATE team_links SET envelope = NULL WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);

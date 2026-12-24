@@ -1,5 +1,7 @@
 /** Ce qu'une ligne échangée dit à la personne (D-537) : de quoi il s'agit, quelle information, quelle valeur. Aucun nom de table ni de colonne n'en sort. */
 import type { FieldValue, Project } from '../../../../core/contracts/entities';
+import { ABSENT_PROJECT } from '../../../../core/contracts/api/portfolio-demand';
+import type { SelectionEntry } from '../../../../core/contracts/api/portfolio-selection';
 import type { FieldDef, MethodDefinition } from '../../../../core/contracts/method';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { applyFormulas } from '../../../../core/domain/expressions';
@@ -9,6 +11,8 @@ import { jsonEqual } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import { renderPlain } from '../../../../core/domain/rich-text';
+import { formatAmount, formatMoney } from '../../../../core/finance/format';
+import { SELECTION_MODE_LABELS, selectionKey } from '../../../../core/portfolio/selection';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { Row, Value } from '../changes/catalog';
 import { codeWord, columnWord, rowWord } from './words';
@@ -28,6 +32,18 @@ interface ItemLine {
 /** Colonnes qui citent la fiche dont une ligne est un détail, de la plus parlante à la moins. */
 const ITEM_COLUMNS = ['item_id', 'meeting_id', 'document_id', 'target_item_id', 'from_id'] as const;
 const NAME_COLUMNS = ['title', 'name', 'text', 'label', 'file_name', 'reviewer_name', 'person'] as const;
+/** Ce qu'une ligne peut citer, avec de quoi le nommer. */
+const NAMED = [
+  ['checklist_lists', 'title'], ['document_folders', 'name'], ['board_columns', 'label'], ['labels', 'name'], ['card_files', 'file_name'], ['projects', 'name'], ['portfolio_programs', 'name'],
+  ['portfolio_criteria', 'name'], ['portfolio_requests', "ref || ' « ' || title || ' »'"], ['portfolio_arbitrations', "ref || ' « ' || title || ' »'"],
+] as const;
+/** Détails d'une demande ou d'un arbitrage : ce dont la ligne fait partie, et ce qu'elle nomme. */
+const PORTFOLIO_PARTS: Readonly<Record<string, { of: string; about: string | null }>> = {
+  portfolio_request_scores: { of: 'request_id', about: 'criterion_id' },
+  portfolio_request_decisions: { of: 'request_id', about: null },
+  portfolio_arbitration_projects: { of: 'arbitration_id', about: 'project_id' },
+};
+const MONEY = new Set(['cost', 'budget', 'envelope']);
 const VALUE_MAX = 4_000;
 /** Au-delà, un texte se montre à partir de ce qui change. */
 const WHOLE_MAX = 300;
@@ -65,13 +81,19 @@ export class ReviewTexts {
       const text = this.itemText({ ref: here?.ref ?? String(row.ref ?? ''), title: here?.title ?? String(row.title ?? '') }).trim();
       return { text, itemId: here && here.deleted_at === null ? here.id : null };
     }
+    const part = PORTFOLIO_PARTS[table];
+    if (part) {
+      const [of, about] = [this.named(row[part.of]), part.about === null ? null : (this.named(row[part.about]) ?? (part.about === 'project_id' ? ABSENT_PROJECT : null))];
+      return { text: `${rowWord(table)}${about ? ` « ${shorten(about, NAME_MAX)} »` : ''}${of ? `, dans ${shorten(of, NAME_MAX)}` : ''}`, itemId: null };
+    }
     if (table === 'links') {
       const [from, to] = [this.item(row.from_id), this.item(row.to_id)];
       if (from && to) return { text: `Lien vers ${this.itemText(to)}, dans ${this.itemText(from)}`, itemId: from.deleted_at === null ? from.id : null };
     }
     const item = ITEM_COLUMNS.map((c) => this.item(row[c])).find((i) => i !== null) ?? null;
     const name = NAME_COLUMNS.map((c) => row[c]).find((v): v is string => typeof v === 'string' && v.trim() !== '');
-    const word = `${rowWord(table)}${name ? ` « ${shorten(renderPlain(name).replace(/\s+/g, ' ').trim(), NAME_MAX)} »` : ''}`;
+    const ref = table === 'portfolio_requests' || table === 'portfolio_arbitrations' ? ` ${String(row.ref ?? '')}`.trimEnd() : '';
+    const word = `${rowWord(table)}${ref}${name ? ` « ${shorten(renderPlain(name).replace(/\s+/g, ' ').trim(), NAME_MAX)} »` : ''}`;
     return { text: item ? `${word}, dans ${this.itemText(item)}` : word, itemId: item && item.deleted_at === null ? item.id : null };
   }
 
@@ -119,7 +141,10 @@ export class ReviewTexts {
     const method = this.method(project);
     if (table === 'items' && column === 'state') return (method && findState(findWorkflow(method, String(row.type_key)), String(value))?.label) ?? String(value);
     if (column === 'phase' || column === 'current_phase') return method?.phases.find((p) => p.key === value)?.label ?? String(value);
+    if (column === 'project_id') return this.named(value) ?? ABSENT_PROJECT;
     if (column.endsWith('_id')) return this.cited(value);
+    if (table === 'portfolio_selections' && column === 'entries') return this.choices(value, against);
+    if (MONEY.has(column) && typeof value === 'number') return formatMoney(value);
     return this.plain(value, against);
   }
 
@@ -133,13 +158,31 @@ export class ReviewTexts {
   }
   /** Ligne citée : son nom, jamais son identifiant. */
   private cited(id: Value): string {
+    return this.named(id) ?? 'un élément qui n’est plus là';
+  }
+  private named(id: Value | undefined): string | null {
+    if (typeof id !== 'string') return null;
     const item = this.item(id);
     if (item) return this.itemText(item);
-    for (const [table, column] of [['checklist_lists', 'title'], ['document_folders', 'name'], ['board_columns', 'label'], ['labels', 'name'], ['card_files', 'file_name']] as const) {
-      const found = this.s.db.get<{ name: string }>(`SELECT ${column} AS name FROM ${table} WHERE id = ?`, id)?.name;
+    for (const [table, name] of NAMED) {
+      const found = this.s.db.get<{ name: string }>(`SELECT ${name} AS name FROM ${table} WHERE id = ?`, id)?.name;
       if (found) return found;
     }
-    return 'un élément qui n’est plus là';
+    return null;
+  }
+  /** Choix d'un essai, un par ligne ; face à une autre valeur, ceux qui diffèrent. */
+  private choices(value: Value, against: Value): string {
+    const read = (v: Value) => new Map(((parsed(v) ?? []) as SelectionEntry[]).map((e) => [selectionKey(e), e]));
+    const said = ({ kind, id, mode, cost, loadDays }: SelectionEntry): string =>
+      `${this.named(id) ?? (kind === 'project' ? ABSENT_PROJECT : 'Demande qui n’est plus là')} : ${[SELECTION_MODE_LABELS[mode], cost !== null && `coût ${formatMoney(cost)}`, loadDays !== null && `${formatAmount(loadDays)} j`].filter(Boolean).join(', ')}`;
+    const [mine, other] = [read(value), read(against)];
+    // Un choix que seul l'autre a fait est ici laissé au calcul.
+    const left = [...other.values()].filter((e) => !mine.has(selectionKey(e))).map((e): SelectionEntry => ({ ...e, mode: 'auto', cost: null, loadDays: null }));
+    const lines = [...mine.values(), ...left].flatMap((e) => {
+      const theirs = other.get(selectionKey(e));
+      return theirs && said(theirs) === said(e) ? [] : [said(e)];
+    });
+    return shorten(lines.join('\n'), VALUE_MAX) || DETAILED;
   }
   private plain(value: string | number, against: Value): string {
     if (typeof value === 'number') return String(value).replace('.', ',');
@@ -148,6 +191,16 @@ export class ReviewTexts {
     if (held !== null) return detailed(held, parsed(against));
     return excerpt(renderPlain(value).trim(), typeof against === 'string' ? renderPlain(against).trim() : '');
   }
+}
+
+/** Valeurs de cases qui vont ensemble : « 12 000,00 € ». Une devise ne se dit pas sans son montant. */
+export function together(parts: readonly { cell: string; text: string }[]): string {
+  const said: string[] = [];
+  for (const [i, { cell, text }] of parts.entries()) {
+    if (cell !== 'currency' || i === 0) said.push(...(text === '' || said.includes(text) ? [] : [text]));
+    else if (parts[i - 1]!.text !== '') said.push(`${said.pop()} ${text}`);
+  }
+  return said.join(', ');
 }
 
 /** Tous ses chiffres : deux valeurs différentes ne se lisent jamais pareil. Les milliers se séparent à partir de 10 000 ; une année reste entière. */
