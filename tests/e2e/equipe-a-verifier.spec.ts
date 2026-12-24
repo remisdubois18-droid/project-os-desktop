@@ -67,17 +67,18 @@ test('le bandeau mène à l’onglet ; choisir une valeur, refaire, supprimer qu
     await bandeau.getByRole('button', { name: 'Ouvrir « Équipe »' }).click();
     await expect(page.getByRole('tab', { name: 'À vérifier (4)' })).toHaveAttribute('aria-selected', 'true');
     const carte = page.locator('[data-review="value"]');
-    await expect(carte).toContainText('Échéance · Refonte du portail');
+    await expect(page.locator('.team-review-card', { has: carte })).toContainText('Échéance · Refonte du portail');
     await expect(carte.locator('[data-review-value="15/01/2027"]')).toContainText('Nadia Leroy, il y a 12 minutes · Affichée');
     await expect(carte.locator('[data-review-value="29/01/2027"]')).toContainText('Vous, il y a 20 minutes');
-    await expect(page.locator('[data-review="refused"]')).toContainText('Aujourd’hui : Écrire le cahier des charges');
+    await expect(page.locator('[data-review="refused"]')).toContainText('Dans le projet : Écrire le cahier des charges');
     expect(await phrasesARevoir(page)).toEqual([]);
     await shot(page, 'equipe-a-verifier', { hideNotifications: true });
 
     // Un refus lisible laisse la liste en place.
     await repondre(app, { 'team.settleReview': { refus: 'Cette saisie a changé entre-temps. Relisez-la avant de choisir.' } });
     await carte.getByRole('button', { name: /^Prendre votre valeur/ }).click();
-    await expect(page.getByText('Cette saisie a changé entre-temps. Relisez-la avant de choisir.')).toBeVisible();
+    // Le refus se lit dans la carte, pas en tête de la liste.
+    await expect(carte.getByText('Cette saisie a changé entre-temps. Relisez-la avant de choisir.')).toBeVisible();
     await expect(carte).toBeVisible();
     await repondre(app, { 'team.settleReview': apres(vue([refusee, retiree, numero])) });
     await carte.getByRole('button', { name: /^Prendre votre valeur/ }).click();
@@ -123,6 +124,9 @@ test('la fiche montre son désaccord, et il se règle sur place', async () => {
     await avis.getByRole('button', { name: /^Garder la valeur affichée/ }).click();
     await expect(avis).toHaveCount(0);
     expect(await dernierAppel(app, 'team.settleReview')).toEqual({ id: 'valeur', mark: 'vu-1', choice: { kind: 'shown' } });
+    // Fermer la fiche ramène à la liste, pas au projet.
+    await page.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).first().click();
+    await expect(page.getByRole('tab', { name: 'À vérifier', exact: true })).toHaveAttribute('aria-selected', 'true');
   } finally {
     await app.close();
   }
@@ -149,7 +153,7 @@ test('des temps arrivés après un retrait : les ajouter au projet, ou les écar
     await rubrique(page, 'Équipe');
     await page.getByRole('tab', { name: /^À vérifier/ }).click();
     const carte = page.locator('[data-review="late"]');
-    await expect(carte).toContainText('Temps de Nadia Leroy');
+    await expect(page.locator('.team-review-card', { has: carte })).toContainText('Temps de Nadia Leroy');
     await expect(carte).toContainText('2 j');
     // Ce choix-là ne se range pas d'un clic avec les avis.
     await expect(page.getByRole('button', { name: /Proposer à nouveau|C’est vu|Tout/ })).toHaveCount(0);
@@ -157,6 +161,10 @@ test('des temps arrivés après un retrait : les ajouter au projet, ou les écar
     await shot(page, 'equipe-a-verifier-temps', { hideNotifications: true });
     await repondre(app, { 'team.readReview': apres(vue([temps])) });
     await carte.getByRole('button', { name: /^Écarter/ }).click();
+    const question = page.getByRole('dialog', { name: 'Écarter ces temps ?' });
+    await expect(question).toContainText('elle ne reçoit pas d’avis');
+    expect(await dernierAppel(app, 'team.readReview')).toBeUndefined();
+    await question.getByRole('button', { name: 'Écarter', exact: true }).click();
     await expect.poll(() => dernierAppel(app, 'team.readReview')).toEqual({ entries: [{ id: 'temps', mark: 'vu-1' }] });
     await repondre(app, { 'team.proposeAgain': apres(VIDE) });
     await carte.getByRole('button', { name: /^Ajouter au projet/ }).click();

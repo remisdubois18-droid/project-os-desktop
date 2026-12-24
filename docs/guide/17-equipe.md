@@ -32,13 +32,16 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
 
 Inviter est réservé aux **administrateurs** de l’équipe.
 
-1. Onglet **Membres**, bouton **Inviter une personne…**, puis choisissez la personne.
+1. Onglet **Membres**, bouton **Inviter une personne…**, puis choisissez la personne. Si elle n’est pas dans la
+   liste, écrivez son prénom et son nom. Une personne déjà dans l’équipe ne peut pas être choisie.
 2. **Obtenir le code** montre un code, une seule fois. Il sert une fois et vaut sept jours.
 3. Donnez-le de vive voix ou par message, jamais dans le dossier partagé.
 4. La personne ouvre **Équipe**, clique sur **J’ai reçu un code…** et choisit le même dossier, ou colle l’adresse du serveur. Le bouton
    **Copier l’adresse** la donne, sous le code.
-5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés :
-   comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
+5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés. La
+   fenêtre du code se ferme seule quand la demande arrive. Comparez les mots de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
+
+Si un code attend déjà cette personne, Project OS demande s’il faut le remplacer. L’ancien ne sert alors plus.
 
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
 compare alors les mots entre ses deux ordinateurs.
@@ -77,7 +80,8 @@ projet le signale dans la rubrique **Ressources** et sous **Partage avec l’éq
 ## Les profils
 
 Un profil dit, pour chaque partie d’un projet (tâches, risques, budget…), si la personne peut seulement **lire**, aussi **modifier**, ou
-aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajoute dans l’onglet **Profils**. Un profil utilisé ne se supprime pas.
+aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajoute dans l’onglet **Profils**. L’onglet
+dit combien de fois chaque profil est donné. Un profil donné ne se supprime pas, et le modifier change les droits partout où il est donné.
 
 ## Est-ce que tout est à jour ?
 
@@ -130,12 +134,15 @@ personne n’est sur la fiche : la personne a pu masquer sa présence, ou travai
 ## Quand deux personnes changent la même chose
 
 L’onglet **À vérifier** montre ce que l’équipe n’a pas pu réunir seule. Rien n’y est perdu, et rien ne s’y règle sans vous.
+Le nombre dans l’onglet compte seulement ce que vous pouvez régler. **Pour information** range le reste : ce qui est à lire. Les désaccords d’une
+même fiche sont réunis.
 
 - **Deux valeurs pour la même chose** : la plus récente s’affiche, l’autre est gardée à côté. **Garder** confirme la première,
   **Prendre celle-ci** la remplace. Votre choix vaut pour toute l’équipe et s’inscrit dans le Journal du projet.
 - **Supprimé par l’un, modifié par l’autre** : l’élément reste. **C’est vu** range l’avis ; **Supprimer quand même…** le met à la corbeille.
 - **Une saisie que l’équipe n’a pas retenue**, par exemple parce que votre accès venait de changer : l’écran dit pourquoi et montre ce que
-  vous aviez écrit. **Proposer à nouveau** la refait, depuis l’ordinateur où vous l’aviez faite. Vous seul voyez vos saisies refusées,
+  vous aviez écrit. **Proposer à nouveau** la refait, depuis l’ordinateur où vous l’aviez faite.
+  **Écarter…** la retire pour de bon, après une question. Vous seul voyez vos saisies refusées,
   sauf vos temps arrivés après la fin de votre accès : qui gère les temps du projet peut les ajouter.
 - **Un numéro ou un nom changé** : deux fiches créées en même temps avaient le même. L’avis dit l’ancien et le nouveau.
 - **Deux décisions sur le même jalon** : la dernière compte. Pour en changer, prenez une nouvelle décision dans le projet.
