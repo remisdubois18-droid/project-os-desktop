@@ -7,6 +7,7 @@ import { isProjectTrashed } from '../../../../core/domain/project-trash';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import type { TeamState } from '../../../../core/team/acts';
 import { teamProfileRight, teamRightAtLeast, TEAM_RUBRICS, type TeamProfileCells } from '../../../../core/team/profiles';
+import { boundedHeads } from '../../../../core/team/devices';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { isTeamAdmin, managedScope, myRights, namesOwners, presentMembers, sharedScope } from './gate';
 import { teamHere, type TeamHere } from './port';
@@ -100,7 +101,7 @@ export class TeamRightsService {
       const access = wanted.get(m.id) ?? { kind: 'none' as const };
       return sameAccess(reopened.accessOf(scope, m.id), access) ? [] : [this.accessAct(here, scope, m.id, access)];
     });
-    this.s.tx(() => here.share(p.projectId, sets));
+    this.write(() => here.share(p.projectId, sets));
     return this.project(p.projectId);
   }
 
@@ -109,7 +110,7 @@ export class TeamRightsService {
     if (!namesOwners(here, scope)) throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet arrêtent le partage.');
     this.needsAll(here, scope);
     const devices = here.state.listDevices().map(({ device }) => device.id);
-    this.s.tx(() => here.unshare(scope, [{ kind: 'project-unshare', project: scope, cut: this.cut(here, scope, devices) }]));
+    this.write(() => here.unshare(scope, [{ kind: 'project-unshare', project: scope, cut: this.cut(here, scope, devices) }]));
     return this.project(p.projectId);
   }
 
@@ -195,11 +196,15 @@ export class TeamRightsService {
     const devices = here.state.listDevices().map(({ device }) => device);
     return who.reduce<TeamCut>((cut, { scope, memberId }) => {
       const mine = this.cut(here, scope, devices.filter((d) => d.memberId === memberId).map((d) => d.id));
-      for (const [key, heads] of Object.entries(mine)) cut[key] = { ...cut[key], ...heads };
+      for (const [key, heads] of Object.entries(mine)) cut[key] = this.bounded(here, { ...cut[key], ...heads });
       return cut;
     }, {});
   }
 
+  private bounded(here: TeamHere, heads: TeamHeads): TeamHeads {
+    const members = new Map(here.state.listDevices().map(({ device }) => [device.id, device.memberId]));
+    return boundedHeads(heads, (h) => h.seq, (id) => members.get(id));
+  }
   /** Une portée pas encore lue ici ne se cite pas : l'acte y vaut alors pour qui le connaît, et rien de déjà fait n'est écarté. */
   private cut(here: TeamHere, scope: TeamProjectScope, devices: readonly string[]): TeamCut {
     return Object.fromEntries(
@@ -207,12 +212,20 @@ export class TeamRightsService {
         const key = teamScopeKey(x);
         const received = here.received(key);
         const heads: TeamHeads = Object.fromEntries(devices.flatMap((id) => (received?.[id] ? [[id, received[id]]] : [])));
-        return received ? [[key, heads]] : [];
+        return received ? [[key, this.bounded(here, heads)]] : [];
       }),
     );
   }
 
   private commit(here: TeamHere, acts: readonly TeamAct[]): void {
-    this.s.tx(() => here.act(acts));
+    this.write(() => here.act(acts));
+  }
+
+  /** Ces gestes n'écrivent aucun événement : sans cet avis, ni l'échange ni les écrans ne les verraient avant le passage suivant. */
+  private write(work: () => void): void {
+    this.s.tx(() => {
+      work();
+      this.s.notify({ entityKind: 'workspace', entityId: this.s.info.id, projectId: null, action: 'updated' });
+    });
   }
 }
