@@ -235,8 +235,6 @@ haut de l’éditeur ouvre de lui-même la bonne partie, la bonne fiche et le bo
 les prérequis des jalons ; le bouton « Ouvrir les réglages de l’étape » y mène directement. Un seul mot par chose : une **étape**
 est une grande étape de la méthode (la frise, l’onglet « Étapes », le jalon) ; un **statut** est l’état d’une carte ou d’un élément
 (l’onglet « Statuts » en règle la liste). Déplacer une carte dans un tableau ne change jamais son statut ni l’étape du projet.
-Aucune capture nouvelle n’accompagne cette section ; les captures plus anciennes montrent encore l’ancien mot « Étapes »
-(`CAPTURES_A_RELIRE.md`).
 
 ## États et transitions (statuts)
 
@@ -275,7 +273,7 @@ Un **contrôle** empêche une saisie incohérente (par exemple « L’échéance
 affiche une alerte au tableau de bord. Quand la méthode l’autorise, une transition bloquée peut être franchie par
 **Exception justifiée…**, avec un motif obligatoire, inscrit à l’historique.
 
-![Exception justifiée tracée (la capture montre l’ancien mot « dérogation »)](images/10-derogation.webp)
+![Exception justifiée, inscrite à l’historique](images/10-derogation.webp)
 
 ## Points de validation
 
