@@ -13,7 +13,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { computeChangeImpacts } from '../../src/core/changes/impacts';
-import type { BudgetDecision } from '../../src/core/changes/report-budget';
+import { budgetVariances, type BudgetDecision } from '../../src/core/changes/report-budget';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
@@ -157,7 +157,34 @@ describe('rangée d’une économie approuvée', () => {
     expect(entry(html, 'C3')).toContain('Effet déjà posé (économie réaffectée : de B1 vers B2) : un second effet est refusé tant que cette trace existe.');
     // Une trace vers un élément non lu compte (prudence).
     savingLinks = [link('l1', 'c3', 'zz', 'changes.released')];
-    expect(entry(render(), 'C3')).toContain('Effet déjà posé (économie libérée : (élément non lu))');
+    expect(entry(render(), 'C3')).toContain('Effet déjà posé (économie libérée : ligne introuvable)');
+  });
+
+  /* Relecture d'ensemble, registres-12 : « Déjà reportée au budget ((élément non lu)) ». */
+  it('ligne du report à la corbeille : nommée, avec ce que la personne peut faire ; plus de doubles parenthèses ; montant non compté', () => {
+    reset();
+    reported = [link('r1', 'c1', 'b9', 'changes.reported')];
+    savingLinks = [link('l1', 'c3', 'b8', 'changes.released')];
+    const trashed = ['b8', 'b9'].map((id) => ({ ...item(id, 'ligne_budgetaire', 'demande', { montant_prevu: 1000 }), deletedAt: '2026-12-08T09:00:00.000Z' }) as Item);
+    const rows = computeChangeImpacts(DEF, CONFIG, BASE).rows;
+    const html = renderToStaticMarkup(createElement(S.BudgetReportSection, { ctx: ctx(BASE), rows, trashed }));
+    expect(entry(html, 'C1')).toContain('Déjà reportée au budget (ligne supprimée B9) : restaurez cette ligne depuis la corbeille, ou supprimez-la définitivement pour reporter à nouveau.');
+    expect(entry(html, 'C1')).not.toContain('Aperçu du report au budget');
+    expect(entry(html, 'C3')).toContain('Effet déjà posé (économie libérée : ligne supprimée B8)');
+    // Sans la corbeille (ligne non lue) : une seule parenthèse aussi.
+    expect(entry(render(), 'C1')).toContain('Déjà reportée au budget (ligne introuvable) :');
+    const all = B.budgetDecisionsOf(B.budgetReportSetup(DEF), rows.filter((r) => r.status === 'approved'), BASE, reported as Link[], [], trashed);
+    expect(S.decisionEffectText(all[0]!)).toBe('reportée au budget (ligne supprimée B9) le 07/12/2026 : montant non compté.');
+    const same = { currency: '€', planned: 3000, committed: 0, actual: 0, envelope: null };
+    expect(budgetVariances({ baseline: same, current: same, currencyChanged: false }, '2026-12-01T00:00:00.000Z', all)[0]).toMatchObject({ byDecisions: 0, unexplained: 0 });
+  });
+
+  it('une ligne budgétaire à la corbeille n’est pas un report au planning', () => {
+    const line = { ...item('b9', 'ligne_budgetaire', 'demande'), deletedAt: '2026-12-08T09:00:00.000Z' } as Item;
+    const links = [link('r1', 'c1', 'b9', 'changes.reported')];
+    const keys = B.budgetReportSetup(DEF).lineTypeKeys;
+    expect(B.planningTraces(links, 'c1', [...BASE, line], keys)).toEqual([]);
+    expect(B.budgetTraces(links, 'c1', [...BASE, line], keys)).toEqual(['b9']);
   });
 
   it('aucun appel au rendu (lectures simulées) ; la note de la règle garde ses fragments et dit les trois effets', () => {
@@ -274,6 +301,14 @@ describe('panneau « Effet de l’économie »', () => {
     expect(previewList(panel(preview(items), 'release', 'b5', '', false))).not.toContain(signal);
     expect(previewList(panel(preview(items), 'reallocate', 'b5', 'b2'))).toContain(signal);
     expect(previewList(panel(preview(items), 'release', 'b1', '', true)).some((t) => t!.startsWith('Signal attendu'))).toBe(false);
+  });
+
+  it('enveloppe déjà baissée pour une ligne supprimée depuis : « Libérer » le dit, « Réaffecter » n’y touche pas', () => {
+    const again = { ...preview(), already: 'yes' as const };
+    const warn = `Attention : l’enveloppe a déjà été baissée de ${eur(500)} pour une ligne supprimée depuis. Si vous confirmez, elle le sera une seconde fois.`;
+    expect(panel(again, 'release', 'b1')).toContain(warn);
+    expect(panel(again, 'reallocate', 'b1', 'b2')).not.toContain('Attention');
+    expect(panel(preview(), 'release', 'b1')).not.toContain('Attention');
   });
 
   it('« Réaffecter » : aperçu des deux prévus, enveloppe inchangée', () => {

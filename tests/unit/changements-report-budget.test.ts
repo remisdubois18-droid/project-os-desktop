@@ -16,7 +16,9 @@ import {
   missingAsked,
   type BudgetLineType,
 } from '../../src/core/changes/report-budget';
+import { envelopeAlreadyMoved, traceAfter, type EnvelopeMove } from '../../src/core/changes/envelope-history';
 import type { ImpactValue } from '../../src/core/changes/impacts';
+import type { HistoryEvent } from '../../src/core/contracts/entities';
 import type { FinanceConfigState } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
@@ -183,5 +185,34 @@ describe('liste dépendante obligatoire (D-595)', () => {
       { key: 'poste', label: 'Poste', type: 'enum', required: true, optionsFrom: 'famille', options: [{ key: 'x', label: 'X', parents: ['a'] }] },
     );
     expect(budgetLineTypes(def, FIN)[0]!.asked.map((f) => f.key)).toEqual(['famille', 'poste']);
+  });
+});
+
+/* Relecture d'ensemble, registres-12 : la suppression définitive d'une ligne efface la trace, jamais la hausse de l'enveloppe. */
+describe('enveloppe déjà relevée, lue de l’historique', () => {
+  const KINDS = new Set(['changes.reported']);
+  const ev = (seq: number, entityKind: string, action: string, data: unknown = null, entityId = `e${seq}`) => ({ seq, entityKind, entityId, action, changes: [], data }) as unknown as HistoryEvent;
+  const trace = (fromId: string, kind = 'changes.reported') => ({ fromId, toId: 'b1', kind });
+
+  it('la trace suit la hausse, après la seule ligne créée ; un autre geste ne compte pas', () => {
+    expect(traceAfter([ev(3, 'link', 'created', trace('c1')), ev(2, 'item', 'created')], 1, KINDS)).toEqual({ id: 'c1' });
+    expect(traceAfter([ev(2, 'item', 'created', { purged: 'x' }), ev(3, 'link', 'created', { purged: 'x' })], 1, KINDS)).toBe('erased');
+    // Hausse à la main, puis un élément repoussé par un report au planning, une autre fiche du projet, ou un autre lien.
+    expect(traceAfter([ev(2, 'item', 'updated'), ev(3, 'link', 'created', trace('c1'))], 1, KINDS)).toBeNull();
+    expect(traceAfter([ev(2, 'project', 'updated'), ev(3, 'link', 'created', trace('c1'))], 1, KINDS)).toBeNull();
+    expect(traceAfter([ev(2, 'link', 'created', trace('c1', 'relates'))], 1, KINDS)).toBeNull();
+    expect(traceAfter([ev(1, 'link', 'created', trace('c1'))], 1, KINDS)).toBeNull();
+  });
+
+  it('comptée si elle n’a pas été remise ; la baisse tracée d’une autre demande ne la remet pas', () => {
+    const move = (delta: number, change: EnvelopeMove['change']): EnvelopeMove => ({ seq: 0, delta, change });
+    const already = (...moves: EnvelopeMove[]) => envelopeAlreadyMoved(moves, 'c1', 4000);
+    expect(already()).toBe(false);
+    expect(already(move(4000, { id: 'c1' }))).toBe(true);
+    expect(already(move(4000, 'erased'))).toBe(true);
+    expect(already(move(4000, { id: 'c2' }), move(4000, null))).toBe(false);
+    expect(already(move(4000, 'erased'), move(-4000, null))).toBe(false);
+    expect(already(move(-4000, null), move(4000, 'erased'))).toBe(true);
+    expect(already(move(4000, 'erased'), move(-4000, { id: 'c2' }))).toBe(true);
   });
 });

@@ -250,6 +250,74 @@ describe('report au budget', () => {
   });
 });
 
+/* Relecture d'ensemble, registres-12 : une demande de 1 000 € relevait l'enveloppe de 2 000 € après la suppression définitive de sa ligne. */
+describe('ligne du report supprimée', () => {
+  const FIELD = 'enveloppe_budgetaire';
+  const already = (projectId: string, changeId: string, delta = 1000) => (L.loadEnvelopeAlready as AnyFn)(projectId as never, FIELD as never, changeId as never, delta as never) as Promise<string>;
+  const setEnvelope = async (app: BackendApp, id: string, value: number) => app.call('projects.update', { id, rev: (await projectOf(app, id)).rev, fields: { [FIELD]: value } });
+  const reported = async () => {
+    const s = await setup();
+    const items = (await s.app.call('items.list', { projectId: s.project.id })) as Item[];
+    const out = await report(s.project.id, s.change.id, proposal(s.def, items, s.change.id, await projectOf(s.app, s.project.id)));
+    return { ...s, out, line: out.line! };
+  };
+
+  it('à la corbeille : la ligne est nommée et ne compte plus ; supprimée définitivement : le report est offert, avec l’avertissement', async () => {
+    const { app, project, def, change, line } = await reported();
+    await app.call('items.delete', { id: line.id, rev: line.rev });
+    const trashed = (await (L.loadTrashedTargets as AnyFn)(project.id as never)) as Item[];
+    expect(trashed.map((i) => [i.ref, i.typeKey])).toEqual([[line.ref, 'ligne_budgetaire']]);
+    const items = (await app.call('items.list', { projectId: project.id })) as Item[];
+    expect(((B.itemRefOf as AnyFn)(items as never, trashed as never) as (id: string) => string)(line.id)).toBe(`ligne supprimée ${line.ref}`);
+
+    await app.call('trash.purge', { projectId: project.id, targets: [{ kind: 'item', id: line.id }] });
+    expect(await tracesOf(app, def, project.id, change.id)).toEqual([]);
+    expect(await envelopeOf(app, project.id)).toBe(11000);
+    expect(await already(project.id, change.id)).toBe('yes');
+    expect(((B.envelopeAlreadySentence as AnyFn)('yes' as never, 1000 as never, '€' as never) as string).replace(/\s/g, ' ')).toBe(
+      'Attention : l’enveloppe a déjà été relevée de 1 000,00 € pour une ligne supprimée depuis. Si vous confirmez, elle le sera une seconde fois.',
+    );
+    // Remise à la main : plus rien à dire.
+    await setEnvelope(app, project.id, 10000);
+    expect(await already(project.id, change.id)).toBe('no');
+  });
+
+  it('« Annuler » remet l’enveloppe : pas d’avertissement', async () => {
+    const { project, change, out } = await reported();
+    await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never);
+    expect(await already(project.id, change.id)).toBe('no');
+  });
+
+  it('« Annuler » ne remet pas une enveloppe changée depuis : avertissement au report suivant', async () => {
+    const { app, project, change, out } = await reported();
+    await setEnvelope(app, project.id, 12500);
+    await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never);
+    expect(await envelopeOf(app, project.id)).toBe(12500);
+    expect(await already(project.id, change.id)).toBe('yes');
+  });
+
+  it('même montant relevé à la main, ou reporté pour une autre demande : pas d’avertissement', async () => {
+    const { app, project, def, change, approve } = await setup();
+    await setEnvelope(app, project.id, 11000);
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Terrasser' });
+    expect(await already(project.id, change.id)).toBe('no');
+    const other = await approve('Grue', 1000);
+    const items = (await app.call('items.list', { projectId: project.id })) as Item[];
+    await report(project.id, other.id, proposal(def, items, other.id, await projectOf(app, project.id)));
+    expect(await already(project.id, change.id)).toBe('no');
+    expect(await already(project.id, other.id)).toBe('yes');
+  });
+
+  it('historique non lu : la phrase demande de vérifier', async () => {
+    const { project, change } = await setup();
+    current = null;
+    expect(await already(project.id, change.id)).toBe('unread');
+    expect((B.envelopeAlreadySentence as AnyFn)('unread' as never, 1000 as never, '€' as never)).toBe(
+      'L’historique n’a pas pu être lu : vérifiez que l’enveloppe n’a pas déjà été relevée pour cette demande.',
+    );
+  });
+});
+
 describe('relance 2 : « Annuler » compare la valeur de l’enveloppe, jamais le rev', () => {
   const reported = async () => {
     const { app, project, def, approve } = await setup();

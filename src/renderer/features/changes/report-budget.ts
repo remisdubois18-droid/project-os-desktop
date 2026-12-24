@@ -118,6 +118,18 @@ export interface BudgetPreviewData {
   envelope: EnvelopeRaise;
   /** `rev` du projet lu à l'ouverture de l'aperçu : la hausse de l'enveloppe le présente (un `rev` périmé est refusé). */
   projectRev: number;
+  /** L'enveloppe porte déjà cette hausse : la ligne d'un premier report a été supprimée, l'enveloppe non remise (`loadEnvelopeAlready`). */
+  already?: EnvelopeAlready;
+}
+
+export type EnvelopeAlready = 'yes' | 'no' | 'unread';
+
+/** Avertissement de l'aperçu quand l'enveloppe a déjà bougé pour cette demande ; `null` sinon. */
+export function envelopeAlreadySentence(already: EnvelopeAlready | undefined, delta: number, currency: string): string | null {
+  const done = delta > 0 ? 'relevée' : 'baissée';
+  if (already === 'yes') return `Attention : l’enveloppe a déjà été ${done} de ${money(Math.abs(delta), currency)} pour une ligne supprimée depuis. Si vous confirmez, elle le sera une seconde fois.`;
+  if (already === 'unread') return `L’historique n’a pas pu être lu : vérifiez que l’enveloppe n’a pas déjà été ${done} pour cette demande.`;
+  return null;
 }
 
 /**
@@ -144,7 +156,7 @@ export const envelopeValueOf = (setup: BudgetReportSetup, project: { fields: Rea
 
 const targetsOf = (links: readonly Link[] | null | undefined, changeId: string) => (links ?? []).filter((l) => l.fromId === changeId && l.kind === REPORTED_LINK).map((l) => l.toId);
 
-/** Traces du report au budget d'une demande : lignes d'un type budgétaire, et éléments non lus (prudence). */
+/** Traces du report au budget d'une demande : lignes d'un type budgétaire, et éléments non lus (prudence). `items` : corbeille comprise. */
 export function budgetTraces(links: readonly Link[] | null | undefined, changeId: string, items: readonly Item[], lineTypeKeys: ReadonlySet<string>): string[] {
   const byId = new Map(items.map((i) => [i.id, i]));
   return targetsOf(links, changeId).filter((id) => {
@@ -153,7 +165,7 @@ export function budgetTraces(links: readonly Link[] | null | undefined, changeId
   });
 }
 
-/** Traces du report au planning d'une demande : tout sauf les lignes d'un type budgétaire lues. */
+/** Traces du report au planning d'une demande : tout sauf les lignes d'un type budgétaire lues. `items` : corbeille comprise. */
 export function planningTraces(links: readonly Link[] | null | undefined, changeId: string, items: readonly Item[], lineTypeKeys: ReadonlySet<string>): string[] {
   const byId = new Map(items.map((i) => [i.id, i]));
   return targetsOf(links, changeId).filter((id) => {
@@ -335,11 +347,14 @@ export function budgetUndoSentence(r: BudgetUndoResult, ref: string, currency = 
 
 /* ------------------------------------------------ Effet d'une économie approuvée (mandat D-288, tranche x-d2 : EXT-D2, EXT-D5 ; D-290, Q10) */
 
-/** Référence lue d'un élément, sinon « (élément non lu) » (corbeille) : une trace vers lui compte quand même (prudence). */
-export const NOT_READ = '(élément non lu)';
-export const itemRefOf = (items: readonly Item[]) => {
-  const byId = new Map(items.map((i) => [i.id, i.ref]));
-  return (id: string) => byId.get(id) ?? NOT_READ;
+/**
+ * Référence de l'élément que vise une trace : « B-6 », « ligne supprimée B-6 » s'il est à la corbeille, « ligne introuvable » s'il n'est pas lu. Sans
+ * parenthèses : les phrases mettent les leurs. Une trace vers lui refuse quand même un second geste (prudence).
+ */
+export const itemRefOf = (items: readonly Item[], trashed: readonly Item[] = [], noun: 'ligne' | 'élément' = 'ligne') => {
+  const gone = noun === 'ligne' ? 'ligne supprimée' : 'élément supprimé';
+  const byId = new Map([...trashed.map((i) => [i.id, `${gone} ${i.ref}`] as const), ...items.map((i) => [i.id, i.ref] as const)]);
+  return (id: string) => byId.get(id) ?? `${noun} introuvable`;
 };
 
 /** Cibles (identifiants) des traces de l'effet d'une économie posées par une demande, par genre (une trace par écriture). */
@@ -357,7 +372,8 @@ export function savingTraces(links: readonly Link[] | null | undefined, changeId
 
 /**
  * Décisions approuvées et leur effet posé, comme l'écran les montre (bloc « Écarts au budget et décisions ») : traces du report
- * (`changes.reported` vers une ligne budgétaire ou un élément non lu, datées par le lien) et traces de l'effet d'une économie.
+ * (`changes.reported` vers une ligne budgétaire ou un élément non lu, datées par le lien) et traces de l'effet d'une économie. Une ligne supprimée
+ * (`trashed`) ou non lue est dite, mais son montant ne compte plus dans les écarts.
  */
 export function budgetDecisionsOf(
   setup: BudgetReportSetup,
@@ -365,15 +381,18 @@ export function budgetDecisionsOf(
   items: readonly Item[],
   reported: readonly Link[] | null | undefined,
   saving: readonly Link[] | null | undefined,
+  trashed: readonly Item[] = [],
 ): BudgetDecision[] {
-  const refOf = itemRefOf(items);
+  const refOf = itemRefOf(items, trashed);
+  const known = [...items, ...trashed];
+  const live = new Set(items.map((i) => i.id));
   const linkAt = new Map<string, string>((reported ?? []).map((l) => [`${l.fromId}>${l.toId}`, l.kind === REPORTED_LINK ? l.createdAt : '']));
   const tracesOf = (changeId: string): BudgetTrace[] =>
-    budgetTraces(reported, changeId, items, setup.lineTypeKeys).map((id) => ({ ref: refOf(id), at: linkAt.get(`${changeId}>${id}`) ?? '' }));
+    budgetTraces(reported, changeId, known, setup.lineTypeKeys).map((id) => ({ ref: refOf(id), at: linkAt.get(`${changeId}>${id}`) ?? '', gone: !live.has(id) }));
   const atOf = (changeId: string, kind: string, id: string) => (saving ?? []).find((l) => l.fromId === changeId && l.toId === id && l.kind === kind)?.createdAt ?? '';
   const savingTracesOf = (changeId: string): SavingTraces => {
     const t = savingTraces(saving, changeId);
-    const map = (ids: string[], kind: string) => ids.map((id) => ({ ref: refOf(id), at: atOf(changeId, kind, id) }));
+    const map = (ids: string[], kind: string) => ids.map((id) => ({ ref: refOf(id), at: atOf(changeId, kind, id), gone: !live.has(id) }));
     return {
       released: map(t.released, RELEASED_LINK),
       releasedPlanned: map(t.releasedPlanned, RELEASED_PLANNED_LINK),
@@ -433,6 +452,8 @@ export interface SavingPreviewData {
    * même règle que le budget (`lineYearsOutlook`, `plannedSplitSignal`) ; `null` sinon. La répartition par année n'est jamais changée ici.
    */
   splitSignalOf: (lineId: string, after: number) => string | null;
+  /** L'enveloppe porte déjà cette baisse (même règle que le report au budget). */
+  already?: EnvelopeAlready;
 }
 
 /**
@@ -837,6 +858,8 @@ export function savingOfferOf(a: {
   setup: BudgetReportSetup;
   writable: boolean;
   items: readonly Item[];
+  /** Éléments à la corbeille visés par les traces. */
+  trashed?: readonly Item[];
   /** Traces (`null` : lecture en échec ; `undefined` : pas encore lues). */
   reported: readonly Link[] | null | undefined;
   saving: readonly Link[] | null | undefined;
@@ -845,9 +868,9 @@ export function savingOfferOf(a: {
 }): SavingOffer {
   if (a.saving === undefined || a.reported === undefined) return { kind: 'loading' };
   if (a.saving === null || a.reported === null) return { kind: 'blocked', text: SAVING_LINKS_UNREAD };
-  const done = savingTraceTextOf(a.saving, a.changeId, itemRefOf(a.items));
+  const done = savingTraceTextOf(a.saving, a.changeId, itemRefOf(a.items, a.trashed));
   if (done !== null) return { kind: 'done', text: SAVING_ALREADY(done) };
-  if (budgetTraces(a.reported, a.changeId, a.items, a.setup.lineTypeKeys).length > 0) return { kind: 'reported' };
+  if (budgetTraces(a.reported, a.changeId, [...a.items, ...(a.trashed ?? [])], a.setup.lineTypeKeys).length > 0) return { kind: 'reported' };
   if (!a.writable) return { kind: 'blocked', text: SAVING_READONLY };
   if (a.setup.types.length === 0) return { kind: 'blocked', text: SAVING_NOT_PLANNED };
   if (!a.preview || a.preview.lines.length === 0) return { kind: 'blocked', text: SAVING_NO_LINE };
