@@ -37,7 +37,7 @@ async function demarre(donnees: string, ...options: string[]): Promise<{ enfant:
     };
     enfant.stdout.on('data', lit);
     enfant.stderr.on('data', lit);
-    enfant.once('exit', () => rate(new Error(journal)));
+    enfant.once('close', () => rate(new Error(journal)));
   });
   return { enfant, journal: () => journal };
 }
@@ -87,6 +87,13 @@ describe('programme', () => {
     expect(await commande('sauvegarder', copie, '--donnees', donnees)).toMatchObject({ code: 0 });
     expect(await commande('exporter', dossier, '--donnees', donnees)).toMatchObject({ code: 0 });
     expect(await commande('sauvegarder', join(donnees, 'dedans'), '--donnees', donnees)).toMatchObject({ code: 1 });
+    if (process.platform === 'win32') {
+      expect(await commande('sauvegarder', join(donnees.toUpperCase(), 'dedans'), '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('en dehors') });
+      const libre = [...'QRSTUVWXYZ'].find((l) => !existsSync(`${l}:\\`))!;
+      expect(await commande('exporter', `${libre}:\\Equipe`, '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('introuvable') });
+      expect(await commande('exporter', '\\\\localhost\\partage-absent\\Equipe', '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('introuvable') });
+    }
+    expect(existsSync(join(donnees, 'dedans'))).toBe(false);
     expect(existsSync(join(dossier, 'serveur'))).toBe(false);
     expect((await TeamStore.open(dossier)).heads()).toMatchObject([{ deviceId: ana.deviceId, seq: 6 }]);
 
@@ -102,6 +109,16 @@ describe('programme', () => {
     const bo = posteDe(nouveau, ana.teamId);
     expect(await bo.transport.enter(jamais, parseServerAddress(nouveau)!.code!)).toBe('admin');
   }, 60_000);
+
+  it('réglages impossibles à écrire : le programme s’arrête et rend le port, au lieu de répondre à moitié', async () => {
+    const donnees = join(racine, 'bloque');
+    const port = await portLibre();
+    // Un dossier plein à la place du fichier : aucun système ne laisse le remplacer.
+    mkdirSync(join(donnees, 'serveur', 'reglages.json', 'plein'), { recursive: true });
+    await expect(demarre(donnees, '--port', String(port), '--adresse', '127.0.0.1', '--ecoute', '127.0.0.1')).rejects.toThrow('reglages.json');
+    await expect(fetch(`https://127.0.0.1:${port}/v1/etat`)).rejects.toMatchObject({ cause: { code: 'ECONNREFUSED' } });
+    expect(await commande('verifier', '--donnees', donnees)).toMatchObject({ code: 1 });
+  });
 
   it('derrière un relais : sans certificat, adresse publique exigée', async () => {
     const donnees = join(racine, 'relais');
@@ -124,26 +141,67 @@ describe('programme', () => {
 
 /** Change la machine (tâche planifiée, pare-feu, Program Files) : sur les machines jetables de GitHub seulement. */
 describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true')('installation Windows', () => {
-  const powershell = (script: string, ...args: string[]): Promise<string> => new Promise((fait, rate) => {
-    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args], { timeout: 120_000 }, (e, out, err) => (e ? rate(new Error(`${out}\n${err}`)) : fait(out)));
+  const depuis = (cwd: string, script: string, ...args: string[]): Promise<string> => new Promise((fait, rate) => {
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args], { cwd, timeout: 120_000 }, (e, out, err) => (e ? rate(new Error(`${out}\n${err}`)) : fait(out)));
   });
+  const powershell = (script: string, ...args: string[]): Promise<string> => depuis(racine, script, ...args);
   const lance = (commande: string): Promise<string> => new Promise((fait, rate) => {
     execFile('powershell.exe', ['-NoProfile', '-Command', commande], { timeout: 60_000 }, (e, out, err) => (e ? rate(new Error(`${out}\n${err}`)) : fait(out)));
   });
-  it('installe, répond sous le compte de service, se met à jour, se retire en gardant les données', async () => {
+  it('refuse avant de rien créer, installe, répond sous le compte de service, se met à jour, se retire en gardant les données', async () => {
     const paquet = await buildForWindows(join(racine, 'Paquet à installer'));
+    const installer = join(paquet, 'installer.ps1');
+    // Sans espaces : PowerShell coupe ses erreurs à la largeur de la fenêtre.
+    const refusDe = (script: string, ...args: string[]): Promise<string> => powershell(script, ...args).then(() => 'accepté', (e: Error) => e.message.replace(/\s+/g, ''));
+    const refus = (...args: string[]): Promise<string> => refusDe(installer, ...args);
     const donnees = join(racine, 'Données serveur');
     mkdirSync(join(racine, 'sauvegardes'));
     const port = String(await portLibre());
-    const lien = (await powershell(join(paquet, 'installer.ps1'), '-Adresse', '127.0.0.1', '-Port', port, '-Donnees', donnees, '-Sauvegarde', join(racine, 'sauvegardes'))).trim().split(/\r?\n/).at(-1)!;
+
+    expect(await refus('-Donnees', donnees, '-Sauvegarde', donnees.toUpperCase())).toContain('endehorsdes');
+    const libre = [...'QRSTUVWXYZ'].find((l) => !existsSync(`${l}:\\`))!;
+    expect(await refus('-Donnees', donnees, '-Sauvegarde', `${libre}:\\`)).toContain('estabsentouvide');
+    expect(await refus('-Donnees', join(process.env.ProgramFiles!, 'Project OS Serveur', 'donnees'))).toContain('estceluiduprogramme');
+    // Décompression partielle, ou fichier retiré par un antivirus : dit avant de rien créer.
+    const incomplet = join(racine, 'Paquet incomplet');
+    cpSync(paquet, incomplet, { recursive: true });
+    rmSync(join(incomplet, 'LISEZ-MOI.txt'));
+    expect(await refusDe(join(incomplet, 'installer.ps1'), '-Donnees', donnees)).toContain('estincomplet:LISEZ-MOI.txt');
+    expect(existsSync(donnees)).toBe(false);
+    // Arrêt en route, ici un dossier demandé sous un fichier : celui des données, déjà créé et resté vide, repart. La suite passe donc sans -Reprendre.
+    expect(await refus('-Donnees', donnees, '-Sauvegarde', join(incomplet, 'LICENCES.txt'))).toContain('NewItemCommand');
+    expect(existsSync(donnees)).toBe(false);
+
+    const sortie = await powershell(installer, '-Adresse', '127.0.0.1', '-Port', port, '-Donnees', donnees, '-Sauvegarde', join(racine, 'sauvegardes'));
+    const lien = sortie.trim().split(/\r?\n/).at(-1)!;
     const adresse = parseServerAddress(lien)!;
     expect(adresse).toMatchObject({ origin: `https://127.0.0.1:${port}` });
+    const publics = await lance("@(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.NetworkCategory -eq 'Public' }).Count");
+    expect(sortie.includes('Set-NetConnectionProfile')).toBe(publics.trim() !== '0');
     const ana = posteDe(lien);
     ana.equipe = { seen: {}, devices: [ana.fiche(true)] };
     await ana.transport.enter(jamais, adresse.code!);
     await ana.transport.append('team', 1, lots(1, 3), jamais);
-    const maj = (await powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees)).trim().split(/\r?\n/).at(-1)!;
-    expect(maj).toBe(lien.replace(/&code=.*/, ''));
+    // Sans aucun réglage, comme le dit le guide : le serveur garde son dossier, qui n'est pas celui par défaut.
+    for (const reglages of [[], ['-Donnees', donnees]]) {
+      const maj = (await powershell(installer, ...reglages)).trim().split(/\r?\n/).at(-1)!;
+      expect(maj).toBe(lien.replace(/&code=.*/, ''));
+      expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
+    }
+    expect(existsSync(join(process.env.ProgramData!, 'Project OS Serveur'))).toBe(false);
+    // Mise à jour arrêtée en route, par un fichier qu'un autre programme tient : l'équipe est coupée, c'est dit, et la commande donnée la remet.
+    const teneur = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${join(paquet, 'LISEZ-MOI.txt')}', 'Open', 'Read', 'None'); 'tenu'; Start-Sleep 90`]);
+    lances.push(teneur);
+    await new Promise((fait) => teneur.stdout.once('data', fait));
+    expect(await refus()).toContain("Start-ScheduledTask-TaskName'ProjectOSServeur'");
+    await expect(new ServerClient(adresse).state(jamais)).rejects.toMatchObject({ why: 'unreachable' });
+    await arret(teneur, 'SIGKILL');
+    await lance("Start-ScheduledTask -TaskName 'Project OS Serveur'");
+    await vi.waitFor(async () => expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]), { timeout: 30_000, interval: 1_000 });
+    // Un autre dossier mettrait un serveur vide à la place de celui de l'équipe : rien n'est créé, et le serveur continue.
+    const autre = join(racine, 'Autre dossier');
+    expect(await refus('-Donnees', autre)).toContain('desinstaller.ps1');
+    expect(existsSync(autre)).toBe(false);
     expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
     // La copie de nuit, sous le compte de service, dans un dossier que les autres comptes ne lisent pas.
     const copies = join(racine, 'sauvegardes', 'Project OS Serveur');
@@ -156,15 +214,36 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
       const acces = await lance(`[IO.Directory]::GetAccessControl('${dossier}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }`);
       expect([...new Set(acces.trim().split(/\s+/))].sort()).toEqual(['S-1-5-18', 'S-1-5-19', 'S-1-5-32-544']);
     }
-    await powershell(join(paquet, 'desinstaller.ps1'));
+    // Comme le dit LISEZ-MOI.txt, des mois plus tard : depuis le dossier à retirer. La fin dit où sont les données.
+    const installe = join(process.env.ProgramFiles!, 'Project OS Serveur');
+    expect(await depuis(installe, '.\\desinstaller.ps1')).toContain(racine);
+    expect(existsSync(installe)).toBe(false);
     // Dossier déjà là sans serveur : jamais repris sans le dire.
-    await expect(powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees)).rejects.toThrow('Reprendre');
-    await powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees, '-Reprendre');
+    expect(await refus('-Donnees', donnees)).toContain('-Reprendre');
+    await powershell(installer, '-Donnees', donnees, '-Reprendre');
     expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
     await powershell(join(paquet, 'desinstaller.ps1'));
     const client = new ServerClient(adresse);
     await expect(client.state(jamais)).rejects.toMatchObject({ why: 'unreachable' });
     expect(readFileSync(join(donnees, 'serveur', 'reglages.json'), 'utf8')).toContain(port);
-    expect(existsSync(join(process.env.ProgramFiles!, 'Project OS Serveur'))).toBe(false);
-  }, 300_000);
+    expect(existsSync(installe)).toBe(false);
+
+    // Comme le laissait un installateur d'avant : les données dans le dossier du programme. La mise à jour le dit, avec le bon script de retrait.
+    const dedans = join(installe, 'equipe');
+    cpSync(paquet, installe, { recursive: true });
+    rmSync(join(installe, 'installer.ps1'));
+    cpSync(donnees, dedans, { recursive: true });
+    const lancement = `"${join(installe, 'serveur.js')}" demarrer --donnees "${dedans}"`;
+    await lance(`Register-ScheduledTask -TaskName 'Project OS Serveur' -Action (New-ScheduledTaskAction -Execute '${join(installe, 'node.exe')}' -Argument '${lancement}')`);
+    for (const reglages of [[], ['-Donnees', autre]]) expect(await refus(...reglages)).toContain('installer\\desinstaller.ps1');
+    expect(existsSync(autre)).toBe(false);
+    // Le retrait n'ôte que le programme : la clé du serveur et ses réglages restent, et il dit où.
+    expect(await powershell(join(paquet, 'desinstaller.ps1'))).toContain(`(${dedans})`);
+    expect(readdirSync(installe)).toEqual(['equipe']);
+    for (const nom of ['cle.pem', 'reglages.json']) expect(readFileSync(join(dedans, 'serveur', nom), 'utf8')).toBe(readFileSync(join(donnees, 'serveur', nom), 'utf8'));
+    // Plus de tâche à relire, et le dossier est vide : il part, sans annoncer des données qu'il n'a pas vues.
+    rmSync(dedans, { recursive: true });
+    expect(await powershell(join(paquet, 'desinstaller.ps1'))).not.toContain('toujours');
+    expect(existsSync(installe)).toBe(false);
+  }, 420_000);
 });

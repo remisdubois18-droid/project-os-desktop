@@ -186,14 +186,15 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   useEffect(() => setLinkTarget(''), [selectedId]);
 
   // L'opération a été calculée sur `base` (par défaut le modèle de ce rendu) : c'est lui qui part dans la pile d'annulation.
-  const apply = (op: WhiteboardOpResult, base: WhiteboardModel = model): boolean => {
+  // `null` : suite d'un geste déjà rangé dans la pile.
+  const apply = (op: WhiteboardOpResult, base: WhiteboardModel | null = model): boolean => {
     if (readOnly) return false;
     announce(op.message);
     if (!op.ok) {
       setNotice(op.message);
       return false;
     }
-    setUndo((stack) => pushUndo(stack, base));
+    if (base) setUndo((stack) => pushUndo(stack, base));
     setRedo([]);
     latest.current = op.model;
     setModel(op.model);
@@ -326,6 +327,16 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     setDirty(true);
     setNotice(null);
     announce('Dernier changement annulé.');
+  };
+
+  /** Gomme : tout ce qu'un même geste retire s'annule en une fois. */
+  const erase = (ids: string[], more: boolean) => {
+    // Un texte en cours de saisie entre d'abord dans le tableau : effacer vide le choix et ferme son champ.
+    const base = more ? latest.current : flushText();
+    if (!base) return;
+    const op = eraseStroke(base, ids);
+    // Tracé déjà retiré, encore à l'écran le temps d'un rendu : rien à dire.
+    if (op.ok) apply(op, more ? null : base);
   };
 
   /** Ajoute un élément (clavier : sous les autres ; canevas : au point cliqué), le choisit et met son texte en saisie. */
@@ -773,7 +784,11 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
             onLink={(from, to) => apply(linkElements(model, from, to))}
             onCreate={(shape, x, y) => add(shape, { x, y })}
             onStroke={(points) => apply(addStroke(model, newWhiteboardId(model, 's'), points, inkColor, inkWidth))}
-            onErase={(strokeId) => apply(eraseStroke(model, strokeId))}
+            onErase={erase}
+            onRename={(id) => {
+              setSelection([id]);
+              setRenameAsk((n) => n + 1);
+            }}
             view={view}
           />
         </Suspense>
@@ -983,6 +998,13 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                     ))}
                   </select>
                 </FormField>
+              )}
+              {selected.itemId !== undefined && tasks.some((t) => t.id === selected.itemId) && (
+                <div className="diagrams-row-inline">
+                  <Button size="sm" onClick={() => ctx.openItem(selected.itemId!)} data-testid="whiteboard-open-task">
+                    Ouvrir la tâche
+                  </Button>
+                </div>
               )}
               {selected.shape === 'note' && !readOnly && (
                 <div className="diagrams-row-inline" role="group" aria-label="Votes de la note">

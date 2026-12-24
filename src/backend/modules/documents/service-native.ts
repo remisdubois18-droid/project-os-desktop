@@ -1,7 +1,7 @@
 /**
  * Documents — édition native des documents Word, PowerPoint et Excel et leurs exports (US-053).
  */
-import { lstatSync, rmSync, statSync, writeFileSync } from '../../util/fs';
+import { lstatSync, statSync, writeFileSync } from '../../util/fs';
 import { basename, extname, join } from 'node:path';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
@@ -32,7 +32,7 @@ import { decodeBytes, detectUtf16WithoutBom, hasNulBytes } from '../../../core/i
 import type { FieldValues } from '../../../core/contracts/entities';
 import { DocumentSync } from './service-sync';
 import { DocumentShelving } from './shelves';
-import { temporaryFolder } from '../../util/private-dir';
+import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
 
 const PAGE_EXTENSION = '.docx';
 const emptyFile = () => new PosError('VALIDATION', 'Ce fichier est vide.');
@@ -348,7 +348,7 @@ export abstract class DocumentNative extends DocumentSync {
       writeFileSync(file, content);
       return this.textOf(file);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeWhatCan(dir);
     }
   }
 

@@ -15,11 +15,12 @@
  * L'appelant contrôle **avant** d'appeler ici ce qui ne demande aucune lecture (compte, adresses, objet, réunion du
  * projet attendu).
  */
-import { readFileSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { M365_ATTACHMENT_MAX_BYTES, type M365MailAttachment } from '../../../core/contracts/api/connectors';
 import type { MeetingDetail, MinutesExport } from '../../../core/contracts/api/meetings';
 import { PosError } from '../../../core/contracts/errors';
+import { removeWorkDirectory } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { isWithinDirectory } from '../../util/paths';
 import { temporaryFolder } from '../../util/private-dir';
@@ -67,6 +68,6 @@ export async function minutesPiece(ports: MinutesPiecePorts, meetingId: string |
     if (content.length > M365_ATTACHMENT_MAX_BYTES) throw tooBig(content.length);
     return { content, info: { fileName: out.fileName, format: want.format, version: want.version, latestVersion: Math.max(...versions), size: content.length, sha256: sha256(content) } };
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    await removeWorkDirectory(dir);
   }
 }
