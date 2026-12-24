@@ -208,6 +208,8 @@ export interface TeamActiveView {
   relink: 'missing' | 'damaged' | null;
   /** Aucun autre ordinateur dans l'équipe, celui de personne : elle peut se fermer ici (`team.close`). */
   closable: boolean;
+  /** L'équipe ne tient qu'à cet ordinateur : le seul de son seul administrateur, alors que d'autres personnes y travaillent. Perdu, plus personne ne pourrait inviter ni retirer. */
+  alone: boolean;
   members: TeamMemberView[];
   profiles: TeamProfileView[];
   /** Projets partagés connus ici. `here` : déjà reçu sur cet ordinateur. */
@@ -228,9 +230,10 @@ export type TeamOverview =
   | { kind: 'none' }
   /**
    * `controlWord` nul : l'ordinateur qui a créé l'invitation n'a pas encore répondu, ou la demande est acceptée et l'équipe arrive ; le mot n'existe qu'après, sinon un code intercepté
-   * suffirait à le fabriquer. `refused` : un administrateur a dit non, ou le code n'est plus valable.
+   * suffirait à le fabriquer. `refused` : un administrateur a dit non, ou le code n'est plus valable. `waitingFor` : l'ordinateur qui a créé l'invitation,
+   * et sa personne (`me` : la même que celle qui demande), d'après l'invitation ; `null` : pas connu.
    */
-  | { kind: 'joining'; teamName: string | null; deviceLabel: string; controlWord: string | null; askedAt: string; refused: string | null }
+  | { kind: 'joining'; teamName: string | null; deviceLabel: string; waitingFor: { name: string; deviceLabel: string; me: boolean } | null; controlWord: string | null; askedAt: string; refused: string | null }
   /** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
   /** `toSettle` : sorti par un conflit entre ses propres ordinateurs ; un administrateur peut encore le faire revenir. Absent : non. */
   | { kind: 'removed'; teamName: string; removedAt: string; toSettle?: boolean }

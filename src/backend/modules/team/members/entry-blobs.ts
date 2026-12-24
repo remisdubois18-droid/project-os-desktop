@@ -33,6 +33,8 @@ export const offerSchema = z.strictObject({
   root: digest,
   /** Ordinateur qui invite, et qui signera la réponse. */
   by: teamDeviceSchema,
+  /** Personne qui invite : l'invité sait quel ordinateur doit être ouvert, et de qui. */
+  byName: name,
   memberId: uuid,
   memberName: name,
   expiresAt: at,

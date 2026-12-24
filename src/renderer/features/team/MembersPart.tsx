@@ -12,7 +12,7 @@ import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
 import { PresenceSetting } from './Presence';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
-import { agoText, closeQuestion, cutQuestion, hasLeft, KEEPS_RECEIVED, lastSeenOf, presentText, sortMembers } from './team-texts';
+import { ADMIN_CAN, agoText, closeQuestion, cutQuestion, hasLeft, KEEPS_RECEIVED, lastSeenOf, ofPerson, presentText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -52,7 +52,7 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
         {cut.map((d) => (
           <li key={d.id}>
             <span>{d.label}</span>
-            <span className="muted small">Sorti par un autre ordinateur de {member.name}</span>
+            <span className="muted small">Sorti par un autre ordinateur {ofPerson(member.name)}</span>
             <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void removeForGood(d)} aria-label={`Retirer pour de bon l’ordinateur ${d.label}`}>
               Retirer pour de bon…
             </Button>
@@ -77,7 +77,7 @@ function MemberRow({ team, member, present, runner, onAddDevice, onClose }: { te
     const giving = !member.admin;
     const ok = await askConfirm({
       title: giving ? `Nommer ${member.name} administrateur ?` : `Retirer ce rôle à ${member.name} ?`,
-      message: giving ? 'Un administrateur peut inviter, retirer une personne et changer les profils.' : 'Les projets partagés et leurs accès ne changent pas.',
+      message: giving ? ADMIN_CAN : 'Les projets partagés et leurs accès ne changent pas.',
       confirmLabel: giving ? 'Nommer administrateur' : 'Retirer le rôle',
       cancelLabel: 'Annuler',
       danger: !giving,
