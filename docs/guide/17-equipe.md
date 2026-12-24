@@ -25,7 +25,7 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
 
 ## Inviter une personne
 
-Ces gestes sont réservés aux **administrateurs** de l’équipe.
+Inviter est réservé aux **administrateurs** de l’équipe.
 
 1. Onglet **Membres**, bouton **Inviter une personne…**, puis choisissez la personne.
 2. **Obtenir le code** montre un code, une seule fois. Il sert une fois et vaut sept jours.
@@ -34,7 +34,8 @@ Ces gestes sont réservés aux **administrateurs** de l’équipe.
 5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés :
    comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
 
-Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**.
+Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
+compare alors les mots entre ses deux ordinateurs.
 
 ## Partager un projet
 
@@ -68,7 +69,8 @@ Si le dossier a changé de place : **Dossier partagé de l’équipe**, puis **I
 
 ## Quitter ou retirer
 
-Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Pour revenir, il faut une nouvelle invitation. Le dernier
+Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Une personne partie reste dans la liste, avec « Plus d’ordinateur dans l’équipe », jusqu’à ce
+qu’un administrateur la retire. Pour revenir, il faut une nouvelle invitation. Le dernier
 administrateur doit d’abord en nommer un autre.
 
 Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs

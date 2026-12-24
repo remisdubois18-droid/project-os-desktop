@@ -72,17 +72,19 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
     if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), member.me ? 'Vous avez quitté l’équipe' : `${member.name} ne fait plus partie de l’équipe`);
   };
   const entries: MenuEntry[] = [
+    ...(team.admin || member.me ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
     ...(team.admin
       ? [
-          { key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice },
           ...(member.me ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
         ]
       : []),
     ...(team.admin || member.me
-      ? [{ key: 'remove', label: member.me ? 'Quitter l’équipe…' : 'Retirer de l’équipe…', onSelect: () => void remove(), separatorBefore: team.admin, ...(lastAdmin ? { disabled: why } : {}) }]
+      ? [{ key: 'remove', label: member.me ? 'Quitter l’équipe…' : 'Retirer de l’équipe…', onSelect: () => void remove(), separatorBefore: true, ...(lastAdmin ? { disabled: why } : {}) }]
       : []),
   ];
   const seen = lastSeenOf(member);
+  /** A quitté l'équipe : à retirer, ou à qui redonner un code. */
+  const gone = member.devices.length === 0;
   return (
     <li className="team-row" data-member={member.name}>
       <Avatar name={member.name} />
@@ -91,11 +93,11 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
           {member.name} {member.me && <Badge tone="info">Vous</Badge>} {member.admin && <Badge>Administrateur</Badge>}
         </span>
         <span className="muted small">
-          {member.projectCount === 0 ? 'Aucun projet partagé' : plural(member.projectCount, 'projet partagé', 'projets partagés')}
-          {!member.me && ` · ${seen === null ? 'aucun signe pour le moment' : `vu ${agoText(seen)}`}`}
+          {gone ? 'Plus d’ordinateur dans l’équipe' : member.projectCount === 0 ? 'Aucun projet partagé' : plural(member.projectCount, 'projet partagé', 'projets partagés')}
+          {!member.me && !gone && ` · ${seen === null ? 'aucun signe pour le moment' : `vu ${agoText(seen)}`}`}
         </span>
       </div>
-      <Devices team={team} member={member} runner={runner} />
+      {!gone && <Devices team={team} member={member} runner={runner} />}
       {entries.length > 0 ? <MenuButton floating bare label={<Sign kind="more" />} ariaLabel={`Gestes pour ${member.name}`} entries={entries} /> : <span className="team-row-end" />}
     </li>
   );
