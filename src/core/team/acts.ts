@@ -46,8 +46,8 @@ export interface TeamProofs {
 export interface TeamOpRef extends OpRef {
   scope: TeamScope;
   teamSeen: TeamSeen;
-  /** Selon les seuls droits que l'auteur connaissait : la coupure d'un acte qu'il n'avait pas reçu ne compte pas. Ne vaut que si `judge` ne l'écarte pas de l'équipe. */
-  asKnown?: true;
+  /** Selon les seuls droits que l'auteur connaissait : la coupure d'un acte qu'il n'avait pas reçu ne compte pas. Une exclusion de l'équipe vaut quand même. */
+  asKnown?: true | undefined;
 }
 
 /** `unknown` : ordinateur jamais inscrit ; `removed` : ordinateur ou membre retiré ; `forked` : double ; `project` : projet non partagé ; `access` : aucun accès. */
@@ -395,7 +395,8 @@ export class TeamState {
     const known = this.devices.get(ref.deviceId);
     if (!known || !covers(ref.teamSeen, { [known.added.deviceId]: known.added.seq })) return { ok: false, reason: 'unknown' };
     const { memberId } = known.device;
-    const reason = this.outOf(ref, memberId);
+    // Une exclusion de l'équipe vaut toujours, même de qui dit ne pas la connaître.
+    const reason = this.outOf({ ...ref, asKnown: undefined }, memberId);
     return reason ? { ok: false, reason } : { ok: true, memberId };
   }
 
