@@ -263,12 +263,14 @@ class Pass {
     return item !== undefined && item.project_id !== row.project_id;
   }
   /** Des fiches viennent d'arriver : les cases prises par un autre projet avant elles se règlent au passage suivant. */
-  private freeCells(items: readonly string[]): void {
+  private freeCells(items: readonly Entry[]): void {
     for (const table of this.catalog.tables) {
       if (table.scope !== 'time' || !table.columns.includes('item_id')) continue;
-      for (const id of items) {
-        for (const row of this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE item_id = ?`, id)) {
-          if (this.isMisplaced(table, row)) for (const { key: scope } of this.register.scopesOf(table.name, keyOf(table, row))) this.deferred.push({ scope, table: table.name, key: keyOf(table, row) });
+      for (const { key: item } of items) {
+        for (const row of this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE item_id = ?`, keyValues(item)[0])) {
+          if (!this.isMisplaced(table, row)) continue;
+          const key = keyOf(table, row);
+          for (const { key: scope } of this.register.scopesOf(table.name, key)) this.deferred.push({ scope, table: table.name, key });
         }
       }
     }
@@ -301,7 +303,7 @@ class Pass {
     const born = [...entries.values()].filter((e) => e.show !== null && !this.rowAt(table, e.key));
     const arrived = born.length > 0 || [...entries.values()].some((e) => e.want === null);
     this.write(table, entries);
-    if (table.name === 'items') this.freeCells(born.map((e) => e.key));
+    if (table.name === 'items') this.freeCells(born);
     settled?.();
     // Une personne citée fait entrer sa fiche dans la liste d'ici : ce qui l'attendait se relit.
     this.wakeChildren(table.name === CITED ? this.catalog.byName.get('people')! : table, arrived || table.name === CITED);

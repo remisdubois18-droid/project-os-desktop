@@ -1,6 +1,7 @@
 /**
  * Contrat du module « docreviews » (BAO-21, étape 3 ; UC-27, UC-36, UC-37, UC-42) : circuit de visa sur une version numérotée d'un document,
- * un seul ouvert à la fois. Chaque visa est un visa reçu, inscrit par la personne qui a ouvert le circuit, avec sa source (D-259).
+ * un seul ouvert à la fois. Un visa reçu est inscrit par la personne qui a ouvert le circuit, avec sa source (D-259) ; dans un projet partagé,
+ * un relecteur membre de l'équipe donne le sien lui-même (D-535).
  * Le circuit informe : aucun geste ne change le document. Chaque écriture rend la liste à jour.
  */
 import { z } from 'zod';
@@ -16,7 +17,7 @@ export interface DocReviewReviewer {
   name: string;
   verdict: VisaVerdict | null;
   reason: string | null;
-  /** Vrai : visa reçu, inscrit avec sa source ; faux avec un visa : ligne ancienne seulement. */
+  /** Vrai : visa reçu, inscrit avec sa source ; faux avec un visa : donné par le relecteur lui-même (D-535), ou ligne ancienne. */
   inscribed: boolean;
   source: string | null;
   /** Nom de la personne qui a inscrit le visa en place ; `null` sans visa, ou nom inconnu de ce poste. */
@@ -38,6 +39,10 @@ export interface DocReviewReviewer {
   /** D-610 : relecteur dont le visa est attendu avant celui-ci (circuit « l'un après l'autre ») . Absent : aucun. */
   waitsFor?: string;
   canChange: boolean;
+  /** D-535 : projet partagé, relecteur qui est la personne de cet ordinateur. Absent sinon. */
+  mine?: true;
+  /** D-535 : elle peut donner son visa maintenant. Absent sinon. */
+  canGive?: true;
 }
 
 export interface DocReviewCircuit {
@@ -63,6 +68,8 @@ export interface DocReviewList {
   documentId: string;
   /** Tous les circuits du document, du plus récent au plus ancien. */
   circuits: DocReviewCircuit[];
+  /** D-535 : projet partagé, noms des membres qui peuvent y donner leur visa. Absent sinon. */
+  members?: string[];
 }
 
 /** D-594 : visas encore attendus d'un document, circuit ouvert. */
@@ -105,6 +112,8 @@ export const docReviewParams = {
   // j4b : `receivedOn` (date déclarée, visa reçu seulement) et `givenAs` (relevé) : ajouts facultatifs.
   'docReview.changeVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), cause: longText, source: longText.optional(), receivedOn: dueOn.optional(), givenAs: givenAs.optional() }),
   'docReview.inscribeVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), source: longText, receivedOn: dueOn.optional(), givenAs: givenAs.optional() }),
+  /** D-535 — projet partagé : la personne de cet ordinateur donne son propre visa. Sans source ni date déclarée. */
+  'docReview.giveVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional() }),
   'docReview.close': z.strictObject({ circuitId: idSchema }),
   'docReview.withdraw': z.strictObject({ circuitId: idSchema }),
   /**
@@ -121,6 +130,7 @@ export interface DocReviewResults {
   'docReview.open': DocReviewList;
   'docReview.changeVisa': DocReviewList;
   'docReview.inscribeVisa': DocReviewList;
+  'docReview.giveVisa': DocReviewList;
   'docReview.close': DocReviewList;
   'docReview.withdraw': DocReviewList;
   'docReview.renew': DocReviewList;
