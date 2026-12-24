@@ -39,6 +39,8 @@ Inviter est réservé aux **administrateurs** de l’équipe.
    **Copier l’adresse** la donne, sous le code.
 5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés :
    comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
+6. Dès son entrée, la fenêtre de ses projets s’ouvre. Choisissez l’accès de chaque projet, puis **Enregistrer les accès**. Vous pouvez aussi le
+   faire plus tard. Si vous n’avez aucun projet partagé à lui ouvrir, la fenêtre ne s’ouvre pas.
 
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
 compare alors les mots entre ses deux ordinateurs.
@@ -52,6 +54,9 @@ choisissez :
 - un **profil** : elle lit tout le projet, et change ce que le profil permet ;
 - **Responsable** : elle peut tout changer dans le projet, et l’ouvrir à d’autres. Seuls un administrateur et la personne qui a partagé le projet
   peuvent nommer un responsable ou arrêter le partage.
+
+**Pour une personne et plusieurs projets** : onglet **Membres**, menu de la personne, **Ses projets…**. Choisissez l’accès de chaque projet, ou le
+même pour tous ceux qu’elle n’a pas. **Enregistrer les accès** ne pose qu’une question. Si un accès est refusé, aucun ne change.
 
 Un **administrateur** règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts : bouton **Accès…** sur la ligne du
 projet. Il n’en reçoit rien pour autant. S’il se nomme responsable, les autres le voient et le projet arrive chez lui à l’échange suivant.

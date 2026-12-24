@@ -27,6 +27,16 @@ export function managedScope(here: TeamHere, projectId: string): TeamProjectScop
   return sharedScope(here, projectId) ?? (isTeamAdmin(here) ? (scopesOf(here, projectId)[0] ?? null) : null);
 }
 
+/** Ce que la personne de cet ordinateur règle dans un projet partagé ; `null` : pas partagé, pour elle. Mêmes règles que `readAccess` de l'état de l'équipe. */
+export function managedHere(here: TeamHere, projectId: string): { scope: TeamProjectScope; canManage: boolean; canNameOwners: boolean } | null {
+  const scope = managedScope(here, projectId);
+  if (!scope) return null;
+  const admin = isTeamAdmin(here);
+  const owner = here.state.accessOf(scope, here.memberId).kind === 'owner';
+  const sharer = here.state.listDevices().find((d) => d.device.id === scope.by)?.device.memberId;
+  return { scope, canManage: admin || owner, canNameOwners: admin || (owner && sharer === here.memberId) };
+}
+
 export const isTeamAdmin = (here: TeamHere): boolean => here.state.listMembers().some((m) => m.id === here.memberId && m.admin && !m.removed);
 
 const scopesOf = (here: TeamHere, projectId: string): TeamProjectScope[] =>

@@ -1,5 +1,5 @@
 /** Textes et petites règles des écrans de l'équipe (D-536) : fonctions pures, essayées à part. */
-import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind } from '../../../core/contracts/api/team';
+import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind, TeamProjectRules, TeamSharedProjectView } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
 import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
 import type { ConfirmRequest } from '../../components/confirm-dialog';
@@ -108,9 +108,21 @@ export function accessChoices(team: Pick<TeamActiveView, 'profiles'>): { value: 
   return [
     { value: 'none', label: 'Aucun accès' },
     ...team.profiles.map((p) => ({ value: `profile:${p.id}`, label: p.name })),
-    { value: 'owner', label: 'Responsable (tous les droits)' },
+    { value: 'owner', label: 'Responsable (peut tout changer)' },
   ];
 }
+
+/** « Responsable : Ana · pas encore reçu sur cet ordinateur ». */
+export const ownersText = (p: Pick<TeamSharedProjectView, 'ownerNames' | 'here'>): string =>
+  `${p.ownerNames.length > 1 ? 'Responsables' : 'Responsable'} : ${p.ownerNames.join(', ') || 'aucun'}${p.here ? '' : ' · pas encore reçu sur cet ordinateur'}`;
+
+export const NO_ACCESS: TeamAccess = { kind: 'none' };
+export const accessIn = (project: Pick<TeamProjectRules, 'access'>, memberId: string): TeamAccess => project.access.find((a) => a.memberId === memberId)?.access ?? NO_ACCESS;
+/** Sa propre ligne ne se change que par un administrateur ; celle d'un responsable, par qui peut en nommer. */
+export const canChangeAccess = (project: TeamProjectRules, team: Pick<TeamActiveView, 'admin'>, m: Pick<TeamMemberView, 'id' | 'me'>): boolean =>
+  project.canManage && (m.me ? team.admin : project.canNameOwners || accessIn(project, m.id).kind !== 'owner');
+
+const OWNER_CAN = 'Un responsable peut tout changer dans le projet, et l’ouvrir à d’autres personnes de l’équipe.';
 
 /**
  * Question posée avant un accès qui ne se reprend pas (ce qui est reçu reste reçu), qui donne la main sur le projet, ou qui le retire.
@@ -125,7 +137,7 @@ export function accessQuestion(member: Pick<TeamMemberView, 'name' | 'me'>, befo
   if (after.kind === 'owner') {
     return {
       title: member.me ? 'Devenir responsable du projet ?' : `Nommer ${member.name} responsable ?`,
-      message: 'Un responsable peut tout changer dans le projet, et l’ouvrir à d’autres personnes de l’équipe.',
+      message: OWNER_CAN,
       confirmLabel: member.me ? 'Devenir responsable' : 'Nommer responsable',
       cancelLabel: 'Annuler',
       danger: false,
@@ -142,6 +154,41 @@ export function accessQuestion(member: Pick<TeamMemberView, 'name' | 'me'>, befo
   }
   return null;
 }
+
+export interface AccessChange {
+  /** Nom du projet. */
+  name: string;
+  before: TeamAccess;
+  after: TeamAccess;
+}
+const someNames = (changes: readonly AccessChange[]): string => {
+  const names = changes.map((c) => `« ${c.name} »`);
+  return names.length > 4 ? `${names.slice(0, 3).join(', ')} et ${names.length - 3} autres` : names.join(', ');
+};
+/** Une seule question pour tous les accès d'une personne. `null` : seulement d'autres profils, ils s'enregistrent tout de suite. */
+export function accessChangesQuestion(person: string, changes: readonly AccessChange[]): ConfirmRequest | null {
+  const named = changes.filter((c) => c.after.kind === 'owner');
+  const closed = changes.filter((c) => c.after.kind === 'none');
+  const opened = changes.filter((c) => c.after.kind === 'profile' && c.before.kind === 'none');
+  if (named.length + closed.length + opened.length === 0) return null;
+  const onlyOpened = named.length + closed.length === 0;
+  const lines = [
+    ...(opened.length > 0 ? [`À ouvrir : ${someNames(opened)}.`] : []),
+    ...(named.length > 0 ? [`Responsable de : ${someNames(named)}. ${OWNER_CAN}`] : []),
+    ...(closed.length > 0 ? [`Accès retiré : ${someNames(closed)}. ${KEEPS_RECEIVED}`] : []),
+    ...([...opened, ...named].some((c) => c.before.kind === 'none') ? ['Cette personne recevra tout le contenu des projets ouverts. Elle gardera ce qu’elle a reçu, même si vous retirez son accès ensuite.'] : []),
+  ];
+  return {
+    title: onlyOpened ? `Ouvrir ${plural(opened.length, 'projet', 'projets')} à ${person} ?` : `Enregistrer les accès ${ofPerson(person)} ?`,
+    message: lines.join('\n\n'),
+    confirmLabel: !onlyOpened ? 'Enregistrer les accès' : opened.length > 1 ? 'Ouvrir les projets' : 'Ouvrir le projet',
+    cancelLabel: 'Revenir',
+    danger: closed.length > 0,
+  };
+}
+
+/** Sous les choix d'un partage : combien de personnes le recevront. */
+export const sharedWithText = (n: number): string => (n === 0 ? 'Personne d’autre ne verra ce projet pour le moment. Vous pourrez l’ouvrir plus tard.' : `Ce projet sera ouvert à ${plural(n, 'personne', 'personnes')}.`);
 
 export const accessLabel = (a: TeamAccess, team: Pick<TeamActiveView, 'profiles'>): string =>
   accessChoices(team).find((c) => c.value === accessKey(a))?.label ?? 'Profil inconnu ici';
@@ -162,11 +209,13 @@ export function carriedNote(carried: TeamCarried): string | null {
   return 'À l’ancien endroit, des envois étaient abîmés ou mal signés. Ils n’ont pas été repris. Gardez l’ancien endroit tel quel. Chaque ordinateur renverra ce qu’il peut quand il aura changé à son tour.';
 }
 
-/** « Ordinateur de Camille », « Ordinateur d’Inès » (le h, muet ou non, garde « de »). */
+/** « de Camille », « d’Inès » (le h, muet ou non, garde « de »). */
+export const ofPerson = (name: string): string => (/^[aeiouyœæ]/iu.test(name.normalize('NFD')) ? `d’${name}` : `de ${name}`);
+
+/** « Ordinateur de Camille », « Ordinateur d’Inès ». */
 export function defaultDeviceLabel(person: string): string {
   const name = person.trim();
-  if (name === '') return 'Mon ordinateur';
-  return /^[aeiouyœæ]/iu.test(name.normalize('NFD')) ? `Ordinateur d’${name}` : `Ordinateur de ${name}`;
+  return name === '' ? 'Mon ordinateur' : `Ordinateur ${ofPerson(name)}`;
 }
 
 /** Nom posé par l'application tant que la personne n'a pas dit le sien : jamais proposé à une équipe. */
