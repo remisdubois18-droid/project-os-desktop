@@ -30,6 +30,7 @@ import { registerXlsbPageConverter } from '../modules/documents/xlsb';
 import { TEST_SERVERS } from '../shared/location';
 import { projectFoldersOf } from '../workspace/project-folders';
 import { documentsFolderOf } from '../workspace/integrity';
+import { keepCertificateChecks } from './authorities';
 import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeMessage, NodeOut, SettingsPatch } from './protocol';
 import { ChosenFiles } from './chosen-files';
 import type { RpcPeer } from './rpc';
@@ -91,6 +92,7 @@ const WORKSPACE_CHANGED: ApiResponse = {
 };
 
 export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): BackendService {
+  keepCertificateChecks();
   let app: BackendApp | null = null;
   // Chemins hors de l'espace choisis dans une fenêtre du système (SEC-N11, D-425) : seule garde des appels de l'écran.
   let grants = new PathGrants();
