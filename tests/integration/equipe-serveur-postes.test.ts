@@ -200,13 +200,13 @@ describe('changement de place', () => {
     expect((await bo.view()).members).toHaveLength(3);
   });
 
-  it('faux lot glissé dans le dossier : le reste passe, et c’est dit', async () => {
+  it('faux lot glissé dans son propre dossier : il ne compte pas, et rien ne manque', async () => {
     const [vrai] = await ana.transport().heads(jamais);
     const { deviceId, seq } = vrai!;
     const [dernier] = await ana.transport().read({ scope: 'team', deviceId, from: seq, to: seq }, jamais);
     // Bien signé, mais rejoué à un autre numéro.
     await ana.transport().append('team', seq + 1, [dernier!], jamais);
-    expect(await ana.demenage({ serverAddress: await serveur.adresseNeuve() })).toMatchObject({ place: { kind: 'server' }, carried: 'partly' });
+    expect(await ana.demenage({ serverAddress: await serveur.adresseNeuve() })).toMatchObject({ place: { kind: 'server' }, carried: 'whole' });
     expect(await ana.transport().heads(jamais)).toEqual([vrai]);
     expect(await ana.transport().getBlob(piece, jamais)).not.toBeNull();
   });
