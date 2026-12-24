@@ -30,7 +30,8 @@ import { previewTooLarge } from './package';
 import { activeContentOf, activeContentOfReceived, openingZone } from './origin-mark';
 import { INTERNET_ZONE } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { rmSync, writeFileSync } from '../../util/fs';
+import { writeFileSync } from '../../util/fs';
+import { removeWorkDirectory } from '../../util/files';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { printHtml } from '../../../core/documents/print-html';
 import { isOpenFormat } from '../../../core/documents/open-formats';
@@ -80,7 +81,7 @@ function minutesRenderService(session: WorkspaceSession): MinutesRenderService {
         const pdf = await derivePdf({ path, fileName }, 'Compte rendu en PDF', 'text');
         return { ...native, bytes: pdf.pdf, extension: 'pdf' };
       } finally {
-        rmSync(dir, { recursive: true, force: true });
+        await removeWorkDirectory(dir);
       }
     },
   };

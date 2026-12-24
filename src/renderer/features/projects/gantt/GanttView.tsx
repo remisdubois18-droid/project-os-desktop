@@ -533,7 +533,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     for (const action of ['add-task', 'delete-task', 'copy-task', 'move-task', 'indent-task', 'paste-task', 'cut-task', 'split-task']) api.intercept(action, () => false);
     // UX-N10 (C5) : le diagramme s'ouvre sur aujourd'hui, une semaine de marge à gauche (SVAR borne le défilement au planning).
     ganttApi.current = api;
-    setTimeout(() => scrollToToday(api, levelRef.current), 0);
+    onceMeasured(api, () => scrollToToday(api, levelRef.current));
   }, []);
 
   const undo = async () => {
@@ -1397,6 +1397,15 @@ function GanttBarText({ data }: { data: ITask }) {
       {percent > 0 && data.type !== 'milestone' && <span className="pos-gantt-done" style={{ width: `${percent}%` }} aria-hidden="true" data-testid="gantt-done" />}
     </>
   );
+}
+
+/**
+ * Attend que SVAR ait mesuré le diagramme. Avant, il ne borne pas le défilement : sur un planning qui commence plus tard, « aujourd'hui » le menait
+ * loin à gauche du diagramme, qui restait alors sans dates ni flèches (vu sur une machine lente).
+ */
+function onceMeasured(api: IApi, go: () => void, tries = 600): void {
+  if (((api.getState() as { _chartWidth?: number })._chartWidth ?? 0) > 0) go();
+  else if (tries > 0) requestAnimationFrame(() => onceMeasured(api, go, tries - 1));
 }
 
 /** Fait défiler le diagramme jusqu'à aujourd'hui moins sept jours (UX-N10) ; par mois, jusqu'au début du mois, pour voir sa colonne entière. */
