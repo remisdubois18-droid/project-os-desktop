@@ -3,7 +3,7 @@
  * puis ce qui vient de se passer. Les règles des cartes sans statut du Kanban restent dans le tableau (D-112).
  */
 import { useId, useRef, useState } from 'react';
-import { FlowSpecSchema, type FlowDuty, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState } from '../../../core/contracts/api/flows';
+import { type FlowDuty, type FlowRecord, type FlowRun, type FlowsState } from '../../../core/contracts/api/flows';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { flowRecipes, flowSentence } from '../../../core/domain/flows';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -17,7 +17,7 @@ import { useToast } from '../../components/toast';
 import { Button, EmptyState, Spinner } from '../../components/ui';
 import { PROJECT_PAUSE, PROJECT_RESUME } from '../projects/views/automation-messages';
 import type { ProjectContext } from '../types';
-import { newSpec } from './flow-draft';
+import { changedElsewhere, newSpec, shapeOf } from './flow-draft';
 import { FlowEditor, type FlowDraft } from './FlowEditor';
 import { kanbanAutomations } from './kanban-automations';
 import { KanbanAutomationsLine } from './KanbanAutomationsLine';
@@ -25,9 +25,6 @@ import './flows.css';
 
 const RUNS_SHOWN = 8;
 const RUN_WORDS: Record<FlowRun['status'], string> = { done: 'Fait', failed: 'Pas fait', capped: 'Limite atteinte' };
-
-/** Même contenu, quel que soit l'ordre des clés. */
-const shapeOf = (spec: FlowSpec): string => JSON.stringify(FlowSpecSchema.parse(spec));
 
 /** Automatisme ouvert dans la fenêtre : un nouveau (`flow` absent), ou celui de la liste. */
 interface Editing {
@@ -76,7 +73,23 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
     if (refused) toast.error(refusedTitle, [refused]);
     return refused === null;
   };
-  const save = ({ flow }: Editing, d: FlowDraft) => attempt(() => call('flow.save', { projectId, ...(flow ? { id: flow.id, rev: flow.rev } : {}), name: d.name, spec: d.spec }));
+  const save = ({ flow, start }: Editing, d: FlowDraft) =>
+    attempt(async () => {
+      const send = (at?: FlowRecord) => call('flow.save', { projectId, ...(at ? { id: at.id, rev: at.rev } : {}), name: d.name, spec: d.spec });
+      if (!flow) return send();
+      try {
+        return await send(flow);
+      } catch (e) {
+        const { code } = toApiError(e);
+        if (code !== 'CONFLICT' && code !== 'NOT_FOUND') throw e;
+        // Changé pendant la saisie : la fenêtre garde ce qui est tapé et repart de la version à jour, sinon chaque appui serait refusé.
+        const latest = (await call('flow.list', { projectId })).flows.find((f) => f.id === flow.id);
+        const said = changedElsewhere(flow, latest, def);
+        if (said === null) return send(latest);
+        setEditing({ start, ...(latest ? { flow: latest } : {}) });
+        throw new Error(said);
+      }
+    });
   const remove = async (f: FlowRecord) => {
     if (!(await act(() => call('flow.remove', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être supprimé.'))) return;
     // Sa ligne disparaît avec son bouton : le focus va au bouton de création.
