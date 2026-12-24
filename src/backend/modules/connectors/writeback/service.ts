@@ -19,7 +19,7 @@ import { plural } from '../../../../core/domain/text';
 import { REKEYED_BASE } from '../../../../core/connectors';
 import { pointerGet } from '../../../../core/connectors/descriptor';
 import { itemValue, readTarget, showTarget, type TargetValue, type ValueContext } from '../../../../core/connectors/values';
-import { isCutCell, outgoingText, recordCells, sameOutgoing, type ColumnChange, type StatusMap } from '../../../../core/connectors/writeback';
+import { isCutCell, outgoingText, recordCells, sameOutgoing, shownCell, type ColumnChange, type StatusMap } from '../../../../core/connectors/writeback';
 import { checksumOf } from '../../../util/hash';
 import { parseJson } from '../../../util/json';
 import { ACCORD_MINUTES } from '../accord';
@@ -91,11 +91,6 @@ export class WritebackService extends WritebackSettingsService {
     return fp;
   }
 
-  /** Valeur de l'outil montrée : libellé du statut choisi plutôt que son identifiant (liste Trello). */
-  private showCell(field: OfferedField, cell: string, statuses: StatusMap): string {
-    return field.kind === 'status' ? (Object.values(statuses).find((s) => s.value === cell)?.label ?? cell) : cell;
-  }
-
   /** Comparaison d'un champ : base (empreinte), Project OS, outil. `null` : même valeur des deux côtés. */
   private compare(ctx: ValueContext, field: OfferedField, item: Item, base: Base | null, cell: string, fp: Fingerprint, statuses: StatusMap, choice: 'send' | 'keep' | null): { change: WritebackChange; out: PlannedChange | null } | null {
     const mine = itemValue(item, field.target);
@@ -105,7 +100,7 @@ export class WritebackService extends WritebackSettingsService {
     const lost = base !== null && (known === undefined || known === REKEYED_BASE);
     const mineChanged = base === null || lost || known !== fp(field.target, mine);
     const theirsChanged = base !== null && (lost || !theirs.ok || known !== fp(field.target, theirs.value));
-    const change: WritebackChange = { target: field.target, label: field.label, before: this.showCell(field, cell, statuses), after: showTarget(ctx, field.target, mine), state: 'send', choice: null, note: null };
+    const change: WritebackChange = { target: field.target, label: field.label, before: shownCell(ctx, field, cell, theirs, statuses), after: showTarget(ctx, field.target, mine), state: 'send', choice: null, note: null };
     if (!mineChanged) return { change: { ...change, state: 'tool', note: 'Changé dans l’outil seulement : la prochaine lecture le reprendra.' }, out: null };
     if (isCutCell(cell)) return { change: { ...change, before: `${cell.slice(0, 200)}…`, state: 'blocked', note: 'Texte de l’outil trop long pour être lu en entier : il n’est jamais réécrit.' }, out: null };
     const text = outgoingText(ctx, field, field.kind, mine, statuses);
