@@ -12,7 +12,7 @@
  * sur un point choisi, les retards gardent le nom de leur responsable : la relance de ce responsable est proposée.
  */
 import { useMemo } from 'react';
-import { buildCommunicationContext, type CommunicationContext, type ContextMinutes, type ContextRisk } from '../../../core/communications';
+import { buildCommunicationContext, contextRisk, type CommunicationContext, type ContextMinutes, type ContextRisk } from '../../../core/communications';
 import type { ReportContextValues, ReportFrozen, ReportSnapshotItem } from '../../../core/contracts/api/reports';
 import { computeCockpit } from '../../../core/domain/cockpit';
 import { frozenCockpit, pointCommunicationContext } from '../../../core/reports';
@@ -126,7 +126,7 @@ export function useCommunicationContext(
       if (!needs.risks) return null;
       const reg = await call('risks.register', { projectId, scope: 'open' });
       if (!reg.configured) return null;
-      return reg.rows.map((r) => ({ ref: r.ref, title: r.title, level: r.level?.label ?? null, score: r.score }));
+      return reg.rows.map(contextRisk);
     },
     [projectId, needs.risks],
     (n) => n.some((x) => x.entityKind === 'item'),

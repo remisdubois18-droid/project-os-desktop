@@ -3,6 +3,7 @@
  * du projet (`computeCockpit`, règle unique des retards), des champs du projet et, si fournis, des risques et de
  * la dernière version publiée d'un compte rendu. Une donnée absente reste absente (`null`) : jamais inventée.
  */
+import type { RiskRow } from '../contracts/api/risks';
 import type { Cockpit, CockpitEntry } from '../domain/cockpit';
 import { plural } from '../domain/text';
 import { calendarFor } from '../domain/workcal-resolve';
@@ -29,7 +30,18 @@ export interface ContextRisk {
   title: string;
   level: string | null;
   score: number | null;
+  /** D-570 : opportunité, dite à part ; absent : menace, ou point enregistré avant cette mention. */
+  opportunity?: true | undefined;
 }
+
+/** Ligne du registre des risques telle qu'un rapport et une communication la gardent : seule conversion, pour ne pas perdre l'opportunité. */
+export const contextRisk = (r: Pick<RiskRow, 'ref' | 'title' | 'level' | 'score' | 'opportunity'>): ContextRisk => ({
+  ref: r.ref,
+  title: r.title,
+  level: r.level?.label ?? null,
+  score: r.score,
+  ...(r.opportunity ? { opportunity: true } : {}),
+});
 
 export interface ContextMinutes {
   meetingTitle: string;
@@ -63,6 +75,7 @@ export interface ContextInput {
 }
 
 const MAX_RISKS = 10;
+const NO_OPEN_RISK = 'Aucun risque ouvert.';
 
 /** AAAA-MM-JJ → JJ/MM/AAAA ; toute autre valeur est rendue telle quelle. */
 export function frenchDate(iso: string): string {
@@ -122,6 +135,23 @@ export function overdueAssignees(cockpit: Pick<Cockpit, 'overdue'>): string[] {
   return [...new Set(cockpit.overdue.map((e) => e.assignee).filter((a): a is string => !!a && a.trim() !== ''))].sort((a, b) => a.localeCompare(b, 'fr'));
 }
 
+/**
+ * Risques ouverts, du plus critique au moins critique. D-570 : une opportunité n'est pas un risque à surveiller (règle de l'encart
+ * « Risques principaux ») ; elle suit à part, sans entrer dans le tri ni dans le nombre.
+ */
+function riskLines(risks: readonly ContextRisk[]): string[] {
+  const line = (r: ContextRisk) => `${r.ref} — ${oneLine(r.title)}${r.level ? ` (niveau : ${oneLine(r.level)})` : ''}`;
+  const threats = risks.filter((r) => !r.opportunity).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const chances = risks.filter((r) => r.opportunity);
+  const lines = threats.slice(0, MAX_RISKS).map(line);
+  if (threats.length > MAX_RISKS) lines.push(`… et ${plural(threats.length - MAX_RISKS, 'autre risque ouvert', 'autres risques ouverts')}`);
+  if (chances.length === 0) return lines;
+  if (threats.length === 0) lines.push(NO_OPEN_RISK);
+  lines.push(...chances.slice(0, MAX_RISKS).map((r) => `Opportunité : ${line(r)}`));
+  if (chances.length > MAX_RISKS) lines.push(`… et ${plural(chances.length - MAX_RISKS, 'autre opportunité', 'autres opportunités')}`);
+  return lines;
+}
+
 export function buildCommunicationContext(input: ContextInput): CommunicationContext {
   const { cockpit, today } = input;
   const name = nonEmpty(input.projectName);
@@ -131,13 +161,6 @@ export function buildCommunicationContext(input: ContextInput): CommunicationCon
   const assignee = nonEmpty(input.assignee);
   const list = (entries: CockpitEntry[], kind: 'late' | 'dated') => entries.map((e) => entryLine(e, today, kind, input.calendarOf));
   const minutes = input.minutes ?? null;
-
-  let risks: string[] | null = null;
-  if (input.risks) {
-    const sorted = [...input.risks].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-    risks = sorted.slice(0, MAX_RISKS).map((r) => `${r.ref} — ${oneLine(r.title)}${r.level ? ` (niveau : ${oneLine(r.level)})` : ''}`);
-    if (sorted.length > MAX_RISKS) risks.push(`… et ${plural(sorted.length - MAX_RISKS, 'autre risque ouvert', 'autres risques ouverts')}`);
-  }
 
   return {
     projet: { kind: 'text', value: name ? (code ? `${code} — ${name}` : name) : null },
@@ -159,7 +182,7 @@ export function buildCommunicationContext(input: ContextInput): CommunicationCon
       items: assignee ? list(cockpit.overdue.filter((e) => e.assignee === assignee), 'late') : null,
       empty: assignee ? `Aucun élément en retard pour ${assignee}.` : '',
     },
-    risques: { kind: 'list', items: risks, empty: 'Aucun risque ouvert.' },
+    risques: { kind: 'list', items: input.risks ? riskLines(input.risks) : null, empty: NO_OPEN_RISK },
     reunion: { kind: 'text', value: minutes ? nonEmpty(minutes.meetingTitle) : null },
     version_compte_rendu: { kind: 'text', value: minutes ? `version ${minutes.version} publiée le ${frenchDate(minutes.publishedAt)}` : null },
     compte_rendu: { kind: 'sections', sections: minutes ? minutes.sections.map((s) => ({ title: s.title, body: s.body })) : null },
