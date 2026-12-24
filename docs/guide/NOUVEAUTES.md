@@ -31,6 +31,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   arrêté ou un retrait de l’équipe s’annonce aussi. L’avis reste jusqu’à « C’est vu ».
 - Équipe : une heure fausse ou une version différente de Project OS se dit aussitôt, avec le nom de l’ordinateur et quoi faire.
 - Équipe : le modèle de document choisi pour un livrable est désormais le même pour toutes les personnes de l’équipe.
+- Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
+- Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
+- Équipe : si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
@@ -70,6 +73,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   aux documents, réponses des invités et annulation d’une invitation.
 - Connecteurs : vos changements peuvent repartir vers Jira, GitLab, OpenProject, Redmine, GitHub, Trello ou Azure DevOps. Vous
   l’activez, vous voyez l’ancienne et la nouvelle valeur, puis vous donnez votre accord à chaque envoi.
+- Connecteurs sous Windows : un serveur interne est reconnu quand le certificat de votre organisation est installé dans Windows. Un
+  certificat refusé est dit clairement, et rien n’est alors envoyé.
+- Fichiers en ligne : le nom proposé pour enregistrer un fichier sur ce poste est toujours accepté par Windows.
+- Documents et pièces jointes : un fichier provisoire encore tenu par l’antivirus ne fait plus échouer une opération réussie.
 - Kanban en lignes : le bouton « Affichage » range les cartes par responsable, priorité, échéance ou étiquette. Glisser une
   carte dans une autre ligne change sa valeur. Vous choisissez aussi ce que les cartes montrent.
 - Kanban, affichages gardés : donnez un nom à un affichage et à son filtre. Vous le retrouvez d’un clic, ou à l’ouverture.
@@ -87,6 +94,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ouvre une rubrique de son menu.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
   l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
+- Rappels sous Windows : une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
   une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
 - Automatismes en équipe : un seul ordinateur vérifie les échéances d’un projet partagé, et l’écran dit lequel. Un automatisme ne
@@ -96,7 +104,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.
 - Assistant IA : un bouton « Arrêter » pendant la réponse, « Copier la réponse », et « Reprendre la conversation » sur une
   réponse gardée. La consommation du mois est affichée sous la connexion.
-- Copier une saisie retrouvée ou le repère d’une personne fonctionne de nouveau.
+- Copier une saisie retrouvée, le repère d’une personne ou un ordre du jour fonctionne de nouveau.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à
@@ -773,7 +781,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Visas : les relecteurs peuvent être consultés l’un après l’autre, dans l’ordre que vous choisissez.
 - Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
 - Équipe : le petit serveur s’installe sur une machine de votre choix et ne peut rien lire de vos projets. On passe du dossier au
-  serveur, ou l’inverse, par « Changer d’endroit… ».
+  serveur, ou l’inverse, par « Changer d’endroit… ». Le fichier à installer est remis avec l’installateur de Project OS.
 - Studio, champs : un champ peut n’apparaître, ou n’être obligatoire, que dans certains cas. Les choix d’une liste peuvent dépendre
   d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
 - Studio, vues : une vue peut ne montrer que certains éléments, par exemple les risques forts. Elle peut aussi s’ouvrir

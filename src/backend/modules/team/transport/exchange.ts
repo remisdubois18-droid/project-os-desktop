@@ -455,8 +455,11 @@ class Pass {
     const received = await local(() => ledger.received());
     const text = JSON.stringify(received);
     if (received !== null && (said?.text !== text || Date.now() - said.at >= EXCHANGE_TIMES.signMs)) {
-      await transport.acknowledge(received, signal);
-      say({ text, at: Date.now() });
+      // Cette fiche tenue par un autre logiciel : elle se réécrit au passage suivant, et le reste passe.
+      await this.unlessOneFile(async () => {
+        await transport.acknowledge(received, signal);
+        say({ text, at: Date.now() });
+      });
     }
     // Le fichier d'un seul ordinateur : les lots, eux, sont passés.
     await this.unlessOneFile(async () => ledger.tend?.(transport, signal, local));

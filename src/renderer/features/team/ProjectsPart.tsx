@@ -46,7 +46,7 @@ export function ProjectsPart({ team }: { team: TeamActiveView }) {
                     )}
                   </span>
                   <span className="muted small">
-                    {ownersText(p)} · {plural(p.memberCount, 'personne', 'personnes')}
+                    {ownersText({ ...p, here: true })} · {plural(p.memberCount, 'personne', 'personnes')}
                   </span>
                   {p.ownerNames.length === 0 && <span className="small text-warning">{orphanNote(team, p.canNameOwners)}</span>}
                   {copyNote(p) && <span className="muted small">{copyNote(p)}</span>}

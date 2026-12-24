@@ -104,11 +104,17 @@ describe('un lot fautif n’arrête pas la réception', () => {
     const { postes: [a, b], fiche } = await partage('Ana', 'Bao');
     const rows = Array.from({ length: 1000 }, (): TeamRow => { const id = newId(); return { table: 'items', key: [id], kind: 'insert', cells: cases(b!, 'items', fiche, { id }) }; });
     const lot = await fabriquer(b!, fiche, rows);
+    // Comparé au même geste, sur le même ordinateur, avant ce lot : une durée fixe dépend trop de la machine (248 ms relevés sous Windows, 7 ms sous Linux).
+    const geste = async () => {
+      const debut = performance.now();
+      for (let i = 0; i < 20; i++) await modifier(a!, fiche, { title: `Titre ${i}` });
+      return (performance.now() - debut) / 20;
+    };
+    const avant = await geste();
     a!.recevoir([lot]);
     expect(a!.s.db.get('SELECT count(*) AS n, count(DISTINCT ref) AS r FROM items')).toEqual({ n: 1001, r: 1001 });
-    const debut = performance.now();
-    for (let i = 0; i < 20; i++) await modifier(a!, fiche, { title: `Titre ${i}` });
-    expect((performance.now() - debut) / 20).toBeLessThan(150);
+    const apres = await geste();
+    expect(apres, `${Math.round(avant)} ms avant ce lot`).toBeLessThan(100 + 3 * avant);
   }, 60_000);
 });
 
