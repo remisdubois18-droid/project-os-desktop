@@ -51,7 +51,7 @@ export class BoardSortCopyService {
   private board(projectId: string, viewKey: string): Board {
     const project = this.s.projects.get(projectId);
     if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses colonnes ne se trient pas.');
-    const def = this.s.projects.methodOf(project);
+    const def = this.s.projects.boardMethodOf(project);
     const view = def.views.find((v) => v.key === viewKey && v.kind === 'kanban');
     if (!view) throw new PosError('NOT_FOUND', 'Ce tableau n’existe pas dans la méthode du projet.', { viewKey });
     // Garde de prêt (F3B) et projet modifiable.
@@ -78,9 +78,10 @@ export class BoardSortCopyService {
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
     // l3-6 (D-293) : en mode « Oui », la colonne affichée suit la règle unique du noyau (la même que l'écran) ; sinon le rangement brut.
     const layout = statusLayout(this.s, b.project, b.view, b.def);
+    const holds = this.s.projects.boardHolds(b.project.id, b.view);
     const out = new Set<string>();
     for (const i of this.s.db.all<{ id: string; type_key: string; state: string | null }>('SELECT id, type_key, state FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
-      if (!b.view.typeKeys.includes(i.type_key) || gone.has(i.id)) continue;
+      if (!holds({ id: i.id, typeKey: i.type_key }) || gone.has(i.id)) continue;
       const at = effectivePlacement({ ...layout, raw: placed.get(i.id), state: i.state });
       if ((at !== undefined && known.has(at) ? at : intake) === columnId) out.add(i.id);
     }
@@ -149,6 +150,12 @@ export class BoardSortCopyService {
           b.project.id, b.view.key, id, Number(limit.max_cards), now, who, now, who,
         );
       }
+      // D-551 : la copie garde aussi la couleur, la consigne et le minimum.
+      this.s.db.run(
+        `INSERT INTO board_column_looks (column_id, project_id, view_key, color, note, min_cards, updated_at, updated_by)
+         SELECT ?, project_id, view_key, color, note, min_cards, ?, ? FROM board_column_looks WHERE column_id = ? AND project_id = ?`,
+        id, now, who, source.id, b.project.id,
+      );
       this.s.record({ projectId: b.project.id, entityKind: 'board', entityId: b.project.id, action: 'board.columnCopied', data: { summary: columnCopiedSummary(source.label, check.label) } });
       return { id };
     });

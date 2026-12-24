@@ -100,6 +100,12 @@ describe('notifications (R9)', () => {
     expect([5, 6].reduce((l, id) => addToast(l, gesture(id)), all).map((x) => x.id)).toEqual([3, 4, 5, 6]);
   });
 
+  it('dans un même groupe, la dernière annonce remplace la précédente, geste compris (D-605)', () => {
+    const moved = (id: number): Toast => ({ ...t(id, 'success'), group: 'deplacement', actions: [{ label: 'Annuler', run: () => {} }] });
+    const other: Toast = { ...t(9, 'success'), actions: [{ label: 'Annuler', run: () => {} }] };
+    expect(addToast(addToast(addToast([], other), moved(1)), moved(2)).map((x) => x.id)).toEqual([9, 2]);
+  });
+
   it('ne retire jamais une erreur', () => {
     let all: Toast[] = [t(1, 'error'), t(2, 'error')];
     for (let i = 3; i <= 8; i++) all = addToast(all, t(i, 'info'));

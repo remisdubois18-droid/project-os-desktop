@@ -39,6 +39,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   aux documents, réponses des invités et annulation d’une invitation.
 - Connecteurs : vos changements peuvent repartir vers Jira, GitLab, OpenProject, Redmine, GitHub, Trello ou Azure DevOps. Vous
   l’activez, vous voyez l’ancienne et la nouvelle valeur, puis vous donnez votre accord à chaque envoi.
+- Kanban en lignes : le bouton « Affichage » range les cartes par responsable, priorité, échéance ou étiquette. Glisser une
+  carte dans une autre ligne change sa valeur. Vous choisissez aussi ce que les cartes montrent.
+- Kanban, affichages gardés : donnez un nom à un affichage et à son filtre. Vous le retrouvez d’un clic, ou à l’ouverture.
+- Kanban, menu de carte : le bouton « … » ou un clic droit permet de modifier, déplacer, copier ou archiver sans ouvrir la
+  fiche. Les cases à cocher se cochent sur la carte. Une carte peut porter une couleur ou une de ses images.
+- Kanban, colonnes : une couleur, une consigne écrite sous le nom et un nombre minimum de cartes.
+- Kanban, annuler un déplacement : « Annuler » s’affiche après chaque carte déplacée, et Ctrl + Z fait pareil. La carte
+  retrouve sa colonne, sa place, son statut et son responsable.
+- Kanban, plusieurs tableaux : « Tableaux du projet… », dans le menu du tableau, en ajoute un avec ses colonnes et ses
+  cartes. Une carte peut être dans deux tableaux et reste la même.
+- Kanban, « Mesures du tableau » : les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.
 - Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle
   récent est proposé et essayé tout seul. Avec votre compte ChatGPT, le modèle est choisi aussi, et un bouton montre votre
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.

@@ -43,6 +43,7 @@ import { ListTreeSwitch } from './wbs/ListTreeSwitch';
 import { PlanningSwitch } from './gantt/PlanningSwitch';
 import { ViewActions } from './views/view-actions';
 import { ViewToolbarExtra } from './views/view-toolbar-extra';
+import { withProjectBoards } from '../../../core/domain/project-boards';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
@@ -142,12 +143,15 @@ export function ProjectPage({
   const closeDocRequest = () => setDocRequest(null);
   useEffect(() => setDocRequest(null), [projectId]);
 
+  // D-606 : à l'écran, les tableaux ajoutés au projet suivent ceux de sa méthode.
+  const method = useMemo(() => detail.data && { ...detail.data.method, definition: withProjectBoards(detail.data.method.definition, detail.data.boards) }, [detail.data]);
   const ctx: ProjectContext | null = useMemo(
     () =>
       detail.data && items.data
         ? {
             project: detail.data.project,
-            method: detail.data.method,
+            method: method ?? detail.data.method,
+            boards: detail.data.boards,
             items: items.data,
             moduleData: detail.data.moduleData,
             // Contexte interne (autre fiche, création, onglet) : la saisie non enregistrée demande d'abord (UI-02).
@@ -175,7 +179,7 @@ export function ProjectPage({
             ...generateDocumentEntry(generator, isCopy(detail.data.project), setDocRequest),
           }
         : null,
-    [detail.data, items.data, generator],
+    [detail.data, method, items.data, generator],
   );
   // Contexte remis à l'onglet ouvert avec un paramètre d'ouverture (tranche l3-1b) ; les autres onglets reçoivent `ctx`, sans lui.
   const openedCtx = useMemo(() => (ctx && opening ? { ...ctx, opening: opening.value } : ctx), [ctx, opening]);
