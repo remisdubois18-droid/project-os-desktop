@@ -72,11 +72,11 @@ export class Keyring {
       }
     }
   }
-  /** Clé qui ferme les prochains lots de cette portée ; `null` : aucune reçue, il faut attendre. */
+  /** Clé qui ferme les prochains lots de cette portée ; `null` : à changer, ou pas encore reçue ici. Il faut attendre. */
   current(state: TeamState, scope: TeamScope): ScopeKey | null {
-    const keyId = state.keyIdsOf(scope).at(-1);
-    const key = keyId === undefined ? null : this.get(scope, keyId);
-    return key ? { keyId: keyId!, key } : null;
+    const keyId = state.usableKeyId(scope);
+    const key = keyId === null ? null : this.get(scope, keyId);
+    return keyId !== null && key ? { keyId, key } : null;
   }
 }
 
@@ -94,7 +94,7 @@ export interface KeyDuty {
 /**
  * Remises et changements de clé que cet ordinateur doit faire, d'après l'état de l'équipe et non d'après le geste : un retrait reçu en même temps
  * qu'une remise se rattrape ainsi de lui-même.
- * - Une clé est à changer si elle manque, ou si un ordinateur qui n'a plus droit à la portée l'a reçue. Seul un administrateur ou un responsable la change.
+ * - Une clé neuve est à tirer si aucune n'est employable (`usableKeyId`). Seul un administrateur ou un responsable la tire.
  * - Toute clé tenue ici est à remettre aux ordinateurs qui ont droit à la portée et ne l'ont pas reçue, les anciennes comprises (relire l'historique).
  *
  * Ne compte comme remise que celle faite par cet ordinateur, un administrateur ou un responsable : un membre pourrait sinon priver un autre de la clé en
@@ -115,21 +115,19 @@ export function dueKeyTurns({ state, ops, ring, identity, memberId }: KeyDuty): 
     const owns = (id: string | undefined): boolean => id !== undefined && (admins.has(id) || ((scope.kind === 'project' || scope.kind === 'time') && state.accessOf({ ...scope, kind: 'project' }, id).kind === 'owner'));
     const readers = state.readersOf(scope);
     const allowed = new Set(readers.map((d) => d.id));
-    const mine = turns.filter(({ act }) => teamScopeKey(act.scope) === teamScopeKey(scope));
-    const given = (keyId: string, trusted: boolean) => new Set(mine.filter(({ act, by }) => act.keyId === keyId && (!trusted || by === deviceId || owns(members.get(by)))).flatMap(({ act }) => act.for.map((w) => w.deviceId)));
-    const known = state.keyIdsOf(scope);
-    const last = known.at(-1);
+    const trusted = turns.filter(({ act, by }) => teamScopeKey(act.scope) === teamScopeKey(scope) && (by === deviceId || owns(members.get(by))));
+    const given = (keyId: string) => new Set(trusted.filter(({ act }) => act.keyId === keyId).flatMap(({ act }) => act.for.map((w) => w.deviceId)));
     const due: KeyTurn[] = [];
     const turn = (key: ScopeKey, to: readonly TeamDevice[]) => void (to.length > 0 && due.push({ kind: 'key-turn', scope, keyId: key.keyId, for: to.map((d) => closeScopeKey(key, { teamId, scope }, d)) }));
 
     if (allowed.has(deviceId)) {
-      for (const keyId of known) {
+      for (const keyId of state.keyIdsOf(scope)) {
         const key = ring.get(scope, keyId);
-        const has = given(keyId, true);
+        const has = given(keyId);
         if (key) turn({ keyId, key }, readers.filter((d) => !has.has(d.id)));
       }
     }
-    if (owns(memberId) && readers.length > 0 && (last === undefined || [...given(last, false)].some((id) => !allowed.has(id)))) {
+    if (owns(memberId) && state.usableKeyId(scope) === null) {
       const next = drawScopeKey();
       if (allowed.has(deviceId)) ring.hold(scope, next);
       turn(next, readers);
