@@ -16,7 +16,8 @@ import {
   rewriteParagraph,
   elementTextSize,
 } from './wordml-slots';
-import { rawParagraphText, placeholdersIn, PART_ROOTS, paragraphsOf, rowListSlots } from './wordml-inspect';
+import { rawParagraphText, placeholdersIn, PART_ROOTS, paragraphsOf, rowListSlots, noteKey, WORD_SECTIONS } from './wordml-inspect';
+import { SectionPass } from './sections';
 
 /* ------------------------------------------------------------------ Rendu */
 
@@ -212,6 +213,18 @@ export interface RenderReport {
   unbound: string[];
   /** Emplacements `{{…}}` restés tels quels après le rendu (non remplaçables) : signalés, jamais ignorés. */
   leftover: string[];
+  /** Parties sous condition du modèle (D-599), dans l'ordre : montrées ou non. */
+  parts?: { condition: string; shown: boolean }[];
+  /** Emplacements (`nom`, `liste.colonne`) lus par une condition ou restés dans une partie cachée, écrits nulle part dans le document. */
+  hidden?: string[];
+}
+
+/** Reporte au compte rendu ce que les conditions ont montré et caché ; rien si le modèle n'en a pas. */
+export function reportSections(report: RenderReport, pass: SectionPass): void {
+  if (pass.parts.length === 0) return;
+  report.parts = pass.parts;
+  report.hidden = pass.hidden();
+  for (const slot of pass.unbound) if (!report.unbound.includes(slot)) report.unbound.push(slot);
 }
 
 /** Plan du rendu WordprocessingML : un contrôle de contenu compte au moins 13 nœuds (`w:sdt` … `w:t`, texte). */
@@ -229,11 +242,13 @@ export class Renderer {
   private nextId = 0x5f000000;
   readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
   private readonly plan: RenderBudget;
+  private readonly sections: SectionPass;
 
   constructor(
     private readonly model: RenderModel,
     private readonly budget = new RenderBudget(),
   ) {
+    this.sections = new SectionPass(model, WORD_SECTIONS);
     this.plan = new RenderBudget(budget.maxChars, budget.maxNodes);
   }
 
@@ -344,7 +359,15 @@ export class Renderer {
   renderPart(doc: XmlDocument): void {
     const root = rootElement(doc);
     if (!PART_ROOTS.has(root.name)) return;
-    planRender(root, this.model, WORD_PLAN, this.plan);
+    // Note dont l'appel était dans une partie cachée : vidée, ni remplie ni signalée. Le corps est rendu avant ses notes.
+    for (const n of elements(root)) {
+      if (!this.sections.notes.has(noteKey(n.name, attr(n, 'w:id')))) continue;
+      this.sections.drop(n);
+      n.children = [el('w:p')];
+    }
+    this.sections.apply(root);
+    planRender(root, this.model, { ...WORD_PLAN, names: (p) => this.sections.note(WORD_PLAN.names(p)) }, this.plan);
+    reportSections(this.report, this.sections);
     this.renderContainer(root);
     // Contrôle après rendu : un emplacement resté brut (hors valeurs insérées) est signalé au compte rendu.
     for (const p of paragraphsOf(root)) {

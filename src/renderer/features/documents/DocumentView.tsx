@@ -33,6 +33,7 @@ import { NativeReviewSection } from './NativeReviewNotes';
 const NATIVE_EDITABLE = /\.(docx|pptx|xlsx)$/i;
 import { redactionName } from '../../../core/documents/missing-marker';
 import { isRedactionMissing } from '../../../core/documents/sources';
+import { MOTS } from './mots-modeles';
 // D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
 import { CardComments, versionTopic } from '../projects/CardComments';
 // D-288 (Doc-F, ajout) : relevé de préservation sur la ligne d'une version, original gardé d'un ancien format converti.
@@ -725,6 +726,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
               </>
             );
           })()}
+          {MOTS.partiesCachees(lastGenerated.report.parts ?? []) && <p className="small" data-hidden-parts>{MOTS.partiesCachees(lastGenerated.report.parts ?? [])}</p>}
           {(lastGenerated.report.notices ?? []).map((n, i) => (
             <p key={`notice-${i}`} className="banner banner-info small" role="note" data-generation-notice="true">
               {n}
