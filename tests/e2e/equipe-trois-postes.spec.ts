@@ -117,6 +117,22 @@ test('trois ordinateurs partagent un projet ; l’un s’arrête net et retrouve
     }
     await shot(cleo.page, 'equipe-trois-postes-apres-panne', { hideNotifications: true });
 
+    // Bo passe en Lecture : sa fiche est grisée, mais il peut commenter, et Ana lit sa réponse.
+    const lecture = { kind: 'profile', profileId: equipe.profiles.find((p) => p.name === 'Lecture')!.id };
+    await appelPont(ana.page, 'team.setAccess', { projectId: projet, memberId: equipe.members.find((m) => m.name === 'Bo')!.id, access: lecture });
+    await expect.poll(async () => (await appelPont<{ project: { teamRights?: { rights: { taches: string } } } }>(bo.page, 'projects.get', { id: projet })).project.teamRights?.rights.taches, { timeout: 60_000 }).toBe('read');
+    await ouvrirProjet(bo.page, 'Refonte du portail');
+    await ongletProjet(bo.page, 'Kanban');
+    await bo.page.getByRole('button', { name: /Écrire le cahier des charges/ }).first().click();
+    const fiche = bo.page.getByRole('dialog');
+    await expect(fiche.getByLabel('Titre').first()).toBeDisabled();
+    await fiche.getByLabel('Votre commentaire').fill('D’accord pour lundi');
+    await fiche.getByRole('button', { name: 'Publier' }).click();
+    await expect(fiche.getByText('D’accord pour lundi')).toBeVisible();
+    await shot(bo.page, 'equipe-lecture-commente', { hideNotifications: true });
+    const [action] = (await appelPont<{ id: string; title: string }[]>(ana.page, 'items.list', { projectId: projet })).filter((i) => i.title === 'Écrire le cahier des charges');
+    await expect.poll(async () => (await appelPont<{ comments: { text: string }[] }>(ana.page, 'comment.list', { itemId: action!.id })).comments.map((c) => c.text), { timeout: 60_000 }).toEqual(['D’accord pour lundi']);
+
     // Le même projet ne passe pas aussi par un fichier : l'écran le dit au choix du projet et mène à l'équipe.
     const fichiers = join(ana.s.root, 'fichiers');
     mkdirSync(fichiers);

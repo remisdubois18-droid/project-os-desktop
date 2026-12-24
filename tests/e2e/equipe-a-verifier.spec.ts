@@ -152,7 +152,7 @@ test('des temps arrivés après un retrait : les ajouter au projet, ou les écar
     await expect(carte).toContainText('Temps de Nadia Leroy');
     await expect(carte).toContainText('2 j');
     // Ce choix-là ne se range pas d'un clic avec les avis.
-    await expect(page.getByRole('button', { name: /Proposer à nouveau|C’est vu|Tout/ })).toHaveCount(0);
+    await expect(page.locator('main').getByRole('button', { name: /Proposer à nouveau|C’est vu|Tout/ })).toHaveCount(0);
     expect(await phrasesARevoir(page)).toEqual([]);
     await shot(page, 'equipe-a-verifier-temps', { hideNotifications: true });
     await repondre(app, { 'team.readReview': apres(vue([temps])) });

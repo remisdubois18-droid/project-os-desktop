@@ -57,7 +57,7 @@ Onglet **Projets partagés**, bouton **Partager un projet…**, ou carte **Parta
 choisissez :
 
 - **Aucun accès** : elle ne voit pas le projet ;
-- un **profil** : elle lit tout le projet, et change ce que le profil permet ;
+- un **profil** : elle lit tout le projet, peut le commenter, et change ce que le profil permet ;
 - **Responsable** : elle peut tout changer dans le projet, et l’ouvrir à d’autres. Seuls un administrateur et la personne qui a partagé le projet
   peuvent nommer un responsable ou arrêter le partage.
 
@@ -103,6 +103,9 @@ projet le signale dans la rubrique **Ressources** et sous **Partage avec l’éq
 
 Un profil dit, pour chaque partie d’un projet (tâches, risques, budget…), si la personne peut seulement **lire**, aussi **modifier**, ou
 aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajoute dans l’onglet **Profils**. Un profil utilisé ne se supprime pas.
+
+Même en **Lecture**, chacun peut commenter un élément, puis corriger ou supprimer ses propres commentaires. Rien d’autre ne change dans le
+projet.
 
 ## Est-ce que tout est à jour ?
 
@@ -225,7 +228,8 @@ personne n’est sur la fiche : la personne a pu masquer sa présence, ou travai
 
 ## Mentions et éléments confiés
 
-- **Mentionner** : écrivez « @ » puis le nom dans un commentaire. La personne le retrouve dans **Pour vous**, bouton **Rappels**. Si le projet ne
+- **Mentionner** : écrivez « @ » puis le nom dans un commentaire. La personne le retrouve dans **Pour vous**, bouton **Rappels**. Elle peut
+  répondre, même en Lecture. Si le projet ne
   lui est pas ouvert, l’écran le dit avant que vous publiiez.
 - **Confier** : mettez son nom dans **Responsable**. Écrivez-le comme dans l’équipe. L’élément paraît chez elle dans **Mon travail**, encart **Confié par vos collègues**.
 - **Être prévenu** : si vous êtes dans une autre fenêtre, une notification de l’ordinateur dit combien de nouveautés vous attendent, sans dire

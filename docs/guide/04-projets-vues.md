@@ -573,7 +573,7 @@ dans la rubrique « Documents ». Un fichier modifié sur votre poste depuis son
 
 **Ce que ces deux blocs ne font pas.** Les compteurs ne se voient **que sur le tableau** (ni la Liste, ni le Planning, ni le
 Calendrier, ni l’export des vues) ; le texte des commentaires n’est pas dans la recherche du tableau ; pas de réponse à un
-commentaire, pas de « @nom », pas de rappel ni de notification. Les deux fonctions s’ajoutent par une **mise à jour des données à sens unique** : un Espace de travail mis à jour ne se rouvre pas avec une version plus ancienne.
+commentaire. Les deux fonctions s’ajoutent par une **mise à jour des données à sens unique** : un Espace de travail mis à jour ne se rouvre pas avec une version plus ancienne.
 
 **Mentionner une personne.** Dans « Votre commentaire » (et en modifiant un commentaire), tapez **@** : une liste propose les
 personnes de l’écran (votre nom, complété par la liste des personnes). Elle se
