@@ -1,0 +1,40 @@
+/** Raisons pour lesquelles le dossier d'équipe ne sert pas, avec la phrase à montrer. Aucune n'empêche de travailler : les envois attendent. */
+import { PosError } from '../../../../../core/contracts/errors';
+import { PROJECT_FOLDER_CAUSES } from '../../../../../core/contracts/project-folder';
+import { TEAM_DIR } from './layout';
+
+export const TEAM_FOLDER_CAUSES = {
+  noWrite: PROJECT_FOLDER_CAUSES.noWrite.message,
+  full: PROJECT_FOLDER_CAUSES.full.message,
+  location: PROJECT_FOLDER_CAUSES.location.message,
+  noAnswer: PROJECT_FOLDER_CAUSES.noAnswer.message,
+  notChecked: PROJECT_FOLDER_CAUSES.notChecked.message,
+  noAccess: PROJECT_FOLDER_CAUSES.noAccess.message,
+  busy: 'Un autre logiciel tient un fichier du dossier de l’équipe. Project OS réessaiera.',
+  gone: 'Le dossier de l’équipe n’est plus à sa place. S’il a été déplacé ou renommé, montrez où il est.',
+  noTeam: `Ce dossier ne contient pas les échanges de l’équipe (« ${TEAM_DIR} »). Vérifiez que le bon lecteur est branché et que c’est le bon dossier.`,
+  otherTeam: 'Ce dossier sert déjà à une autre équipe. Choisissez-en un autre.',
+  markerNewer: 'Ce dossier d’équipe vient d’une version plus récente de Project OS. Mettez Project OS à jour pour l’utiliser.',
+  markerDamaged: 'La fiche du dossier d’équipe est illisible. Demandez à la personne qui gère le dossier de la remettre depuis une sauvegarde.',
+  notAFolder: `Dans le dossier de l’équipe, un fichier ou un lien occupe la place d’un dossier de « ${TEAM_DIR} ». Demandez à la personne qui gère le dossier de le retirer.`,
+  inWorkspace: 'Ce dossier est dans un Espace de travail. Choisissez un dossier que toute l’équipe peut ouvrir.',
+} as const;
+export type TeamFolderCause = keyof typeof TEAM_FOLDER_CAUSES;
+
+export const teamFolderRefusal = (cause: TeamFolderCause, path?: string): PosError =>
+  new PosError(cause === 'noWrite' || cause === 'noAccess' ? 'FORBIDDEN' : 'NOT_FOUND', TEAM_FOLDER_CAUSES[cause], { reason: 'teamFolder', cause, ...(path === undefined ? {} : { path }) });
+
+/** Raison d'attendre que dit cette erreur ; `null` : le dossier n'est pas en cause. `writing` : c'est une écriture qui est refusée. */
+export function teamFolderCause(e: unknown, writing = true): TeamFolderCause | null {
+  if (PosError.is(e)) {
+    const { reason, cause } = (e.details ?? {}) as { reason?: unknown; cause?: unknown };
+    if (reason === 'programStopped') return 'notChecked';
+    return (reason === 'teamFolder' || reason === 'notReachable') && typeof cause === 'string' && cause in TEAM_FOLDER_CAUSES ? (cause as TeamFolderCause) : null;
+  }
+  const code = String((e as NodeJS.ErrnoException | undefined)?.code ?? '');
+  if (code === '') return null;
+  if (['ENOSPC', 'EDQUOT'].includes(code)) return 'full';
+  if (code === 'EBUSY') return 'busy';
+  if (code === 'EROFS') return 'noWrite';
+  return ['EACCES', 'EPERM'].includes(code) ? (writing ? 'noWrite' : 'noAccess') : 'location';
+}
