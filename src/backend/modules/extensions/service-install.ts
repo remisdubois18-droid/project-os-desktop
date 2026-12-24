@@ -10,12 +10,12 @@ import type { PackFilePreview } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
 import { compareSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
-import { oneProjectScopes, scopeProject, scopeText } from '../../../core/extensions/scope';
+import { oneProjectScopes, scopeProject } from '../../../core/extensions/scope';
 import { originOf } from '../../../core/providers/endpoint';
 import { itemLookup, withinCeiling } from './ceiling';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
 import { plural } from '../../../core/domain/text';
-import { EXTENSION_FILE_SUFFIX, EXTENSION_MANIFEST_FILE, EXTENSION_MAX_BYTES, EXTENSION_MAX_ENTRIES, EXTENSION_MAX_ENTRY_BYTES, EXTENSION_MAX_TOTAL_BYTES, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, EXTENSION_SIGNATURE_FILE, EXTENSION_SIGNATURE_MAX_BYTES, formatFingerprint, grantHostsText, permissionDef, isUnscopedPermission, buildInstallPlan, type PackFacts, deprecationReason, checkArchive, checkCompatibility, parseManifest, type ArchiveEntryFact, type MethodFacts, type TemplateFacts, ONE_PROJECT_READ_DESCRIPTION, ONE_PROJECT_RULE, readsAndSends } from '../../../core/extensions';
+import { EXTENSION_FILE_SUFFIX, EXTENSION_MANIFEST_FILE, EXTENSION_MAX_BYTES, EXTENSION_MAX_ENTRIES, EXTENSION_MAX_ENTRY_BYTES, EXTENSION_MAX_TOTAL_BYTES, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, EXTENSION_SIGNATURE_FILE, EXTENSION_SIGNATURE_MAX_BYTES, formatFingerprint, grantHostsText, permissionDef, permissionName, isUnscopedPermission, buildInstallPlan, type PackFacts, deprecationReason, checkArchive, checkCompatibility, parseManifest, type ArchiveEntryFact, type MethodFacts, type TemplateFacts, ONE_PROJECT_READ_DESCRIPTION, ONE_PROJECT_RULE, readsAndSends } from '../../../core/extensions';
 import { writeFileAtomic } from '../../util/files';
 import { requireAbsolute } from '../../util/paths';
 import { sha256 } from '../../util/hash';
@@ -24,12 +24,15 @@ import { ZipReader } from '../../util/zip';
 import { workspacePaths } from '../../workspace/layout';
 import { parseGrantHosts, serializeGrantHosts, widenedOrigins } from './grant-hosts';
 import { verifyExtensionSignature } from './signature';
-import { type Analysis, type CheckedGrant, type ContributionRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantInput, type GrantRow, addMinutes, canonicalScope, message, storedForm, storedSignature } from './service-support';
+import { type Analysis, type CheckedGrant, type ContributionRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantInput, type GrantRow, addMinutes, canonicalScope, message, sameGrant, storedForm, storedSignature } from './service-support';
 import { ExtensionServiceBase } from './service-base';
+import { placeOf } from './station';
 import { temporaryFolder } from '../../util/private-dir';
 
 /** Motif tracé d'un accord de lecture retiré (FDP-12). */
 const READ_REPLACED = 'une extension reliée au réseau ne lit qu’un seul projet à la fois';
+/** Motif tracé d'un accord sans effet dont tient lieu celui que la personne vient de donner. */
+const GRANT_REPLACED = 'remplacé par l’accord donné sur ce poste';
 
 /** Couche de l'installation et des accords du service des extensions (voir `service.ts`). */
 export abstract class ExtensionInstall extends ExtensionServiceBase {
@@ -190,13 +193,16 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
           });
         }
       }
-      // Accords en vigueur, que le paquet ait du code ou non (R3-N-1) : un paquet sans code les retire.
-      const existingGrants = row && row.state !== 'uninstalled' ? (await this.grants(row.id)).filter((g) => g.revokedAt === null) : [];
-      if (!manifest.execution && existingGrants.length > 0) {
+      // Accords non retirés, que le paquet ait du code ou non (R3-N-1) : un paquet sans code les retire, quel que soit leur poste. Seuls
+      // ceux de ce poste se reconduisent ici.
+      const unrevoked = row && row.state !== 'uninstalled' ? this.grants(row.id).filter((g) => g.revokedAt === null) : [];
+      const here = new Set(row ? this.grantRows(row.id).filter((g) => this.grantHere(g)).map((g) => g.id) : []);
+      const existingGrants = unrevoked.filter((g) => here.has(g.id));
+      if (!manifest.execution && unrevoked.length > 0) {
         findings.push({
           severity: 'warning',
           code: 'grants_dropped',
-          message: `Cette version n’exécute pas de code : ${existingGrants.length > 1 ? `les ${existingGrants.length} accords de permission en vigueur seront retirés` : 'l’accord de permission en vigueur sera retiré'}. Une version ultérieure avec du code devra les obtenir de nouveau.`,
+          message: `Cette version n’exécute pas de code : ${unrevoked.length > 1 ? `les ${unrevoked.length} accords de permission en vigueur seront retirés` : 'l’accord de permission en vigueur sera retiré'}. Une version ultérieure avec du code devra les obtenir de nouveau.`,
         });
       }
       // Reprise des accords sans reconfirmation (R-29, R2-N-1, R2-N-3) : seulement si le paquet est IDENTIQUE à la version
@@ -216,17 +222,17 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       // « local » (M2-N-1, M2R1-N-1) : l'accord réseau n'est pas reconduit, même signé par la même clé et même si un
       // accord « local » ancien existe ; un nouvel accord explicite de `network.hosts` est exigé.
       const inServiceManifest = inService ? parseJson<ExtensionManifest | null>(inService.manifest, null) : null;
-      const widened = manifest.execution ? existingGrants.flatMap((g) => widenedOrigins(inServiceManifest, manifest, g.hosts)) : [];
+      const widened = manifest.execution ? unrevoked.flatMap((g) => widenedOrigins(inServiceManifest, manifest, g.hosts)) : [];
       if (widened.length > 0) {
         findings.push({
           severity: 'warning',
           code: 'network_local_widened',
-          message: `Cette version déclare « hôte local » (accès au réseau local) une origine accordée que la version en service ne déclare pas ainsi : ${[...new Set(widened)].join(', ')}. L’accord réseau en vigueur ne sera pas reconduit : l’accès à ces hôtes exige un nouvel accord explicite de « ${permissionDef('network.hosts')?.label ?? 'network.hosts'} ».`,
+          message: `Cette version déclare « hôte local » (accès au réseau local) une origine accordée que la version en service ne déclare pas ainsi : ${[...new Set(widened)].join(', ')}. L’accord réseau en vigueur ne sera pas reconduit : l’accès à ces hôtes exige un nouvel accord explicite de « ${permissionName('network.hosts')} ».`,
         });
         for (const r of permissionRequests.requests) if (r.permission === 'network.hosts') r.granted = false;
       }
       // EC-53, LN3-2 : accords « Appliquer sans confirmation » en vigueur retirés si cette version déclare relayer une IA.
-      if (manifest.relaysAiOutput === true && existingGrants.some((g) => g.permission === 'data.apply')) {
+      if (manifest.relaysAiOutput === true && unrevoked.some((g) => g.permission === 'data.apply')) {
         findings.push({
           severity: 'warning',
           code: 'ai_output_apply_revoked',
@@ -243,7 +249,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
           findings.push({
             severity: 'warning',
             code: 'read_network_scope',
-            message: `${ONE_PROJECT_RULE} ${wide.length > 1 ? 'Les accords de lecture en vigueur seront retirés' : 'L’accord de lecture en vigueur sera retiré'} à son installation (${wide.map((g) => (g.scope ? scopeText(g.scope, this.projectName) : g.scopeText)).join(' ; ')}) : ${grantsNeedReconfirmation && wide.some((g) => g.scope && scopeProject(g.scope, itemLookup(this.s)) !== null) ? 'ne reconduisez que l’accord du projet voulu, ou accordez de nouveau « Lire des données ».' : 'accordez de nouveau « Lire des données » pour le projet voulu.'}`,
+            message: `${ONE_PROJECT_RULE} ${wide.length > 1 ? 'Les accords de lecture en vigueur seront retirés' : 'L’accord de lecture en vigueur sera retiré'} à son installation (${wide.map((g) => (g.scope ? this.scopeText(g.scope) : g.scopeText)).join(' ; ')}) : ${grantsNeedReconfirmation && wide.some((g) => g.scope && scopeProject(g.scope, itemLookup(this.s)) !== null) ? 'ne reconduisez que l’accord du projet voulu, ou accordez de nouveau « Lire des données ».' : 'accordez de nouveau « Lire des données » pour le projet voulu.'}`,
           });
           if (usable.size === 0) for (const r of permissionRequests.requests) if (r.permission === 'data.read') r.granted = false;
         }
@@ -287,7 +293,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         permissionRequests: permissionRequests.requests,
         // Consentement explicite exigé pour exécuter du code non signé (R-29) ; une extension déclarative reste inchangée.
         requiresUnsignedConsent: signature.info.status === 'unsigned' && manifest.execution !== undefined,
-        requiresKeyApproval: signature.info.status === 'valid' && this.approvalRequired() && this.approvedName(signature.info.fingerprint) === null,
+        requiresKeyApproval: this.signatureRefusal(signature.info) === 'key_unknown',
         existingGrants,
         grantsNeedReconfirmation,
       };
@@ -314,7 +320,13 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     const policy = this.policy();
     if (info.status === 'invalid') findings.push({ severity: 'blocking', code: 'signature_invalid', message: `${info.message} L’extension est refusée.` });
     else if (info.status === 'unsigned') {
-      if (policy.requireSignature) findings.push({ severity: 'blocking', code: 'signature_required', message: 'La politique de cet Espace de travail exige une extension signée : cette extension non signée est refusée. Pour l’accepter, décochez « Exiger une signature valide » dans la politique de signature de l’Espace de travail.' });
+      const refusal = hasCode ? this.signatureRefusal(info, policy) : policy.requireSignature ? 'signature_required' : null;
+      if (refusal === 'signature_required') {
+        const also = hasCode && policy.approvedPublishers.length > 0 ? ' et retirez les éditeurs approuvés' : '';
+        findings.push({ severity: 'blocking', code: refusal, message: `La politique de cet Espace de travail exige une extension signée : cette extension non signée est refusée. Pour l’accepter, décochez « Exiger une signature valide »${also} dans la politique de signature de l’Espace de travail.` });
+      } else if (refusal !== null) {
+        findings.push({ severity: 'blocking', code: refusal, message: 'Cette extension exécute du code et n’est pas signée. Cet Espace de travail n’accepte que le code signé par un éditeur approuvé : elle est refusée. Demandez une version signée à son auteur, ou retirez les éditeurs approuvés de la politique de signature de l’Espace de travail.' });
+      }
       // Extension déclarative non signée : inchangée (aucun constat nouveau) ; son statut « non signée » est affiché.
       else if (hasCode) findings.push({ severity: 'warning', code: 'unsigned', message: `${info.message} Son installation exige votre consentement explicite ; elle reste isolée et n’obtient que les permissions accordées.` });
     } else {
@@ -403,8 +415,8 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     const approved = [...new Map(p.approvedPublishers.map((a) => [a.fingerprint, { fingerprint: a.fingerprint, name: a.name.trim() }])).values()];
     const ceiling = p.ceiling === undefined ? this.policy().ceiling : p.ceiling === null ? null : p.ceiling.map((c) => ({ permission: c.permission, scope: canonicalScope(c.scope) }));
     for (const c of ceiling ?? []) {
-      if (!permissionDef(c.permission)?.available) throw new PosError('VALIDATION', `Plafond : permission inconnue ou indisponible (« ${c.permission} »).`);
-      if (isUnscopedPermission(c.permission) && c.scope.kind !== 'workspace') throw new PosError('VALIDATION', `Plafond : la permission « ${c.permission} » n’a pas de portée de données (tout l’Espace de travail).`);
+      if (!permissionDef(c.permission)?.available) throw new PosError('VALIDATION', `Plafond : permission inconnue ou indisponible (« ${permissionName(c.permission)} »).`);
+      if (isUnscopedPermission(c.permission) && c.scope.kind !== 'workspace') throw new PosError('VALIDATION', `Plafond : la permission « ${permissionName(c.permission)} » n’a pas de portée de données (tout l’Espace de travail).`);
     }
     this.s.tx(() => {
       this.s.db.run(
@@ -421,7 +433,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
           summary: `Politique des extensions : signature ${p.requireSignature ? 'exigée' : 'non exigée'}, ${approved.length ? `${plural(approved.length, 'éditeur approuvé', 'éditeurs approuvés')}` : 'tout éditeur à la signature valide'}`,
           requireSignature: p.requireSignature,
           approvedPublishers: approved,
-          ceiling: ceiling === null ? null : ceiling.map((c) => ({ permission: c.permission, scope: scopeText(c.scope, this.projectName) })),
+          ceiling: ceiling === null ? null : ceiling.map((c) => ({ permission: c.permission, scope: this.scopeText(c.scope) })),
         },
       });
     });
@@ -432,7 +444,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     for (const run of [...this.active.values()]) {
       const r = this.row(run.extensionId);
       if (r && this.policyViolation(r)) this.stopRuns(run.extensionId, 'politique de signature modifiée');
-      else if (this.grantRows(run.extensionId).some((g) => g.revoked_at === null && !this.grantWithinCeiling(g, ceiling))) this.stopRuns(run.extensionId, 'plafond des accords modifié');
+      else if (this.grantRows(run.extensionId).some((g) => this.grantHere(g) && !this.grantWithinCeiling(g, ceiling))) this.stopRuns(run.extensionId, 'plafond des accords modifié');
     }
     return this.policy();
   }
@@ -759,7 +771,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         signature: this.withApproval(storedSignature(v.signature)),
       })),
       contributions,
-      grants: await this.grants(id),
+      grants: this.grants(id),
     };
   }
 
@@ -934,18 +946,19 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         entityKind: EXTENSION_ENTITY,
         entityId: extensionId,
         action: 'extensions.permission_revoked',
-        data: { summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » retirée à l’extension ${extensionId} (${reason})`, grantId: id, permission: g.permission, reason },
+        data: { summary: `Permission « ${permissionName(g.permission)} » retirée à l’extension ${extensionId} (${reason})`, grantId: id, permission: g.permission, reason },
       });
     }
   }
 
-  protected async grants(extensionId: string): Promise<ExtensionGrant[]> {
-    const shown = (id: string): string => this.projectName(id);
+  protected grants(extensionId: string): ExtensionGrant[] {
     const row = this.row(extensionId);
-    const usable = row && readsAndSends(this.installedManifest(row)?.permissions ?? [])
+    const manifest = row ? this.installedManifest(row) : null;
+    const toRenew = this.grantsToRenew(extensionId, manifest);
+    const usable = readsAndSends(manifest?.permissions ?? [])
       ? this.oneProjectGrants(this.grantRows(extensionId).filter((g) => this.grantHere(g) && g.permission === 'data.read').map((g) => ({ id: g.id, scope: parseGrantScope(g.scope) })))
       : null;
-    return this.grantRows(extensionId).filter((g) => g.node === null).map((g) => {
+    return this.grantRows(extensionId).map((g) => {
       // Accord illisible : affiché comme tel (il n'ouvre rien au courtier), jamais comme la portée la plus large.
       const scope = parseGrantScope(g.scope);
       return {
@@ -954,7 +967,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         scope,
         // Accord de lecture trop large pour une extension reliée au réseau (donné avant FDP-12) : montré comme sans effet.
         scopeText: scope
-          ? `${scopeText(scope, shown)}${usable && g.permission === 'data.read' && g.revoked_at === null && !usable.has(g.id) ? ' (n’ouvre aucun accès : cette extension ne lit qu’un seul projet à la fois)' : ''}`
+          ? `${this.scopeText(scope)}${usable && g.permission === 'data.read' && this.grantHere(g) && !usable.has(g.id) ? ' (n’ouvre aucun accès : cette extension ne lit qu’un seul projet à la fois)' : ''}`
           : 'portée illisible (n’ouvre aucun accès)',
         hosts: parseGrantHosts(g.hosts),
         schedule: this.grantSchedule(g),
@@ -964,6 +977,8 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         revokedAt: g.revoked_at,
         revokedBy: g.revoked_by,
         revokeReason: g.revoke_reason,
+        station: placeOf(g.node, this.station),
+        toRenew: toRenew.has(g.id),
       };
     });
   }
@@ -998,9 +1013,9 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : aucune permission ne peut lui être accordée.');
     const def = permissionDef(g.permission);
     if (!manifest.permissions.includes(g.permission)) {
-      throw new PosError('VALIDATION', `La version ${manifest.version} de l’extension ne demande pas la permission « ${def?.label ?? g.permission} » : rien n’est accordé au-delà de sa demande.`);
+      throw new PosError('VALIDATION', `La version ${manifest.version} de l’extension ne demande pas la permission « ${permissionName(g.permission)} » : rien n’est accordé au-delà de sa demande.`);
     }
-    if (!def?.available) throw new PosError('VALIDATION', `La permission « ${def?.label ?? g.permission} » n’est pas disponible dans cette version du logiciel.`);
+    if (!def?.available) throw new PosError('VALIDATION', `La permission « ${permissionName(g.permission)} » n’est pas disponible dans cette version du logiciel.`);
     // Portée choisie explicitement (aucune portée « tout » par défaut) ; ses références doivent exister.
     const scope = g.scope;
     if (isUnscopedPermission(g.permission) && scope.kind !== 'workspace') {
@@ -1041,7 +1056,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       if (notLocal.length > 0) throw new PosError('VALIDATION', `Accès au réseau local demandé pour une origine que l’extension ne déclare pas « hôte local » : ${notLocal.join(', ')} — rien n’est accordé.`);
       hosts = [...asked].map(([origin, local]) => ({ origin, local })).sort((a, b) => a.origin.localeCompare(b.origin));
     } else if (g.hosts !== undefined) {
-      throw new PosError('VALIDATION', 'Des hôtes ne s’accordent qu’avec la permission « network.hosts ».');
+      throw new PosError('VALIDATION', `Des hôtes ne s’accordent qu’avec la permission « ${permissionName('network.hosts')} ».`);
     }
     // Planification (mission 3) : intervalle choisi explicitement, borné ; aucun intervalle par défaut.
     let schedule: { everyMinutes: number } | undefined;
@@ -1059,28 +1074,34 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     if (scope.kind === 'object') await this.app.call('items.get', { id: scope.objectId });
     // FDP-12 : une extension reliée au réseau ne lit qu'un seul projet à la fois.
     if (g.permission === 'data.read' && readsAndSends(manifest.permissions) && scopeProject(canonicalScope(scope), itemLookup(this.s)) === null) {
-      throw new PosError('VALIDATION', `${ONE_PROJECT_RULE} Choisissez un projet, un type d’objet d’un projet ou un objet : rien n’est accordé.`);
+      throw new PosError('VALIDATION', `${ONE_PROJECT_RULE} Choisissez un projet, un type d’élément d’un projet ou un élément : rien n’est accordé.`);
     }
     // Plafond (R-29) : l'accord reste contenu dans le plafond de l'espace, décidé par `scopeContains` de K.
     if (!withinCeiling(this.s, this.policy().ceiling, g.permission, scope)) {
-      throw new PosError('VALIDATION', `Accord hors du plafond fixé pour cet Espace de travail (« ${def.label} », ${scopeText(scope, this.projectName)}) : rien n’est accordé.`);
+      throw new PosError('VALIDATION', `Accord hors du plafond fixé pour cet Espace de travail (« ${def.label} », ${this.scopeText(scope)}) : rien n’est accordé.`);
     }
     return { permission: g.permission, scope, ...(hosts ? { hosts } : {}), ...(schedule ? { schedule } : {}) };
   }
 
-  /** Enregistre un accord (dans une transaction) ; un accord identique en vigueur n'est pas dupliqué. */
+  /**
+   * Enregistre un accord donné sur ce poste (dans une transaction) ; un accord identique en vigueur n'est pas dupliqué. L'accord sans
+   * effet dont il tient lieu, quel que soit le poste (donné avant que le poste ne soit noté, ou sous un autre profil d'ici), est retiré ;
+   * celui d'un autre poste connu y reste.
+   */
   protected insertGrant(extensionId: string, version: string, g: CheckedGrant): void {
     this.clearPanels(extensionId);
     const scope = JSON.stringify(canonicalScope(g.scope));
     const hosts = g.hosts ? serializeGrantHosts(g.hosts) : null;
     const schedule = g.schedule ? JSON.stringify({ everyMinutes: g.schedule.everyMinutes }) : null;
-    const same = this.grantRows(extensionId).find((x) => this.grantHere(x) && x.permission === g.permission && x.scope === scope && x.hosts === hosts && x.schedule === schedule);
-    if (same) return;
+    const wanted = { permission: g.permission, scope, hosts, schedule };
+    const replaced = this.grantRows(extensionId).filter((x) => x.revoked_at === null && !this.grantHere(x) && placeOf(x.node, this.station) !== 'other' && (sameGrant(x, wanted) || (g.permission === 'schedule' && x.permission === 'schedule')));
+    this.revokeGrantRows(extensionId, replaced.map((x) => x.id), GRANT_REPLACED);
+    if (this.grantRows(extensionId).some((x) => this.grantHere(x) && sameGrant(x, wanted))) return;
     const id = newId();
     const now = this.s.now();
     this.s.db.run(
       'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts, schedule, granted_by_id, node) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      id, extensionId, g.permission, scope, version, now, this.s.actor.name, hosts, schedule, this.s.actor.id, null,
+      id, extensionId, g.permission, scope, version, now, this.s.actor.name, hosts, schedule, this.s.actor.id, this.station,
     );
     // Première échéance : un intervalle après l'accord (jamais d'exécution immédiate à l'accord).
     if (g.schedule) this.s.db.run('INSERT INTO extension_schedule_state (grant_id, next_due_at) VALUES (?, ?)', id, addMinutes(now, g.schedule.everyMinutes));
@@ -1090,7 +1111,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       entityId: extensionId,
       action: 'extensions.permission_granted',
       data: {
-        summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » accordée à l’extension ${extensionId} (${scopeText(g.scope, this.projectName)}${g.hosts ? ` ; hôtes : ${grantHostsText(g.hosts)}` : ''}${g.schedule ? ` ; toutes les ${g.schedule.everyMinutes} min, au nom de ${this.s.actor.name}` : ''})`,
+        summary: `Permission « ${permissionName(g.permission)} » accordée à l’extension ${extensionId} (${this.scopeText(g.scope)}${g.hosts ? ` ; hôtes : ${grantHostsText(g.hosts)}` : ''}${g.schedule ? ` ; toutes les ${g.schedule.everyMinutes} min, au nom de ${this.s.actor.name}` : ''})`,
         grantId: id,
         permission: g.permission,
         scope: g.scope,
@@ -1133,7 +1154,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         entityKind: EXTENSION_ENTITY,
         entityId: id,
         action: 'extensions.permission_revoked',
-        data: { summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » retirée à l’extension ${id}${reason ? ` (${reason})` : ''} ; exécutions en cours arrêtées`, grantId, permission: g.permission, reason: reason || null },
+        data: { summary: `Permission « ${permissionName(g.permission)} » retirée à l’extension ${id}${reason ? ` (${reason})` : ''} ; exécutions en cours arrêtées`, grantId, permission: g.permission, reason: reason || null },
       });
     });
     this.stopRuns(id, 'permission retirée');

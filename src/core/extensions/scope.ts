@@ -67,16 +67,26 @@ export function scopeContains(outer: ExtensionScope, inner: ExtensionScope, look
   }
 }
 
+/** Noms montrés à la place des identifiants. Un type ou un élément introuvable (retiré depuis) garde son identifiant. */
+export interface ScopeNames {
+  project(id: string): string;
+  type(typeKey: string, projectId: string | undefined): string | undefined;
+  item(id: string): { ref: string; projectId: string } | undefined;
+}
+
 /** Texte lisible d'une portée (accords, plafond, journal). */
-export function scopeText(scope: ExtensionScope, projectName: (id: string) => string): string {
+export function scopeText(scope: ExtensionScope, names: ScopeNames): string {
+  const inProject = (id: string | undefined) => (id ? ` du projet « ${names.project(id)} »` : '');
   switch (scope.kind) {
     case 'workspace':
       return 'tout l’Espace de travail';
     case 'project':
-      return `le projet « ${projectName(scope.projectId)} »`;
+      return `le projet « ${names.project(scope.projectId)} »`;
     case 'type':
-      return `les objets de type « ${scope.typeKey} »${scope.projectId ? ` du projet « ${projectName(scope.projectId)} »` : ''}`;
-    case 'object':
-      return `l’objet ${scope.objectId}${scope.projectId ? ` du projet « ${projectName(scope.projectId)} »` : ''}`;
+      return `les éléments de type « ${names.type(scope.typeKey, scope.projectId) ?? scope.typeKey} »${inProject(scope.projectId)}`;
+    case 'object': {
+      const item = names.item(scope.objectId);
+      return `l’élément ${item?.ref ?? scope.objectId}${inProject(scope.projectId ?? item?.projectId)}`;
+    }
   }
 }

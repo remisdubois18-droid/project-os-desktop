@@ -3,6 +3,7 @@
  * les données ET déclare un accès au réseau ne lit qu'un seul projet : à l'accord, à la mise à jour et à chaque appel.
  * L'hôte est le DOUBLE DE TEST `FakeHost` (aucune isolation) ; le transport réseau est simulé.
  */
+import { stationOf } from '../../src/backend/modules/extensions/station';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -66,8 +67,8 @@ async function reachable() {
   const r = (await app.call('extensions.run', { id: ID })).result as Record<string, Reply>;
   return { r, ok: Object.keys(r).filter((k) => r[k]!.ok) };
 }
-/** Accord écrit directement en base, comme en portait un espace d'avant cette règle. */
-function oldGrant(scope: ExtensionScope, node: string | null = null) {
+/** Accord écrit directement en base, donné sur ce poste sauf mention contraire, comme en portait un espace d'avant cette règle. */
+function oldGrant(scope: ExtensionScope, node: string | null = stationOf(app)) {
   const id = `ancien-${Math.random().toString(36).slice(2)}`;
   app.currentSession!.db.run(
     "INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, node) VALUES (?, ?, 'data.read', ?, '1.0.0', '2026-01-01T00:00:00.000Z', 'Avant', ?)",
