@@ -2,7 +2,7 @@
 import { fork, spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 
 function exige(nom: string): string {
@@ -34,7 +34,9 @@ export function noter(geste: string, attendu: string, constate: string, etat: Et
   const propre = (t: string) => t.replace(/[|\r\n]+/g, ' ');
   const ligne = `| ${propre(geste)} | ${propre(attendu)} | ${propre(constate)} | ${e} |\n`;
   process.stdout.write(`[résultat] ${ligne}`);
-  if (RESULTATS) appendFileSync(RESULTATS, ligne);
+  if (!RESULTATS) return;
+  mkdirSync(dirname(RESULTATS), { recursive: true });
+  appendFileSync(RESULTATS, ligne);
 }
 
 export type Reponse = { ok: boolean; valeur?: any; code?: string; message?: string; cause?: string; details?: any; ms: number; fin: number };
