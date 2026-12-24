@@ -172,15 +172,19 @@ export function rename(s: WorkspaceSession, ctx: ModuleContext, target: Extract<
     }
     const member = members.find((m) => m.id === target.id && !m.removed);
     if (!member) throw new PosError('NOT_FOUND', 'Cette personne n’est plus dans l’équipe.');
-    if (member.name === name) return;
-    const other = state.holderOf(name, member);
+    const cards = member.personId === null ? null : teamCards(s);
+    // Déjà son nom dans l'équipe : sa fiche a pu en prendre un autre, changée au même moment ou depuis la liste des personnes.
+    if (member.name === name) return cards?.rename(member.personId!, name);
+    const holders = state.holdersOf(name, member);
+    const isHeld = (m: { name: string }): boolean => memberNameKey(m.name) === memberNameKey(name);
+    const other = holders.find(isHeld) ?? holders[0];
     if (other) {
-      const isNow = memberNameKey(other.name) === memberNameKey(name);
+      const isNow = isHeld(other);
       throw new PosError('CONFLICT', isNow ? `${other.name} porte déjà ce nom dans l’équipe. Choisissez-en un autre.` : `${other.name} a porté ce nom dans l’équipe : le donner à une autre personne prêterait à confusion. Choisissez-en un autre.`, { reason: 'teamNameTaken' });
     }
     membership.commit('team.rename', [act]);
     // Sa fiche porte le même nom : c'est elle que citent les projets.
-    if (member.personId !== null) teamCards(s)?.rename(member.personId, name);
+    cards?.rename(member.personId!, name);
     entrance.tell('member_rename', { name: `${member.name} devient ${name}` });
   });
   teamPort(s, 'places').soon();

@@ -807,14 +807,27 @@ describe('renommer (D-549)', () => {
     const { seq } = s.write('d-ana', [nomme('member', 'bo', 'Max'), nomme('member', 'cy', ' MAX'), nomme('member', 'cy', 'Bo'), nomme('member', 'cy', 'B\u200bo'), nomme('member', 'cy', '\u200b'), nomme('member', 'bo', 'bo')]);
     expect(s.state().refusedActs.get(`d-ana ${seq}`)).toEqual([1, 2, 3, 4]);
     expect([nom(s.state(), 'bo'), nom(s.state(), 'cy')]).toEqual(['bo', 'cy']);
-    expect(s.state().holderOf('max', { id: 'cy', personId: null })?.id).toBe('bo');
-    expect(s.state().holderOf('max', { id: 'bo', personId: null })).toBeNull();
+    expect(s.state().holdersOf('max', { id: 'cy', personId: null }).map((m) => m.id)).toEqual(['bo']);
+    expect(s.state().holdersOf('max', { id: 'bo', personId: null })).toEqual([]);
   });
 
   it('la même personne, revenue sous un nouveau membre, reprend son nom', () => {
     const s = new Story();
     s.write('d-ana', [{ kind: 'member-add', member: { ...member('bo'), personId: 'fiche' } }, { kind: 'member-remove', memberId: 'bo', cut: {} }, { kind: 'member-add', member: { ...member('bo2'), personId: 'fiche' } }, nomme('member', 'bo2', 'bo')]);
     expect(nom(s.state(), 'bo2')).toBe('bo');
+  });
+
+  it('revenue avec la même fiche, la personne garde les noms qu’elle avait ; deux homonymes ne se confondent pas', () => {
+    const s = new Story().join('d-ana', 'cy');
+    const avec = (id: string) => ({ ...member(id), personId: 'fiche' });
+    s.write('d-ana', [{ kind: 'member-add', member: avec('bo') }, nomme('member', 'bo', 'Max'), { kind: 'member-remove', memberId: 'bo', cut: {} }, { kind: 'member-add', member: avec('bo2') }, { kind: 'device-add', device: device('d-bo2', 'bo2') }]);
+    const verdict = lotAuthor(s.state(), ref('d-bo2', 1, s.now()));
+    expect(verdict.ok && [[...verdict.author.names].sort(), [...verdict.author.otherNames].sort()]).toEqual([['bo', 'bo2', 'max'], ['ana', 'cy']]);
+    expect(s.state().namesOf('MAX').sort()).toEqual(['Max', 'bo', 'bo2']);
+    expect(s.state().namesOf('inconnu')).toEqual([]);
+    s.write('d-ana', [{ kind: 'member-add', member: { ...member('eve'), name: 'Max' } }]);
+    expect(s.state().namesOf('max')).toEqual([]);
+    expect(s.state().holdersOf('max', { id: null, personId: null }).map((m) => m.id)).toEqual(['bo', 'eve']);
   });
 
   it('le même nom donné par deux administrateurs qui ne se sont pas vus : les deux restent, dans tout ordre d’arrivée', () => {

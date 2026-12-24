@@ -79,7 +79,14 @@ export interface TeamCards {
   rename(personId: string, name: string): void;
 }
 
+/** Noms des membres (D-549), pour « À vérifier ». */
+export interface TeamNaming {
+  /** Nomme la personne et sa fiche, avec les mêmes contrôles que depuis la page Équipe. Dans la transaction de l'appelant. */
+  rename(memberId: string, name: string): void;
+}
+
 export interface TeamPorts {
+  naming: TeamNaming;
   log: TeamLog;
   cards: TeamCards;
   places: TeamPlaces;

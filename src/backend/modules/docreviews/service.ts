@@ -9,6 +9,7 @@ import { dayOfInstant, visaStandingOf, type EvidenceReviewer } from '../../../co
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { hasTeamRight } from '../../../core/domain/project-writable';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectorySource } from '../../../core/people';
 import type { VisaFact } from '../../../core/decisions';
 import {
   checkCause,
@@ -35,6 +36,7 @@ import {
 } from '../../../core/doc-reviews';
 import type { WorkspaceSession } from '../../workspace/session';
 import { memberNameKey } from '../../../core/team/names';
+import type { ProjectTeamNames } from '../types';
 import { provideReviewEvidence } from '../core/phases';
 
 interface CircuitRow {
@@ -160,6 +162,7 @@ export class DocReviewService {
 
   private thread(documentId: string): DocReviewList {
     const me = this.s.actor.id;
+    const renamed = this.renamed();
     const circuits = this.s.db.all<CircuitRow>('SELECT * FROM doc_review_circuits WHERE document_id = ? ORDER BY id DESC', documentId);
     const projectId = this.s.items.get(documentId).projectId;
     const team = this.standing(projectId);
@@ -193,6 +196,7 @@ export class DocReviewService {
               position: Number(r.position),
               accountId: r.reviewer_account_id,
               name: r.reviewer_name,
+              ...renamed(r),
               verdict: r.verdict,
               reason: r.reason,
               inscribed: r.inscribed === 1,
@@ -221,6 +225,19 @@ export class DocReviewService {
     if (Number(c.in_turn) !== 1 || c.state !== 'open' || r.verdict !== null) return null;
     const turn = whoseTurn(rows);
     return turn && turn.id !== r.id ? turn.reviewer_name : null;
+  }
+
+  /** Autres noms d'un relecteur : ceux de sa fiche, et ceux qu'il a portés dans l'équipe (D-549). Le nom gardé avec le visa ne change pas. Listes lues une fois. */
+  private renamed(): (r: Pick<ReviewerRow, 'project_id' | 'reviewer_name'>) => { otherNames?: string[] } {
+    const people = personResolver(this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
+    const teams = new Map<string, ProjectTeamNames | null>();
+    return ({ project_id: projectId, reviewer_name: name }) => {
+      if (!teams.has(projectId)) teams.set(projectId, this.s.teamNamesOf?.(this.s, projectId) ?? null);
+      // Même lecture qu'au jalon : des espaces en trop ne font pas une autre personne.
+      const asked = name.trim().replace(/\s+/g, ' ');
+      const otherNames = [...new Set([...people.namesOf(asked), ...(teams.get(projectId)?.spellings(asked) ?? [])])].filter((n) => n !== asked);
+      return otherNames.length === 0 ? {} : { otherNames };
+    };
   }
 
   private standing(projectId: string): TeamStanding | null {
@@ -288,6 +305,7 @@ export class DocReviewService {
    */
   evidenceCircuits(documentIds: readonly string[]): Map<string, { version: number; state: CircuitState; reviewers: EvidenceReviewer[] }[]> {
     const out = new Map<string, { version: number; state: CircuitState; reviewers: EvidenceReviewer[] }[]>();
+    const renamed = this.renamed();
     for (const id of documentIds) {
       const circuits = this.s.db.all<CircuitRow>('SELECT * FROM doc_review_circuits WHERE document_id = ? ORDER BY id DESC', id);
       out.set(
@@ -299,6 +317,7 @@ export class DocReviewService {
           reviewers: this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', c.id).map((r) => ({
             accountId: r.reviewer_account_id,
             name: r.reviewer_name,
+            ...renamed(r),
             verdict: r.verdict,
             givenAt: r.given_at,
             receivedOn: r.received_on,
@@ -428,7 +447,7 @@ export class DocReviewService {
     // Relecteur inconnu : la transaction le refusera (NOT_FOUND) ; rien n'est calculé.
     if (!r) return null;
     const day = input.receivedOn ?? this.today();
-    const expected = canonicalStanding(visaStandingOf({ accountId: r.reviewer_account_id, name: r.reviewer_name }, this.s.phases.overview(r.project_id).roles ?? [], day));
+    const expected = canonicalStanding(visaStandingOf({ accountId: r.reviewer_account_id, name: r.reviewer_name, ...this.renamed()(r) }, this.s.phases.overview(r.project_id).roles ?? [], day));
     if (input.givenAs !== undefined) {
       if (!sameStanding(input.givenAs, expected)) {
         throw new PosError('CONFLICT', 'Les rôles du projet ou les absences ont changé depuis l’affichage de l’encart : rouvrez la fiche du document et recommencez.', [{ path: 'givenAs', message: 'Les rôles du projet ont changé : rouvrez l’encart.' }]);
