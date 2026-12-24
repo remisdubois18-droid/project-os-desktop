@@ -7,6 +7,7 @@ import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../c
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { portableFileName } from '../../../core/domain/archive-paths';
+import type { TaskScheduling } from '../../../core/domain/task-constraint';
 import type { PlannedRow } from '../../../core/imports';
 import type { AccessResult } from '../../../core/imports/access';
 import { WORK_DIRECTORY_LEFT } from './access';
@@ -64,6 +65,8 @@ export interface BeforeSnapshot {
   state: string | null;
   phase: string | null;
   stateChanged: boolean;
+  /** Dates imposées changées par la ligne (D-559) : `after` dit si quelqu'un les a changées depuis. */
+  scheduling?: { before: TaskScheduling; after: TaskScheduling };
 }
 
 export type PreparedDatabase = {

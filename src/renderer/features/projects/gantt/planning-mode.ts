@@ -1,8 +1,8 @@
 /**
- * Choix « Frise | Gantt » d'une vue Planning (BAO-3), gardé pour la session de l'application, par projet et par vue. Mémoire du module seulement :
+ * Choix « Frise | Gantt | Équipe » d'une vue Planning (BAO-3), gardé pour la session de l'application, par projet et par vue. Mémoire du module seulement :
  * jamais écrit, jamais envoyé ; la frise est le choix par défaut.
  */
-export type PlanningMode = 'timeline' | 'gantt';
+export type PlanningMode = 'timeline' | 'gantt' | 'team';
 
 const modes = new Map<string, PlanningMode>();
 const keyOf = (projectId: string, viewKey: string): string => `${projectId}\u0000${viewKey}`;

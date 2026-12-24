@@ -70,6 +70,8 @@ export interface GanttScalePlan {
   scales: { unit: string; step: number; format: (d: Date) => string }[];
   /** Largeur d'une colonne de la ligne du bas : 32 px par jour, 70 px par semaine (10 px par jour), 120 px par mois (4 px par jour, comme la Frise). */
   cellWidth: number;
+  /** Largeur d'un jour, pour ce que la vue dessine elle-même (marge, référence, retard, date limite). */
+  dayWidth: number;
 }
 
 /** Jours couverts par les barres (premier début → dernière fin), au moins 1. */
@@ -106,6 +108,7 @@ export function ganttScalePlan(days: number, scale: TimelineScale = 'auto'): Gan
     return {
       level,
       cellWidth: 32,
+      dayWidth: GANTT_DAY_WIDTH.day,
       scales: [
         { unit: 'month', step: 1, format: (d) => `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` },
         { unit: 'day', step: 1, format: (d) => String(d.getDate()) },
@@ -116,6 +119,7 @@ export function ganttScalePlan(days: number, scale: TimelineScale = 'auto'): Gan
     return {
       level,
       cellWidth: 70,
+      dayWidth: GANTT_DAY_WIDTH.week,
       scales: [
         { unit: 'month', step: 1, format: (d) => `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` },
         // Date du lundi de la semaine (« 14 » = semaine du lundi 14).
@@ -126,6 +130,7 @@ export function ganttScalePlan(days: number, scale: TimelineScale = 'auto'): Gan
   return {
     level,
     cellWidth: 120,
+    dayWidth: GANTT_DAY_WIDTH.month,
     scales: [
       { unit: 'year', step: 1, format: (d) => String(d.getFullYear()) },
       { unit: 'month', step: 1, format: (d) => MONTHS_SHORT[d.getMonth()] ?? '' },
