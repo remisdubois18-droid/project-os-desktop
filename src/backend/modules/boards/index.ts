@@ -75,7 +75,7 @@ export const boardsModule: BackendModule = {
     session.service<HiddenCards>(HIDDEN_CARDS_SERVICE, () => (projectId) => session.service('boards.archive', (s) => new BoardArchiveService(s)).hiddenCards(projectId));
   },
   /** Une carte partie avec la colonne archivée de son statut en sort quand son statut change (D-606). */
-  afterItemTransition: (session, e) => session.service('boards.archive', (s) => new BoardArchiveService(s)).leaveArchivedStatus(e.item),
+  afterItemTransition: (session, e) => session.service('boards.archive', (s) => new BoardArchiveService(s)).leaveArchivedStatus(e.item, [e.from, e.to]),
   /** Suppression définitive (D-326) : place, état « terminée », archivage et couverture de la carte d'un élément effacé. */
   purgeItemData: (session, { itemIds }) => owned(...['board_placements', 'board_done', 'board_archived_cards', 'board_card_covers'].map((t) => deleteRowsWhere(session.db, t, 'item_id', itemIds))),
   migrations: boardsMigrations,

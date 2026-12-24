@@ -76,6 +76,30 @@ describe('archiver la colonne d’un statut', () => {
     expect(await hidden()).toEqual([]);
   });
 
+  it('carte rangée là mais montrée ailleurs : elle en sort à l’archivage, et le déblocage annulé la laisse visible', async () => {
+    const { app, at, column, card, go, drop, hidden } = await setup();
+    const reopened = await go(await drop(await card('Carte rouverte'), 'terminee', 'Terminée'), 'en_cours');
+    await app.call('board.archiveColumn', { ...at, id: column('Terminée') });
+    expect((await app.call('board.get', at)).placements).toEqual([]);
+    await app.call('items.undoTransition', { id: reopened.id, rev: reopened.rev });
+    expect(await hidden()).toEqual([]);
+  });
+
+  it('tableau retiré puis remis : la carte qui a changé de statut entre-temps y reste visible', async () => {
+    const { app, projectId, card, go } = await setup();
+    const kept = await go(await go(await card('Carte suivie'), 'en_cours'), 'terminee');
+    const board = await app.call('board.addBoard', { projectId, name: 'Semaine', typeKeys: ['action'], labelId: null, statusColumns: true });
+    const there = { projectId, viewKey: board.viewKey };
+    const done = (await app.call('board.get', there)).columns.find((c) => c.label === 'Terminée')!;
+    await app.call('board.archiveColumn', { ...there, id: done.id });
+    const cardsAway = async () => (await app.call('board.getArchive', there)).columns.flatMap((c) => c.cardIds);
+    expect(await cardsAway()).toEqual([kept.id]);
+    await app.call('board.retireBoard', { projectId, id: board.id });
+    await go(await go(kept, 'en_cours'), 'terminee');
+    await app.call('board.restoreBoard', { projectId, id: board.id });
+    expect(await cardsAway()).toEqual([]);
+  });
+
   it('« Non » : une carte rangée dans une colonne archivée y reste quand son statut change', async () => {
     const { app, projectId, at, column, card, go, hidden } = await setup();
     await app.call('board.setStatusChoice', { projectId, followsStatus: false });

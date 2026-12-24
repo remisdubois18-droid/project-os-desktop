@@ -272,7 +272,7 @@ changent **jamais** un statut : une carte qui garde son statut reste affichée d
 avant que vous validiez, et le message d’après le redit. En « Oui », on
 ne crée pas de carte dans la colonne d’un statut autre que le statut de départ (une carte naît au statut de départ). Une
 colonne que l’on archive part avec les cartes **qu’elle montre**, et elles seules. Une carte qui prend plus tard le statut d’une colonne
-archivée **reste visible** : là où elle est rangée, sinon avec les cartes nouvelles. Une carte qui se bloque ne disparaît donc jamais. Le Kanban ne décide jamais d’une étape ni d’un jalon du projet,
+archivée **reste visible** : dans une autre colonne du tableau, ou avec les cartes nouvelles. Une carte qui se bloque ne disparaît donc jamais. Le Kanban ne décide jamais d’une étape ni d’un jalon du projet,
 et la case « Terminé » des cartes sans statuts reste un simple repère. Le choix n’est pas recopié quand on duplique un projet
 (la question est reposée) ; il est gardé quand le projet est clôturé puis rouvert.
 

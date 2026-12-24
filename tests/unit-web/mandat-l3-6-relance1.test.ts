@@ -90,8 +90,8 @@ describe('fenêtre « Colonnes… » : les rangements affichés', () => {
     expect(groupedMoveSplit(cards, 'k2', layout)).toEqual({ moved: 1, kept: 2 });
     expect(groupedMoveSplit(cards, 'k3', layout)).toEqual({ moved: 3, kept: 0 });
     expect(groupedMoveSplit(cards, 'k2', { ...layout, follows: false })).toEqual({ moved: 3, kept: 0 });
-    expect(T.groupedKept(2, 'Bloquée')).toBe('2 cartes rangées dans « Bloquée » ; elles gardent leur statut et sont dans la colonne de leur statut.');
-    expect(T.groupedKept(1, 'Bloquée')).toBe('1 carte rangée dans « Bloquée » ; elle garde son statut et est dans la colonne de son statut.');
+    expect(T.groupedKept(2, 'Bloquée')).toBe('2 cartes gardent leur statut : elles s’affichent dans la colonne de leur statut, pas dans « Bloquée ».');
+    expect(T.groupedKept(1, 'Bloquée')).toBe('1 carte garde son statut : elle s’affiche dans la colonne de son statut, pas dans « Bloquée ».');
   });
 });
 
