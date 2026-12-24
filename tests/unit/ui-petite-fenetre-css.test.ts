@@ -78,7 +78,7 @@ describe('UI-12 — tableaux en deux dimensions avec repères conservés', () =>
     expect(css).toContain('.calendar-wrap { overflow-x: auto; }');
     expect(css).toMatch(/\.calendar-grid \{[^}]*min-width: 560px/);
     // La grille est bien rangée dans son cadre défilant (la barre d'outils ne défile pas avec).
-    const view = readFileSync(join(__dirname, '../../src/renderer/features/projects/views/CalendarView.tsx'), 'utf8');
+    const view = readFileSync(join(__dirname, '../../src/renderer/features/projects/views/CalendarGrid.tsx'), 'utf8');
     expect(view).toContain('className="calendar-wrap"');
   });
 });
