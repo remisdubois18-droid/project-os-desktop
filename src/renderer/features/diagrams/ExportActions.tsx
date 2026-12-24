@@ -1,6 +1,7 @@
 /**
  * Exports d'un schéma (chantier SCHEMAS). Le fichier est produit **par le service depuis la version enregistrée** (relue et
  * validée), jamais depuis ce que l'écran affiche : tant que des changements ne sont pas enregistrés, l'export attend.
+ * Une version arrivée d'un collègue depuis l'ouverture ne prend pas la place de celle que l'écran nomme : elle est demandée par son identifiant.
  * T2 : SVG. T3 : `.vsdx`, dont les pertes sont dites **avant** l'export. T4 : PDF (port d'impression, figure puis plan) et PNG.
  * Le PNG est la seule exception : il est dessiné dans la fenêtre, depuis le SVG du noyau pour la version **relue au service**, puis
  * contrôlé par le service avant d'être écrit.
@@ -39,7 +40,7 @@ export function exportFileName(title: string, version: number, extension: string
 
 export const UNSAVED_EXPORT = 'Enregistrez d’abord : l’export part de la version enregistrée.';
 
-export function ExportActions({ documentId, title, version, dirty, formats = SERVICE_FORMATS }: { documentId: string; title: string; version: number; dirty: boolean; formats?: readonly ServiceFormat[] }) {
+export function ExportActions({ documentId, title, version, versionId, dirty, formats = SERVICE_FORMATS }: { documentId: string; title: string; version: number; versionId: string; dirty: boolean; formats?: readonly ServiceFormat[] }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const exportTo = async (f: ServiceFormat) => {
@@ -48,7 +49,7 @@ export function ExportActions({ documentId, title, version, dirty, formats = SER
     try {
       const target = await call('shell.chooseSaveTarget', { title: `Exporter le schéma (version ${version})`, defaultPath: exportFileName(title, version, f.format), filters: [{ name: f.filter, extensions: [f.format] }] });
       if (!target) return;
-      const written = await call('documents.exportDiagram', { documentId, format: f.format, targetPath: target.path, overwrite: target.replaceConfirmed });
+      const written = await call('documents.exportDiagram', { documentId, versionId, format: f.format, targetPath: target.path, overwrite: target.replaceConfirmed });
       toast.success(`Version ${written.version} du schéma exportée${written.replaced ? ' (fichier existant remplacé)' : ''} : ${written.path}`);
     } catch (e) {
       toast.error(toApiError(e).message);
@@ -62,7 +63,7 @@ export function ExportActions({ documentId, title, version, dirty, formats = SER
     try {
       const target = await call('shell.chooseSaveTarget', { title: `Exporter le schéma en image (version ${version})`, defaultPath: exportFileName(title, version, 'png'), filters: [{ name: 'Image PNG (.png)', extensions: ['png'] }] });
       if (!target) return;
-      const read = await call('documents.readDiagram', { documentId });
+      const read = await call('documents.readDiagram', { documentId, versionId });
       const drawn = await drawDiagramPng(read.content, read.title);
       const written = await call('documents.exportDiagramPng', { documentId, versionId: read.versionId, png: drawn.base64, targetPath: target.path, overwrite: target.replaceConfirmed });
       toast.success(`Version ${written.version} du schéma exportée en image (${written.width} × ${written.height})${written.replaced ? ' (fichier existant remplacé)' : ''} : ${written.path}${drawn.scale < 1 ? `. ${PNG_REDUCED}` : ''}`);

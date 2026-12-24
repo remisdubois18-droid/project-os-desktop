@@ -31,6 +31,12 @@ export interface DocumentContent {
   by: Citer | null;
 }
 
+/**
+ * Lecture SQL du numéro que porte aujourd'hui la version nommée par cette colonne d'identifiant : la réunion de deux dossiers peut déplacer
+ * les numéros, jamais les identifiants (D-538). Pour les modules qui citent une version sans lire eux-mêmes les tables des documents.
+ */
+export const versionNumberNow = (idColumn: string): string => `(SELECT v.version FROM document_versions v WHERE v.id = ${idColumn})`;
+
 /** Place du fichier d'origine d'une version. Nom court et sûr : le nom d'origine n'est gardé que dans l'historique. */
 export const originalRel = (documentId: string, versionId: string, fileName: string): string =>
   `files/documents/${documentId}/originals/${versionId}/original${/^\.[a-z0-9]{1,8}$/i.test(extname(fileName)) ? extname(fileName).toLowerCase() : ''}`;

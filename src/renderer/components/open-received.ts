@@ -5,8 +5,8 @@
  *
  * - Type hors de la liste autorisée (SEC-N18, D-377) : le fichier est montré dans son dossier, jamais confié au système ; une
  *   pièce reçue reçoit d'abord la marque « venu d'Internet » (ATQ-03).
- * - Pièce reçue (`received`, par défaut) : marque « venu d'Internet » posée (Windows) et avis avant l'ouverture si le fichier
- *   porte des macros ou des liaisons, comme pour un document (`documents.prepareFileOpen`). Un modèle est préparé sans marque ni avis.
+ * - Pièce reçue : marque « venu d'Internet » posée (Windows) et avis avant l'ouverture si le fichier porte des macros ou des liaisons,
+ *   comme pour un document (`documents.prepareFileOpen`). Un modèle importé ici n'a ni marque ni avis : la partie locale en décide.
  * - Le fichier confié au système est celui que rend la préparation : un contenu gardé chiffré y est copié en clair (D-500).
  */
 import { canOpenDirectly } from '../../core/documents/program-files';
@@ -16,16 +16,15 @@ import { activeContentWarning, NOT_OPENABLE_SHOWN } from '../features/documents/
 
 export type ReceivedOpenOutcome = 'shown' | 'opened' | 'cancelled';
 
-export async function openReceivedFile(path: string, opts: { received?: boolean } = {}): Promise<ReceivedOpenOutcome> {
-  const params = { path, ...(opts.received === false ? { received: false } : {}) };
+export async function openReceivedFile(path: string): Promise<ReceivedOpenOutcome> {
   if (!canOpenDirectly(path)) {
     // ATQ-03 : la marque « venu d'Internet » est posée AVANT de montrer le fichier (Windows) : un double-clic dans l'explorateur
     // garde les protections du système (SmartScreen, contenu bloqué d'une aide .chm, mode protégé…).
-    const shown = await call('documents.prepareFileOpen', params);
+    const shown = await call('documents.prepareFileOpen', { path });
     await call('shell.showItemInFolder', { path: shown.path });
     return 'shown';
   }
-  const prep = await call('documents.prepareFileOpen', params);
+  const prep = await call('documents.prepareFileOpen', { path });
   if (prep.activeContent.length > 0 && !(await askConfirm(activeContentWarning(prep.activeContent, prep.protectedView)))) return 'cancelled';
   await call('shell.openPath', { path: prep.path });
   return 'opened';

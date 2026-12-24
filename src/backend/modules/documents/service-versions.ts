@@ -6,7 +6,7 @@ import { basename, dirname, extname } from 'node:path';
 import type { ApartVersionView, Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import { type LineageLink, NO_BASE, apartVersions, isStraight } from '../../../core/documents/lineage';
+import { type LineageLink, NO_BASE, apartVersions, isStraight, lastCommon } from '../../../core/documents/lineage';
 import { withoutSignature } from '../../../core/documents/missing-marker';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -25,7 +25,7 @@ import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionMerge, type Versi
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
-import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, workingFileName } from './service-support';
+import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, missingVersion, publicReport, versionRead, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
 import { projectFoldersOf } from '../../workspace/project-folders';
@@ -208,8 +208,13 @@ export abstract class DocumentVersions extends DocumentRendering {
     return apartVersions(lines, this.lineageLinks(documentId)).map((a) => {
       const row = byId.get(a.id)!;
       const common = a.common === null ? undefined : byId.get(a.common);
-      return { versionId: a.id, version: Number(row.version), createdBy: row.created_by, createdAt: row.created_at, common: common ? Number(common.version) : null };
+      return { versionId: a.id, version: Number(row.version), createdBy: row.created_by, createdAt: row.created_at, common: common ? Number(common.version) : null, commonId: common?.id ?? null };
     });
+  }
+
+  /** Dernière version que ces deux versions ont en commun : `b` elle-même quand `a` la reprend. Sans version commune, `b`. */
+  protected commonVersion(documentId: string, a: string, b: string): string {
+    return lastCommon(this.versionRows(documentId).map(lineageOf), this.lineageLinks(documentId), a, b) ?? b;
   }
 
   private apartField(documentId: string, rows: VersionRow[]): { apart?: ApartVersionView[] } {
@@ -636,10 +641,11 @@ export abstract class DocumentVersions extends DocumentRendering {
       }
       this.digests.delete(workingPath);
     }
-    // D-538 : un fichier modifié hors application part de la version de la copie ; toute autre version part de la dernière, que la personne voyait.
+    // D-538 : un fichier modifié hors application part de la version de la copie, un texte écrit dans Project OS de la version ouverte ; toute
+    // autre version, de la dernière.
     const rows = this.versionRows(details.document_id);
-    const copied = plan.source === 'external' ? this.baseOf(details.document_id)?.versionId : undefined;
-    const base = (copied !== undefined && rows.some((r) => r.id === copied) ? copied : rows.at(-1)?.id) ?? NO_BASE;
+    const opened = plan.source === 'external' ? this.baseOf(details.document_id)?.versionId : plan.madeFrom;
+    const base = (opened !== undefined && rows.some((r) => r.id === opened) ? opened : rows.at(-1)?.id) ?? NO_BASE;
     // La copie de travail vient de cette version (relevé : elle en est la source) : c'est sa nouvelle base.
     this.setBase(details.document_id, { id: plan.id, size: stored.size, sha256: stored.sha256 });
     this.insertVersion({
@@ -670,19 +676,27 @@ export abstract class DocumentVersions extends DocumentRendering {
   /**
    * D-288 (doc-h2) : provenance d'une fusion de deux versions enregistrées (`documents.saveNativeVersion`, `merge`). La version de
    * départ (`source`, gardée à l'octet) et `other` sont deux versions distinctes existantes ; `common` est plus ancienne que les deux ;
-   * document Word seulement. Sinon `VALIDATION`, rien n'est écrit.
+   * document Word seulement. Sinon `VALIDATION`, rien n'est écrit. Désignées par leur identifiant, elles sont celles que la personne a
+   * lues, quel que soit leur numéro du moment.
    */
-  protected mergeProvenance(documentId: string, ext: string, source: number, latest: number, m: { other: number; common: number }): VersionMerge & { ids: string[] } {
+  protected mergeProvenance(rows: readonly VersionRow[], ext: string, source: VersionRow, m: { other: number; otherId?: string | undefined; common: number; commonId?: string | undefined }): VersionMerge & { ids: string[] } {
     const refuse = (why: string) => new PosError('VALIDATION', `Fusion impossible : ${why} Rien n’a été enregistré.`, { merge: m });
     if (ext !== '.docx') throw refuse('seules deux versions d’un document Word (.docx) se fusionnent dans Project OS.');
-    if (m.other === source) throw refuse(`la version ${source} ne se fusionne pas avec elle-même.`);
-    if (m.other > latest) throw refuse(`la version ${m.other} n’existe pas (dernière version : ${latest}).`);
-    if (m.common >= Math.min(source, m.other)) throw refuse(`la version commune ${m.common} doit être plus ancienne que les versions ${Math.min(source, m.other)} et ${Math.max(source, m.other)}.`);
-    const numbers = new Map(this.versionRows(documentId).map((r) => [Number(r.version), r.id]));
-    for (const n of [source, m.other, m.common]) if (!numbers.has(n)) throw new PosError('NOT_FOUND', `La version ${n} est introuvable : rien n’a été enregistré.`);
-    const versions: [number, number] = [Math.min(source, m.other), Math.max(source, m.other)];
+    const other = versionRead(rows, m.other, m.otherId);
+    const latest = Number(rows.at(-1)!.version);
+    if (other?.id === source.id) throw refuse(`la version ${source.version} ne se fusionne pas avec elle-même.`);
+    if (m.otherId === undefined && m.other > latest) throw refuse(`la version ${m.other} n’existe pas (dernière version : ${latest}).`);
+    if (!other) throw missingVersion(m.other);
+    const [older, newer] = Number(source.version) < Number(other.version) ? [source, other] : [other, source];
+    const versions: [number, number] = [Number(older.version), Number(newer.version)];
+    const common = versionRead(rows, m.common, m.commonId);
+    // L'ordre des numéros ne juge que les numéros : deux postes ont pu en donner chacun de leur côté.
+    if (m.commonId === undefined ? m.common >= versions[0] : common?.id === older.id || common?.id === newer.id) {
+      throw refuse(`la version commune ${common?.version ?? m.common} doit être plus ancienne que les versions ${versions[0]} et ${versions[1]}.`);
+    }
+    if (!common) throw missingVersion(m.common);
     // Les numéros peuvent changer quand une version arrive d'un collègue : les identifiants disent lesquelles ont été fusionnées.
-    return { versions, common: m.common, ids: [...versions, m.common].map((n) => numbers.get(n)!) };
+    return { versions, common: Number(common.version), ids: [older.id, newer.id, common.id] };
   }
 
   /** D-288 (doc-h2) : champ `merged` d'une version (affichage) : provenance lue dans l'événement qui l'a créée, sinon rien. */

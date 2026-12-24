@@ -26,10 +26,10 @@ import { isDiagramFileName } from '../../../core/diagrams';
 import { requestOpenDiagram } from '../../components/diagram/open-request';
 // D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
 import { NativeEditor } from './NativeEditor';
-import { draftEdit, initialDraft, type DraftBlock } from '../../../core/documents/native-draft';
+import { draftAgainst, draftEdit, initialDraft } from '../../../core/documents/native-draft';
 // D-288 (doc-h2, ajout) : comparer deux versions quelconques, fusionner deux versions enregistrées (règle du noyau, même écran de fusion).
 import { mergeSavedVersions, type NativeMergeMine } from '../../../core/documents/native-merge';
-import { NativeBlockView, NativeMergePanel, NativeVersionsCompare } from './NativeMergePanel';
+import { NativeBlockView, NativeMergePanel, NativeVersionsCompare, type VersionRead } from './NativeMergePanel';
 // D-288 (Doc-I, relance 1, R5) : commentaires et révisions de la version montrée, lus à l'ouverture de la section (.docx seulement).
 import { NativeReviewSection } from './NativeReviewNotes';
 /** D-288 (Doc-A, Doc-G) : fichiers lus et modifiés dans Project OS (document Word, présentation, classeur). */
@@ -241,25 +241,29 @@ function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDeta
   const candidates = d.versions.filter(isNativeWord);
   const [firstId, setFirstId] = useState<string>(start?.versionId ?? candidates.at(-2)?.id ?? '');
   const [secondId, setSecondId] = useState<string>(candidates.at(-1)?.id ?? '');
-  const [commonChoice, setCommonChoice] = useState<number | null>(start?.common ?? null);
+  const [commonChoice, setCommonChoice] = useState<string | null>(null);
   const place = useRef<HTMLElement>(null);
   useEffect(() => {
     if (start === null) return;
     place.current?.scrollIntoView({ block: 'start' });
     place.current?.focus();
   }, [start]);
-  const [shown, setShown] = useState<{ kind: 'compare'; before: NativeDocument; after: NativeDocument } | { kind: 'merge'; common: NativeDocument; first: NativeDocument; second: NativeDocument; latest: number } | null>(null);
+  const [shown, setShown] = useState<{ kind: 'compare'; before: NativeDocument; after: NativeDocument } | { kind: 'merge'; common: NativeDocument; first: NativeDocument; second: NativeDocument; latest: VersionRead } | null>(null);
   const { run, error, busy } = useRunner();
   const canSave = writable;
   const first = candidates.find((v) => v.id === firstId);
   const second = candidates.find((v) => v.id === secondId);
   const older = first && second ? Math.min(first.version, second.version) : 0;
-  // Version commune : une version plus ancienne que les deux, lisible en blocs ; par défaut celle qui précède la plus ancienne.
+  // Version commune : une version plus ancienne que les deux, lisible en blocs ; par défaut celle dont une version à part est partie, sinon
+  // celle qui précède la plus ancienne.
   const commons = candidates.filter((v) => v.version < older);
-  const common = commons.find((v) => v.version === commonChoice) ?? commons.at(-1);
+  const known = d.apart?.find((a) => a.versionId === firstId || a.versionId === secondId)?.commonId;
+  const common = commons.find((v) => v.id === (commonChoice ?? known)) ?? commons.at(-1);
+  /** Une version lue avant l'arrivée d'une autre garde ses blocs ; elle se nomme par son numéro d'aujourd'hui, celui de la liste. */
+  const named = <T extends VersionRead>(read: T): T => ({ ...read, version: d.versions.find((v) => v.id === read.versionId)?.version ?? read.version });
   // Dernière version vue à l'ouverture de la fusion : épinglée (une version arrivée entre-temps fait refuser l'enregistrement, jamais
   // reprise en silence), mise à jour seulement par « Relire les versions ».
-  const latest = d.versions.at(-1)?.version ?? 0;
+  const latest = d.versions.at(-1);
   const read = (v: DocumentVersion) => call('documents.readNative', { documentId: d.item.id, versionId: v.id });
 
   const plan = useMemo(() => {
@@ -315,7 +319,7 @@ function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDeta
         <div className="input-row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           <label>
             Version commune{' '}
-            <select value={common?.version ?? ''} onChange={(e) => { setCommonChoice(Number(e.target.value)); setShown(null); }} data-testid="two-versions-common" disabled={busy || commons.length === 0}>
+            <select value={common?.version ?? ''} onChange={(e) => { setCommonChoice(commons.find((v) => v.version === Number(e.target.value))?.id ?? null); setShown(null); }} data-testid="two-versions-common" disabled={busy || commons.length === 0}>
               {commons.map((v) => (
                 <option key={v.id} value={v.version}>
                   Version {v.version}
@@ -324,11 +328,11 @@ function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDeta
             </select>
           </label>
           <Button
-            disabled={busy || !common}
+            disabled={busy || !common || !latest}
             data-testid="two-versions-merge"
             onClick={async () => {
               const docs = await run(() => Promise.all([read(common!), read(first!), read(second!)]));
-              if (docs) setShown({ kind: 'merge', common: docs[0], first: docs[1], second: docs[2], latest });
+              if (docs) setShown({ kind: 'merge', common: docs[0], first: docs[1], second: docs[2], latest: { version: latest!.version, versionId: latest!.id } });
             }}
           >
             Fusionner ces deux versions…
@@ -346,21 +350,21 @@ function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDeta
       {plan && !('refusal' in plan) && shown?.kind === 'merge' && (
         <NativeMergePanel
           key={`${shown.common.versionId}:${plan.kept.versionId}:${plan.other.versionId}`}
-          base={shown.common}
+          base={named(shown.common)}
           mine={plan.mine}
           pictures={plan.other.pictures}
-          theirs={plan.kept}
+          theirs={named(plan.kept)}
           mineEdit={plan.mineEdit}
           note=""
           writable={canSave}
           renderBlock={(b) => <NativeBlockView block={b} />}
-          saved={{ other: plan.other.version, latest: shown.latest }}
+          saved={{ other: named(plan.other), latest: named(shown.latest) }}
           onSaved={(saved) => {
             setShown(null);
             onSaved(saved.versions.at(-1)?.id);
           }}
           onCompareAgain={(arrived) => {
-            setShown((x) => (x?.kind === 'merge' ? { ...x, latest: Math.max(x.latest, arrived) } : x));
+            setShown((x) => (x?.kind === 'merge' ? { ...x, latest: arrived } : x));
             onSaved(undefined);
           }}
           onCancel={() => setShown(null)}
@@ -377,19 +381,12 @@ function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDeta
  * verrouillé n'est jamais réécrit depuis la version reprise (`mergeSavedVersions` garde la version qui en touche un) : erreur.
  */
 export function savedMergeEdit(doc: NativeDocument, mine: readonly NativeMergeMine[]): (i: number, at: number | null) => NativeEditBlock {
-  const drafts = savedDrafts(doc, mine);
+  const drafts = draftAgainst(initialDraft(doc), mine);
   return (i, at) => {
     const d = drafts[i]!;
     if (d.block.kind === 'locked') throw new Error(`Passage verrouillé de la version ${doc.version} : jamais recopié d’un fichier à l’autre.`);
     return draftEdit(d, at);
   };
-}
-
-function savedDrafts(doc: NativeDocument, mine: readonly NativeMergeMine[]): DraftBlock[] {
-  return initialDraft(doc).map((dr, i): DraftBlock => {
-    const m = mine[i]!;
-    return { ...dr, from: m.from, dirty: true, ...(dr.block.kind === 'table' ? { rowsFrom: dr.block.rows.map((_, n) => m.rowsFrom?.[n] ?? null) } : {}) };
-  });
 }
 
 /**
@@ -406,11 +403,15 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(initialVersionId ? { documentId, versionId: initialVersionId } : null);
   const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true } | null>(openNative ? { documentId, auto: true } : null);
   const [merging, setMerging] = useState<ApartVersionView | null>(null);
+  /** L'ouverture d'office se juge une fois, à la première lecture : une version qui arrive ensuite ne ferme jamais ce qui s'écrit. */
+  const openedAtFirst = useRef<boolean | null>(null);
   const runner = useRunner();
   const { run, error, busy } = runner;
 
-  if (detail.error) return <ErrorBanner error={detail.error} />;
   const d = detail.data;
+  const editing = native?.documentId === documentId && d?.item.id === documentId;
+  // Une relecture en échec ne ferme pas non plus un éditeur ouvert : elle se dit au-dessus de lui.
+  if (detail.error && !editing) return <ErrorBanner error={detail.error} />;
   if (!d) return <Spinner />;
   const wf = findWorkflow(ctx.method.definition, d.item.typeKey);
   const writable = projectWritable(ctx.project, 'documents') && !d.archived && !d.item.deletedAt;
@@ -422,6 +423,8 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   // D-288 (Doc-G) : aussi une présentation (.pptx) ou un classeur (.xlsx) reçus, modifiés par réécriture ciblée.
   // L'ouverture d'office (Doc-B3, livrable tout juste généré) reste réservée au document Word (relecture de Doc-G).
   const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);
+  openedAtFirst.current ??= nativeAllowed && /\.docx$/i.test(latest!.fileName);
+  const nativeShown = native?.documentId === documentId && (!native.auto || openedAtFirst.current) ? native : null;
 
   const open = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
@@ -481,7 +484,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           )}
           {/* Relecture R3 (Doc-B3) : pendant l'ouverture d'office, l'éditeur affiche déjà la dernière version ; ce bouton n'y
               ferait rien (même clé, mode lecture gardé) : seul « Modifier dans Project OS » de l'éditeur est proposé. */}
-          {nativeAllowed && !(native?.auto && native.documentId === documentId && /\.docx$/i.test(latest?.fileName ?? '')) && (
+          {nativeAllowed && !nativeShown?.auto && (
             <Button disabled={busy} onClick={() => setNative({ documentId })} data-testid="document-native">
               {writable ? 'Modifier dans Project OS' : 'Lire dans Project OS'}
             </Button>
@@ -504,6 +507,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
         </div>
       </header>
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
+      <ErrorBanner error={detail.error} />
 
       {d.workingCopy === 'modified' && writable && (
         <div className="banner banner-warning documents-banner" role="status">
@@ -605,8 +609,8 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
         </div>
       )}
 
-      {native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? ''))) && (
-        <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} />
+      {nativeShown && (
+        <NativeEditor key={nativeShown.versionId ?? 'derniere'} documentId={documentId} versionId={nativeShown.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(nativeShown.versionId)} startInEdit={!!startInEdit && !!nativeShown.auto} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);

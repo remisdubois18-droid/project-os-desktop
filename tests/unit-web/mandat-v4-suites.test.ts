@@ -27,7 +27,7 @@ const blocks: NativeBlock[] = [
   { kind: 'text', text: '[Valeur absente : Budget prévisionnel]', links: [{ key: 'budget', text: '[Valeur absente : Budget prévisionnel]', missing: true }], spans: [{ kind: 'text', text: '[Valeur absente : Budget prévisionnel]' }] },
   { kind: 'text', text: '[Valeur absente : À rédiger dans le document]', links: [{ key: 'risques', text: '[Valeur absente : À rédiger dans le document]', missing: true }], spans: [{ kind: 'text', text: '[Valeur absente : À rédiger dans le document]' }] },
 ];
-const doc: NativeDocument = { documentId: 'd1', versionId: 'v1', version: 1, latestVersion: 1, fileName: 'Note de cadrage.docx', title: 'Note de cadrage', editable: true, refusal: null, blocks };
+const doc: NativeDocument = { documentId: 'd1', versionId: 'v1', version: 1, latestVersion: 1, latestVersionId: 'v1', fileName: 'Note de cadrage.docx', title: 'Note de cadrage', editable: true, refusal: null, blocks };
 const noop = () => undefined;
 const render = (index: number) => {
   const d = initialDraft(doc)[index]!;

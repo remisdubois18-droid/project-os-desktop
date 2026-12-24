@@ -41,19 +41,19 @@ export function reuseSummary(lines: readonly ReuseLine[]): string {
 }
 
 /** Plan de reprise demandé au serveur ; `null` tant qu'aucun choix de reprise n'est fait. */
-export function useReusePlan(p: { projectId: string; templateId: string | undefined; templateVersion: number | undefined; documentId: string | undefined; fromDocumentId: string | null }) {
+export function useReusePlan(p: { projectId: string; templateId: string | undefined; templateVersionId: string | undefined; documentId: string | undefined; fromDocumentId: string | null }) {
   return useQuery<ReusePlan | null>(
     () =>
       p.fromDocumentId && p.templateId
         ? call('documents.reusePlan', {
             projectId: p.projectId,
             templateId: p.templateId,
-            ...(p.templateVersion ? { templateVersion: p.templateVersion } : {}),
+            ...(p.templateVersionId ? { templateVersionId: p.templateVersionId } : {}),
             fromDocumentId: p.fromDocumentId,
             ...(p.documentId ? { documentId: p.documentId } : {}),
           })
         : Promise.resolve(null),
-    [p.projectId, p.templateId, p.templateVersion, p.documentId, p.fromDocumentId],
+    [p.projectId, p.templateId, p.templateVersionId, p.documentId, p.fromDocumentId],
     () => false,
   );
 }

@@ -98,13 +98,13 @@ describe('DOCX reçu annoté : commentaires et révisions lus dans Project OS (S
     mkdirSync(env.root, { recursive: true });
     const { documentId } = await importDocx('Note simple', writeAnnotatedDocx(join(env.root, 'simple.docx'), p('Un paragraphe.') + p('Un autre.'), null));
     const doc = await app.call('documents.readNative', { documentId });
-    expect(Object.keys(doc)).toEqual(['documentId', 'versionId', 'version', 'latestVersion', 'fileName', 'title', 'editable', 'refusal', 'blocks']);
+    expect(Object.keys(doc)).toEqual(['documentId', 'versionId', 'version', 'latestVersion', 'latestVersionId', 'fileName', 'title', 'editable', 'refusal', 'blocks']);
   });
 
   it('document Word existant du corpus (note.docx, en-tête « Référence {{reference}} ») : seule la clé `header` s’ajoute à la réponse', async () => {
     const { documentId } = await importDocx('Courrier', join(CORPUS_DIR, 'texte', 'note.docx'));
     const doc = await app.call('documents.readNative', { documentId });
-    expect(Object.keys(doc)).toEqual(['documentId', 'versionId', 'version', 'latestVersion', 'fileName', 'title', 'editable', 'refusal', 'blocks', 'header']);
+    expect(Object.keys(doc)).toEqual(['documentId', 'versionId', 'version', 'latestVersion', 'latestVersionId', 'fileName', 'title', 'editable', 'refusal', 'blocks', 'header']);
     expect(doc.header).toEqual({ part: 'word/header1.xml', lines: [[{ kind: 'text', text: 'Référence {{reference}}' }]] });
   });
 
