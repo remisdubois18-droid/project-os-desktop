@@ -12,6 +12,7 @@ import { BoardTemplateService } from './templates';
 import { BoardSortCopyService } from './sort-copy';
 import { BoardStatusChoiceService } from './status-choice';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
+import { ProjectBoardService } from './extra';
 import { BoardLookService, ViewPersonNames } from './look';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
@@ -22,6 +23,7 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
   const sc = () => ctx.requireSession().service('boards.sortcopy', (s) => new BoardSortCopyService(s));
   const sf = () => ctx.requireSession().service('boards.statuschoice', (s) => new BoardStatusChoiceService(s));
   const l = () => ctx.requireSession().service('boards.look', (s) => new BoardLookService(s));
+  const x = () => ctx.requireSession().service('boards.extra', (s) => new ProjectBoardService(s));
   return {
     'board.get': (p) => b().get(p.projectId, p.viewKey),
     'board.createColumn': (p) => b().createColumn(p),
@@ -57,6 +59,10 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.removeView': (p) => l().removeView(p),
     'board.setDefaultView': (p) => l().setDefaultView(p),
     'board.getFlow': (p) => l().getFlow(p.projectId, p.viewKey),
+    'board.addBoard': (p) => x().add(p),
+    'board.updateBoard': (p) => x().update(p),
+    'board.retireBoard': (p) => x().retire(p.projectId, p.id),
+    'board.restoreBoard': (p) => x().restore(p.projectId, p.id),
   };
 }
 
@@ -89,8 +95,9 @@ export const boardsModule: BackendModule = {
    * `board_status_choice` (l3-6, D-293) : choix « déplacer une carte change son statut », clé = le projet, posé en valeur absolue.
    * `board_column_looks`, `board_card_covers`, `board_views` (D-551, D-552) : présentation des colonnes, couvertures et affichages gardés ;
    * posés en valeur absolue, l'identifiant d'un affichage est créé par `session.newEntityId()`.
+   * `board_extra` (D-606) : tableaux ajoutés au projet ; identifiant créé par `session.newEntityId()`, clé de vue tirée de lui.
    */
-  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns', 'board_intake', 'board_card_templates', 'board_card_template_labels', 'board_card_template_entries', 'board_status_choice', 'board_column_looks', 'board_card_covers', 'board_views'] },
+  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns', 'board_intake', 'board_card_templates', 'board_card_template_labels', 'board_card_template_entries', 'board_status_choice', 'board_column_looks', 'board_card_covers', 'board_views', 'board_extra'] },
   tableScopes: {
     board_columns: { kind: 'project', project: { column: 'project_id' } },
     board_placements: { kind: 'project', project: { column: 'project_id' } },
@@ -107,5 +114,6 @@ export const boardsModule: BackendModule = {
     board_column_looks: { kind: 'project', project: { column: 'project_id' } },
     board_card_covers: { kind: 'project', project: { column: 'project_id' } },
     board_views: { kind: 'project', project: { column: 'project_id' } },
+    board_extra: { kind: 'project', project: { column: 'project_id' } },
   },
 };

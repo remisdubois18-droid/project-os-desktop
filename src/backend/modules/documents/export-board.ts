@@ -17,6 +17,7 @@ import { roleDate, findType } from '../../../core/domain/method-model';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { isProgramFile } from '../../../core/documents/program-files';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { withProjectBoards } from '../../../core/domain/project-boards';
 import type { ModuleContext } from '../types';
 
 const PDF_EXTENSION = '.pdf';
@@ -40,7 +41,7 @@ export async function exportBoard(ctx: ModuleContext, p: ApiParams<'documents.ex
   checkFileName(target.path);
 
   const detail = await ctx.app.call('projects.get', { id: p.projectId });
-  const def = detail.method.definition;
+  const def = withProjectBoards(detail.method.definition, detail.boards);
   const view = def.views.find((v) => v.key === p.viewKey);
   if (!view) throw new PosError('NOT_FOUND', `La vue « ${p.viewKey} » n’existe pas dans la méthode du projet.`, { viewKey: p.viewKey });
   const listed = await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: view.typeKeys });

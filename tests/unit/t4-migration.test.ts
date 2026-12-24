@@ -20,13 +20,13 @@ const migrationsOf = (modules: readonly BackendModule[] = BACKEND_MODULES): Modu
 const tableNames = (db: SqliteDb) => db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).map((r) => r.name);
 const dump = (db: SqliteDb, tables: string[]) => Object.fromEntries(tables.map((t) => [t, db.all<Record<string, unknown>>(`SELECT * FROM "${t}" ORDER BY rowid`)]));
 const ID = 'boards.0005_archived_cards';
-/** Le module `boards` tel qu'il était à `boards.0004` : l'espace d'avant est un espace réel créé sans la migration. */
+/** Le module `boards` tel qu'il était à `boards.0004` : l'espace d'avant est un espace réel créé sans la migration. `boards.0011_extra_boards` est gardée : le code d'aujourd'hui lit sa table pour ouvrir un projet. */
 const boardsUntil0004: BackendModule = { ...BACKEND_MODULES.find((m) => m.id === 'boards')!, migrations: boardsMigrations.filter((m) => m.id !== ID && m.id !== 'boards.0006_archived_columns' && m.id !== 'boards.0007_intake_column' && m.id !== 'boards.0008_card_templates' && m.id !== 'boards.0009_status_choice' && m.id !== 'boards.0010_look') };
 const withOldBoards = BACKEND_MODULES.map((m) => (m.id === 'boards' ? boardsUntil0004 : m));
 
 describe('T4a : migration boards.0005_archived_cards', () => {
   it('le module garde ses quatre migrations, ajoute la cinquième (T4a) puis la sixième et la septième (T4b), additives', () => {
-    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', ID, 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates', 'boards.0009_status_choice', 'boards.0010_look']);
+    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', ID, 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates', 'boards.0009_status_choice', 'boards.0010_look', 'boards.0011_extra_boards']);
   });
 
   it('espace monté jusqu’à boards.0004 : une table neuve et vide, rien d’autre n’est touché, lectures identiques', async () => {

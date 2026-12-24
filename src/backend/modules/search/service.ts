@@ -24,6 +24,7 @@ import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-ra
 import { projectPrefix, splitQualified } from '../../../core/domain/qualified-ref';
 import { matchText, parseQuery, searchFold, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import { keptContentsOf } from '../../workspace/kept-contents';
+import { withProjectBoards } from '../../../core/domain/project-boards';
 import type { WorkspaceSession } from '../../workspace/session';
 import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { SearchTextIndex, type Candidates, type IndexKind } from './text-index';
@@ -656,10 +657,10 @@ export class SearchService {
    */
   private archivedIds(projectId: string, def: MethodDefinition): Set<string> {
     const out = new Set<string>();
-    const boards = def.views.filter((v) => v.kind === 'kanban');
+    const boards = withProjectBoards(def, this.s.projects.boards(projectId)).views.filter((v) => v.kind === 'kanban');
     if (boards.length === 0) return out;
     for (const r of this.s.db.all<{ item_id: string }>(SQL.archivedCards, projectId)) out.add(r.item_id);
-    const types = new Map<string, Set<string>>(boards.map((v) => [v.key, new Set(v.typeKeys)]));
+    const types = new Map(boards.map((v) => [v.key, this.s.projects.boardHolds(projectId, v)]));
     const itemTypes = new Map<string, string>();
     for (const r of this.s.db.all<{ item_id: string; view_key: string }>(SQL.archivedColumnCards, projectId)) {
       const allowed = types.get(r.view_key);
@@ -669,7 +670,7 @@ export class SearchService {
         type = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', r.item_id)?.type_key ?? '';
         itemTypes.set(r.item_id, type);
       }
-      if (allowed.has(type)) out.add(r.item_id);
+      if (allowed({ id: r.item_id, typeKey: type })) out.add(r.item_id);
     }
     return out;
   }

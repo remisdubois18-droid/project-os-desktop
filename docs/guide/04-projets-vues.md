@@ -176,6 +176,17 @@ Lâchée à sa place, elle ne bouge pas et rien n’est écrit. L’ordre est ga
 Liste, le Planning et le Calendrier gardent leur tri (par colonne choisie, par référence, par date). Une carte créée
 arrive toujours **en bas**.
 
+**Plusieurs tableaux.** « **Menu du tableau** », puis **Tableaux du projet…**, puis **Nouveau tableau**. Donnez-lui un nom et
+choisissez ses cartes :
+
+- **celles que j’y ajoute** : une étiquette au nom du tableau les réunit. Posez-la sur une carte existante pour l’y faire entrer ;
+- **celles d’une étiquette** que vous avez déjà ;
+- **toutes celles du projet**, rangées autrement.
+
+Le tableau apparaît dans le menu, sous le Kanban, avec ses propres colonnes. Une carte présente dans deux tableaux est la même :
+son statut et son responsable changent partout. **Retirer du menu** ne supprime rien, et **Remettre** le fait revenir. Un projet
+garde dix tableaux ajoutés au plus.
+
 **Annuler un déplacement.** Après chaque carte déplacée, un message propose **Annuler**. **Ctrl + Z** fait pareil, et remonte
 jusqu’à dix déplacements du même tableau. La carte retrouve sa colonne, sa place, son statut et les valeurs changées par le
 geste. Si la carte a changé entre-temps, rien n’est écrit et une phrase le dit. Un changement de statut ne s’annule que dans

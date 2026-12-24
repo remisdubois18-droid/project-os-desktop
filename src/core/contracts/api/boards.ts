@@ -60,6 +60,8 @@ import { SORT_CRITERIA } from '../../domain/board-sort';
 import { COLUMN_NOTE_MAX, MIN_PROBLEM, VIEW_NAME_MAX, type ColumnLook } from '../../domain/board-look';
 import { CARD_DETAILS, EXTRA_FIELDS_MAX, type BoardDisplay } from '../../domain/board-display';
 import { LABEL_COLORS, type LabelColorKey } from '../../domain/labels';
+import type { ProjectBoard } from '../entities';
+import { PROJECT_BOARD_NAME_MAX } from '../../domain/project-boards';
 import type { FlowCard } from '../../domain/board-flow';
 
 export type { BoardDoneRecord };
@@ -350,6 +352,18 @@ export const boardParams = {
   'board.setDefaultView': z.strictObject({ projectId: idSchema, viewKey, id: idSchema.nullable() }),
   /** D-553 : statuts passés des cartes du tableau, relus au Journal. */
   'board.getFlow': z.strictObject({ projectId: idSchema, viewKey }),
+  /** D-606 : ajouter un tableau au projet ; `labelId` : seulement les cartes de cette étiquette ; `statusColumns` : une colonne par statut. */
+  'board.addBoard': z.strictObject({
+    projectId: idSchema,
+    name: z.string().max(PROJECT_BOARD_NAME_MAX * 2),
+    typeKeys: z.array(z.string().min(1).max(100)).min(1).max(50),
+    labelId: idSchema.nullable(),
+    statusColumns: z.boolean(),
+  }),
+  'board.updateBoard': z.strictObject({ projectId: idSchema, id: idSchema, name: z.string().max(PROJECT_BOARD_NAME_MAX * 2), labelId: idSchema.nullable() }),
+  /** Retirer du menu, ou y remettre, un tableau ajouté : rien n'est supprimé. */
+  'board.retireBoard': z.strictObject({ projectId: idSchema, id: idSchema }),
+  'board.restoreBoard': z.strictObject({ projectId: idSchema, id: idSchema }),
 };
 
 export type BoardViewConfig = z.infer<typeof boardViewConfigSchema>;
@@ -438,6 +452,10 @@ export interface BoardResults {
   'board.removeView': null;
   'board.setDefaultView': null;
   'board.getFlow': BoardFlowState;
+  'board.addBoard': ProjectBoard;
+  'board.updateBoard': ProjectBoard;
+  'board.retireBoard': ProjectBoard;
+  'board.restoreBoard': ProjectBoard;
 }
 
 export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;
