@@ -80,6 +80,23 @@ test('D-613 : plusieurs personnes', async () => {
   // Retirée, la personne est proposée à nouveau : un seul choix suffit.
   await choix.selectOption('Alex Durand');
   await expect.poll(cites).toEqual(['Sam Petit', 'Alex Durand']);
+  // Aux flèches, les noms défilent sans entrer dans la liste ; Entrée ajoute celui qui est montré.
+  await api(page, 'people.add', { name: 'Zoe Martin' });
+  await api(page, 'people.add', { name: 'Bo Leroy' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).last().click();
+  await page.reload();
+  await ouvrirProjet(page, 'Chantier');
+  await ongletProjet(page, 'Toutes');
+  await page.locator('.view-list').getByRole('button', { name: 'Atelier' }).click();
+  await expect(choix.locator('option', { hasText: 'Zoe Martin' })).toHaveCount(1);
+  await choix.focus();
+  for (let i = 0; i < 6 && (await choix.inputValue()) !== 'Zoe Martin'; i++) await page.keyboard.press('ArrowDown');
+  await expect(choix).toHaveValue('Zoe Martin');
+  await expect(groupe.getByRole('button', { name: 'Retirer Bo Leroy' })).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect.poll(cites).toEqual(['Sam Petit', 'Alex Durand', 'Zoe Martin']);
+  await groupe.getByRole('button', { name: 'Retirer Zoe Martin' }).click();
+  await expect.poll(cites).toEqual(['Sam Petit', 'Alex Durand']);
   await page.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).last().click();
   await expect(page.locator('.view-list')).toContainText('Sam Petit, Alex Durand');
   await app.close();

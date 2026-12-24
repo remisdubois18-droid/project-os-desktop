@@ -947,7 +947,7 @@ export function parseDocumentValue(def: FieldDef, text: string | null): { value:
       return { value: keys };
     }
     case 'people':
-      return { value: t.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean) };
+      return { value: t.split(/[,;|\n]/).map((x) => x.trim()).filter(Boolean) };
     case 'reference':
       return { issue: `« ${def.label} » référence un élément : modifiez-le depuis sa fiche.` };
   }

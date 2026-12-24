@@ -13,7 +13,7 @@ import { aliasChoice, addPerson, closeChoice, type PersonChoice } from './people
 type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'list' | 'type'>;
 
 /** Valeur de l'option « Ajouter une personne… » (jamais un nom : une personne ne peut pas s'appeler ainsi, signes de contrôle). */
-const ADD = '\u0000add';
+export const PERSON_ADD = '\u0000add';
 export const PERSON_ADD_LABEL = 'Ajouter une personne…';
 
 export function PersonInput({
@@ -22,6 +22,8 @@ export function PersonInput({
   onChange,
   choices,
   noAdd = false,
+  emptyLabel = '—',
+  onAdded,
   'aria-describedby': describedBy,
   ...rest
 }: InputProps & {
@@ -32,6 +34,10 @@ export function PersonInput({
   choices: readonly PersonChoice[] | null;
   /** Sans « Ajouter une personne… » : choix parmi les personnes proposées seulement (simulation, rien n'est inscrit). */
   noAdd?: boolean;
+  /** Texte du choix vide. */
+  emptyLabel?: string;
+  /** Reçoit la personne inscrite à la place de `onChange` (liste de personnes : elle y entre aussitôt). */
+  onAdded?: (name: string) => void;
 }) {
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,15 +66,22 @@ export function PersonInput({
     setError(null);
     onChange(name);
   };
+  /** Personne trouvée ou inscrite depuis « Ajouter une personne… ». */
+  const pick = (name: string) => {
+    if (!onAdded) return choose(name);
+    setAdding(null);
+    setError(null);
+    onAdded(name);
+  };
   const confirmAdd = async () => {
     const name = typed.trim();
     if (!name) return;
-    if (exact) return choose(exact.name);
+    if (exact) return pick(exact.name);
     setBusy(true);
     setError(null);
     try {
       await addPerson(name);
-      choose(name);
+      pick(name);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -98,23 +111,23 @@ export function PersonInput({
         aria-describedby={described}
         aria-invalid={rest['aria-invalid']}
         data-person-picker=""
-        value={adding !== null ? ADD : current}
+        value={adding !== null ? PERSON_ADD : current}
         onBlur={onBlur as never}
         onChange={(e) => {
-          if (e.target.value === ADD) {
+          if (e.target.value === PERSON_ADD) {
             setAdding('');
             setError(null);
           } else choose(e.target.value);
         }}
       >
-        <option value="">—</option>
+        <option value="">{emptyLabel}</option>
         {!listed && <option value={current}>{current} (hors liste)</option>}
         {choices.map((c) => (
           <option key={c.name} value={c.name}>
             {c.self ? `Moi (${c.name})` : c.name}
           </option>
         ))}
-        {!noAdd && <option value={ADD}>{PERSON_ADD_LABEL}</option>}
+        {!noAdd && <option value={PERSON_ADD}>{PERSON_ADD_LABEL}</option>}
       </select>
       {adding !== null && (
         <span className="person-add" data-person-add="">
@@ -140,7 +153,7 @@ export function PersonInput({
         {alias && (
           <>
             « {typed.trim()} » est une autre écriture de « {alias.name} » dans la liste des personnes.{' '}
-            <button type="button" className="link-button" onClick={() => choose(alias.name)}>
+            <button type="button" className="link-button" onClick={() => pick(alias.name)}>
               Choisir « {alias.name} »
             </button>
           </>
@@ -148,7 +161,7 @@ export function PersonInput({
         {near && (
           <>
             Vouliez-vous dire « {near.name} » ?{' '}
-            <button type="button" className="link-button" onClick={() => choose(near.name)}>
+            <button type="button" className="link-button" onClick={() => pick(near.name)}>
               Choisir « {near.name} »
             </button>
           </>

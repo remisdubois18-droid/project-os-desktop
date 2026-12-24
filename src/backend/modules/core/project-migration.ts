@@ -9,6 +9,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindKind, LeftBehindRecord, MigrationRecord, Project } from '../../../core/contracts/entities';
 import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
+import { settleMigratedPersons } from './person-names';
 import { migrateFieldValues, migrateState, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
 import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, evidenceOf as evidenceRuleOf, leftBehindOf, meetingObligations, RESERVES_EXCLUDED_LABEL, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
 import type { MethodModel } from '../../../core/domain/method-reader';
@@ -303,7 +304,8 @@ export class ProjectMigrationService {
       for (const item of items) {
         const fromType = findType(from, item.typeKey)!;
         const toType = findType(to, item.typeKey)!;
-        const { values, dropped } = migrateFieldValues([...fromType.fields, ...budgetToolFields(from, item.typeKey)], [...toType.fields, ...budgetToolFields(to, item.typeKey)], item.fields, item.title);
+        const { values: moved, dropped } = migrateFieldValues([...fromType.fields, ...budgetToolFields(from, item.typeKey)], [...toType.fields, ...budgetToolFields(to, item.typeKey)], item.fields, item.title);
+        const values = settleMigratedPersons(this.s, fromType.fields, toType.fields, moved);
         const { state } = migrateState(from, to, item, mappings);
         const phase = item.phase && to.phases.some((p) => p.key === item.phase) ? item.phase : null;
         const changes = [
@@ -337,6 +339,7 @@ export class ProjectMigrationService {
         this.insertResolution(project, migrationId, item, item.decision!, project.methodVersion, now);
       }
       const projectValues = migrateFieldValues(from.projectFields, to.projectFields, project.fields, project.name);
+      projectValues.values = settleMigratedPersons(this.s, from.projectFields, to.projectFields, projectValues.values);
       const currentPhase = to.phases.length === 0 ? null : project.currentPhase;
       this.s.db.run(
         'UPDATE projects SET method_key = ?, method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
