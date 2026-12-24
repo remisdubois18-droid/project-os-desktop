@@ -499,7 +499,8 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
 ## Clôturer, archiver, rouvrir
 
 Onglet **Fiche projet** : le panneau de clôture liste les contrôles (par exemple « Aucune action ne reste ouverte. »).
-**Clôturer le projet…** demande un **Bilan de clôture**. Le projet clôturé passe **en lecture seule** et reste
+**Clôturer le projet…** demande un **Bilan de clôture**, et dit ce qui reste ouvert et combien de vos rappels à date fixe resteront
+dans « Rappels ». Le projet clôturé passe **en lecture seule** et reste
 consultable (filtre « Clôturés » de la liste des projets).
 
 ![Projet clôturé](images/13-cloture.webp)
