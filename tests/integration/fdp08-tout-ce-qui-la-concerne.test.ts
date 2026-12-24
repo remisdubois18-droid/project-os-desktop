@@ -137,7 +137,7 @@ describe('FDP-08 : tout ce qui concerne une personne', () => {
   it('chaque table de l’espace est classée, ou connue comme réglage', () => {
     // Une table nouvelle se classe dans `everything-labels.ts` (elle est lue de toute façon) ; un réglage s'ajoute ici.
     const settings =
-      /^(automation_|board_|flow_due$|extension|links$|label_assignments$|provider_|portfolio_(criteria|scores|request_scores)$|recording_(audio_purges|retention_runs|settings)$|rule_|retention_|myday_(plan|timer)$|timesheets_(remaining|review_settings)$|trash_|ui_team_templates$|workcal_team|(document|template)_origin_marks$|document_template_links$|meeting_(minutes_choice|session_mark_refusals|spoken_marks)$|migration_resolutions$|ref_counters$|team_(scopes|writer|seens|ops|heads|purged|book|sent|looked|links|files_(sent|known|doubted)|review_(kept|read|redone))$)/;
+      /^(automation_|board_|flow_due$|extension|links$|label_assignments$|provider_|portfolio_(criteria|scores|request_scores)$|recording_(audio_purges|retention_runs|settings)$|rule_|retention_|myday_(plan|timer)$|timesheets_(remaining|review_settings)$|trash_|ui_team_templates$|workcal_team|(document|template)_origin_marks$|document_(template_links|openings)$|meeting_(minutes_choice|session_mark_refusals|spoken_marks)$|migration_resolutions$|ref_counters$|team_(scopes|writer|seens|ops|heads|purged|book|sent|looked|links|files_(sent|known|doubted)|review_(kept|read|redone))$)/;
     const others = scanTables(db()).filter((t) => t.name !== 'events' && t.text.length > 0 && TABLE_WORDS[t.name] === undefined && !settings.test(t.name));
     expect(others.map((t) => t.name)).toEqual([]);
   });
