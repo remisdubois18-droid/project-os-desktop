@@ -196,7 +196,10 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-521 | Historique Git réécrit le 2026-12-23 : le nom de la ville, son code postal, l'ancien nom d'espace des essais et l'adresse personnelle du propriétaire sont retirés de toutes les anciennes versions, sur les 847 branches | Demande du propriétaire du 2026-12-23 (« efface juste la ville et mon adresse gmail ») [détail](decisions/D-521.md) |
 | D-530 | Mode équipe, synchronisation et fonctions nouvelles construits sur la branche `version-2` ; `main` reste local | Demande du propriétaire du 2026-12-24. [détail](decisions/D-530.md) |
 | D-531 | Mode équipe : lots de changements signés et chiffrés, par un dossier partagé ou un petit serveur au choix de l'équipe | Décision du propriétaire (transport) et choix de la session (architecture), 2026-12-24. [détail](decisions/D-531.md) |
+| D-533 | Équipe : identité des ordinateurs, invitations par code, clés et retraits | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-533.md) |
 | D-534 | Échange de l'équipe par un dossier partagé : chaque ordinateur n'écrit que dans son propre sous-dossier | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-534.md) |
+| D-565 | Réunions : ordre du jour chronométré (durée, but, intervenant, point traité ou reporté) | Demande du propriétaire, 2026-12-24. [détail](decisions/D-565.md) |
+| D-566 | Réunions répétées : une série relie des réunions ordinaires, chacune avec sa fiche et son compte rendu | Choix de la session, 2026-12-24. [détail](decisions/D-566.md) |
 | D-575 | Demandes du portefeuille chiffrées et suivies (coût prévu, charge, responsable, réponse promise), en liste ou en tableau par statut | Choix de la coordination, réversible, 2026-12-24. [détail](decisions/D-575.md) |
 | D-580 | Assistant IA : compte ChatGPT et clés API selon la documentation actuelle des services | Demande du propriétaire, 2026-12-24. [détail](decisions/D-580.md) |
 | D-581 | Assistant IA : une clé API se branche en une étape pour Claude, OpenAI, Gemini et Mistral | Choix de la session, 2026-12-24. [détail](decisions/D-581.md) |
