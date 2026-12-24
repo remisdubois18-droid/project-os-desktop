@@ -2,13 +2,14 @@
  * Boîte du projet, suites (D-588) : dossiers, pièces jointes reprises comme documents, invitation en cours et réponses des
  * invités. Tout vient d'un geste de la personne ; la boîte n'est jamais modifiée (`mail/read.ts`).
  */
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { guestReplies, invitedState } from '../../../../core/connectors/mail/invited';
 import type { MailFile, MailInvitation, MailReplies } from '../../../../core/contracts/api/connectors-canaux';
 import type { MailAccount } from '../../../../core/contracts/api/connectors';
 import type { DocumentDetail } from '../../../../core/contracts/api/documents';
 import { PosError } from '../../../../core/contracts/errors';
+import { removeWorkDirectory } from '../../../util/files';
 import { sha256 } from '../../../util/hash';
 import { temporaryFolder } from '../../../util/private-dir';
 import { INTERNET_ZONE, writeZoneMark } from '../../../util/zone-mark';
@@ -78,7 +79,8 @@ export class MailInbox {
       });
       return { documentId: d.item.id, ref: d.item.ref };
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      // L'antivirus peut encore lire la pièce : un dossier qui résiste ne change pas la réponse, le lancement suivant le retire.
+      await removeWorkDirectory(dir);
     }
   }
 

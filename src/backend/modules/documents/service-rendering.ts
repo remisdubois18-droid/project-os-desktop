@@ -1,7 +1,7 @@
 /**
  * Documents — rendu : données d'un projet pour un modèle, aperçus, comptes rendus et contrôle des lectures (US-053).
  */
-import { readFileSync, rmSync } from '../../util/fs';
+import { readFileSync } from '../../util/fs';
 import { join } from 'node:path';
 import type { Binding, BindingIssue, GenerationReport, TemplatePreview, TemplateSlot } from '../../../core/contracts/api/documents';
 import type { Item, ModuleCell, Project } from '../../../core/contracts/entities';
@@ -26,7 +26,7 @@ import { type TemplateRow, type TemplateVersionRow } from './service-support';
 import { macroNotices, reproducibleZip } from './copy-io';
 import { DocumentTemplates } from './service-templates';
 import { sha256 } from '../../util/hash';
-import { temporaryFolder } from '../../util/private-dir';
+import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
 
 /** Couche du rendu du service des documents (voir `service.ts`). */
 export abstract class DocumentRendering extends DocumentTemplates {
@@ -124,7 +124,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
       rendered = adapter.render(this.templateFile(v), built.model, out);
       raw = readFileSync(out);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeWhatCan(dir);
     }
     const bytes = reproducibleZip(raw);
     return {

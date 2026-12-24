@@ -110,6 +110,8 @@ export interface LaunchOptions {
    * (`sec-n11-chemins-choisis.spec.ts`).
    */
   cheminsLibres?: boolean;
+  /** Sources seulement : `dist/main/main.js` d'une autre version que celle du dossier de travail (`mise-a-jour-version.spec.ts`). */
+  principal?: string;
 }
 
 /**
@@ -273,7 +275,7 @@ async function fenetreInterface(app: ElectronApplication): Promise<Page> {
 export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ app: ElectronApplication; page: Page }> {
   // PROJECT_OS_E2E_EXECUTABLE : tester l'application empaquetée plutôt que les sources construites.
   const executablePath = process.env.PROJECT_OS_E2E_EXECUTABLE;
-  const args = executablePath ? [] : [resolve('dist/main/main.js')];
+  const args = executablePath ? [] : [resolve(opts.principal ?? 'dist/main/main.js')];
   // EFC-10 (audit du 21/12/2026) : bac à sable de Chromium gardé hors compte root (ouvriers GitHub : AppArmor réglé par
   // scripts/ci/preparer-linux.sh), comme sur le poste ; Chromium refuse de démarrer en root sans `--no-sandbox`.
   if (process.platform === 'linux' && (opts.noSandbox || process.getuid?.() === 0)) args.unshift('--no-sandbox');

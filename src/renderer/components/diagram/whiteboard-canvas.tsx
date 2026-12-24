@@ -7,7 +7,7 @@
  *
  * Outils : sélection (déplacer, redimensionner par `NodeResizer`, relier par les poignées), rectangle, ellipse, losange,
  * note, texte (un clic dans le dessin pose l'élément), flèche (un clic sur un élément, puis sur un autre, ou un glisser de
- * l'un à l'autre), crayon (calque `whiteboard-ink.tsx`), gomme (un clic sur un tracé le retire), vote (un clic sur une note).
+ * l'un à l'autre), crayon (calque `whiteboard-ink.tsx`), gomme (un clic sur un tracé, ou un glisser en travers, le retire), vote (un clic sur une note).
  * Hors de l'outil de sélection, aucun élément ne bouge : un clic un peu tremblé reste un clic. Déplacer la vue et zoomer : la
  * brique (molette, glisser le fond avec l'outil de sélection) ; boutons de zoom de la brique (`Controls`), libellés français et
  * thème réemployés du canevas des schémas (`ARIA_FR`, `useColorMode` de `DiagramCanvas.tsx`, TB-D18).
@@ -50,6 +50,19 @@ const ARROW_NEXT = 'Cliquez l’élément d’arrivée.';
 
 /** Note, forme ou texte sous un point de l'écran ; `null` sinon. */
 const elementAt = (e: { clientX: number; clientY: number }) => globalThis.document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-whiteboard-node]')?.getAttribute('data-whiteboard-node') ?? null;
+
+/** Pas de la gomme entre deux positions du pointeur, en pixels : un geste rapide ne saute aucun tracé. */
+const ERASE_STEP = 5;
+/** Tracés touchés par la gomme d'un point de l'écran à un autre. */
+function strokesAlong(a: { x: number; y: number }, b: { x: number; y: number }): string[] {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / ERASE_STEP));
+  const found = new Set<string>();
+  for (let k = 0; k <= steps; k++) {
+    const id = globalThis.document.elementFromPoint(a.x + ((b.x - a.x) * k) / steps, a.y + ((b.y - a.y) * k) / steps)?.getAttribute('data-erase');
+    if (id) found.add(id);
+  }
+  return [...found];
+}
 
 /** Repère d'un élément verrouillé (D-592). */
 const Lock = () => (
@@ -180,7 +193,10 @@ export interface WhiteboardCanvasProps {
   onCreate(shape: WhiteboardShape | 'section', x: number, y: number): void;
   /** Fin d'un geste du crayon : points prêts à ranger, et la phrase d'un tracé coupé. */
   onStroke(points: number[], notice: string | null): void;
-  onErase(strokeId: string): void;
+  /** Tracés touchés par la gomme ; `more` : suite du même geste (un seul pas d'annulation). */
+  onErase(ids: string[], more: boolean): void;
+  /** Double clic sur un élément ou une section : son texte passe en saisie. */
+  onRename?(id: string): void;
   /** Reçoit la vue du canevas une fois la brique prête (TB-7 : place d'une image collée ou déposée). */
   view?: { current: WhiteboardView | null };
 }
@@ -206,6 +222,7 @@ export default function WhiteboardCanvas({
   onCreate,
   onStroke,
   onErase,
+  onRename,
   view,
 }: WhiteboardCanvasProps) {
   const chosen = selectedIds ?? selectedId;
@@ -238,6 +255,16 @@ export default function WhiteboardCanvas({
   /** Outil flèche : élément où le bouton a été enfoncé ; relâché sur un autre, la flèche est tirée. */
   const pressed = useRef<string | null>(null);
   useEffect(() => setInkNotice(null), [notice]);
+  /** Gomme en cours : dernière position du pointeur, et si le geste a déjà retiré un tracé. */
+  const rubbing = useRef<{ pointer: number; x: number; y: number; more: boolean } | null>(null);
+  const rub = (e: { pointerId: number; clientX: number; clientY: number }) => {
+    const last = rubbing.current;
+    if (!last || last.pointer !== e.pointerId) return;
+    const at = { x: e.clientX, y: e.clientY };
+    const ids = strokesAlong(last, at);
+    rubbing.current = { ...last, ...at, more: last.more || ids.length > 0 };
+    if (ids.length > 0) onErase(ids, last.more);
+  };
   const flow = useRef<ReactFlowInstance<WhiteboardAnyFlowNode> | null>(null);
   const root = useRef<HTMLDivElement>(null);
   // La mention de la bibliothèque reste ; son nom accessible est mis en français (comme le canevas des schémas).
@@ -271,7 +298,16 @@ export default function WhiteboardCanvas({
           from.current = flow.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }) ?? null;
         }} onPointerDownCapture={(e) => {
           pressed.current = editing && tool === 'arrow' && e.button === 0 ? elementAt(e) : null;
+          // Un second doigt posé (zoom) arrête la gomme : elle ne relie jamais deux doigts.
+          rubbing.current = editing && tool === 'eraser' && e.button === 0 && e.isPrimary ? { pointer: e.pointerId, x: e.clientX, y: e.clientY, more: false } : null;
+          rub(e);
+        }} onPointerCancel={() => {
+          rubbing.current = null;
+        }} onPointerMove={(e) => {
+          if ((e.buttons & 1) === 0 && rubbing.current?.pointer === e.pointerId) rubbing.current = null;
+          rub(e);
         }} onPointerUp={(e) => {
+          rubbing.current = null;
           const start = pressed.current;
           pressed.current = null;
           const end = start === null ? null : elementAt(e);
@@ -309,6 +345,9 @@ export default function WhiteboardCanvas({
                 else link(arrowFrom, node.id);
               }
               onSelect(node.id, event.ctrlKey || event.metaKey);
+            }}
+            onNodeDoubleClick={(_event, node) => {
+              if (editing && tool === 'select' && node.type !== 'whiteboardImage') onRename?.(node.id);
             }}
             onInit={(instance) => {
               flow.current = instance;
@@ -381,7 +420,7 @@ export default function WhiteboardCanvas({
           >
             <Background />
             <Controls showInteractive={false} />
-            <WhiteboardInk strokes={model.strokes} drawing={editing && tool === 'pen'} erasing={editing && tool === 'eraser'} color={inkColor} width={inkWidth} onInk={ink} onErase={onErase} />
+            <WhiteboardInk strokes={model.strokes} drawing={editing && tool === 'pen'} erasing={editing && tool === 'eraser'} color={inkColor} width={inkWidth} onInk={ink} />
           </ReactFlow>
         </ResizeEnd.Provider>
       </div>

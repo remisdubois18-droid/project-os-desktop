@@ -2,6 +2,7 @@
 import type { TeamApi } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import type { Handlers, ModuleContext } from '../../types';
+import { teamPort } from '../members/ports';
 import { teamExchangeOf } from './exchange';
 import { lookAtTeamPlace } from './place';
 import { addressOf, isServerPlace, lookAtServer, placeText } from './places';
@@ -17,9 +18,11 @@ export function createTransportHandlers(ctx: ModuleContext): Partial<Handlers<Tr
       try {
         const place = placeText(p);
         const isServer = isServerPlace(place);
+        // Dossier marqué d'ici par une création arrêtée en route : elle s'y reprend, et personne n'y échange encore.
+        const unfinished = isServer ? null : teamPort(ctx.requireSession(), 'places').unfinished(place);
         const { teamId } = isServer ? await lookAtServer(addressOf(place), AbortSignal.timeout(CHECK_MS)) : await lookAtTeamPlace(place, ctx.requireSession().info.directory);
         if (isServer && teamId === null && addressOf(place).code === null) throw teamServerRefusal('codeNeeded');
-        return { state: teamId === null ? 'empty' : 'team', message: null };
+        return { state: teamId === null || teamId === unfinished ? 'empty' : 'team', message: null };
       } catch (e) {
         if (!PosError.is(e) || e.code === 'WORKSPACE_NOT_OPEN') throw e;
         return { state: 'unusable', message: e.message };

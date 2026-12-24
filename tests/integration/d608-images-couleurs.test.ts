@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
@@ -118,7 +119,7 @@ describe('D-608 — image, alignement, couleurs', () => {
     } catch {
       return; // Poste sans LibreOffice.
     }
-    execFileSync('soffice', [`-env:UserInstallation=file://${join(env.root, 'lo')}`, '--headless', '--convert-to', 'odt', '--outdir', out, v], { timeout: 90_000, stdio: 'ignore' });
+    execFileSync('soffice', [`-env:UserInstallation=${pathToFileURL(join(env.root, 'lo')).href}`, '--headless', '--convert-to', 'odt', '--outdir', out, v], { timeout: 90_000, stdio: 'ignore' });
     expect(parts(join(out, 'v2.odt')).filter((e) => e.name.startsWith('Pictures/'))).toHaveLength(1);
   }, 120_000);
 });
