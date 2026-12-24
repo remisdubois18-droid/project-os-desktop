@@ -119,7 +119,7 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
       <form id={id} onSubmit={(e) => void submit(e)}>
         <ErrorBanner error={runner.error ?? list.error} />
         {member ? (
-          <p>{member.me ? 'Votre autre ordinateur recevra' : 'Cet ordinateur recevra'} les mêmes projets, avec les mêmes droits.</p>
+          <p>{member.me ? 'Votre autre ordinateur recevra' : 'Cet ordinateur recevra'} les mêmes projets, avec les mêmes accès.</p>
         ) : (
           <>
             <FormField label="Personne" htmlFor={`${id}-person`} required>
@@ -132,7 +132,7 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
                 <span className="hint team-check-hint">Peut inviter, retirer une personne et changer les profils.</span>
               </span>
             </label>
-            <p className="muted small">Cette personne ne verra aucun projet avant que vous lui en ouvriez un.</p>
+            <p className="muted small">Cette personne ne verra aucun projet avant que vous lui en ouvriez un. Dès son entrée, vous pourrez en ouvrir plusieurs en une fois.</p>
           </>
         )}
       </form>

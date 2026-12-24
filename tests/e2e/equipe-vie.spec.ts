@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import type { TeamPresenceView } from '../../src/core/contracts/api/team-life';
 import { launch, sandbox, shot } from './app';
-import { dernierAppel, echange, equipe, ID, installerEquipe, repondre } from './helpers/equipe';
+import { dernierAppel, echange, equipe, ID, installerEquipe, partage, repondre } from './helpers/equipe';
 import { rubrique } from './helpers/espaces';
 import { fermerFiche } from './helpers/fiche';
 import { appelPont } from './helpers/pont';
@@ -41,7 +41,7 @@ test('un collègue confie, modifie la même fiche, est mentionné ; la présence
     });
     const acces = { projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: { kind: 'owner' } }, { memberId: ID.hugo, access: { kind: 'none' } }] };
     await installerEquipe(app, {
-      'team.overview': { data: equipe({ projects: [{ id: projet, name: 'Refonte du portail', here: true, ownerNames: ['Camille Martin'], memberCount: 2 }] }) },
+      'team.overview': { data: equipe({ projects: [partage(projet, 'Refonte du portail', { kind: 'owner' })] }) },
       'team.exchange': { data: echange() },
       'team.project': { data: acces },
       'team.here': { data: presence() },

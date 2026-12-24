@@ -8,7 +8,7 @@ import { projectWritable } from '../../../../core/domain/project-writable';
 import type { TeamState } from '../../../../core/team/acts';
 import { teamProfileRight, TEAM_RUBRICS, type TeamProfileCells } from '../../../../core/team/profiles';
 import type { WorkspaceSession } from '../../../workspace/session';
-import { isTeamAdmin, managedScope, myRights, sharedScope } from './gate';
+import { isTeamAdmin, managedHere, myRights, sharedScope } from './gate';
 import { teamHere, type TeamHere } from './port';
 
 const NO_TEAM = 'Cet Espace de travail n’a pas d’équipe.';
@@ -59,7 +59,8 @@ export class TeamRightsService {
 
   project(projectId: string): TeamProjectView {
     const here = teamHere(this.s);
-    const scope = here && managedScope(here, projectId);
+    const managed = here && managedHere(here, projectId);
+    const scope = managed?.scope ?? null;
     const received = this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId) !== undefined;
     // Un administrateur voit tous les projets de l'équipe : celui dont le partage vient de s'arrêter, et que cet ordinateur n'a jamais reçu, n'est pas une erreur.
     if (!received && !scope && !(here && isTeamAdmin(here))) this.s.projects.get(projectId); // NOT_FOUND
@@ -69,8 +70,8 @@ export class TeamRightsService {
       projectId,
       shared: scope !== null,
       mine: myRights(this.s, projectId)?.rights ?? null,
-      canManage: scope === null ? received && members.some((m) => m.id === here.memberId) : this.manages(here, scope),
-      canNameOwners: scope === null || this.namesOwners(here, scope),
+      canManage: managed?.canManage ?? (received && members.some((m) => m.id === here.memberId)),
+      canNameOwners: managed?.canNameOwners ?? true,
       access: members.map((m) => ({ memberId: m.id, access: scope ? here.state.accessOf(scope, m.id) : { kind: 'none' as const } })),
     };
   }
@@ -97,30 +98,40 @@ export class TeamRightsService {
   }
 
   unshareProject(p: { projectId: string }): TeamProjectView {
-    const { here, scope } = this.managed(p.projectId);
-    if (!this.namesOwners(here, scope)) throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet arrêtent le partage.');
+    const here = this.team();
+    const { scope, canNameOwners } = this.managed(here, p.projectId);
+    if (!canNameOwners) throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet arrêtent le partage.');
     const devices = here.state.listDevices().map(({ device }) => device.id);
     this.s.tx(() => here.unshare(scope, [{ kind: 'project-unshare', project: scope, cut: this.cut(here, scope, devices) }]));
     return this.project(p.projectId);
   }
 
   setAccess(p: { projectId: string; memberId: string; access: TeamAccess }): TeamProjectView {
-    const { here, scope } = this.managed(p.projectId);
-    this.checkMember(here, p.memberId);
-    this.checkProfile(here, p.access);
-    if (sameAccess(here.state.accessOf(scope, p.memberId), p.access)) return this.project(p.projectId);
-    if (p.memberId === here.memberId && !isTeamAdmin(here)) throw new PosError('FORBIDDEN', 'Personne ne change son propre accès : demandez à un administrateur de l’équipe.');
-    const act = this.accessAct(here, scope, p.memberId, p.access);
-    const after = here.preview([act]);
-    if (!sameAccess(after.accessOf(scope, p.memberId), p.access)) {
-      throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet nomment ou retirent un responsable.');
-    }
-    const active = new Set(after.listDevices().filter((d) => !d.removed).map((d) => d.device.memberId));
-    if (!after.listMembers().some((m) => active.has(m.id) && after.accessOf(scope, m.id).kind === 'owner')) {
-      throw new PosError('CONFLICT', 'Il ne resterait aucun responsable pour ce projet. Nommez d’abord une autre personne.');
-    }
-    this.commit(here, [act]);
+    this.changeAccess(p.memberId, [p]);
     return this.project(p.projectId);
+  }
+
+  /** Accès d'une personne à des projets : un seul lot, tous ou aucun. */
+  changeAccess(memberId: string, list: readonly { projectId: string; access: TeamAccess }[]): void {
+    const here = this.team();
+    const wanted = [...new Map(list.map((a) => [a.projectId, a.access]))].map(([projectId, access]) => ({ projectId, access, scope: this.managed(here, projectId).scope }));
+    this.checkMember(here, memberId);
+    for (const { access } of wanted) this.checkProfile(here, access);
+    const changes = wanted.filter(({ scope, access }) => !sameAccess(here.state.accessOf(scope, memberId), access));
+    if (changes.length === 0) return;
+    if (memberId === here.memberId && !isTeamAdmin(here)) throw new PosError('FORBIDDEN', 'Personne ne change son propre accès : demandez à un administrateur de l’équipe.');
+    const acts = changes.map(({ scope, access }) => this.accessAct(here, scope, memberId, access));
+    const after = here.preview(acts);
+    const active = new Set(after.listDevices().filter((d) => !d.removed).map((d) => d.device.memberId));
+    for (const { projectId, scope, access } of changes) {
+      if (!sameAccess(after.accessOf(scope, memberId), access)) {
+        throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet nomment ou retirent un responsable.');
+      }
+      if (!after.listMembers().some((m) => active.has(m.id) && after.accessOf(scope, m.id).kind === 'owner')) {
+        throw new PosError('CONFLICT', `Il ne resterait aucun responsable pour ${this.nameOf(projectId)}. Nommez d’abord une autre personne.`);
+      }
+    }
+    this.commit(here, acts);
   }
 
   /* ---- Commun */
@@ -137,22 +148,17 @@ export class TeamRightsService {
     return here;
   }
 
-  private manages(here: TeamHere, scope: TeamProjectScope): boolean {
-    return isTeamAdmin(here) || here.state.accessOf(scope, here.memberId).kind === 'owner';
+  private managed(here: TeamHere, projectId: string): { scope: TeamProjectScope; canNameOwners: boolean } {
+    const found = managedHere(here, projectId);
+    if (!found) throw new PosError('CONFLICT', 'Ce projet n’est pas partagé.');
+    if (!found.canManage) throw new PosError('FORBIDDEN', MANAGER_ONLY);
+    return found;
   }
 
-  /** Mêmes règles que `readAccess` de l'état de l'équipe. */
-  private namesOwners(here: TeamHere, scope: TeamProjectScope): boolean {
-    const sharer = here.state.listDevices().find((d) => d.device.id === scope.by)?.device.memberId;
-    return isTeamAdmin(here) || (sharer === here.memberId && here.state.accessOf(scope, here.memberId).kind === 'owner');
-  }
-
-  private managed(projectId: string): { here: TeamHere; scope: TeamProjectScope } {
-    const here = this.team();
-    const scope = managedScope(here, projectId);
-    if (!scope) throw new PosError('CONFLICT', 'Ce projet n’est pas partagé.');
-    if (!this.manages(here, scope)) throw new PosError('FORBIDDEN', MANAGER_ONLY);
-    return { here, scope };
+  /** Un projet pas encore reçu ici n'a pas de nom sur cet ordinateur. */
+  private nameOf(projectId: string): string {
+    const row = this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', projectId);
+    return row ? `« ${row.name} »` : 'un projet pas encore reçu ici';
   }
 
   private checkMember(here: TeamHere, memberId: string): void {

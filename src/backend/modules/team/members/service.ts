@@ -10,6 +10,8 @@ import { awayFromQueue } from '../../../shared/call-place';
 import type { ModuleContext } from '../../types';
 import { deviceCard } from '../keys/envelope';
 import { drawIdentity, forgetIdentity } from '../keys/identity';
+import { managedHere } from '../rights/gate';
+import { teamHere } from '../rights/port';
 import { Entrance } from './entrance';
 import { instantOf, Membership } from './membership';
 import { lastSeenAt, teamCards, teamPort } from './ports';
@@ -138,8 +140,13 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const shared = state.listProjects().map((project) => ({ project, access: new Map(members.map((m) => [m.id, state.accessOf(project, m.id)])) })).filter(({ access }) => admin || access.get(memberId)?.kind !== 'none');
   const names = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects WHERE deleted_at IS NULL').map((p) => [p.id, p.name]));
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'fr');
-  // Un même projet partagé depuis deux ordinateurs : une seule ligne, la première.
-  const projects = [...new Map([...shared].sort((a, b) => (teamScopeKey(a.project) < teamScopeKey(b.project) ? 1 : -1)).map((p) => [p.project.id, p])).values()];
+  const here = teamHere(s);
+  // Un même projet partagé depuis deux ordinateurs : une seule ligne, celle dont cette personne règle les accès.
+  const projects = [...new Set(shared.map((p) => p.project.id))].map((id) => {
+    const managed = here && managedHere(here, id);
+    const line = shared.find((p) => p.project.id === id && managed && teamScopeKey(p.project) === teamScopeKey(managed.scope)) ?? shared.find((p) => p.project.id === id)!;
+    return { ...line, canManage: managed?.canManage ?? false, canNameOwners: managed?.canNameOwners ?? false };
+  });
   return {
     kind: 'active',
     id: teamId,
@@ -158,9 +165,9 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
       .sort(byName),
     profiles: state.listProfiles().map((p) => ({ ...p, usedBy: shared.reduce((n, { access }) => n + [...access.values()].filter((a) => a.kind === 'profile' && a.profileId === p.id).length, 0) })).sort(byName),
     projects: projects
-      .map(({ project, access }) => {
+      .map(({ project, access, canManage, canNameOwners }) => {
         const inside = members.filter((m) => access.get(m.id)?.kind !== 'none');
-        return { id: project.id, name: names.get(project.id) ?? 'Projet pas encore reçu', here: names.has(project.id), ownerNames: inside.filter((m) => access.get(m.id)?.kind === 'owner').map((m) => m.name).sort((a, b) => a.localeCompare(b, 'fr')), memberCount: inside.length };
+        return { id: project.id, name: names.get(project.id) ?? 'Projet pas encore reçu', here: names.has(project.id), ownerNames: inside.filter((m) => access.get(m.id)?.kind === 'owner').map((m) => m.name).sort((a, b) => a.localeCompare(b, 'fr')), memberCount: inside.length, access: members.map((m) => ({ memberId: m.id, access: access.get(m.id)! })), canManage, canNameOwners };
       })
       .sort(byName),
     invitations: entrance.invitations(),
