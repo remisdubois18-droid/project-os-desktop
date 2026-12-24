@@ -38,6 +38,6 @@ describe('câblage de la Liste (sources)', () => {
     expect(listSource).not.toMatch(/useLabelsState|label\.get|(?<![.\w])call\(/);
   });
   it('la portée d’export de la Liste est celle d’avant', () => {
-    expect(listSource).toContain('total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.active, archived: filter.archived');
+    expect(listSource).toContain('total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived');
   });
 });

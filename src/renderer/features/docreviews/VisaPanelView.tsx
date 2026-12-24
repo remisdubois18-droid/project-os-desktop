@@ -32,6 +32,7 @@ import {
   emptyOpenDraft,
   emptyVisaDraft,
   localToday,
+  movedUp,
   openCircuit,
   reviewerActions,
   reviewerRoleText,
@@ -106,6 +107,7 @@ function CircuitBlock({ c, currentVersion, sections, roles, renderActions }: { c
         <span className="small muted">
           {' '}
           · version {c.version}
+          {c.inTurn ? ' · l’un après l’autre' : ''}
           {c.dueOn ? ` · visas souhaités pour le ${dueOnText(c.dueOn)}` : ''}
           {` · ouvert par ${c.openedByName ?? 'une personne'} le ${formatDateTime(c.openedAt)}`}
           {c.endedAt ? ` · ${c.state === 'closed' ? 'clos' : 'retiré'} par ${c.endedByName ?? 'une personne'} le ${formatDateTime(c.endedAt)}` : ''}
@@ -238,15 +240,26 @@ function OpenForm({ mode, versions, sections, busy, fieldError, onMode, onSubmit
       </Button>
       {d.reviewers.length > 0 && (
         <ul className="doc-visas-list" data-testid="visa-open-named">
-          {d.reviewers.map((r) => (
+          {d.reviewers.map((r, i) => (
             <li key={r.name}>
+              {d.inTurn && d.reviewers.length > 1 ? `${i + 1}. ` : ''}
               {r.name}{' '}
+              {d.inTurn && i > 0 && (
+                <Button size="sm" disabled={busy} aria-label={`Consulter ${r.name} plus tôt`} onClick={() => set(movedUp(d, i))}>
+                  Monter
+                </Button>
+              )}
               <Button size="sm" disabled={busy} aria-label={`Retirer ${r.name} des relecteurs`} onClick={() => set({ ...d, reviewers: d.reviewers.filter((x) => x !== r) })}>
                 Retirer
               </Button>
             </li>
           ))}
         </ul>
+      )}
+      {d.reviewers.length > 1 && (
+        <label className="doc-visas-turn">
+          <input type="checkbox" checked={d.inTurn} onChange={(e) => set({ ...d, inTurn: e.target.checked })} data-testid="visa-open-turn" /> L’un après l’autre, dans cet ordre
+        </label>
       )}
       {err('reviewers') && (
         <div className="field-error" role="alert">

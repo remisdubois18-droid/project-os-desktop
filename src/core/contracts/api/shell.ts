@@ -195,6 +195,8 @@ export const shellParams = {
   }),
   /** Rappels posés par la personne et arrivés à l'heure (D-602) : leur nombre seulement, aucun texte. Suit l'interrupteur « Notification de bureau ». */
   'shell.notifyPersonal': z.strictObject({ count: z.number().int().min(1).max(REMINDER_COUNT_MAX) }),
+  /** Nouveautés de « Pour vous » arrivées d'un collègue (D-540) : leur nombre seulement. Même interrupteur. */
+  'shell.notifyForYou': z.strictObject({ count: z.number().int().min(1).max(REMINDER_COUNT_MAX) }),
   /** Heure du prochain rappel posé, sans rien d'autre : gardée en mémoire du poste pour inviter à ouvrir l'Espace de travail s'il est verrouillé à cette heure. */
   'shell.expectPersonal': z.strictObject({ at: z.iso.datetime().nullable() }),
   /**
@@ -265,6 +267,7 @@ export interface ShellResults {
   /** Comme `shell.notifyDesktop` : `shown` faux, `reason` dit pourquoi. */
   'shell.notifyBoardCards': { shown: boolean; reason?: DesktopReminderSkip };
   'shell.notifyPersonal': { shown: boolean; reason?: DesktopReminderSkip };
+  'shell.notifyForYou': { shown: boolean; reason?: DesktopReminderSkip };
   'shell.expectPersonal': { at: string | null };
   /** `opened` faux : la personne a répondu « Ne pas ouvrir », ou une confirmation était déjà ouverte. */
   'shell.openExternal': { opened: boolean };

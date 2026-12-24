@@ -12,15 +12,15 @@ Relevé du 24/12/2026. « Fait » veut dire : dans le code de `version-2` et ess
 | Déplacer, dupliquer, transformer un bloc | Notion | fait (D-590) |
 | Tableau : lignes et colonnes ajoutées, retirées | Notion, Word | fait (D-590) |
 | Plan cliquable, nombre de mots | Word | fait (D-590) |
-| Image dans la page, alignement, couleur | Notion, Word | à faire |
+| Image dans la page, alignement, couleur | Notion, Word | fait (D-608) |
 | Dossiers dans des dossiers | Confluence | fait (D-591) |
 | Tri, filtre par statut, liens entre documents et leurs retours | Notion, Confluence | fait (D-591) |
 | Enregistrer en Markdown, HTML, OpenDocument, texte | Notion | fait (D-593) |
 | Partir d'un fichier Markdown ou texte | Notion | fait (D-593) |
-| Partir d'un fichier HTML ou OpenDocument | Confluence | à faire |
+| Partir d'un fichier HTML ou OpenDocument | Confluence | fait (D-609) |
 | Nouvelle version visée par les mêmes relecteurs | Confluence, avec un module | fait (D-594) |
 | Visas attendus de tout le projet, retard dit | Confluence, avec un module | fait (D-594) |
-| Relecteurs l'un après l'autre | Confluence, avec un module | à faire |
+| Relecteurs l'un après l'autre | Confluence, avec un module | fait (D-610) |
 
 ## Tableau blanc
 

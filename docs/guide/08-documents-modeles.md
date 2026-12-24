@@ -21,10 +21,15 @@ point de départ : page vide, note, mode d’emploi, comparaison ou liste de con
 rangé avec les autres documents : elle s’ouvre sans Project OS.
 
 - **Ajouter un bloc.** Tapez « / » au début d’une ligne vide, puis quelques lettres : titre, liste, case à cocher, citation,
-  encadré, code, tableau, trait ou saut de page. Le bouton **Insérer** donne la même liste.
+  encadré, code, tableau, image, trait ou saut de page. Le bouton **Insérer** donne la même liste.
 - **Aller plus vite.** Au début d’une ligne, « # » puis une espace fait un titre (« ## » et « ### » pour les suivants), « - »
   une liste, « 1. » une liste numérotée, « [] » une case à cocher et « > » une citation.
 - **Mettre en forme.** Gras, italique, souligné, barré et lien se trouvent au-dessus de la page.
+- **Couleur et alignement.** **Couleur** change la couleur des mots choisis ou les surligne ; **Sans couleur** l’enlève. Le bouton
+  suivant place le texte à gauche, au centre, à droite, ou le justifie. Un titre s’aligne mais ne se colore pas.
+- **Image.** **Insérer**, puis **Image**, ajoute une photo ou une capture (PNG ou JPEG). Vous pouvez aussi la coller ou la déposer
+  dans la page. Sous l’image, écrivez ce qu’elle montre, puis choisissez sa taille et sa place. Une grande photo est réduite, et les
+  informations cachées du fichier (lieu, appareil) sont retirées.
 - **Déplacer, dupliquer, supprimer.** Passez sur un bloc : une poignée apparaît à gauche. Glissez-la pour déplacer le bloc,
   ou cliquez dessus pour voir les gestes. Alt et les flèches haut ou bas déplacent aussi le bloc.
 - **Tableau.** Écrivez dans les cases. Entrée passe à la ligne du dessous, et en ajoute une à la fin. Les lignes et les colonnes
@@ -33,8 +38,8 @@ rangé avec les autres documents : elle s’ouvre sans Project OS.
 - **Annuler** et **Rétablir** valent pour toute la page, tableaux compris.
 - **Coller.** Un texte venu d’ailleurs est collé sans sa mise en forme ; ses listes et ses tableaux sont reconnus.
 
-**Enregistrer comme version N** garde la page. Les versions d’avant ne changent pas. Une image ne s’ajoute pas encore ici :
-ouvrez la page dans l’éditeur du poste.
+**Enregistrer comme version N** garde la page. Les versions d’avant ne changent pas. Une image dans une ligne de
+texte, flottante ou rognée se change dans l’éditeur du poste.
 
 ## Ajouter un document
 
@@ -314,7 +319,7 @@ lien **Remplir la fiche projet**.
 
 ## Modifier dans Project OS (document Word généré)
 
-Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**, **Ajouter une colonne**), écrivez, mettez en forme et déplacez les blocs comme dans **Écrire une page**, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image, passages de polices ou de couleurs différentes, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
+Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**, **Ajouter une colonne**), écrivez, mettez en forme et déplacez les blocs comme dans **Écrire une page**, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image flottante ou rognée, passages de polices différentes, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
 
 **Comparer et fusionner**, proposé avec ce refus, met votre brouillon et la version arrivée côte à côte, bloc par bloc (puis ligne par ligne et cellule par cellule dans un tableau) : ce qui n’a changé que d’un côté est repris, ce qui a changé des deux côtés est un conflit que vous tranchez vous-même (**Garder mon brouillon**, **Garder la version N**), et les passages verrouillés sont toujours gardés tels quels ; une fois chaque conflit tranché, **Enregistrer la fusion comme version N+1** crée une nouvelle version, sans toucher aux précédentes. Pour voir ce qu’apporte une version reçue et importée, **Comparer avec la version N-1** (en lecture d’une version) montre seulement ce qui diffère de la précédente, bloc par bloc et ligne par ligne dans un tableau, sans rien fusionner ni enregistrer.
 
@@ -518,9 +523,10 @@ Une page est un fichier Word. Elle s’enregistre aussi dans un format qui se li
 **Autre format** : OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
 Le message final dit ce que le format ne reprend pas, par exemple une image, un commentaire ou un pied de page.
 
-Dans l’autre sens, **Écrire une page**, puis **Partir d’un fichier Markdown ou texte…** reprend un fichier de Notion ou d’un autre
-outil : titres, listes, cases, tableaux et liens. Les images ne sont pas reprises : leur description les remplace. Le fichier de
-départ n’est pas modifié.
+Dans l’autre sens, **Écrire une page**, puis **Partir d’un fichier…** reprend un fichier de Notion, de Confluence ou d’un autre
+outil : Markdown (`.md`), texte (`.txt`), page web (`.html`) ou OpenDocument (`.odt`). Les titres, listes, cases, tableaux, liens et
+couleurs simples sont repris. Les images ne le sont pas : leur description les remplace. L’écran dit ce qui n’est pas repris. Le
+fichier de départ n’est pas modifié.
 
 ## Visas d'un document
 
@@ -554,6 +560,9 @@ restent dans l’historique).
   du visa saisie) et un nouveau rôle au moment du visa ; les anciens restent à l’historique.
 - **Clore** ou **Retirer** le circuit : ses visas ne peuvent plus être posés ni changés ; il reste lisible sous « Circuits
   précédents ». Le document ne change pas d’état.
+
+**L’un après l’autre.** À l’ouverture du circuit, cochez **L’un après l’autre, dans cet ordre**. Chaque relecteur attend alors le visa
+du précédent. **Monter** change l’ordre avant l’ouverture. Un visa défavorable n’arrête rien : vous décidez de la suite.
 
 **Nouvelle version, mêmes relecteurs.** Quand le document a changé, **Faire viser la version 3 par les mêmes relecteurs** ouvre un
 circuit sur la nouvelle version. L’ancien est clos en même temps : ses visas restent lisibles, aucun n’est repris.

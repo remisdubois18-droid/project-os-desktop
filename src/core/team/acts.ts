@@ -133,6 +133,8 @@ export class TeamState {
   private readonly enrolments = new Map<string, OpRef[]>();
   /** Premier numéro en double, par portée et ordinateur. */
   private readonly forks = new Map<string, number>();
+  /** Lots qui portent la preuve d'un double, par ordinateur. */
+  private readonly forkedBy = new Map<string, OpRef[]>();
   /** Actes refusés, pour l'historique : `ordinateur numéro` → places dans le lot. */
   readonly refusedActs: ReadonlyMap<string, readonly number[]>;
 
@@ -181,8 +183,7 @@ export class TeamState {
     this.dropLateDevices(accepted);
     this.readOrdinary(all, proofs, accepted);
     this.readAccess(all, accepted);
-    this.readKeys(all, accepted);
-    this.readKeyHolders(all, accepted);
+    this.readKeyHolders(all, accepted, this.readKeys(all, accepted));
 
     const refused = new Map<string, number[]>();
     for (const op of all) op.acts.forEach((act, i) => accepted.has(act) || push(refused, pair(op.deviceId, String(op.seq)), i));
@@ -418,7 +419,7 @@ export class TeamState {
   /* ---------------------------------------------------------------- Calcul */
 
   private readForks(all: readonly TeamActOp[], teamId: string, proofs: TeamProofs, accepted: Set<TeamAct>): void {
-    for (const act of all.flatMap((op) => op.acts)) {
+    for (const { op, act } of all.flatMap((op) => op.acts.map((act) => ({ op, act })))) {
       if (act.kind !== 'device-forked') continue;
       const [a, b] = [act.first.header, act.second.header];
       const scope = teamScopeKey(a.scope);
@@ -426,6 +427,7 @@ export class TeamState {
       if (!same || jsonEqual(act.first, act.second) || !proofs.seals(act.first, act.second)) continue;
       const key = pair(scope, a.deviceId);
       this.forks.set(key, Math.min(this.forks.get(key) ?? Infinity, a.seq));
+      push(this.forkedBy, a.deviceId, { deviceId: op.deviceId, seq: op.seq });
       accepted.add(act);
     }
   }
@@ -614,9 +616,9 @@ export class TeamState {
   /**
    * Une clé neuve vient d'un administrateur ou d'un responsable, qui se nomme parmi ceux qui la reçoivent. S'il ne se nomme pas, il ne fait que transmettre
    * la clé d'un autre, pour relire des lots déjà fermés avec elle : elle ne se met pas en service pour autant. Remettre une clé connue est permis à qui a accès
-   * à la portée.
+   * à la portée. Rend les actes de ceux qui auraient pu la tirer.
    */
-  private readKeys(all: readonly TeamActOp[], accepted: Set<TeamAct>): void {
+  private readKeys(all: readonly TeamActOp[], accepted: Set<TeamAct>): Set<TeamAct> {
     const turns = all.flatMap((op) => op.acts.filter((act): act is Act<'key-turn'> => act.kind === 'key-turn').map((act) => ({ op, act, ref: refOf(op) })));
     const verdicts = turns.map(({ act, ref }) => {
       const author = this.authorOf(ref);
@@ -637,19 +639,21 @@ export class TeamState {
     turns.forEach(({ act }, i) => {
       if (verdicts[i] !== 'no' && this.keyIdsOf(act.scope).includes(act.keyId)) accepted.add(act);
     });
+    return new Set(turns.flatMap(({ act }, i) => (verdicts[i] === 'new' ? [act] : [])));
   }
 
   /**
    * Une remise ne compte que si son destinataire lisait la portée, d'après ce qu'avaient reçu son auteur et celui qui a tiré la clé : nommer un ordinateur
    * inventé ou écarté mettrait sinon la clé hors service pour tous. Qui veut livrer une clé à un tiers le fait hors de l'équipe, et rien ne le montre.
+   * Un administrateur ou un responsable a pu remettre la clé de bonne foi à quelqu'un dont il n'avait pas reçu le retrait : ce qu'il savait lui suffit.
    */
-  private readKeyHolders(all: readonly TeamActOp[], accepted: ReadonlySet<TeamAct>): void {
+  private readKeyHolders(all: readonly TeamActOp[], accepted: ReadonlySet<TeamAct>, trusted: ReadonlySet<TeamAct>): void {
     for (const op of all) {
       for (const act of op.acts) {
         if (act.kind !== 'key-turn' || !accepted.has(act)) continue;
         const seen = { ...withOwn(op) };
         for (const [id, seq] of Object.entries(this.keys.get(teamScopeKey(act.scope))!.find((k) => k.keyId === act.keyId)!.seen)) seen[id] = Math.max(seen[id] ?? 0, seq);
-        for (const deviceId of new Set(act.for.map((w) => w.deviceId))) if (this.wasReader(act.scope, deviceId, op, seen)) this.hold(act, deviceId);
+        for (const deviceId of new Set(act.for.map((w) => w.deviceId))) if (this.wasReader(act.scope, deviceId, op, seen) || (trusted.has(act) && this.wasReader(act.scope, deviceId, op, withOwn(op)))) this.hold(act, deviceId);
       }
     }
   }
@@ -661,7 +665,7 @@ export class TeamState {
     const found = this.devices.get(deviceId);
     if (!found || !covers(seen, { [found.added.deviceId]: found.added.seq })) return false;
     const { memberId } = found.device;
-    if (this.removalsOf(deviceId, memberId).some((c) => knows(seen, c))) return false;
+    if (this.removalsOf(deviceId, memberId).some((c) => knows(seen, c)) || this.forkedBy.get(deviceId)?.some((by) => (seen[by.deviceId] ?? 0) >= by.seq)) return false;
     if (scope.kind === 'team') return true;
     const at = { ...this.asKnownBy(op), teamSeen: seen };
     if (scope.kind === 'admins') return this.isAdminFor(memberId, at);

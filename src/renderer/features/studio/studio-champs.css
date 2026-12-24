@@ -1,6 +1,9 @@
 @layer ecrans {
 /* D-595, D-596 : conditions d'un champ, listes dépendantes, champs demandés et mis à jour par un changement de statut. */
-.studio-when > p, .studio-dependent > p { margin: 2px 0; }
+.studio-view-start { display: grid; gap: 6px; justify-items: start; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+  .studio-view-start > .studio-grid, .studio-view-start > .studio-when { width: 100%; }
+  .studio-view-start > .studio-subtitle, .studio-view-start > p { margin: 0; }
+  .studio-when > p, .studio-dependent > p { margin: 2px 0; }
 .studio-when > .studio-conditions { margin: 0 0 6px 22px; padding-top: 0; border-top: 0; }
 .studio-when .studio-subtitle { display: none; }
 .studio-when > p { margin-left: 22px; }

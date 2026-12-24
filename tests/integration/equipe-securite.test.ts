@@ -5,9 +5,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { cpSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BOOK_TIMES } from '../../src/backend/modules/team/changes/book';
+import { contentName, notePlace } from '../../src/backend/modules/team/keys/content';
 import { deviceCard, openOp, readEnvelope, sealOp } from '../../src/backend/modules/team/keys/envelope';
 import { drawIdentity, type DeviceIdentity } from '../../src/backend/modules/team/keys/identity';
 import { closeScopeKey, drawScopeKey, type ScopeKey } from '../../src/backend/modules/team/keys/scope-keys';
@@ -476,6 +477,79 @@ describe('clés, versions et remises sans fin', () => {
     const livre = teamPort(ana.s, 'log') as unknown as TeamLedger;
     expect(() => livre.receive('team', soi(bo).device_id, suivant, premier)).toThrow(/ne vient pas de l’ordinateur/);
   }, 120_000);
+
+  it('la clé tirée dans un lot qui attend n’est remise à personne : il écarte peut-être quelqu’un', async () => {
+    const { bo, cy } = await trois();
+    const eve = await ordinateur('Eve');
+    await admet(ana, eve, true);
+    await tour(ana, eve, bo, cy, ana, eve, bo, cy);
+    const [chezCy, avant, apres] = [join(dossier, '.project-os-equipe', soi(cy).device_id), join(env.root, 'cy-avant'), join(env.root, 'cy-apres')];
+    cpSync(chezCy, avant, { recursive: true });
+    force(cy, []);
+    await tour(cy, eve);
+    // L'envoi de Cy n'est pas encore arrivé chez Ana : le retrait, qui le cite, attend.
+    cpSync(chezCy, apres, { recursive: true });
+    rmSync(chezCy, { recursive: true });
+    cpSync(avant, chezCy, { recursive: true });
+    await eve.call('team.removeMember', { memberId: moi(bo).self()!.member_id });
+    await eve.call('team.saveProfile', { profileId: null, name: 'Après le retrait', cells: {} });
+    await tour(eve);
+    await passage(ana);
+    await passage(ana);
+    expect(await noms(ana)).toContain('Bo');
+    rmSync(chezCy, { recursive: true });
+    cpSync(apres, chezCy, { recursive: true });
+    await tour(ana, eve, cy, ana, eve, cy);
+    await ana.call('team.saveProfile', { profileId: null, name: 'Profil secret', cells: {} });
+    await tour(ana, eve);
+    expect(await noms(ana)).not.toContain('Bo');
+    await passage(bo);
+    // Les lots qui l'écartent restent lisibles par Bo ; rien de ce qui suit ne l'est.
+    const cles = moi(bo).ring().keysOf(TEAM);
+    const lus = [ana, eve].flatMap((o) => o.s.db.all<{ envelope: string }>("SELECT envelope FROM team_ops WHERE scope = 'team' AND device_id = ?", soi(o).device_id)).flatMap((l) => cles.map((k) => lit(l.envelope, k)));
+    expect(lus.join()).toContain('member-remove');
+    expect(lus.join()).not.toMatch(/Après le retrait|Profil secret/);
+  }, 180_000);
+
+  it('une note ou un texte illisible n’arrête pas le reste du passage', async () => {
+    const { bo, cy } = await trois();
+    const { FolderTransport } = await import('../../src/backend/modules/team/transport/folder/transport');
+    const { TeamTransportError } = await import('../../src/core/contracts/team');
+    const place = notePlace(soi(bo).team_id, 'versions', soi(bo).device_id);
+    await depot(bo, soi(bo).device_id).putBlob({ scope: 'team', kind: 'file', name: contentName(place, cleEnService(bo)!.key) }, Buffer.from('x'), signal);
+    const lecture = vi.spyOn(FolderTransport.prototype, 'getBlob').mockRejectedValue(new TeamTransportError('damaged', 'Illisible.'));
+    try {
+      BOOK_TIMES.versionsMs = 0;
+      await ana.call('team.removeMember', { memberId: moi(cy).self()!.member_id });
+      await tour(ana, ana);
+      expect(lecture).toHaveBeenCalled();
+      expect(etat(ana).openCuts()).toEqual([]);
+    } finally {
+      BOOK_TIMES.versionsMs = 5 * 60_000;
+      lecture.mockRestore();
+    }
+  }, 120_000);
+
+  it('des milliers de fausses preuves dans un lot qui attend se contrôlent une fois, et n’alertent personne', async () => {
+    const { bo, cy } = await trois();
+    const vieille = cleEnService(bo)!;
+    await ana.call('team.removeMember', { memberId: moi(bo).self()!.member_id });
+    await tour(ana, cy);
+    const { header } = readEnvelope(Buffer.from(dernier(ana, 'team').envelope))!.seal;
+    const faux = (i: number) => ({ header: { ...header, seq: 1 }, iv: Buffer.alloc(12, i).toString('base64'), tag: Buffer.alloc(16, i >> 8).toString('base64'), data: 'a'.repeat(64), signature: Buffer.alloc(64, i).toString('base64') });
+    const acts = Array.from({ length: 1_000 }, (_, i) => ({ kind: 'device-forked', first: faux(i), second: faux(i + 1) }) as TeamAct);
+    const corps = { id: randomUUID(), gestureId: randomUUID(), memberId: moi(bo).self()!.member_id, method: 'x', at: new Date().toISOString(), schema: '0'.repeat(64), part: { n: 1, of: 1 }, rows: [], files: [], acts };
+    const suite = moi(bo).self()!;
+    const precedent = bo.s.db.get<{ seq: number; sha256: string }>("SELECT seq, sha256 FROM team_ops WHERE scope = 'team' AND device_id = ? ORDER BY seq DESC LIMIT 1", suite.device_id);
+    const attente = sealOp(moi(bo).identity(), { format: 'project-os/team-op', version: 1, teamId: suite.team_id, scope: TEAM, deviceId: suite.device_id, seq: (precedent?.seq ?? 0) + 1, previous: precedent?.sha256 ?? null, stamp: formatHlc({ wall: Date.now(), counter: 0, node: suite.device_id }), seen: { [soi(cy).device_id]: { seq: 9_999, sha256: '0'.repeat(64) } }, teamSeen: {}, keyId: vieille.keyId }, corps, vieille.key);
+    await depot(bo, suite.device_id).append('team', (precedent?.seq ?? 0) + 1, [attente.bytes], signal);
+    EXCHANGE_TIMES.heldMs = 0;
+    await tour(cy, cy);
+    expect(cy.s.db.get("SELECT count(*) AS n FROM team_ops WHERE state = 'waiting'")).toEqual({ n: 1 });
+    const debut = performance.now();
+    for (let i = 0; i < 5; i++) expect(await passage(cy)).toMatchObject({ waiting: 0, problem: null });
+    expect(performance.now() - debut).toBeLessThan(3_000);
+  }, 180_000);
 
   it('une personne qui a épuisé sa part la retrouve au passage d’un administrateur', async () => {
     const bo = await ordinateur('Bo');

@@ -142,3 +142,16 @@ export const KEYS_HELP =
   'Quand cette case est cochée, la touche f ouvre le filtre et la touche x l’efface, quand vous êtes dans cette vue et pas en train d’écrire dans un champ. Décochez-la si vous utilisez un lecteur d’écran ou une dictée vocale.';
 export const keysCleared = (what: FilterNoun = 'cartes'): string => (what === 'cartes' ? 'Filtre effacé : toutes les cartes sont affichées.' : 'Filtre effacé : tous les éléments sont affichés.');
 export const KEYS_NOTHING = 'Aucun filtre à effacer.';
+
+// D-597 : condition de la vue, réglée par la méthode.
+export const VIEW_CONDITION_LIFT = 'Tout montrer';
+export const VIEW_CONDITION_APPLY = 'Appliquer la condition de la vue';
+export const viewConditionOn = (condition: string, hidden: number, what: FilterNoun): string =>
+  `Cette vue montre seulement : ${condition}. ${hidden === 1 ? `1 ${what === 'cartes' ? 'carte cachée' : 'élément caché'}` : `${hidden} ${what === 'cartes' ? 'cartes cachées' : 'éléments cachés'}`}.`;
+export const viewConditionOff = (what: FilterNoun): string => (what === 'cartes' ? 'Vous voyez toutes les cartes.' : 'Vous voyez tous les éléments.');
+export const leftTheView = (ref: string): string => `${ref} n’est plus affichée : la condition de la vue la cache.`;
+export const VIEW_EMPTY_LIST = 'Aucun élément ne remplit la condition de la vue.';
+/** Une recherche ou « Masquer les terminés » a déjà réduit la liste : d'autres éléments peuvent remplir la condition. */
+export const VIEW_EMPTY_FOUND = 'La condition de la vue cache les éléments trouvés.';
+export const VIEW_EMPTY_DATED = 'Aucun élément daté ne remplit la condition de la vue.';
+export const addedOutsideView = (ref: string): string => `${ref} a été ajoutée, mais la condition de la vue la cache.`;

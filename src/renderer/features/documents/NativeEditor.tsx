@@ -17,7 +17,7 @@
 import { OPEN_FORMATS, OPEN_FORMAT_LABELS, type OpenFormat } from '../../../core/documents/open-formats';
 import { MenuButton } from '../../components/Menu';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { NativeBlock, NativeDocument } from '../../../core/contracts/api/documents';
+import type { NativeBlock, NativeDocument, NativePictures } from '../../../core/contracts/api/documents';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -29,6 +29,8 @@ import { NativeMergePanel } from './NativeMergePanel';
 import { NativeReadView, NativeVersionsCompare } from './NativeCompare';
 import { draftChanged, draftEdit, draftForMerge, initialDraft, mergeDraft, nativeEdits, type DraftBlock } from '../../../core/documents/native-draft';
 import { PageWidget } from './PageWidget';
+import { PagePictures } from '../../components/page-picture';
+import { newPictures } from '../../components/rich-editor/page/picture';
 import { PageEditor } from '../../components/rich-editor/page/PageEditor';
 import type { PageEditorApi } from '../../components/rich-editor/page/PageEditorCore';
 // D-288 (Doc-G, ajout) : présentation et classeur reçus, modifiés par réécriture ciblée (même enregistrement, refus et reprise).
@@ -93,6 +95,13 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const runner = useRunner();
   const { run, busy, error } = runner;
   const [draft, setDraft] = useState<DraftBlock[]>(() => initialDraft(doc));
+  /** Images de la version lue, et celles que la personne a ajoutées. */
+  const [pictures, setPictures] = useState<NativePictures>(doc.pictures ?? {});
+  /** Dernier état rendu par la page : un enregistrement qui a attendu une image lit celui-ci, pas celui de son départ. */
+  const latest = useRef({ draft, pictures });
+  latest.current = { draft, pictures };
+  /** Une image choisie se prépare : elle n'est pas encore dans le brouillon, mais serait perdue en fermant. */
+  const [preparing, setPreparing] = useState(false);
   const [note, setNote] = useState('');
   const [editing, setEditing] = useState(startInEdit && writable && doc.editable);
   const page = useRef<PageEditorApi | null>(null);
@@ -128,6 +137,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const officeEdits = useMemo(() => (doc.slides ? slideEdits(doc.slides, slideDraft, slideOrder) : doc.sheets ? cellEdits(doc.sheets, cellDraft) : []), [doc.slides, doc.sheets, slideDraft, slideOrder, cellDraft]);
   const orderChange = useMemo(() => (doc.slides ? slideOrderChange(doc.slides, slideOrder) : undefined), [doc.slides, slideOrder]);
   const dirty = useMemo(() => (office ? officeEdits.length > 0 || orderChange !== undefined : draftChanged(draft, doc.blocks)), [office, officeEdits, orderChange, draft, doc.blocks]);
+  const unsaved = dirty || preparing;
   const canEdit = writable && doc.editable && doc.version === doc.latestVersion;
   const canResume = writable && doc.editable;
 
@@ -138,12 +148,20 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   };
 
   const save = async (baseVersion: number): Promise<boolean> => {
-    setConflict(null);
-    const sourceVersion = doc.version !== baseVersion ? { sourceVersion: doc.version } : {};
-    // Doc-G : seuls les paragraphes ou cellules modifiés sont envoyés ; `blocks` vide.
-    const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft, slideOrder), ...(orderChange ? { slideOrder: orderChange } : {}) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(draft) };
     const writing = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSaving(true);
+    const waited = await page.current?.settled();
+    const { draft: written, pictures: known } = latest.current;
+    // L'image attendue a été refusée, et rien d'autre n'a changé : il n'y a rien à enregistrer.
+    if (waited && !office && !draftChanged(written, doc.blocks)) {
+      setSaving(false);
+      return true;
+    }
+    setConflict(null);
+    const sourceVersion = doc.version !== baseVersion ? { sourceVersion: doc.version } : {};
+    const added = newPictures(written.map((x) => x.block), known);
+    // Doc-G : seuls les paragraphes ou cellules modifiés sont envoyés ; `blocks` vide.
+    const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft, slideOrder), ...(orderChange ? { slideOrder: orderChange } : {}) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(written), ...(added.length ? { pictures: added } : {}) };
     const saved = await run(
       () => call('documents.saveNativeVersion', { documentId: doc.documentId, baseVersion, ...sourceVersion, ...content, ...(note.trim() ? { note: note.trim() } : {}) }),
       (r) => `Version ${r.currentVersion} enregistrée (les versions précédentes sont conservées)`,
@@ -163,9 +181,9 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     return !!saved;
   };
   // Verrouillage de l'espace (FDP-04) : le texte en cours devient une version du document, les précédentes restent.
-  useDirtyGuard(editing && dirty, () => save(base), 'save');
+  useDirtyGuard(editing && unsaved, () => save(base), 'save');
   const close = async () => {
-    if (editing && dirty && !(await confirmLeaveGuards())) return;
+    if (editing && unsaved && !(await confirmLeaveGuards())) return;
     onClose();
   };
 
@@ -285,6 +303,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           key={merging.versionId}
           base={doc}
           mine={mergeInput}
+          pictures={pictures}
           theirs={merging}
           mineEdit={(i, at) => draftEdit(mergeBlocks[i]!, at)}
           note={note}
@@ -304,7 +323,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       {other && (
         <div className="documents-block" data-testid="native-other" aria-label={`Version ${other.version} arrivée`}>
           <h4>Version {other.version} arrivée (lecture seule)</h4>
-          {other.slides || other.sheets ? <OfficeView doc={other} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <NativeReadView blocks={other.blocks} />}
+          {other.slides || other.sheets ? <OfficeView doc={other} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <PagePictures pictures={other.pictures}><NativeReadView blocks={other.blocks} /></PagePictures>}
         </div>
       )}
 
@@ -335,21 +354,31 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           Ouvrir dans l’éditeur du poste
         </Button>
         <Button variant="ghost" disabled={busy} onClick={() => void close()}>
-          {editing && dirty ? 'Fermer sans enregistrer' : 'Fermer'}
+          {editing && unsaved ? 'Fermer sans enregistrer' : 'Fermer'}
         </Button>
       </div>
 
-      {!editing && doc.editable && (office ? <OfficeView doc={doc} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <NativeReadView blocks={doc.blocks} />)}
+      {!editing && doc.editable && (office ? <OfficeView doc={doc} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <PagePictures pictures={doc.pictures}><NativeReadView blocks={doc.blocks} /></PagePictures>)}
 
       {editing && (
         <div className="native-edit" data-testid="native-edit" inert={saving || joining}>
           {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} slideOrder={slideOrder} onSlideOrder={setSlideOrder} />}
-          {!office && <PageEditor renderWidget={(view) => <PageWidget {...view} />} draft={draft} blocks={doc.blocks} onChange={setDraft} label="Mise en forme du texte" api={page} autoFocus={startInEdit} />}
+          {!office && (
+            <PagePictures pictures={pictures}>
+              <PageEditor renderWidget={(view) => <PageWidget {...view} />} draft={draft} blocks={doc.blocks} pictures={pictures} onPicture={(id, picture) => {
+                latest.current.pictures = { ...latest.current.pictures, [id]: picture };
+                setPictures((x) => ({ ...x, [id]: picture }));
+              }} onPreparing={setPreparing} onChange={(next) => {
+                latest.current.draft = next;
+                setDraft(next);
+              }} label="Mise en forme du texte" api={page} autoFocus={startInEdit} />
+            </PagePictures>
+          )}
           <div className="native-save-bar">
             <FormField label="Note de version" htmlFor={`${headingId}-note`} hint="Facultative. La nouvelle version s’ajoute ; aucune version n’est remplacée.">
               <input id={`${headingId}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
             </FormField>
-            <Button data-shortcut="save" variant="primary" disabled={busy || !dirty} onClick={() => void save(base)} data-testid="native-save">
+            <Button data-shortcut="save" variant="primary" disabled={busy || saving || !unsaved} onClick={() => void save(base)} data-testid="native-save">
               Enregistrer comme version {base + 1}
             </Button>
           </div>

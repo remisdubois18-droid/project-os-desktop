@@ -402,6 +402,30 @@ describe('projets', () => {
     s.write('d-bo', [pour('d-cy')]);
     expect(s.state().usableKeyId({ kind: 'team' })).toBe('k1');
   });
+  it('de même pour un ordinateur dont le double est déjà prouvé ; inconnu de tous, il compte', () => {
+    const s = shared().sync('d-cy');
+    s.write('d-cy', [{ kind: 'device-add', device: device('d-cy2', 'cy') }]);
+    const scelle = (data: string): TeamSeal => ({ header: { teamId: 't', deviceId: 'd-cy2', seq: 1, scope: { kind: 'team' } }, data }) as unknown as TeamSeal;
+    const pour = (keyId: string, ...ids: string[]): TeamAct => ({ kind: 'key-turn', scope: P, keyId, for: ids.map((deviceId) => ({ deviceId, ephemeral: '', iv: '', data: '', tag: '' })) });
+    s.write('d-cy', [{ kind: 'device-forked', first: scelle('a'), second: scelle('b') }]);
+    s.sync('d-bo').write('d-bo', [pour('k1', 'd-bo', 'd-cy')]);
+    s.sync('d-cy').write('d-cy', [pour('k1', 'd-cy2')]);
+    expect(s.state().usableKeyId(P)).toBe('k1');
+    const avant = shared().sync('d-cy');
+    avant.write('d-cy', [{ kind: 'device-add', device: device('d-cy2', 'cy') }]);
+    avant.sync('d-bo').write('d-bo', [pour('k1', 'd-bo', 'd-cy', 'd-cy2')]);
+    avant.write('d-cy', [{ kind: 'device-forked', first: scelle('a'), second: scelle('b') }]);
+    expect(avant.state().usableKeyId(P)).toBeNull();
+  });
+  it('un administrateur qui n’a pas reçu un retrait remet la clé à la personne écartée : elle ne sert plus', () => {
+    const s = new Story().join('d-ana', 'eve', true).join('d-ana', 'bo').sync('d-ana', 'd-eve');
+    const pour = (...ids: string[]): TeamAct => ({ kind: 'key-turn', scope: { kind: 'team' }, keyId: 'k1', for: ids.map((deviceId) => ({ deviceId, ephemeral: '', iv: '', data: '', tag: '' })) });
+    s.write('d-eve', [{ kind: 'member-remove', memberId: 'bo', cut: {} }]);
+    s.write('d-eve', [pour('d-eve', 'd-ana')]);
+    expect(s.state().usableKeyId({ kind: 'team' })).toBe('k1');
+    s.write('d-ana', [pour('d-bo')]);
+    expect(s.state().usableKeyId({ kind: 'team' })).toBeNull();
+  });
   it('une inscription redite ne change pas le moment où l’ordinateur est entré', () => {
     const s = new Story().join('d-ana', 'eve', true).join('d-eve', 'bo');
     s.write('d-bo', [{ kind: 'device-add', device: device('d-bo2', 'bo') }]);

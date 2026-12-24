@@ -127,11 +127,11 @@ describe('mise en forme', () => {
     const out = save(fileOf('<w:p/>'), [{ kind: 'text', text: 'Note : relire', spans: [{ kind: 'strong', text: 'Note : ' }, { kind: 'text', text: 'relire' }] }]);
     expect(blocksOf(out)[0]).toMatchObject({ kind: 'text', text: 'Note : relire' });
   });
-  it('un lien nouveau garde la police et la taille ; un paragraphe vidé les garde aussi', () => {
+  it('un lien nouveau garde la police et la taille ; un paragraphe vidé les garde aussi, sans la couleur du texte parti', () => {
     const file = fileOf(P('Voir', '', '<w:rFonts w:ascii="Arial"/><w:color w:val="FF0000"/><w:sz w:val="40"/>'));
     expect(bodyXml(save(file, [{ kind: 'text', text: 'Voir', spans: [{ kind: 'link', text: 'Voir', href: 'https://example.org/' }], from: 0 }]))).toContain('<w:rFonts w:ascii="Arial"/><w:color w:val="0563C1"/><w:sz w:val="40"/>');
     const empty = save(file, [{ kind: 'text', text: '', spans: [], from: 0 }]);
-    expect(bodyXml(save(empty, [{ kind: 'text', text: 'Neuf', spans: [{ kind: 'text', text: 'Neuf' }], from: 0 }]))).toMatch(/<w:r><w:rPr><w:rFonts w:ascii="Arial"\/><w:color w:val="FF0000"\/><w:sz w:val="40"\/><\/w:rPr><w:t[^>]*>Neuf/);
+    expect(bodyXml(save(empty, [{ kind: 'text', text: 'Neuf', spans: [{ kind: 'text', text: 'Neuf' }], from: 0 }]))).toMatch(/<w:r><w:rPr><w:rFonts w:ascii="Arial"\/><w:sz w:val="40"\/><\/w:rPr><w:t[^>]*>Neuf/);
   });
 });
 

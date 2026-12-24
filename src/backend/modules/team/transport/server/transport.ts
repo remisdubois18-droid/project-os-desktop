@@ -4,9 +4,9 @@
  */
 import { z } from 'zod';
 import { PosError } from '../../../../../core/contracts/errors';
-import { TeamTransportError, type TeamBlobRef, type TeamHead, type TeamSeen, type TeamSign, type TeamTransport } from '../../../../../core/contracts/team';
+import { TEAM_LIMITS, TeamTransportError, type TeamBlobRef, type TeamHead, type TeamPulse, type TeamSeen, type TeamSign, type TeamTransport } from '../../../../../core/contracts/team';
 import {
-  accessText, audienceOf, helloText, openFrames, packFrames, serverHeadsSchema, serverSignsSchema, serverWelcomeSchema, TEAM_SERVER_LIMITS,
+  accessText, audienceOf, helloText, openFrames, packFrames, serverHeadsSchema, serverPulsesSchema, serverSignsSchema, serverWelcomeSchema, TEAM_SERVER_LIMITS,
   type AccessList, type ServerAddress, type ServerHeads, type ServerRole,
 } from '../../../../../core/contracts/team-server';
 import { awayFromQueue, inBackground } from '../../../../shared/call-place';
@@ -164,6 +164,20 @@ export class ServerTransport implements TeamTransport {
 
   signs(signal: AbortSignal): Promise<TeamSign[]> {
     return this.call(signal, async () => ((await this.isAdmitted(signal)) ? this.askJson('GET', 'signes', serverSignsSchema, { signal }) : []));
+  }
+
+  pulse(bytes: Uint8Array | null, signal: AbortSignal): Promise<void> {
+    return this.write(signal, async () => {
+      if (bytes !== null && bytes.length > TEAM_LIMITS.pulseBytes) throw new PosError('VALIDATION', 'Ce signe est trop gros pour être échangé avec l’équipe.', { reason: 'tooBig' });
+      if (await this.isAdmitted(signal)) await this.ask('PUT', 'ici', { signal, body: bytes ?? new Uint8Array() });
+    });
+  }
+
+  pulses(signal: AbortSignal): Promise<TeamPulse[]> {
+    return this.call(signal, async () => {
+      const found = (await this.isAdmitted(signal)) ? await this.askJson('GET', 'ici', serverPulsesSchema, { signal }) : [];
+      return found.map(({ deviceId, at, data }) => ({ deviceId, at, bytes: Buffer.from(data, 'base64') }));
+    });
   }
 
   retire(scope: string, upTo: number, signal: AbortSignal): Promise<void> {

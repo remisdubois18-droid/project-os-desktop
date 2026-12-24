@@ -3,9 +3,10 @@
  * puis ce qui vient de se passer. Les règles des cartes sans statut du Kanban restent dans le tableau (D-112).
  */
 import { useId, useRef, useState } from 'react';
-import { FlowSpecSchema, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState } from '../../../core/contracts/api/flows';
+import { FlowSpecSchema, type FlowDuty, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState } from '../../../core/contracts/api/flows';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { flowRecipes, flowSentence } from '../../../core/domain/flows';
+import { projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -34,7 +35,8 @@ interface Editing {
 export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const def = ctx.method.definition;
-  const writable = ctx.project.status === 'active' && ctx.project.handedBack === undefined;
+  const writable = projectWritable(ctx.project, 'pilotage');
+  const removable = projectWritable(ctx.project, 'pilotage', 'delete');
   const toast = useToast();
   const id = useId();
   const page = useRef<HTMLDivElement>(null);
@@ -101,7 +103,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </div>
         {q.failed && <ReadFailed what="les automatismes" error={q.error!} onRetry={q.reload} stale />}
-        {!writable && <p className="muted">Ce projet se consulte seulement : ses automatismes n’agissent pas.</p>}
+        {!projectWritable(ctx.project) && <p className="muted">Ce projet se consulte seulement : ses automatismes n’agissent pas ici.</p>}
         {writable && state.paused && (
           <p className="flows-paused" role="status">
             <Sign kind="paused" /> En pause : aucun automatisme n’agit dans ce projet, y compris ceux du Kanban.
@@ -118,6 +120,8 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
                 flow={f}
                 def={def}
                 writable={writable}
+                removable={removable}
+                onTakeOver={() => void act(() => call('flow.takeOver', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être changé.')}
                 onToggle={() => void act(() => call('flow.setEnabled', { projectId, id: f.id, rev: f.rev, enabled: !f.enabled }), 'L’automatisme n’a pas pu être changé.')}
                 onEdit={() => f.spec && setEditing({ flow: f, start: { name: f.name, spec: f.spec } })}
                 onRemove={() => void remove(f)}
@@ -182,7 +186,14 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   );
 }
 
-function FlowLine({ flow: f, def, writable, onToggle, onEdit, onRemove }: { flow: FlowRecord; def: MethodDefinition; writable: boolean; onToggle(): void; onEdit(): void; onRemove(): void }) {
+/** Projet partagé : un seul ordinateur vérifie les échéances, et il doit être ouvert. */
+function dutyText(duty: FlowDuty): string {
+  if (duty.by === 'here') return duty.waiting ? 'Échéances vérifiées par cet ordinateur, après le prochain échange avec l’équipe.' : 'Échéances vérifiées par cet ordinateur.';
+  if (duty.by === 'nobody') return 'Aucun ordinateur ne vérifie ces échéances.';
+  return `Échéances vérifiées par l’ordinateur de ${duty.owner} (${duty.label}).`;
+}
+
+function FlowLine({ flow: f, def, writable, removable, onToggle, onEdit, onRemove, onTakeOver }: { flow: FlowRecord; def: MethodDefinition; writable: boolean; removable: boolean; onTakeOver(): void; onToggle(): void; onEdit(): void; onRemove(): void }) {
   const said = f.spec && flowSentence(f.spec, def);
   const name = f.name || (said ? `Quand ${said.when}` : 'Automatisme illisible');
   return (
@@ -201,6 +212,16 @@ function FlowLine({ flow: f, def, writable, onToggle, onEdit, onRemove }: { flow
             <Sign kind="warning" /> N’agit plus : {f.problem}
           </p>
         )}
+        {f.enabled && !f.problem && f.duty && (
+          <p className={f.duty.by === 'nobody' ? 'flow-problem' : 'muted small'} data-flow-duty={f.duty.by}>
+            {f.duty.by === 'nobody' && <Sign kind="warning" />} {dutyText(f.duty)}{' '}
+            {writable && f.duty.by !== 'here' && (
+              <button type="button" className="link-button" aria-label={`Vérifier depuis cet ordinateur : ${name}`} onClick={onTakeOver}>
+                Vérifier depuis cet ordinateur
+              </button>
+            )}
+          </p>
+        )}
       </div>
       {writable && (
         <div className="flow-gestures">
@@ -209,9 +230,11 @@ function FlowLine({ flow: f, def, writable, onToggle, onEdit, onRemove }: { flow
               Modifier
             </Button>
           )}
-          <Button size="sm" variant="ghost" aria-label={`Supprimer : ${name}`} onClick={onRemove}>
-            Supprimer
-          </Button>
+          {removable && (
+            <Button size="sm" variant="ghost" aria-label={`Supprimer : ${name}`} onClick={onRemove}>
+              Supprimer
+            </Button>
+          )}
         </div>
       )}
     </li>

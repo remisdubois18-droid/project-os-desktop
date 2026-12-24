@@ -79,7 +79,7 @@ const BY_SERVICE: Record<string, string[]> = {
   comment: ['comment.edit', 'comment.remove'],
   cardfile: ['cardfile.add', 'cardfile.remove'],
   rule: ['rule.update', 'rule.archive', 'rule.restore', 'rule.begin', 'rule.finish', 'rule.skip', 'rule.setCap', 'rule.claimFired'],
-  flow: ['flow.setEnabled', 'flow.remove', 'flow.restore'],
+  flow: ['flow.setEnabled', 'flow.remove', 'flow.restore', 'flow.takeOver'],
   automation: ['automation.archiveButton', 'automation.restoreButton', 'automation.setPaused', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'automation.setDueRepeat', 'automation.saveRepeat', 'automation.archiveRepeat', 'automation.restoreRepeat'],
 };
 
@@ -145,6 +145,11 @@ BY_SERVICE.core!.push('items.undoTransition');
 BY_SERVICE.core!.push('items.setProgress');
 // D-555 (ajout seul) : `items.setScheduling` passe par `assertWritable` dans le service (`ItemService.setScheduling`).
 BY_SERVICE.core!.push('items.setScheduling');
+
+// D-537 (ajout seul) : choisir entre deux saisies et refaire une saisie refusée (`team/review/service.ts`) passent par `assertWritable` ; « C'est vu »
+// n'écrit au Journal du projet qu'après le même contrôle.
+MODULE_DIR.team = 'src/backend/modules/team/review';
+BY_SERVICE.team = ['team.settleReview', 'team.readReview', 'team.proposeAgain'];
 
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
@@ -453,6 +458,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.setAccess',
   'team.exchangeNow',
   'team.movePlace',
+  'team.here',
+  'team.setPresence',
 ]);
 
 /** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */

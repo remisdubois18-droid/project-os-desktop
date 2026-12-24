@@ -60,5 +60,23 @@ test('retrouver les visas attendus, faire viser la version suivante', async () =
   await expect(panel.getByTestId('visa-renew')).toHaveCount(0);
   const { circuits } = await api<{ circuits: { version: number; state: string }[] }>(page, 'docReview.list', { documentId });
   expect(circuits.map((c) => [c.version, c.state])).toEqual([[2, 'open'], [1, 'closed']]);
+
+  // D-610 : un circuit où chacun donne son visa à son tour.
+  await panel.getByRole('button', { name: 'Clore le circuit' }).click();
+  await panel.getByTestId('visa-end-submit').click();
+  await panel.getByRole('button', { name: 'Ouvrir un circuit de visa' }).click();
+  for (const name of ['Sacha', 'Alix']) {
+    await panel.getByLabel('Relecteur', { exact: false }).first().fill(name);
+    await panel.getByRole('button', { name: 'Ajouter ce relecteur' }).click();
+  }
+  await panel.getByLabel('L’un après l’autre, dans cet ordre').check();
+  await panel.getByRole('button', { name: 'Consulter Alix plus tôt' }).click();
+  await panel.getByTestId('visa-open-named').scrollIntoViewIfNeeded();
+  await shot(page, 'd610-ouvrir');
+  await panel.getByRole('button', { name: 'Ouvrir le circuit' }).click();
+  await expect(panel).toContainText('Alix : visa attendu');
+  await expect(panel).toContainText('Sacha : après le visa de Alix');
+  await expect(panel.getByRole('button', { name: /^Inscrire le visa reçu de/ })).toHaveCount(1);
+  await shot(page, 'd610-tour');
   await app.close();
 });

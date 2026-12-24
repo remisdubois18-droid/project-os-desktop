@@ -48,11 +48,14 @@ describe('D-593 — formats ouverts', () => {
     const text = adapterFor(odt).read(odt).text;
     for (const part of ['Guide d’accueil', 'Bonjour à tous', 'la porte', 'Badge', 'Hall']) expect(text).toContain(part);
     expect(readFileSync(odt).subarray(30, 38).toString('latin1')).toBe('mimetype');
+    // D-609 : la page web et le texte OpenDocument se relisent, avec les mêmes blocs.
+    for (const sourcePath of [odt, join(out, 'page.html')]) expect(await app.call('documents.readPageFile', { sourcePath })).toMatchObject({ title: 'Guide d’accueil', losses: [], blocks: read.blocks });
   });
 
   it('refus dits : autre type de fichier, image renommée, fichier trop gros, document qui n’est pas de Word, fichier déjà là', async () => {
     const refused = (sourcePath: string) => expect(app.call('documents.readPageFile', { sourcePath })).rejects;
-    await refused(file('a.html', '<p>x</p>')).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Markdown (.md) ou texte (.txt)') });
+    await refused(file('a.pdf', '%PDF')).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('OpenDocument (.odt)') });
+    await refused(file('a.odt', 'pas un paquet')).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('OpenDocument') });
     await refused(file('a.md', Buffer.from([137, 80, 78, 71, 0, 0, 0, 13, 73, 72, 0, 1, 2, 3, 4, 5]))).toMatchObject({ code: 'VALIDATION' });
     await refused(file('gros.txt', 'a\n'.repeat(1_100_000))).toBeTruthy();
     const other = await app.call('documents.importFile', { projectId, typeKey, sourcePath: file('notes.txt', 'Bonjour'), title: 'Notes' });

@@ -7,7 +7,7 @@ import { lstat, mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { teamFolderRefusal } from '../modules/team/transport/folder/causes';
-import { FOLDER_LIMITS, HEAD_FILE, isDeviceId, MAX_DEVICES, markerText, parseMarker, RECEIVED_FILE, TEAM_DIR, TEAM_MARKER } from '../modules/team/transport/folder/layout';
+import { FOLDER_LIMITS, HEAD_FILE, isDeviceId, MAX_DEVICES, markerText, parseMarker, PULSE_FILE, RECEIVED_FILE, TEAM_DIR, TEAM_MARKER, type SheetKind } from '../modules/team/transport/folder/layout';
 import { removeTemporary, sweepLeftovers, temporaryFor } from '../util/temp-files';
 import { contentOf, copyToNew, stampOf } from './files-io';
 import { folderPresence } from './folder-probe';
@@ -115,13 +115,18 @@ export interface Sheet {
   text: string | null;
 }
 
+const SHEETS: Readonly<Record<SheetKind, { name: string; max: number }>> = {
+  head: { name: HEAD_FILE, max: FOLDER_LIMITS.headBytes },
+  received: { name: RECEIVED_FILE, max: FOLDER_LIMITS.receivedBytes },
+  pulse: { name: PULSE_FILE, max: FOLDER_LIMITS.pulseBytes },
+};
 const notAFile = (path: string): PosError => new PosError('VALIDATION', 'Un lien, un dossier ou un fichier trop gros occupe la place d’une fiche.', { path });
 
 /** La fiche de chaque ordinateur qui en a une. */
-export async function readTeamSheets({ known, received, ...place }: TeamPlace & { known: Record<string, string>; received: boolean }, tick: Tick): Promise<Sheet[]> {
+export async function readTeamSheets({ known, sheet, ...place }: TeamPlace & { known: Record<string, string>; sheet: SheetKind }, tick: Tick): Promise<Sheet[]> {
   await requireTeam(place);
   tick.alive();
-  const [name, max] = received ? [RECEIVED_FILE, FOLDER_LIMITS.receivedBytes] : [HEAD_FILE, FOLDER_LIMITS.headBytes];
+  const { name, max } = SHEETS[sheet];
   const devices = (await readdir(join(place.folder, TEAM_DIR))).filter(isDeviceId).sort().slice(0, MAX_DEVICES);
   const sheets: Sheet[] = [];
   await sideBySide(devices, async (deviceId) => {
@@ -147,11 +152,11 @@ export async function readTeamSheets({ known, received, ...place }: TeamPlace & 
 }
 
 /** Remplace d'un coup une fiche de cet ordinateur. */
-export async function writeTeamSheet({ text, received, ...at }: TeamPlace & { deviceId: string; text: string; received: boolean }, tick: Tick): Promise<null> {
+export async function writeTeamSheet({ text, sheet, ...at }: TeamPlace & { deviceId: string; text: string; sheet: SheetKind }, tick: Tick): Promise<null> {
   await requireTeam(at);
   const own = { ...at, sub: [] };
   await reach(own, true);
-  const target = join(pathOf(own), received ? RECEIVED_FILE : HEAD_FILE);
+  const target = join(pathOf(own), SHEETS[sheet].name);
   sweepLeftovers(dirname(target));
   tick.alive();
   const temp = temporaryFor(target);

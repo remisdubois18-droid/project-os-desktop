@@ -8,7 +8,7 @@
  * Aucun nœud ne se crée depuis du HTML.
  */
 import { $applyNodeReplacement, DecoratorNode, ParagraphNode, type EditorConfig, type Klass, type LexicalEditor, type LexicalNode, type LexicalNodeReplacement, type NodeKey, type RangeSelection, type SerializedLexicalNode } from 'lexical';
-import type { NativeBlock, NativeLevel, NativeRole } from '../../../../core/contracts/api/documents';
+import type { NativeAlign, NativeBlock, NativeLevel, NativeRole } from '../../../../core/contracts/api/documents';
 import { RichLinkNode } from '../RichLinkNode';
 import type { TableRanks } from '../../../../core/documents/native-draft';
 
@@ -18,9 +18,17 @@ export interface TextShape {
   level?: NativeLevel;
   role?: NativeRole;
   depth?: number;
+  /** Absent : à gauche. */
+  align?: NativeAlign;
 }
 export const PLAIN: TextShape = { kind: 'text' };
 export const isListed = (s: TextShape): boolean => s.role === 'bullet' || s.role === 'number' || s.role === 'todo' || s.role === 'done';
+
+/** Une forme, avec l'alignement qu'avait le bloc : changer de forme ne déplace pas le texte. */
+export const alignedAs = (shape: TextShape, was: Pick<TextShape, 'align'>): TextShape => {
+  const { align: _left, ...rest } = shape;
+  return was.align ? { ...rest, align: was.align } : rest;
+};
 
 /** Origine d'un bloc dans la version de départ. */
 export interface Origin {
@@ -34,6 +42,7 @@ const tagOf = (s: TextShape): string => (s.kind === 'title' ? 'h3' : s.kind === 
 function dress(dom: HTMLElement, s: TextShape): void {
   dom.className = `page-block page-${s.kind === 'text' ? (s.role ?? 'text') : s.kind === 'title' ? 'title' : `h${s.level ?? 1}`}`;
   dom.style.setProperty('--depth', String(s.depth ?? 0));
+  dom.style.textAlign = s.align ?? '';
 }
 
 export class PageTextNode extends ParagraphNode {
@@ -95,11 +104,12 @@ export class PageTextNode extends ParagraphNode {
     const atStart = !empty && !!point && point.offset === 0 && (point.key === this.getKey() || this.getFirstDescendant()?.getKey() === point.key);
     const last = this.getLastDescendant();
     const atEnd = empty || !point || (point.key === this.getKey() ? point.offset >= this.getChildrenSize() : last?.getKey() === point.key && point.offset >= last.getTextContentSize());
-    const next = $createPageTextNode(PLAIN, inherited);
+    // Un paragraphe garde l'alignement de celui qu'il suit ; après un titre centré, le texte revient à gauche.
+    const next = $createPageTextNode(shape.kind === 'text' ? alignedAs(PLAIN, shape) : PLAIN, inherited);
     if (atStart) {
       // Le texte descend avec sa forme et son rang ; une ligne vide prend sa place au-dessus.
       next.setShape(shape).setOrigin({ from, like });
-      this.setShape(isListed(shape) ? { ...shape, role: shape.role === 'done' ? 'todo' : shape.role! } : PLAIN).setOrigin(inherited);
+      this.setShape(isListed(shape) ? { ...shape, role: shape.role === 'done' ? 'todo' : shape.role! } : alignedAs(PLAIN, shape)).setOrigin(inherited);
     } else if (isListed(shape)) next.setShape({ ...shape, role: shape.role === 'done' ? 'todo' : shape.role! });
     else if (!atEnd) next.setShape(shape);
     this.insertAfter(next, restoreSelection);
@@ -113,7 +123,7 @@ export class PageTextNode extends ParagraphNode {
       return true;
     }
     if (shape.kind !== 'text' || shape.role) {
-      this.setShape(PLAIN);
+      this.setShape(alignedAs(PLAIN, shape));
       return true;
     }
     return super.collapseAtStart();
