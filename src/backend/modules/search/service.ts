@@ -24,7 +24,7 @@ import { projectPrefix, splitQualified } from '../../../core/domain/qualified-re
 import { excludedWords, factsMatch, hasCriteria, searchFacts, typeMatches, type SearchCriteria } from '../../../core/domain/search-filters';
 import { matchText, parseQuery, searchFold, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import { keptContentsOf } from '../../workspace/kept-contents';
-import { withProjectBoards } from '../../../core/domain/project-boards';
+import { HIDDEN_CARDS_SERVICE, type HiddenCards } from '../../../core/domain/board-archive';
 import type { WorkspaceSession } from '../../workspace/session';
 import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { SearchTextIndex, type Candidates, type IndexKind } from './text-index';
@@ -253,7 +253,7 @@ export class SearchService {
           def = null; // méthode introuvable : le projet n'a pas d'éléments cherchables, jamais une exception
         }
         if (def) {
-          const archived = this.archivedIds(row.id, def);
+          const archived = this.s.service<HiddenCards>(HIDDEN_CARDS_SERVICE, () => () => new Set())(row.id);
           if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => full, archived, ids(row.id, 'item'), types);
           if (wants('comment') && !full) await this.commentRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'comment'));
           if (wants('case') && !full) await this.caseRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'case'));
@@ -311,7 +311,7 @@ export class SearchService {
     wants: (k: SearchKind) => boolean,
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
-    archivedSet: Set<string>,
+    archivedSet: ReadonlySet<string>,
     only: Ids,
     typesSeen: Set<string>,
   ): Promise<void> {
@@ -417,7 +417,7 @@ export class SearchService {
     p: SearchRunParams,
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
-    archived: Set<string>,
+    archived: ReadonlySet<string>,
     only: Ids,
   ): Promise<void> {
     if (only?.length === 0) return;
@@ -470,7 +470,7 @@ export class SearchService {
     p: SearchRunParams,
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
-    archived: Set<string>,
+    archived: ReadonlySet<string>,
     only: Ids,
   ): Promise<void> {
     if (only?.length === 0) return;
@@ -596,7 +596,7 @@ export class SearchService {
     p: SearchRunParams,
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
-    archived: Set<string>,
+    archived: ReadonlySet<string>,
     parent: 'card' | 'meeting',
     only: Ids,
   ): Promise<void> {
@@ -678,30 +678,6 @@ export class SearchService {
     // Ordre des identifiants croissant : le dernier circuit lu pour une version est le plus récent.
     for (const c of this.s.db.all<{ id: string; document_id: string; version_id: string; state: CircuitState }>(SQL.reviewCircuits, projectId)) {
       out.set(c.version_id, { documentId: c.document_id, state: c.state, verdicts: byCircuit.get(c.id) ?? [] });
-    }
-    return out;
-  }
-
-  /**
-   * Cartes archivées d'un projet : archivées une à une, ou rangées dans une colonne archivée d'un tableau dont elles sont d'un type
-   * (même règle que le module des tableaux, lue en SQL). Un projet sans vue Kanban ne masque rien.
-   */
-  private archivedIds(projectId: string, def: MethodDefinition): Set<string> {
-    const out = new Set<string>();
-    const boards = withProjectBoards(def, this.s.projects.boards(projectId)).views.filter((v) => v.kind === 'kanban');
-    if (boards.length === 0) return out;
-    for (const r of this.s.db.all<{ item_id: string }>(SQL.archivedCards, projectId)) out.add(r.item_id);
-    const types = new Map(boards.map((v) => [v.key, this.s.projects.boardHolds(projectId, v)]));
-    const itemTypes = new Map<string, string>();
-    for (const r of this.s.db.all<{ item_id: string; view_key: string }>(SQL.archivedColumnCards, projectId)) {
-      const allowed = types.get(r.view_key);
-      if (!allowed || out.has(r.item_id)) continue;
-      let type = itemTypes.get(r.item_id);
-      if (type === undefined) {
-        type = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', r.item_id)?.type_key ?? '';
-        itemTypes.set(r.item_id, type);
-      }
-      if (allowed({ id: r.item_id, typeKey: type })) out.add(r.item_id);
     }
     return out;
   }

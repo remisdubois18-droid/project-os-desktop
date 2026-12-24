@@ -9,6 +9,7 @@ import { dayNumber } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleDate, roleField, stateCategory, typesWithTrait } from '../domain/method-model';
 import { checkTransition } from '../domain/workflow';
+import { withoutUndoneMoves } from '../domain/undone-moves';
 import { actionTypeKeys, firstDraft, linkedDraft, linksByItem, type ItemDraft } from '../raid/treatments';
 import { DELIVERABLE_LINK_KIND } from '../documents/deliverable-item';
 import { resolveQualityConfig } from '../quality/config';
@@ -121,7 +122,7 @@ export interface DeliverableStep {
 
 /** Remises, validations et refus d'un livrable, d'après ses changements de statut. */
 export function deliverableSteps(cfg: DeliverableTypeConfig, events: readonly HistoryEvent[]): DeliverableStep[] {
-  return [...events]
+  return withoutUndoneMoves(events)
     .sort((a, b) => b.seq - a.seq)
     .flatMap((e): DeliverableStep[] => {
       const change = e.changes.find((c) => c.field === 'state');

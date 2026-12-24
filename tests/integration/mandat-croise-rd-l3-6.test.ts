@@ -52,6 +52,8 @@ function shownColumn(board: BoardState, item: { id: string; state: string | null
   return effectivePlacement({
     follows: followsStatusOf(board.statusChoice),
     statusColumns: board.statusColumns ?? [],
+    archivedStatusColumns: [],
+    initialState: null,
     visibleIds: ids,
     knownIds: ids,
     raw: board.placements.find((p) => p.itemId === item.id)?.columnId,

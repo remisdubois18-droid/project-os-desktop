@@ -5,9 +5,9 @@
  * la même colonne pour chaque carte.
  *
  * Une **colonne-statut** est une colonne de départ d'un tableau à statuts (identifiant calculé par le service, `startColumnId`, jamais
- * recalculé ici : le noyau n'a pas `node:crypto`) qui existe encore dans le tableau. En mode « Oui », une carte s'affiche dans la
- * colonne-statut de son statut, sauf si elle est rangée dans une colonne libre visible (la colonne libre l'emporte) ou dans une colonne
- * archivée (elle reste masquée avec elle). Rien n'est écrit par cette règle : c'est un affichage dérivé, identique sur tous les postes
+ * recalculé ici : le noyau n'a pas `node:crypto`) qui existe encore dans le tableau. En mode « Oui », une carte est dans la
+ * colonne-statut de son statut, archivée ou non (archivée : la carte est masquée avec elle), sauf si elle est rangée dans une colonne
+ * libre, qui l'emporte. Rien n'est écrit par cette règle : c'est un affichage dérivé, identique sur tous les postes
  * qui ont le même état. En mode « Non », la règle d'avant s'applique (D-66) ; sans réponse, c'est « Oui » (D-321, `followsStatusOf`).
  */
 import type { MethodDefinition, ViewDef, WorkflowDef } from '../contracts/method';
@@ -25,6 +25,10 @@ export interface StatusLayout {
   follows: boolean;
   /** Colonnes-statuts **visibles** (non archivées). */
   statusColumns: readonly StatusColumn[];
+  /** Colonnes-statuts archivées : une carte qui a ce statut est masquée avec sa colonne. */
+  archivedStatusColumns: readonly StatusColumn[];
+  /** Statut des cartes nouvelles ; `null` : tableau sans statuts communs. */
+  initialState: string | null;
   /** Colonnes visibles du tableau. */
   visibleIds: ReadonlySet<string>;
   /** Toutes les colonnes du tableau, archivées comprises. */
@@ -59,18 +63,24 @@ export const stateOfColumn = (layout: Pick<StatusLayout, 'statusColumns'>, colum
   layout.statusColumns.find((c) => c.columnId === columnId)?.stateKey ?? null;
 
 /**
- * Colonne où le tableau affiche une carte ; `undefined` : la colonne des cartes nouvelles (règle d'avant). Quatre branches, dans
- * l'ordre : « Non » ou sans réponse → le rangement brut ; rangée dans une colonne archivée → elle (masquée avec elle) ; rangée dans une
- * colonne libre visible → elle (la colonne libre l'emporte) ; sinon (sans rangement, colonne disparue ou colonne-statut) → la
- * colonne-statut visible de son statut s'il y en a une, sinon le rangement brut.
+ * Colonne où est une carte ; `undefined` : la colonne des cartes nouvelles. Une colonne archivée se rend aussi : la carte est masquée
+ * avec elle. Dans l'ordre : « Non » → le rangement brut ; rangée dans une colonne libre, archivée ou non → elle ; sinon (sans rangement,
+ * colonne disparue ou colonne-statut) → la colonne de son statut, archivée ou non ; à défaut le rangement brut.
+ *
+ * Une carte neuve ne naît jamais masquée : quand la colonne du premier statut est archivée, la carte garde son rangement s'il est dans une
+ * colonne visible ou dans cette colonne même (posé en l'archivant, pour les cartes qu'elle montrait), sinon elle va aux cartes nouvelles.
  */
 export function effectivePlacement(p: StatusLayout & CardPlace): string | undefined {
   const raw = p.raw ?? undefined;
   if (!p.follows) return raw;
-  if (raw !== undefined && p.knownIds.has(raw) && !p.visibleIds.has(raw)) return raw;
-  const isStatusColumn = raw !== undefined && p.statusColumns.some((c) => c.columnId === raw);
-  if (raw !== undefined && p.visibleIds.has(raw) && !isStatusColumn) return raw;
-  return statusColumnOf(p, p.state) ?? raw;
+  const isStatusColumn = [...p.statusColumns, ...p.archivedStatusColumns].some((c) => c.columnId === raw);
+  if (raw !== undefined && p.knownIds.has(raw) && !isStatusColumn) return raw;
+  const shown = statusColumnOf(p, p.state);
+  if (shown !== undefined) return shown;
+  const archived = statusColumnOf({ statusColumns: p.archivedStatusColumns }, p.state);
+  if (archived === undefined) return raw;
+  if (p.state !== p.initialState) return archived;
+  return raw !== undefined && (raw === archived || p.visibleIds.has(raw)) ? raw : undefined;
 }
 
 /** Rangements effectifs à donner à `freeBoardColumns` (qui n'est pas modifiée) : une ligne par carte qui a une colonne effective. */
@@ -88,7 +98,7 @@ export function effectivePlacements(
   return out;
 }
 
-/** Carte « sans colonne » : sans rangement valable et, en mode « Oui », sans colonne-statut visible (celle que la colonne d'accueil reçoit). */
+/** Carte « sans colonne » : sans rangement valable et, en mode « Oui », sans colonne pour son statut (celle que la colonne d'accueil reçoit). */
 export function needsIntake(p: StatusLayout & CardPlace): boolean {
   const at = effectivePlacement(p);
   return at === undefined || !p.knownIds.has(at);

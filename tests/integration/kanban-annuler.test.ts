@@ -55,6 +55,19 @@ describe('items.undoTransition', () => {
     expect(await refusal(app.call('items.undoTransition', { id: card.id, rev: start.rev }))).toBe('CONFLICT');
   });
 
+  it('les mesures du tableau ne voient ni le passage ni son annulation ; le Journal garde les deux (relevé kanban-2)', async () => {
+    const { app, project, card, go } = await setup();
+    const at = { projectId: project.id, viewKey: VIEW };
+    const started = await go(card, 'en_cours');
+    const before = await app.call('board.getFlow', at);
+    const done = await go(started, 'terminee');
+    expect(await app.call('board.getFlow', at)).not.toEqual(before);
+    await app.call('items.undoTransition', { id: card.id, rev: done.rev });
+    expect(await app.call('board.getFlow', at)).toEqual(before);
+    const journal = await app.call('history.list', { projectId: project.id, limit: 300 });
+    expect(journal.filter((e) => e.entityId === card.id && e.action === 'transitioned')).toHaveLength(3);
+  });
+
   it('sans chemin de retour dans la méthode, le statut revient quand même', async () => {
     const { app, project, go } = await setup();
     const def = (await app.call('projects.get', { id: project.id })).method.definition;

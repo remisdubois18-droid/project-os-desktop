@@ -15,7 +15,7 @@
 import { useEffect, useState } from 'react';
 import type { BoardState, BoardStatusChoice } from '../../../../core/contracts/api/boards';
 import type { FieldValues, Item, TransitionOption } from '../../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../../core/contracts/method';
+import type { MethodDefinition, WorkflowDef } from '../../../../core/contracts/method';
 import { effectivePlacements, followsStatusOf, stateOfColumn, type StatusLayout } from '../../../../core/domain/board-status';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
@@ -32,12 +32,14 @@ export type FollowMode = 'oui' | 'non';
 export const followMode = (choice: BoardStatusChoice | null | undefined): FollowMode => (followsStatusOf(choice) ? 'oui' : 'non');
 
 /** Disposition que lit la règle d'affichage, d'après l'état lu du tableau ; `null` : tableau sans statuts communs (ou non lu). */
-export function layoutFromBoard(board: BoardState | null, archived: ReadonlySet<string>): StatusLayout | null {
+export function layoutFromBoard(board: BoardState | null, archived: ReadonlySet<string>, workflow: Pick<WorkflowDef, 'initial'> | null): StatusLayout | null {
   if (!board || !board.statusColumns) return null;
   const known = board.columns.map((c) => c.id);
   return {
     follows: followsStatusOf(board.statusChoice),
     statusColumns: board.statusColumns.filter((c) => !archived.has(c.columnId)),
+    archivedStatusColumns: board.statusColumns.filter((c) => archived.has(c.columnId)),
+    initialState: workflow?.initial ?? null,
     visibleIds: new Set(known.filter((id) => !archived.has(id))),
     knownIds: new Set(known),
   };
