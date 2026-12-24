@@ -13,13 +13,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { computeChangeImpacts } from '../../src/core/changes/impacts';
-import type { BudgetDecision } from '../../src/core/changes/report-budget';
+import { budgetVariances, type BudgetDecision } from '../../src/core/changes/report-budget';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { formatMoney } from '../../src/core/finance/format';
 // Base figée sans budget : la 1.10.0 en porte un, que l'exemple recommandé ne remplace pas (D-393).
-import { phasesMethod_1_9_0 as phasesMethod } from '../../src/core/methods/builtin';
+import { phasesMethod_1_9_0 as phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
 
 let reported: unknown = [];
 let savingLinks: unknown = [];
@@ -157,7 +157,34 @@ describe('rangée d’une économie approuvée', () => {
     expect(entry(html, 'C3')).toContain('Effet déjà posé (économie réaffectée : de B1 vers B2) : un second effet est refusé tant que cette trace existe.');
     // Une trace vers un élément non lu compte (prudence).
     savingLinks = [link('l1', 'c3', 'zz', 'changes.released')];
-    expect(entry(render(), 'C3')).toContain('Effet déjà posé (économie libérée : (élément non lu))');
+    expect(entry(render(), 'C3')).toContain('Effet déjà posé (économie libérée : ligne introuvable)');
+  });
+
+  /* Relecture d'ensemble, registres-12 : « Déjà reportée au budget ((élément non lu)) ». */
+  it('ligne du report à la corbeille : nommée, avec ce que la personne peut faire ; plus de doubles parenthèses ; montant non compté', () => {
+    reset();
+    reported = [link('r1', 'c1', 'b9', 'changes.reported')];
+    savingLinks = [link('l1', 'c3', 'b8', 'changes.released')];
+    const trashed = ['b8', 'b9'].map((id) => ({ ...item(id, 'ligne_budgetaire', 'demande', { montant_prevu: 1000 }), deletedAt: '2026-12-08T09:00:00.000Z' }) as Item);
+    const rows = computeChangeImpacts(DEF, CONFIG, BASE).rows;
+    const html = renderToStaticMarkup(createElement(S.BudgetReportSection, { ctx: ctx(BASE), rows, trashed }));
+    expect(entry(html, 'C1')).toContain('Déjà reportée au budget (ligne supprimée B9) : restaurez cette ligne depuis la corbeille, ou supprimez-la définitivement pour reporter à nouveau.');
+    expect(entry(html, 'C1')).not.toContain('Aperçu du report au budget');
+    expect(entry(html, 'C3')).toContain('Effet déjà posé (économie libérée : ligne supprimée B8)');
+    // Sans la corbeille (ligne non lue) : une seule parenthèse aussi.
+    expect(entry(render(), 'C1')).toContain('Déjà reportée au budget (ligne introuvable) :');
+    const all = B.budgetDecisionsOf(B.budgetReportSetup(DEF), rows.filter((r) => r.status === 'approved'), BASE, reported as Link[], [], trashed);
+    expect(S.decisionEffectText(all[0]!)).toBe('reportée au budget (ligne supprimée B9) le 07/12/2026 : montant non compté.');
+    const same = { currency: '€', planned: 3000, committed: 0, actual: 0, envelope: null };
+    expect(budgetVariances({ baseline: same, current: same, currencyChanged: false }, '2026-12-01T00:00:00.000Z', all)[0]).toMatchObject({ byDecisions: 0, unexplained: 0 });
+  });
+
+  it('une ligne budgétaire à la corbeille n’est pas un report au planning', () => {
+    const line = { ...item('b9', 'ligne_budgetaire', 'demande'), deletedAt: '2026-12-08T09:00:00.000Z' } as Item;
+    const links = [link('r1', 'c1', 'b9', 'changes.reported')];
+    const keys = B.budgetReportSetup(DEF).lineTypeKeys;
+    expect(B.planningTraces(links, 'c1', [...BASE, line], keys)).toEqual([]);
+    expect(B.budgetTraces(links, 'c1', [...BASE, line], keys)).toEqual(['b9']);
   });
 
   it('aucun appel au rendu (lectures simulées) ; la note de la règle garde ses fragments et dit les trois effets', () => {
@@ -276,10 +303,75 @@ describe('panneau « Effet de l’économie »', () => {
     expect(previewList(panel(preview(items), 'release', 'b1', '', true)).some((t) => t!.startsWith('Signal attendu'))).toBe(false);
   });
 
+  it('enveloppe déjà baissée pour une ligne supprimée depuis : « Libérer » le dit, « Réaffecter » n’y touche pas', () => {
+    const again = { ...preview(), already: 'yes' as const };
+    const warn = `Attention : l’enveloppe a déjà été baissée de ${eur(500)} pour une ligne supprimée depuis. Si vous confirmez, elle le sera une seconde fois.`;
+    expect(panel(again, 'release', 'b1')).toContain(warn);
+    expect(panel(again, 'reallocate', 'b1', 'b2')).not.toContain('Attention');
+    expect(panel(preview(), 'release', 'b1')).not.toContain('Attention');
+  });
+
   it('« Réaffecter » : aperçu des deux prévus, enveloppe inchangée', () => {
     const html = panel(preview(), 'reallocate', 'b1', 'b2');
     expect(previewList(html)).toEqual([`B1 T b1 : prévu ${eur(2000)} → ${eur(1500)}`, `B2 T b2 : prévu ${eur(1000)} → ${eur(1500)}`, 'Enveloppe et prévu total inchangés.']);
     expect(box(html)).toBe('');
+  });
+});
+
+/* Relecture d'ensemble, registres-9 : le panneau montrait le prévu au départ (8 000 €), l'onglet Budget le prévu virements compris (12 000 €). */
+describe('panneau « Effet de l’économie » : ligne qui a un virement validé', () => {
+  const row = computeChangeImpacts(DEF, CONFIG, [item('c3', 'changement', 'approuvee', { impact_cout: -1500 })]).rows[0]!;
+  const ITEMS = [
+    item('b1', 'ligne_budgetaire', 'demande', { montant_prevu: 30000 }),
+    item('b2', 'ligne_budgetaire', 'demande', { montant_prevu: 8000, repartition_prevue: '2026 : 12000' }),
+    item('b4', 'ligne_budgetaire', 'demande', { montant_prevu: 5000 }),
+    item('v1', 'virement', 'valide', { ligne_origine: 'b4', ligne_arrivee: 'b2', montant: 4000 }),
+  ];
+  // Méthode livrée (virements), avec en plus une répartition du prévu par année.
+  const def: MethodDefinition = structuredClone(simpleMethod);
+  const cfg = (def.modules!.finance as { budget: { types: { typeKey: string; plannedSplitField?: string }[] } }).budget.types.find((t) => t.typeKey === 'ligne_budgetaire')!;
+  cfg.plannedSplitField = 'repartition_prevue';
+  def.objectTypes.find((t) => t.key === 'ligne_budgetaire')!.fields.push({ key: 'repartition_prevue', label: 'Répartition prévue', type: 'text' } as never);
+  const preview = (r = row) => B.savingPreviewOf(def, r, ITEMS, { value: 60000, rev: 4 })!;
+  const write = (choice: 'release' | 'reallocate', source: string, target = '', lower = false, p = preview()) => {
+    const w = B.savingWriteOf('p1', p, choice, source, target, lower);
+    if (!w.ok) throw new Error(w.why);
+    return w.write;
+  };
+
+  it('la liste et l’aperçu montrent les montants de l’onglet Budget ; l’écriture garde le montant saisi', () => {
+    const html = renderToStaticMarkup(
+      createElement(P.SavingEffectPanel, { preview: preview(), choice: 'reallocate', sourceId: 'b1', targetId: 'b2', lowerPlanned: false, busy: false, onChoice: () => undefined, onSource: () => undefined, onTarget: () => undefined, onLowerPlanned: () => undefined, onConfirm: () => undefined, onClose: () => undefined }),
+    );
+    expect(html).toContain(`B2 T b2 (prévu ${eur(12000)})`);
+    expect(html).toContain(`B4 T b4 (prévu ${eur(1000)})`);
+    const w = write('reallocate', 'b1', 'b2');
+    expect(B.savingPreviewSentences(w, '€')[1]).toBe(`B2 T b2 : prévu ${eur(12000)} → ${eur(13500)}`);
+    expect(w).toMatchObject({ to: { before: 8000, after: 9500 } });
+    expect(B.savingPreviewSentences(write('release', 'b2'), '€')[1]).toBe(`B2 T b2 : prévu inchangé (${eur(12000)}) ; la ligne porte la trace de l’effet.`);
+  });
+
+  it('le message après « Confirmer » et après « Annuler » dit les mêmes montants ; le signal de répartition est celui du Budget', async () => {
+    const w = write('release', 'b2', '', true);
+    // 12 000 € répartis pour un prévu de 10 500 € : 1 500 € de trop, et non 5 500 €.
+    expect(B.savingPreviewSentences(w, '€')[2]).toContain(`Répartition supérieure au prévu de ${eur(1500)}`);
+    const sent: unknown[] = [];
+    const fake = async (_m: string, params: unknown) => {
+      sent.push(params);
+      return { id: 'x', rev: 9 };
+    };
+    const out = await B.applySavingEffect(fake as never, w);
+    expect(sent).toContainEqual({ id: 'b2', rev: 1, fields: { montant_prevu: 6500 } });
+    expect(B.savingDoneSentence(out, w, '€')).toContain(`prévu de B2 baissé à ${eur(10500)}`);
+    const undone = await B.undoSavingEffect((async () => ({ fields: {}, rev: 9 })) as never, out.undo!);
+    expect(B.savingUndoSentence(undone, '€')).toContain(`prévu de B2 remis à ${eur(12000)}`);
+  });
+
+  it('une économie plus grande que le montant saisi : la phrase parle du prévu « au départ », jamais d’un prévu que Budget ne montre pas', () => {
+    const p = preview({ ...row, cost: { ...row.cost, value: -9000 } as typeof row.cost });
+    expect(B.lowerPlannedWhy(p, 'b2')).toBe(`Le prévu au départ de B2 (${eur(8000)}) est inférieur à l’économie : il ne peut pas baisser.`);
+    expect(B.savingWriteOf('p1', p, 'release', 'b2', '', true)).toEqual({ ok: false, why: 'Le prévu au départ de B2 est inférieur à l’économie : il deviendrait négatif.' });
+    expect(B.lowerPlannedWhy(p, 'b4')).toBe(`Le prévu de B4 (${eur(1000)}) est inférieur à l’économie : il ne peut pas baisser.`);
   });
 });
 
@@ -303,6 +395,9 @@ describe('bloc des écarts : en-tête et textes des décisions', () => {
     const html = renderToStaticMarkup(createElement(S.BudgetVarianceBlock, { comparison: comparison as never, decisions, currency: '€' }));
     expect(html).toContain('<th scope="col">Dont décisions posées depuis</th>');
     expect(html).not.toContain('Dont hausses reportées depuis');
+    // Mêmes mots que l'onglet Budget et les références (registres-14).
+    expect([...html.matchAll(/<th scope="row">([^<]*)</g)].map((m) => m[1])).toEqual(['Prévu', 'Enveloppe', 'Commandé', 'Payé']);
+    expect(html).not.toMatch(/engagé|réalisé/i);
     expect(/data-ecart="planned"[^]*?<\/tr>/.exec(html)?.[0]).toContain(`+${eur(500)}`);
     expect(html).toContain('économie libérée (B-1) le 03/12/2026 : enveloppe et prévu baissés.');
   });

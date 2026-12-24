@@ -90,9 +90,10 @@ export function reserveSentence(summary: BudgetSummary, advised: number | null):
   const money = (n: number) => `${formatMoney(n)} ${summary.currency}`;
   const kept = summary.reserve;
   if (!kept) return null;
-  if (!advised) return { text: `Réserve pour imprévus : il reste ${money(kept.remaining)} sur ${money(kept.planned)}.`, short: false };
-  const short = kept.remaining < advised;
-  return { text: `Réserve pour imprévus : il reste ${money(kept.remaining)} sur ${money(kept.planned)}. Les risques en demandent ${money(advised)}.`, short };
+  // Un prévu négatif ne se dit pas « il reste 0 sur −1 000 » : la ligne a donné plus qu'elle n'avait.
+  const left = kept.planned < 0 ? `il manque ${money(-kept.planned)}, les virements en retirent trop` : `il reste ${money(kept.remaining)} sur ${money(kept.planned)}`;
+  const short = kept.planned < 0 || (!!advised && kept.remaining < advised);
+  return { text: `Réserve pour imprévus : ${left}.${advised ? ` Les risques en demandent ${money(advised)}.` : ''}`, short };
 }
 
 export function BudgetReserveLine({ ctx, summary }: { ctx: ProjectContext; summary: BudgetSummary }) {
@@ -149,7 +150,8 @@ export function BudgetCurveChart({ summary, today }: { summary: BudgetSummary; t
         <p className="small muted">Datés après ce mois, dessinés le moment venu : {later.map((k) => `${label(k)} ${formatMoney(curve.later[k])} ${summary.currency}`).join(', ')}.</p>
       )}
       <HowComputed testId="finance-curve-how">
-        Chaque montant est placé au mois de sa date : paiement prévu, commande, paiement. Les dépenses à venir ajoutent au payé ce qui reste jusqu’au coût final estimé.
+        Le prévu est placé au mois de son paiement prévu, sinon à la date de la ligne. Le commandé et le payé sont placés à la date de la ligne ou de leurs pièces. Les dépenses à venir ajoutent au payé ce qui reste jusqu’au coût final estimé.
+        {summary.lines.some((l) => !l.excluded && l.plannedByYear?.length) && ' Une répartition par année ne donne pas de mois : la courbe garde la ligne entière.'}
       </HowComputed>
     </section>
   );

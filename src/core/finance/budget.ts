@@ -17,12 +17,11 @@ import type {
   FinanceConfigState,
 } from '../contracts/api/finance';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from './format';
-import { computeTransfers, invalidTransferText, negativePlannedText, plannedOf } from './budget-transfers';
-import { computeBudgetOutlook, lineOutlook, paidOverrunAlertKind, paidOverrunMessage } from './budget-outlook';
+import { computeTransfers, exceedsPlanned, invalidTransferText, lineOverruns, negativePlannedText, plannedOf } from './budget-transfers';
+import { computeBudgetOutlook, enteredPlannedDate, lineOutlook, paidOverrunAlertKind, paidOverrunMessage } from './budget-outlook';
 import { lineYearsOutlook } from './budget-years';
 
 const FIELD_OF: Record<BudgetMeasure, keyof BudgetTypeConfig> = { planned: 'plannedField', committed: 'committedField', actual: 'actualField' };
@@ -53,7 +52,7 @@ function add(totals: BudgetAmounts, line: BudgetLine): void {
 }
 
 const overrun = (t: BudgetAmounts, has: Record<BudgetMeasure, boolean>) =>
-  has.planned && ((has.committed && t.committed > t.planned) || (has.actual && t.actual > t.planned));
+  has.planned && ((has.committed && exceedsPlanned(t.committed, t.planned)) || (has.actual && exceedsPlanned(t.actual, t.planned)));
 
 function emptySummary(state: FinanceConfigState, config: BudgetConfig | undefined): BudgetSummary {
   return {
@@ -234,15 +233,11 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       // D-571 : prévu saisi, sinon quantité × prix unitaire ; les virements validés s'y ajoutent.
       const transferred = net.get(i.id);
       const { planned, initial: initialPlanned, fromQuantity } = plannedOf(cfg, i.fields, transferred);
-      const plannedDate = cfg.plannedDateField ? i.fields[cfg.plannedDateField] : undefined;
       const linked = extra?.lines?.[i.id];
       const enteredCommitted = num(i.fields, cfg.committedField);
       const enteredActual = num(i.fields, cfg.actualField);
       // Audit US-036 : pièces liées comptées à la place de la saisie (une seule source par montant).
       const { committed, actual } = countedAmounts(linked, cfg, { committed: enteredCommitted, actual: enteredActual });
-      const overruns: BudgetLine['overruns'] = [];
-      if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
-      if (planned !== null && actual !== null && actual > planned) overruns.push('actual');
       return {
         id: i.id,
         ref: i.ref,
@@ -259,10 +254,10 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
         actual,
         ...(transferred !== undefined ? { initialPlanned, transferred } : {}),
         ...(fromQuantity ? { plannedFromQuantity: true } : {}),
-        ...(cfg.plannedDateField ? { plannedDate: isIsoDate(plannedDate) ? plannedDate : null } : {}),
+        ...(cfg.plannedDateField ? { plannedDate: enteredPlannedDate(cfg, i.fields) } : {}),
         ...(catKey !== null && reserveKeys.has(catKey) ? { reserve: true } : {}),
         excluded: st?.category === 'cancelled',
-        overruns,
+        overruns: lineOverruns({ planned, committed, actual }),
         ...lineOutlook({ type, cfg, fields: i.fields, planned, committed, actual }),
         // Sous-étapes 4c-2 et 4c-3 : fin, prévu par année, payé et commandé par année ; pièces datées d'`extra` (pièces d'achat liées) rangées à leurs années.
         ...lineYearsOutlook({ type, cfg, fields: i.fields, planned, committed, actual, ...(linked?.sources ? { sources: linked.sources } : {}) }),
@@ -311,7 +306,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       key: `variance_${m}`,
       label: `Écart prévu − ${MEASURE_NAME[m]}`,
       value: v,
-      text: `Total prévu − total ${MEASURE_NAME[m]} = ${money(totals.planned)} − ${money(totals[m])} = ${money(v)}${v < 0 ? ' (négatif : dépassement)' : ' (marge restante)'}.`,
+      text: `Total prévu − total ${MEASURE_NAME[m]} = ${money(totals.planned)} − ${money(totals[m])} = ${money(v)}${v >= 0 ? ' (marge restante)' : exceedsPlanned(totals[m], totals.planned) ? ' (négatif : dépassement)' : ' (le prévu est négatif)'}.`,
     });
   }
 
@@ -334,7 +329,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
   if (has.planned) {
     for (const m of ['committed', 'actual'] as const) {
       if (!has[m]) continue;
-      if (totals[m] > totals.planned) {
+      if (exceedsPlanned(totals[m], totals.planned)) {
         alerts.push({ level: 'danger', itemId: null, message: `Dépassement : le total ${MEASURE_NAME[m]} (${money(totals[m])}) dépasse le total prévu (${money(totals.planned)}) de ${money(roundAmount(totals[m] - totals.planned))}.` });
       } else if (config.warningRatio !== undefined && totals.planned > 0 && totals[m] >= config.warningRatio * totals.planned) {
         alerts.push({
