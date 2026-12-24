@@ -175,9 +175,9 @@ function toRequests(s: WorkspaceSession, rows: readonly RequestRow[]): Portfolio
   const scores = scoresOf(s, ids);
   const decisions = decisionsOf(s, ids);
   const active = readCriteria(s).filter((c) => c.archivedAt === null);
-  const team = teamCriteriaOf(s);
+  const without = uncountedCriteria('request', active, teamCriteriaOf(s), scores);
   const computed = weightedScores(
-    { criteria: active.map((c) => ({ key: c.id, weight: c.weight, direction: c.direction })), rows: ids.map((id) => ({ key: id, scores: scores.get(id)!, without: uncountedCriteria(active, team, team?.isShared('request', id) ?? false, scores.get(id)!) })) },
+    { criteria: active.map((c) => ({ key: c.id, weight: c.weight, direction: c.direction })), rows: ids.map((id) => ({ key: id, scores: scores.get(id)!, without: without(id) })) },
     SCORE_OPTIONS,
   );
   const byId = new Map(computed.rows.map((r) => [r.key, r]));
@@ -210,7 +210,7 @@ function toRequests(s: WorkspaceSession, rows: readonly RequestRow[]): Portfolio
       scores: scores.get(r.id)!,
       score: w?.score ?? null,
       rated: w?.rated ?? 0,
-      total: active.length,
+      total: w?.total ?? active.length,
       decisions: decisions.get(r.id)!,
       createdAt: r.created_at,
       createdBy: r.created_by,

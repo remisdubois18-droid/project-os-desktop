@@ -25,7 +25,7 @@ it('ses projets gardent leur rang ; un critère de l’équipe y compte une fois
   expect(await noms(bo)).toEqual(['Critère de Bo', 'Critère d’Ana']);
   expect(await lignes(bo)).toEqual(avant);
   expect((await bo.call('portfolio.requests')).requests[0]!.score).toBe(50);
-  expect((await bo.call('portfolio.priorities', {})).rules.at(-1)).toContain('critère de l’équipe');
+  expect((await bo.call('portfolio.priorities', {})).rules.at(-1)).toContain('critère d’un collègue');
 
   // Noté, le critère de l'équipe compte pour ce projet, et pour lui seul.
   await bo.call('portfolio.setScore', { projectId: un, criterionId: deAna, score: 1 });
@@ -59,4 +59,24 @@ it('un membre change, ajoute et met de côté ses propres critères ; ceux de l�
   await critere(ana, 'Délai', 3);
   await tour(ana, bo);
   expect(await noms(bo)).toContain('Délai');
+}, 120_000);
+
+it.each(['Critère de Bo', 'Critère d’Ana'])('qui administre l’équipe et lui donne son critère « %s » garde le rang de ses projets', async (nom) => {
+  const bo = await ordinateur('Bo');
+  await critere(ana, 'Critère d’Ana', 9);
+  await critere(ana, 'Délai', 3);
+  const deBo = await critere(bo, nom, 5);
+  const [un, deux] = [await projet(bo, 'UN'), await projet(bo, 'DEUX')];
+  await bo.call('portfolio.setScore', { projectId: un, criterionId: deBo, score: 5 });
+  await bo.call('portfolio.setScore', { projectId: deux, criterionId: deBo, score: 2 });
+  const demande = await bo.call('portfolio.createRequest', { title: 'Toiture' });
+  await bo.call('portfolio.setRequestScore', { id: demande.id, criterionId: deBo, score: 3 });
+  const avant = await lignes(bo);
+  await admet(ana, bo, true);
+  await tour(ana, bo, ana, bo);
+  expect(await lignes(bo)).toEqual(avant);
+  // La demande partagée se lit pareil des deux côtés.
+  const lue = async (o: Ordinateur) => (await o.call('portfolio.requests')).requests.map(({ score, rated, total }) => ({ score, rated, total }));
+  expect(await lue(ana)).toEqual(await lue(bo));
+  expect(await lue(ana)).toEqual([{ score: null, rated: 1, total: nom === 'Critère de Bo' ? 3 : 2 }]);
 }, 120_000);
