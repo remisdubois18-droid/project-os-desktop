@@ -182,6 +182,8 @@ function oracleBudget(def: MethodDefinition, items: Item[], project: Project): I
     planned: has('planned') ? b.totals.planned : null,
     committed: has('committed') ? b.totals.committed : null,
     actual: has('actual') ? b.totals.actual : null,
+    // D-577 : mesures saisies sur une ligne comptée, lues ici sur les lignes de `computeBudget`.
+    entered: (['planned', 'committed', 'actual'] as const).filter((k) => has(k) && b.lines.some((l) => !l.excluded && l[k] !== null)),
     overrun,
     alerts: b.alerts.map((a) => a.message),
     // CH-236 (BAO-8, D-271) : sorte lue sur le `kind` des alertes de `computeBudget` — calcul à part de `budgetIndicator`.

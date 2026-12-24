@@ -38,6 +38,10 @@ export interface GenerationReport {
    * rendus plus anciens.
    */
   notices?: string[];
+  /** Parties sous condition du modèle (D-599, additif), dans l'ordre : condition écrite dans le modèle, partie montrée ou non. */
+  parts?: { condition: string; shown: boolean }[];
+  /** Emplacements (`nom`, `liste.colonne`) qu'une condition a laissés hors du document : leur absence n'est pas une divergence. */
+  hidden?: string[];
   /**
    * Reprise des valeurs d'un autre document (B3, additif) : référence et version du document d'origine, clé et libellé de
    * chaque valeur reprise. Jamais le texte d'une valeur. Absent quand rien n'est repris.

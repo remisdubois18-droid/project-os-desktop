@@ -32,7 +32,7 @@ import { formatAmount, formatMoney } from '../finance/format';
 import { escapeXml } from './xml';
 
 /** Rôles de couleur admis : liste fermée (mêmes rôles que l'écran, BAO-6). */
-export const CHART_TONES = ['planned', 'committed', 'actual', 'envelope', 'progress'] as const;
+export const CHART_TONES = ['planned', 'committed', 'actual', 'envelope', 'progress', 'blocked', 'late'] as const;
 export type ChartTone = (typeof CHART_TONES)[number];
 
 /** Unité : montant et devise ; part en pour cent ; quantité avec son libellé. */
@@ -179,7 +179,7 @@ export function chartValueText(u: ChartUnit, value: number): string {
     case 'percent':
       return `${Math.round(value)} %`;
     case 'count':
-      return `${formatAmount(value)} ${u.label}`;
+      return u.label ? `${formatAmount(value)} ${u.label}` : formatAmount(value);
   }
 }
 
@@ -206,6 +206,8 @@ export const CHART_PALETTE: Readonly<Record<ChartTone, string>> = {
   actual: '#7a4fc4',
   envelope: '#4a5465',
   progress: '#3a4bd8',
+  blocked: '#bf3217',
+  late: '#b87a0a',
 };
 const INK = '#111111';
 const TEXT = '#4a5465';

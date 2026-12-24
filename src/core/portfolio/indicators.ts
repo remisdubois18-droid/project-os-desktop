@@ -373,6 +373,7 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], project: P
     planned: has.planned ? totals.planned : null,
     committed: has.committed ? totals.committed : null,
     actual: has.actual ? totals.actual : null,
+    entered: (['planned', 'committed', 'actual'] as const).filter((m) => has[m] && lines.some((l) => l[m] !== null)),
     overrun,
     alerts: alerts.map((a) => a.message),
     // CH-180 (D-271, réponse 21) : sorte la plus forte des lignes comptées, lue sur leur `kind` — jamais sur le texte d'une alerte.
