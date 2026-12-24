@@ -321,7 +321,7 @@ export class Entrance {
   }
 
   /** Trace au Journal de cet ordinateur, qui prévient aussi les écrans. Jamais un code ni une clé. */
-  tell(action: string, data: { name: string; device?: string }): void {
-    this.s.record({ projectId: null, entityKind: 'team', entityId: this.team.self()?.team_id ?? 'team', action, data });
+  tell(action: string, { name, device }: { name: string; device?: string }): void {
+    this.s.record({ projectId: null, entityKind: 'team', entityId: this.team.self()?.team_id ?? 'team', action, data: { summary: device === undefined ? name : `${name} (${device})` } });
   }
 }

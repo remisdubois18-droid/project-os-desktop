@@ -12,7 +12,7 @@ const JOIN_MS = 60_000;
 
 export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<MembersMethod & keyof TeamApi>> {
   const entrance = () => teamMembersOf(ctx.requireSession(), ctx).entrance;
-  const after = (done: void): TeamOverview => (void done, overviewOf(ctx.requireSession(), ctx));
+  const after = (_done: void): TeamOverview => overviewOf(ctx.requireSession(), ctx);
   return {
     'team.overview': () => overviewOf(ctx.requireSession(), ctx),
     'team.create': async (p) => after(await createTeam(ctx.requireSession(), ctx, p)),
