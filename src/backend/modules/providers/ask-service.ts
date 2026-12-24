@@ -156,7 +156,7 @@ export class AskService {
     // **et la question libre de la personne** : seule la question est masquée (relance 2 ; le paquet de méthode est de la
     // structure, comme pour la formule et le remplissage), sans projet (noms de la liste des personnes et des comptes,
     // courriels, téléphones, adresses, IBAN, montants avec devise).
-    const masked = await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: context.projectIds ?? projectIdOf(p) }, context.text, context.entries.map((e) => `[${e.ref}]`), { questionOnly: p.assistant === 'administration' });
+    const masked = await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: context.projectIds ?? projectIdOf(p) }, context.text, [...context.entries.map((e) => `[${e.ref}]`), ...(context.protect ?? [])], { questionOnly: p.assistant === 'administration' });
     const built = this.ledger.chatRequest(conn, { system: SYSTEMS[p.assistant], messages: [{ role: 'user', content: masked ? masked.text : context.text }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
     const definition = ASK_ASSISTANTS.find((a) => a.kind === p.assistant)!;

@@ -81,8 +81,9 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
           for (const v of classValuesOf(method, type.key, it.fields)) {
             if (v.key === 'project.people') add(v.value);
             else if (v.key === 'project.amounts') {
+              // Un zéro ne dit rien d'un montant, et masquerait tous les zéros du texte ; « 0 € » reste masqué par sa devise.
               const n = Number.parseFloat(v.value);
-              if (Number.isFinite(n)) amounts.add(n);
+              if (Number.isFinite(n) && n !== 0) amounts.add(n);
             }
           }
         }
