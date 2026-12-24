@@ -739,6 +739,8 @@ export function ItemEditor({
     <Modal
       title={heading}
       onClose={requestClose}
+      // Les champs de l'élément répondent pour eux-mêmes ; un commentaire, une case ou un réglage en cours est demandé par la fenêtre.
+      ownQuestion={engine ? () => engine.blocked() : true}
       wide
       footer={
         <>

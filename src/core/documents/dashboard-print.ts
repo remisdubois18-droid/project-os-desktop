@@ -18,6 +18,7 @@ import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry
 import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
 import type { ViewScope } from '../domain/view-start';
+import type { BoardMarks } from '../domain/work-due';
 import { journalActionText } from '../journal/action-labels';
 import { PROPOSAL_SOURCE_LABELS } from '../journal/proposal-sources';
 import { documentReviewCell } from './columns';
@@ -129,6 +130,8 @@ export interface DashboardPrintInput {
   cockpit: Cockpit;
   /** Éléments du projet (listes de vues, objet des dernières modifications). */
   items: Item[];
+  /** Repères du tableau sur les cartes sans statuts, comme à l'écran (`viewCardEntries`) ; absents : toutes les cartes sont listées. */
+  marks?: BoardMarks;
   /** Encarts du plan (`dashboardExportPlan`), dans l'ordre. */
   cards: DashboardPlanCard[];
   /** Encarts affichés non repris (`dashboardExportPlan`). */
@@ -409,7 +412,7 @@ export function dashboardPrintDocument(input: DashboardPrintInput): PrintDocumen
     if (card.kind === 'builtin') tables.push(...builtinTables(card.key, input));
     else if (card.kind === 'module') tables.push(...moduleTables(card.key, input));
     else {
-      const list = viewCardEntries(input.def, card.typeKeys, input.items, { categories: card.categories, scope: card.scope && { ...card.scope, today: input.today }, limit: Number.MAX_SAFE_INTEGER });
+      const list = viewCardEntries(input.def, card.typeKeys, input.items, { categories: card.categories, scope: card.scope && { ...card.scope, today: input.today }, marks: input.marks, limit: Number.MAX_SAFE_INTEGER });
       tables.push(entries(counted(card.label, list.total), list.entries, 'Date'));
     }
   }

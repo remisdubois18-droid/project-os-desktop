@@ -10,8 +10,8 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type R
 import type { CommentThread } from '../../../core/contracts/api/comments';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
+import { askLeaveForm, useDirtyGuard } from '../../components/leave-guard';
 import { MentionText, MentionTextarea } from '../../components/mentions';
 import { MentionReach } from './MentionReach';
 import {
@@ -144,8 +144,16 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const canWrite = readOnlyNote === null;
   // Commentaire commencé, ou modifié sans être enregistré (planning-11) : fermer ou quitter le demande d'abord. Aucun `save` : publier prévient
   // les personnes citées, l'écran ne le fait jamais à la place de la personne.
-  const edited = editing !== null && editing.text !== thread.data?.comments.find((c) => c.id === editing.id)?.text;
-  useDirtyGuard(canWrite && (draft.trim() !== '' || edited));
+  /** Commentaire repris et changé, pas encore enregistré. */
+  const reworded = editing !== null && editing.text !== thread.data?.comments.find((c) => c.id === editing.id)?.text;
+  useDirtyGuard(canWrite && (draft.trim() !== '' || reworded));
+  /** Quitte le commentaire repris pour un autre geste : une question s'il a changé. */
+  const leaveEdit = (go: () => void): void => {
+    if (!reworded) return go();
+    void askLeaveForm().then((ok) => {
+      if (ok) go();
+    });
+  };
 
   useEffect(() => {
     if (!focusAfter) return;
@@ -200,10 +208,11 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
           setFocusAfter({ kind: 'field' });
         });
       },
-      startEdit: (id, text) => {
-        setConfirming(null);
-        setEditing({ id, text });
-      },
+      startEdit: (id, text) =>
+        leaveEdit(() => {
+          setConfirming(null);
+          setEditing({ id, text });
+        }),
       setEditText: (text) => setEditing((e) => (e ? { ...e, text } : e)),
       saveEdit: () => {
         if (!editing || !editing.text.trim()) return;
@@ -218,10 +227,11 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
         setEditing(null);
         if (id) setFocusAfter({ kind: 'edit-button', id });
       },
-      askDelete: (id) => {
-        setEditing(null);
-        setConfirming(id);
-      },
+      askDelete: (id) =>
+        leaveEdit(() => {
+          setEditing(null);
+          setConfirming(id);
+        }),
       cancelDelete: () => setConfirming(null),
       confirmDelete: () => {
         if (!confirming) return;

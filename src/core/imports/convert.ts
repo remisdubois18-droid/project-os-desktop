@@ -118,6 +118,8 @@ export interface ConvertContext {
   valueMap?: Record<string, string> | undefined;
   /** Recherche d'un objet du projet par sa référence lisible (champs `reference`). */
   lookupRef?: ((ref: string) => { id: string; typeKey: string } | null) | undefined;
+  /** Nom de la fiche pour une autre écriture d'une personne (D-319) ; absent : le nom reste tel que lu. */
+  personName?: ((name: string) => string) | undefined;
 }
 
 export interface Converted {
@@ -184,9 +186,10 @@ export function convertCell(def: FieldDef, raw: string, ctx: ConvertContext = {}
   switch (def.type) {
     case 'text':
     case 'longtext':
-    case 'person':
     case 'url':
       return ok(text);
+    case 'person':
+      return ok(ctx.personName?.(text) ?? text);
     case 'number': {
       // « 40 % » ou « 12 jours » : l'unité du champ (D-595) se relit avec son nombre.
       const p = parseNumber(withoutUnit(def, text));
@@ -223,7 +226,7 @@ export function convertCell(def: FieldDef, raw: string, ctx: ConvertContext = {}
       return keys.length ? ok(keys) : { value: null, display: '', error: null, unknown: [] };
     }
     case 'people':
-      return ok(splitNames(text));
+      return ok([...new Set(splitNames(text).map((name) => ctx.personName?.(name) ?? name))]);
     case 'reference': {
       const found = ctx.lookupRef?.(text) ?? null;
       if (!found) return ko(`${label} : aucun élément de référence « ${text} » dans le projet.`);

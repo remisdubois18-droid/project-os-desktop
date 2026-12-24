@@ -240,7 +240,7 @@ export function firstNameOf(name: string | undefined): string {
   return words.find((x) => x.length > 1 && x !== x.toLocaleUpperCase('fr')) ?? words[0] ?? '';
 }
 
-const RELOAD_KINDS = /^(project|item|link|meeting.*|proposal|workspace|method)$/;
+const RELOAD_KINDS = /^(project|item|board|link|meeting.*|proposal|workspace|method)$/;
 
 export function MyWorkPage() {
   const { navigate } = useNavigation();

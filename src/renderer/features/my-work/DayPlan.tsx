@@ -3,7 +3,6 @@
  * projet y reste un élément du projet (le cocher le termine) ; une tâche personnelle ne vit que là. Ce qui n'est pas fait suit au lendemain.
  */
 import { useState, type DragEvent, type ReactNode } from 'react';
-import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { dayView, placesBack, reordered, type DayLine } from '../../../core/domain/day-plan';
 import { addDays } from '../../../core/domain/dates';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -16,10 +15,9 @@ import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
-import { canCheck } from '../projects/tasks/task-gestures';
 import { writeMyDay } from '../projects/time/my-day-store';
 import type { MyDay, OwnTask } from '../../../core/contracts/api/myday';
-import type { MyWork } from './data';
+import { tickable, type MyWork } from './data';
 import { DayDialog, OwnTaskDialog } from './DayDialogs';
 import { ItemCheck } from './ItemGestures';
 import { QuickAdd } from './QuickAdd';
@@ -134,7 +132,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
             }}
           />
         ) : (
-          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={canCheck(def, l.item) || cardHasDoneBox(def, l.item.typeKey)} name={qualifiedRef({ code: l.item.projectCode }, l.item.ref)} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
+          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={tickable(def, l.item)} name={qualifiedRef({ code: l.item.projectCode }, l.item.ref)} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
         )}
         <button type="button" className="link-button day-line-name" onClick={() => (l.item ? onOpen(l.item.projectId, l.id) : setEditing(l))}>
           {l.item && <span className="ref">{qualifiedRef({ code: l.item.projectCode }, l.item.ref)}</span>} {l.title}

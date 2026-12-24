@@ -35,7 +35,11 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { deliverablesToAccept } from '../../../core/deliverables/for-acceptor';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { dueThisWeek, openWithDue } from '../../../core/domain/my-work-week';
+import { dueThisWeek, openFreeCards, openWithDue } from '../../../core/domain/my-work-week';
+import { sameName } from '../../../core/domain/workcal-resolve';
+import { hiddenIds } from '../../../core/domain/board-archive';
+import { cardHasDoneBox } from '../../../core/domain/board-done';
+import { isSetAside } from '../../../core/domain/work-due';
 import { isWorkday } from '../../../core/domain/workdays';
 import { searchFold } from '../../../core/domain/search-text';
 import { holderAbsenceText } from '../../../core/domain/role-absence';
@@ -101,10 +105,13 @@ export interface StageExit {
   reserved?: { role: string; absence: string | null };
 }
 
-/** Personne de l'écran, reconnue par son nom exact. */
+/** Personne de l'écran, reconnue par son nom exact ou une autre écriture de sa fiche (ancien nom, fusion). */
 export interface Me {
   name: string;
+  otherNames?: readonly string[];
 }
+const namesOf = (me: Me | null): readonly string[] => (me && me.name !== '' ? [me.name, ...(me.otherNames ?? [])] : []);
+const isMe = (me: Me | null, name: string | null | undefined): boolean => namesOf(me).some((n) => sameName(n, name));
 
 /** Ligne d'une liste ; `accept` : livrable remis que la personne de l'écran doit valider. */
 export type WorkEntry = CockpitEntry & { accept?: true };
@@ -115,8 +122,10 @@ export interface ProjectWork {
   project: ProjectSummary;
   /** Méthode du projet (D-563 : cocher, reporter, ajouter) ; absente : projet non lu. */
   def?: MethodDefinition;
-  /** Éléments qui ont un statut « terminé » : leur case se coche. */
+  /** Éléments qui ont un statut « terminé », ou la case « Terminé » d'un tableau : leur case se coche. */
   checkable?: ReadonlySet<string>;
+  /** Cartes d'un tableau sans statuts parmi les listes ci-dessous : elles ne comptent dans aucun nombre du projet (D-69). */
+  cards?: ReadonlySet<string>;
   overdue: CockpitEntry[];
   /** Éléments bloqués du projet, avec ou sans échéance (D-516) : montrés à part, avant les retards ; absent = rien. */
   blocked?: BlockedEntry[];
@@ -319,11 +328,11 @@ export interface MyWorkRow {
  */
 export const MY_WORK_LIST_READS: Record<MyWorkListKind, readonly string[]> = {
   blocked: ['projects.get', 'items.list'],
-  overdue: ['projects.get', 'items.list'],
+  overdue: ['projects.get', 'items.list', 'board.getDone'],
   decisions: ['projects.get', 'items.list'],
-  week: ['projects.get', 'items.list'],
-  upcoming: ['projects.get', 'items.list'],
-  open: ['projects.get', 'items.list'],
+  week: ['projects.get', 'items.list', 'board.getDone'],
+  upcoming: ['projects.get', 'items.list', 'board.getDone'],
+  open: ['projects.get', 'items.list', 'board.getDone'],
 };
 
 /** Tous les éléments d'une catégorie, dans le même ordre que l'encart (projets puis ordre du noyau), sans limite. */
@@ -451,7 +460,7 @@ export function stageExitOf(def: MethodDefinition, o: PhaseOverview, me: Me | nu
   if (!current) return null;
   const roleKey = def.phases.find((ph) => ph.key === current.key)?.exit?.deciderRole;
   const role = roleKey ? o.roles?.find((r) => r.key === roleKey) : undefined;
-  const mine = !!me && !!role?.person && role.person === me.name;
+  const mine = isMe(me, role?.person);
   return {
     phaseKey: current.key,
     label: o.milestoneLabel ?? current.label,
@@ -543,13 +552,16 @@ export async function currentPerson(): Promise<Me | null> {
   try {
     const list = await call('people.list', undefined).catch(() => null);
     const own = list?.people.find((p) => p.me);
-    if (own) return { name: own.name };
+    if (own) return { name: own.name, ...(own.aliases.length > 0 ? { otherNames: own.aliases.map((a) => a.name) } : {}) };
     const name = (await call('profile.get')).name.trim();
     return name ? { name } : null;
   } catch {
     return null;
   }
 }
+
+/** La case « Terminer » a un effet : statut « terminé », ou repère « Terminé » du tableau. */
+export const tickable = (def: MethodDefinition, item: Pick<Item, 'typeKey'>): boolean => canCheck(def, item) || cardHasDoneBox(def, item.typeKey);
 
 async function loadProject(project: ProjectSummary, isLatest: () => boolean, today: string, weekEnd: string, me: Me | null, withExits: boolean, watchCtx: WatchContext | null): Promise<ProjectWork> {
   const failed: string[] = [];
@@ -572,7 +584,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
   // Ce qui me concerne (PIL-M) : éléments à mon nom parmi les éléments lus ; réunions dont je suis participant, parmi celles de la
   // semaine et les sources des propositions ; participants non lus : la réunion n'est pas comptée, et c'est dit (`meetingsUnread`).
   const def = detail?.method.definition;
-  const itemIds = me && def ? items.filter((i) => concernsPerson({ typeKey: i.typeKey, subject: { fields: i.fields } }, me.name, def)).map((i) => i.id) : [];
+  const itemIds = def ? items.filter((i) => namesOf(me).some((n) => concernsPerson({ typeKey: i.typeKey, subject: { fields: i.fields } }, n, def))).map((i) => i.id) : [];
   const toCheck = [...new Set([...week.map((m) => m.item.id), ...proposals.filter((x) => x.sourceKind === 'meeting' && x.sourceId).map((x) => x.sourceId!)])];
   const meetingIds: string[] = [];
   let meetingsUnread = false;
@@ -581,7 +593,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
       ensureLatest(isLatest);
       try {
         const detail = await call('meetings.get', { meetingId });
-        if (detail.participants.some((p) => p.name === me.name)) meetingIds.push(meetingId);
+        if (detail.participants.some((p) => isMe(me, p.name))) meetingIds.push(meetingId);
       } catch (e) {
         // Réunion source à la corbeille : sa proposition attend encore, mais rien n'a échoué.
         const { code } = e as { code?: unknown };
@@ -590,7 +602,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
     }
   }
   // Livrables remis dont je suis la personne qui valide (D-574) : une réponse attendue de moi, comme une décision.
-  const toAccept: WorkEntry[] = def && me && me.name !== '' && !project.copy ? deliverablesToAccept(def, items, me.name).map((e) => ({ ...e, accept: true as const })) : [];
+  const toAccept: WorkEntry[] = def && !project.copy ? deliverablesToAccept(def, items, namesOf(me)).map((e) => ({ ...e, accept: true as const })) : [];
   // Fin de l'étape courante (X-F1, EXT-F-1) : projet à étapes seulement ; un échec est dit. Même
   // lecture pour la sortie d'étape des jalons à surveiller (X-F2) : un seul appel.
   const phased = (withExits || watchCtx !== null) && !!def && def.phases.length > 0;
@@ -607,15 +619,32 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
       exitsUnread = true;
     }
   }
+  // Cartes d'un tableau sans statuts : ouvertes tant qu'elles ne sont ni cochées « Terminé », ni archivées. Cases non lues : aucune carte, et c'est
+  // dit ; archive non lue : mieux vaut montrer une carte archivée qu'en taire une.
+  let cards: CockpitEntry[] = [];
+  const aside = new Set<string>();
+  if (def && !project.copy && items.some((i) => !i.deletedAt && cardHasDoneBox(def, i.typeKey))) {
+    const ticked = await read('board.getDone', async () => (await call('board.getDone', { projectId: project.id })).done, null);
+    const archive = ticked && (await read('board.getArchive', () => call('board.getArchive', { projectId: project.id }), null));
+    if (ticked) {
+      const marks = { done: new Set(ticked.map((r) => r.itemId)), archived: archive ? hiddenIds(archive.cards, archive.columns) : new Set<string>() };
+      cards = openFreeCards(def, items, marks);
+      for (const i of items) if (isSetAside(def, i, marks)) aside.add(i.id);
+    }
+  }
+  /** Éléments à échéance de la méthode encore à faire, et cartes de cette période, par date. */
+  const dated = (list: CockpitEntry[], from: string, to: string): CockpitEntry[] =>
+    [...list.filter((e) => !aside.has(e.id)), ...cards.filter((e) => e.date !== null && e.date >= from && e.date <= to)].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
   const watched = watchCtx && def ? await watchOf(project, def, items, overview, me, isLatest, watchCtx) : null;
   return {
     project,
-    ...(def ? { def, checkable: new Set(items.filter((i) => canCheck(def, i)).map((i) => i.id)) } : {}),
-    overdue: cockpit?.overdue ?? [],
+    ...(def ? { def, checkable: new Set(items.filter((i) => tickable(def, i)).map((i) => i.id)) } : {}),
+    ...(cards.length > 0 ? { cards: new Set(cards.map((e) => e.id)) } : {}),
+    overdue: dated(cockpit?.overdue ?? [], '', addDays(today, -1)),
     ...(cockpit?.blocked.length ? { blocked: cockpit.blocked.map((e) => ({ ...e, state: items.find((i) => i.id === e.id)?.state })) } : {}),
-    week: detail ? dueThisWeek(detail.method.definition, items, today, weekEnd) : [],
-    upcoming: detail ? dueThisWeek(detail.method.definition, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)) : [],
-    open: detail ? openWithDue(detail.method.definition, items) : [],
+    week: dated(def ? dueThisWeek(def, items, today, weekEnd) : [], today, weekEnd),
+    upcoming: dated(def ? dueThisWeek(def, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)) : [], addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)),
+    open: [...(def ? openWithDue(def, items).filter((e) => !aside.has(e.id)) : []), ...cards],
     decisions: [...(cockpit?.pendingDecisions ?? []), ...toAccept],
     meetings: week,
     proposals,
@@ -661,6 +690,6 @@ async function watchOf(
     ctx.today,
     ctx.common,
     edges,
-  ).map((l) => ({ ...l, mine: l.itemId === null ? !!exit?.mine && exit.phaseKey === l.phaseKey : !!me && me.name !== '' && l.assignee === me.name }));
+  ).map((l) => ({ ...l, mine: l.itemId === null ? !!exit?.mine && exit.phaseKey === l.phaseKey : isMe(me, l.assignee) }));
   return { lines, unread };
 }

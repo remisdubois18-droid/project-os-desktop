@@ -388,6 +388,8 @@ export function TrialPanel({
     <Modal
       title={TRY_LABEL}
       onClose={onClose}
+      // Projet d'essai jetable : rien de ce qui y est tapé n'est à garder.
+      ownQuestion
       wide
       footer={
         <>

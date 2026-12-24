@@ -6,7 +6,7 @@
  * une méthode non résolue « Méthode inconnue sur ce poste », un état absent « — ».
  */
 import type { FieldValue, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
-import { displayValue } from '../../../core/domain/fields';
+import { displayValue, type ItemNames } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
@@ -123,14 +123,14 @@ export function CopyItemsTable({ ctx }: { ctx: ProjectContext }) {
  * statut « — » (la copie ne porte pas d'état), provenance neutre, historique du poste puis récupération
  * auprès du point. Jamais de formulaire ni de transition.
  */
-export function CopyItemView({ item, method, onClose }: { item: Item; method: MethodVersionRecord; projectId: string; onClose: () => void }) {
+export function CopyItemView({ item, method, names, onClose }: { item: Item; method: MethodVersionRecord; projectId: string; names?: ItemNames; onClose: () => void }) {
   const type = findType(method.definition, item.typeKey);
   const workflow = findWorkflow(method.definition, item.typeKey);
   // Historique de l'élément (MC69-U-2).
   const history = useQuery(() => call('history.list', { entityId: item.id, limit: 50 }), [item.id]);
   const events = history.data ?? [];
   const fields: { key: string; label: string; text: string }[] = type
-    ? type.fields.map((f) => ({ key: f.key, label: f.label, text: displayValue(f, item.fields[f.key]) }))
+    ? type.fields.map((f) => ({ key: f.key, label: f.label, text: displayValue(f, item.fields[f.key], names) }))
     : Object.entries(item.fields).map(([key, v]) => ({ key, label: key, text: displayValue(undefined, v as FieldValue) }));
   const created = neutralDateTime(item.createdAt);
   const updated = neutralDateTime(item.updatedAt);

@@ -22,7 +22,7 @@ import { createWorkCalendar, type ClosedRange, type RhythmDay, type WorkCalendar
 export const DEFAULT_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
 
 export type TeamCalendarData = Pick<WorkcalTeam, 'rhythm' | 'rhythms' | 'closed' | 'worked' | 'alsaceMoselle' | 'holidaysOff'>;
-export type PersonCalendarData = Pick<WorkcalPerson, 'name' | 'rhythm' | 'off' | 'worked'> & { readonly rhythms?: readonly WorkcalRhythmPeriod[]; readonly account?: string | null };
+export type PersonCalendarData = Pick<WorkcalPerson, 'name' | 'rhythm' | 'off' | 'worked'> & { readonly rhythms?: readonly WorkcalRhythmPeriod[]; readonly account?: string | null; readonly otherNames?: readonly string[] };
 
 /** Ce que `calendarFor` lit : les jours de l'équipe (`null` : rien de réglé), des personnes, le calendrier porté par un projet. */
 export interface WorkcalCalendars {
@@ -124,10 +124,34 @@ export function personRhythmAt(person: PersonCalendarData | null, asOf?: string)
   return inForce ? inForce.rhythm : undefined;
 }
 
-/** Entre homonymes, l'ancienne fiche rattachée à un compte l'emporte (D-156 (c)) : la règle des jours déjà enregistrés ne change pas. */
-function personNamed(people: readonly PersonCalendarData[], name: string | null | undefined): PersonCalendarData | undefined {
+/**
+ * La ligne de jours qui vaut pour ce nom. Une autre écriture d'une personne (renommée, fusionnée) désigne la ligne de la personne
+ * (`otherNames`, posé par `followPeople`). Entre homonymes, l'ancienne fiche rattachée à un compte l'emporte (D-156 (c)).
+ */
+export function personNamed<T extends Pick<PersonCalendarData, 'name' | 'account' | 'otherNames'>>(people: readonly T[], name: string | null | undefined): T | undefined {
   const named = people.filter((p) => sameName(p.name, name));
-  return named.find((p) => p.account != null) ?? named[0];
+  return named.find((p) => p.account != null) ?? people.find((p) => (p.otherNames ?? []).some((n) => sameName(n, name))) ?? named[0];
+}
+
+/** Ce que la liste des personnes dit d'un nom (`personResolver`). */
+interface PeopleNames {
+  canonical(name: string): string;
+  namesOf(name: string): readonly string[];
+}
+
+/**
+ * Les jours notés suivent la personne renommée ou fusionnée : la ligne de son nom, sinon celle de sa première autre écriture, porte son nom
+ * d'aujourd'hui et ses autres écritures. Une autre ligne de la même personne garde son nom : elle n'est pas comptée. Lecture seule.
+ */
+export function followPeople<T extends Pick<PersonCalendarData, 'name' | 'account'>>(lines: readonly T[], people: PeopleNames): (T & { otherNames?: string[] })[] {
+  const byName = lines.filter((l) => l.account == null);
+  return lines.map((line) => {
+    if (line.account != null) return line;
+    const names = people.namesOf(line.name);
+    const counted = names.map((n) => byName.find((l) => sameName(l.name, n))).find((l) => l !== undefined);
+    if (names.length < 2 || counted !== line) return line;
+    return { ...line, name: names[0]!, otherNames: names.slice(1) };
+  });
 }
 
 /**

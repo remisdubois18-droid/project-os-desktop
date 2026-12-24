@@ -15,14 +15,16 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { COMMENT_TEXT_MAX } from '../../../core/domain/card-notes';
 import { addDays } from '../../../core/domain/dates';
-import { conditionHolds, dueOf, dueReached, fillText, FLOW_CAP, flowProblem, flowSentence, isClosed, type StoppedFlows } from '../../../core/domain/flows';
+import { conditionHolds, dueFieldOf, dueOf, dueReached, fillText, FLOW_CAP, flowProblem, flowSentence, type StoppedFlows } from '../../../core/domain/flows';
 import { newId } from '../../../core/domain/ids';
 import { findType, roleField } from '../../../core/domain/method-model';
 import { hasItemRight, itemRightNote, writesSomething } from '../../../core/domain/project-writable';
+import { isClosedItem, isSetAside } from '../../../core/domain/work-due';
 import { sameName } from '../../../core/domain/workcal-resolve';
-import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
 import { NO_TEAM_PLACES, placeInCharge, TEAM_PLACES_SERVICE, type TeamPlace, type TeamPlaces, type TeamPlacesOf } from '../../../core/team/places';
 import { localDay } from '../../../core/reminders/personal';
+import { boardMarks, isMarkedDone } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface FlowRow {
@@ -194,11 +196,12 @@ export class FlowService {
 
   private lastChildDone(item: Item, parentId: string): void {
     const def = this.s.projects.methodOf(this.s.projects.get(item.projectId));
-    if (!isClosed(def, item)) return;
+    const closed = (i: Pick<Item, 'id' | 'typeKey' | 'state'>) => isClosedItem(def, i, isMarkedDone(this.s, i.id));
+    if (!closed(item)) return;
     const parent = this.s.items.get(parentId);
-    if (parent.deletedAt || isClosed(def, parent)) return;
-    const children = this.s.db.all<{ type_key: string; state: string | null }>('SELECT type_key, state FROM items WHERE parent_id = ? AND deleted_at IS NULL', parent.id);
-    if (children.every((c) => isClosed(def, { typeKey: c.type_key, state: c.state }))) this.wake(parent, (w) => w.kind === 'children');
+    if (parent.deletedAt || closed(parent)) return;
+    const children = this.s.db.all<{ id: string; type_key: string; state: string | null }>('SELECT id, type_key, state FROM items WHERE parent_id = ? AND deleted_at IS NULL', parent.id);
+    if (children.every((c) => closed({ id: c.id, typeKey: c.type_key, state: c.state }))) this.wake(parent, (w) => w.kind === 'children');
   }
 
   /** Automatismes que ce geste peut réveiller, sinon `null` : rien d'autre n'est lu. */
@@ -235,7 +238,10 @@ export class FlowService {
   private runDueOf(projectId: string, today: string, count: { done: number; failed: number; waiting: boolean }): void {
     const due = this.ready(projectId).filter((f) => f.spec.when.kind === 'due');
     if (due.length === 0 || this.paused(projectId) || !this.canWrite(projectId)) return;
-    const def = this.s.projects.methodOf(this.s.projects.get(projectId));
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    // Une carte sans statuts, cochée « Terminé » ou archivée, n'attend plus rien.
+    const marks = boardMarks(this.s, project);
     const places = this.places(projectId);
     const flows = places ? due.filter((f) => inCharge(places, f.spec, f.row.device, def)?.deviceId === places.here) : due;
     if (places && !places.upToDate) {
@@ -252,7 +258,7 @@ export class FlowService {
       const rows = this.s.db.all<{ id: string; ref: string; state: string | null; fields: string; created_at: string }>('SELECT id, ref, state, fields, created_at FROM items WHERE project_id = ? AND type_key = ? AND deleted_at IS NULL ORDER BY seq', projectId, typeKey);
       for (const row of rows) {
         const due = dueOf(type, { fields: readFields(row.fields) });
-        if (due === null || !isDate(due) || isClosed(def, { typeKey, state: row.state }) || seen.has(`${row.id} ${due}`)) continue;
+        if (due === null || !isDate(due) || isClosedItem(def, { typeKey, state: row.state }, false) || isSetAside(def, { id: row.id, typeKey }, marks) || seen.has(`${row.id} ${due}`)) continue;
         // Ce qui était déjà passé au réglage, ou à l'arrivée de l'élément (import compris), n'est pas rattrapé.
         const created = localDay(new Date(row.created_at));
         if (!dueReached(when.days, due, today, created > f.row.since ? created : f.row.since) || this.failedToday(f.row.id, row.id, today)) continue;
@@ -337,7 +343,7 @@ export class FlowService {
         const type = findType(def, a.typeKey);
         const from = roleField(findType(def, item.typeKey), 'assignee');
         const to = roleField(type, 'assignee');
-        const due = roleField(type, 'due');
+        const due = dueFieldOf(type);
         const person = from ? item.fields[from.key] : undefined;
         this.s.items.create({
           projectId: item.projectId,
@@ -514,10 +520,10 @@ export class FlowPersonNames implements PersonNameHolder {
     return this.citing(name).filter(({ row }) => row.removed_at === null).length;
   }
 
-  replace(from: string, to: string, correlationId: string): number {
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
     let n = 0;
     for (const { row, spec } of this.citing(from)) {
-      if (this.s.handedBack(row.project_id)) continue; // copie rendue : elle garde le nom de l'époque
+      if (this.s.handedBack(row.project_id) || within?.(row.project_id) === false) continue; // copie rendue : elle garde le nom de l'époque
       const next = JSON.stringify(withNames(spec, (name) => (sameName(name, from) ? to : name)));
       if (next === row.spec) continue;
       this.s.projects.assertLentConfirmed({ id: row.project_id });

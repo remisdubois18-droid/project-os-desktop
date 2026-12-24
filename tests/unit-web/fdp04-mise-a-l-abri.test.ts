@@ -6,6 +6,7 @@
 import type { UnsavedAboutRef } from '../../src/core/contracts/api/ui';
 import { describe, expect, it } from 'vitest';
 import type { DirtyGuard } from '../../src/renderer/components/leave-guard';
+import { labelText } from '../../src/renderer/components/typing-fields';
 import { INCOMPLETE_INPUT, nextRank, TypingLedger, type FieldKind, type FieldSaving, type KeptField, type TrackedField } from '../../src/renderer/components/typing-ledger';
 import { shelterTyping, type ShelterSteps } from '../../src/renderer/components/typing-shelter';
 
@@ -315,5 +316,88 @@ describe('déroulé de la mise à l’abri', () => {
     type(s.ledger, new FakeField('Note'), 'À garder');
     expect((await s.run()).answer).toBe('busy');
     expect(s.copies).toEqual([]);
+  });
+});
+
+describe('fenêtre qui se ferme : un texte tapé serait-il perdu ?', () => {
+  const inside = (...fields: FakeField[]) => (key: object) => fields.includes(key as FakeField);
+  const field = (l: TypingLedger, value: string, name = 'Titre', kind: FieldKind = 'text', start = '') => type(l, new FakeField(name, start, kind, true), value);
+
+  it('oui pour un texte tapé dans cette fenêtre ; non pour un autre écran, un champ visité ou un texte remis comme avant', () => {
+    const l = new TypingLedger();
+    const f = field(l, 'Refaire l’accueil');
+    expect(l.typedIn(inside(f), [])).toBe(true);
+    expect(l.typedIn(() => false, [])).toBe(false);
+    const same = new TypingLedger();
+    const seen = new FakeField('Lieu', 'Salle 2', 'text', true);
+    same.visit(seen, () => seen);
+    expect(same.typedIn(() => true, [])).toBe(false);
+    field(same, 'Salle 3', 'Autre lieu', 'text', 'Salle 2').value = 'Salle 2';
+    type(same, field(same, 'x', 'Sujet', 'text', 'Budget'), 'Budget');
+    type(same, field(same, 'x', 'Objet'), '   ');
+    expect(same.typedIn((k) => (k as FakeField).name !== 'Autre lieu', [])).toBe(false);
+  });
+
+  it('non pour une case, une liste ou un mot de passe : ils se refont d’un geste', () => {
+    const l = new TypingLedger();
+    field(l, 'Haute', 'Priorité', 'choice', 'Basse');
+    field(l, '•', 'Mot de passe', 'secret');
+    expect(l.typedIn(() => true, [])).toBe(false);
+  });
+
+  it('non dès que le texte est parti dans un envoi réussi, même en route ; une frappe ensuite compte de nouveau', () => {
+    const l = new TypingLedger();
+    const f = field(l, '1 234,50', 'Montant');
+    expect(l.typedIn(() => true, [{ id: 'b1', amount: 1234.5 }])).toBe(false);
+    expect(l.typedIn(() => true, [{ id: 'b1', amount: 12 }])).toBe(true);
+    l.passed({ id: 'b1', amount: 1234.5 }, nextRank());
+    expect(l.typedIn(() => true, [])).toBe(false);
+    type(l, f, '1 300');
+    expect(l.typedIn(() => true, [])).toBe(true);
+  });
+
+  it('un envoi parti avant la dernière frappe ne la contient pas', () => {
+    const l = new TypingLedger();
+    const f = field(l, 'Refaire');
+    const sentAt = nextRank();
+    type(l, f, 'Refaire l’accueil');
+    l.passed({ title: 'Refaire l’accueil' }, sentAt);
+    expect(l.typedIn(() => true, [])).toBe(true);
+  });
+
+  it('un envoi sans écriture ne compte que pour la fermeture : la mise à l’abri garde sa copie', () => {
+    const l = new TypingLedger();
+    field(l, 'Bonjour à tous, voici le point', 'Message');
+    l.passed({ text: 'Bonjour à tous, voici le point' }, nextRank());
+    expect(l.typedIn(() => true, [])).toBe(false);
+    expect(kept(l)).toEqual([{ label: 'Message', value: 'Bonjour à tous, voici le point' }]);
+  });
+
+  it('valeurs ajoutées une à une, puis champ vidé par l’écran : encore à perdre, jusqu’à leur envoi', () => {
+    const l = new TypingLedger();
+    const f = field(l, 'Alice', 'Participants');
+    f.value = '';
+    expect(l.typedIn(() => true, [])).toBe(true);
+    l.passed({ people: ['Alice'] }, nextRank());
+    expect(l.typedIn(() => true, [])).toBe(false);
+  });
+
+  it('champ que l’écran enregistre seul : il répond pour lui-même', () => {
+    const l = new TypingLedger();
+    field(l, 'Nouveau titre').state = 'waiting';
+    expect(l.typedIn(() => true, [])).toBe(false);
+  });
+});
+
+describe('nom d’un champ dans la copie', () => {
+  type N = { nodeName: string; textContent: string; childNodes: N[] };
+  const words = (textContent: string): N => ({ nodeName: '#text', textContent, childNodes: [] });
+  const el = (nodeName: string, ...childNodes: N[]): N => ({ nodeName, textContent: childNodes.map((c) => c.textContent).join(''), childNodes });
+
+  it('l’étiquette qui contient sa liste ne donne pas les choix de la liste', () => {
+    const list = el('SELECT', el('OPTION', words('Dès que possible')), el('OPTION', words('Ne pas commencer avant le…')));
+    expect(labelText(el('LABEL', words('Contrainte'), list))).toBe('Contrainte');
+    expect(labelText(el('LABEL', el('SPAN', words('Date limite'), el('ABBR', words(' *'))), el('BUTTON', words('?'))))).toBe('Date limite');
+    expect(labelText(null)).toBe('');
   });
 });

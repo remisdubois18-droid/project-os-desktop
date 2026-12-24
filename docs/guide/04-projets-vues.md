@@ -571,8 +571,8 @@ laisse la ligne « Commentaire supprimé par … le … ». **Le texte d’avant
 carte : sa date de dernière modification et sa version restent celles d’avant, et un commentaire publié ne fait pas
 échouer l’enregistrement de la fiche ouverte. **Limite de l’Espace de travail d’une personne seule** : l’auteur est le
 profil de cette installation ; après une réinstallation, sur un nouveau PC ou avec une sauvegarde restaurée ailleurs,
-vous ne pouvez plus modifier ni supprimer vos anciens commentaires (ils restent lisibles). Un commentaire tapé mais
-pas publié est perdu quand on ferme la fiche. L’ordre du fil suit l’horloge de l’ordinateur de chaque auteur, pas
+vous ne pouvez plus modifier ni supprimer vos anciens commentaires (ils restent lisibles). Fermer la fiche
+avec un commentaire tapé mais pas publié pose d’abord une question. L’ordre du fil suit l’horloge de l’ordinateur de chaque auteur, pas
 l’ordre d’arrivée.
 
 **Pièces jointes.** **Ajouter un fichier…** copie le fichier choisi dans le dossier de l’Espace de travail (l’original n’est pas touché) :
@@ -1049,14 +1049,17 @@ plus de 200 signes aussi (il n'est jamais coupé). Échap ou « Annuler » ferme
 **Les trois champs.** Dans la fiche de la carte : **Responsable** (un seul nom libre), **Début** et **Échéance**, tous facultatifs. Ils
 se voient sur la carte, dans la fiche, dans la **Liste**, le **Calendrier** (la carte est placée à son échéance ; une carte qui n'a
 qu'un début est à son début), le **Planning** (une barre du début à l'échéance) et dans les filtres du tableau (« Cette semaine », par
-personne).
+personne). Une carte datée se retrouve aussi dans ce qui **vous** aide à vous organiser : « Mon travail », votre plan du jour, la
+recherche par échéance, « Me le rappeler » et les automatismes. Cochée « Terminé » ou archivée, elle n’y attend plus rien.
 
-**Ce que l'échéance ne fait pas.** Elle est une information de la carte, rien de plus : elle **ne change ni l'avancement, ni aucun
+**Ce que l'échéance ne fait pas.** Pour le projet, elle reste une information de la carte : elle **ne change ni l'avancement, ni aucun
 nombre, retard ou alerte du tableau de bord, ni les rappels et la notification du projet, ni la liste des projets, ni le
 portefeuille, ni l'agenda exporté**. Le tableau reste un outil facultatif : ses cartes ont **leurs propres rappels**, à part, décrits
 dans « Rappels des cartes du tableau » (le groupe « Cartes du tableau » du bouton « Rappels » et une notification par jour).
+Sur la page « Projets », un tableau dit seulement combien il a d’éléments ; les rapports du portefeuille n’y comptent ni retard ni
+blocage, et le disent.
 **Ce qui montre ces dates sans les compter :** l'encart « Cartes » du tableau de bord (il écrit la date et le responsable de chaque
-carte et les range par date), l'encart « Prochaine action » (il écrit le responsable) et, sur votre geste et après votre accord,
+carte et les range par date ; une carte cochée « Terminé » ou archivée n’y est plus), l'encart « Prochaine action » (il écrit le responsable) et, sur votre geste et après votre accord,
 l'envoi du contexte à un assistant IA, qui peut citer ces dates. **Dépendances** et **Références de planning** lisent aussi ces dates,
 mais seulement si vous employez ces fonctions.
 
@@ -1110,8 +1113,8 @@ elle reste ouverte), **seulement s’il y a quelque chose à signaler**. Elle ne
 fermée** : aucun service, aucun démarrage automatique. Elle est **séparée** de la notification des rappels du projet : le même jour, vous
 pouvez recevoir les deux. Si le poste ne sait pas afficher de notification, une phrase le dit à l’écran.
 
-**Ce que ces rappels ne font pas.** Ils **ne changent aucun nombre, retard ni alerte** du tableau de bord, de « Mon
-travail », de la liste des projets, du portefeuille ni de l’agenda exporté, ni les rappels du projet. **Ne rappellent
+**Ce que ces rappels ne font pas.** Ils **ne changent aucun nombre, retard ni alerte** du tableau de bord, de la liste
+des projets, du portefeuille ni de l’agenda exporté, ni les rappels du projet. **Ne rappellent
 rien** : une carte cochée « Terminé », une carte archivée (voir « Archiver une carte »), une carte supprimée, une
 carte d’un projet clos ou archivé. Les tâches des types qui **suivent des étapes**, ou dont la
 méthode range l’échéance comme une **échéance de tâche** (cochées « Terminé » comprises), **restent dans les rappels
@@ -1686,7 +1689,7 @@ Vous choisissez vous-même quand un élément doit revenir devant vous.
 À savoir :
 
 - Un rappel posé par rapport à l’échéance la suit : si la date change, le rappel change aussi. Il attend si
-  l’échéance est retirée, si l’élément est terminé ou si le projet n’est plus en cours.
+  l’échéance est retirée, si l’élément est terminé, annulé ou archivé, ou si le projet n’est plus en cours.
 - La notification donne un nombre, jamais un titre ni votre note. Elle dépend de la case **Notification de bureau**.
 - Si l’Espace de travail est verrouillé à l’heure choisie, une notification vous invite à l’ouvrir. Si Project OS est fermé, le
   rappel vous attend à l’ouverture suivante.
@@ -1764,7 +1767,8 @@ côté du bouton (« Pour vous 2 ») ; **Tout marquer comme vu** les marque vues
 L’écran d’arrivée **Mon travail** montre, avec les retards, les éléments de la semaine : ceux du jour sous **À faire aujourd’hui**, les
 autres sous **Plus tard cette semaine**. Cette famille compte les éléments **non terminés** dont l’**échéance** tombe **aujourd’hui ou dans les six jours
 suivants** (jours du calendrier, la même fenêtre que « Réunions de la semaine »). Un élément déjà **en retard** n’y figure pas :
-il vient en tête, avec son nombre de jours de retard. Un élément **bloqué** n’y figure pas non plus : il est montré au-dessus,
+il vient en tête, avec son nombre de jours de retard. Une **carte** d’un tableau sans statuts compte comme une autre tâche, tant
+qu’elle n’est ni cochée « Terminé », ni archivée ; « Mes projets » ne la compte pas en retard. Un élément **bloqué** n’y figure pas non plus : il est montré au-dessus,
 avec les blocages. Un élément sans échéance, terminé ou annulé n’y figure pas non plus ; une date de réunion
 n’est pas une échéance.
 

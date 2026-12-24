@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import type { FieldValue, Item, Proposal } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
-import { displayValue, isEmpty } from '../../../core/domain/fields';
+import { displayValue, isEmpty, linkedText } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { ApiError, call } from '../../api/client';
@@ -52,7 +52,7 @@ function itemLabel(item: Item | undefined, fallback: string): string {
 function fieldText(ctx: ProposalScope, def: FieldDef | undefined, v: FieldValue | undefined): string {
   if (def?.type === 'reference' && typeof v === 'string' && v) {
     const ref = ctx.items.find((i) => i.id === v);
-    return ref ? `${ref.ref} « ${ref.title} »` : v;
+    return ref ? `${ref.ref} « ${ref.title} »` : linkedText(v, new Map());
   }
   return displayValue(def, v) || '(vide)';
 }

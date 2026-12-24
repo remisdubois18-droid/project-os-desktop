@@ -212,7 +212,7 @@ export function DependencySlipDialog({
         <p role="note" className="portfolio-applied" data-slip="rien-ecrit">
           <strong>{SLIP_NOTHING_WRITTEN}</strong>
         </p>
-        <form className="portfolio-new-capacity" onSubmit={submit} data-slip="formulaire">
+        <form className="portfolio-new-capacity" onSubmit={submit} data-slip="formulaire" data-typing-ignored>
           <div>
             <label htmlFor="slip-days">
               Glissement de {item.ref} (jours de travail, de {SLIP_MIN_DAYS} à {SLIP_MAX_DAYS})

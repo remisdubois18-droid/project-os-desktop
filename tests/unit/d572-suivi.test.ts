@@ -256,7 +256,7 @@ describe('livrables', () => {
     const other = item('livrable', 'a_valider', { valideur: 'Dominique' });
     const done = item('livrable', 'valide', { valideur: 'Camille' });
     const items = [mine, other, done];
-    expect(deliverablesToAccept(def, items, 'Camille').map((e) => [e.id, e.date])).toEqual([[mine.id, '2026-07-01']]);
+    expect(deliverablesToAccept(def, items, ['Camille']).map((e) => [e.id, e.date])).toEqual([[mine.id, '2026-07-01']]);
     const late = item('livrable', 'a_valider', { valideur: 'Camille', echeance: '2026-06-01' });
     const pressed = computeReminders([{ id: 'p', name: 'P', definition: def, items: [late] }], TODAY).groups;
     expect(pressed.flatMap((g) => g.lines.map((l) => [g.key, l.title]))).toEqual([['overdue', `Livrable à valider par Camille : ${late.title}`]]);
