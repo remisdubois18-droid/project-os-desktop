@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { deviceCard, isDeviceCard, isSignedBy, openOp, readEnvelope, sealOp, teamIdOfKey, teamProofs } from '../../src/backend/modules/team/keys/envelope';
+import { closeAgain, deviceCard, isDeviceCard, isSignedBy, openOp, readEnvelope, sealOp, teamIdOfKey, teamProofs } from '../../src/backend/modules/team/keys/envelope';
 import { drawIdentity, type DeviceIdentity } from '../../src/backend/modules/team/keys/identity';
 import { closeScopeKey, drawScopeKey, dueKeyTurns, Keyring, openScopeKey, type KeyTurn } from '../../src/backend/modules/team/keys/scope-keys';
 import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, type TeamAct, type TeamHeader, type TeamOp, type TeamProjectScope, type TeamScope, type TeamSeal } from '../../src/core/contracts/team';
@@ -47,6 +47,14 @@ describe('enveloppe', () => {
     expect(readEnvelope(Buffer.concat([sealed.bytes, Buffer.from('\n')]))).toBeNull();
     expect(readEnvelope(Buffer.from('{}'))).toBeNull();
     expect(readEnvelope(Buffer.from([0xff, 0xfe]))).toBeNull();
+  });
+  it('se refait à l’identique d’après son scellé et son contenu, dans n’importe quel ordre ; jamais avec un autre contenu ni une autre clé', () => {
+    const { acts, rows, ...rest } = op;
+    const autrement = sealOp(me, headerOf(me, keyId), { acts, rows, ...rest }, key);
+    const again = (content: TeamOp, by = key) => closeAgain(autrement.seal, content, by, autrement.sha256);
+    expect(again(op)?.equals(autrement.bytes)).toBe(true);
+    for (const autre of [{ ...op, method: 'essai2' }, { ...op, rows: [{ table: 'items', key: ['a'], kind: 'purge' as const, cells: [] }] }, { ...op, id: '' }]) expect(again(autre)).toBeNull();
+    expect(again(op, drawScopeKey().key)).toBeNull();
   });
   it('ne ferme pas un lot au nom d’un autre ordinateur', () => {
     expect(() => sealOp(draw(), headerOf(me, keyId), op, key)).toThrow(/autre ordinateur/);
