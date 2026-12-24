@@ -88,6 +88,9 @@ const DECLARED_EXCEPTIONS = [
   // CAL-d (D-132 (1), D-158) : `rule.claimFired` compte les jours de travail avec le calendrier que le serveur résout lui-même, par le lecteur
   // unique des jours de travail ; jamais celui de l'écran. Passage accordé le 2026-11-05 par ORCH (Demande 19, P-6).
   { from: 'backend/modules/rules/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // Les jours de travail notés sous une autre écriture suivent la personne renommée ou fusionnée : leur lecteur unique lit la liste par le lecteur unique
+  // de celle-ci, qui rend une liste vide si elle ne se lit pas.
+  { from: 'backend/modules/workcal/read.ts', to: 'backend/modules/people/read.ts', names: ['readPeopleDirectory'] },
   // CAL-l (D-136 Q1, D-158, D-183 (1), D-184 QL-1, D-185) : une carte qui se répète « tous les N jours de travail » est contrôlée à l'origine avec le calendrier que le
   // serveur résout lui-même par le lecteur unique (`readCalendarOf`) ; jamais un calendrier de l'écran. Le changement de la façon de compter ne lit aucun calendrier.
   { from: 'backend/modules/automations/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },

@@ -11,7 +11,7 @@ import type { WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, Work
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { canonicalSpans, normalizeName, normalizeRhythm, sameName } from '../../../core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../../core/domain/workdays';
-import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, selfEntryOf, type PeopleDirectorySource } from '../../../core/people';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, selfEntryOf, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
 import { sha256 } from '../../util/hash';
@@ -63,10 +63,14 @@ export class WorkcalService {
     return { seeAll: true, self: this.self() };
   }
 
+  private directory(): PeopleDirectory {
+    return this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
+  }
+
   /** « Moi » est la fiche de la liste des personnes (`selfEntryOf`), comme dans les temps passés : c'est son nom que portent les éléments. */
   private self(): WorkcalSelf {
     const profile = this.s.actor.name;
-    const { people } = this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
+    const { people } = this.directory();
     const entry = selfEntryOf(people, profile);
     if (!entry) return { name: profile };
     // Un nom porté par une fiche (la sienne ou celle de quelqu'un d'autre) n'est pas une autre écriture de « moi ».
@@ -187,7 +191,9 @@ export class WorkcalService {
     // L'espace n'a pas de comptes (D-313) : une personne s'écrit par son nom.
     if (input.account !== null) return refuse('Cet Espace de travail n’a pas de comptes : indiquez le nom de la personne.', 'account');
     const db = this.s.db;
-    const shown = name!;
+    // Une autre écriture d'une personne désigne la personne, sauf si des jours sont déjà notés sous cette écriture.
+    const noted = db.get('SELECT 1 AS x FROM workcal_people WHERE id = ? AND removed_at IS NULL', nameKey(name!)) !== undefined;
+    const shown = noted ? name! : personResolver(this.directory()).canonical(name!);
     const personId = nameKey(shown);
     const periods = this.validatePeriods(input).map((r) => ({ ...r, id: `${personId}|r:${r.from}` }));
     const wantedDays = [
@@ -199,8 +205,13 @@ export class WorkcalService {
       const who = this.s.actor.name;
       const rows = readPersonRows(db);
       const person = rows.people.find((p) => p.id === personId);
-      const dayById = new Map(rows.days.filter((d) => d.person === personId).map((d) => [d.id, d]));
-      const rhythmById = new Map(rows.rhythms.filter((r) => r.person === personId).map((r) => [r.id, r]));
+      // Renommée ou fusionnée : ses jours lus sous une autre écriture (jours retirés compris) deviennent d'abord les siens. L'autre ligne reste.
+      const from = person ? undefined : rows.people.find((p) => p.removed_at === null && rows.others.has(p.id) && sameName(rows.names.get(p.id), shown));
+      const source = from?.id ?? personId;
+      const own = <T extends { id: string; person: string }>(list: readonly T[]): Map<string, T> =>
+        new Map(list.filter((x) => x.person === source).map((x) => ({ ...x, id: `${personId}${x.id.slice(source.length)}` })).map((x) => [x.id, x]));
+      const dayById = own(rows.days);
+      const rhythmById = own(rows.rhythms);
       const wantedDayIds = new Set(wantedDays.map((d) => d.id));
       const wantedRhythmIds = new Set(periods.map((r) => r.id));
       const dayAdded = wantedDays.filter((d) => !dayById.has(d.id));
@@ -211,10 +222,14 @@ export class WorkcalService {
       const rhChanged = periods.filter((r) => rhythmById.get(r.id)?.removed_at === null && rhythmById.get(r.id)!.rhythm !== r.text);
       const rhRemoved = [...rhythmById.values()].filter((r) => r.removed_at === null && !wantedRhythmIds.has(r.id));
       const created = !person;
-      if (!created && !person.removed_at && dayAdded.length + dayRestored.length + dayRemoved.length + rhAdded.length + rhRestored.length + rhChanged.length + rhRemoved.length === 0) return this.get();
+      if ((from || !created) && !person?.removed_at && dayAdded.length + dayRestored.length + dayRemoved.length + rhAdded.length + rhRestored.length + rhChanged.length + rhRemoved.length === 0) return this.get();
 
       if (created) db.run('INSERT INTO workcal_people (id, name, account, rhythm, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, NULL, NULL, NULL, ?, ?)', personId, shown, null, now, who);
       else db.run('UPDATE workcal_people SET removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, personId);
+      if (from) {
+        for (const d of dayById.values()) db.run('INSERT INTO workcal_person_days (id, person, kind, from_day, to_day, part, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', d.id, personId, d.kind, d.from_day, d.to_day, d.part, d.removed_at, d.removed_by, now, who);
+        for (const r of rhythmById.values()) db.run('INSERT INTO workcal_person_rhythms (id, person, from_day, rhythm, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', r.id, personId, r.from_day, r.rhythm, r.removed_at, r.removed_by, now, who);
+      }
       for (const d of dayAdded) db.run('INSERT INTO workcal_person_days (id, person, kind, from_day, to_day, part, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)', d.id, personId, d.kind, d.from, d.to, d.part, now, who);
       for (const d of dayRestored) db.run('UPDATE workcal_person_days SET removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, d.id);
       for (const d of dayRemoved) db.run('UPDATE workcal_person_days SET removed_at = ?, removed_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, d.id);
