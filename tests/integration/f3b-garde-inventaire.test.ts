@@ -116,6 +116,9 @@ BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVers
 // D-591 (ajout seul) : classement en dossiers — chaque geste (`documents/shelves.ts`) passe par `assertWritable`.
 BY_SERVICE.documents!.push('documents.createShelf', 'documents.updateShelf', 'documents.removeShelf', 'documents.shelve');
 
+// D-538 (ajout seul) : garder la version en cours devant une version faite en même temps — `service-versions.ts` passe par `assertDocWritable`.
+BY_SERVICE.documents!.push('documents.keepCurrentVersion');
+
 // BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
 // toute écriture (création, mise à jour de la météo, suppression).
 MODULE_DIR.report = 'src/backend/modules/reports';
