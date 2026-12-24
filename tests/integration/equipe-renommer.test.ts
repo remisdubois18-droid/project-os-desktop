@@ -40,6 +40,8 @@ it('le nom d’une personne change partout : équipe, fiche, et visa demandé so
   expect((await vu(cy)).canGive).toBeUndefined();
   await expect(cy.call('docReview.giveVisa', { reviewerId, verdict: 'favorable' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   expect((await vu(bo)).canGive).toBe(true);
+  // Un rôle du projet peut encore porter l'ancien nom : il reste dans les autres noms.
+  expect(await vu(bo)).toMatchObject({ name: 'Max Petit', otherNames: ['Bo'] });
   await bo.call('docReview.giveVisa', { reviewerId, verdict: 'favorable' });
   await tour(bo, ana, cy);
   for (const o of [ana, bo, cy]) {
