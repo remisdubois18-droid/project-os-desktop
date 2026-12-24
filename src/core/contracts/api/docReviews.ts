@@ -61,6 +61,18 @@ export interface DocReviewList {
   circuits: DocReviewCircuit[];
 }
 
+/** D-594 : visas encore attendus d'un document, circuit ouvert. */
+export interface DocReviewPending {
+  documentId: string;
+  circuitId: string;
+  version: number;
+  given: number;
+  total: number;
+  /** Relecteurs dont le visa manque, dans l'ordre du circuit. */
+  waiting: string[];
+  dueOn: string | null;
+}
+
 const verdict = z.enum(VISA_VERDICTS);
 /** Bornes de transport (larges) : la règle d'usage (2 000 et 200 signes, texte nettoyé) est dans `core/doc-reviews`. */
 const longText = z.string().max(10_000);
@@ -90,6 +102,13 @@ export const docReviewParams = {
   'docReview.inscribeVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), source: longText, receivedOn: dueOn.optional(), givenAs: givenAs.optional() }),
   'docReview.close': z.strictObject({ circuitId: idSchema }),
   'docReview.withdraw': z.strictObject({ circuitId: idSchema }),
+  /**
+   * D-594 — fait viser une autre version par les mêmes relecteurs : clôt le circuit donné s'il est encore ouvert, puis en ouvre un sur
+   * cette version, en une seule écriture. Les visas donnés restent sur l'ancienne version ; aucun n'est repris.
+   */
+  'docReview.renew': z.strictObject({ circuitId: idSchema, versionId: idSchema, version: z.number().int().positive(), dueOn: dueOn.optional() }),
+  /** D-594 — visas attendus de tout le projet (documents supprimés exclus). Lecture seule. */
+  'docReview.pending': z.strictObject({ projectId: idSchema }),
 };
 
 export interface DocReviewResults {
@@ -99,6 +118,8 @@ export interface DocReviewResults {
   'docReview.inscribeVisa': DocReviewList;
   'docReview.close': DocReviewList;
   'docReview.withdraw': DocReviewList;
+  'docReview.renew': DocReviewList;
+  'docReview.pending': DocReviewPending[];
 }
 
 export type DocReviewsApi = ModuleApi<typeof docReviewParams, DocReviewResults>;

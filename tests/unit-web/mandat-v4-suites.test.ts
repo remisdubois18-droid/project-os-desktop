@@ -13,7 +13,8 @@ import type { NativeBlock, NativeDocument } from '../../src/core/contracts/api/d
 
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 
-const { DraftBlockEditor, draftEdit, initialDraft } = await import('../../src/renderer/features/documents/NativeEditor');
+const { draftEdit, initialDraft } = await import('../../src/core/documents/native-draft');
+const { PageWidget } = await import('../../src/renderer/features/documents/PageWidget');
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
@@ -30,7 +31,7 @@ const doc: NativeDocument = { documentId: 'd1', versionId: 'v1', version: 1, lat
 const noop = () => undefined;
 const render = (index: number) => {
   const d = initialDraft(doc)[index]!;
-  return renderToStaticMarkup(createElement(DraftBlockEditor, { d, index, onText: noop, onMarks: noop, onCell: noop, onAddRow: noop, onRemoveRow: noop }));
+  return renderToStaticMarkup(createElement(PageWidget, { block: d.block, id: d.key, index, onChange: noop, onBelow: noop }));
 };
 
 describe('C — éditeur natif : une section « à rédiger » est dite telle', () => {

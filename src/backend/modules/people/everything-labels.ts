@@ -58,6 +58,8 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   recording_extractions: ['enregistrements', 'Propositions tirées d’une transcription'],
   document_versions: ['documents', 'Document'],
   document_details: ['documents', 'Document'],
+  document_folders: ['documents', 'Dossier de documents'],
+  document_shelves: ['documents', 'Document rangé'],
   document_templates: ['documents', 'Modèle de document'],
   document_template_versions: ['documents', 'Modèle de document'],
   card_files: ['documents', 'Pièce jointe'],

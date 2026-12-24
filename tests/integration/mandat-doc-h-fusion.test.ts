@@ -70,7 +70,7 @@ const mineEditOf = (mine: NativeMergeMine[]) => (i: number, from: number | null)
   const f = from === null ? {} : { from };
   if (b.kind === 'field') return { kind: 'field', label: b.label, text: b.text, ...f };
   if (b.kind === 'table') return { kind: 'table', columns: b.columns, rows: b.rows.map((r, n) => ({ cells: r.cells, ...(from !== null && mine[i]!.rowsFrom?.[n] != null ? { from: mine[i]!.rowsFrom![n]! } : {}) })), ...f };
-  if (b.kind === 'locked') throw new Error('jamais un passage verrouillé du brouillon');
+  if (b.kind === 'locked' || b.kind === 'divider') throw new Error('jamais un passage verrouillé du brouillon');
   return { kind: b.kind, text: b.text, ...f };
 };
 
@@ -208,7 +208,7 @@ describe('mandat-doc-h — passages verrouillés jamais fusionnés', () => {
     const d = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: mixedDocx(join(env.root, 'fournisseur.docx')), title: 'CR fournisseur' });
     const documentId = d.item.id;
     const v1: NativeDocument = await app.call('documents.readNative', { documentId });
-    expect(v1.blocks.filter((b) => b.kind === 'locked')).toHaveLength(3);
+    expect(v1.blocks.filter((b) => b.kind === 'locked')).toHaveLength(2);
     const theirs = keepAll(v1.blocks);
     theirs[4] = { kind: 'field', label: 'Statut', text: 'relu', from: 4 };
     await app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: theirs });
@@ -216,7 +216,7 @@ describe('mandat-doc-h — passages verrouillés jamais fusionnés', () => {
     const mine = asDraft(v1.blocks.map((b, i) => (i === 5 ? { kind: 'text', text: 'Paragraphe simple, complété.', links: [], spans: [{ kind: 'text', text: 'Paragraphe simple, complété.' }] } : b)));
     const merge = mergeNativeVersions(v1.blocks, mine, v2.blocks);
     expect(merge.conflicts).toEqual([]);
-    expect(merge.pieces.map((p) => (p.kind === 'theirs' ? p.status : p.kind))).toEqual(['same', 'locked', 'locked', 'locked', 'theirs', 'mine']);
+    expect(merge.pieces.map((p) => (p.kind === 'theirs' ? p.status : p.kind))).toEqual(['same', 'same', 'locked', 'locked', 'theirs', 'mine']);
     const result = nativeMergeEdits(merge, {}, mineEditOf(mine));
     if (!('edits' in result)) throw new Error('aucun choix attendu');
     const saved = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 2, blocks: result.edits });

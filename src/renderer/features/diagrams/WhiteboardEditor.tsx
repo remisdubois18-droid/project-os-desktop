@@ -25,7 +25,7 @@
  */
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import type { ApiResult } from '../../../core/contracts/api';
-import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, WHITEBOARD_LIMITS, WHITEBOARD_STROKE_WIDTHS, whiteboardNodeBox, whiteboardOutlineEntries, type DiagramColor, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
+import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, WHITEBOARD_LIMITS, WHITEBOARD_STROKE_WIDTHS, whiteboardNodeBox, whiteboardOutlineEntries, whiteboardWithGroups, type DiagramColor, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import type { WhiteboardView } from '../../components/diagram/whiteboard-canvas';
@@ -41,6 +41,8 @@ import { olderOpenSentence, RESTART_LABEL } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
 import { IMAGE_ADDRESS, IMAGE_READ_ONLY, imageRefusal, isAddressTransfer, isWhiteboardImageTransfer, prepareWhiteboardImageFile, transferFile, type WhiteboardImageEngine, type WhiteboardTransfer } from './whiteboard-image-input';
 import { addElement, addImage, addStroke, cleanNoteText, defaultColorLabel, describeImage, eraseStroke, linkElements, moveElement, moveImage, newWhiteboardId, placeElement, placeImage, pushUndo, removeElement, removeImage, renameElement, resizeElement, resizeImage, setArrowLabel, setElementColor, setNoteItem, unlinkElements, type WhiteboardOpResult } from './whiteboard-ops';
+import { addNotes, addSection, clearVotes, duplicateMany, editSection, moveMany, removeMany, resizeSection, voteNote } from './whiteboard-arrange-ops';
+import { ArrangeActions, NotesDialog, TasksFromNotes, Timer, VotesPanel } from './WhiteboardExtras';
 import './whiteboard.css';
 
 const WhiteboardCanvas = lazy(() => import('../../components/diagram/whiteboard-canvas'));
@@ -79,7 +81,7 @@ export const IMAGE_NO_FILE = 'le fichier n’a pas pu être lu.';
 const FORMATS = SERVICE_FORMATS.filter((f) => f.format !== 'vsdx');
 
 /** Outils, dans l'ordre de la barre ; le type des outils (liste fermée de `whiteboard-flow.ts`) exige chaque libellé. */
-const TOOL_LABELS: Readonly<Record<WhiteboardTool, string>> = { select: 'Sélection', rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Losange', note: 'Note', text: 'Texte', arrow: 'Flèche', pen: 'Crayon', eraser: 'Gomme' };
+const TOOL_LABELS: Readonly<Record<WhiteboardTool, string>> = { select: 'Sélection', rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Losange', note: 'Note', text: 'Texte', section: 'Section', arrow: 'Flèche', pen: 'Crayon', eraser: 'Gomme', vote: 'Vote' };
 const TOOLS = Object.keys(TOOL_LABELS) as WhiteboardTool[];
 const SHAPE_LABELS: Readonly<Record<WhiteboardShape, string>> = { note: 'Note', text: 'Texte', rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Losange' };
 /** Choix offerts par Alt + N, dans cet ordre. */
@@ -87,7 +89,7 @@ const ADD_SHAPES = Object.keys(SHAPE_LABELS) as WhiteboardShape[];
 const DEFAULT_TEXT: Readonly<Record<WhiteboardShape, string>> = { note: 'Nouvelle note', text: 'Texte', rect: '', ellipse: '', diamond: '' };
 const WIDTH_LABELS: Readonly<Record<WhiteboardStrokeWidth, string>> = { thin: 'Fin', medium: 'Moyen', thick: 'Épais' };
 export const PEN_NO_KEYBOARD = 'Le crayon n’a pas d’équivalent au clavier : un tracé se dessine à la souris, au stylet ou au doigt. Tout le reste (formes, notes, textes, flèches) se fait aussi au clavier, depuis le plan.';
-const SHORTCUTS = 'Alt+N Alt+L F2 Delete Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Control+Z Control+S';
+const SHORTCUTS = 'Alt+N Alt+L F2 Delete Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Control+Z Control+S Control+Y Control+D Control+A Control+Space';
 /** Écart entre un élément ajouté au clavier et ceux déjà posés. */
 const ADD_GAP = 24;
 
@@ -104,13 +106,17 @@ const cleanFor = (node: Pick<WhiteboardNode, 'shape'>, text: string) => (node.sh
 
 /** Place d'un élément ajouté au clavier : sous tous les éléments, au bord gauche du dessin ; dans les bornes du modèle. */
 function freeSpot(model: WhiteboardModel): { x: number; y: number } {
-  if (model.nodes.length === 0) return { x: 0, y: 0 };
+  if (model.nodes.length === 0 && !model.sections) return { x: 0, y: 0 };
   let left = Infinity;
   let bottom = -Infinity;
   for (const n of model.nodes) {
     const b = whiteboardNodeBox(n);
     left = Math.min(left, b.x);
     bottom = Math.max(bottom, b.y + b.h);
+  }
+  for (const s of model.sections ?? []) {
+    left = Math.min(left, s.x);
+    bottom = Math.max(bottom, s.y + s.h);
   }
   return { x: left, y: Math.min(bottom + ADD_GAP, DIAGRAM_LIMITS.coord) };
 }
@@ -124,7 +130,15 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Ce qui est choisi (D-592 : un élément ou plusieurs). Les panneaux d'un élément ne s'ouvrent que pour un choix d'un seul. */
+  const [selection, setSelection] = useState<readonly string[]>([]);
+  const selectedId = selection.length === 1 ? selection[0]! : null;
+  const setSelectedId = (id: string | null) => setSelection(id === null ? [] : [id]);
+  /** Changements annulés, à rétablir (Ctrl + Y) ; vidés par le geste suivant. */
+  const [redo, setRedo] = useState<WhiteboardModel[]>([]);
+  /** Ligne du plan atteinte par Ctrl + flèches sans être choisie. */
+  const [planAt, setPlanAt] = useState<string | null>(null);
+  const [manyNotes, setManyNotes] = useState(false);
   const [tool, setTool] = useState<WhiteboardTool>('select');
   const [inkColor, setInkColor] = useState<DiagramColor>('neutral');
   const [inkWidth, setInkWidth] = useState<WhiteboardStrokeWidth>('medium');
@@ -156,6 +170,8 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   const selected = selectedId ? (model.nodes.find((n) => n.id === selectedId) ?? null) : null;
   const draft = selected && textDraft?.id === selected.id ? textDraft.text : (selected?.label ?? '');
   const selectedImage = selectedId ? (model.images?.find((i) => i.id === selectedId) ?? null) : null;
+  const selectedSection = selectedId ? (model.sections?.find((s) => s.id === selectedId) ?? null) : null;
+  const sectionDraft = selectedSection && textDraft?.id === selectedSection.id ? textDraft.text : (selectedSection?.label ?? '');
   const imageDraft = selectedImage && textDraft?.id === selectedImage.id ? textDraft.text : (selectedImage?.label ?? '');
 
   useLayoutEffect(() => {
@@ -174,8 +190,9 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       return false;
     }
     setUndo((stack) => pushUndo(stack, base));
+    setRedo([]);
     setModel(op.model);
-    setSelectedId(op.selected);
+    setSelection(op.selection ?? (op.selected === null ? [] : [op.selected]));
     setNotice(null);
     setDirty(true);
     setError(null);
@@ -199,6 +216,15 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       setTextDraft(null);
       if (cleanLabel(text) !== (selectedImage.label ?? '')) {
         const op = describeImage(current, selectedImage.id, text);
+        if (!apply(op, current) || !op.ok) return null;
+        current = op.model;
+      }
+    }
+    if (selectedSection && !readOnly && textDraft?.id === selectedSection.id) {
+      const text = textDraft.text;
+      setTextDraft(null);
+      if (cleanLabel(text) !== selectedSection.label) {
+        const op = editSection(current, selectedSection.id, { label: text });
         if (!apply(op, current) || !op.ok) return null;
         current = op.model;
       }
@@ -245,6 +271,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     !readOnly &&
     ((selected !== null && textDraft?.id === selected.id && cleanFor(selected, textDraft.text) !== selected.label) ||
       (selectedImage !== null && textDraft?.id === selectedImage.id && cleanLabel(textDraft.text) !== (selectedImage.label ?? '')) ||
+      (selectedSection !== null && textDraft?.id === selectedSection.id && cleanLabel(textDraft.text) !== selectedSection.label) ||
       arrowDraft !== null);
   useDirtyGuard(dirty || draftPending, readOnly ? undefined : save, 'save');
 
@@ -255,12 +282,29 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     announce(`Vous repartez de la version ${older.opened} : Enregistrer fera la version ${older.latest + 1}.`);
   };
 
+  /** Rend un état gardé (annuler, rétablir) ; ce qui est choisi et n'y existe plus sort du choix. */
+  const restore = (to: WhiteboardModel) => {
+    const known = new Set([...to.nodes, ...(to.images ?? []), ...(to.sections ?? [])].map((x) => x.id));
+    setModel(to);
+    setSelection((ids) => ids.filter((id) => known.has(id)));
+    setTextDraft(null);
+  };
+  const redoLast = () => {
+    const next = redo[redo.length - 1];
+    if (!next || readOnly) return;
+    setRedo((stack) => stack.slice(0, -1));
+    setUndo((stack) => pushUndo(stack, model));
+    restore(next);
+    setDirty(true);
+    setNotice(null);
+    announce('Changement rétabli.');
+  };
   const undoLast = () => {
     const previous = undo[undo.length - 1];
     if (!previous || readOnly) return;
     setUndo((stack) => stack.slice(0, -1));
-    setModel(previous);
-    setSelectedId((id) => (id && (previous.nodes.some((n) => n.id === id) || (previous.images ?? []).some((i) => i.id === id)) ? id : null));
+    setRedo((stack) => pushUndo(stack, model));
+    restore(previous);
     setSizeDraft(null);
     setDirty(true);
     setNotice(null);
@@ -268,20 +312,41 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   };
 
   /** Ajoute un élément (clavier : sous les autres ; canevas : au point cliqué), le choisit et met son texte en saisie. */
-  const add = (shape: WhiteboardShape, at?: { x: number; y: number }) => {
+  const add = (shape: WhiteboardShape | 'section', at?: { x: number; y: number }) => {
     const base = flushText();
     if (!base) return;
     const spot = at ?? freeSpot(base);
-    if (apply(addElement(base, newWhiteboardId(base), shape, spot.x, spot.y, DEFAULT_TEXT[shape]), base)) {
+    if (apply(shape === 'section' ? addSection(base, spot.x, spot.y) : addElement(base, newWhiteboardId(base), shape, spot.x, spot.y, DEFAULT_TEXT[shape]), base)) {
       setTool('select');
       setRenameAsk((n) => n + 1);
     }
+  };
+
+  /** Clic dans le dessin : un membre d'un groupe choisit le groupe, puis lui seul au clic suivant ; Ctrl ajoute ou retire. */
+  const choose = (id: string | null, more = false) => {
+    if (id === null) {
+      if (!more) setSelection([]);
+      return;
+    }
+    const together = whiteboardWithGroups(model, [id]);
+    if (more) setSelection((ids) => (ids.includes(id) ? ids.filter((x) => !together.includes(x)) : [...ids, ...together.filter((x) => !ids.includes(x))]));
+    else setSelection((ids) => (together.length > 1 && !(ids.length === together.length && ids.includes(id)) ? together : [id]));
+  };
+
+  const addMany = (text: string): string | null => {
+    const base = flushText();
+    if (!base) return 'Le texte en cours de saisie est refusé.';
+    const spot = freeSpot(base);
+    const op = addNotes(base, text, spot.x, spot.y);
+    apply(op, base);
+    return op.ok ? null : op.message;
   };
 
   const remove = () => {
     if (readOnly) return;
     if (selectedImage) apply(removeImage(model, selectedImage.id));
     else if (selected) apply(removeElement(model, selected.id));
+    else if (selection.length > 0) apply(removeMany(model, selection));
     else return;
     plan.current?.focus();
   };
@@ -388,19 +453,30 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       undoLast();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing) {
+      const key = e.key.toLowerCase();
+      const act = key === 'y' ? redoLast : key === 'd' && selection.length > 0 ? () => apply(duplicateMany(model, selection)) : key === 'a' ? () => { setSelection(elementEntries.map((x) => x.nodeId!)); announce(`Tout est choisi : ${elementEntries.length}.`); } : null;
+      if (act) {
+        e.preventDefault();
+        act();
+        return;
+      }
+    }
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       const step = e.shiftKey ? MOVE_BIG_STEP : MOVE_STEP;
       const delta: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
       const move = delta[e.key];
-      if (move && selectedId) {
+      if (move && selection.length > 0) {
         e.preventDefault();
-        apply(selectedImage ? moveImage(model, selectedId, move[0], move[1]) : moveElement(model, selectedId, move[0], move[1]));
+        const alone = selected ?? selectedImage;
+        if (!selectedId || !alone || alone.group !== undefined) apply(moveMany(model, selection, move[0], move[1]));
+        else apply(selectedImage ? moveImage(model, selectedId, move[0], move[1]) : moveElement(model, selectedId, move[0], move[1]));
         return;
       }
       if (e.code === 'KeyN') {
         e.preventDefault();
         focusAdd();
-        announce('Ajouter : choisissez note, texte, rectangle, ellipse ou losange (flèches gauche et droite, puis Entrée).');
+        announce('Ajouter : choisissez note, texte, rectangle, ellipse, losange, section ou plusieurs notes (flèches gauche et droite, puis Entrée).');
         return;
       }
       if (e.code === 'KeyL' && selected) {
@@ -413,7 +489,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     if (e.key === 'F2' && selectedId) {
       e.preventDefault();
       setRenameAsk((n) => n + 1);
-    } else if (e.key === 'Delete' && selectedId) {
+    } else if (e.key === 'Delete' && selection.length > 0) {
       e.preventDefault();
       remove();
     }
@@ -433,14 +509,28 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   };
 
   const onPlanKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || elementEntries.length === 0) return;
-    const at = elementEntries.findIndex((n) => n.nodeId === selectedId);
+    if (e.altKey || e.metaKey || elementEntries.length === 0) return;
+    if (e.ctrlKey && e.key === ' ') {
+      const id = planAt ?? selection[selection.length - 1];
+      e.preventDefault();
+      if (id) setSelection(selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id]);
+      return;
+    }
+    const at = elementEntries.findIndex((n) => n.nodeId === (planAt ?? selection[selection.length - 1]));
     const last = elementEntries.length - 1;
     const next = e.key === 'ArrowDown' ? Math.min(last, at + 1) : e.key === 'ArrowUp' ? Math.max(0, at - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
     if (next < 0) return;
     e.preventDefault();
     const entry = elementEntries[next]!;
-    setSelectedId(entry.nodeId!);
+    // Maj + flèche étend le choix, ou le réduit en revenant sur ses pas ; Ctrl + flèche passe sans choisir (Ctrl + Espace choisit).
+    const here = elementEntries[at]?.nodeId;
+    if (e.ctrlKey) setPlanAt(entry.nodeId!);
+    else {
+      setPlanAt(null);
+      if (!e.shiftKey) setSelectedId(entry.nodeId!);
+      else if (here && selection.includes(entry.nodeId!)) setSelection([...selection.filter((id) => id !== here && id !== entry.nodeId), entry.nodeId!]);
+      else setSelection([...selection, entry.nodeId!]);
+    }
     announce(`${entry.text} : élément ${next + 1} sur ${elementEntries.length}.`);
   };
 
@@ -464,6 +554,33 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   const linesOf = (nodeId: string) => entries.filter((e) => e.nodeId === nodeId && e.depth > 0);
   const others = entries.filter((e) => e.nodeId === undefined);
 
+  const tasksFrom = readOnly ? null : (
+    <TasksFromNotes
+      ctx={ctx}
+      model={model}
+      ids={selection}
+      dirty={dirty || draftPending}
+      saving={busy}
+      documentId={documentId}
+      baseVersion={loaded.baseVersion}
+      current={flushText}
+      saved={(r) => {
+        // Seuls les liens sont repris : un changement fait pendant l'enregistrement reste, et reste à enregistrer.
+        const now = latest.current;
+        const changed = now !== r.base;
+        const links = new Map(r.model.nodes.flatMap((n) => (n.itemId ? [[n.id, n.itemId] as const] : [])));
+        setModel(changed ? { ...now, nodes: now.nodes.map((n) => (n.shape === 'note' && !n.itemId && links.has(n.id) ? { ...n, itemId: links.get(n.id)! } : n)) } : r.model);
+        setLoaded((l) => ({ ...l, baseVersion: r.version }));
+        // Annuler rendrait les notes sans leurs liens, alors que les tâches existent.
+        setUndo([]);
+        setRedo([]);
+        setOlder(null);
+        setDirty(changed);
+      }}
+      onBusy={setBusy}
+      announce={(m) => { announce(m); setNotice(m); }}
+    />
+  );
   const textField =
     selected === null ? null : selected.shape === 'note' ? (
       <textarea
@@ -529,6 +646,9 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
             <Button onClick={undoLast} disabled={undo.length === 0} aria-keyshortcuts="Control+Z" data-testid="diagram-undo">
               Annuler
             </Button>
+            <Button onClick={redoLast} disabled={redo.length === 0} aria-keyshortcuts="Control+Y" data-testid="whiteboard-redo">
+              Rétablir
+            </Button>
           </>
         )}
         {older && older.newerFormat === null && !older.restarted && mayEdit && (
@@ -550,6 +670,12 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                 {SHAPE_LABELS[shape]}
               </Button>
             ))}
+            <Button size="sm" onClick={() => add('section')} data-testid="whiteboard-add-section">
+              Section
+            </Button>
+            <Button size="sm" onClick={() => setManyNotes(true)} data-testid="whiteboard-add-many">
+              Plusieurs notes…
+            </Button>
           </div>
           <div className="whiteboard-tools__group" role="group" aria-label="Outils de dessin">
             <span className="small">Outil :</span>
@@ -559,31 +685,35 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
               </Button>
             ))}
           </div>
-          <div className="whiteboard-tools__group">
-            <label className="small" htmlFor="whiteboard-ink-color">
-              Couleur du crayon
-            </label>
-            <select id="whiteboard-ink-color" value={inkColor} onChange={(e) => setInkColor(e.target.value as DiagramColor)}>
-              {DIAGRAM_COLORS.map((c) => (
-                <option key={c} value={c}>
-                  {colorLabels[c]}
-                </option>
-              ))}
-            </select>
-            <label className="small" htmlFor="whiteboard-ink-width">
-              Épaisseur
-            </label>
-            <select id="whiteboard-ink-width" value={inkWidth} onChange={(e) => setInkWidth(e.target.value as WhiteboardStrokeWidth)}>
-              {WHITEBOARD_STROKE_WIDTHS.map((w) => (
-                <option key={w} value={w}>
-                  {WIDTH_LABELS[w]}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Réglages du crayon et sa note : seulement quand il est pris, pour laisser la place au dessin. */}
+          {tool === 'pen' && (
+            <div className="whiteboard-tools__group">
+              <label className="small" htmlFor="whiteboard-ink-color">
+                Couleur du crayon
+              </label>
+              <select id="whiteboard-ink-color" value={inkColor} onChange={(e) => setInkColor(e.target.value as DiagramColor)}>
+                {DIAGRAM_COLORS.map((c) => (
+                  <option key={c} value={c}>
+                    {colorLabels[c]}
+                  </option>
+                ))}
+              </select>
+              <label className="small" htmlFor="whiteboard-ink-width">
+                Épaisseur
+              </label>
+              <select id="whiteboard-ink-width" value={inkWidth} onChange={(e) => setInkWidth(e.target.value as WhiteboardStrokeWidth)}>
+                {WHITEBOARD_STROKE_WIDTHS.map((w) => (
+                  <option key={w} value={w}>
+                    {WIDTH_LABELS[w]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <Timer announce={announce} onEnd={() => { announce('Le temps est écoulé.'); toast.info('Le temps est écoulé.'); }} />
         </div>
       )}
-      {!readOnly && (
+      {!readOnly && tool === 'pen' && (
         <p className="muted small" role="note" data-testid="whiteboard-pen-note">
           {PEN_NO_KEYBOARD}
         </p>
@@ -603,6 +733,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
             data-testid="whiteboard-canvas-slot"
             model={model}
             selectedId={selectedId}
+            selectedIds={selection}
             readOnly={readOnly}
             tool={readOnly ? 'select' : tool}
             label={loaded.title}
@@ -610,9 +741,15 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
             inkColor={inkColor}
             inkWidth={inkWidth}
             notice={notice}
-            onSelect={setSelectedId}
+            onSelect={choose}
+            onSelectMany={(ids) => {
+              setSelection(whiteboardWithGroups(model, ids));
+              announce(ids.length === 0 ? 'Rien n’est choisi.' : `${ids.length} choisis dans le cadre.`);
+            }}
+            onMove={(ids, dx, dy) => { if (Math.round(dx) !== 0 || Math.round(dy) !== 0) apply(moveMany(model, ids, dx, dy)); }}
+            onVote={(id, delta) => apply(voteNote(model, id, delta))}
             onPlace={(id, x, y) => apply(model.images?.some((i) => i.id === id) ? placeImage(model, id, x, y) : placeElement(model, id, x, y))}
-            onResize={(id, box) => apply(resizeElement(model, id, box))}
+            onResize={(id, box) => apply(model.sections?.some((s) => s.id === id) ? resizeSection(model, id, box) : resizeElement(model, id, box))}
             onLink={(from, to) => apply(linkElements(model, from, to))}
             onCreate={(shape, x, y) => add(shape, { x, y })}
             onStroke={(points) => apply(addStroke(model, newWhiteboardId(model, 's'), points, inkColor, inkWidth))}
@@ -628,18 +765,19 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                 Le tableau blanc est vide. {readOnly ? '' : '« Ajouter » (Alt + N) pose une note, un texte ou une forme ; Ctrl + V colle une image PNG ou JPEG.'}
               </p>
             ) : (
-              <ul className="diagrams-plan" role="listbox" tabIndex={0} ref={plan} aria-labelledby="whiteboard-plan-title" aria-activedescendant={selectedId ? `whiteboard-plan-${selectedId}` : undefined} aria-keyshortcuts={SHORTCUTS} onKeyDown={onPlanKeyDown} data-testid="diagram-plan">
+              <ul className="diagrams-plan" role="listbox" tabIndex={0} ref={plan} aria-multiselectable="true" aria-labelledby="whiteboard-plan-title" aria-activedescendant={planAt || selection.length > 0 ? `whiteboard-plan-${planAt ?? selection[selection.length - 1]}` : undefined} aria-keyshortcuts={SHORTCUTS} onKeyDown={onPlanKeyDown} data-testid="diagram-plan">
                 {elementEntries.map((entry) => {
                   const node = model.nodes.find((n) => n.id === entry.nodeId);
                   const task = node?.itemId !== undefined ? taskLabelOf(node.itemId) : null;
                   return (
-                    <li key={entry.nodeId} id={`whiteboard-plan-${entry.nodeId}`} role="option" aria-selected={entry.nodeId === selectedId} onClick={() => setSelectedId(entry.nodeId!)} data-plan-node={entry.nodeId}>
+                    <li key={entry.nodeId} id={`whiteboard-plan-${entry.nodeId}`} role="option" data-plan-at={planAt === entry.nodeId ? true : undefined} aria-selected={selection.includes(entry.nodeId!)} onClick={(e) => (e.ctrlKey || e.metaKey ? choose(entry.nodeId!, true) : setSelectedId(entry.nodeId!))} data-plan-node={entry.nodeId}>
                       {entry.text}
                       {linesOf(entry.nodeId!).map((l, k) => (
                         <span key={k} className="whiteboard-plan__line">
                           {l.text}
                         </span>
                       ))}
+                      {node?.locked || node?.group ? <span className="muted small"> — {[node.group && 'groupé', node.locked && 'verrouillé'].filter(Boolean).join(', ')}</span> : null}
                       {task !== null ? <span className="muted small"> — tâche : {task}</span> : null}
                     </li>
                   );
@@ -664,14 +802,75 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                   <li>F2 : modifier le texte ; Entrée valide (dans une note : Ctrl + Entrée ; Entrée fait un retour à la ligne)</li>
                   <li>Alt + L : relier à un autre élément</li>
                   <li>Alt + flèches : déplacer (avec Maj : grand pas)</li>
-                  <li>Suppr : supprimer</li>
-                  <li>Ctrl + Z : annuler ; Ctrl + S : enregistrer</li>
+                  <li>Suppr : supprimer ; Ctrl + D : dupliquer</li>
+                  <li>Plusieurs éléments : Maj + flèches, ou Ctrl + flèches puis Ctrl + barre d’espacement, ou Ctrl + clic ; dans le dessin, Maj et glisser ; Ctrl + A pour tout</li>
+                  <li>Ctrl + Z : annuler ; Ctrl + Y : rétablir ; Ctrl + S : enregistrer</li>
                   <li>Ctrl + V : coller une image PNG ou JPEG (un seul fichier) ; F2 la décrit</li>
                   <li>Crayon : à la souris, au stylet ou au doigt seulement</li>
                 </ul>
               </details>
             )}
           </section>
+          <VotesPanel model={model} readOnly={readOnly} onChoose={setSelectedId} onClear={() => apply(clearVotes(model))} />
+          {!readOnly && selection.length > 1 && (
+            <section className="diagrams-panel" aria-labelledby="whiteboard-many-title" data-testid="whiteboard-many">
+              <h3 id="whiteboard-many-title">{selection.length} éléments choisis</h3>
+              <ArrangeActions model={model} ids={selection} apply={apply} />
+              {tasksFrom}
+              <div className="diagrams-row-inline">
+                <Button size="sm" variant="danger" onClick={remove} aria-keyshortcuts="Delete">
+                  Supprimer ces éléments
+                </Button>
+              </div>
+            </section>
+          )}
+          {selectedSection && (
+            <section className="diagrams-panel" aria-labelledby="whiteboard-section-title" data-testid="whiteboard-section-panel">
+              <h3 id="whiteboard-section-title">Section choisie</h3>
+              <FormField label="Titre" htmlFor="whiteboard-section-label" hint="La section emporte ce qu’elle contient quand elle bouge.">
+                <input
+                  id="whiteboard-section-label"
+                  ref={(el) => void (textInput.current = el)}
+                  value={sectionDraft}
+                  maxLength={DIAGRAM_LIMITS.labelChars}
+                  readOnly={readOnly}
+                  onChange={(e) => setTextDraft({ id: selectedSection.id, text: e.target.value })}
+                  onBlur={() => {
+                    if (!abandoned.current) commitText(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitText(true);
+                    } else if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      abandonText();
+                    }
+                  }}
+                />
+              </FormField>
+              <FormField label="Couleur" htmlFor="whiteboard-section-color">
+                <select id="whiteboard-section-color" value={selectedSection.color ?? ''} disabled={readOnly} onChange={(e) => apply(editSection(model, selectedSection.id, { color: e.target.value === '' ? null : (e.target.value as DiagramColor) }))}>
+                  <option value="">Par défaut ({colorLabels.neutral.toLowerCase()})</option>
+                  {DIAGRAM_COLORS.map((c) => (
+                    <option key={c} value={c}>
+                      {colorLabels[c]}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              {!readOnly && (
+                <>
+                  <ArrangeActions model={model} ids={selection} apply={apply} />
+                  <div className="diagrams-row-inline">
+                    <Button size="sm" variant="danger" onClick={remove} aria-keyshortcuts="Delete">
+                      Supprimer la section, garder son contenu
+                    </Button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
           {selectedImage && (
             <section className="diagrams-panel" aria-labelledby="whiteboard-image-title" data-testid="whiteboard-image-panel">
               <h3 id="whiteboard-image-title">Image choisie</h3>
@@ -726,6 +925,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                   </FormField>
                 ))}
               </div>
+              {!readOnly && <ArrangeActions model={model} ids={selection} apply={apply} />}
               {!readOnly && (
                 <div className="diagrams-row-inline">
                   <Button size="sm" variant="danger" onClick={remove} aria-keyshortcuts="Delete" data-testid="whiteboard-image-remove">
@@ -764,6 +964,15 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                   </select>
                 </FormField>
               )}
+              {selected.shape === 'note' && !readOnly && (
+                <div className="diagrams-row-inline" role="group" aria-label="Votes de la note">
+                  <span className="small">Votes : {selected.votes ?? 0}</span>
+                  <Button size="sm" aria-label="Retirer un vote" disabled={!selected.votes} onClick={() => apply(voteNote(model, selected.id, -1))}>−</Button>
+                  <Button size="sm" aria-label="Ajouter un vote" onClick={() => apply(voteNote(model, selected.id, 1))}>+</Button>
+                </div>
+              )}
+              {!readOnly && <ArrangeActions model={model} ids={selection} apply={apply} />}
+              {tasksFrom}
               <h3>Flèches qui partent de cet élément</h3>
               {outgoing.length === 0 ? (
                 <p className="muted small">Aucune flèche.</p>
@@ -834,6 +1043,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
           )}
         </div>
       </div>
+      {manyNotes && <NotesDialog onClose={() => setManyNotes(false)} onAdd={addMany} />}
     </div>
   );
 }

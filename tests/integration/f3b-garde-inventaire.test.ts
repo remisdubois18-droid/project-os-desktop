@@ -96,7 +96,10 @@ BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.op
 
 // SCHEMAS (ajout seul) : créer un schéma et en enregistrer une version — le service (`documents/service.ts`, `createDiagram` et
 // `saveDiagramVersion`) passe par `assertWritable` / `assertDocWritable` avant toute écriture, comme `importFile` et `importVersion`.
-BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion');
+BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion', 'documents.createPage');
+
+// D-591 (ajout seul) : classement en dossiers — chaque geste (`documents/shelves.ts`) passe par `assertWritable`.
+BY_SERVICE.documents!.push('documents.createShelf', 'documents.updateShelf', 'documents.removeShelf', 'documents.shelve');
 
 // BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
 // toute écriture (création, mise à jour de la météo, suppression).
@@ -189,7 +192,7 @@ for (const m of ['providers.localModelDownload', 'providers.localModelImport', '
 // BAO-21 (ajout seul, étape 3, D-274) : circuit de visa d'un document — chaque écriture passe par `assertWritable` dans le service
 // (`docreviews/service.ts`, `writable`, balayage statique).
 MODULE_DIR.docReview = 'src/backend/modules/docreviews';
-BY_SERVICE.docReview = ['docReview.open', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw'];
+BY_SERVICE.docReview = ['docReview.open', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw', 'docReview.renew'];
 
 /**
  * Méthodes d'écriture sans effet sur une ligne de projet transmise : jusqu'à D-313 (retrait du travail en équipe), elles étaient

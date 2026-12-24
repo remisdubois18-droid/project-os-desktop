@@ -25,7 +25,7 @@ export const CONTENT_REVIEW_WARNING =
 export const SOURCE_LABELS: Record<VersionSource, string> = {
   generated: 'Générée depuis le modèle',
   external: 'Modifiée hors application',
-  imported: 'Importée',
+  imported: 'Ajoutée',
 };
 
 export const DIVERGENCE_LABELS: Record<DivergenceKind, string> = {
