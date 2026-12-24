@@ -33,14 +33,14 @@ export class DossierEquipe {
   readonly partage = join(this.racine, 'partage');
   readonly teamId = randomUUID();
 
-  constructor(private readonly shared?: SharedFolders) {
+  constructor() {
     mkdirSync(this.partage);
   }
 
-  poste(deviceId: string = randomUUID()) {
+  poste(deviceId: string = randomUUID(), shared?: SharedFolders) {
     const workspace = join(this.racine, `espace-${deviceId}`);
     mkdirSync(workspace, { recursive: true });
-    const transport = new FolderTransport({ folder: this.partage, real: this.partage, teamId: this.teamId, deviceId, workspace, requireOwned: () => undefined, ...(this.shared ? { shared: this.shared } : {}) });
+    const transport = new FolderTransport({ folder: this.partage, real: this.partage, teamId: this.teamId, deviceId, workspace, requireOwned: () => undefined, ...(shared ? { shared } : {}) });
     return { deviceId, workspace, transport };
   }
 

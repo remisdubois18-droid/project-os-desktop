@@ -1,0 +1,396 @@
+/**
+ * Boucle d'échange de l'équipe (D-534), la même pour tout transport : prendre les nouveautés, déposer ce qui a été fait ici, dire ce qui est reçu.
+ * Travail de fond : aucun geste de la personne ne l'attend, et une panne se lit dans `view().problem`, avec un nouvel essai plus tard.
+ *
+ * Rien n'est retenu ici d'un passage à l'autre, hors ce que l'écran montre : la base (`TeamLedger`) et le transport font foi, et un passage coupé
+ * se rejoue. Le lot abîmé d'un ordinateur n'arrête pas les échanges des autres.
+ */
+import type { TeamExchangeView, TeamProblemKind } from '../../../../core/contracts/api/team';
+import { PosError } from '../../../../core/contracts/errors';
+import { TeamTransportError, type TeamHead, type TeamTransport } from '../../../../core/contracts/team';
+import type { AppSettingsStore } from '../../../app/settings';
+import { awayFromQueue, inBackground } from '../../../shared/call-place';
+import type { WorkspaceSession } from '../../../workspace/session';
+import type { ModuleContext } from '../../types';
+import { folderProblem, TeamFolderAway, teamFolderRefusal } from './folder/causes';
+import { FolderTransport } from './folder/transport';
+import type { InBase, TeamLedger } from './ledger';
+import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type TeamPlaceSetting } from './place';
+
+/** Durées ; les essais les raccourcissent. */
+export const EXCHANGE_TIMES = {
+  /** Après un geste, le temps que les suivants le rejoignent. */
+  soonMs: 2_000,
+  /** Après l'ouverture. */
+  openMs: 3_000,
+  /** Après une panne : ce délai, doublé à chaque nouvel échec. */
+  retryMs: 15_000,
+  retryAtMostMs: 5 * 60_000,
+  /** « Échanger maintenant » : au-delà, l'écran reprend la main et le passage continue. */
+  answerMs: 20_000,
+  /** Fermeture de l'Espace de travail, puis verrouillage ou mise en veille. */
+  closeMs: 5_000,
+  lockMs: 2_000,
+  /** Un ordinateur qui n'a rien de neuf à dire donne quand même signe de vie, pour ne pas être tenu pour absent. */
+  signMs: 24 * 3600_000,
+  /** La date du dernier échange est notée dans les réglages du poste au plus à ce rythme. */
+  noteMs: 10 * 60_000,
+};
+
+export interface ExchangeIdentity {
+  teamId: string;
+  deviceId: string;
+  ledger: TeamLedger;
+}
+type Problem = { kind: TeamProblemKind; message: string };
+/** `null` : aucun transport possible, ce poste ne connaît pas la place. */
+export type TransportMaker = (session: WorkspaceSession, place: TeamPlaceSetting, who: ExchangeIdentity) => TeamTransport;
+
+const NO_PLACE: Problem = { kind: 'other', message: 'Cet ordinateur ne connaît pas le dossier de l’équipe. Montrez où il est.' };
+const FOREIGN: Problem = {
+  kind: 'damaged',
+  message: 'Dans le dossier de l’équipe, des envois de cet ordinateur ont été remplacés par d’autres. Demandez à la personne qui gère le dossier de le remettre depuis une sauvegarde.',
+};
+const STUCK: Problem = {
+  kind: 'damaged',
+  message: 'Le dossier de l’équipe a perdu des envois que cet ordinateur ne peut plus remettre. Demandez à la personne qui gère le dossier de le remettre depuis une sauvegarde.',
+};
+const BROKEN: Problem = { kind: 'other', message: 'Les échanges de l’équipe se sont arrêtés sur une erreur. Project OS réessaiera.' };
+
+const folderTransport: TransportMaker = (session, place, { teamId, deviceId }) =>
+  new FolderTransport({
+    folder: place.folder, real: place.real, teamId, deviceId, workspace: session.info.directory,
+    requireOwned: () => {
+      if (session.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');
+      session.requireLockOwned();
+    },
+  });
+
+/** « équipe » d'abord : ses lots disent les droits et portent les clés des autres. */
+const rank = (scope: string): number => (scope === 'team' ? 0 : 1);
+
+export class TeamExchange {
+  private who: ExchangeIdentity | null = null;
+  private place: TeamPlaceSetting | null = null;
+  private transport: TeamTransport | null = null;
+  private stopped = new AbortController();
+  private unwatch: (() => void) | null = null;
+  private timer: { at: number; handle: NodeJS.Timeout } | null = null;
+  private pass: Promise<void> | null = null;
+  private problem: TeamExchangeView['problem'] = null;
+  private failures = 0;
+  private lastOkAt: string | null = null;
+  private noted = 0;
+  private said: { text: string; at: number } | null = null;
+  private readonly unlisten: () => void;
+
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly settings: AppSettingsStore,
+    private readonly make: TransportMaker = folderTransport,
+  ) {
+    this.unlisten = s.onChange(() => {
+      // Pendant une panne, un geste n'avance pas le prochain essai.
+      if (this.failures === 0) this.wake(EXCHANGE_TIMES.soonMs, true);
+    });
+  }
+
+  /** Commence les échanges de cette équipe, ou les reprend à une autre place. */
+  start(who: ExchangeIdentity): void {
+    this.stop();
+    this.who = who;
+    this.place = teamPlaceOf(this.settings, this.s.info.id, who.teamId);
+    this.lastOkAt = this.place?.lastOkAt ?? null;
+    if (this.place === null) {
+      this.fail(NO_PLACE);
+      return;
+    }
+    this.transport = this.make(this.s, this.place, who);
+    this.unwatch = this.transport.watch(() => this.wake(0));
+    this.wake(EXCHANGE_TIMES.openMs);
+  }
+
+  /** Équipe quittée, ou Espace de travail qui se ferme. */
+  stop(): void {
+    this.stopped.abort();
+    this.stopped = new AbortController();
+    this.unwatch?.();
+    if (this.timer !== null) clearTimeout(this.timer.handle);
+    this.who = this.place = this.transport = this.unwatch = this.timer = this.pass = this.problem = this.said = this.lastOkAt = null;
+    this.failures = 0;
+    this.noted = 0;
+  }
+
+  dispose(): void {
+    this.unlisten();
+    this.stop();
+  }
+
+  /** Dernier passage connu : rien n'est demandé au réseau. */
+  view(): TeamExchangeView {
+    if (this.who === null) return { place: null, running: false, lastOkAt: null, toSend: 0, waiting: 0, problem: null };
+    return {
+      place: this.place === null ? null : { kind: 'folder', folderPath: this.place.folder },
+      running: this.pass !== null,
+      lastOkAt: this.lastOkAt,
+      ...this.who.ledger.counts(),
+      problem: this.problem,
+    };
+  }
+
+  /** Mène un passage, ou attend celui qui court, `answerMs` au plus. */
+  async now(): Promise<TeamExchangeView> {
+    // Dans une opération en plusieurs étapes, le passage attendrait la fin de celle qui l'attend.
+    if (this.transport !== null && !this.s.inBatch) await within(EXCHANGE_TIMES.answerMs, async () => {
+      // Celui qui court a pu lire avant le dernier geste : un second le suit.
+      await this.pass;
+      await this.run();
+    });
+    return this.view();
+  }
+
+  /** Avant la fermeture : un dernier dépôt, s'il reste quelque chose à envoyer et que rien ne dit que la place est en panne. */
+  async settle(ms: number): Promise<void> {
+    if (this.who === null) return;
+    if (this.transport !== null && this.failures === 0 && this.who.ledger.counts().toSend > 0) await within(ms, () => this.run());
+    this.note(true);
+  }
+
+  /** Adopte le dossier montré par la personne, s'il est bien celui de cette équipe. */
+  async move(chosen: string): Promise<TeamExchangeView> {
+    const { who, s } = this;
+    if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
+    const seen = await lookAtTeamPlace(chosen, s.info.directory);
+    if (seen.teamId !== who.teamId) throw teamFolderRefusal(seen.teamId === null ? 'noTeam' : 'otherTeam');
+    if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé pendant le contrôle du dossier. Recommencez.');
+    storeTeamPlace(this.settings, s.info.id, { teamId: who.teamId, folder: seen.folder, real: seen.real, lastOkAt: this.lastOkAt });
+    this.start(who);
+    return this.now();
+  }
+
+  /* ------------------------------------------------------------------ Quand */
+
+  /** `ifAny` : seulement s'il y a alors quelque chose à envoyer. */
+  private wake(ms: number, ifAny = false): void {
+    if (this.transport === null) return;
+    const at = Date.now() + ms;
+    if (this.timer !== null) {
+      if (this.timer.at <= at) return;
+      clearTimeout(this.timer.handle);
+    }
+    const handle = inBackground(() =>
+      setTimeout(() => {
+        this.timer = null;
+        if (!ifAny || (this.who?.ledger.counts().toSend ?? 0) > 0) void this.run();
+      }, ms));
+    handle.unref();
+    this.timer = { at, handle };
+  }
+
+  /** Un passage à la fois. Ne lève jamais. */
+  private run(): Promise<void> {
+    const { transport, who } = this;
+    if (transport === null || who === null) return Promise.resolve();
+    this.pass ??= inBackground(async () => {
+      const { signal } = this.stopped;
+      let problem: Problem | null = null;
+      let whole = true;
+      try {
+        problem = await new Pass(this.s, transport, who, signal).run(this.said, (said) => (this.said = said));
+      } catch (e) {
+        whole = false;
+        problem = problemOf(e);
+        if (problem === BROKEN && !signal.aborted && !this.s.isClosed) console.error('[team] échange', e);
+      }
+      // Arrêté ou repris ailleurs entre-temps : l'état n'est plus le sien.
+      if (signal.aborted) return;
+      this.pass = null;
+      this.failures = whole ? 0 : this.failures + 1;
+      if (problem === null) {
+        this.problem = null;
+        this.lastOkAt = this.s.now();
+        this.note(false);
+      } else this.fail(problem);
+      // Une panne limitée à un ordinateur ne ralentit pas les échanges des autres.
+      if (whole) this.wake(EXCHANGE_TIMES.soonMs, true);
+      else this.wake(Math.min(EXCHANGE_TIMES.retryAtMostMs, EXCHANGE_TIMES.retryMs * 2 ** Math.min(this.failures - 1, 10)));
+    });
+    return this.pass;
+  }
+
+  private fail({ kind, message }: Problem): void {
+    this.problem = { kind, message, since: this.problem?.kind === kind ? this.problem.since : this.s.now() };
+  }
+
+  private note(force: boolean): void {
+    if (this.place === null || this.lastOkAt === null || this.place.lastOkAt === this.lastOkAt || (!force && Date.now() - this.noted < EXCHANGE_TIMES.noteMs)) return;
+    this.noted = Date.now();
+    this.place = { ...this.place, lastOkAt: this.lastOkAt };
+    try {
+      storeTeamPlace(this.settings, this.s.info.id, this.place);
+    } catch {
+      /* réglages impossibles à écrire pour l'instant : la date sera notée au prochain passage */
+    }
+  }
+}
+
+/** Un passage. Rend la panne qui n'a pas empêché le reste ; lève celle qui l'a arrêté. */
+class Pass {
+  private readonly ledger: TeamLedger;
+  private problem: Problem | null = null;
+
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly transport: TeamTransport,
+    private readonly who: ExchangeIdentity,
+    private readonly signal: AbortSignal,
+  ) {
+    this.ledger = who.ledger;
+  }
+
+  async run(said: { text: string; at: number } | null, say: (said: { text: string; at: number }) => void): Promise<Problem | null> {
+    const { transport, ledger, signal, local } = this;
+    const heads = (await transport.heads(signal)).sort((a, b) => rank(a.scope) - rank(b.scope));
+    const stuck = await this.settleOwn(heads.filter((h) => h.deviceId === this.who.deviceId));
+    for (const head of heads) if (head.deviceId !== this.who.deviceId) await this.take(head);
+    await ledger.prepare?.(transport, signal, local);
+    await this.deposit(stuck);
+    const received = await local(() => ledger.received());
+    const text = JSON.stringify(received);
+    if (said?.text !== text || Date.now() - said.at >= EXCHANGE_TIMES.signMs) {
+      await transport.acknowledge(received, signal);
+      say({ text, at: Date.now() });
+    }
+    await ledger.tend?.(transport, signal, local);
+    return this.problem;
+  }
+
+  private readonly local: InBase = async (fn) => {
+    while (!this.s.isClosed && !this.signal.aborted && this.s.inBatch) await new Promise((done) => setTimeout(done, 100));
+    this.signal.throwIfAborted();
+    if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');
+    return this.s.outsideOperation(fn);
+  };
+
+  /** Lots d'un ordinateur, tranche par tranche. */
+  private async take(head: TeamHead): Promise<void> {
+    const { scope, deviceId, seq } = head;
+    try {
+      for (let before = 0; ; ) {
+        const from = await this.local(() => this.ledger.next(head));
+        if (from === null || from > seq || from <= before) return;
+        if (from < head.first) return await this.local(() => this.ledger.needsSnapshot(head));
+        const envelopes = await this.transport.read({ scope, deviceId, from, to: seq }, this.signal);
+        // Annoncés mais pas encore visibles : au passage suivant.
+        if (envelopes.length === 0) return;
+        await this.local(() => this.ledger.receive(scope, deviceId, from, envelopes));
+        before = from;
+      }
+    } catch (e) {
+      const reason = e instanceof TeamTransportError ? e.reason : null;
+      if (reason === 'retired') await this.local(() => this.ledger.needsSnapshot(head));
+      else if (reason === 'damaged') this.problem ??= problemOf(e);
+      else throw e;
+    }
+  }
+
+  /** Ce que le transport a de cet ordinateur est-il ce qu'il a déposé ? Rend les portées où rien ne doit être déposé pendant ce passage. */
+  private async settleOwn(heads: readonly TeamHead[]): Promise<Set<string>> {
+    const stuck = new Set<string>();
+    const own = await this.local(() => this.ledger.own());
+    const there = new Map(heads.map((h) => [h.scope, h]));
+    // Une portée que le transport connaît et pas la base : base restaurée d'avant elle.
+    for (const scope of new Set([...Object.keys(own), ...there.keys()])) {
+      const mine = own[scope] ?? { made: 0, deposited: 0, sha256: null };
+      const head = there.get(scope);
+      if ((head?.seq ?? 0) < mine.deposited) await this.local(() => this.ledger.rewind(scope, head?.seq ?? 0));
+      else if (head !== undefined && head.seq > mine.made) await this.compare(scope, Math.max(head.first, mine.made + 1), head.seq, stuck);
+      else if (head !== undefined && head.seq === mine.deposited && head.sha256 !== mine.sha256) await this.compare(scope, head.seq, head.seq, stuck);
+    }
+    return stuck;
+  }
+
+  private async compare(scope: string, from: number, to: number, stuck: Set<string>): Promise<void> {
+    stuck.add(scope);
+    try {
+      const envelopes = await this.transport.read({ scope, deviceId: this.who.deviceId, from, to }, this.signal);
+      if (envelopes.length === 0) return;
+      const verdict = await this.local(() => this.ledger.compare(scope, from, envelopes));
+      if (verdict === 'foreign') this.problem ??= FOREIGN;
+    } catch (e) {
+      if (!(e instanceof TeamTransportError) || e.reason === 'away') throw e;
+      this.problem ??= e.reason === 'damaged' ? problemOf(e) : STUCK;
+    }
+  }
+
+  private async deposit(stuck: Set<string>): Promise<void> {
+    /** Premier numéro proposé par portée : une portée qui n'avance pas attend le passage suivant. */
+    const tried = new Map<string, number>();
+    const rewound = new Set<string>();
+    for (;;) {
+      const batch = (await this.local(() => this.ledger.outgoing())).filter((o) => o.envelopes.length > 0 && !stuck.has(o.scope));
+      if (batch.length === 0) return;
+      for (const { scope, from, envelopes } of batch) {
+        if ((tried.get(scope) ?? 0) >= from) {
+          stuck.add(scope);
+          continue;
+        }
+        tried.set(scope, from);
+        try {
+          await this.transport.append(scope, from, envelopes, this.signal);
+        } catch (e) {
+          if (!(e instanceof TeamTransportError) || e.reason === 'away') throw e;
+          if (e.reason === 'gap' && !rewound.has(scope)) {
+            rewound.add(scope);
+            tried.delete(scope);
+            await this.local(() => this.ledger.rewind(scope, e.last ?? 0));
+          } else if (e.reason === 'taken') await this.compare(scope, from, from + envelopes.length - 1, stuck);
+          else {
+            stuck.add(scope);
+            this.problem ??= e.reason === 'damaged' ? problemOf(e) : STUCK;
+          }
+          continue;
+        }
+        await this.local(() => this.ledger.deposited(scope, from + envelopes.length - 1));
+      }
+    }
+  }
+}
+
+function problemOf(e: unknown): Problem {
+  if (e instanceof TeamFolderAway) return folderProblem(e.why);
+  if (e instanceof TeamTransportError) return { kind: e.reason === 'away' ? 'unreachable' : 'damaged', message: e.message };
+  return PosError.is(e) ? { kind: 'other', message: e.message } : BROKEN;
+}
+
+/** Attend `work`, `ms` au plus ; il continue ensuite sans personne. */
+async function within(ms: number, work: () => Promise<void>): Promise<void> {
+  await awayFromQueue(async () => {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([work(), new Promise<void>((done) => (timer = setTimeout(done, ms)))]);
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+}
+
+const live = new WeakMap<WorkspaceSession, TeamExchange>();
+export function teamExchangeOf(session: WorkspaceSession, settings: AppSettingsStore): TeamExchange {
+  return session.service('team.exchange', (s) => {
+    const made = new TeamExchange(s, settings);
+    live.set(s, made);
+    return made;
+  });
+}
+
+/** À appeler quand l'Espace de travail a une équipe active : à l'ouverture, après une création et après une entrée. */
+export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity): void => teamExchangeOf(session, ctx.app.settings).start(who);
+/** Équipe quittée : plus rien ne s'échange, et le poste oublie le dossier. */
+export function stopTeamExchange(ctx: ModuleContext, session: WorkspaceSession): void {
+  teamExchangeOf(session, ctx.app.settings).stop();
+  storeTeamPlace(ctx.app.settings, session.info.id, null);
+}
+
+/** Avant la fermeture de l'Espace de travail (`BackendModule.beforeClose`) ; `hurry` : le système n'attend pas. */
+export const settleTeamExchange = async (session: WorkspaceSession, hurry: boolean): Promise<void> => live.get(session)?.settle(hurry ? EXCHANGE_TIMES.lockMs : EXCHANGE_TIMES.closeMs);

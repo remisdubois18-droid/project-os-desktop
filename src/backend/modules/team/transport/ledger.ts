@@ -25,6 +25,12 @@ export interface OwnLots {
   sha256: string | null;
 }
 
+/**
+ * Mène `fn`, synchrone, dans la base : après toute opération en plusieurs étapes de l'écran, et hors d'elle, sinon son annulation emporterait ce qui a
+ * été échangé. Lève si l'Espace de travail est fermé.
+ */
+export type InBase = <T>(fn: () => T) => Promise<T>;
+
 export interface TeamLedger {
   /**
    * Lots pas encore déposés, une suite par portée, 32 Mo au plus par suite. La boucle redemande jusqu'à une liste vide. La portée « équipe » d'abord,
@@ -64,10 +70,10 @@ export interface TeamLedger {
   counts(): { toSend: number; waiting: number };
 
   /**
-   * Avant les dépôts : les contenus que citent les lots à déposer (`putBlob`). Un lot ne cite ainsi jamais un contenu absent. `calm` : à attendre
-   * avant chaque écriture de la base qui suit une attente ; elle lève si l'Espace de travail est fermé.
+   * Avant les dépôts : les contenus que citent les lots à déposer (`putBlob`). Un lot ne cite ainsi jamais un contenu absent. Toute lecture
+   * ou écriture de la base y passe par `local`.
    */
-  prepare?(transport: TeamTransport, signal: AbortSignal, calm: () => Promise<void>): Promise<void>;
+  prepare?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
   /** Après un passage : contenus reçus à prendre, demandes d'entrée, instantanés, ménage (`housekeeping.ts`). Mêmes règles. */
-  tend?(transport: TeamTransport, signal: AbortSignal, calm: () => Promise<void>): Promise<void>;
+  tend?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
 }
