@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
 import { formatDateFr } from '../../../../core/domain/dates';
+import { itemNames, type ItemNames } from '../../../../core/domain/fields';
 import { findWorkflow } from '../../../../core/domain/method-model';
 import { typesWritable } from '../../../../core/domain/project-writable';
 import { availableColumns } from '../../../../core/domain/list-display';
@@ -67,6 +68,8 @@ export interface WbsTreeTableProps {
   rows: readonly WbsRow[];
   rollups: WbsRollups;
   cells: Parameters<typeof viewCellText>[3];
+  /** Éléments du projet, pour nommer un élément lié. */
+  names?: ItemNames;
   activeId: string | null;
   sort: TreeSort;
   canMove: boolean;
@@ -145,7 +148,7 @@ export function WbsTreeTable(p: WbsTreeTableProps) {
                       </button>
                     )}
                     {c === 'state' && <StateBadge workflow={findWorkflow(p.def, i.typeKey)} state={i.state} />}
-                    {c !== 'ref' && c !== 'title' && c !== 'state' && viewCellText(p.def, i, c, p.cells)}
+                    {c !== 'ref' && c !== 'title' && c !== 'state' && viewCellText(p.def, i, c, p.cells, p.names)}
                     {k === columns.length - 1 && row.outOfFilter && <span className="wbs-mark"> ({OUT_OF_FILTER})</span>}
                     {k === columns.length - 1 && row.detached && <span className="wbs-mark"> ({DETACHED_TEXT[row.detached]})</span>}
                   </td>
@@ -183,6 +186,7 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
   const { options, set: setOptions } = useViewTableOptions(ctx.project.id, view.key, availableColumns(def, view), startOptions(def, view));
   const ownRows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
   const filter = useViewFilter(ctx, view, ownRows);
+  const names = useMemo(() => itemNames(ctx.items), [ctx.items]);
   const kept = useMemo(() => new Set(filter.kept.map((i) => i.id)), [filter.kept]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [sort, setSort] = useState<TreeSort>(null);
@@ -322,6 +326,7 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
           rows={model.rows}
           rollups={model.rollups}
           cells={cells}
+          names={names}
           activeId={activeId && model.rows.some((r) => r.item.id === activeId) ? activeId : null}
           sort={sort}
           canMove={canMove}

@@ -3,7 +3,7 @@
  * Aucun appel d'API, aucun stockage : ce fichier ne lit que le projet d'essai en mémoire (`core/studio/trial.ts`).
  */
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
-import { displayValue } from '../../../core/domain/fields';
+import { displayValue, itemNames } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import {
@@ -67,10 +67,11 @@ export interface TrialCardView {
 export function cardView(p: TrialProject, card: TrialCard): TrialCardView {
   const type = findType(p.def, card.typeKey);
   const workflow = findWorkflow(p.def, card.typeKey);
+  const names = itemNames(p.cards);
   const fieldLines = (type?.fields ?? [])
     .map((f: FieldDef) => ({ f, v: card.fields[f.key] }))
     .filter(({ v }) => v !== undefined && v !== null && v !== '')
-    .map(({ f, v }) => `${f.label} : ${displayValue(f, v)}`);
+    .map(({ f, v }) => `${f.label} : ${displayValue(f, v, names)}`);
   return {
     id: card.id,
     ref: card.ref,

@@ -3,7 +3,7 @@ import type { BaselineComparison, BaselineItem, BaselineMilestone, Item, PhaseSt
 import type { MethodDefinition } from '../contracts/method';
 import { jsonEqual } from './canonical';
 import { dayNumber, isIsoDate } from './dates';
-import { displayValue } from './fields';
+import { displayValue, itemNames } from './fields';
 import { findState, findType, findWorkflow, roleDate } from './method-model';
 
 export function snapshotItems(def: MethodDefinition, items: Item[]): BaselineItem[] {
@@ -30,6 +30,8 @@ export function compareBaseline(def: MethodDefinition, baselineItems: BaselineIt
   const added = now.filter((c) => !before.has(c.id)).map((c) => ({ id: c.id, ref: c.ref, title: c.title }));
   const removed = baselineItems.filter((b) => !after.has(b.id)).map((b) => ({ id: b.id, ref: b.ref, title: b.title }));
   const changed: BaselineComparison['changed'] = [];
+  // Un élément lié supprimé depuis garde le nom qu'il avait dans la référence.
+  const names = itemNames([...baselineItems, ...now]);
   for (const b of baselineItems) {
     const c = after.get(b.id);
     if (!c) continue;
@@ -52,7 +54,7 @@ export function compareBaseline(def: MethodDefinition, baselineItems: BaselineIt
       if (dateKeys.has(f.key) || f.formula) continue;
       const bv = b.fields[f.key] ?? null;
       const cv = c.fields[f.key] ?? null;
-      if (!jsonEqual(bv, cv)) changes.push({ field: `fields.${f.key}`, label: f.label, baseline: displayValue(f, bv), current: displayValue(f, cv) });
+      if (!jsonEqual(bv, cv)) changes.push({ field: `fields.${f.key}`, label: f.label, baseline: displayValue(f, bv, names), current: displayValue(f, cv, names) });
     }
     if (changes.length) changed.push({ id: b.id, ref: b.ref, title: c.title, changes });
   }

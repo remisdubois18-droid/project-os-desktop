@@ -17,7 +17,8 @@ import { availableColumns, groupList, weekEndOf, type ListGroup } from '../../..
 import { projectWritable } from '../../../../core/domain/project-writable';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
-import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import { isLinkColumn, viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import { itemNames } from '../../../../core/domain/fields';
 import { startGroup, startOptions } from '../../../../core/domain/view-start';
 import { MoreButton, useSlices } from '../../../components/slices';
 import { useStableCallbacks } from '../../../components/stable-callbacks';
@@ -107,6 +108,9 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     setOptions({ ...options, sort: sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: 1 } });
 
   const ownRows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
+  // Un élément lié est nommé, jamais montré par son identifiant.
+  const linkColumns = columns.filter((c) => isLinkColumn(def, view, c));
+  const names = useMemo(() => itemNames(ctx.items), [ctx.items]);
   // Filtre commun des vues (TL3) : s'ajoute à la recherche et au masquage de cette liste ; ne change aucune donnée.
   const filter = useViewFilter(ctx, view, ownRows);
   const rows = filter.kept;
@@ -314,6 +318,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     def={def}
                     columns={columns}
                     cells={Object.fromEntries(columns.filter((c) => isModuleColumn(c)).map((c) => [c, cells?.[c]?.[i.id]]))}
+                    links={Object.fromEntries(linkColumns.map((c) => [c, viewCellText(def, i, c, null, names)]))}
                     lateColumn={late.has(i.id) ? lateColumn : null}
                     labels={showLabels ? labels.labelsOf(i.id) : null}
                     writable={writable}

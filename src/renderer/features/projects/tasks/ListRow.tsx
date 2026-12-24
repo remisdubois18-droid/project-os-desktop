@@ -2,10 +2,10 @@
 import { memo, type ReactNode } from 'react';
 import type { Item, ModuleCell } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { displayValue } from '../../../../core/domain/fields';
 import type { LabelRecord } from '../../../../core/domain/labels';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
+import { viewCellText } from '../../../../core/domain/view-table';
 import { Avatar } from '../../../components/Avatar';
 import { OverdueTag } from '../../../components/overdue';
 import { sameProps } from '../../../components/stable-callbacks';
@@ -24,6 +24,8 @@ export interface ListRowProps {
   columns: readonly string[];
   /** Valeurs des colonnes calculées par un module. */
   cells: Readonly<Record<string, ModuleCell | undefined>>;
+  /** Textes des champs « lien vers un élément » affichés. */
+  links: Readonly<Record<string, string>>;
   /** Colonne qui porte la mention « En retard » ; `null` : l'élément n'est pas en retard. */
   lateColumn: string | null;
   /** Étiquettes de l'élément ; `null` : la colonne n'est pas affichée. */
@@ -43,12 +45,12 @@ export interface ListRowProps {
 
 /** Redessinée seulement si ce qu'elle montre a changé (RCI-11). */
 export const ListRow = memo(function ListRow(p: ListRowProps) {
-  const { item: i, def, columns, cells, lateColumn, labels, writable } = p;
+  const { item: i, def, columns, cells, links, lateColumn, labels, writable } = p;
   const type = findType(def, i.typeKey);
   const due = type?.roles?.due ? i.fields[type.roles.due] : undefined;
   const plain = (c: string): ReactNode => {
     const field = type?.fields.find((f) => f.key === c);
-    const text = displayValue(field, i.fields[c]);
+    const text = links[c] ?? viewCellText(def, i, c, null);
     return field?.type === 'person' && text ? (
       <span className="list-person">
         <Avatar name={text} />
