@@ -1,7 +1,7 @@
 /** Parties de la fiche d'un élément (Frise, D-514) : titre en grand, ce qui bloque, étiquettes. */
 import { useState, type KeyboardEvent } from 'react';
 import type { LabelState } from '../../../core/contracts/api/labels';
-import type { HistoryEvent, Item } from '../../../core/contracts/entities';
+import type { HistoryEvent, Item, ProjectTeamRights } from '../../../core/contracts/entities';
 import { dayNumber, toIsoDate } from '../../../core/domain/dates';
 import { labelsOfItem } from '../../../core/domain/labels';
 import { call } from '../../api/client';
@@ -59,9 +59,9 @@ export function useItemLabels(projectId: string, active: boolean) {
   return { state, open, setOpen, apply: (next: LabelState) => setFresh({ from: q.data, state: next }) };
 }
 
-export function ItemLabelsDialog({ item, projectId, labels }: { item: Item; projectId: string; labels: ReturnType<typeof useItemLabels> }) {
+export function ItemLabelsDialog({ item, projectId, teamRights, labels }: { item: Item; projectId: string; teamRights: ProjectTeamRights | undefined; labels: ReturnType<typeof useItemLabels> }) {
   if (!labels.open || !labels.state) return null;
-  return <KanbanLabelsDialog item={item} projectId={projectId} state={labels.state} canEdit onClose={() => labels.setOpen(false)} onState={labels.apply} />;
+  return <KanbanLabelsDialog item={item} projectId={projectId} state={labels.state} canEdit project={{ teamRights }} onClose={() => labels.setOpen(false)} onState={labels.apply} />;
 }
 
 export function ItemLabels({ item, state, onEdit }: { item: Item; state: LabelState | null; onEdit?: (() => void) | undefined }) {

@@ -138,8 +138,8 @@ function reserveDraft(def: MethodDefinition, row: DeliverableRef, line: string):
   return firstDraft([...(quality ? [quality] : []), ...actionTypeKeys(def)].map((k) => linkedDraft(def, k, line, [line, `Réserve sur le livrable ${row.ref} « ${row.title} ».`])));
 }
 
-/** Les réserves peuvent-elles être suivies par la méthode ? */
-export const canReserve = (def: MethodDefinition): boolean => reserveDraft(def, { id: '', ref: '', title: '' }, 'x') !== null;
+/** Type des réserves ; `null` : la méthode n'a aucun type pour les suivre. */
+export const reserveTypeKey = (def: MethodDefinition): string | null => reserveDraft(def, { id: '', ref: '', title: '' }, 'x')?.typeKey ?? null;
 
 /** Une réserve par ligne écrite ; le texte entier est gardé dans la description. */
 export const reserveDrafts = (def: MethodDefinition, row: DeliverableRef, text: string): ItemDraft[] =>
