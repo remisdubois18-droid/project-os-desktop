@@ -299,19 +299,19 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   }
 
   /**
-   * Constat SAP-01 (audit du 21/12/2026) : réunion d'une clé de copie de secours (`general:` et `minutes:` portent la réunion,
-   * `notes:` le point de l'ordre du jour). `null` : point inconnu de cet espace.
+   * Constat SAP-01 (audit du 21/12/2026) : réunion d'une clé de copie de secours (`general:`, `minutes:` et `private-general:`
+   * portent la réunion, `notes:` et `private:` le point de l'ordre du jour). `null` : point inconnu de cet espace.
    */
   private recoveryMeeting(key: string): string | null {
     const m = RECOVERY_KEY_PATTERN.exec(key);
     if (!m) throw new PosError('VALIDATION', 'Clé de copie de secours invalide : rien n’a été écrit.');
-    if (m[1] !== 'notes') return m[2]!;
+    if (m[1] !== 'notes' && m[1] !== 'private') return m[2]!;
     return this.s.db.get<{ meeting_id: string }>('SELECT meeting_id FROM meeting_agenda WHERE id = ?', m[2]!)?.meeting_id ?? null;
   }
 
   /**
-   * Constat SAP-01 : copie de secours d'une saisie pas encore enregistrée (notes générales, notes d'un point, corrections du
-   * brouillon du compte rendu), gardée dans la base chiffrée de l'espace, **propre au poste** (`meeting_unsaved_copies`,
+   * Constat SAP-01 : copie de secours d'une saisie pas encore enregistrée (notes générales, notes d'un point, notes privées,
+   * corrections du brouillon du compte rendu), gardée dans la base chiffrée de l'espace, **propre au poste** (`meeting_unsaved_copies`,
    * `stationTables`) : ni Journal, ni `get`, ni recherche, ni demande à l'IA. `value` nul : la copie est retirée (toujours permis).
    * Écriture refusée comme une note privée : projet clôturé, archivé ou supprimé (`FORBIDDEN`), réunion annulée (`IMMUTABLE`).
    */
@@ -509,7 +509,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       this.s.db.run('DELETE FROM meeting_agenda WHERE id = ?', id);
       // Sur ce poste, sa note privée et sa saisie pas encore enregistrée partent avec lui : l'écran l'a dit avant.
       this.s.db.run('DELETE FROM meeting_private_notes WHERE meeting_id = ? AND agenda_id = ?', c.meeting.id, id);
-      this.s.db.run('DELETE FROM meeting_unsaved_copies WHERE copy_key = ?', `notes:${id}`);
+      this.s.db.run('DELETE FROM meeting_unsaved_copies WHERE copy_key IN (?, ?)', `notes:${id}`, `private:${id}`);
       if (row.item_id && !this.s.db.get('SELECT 1 FROM meeting_agenda WHERE meeting_id = ? AND item_id = ?', c.meeting.id, row.item_id)) {
         const link = this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind: AGENDA_LINK_KIND }).find((l) => l.fromId === c.meeting.id && l.toId === row.item_id);
         if (link) this.s.links.delete(link.id);

@@ -546,10 +546,11 @@ export interface MeetingPrivateNotes {
 /* ------------------------------------------------------------------ Copie de secours d'une saisie (constat SAP-01, audit du 21/12/2026) */
 
 /**
- * Clé d'une copie de secours : notes générales (`general:<réunion>`), notes d'un point (`notes:<point>`) ou corrections du
- * brouillon du compte rendu (`minutes:<réunion>`, valeur JSON `{ clé de section: texte }`).
+ * Clé d'une copie de secours : notes générales (`general:<réunion>`), notes d'un point (`notes:<point>`), corrections du
+ * brouillon du compte rendu (`minutes:<réunion>`, valeur JSON `{ clé de section: texte }`), note privée d'un point (`private:<point>`)
+ * ou de la réunion (`private-general:<réunion>`).
  */
-export const RECOVERY_KEY_PATTERN = /^(general|minutes|notes):([^\s:]{1,64})$/u;
+export const RECOVERY_KEY_PATTERN = /^(general|minutes|notes|private|private-general):([^\s:]{1,64})$/u;
 /** Longueur maximale d'une copie de secours : toutes les sections d'un brouillon de compte rendu, avec la marge du JSON. */
 export const RECOVERY_COPY_MAX = 12_000_000;
 
