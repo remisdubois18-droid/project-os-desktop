@@ -57,4 +57,14 @@
 .portfolio-sources { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .portfolio-sources .link-button { text-align: left; }
 .portfolio-total-value.is-several { font-size: var(--size-body); }
+
+/* Dépendances : un conflit de dates se lit à sa marque jaune, sans fond rouge (le rouge est réservé aux blocages). */
+.portfolio-conflict-row { background: transparent; }
+.portfolio-deps .portfolio-flag { margin-left: 0; }
+
+/* Charge partagée : les projets retenus en liste simple. */
+.portfolio-kept { gap: 0; }
+.portfolio-kept > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; max-width: 640px; padding: 8px 0; border-top: 1px solid var(--line); }
+.portfolio-kept .link-button { color: var(--text); font-weight: var(--weight-medium); }
+.portfolio-kept .link-button:hover { color: var(--primary); }
 }
