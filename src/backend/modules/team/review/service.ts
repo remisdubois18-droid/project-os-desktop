@@ -12,7 +12,7 @@ import { jsonEqual } from '../../../../core/domain/canonical';
 import { newId, UUID_PATTERN } from '../../../../core/domain/ids';
 import { findType } from '../../../../core/domain/method-model';
 import { isProjectTrashed, projectWriteRefusal } from '../../../../core/domain/project-trash';
-import { sawOp, type OpRef } from '../../../../core/team/merge';
+import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { projectRight, type ProjectRight } from '../../../../core/team/rights/judge';
 import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamRubric } from '../../../../core/team/profiles';
 import { rubricOfTraits } from '../../../../core/team/rights/rubrics';
@@ -276,7 +276,7 @@ export class TeamReview {
       if (removals.length === 0) return [];
       // Le désaccord ne nomme que la dernière écriture, souvent la suppression elle-même : ce qui l'a retenue est ce qu'elle n'avait pas vu.
       const isWork = (w: Write): boolean => !w.cleaning && (w.kind === 'insert' || w.kind === 'update') && w.cells.some((c) => c.column !== t.trash && !t.quiet.has(c.column));
-      const work = writes.filter((w) => !removals.includes(w) && isWork(w) && removals.every((d) => !sawOp(d, w) && !sawOp(w, d)));
+      const work = writes.filter((w) => !removals.includes(w) && isWork(w) && removals.every((d) => !knewOp(d, w) && !knewOp(w, d)));
       const by = removals.map((w) => this.said(k.scope, w, ''));
       const keepers = work.map((w) => this.said(k.scope, w, ''));
       // Les personnes en cause suffisent : les autres n'ont rien perdu.
@@ -409,7 +409,8 @@ export class TeamReview {
     const removes = r.kind === 'delete' || r.kind === 'purge';
     // La note seule a changé : elle ne se reprend pas ici.
     if (!removes && !cells.has('quantity') && !cells.has('unit')) return true;
-    if (kind === 'lot' && this.changes.register.writes(scope, HOURS, key).some((w) => sawOp(w, refOf(of)))) return true;
+    const lot = kind === 'lot' ? this.changes.register.op(scope, refOf(of)) : null;
+    if (lot && this.changes.register.writes(scope, HOURS, key).some((w) => knewOp(w, { ...refOf(of), stamp: lot.stamp }))) return true;
     const now = this.rowOf(HOURS, key);
     if (removes || now === null) return removes && now === null;
     return ['quantity', 'unit'].every((c) => !cells.has(c) || cells.get(c) === now[c]);
@@ -471,7 +472,7 @@ export class TeamReview {
           const cell = cells[i];
           const item = cell && this.s.db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ?', h.itemId);
           if (!cell || !item || (cell.now?.quantity === h.quantity && cell.now.unit === unit)) return [];
-          const decided = cell.people.some((p) => register.writes(scope, HOURS, keyText([h.itemId, p, h.day])).some((w) => sawOp(w, h.lot)));
+          const decided = cell.people.some((p) => register.writes(scope, HOURS, keyText([h.itemId, p, h.day])).some((w) => knewOp(w, h.lot)));
           return decided ? [] : [{ ...h, item, now: cell.now, locked: cell.locked }];
         });
         if (hours.length === 0) return [];
@@ -628,7 +629,7 @@ export class TeamReview {
       const apart = before.flatMap((d) => {
         const w = birth(d);
         const same = w && w.deviceId === top.deviceId && w.seq === top.seq;
-        return w && !same && !sawOp(top, w) && !sawOp(w, top) ? [{ d, w }] : [];
+        return w && !same && !knewOp(top, w) && !knewOp(w, top) ? [{ d, w }] : [];
       });
       if (apart.length === 0) return [];
       const say = (d: Decision, ref: OpRef): TeamReviewValue => ({ ...this.said(scope, ref, `${MILESTONE_DECISION_LABELS[d.kind]}${d.comment ? ` : ${shorten(d.comment, 500)}` : ''}`), memberName: d.decided_by, at: d.decided_at });

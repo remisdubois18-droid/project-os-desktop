@@ -100,7 +100,7 @@ export async function bringBack(ledger: TeamLedger, transport: TeamTransport, he
   for (const lots of missing.filter((m) => m.isGone || !here.has(m.deviceId))) {
     try {
       for (let { from } = lots; ; ) {
-        const envelopes = await local(() => ledger.relay!({ ...lots, from }));
+        const envelopes = await local(() => ledger.resend!({ ...lots, from }));
         if (envelopes.length === 0) break;
         await transport.bring(lots.scope, lots.signKey, from, envelopes, signal);
         from += envelopes.length;

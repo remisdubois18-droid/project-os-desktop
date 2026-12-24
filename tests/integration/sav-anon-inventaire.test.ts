@@ -85,7 +85,7 @@ const TABLES_FIGEES = [
   'stored_contents',
   'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
   // D-532 : registre des changements de l'équipe.
-  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_unsent',
+  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_kept', 'team_given', 'team_unsent',
   // D-538 : fichiers échangés avec l'équipe.
   'team_files_sent', 'team_files_known', 'team_files_doubted', 'team_files_posed',
   // D-533 : l'équipe, vue de cet ordinateur.
@@ -156,6 +156,8 @@ const HORS_EXPORT: Record<string, string> = {
   team_sent: 'dernier lot déposé par ce poste (D-532)',
   team_looked: 'projets de l’équipe lus en entier sur ce poste (D-532)',
   team_links: 'suite contrôlée des lots reçus, encore chiffrés (D-532)',
+  team_kept: 'lots reçus, encore chiffrés, à redonner à un autre ordinateur de l’équipe (D-533)',
+  team_given: 'noms des lots redonnés par ce poste, encore dans le dossier partagé (D-533)',
   team_unsent: 'saisies jamais parties, à redonner sous une identité neuve (D-532)',
   team_files_sent: 'fichiers que ce poste a déposés pour l’équipe (D-538)',
   team_files_known: 'fichiers déjà échangés par ce poste, par projet (D-538)',
