@@ -5,7 +5,7 @@
 
 export type ProjectState = 'active' | 'closed' | 'archived';
 
-export type ColumnMenuKey = 'rename' | 'addTop' | 'fromTemplate' | 'sort' | 'insertLeft' | 'insertRight' | 'moveLeft' | 'moveRight' | 'fold' | 'copy' | 'limit' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
+export type ColumnMenuKey = 'rename' | 'addTop' | 'fromTemplate' | 'sort' | 'insertLeft' | 'insertRight' | 'moveLeft' | 'moveRight' | 'fold' | 'copy' | 'limit' | 'look' | 'selectAll' | 'moveAll' | 'archiveCards' | 'intake' | 'archive';
 
 export interface ColumnMenuState {
   /** Colonne provisoire d'un tableau sans colonne (identifiant vide, jamais modifiable). */
@@ -18,6 +18,8 @@ export interface ColumnMenuState {
   canAddTop: boolean;
   /** Régler la limite de cartes (`board.setLimit`) : tableau lu, projet actif. */
   canLimit: boolean;
+  /** D-551 : « Couleur, consigne et minimum… » : présentation lue, projet actif. */
+  canLook?: boolean;
   /** T4b : « Archiver la colonne » : projet actif, ni colonne des cartes nouvelles ni dernière colonne visible. */
   canArchive?: boolean;
   /** T4b : « Archiver toutes les cartes de cette colonne » : projet actif, la colonne affiche au moins une carte. */
@@ -59,6 +61,7 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   if (s.canFold === true) keys.push('fold');
   if (s.canCopy === true) keys.push('copy');
   if (s.canLimit) keys.push('limit');
+  if (s.canLook === true) keys.push('look');
   if (s.canSelectAll === true) keys.push('selectAll');
   if (s.canMoveAll === true) keys.push('moveAll');
   if (s.canArchiveCards === true) keys.push('archiveCards');
@@ -67,12 +70,14 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   return keys;
 }
 
-export type BoardMenuKey = 'columns' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'automations' | 'rules' | 'archive' | 'copyBoard' | 'saveModel' | 'print' | 'exportProject' | 'history' | 'close' | 'reopen';
+export type BoardMenuKey = 'columns' | 'flow' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'automations' | 'rules' | 'archive' | 'copyBoard' | 'saveModel' | 'print' | 'exportProject' | 'history' | 'close' | 'reopen';
 
 export interface BoardMenuState {
   status: ProjectState;
   /** Les colonnes se règlent : projet actif, tableau lu, au moins une colonne. */
   canColumns: boolean;
+  /** D-553 : « Mesures du tableau… » : cartes à statuts, hors copie ; une lecture, offerte aussi projet clos. */
+  canFlow?: boolean;
   /** Copie partielle : ni étiquettes ni clôture. */
   copy: boolean;
   /** Les étiquettes sont lues et modifiables. */
@@ -105,6 +110,7 @@ export interface BoardMenuState {
 export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   const keys: BoardMenuKey[] = [];
   if (s.status === 'active' && !s.copy && s.canColumns) keys.push('columns');
+  if (!s.copy && s.canFlow === true) keys.push('flow');
   if (s.canFoldAll === true) keys.push('foldAll');
   if (s.canUnfoldAll === true) keys.push('unfoldAll');
   if (s.status === 'active' && !s.copy && s.canLabels) keys.push('labels');

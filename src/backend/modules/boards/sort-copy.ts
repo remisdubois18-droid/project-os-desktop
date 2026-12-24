@@ -149,6 +149,12 @@ export class BoardSortCopyService {
           b.project.id, b.view.key, id, Number(limit.max_cards), now, who, now, who,
         );
       }
+      // D-551 : la copie garde aussi la couleur, la consigne et le minimum.
+      this.s.db.run(
+        `INSERT INTO board_column_looks (column_id, project_id, view_key, color, note, min_cards, updated_at, updated_by)
+         SELECT ?, project_id, view_key, color, note, min_cards, ?, ? FROM board_column_looks WHERE column_id = ? AND project_id = ?`,
+        id, now, who, source.id, b.project.id,
+      );
       this.s.record({ projectId: b.project.id, entityKind: 'board', entityId: b.project.id, action: 'board.columnCopied', data: { summary: columnCopiedSummary(source.label, check.label) } });
       return { id };
     });

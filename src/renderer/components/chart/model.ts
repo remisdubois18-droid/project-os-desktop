@@ -39,6 +39,10 @@ export interface ChartModel {
   categories: string[];
   series: ChartSeries[];
   unit: ChartUnit;
+  /** Valeurs entières (D-553, facultatif) : l'axe ne porte que des nombres entiers, sans l'unité, dite par le titre. */
+  whole?: boolean;
+  /** Beaucoup de catégories (D-553, facultatif) : un nom sur plusieurs est écrit sous l'axe ; tous restent dans le tableau. */
+  manyCategories?: boolean;
   /** Barres horizontales (catégories sur l'axe vertical). */
   horizontal?: boolean;
   /** Une couleur par catégorie (graphique à une seule série, ex. mesures du budget). */

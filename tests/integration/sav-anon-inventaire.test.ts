@@ -35,9 +35,9 @@ const AIDE = 'src/backend/modules/backup/anonymize-columns.ts';
 /** Tables d'un espace neuf, toutes migrations appliquées (relevé du 2026-11-19, tête de `claude/scr-integration` ; puis `integ-g54`, D-260). */
 const TABLES_FIGEES = [
   '_migrations',   'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
-  'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_template_entries',
-  'board_card_template_labels', 'board_card_templates', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
-  'board_placements', 'board_status_choice', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
+  'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_covers', 'board_card_template_entries',
+  'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
+  'board_placements', 'board_status_choice', 'board_views', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
   'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_origin_marks', 'document_versions', 'document_working_copies',
   'event_chain', 'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
@@ -262,6 +262,26 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     created_at: DATE,
     // D-319 : marque « moi » de la fiche de ce poste (0 ou 1).
     me: ETAT,
+  },
+  // Présentation du tableau Kanban (D-551, D-552).
+  board_column_looks: {
+    column_id: ID,
+    project_id: ID,
+    view_key: technique('clé de la vue de la méthode'),
+    color: ETAT,
+    note: libre('consigne de la colonne, saisie par une personne'),
+    min_cards: NOMBRE,
+    updated_at: DATE,
+  },
+  board_views: {
+    id: ID,
+    project_id: ID,
+    view_key: technique('clé de la vue de la méthode'),
+    name: libre('nom de l’affichage, saisi par une personne'),
+    config: libre('JSON de l’affichage : le filtre gardé peut citer des responsables et un texte cherché'),
+    is_default: ETAT,
+    created_at: DATE,
+    updated_at: DATE,
   },
   people_aliases: {
     person_id: ID,

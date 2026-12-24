@@ -33,6 +33,8 @@ const DECLARED_EXCEPTIONS = [
   // Passage accordé le 2026-12-07 par ORCH (mandat D-288, CTRL-5, CH-331).
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/view.ts', names: ['verifiedPdfOrImage'] },
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/pptx.ts', names: ['slideEffects'] },
+  // D-552 : l'image jointe à une carte, montrée en couverture au Kanban, passe par le même contrôle unique de la visionneuse, sans le recopier.
+  { from: 'backend/modules/cardfiles/service.ts', to: 'backend/modules/documents/view.ts', names: ['verifiedPdfOrImage'] },
   // Mandat D-288, s36a1 (S36-a, D-303) : le dossier d'un projet reprend les tables du projet par la règle unique du fichier du projet
   // (`collectProject`), sans la recopier ; F1A est clos, lecture seule de `select.ts`.
   { from: 'backend/modules/backup/project-dossier.ts', to: 'backend/modules/projectfile/select.ts', names: ['collectProject'] },
