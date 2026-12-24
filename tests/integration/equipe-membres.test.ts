@@ -146,6 +146,28 @@ describe('fraude à l’entrée', () => {
     await bo.pass();
     expect(await bo.call('team.overview')).toMatchObject({ kind: 'joining', refused: null });
   });
+  it('de faux exemplaires sous les mêmes noms, même écrits avec le code, ne cachent pas les vrais', async () => {
+    const bo = await post('bo');
+    const { code } = await ana.call('team.invite', { who: newcomer('Bo') });
+    await ana.pass();
+    const fake = drawIdentity(new MemorySecretStore(), ana.members.membership.self()!.team_id);
+    const offer = openEntry(code, 'offer', place.blobs.get(blob(code, 'offer'))!)!;
+    const steps = ['offer', 'request', 'reveal', 'answer'] as const;
+    for (const step of steps) place.decoys.set(blob(code, step), [Buffer.from('faux')]);
+    place.decoys.get(blob(code, 'offer'))!.push(sealEntry(code, 'offer', { ...offer, by: { ...offer.by, label: 'Autre' } }));
+    place.decoys.get(blob(code, 'request'))!.push(sealEntry(code, 'request', { v: 1, device: deviceCard(fake, newId(), 'Autre'), nonce: drawNonce(), askedAt: new Date().toISOString() }));
+    await bo.call('team.join', { code, deviceLabel: 'P', folderPath: at });
+    await passAll([bo, ana], 1);
+    const reveal = openEntry(code, 'reveal', place.blobs.get(blob(code, 'reveal'))!)!;
+    place.decoys.get(blob(code, 'reveal'))!.push(sealEntry(code, 'reveal', { ...reveal, request: 'a'.repeat(64) }));
+    place.decoys.get(blob(code, 'answer'))!.push(sealEntry(code, 'answer', { v: 1, request: reveal.request, accepted: false, keys: [], signature: 'fausse' }));
+    await bo.pass();
+    const [request] = (await ana.view()).requests;
+    expect(await bo.call('team.overview')).toMatchObject({ controlWord: request!.controlWord, refused: null });
+    await ana.call('team.answerRequest', { requestId: request!.id, accept: true });
+    await passAll([ana, bo, ana, bo], 1);
+    expect((await bo.view()).members).toHaveLength(2);
+  });
   it('un contenu écrit sans le code ne bloque pas l’invitation', async () => {
     const { bo, code } = await start();
     place.blobs.set(blob(code, 'request'), Buffer.from('n’importe quoi, mais assez long pour être lu'));

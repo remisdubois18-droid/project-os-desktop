@@ -24,6 +24,8 @@ const TEAM: TeamScope = { kind: 'team' };
 export class SharedPlace {
   readonly lots = new Map<string, Buffer[]>();
   readonly blobs = new Map<string, Uint8Array>();
+  /** Autres exemplaires déposés sous le même nom, lus avant le vrai. */
+  readonly decoys = new Map<string, Uint8Array[]>();
   readonly signed = new Set<string>();
   teamId: string | null = null;
   failAt: number | null = null;
@@ -57,7 +59,11 @@ export class SharedPlace {
       signs: async () => (this.step(), [...this.signed].map((id) => ({ deviceId: id, at: '2026-12-24T08:00:00.000Z', received: {} }))),
       retire: async () => undefined,
       putBlob: async (ref, bytes) => (this.step(), void this.blobs.set(nameOf(ref), bytes)),
-      getBlob: async (ref) => (this.step(), this.blobs.get(nameOf(ref)) ?? null),
+      getBlob: async (ref, _signal, fits = () => true) => {
+        this.step();
+        const real = this.blobs.get(nameOf(ref));
+        return [...(this.decoys.get(nameOf(ref)) ?? []), ...(real ? [real] : [])].find((bytes) => fits(bytes)) ?? null;
+      },
       listBlobs: async () => (this.step(), []),
       removeBlob: async (ref) => (this.step(), void this.blobs.delete(nameOf(ref))),
       watch: () => () => undefined,
