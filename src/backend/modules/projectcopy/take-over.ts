@@ -34,7 +34,7 @@ import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { displayText } from '../../../core/domain/project-file';
 import { judgeMotive, summarizeAbsence, type AbsenceEvent, type AbsenceSummary } from '../../../core/domain/project-relay';
-import { notCarriedText } from '../../../core/domain/sharing-text';
+import { notCarriedLines } from '../../../core/domain/sharing-text';
 import { plural } from '../../../core/domain/text';
 import type { SecretStore } from '../../app/secrets';
 import { awayFromQueue } from '../../shared/call-place';
@@ -634,16 +634,8 @@ function motiveOf(motive: string | undefined): string {
 const REBUILT_HERE = /^station:(project_(folder|cop(y|ies)|relays)|retention_announcements)/;
 
 /** Ce qui ne suit pas la copie, en phrases : ce qui a un nom est nommé, le reste est compté ensemble. */
-function leftBehind(notCarried: Readonly<Record<string, number>>): string[] {
-  const counts = new Map<string, number>();
-  for (const [key, n] of Object.entries(notCarried)) {
-    if (REBUILT_HERE.test(key)) continue;
-    const kind = notCarriedText(key, 1) === notCarriedText(OTHERS, 1) ? OTHERS : key;
-    counts.set(kind, (counts.get(kind) ?? 0) + n);
-  }
-  return [...counts].map(([key, n]) => notCarriedText(key, n));
-}
-const OTHERS = 'others';
+const leftBehind = (notCarried: Readonly<Record<string, number>>): string[] =>
+  notCarriedLines(Object.fromEntries(Object.entries(notCarried).filter(([key]) => !REBUILT_HERE.test(key))));
 
 /** Ce qui est attaché à un élément retiré et que la copie ne porte pas. Rien n'est effacé : tout revient avec cette suite. */
 const STAYS_HERE: Record<string, [one: string, many: string]> = {

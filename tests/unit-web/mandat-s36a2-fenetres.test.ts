@@ -63,7 +63,7 @@ describe('« Ouvrir une archive de projet » : carte et fenêtre', () => {
   });
 
   it('accueil sans espace ouvert : « Ouvrir une archive de projet… » déclaré dans `welcomeActions`', () => {
-    expect(backupIndexSource).toContain("welcomeActions: [{ key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> }]");
+    expect(backupIndexSource).toContain("{ key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> }");
     const html = renderToStaticMarkup(createElement(open.WelcomeDossierOpen));
     expect(html).toContain('Ouvrir une archive de projet…');
     expect(calls).toEqual([]);

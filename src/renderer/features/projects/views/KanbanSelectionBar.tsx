@@ -1,7 +1,7 @@
 /**
  * Barre d'actions du mode « Choisir des cartes » et enchaînement des actions groupées (T5a, UC-16, UC-37, UC-42). Quatre actions :
  * **Déplacer vers…**, **Étiqueter…** et **Archiver** s'appliquent à toutes les cartes choisies ou à aucune (une seule opération de
- * l'API, un seul « Annuler ») ; **Copier** crée les cartes une par une (jusqu'à 25, sans « Annuler »). À zéro carte choisie les actions sont présentes mais inactives, avec leur raison dite (`aria-disabled` : le focus
+ * l'API, un seul « Annuler ») ; **Copier** les crée toutes ou aucune (jusqu'à 25, sans « Annuler »). À zéro carte choisie les actions sont présentes mais inactives, avec leur raison dite (`aria-disabled` : le focus
  * n'est jamais perdu). Aucune action ne change l'étape d'une carte ni un nombre du projet (D-66), sauf +1 carte par copie. La
  * barre ne reçoit que les cartes affichées.
  */
@@ -260,7 +260,7 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
       const stoppedAt = last && !last.item ? entries[results.length - 1] : undefined;
       const incomplete = results.filter((r) => r.item && r.failures.length > 0).length;
       const hidden = results.filter((r) => r.item && p.hiddenByFilter(r.item)).length;
-      const parts = [stoppedAt ? copyStopped(done, entries.length, stoppedAt.item.ref, last ? ((f) => (f ? reasonOf(f) : 'échec inattendu'))(last.failures.find((x) => x.stage !== 'place') ?? last.failures[0]) : 'échec inattendu') : copiedMessage(done, entries.length)];
+      const parts = [stoppedAt ? copyStopped(stoppedAt.item.ref, last ? ((f) => (f ? reasonOf(f) : 'échec inattendu'))(last.failures.find((x) => x.stage !== 'place') ?? last.failures[0]) : 'échec inattendu') : copiedMessage(done, entries.length)];
       if (incomplete > 0) parts.push(copiedIncomplete(incomplete));
       if (hidden > 0) parts.push(copiesHidden(hidden));
       const text = parts.join(' ');

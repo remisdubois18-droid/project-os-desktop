@@ -32,7 +32,7 @@ import { readRangeChunks } from './stream-zip';
 export const EXPORT_FORMAT = 'project-os/export';
 export const EXPORT_FORMAT_VERSION = 1;
 
-const DOCUMENTATION = {
+export const DOCUMENTATION = {
   format: 'Export lisible Project OS. Toutes les dates sont en ISO 8601 UTC ; les identifiants sont des UUID v7 stables.',
   workspace: 'Identité de l’Espace de travail : identifiant, nom, date de création, modules installés.',
   methods: 'Toutes les versions de méthodes (publiées et brouillons), avec leur définition complète « project-os/method » et leur empreinte SHA-256.',
@@ -43,7 +43,7 @@ const DOCUMENTATION = {
   events: 'Historique complet en ajout seul, dans l’ordre (seq) : auteur, date, action, changements avant/après, données.',
   files: 'Inventaire des fichiers gérés (chemin relatif au dossier de l’Espace de travail, taille, SHA-256). Leur contenu figure dans la sauvegarde .posbackup (format chiffré POSENC) ou dans le dossier de l’Espace de travail.',
   tables:
-    'Toutes les autres tables de l’Espace de travail, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : étapes, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir. Cinq sortes de données propres au poste ne sont jamais dans un export (la sauvegarde complète les garde) : les personnes reconnues par ce poste, les bulletins d’un sondage anonyme encore ouvert, les demandes de congé, les notes privées des réunions et la règle de conservation des projets (durée, projets gelés). Les lignes « cle_de_secours » (clé de secours de l’Espace de travail), « cle_des_projets » (clé des dossiers de projet) et « cle_du_magasin » (clé des fichiers gardés) de la table « workspace_meta » n’y sont pas non plus.',
+    'Toutes les autres tables de l’Espace de travail, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : étapes, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir. Les données propres au poste ne sont jamais dans un export (la sauvegarde complète les garde) : les réponses brutes d’un sondage anonyme encore ouvert, les notes privées des réunions, les tâches personnelles et le plan du jour, les personnes reconnues par ce poste, la règle de conservation des projets (durée, projets gelés), les dossiers de projet et le registre des échanges de l’équipe. Les lignes « cle_de_secours » (clé de secours de l’Espace de travail), « cle_des_projets » (clé des dossiers de projet) et « cle_du_magasin » (clé des fichiers gardés) de la table « workspace_meta » n’y sont pas non plus.',
 };
 
 /** Tables déjà reprises ci-dessus sous une forme structurée ; toutes les autres le sont ligne à ligne (écart EC-28). */
@@ -274,7 +274,7 @@ class BufferedEmit {
  * Une erreur du système de fichiers connue (disque plein, quota, support en lecture seule, accès refusé…) pendant l'écriture
  * d'un export est dite telle quelle, à la suite du message de l'échec (les sauvegardes font de même) ; autre erreur : inchangée.
  */
-function explainWriteFailure(e: unknown, failure: string): unknown {
+export function explainWriteFailure(e: unknown, failure: string): unknown {
   if (PosError.is(e)) return e;
   const code = (e as NodeJS.ErrnoException | undefined)?.code;
   const known = fsErrorMessage(code);

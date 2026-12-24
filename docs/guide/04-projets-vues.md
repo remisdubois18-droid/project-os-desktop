@@ -423,9 +423,9 @@ est inactif, avec sa raison, quand aucune carte de la colonne n’en a. Les acce
 **Copier la colonne…** demande le **nom** de la copie (« Copie de … » est proposé, 60 signes au plus) et offre deux choix :
 
 - **Seulement la colonne** (proposé d’abord) : une colonne neuve se place **juste à droite** de l’originale, avec sa **limite de cartes**, sans aucune carte. Elle n’est ni archivée ni la colonne des cartes nouvelles.
-- **La colonne avec ses cartes** : après la colonne, les cartes sont copiées **une par une**, dans l’ordre de la colonne, **exactement comme « Copier l’élément »** (voir « Copier une carte, choisir plusieurs cartes » : titre, champs saisis,
-  étiquettes et cases décochées ; pas de commentaires, de pièces jointes ni de marque « Terminé »). Les mêmes bornes s’appliquent : **25 cartes au plus** (au-delà, le choix est inactif et la raison est dite). **Ce n’est pas tout ou rien** :
-  si une copie échoue au milieu, les cartes déjà copiées restent et la phrase le dit ; **la copie des cartes ne s’annule pas d’un geste**. Les cartes archivées ne sont pas copiées, le filtre est ignoré.
+- **La colonne avec ses cartes** : après la colonne, les cartes sont copiées dans l’ordre de la colonne, **exactement comme « Copier l’élément »** (voir « Copier une carte, choisir plusieurs cartes » : titre, champs saisis,
+  étiquettes, contrainte de date, date limite et cases décochées ; pas de commentaires, de pièces jointes ni de marque « Terminé »). Les mêmes bornes s’appliquent : **25 cartes au plus** (au-delà, le choix est inactif et la raison est dite). **Tout ou rien** :
+  si une carte est refusée, rien n’est créé, pas même la colonne, et la phrase le dit ; **la copie des cartes ne s’annule pas d’un geste**. Les cartes archivées ne sont pas copiées, le filtre est ignoré.
 - Une colonne archivée ne se copie pas (restaurez-la d’abord). Un tableau compte 30 colonnes au plus, archivées comprises : à 30, l’entrée n’est plus offerte. La copie demande le même droit que d’ajouter une colonne.
   Une colonne ne se copie pas vers un autre tableau ni un autre projet.
 - Le Journal garde une ligne (« Colonne « À faire » copiée sous le nom « Copie de À faire » »), sans nombre de cartes ni titre.
@@ -804,12 +804,12 @@ méthode a archivé cette colonne. La colonne archivée d’un tableau que vous 
 l’autre ne change l’étape d’une carte, l’avancement, le tableau de bord ni la clôture : le tableau ne fait jamais avancer le projet.
 
 **Copier l’élément depuis sa fiche.** La section **Réutiliser cet élément** de la fiche (sous **Plus d’options**, dans la colonne de droite ; un élément supprimé, une copie reçue, un projet clôturé ou archivé n’ont pas cette section ; un élément archivé y lit « restaurez-le d’abord pour le copier »). La phrase de
-l’écran : « Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les
-commentaires, ni les pièces jointes, ni la marque « Terminé ». L’élément d’origine ne change pas. Les dates sont reprises : changez-les si
+l’écran : « Copier l’élément reprend le titre, les champs saisis, les étiquettes, la contrainte de date et la date limite. Les listes à cocher suivent avec leur titre, cases
+décochées, sans responsable ni échéance. Les commentaires, les pièces jointes, la couverture et la marque « Terminé » ne suivent pas. L’élément d’origine ne change pas. Les dates sont reprises : changez-les si
 besoin. » Pour un type à étapes, elle ajoute : « Le nouvel élément commence au statut de départ. »
 
-- **Ce qui est repris.** Le titre **tel quel** (sans « Copie de »), les champs saisis (pas les champs calculés), les étiquettes et les listes à
-  cocher (titres compris, cases décochées). **Ce qui ne l’est pas** : commentaires, pièces jointes, marque « Terminé », archive, historique. La carte nouvelle **ne garde aucun lien**
+- **Ce qui est repris.** Le titre **tel quel** (sans « Copie de »), les champs saisis (pas les champs calculés), la contrainte de date et la date limite, les étiquettes et les listes à
+  cocher (titres compris, cases décochées). **Ce qui ne l’est pas** : commentaires, pièces jointes, couverture, marque « Terminé », archive, historique. La carte nouvelle **ne garde aucun lien**
   avec l’original ; son numéro de référence est le suivant du projet.
 - **Où elle arrive.** Juste **sous son original**, dans le premier tableau du projet qui contient le type de la carte
   (la fiche ne sait pas de quel tableau elle a été ouverte : avec deux tableaux pour le même type, c’est le premier). Si
@@ -818,9 +818,9 @@ besoin. » Pour un type à étapes, elle ajoute : « Le nouvel élément commenc
 - **Le résultat.** Un message annoncé aux lecteurs d’écran, qui reste jusqu’à ce que vous le fermiez : **« Élément copié : A-14 »** avec le bouton
   **Ouvrir la copie** (la fiche de la nouvelle carte remplace celle-ci, le focus va au titre). Le bouton « Copier l’élément » est inactif tant qu’une
   saisie de la fiche n’est pas enregistrée (« Une saisie n’est pas encore enregistrée : la copie reprend l’état enregistré. »).
-- **Elle n’est pas atomique.** La copie crée la carte, la range, pose les étiquettes puis ajoute les cases, une opération après l’autre ; si l’une échoue,
-  la carte existe et la phrase dit ce qui manque (« Les étiquettes n’ont pas pu être posées… », « Les listes à cocher ne sont pas complètes… »). Dans un projet donné ou prêté,
-  la confirmation de prêt peut expirer en route : la phrase le dit.
+- **Tout ou rien.** Si la carte, une étiquette ou une case est refusée, rien n’est créé et la phrase dit pourquoi. Seule exception : quand la carte ne peut
+  pas être mise sous son original, elle est créée là où arrivent les cartes nouvelles, et la phrase le dit. Dans un projet donné ou prêté, la confirmation de prêt peut
+  expirer en route : la phrase le dit.
 - **Les nombres du projet.** Une carte copiée **compte comme toute carte nouvelle** : +1 carte, et, si le type a des étapes, +1 aux cartes ouvertes de son type.
   **Les dates sont reprises** : copier une carte dont l’échéance est passée crée une carte ouverte en retard, donc **+1 retard au cockpit** pour un type qui
   a une échéance de tâche, ou **+1 dans « Cartes du tableau » des rappels** pour une carte de tableau sans échéance de tâche ; copier une carte terminée
@@ -833,7 +833,7 @@ actions **Déplacer vers…**, **Étiqueter…**, **Archiver**, **Copier**, **To
 revient à « Menu du tableau ». Pendant le mode, le glisser à la souris est désactivé (Alt + flèches reste disponible). L’entrée **Choisir toutes les cartes de cette colonne**
 du menu de la colonne (dans le mode seulement) coche les cartes **affichées** de la colonne. Pas de choix « du premier au dernier » avec Maj.
 
-- **Choisir des cartes, puis une action.** « Déplacer, Étiqueter et Archiver s’appliquent à toutes les cartes choisies ou à aucune. Copier crée les cartes une par une. »
+- **Choisir des cartes, puis une action.** « Déplacer, Étiqueter, Archiver et Copier s’appliquent à toutes les cartes choisies ou à aucune. »
   À zéro carte, les actions restent là mais sont inactives et la barre dit « Choisissez au moins une carte. »
 - **Le choix suit l’affichage.** Une carte que le filtre masque, ou qui est archivée ou supprimée entre-temps, sort du choix et une phrase le dit
   (« 2 cartes ne sont plus affichées : elles ne sont plus choisies. ») : une action ne s’applique jamais à une carte que vous ne voyez pas.
@@ -843,8 +843,8 @@ du menu de la colonne (dans le mode seulement) coche les cartes **affichées** d
 - **Tout ou rien, et Annuler.** Ces trois actions sont une seule opération. Un message **« … · Annuler »** reste affiché (même après « Terminer ») : Annuler remet les cartes à leur place
   d’avant, ôte ou repose l’étiquette **seulement sur les cartes qui ont réellement changé**, ou restaure les cartes
   archivées. L’annulation d’un déplacement est refusée en entier si, entre-temps, une colonne d’origine a été archivée.
-- **Copier** crée les cartes **une par une** (25 au plus à la fois), chacune sous son original, avec **une seule fenêtre** de confirmation si une ou plusieurs colonnes dépasseraient leur limite.
-  Le résultat est dit (« 12 cartes copiées sur 12. » ou « 7 cartes copiées sur 12 : la carte A-8 n’a pas pu être copiée (…) ; les suivantes ne sont pas faites. ») et il n’y a **pas d’Annuler** :
+- **Copier** crée toutes les cartes choisies ou aucune (25 au plus à la fois), chacune sous son original, avec **une seule fenêtre** de confirmation si une ou plusieurs colonnes dépasseraient leur limite.
+  Le résultat est dit (« 12 cartes copiées sur 12. » ou « Aucune carte copiée : la carte A-8 n’a pas pu l’être (…). ») et il n’y a **pas d’Annuler** :
   pour retirer des copies, choisissez-les puis Archiver. Une copie masquée par le filtre actif est dite. Après une action, le choix est vidé, le mode reste ouvert et le focus va à **Terminer**.
 - Les lignes du Journal (« A-12 déplacée dans « Fini » », « A-12 posée… ») sont rattachées à la carte et ne citent
   jamais un titre.
@@ -899,7 +899,7 @@ n’est pas gardée. Jusqu’à 50 cartes à la fois. »
   fabriqué à la main ne sont pas tous contrôlés à l’entrée : l’application les nettoie et les borne à la lecture (un modèle dont les champs sont illisibles ou trop gros est marqué « illisible » et ne sert pas).
 - **Ce qui ne change pas.** Ni l’étape, ni l’avancement, ni le tableau de bord, ni les rappels, ni la clôture : enregistrer, archiver et restaurer un modèle ne change **aucun nombre** du projet ; créer une carte depuis un modèle ajoute **une carte**, comme l’ajout rapide.
 
-**Limites.** Un modèle n’est pas partagé entre projets ni modifiable sur place ; la création d’une carte depuis un modèle n’est pas atomique (la carte existe même si une étiquette ou une case échoue, et la phrase le dit) .
+**Limites.** Un modèle n’est pas partagé entre projets ni modifiable sur place ; une carte se crée depuis un modèle en entier ou pas du tout : si une étiquette ou une case est refusée, rien n’est créé et la phrase le dit.
 
 ### Copier un tableau et garder des modèles de tableau
 
@@ -909,17 +909,16 @@ une méthode (avec des étapes, des risques, un budget…) ne se copie pas de ce
 
 **Copier le tableau.** La fenêtre propose un nom (« Copie de … », 200 signes au plus) et deux choix, « Seulement la structure » (proposé
 d’abord : les colonnes dans leur ordre, les limites de cartes, les étiquettes et les modèles de carte) ou « Le tableau avec ses cartes »
-(jusqu’à 200 cartes ; au-delà, rien n’est créé et la fenêtre le dit). Une carte copiée garde son titre, ses champs saisis, ses étiquettes
-et ses listes à cocher (cases décochées) ; elle ne garde ni commentaires, ni pièces jointes, ni marque « Terminé », ni historique.
+(jusqu’à 200 cartes ; au-delà, rien n’est créé et la fenêtre le dit). Une carte copiée garde son titre, ses champs saisis, sa contrainte de date et sa date limite, ses étiquettes
+et ses listes à cocher (cases décochées, sans responsable ni échéance) ; elle ne garde ni commentaires, ni pièces jointes, ni couverture, ni marque « Terminé », ni historique. Les couleurs, les consignes et les minimums des colonnes et les affichages gardés ne suivent pas.
 **Les dates sont reprises** : copier des cartes dont l’échéance est passée ajoute des retards au nouveau projet, comme toute carte neuve.
 Les cartes et les colonnes archivées, les cartes supprimées, les boutons et les répétitions ne sont pas copiés. Aucun droit, aucun
 membre, aucun document, aucune réunion et aucun code de projet n’est copié : la copie est un projet nouveau, **à vous seul**. Le tableau
 d’origine n’est pas modifié et le Journal du projet d’origine n’a aucune ligne de plus ; le seul texte de l’origine que la copie garde
 est le nom que vous avez saisi. La copie compte comme un projet de plus (portefeuille) ; les nombres des projets existants ne changent pas.
 
-Une barre d’avancement (« Copie en cours : 37 cartes sur 120 ») et un bouton « Arrêter » suivent la copie. **La copie n’est pas atomique** :
-si elle est arrêtée ou si une étape échoue, le projet « Copie de … » existe, partiel ; la fenêtre dit combien de cartes sont faites, et vous
-pouvez ouvrir ce projet pour le compléter ou le supprimer (corbeille des projets). La copie ne passe pas par le fichier du projet.
+Une barre d’avancement (« Copie en cours : 37 cartes sur 120 ») et un bouton « Arrêter » suivent la copie. **Tout ou rien** :
+si vous l’arrêtez ou si une opération échoue, rien n’est créé et la fenêtre le dit. La copie ne passe pas par le fichier du projet.
 
 **Garder comme modèle de tableau.** Le modèle garde les colonnes et leurs limites, les étiquettes, les modèles de
 carte et, si vous le demandez, jusqu’à 50 cartes d’exemple. Il ne part pas avec le fichier du projet. Il est dans la
@@ -1800,19 +1799,24 @@ Dans la fenêtre, choisissez le projet, puis :
 
 - le **nom** du projet neuf (proposé : « Copie de … », 200 signes au plus) ;
 - les **types d’éléments** à dupliquer (tous cochés au départ ; les réunions ne sont jamais proposées) ;
-- les **dates** : les garder, les **décaler de N jours** ou les **vider**. Le choix vaut pour les dates des éléments et pour les fins
-  prévues des étapes ; la fiche du projet garde ses propres dates. Le décalage compte les **jours du calendrier**, pas les jours de
+- les **dates** : les garder, les **décaler de N jours** ou les **vider**. Le choix vaut pour les dates des éléments, leurs
+  contraintes de date, leurs dates limites, les échéances des cases et les fins prévues des étapes ; la fiche du projet garde ses propres dates. « Le plus tard possible » n’a pas de date : il est toujours gardé. Le décalage compte les **jours du calendrier**, pas les jours de
   travail (de −3650 à 3650). Une date obligatoire n’est jamais vidée : le bilan le dit.
 
 **Ce qui est dupliqué** : la fiche du projet et sa description (sans le code) ; les fins prévues des étapes ; les étiquettes
 **posées sur un élément dupliqué** (les autres étiquettes du projet ne sont pas recréées) ; pour chaque élément des types cochés,
-son titre, ses informations saisies, son étape, ses étiquettes et ses listes à cocher (cases **décochées**) ; le rangement des éléments sous leur parent ; les dépendances entre éléments dupliqués, avec leur type et leur
+son titre, ses informations saisies, son étape, ses étiquettes, sa contrainte de date, sa date limite, la couleur de sa couverture et ses listes à cocher (cases
+**décochées**, avec leur responsable et leur échéance) ; le rangement des éléments sous leur parent ; les dépendances entre éléments dupliqués, avec leur type et leur
 décalage. Une information qui renvoie à un autre élément est réécrite vers l’élément dupliqué.
 
-**Ce qui n’est jamais dupliqué** : les statuts (chaque élément part au **statut de départ** de la méthode, même s’il était terminé),
-l’historique, les commentaires, les pièces jointes, les documents et leurs versions, les réunions, les décisions de jalon, les
-références (lignes de base), le budget, les temps passés, les automatisations et les répétitions, les rôles de projet
-(le projet neuf est à vous), les colonnes propres du tableau (le projet neuf a les colonnes de départ), les **cartes archivées du
+Une **ligne de budget**, une commande, une facture ou un **document** est un élément : sa fiche se duplique si son type est coché, avec les montants saisis.
+Décochez ces types pour un projet neuf sans budget ni fiches de documents.
+
+**Ce qui n’est jamais dupliqué** : les statuts et l’avancement réel (chaque élément part au **statut de départ** de la méthode, même s’il était terminé),
+l’historique, les commentaires, les pièces jointes et les couvertures tirées d’une image, les **fichiers** des documents, leurs versions, leurs dossiers et leurs visas,
+les réunions, les décisions de jalon, les références (lignes de base), les points d’avancement, les sondages, les temps passés, les affectations de personnes,
+les rôles de projet (le projet neuf est à vous), les boutons, les répétitions, les automatismes et les rappels, les tableaux ajoutés, les modèles de carte, les
+affichages gardés et les réglages du tableau (le projet neuf a les colonnes de départ), les **cartes archivées du
 tableau** (elles ne reviennent pas sur le tableau du projet neuf, comme dans « Copier le tableau ») et les dépendances vers un autre
 projet.
 
@@ -1823,8 +1827,8 @@ dépendances non reprises). **Ouvrir le projet** ouvre le projet neuf.
 
 ### Limites à connaître
 
-- La duplication n’est pas d’un seul tenant : si elle s’arrête (vous l’arrêtez, une erreur survient), le projet
-  neuf reste **en partie créé** ; ouvrez-le pour le compléter ou le supprimer. Le projet d’origine n’est **jamais** modifié.
+- **Tout ou rien** : si la duplication s’arrête avant la fin (vous l’arrêtez, une erreur survient, l’application se ferme), rien n’est créé.
+  Le projet d’origine n’est **jamais** modifié.
 - **500 éléments** au plus des types cochés (la copie d’un tableau libre en garde 200). Au-delà, rien n’est créé : décochez des types.
 - Ne se dupliquent pas, et la fenêtre dit pourquoi : un projet que vous avez **rendu**, un
   projet qui vous est **prêté** (son contenu n’est que prêté), un projet supprimé, un projet dont la version de méthode est

@@ -227,6 +227,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ligne réécrite ou ajoutée hors de Project OS ; il donne une « empreinte de fin » à noter pour comparer plus tard.
   L'ouverture d'un grand espace ne relit plus toutes ses données à chaque fois : la base refuse d'elle-même une donnée
   abîmée.
+- Journal : la colonne « Élément » dit toujours de quoi il s’agit, par exemple « Jours de travail de Marie modifiés ». Elle montrait parfois un code.
 - Kanban : une colonne de centaines de cartes s'affiche plus vite et prend moins de mémoire ; les cartes éloignées
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier
@@ -389,6 +390,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Un espace qui garde beaucoup de documents s'ouvre aussi vite qu'un espace vide : les fichiers sont contrôlés en
   arrière-plan, et « Vérifier les fichiers » (page Sauvegarde) les relit tous à la demande.
 - Un projet supprimé peut être effacé définitivement depuis « Projets », rubrique « Supprimés », en retapant son nom.
+- Suppression définitive : un point d’avancement gardé perd aussi la prochaine action et la prochaine réunion effacées. Les points
+  déjà gardés sont nettoyés à l’ouverture de l’espace.
 - Import d'un planning : deux tâches de même nom ne sont plus fusionnées ni ignorées, et l'aperçu annonce les lignes
   ignorées.
 - Après un arrêt brutal pendant une copie, les fichiers que plus rien ne cite ne partent plus dans les sauvegardes ;
@@ -672,6 +675,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   place. Un message qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu’à ce que vous la fermiez.
 - Planning : la colonne des noms est plus large et le titre d’une barre reste lisible sur les jours non travaillés. « Exporter la
   frise en PDF… » se trouve maintenant dans la fenêtre « Exporter… ».
+- Dupliquer un projet reprend aussi la contrainte de date, la date limite, la personne et la date de chaque case, et la couleur de couverture.
+  La fenêtre dit maintenant tout ce qui est repris, budget et documents compris. Copier un élément
+  ou un tableau garde aussi la contrainte et la date limite, comme une échéance qui se répète.
 - Fiche d’un élément : les parties de la colonne de droite sont espacées et séparées par un trait.
 - Un bouton indisponible se reconnaît à son contour en pointillé et reste lisible.
 - Couleurs : le rouge signale un retard, un blocage ou une erreur. « Haute » est maintenant une pastille neutre en gras, et le chemin
@@ -727,9 +733,12 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   seul quand le dossier répond de nouveau.
 - Un projet rangé dans son propre dossier y garde aussi une copie complète : tâches, réunions, décisions. Elle se fait toute seule et ne se
   lit pas sans Project OS. La Fiche projet en donne la date, et dit quand elle attend.
+- Reprendre un projet sans l’accord de l’autre personne : les fenêtres annoncent un motif de 3 à 500 caractères, la longueur vraiment acceptée.
 - Temps passés : « moi » est votre fiche de la liste des personnes, comme dans Mon travail, même si elle ne porte pas le nom de votre profil.
   Les temps déjà saisis sur une autre fiche y restent : fusionnez les deux fiches si c’est vous.
 - Export anonymisé : quelques noms y restaient lisibles, ils sont remplacés comme les autres. Par exemple, la personne à qui un projet a été prêté.
+- Un export chiffré se rouvre : « Ouvrir un export chiffré », dans « Sauvegarde et restauration » et à l’accueil. Il dit ce que le fichier
+  contient, puis en enregistre une copie en clair si vous le demandez. Avant, rien ne relisait un export des données ou du Journal.
 - « Ouvrir le projet d’un dossier… », à l’accueil et dans Projets : sur un nouvel ordinateur, un second poste ou chez un collègue, le dossier
   du projet et la feuille de secours suffisent à le retrouver. S’il a changé des deux côtés, vous comparez et choisissez ; l’autre suite est gardée,
   jusqu’à ce que vous supprimiez définitivement quelque chose dans ce projet (l’écran prévient).
@@ -762,6 +771,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Vous pouvez travailler ou fermer pendant ce temps. Le Journal le note à la fin.
 - Page Sauvegarde, sous « Autres gestes » : « Fichiers gardés sans usage » montre les fichiers chiffrés que plus rien ne cite. Project OS ne les
   supprime jamais seul : vous le faites avec « Supprimer… ».
+- Page Sauvegarde : elle dit que vos tâches personnelles et votre plan du jour sont dans la sauvegarde, pas dans un export. Elle ne parle
+  plus des demandes de congé, retirées de l’application.
 - Après une restauration, si l’ouverture de l’Espace de travail est d’abord refusée, la fenêtre demande ensuite son mot de passe et montre où le saisir.
 - Sauvegarder, contrôler ou restaurer sur un dossier partagé dont le serveur se tait : Project OS le dit et ne se fige plus. La sauvegarde
   précédente reste intacte.
@@ -772,6 +783,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Les mêmes mots partout. « Espace de travail » s’écrit en entier : c’est le dossier de votre PC qui contient tous vos projets. Les huit
   parties du menu d’un projet s’appellent des volets. « Exporter le dossier d’un projet » devient « Exporter une archive du projet (à lire) ».
   Rien ne change dans vos données ni dans les fichiers déjà exportés. Le guide répond à « Où sont mes données ? ».
+- Archive d’un projet : l’index se lit sans Project OS avec les actions, les risques et les autres éléments, les réunions et leurs
+  comptes rendus. Il nomme l’auteur de chaque version et le dossier de chaque document. Ce qui manque est nommé, une ligne par sujet.
 - Fin d’un enregistrement de réunion : « Le son est en train d’être gardé… » reste affiché jusqu’à ce que ce soit fait, même pour une longue réunion.
 - Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
   dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.

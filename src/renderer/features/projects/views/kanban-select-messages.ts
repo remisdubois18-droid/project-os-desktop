@@ -18,7 +18,7 @@ export const SELECT_COLUMN_ENTRY = 'Choisir toutes les cartes de cette colonne';
 
 // ---- Mode et barre
 export const SELECT_HELP =
-  'Choisissez des cartes, puis une action. Déplacer, Étiqueter et Archiver s’appliquent à toutes les cartes choisies ou à aucune. Copier crée les cartes une par une.';
+  'Choisissez des cartes, puis une action. Déplacer, Étiqueter, Archiver et Copier s’appliquent à toutes les cartes choisies ou à aucune.';
 export const BAR_NAME = 'Cartes choisies';
 export const selectedCount = (n: number): string => plural(n, 'carte choisie', 'cartes choisies', 'Aucune carte choisie');
 export const BAR_MOVE = 'Déplacer vers…';
@@ -84,8 +84,8 @@ export const COPY_KEEP = 'Copier quand même';
 export const COPY_CANCEL = 'Annuler';
 export const copyTitle = (n: number): string => `Copier ${chosen(n)}`;
 export const copyDone = (done: number, total: number): string => `${plural(done, 'carte copiée', 'cartes copiées')} sur ${total}.`;
-export const copyStopped = (done: number, total: number, failedRef: string, reason: string): string =>
-  `${plural(done, 'carte copiée', 'cartes copiées')} sur ${total} : la carte ${failedRef} n’a pas pu être copiée (${reason}) ; les suivantes ne sont pas faites.`;
+/** Tout ou rien (D-314) : une carte refusée, et aucune n'est créée. */
+export const copyStopped = (failedRef: string, reason: string): string => `Aucune carte copiée : la carte ${failedRef} n’a pas pu l’être (${reason}).`;
 export const copiedIncomplete = (n: number): string => `${plural(n, 'carte copiée est incomplète', 'cartes copiées sont incomplètes')} (étiquettes ou cases non reprises).`;
 export const copiesHidden = (n: number): string => `${plural(n, 'carte copiée est masquée', 'cartes copiées sont masquées')} par le filtre actuel.`;
 export const COPYING = 'Création des cartes en cours…';
