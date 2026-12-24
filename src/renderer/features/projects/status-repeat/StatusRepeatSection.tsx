@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { dayOfMonth, dueKeyOf, repeatModeOf, REPEAT_EVERY_MAX, REPEAT_UNITS, RULE_EVERY_MESSAGE, type RepeatUnit } from '../../../../core/domain/automation-dates';
+import { dueKeyOf, repeatModeOf, RULE_EVERY_MESSAGE, type RepeatRule } from '../../../../core/domain/automation-dates';
 import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import type { DueDaysResult } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
@@ -23,18 +23,17 @@ import { MoreHelp } from '../../../components/MoreHelp';
 import { useQuery } from '../../../api/hooks';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
+import { CadenceFields, useCadence } from '../CadenceFields';
 import { DueModeChangeDialog, dueToggleState } from '../DueRepeatSection';
 import { RunMessage } from '../views/AutomationsDialog';
 import { confirmDueModeChange } from '../views/automation-mode-change';
-import { DUE_EVERY, DUE_PAUSE, DUE_REPEAT_LABEL, DUE_RESUME, DUE_SAVE, DUE_SECTION, DUE_UNIT_DAY, DUE_UNIT_MONTH, DUE_UNIT_WEEK, DUE_UNIT_WORKDAY, dueEveryText } from '../views/automation-due-messages';
+import { DUE_PAUSE, DUE_REPEAT_LABEL, DUE_RESUME, DUE_SAVE, DUE_SECTION, cadenceText } from '../views/automation-due-messages';
 import { REPEAT_MODE_BUTTON, REPEAT_MODE_HELP_CALENDAR, REPEAT_MODE_HELP_WORKDAY } from '../views/automation-repeat-messages';
 import { loadDueDays, useAutomations, type AutomationsUi } from '../views/use-automations';
 import '../views/automation.css';
-import { subscribeStatusReached } from './status-events';
+import { claimRepeat, subscribeStatusReached } from './status-events';
 import { advanceStatus, undoStatus, type StatusNote } from './status-repeat-screen';
 import { STATUS_CREATE_NEXT, STATUS_ELSEWHERE, STATUS_HELP, STATUS_HELP_TOGGLE, STATUS_NEEDS_DATE, STATUS_OFFER, STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_READ_ONLY } from './status-repeat-messages';
-
-const UNIT_LABEL: Record<RepeatUnit, string> = { day: DUE_UNIT_DAY, workday: DUE_UNIT_WORKDAY, week: DUE_UNIT_WEEK, month: DUE_UNIT_MONTH };
 
 export interface StatusRepeatPanelProps {
   item: Item;
@@ -57,25 +56,17 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
   const dueKey = dueKeyOf(findType(def, item.typeKey));
   const due = dueKey && typeof item.fields[dueKey] === 'string' && item.fields[dueKey] !== '' ? (item.fields[dueKey] as string) : null;
   const repeat = ui.state?.dueRepeats.find((r) => r.cardId === item.id && r.archivedAt === null) ?? null;
-  const [unit, setUnit] = useState<RepeatUnit>(repeat?.unit ?? 'month');
-  const [every, setEvery] = useState(String(repeat?.every ?? 1));
+  const cadence = useCadence(repeat, due);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<{ days: DueDaysResult | null } | null>(null);
   const [modeError, setModeError] = useState<string | null>(null);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
-    setUnit(repeat?.unit ?? 'month');
-    setEvery(String(repeat?.every ?? 1));
-  }, [repeat?.series, repeat?.unit, repeat?.every]);
-  useEffect(() => {
     if (mode && (repeat === null || due === null)) setMode(null);
   }, [mode, repeat, due]);
 
-  const everyNumber = Number(every);
-  const everyValid = Number.isInteger(everyNumber) && everyNumber >= 1 && everyNumber <= REPEAT_EVERY_MAX;
-  const anchor = dayOfMonth(due) ?? 1;
-  const units = repeat ? REPEAT_UNITS.filter((u) => repeatModeOf(u) === repeatModeOf(repeat.unit)) : [...REPEAT_UNITS];
+  const { everyValid, rule: ready } = cadence;
   const toggle = dueToggleState({ busy: busy || p.busy, canSet: writable, hasRepeat: repeat !== null, due, everyValid });
   const offer =
     writable &&
@@ -83,7 +74,7 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
     !ui.state.paused &&
     offerNextAction({ def, item, repeat, occurrences: ui.state.dueOccurrences, runs: ui.state.runs });
 
-  const save = async (rule: { unit: RepeatUnit; every: number; anchorDay: number } | null, paused?: boolean) => {
+  const save = async (rule: RepeatRule | null, paused?: boolean) => {
     setBusy(true);
     setError(null);
     try {
@@ -122,23 +113,10 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
       <h3 id={`status-repeat-title-${item.id}`}>{DUE_SECTION}</h3>
       {writable && (
         <div className="automation-row" data-testid="status-repeat-cadence">
-          <label>
-            <span>{DUE_EVERY}</span>
-            <input type="number" min={1} max={REPEAT_EVERY_MAX} value={every} onChange={(e) => setEvery(e.target.value)} aria-invalid={!everyValid} data-testid="status-repeat-every" />
-          </label>
-          <label>
-            <span className="sr-only">Période</span>
-            <select value={unit} onChange={(e) => setUnit(e.target.value as RepeatUnit)} data-testid="status-repeat-unit">
-              {units.map((u) => (
-                <option key={u} value={u}>
-                  {UNIT_LABEL[u]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CadenceFields cadence={cadence} repeat={repeat} due={due} testPrefix="status-repeat" />
           {repeat !== null && (
             <>
-              <Button size="sm" disabled={busy || !everyValid || (unit === repeat.unit && everyNumber === repeat.every)} onClick={() => void save({ unit, every: everyNumber, anchorDay: anchor })} data-testid="status-repeat-save">
+              <Button size="sm" disabled={busy || !ready.ok || !cadence.changed} onClick={() => void (ready.ok && save(ready.value))} data-testid="status-repeat-save">
                 {DUE_SAVE}
               </Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => void save({ unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, !repeat.paused)} data-testid="status-repeat-pause">
@@ -155,12 +133,12 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
         <input
           type="checkbox"
           checked={repeat !== null}
-          disabled={toggle.disabled}
+          disabled={toggle.disabled || (repeat === null && !ready.ok)}
           aria-describedby={toggle.why === null ? (writable ? undefined : whyId) : toggle.why === RULE_EVERY_MESSAGE ? everyWhyId : whyId}
           data-testid="status-repeat-toggle"
           onChange={(e) => {
             if (!e.target.checked) void save(null);
-            else if (everyValid) void save({ unit, every: everyNumber, anchorDay: anchor });
+            else if (ready.ok) void save(ready.value);
           }}
         />
         <span>{DUE_REPEAT_LABEL}</span>
@@ -183,8 +161,7 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
       {repeat !== null && (
         <div className="automation-editor" data-testid="status-repeat-editor">
           <p className="small" data-testid="status-repeat-summary">
-            {dueEveryText(repeat.unit, repeat.every)}
-            {repeat.unit === 'month' ? ` (le ${repeat.anchorDay})` : ''}
+            {cadenceText(repeat)}
           </p>
           {writable && <p className="small muted">{repeatModeOf(repeat.unit) === 'workday' ? REPEAT_MODE_HELP_WORKDAY : REPEAT_MODE_HELP_CALENDAR}</p>}
           {repeat.paused && <p className="small muted">{STATUS_PAUSED_NOTE}</p>}
@@ -271,16 +248,22 @@ export function StatusRepeatSection({ item, def, projectId }: { item: Item; def:
   const createRef = useRef(create);
   createRef.current = create;
 
+  const shown = applicable && !ui.hidden && ui.ready && ui.state !== null;
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  // Tant que la section n'est pas montrée, `StatusRepeatWatcher` s'en charge : jamais les deux.
   // Le geste de la personne dans cette fiche : un statut terminé atteint sur cette action.
   useEffect(
     () =>
       subscribeStatusReached((ev) => {
-        if (ev.projectId === live.current.projectId && ev.itemId === item.id && isDoneStatus(live.current.def, item.typeKey, ev.state)) void createRef.current();
+        if (shownRef.current && ev.projectId === live.current.projectId && ev.itemId === item.id && isDoneStatus(live.current.def, item.typeKey, ev.state)) void createRef.current();
       }),
     [item.id, item.typeKey],
   );
 
-  if (!applicable || ui.hidden || !ui.ready || ui.state === null) return null;
+  useEffect(() => (shown ? claimRepeat(item.id) : undefined), [shown, item.id]);
+
+  if (!shown || ui.state === null) return null;
   const undo = async () => {
     const info = note?.undo;
     if (!info) return;

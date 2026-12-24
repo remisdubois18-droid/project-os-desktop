@@ -7,9 +7,9 @@
  */
 import { useId, useRef, useState } from 'react';
 import type { CardRepeatRecord } from '../../../../core/contracts/api/automations';
-import { REPEAT_EVERY_MAX, repeatModeOf, REPEAT_UNITS, type RepeatUnit } from '../../../../core/domain/automation-dates';
+import { REPEAT_EVERY_MAX, repeatModeOf, type RepeatUnit } from '../../../../core/domain/automation-dates';
 import type { DueDaysResult } from '../../../../core/domain/automation-steps';
-import { DUE_OFFSET_MAX, validateRepeat } from '../../../../core/domain/automation-repeat';
+import { CARD_REPEAT_UNITS, DUE_OFFSET_MAX, validateRepeat } from '../../../../core/domain/automation-repeat';
 import { toApiError } from '../../../api/client';
 import { Button, Modal } from '../../../components/ui';
 import { templateAssignee, type ButtonContext } from './automation-run';
@@ -45,7 +45,7 @@ export function RepeatEditor({ initial, board, onSave, onClose }: EditorProps) {
   const [busy, setBusy] = useState(false);
   const dueOffset = due === 'none' ? null : due === 'same' ? 0 : Number(days);
   // En modification ordinaire, seules les unités du même mode sont proposées : le changement passe par « Changer la façon de compter » (D-184 QL-3).
-  const units = initial ? REPEAT_UNITS.filter((u) => repeatModeOf(u) === repeatModeOf(initial.unit)) : [...REPEAT_UNITS];
+  const units = initial ? CARD_REPEAT_UNITS.filter((u) => repeatModeOf(u) === repeatModeOf(initial.unit)) : [...CARD_REPEAT_UNITS];
   const check = validateRepeat({ unit, every: Number(every), firstOn, dueOffset });
   const save = async () => {
     if (!check.ok) return void setError(check.message);

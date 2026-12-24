@@ -67,7 +67,8 @@ function Place({ folderPath }: { folderPath: string }) {
 function ActiveTeam({ team }: { team: TeamActiveView }) {
   const [part, setPart] = useState<PartKey>('members');
   const exchange = useExchange(team);
-  const folderPath = exchange.data?.place?.folderPath ?? null;
+  const place = exchange.data?.place ?? null;
+  const folderPath = place?.kind === 'folder' ? place.folderPath : null;
   return (
     <>
       <ExchangeLine exchange={exchange} />

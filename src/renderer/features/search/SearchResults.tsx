@@ -4,8 +4,28 @@
  */
 import { lineRef } from '../../../core/domain/qualified-ref';
 import type { SearchHit } from '../../../core/contracts/api/search';
+import { Avatar } from '../../components/Avatar';
+import { formatDate } from '../../components/dates';
+import { BlockedTag, OverdueTag } from '../../components/overdue';
 import type { Gesture } from './gestures';
 import { GESTURES_HEAD, KIND_LABEL, KIND_ORDER, STATE_LABEL } from './search-messages';
+
+/** À droite d'un élément : ce qui bloque d'abord, puis le retard, sinon le statut ; la date ; le responsable. */
+function Facts({ facts }: { facts: NonNullable<SearchHit['facts']> }) {
+  const { blocked, late, stateLabel, due, assignee } = facts;
+  return (
+    <span className="search-facts">
+      {blocked ? <BlockedTag label={stateLabel ?? 'Bloqué'} /> : late ? <OverdueTag due={due ?? undefined} /> : stateLabel && <span>{stateLabel}</span>}
+      {due && <span>{formatDate(due)}</span>}
+      {assignee && (
+        <span title={assignee}>
+          <Avatar name={assignee} />
+          <span className="sr-only">{assignee}</span>
+        </span>
+      )}
+    </span>
+  );
+}
 
 export const optionId = (listId: string, index: number) => `${listId}-opt-${index}`;
 
@@ -85,9 +105,12 @@ export function SearchResults({
                 onMouseMove={() => i !== activeIndex && onActive(i)}
                 onClick={() => onOpen(h)}
               >
+                <span className="search-option-line">
                 <span className="search-option-main">
                   {h.kind !== 'project' && h.ref && <span className="ref">{lineRef(h, h.ref)}</span>} <strong>{h.kind === 'comment' || h.kind === 'case' ? h.snippet || h.title : h.title}</strong>
                   {h.state && <span className="badge search-state">{STATE_LABEL[h.state]}</span>}
+                </span>
+                {h.facts && <Facts facts={h.facts} />}
                 </span>
                 <span className="small muted search-option-meta">
                   {[h.kind === 'card' || h.kind === 'meeting' || h.kind === 'document' || h.kind === 'file' ? h.typeLabel : '', h.kind === 'comment' || h.kind === 'case' ? `sur l’élément « ${h.title} »` : '', h.kind === 'project' ? '' : h.projectName ?? '']

@@ -1,15 +1,16 @@
 /**
  * Section « Découpage » de la fiche d'un élément (BAO-2, D-259) : parent (choix parmi les éléments du projet, ou « aucun »),
- * sous-éléments, « Ajouter un sous-élément » (titre seul, `items.create` avec `parentId`, puis ouverture de la fiche).
+ * sous-éléments avec leur case, leur statut, leur responsable et leur échéance (D-560), « Ajouter un sous-élément » (titre seul ; la fiche
+ * reste ouverte et le champ garde le curseur ; plusieurs lignes collées font autant de sous-éléments).
  * Lecture : toujours (les éléments sont déjà lus). Gestes : seulement si le projet est modifiable. Le choix d'un parent passe par la règle unique (`judgeParentMove`) avant l'appel.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { findType } from '../../../../core/domain/method-model';
+import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { itemWritable } from '../../../../core/domain/project-writable';
 import { judgeParentMove } from '../../../../core/domain/wbs-tree';
-import { call, toApiError } from '../../../api/client';
+import { call, toApiError, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
@@ -17,6 +18,10 @@ import { createDeletedItemsLoader } from '../deleted-items';
 import { ADD_CHILD, ADD_CHILD_LABEL, ADD_CHILD_TITLE, CHILDREN_LABEL, CHILDREN_NONE, deleteChildrenText, movedText, PARENT_LABEL, PARENT_NONE, SECTION_TITLE, UNDO } from './wbs-messages';
 import { ancestorsIn, subtreeHeightIn, wbsIndex } from './wbs-model';
 import { undoParentMove, type ParentMove } from './wbs-undo';
+import { TaskLine } from '../tasks/TaskLine';
+import { isChecked } from '../tasks/task-gestures';
+import { useTaskGestures } from '../tasks/use-task-gestures';
+import { ProgressBar } from '../../../components/progress-bar';
 import './wbs.css';
 
 /**
@@ -52,6 +57,7 @@ export function deletedReloadKey(items: readonly Item[]): string {
 
 export interface WbsSectionViewProps {
   item: Item;
+  def: MethodDefinition;
   items: readonly Item[];
   /** Éléments supprimés du projet (comptés dans les niveaux, jamais proposés). */
   deleted?: readonly Item[] | undefined;
@@ -60,9 +66,20 @@ export interface WbsSectionViewProps {
   busy: boolean;
   live: { text: string; move: ParentMove | null } | null;
   onParent(parentId: string | null): void;
-  onAdd(title: string): void;
+  /** Rend vrai quand c'est créé : le champ se vide pour le suivant. */
+  onAdd(titles: string[]): Promise<boolean>;
   onOpen(id: string): void;
+  onCheck(item: Item, done: boolean): void;
   onUndo(m: ParentMove): void;
+}
+
+/** Une ligne collée, un sous-élément : puces et numéros retirés, lignes vides ignorées. Au plus 50 à la fois. */
+export function pastedTitles(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(?:[-*•–]|\d+[.)]|\[[ xX]?\])\s+/, '').trim().slice(0, 500))
+    .filter(Boolean)
+    .slice(0, 50);
 }
 
 /** Rendu sans état de la section (essais et fiche). */
@@ -71,6 +88,15 @@ export function WbsSectionView(p: WbsSectionViewProps) {
   const children = p.items.filter((i) => i.parentId === p.item.id && !i.deletedAt).sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
   const parent = p.item.parentId ? p.items.find((i) => i.id === p.item.parentId) : undefined;
   const choices = useMemo(() => (p.writable ? parentChoices(p.item, p.items, p.deleted) : []), [p.writable, p.item, p.items, p.deleted]);
+  // « Annulé » ne compte ni comme fait, ni comme à faire.
+  const counted = children.filter((c) => stateCategory(p.def, c.typeKey, c.state) !== 'cancelled');
+  const done = counted.filter((c) => isChecked(p.def, c)).length;
+  const input = useRef<HTMLInputElement>(null);
+  const add = (titles: string[]) =>
+    void p.onAdd(titles).then((ok) => {
+      if (ok) setTitle('');
+      window.setTimeout(() => input.current?.focus(), 0);
+    });
   const selectId = `wbs-parent-${p.item.id}`;
   const addId = `wbs-add-${p.item.id}`;
   return (
@@ -98,17 +124,20 @@ export function WbsSectionView(p: WbsSectionViewProps) {
           {PARENT_LABEL} : {parent ? `${parent.ref} « ${parent.title} »` : p.item.parentId ? 'supprimé' : PARENT_NONE}
         </p>
       )}
-      <p className="small">{CHILDREN_LABEL} :</p>
+      <p className="small task-lines-head">
+        {CHILDREN_LABEL}
+        {counted.length > 0 && (
+          <span data-testid="wbs-progress">
+            {done} sur {counted.length} {done > 1 ? 'terminés' : 'terminé'} <ProgressBar done={done} counted={counted.length} />
+          </span>
+        )}
+      </p>
       {children.length === 0 ? (
         <p className="small muted">{CHILDREN_NONE}</p>
       ) : (
-        <ul className="wbs-section-children" data-testid="wbs-children">
+        <ul className="task-lines" data-testid="wbs-children">
           {children.map((c) => (
-            <li key={c.id}>
-              <button type="button" className="link-button" onClick={() => p.onOpen(c.id)}>
-                {c.ref} « {c.title} »
-              </button>
-            </li>
+            <TaskLine key={c.id} item={c} def={p.def} onOpen={p.onOpen} onCheck={p.writable ? p.onCheck : undefined} />
           ))}
         </ul>
       )}
@@ -117,13 +146,29 @@ export function WbsSectionView(p: WbsSectionViewProps) {
           className="wbs-section-add"
           onSubmit={(e) => {
             e.preventDefault();
-            if (title.trim()) p.onAdd(title.trim());
+            if (title.trim()) add([title.trim()]);
           }}
         >
           <label htmlFor={addId} className="sr-only">
             {ADD_CHILD_LABEL}
           </label>
-          <input id={addId} type="text" placeholder={ADD_CHILD_TITLE} value={title} onChange={(e) => setTitle(e.target.value)} disabled={p.busy} data-testid="wbs-add-title" />
+          <input
+            ref={input}
+            id={addId}
+            type="text"
+            maxLength={500}
+            placeholder={ADD_CHILD_TITLE}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onPaste={(e) => {
+              const lines = pastedTitles(e.clipboardData.getData('text'));
+              if (lines.length < 2 || title.trim()) return;
+              e.preventDefault();
+              add(lines);
+            }}
+            disabled={p.busy}
+            data-testid="wbs-add-title"
+          />
           <Button size="sm" type="submit" disabled={p.busy || !title.trim()} data-testid="wbs-add">
             {ADD_CHILD}
           </Button>
@@ -156,6 +201,7 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
     [writable, project.data?.id, reloadKey],
     () => false,
   );
+  const gestures = useTaskGestures(projectId, def);
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<{ text: string; move: ParentMove | null } | null>(null);
   if (!findType(def, item.typeKey) || item.copy) return null;
@@ -173,14 +219,20 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
       setBusy(false);
     }
   };
-  const onAdd = async (title: string) => {
+  const onAdd = async (titles: string[]): Promise<boolean> => {
     setBusy(true);
     try {
-      const child = await call('items.create', { projectId, typeKey: item.typeKey, title, parentId: item.id });
-      setLive({ text: `${child.ref} créé sous ${item.ref}.`, move: null });
-      onOpenItem?.(child.id);
+      // Même étape que son parent : le découpage d'une tâche ne la fait pas changer d'étape.
+      const made = await withBatch(async (inBatch) => {
+        const out: Item[] = [];
+        for (const title of titles) out.push(await inBatch('items.create', { projectId, typeKey: item.typeKey, title, parentId: item.id, phase: item.phase ?? null }));
+        return out;
+      });
+      setLive({ text: made.length === 1 ? `${made[0]!.ref} créé sous ${item.ref}.` : `${made.length} sous-éléments créés sous ${item.ref}.`, move: null });
+      return true;
     } catch (e) {
       setLive({ text: toApiError(e).message, move: null });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -190,17 +242,22 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
     setLive({ text: out.text, move: null });
   };
   return (
+    <>
     <WbsSectionView
       item={item}
+      def={def}
       items={all}
       deleted={deleted.data ?? undefined}
       writable={writable}
-      busy={busy}
+      busy={busy || gestures.busy}
       live={live}
       onParent={(id) => void onParent(id)}
-      onAdd={(t) => void onAdd(t)}
+      onAdd={onAdd}
+      onCheck={(i, d) => void gestures.check([i], d)}
       onOpen={(id) => onOpenItem?.(id)}
       onUndo={(m) => void onUndo(m)}
     />
+    {gestures.dialog}
+    </>
   );
 }

@@ -4,6 +4,12 @@
 .automation-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .automation-row-title { font-weight: var(--weight-strong); flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .automation-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cadence-days { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; border: 0; }
+.cadence-days label { position: relative; display: inline-flex; }
+.cadence-days input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.cadence-days span { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: var(--size-small); }
+.cadence-days input:checked + span { background: var(--primary); border-color: var(--primary); color: var(--on-accent); font-weight: var(--weight-strong); }
+.cadence-days input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 .automation-steps-line { flex-basis: 100%; }
 .automation-message { margin: 8px 0; padding: 8px 10px; border-radius: 6px; background: var(--surface-2); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .automation-message:empty { display: none; }
