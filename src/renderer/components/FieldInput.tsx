@@ -1,6 +1,7 @@
 /** Saisie d'une valeur selon la définition de champ configurée dans la méthode (UC-07/UC-08). */
 import type { FieldValue, FieldValues } from '../../core/contracts/entities';
 import type { FieldDef } from '../../core/contracts/method';
+import { Sign } from './icons';
 import { withOfferedOptions } from '../../core/domain/field-rules';
 import { displayValue } from '../../core/domain/fields';
 import { isFormattedNumber, numberBounds, unitOf } from '../../core/domain/number-format';
@@ -181,7 +182,7 @@ function RatingInput({
       {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
         <label key={n} className={value !== null && n <= value ? 'rating-star is-on' : 'rating-star'}>
           <input type="radio" name={`${id}-${name}`} disabled={disabled} checked={value === n} onChange={() => onChange(n)} aria-label={`${n} sur ${max}`} />
-          <span aria-hidden="true">{value !== null && n <= value ? '★' : '☆'}</span>
+          <Sign kind={value !== null && n <= value ? 'starred' : 'star'} />
         </label>
       ))}
       <span className="small muted">{value === null ? 'Aucune note' : `${value} sur ${max}`}</span>
