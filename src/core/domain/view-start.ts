@@ -9,7 +9,7 @@ import { axisChoices, knownAxis } from './board-axes';
 import { DEFAULT_DISPLAY, type BoardDisplay } from './board-display';
 import { conditionFields, evaluateCondition } from './conditions';
 import { addDays, isIsoDate } from './dates';
-import { normalizeFieldValue } from './fields';
+import { normalizeFieldValue, isListField } from './fields';
 import { dependentIssues } from './field-rules';
 import { availableColumns, groupChoices, type GroupChoice } from './list-display';
 import { findState, findType, findWorkflow } from './method-model';
@@ -145,7 +145,7 @@ function wanted(c: Condition): { field: string; value: string | number | boolean
 function accepts(f: FieldDef, value: string | number | boolean): boolean {
   // Un élément cité par une condition appartient à un autre projet, ou n'existe plus.
   if (f.formula || f.type === 'reference' || f.options?.some((o) => o.key === value && o.retired)) return false;
-  return normalizeFieldValue(f, f.type === 'multienum' ? [value] : value).issue === undefined;
+  return normalizeFieldValue(f, isListField(f) ? [value] : value).issue === undefined;
 }
 
 /** Valeurs qu'un élément créé depuis la vue reçoit pour y rester (« Criticité = Forte ») ; le statut se gagne, il n'est jamais posé. */
@@ -159,7 +159,7 @@ export function startFields(def: MethodDefinition, view: ViewDef, typeKey: strin
   for (const { field, value } of [...(showWhen ? wanted(showWhen) : []), ...dated]) {
     const f = fields.find((x) => x.key === field);
     if (!f || !accepts(f, value)) continue;
-    out[field] = f.type === 'multienum' ? [...(Array.isArray(out[field]) ? out[field] : []), String(value)] : value;
+    out[field] = isListField(f) ? [...(Array.isArray(out[field]) ? out[field] : []), String(value)] : value;
   }
   // Un choix qui dépend d'un autre champ (D-595) serait refusé sans lui : la personne le fait elle-même.
   for (let again = true; again; ) {

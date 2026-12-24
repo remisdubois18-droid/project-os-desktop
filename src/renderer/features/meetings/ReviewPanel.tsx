@@ -19,7 +19,7 @@ import { durationClock, gapSentence, localClock } from '../../../core/recordings
 import { useQuery } from '../../api/hooks';
 import type { FieldValue, Item, Proposal } from '../../../core/contracts/entities';
 import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
-import { displayValue } from '../../../core/domain/fields';
+import { displayValue, isWideField } from '../../../core/domain/fields';
 import { changeField } from '../../../core/domain/field-rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { useShownFields } from '../../components/use-shown-fields';
@@ -222,7 +222,7 @@ function AcceptDialog({
         </FormField>
         <div className="form-grid">
           {shown.map((f) => (
-            <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
+            <div key={f.key} className={isWideField(f) ? 'span-2' : ''}>
               <FormField label={f.label} htmlFor={`meetings-acc-f-${f.key}`} hint={f.description} error={issues.get(`fields.${f.key}`)}>
                 <FieldInput
                   def={f}
