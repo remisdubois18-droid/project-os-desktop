@@ -80,7 +80,7 @@ export const teamHeaderSchema = z.strictObject({
   stamp: z.string().regex(HLC_PATTERN),
   /**
    * Lots de cette portée reçus par l'auteur (hors les siens) **depuis son lot d'avant** : les seuls ordinateurs qui ont avancé. La liste entière se
-   * reconstruit avec `extendSeen`.
+   * reconstruit avec `extendHeads`.
    */
   seen: teamHeadsSchema,
   /** De même pour la portée « équipe », les siens compris : droits qu'il connaissait. Vide dans un lot de la portée « équipe », où `seen` suffit. */
@@ -207,6 +207,7 @@ export const teamActSchema = z.discriminatedUnion('kind', [
   /** Premier acte du premier lot : le créateur et son ordinateur. L'invitation porte l'empreinte de ce lot, seul départ reconnu. */
   z.strictObject({ kind: z.literal('open'), name: label, member: memberSchema, device: teamDeviceSchema }),
   z.strictObject({ kind: z.literal('member-add'), member: memberSchema }),
+  /** Retrait et fin de nomination : toujours par quelqu'un de rang supérieur. Partir, c'est retirer ses propres ordinateurs. */
   z.strictObject({ kind: z.literal('member-admin'), memberId: uuid, admin: z.boolean(), cut: teamCutSchema }),
   z.strictObject({ kind: z.literal('member-remove'), memberId: uuid, cut: teamCutSchema }),
   z.strictObject({ kind: z.literal('device-add'), device: teamDeviceSchema }),
