@@ -508,6 +508,8 @@ const INTEGRATED: Record<string, string> = {
   'timesheets.0006_visa_covered': '83f974ebc2b43d66be84d547207dae30d84132102cf5fed0c20119c8d4ebd664',
   // Équipe : avis à lire et déjà lus de « À vérifier » (D-537).
   'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',
+  // Équipe : contenus fermés des feuilles de secours, et retour d'un ordinateur avec la sienne (D-547) ; table et colonne vides, aucune lecture.
+  'team.0310_rescue': '0829014617e674642c1ccc9dec82ec169a3b13feed3c9e9dbf622f35e80ccfd0',
 };
 
 /**

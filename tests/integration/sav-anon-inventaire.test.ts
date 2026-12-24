@@ -88,6 +88,8 @@ const TABLES_FIGEES = [
   'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_unsent',
   // D-533 : l'équipe, vue de cet ordinateur.
   'team_self', 'team_acts', 'team_invitations',
+  // D-547 : contenus fermés des feuilles de secours de l'équipe.
+  'team_sheets',
   // D-537 : saisies à vérifier.
   'team_review_kept', 'team_review_read', 'team_review_redone',
 ];
