@@ -28,7 +28,7 @@ import { fileError, type ReadFile } from './read';
 import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
 import { readSchema, type Schema } from './schema-info';
 import { relayInspection } from './relay';
-import { hasManagedPath, PATH_COLUMNS } from '../../util/managed-paths';
+import { hasManagedPath, hasMisleadingPath, PATH_COLUMNS } from '../../util/managed-paths';
 import { isErased, planUpdate, type UpdatePlan } from './update';
 import { fileStatesOf } from './file-states';
 import { signatureView } from './judge';
@@ -214,7 +214,7 @@ function judgeRows(control: SqliteDb, modules: readonly BackendModule[], header:
         if (PATH_COLUMNS.has(c) && !pathIsSafe(v)) throw hostile();
         if (table.name !== 'events') for (const m of v.matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
       }
-      if (!hasManagedPath(table.name, r)) throw hostile();
+      if (!hasManagedPath(table.name, r) || hasMisleadingPath(r)) throw hostile();
       if (table.name === 'events') eventRule(r, P, eventKinds, now, uuids, authors);
     }
     void colIndex;

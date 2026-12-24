@@ -15,7 +15,7 @@ import { fieldIssues } from '../../core/items';
 import { Arranger, type Place } from './arrange';
 import { Capture, partsOf, type Captured } from './capture';
 import type { Catalog, Row } from './catalog';
-import { isLargeFit, rowsProblem } from './check';
+import { hasHugeNumber, isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { homeOf } from './ownership';
 import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
@@ -240,7 +240,9 @@ export class TeamChanges {
       this.openScope(scope);
       sign([{ kind: 'project-share', project: scope }, ...acts]);
       // Partagé une fois déjà : ce qui a changé ici depuis part aussi.
-      this.writeAll(this.capture.whole(key, projectId, this.arranger.shown(key)));
+      const whole = this.capture.whole(key, projectId, this.arranger.shown(key));
+      if (whole.some((w) => hasHugeNumber(w.rows))) throw new PosError('VALIDATION', 'Un élément de ce projet porte un numéro démesuré : les autres ne pourraient pas recevoir le projet. Supprimez cet élément définitivement, puis partagez.');
+      this.writeAll(whole);
     });
     return scope;
   }

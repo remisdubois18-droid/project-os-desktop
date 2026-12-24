@@ -2,9 +2,9 @@
  * Le sens de ce qu'une ligne reçue dit (D-532), au-delà du type de ses valeurs : l'application relit la base sans se défier d'elle, une valeur qu'elle
  * ne sait pas lire n'y entre donc pas. Le verdict ne dépend que de la ligne, ou des écritures acceptées : il est le même sur chaque ordinateur.
  */
-import { FormLayoutSchema } from '../../../../core/contracts/method';
+import { isBaselineSnapshot } from '../../../../core/domain/baselines';
 import { validateMethodDefinition } from '../../../../core/domain/method-validation';
-import { SurveyQuestionSchema } from '../../../../core/surveys';
+import { validateQuestionnaire } from '../../../../core/surveys';
 import { checksumOf } from '../../../util/hash';
 import { isFieldValue, ORIGIN_KINDS } from '../../core/items';
 import { hasManagedPath, PATH_COLUMNS } from '../../../util/managed-paths';
@@ -59,11 +59,11 @@ export function isReadable(table: ExchangedTable, row: Row): boolean {
   }
   if (table.name === 'items') return row.origin == null || ORIGIN_KINDS.includes((parse(row.origin) as { kind: string }).kind);
   if (table.name === 'method_versions') return isMethod(row);
-  if (table.name === 'project_baselines') {
-    const { items, milestones } = parse(row.snapshot) as { items?: unknown; milestones?: unknown };
-    return Array.isArray(items) && items.every(isObject) && (milestones == null || (Array.isArray(milestones) && milestones.every(isObject)));
+  if (table.name === 'project_baselines') return isBaselineSnapshot(parse(row.snapshot));
+  if (table.name === 'survey_defs') {
+    const { title, intro, info } = row;
+    return validateQuestionnaire({ title, intro, info, questions: parse(row.questions), ...(row.layout == null ? {} : { layout: parse(row.layout) }) }).ok;
   }
-  if (table.name === 'survey_defs') return (parse(row.questions) as unknown[]).every((x) => SurveyQuestionSchema.safeParse(x).success) && (row.layout == null || FormLayoutSchema.safeParse(parse(row.layout)).success);
   return true;
 }
 

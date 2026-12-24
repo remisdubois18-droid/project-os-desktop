@@ -107,7 +107,7 @@ export abstract class DocumentReuse extends DocumentNative {
       let documents: Item[];
       try {
         documents = this.s.items
-          .list({ projectId: candidate.id })
+          .listReadable({ projectId: candidate.id })
           .filter((it) => !it.deletedAt && (findType(def, it.typeKey)?.traits.includes('document') || this.details(it.id)))
           .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
       } catch {
