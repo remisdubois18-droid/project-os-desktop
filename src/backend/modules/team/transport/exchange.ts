@@ -181,14 +181,13 @@ export class TeamExchange {
    * serveur, ce que l'ancienne place a de plus est porté d'abord, et l'ancienne n'est pas touchée.
    */
   async move(chosen: string): Promise<TeamExchangeView> {
-    const { who, s, transport: before } = this;
+    const { who, s, place: old } = this;
     if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
     const { signal } = this.stopped;
     const place = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : await this.checkFolder(chosen, who);
-    const changesKind = this.place !== null && ('server' in place || 'server' in this.place);
-    if (changesKind && before !== null && who.door !== undefined && who.door.offer() === null) {
-      const { door } = who;
-      const to = this.make(s, place, who);
+    const { door } = who;
+    if (old !== null && ('server' in place || 'server' in old) && door !== undefined && door.offer() === null) {
+      const [before, to] = [this.make(s, old, who), this.make(s, place, who)];
       await awayFromQueue(() => readable(() => carryTeam(before, to, door, signal)));
     }
     if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé entre-temps. Recommencez.');

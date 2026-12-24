@@ -272,7 +272,7 @@ describe('pannes', () => {
   it('sans dossier connu sur ce poste : rien n’est contacté, et l’écran le dit', async () => {
     const a = await poste('a', A, true);
     a.journal.ecrit(1);
-    expect(await a.passe()).toMatchObject({ place: null, toSend: 1, problem: { kind: 'other', message: expect.stringContaining('Montrez où il est') } });
+    expect(await a.passe()).toMatchObject({ place: null, toSend: 1, problem: { kind: 'other', message: expect.stringContaining('Montrez le dossier partagé') } });
   });
 });
 
