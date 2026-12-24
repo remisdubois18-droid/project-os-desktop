@@ -104,11 +104,11 @@ describe('purge audio après audit', () => {
     expect((await app.call('recordings.list', { meetingId })).every((r) => r.audioPurgePending === false)).toBe(true);
   });
 
-  it('notice : accords, originaux et conservation propres au poste ; partage uniquement explicite', async () => {
+  it('notice : accords, originaux et conservation propres au poste ; aucun partage annoncé (G-reunions-12)', async () => {
     const notes = (await app.call('recordings.settings')).notes.join(' ');
     expect(notes).toContain('restent propres à ce poste. Ils');
     expect(notes).toContain('ne sont pas synchronisés automatiquement');
-    expect(notes).toContain('publication explicite');
+    expect(notes).not.toContain('publication explicite');
     expect(notes).not.toContain('partagés entre les postes');
   });
 

@@ -194,7 +194,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const m = await this.meetingInfo(p.meetingId);
     assertMeetingDirId(m.id);
     const consent = this.currentRecordingConsent(p.meetingId);
-    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord (R-31).`);
+    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord.`);
     const id = newId();
     const ext = p.mimeType === 'audio/ogg' ? '.ogg' : '.webm';
     const stamp = this.s.now().slice(0, 19).replace(/[:T]/g, '-');
@@ -211,7 +211,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
       this.s.tx(() => {
         // Accord relu dans la transaction (LM3-1) : un retrait ou un refus enregistré pendant la préparation l'emporte.
         if (this.currentRecordingConsent(p.meetingId)?.id !== consent.id) {
-          throw new PosError('VALIDATION', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant le démarrage : rien n’est enregistré (R-31).`);
+          throw new PosError('VALIDATION', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant le démarrage : rien n’est enregistré.`);
         }
         this.s.db.run(
           `INSERT INTO recording_captures (id, meeting_id, project_id, consent_id, file_path, mime_type, status, active_since, started_at, started_by, gaps)
@@ -599,7 +599,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     assertMeetingDirId(m.id);
     this.assertProjectWritable(m.projectId);
     const consent = this.currentRecordingConsent(p.meetingId);
-    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord (R-31).`);
+    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord.`);
     const ext = extname(p.sourcePath).toLowerCase();
     const mime = RECORDING_AUDIO_TYPES[ext];
     if (!mime) throw new PosError('VALIDATION', `Format audio non accepté (${ext || 'sans extension'}) : ${Object.keys(RECORDING_AUDIO_TYPES).join(', ')}.`);
@@ -657,7 +657,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const m = await this.meetingInfo(p.meetingId);
     this.assertProjectWritable(m.projectId);
     const consent = this.currentRecordingConsent(p.meetingId);
-    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est importé sans accord (R-31).`);
+    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est importé sans accord.`);
     const platform = p.platform.trim();
     const authorizedBy = p.authorizedBy.trim();
     if (!platform || !authorizedBy) throw new PosError('VALIDATION', 'Indiquez la plateforme de la séance et qui a autorisé la collecte : rien n’a été importé.');
