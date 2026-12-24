@@ -1,5 +1,5 @@
 /** Parties du Calendrier (D-557, UC-16) : suite d'une barre sur plusieurs jours, absences d'un jour, ajout dans une case, liste du mois. */
-import { useState } from 'react';
+import { useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { dayLongName } from '../../../../core/domain/calendar-weeks';
@@ -8,6 +8,7 @@ import type { DayMark } from '../../../../core/domain/day-marks';
 import { findState, findType, findWorkflow, stateCategory } from '../../../../core/domain/method-model';
 import { Avatar } from '../../../components/Avatar';
 import { BlockedTag, OverdueTag } from '../../../components/overdue';
+import { keyDelta } from '../calendar-move/calendar-move-plan';
 import { typeColor } from './common';
 import { ADD_FIELD, ADD_TYPE, LIST_EMPTY, absentText } from './calendar-messages';
 
@@ -29,6 +30,22 @@ export function SpanTail({ entry, def, first, titled, onOpen }: { entry: Calenda
       </span>
     </li>
   );
+}
+
+/** Pastille dont la date ne se change pas ici, posé sur les gestes de `useCalendarMove` : glisser ou Alt + flèche dit pourquoi, rien d'autre. */
+export function fixedChipProps(say: () => void) {
+  return {
+    onDragStart: (e: DragEvent<HTMLElement>) => {
+      e.preventDefault();
+      say();
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+      if (keyDelta(e) === null) return;
+      e.preventDefault();
+      say();
+    },
+    'aria-keyshortcuts': undefined,
+  };
 }
 
 /** Personnes absentes ce jour-là : deux initiales au plus, tous les noms au survol et pour la lecture. */
@@ -93,11 +110,44 @@ export function DayAdd({ iso, def, typeKeys, onAdd, onClose }: { iso: string; de
   );
 }
 
-/** Mode « Liste » : les jours du mois qui portent quelque chose, dans l'ordre, chaque élément sur sa ligne. */
-export function CalendarList({ days, def, late, blocked, today, onOpen }: { days: { iso: string; mark: DayMark | undefined; entries: CalendarEntry[] }[]; def: MethodDefinition; late: ReadonlySet<string>; blocked: ReadonlyMap<string, string>; today: string; onOpen: (id: string) => void }) {
-  if (days.length === 0) return <p className="muted">{LIST_EMPTY}</p>;
+interface CalendarListProps {
+  days: { iso: string; mark: DayMark | undefined; entries: CalendarEntry[] }[];
+  /** Éléments en cours pendant le mois qui finissent après : aucun jour du mois n'est le leur, le mois les dessine pourtant. */
+  later: { title: string; entries: CalendarEntry[] };
+  def: MethodDefinition;
+  late: ReadonlySet<string>;
+  blocked: ReadonlyMap<string, string>;
+  today: string;
+  onOpen: (id: string) => void;
+}
+
+/** Mode « Liste » : ce qui dépasse le mois, puis les jours du mois qui portent quelque chose, dans l'ordre, chaque élément sur sa ligne. */
+export function CalendarList({ days, later, def, late, blocked, today, onOpen }: CalendarListProps) {
+  if (days.length === 0 && later.entries.length === 0) return <p className="muted">{LIST_EMPTY}</p>;
+  const line = ({ item: i, end, person }: CalendarEntry, period: string | null) => {
+    const state = findState(findWorkflow(def, i.typeKey), i.state);
+    const closed = state?.category === 'done' || state?.category === 'cancelled';
+    return (
+      <li key={i.id} data-item-ref={i.ref}>
+        <button type="button" className={closed ? 'closed' : undefined} style={{ borderLeftColor: typeColor(def, i.typeKey) }} onClick={() => onOpen(i.id)}>
+          <Avatar name={person} />
+          <span className="calendar-list-title">
+            {i.title} <span className="ref">{i.ref}</span>
+          </span>
+          {period !== null && <span className="muted">{period}</span>}
+          {blocked.has(i.id) ? <BlockedTag label={blocked.get(i.id)!} /> : late.has(i.id) ? <OverdueTag due={end} /> : <span className="muted">{state?.label}</span>}
+        </button>
+      </li>
+    );
+  };
   return (
     <ol className="calendar-list" data-testid="calendar-list">
+      {later.entries.length > 0 && (
+        <li>
+          <h3>{later.title}</h3>
+          <ul>{later.entries.map((e) => line(e, `du ${formatDateFr(e.start)} au ${formatDateFr(e.end)}`))}</ul>
+        </li>
+      )}
       {days.map((d) => (
         <li key={d.iso} className={d.iso === today ? 'is-today' : undefined}>
           <h3>
@@ -106,24 +156,7 @@ export function CalendarList({ days, def, late, blocked, today, onOpen }: { days
             {d.mark?.holiday && <span className="muted">{d.mark.holiday}</span>}
             <DayAbsences mark={d.mark} />
           </h3>
-          <ul>
-            {d.entries.map(({ item: i, start, person }) => {
-              const state = findState(findWorkflow(def, i.typeKey), i.state);
-              const closed = state?.category === 'done' || state?.category === 'cancelled';
-              return (
-                <li key={i.id} data-item-ref={i.ref}>
-                  <button type="button" className={closed ? 'closed' : undefined} style={{ borderLeftColor: typeColor(def, i.typeKey) }} onClick={() => onOpen(i.id)}>
-                    <Avatar name={person} />
-                    <span className="calendar-list-title">
-                      {i.title} <span className="ref">{i.ref}</span>
-                    </span>
-                    {start < d.iso && <span className="muted">depuis le {formatDateFr(start)}</span>}
-                    {blocked.has(i.id) ? <BlockedTag label={blocked.get(i.id)!} /> : late.has(i.id) ? <OverdueTag due={d.iso} /> : <span className="muted">{state?.label}</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <ul>{d.entries.map((e) => line(e, e.start < e.end ? `depuis le ${formatDateFr(e.start)}` : null))}</ul>
         </li>
       ))}
     </ol>

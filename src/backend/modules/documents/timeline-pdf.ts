@@ -4,13 +4,13 @@
  * principal (`ctx.print.htmlToPdf`, A4 paysage, comme `documents.exportBoardPdf`) ; le PDF est contrôlé (`%PDF-`) avant toute écriture.
  *
  * Les éléments viennent de `items.list` sous contrôle d'accès (`ctx.app.call`) : l'écran envoie des identifiants, le serveur ne garde que ceux
- * que le compte lit, du type de la vue, non supprimés ; **les dates sont celles du serveur** (`planningSpan`, la règle du Planning), jamais celles
- * de l'écran. Aucun titre d'un élément non lu n'atteint le document. Destination : mêmes refus que l'impression d'un tableau (règle reprise de
- * `export-board.ts`).
+ * que le compte lit, du type de la vue, non supprimés ; **les dates sont celles du serveur** (`shownSpans`, la règle du Planning : un parent
+ * couvre ses sous-éléments, envoyés ou non), jamais celles de l'écran. Aucun titre d'un élément non lu n'atteint le document. Destination :
+ * mêmes refus que l'impression d'un tableau (règle reprise de `export-board.ts`).
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
-import { planningSpan } from '../../../core/domain/workday-spans';
+import { shownSpans } from '../../../core/domain/wbs-rollup';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { timelinePrintCounts, timelinePrintDocument, withRunningHeads, type TimelinePrintGroup } from '../../../core/documents/timeline-print';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -31,6 +31,7 @@ export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents
   session.items.requireWhole(p.projectId);
   const listed = await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: view.typeKeys });
   const readable = new Map(listed.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
+  const spans = shownSpans(def, listed, view.typeKeys);
 
   const groups: TimelinePrintGroup[] = [];
   const unplanned: { ref: string; title: string }[] = [];
@@ -42,7 +43,7 @@ export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents
       const item = readable.get(id);
       if (!item || seen.has(id)) continue;
       seen.add(id);
-      const span = planningSpan(def, item);
+      const span = spans.of(item);
       // Un élément sans période n'est jamais dessiné : il rejoint « Non planifiés » (une fois).
       if (span) rows.push({ ref: item.ref, title: item.title, start: span.start, end: span.end });
       else if (!seenUnplanned.has(id)) {
@@ -56,7 +57,7 @@ export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents
     const item = readable.get(id);
     if (!item || seenUnplanned.has(id)) continue;
     // Un élément daté envoyé comme non planifié n'est pas imprimé deux fois : s'il a une période, c'est à l'écran de le dessiner.
-    if (planningSpan(def, item)) continue;
+    if (spans.of(item)) continue;
     seenUnplanned.add(id);
     unplanned.push({ ref: item.ref, title: item.title });
   }
