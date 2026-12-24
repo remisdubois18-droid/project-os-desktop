@@ -153,9 +153,12 @@ export class ProjectService {
     this.s.lentWriteGate?.(this.s, project.id);
   }
 
-  /** Supprimer ou effacer : comme une écriture, sauf pour une copie rendue dont l'équipe partage le projet (D-619). Rien d'autre ne la retirerait d'ici. */
-  assertRemovable(project: Pick<Project, 'id'>): void {
-    if (this.s.handedBack(project.id) && this.s.service<TeamDouble>(TEAM_DOUBLE_SERVICE, () => NO_TEAM_DOUBLE)(project.id)) return;
+  /**
+   * Supprimer, effacer ou restaurer : comme une écriture, sauf pour une copie rendue dont l'équipe partage le projet (D-619), que rien d'autre ne retirerait
+   * d'ici. À la corbeille, elle en sort toujours, même si le partage s'est arrêté ; restaurée, elle ne se modifie pas plus qu'avant.
+   */
+  assertRemovable(project: Pick<Project, 'id' | 'deletedAt'>): void {
+    if (this.s.handedBack(project.id) && (isProjectTrashed(project) || this.s.service<TeamDouble>(TEAM_DOUBLE_SERVICE, () => NO_TEAM_DOUBLE)(project.id))) return;
     this.assertLentConfirmed(project);
   }
 

@@ -668,17 +668,19 @@ export class TeamReview {
       ...this.doubles(),
     ];
   }
-  /** Les deux copies ne se mélangent pas : la personne choisit. */
+  /** Les deux copies ne se mélangent pas : la personne choisit. Rangé avec l'équipe : la portée du projet n'est pas suivie ici. */
   private doubles(): Found[] {
     return doublesOf(this.s).flatMap(({ projectId, scope, by, sharer }) => {
       const project = this.project(projectId);
       if (!project) return [];
+      const trashed = isProjectTrashed(project);
       // Rendue, la copie d'ici ne se duplique pas.
       const keep = this.s.handedBack(projectId) ? '' : 'dupliquez la vôtre si vous voulez la garder, puis ';
+      const next = trashed ? 'La vôtre est à la corbeille : pour recevoir celle de l’équipe, effacez-la définitivement.' : `Vous voyez la vôtre, pas celle de l’équipe. Pour recevoir celle de l’équipe, ${keep}supprimez la vôtre définitivement.`;
       return [
-        this.make(['double', scope, 'projects', projectId, ''], by, project, { text: project.name, itemId: null }, {
+        this.make(['double', 'team', 'projects', projectId, scope], `${by}${trashed ? ' corbeille' : ''}`, trashed ? null : project, { text: project.name, itemId: null }, {
           kind: 'moved',
-          message: `Ce projet est partagé par ${sharer ?? 'une personne de l’équipe'}, mais une autre copie était déjà ici. Vous voyez la vôtre, pas celle de l’équipe. Pour recevoir celle de l’équipe, ${keep}supprimez la vôtre définitivement.`,
+          message: `Ce projet est partagé par ${sharer ?? 'une personne de l’équipe'}, mais une autre copie était déjà ici. ${next}`,
           at: '',
           mine: true,
           actions: ['seen'],

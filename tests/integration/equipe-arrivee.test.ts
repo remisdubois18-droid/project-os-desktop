@@ -16,6 +16,8 @@ async function moi(o: Ordinateur, name: string, capacity: number): Promise<void>
   await o.call('people.setMe', { id });
   await o.call('resources.setCapacity', { personId: id, unit: 'j', period: 'week', capacity });
 }
+const partageLecture = async (de: Ordinateur, a: Ordinateur, projectId: string) =>
+  de.call('team.shareProject', { projectId, access: [{ memberId: (await membre(a)).id, access: { kind: 'profile', profileId: (await profil('Lecture')).id } }] });
 const partage = async (de: Ordinateur, a: Ordinateur, projectId: string) =>
   de.call('team.shareProject', { projectId, access: [{ memberId: (await membre(a)).id, access: { kind: 'profile', profileId: (await profil('Modification')).id } }] });
 
@@ -31,7 +33,7 @@ describe('jours de travail', () => {
     expect(await avis(ana)).toEqual([]);
     const [dit, ...autres] = await avis(bo);
     expect(autres).toEqual([]);
-    expect(dit).toMatchObject({ kind: 'moved', subject: 'Jours de travail', actions: ['seen'], message: expect.stringContaining('fermeture du 2027-02-15 au 2027-02-19') });
+    expect(dit).toMatchObject({ kind: 'moved', subject: 'Jours de travail', actions: ['seen'], message: expect.stringContaining('fermeture du 15/02/2027 au 19/02/2027') });
     expect(bo.s.db.get<{ n: number }>("SELECT count(*) AS n FROM events WHERE action = 'workcal.team_aside'")!.n).toBe(1);
     await bo.call('team.readReview', { entries: [{ id: dit!.id, mark: dit!.mark }] });
     expect(await avis(bo)).toEqual([]);
@@ -46,6 +48,23 @@ describe('jours de travail', () => {
       expect(await jours(o), o.nom).toEqual(await jours(ana));
       expect(await avis(o), o.nom).toEqual([]);
     }
+    // Changés ensuite dans l'équipe : ce n'est plus une affaire d'entrée.
+    await ana.call('workcal.setTeam', fermeture('2027-05-10', '2027-05-14'));
+    await tour(ana, bo, chloe);
+    for (const o of [bo, chloe]) {
+      expect(await jours(o), o.nom).toEqual(await jours(ana));
+      expect(await avis(o), o.nom).toEqual([]);
+    }
+  });
+
+  it('l’avis reste jusqu’à ce qu’il soit lu, même si l’équipe reprend les mêmes jours', async () => {
+    const bo = await ordinateur('Bo');
+    await bo.call('workcal.setTeam', fermeture('2027-02-15', '2027-02-19'));
+    await admet(ana, bo);
+    await tour(ana, bo);
+    await ana.call('workcal.setTeam', fermeture('2027-02-15', '2027-02-19'));
+    await tour(ana, bo);
+    expect(await avis(bo)).toHaveLength(1);
   });
 });
 
@@ -63,6 +82,25 @@ describe('capacité réglée pour soi', () => {
     await ana.call('resources.setCapacity', { personId: id, unit: 'j', period: 'week', capacity: 3 });
     await tour(ana, bo, ana);
     for (const o of [ana, bo]) expect(capacites(o), o.nom).toEqual([{ name: 'Bo', capacity: 3 }]);
+  });
+
+  it('que personne n’avait notée, elle arrive chez les autres', async () => {
+    const bo = await ordinateur('Bo');
+    await moi(bo, 'Bo', 5);
+    await admet(ana, bo);
+    await tour(ana, bo, ana, bo);
+    for (const o of [ana, bo]) expect(capacites(o), o.nom).toEqual([{ name: 'Bo', capacity: 5 }]);
+  });
+
+  it('sans fiche « moi », celle de la fiche à son nom vaut', async () => {
+    const bo = await ordinateur('Bo');
+    for (const [o, capacity] of [[ana, 2], [bo, 5]] as const) {
+      const id = (await o.call('people.add', { name: 'Bo' })).people.find((p) => p.name === 'Bo')!.id;
+      await o.call('resources.setCapacity', { personId: id, unit: 'j', period: 'week', capacity });
+    }
+    await admet(ana, bo);
+    await tour(ana, bo, ana, bo);
+    for (const o of [ana, bo]) expect(capacites(o), o.nom).toEqual([{ name: 'Bo', capacity: 5 }]);
   });
 
   it('sans rien de réglé, celle notée par un autre reste', async () => {
@@ -130,23 +168,68 @@ describe('projet déjà présent des deux côtés', () => {
     expect(await ana.fiches(projet)).toEqual(['Écrit par Ana']);
     expect(await avis(ana)).toMatchObject([{ kind: 'moved', projectId: projet, message: expect.stringContaining('partagé par Bo') }]);
     expect(await avis(bo)).toEqual([]);
+    const [dit] = await avis(ana);
+    await ana.call('team.readReview', { entries: [{ id: dit!.id, mark: dit!.mark }] });
+    expect(await avis(ana)).toEqual([]);
     await efface(ana, projet);
     await passage(ana);
     await tour(bo, ana);
     expect(await ana.fiches(projet)).toEqual(['Écrit par Ana', 'Écrit par Bo ensuite']);
     expect(await avis(ana)).toEqual([]);
+    // La copie reçue se modifie comme tout projet partagé.
+    await bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'Écrit après' });
+    await tour(bo, ana);
+    expect(await ana.fiches(projet)).toContain('Écrit après');
   });
 
-  it('prêté puis rendu : partagé par qui l’a repris, il arrive chez l’autre une fois sa copie rendue supprimée', async () => {
+  async function rendu() {
     const { bo, projet } = await remis('2027-06-30');
     const { folderPath, fileName } = await bo.call('projectfile.handBack', { projectId: projet, plain: true });
     await recoit(ana, join(folderPath, fileName), 'Bo');
     await partage(ana, bo, projet);
     await tour(ana, bo);
+    return { bo, projet, rev: (await bo.call('projects.get', { id: projet })).project.rev };
+  }
+
+  it('prêté puis rendu : partagé par qui l’a repris, il arrive chez l’autre une fois sa copie rendue supprimée', async () => {
+    const { bo, projet, rev } = await rendu();
     expect(await avis(bo)).toMatchObject([{ kind: 'moved', message: expect.not.stringContaining('dupliquez') }]);
-    await efface(bo, projet);
+    await bo.call('projects.delete', { id: projet, rev });
+    expect(await avis(bo)).toMatchObject([{ message: expect.stringContaining('à la corbeille') }]);
+    await bo.call('trash.purgeProject', { projectId: projet, confirmName: 'Site public' });
     await tour(ana, bo);
     expect(await bo.fiches(projet)).toEqual(await ana.fiches(projet));
+    expect(await avis(bo)).toEqual([]);
+  });
+
+  it('une copie rendue ne reste pas coincée à la corbeille si le partage s’arrête, et ne se modifie toujours pas', async () => {
+    const { bo, projet, rev } = await rendu();
+    await bo.call('projects.delete', { id: projet, rev });
+    await ana.call('team.unshareProject', { projectId: projet });
+    await tour(ana, bo);
+    const { rev: apres } = (await bo.call('projects.get', { id: projet })).project;
+    await bo.call('projects.restore', { id: projet, rev: apres });
+    await expect(bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'Non' })).rejects.toThrow('Rendu à Ana');
+    await expect(bo.call('projects.delete', { id: projet, rev: apres + 1 })).rejects.toThrow('Rendu à Ana');
+  });
+
+  it('copie changée pendant que le partage était arrêté : dite aussi, et remplacée une fois supprimée', async () => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo);
+    await tour(ana, bo);
+    const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' })).id;
+    await partageLecture(ana, bo, projet);
+    await tour(ana, bo);
+    await ana.call('team.unshareProject', { projectId: projet });
+    await tour(ana, bo);
+    await bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'De Bo' });
+    await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'De Ana' });
+    await partageLecture(ana, bo, projet);
+    await tour(ana, bo);
+    expect(await avis(bo)).toMatchObject([{ kind: 'moved', projectId: projet, message: expect.stringContaining('partagé par Ana') }]);
+    await efface(bo, projet);
+    await tour(ana, bo);
+    expect(await bo.fiches(projet)).toEqual(['De Ana']);
     expect(await avis(bo)).toEqual([]);
   });
 });
