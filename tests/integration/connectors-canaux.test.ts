@@ -27,6 +27,7 @@ beforeAll(async () => {
 afterAll(() => sim.close());
 beforeEach(async () => {
   sim.received.length = 0;
+  sim.from.length = 0;
   sim.next = null;
   clock = '2026-12-24T09:00:00.000Z';
   env = testEnv();
@@ -89,6 +90,12 @@ describe('canaux de discussion (D-588)', () => {
     expect(sim.received.at(-1)!.url).toContain('wait=true');
     expect(JSON.stringify(db().all('SELECT * FROM connector_channel_sends'))).not.toContain('Point de midi');
     expect(JSON.stringify(db().all("SELECT * FROM events WHERE entity_kind = 'connector_channel'"))).not.toContain('Point de midi');
+  });
+
+  it('chaque message a sa liaison : aucune n’est gardée ouverte pour le suivant, qui partirait dans le vide si le service la fermait', async () => {
+    const c = await channel();
+    for (const text of ['Un', 'Deux', 'Trois']) expect((await send(c.id, { kind: 'text', text })).sent.outcome).toBe('sent');
+    expect(new Set(sim.from).size).toBe(3);
   });
 
   it('rien ne part sans un aperçu à jour ; un accord ne sert qu’une fois', async () => {
