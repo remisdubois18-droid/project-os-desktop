@@ -8,7 +8,7 @@
  * dossier de séance par les règles de B-4 (`prefillFromReport`) et l'ouvre, son Dossier de séance positionné sur ce point. La personne
  * choisit la réunion et confirme : rien n'est créé sans son clic.
  */
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { MeetingModality, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
@@ -17,6 +17,7 @@ import { dayInWords, shortDay } from '../../components/dates';
 import { isEmpty } from '../../../core/domain/fields';
 import { foldText } from '../../../core/domain/text';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { compareMeetingStart, meetingIsOver } from '../../../core/meetings/order';
 import { findStarterMeeting, isStarterMeeting, plannedStarterMeetings, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
@@ -54,10 +55,14 @@ export function committeeMeetingType(types: ReadonlyArray<{ key: string; label: 
 /** Réunion qui peut encore être préparée : ni terminée ni annulée (catégorie de son état de workflow). */
 export const stillOpen = (m: Pick<MeetingSummary, 'category'>): boolean => m.category !== 'done' && m.category !== 'cancelled';
 
-/** Réunions ouvertes à venir (aujourd'hui compris), les datées d'abord par date, puis celles sans date (ordre de la liste). */
-export function openUpcoming(meetings: readonly MeetingSummary[], today: string): MeetingSummary[] {
-  const open = meetings.filter((m) => stillOpen(m) && (m.date === null || m.date >= today));
-  const dated = open.filter((m) => m.date !== null).sort((a, b) => a.date!.localeCompare(b.date!));
+/**
+ * Réunions ouvertes à venir (aujourd'hui compris), les datées d'abord par date et heure, puis celles sans date (ordre de la liste). Une
+ * réunion du jour déjà finie n'est plus à venir, comme au tableau de bord.
+ */
+export function openUpcoming(meetings: readonly MeetingSummary[], today: string, now = new Date()): MeetingSummary[] {
+  const over = (m: MeetingSummary) => m.date === today && today === toIsoDate(now) && meetingIsOver(m.date, m.hours, now);
+  const open = meetings.filter((m) => stillOpen(m) && (m.date === null || m.date >= today) && !over(m));
+  const dated = open.filter((m) => m.date !== null).sort(compareMeetingStart);
   return [...dated, ...open.filter((m) => m.date === null)];
 }
 
@@ -631,6 +636,13 @@ export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
   );
 }
 
+/** Une seule colonne (fenêtre étroite) : amène le détail à l'écran et y met la main. Côte à côte, rien ne bouge. */
+export function showBelow(list: Pick<HTMLElement, 'getBoundingClientRect'> | null, detail: Pick<HTMLElement, 'getBoundingClientRect' | 'focus' | 'scrollIntoView'> | null): void {
+  if (!list || !detail || detail.getBoundingClientRect().top < list.getBoundingClientRect().bottom) return;
+  detail.focus({ preventScroll: true });
+  detail.scrollIntoView({ block: 'start' });
+}
+
 function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const list = useQuery(() => call('meetings.list', { projectId: ctx.project.id }), [ctx.project.id], concernsProject(ctx.project.id));
   // Réunion demandée par la rubrique « Réunions » (lot U5), une seule fois.
@@ -649,15 +661,26 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const next = openUpcoming(meetings, today).find((m) => m.date !== null) ?? null;
   const current = meetings.find((m) => m.item.id === selected) ? selected : null;
   const writable = projectWritable(ctx.project, 'reunions');
+  const listZone = useRef<HTMLElement>(null);
+  const detailZone = useRef<HTMLElement>(null);
+  /** La zone de droite vient de changer par un geste : fenêtre étroite, elle est sous toute la liste et l'écran y mène. */
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (shown) showBelow(listZone.current, detailZone.current);
+  }, [shown]);
+  const show = (id: string | null) => {
+    setSelected(id);
+    setShown((n) => n + 1);
+  };
   /** Ouvre une autre réunion : celle qui est ouverte se referme, une saisie sans copie de secours fait poser la question. */
   const open = (id: string) => {
-    if (id !== current) afterLeaveGuards(() => setSelected(id));
+    if (id !== current) afterLeaveGuards(() => show(id));
   };
 
   return (
     <div className="meetings">
       <div className="meetings-layout">
-        <nav className="meetings-list" aria-label="Réunions du projet">
+        <nav ref={listZone} className="meetings-list" aria-label="Réunions du projet">
           {writable && (
             <Button variant="primary" onClick={() => setScheduling(true)} className="meetings-schedule-btn">
               Planifier une réunion
@@ -669,7 +692,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
               aria-pressed={followUps && !current}
               onClick={() =>
                 afterLeaveGuards(() => {
-                  setSelected(null);
+                  show(null);
                   setFollowUps(!followUps || !!current);
                 })
               }
@@ -708,13 +731,13 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
             </ul>
           )}
         </nav>
-        <section className="meetings-detail" aria-label="Réunion sélectionnée">
+        <section ref={detailZone} tabIndex={-1} className="meetings-detail" aria-label="Réunion sélectionnée">
           {current ? (
             <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} onOpenMeeting={open} />
           ) : followUps ? (
-            <FollowUps ctx={ctx} today={today} onOpenMeeting={setSelected} />
+            <FollowUps ctx={ctx} today={today} onOpenMeeting={show} />
           ) : next ? (
-            <NextMeeting m={next} today={today} onOpen={() => setSelected(next.item.id)} />
+            <NextMeeting m={next} today={today} onOpen={() => show(next.item.id)} />
           ) : (
             <EmptyState title={meetings.length || !list.data ? 'Sélectionnez une réunion' : 'Aucune réunion pour l’instant'}>
               Planifiez une réunion pour préparer son ordre du jour à partir des actions et décisions du projet, prendre des notes et

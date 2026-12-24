@@ -197,8 +197,10 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
           `SELECT 1 FROM meeting_details d WHERE d.meeting_id = ? AND (d.general_notes <> '' OR EXISTS (SELECT 1 FROM meeting_agenda a WHERE a.meeting_id = d.meeting_id AND (a.notes <> '' OR a.outcome IS NOT NULL OR a.uncertain <> 0 OR a.item_id IS NOT NULL OR a.carried_from IS NOT NULL))
             OR EXISTS (SELECT 1 FROM meeting_attachments f WHERE f.meeting_id = d.meeting_id) OR EXISTS (SELECT 1 FROM meeting_proposals q WHERE q.meeting_id = d.meeting_id)
             OR EXISTS (SELECT 1 FROM meeting_minutes_drafts b WHERE b.meeting_id = d.meeting_id) OR EXISTS (SELECT 1 FROM meeting_minutes v WHERE v.meeting_id = d.meeting_id)
-            OR EXISTS (SELECT 1 FROM meeting_private_notes n WHERE n.meeting_id = d.meeting_id))`,
+            OR EXISTS (SELECT 1 FROM links l WHERE l.to_id = d.meeting_id AND l.kind IN ('produced_by', ?))
+            OR EXISTS (SELECT 1 FROM meeting_private_notes n WHERE n.meeting_id = d.meeting_id AND (n.agenda_id = '' OR EXISTS (SELECT 1 FROM meeting_agenda a WHERE a.id = n.agenda_id))))`,
           m.id,
+          DECIDED_IN,
         );
         const recorded = hasTable(this.s.db, 'recordings') && this.s.db.get('SELECT 1 FROM recordings WHERE meeting_id = ?', m.id);
         if (written || recorded) continue;

@@ -2,7 +2,7 @@
  * Ordre du jour d'une réunion en préparation : intitulé, temps prévu, but et intervenant de chaque point (D-565), rangement à la
  * souris ou au clavier, total comparé à la durée de la réunion, et reprise des points laissés par la réunion précédente (D-566).
  */
-import { useRef, useState, type DragEvent, type FormEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { AGENDA_DURATION_MAX, AGENDA_PURPOSES, type AgendaPoint, type AgendaPurpose, type MeetingDetail, type Preparation } from '../../../core/contracts/api/meetings';
 import { findType } from '../../../core/domain/method-model';
 import { AGENDA_PURPOSE_LABELS, agendaPlanWords, agendaText, agendaTotals, minutesLabel, plannedStarts } from '../../../core/meetings/agenda-plan';
@@ -17,7 +17,7 @@ import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
 import { hoursText } from './BeforeSession';
-import { readRecoveryCopy, useStepGuard } from './common';
+import { readRecoveryCopy, refusedWords, useAddQueue, useStepGuard } from './common';
 import { privateTextOf } from './PrivateNotes';
 import './agenda.css';
 
@@ -50,8 +50,21 @@ export function pointLossWords(p: { title: string; notes: string; unsaved: strin
   return words.length ? words.join('\n') : null;
 }
 
+/** Changements à envoyer : seulement ce que la personne a touché ; le reste a pu changer ailleurs pendant la saisie. */
+export function pointChanges(opened: PointFields, now: PointFields): Partial<PointFields> {
+  return Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== opened[k as keyof PointFields])) as Partial<PointFields>;
+}
+interface PointFields {
+  title: string;
+  durationMin: number | null;
+  purpose: AgendaPurpose | null;
+  presenter: string | null;
+}
+
 /** `changed` : vrai tant que ce formulaire a une saisie à perdre. */
-function PointForm({ point, people, changed, onDone }: { point: AgendaPoint; people: readonly string[]; changed: RefObject<boolean>; onDone: () => void }) {
+function PointForm({ point: latest, people, changed, onDone }: { point: AgendaPoint; people: readonly string[]; changed: RefObject<boolean>; onDone: () => void }) {
+  // Valeurs à l'ouverture : le point peut changer ailleurs pendant la saisie.
+  const [point] = useState(latest);
   const [title, setTitle] = useState(point.title);
   const [duration, setDuration] = useState(point.durationMin ? String(point.durationMin) : '');
   const [purpose, setPurpose] = useState<AgendaPurpose | ''>(point.purpose ?? '');
@@ -64,11 +77,20 @@ function PointForm({ point, people, changed, onDone }: { point: AgendaPoint; peo
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (minutes === undefined) return;
-    if (await run(() => call('meetings.updateAgendaPoint', { id: point.id, title, durationMin: minutes, purpose: purpose || null, presenter: presenter.trim() || null }))) onDone();
+    const changes = pointChanges({ title: point.title, durationMin: point.durationMin ?? null, purpose: point.purpose ?? null, presenter: point.presenter ?? null }, { title, durationMin: minutes, purpose: purpose || null, presenter: presenter.trim() || null });
+    if (Object.keys(changes).length === 0 || (await run(() => call('meetings.updateAgendaPoint', { id: latest.id, ...changes })))) onDone();
   };
-  const id = `agenda-${point.id}`;
+  /** Échap = « Annuler » ; une saisie à perdre fait poser la question. */
+  const leave = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (changed.current) afterLeaveGuards(onDone);
+    else onDone();
+  };
+  const id = `agenda-${latest.id}`;
   return (
-    <form className="agenda-form" onSubmit={save} data-agenda-form>
+    <form className="agenda-form" onSubmit={save} onKeyDown={leave} data-agenda-form>
       <div className="agenda-form-title">
         <label htmlFor={`${id}-title`}>Intitulé du point</label>
         <input id={`${id}-title`} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} autoFocus />
@@ -159,8 +181,33 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
   const [dragged, setDragged] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const { run, error, busy } = useRunner();
+  const adder = useRunner();
+  const typed = useRef('');
+  typed.current = `${title}${duration}`;
+  const adds = useAddQueue<{ text: string; duration: string; minutes: number | null }>(
+    async (sent) => !!(await adder.run(() => call('meetings.addAgendaPoint', { meetingId, title: sent.text, ...(sent.minutes ? { durationMin: sent.minutes } : {}) }), 'Point ajouté à l’ordre du jour')),
+    (sent) => {
+      if (typed.current) return false;
+      setTitle(sent.text);
+      setDuration(sent.duration);
+      return true;
+    },
+  );
   // RCI-05 : intitulé d'un nouveau point tapé et pas encore ajouté : quitter la rubrique ou l'étape demande confirmation.
   useStepGuard(title.trim() !== '');
+  const list = useRef<HTMLElement>(null);
+  // Le bouton employé se grise ou disparaît : la main revient au même bouton du même point, sinon à son voisin.
+  const back = useRef<{ targets: string[]; points: readonly AgendaPoint[] } | null>(null);
+  useEffect(() => {
+    if (!back.current || busy) return;
+    const held = document.activeElement;
+    if (!held || held === document.body) {
+      const target = back.current.targets.map((t) => list.current?.querySelector<HTMLElement>(`[data-agenda-tool="${t}"]:not(:disabled)`)).find(Boolean);
+      (target ?? list.current?.querySelector<HTMLElement>('#meetings-new-point'))?.focus();
+    }
+    if (back.current.points !== points) back.current = null;
+  }, [busy, points, editing]);
+  const comeBack = (...targets: string[]) => (back.current = { targets, points });
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
   const people = detail.participants.map((p) => p.name);
   const starts = plannedStarts(points, detail.hours);
@@ -168,20 +215,21 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
 
   const closeEdit = () => {
     editingChanged.current = false;
+    if (editing) comeBack(`edit:${editing}`);
     setEditing(null);
+  };
+  const move = (id: string, direction: 'up' | 'down') => {
+    comeBack(`${direction}:${id}`, `${direction === 'up' ? 'down' : 'up'}:${id}`);
+    void run(() => call('meetings.moveAgendaPoint', { id, direction }));
   };
   /** Ouvre un point ; celui qui est déjà ouvert se referme : question s'il a changé (le nouveau point commencé, lui, reste). */
   const edit = (id: string) => (editing !== null && editingChanged.current ? afterLeaveGuards(() => setEditing(id)) : setEditing(id));
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (minutes === undefined) return;
-    const sent = { title, duration };
-    // Champs vidés seulement s'ils n'ont pas changé pendant l'envoi : la saisie suivante, commencée avant la réponse, est gardée
-    // (recette Windows du 2026-12-16).
-    if (await run(() => call('meetings.addAgendaPoint', { meetingId, title: sent.title, ...(minutes ? { durationMin: minutes } : {}) }), 'Point ajouté à l’ordre du jour')) {
-      setTitle((t) => (t === sent.title ? '' : t));
-      setDuration((d) => (d === sent.duration ? '' : d));
-    }
+    if (minutes === undefined || !title.trim()) return;
+    setTitle('');
+    setDuration('');
+    await adds.add({ text: title, duration, minutes });
   };
   const drop = (e: DragEvent, target: string) => {
     e.preventDefault();
@@ -219,11 +267,13 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
       proposals: detail.proposals.filter((x) => x.agendaId === p.id).length,
     });
     if (loss && !(await askConfirm({ title: 'Retirer ce point ?', message: loss, confirmLabel: 'Retirer le point', cancelLabel: 'Garder le point' }))) return;
+    const at = points.findIndex((x) => x.id === p.id);
+    comeBack(...[points[at + 1], points[at - 1]].filter((x) => !!x).map((x) => `remove:${x.id}`));
     await run(() => call('meetings.removeAgendaPoint', { id: p.id }), 'Point retiré');
   };
 
   return (
-    <section className="meetings-block" aria-labelledby="meetings-agenda-h">
+    <section ref={list} className="meetings-block" aria-labelledby="meetings-agenda-h">
       <div className="agenda-head">
         <h3 id="meetings-agenda-h">Ordre du jour</h3>
         {points.length > 0 && (
@@ -290,16 +340,16 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
                       )}
                       {editable && (
                         <>
-                          <Button size="sm" variant="ghost" disabled={busy || i === 0} onClick={() => void run(() => call('meetings.moveAgendaPoint', { id: p.id, direction: 'up' }))} aria-label={`Monter le point « ${p.title} »`}>
+                          <Button size="sm" variant="ghost" disabled={busy || i === 0} data-agenda-tool={`up:${p.id}`} onClick={() => move(p.id, 'up')} aria-label={`Monter le point « ${p.title} »`}>
                             <Sign kind="up" />
                           </Button>
-                          <Button size="sm" variant="ghost" disabled={busy || i === points.length - 1} onClick={() => void run(() => call('meetings.moveAgendaPoint', { id: p.id, direction: 'down' }))} aria-label={`Descendre le point « ${p.title} »`}>
+                          <Button size="sm" variant="ghost" disabled={busy || i === points.length - 1} data-agenda-tool={`down:${p.id}`} onClick={() => move(p.id, 'down')} aria-label={`Descendre le point « ${p.title} »`}>
                             <Sign kind="down" />
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => edit(p.id)} aria-label={`Modifier le point « ${p.title} »`}>
+                          <Button size="sm" variant="ghost" data-agenda-tool={`edit:${p.id}`} onClick={() => edit(p.id)} aria-label={`Modifier le point « ${p.title} »`}>
                             Modifier
                           </Button>
-                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(p)} aria-label={`Retirer le point « ${p.title} »`}>
+                          <Button size="sm" variant="ghost" disabled={busy} data-agenda-tool={`remove:${p.id}`} onClick={() => void remove(p)} aria-label={`Retirer le point « ${p.title} »`}>
                             Retirer
                           </Button>
                         </>
@@ -323,9 +373,11 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
             <label htmlFor="meetings-new-duration">Minutes</label>
             <input id="meetings-new-duration" type="number" min={1} max={AGENDA_DURATION_MAX} value={duration} onChange={(e) => setDuration(e.target.value)} aria-invalid={minutes === undefined ? true : undefined} />
           </div>
-          <Button type="submit" disabled={busy || !title.trim() || minutes === undefined}>
+          <Button type="submit" disabled={!title.trim() || minutes === undefined}>
             Ajouter le point
           </Button>
+          <ErrorBanner error={adder.error} />
+          {adds.refused.length > 0 && <p role="alert">{refusedWords(adds.refused)}</p>}
         </form>
       )}
     </section>
