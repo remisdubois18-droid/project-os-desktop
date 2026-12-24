@@ -125,7 +125,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Saisie en réunion : une note, un point ou un horaire commencé ne se perd plus. L’application demande avant de quitter, et
   avant de retirer un point ou une pièce.
 - Enregistrement d’une réunion : il continue quand vous changez d’écran. Un bandeau reste visible en haut, avec la pause et
-  l’arrêt. La transcription sur ce poste accepte les fichiers de plus de 100 Mo.
+  l’arrêt. Fermer la fenêtre demande d’abord s’il faut l’arrêter. La transcription sur ce poste accepte les fichiers de plus
+  de 100 Mo.
 - Compte rendu exporté : il dit en tête le projet, le jour et l’heure de la réunion.
 - Sondages : un sondage se copie, se retire et se ferme sans résultat. Chaque réponse nominative se lit à l’écran.
 - Écran d’accueil : le nom de l’application et un dessin à gauche, une seule chose à faire à droite, écrite en grand. Vos

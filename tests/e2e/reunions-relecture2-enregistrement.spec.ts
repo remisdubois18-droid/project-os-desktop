@@ -91,6 +91,16 @@ test('quitter la réunion pendant l’enregistrement : bandeau sur tous les écr
     await expect.poll(async () => (await caps())[0]?.status).toBe('finished');
     expect((await caps())[0]?.gaps).toMatchObject([{ kind: 'pause' }]);
     expect(await api<unknown[]>(page, 'recordings.list', { meetingId: meeting.id })).toHaveLength(1);
+
+    // Arrière-plan actif (défaut) : la croix ne cache pas un micro ouvert. Accepter arrête, garde le son, puis cache la fenêtre.
+    const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isVisible());
+    await deplierOutilsReunion(page);
+    await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
+    await expect.poll(async () => (await caps()).some((c) => c.status === 'active' && c.bytes > 0), { timeout: 20_000 }).toBe(true);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+    await question.getByRole('button', { name: 'Arrêter et quitter' }).click();
+    await expect.poll(visible).toBe(false);
+    expect((await caps()).map((c) => c.status)).toEqual(['finished', 'finished']);
   } finally {
     await app.close();
   }
