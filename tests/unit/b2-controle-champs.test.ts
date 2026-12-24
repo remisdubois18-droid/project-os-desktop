@@ -1,6 +1,6 @@
 /**
  * B2 (UC-24) — `describeField` : le contrôle d'un champ (type, obligatoire, valeurs permises, bornes) dit en mots simples,
- * lu de la méthode. Les dix libellés de type sont ceux de Méthodes (`FIELD_TYPE_LABELS`), copie acceptée comparée dix à dix.
+ * lu de la méthode. Les onze libellés de type sont ceux de Méthodes (`FIELD_TYPE_LABELS`), copie acceptée comparée un à un.
  */
 import { describe, expect, it } from 'vitest';
 import { FIELD_TYPES, type FieldDef } from '../../src/core/contracts/method';
@@ -10,8 +10,8 @@ import { FIELD_TYPE_LABELS } from '../../src/renderer/features/studio/labels';
 const base = (type: FieldDef['type'], extra: Partial<FieldDef> = {}): FieldDef => ({ key: 'k', label: 'Champ', type, ...extra }) as FieldDef;
 
 describe('libellés de type', () => {
-  it('les dix libellés égalent ceux de Méthodes, dix à dix', () => {
-    expect(FIELD_TYPES).toHaveLength(10);
+  it('les onze libellés égalent ceux de Méthodes, un à un', () => {
+    expect(FIELD_TYPES).toHaveLength(11);
     for (const t of FIELD_TYPES) expect(FIELD_TYPE_WORDS[t], t).toBe(FIELD_TYPE_LABELS[t]);
     expect(Object.keys(FIELD_TYPE_WORDS).sort()).toEqual([...FIELD_TYPES].sort());
   });

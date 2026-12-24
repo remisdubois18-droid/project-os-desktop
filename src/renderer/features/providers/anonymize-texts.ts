@@ -127,10 +127,10 @@ export function fillMarkText(m: { fieldLabel: string; byName: string; configLabe
 /**
  * Champs qu'un assistant peut remplir (décision du propriétaire, 2026-11-18 : « Tous les champs », « personne » compris ;
  * 2026-11-19, question 23 : le champ qui désigne un autre élément aussi) : tout champ non calculé (même règle que le
- * serveur, qui fait autorité). Un champ à plusieurs personnes reste à la main (D-613).
+ * serveur, qui fait autorité).
  */
 export function fillableFields(fields: readonly { key: string; label: string; type: string; formula?: unknown }[]): { key: string; label: string }[] {
-  return fields.filter((f) => f.formula === undefined && f.type !== 'people').map((f) => ({ key: f.key, label: f.label }));
+  return fields.filter((f) => f.formula === undefined).map((f) => ({ key: f.key, label: f.label }));
 }
 
 /* ------------------------------------------------- Étape 5 : formule proposée par l'assistant */

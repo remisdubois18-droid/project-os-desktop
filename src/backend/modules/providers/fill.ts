@@ -37,6 +37,7 @@
  */
 import type { FillMark, FillPreview, FillResult } from '../../../core/contracts/api/assistantFill';
 import type { FieldValue, HistoryEvent, Item, ProjectDetail } from '../../../core/contracts/entities';
+import { namesIn } from '../../../core/domain/fields';
 import type { FieldDef } from '../../../core/contracts/method';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -71,6 +72,7 @@ export const FILL_LIST_LEFT_NOTICE = (left: number): string =>
 export const FILL_UNKNOWN_LABEL = (labels: readonly string[]): string =>
   `La réponse de l’assistant cite ${labels.length > 1 ? 'des étiquettes' : 'une étiquette'} que ce poste n’a pas posée${labels.length > 1 ? 's' : ''}, ou une écriture qui y ressemble (${labels.map((l) => `« ${l} »`).join(', ')}) : rien n’a été écrit dans le champ.`;
 export const FILL_PERSON_UNKNOWN = 'la réponse ne désigne pas une seule personne connue de ce poste';
+export const FILL_PEOPLE_UNKNOWN = 'une ligne de la réponse ne désigne pas une personne connue de ce poste';
 export const FILL_OPTION_AMBIGUOUS = 'deux options de la liste sont parties sous la même étiquette, la réponse ne dit pas laquelle';
 export const FILL_INVALID = (fieldLabel: string, reason: string): string => `La réponse de l’assistant ne convient pas au champ « ${fieldLabel} » (${reason}) : rien n’a été écrit dans le champ.`;
 export const FILL_CHANGED = 'L’élément, la connexion ou les données à envoyer ont changé depuis l’aperçu : rien n’a été envoyé ni écrit. Revoyez l’aperçu puis confirmez.';
@@ -307,6 +309,13 @@ export class FillService {
       const person = typeof value === 'string' ? (await knownData(this.session, this.call, null)).personOf(value) : null;
       if (person === null) return fail('invalid_response', FILL_INVALID(preview.field.label, FILL_PERSON_UNKNOWN));
       value = person;
+    }
+    // Plusieurs personnes (D-613) : chaque ligne suit la même règle ; un seul nom inconnu, et rien n'est écrit.
+    if (prepared.field.type === 'people') {
+      const known = await knownData(this.session, this.call, null);
+      const people = namesIn(value).map((name) => known.personOf(name));
+      if (people.some((name) => name === null)) return fail('invalid_response', FILL_INVALID(preview.field.label, FILL_PEOPLE_UNKNOWN));
+      value = [...new Set(people as string[])];
     }
 
     // Écriture ordinaire de l'élément, à la révision de l'aperçu : un élément modifié pendant l'envoi n'est pas écrasé.
