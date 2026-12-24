@@ -57,6 +57,8 @@ import { retentionModule } from './retention';
 // Dossier propre à un projet (D-485).
 import { projectcopyModule } from './projectcopy';
 import { projectfolderModule } from './projectfolder';
+// Mode équipe (D-531).
+import { teamModule } from './team';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -111,4 +113,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   retentionModule,
   projectfolderModule,
   projectcopyModule,
+  teamModule,
 ];
