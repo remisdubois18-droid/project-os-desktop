@@ -17,6 +17,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Kanban, colonnes : une couleur, une consigne écrite sous le nom et un nombre minimum de cartes.
 - Kanban, annuler un déplacement : « Annuler » s’affiche après chaque carte déplacée, et Ctrl + Z fait pareil. La carte
   retrouve sa colonne, sa place, son statut et son responsable.
+- Kanban, plusieurs tableaux : « Tableaux du projet… », dans le menu du tableau, en ajoute un avec ses colonnes et ses
+  cartes. Une carte peut être dans deux tableaux et reste la même.
 - Kanban, « Mesures du tableau » : les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.

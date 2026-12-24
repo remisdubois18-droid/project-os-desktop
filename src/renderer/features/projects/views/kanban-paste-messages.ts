@@ -47,4 +47,5 @@ export function pasteRefusal(refusal: PasteRefusal): string {
   }
 }
 /** D-550 : la fiche complète reprend les champs de la case, pas l'étiquette ni la phase. */
+export const FULL_SHEET_BOARD = 'Donnez à la carte l’étiquette de ce tableau pour l’y voir.';
 export const FULL_SHEET_GROUP = 'L’étiquette ou l’étape de cette ligne reste à choisir dans la fiche.';

@@ -79,6 +79,7 @@ import { useLabelsState } from './use-labels-state';
 import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, stepColumnNames, useBoardState, withoutArchivedColumns } from './use-board-state';
 import { DATE_PASSED_FILTER_NOTE } from './kanban-dates-messages';
+import { boardHolds, boardLabelOf, labelledCards, ownBoardOf } from '../../../../core/domain/project-boards';
 import { boardMenuEntries, columnMenuEntries, type BoardMenuKey, type ColumnMenuKey } from '../../../../core/domain/board-menu';
 import { KanbanBoardMenu } from './KanbanBoardMenu';
 import { useClosureEntry } from './use-closure-entry';
@@ -293,17 +294,19 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   // T9b : « Copier le tableau » et « Garder comme modèle » : tableau libre dont les modèles de carte sont lus, jamais une copie reçue.
   const freeBoard = isFreeBoardProject({ methodKey: ctx.project.methodKey, phases: def.phases.length, types: def.objectTypes });
-  const canCopyBoard = freeBoard && !copy && templates.templates !== null;
+  const canCopyBoard = freeBoard && !copy && templates.templates !== null && ownBoardOf(view) === null;
   const canExportProject = exportOffer.ready && !exportOffer.lent;
   useEffect(() => {
     if (((open.board === 'copy' || open.board === 'model') && !canCopyBoard) || (open.board === 'export' && !canExportProject)) show({ board: null });
   }, [open.board, canCopyBoard, canExportProject, show]);
+  // D-606 : un tableau ajouté peut ne montrer que les cartes d'une étiquette.
+  const inBoard = boardHolds(view, labelledCards(view, labels.state?.assignments ?? []));
   const blockedStates = new Map((workflow?.states ?? []).filter((s) => s.blocked).map((s) => [s.key, s.label]));
-  const blockedSince = useBlockedSince(ctx.project.id, ctx.items.filter((i) => view.typeKeys.includes(i.typeKey) && blockedStates.has(i.state ?? '')), copy);
+  const blockedSince = useBlockedSince(ctx.project.id, ctx.items.filter((i) => inBoard(i) && blockedStates.has(i.state ?? '')), copy);
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
-  if (!board.ready || !lookReady) return <Spinner />;
+  if (!board.ready || !lookReady || (boardLabelOf(view) !== null && !labels.ready)) return <Spinner />;
   // Une carte archivée n'est plus sur le tableau (ni « 2 sur 5 », ni limite, ni glisser, ni ajout) : la règle est celle du noyau.
-  const items = withoutArchived(ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)), archive.hidden);
+  const items = withoutArchived(ctx.items.filter(inBoard), archive.hidden);
   // Ce que le filtre lit des cartes, calculé à un seul endroit pour toutes les vues (`use-shared-filter.ts`). Case « Terminé » : seules
   // comptent les marques des cartes réellement affichées dans CE tableau (type sans étapes). Retard : règle du noyau (R1) et échéance
   // dépassée d'une carte sans étapes (TL1, D-66 : indication du tableau, jamais un retard du projet ; sans lecture de la marque, ni
@@ -369,10 +372,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Ce que l'export peut offrir (TL3C, D-97) : « affiché » = les cartes réellement dessinées dans les colonnes ; un élément hors colonne
   // affichée (étapes fixes) n'y est pas, mais il est dans « tout » ; « tout » = éléments des types de la vue, archivés compris.
   const exportScope: ViewExportScope = {
-    total: ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)).length,
+    total: ctx.items.filter(inBoard).length,
     shownIds: shownColumns.flatMap((c) => c.shown.map((i) => i.id)),
     filterActive: filtering,
-    archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => view.typeKeys.includes(i.typeKey) && archive.hidden.has(i.id)).length,
+    archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => inBoard(i) && archive.hidden.has(i.id)).length,
   };
   // Limite de cartes : un geste qui fait atteindre ou dépasser la limite de la colonne d'arrivée l'annonce (jamais un refus).
   const limitNote = (to: DoneColumn | undefined, itemId: string): string | null => {
@@ -399,7 +402,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     leftNote.current = null;
   };
 
-  const scope: BoardScope = { projectId: ctx.project.id, view, def, allItems: ctx.items, items, board, visibleBoard, visibleIds, archive, statusLayout, columns, shownColumns, doneIds, intakeKey, moveLocked, toast, setLive };
+  const scope: BoardScope = { projectId: ctx.project.id, view, def, allItems: ctx.items, inBoard, items, board, visibleBoard, visibleIds, archive, statusLayout, columns, shownColumns, doneIds, intakeKey, moveLocked, toast, setLive };
   const drag: CardDrag = { dragging, setDragging, setOver, setDrop, pointerY };
   const moves = cardMoves(scope, { drag, focus, guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say, undo: moveUndo });
   const { onDragOverColumn, onDrop, onCardKey } = moves;
@@ -437,6 +440,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const boardKeys = boardMenuEntries({
     status: ctx.project.status,
     canColumns: arrangeable,
+    canBoards: !readOnly,
     canFlow: workflow !== null,
     canFoldAll: !grid && !board.fallback && foldInfo.foldAllIds.length > 0,
     canUnfoldAll: !grid && !board.fallback && foldInfo.canUnfoldAll,
@@ -483,6 +487,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
   const onBoardEntry = (key: BoardMenuKey) => {
     if (key === 'columns') show({ panel: true });
+    else if (key === 'boards') show({ boards: true });
     else if (key === 'flow') show({ flow: true });
     else if (key === 'foldAll') {
       fold.foldMany(foldInfo.foldAllIds);
@@ -681,7 +686,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     overdue: late.has(i.id),
     blocked: blockedStates.has(i.state ?? '') ? { label: blockedStates.get(i.state ?? '')!, days: blockedSince.get(i.id) ?? null } : undefined,
     datePassed: datePassed.has(i.id),
-    labels: labels.labelsOf(i.id),
+    // L'étiquette d'un tableau ajouté est sur toutes ses cartes : elle ne s'y répète pas.
+    labels: labels.labelsOf(i.id).filter((l) => l.id !== boardLabelOf(view)),
     counts: cardCounts.of(i.id),
     done: cardHasDoneBox(def, i.typeKey) ? { isDone: doneIds.has(i.id), doneAt: doneRows.get(i.id) ?? null, box: done.canSet ? { busy: done.busy(i.id), error: done.errorOf(i.id) } : null } : undefined,
     cover: covers.get(i.id),
@@ -958,6 +964,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         )}
         <KanbanColumnDialogs scope={scope} open={open} show={show} work={work} sort={sort} gestures={gestures} arrangeColumns={arrangeColumns} moveByKey={moveByKey} arrangeable={arrangeable} filtering={filtering} countedIn={countedIn} doneIn={doneIn} />
         <KanbanLookDialogs
+          ctx={ctx}
+          labels={known ?? []}
           scope={scope}
           open={open}
           show={show}

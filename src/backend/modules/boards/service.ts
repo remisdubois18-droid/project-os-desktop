@@ -73,7 +73,7 @@ export class BoardService {
   private board(projectId: string, viewKey: string, write: boolean): Board {
     const project = this.s.projects.get(projectId);
     if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses colonnes ne se règlent pas.');
-    const def = this.s.projects.methodOf(project);
+    const def = this.s.projects.boardMethodOf(project);
     const view = def.views.find((v) => v.key === viewKey && v.kind === 'kanban');
     if (!view) throw new PosError('NOT_FOUND', 'Ce tableau n’existe pas dans la méthode du projet.', { viewKey });
     if (write) this.s.projects.assertWritable(project);
@@ -162,12 +162,14 @@ export class BoardService {
     // d'un poste migré séparément.
     const now = START_AT;
     const who = START_BY;
-    for (const view of def.views) {
-      if (view.kind !== 'kanban') continue;
-      const info = boardMode(def, view);
-      if (info.mode !== 'fixed') continue;
-      for (const column of startColumns(info.workflow, [])) this.insertColumn({ project, view }, column.label, column.rank, now, who, startColumnId(project.id, view.key, column.key));
-    }
+    for (const view of def.views) if (view.kind === 'kanban') this.addStatusColumns(project, def, view, now, who);
+  }
+
+  /** Une colonne par statut commun aux types du tableau ; rien pour un tableau sans statuts communs. */
+  addStatusColumns(project: Project, def: MethodDefinition, view: ViewDef, now: string, who: string): void {
+    const info = boardMode(def, view);
+    if (info.mode !== 'fixed') return;
+    for (const column of startColumns(info.workflow, [])) this.insertColumn({ project, view }, column.label, column.rank, now, who, startColumnId(project.id, view.key, column.key));
   }
 
   createColumn(p: { projectId: string; viewKey: string; label: string; rank: string }): BoardState {

@@ -36,7 +36,7 @@ const AIDE = 'src/backend/modules/backup/anonymize-columns.ts';
 const TABLES_FIGEES = [
   '_migrations',   'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
   'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_covers', 'board_card_template_entries',
-  'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
+  'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_extra', 'board_intake', 'board_limits', 'board_models',
   'board_placements', 'board_status_choice', 'board_views', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
   'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_origin_marks', 'document_versions', 'document_working_copies',
@@ -266,6 +266,17 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     color: ETAT,
     note: libre('consigne de la colonne, saisie par une personne'),
     min_cards: NOMBRE,
+    updated_at: DATE,
+  },
+  board_extra: {
+    id: ID,
+    project_id: ID,
+    view_key: technique('clé de vue tirée de l’identifiant du tableau'),
+    name: libre('nom du tableau, saisi par une personne'),
+    type_keys: technique('clés de types de la méthode, en JSON'),
+    label_id: ID,
+    retired_at: DATE,
+    created_at: DATE,
     updated_at: DATE,
   },
   board_views: {

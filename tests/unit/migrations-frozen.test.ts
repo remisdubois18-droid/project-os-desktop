@@ -311,6 +311,8 @@ const INTEGRATED: Record<string, string> = {
   'boards.0009_status_choice': 'efa59f021fe2a780e2b13f943110f3264c5f68d4a30bf37c25a1b495e83e0aec',
   // D-551, D-552 : présentation du tableau, couvertures et affichages gardés.
   'boards.0010_look': '86eeb01ad1040cf6b54c6ab0aadd525573f512d49e138b094e2bd34c8e5514a4',
+  // D-606 : tableaux ajoutés à un projet, une table créée vide.
+  'boards.0011_extra_boards': 'd608671d1dadb3af0cdfe7cb8834f344f727ab766986f736c0a09d37b6fc202e',
   // D2B (2026-10-28) : commentaires libres d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
