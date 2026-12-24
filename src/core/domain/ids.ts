@@ -39,6 +39,16 @@ export function withIds<T>(ids: string[], work: () => T): T {
   }
 }
 
+/**
+ * Ordinateur d'une équipe (D-535) : douze chiffres hexadécimaux qui terminent chaque identifiant fait ici, à la place du hasard. Un collègue ne
+ * peut donc pas recréer, sous un autre type ou un autre nom, une ligne qu'il a reçue. `null` : pas d'équipe, la fin reste du hasard.
+ */
+let maker: string | null = null;
+export function setIdMaker(mark: string | null): void {
+  if (mark !== null && !/^[0-9a-f]{12}$/.test(mark)) throw new Error('Marque d’ordinateur mal formée.');
+  maker = mark;
+}
+
 function freshId(now: number): string {
   const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
@@ -66,7 +76,7 @@ function freshId(now: number): string {
   bytes[7] = counter & 0xff;
   bytes[8] = (bytes[8]! & 0x3f) | 0x80;
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${maker ?? hex.slice(20)}`;
 }
 
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

@@ -12,6 +12,7 @@ import { judgeLot, refusalMessage, type RightsFacts } from '../../../../core/tea
 import { TEAM_TABLE_RULES } from '../../../../core/team/rights/tables';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { JudgedLot, TeamChanges, TeamLaw } from '../changes/engine';
+import { isMadeBy } from '../changes/register';
 import { teamChangesOf } from '../changes/service';
 import { teamHere, type TeamHere } from './port';
 
@@ -98,6 +99,7 @@ class RightsLaw implements TeamLaw {
       return births.get(id)!;
     };
     return {
+      made: (id) => isMadeBy(id, lot.deviceId) || ('by' in lot.scope && lot.scope.by === lot.deviceId),
       known: (table, key) => birth(table, key) !== null,
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.
@@ -114,7 +116,7 @@ class RightsLaw implements TeamLaw {
     };
   }
 
-  /** La méthode telle que l'équipe la connaît ; une méthode fournie avec le logiciel ne s'échange pas. */
+  /** La méthode telle que l'équipe la connaît ; une méthode fournie qu'elle n'a pas encore se lit ici. */
   private definitionFor(lot: JudgedLot, key: string, version: string): string | null {
     const shared = this.changes.seenBy(TEAM, 'method_versions', [key, version], lot)?.definition;
     if (typeof shared === 'string') return shared;

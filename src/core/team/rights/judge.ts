@@ -10,7 +10,7 @@ import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '
 import { teamScopeKey } from '../../contracts/team';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
-import { FIXED_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace } from './tables';
+import { FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace } from './tables';
 
 /** Origine d'une proposition tirée d'une réunion (`proposals.source_kind`) : la rubrique Réunions suffit pour la créer ou y répondre. */
 const FROM_MEETING = 'meeting';
@@ -53,6 +53,8 @@ export interface MethodRef {
 export interface RightsFacts {
   /** Une ligne de cette clé a existé, même retirée ou supprimée définitivement depuis. */
   known(table: string, key: RowKey): boolean;
+  /** Identifiant fait par l'ordinateur de l'auteur, ou lot de celui qui a partagé le projet avec ce qu'il contenait déjà. */
+  made(id: string): boolean;
   /** Membre dont un lot a créé la ligne. */
   writer(table: string, key: RowKey): string | null;
   /** Valeur de naissance d'une colonne de `FACT_COLUMNS`. */
@@ -245,7 +247,11 @@ class ProjectJudge {
     if (row.kind === 'purge' && !this.purging && this.scope.kind !== 'time' && row.table !== 'projects' && row.table !== 'links') return unexpected;
     const fixed = FIXED_COLUMNS[row.table]!;
     if (row.kind === 'update' && row.cells.some((c) => fixed.includes(c.column) || rule.key.includes(c.column))) return unexpected;
+    if (row.cells.some((c) => ('large' in c || c.key !== undefined) && PLAIN_COLUMNS[row.table]!.has(c.column))) return unexpected;
+    // Le nom affiché se fixe à la création.
+    if (row.kind === 'update' && rule.signer && row.cells.some((c) => c.column === rule.signer)) return unexpected;
     if (row.kind === 'insert') {
+      if (!this.right.owner && !this.facts.known(row.table, row.key) && !this.isMade(row, rule)) return unexpected;
       // La clé écrite deux fois doit dire la même chose, et une ligne déjà connue ne change pas de naissance.
       for (const [i, column] of rule.key.entries()) {
         const cell = valueOf(row, column);
@@ -271,6 +277,15 @@ class ProjectJudge {
     const project = this.lot.projectOf(row.table, row.key);
     if (project === null) return { code: 'unknown', table: row.table };
     return project === this.scope.id ? null : unexpected;
+  }
+
+  /** Une ligne que l'auteur dit nouvelle a un identifiant de son ordinateur : sinon il recréerait, à sa façon, celle d'un autre. */
+  private isMade(row: TeamRow, rule: ProjectTableRule): boolean {
+    if (rule.key.length !== 1 || (rule.key[0] !== 'id' && rule.key[0] !== 'series') || rule.derived === true) return true;
+    const id = String(row.key[0]);
+    if (this.facts.made(id)) return true;
+    const from = rule.derived ? valueOf(row, rule.derived.from) : null;
+    return typeof from === 'string' && rule.derived?.id(from) === id;
   }
 
   /** Les lignes citées à la création sont du même projet. Dans la portée des temps, l'élément n'est pas forcément connu : l'application le contrôle. */
@@ -350,6 +365,8 @@ class ProjectJudge {
     if (row.table === 'doc_review_circuits' && valueOf(row, 'state') === 'withdrawn') return 'delete';
     // Une avance par statut met à la corbeille la carte suivante quand on l'annule.
     if (row.table === 'items' && this.dueWithdrawn.has(String(row.key[0]))) return 'edit';
+    // Remettre ce qui a été supprimé, c'est le faire revenir.
+    if (row.kind === 'insert' && rule.remove === 'delete' && this.facts.known(row.table, row.key)) return 'delete';
     return row.kind === 'update' && row.cells.some((c) => rule.hides?.includes(c.column)) ? 'delete' : 'edit';
   }
 
@@ -436,6 +453,7 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
   const rule = Object.hasOwn(TEAM_TABLE_RULES, row.table) ? TEAM_TABLE_RULES[row.table]! : null;
   if (!rule || row.key.length !== rule.key.length || row.kind === 'purge') return { code: 'unexpected', table: row.table };
   const unexpected: Refusal = { code: 'unexpected', table: row.table };
+  if (row.cells.some((c) => ('large' in c || c.key !== undefined) && PLAIN_COLUMNS[row.table]!.has(c.column))) return unexpected;
   if (row.kind === 'update' && row.cells.some((c) => rule.key.includes(c.column) || rule.published?.includes(c.column))) return unexpected;
   if (row.kind === 'insert') {
     if (rule.key.some((column, i) => (valueOf(row, column) ?? row.key[i]) !== row.key[i])) return unexpected;

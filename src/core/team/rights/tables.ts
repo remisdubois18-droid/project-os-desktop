@@ -8,6 +8,7 @@
  * Tous les postes doivent rendre le même verdict sur le même lot, quel que soit l'ordre d'arrivée. Une règle ne lit donc que le lot lui-même
  * et des colonnes qui ne changent jamais après la création de la ligne (`FIXED_COLUMNS`).
  */
+import { defaultListId } from '../../domain/checklist-lists';
 import type { TeamCellRight, TeamRubric } from '../profiles';
 
 /** Où se juge une ligne. */
@@ -50,6 +51,11 @@ export interface ProjectTableRule {
   goesWith?: { table: string; column: string };
   /** Colonne du nom affiché de l'auteur : à la création, elle ne porte jamais le nom d'un autre membre. */
   signer?: string;
+  /**
+   * Identifiant calculé, le même sur deux ordinateurs qui créent la même chose ; sans cela, la ligne porte la marque de l'ordinateur qui la crée.
+   * Une fonction : ce qu'il doit valoir d'après la colonne citée.
+   */
+  derived?: true | { from: string; id: (value: string) => string };
   /** Une ligne déjà connue ne se recrée pas, même retirée depuis. Vaut aussi, sans l'écrire, pour `hides`, `frozen` et `addAnywhere`. */
   once?: true;
   /** Lignes citées à la création, qui doivent être du même projet : colonne → table. */
@@ -86,7 +92,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   progress_reports: { key: byId, place: at.pilotage, remove: 'delete', hides: ['deleted_at'] },
   analyses: { key: byId, place: at.pilotage, remove: 'delete', hides: ['archived_at'] },
   communications: { key: byId, place: at.pilotage, remove: 'delete', hides: ['archived_at'] },
-  mailsend_phrases: { key: byId, place: at.pilotage, remove: 'edit' },
+  mailsend_phrases: { key: byId, derived: true, place: at.pilotage, remove: 'edit' },
   survey_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['deleted_at'] },
   survey_responses: { key: byId, place: at.pilotage, remove: 'delete', addAnywhere: true, parents: { survey_id: 'survey_defs' } },
 
@@ -94,15 +100,15 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'] },
   links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'edit' },
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
-  card_comments: { key: byId, place: at.item, remove: 'delete', own: true, parents: ofItem, signer: 'created_by' },
+  card_comments: { key: byId, place: at.item, remove: 'delete', own: true, once: true, parents: ofItem, signer: 'created_by' },
   card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem },
-  checklist_lists: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
+  checklist_lists: { key: byId, derived: { from: 'item_id', id: defaultListId }, place: at.item, remove: 'edit', parents: ofItem },
   checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
   label_assignments: { key: ['item_id', 'label_id'], place: at.item, remove: 'edit', goesWith: { table: 'labels', column: 'label_id' }, parents: { ...ofItem, label_id: 'labels' } },
 
   /* Tableau et automatisations */
   labels: { key: byId, place: at.pilotage, remove: 'delete', addAnywhere: true },
-  board_columns: { key: byId, place: at.pilotage, remove: 'delete' },
+  board_columns: { key: byId, derived: true, place: at.pilotage, remove: 'delete' },
   board_archived_columns: { key: ['column_id'], place: at.pilotage, remove: 'delete', isArchive: true, parents: { column_id: 'board_columns' } },
   board_limits: { key: ['project_id', 'view_key', 'column_key'], place: at.pilotage, remove: 'edit' },
   board_display: { key: ['project_id', 'view_key', 'state_key'], place: at.pilotage, remove: 'edit' },
@@ -122,7 +128,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   // La carte porteuse d'une série change à chaque avance (D-279) : aucune colonne fixe ne dit la rubrique, une Modification quelque part suffit.
   automation_due_repeats: { key: ['series'], place: at.some, remove: 'delete', hides: ['archived_at'] },
   automation_due_occurrences: { key: byId, place: at.some, remove: 'delete', parents: { card: 'items', next_card: 'items', series: 'automation_due_repeats' } },
-  automation_runs: { key: byId, place: at.some, remove: 'delete' },
+  automation_runs: { key: byId, derived: true, place: at.some, remove: 'delete' },
   rule_runs: { key: byId, place: at.some, remove: 'delete', parents: { rule: 'automation_rules', card: 'items' } },
   rule_fired: { key: ['rule', 'card', 'fire_key'], place: at.some, remove: 'delete', parents: { rule: 'automation_rules', card: 'items' } },
 
@@ -214,6 +220,15 @@ export const FIXED_COLUMNS: Readonly<Record<string, readonly string[]>> = Object
     return [table, [...read].filter((c) => !rule.key.includes(c))];
   }),
 );
+
+/** Colonnes qu'une règle lit dans le lot : toujours écrites entières et en clair, pour qu'un texte mis à part n'y cache rien. */
+export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries([
+  ...Object.entries(PROJECT_TABLE_RULES).map(([table, rule]) => {
+    const more = table === 'doc_review_circuits' ? ['state'] : table === 'automation_due_occurrences' ? ['undone'] : [];
+    return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...more])] as const;
+  }),
+  ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : [])])] as const),
+]);
 
 /** Tout ce qu'une règle demande au relevé : les colonnes fixes, et le nom porté par les lignes de jours de travail d'une personne. */
 export const FACT_COLUMNS: Readonly<Record<string, readonly string[]>> = {
