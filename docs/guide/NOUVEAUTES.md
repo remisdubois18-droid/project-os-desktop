@@ -681,7 +681,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Méthodes : une recherche au-dessus des cartes. « Partir d’un projet » fait une méthode d’un projet qui a bien marché, avec ses
   éléments. Sur la page d’une méthode, « Projets » dit qui la suit et fait passer plusieurs projets à la nouvelle version.
   « Fiche à imprimer… » écrit toute la méthode en PDF ou en Excel.
-- Modèles de documents (Word et `.odt`) : une partie peut ne paraître que dans certains cas, avec {{si budget}} avant et {{fin si}} après.
+- Modèles de documents (Word et ODT) : une partie peut ne paraître que dans certains cas, avec {{si budget}} avant et {{fin si}} après.
 - Demandes : un tableau par statut où l’on glisse les cartes, à côté de la liste. Chaque demande peut avoir un
   responsable, une date de réponse promise, un coût et une charge en jours. Les réponses en retard se voient en jaune, en
   tête de page ; une demande qui ressemble à une autre est signalée pendant la saisie ; la liste s’exporte en PDF ou en Excel.
