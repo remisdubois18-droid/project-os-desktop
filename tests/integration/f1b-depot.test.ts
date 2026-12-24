@@ -33,7 +33,7 @@ describe('F1B — doublon au dépôt', () => {
     expect(second.unchanged).toBe(false);
     expect(second.fileName).toBe(first.fileName.replace('.posprojet', '-2.posprojet'));
     expect(readFileSync(oldPath).equals(oldBytes)).toBe(true); // jamais écrasé
-    expect(headerOf(join(kit.reserved, second.fileName)).formatVersion).toBe(2);
+    expect(headerOf(join(kit.reserved, second.fileName)).formatVersion).toBe(3);
     expect(kit.files()).toHaveLength(2);
     // Un troisième dépôt retrouve le fichier signé : c’est lui, le doublon.
     const third = await call(kit.paul.app, 'projectfile.deposit', { projectId: kit.seed.projectId, plain: true });
@@ -65,6 +65,6 @@ describe('F1B — doublon au dépôt', () => {
     expect(e.code).toBe('CONFLICT');
     expect(readFileSync(path).equals(damaged)).toBe(true);
     expect(readdirSync(kit.reserved)).toHaveLength(1);
-    expect(split(readFileSync(path)).header.formatVersion).toBe(2);
+    expect(split(readFileSync(path)).header.formatVersion).toBe(3);
   });
 });
