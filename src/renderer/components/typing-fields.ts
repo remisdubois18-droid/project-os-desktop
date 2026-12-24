@@ -76,6 +76,30 @@ export function fieldsAround(target: EventTarget | null): HTMLElement[] {
   return zone ? [...zone.querySelectorAll<HTMLElement>(FIELDS)].filter((el) => fieldAt(el) === el) : [];
 }
 
+/** Bloc où un geste a lieu, du plus proche au plus large. */
+const BLOCK = `li, fieldset, section, article, ${DIALOG}, main`;
+
+/**
+ * Champs du même formulaire que le geste, parmi ceux dont la valeur est partie : la même date peut avoir été tapée à deux endroits. Dans un
+ * formulaire, ses champs seuls ; sinon ceux du plus petit bloc qui en contient. Un champ qui n'est plus à l'écran ne peut être écarté.
+ */
+export function nearGesture(gesture: Element | null): (fields: readonly object[]) => readonly object[] {
+  const form = (gesture as HTMLButtonElement | null)?.form ?? gesture?.closest('form') ?? null;
+  const dialog = gesture?.closest(DIALOG) ?? null;
+  const blocks: Element[] = [];
+  for (let b = gesture?.closest(BLOCK); b; b = b.parentElement?.closest(BLOCK)) blocks.push(b);
+  return (fields) => {
+    const all = fields as readonly HTMLElement[];
+    const shown = all.filter((f) => f.isConnected);
+    const own = form ? shown.filter((f) => form.contains(f) || (f as HTMLInputElement).form === form) : [];
+    // Geste d'une fenêtre de confirmation : il envoie la saisie de l'écran d'en dessous.
+    const others = form ? shown.filter((f) => f.closest(DIALOG) !== dialog) : shown;
+    const block = form ? undefined : blocks.find((b) => shown.some((f) => b.contains(f)));
+    const near = own.length > 0 ? own : others.filter((f) => !block || block.contains(f));
+    return all.filter((f) => !f.isConnected || near.includes(f));
+  };
+}
+
 function awaitsButton(el: HTMLElement): boolean {
   const zone = el.closest('form, article, section, .card');
   return zone !== null && [...zone.querySelectorAll('button')].some((b) => !b.disabled && SUBMIT_LABEL.test(text(b)));

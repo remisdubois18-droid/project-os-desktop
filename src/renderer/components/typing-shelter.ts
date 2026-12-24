@@ -10,8 +10,8 @@ import type { UnsavedAboutRef } from '../../core/contracts/api/ui';
 import { call, onAppEvent, watchCalls } from '../api/client';
 import { registerBeforeClose, runBeforeClose } from './before-close';
 import { askLeaveForm, guardsForLock, presenterRefusesLock, type DirtyGuard } from './leave-guard';
-import { fieldAt, fieldsAround, trackedField } from './typing-fields';
-import { nextRank, TypingLedger, type KeptField, type Snapshot } from './typing-ledger';
+import { fieldAt, fieldsAround, nearGesture, trackedField } from './typing-fields';
+import { isSelfSaving, nextRank, TypingLedger, type KeptField, type Sending, type Snapshot } from './typing-ledger';
 import { afterLeaveAnswer, leaveField, typingWatch } from './window-typing';
 
 export type ShelterAnswer = 'ok' | 'busy' | 'failed';
@@ -219,24 +219,48 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
   listen('beforeinput', visit);
   listen('input', touch);
   listen('change', touch);
+  /** Dernier geste de la personne : un envoi porte les champs du formulaire où il a eu lieu. */
+  let gesture: Element | null = null;
+  const act = (e: Event): void => {
+    if (e.target instanceof Element && (e.type !== 'focusout' || fieldAt(e.target))) gesture = e.target;
+  };
+  for (const type of ['keydown', 'click', 'input', 'change', 'focusout']) listen(type, act);
 
   off.push(onAppEvent('data.changed', () => void writes++));
   // Une fenêtre du système laissée ouverte (`shell.*`) n'est pas un appel à attendre.
-  const pending = new Map<string, { writes: number; at: number; params: unknown }[]>();
+  interface Started extends Sending {
+    method: string;
+    writes: number;
+  }
+  const pending = new Map<string, Started[]>();
+  /** Appels réussis dans un lot pas encore validé, par lot : rien n'est gardé s'il est annulé. */
+  const held = new Map<string, Started[]>();
+  /** L'appel a abouti pour de bon. */
+  const landedIn = (s: Started): void => {
+    if (sends(s.method)) ledger.passed(s);
+    if (s.method === 'meetings.saveRecovery') ledger.saved(s.params, 'copy', s.at);
+    else if (writes > s.writes && !READS.test(s.method)) ledger.saved(s.params, 'write', s.at, s);
+  };
   watchCalls({
     started(method, params) {
       if (!method.startsWith('shell.')) running++;
-      pending.set(method, [...(pending.get(method) ?? []), { writes, at: nextRank(), params }]);
+      const s: Started = { method, writes, at: nextRank(), params, own: isSelfSaving(params), near: nearGesture(gesture) };
+      pending.set(method, [...(pending.get(method) ?? []), s]);
     },
-    ended(method, params, ok) {
+    ended(method, params, ok, batch) {
       if (!method.startsWith('shell.')) running--;
       if (running === 0) for (const r of idle.splice(0)) r();
-      const from = pending.get(method)?.shift() ?? { writes, at: 0, params };
+      const from = pending.get(method)?.shift() ?? { method, writes, at: 0, params };
       if (!pending.get(method)?.length) pending.delete(method);
+      if (method === 'batch.commit' || method === 'batch.abort') {
+        const { id } = params as { id: string };
+        const inside = held.get(id) ?? [];
+        held.delete(id);
+        if (ok && method === 'batch.commit') inside.forEach(landedIn);
+      }
       if (!ok) return;
-      if (sends(method)) ledger.passed(params, from.at);
-      if (method === 'meetings.saveRecovery') ledger.saved(params, 'copy', from.at);
-      else if (writes > from.writes && !READS.test(method)) ledger.saved(params, 'write', from.at);
+      if (batch === undefined) landedIn(from);
+      else held.set(batch, [...(held.get(batch) ?? []), from]);
     },
   });
   off.push(() => watchCalls(null));
@@ -257,7 +281,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     return (await Promise.race([settled().catch(() => 'late' as const), late])) === 'calm';
   };
   /** Écritures et envois en route (jamais une lecture : elle ne garde rien). */
-  const flying = (): unknown[] => [...pending].filter(([method]) => sends(method)).flatMap(([, calls]) => calls.map((c) => c.params));
+  const flying = (): Sending[] => [...pending.values(), ...held.values()].flat().filter((s) => sends(s.method));
   const landed = async (): Promise<void> => {
     // Au tour suivant : une file d'enregistrement n'envoie pas à l'instant même.
     await pause(0);

@@ -10,6 +10,7 @@ import { call } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
 import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
+import { selfSaving } from '../../components/typing-ledger';
 import { ItemAutosave, KEYBOARD_CHOICE_PAUSE_MS, LONG_TEXT_PAUSE_MS, type AutosaveSnapshot, type SendWhen } from './item-autosave';
 import type { ItemKey } from './item-merge';
 import { lostNotice } from './item-save-text';
@@ -37,7 +38,7 @@ export function useItemAutosave(itemId: string | null, method: MethodDefinition,
     const phaseLabel = (key: string | null) => latest.current.method.phases.find((p) => p.key === key)?.label ?? '';
     const typeOf = (item: Item) => findType(latest.current.method, item.typeKey);
     return new ItemAutosave({
-      update: (params) => call('items.update', params),
+      update: (params) => call('items.update', selfSaving(params)),
       read: () => call('items.get', { id: itemId }),
       typeOf,
       phaseLabel,
