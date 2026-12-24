@@ -63,6 +63,8 @@
   --chart-actual: #7a4fc4;
   --chart-envelope: #4a5465;
   --chart-progress: #3a4bd8;
+  --chart-blocked: #bf3217;
+  --chart-late: #b87a0a;
   --chart-text: #4a5465;
   --chart-axis: #7a8492;
   --chart-grid: #eceef1;
@@ -234,6 +236,8 @@
   --chart-actual: #9370d8;
   --chart-envelope: #c3cad6;
   --chart-progress: #94a1ff;
+  --chart-blocked: #ff8f75;
+  --chart-late: #f2b95f;
   --chart-text: #c3cad6;
   --chart-axis: #8794a8;
   --chart-grid: #2d2b28;

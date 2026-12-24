@@ -75,6 +75,8 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   // Audit du 2026-12-11 (FUN-02) : demandeur et sponsor pressenti d'une demande, saisis (souvent une personne sans compte) ; D-575 : personne
   // chargée de la réponse.
   portfolio_requests: new Set(['requester', 'sponsor', 'owner']),
+  portfolio_programs: new Set(['sponsor', 'owner']),
+  portfolio_goals: new Set(['owner']),
 };
 
 /**
