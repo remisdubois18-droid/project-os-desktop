@@ -43,9 +43,9 @@ describe('phrases-clés (choix de forme 11)', () => {
     expect(copyMessages.REUSE_TITLE).toBe('Réutiliser cet élément');
     expect(copyMessages.COPY_SAVE_FIRST).toBe('Une saisie n’est pas encore enregistrée : la copie reprend l’état enregistré.');
   });
-  it('Choisir des cartes : une action pour toutes ou aucune, copier une par une', () => {
+  it('Choisir des cartes : une action pour toutes ou aucune, copier compris', () => {
     expect(select.SELECT_HELP).toBe(
-      'Choisissez des cartes, puis une action. Déplacer, Étiqueter et Archiver s’appliquent à toutes les cartes choisies ou à aucune. Copier crée les cartes une par une.',
+      'Choisissez des cartes, puis une action. Déplacer, Étiqueter, Archiver et Copier s’appliquent à toutes les cartes choisies ou à aucune.',
     );
     expect(select.SELECT_BOARD_ENTRY).toBe('Choisir des cartes');
     expect(select.SELECT_COLUMN_ENTRY).toBe('Choisir toutes les cartes de cette colonne');
@@ -69,7 +69,7 @@ describe('phrases-clés (choix de forme 11)', () => {
     expect(select.cardsMoved(3, 'Fini')).toBe('3 cartes déplacées dans « Fini ».');
     expect(select.cardsMoved(1, 'Fini')).toBe('1 carte déplacée dans « Fini ».');
     expect(select.copyDone(12, 12)).toBe('12 cartes copiées sur 12.');
-    expect(select.copyStopped(7, 12, 'A-8', 'refus')).toBe('7 cartes copiées sur 12 : la carte A-8 n’a pas pu être copiée (refus) ; les suivantes ne sont pas faites.');
+    expect(select.copyStopped('A-8', 'refus')).toBe('Aucune carte copiée : la carte A-8 n’a pas pu l’être (refus).');
     expect(select.cardChoiceName('C-12', 'Un titre entier')).toBe('Choisir C-12 : Un titre entier');
   });
 });
