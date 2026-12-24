@@ -650,6 +650,7 @@ const STAYS_HERE: Record<string, [one: string, many: string]> = {
   timesheets_entries: ['temps passé', 'temps passés'],
   timesheets_remaining: ['reste à faire en heures', 'restes à faire en heures'],
   resources_assignments: ['affectation de personne', 'affectations de personnes'],
+  personal_reminders: ['rappel que vous avez posé', 'rappels que vous avez posés'],
   meeting_private_notes: ['note privée', 'notes privées'],
   recordings: ['enregistrement sonore', 'enregistrements sonores'],
   recording_transcripts: ['transcription', 'transcriptions'],

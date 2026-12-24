@@ -201,6 +201,7 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-534 | Échange de l'équipe par un dossier partagé : chaque ordinateur n'écrit que dans son propre sous-dossier | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-534.md) |
 | D-535 | Équipe : droits d'un projet partagé par rubrique, jugés sur les lignes chez l'auteur et à la réception | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-535.md) |
 | D-536 | Équipe : une rubrique du Portefeuille pour les membres, les projets partagés, les profils et l'état des échanges | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-536.md) |
+| D-541 | Équipe : petit serveur, autre lieu d'échange au choix de l'équipe, qui garde les lots sans pouvoir les lire | Demande du propriétaire (« les deux, au choix de l'équipe »), 2026-12-24. [détail](decisions/D-541.md) |
 | D-550 | Kanban : regroupement au choix pour les lignes et pour les colonnes | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-550.md) |
 | D-551 | Kanban : contenu des cartes au choix et affichages gardés dans le projet | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-551.md) |
 | D-552 | Kanban : couverture de carte, couleur ou image déjà jointe | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-552.md) |
@@ -210,6 +211,11 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-557 | Calendrier : barres sur plusieurs jours, jours non travaillés, ajout et liste | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-557.md) |
 | D-558 | Planning : plan de l'équipe, une ligne par personne | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-558.md) |
 | D-559 | Échange avec Microsoft Project : contraintes de date et date limite | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-559.md) |
+| D-560 | Fiche d'une tâche : dépendances, sous-éléments et répétition sans la quitter | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-560.md) |
+| D-561 | Listes : modifier, choisir plusieurs lignes, regrouper et garder un affichage | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-561.md) |
+| D-562 | Temps passé saisi depuis la fiche ou par un minuteur | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-562.md) |
+| D-563 | Ma journée : plan du jour et tâches personnelles | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-563.md) |
+| D-564 | Répétitions : avance d'où qu'on termine, cadences nouvelles | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-564.md) |
 | D-565 | Réunions : ordre du jour chronométré (durée, but, intervenant, point traité ou reporté) | Demande du propriétaire, 2026-12-24. [détail](decisions/D-565.md) |
 | D-566 | Réunions répétées : une série relie des réunions ordinaires, chacune avec sa fiche et son compte rendu | Choix de la session, 2026-12-24. [détail](decisions/D-566.md) |
 | D-570 | Risques : opportunités, coût probable et réserve conseillée, matrice et courbe | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-570.md) |
@@ -239,6 +245,10 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-596 | Studio : une transition demande des champs et en met d'autres à jour | Demande du propriétaire, 2026-12-24. [détail](decisions/D-596.md) |
 | D-598 | Méthodes : catalogue avec recherche, fiche imprimable et méthode tirée d'un projet | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-598.md) |
 | D-599 | Modèles de documents : parties présentes sous condition | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-599.md) |
+| D-600 | Recherches enregistrées avec filtres | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-600.md) |
+| D-601 | Raccourcis : liste par-dessus l'écran et accès aux espaces du projet | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-601.md) |
+| D-602 | Rappels posés par la personne, propres à son poste | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-602.md) |
+| D-603 | Automatismes d'un projet : quand ceci arrive, faire cela, sur tout élément | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-603.md) |
 | D-605 | Kanban : annuler un déplacement, dix au plus | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-605.md) |
 | D-606 | Kanban : tableaux ajoutés à un projet, dix au plus | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-606.md) |
 | D-607 | Kanban : fond de tableau écarté, contraire aux règles d'apparence du propriétaire | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-607.md) |

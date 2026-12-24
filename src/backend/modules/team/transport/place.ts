@@ -17,14 +17,15 @@ import { refuseBroadFolder } from '../../../util/system-folders';
 import { teamFolderCause, teamFolderRefusal, type TeamFolderCause } from './folder/causes';
 
 export type TeamPlaceSetting = AppSettings['teamPlaces'][string];
+export type TeamFolderPlace = Extract<TeamPlaceSetting, { folder: string }>;
 
-/** Dossier réglé sur ce poste pour cette équipe ; `null` : aucun. */
+/** Place réglée sur ce poste pour cette équipe ; `null` : aucune. */
 export function teamPlaceOf(settings: AppSettingsStore, workspaceId: string, teamId: string): TeamPlaceSetting | null {
   const place = settings.get().teamPlaces[workspaceId];
   return place?.teamId === teamId ? place : null;
 }
 
-/** `null` : ce poste oublie le dossier (équipe quittée). Le dossier lui-même n'est pas touché. */
+/** `null` : ce poste oublie la place (équipe quittée). Ce qui s'y trouve n'est pas touché. */
 export function storeTeamPlace(settings: AppSettingsStore, workspaceId: string, place: TeamPlaceSetting | null): void {
   settings.update((draft) => {
     if (place === null) delete draft.teamPlaces[workspaceId];

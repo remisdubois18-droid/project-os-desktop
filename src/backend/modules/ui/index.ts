@@ -107,8 +107,9 @@ export const uiModule: BackendModule = {
   replication: { stationTables: ['ui_unsaved_copies'] },
   // CORR-UI-PORTEE (D-114) : les préférences n'appartiennent à aucun projet et n'entrent dans aucun fichier de projet.
   tableScopes: { ui_preferences: { kind: 'account', column: 'account_key' } },
-  /** Effacement définitif d'un projet (D-379) : ses saisies mises à l'abri partent avec lui. */
-  purgeProjectData: (session, projectId) => session.db.run('DELETE FROM ui_unsaved_copies WHERE project_id = ?', projectId).changes,
+  /** Effacement définitif d'un projet (D-379) : ses saisies mises à l'abri et l'affichage de ses listes (D-561) partent avec lui. */
+  purgeProjectData: (session, projectId) =>
+    session.db.run('DELETE FROM ui_unsaved_copies WHERE project_id = ?', projectId).changes + session.db.run('DELETE FROM ui_preferences WHERE scope = ?', `lists:${projectId}`).changes,
   createHandlers: (ctx): Handlers<keyof UiApi & string> => {
     const svc = () => new UiService(ctx);
     // Lu une fois : si le poste ne peut pas garder son identifiant, il reste au moins le même jusqu'à la fermeture de l'application.

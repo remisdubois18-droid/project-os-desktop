@@ -34,6 +34,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   team_texts: ['elements', 'Texte long échangé avec l’équipe'],
   team_aside: ['elements', 'Ligne mise de côté en réunissant les changements de l’équipe'],
   team_conflicts: ['elements', 'Saisies faites en même temps dans l’équipe'],
+  team_unsent: ['elements', 'Saisie pas encore envoyée à l’équipe'],
   items: ['elements', 'Élément'],
   link_ends: ['elements', 'Élément d’un autre projet'],
   project_phases: ['elements', 'Étape'],
@@ -72,6 +73,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   card_files: ['documents', 'Pièce jointe'],
   timesheets_entries: ['suivi', 'Temps passé'],
   timesheets_visas: ['suivi', 'Visa de temps passés'],
+  myday_tasks: ['suivi', 'Tâche personnelle (sur ce poste)'],
   resources_assignments: ['suivi', 'Affectation'],
   doc_review_circuits: ['suivi', 'Circuit de visa'],
   doc_review_reviewers: ['suivi', 'Visa d’un document'],
@@ -128,8 +130,12 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   packs_versions: ['autres', 'Pack'],
   workspace_meta: ['autres', 'Espace de travail'],
   automation_rules: ['autres', 'Règle automatique'],
+  flows: ['autres', 'Automatisme du projet'],
+  flow_runs: ['autres', 'Exécution d’un automatisme'],
   automation_buttons: ['autres', 'Bouton de carte'],
   board_models: ['autres', 'Modèle de tableau'],
+  ui_preferences: ['autres', 'Recherche enregistrée ou réglage d’affichage (de cet Espace de travail)'],
+  personal_reminders: ['autres', 'Votre rappel à une date et une heure'],
   ui_unsaved_copies: ['autres', 'Saisie non enregistrée (sur ce poste)'],
 };
 
@@ -156,6 +162,9 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'meeting_private_notes',
   'meeting_unsaved_copies',
   'ui_unsaved_copies',
+  'myday_tasks',
+  'myday_plan',
+  'myday_timer',
   'project_signers',
   'team_self',
   'team_acts',
@@ -190,6 +199,11 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'team_aside',
   'team_conflicts',
   'team_purged',
+  'team_book',
+  'team_sent',
+  'team_looked',
+  'team_links',
+  'team_unsent',
 ]);
 
 export const COLUMN_WORDS: Readonly<Record<string, string>> = {

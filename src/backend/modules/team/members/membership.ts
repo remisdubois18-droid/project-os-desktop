@@ -90,6 +90,12 @@ export class Membership {
     this.known = { token, ops, state };
     return this.known;
   }
+  /** L'équipe que donnent ces lots ; `null` : sans son ouverture, il n'y en a pas. */
+  stateFrom(ops: readonly TeamActOp[]): TeamState | null {
+    this.load();
+    const self = this.self();
+    return self && ops.some((op) => op.sha256 === self.root) ? this.stateOf(self, ops) : null;
+  }
   private stateOf(self: Pick<TeamSelf, 'team_id' | 'root'>, ops: readonly TeamActOp[]): TeamState {
     return new TeamState(ops, { teamId: self.team_id, root: self.root }, teamProofs(self.team_id, (id) => this.signKeys.get(id) ?? null));
   }

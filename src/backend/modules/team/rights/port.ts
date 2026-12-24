@@ -13,7 +13,7 @@ export interface TeamHere {
   readonly deviceId: string;
   /** Le lot que cet ordinateur écrirait maintenant dans cette portée. */
   nextRef(scope: TeamScope): TeamOpRef;
-  /** Dernier lot reçu de chaque ordinateur dans une portée (`teamScopeKey`), ceux de cet ordinateur compris. */
+  /** Dernier lot reçu de chaque ordinateur dans une portée (`teamScopeKey`), ceux de cet ordinateur compris. Un projet pas encore lu ici lève une erreur : le dire vide écarterait le travail des autres. */
   received(scopeKey: string): TeamHeads;
   /** L'état que donnent ces lots de la portée « équipe », contrôles compris. */
   stateOf(ops: readonly TeamActOp[]): TeamState;
@@ -36,5 +36,5 @@ export function provideTeam(session: WorkspaceSession, read: () => TeamHere | nu
   providers.set(session, read);
 }
 
-/** `null` : cet Espace de travail n'a pas d'équipe, ou en a été retiré. */
+/** `null` : cet Espace de travail n'a pas d'équipe, ou n'en a pas encore reçu l'ouverture. Retiré, l'état le dit : ses projets partagés restent, en lecture. */
 export const teamHere = (session: WorkspaceSession): TeamHere | null => providers.get(session)?.() ?? null;

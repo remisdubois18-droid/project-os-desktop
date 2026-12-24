@@ -91,12 +91,14 @@ const meeting = (n: number): MeetingSummary => ({
 let W: MyWork;
 
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: () => ({ data: W, loading: false, error: null }),
+  useQuery: () => ({ data: { ...W, people: [] }, loading: false, error: null }),
 }));
 vi.mock('../../src/renderer/components/toast', () => ({
   useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }),
 }));
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({ usePrefs: () => null }));
+// Le plan du jour (D-563) a ses propres essais.
+vi.mock('../../src/renderer/features/projects/time/my-day-store', () => ({ useMyDay: () => ({ data: undefined }), writeMyDay: () => Promise.resolve() }));
 vi.mock('../../src/renderer/shell/navigation', () => ({ useNavigation: () => ({ navigate: () => undefined }) }));
 vi.mock('../../src/renderer/features/projects/module-panels', () => ({ ModulePanels: () => null }));
 vi.mock('../../src/renderer/features/projects/NewProjectWizard', () => ({ NewProjectWizard: () => null }));

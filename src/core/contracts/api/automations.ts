@@ -176,7 +176,7 @@ export const automationParams = {
   'automation.setDueRepeat': z.strictObject({
     projectId: idSchema,
     itemId: replayIdSchema,
-    rule: z.strictObject({ unit: z.enum(['day', 'workday', 'week', 'month']), every: z.number().int().min(1).max(365), anchorDay: z.number().int().min(1).max(31) }).nullable(),
+    rule: z.strictObject({ unit: z.enum(['day', 'workday', 'week', 'weekdays', 'month', 'monthday', 'year']), every: z.number().int().min(1).max(365), anchorDay: z.number().int().min(1).max(127) }).nullable(),
     paused: z.boolean().optional(),
     /**
      * CAL-l (D-184 QL-3) : marque d'un changement explicite de la façon de compter (geste « Changer la façon de compter… »). Absente : opération ordinaire, qui ne
@@ -194,7 +194,8 @@ export const automationParams = {
     viewKey,
     templateId: replayIdSchema,
     column: z.union([z.literal(''), replayIdSchema]),
-    unit: z.enum(['day', 'workday', 'week', 'month']),
+    /** « Jours choisis » et « 2e mardi du mois » sont refusés au point (`validateRepeat`) : ils règlent l'échéance d'une tâche (D-564). */
+    unit: z.enum(['day', 'workday', 'week', 'weekdays', 'month', 'monthday', 'year']),
     every: z.number().int().min(1).max(365),
     firstOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide.'),
     dueOffset: z.number().int().min(0).max(365).nullable(),

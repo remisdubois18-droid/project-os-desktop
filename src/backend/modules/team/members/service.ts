@@ -35,7 +35,7 @@ export async function createTeam(s: WorkspaceSession, ctx: ModuleContext, p: { n
   const { membership, entrance } = teamMembersOf(s, ctx);
   entrance.requireFree();
   const places = teamPort(s, 'places');
-  const [teamId, memberId] = [newId(), newId()];
+  const [teamId, memberId] = [places.unfinished(p.folderPath) ?? newId(), newId()];
   const gone = entrance.goneDevice();
   const identity = drawIdentity(ctx.secrets, teamId);
   try {

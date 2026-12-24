@@ -12,6 +12,7 @@ import type { Db } from '../../src/backend/db/sqlite';
 import { documentContents, keptDocument } from '../../src/backend/workspace/document-contents';
 import { documentPath } from '../../src/backend/workspace/integrity';
 import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
+import { sharedFolders } from '../../src/backend/shared/folders';
 import { ExistingFilesSeal, SEAL_PACE } from '../../src/backend/workspace/seal-existing';
 import { knownContents } from '../../src/backend/workspace/stored-contents';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -300,6 +301,30 @@ describe('passage d’un fichier', () => {
     });
     for (const rel of rels) expect(existsSync(join(dir, ...rel.split('/')))).toBe(true);
     await app.call('workspace.open', { directory: dir });
+    await app.filesSealed;
+    expect(enClair()).toEqual([]);
+    toutSeLit();
+  });
+
+  it('changement de dossier demandé par l’écran pendant le passage : le passage attend sa fin, rien n’est refusé', async () => {
+    const { rels } = await anciennes(3);
+    await app.call('workspace.close');
+    const commun = join(env.root, 'commun');
+    mkdirSync(commun);
+    // La copie dure : le passage, ouvert en même temps qu'elle, aurait cent fois le temps de ranger ces fichiers.
+    const mener = sharedFolders.run.bind(sharedFolders) as (...args: unknown[]) => Promise<unknown>;
+    let pendant: string[] = [];
+    vi.spyOn(sharedFolders, 'run').mockImplementation((async (...args: unknown[]) => {
+      if (args[2] === 'copyDocuments') {
+        await new Promise((done) => setTimeout(done, 300));
+        // Sans le provisoire du passage, prêt et qui attend.
+        pendant = enClair().filter((f) => !f.includes('.pos-tmp-')).sort();
+      }
+      return mener(...args);
+    }) as typeof sharedFolders.run);
+    await app.call('workspace.open', { directory: dir });
+    expect(await app.invoke('documents.setFolder', { folderPath: commun })).toMatchObject({ ok: true, data: { folder: commun, status: 'reachable' } });
+    expect(pendant).toEqual(rels);
     await app.filesSealed;
     expect(enClair()).toEqual([]);
     toutSeLit();

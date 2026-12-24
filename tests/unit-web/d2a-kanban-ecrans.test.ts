@@ -39,7 +39,7 @@ const dialog = (o: Partial<{ state: LabelState; canEdit: boolean; initialEdit: s
     createElement(
       ToastProvider,
       null,
-      createElement(KanbanLabelsDialog, { item: o.item ?? { id: 'i1', ref: 'A-3' }, projectId: 'p', state: o.state ?? state, canEdit: o.canEdit ?? true, onClose: () => undefined, onState: () => undefined, ...(o.initialEdit ? { initialEdit: o.initialEdit } : {}), ...(o.initialRemove ? { initialRemove: o.initialRemove } : {}) }),
+      createElement(KanbanLabelsDialog, { item: o.item ?? { id: 'i1', ref: 'A-3' }, projectId: 'p', project: {}, state: o.state ?? state, canEdit: o.canEdit ?? true, onClose: () => undefined, onState: () => undefined, ...(o.initialEdit ? { initialEdit: o.initialEdit } : {}), ...(o.initialRemove ? { initialRemove: o.initialRemove } : {}) }),
     ),
   );
 
