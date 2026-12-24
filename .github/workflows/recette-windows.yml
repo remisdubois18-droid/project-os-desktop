@@ -993,10 +993,10 @@ jobs:
           # Les deux versions peuvent porter le même numéro, donc le même nom d'installateur : chacun est gardé à part, sous le sien.
           $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
           Copy-Item -LiteralPath "release/Project-OS-Setup-$version.exe" -Destination (Join-Path $env:RUNNER_TEMP 'version-2.exe')
-          # Composants livrés, préparés plus haut (build/) : repris si les deux versions les préparent de la même façon, sinon refaits. Le
-          # contrôle du paquet de la version principale refuse de toute façon un composant qui n'est pas le sien.
+          # Composants livrés, préparés plus haut (build/) : repris si les deux versions les préparent de la même façon, sinon refaits.
+          # Cette comparaison est la seule garde pour la passerelle Access : le contrôle du paquet la juge sur l'empreinte livrée avec elle.
           $memes = $true
-          foreach ($f in 'scripts/components', 'scripts/prepare-composants.mjs', 'scripts/prepare-java.mjs', 'scripts/prepare-access.mjs', 'scripts/prepare-mpp.mjs', 'scripts/fetch-local-stt.mjs') {
+          foreach ($f in 'scripts/components', 'scripts/access', 'scripts/prepare-composants.mjs', 'scripts/prepare-java.mjs', 'scripts/prepare-access.mjs', 'scripts/prepare-mpp.mjs', 'scripts/fetch-local-stt.mjs') {
             git diff --no-index --quiet -- $f "$principale/$f"
             if ($LASTEXITCODE -ne 0) { $memes = $false; Write-Host "[recette] $f diffère entre les deux versions : composants refaits" }
           }
