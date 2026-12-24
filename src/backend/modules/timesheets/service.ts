@@ -119,6 +119,13 @@ const NOT_CONFIGURED = 'La méthode de ce projet ne configure pas la charge : au
 const NO_PERSON =
   'Aucune fiche de la liste des personnes n’est marquée « moi » ni ne porte le nom de votre profil. Inscrivez-vous dans cette liste, ou choisissez la personne dont vous saisissez les temps.';
 
+/** Identifiants sous lesquels les temps d'une personne sont écrits : le sien, et ceux des fiches que cette liste a fusionnées dans la sienne. */
+const idsOf = (p: PersonEntry): string[] => [p.id, ...(p.absorbed ?? [])];
+/** Identifiant écrit → personne de la liste. */
+const keeperOf = (dir: PeopleDirectory): ((id: string) => string) => {
+  const kept = new Map(dir.people.flatMap((p) => (p.absorbed ?? []).map((id) => [id, p.id] as const)));
+  return (id) => kept.get(id) ?? id;
+};
 const toEntry = (r: EntryRow): TimeEntry => ({ itemId: r.item_id, personId: r.person_id, day: r.day, quantity: r.quantity, unit: r.unit });
 const toEstimate = (r: RemainingRow): RemainingEstimate => ({ itemId: r.item_id, remaining: r.remaining, unit: r.unit, estimatedAt: r.updated_at, estimatedBy: r.updated_by });
 const byName = (a: TimesheetPerson, b: TimesheetPerson): number => a.name.localeCompare(b.name, 'fr') || (a.id < b.id ? -1 : 1);
@@ -291,12 +298,15 @@ export class TimesheetsService {
     // R-b (D-265, question 16) : la note est lue pour la personne affichée.
     const withNotes = person !== null;
     const entries = person
-      ? this.s.db.all<NotedRow>(
-          'SELECT item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE project_id = ? AND person_id = ? AND day >= ? AND day <= ? ORDER BY day',
-          projectId,
+      ? this.together(
+          this.s.db.all<NotedRow>(
+            'SELECT item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE project_id = ? AND person_id IN (SELECT value FROM json_each(?)) AND day >= ? AND day <= ? ORDER BY day, person_id',
+            projectId,
+            JSON.stringify(idsOf(person)),
+            days[0]!,
+            days[6]!,
+          ),
           person.id,
-          days[0]!,
-          days[6]!,
         )
       : [];
     let otherUnitEntries = 0;
@@ -320,7 +330,7 @@ export class TimesheetsService {
     // R-c : jours verrouillés de la personne affichée, et ses périodes refusées avec leur motif.
     const review = this.reviewOf(projectId);
     if (review.mode === 'visa' && person) {
-      const visas = this.visasOf(projectId, person.id).map((v) => this.visaLine(v));
+      const visas = idsOf(person).flatMap((id) => this.visasOf(projectId, id)).map((v) => this.visaLine(v));
       const locks = days.flatMap((d) => {
         const v = lockingVisa(d, visas);
         return v ? [{ day: d, approvedAt: v.row.created_at, approvedBy: v.row.created_by }] : [];
@@ -332,6 +342,17 @@ export class TimesheetsService {
     return out;
   }
 
+  /** Temps d'une personne écrits sous plusieurs de ses identifiants : une seule ligne par élément, jour et unité. */
+  private together(rows: readonly NotedRow[], personId: string): NotedRow[] {
+    const out = new Map<string, NotedRow>();
+    for (const r of [...rows].sort((a, b) => Number(b.person_id === personId) - Number(a.person_id === personId))) {
+      const key = `${r.item_id}|${r.day}|${r.unit}`;
+      const kept = out.get(key);
+      out.set(key, kept ? { ...kept, quantity: roundAmount(kept.quantity + r.quantity), note: joinNotes(kept.note, r.note) } : { ...r, person_id: personId });
+    }
+    return [...out.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  }
+
   summary(projectId: string): TimesheetSummary {
     const sc = this.scope(projectId);
     if (!sc.workload) {
@@ -340,10 +361,12 @@ export class TimesheetsService {
     const dir = this.directory();
     const self = this.selfOf(dir);
     const read = new Set(sc.items.map((i) => i.id));
-    const entries = this.s.db
+    const keeper = keeperOf(dir);
+    const written = this.s.db
       .all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ?', projectId)
       .filter((e) => read.has(e.item_id))
       .map(toEntry);
+    const entries = written.map((e) => ({ ...e, personId: keeper(e.personId) }));
     const estimates = this.s.db
       .all<RemainingRow>('SELECT item_id, remaining, unit, updated_at, updated_by FROM timesheets_remaining WHERE project_id = ?', projectId)
       .filter((e) => read.has(e.item_id))
@@ -390,13 +413,13 @@ export class TimesheetsService {
       for (const v of this.visasOf(projectId)) visas.set(v.person_id, [...(visas.get(v.person_id) ?? []), this.visaLine(v)]);
       const counted = new Set(core.rows.map((r) => r.itemId));
       out.notReviewed = roundAmount(
-        entries.filter((e) => e.unit === sc.workload!.unit && counted.has(e.itemId) && lockingVisa(e.day, visas.get(e.personId) ?? []) === null).reduce((n, e) => n + e.quantity, 0),
+        written.filter((e) => e.unit === sc.workload!.unit && counted.has(e.itemId) && lockingVisa(e.day, visas.get(e.personId) ?? []) === null).reduce((n, e) => n + e.quantity, 0),
       );
     }
     // Personnes retirées : compte de toutes leurs saisies du projet (éléments à la corbeille compris).
     out.removedPeople = this.s.db
       .all<{ person_id: string; n: number }>('SELECT person_id, COUNT(*) AS n FROM timesheets_entries WHERE project_id = ? GROUP BY person_id ORDER BY person_id', projectId)
-      .filter((r) => !nameOf.has(r.person_id))
+      .filter((r) => !nameOf.has(keeper(r.person_id)))
       .map((r) => ({ personId: r.person_id, entries: Number(r.n) }));
     return out;
   }
@@ -445,21 +468,25 @@ export class TimesheetsService {
       }
       // 4. R-a (D-264, question 9 : « Autorisé ») : un temps nouveau se saisit aussi sur un élément terminé ou annulé (saisie tardive) ;
       //    un terminé garde un reste nul, un annulé n'a pas de reste (`summarize`).
+      const ids = idsOf(person);
       const existing = (c: CellInput) =>
-        this.s.db.get<{ quantity: number; unit: string; note: string | null }>('SELECT quantity, unit, note FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
+        this.s.db.all<NotedRow>('SELECT item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE item_id = ? AND day = ? AND person_id IN (SELECT value FROM json_each(?)) ORDER BY person_id', c.itemId, c.day, JSON.stringify(ids));
       // 5. Ce qui change, case par case (rien n'est écrit avant la fin des contrôles).
       const plan = cells.map((c) => {
         const quantity = c.quantity === null ? 0 : roundAmount(c.quantity);
-        const before = existing(c);
+        const rows = existing(c);
+        // La case montre la somme de ses lignes : la changer les réunit dans la première.
+        const before = this.together(rows, person.id).find((r) => r.unit === workload.unit) ?? rows[0];
+        const holder = rows.find((r) => r.person_id === person.id)?.person_id ?? rows[0]?.person_id ?? person.id;
         // R-b (m10) : note absente = inchangée ; sinon rognée, vide = retirée. Retirer le temps retire sa note (la ligne disparaît).
         const note = c.note === undefined ? (before?.note ?? null) : cleanNote(c.note);
         const action = quantity <= 0 ? (before ? ('remove' as const) : ('none' as const)) : !before || before.quantity !== quantity || before.unit !== workload.unit || before.note !== note ? ('write' as const) : ('none' as const);
-        return { c, quantity, note, action };
+        return { c, quantity, note, action, holder, others: rows.filter((r) => r.person_id !== holder).map((r) => r.person_id) };
       });
       // 6. R-c (m13, m15) : en mode visa, un jour couvert par un visa posé de la personne est verrouillé — saisie tardive sur un élément
       //    terminé ou annulé comprise ; la réestimation du reste ne l'est pas. Repasser en « Pas de validation » lève le verrou.
       const changedDays = [...new Set(plan.filter((x) => x.action !== 'none').map((x) => x.c.day))];
-      const posed = changedDays.length > 0 ? this.visasOf(projectId, person.id) : [];
+      const posed = changedDays.length > 0 ? ids.flatMap((id) => this.visasOf(projectId, id)) : [];
       const visas = posed.map((v) => this.visaLine(v));
       if (this.reviewOf(projectId).mode === 'visa') {
         for (const d of changedDays) {
@@ -472,10 +499,11 @@ export class TimesheetsService {
       let removed = 0;
       const now = this.s.now();
       const by = this.s.actor.name;
-      for (const { c, quantity, note, action } of plan) {
+      for (const { c, quantity, note, action, holder, others } of plan) {
         if (action === 'none') continue;
+        for (const id of others) this.s.db.run('DELETE FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, id, c.day);
         if (action === 'remove') {
-          this.s.db.run('DELETE FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
+          this.s.db.run('DELETE FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, holder, c.day);
           removed += 1;
         } else {
           this.s.db.run(
@@ -484,7 +512,7 @@ export class TimesheetsService {
                updated_at = excluded.updated_at, updated_by = excluded.updated_by, note = excluded.note`,
             projectId,
             c.itemId,
-            person.id,
+            holder,
             c.day,
             quantity,
             workload.unit,
@@ -499,7 +527,7 @@ export class TimesheetsService {
       // Sans ligne au Journal (B2).
       for (const v of visas) {
         if (v.state === 'refused' && changedDays.some((d) => v.start <= d && d <= v.end)) {
-          this.s.db.run('DELETE FROM timesheets_visas WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?', projectId, person.id, v.start, v.end);
+          this.s.db.run('DELETE FROM timesheets_visas WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?', projectId, v.row.person_id, v.start, v.end);
         }
       }
       if (written + removed > 0) {
@@ -600,14 +628,17 @@ export class TimesheetsService {
    * ligne n'y est écrite — ni temps, ni visa ; les temps de la personne absorbée y restent sous son identifiant. L'état est lu sans lever
    * d'erreur (le port ne refuse jamais une fusion pour un projet clos). Aucun rattrapage à la réouverture.
    *
+   * **Projets partagés avec une équipe** (D-539) : rien n'y est écrit non plus. La fusion est l'affaire de cette liste ; les temps y gardent leur
+   * identifiant et se lisent ici sous la personne gardée. Deux personnes qui fusionnent chacune de leur côté n'additionnent donc jamais deux fois.
+   *
    * Aucun événement (la liste des personnes n'en inscrit pas).
    */
-  personMerged(absorbedId: string, keepId: string, within?: (projectId: string) => boolean): number {
+  personMerged(absorbedId: string, keepId: string): number {
     if (typeof absorbedId !== 'string' || absorbedId === '' || typeof keepId !== 'string' || keepId === '') {
       throw new Error('Temps passés : une fusion désigne deux personnes de la liste par leur identifiant.');
     }
     if (absorbedId === keepId) return 0;
-    const open = this.mergeableProjects(absorbedId, keepId, within);
+    const open = this.mergeableProjects(absorbedId, keepId);
     this.mergeVisas(absorbedId, keepId, open);
     let moved = 0;
     for (const e of this.s.db.all<NotedRow & { project_id: string }>('SELECT project_id, item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE person_id = ?', absorbedId)) {
@@ -640,7 +671,7 @@ export class TimesheetsService {
    * Projets où une fusion peut écrire, parmi ceux où l'une des deux personnes a un temps ou un visa : ceux qui se modifient
    * (`projectWriteRefusal` nul). Lecture seule, sans erreur : un projet clôturé, archivé, à la corbeille ou introuvable n'y est pas.
    */
-  private mergeableProjects(absorbedId: string, keepId: string, within: (projectId: string) => boolean = () => true): Set<string> {
+  private mergeableProjects(absorbedId: string, keepId: string): Set<string> {
     const rows = this.s.db.all<{ id: string; status: Project['status']; deleted_at: string | null }>(
       `SELECT id, status, deleted_at FROM projects WHERE id IN (
          SELECT project_id FROM timesheets_entries WHERE person_id IN (?, ?)
@@ -650,7 +681,7 @@ export class TimesheetsService {
       absorbedId,
       keepId,
     );
-    return new Set(rows.filter((p) => projectWriteRefusal({ status: p.status, deletedAt: p.deleted_at }) === null && within(p.id) && this.mayWrite(p.id)).map((p) => p.id));
+    return new Set(rows.filter((p) => projectWriteRefusal({ status: p.status, deletedAt: p.deleted_at }) === null && !this.s.teamRightsOf?.(this.s, p.id)).map((p) => p.id));
   }
 
   /**
@@ -684,7 +715,8 @@ export class TimesheetsService {
 
   /** Le motif d'un refus ne se montre, dans un projet partagé, qu'à la personne et à qui tient les temps. */
   private readsReason(projectId: string, personId: string, dir: PeopleDirectory): boolean {
-    return this.selfOf(dir)?.id === personId || this.mayWrite(projectId);
+    const self = this.selfOf(dir);
+    return (self !== null && idsOf(self).includes(personId)) || this.mayWrite(projectId);
   }
 
   private visaLine(v: VisaRow) {
@@ -703,7 +735,9 @@ export class TimesheetsService {
   /** Les temps ne sont plus ceux que l'auteur de la décision voyait : saisis sur un autre ordinateur avant qu'elle n'y arrive. Un élément effacé pour de bon ne compte pas. */
   private hasChanged(v: VisaRow): boolean {
     if (v.covered === null) return false;
-    const then = new Map(Object.entries(JSON.parse(v.covered) as Record<string, string>));
+    // Reçu d'un autre ordinateur : lu sans présumer de sa forme.
+    const read: unknown = JSON.parse(v.covered);
+    const then = new Map<string, unknown>(typeof read === 'object' && read !== null ? Object.entries(read) : []);
     const now = this.coverOf(v.project_id, v.person_id, { start: v.period_start, end: v.period_end });
     return [...new Set([...then.keys(), ...now.keys()])].some((id) => then.get(id) !== now.get(id) && this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', id) !== undefined);
   }
@@ -725,6 +759,7 @@ export class TimesheetsService {
     const dir = this.directory();
     const unit = sc.workload?.unit ?? null;
     const today = this.today();
+    const keeper = keeperOf(dir);
     const nameOf = new Map(dir.people.map((p) => [p.id, p.name]));
     const visas = this.visasOf(projectId);
     const rows = new Map<string, TimesheetReviewPeriodRow & { visa: VisaRow | null }>();
@@ -732,7 +767,7 @@ export class TimesheetsService {
       const key = `${personId}|${range.start}|${range.end}`;
       let r = rows.get(key);
       if (!r) {
-        r = { personId, name: nameOf.get(personId) ?? null, start: range.start, end: range.end, state: 'open', quantity: 0, entries: 0, visa };
+        r = { personId, name: nameOf.get(keeper(personId)) ?? null, start: range.start, end: range.end, state: 'open', quantity: 0, entries: 0, visa };
         rows.set(key, r);
       }
       return r;

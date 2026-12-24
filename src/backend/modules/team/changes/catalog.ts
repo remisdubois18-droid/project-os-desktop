@@ -58,6 +58,7 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   workcal_team_days: [['from_day', 'to_day', 'part', 'kind', 'key']],
   timesheets_entries: [['quantity', 'unit']],
   timesheets_remaining: [['remaining', 'unit']],
+  people_cited: [['name', 'capacities']],
   timesheets_visas: [['state', 'reason', 'covered', 'created_at', 'created_by'], ['period_start', 'period_end']],
   timesheets_review_settings: [['mode', 'period']],
 };
@@ -67,7 +68,7 @@ const STATION: Readonly<Record<string, readonly string[]>> = {
   events: ['seq'],
   // Une note accompagne un temps pour la personne et le chef de projet seuls (D-265) ; les temps, eux, se lisent dans tout le projet partagé.
   timesheets_entries: ['note'],
-  people: ['me'],
+  people: ['me', 'followed'],
 };
 
 /**
@@ -115,7 +116,6 @@ export const LOOSE_REFS: Readonly<Record<string, readonly ForeignKeyInfo[]>> = {
   board_card_template_labels: [{ from: 'card_template_id', table: 'board_card_templates', to: 'id' }],
   checklist_items: [{ from: 'list_id', table: 'checklist_lists', to: 'id' }],
   survey_defs: [{ from: 'meeting_id', table: 'items', to: 'id' }],
-  people_aliases: [{ from: 'person_id', table: 'people', to: 'id' }],
 };
 
 /** Contenus de fichiers cités par une ligne. */

@@ -6,12 +6,12 @@ import { admet, ana, equipeAssemblee, membre, ordinateur, profil, tour, type Ord
 equipeAssemblee();
 
 const LUN = '2026-11-16';
-const MAR = '2026-11-17';
 const personnes = async (o: Ordinateur) => (await o.call('people.list', undefined)).people;
 const idDe = async (o: Ordinateur, name: string) => (await personnes(o)).find((p) => p.name === name)!.id;
 const moi = async (o: Ordinateur) => (await personnes(o)).find((p) => p.me)?.name;
 const heures = (o: Ordinateur) => o.s.db.all<{ person_id: string; quantity: number }>('SELECT person_id, quantity FROM timesheets_entries ORDER BY day, person_id');
-const saisir = (o: Ordinateur, projectId: string, personId: string, itemId: string, day: string, quantity: number) => o.call('timesheets.setFor', { projectId, personId, entries: [{ itemId, day, quantity }] });
+const saisir = (o: Ordinateur, projectId: string, personId: string, itemId: string, day: string, quantity: number, note?: string) =>
+  o.call('timesheets.setFor', { projectId, personId, entries: [{ itemId, day, quantity, ...(note === undefined ? {} : { note }) }] });
 const responsable = async (o: Ordinateur, id: string) => (await o.call('items.get', { id })).fields.responsable;
 
 /** Un projet d'Ana, ouvert à Bo avec ce profil. */
@@ -56,7 +56,7 @@ describe('fiche de chaque membre', () => {
   });
 });
 
-describe('noms et fusions suivis', () => {
+describe('noms et fusions', () => {
   it('une fiche renommée par l’équipe l’est aussi dans les projets personnels de chacun', async () => {
     const bo = await ordinateur('Bo');
     await admet(ana, bo);
@@ -70,30 +70,51 @@ describe('noms et fusions suivis', () => {
     expect(await moi(ana)).toBe('Ana Martin');
   });
 
-  it('deux fiches fusionnées par Ana : les temps du projet dont Bo est responsable suivent aussi', async () => {
+  it('une fusion reste dans la liste de qui la fait : les heures y sont réunies, sans être réécrites ni comptées deux fois', async () => {
     const bo = await ordinateur('Bo');
-    await bo.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
     await admet(ana, bo);
-    const projet = (await bo.call('projects.create', { name: 'Projet de Bo', code: 'BO', methodKey: 'exemple.simple_pilotage' })).id;
-    const item = (await bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'Migration', fields: { responsable: 'M. Durand', charge: 10 } })).id;
-    await bo.call('people.add', { name: 'Marie Durand' });
-    for (const [n, q, j] of [['M. Durand', 1, LUN], ['Marie Durand', 2, LUN], ['M. Durand', 3, MAR]] as const) await saisir(bo, projet, await idDe(bo, n), item, j, q);
-    await bo.call('resources.assign', { projectId: projet, itemId: item, parts: [{ personId: await idDe(bo, 'M. Durand'), percent: 40 }] });
-    await bo.call('team.shareProject', { projectId: projet, access: [{ memberId: (await membre(ana)).id, access: { kind: 'profile', profileId: (await profil('Lecture')).id } }] });
-    await tour(bo, ana);
-    expect(heures(ana)).toHaveLength(3);
-    await ana.call('people.merge', { keep: 'Marie Durand', absorb: 'M. Durand', confirmed: true });
-    // Ana ne fait que lire ce projet : elle n'y touche pas.
-    expect(heures(ana)).toHaveLength(3);
-    expect(await responsable(ana, item)).toBe('M. Durand');
+    const { projet, item } = await projetPour(bo);
+    const marie = (await ana.call('people.add', { name: 'Marie' })).people.find((p) => p.name === 'Marie')!.id;
+    await saisir(ana, projet, marie, item, LUN, 1.5, 'Réunion');
+    await ana.call('people.add', { name: 'M. Durand' });
+    await saisir(ana, projet, await idDe(ana, 'M. Durand'), item, LUN, 2, 'Le matin');
+    await tour(ana, bo);
+    // Les deux fusionnent, chacun dans son sens.
+    await ana.call('people.merge', { keep: 'Marie', absorb: 'M. Durand', confirmed: true });
+    await bo.call('people.merge', { keep: 'M. Durand', absorb: 'Marie', confirmed: true });
     await tour(ana, bo, ana);
-    const marie = await idDe(ana, 'Marie Durand');
-    for (const o of [ana, bo]) {
-      expect(heures(o), o.nom).toEqual([{ person_id: marie, quantity: 3 }, { person_id: marie, quantity: 3 }]);
-      expect(await responsable(o, item), o.nom).toBe('Marie Durand');
-      expect((await o.call('resources.project', { projectId: projet })).items[0]!.parts, o.nom).toMatchObject([{ name: 'Marie Durand', percent: 40 }]);
-      expect((await o.call('team.exchangeNow')).problem).toBeNull();
+    for (const [o, nom] of [[ana, 'Marie'], [bo, 'M. Durand']] as const) {
+      expect((await personnes(o)).map((p) => p.name), o.nom).toEqual(['Ana', 'Bo', nom]);
+      expect(heures(o).map((h) => h.quantity).sort(), o.nom).toEqual([1.5, 2]);
+      const bilan = await o.call('timesheets.summary', { projectId: projet });
+      expect(bilan.totals.actual).toBe(3.5);
+      expect(bilan.removedPeople).toEqual([]);
+      expect(bilan.rows.find((r) => r.itemId === item)!.byPerson!.filter((p) => p.actual > 0)).toMatchObject([{ name: nom, actual: 3.5 }]);
+      const semaine = await o.call('timesheets.week', { projectId: projet, weekOf: LUN, personId: await idDe(o, nom) });
+      expect(semaine.rows.find((r) => r.itemId === item)!.cells).toMatchObject([{ day: LUN, quantity: 3.5 }]);
     }
+    // Changer la case réunit ses lignes en une seule.
+    await saisir(ana, projet, await idDe(ana, 'Marie'), item, LUN, 3);
+    await tour(ana, bo);
+    for (const o of [ana, bo]) expect(heures(o).map((h) => h.quantity), o.nom).toEqual([3]);
+    expect(ana.s.db.get('SELECT note FROM timesheets_entries')).toEqual({ note: 'Réunion ; Le matin' });
+    // Défaite, la fusion rend sa fiche à l'autre nom, encore cité dans le projet.
+    await bo.call('people.unmerge', { id: await idDe(bo, 'M. Durand'), alias: 'Marie' });
+    expect(await idDe(bo, 'Marie')).toBe(await idDe(ana, 'Marie'));
+  });
+
+  it('qui n’a pas le projet n’en reçoit ni les noms ni les capacités', async () => {
+    const [bo, chloe] = [await ordinateur('Bo'), await ordinateur('Chloé')];
+    for (const o of [bo, chloe]) await admet(ana, o);
+    const { projet, item } = await projetPour(bo);
+    const id = (await ana.call('people.add', { name: 'Paul Externe' })).people.find((p) => p.name === 'Paul Externe')!.id;
+    await ana.call('resources.setCapacity', { personId: id, unit: 'j', period: 'week', capacity: 2 });
+    await saisir(ana, projet, id, item, LUN, 1);
+    await tour(ana, bo, chloe, ana, bo, chloe);
+    expect((await personnes(bo)).map((p) => p.name)).toContain('Paul Externe');
+    expect((await bo.call('resources.capacities', undefined)).map((c) => [c.name, c.capacity])).toEqual([['Paul Externe', 2]]);
+    expect((await personnes(chloe)).map((p) => p.name)).toEqual(['Ana', 'Bo', 'Chloé']);
+    expect(JSON.stringify(['team_rows', 'team_ops', 'resources_capacities'].map((t) => chloe.s.db.all(`SELECT * FROM ${t}`)))).not.toMatch(/Paul|"capacity"/);
   });
 });
 
@@ -124,6 +145,24 @@ describe('reprise après un retrait (D-278)', () => {
     expect(await responsable(bo, item)).toBe('Bo');
   });
 
+  it('ses heures notées avant d’apprendre le retrait comptent encore ; celles d’un autre, non', async () => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo);
+    const { projet, item } = await projetPour(bo);
+    const autre = (await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Autre', fields: {} })).id;
+    await tour(ana, bo);
+    await saisir(bo, projet, await idDe(bo, 'Bo'), item, LUN, 5);
+    await saisir(bo, projet, await idDe(bo, 'Ana'), autre, LUN, 4);
+    await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(bo)).id, access: { kind: 'none' } });
+    await tour(ana, bo, ana);
+    expect(heures(ana)).toEqual([{ person_id: await idDe(ana, 'Bo'), quantity: 5 }]);
+    // Et plus rien ensuite.
+    await expect(saisir(bo, projet, await idDe(bo, 'Bo'), item, LUN, 6)).rejects.toThrow();
+    // Ana garde la main sur ce qu'elle a accepté.
+    await saisir(ana, projet, await idDe(ana, 'Bo'), item, LUN, 0);
+    expect(heures(ana)).toEqual([]);
+  });
+
   it('un projet non partagé ne signale personne', async () => {
     const projet = (await ana.call('projects.create', { name: 'Seule', code: 'SEUL', methodKey: 'builtin.simple' })).id;
     expect(await ana.call('resources.leftovers', { projectId: projet })).toEqual([]);
@@ -137,6 +176,30 @@ describe('droits', () => {
     const { projet, item } = await projetPour(bo, 'Lecture');
     await expect(saisir(bo, projet, await idDe(bo, 'Bo'), item, LUN, 1)).rejects.toThrow();
     expect(heures(bo)).toEqual([]);
+  });
+
+  it('la fiche d’un membre ne se change que par lui ou par un administrateur, et un visa se signe de son auteur', async () => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo);
+    const { projet, item } = await projetPour(bo);
+    await expect(bo.call('people.rename', { id: await idDe(bo, 'Ana'), name: 'Autre' })).rejects.toThrow('par cette personne, ou par un administrateur');
+    await expect(bo.call('resources.setCapacity', { personId: await idDe(bo, 'Ana'), unit: 'j', period: 'week', capacity: 1 })).rejects.toThrow('par cette personne, ou par un administrateur');
+    await expect(bo.call('people.merge', { keep: 'Autre', absorb: 'Ana', confirmed: true })).rejects.toThrow('fiche d’un membre');
+    const paul = (await bo.call('people.add', { name: 'Paul' })).people.find((p) => p.name === 'Paul')!.id;
+    await saisir(bo, projet, paul, item, LUN, 1);
+    const semaine = { projectId: projet, personId: await idDe(bo, 'Paul'), start: LUN, end: '2026-11-22' };
+    await bo.call('timesheets.setReviewSettings', { projectId: projet, mode: 'visa', period: 'week' });
+    await bo.call('timesheets.approve', semaine);
+    await tour(bo, ana, bo);
+    expect(() => bo.s.tx(() => void bo.s.db.run("UPDATE timesheets_visas SET created_by = 'Ana'"))).toThrow('autre membre');
+    // Un autre peut changer la décision, en son nom.
+    await ana.call('timesheets.unapprove', semaine);
+    await ana.call('timesheets.refuse', { ...semaine, reason: 'À revoir' });
+    await tour(ana, bo);
+    expect(bo.s.db.all('SELECT state, created_by FROM timesheets_visas')).toEqual([{ state: 'refused', created_by: 'Ana' }]);
+    await bo.call('timesheets.approve', semaine);
+    await tour(bo, ana);
+    expect(ana.s.db.all('SELECT state, created_by FROM timesheets_visas')).toEqual([{ state: 'approved', created_by: 'Bo' }]);
   });
 
   it('un membre saisit ses temps et sa capacité, affecte, et Ana les reçoit', async () => {

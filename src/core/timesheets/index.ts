@@ -36,8 +36,8 @@ export const TIMESHEET_REMAINING_EVENT_KIND = 'timesheet_remaining';
  */
 export const TIMESHEETS_PEOPLE_SERVICE = 'timesheets.people';
 export interface TimesheetsPeoplePort {
-  /** Rattache à `keepId` les temps saisis pour `absorbedId` ; rend le nombre de temps déplacés. Dans la transaction de l'appelant. `within` : dans ces seuls projets. */
-  personMerged(absorbedId: string, keepId: string, within?: (projectId: string) => boolean): number;
+  /** Rattache à `keepId` les temps saisis pour `absorbedId` ; rend le nombre de temps déplacés. Dans la transaction de l'appelant. */
+  personMerged(absorbedId: string, keepId: string): number;
 }
 /** Repli de `people.merge` quand le module des temps n'est pas inscrit : rien à déplacer. Jamais donné à l'ouverture de l'espace. */
 export const NO_TIMESHEETS_PEOPLE: TimesheetsPeoplePort = { personMerged: () => 0 };

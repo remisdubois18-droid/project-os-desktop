@@ -46,6 +46,8 @@ export interface TeamProofs {
 export interface TeamOpRef extends OpRef {
   scope: TeamScope;
   teamSeen: TeamSeen;
+  /** Selon les seuls droits que l'auteur connaissait : la coupure d'un acte qu'il n'avait pas reçu ne compte pas. Ne vaut que si `judge` ne l'écarte pas de l'équipe. */
+  asKnown?: true;
 }
 
 /** `unknown` : ordinateur jamais inscrit ; `removed` : ordinateur ou membre retiré ; `forked` : double ; `project` : projet non partagé ; `access` : aucun accès. */
@@ -79,7 +81,7 @@ const knows = (seen: TeamSeen, change: Change<unknown>): boolean => (seen[change
 /** La règle posée par cet acte vaut-elle pour ce lot ? Voir `teamCutSchema`. */
 function applies(change: Change<unknown>, ref: TeamOpRef): boolean {
   if (ref.scope.kind === 'team') return ref.seq > (change.seen[ref.deviceId] ?? 0);
-  const cut = change.cut[teamScopeKey(ref.scope)];
+  const cut = ref.asKnown ? undefined : change.cut[teamScopeKey(ref.scope)];
   return cut ? ref.seq > (cut[ref.deviceId]?.seq ?? 0) : knows(ref.teamSeen, change);
 }
 

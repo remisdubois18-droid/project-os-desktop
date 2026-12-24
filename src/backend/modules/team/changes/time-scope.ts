@@ -9,6 +9,7 @@ import type { ProjectPath } from '../../types';
 const OF_PROJECT: readonly ProjectPath[] = [{ column: 'project_id' }];
 /** Tables de cette portée. Un module les déclare propres au poste : elles n'entrent jamais dans un fichier de projet. */
 export const TIME_TABLES: Readonly<Record<string, readonly ProjectPath[]>> = {
+  people_cited: OF_PROJECT,
   resources_assignments: OF_PROJECT,
   timesheets_entries: OF_PROJECT,
   timesheets_remaining: OF_PROJECT,

@@ -24,7 +24,6 @@ import type { FinanceConfigState, WorkloadPeriodKind } from '../../../core/contr
 import type { AssignmentPart, LeftoverWork, PersonAssignment, PersonCapacity, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
-import { hasTeamRight } from '../../../core/domain/project-writable';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
@@ -116,12 +115,12 @@ export class ResourcesService {
   }
 
   /**
-   * Le projet se modifie-t-il encore, par la personne d'ici ? Non sans le droit « Temps » d'un projet partagé (D-539), ni s'il est clôturé, archivé, à la corbeille ou introuvable (`projectWriteRefusal`, la règle
+   * Une fusion s'écrit-elle dans ce projet ? Pas s'il est partagé avec une équipe (D-539 : elle y est lue, jamais écrite), ni s'il est clôturé, archivé, à la corbeille ou introuvable (`projectWriteRefusal`, la règle
    * d'`assertWritable` ; comme le port de la fusion des temps, D4 point 3). Lecture seule, sans erreur. Ne sert qu'à `reconcile`.
    */
   private modifiable(projectId: string): boolean {
     const row = this.s.db.get<{ status: Project['status']; deleted_at: string | null }>('SELECT status, deleted_at FROM projects WHERE id = ?', projectId);
-    return !!row && projectWriteRefusal({ status: row.status, deletedAt: row.deleted_at }) === null && hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, projectId) ?? undefined }, 'temps');
+    return !!row && projectWriteRefusal({ status: row.status, deletedAt: row.deleted_at }) === null && !this.s.teamRightsOf?.(this.s, projectId);
   }
 
   /**

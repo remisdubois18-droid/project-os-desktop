@@ -498,6 +498,9 @@ const INTEGRATED: Record<string, string> = {
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
+  // D-539 : fiche fusionnée, dernier nom suivi, personnes citées dans un projet partagé, empreinte d'un visa ; ajouts vides, aucune lecture.
+  'people.0007_team': 'ebca88ff9e15eb87ee15e450fe0c000f5b6d789cb0ecc9eeec5a556d6e7faf74',
+  'timesheets.0006_visa_covered': '83f974ebc2b43d66be84d547207dae30d84132102cf5fed0c20119c8d4ebd664',
 };
 
 /**

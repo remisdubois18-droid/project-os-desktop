@@ -346,12 +346,23 @@ describe('portée de l’équipe', () => {
     expect(team(owner, row('insert', 'document_templates', ['n'], { id: 'dt' }))).toEqual({ code: 'unexpected', table: 'document_templates' });
     expect(team(admin, row('insert', 'document_templates', ['dt'], {}))).toBeNull();
   });
-  it('laisse chacun dire ses jours, et la liste des personnes à qui la tient', () => {
+  it('laisse chacun dire ses jours', () => {
     const day = (person: string) => row('insert', 'workcal_person_days', ['d'], { id: 'd', person });
     expect(team(edits, day('Camille Martin'))).toBeNull();
     expect(team(edits, day('Alex Petit'))).toEqual({ code: 'people' });
     expect(team(owner, day('Alex Petit'))).toBeNull();
-    expect(team(owner, row('delete', 'people', ['f']))).toEqual({ code: 'admin' });
+  });
+  it('garde la fiche et la capacité d’un membre à lui et aux administrateurs ; personne ne la retire', () => {
+    const moi = author({ taches: 'edit' }, { personId: 'f' });
+    const rename = (id: string) => row('update', 'people', [id], { name: 'x' });
+    const capacity = (id: string) => row('insert', 'resources_capacities', [id, 'j', 'week'], { capacity: 3 });
+    for (const change of [rename, capacity]) {
+      expect(team(moi, change('f'))).toBeNull();
+      expect(team(moi, change('g'))).toEqual({ code: 'card' });
+      expect(team(owner, change('g'))).toEqual({ code: 'card' });
+      expect(team(admin, change('g'))).toBeNull();
+    }
+    for (const who of [moi, owner, admin]) expect(team(who, row('delete', 'people', ['f']))).toEqual({ code: 'unexpected', table: 'people' });
   });
 });
 

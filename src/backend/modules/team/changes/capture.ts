@@ -9,7 +9,7 @@ import { isPurgedEventData } from '../../../../core/trash';
 import { quoteIdent as q, type Db } from '../../../db/sqlite';
 import type { Catalog, ExchangedTable, Reference, Row, Value } from './catalog';
 import { homeOf, projectsOf } from './ownership';
-import { cardRows, citedBy, isTeamCard, PEOPLE_TABLES, staysPersonal } from './people-cards';
+import { cardRows, isTeamCard, PEOPLE_TABLES, staysPersonal } from './people-cards';
 import { keyOf, keyText, keyValues, type Register } from './register';
 import { projectOf } from './time-scope';
 
@@ -101,6 +101,8 @@ export class Capture {
         const kind = purging ? 'purge' : 'delete';
         out.add(scope, { table: table.name, key: keyValues(key), kind, cells: [] });
         // La même ligne saisie deux fois : retirer celle qu'on voit retire aussi celle qu'elle cachait.
+        // Deux périodes qui se chevauchent sont deux décisions : retirer l'une montre l'autre.
+        if (table.unique.some((u) => u.kind === 'apart')) continue;
         for (const twin of this.hiddenBy(scope, table.name, key)) out.add(scope, { table: table.name, key: keyValues(twin), kind, cells: [] });
         continue;
       }
@@ -188,8 +190,6 @@ export class Capture {
     for (let at = 0; at < pending.length; at++) {
       const { table, row } = pending[at]!;
       if (row.kind === 'delete' || row.kind === 'purge') continue;
-      const person = citedBy(table, row);
-      if (person !== null) this.addCard(out, person);
       const values = Object.fromEntries(row.cells.flatMap((c) => (c.key === undefined && 'value' in c ? [[c.column, c.value]] : []))) as Row;
       for (const r of table.references) {
         const target = this.table(r.table);

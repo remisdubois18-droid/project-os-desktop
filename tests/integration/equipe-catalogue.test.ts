@@ -22,7 +22,7 @@ const ECHANGEES = [
   'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_versions', 'document_templates', 'document_versions', 'events', 'flow_due', 'flow_runs', 'flows',
   'import_batches', 'import_mappings', 'import_rows', 'items', 'label_assignments', 'labels', 'links', 'mailsend_phrases', 'meeting_agenda',
   'meeting_attachments', 'meeting_details', 'meeting_minutes', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'method_versions',
-  'migration_resolutions', 'milestone_decisions', 'people', 'people_aliases', 'portfolio_criteria', 'progress_reports', 'project_baselines', 'project_migrations', 'project_phases',
+  'migration_resolutions', 'milestone_decisions', 'people', 'people_cited', 'portfolio_criteria', 'progress_reports', 'project_baselines', 'project_migrations', 'project_phases',
   'projects', 'proposals', 'resources_assignments', 'resources_capacities', 'rule_fired', 'rule_runs', 'rule_settings', 'survey_defs', 'survey_responses', 'timesheets_entries',
   'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas', 'trash_purges', 'workcal_people',
   'workcal_person_days', 'workcal_person_rhythms', 'workcal_team', 'workcal_team_days', 'workcal_team_rhythms',

@@ -40,10 +40,22 @@ class RightsLaw implements TeamLaw {
     // Les actes d'un lot se jugent dans l'état de l'équipe, un par un ; ici, seules comptent les lignes.
     if (lot.rows.length === 0) return null;
     const { state } = this.here();
-    const verdict = lotAuthor(state, refOf(lot.scope, lot.refs[0]!, lot));
-    if (!verdict.ok) return TEAM_REFUSALS[verdict.reason];
+    const ref = refOf(lot.scope, lot.refs[0]!, lot);
+    const verdict = lotAuthor(state, ref);
+    if (!verdict.ok) return verdict.reason === 'access' && this.isOwnWork(lot, state, ref) ? null : TEAM_REFUSALS[verdict.reason];
     const refusal = judgeLot(lot, verdict.author, this.factsFor(lot, state));
-    return refusal && refusalMessage(refusal);
+    return refusal === null || this.isOwnWork(lot, state, ref) ? null : refusalMessage(refusal);
+  }
+
+  /**
+   * D-278 : les heures faites restent dans le projet. Celles qu'une personne a notées pour elle-même avant de recevoir le retrait de son accès comptent,
+   * selon le droit qu'elle se connaissait. Un ordinateur ou un membre retiré de l'équipe n'y a pas droit.
+   */
+  private isOwnWork(lot: JudgedLot, state: TeamState, ref: TeamOpRef): boolean {
+    if (lot.scope.kind !== 'time' || lot.rows.some((r) => r.table !== 'timesheets_entries' || r.kind === 'purge')) return false;
+    const then = lotAuthor(state, { ...ref, asKnown: true });
+    if (!then.ok || then.author.personId === null || lot.rows.some((r) => r.key[1] !== then.author.personId)) return false;
+    return judgeLot(lot, then.author, this.factsFor(lot, state)) === null;
   }
 
   isOut(scope: TeamScope, ref: OpRef): boolean {
