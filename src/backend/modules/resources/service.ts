@@ -21,14 +21,15 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { Item, Project } from '../../../core/contracts/entities';
 import type { FinanceConfigState, WorkloadPeriodKind } from '../../../core/contracts/api/finance';
-import type { AssignmentPart, PersonAssignment, PersonCapacity, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
+import type { AssignmentPart, LeftoverWork, PersonAssignment, PersonCapacity, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { hasTeamRight } from '../../../core/domain/project-writable';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
-import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
+import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
 import { NO_ASSIGNMENTS, personIdResolver, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
 import { budgetCurrencyOf, computeResourceCost, rateContextOf, type CostParts } from '../../../core/resources/cost';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -513,6 +514,90 @@ export class ResourcesService {
         });
       }
       return ResourcesService.resourceItem(def, state, item, this.partsOf(projectId, this.resolver(dir)).get(itemId) ?? [], names);
+    });
+  }
+
+  /* ------------------------------------------------------------------------------------------ Reprise (D-278, D-539) */
+
+  /** Éléments ouverts du projet, et pour chacun les champs qui désignent la personne qui en a la charge. */
+  private openItems(projectId: string): { item: Item; charge: string[] }[] {
+    const def = this.s.projects.methodOf(this.s.projects.get(projectId));
+    const workload = resolveFinanceConfig(def).config?.workload?.types ?? [];
+    return this.s.items.list({ projectId }).flatMap((item) => {
+      const category = stateCategory(def, item.typeKey, item.state);
+      if (category === 'done' || category === 'cancelled') return [];
+      const type = findType(def, item.typeKey);
+      const keys = new Set([type?.roles?.assignee, workload.find((t) => t.typeKey === item.typeKey)?.resourceField]);
+      return [{ item, charge: (type?.fields ?? []).filter((f) => f.type === 'person' && keys.has(f.key)).map((f) => f.key) }];
+    });
+  }
+
+  /** Ce qui reste prévu au nom d'une personne : ses parts, et les champs où elle est désignée. */
+  private plannedFor(projectId: string, personId: string, dir: PeopleDirectory) {
+    const resolve = this.resolver(dir);
+    const { canonical } = personResolver(dir);
+    const name = normalizeName(dir.people.find((p) => p.id === personId)?.name ?? '');
+    const rows = this.s.db.all<AssignmentRow>('SELECT project_id, item_id, person_id, percent FROM resources_assignments WHERE project_id = ?', projectId).filter((r) => (resolve(r.person_id) ?? r.person_id) === personId);
+    const open = this.openItems(projectId);
+    const ids = new Set(open.map(({ item }) => item.id));
+    const named = (value: unknown): boolean => name !== '' && typeof value === 'string' && value.trim() !== '' && canonical(value) === name;
+    return {
+      parts: rows.filter((r) => ids.has(r.item_id)),
+      items: open.flatMap(({ item, charge }) => {
+        const keys = charge.filter((k) => named(item.fields[k]));
+        return keys.length > 0 ? [{ item, keys }] : [];
+      }),
+    };
+  }
+
+  leftovers(projectId: string): LeftoverWork[] {
+    this.s.projects.get(projectId);
+    const without = this.s.service<TeamPeople>(TEAM_PEOPLE_SERVICE, () => NO_TEAM_PEOPLE).without(projectId);
+    if (!without) return [];
+    const dir = this.directory();
+    return [...without]
+      .map(([personId, member]): LeftoverWork => {
+        const { parts, items } = this.plannedFor(projectId, personId, dir);
+        return { personId, name: dir.people.find((p) => p.id === personId)?.name ?? member, assignments: new Set(parts.map((p) => p.item_id)).size, items: items.length };
+      })
+      .filter((w) => w.assignments + w.items > 0)
+      .sort(byFrenchName);
+  }
+
+  takeOver(projectId: string, from: string, to: string): LeftoverWork[] {
+    return this.s.tx(() => {
+      const project = this.s.projects.get(projectId);
+      this.s.projects.assertWritable(project);
+      const dir = this.directory();
+      const next = dir.people.find((p) => p.id === to);
+      if (!next) throw new PosError('NOT_FOUND', UNKNOWN_PERSON, { id: to });
+      if (from === to) throw new PosError('VALIDATION', 'Choisissez une autre personne que celle dont le travail est repris.');
+      if (this.s.service<TeamPeople>(TEAM_PEOPLE_SERVICE, () => NO_TEAM_PEOPLE).without(projectId)?.has(to)) {
+        throw new PosError('VALIDATION', `« ${next.name} » n’a pas accès à ce projet. Choisissez une autre personne, ou donnez-lui d’abord un accès.`);
+      }
+      this.reconcile(dir);
+      const { parts, items } = this.plannedFor(projectId, from, dir);
+      if (parts.length + items.length === 0) throw new PosError('NOT_FOUND', 'Il ne reste rien à reprendre : quelqu’un l’a peut-être déjà fait.');
+      const [now, who] = [this.s.now(), this.s.actor.name];
+      for (const p of parts) {
+        this.s.db.run('DELETE FROM resources_assignments WHERE item_id = ? AND person_id = ?', p.item_id, p.person_id);
+        const own = this.s.db.get<{ percent: number }>('SELECT percent FROM resources_assignments WHERE item_id = ? AND person_id = ?', p.item_id, to);
+        const percent = Math.min(100, roundAmount((own?.percent ?? 0) + p.percent));
+        this.s.db.run(
+          `INSERT INTO resources_assignments (project_id, item_id, person_id, percent, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (item_id, person_id) DO UPDATE SET percent = excluded.percent, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+          projectId, p.item_id, to, percent, now, who,
+        );
+      }
+      const name = normalizeName(next.name);
+      for (const { item, keys } of items) this.s.items.update({ id: item.id, rev: item.rev, fields: Object.fromEntries(keys.map((k) => [k, name])) });
+      this.syncKnown(dir, this.resolver(dir));
+      const before = dir.people.find((p) => p.id === from)?.name ?? REMOVED_PERSON_LABEL;
+      for (const itemId of new Set(parts.map((p) => p.item_id))) {
+        const { ref, title } = this.s.items.get(itemId);
+        this.s.record({ projectId, entityKind: 'resource_assignment', entityId: itemId, action: 'resources.taken_over', changes: [], data: { ref, title, summary: `Affectation de ${ref} reprise par ${name} (avant : ${normalizeName(before)})` } });
+      }
+      return this.leftovers(projectId);
     });
   }
 }

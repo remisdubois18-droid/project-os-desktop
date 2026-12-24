@@ -147,7 +147,7 @@ export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () =
         return { kind: toApiError(e).code === 'NOT_FOUND' ? 'omitted' : 'failed' };
       }
       if (!week.configured || week.unit === null) return { kind: 'untracked' };
-      return { kind: 'shown', value: { projectId: project.id, name: project.name, week, unit: week.unit, access: entryAccess(projectWritable(project), readOnlyNote(project)) } };
+      return { kind: 'shown', value: { projectId: project.id, name: project.name, week, unit: week.unit, access: entryAccess(projectWritable(project, 'temps'), readOnlyNote(project, 'temps')) } };
     }),
   );
   const shown = read.flatMap((r) => (r.kind === 'shown' ? [r.value] : []));

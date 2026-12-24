@@ -413,6 +413,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'timesheets.refuse',
   'resources.setRate',
   'resources.assign',
+  'resources.takeOver',
   'activity.markSeen',
   // D-536 : équipe, ordinateurs, profils, accès et passage d'échange : des lignes de l'équipe, jamais celles d'un projet. Ce qu'un échange
   // écrit dans un projet n'arrive pas par ces méthodes ; sa garde, et le sort d'un projet prêté, reviennent aux lots D-532 et D-535.
