@@ -186,7 +186,7 @@ export type TeamTableWho =
   | 'add'
   /** Tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur toutes les rubriques d'éléments d'un projet. */
   | 'people'
-  /** Fiche d'un membre : lui-même (`ownPerson`), ou un administrateur. Elle ne se retire pas. */
+  /** Fiche d'un membre : lui-même (`ownPerson`), sauf son nom, ou un administrateur. Elle ne se retire pas. */
   | 'card';
 
 export interface TeamTableRule {
@@ -241,10 +241,10 @@ export const FIXED_COLUMNS: Readonly<Record<string, readonly string[]>> = Object
 /** Colonnes qu'une règle lit dans le lot : toujours écrites entières et en clair, pour qu'un texte mis à part n'y cache rien. */
 export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries([
   ...Object.entries(PROJECT_TABLE_RULES).map(([table, rule]) => {
-    const more = table === 'doc_review_circuits' ? ['state'] : table === 'automation_due_occurrences' ? ['undone'] : [];
+    const more = table === 'doc_review_circuits' ? ['state'] : table === 'automation_due_occurrences' ? ['undone'] : table === 'timesheets_visas' ? ['state'] : [];
     return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(rule.signs ? [rule.signs] : []), ...more])] as const;
   }),
-  ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : [])])] as const),
+  ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : []), ...(table === 'people' ? ['name'] : [])])] as const),
 ]);
 
 /** Colonnes qui ne se réécrivent pas, ou pas avec la seule Modification : confirmer une ligne en choisit une autre. */

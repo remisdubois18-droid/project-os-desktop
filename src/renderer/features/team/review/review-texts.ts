@@ -17,7 +17,7 @@ export const valueText = (text: string): string => (text === '' ? 'Aucune valeur
 export const saidBy = (v: TeamReviewValue, now?: number): string => `${v.mine ? 'Vous' : (v.memberName ?? 'Une personne de l’équipe')}${v.at === '' ? '' : `, ${agoText(v.at, now)}`}`;
 
 /** Ce qui se range d'un seul clic : des avis à lire, sans choix ni saisie perdue. */
-export const onlyToRead = (entries: readonly TeamReviewEntry[]): TeamReviewEntry[] => entries.filter((e) => e.kind !== 'refused' && e.actions.length === 1 && e.actions[0] === 'seen');
+export const onlyToRead = (entries: readonly TeamReviewEntry[]): TeamReviewEntry[] => entries.filter((e) => e.kind !== 'refused' && e.kind !== 'late' && e.actions.length === 1 && e.actions[0] === 'seen');
 
 export interface ReviewGroup {
   title: string;
@@ -25,9 +25,11 @@ export interface ReviewGroup {
 }
 /** Vos saisies d'abord ; un seul groupe n'a pas besoin de titre. */
 export function reviewGroups(entries: readonly TeamReviewEntry[]): ReviewGroup[] {
-  const [mine, others] = [entries.filter((e) => e.mine), entries.filter((e) => !e.mine)];
+  const late = entries.filter((e) => e.kind === 'late');
+  const [mine, others] = [entries.filter((e) => e.mine), entries.filter((e) => !e.mine && e.kind !== 'late')];
   return [
     { title: 'Vos saisies', entries: mine },
+    { title: 'Temps à ajouter ou à écarter', entries: late },
     { title: 'Entre d’autres personnes', entries: others },
   ].filter((g) => g.entries.length > 0);
 }

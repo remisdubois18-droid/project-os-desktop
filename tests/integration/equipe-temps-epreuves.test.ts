@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { TimesheetsService } from '../../src/backend/modules/timesheets/service';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { admet, ana, equipeAssemblee, membre, ordinateur, profil, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { admet, ana, equipeAssemblee, membre, ordinateur, profil, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 
@@ -18,8 +18,6 @@ const ecrire = (o: Ordinateur, sql: string, ...a: (string | number)[]) => {
   o.marque();
   o.s.tx(() => void o.s.db.run(sql, ...a));
 };
-const semaine = async (o: Ordinateur, projectId: string, name: string) => ({ projectId, personId: await idDe(o, name), start: LUN, end: DIM });
-const retire = async (o: Ordinateur, projectId: string) => ana.call('team.setAccess', { projectId, memberId: (await membre(o)).id, access: { kind: 'none' } });
 
 /** Ana et Bo, en Modification dans un projet d'Ana. */
 async function deux() {
@@ -32,38 +30,6 @@ async function deux() {
   await tour(ana, bo);
   return { bo, projet, item };
 }
-
-describe('heures notées avant d’apprendre un retrait', () => {
-  it('comptent aussi quand elles corrigent une période refusée', async () => {
-    const { bo, projet, item } = await deux();
-    await ana.call('timesheets.setReviewSettings', { projectId: projet, mode: 'visa', period: 'week' });
-    await tour(ana, bo);
-    await saisir(bo, projet, await idDe(bo, 'Bo'), item, LUN, 2);
-    await tour(bo, ana);
-    await ana.call('timesheets.refuse', { ...(await semaine(ana, projet, 'Bo')), reason: 'Il manque des heures' });
-    await tour(ana, bo);
-    await saisir(bo, projet, await idDe(bo, 'Bo'), item, LUN, 5);
-    await retire(bo, projet);
-    await tour(ana, bo, ana);
-    expect(heures(ana)).toEqual([5]);
-    expect(ana.s.db.all('SELECT * FROM timesheets_visas')).toEqual([]);
-  });
-
-  // Ordinateur volé retiré d'abord : la clé neuve reçue avec ce retrait les ferme. Après : seule reste une clé qu'il tient, et rien ne part.
-  it.each([[true, [5]], [false, []]])('ne partent pas sous une clé que tient un ordinateur volé (retiré d’abord : %s)', async (dAbord, attendu) => {
-    const { bo, projet, item } = await deux();
-    const vole = await ordinateur('Volé');
-    await admet(ana, vole, false, (await membre(bo)).id);
-    await tour(ana, bo, vole, ana, bo, vole);
-    await saisir(bo, projet, await idDe(bo, 'Bo'), item, LUN, 5);
-    if (!dAbord) await retire(bo, projet);
-    await ana.call('team.removeDevice', { deviceId: soi(vole).device_id });
-    if (dAbord) await retire(bo, projet);
-    await tour(ana, bo, ana);
-    expect(heures(bo)).toEqual([5]);
-    expect(heures(ana)).toEqual(attendu);
-  });
-});
 
 describe('fusions et membres', () => {
   it('une personne fondue dans la fiche d’un membre ne lui donne pas sa capacité, et ne bloque rien', async () => {

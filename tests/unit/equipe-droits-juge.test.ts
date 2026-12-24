@@ -46,6 +46,7 @@ const facts: RightsFacts = {
     if (table === 'items') return column === 'project_id' ? (ITEMS[String(key[0])]?.[1] ?? null) : (ITEMS[String(key[0])]?.[0] ?? null);
     return ROWS[`${table}/${key.join(',')}`]?.[column] ?? null;
   },
+  shown: (table, key, column) => ROWS[`${table}/${key.join(',')}`]?.[column] ?? null,
   itemType: (id) => ITEMS[id]?.[0] ?? null,
   projectMethod: (id) => (id === P ? { key: 'm', version: '1.0.0' } : null),
   typeTraits: () => TYPES,
@@ -251,7 +252,7 @@ describe('au nom de qui', () => {
   });
   it('laisse chacun noter ses temps, et une autre personne les valider', () => {
     const entry = (person: string) => row('insert', 'timesheets_entries', ['t1', person, '2026-01-05'], { project_id: P, quantity: 1 });
-    const visa = (person: string) => row('insert', 'timesheets_visas', [P, person, 'a', 'b'], { state: 'approved' });
+    const visa = (person: string) => row('insert', 'timesheets_visas', [P, person, '2026-11-16', '2026-11-22'], { state: 'approved', created_by: 'Camille Martin' });
     expect(judgeTime(edits, entry('fiche-1'))).toBeNull();
     expect(judgeTime(edits, entry('fiche-2'))).toMatchObject({ code: 'right', missing: [{ rubric: 'temps' }] });
     expect(judgeTime(author({ temps: 'edit' }), entry('fiche-2'), visa('fiche-2'))).toBeNull();
@@ -354,14 +355,17 @@ describe('portée de l’équipe', () => {
   });
   it('garde la fiche et la capacité d’un membre à lui et aux administrateurs ; personne ne la retire', () => {
     const moi = author({ taches: 'edit' }, { personId: 'f' });
-    const rename = (id: string) => row('update', 'people', [id], { name: 'x' });
     const capacity = (id: string) => row('insert', 'resources_capacities', [id, 'j', 'week'], { capacity: 3 });
-    for (const change of [rename, capacity]) {
-      expect(team(moi, change('f'))).toBeNull();
-      expect(team(moi, change('g'))).toEqual({ code: 'card' });
-      expect(team(owner, change('g'))).toEqual({ code: 'card' });
-      expect(team(admin, change('g'))).toBeNull();
-    }
+    expect(team(moi, capacity('f'))).toBeNull();
+    for (const who of [moi, owner]) expect(team(who, capacity('g'))).toEqual({ code: 'card' });
+    expect(team(admin, capacity('g'))).toBeNull();
+    // Le nom désigne la personne partout : un administrateur le change, elle ne peut qu'y remettre celui que l'équipe lui donne.
+    const rename = (id: string, name: TeamValue) => row('update', 'people', [id], { name });
+    expect(team(moi, rename('f', 'Alex Petit'))).toEqual({ code: 'cardName' });
+    expect(team(moi, rename('f', 'camille  martin'))).toBeNull();
+    expect(team(owner, rename('g', 'Zoé'))).toEqual({ code: 'card' });
+    expect(team(admin, rename('g', 'Zoé'))).toBeNull();
+    for (const name of ['', ' ', '\u200b', 'a\u0000b', 'x'.repeat(5000), 3]) expect(team(admin, rename('g', name)), JSON.stringify(name).slice(0, 12)).toEqual({ code: 'value', table: 'people' });
     for (const who of [moi, owner, admin]) expect(team(who, row('delete', 'people', ['f']))).toEqual({ code: 'unexpected', table: 'people' });
   });
 });

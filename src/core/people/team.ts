@@ -15,10 +15,8 @@ export interface TeamPeople {
   mine(): string | null;
   /** Nom des membres qui n'ont pas accès à ce projet, par fiche ; `null` : projet non partagé. */
   without(projectId: string): ReadonlyMap<string, string> | null;
-  /** Temps que ces personnes sans accès ont notés sans avoir reçu le retrait de leur accès : reçus, à relire. */
-  lateTimes(projectId: string): { personId: string; name: string; entries: number }[];
 }
-export const NO_TEAM_PEOPLE: TeamPeople = { newCardId: () => null, isMember: () => false, mine: () => null, without: () => null, lateTimes: () => [] };
+export const NO_TEAM_PEOPLE: TeamPeople = { newCardId: () => null, isMember: () => false, mine: () => null, without: () => null };
 
 /** Inscrit par le module `people` ; l'équipe l'appelle après chaque échange. */
 export const PEOPLE_FOLLOW_SERVICE = 'people.follow';

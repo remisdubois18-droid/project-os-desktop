@@ -21,6 +21,7 @@ import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { newId } from '../../../core/domain/ids';
 import { NO_TIMESHEETS_PEOPLE, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../../core/timesheets';
 import { NO_PERSON_NAMES, PERSON_NAME_HOLDERS_SERVICE, PERSON_NAMES_SERVICE, PersonNameHolders, type PersonNamesPort, type ProjectFilter } from '../../../core/people/fields';
+import { isPersonName } from '../../../core/team/rights/values';
 import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type PeopleFollow, type PeopleFollowing, type TeamPeople } from '../../../core/people/team';
 import { everyRubricWritable } from '../../../core/domain/project-writable';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -250,6 +251,8 @@ export class PeopleService implements PeopleFollow {
     for (const p of db.all<{ id: string; name: string; followed: string | null }>('SELECT id, name, followed FROM people WHERE followed IS NOT name AND id IN (SELECT value FROM json_each(?))', JSON.stringify(team.members))) {
       const { people } = readPeople(db);
       const before = p.followed;
+      // Reçu avant ce contrôle, ou d'un autre programme : un nom illisible ne remplace rien.
+      if (!isPersonName(p.name)) continue;
       // Ce nom est aussi celui d'une autre fiche d'ici : ce qui le porte peut être à elle.
       if (before !== null && !people.some((x) => x.id !== p.id && (sameName(x.name, before) || x.aliases.some((a) => sameName(a.name, before))))) {
         if (!people.find((x) => x.id === p.id)!.aliases.some((a) => sameName(a.name, before))) team.locally(() => this.addAlias(p.id, before));

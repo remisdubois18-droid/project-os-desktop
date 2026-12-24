@@ -42,6 +42,16 @@ export interface TimesheetsPeoplePort {
 /** Repli de `people.merge` quand le module des temps n'est pas inscrit : rien à déplacer. Jamais donné à l'ouverture de l'espace. */
 export const NO_TIMESHEETS_PEOPLE: TimesheetsPeoplePort = { personMerged: () => 0 };
 
+/** Port du module pour « À vérifier » (D-539) : un responsable ajoute au projet des heures que l'équipe n'a pas retenues, par la saisie ordinaire. */
+export const TIMESHEETS_NOTE_SERVICE = 'timesheets.note';
+export interface TimesheetsNotePort {
+  /** Unité des temps du projet ; `null` : sa méthode ne suit pas les temps. */
+  unitOf(projectId: string): string | null;
+  /** Temps de cette personne, en valeurs absolues : les mêmes contrôles et le même Journal qu'à l'écran. Lève sans rien écrire. */
+  note(projectId: string, personId: string, entries: readonly { itemId: string; day: string; quantity: number }[]): void;
+}
+export const NO_TIMESHEETS_NOTE: TimesheetsNotePort = { unitOf: () => null, note: () => undefined };
+
 /** Les sept jours (lundi à dimanche) de la semaine qui contient `iso` : même semaine que la charge (`periodOf`) et le Calendrier. */
 export function weekDays(iso: string): string[] {
   return weekOf(iso).days;
