@@ -35,6 +35,9 @@ import { redactionName } from '../../../core/documents/missing-marker';
 import { isRedactionMissing } from '../../../core/documents/sources';
 import { MOTS } from './mots-modeles';
 // D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
+import { useOpenedDocuments } from './opened-documents';
+import { openedNotice } from './opened-texts';
+import { useOpenSheet } from '../../components/open-sheets';
 import { CardComments, versionTopic } from '../projects/CardComments';
 import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
@@ -406,6 +409,9 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(initialVersionId ? { documentId, versionId: initialVersionId } : null);
   const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true } | null>(openNative ? { documentId, auto: true } : null);
   const [merging, setMerging] = useState<ApartVersionView | null>(null);
+  const [writing, setWriting] = useState(false);
+  useOpenSheet(ctx.project.id, documentId, native !== null && writing);
+  const opened = useOpenedDocuments(ctx.project).get(documentId);
   /** L'ouverture d'office se juge une fois, à la première lecture : une version qui arrive ensuite ne ferme jamais ce qui s'écrit. */
   const openedAtFirst = useRef<boolean | null>(null);
   const runner = useRunner();
@@ -540,6 +546,11 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
       <ErrorBanner error={detail.error} />
 
+      {opened && (
+        <p className="banner banner-info" role="status" data-testid="document-opened">
+          {openedNotice(opened)}
+        </p>
+      )}
       {d.workingCopy === 'modified' && writable && (
         <div className="banner banner-warning documents-banner" role="status">
           {workingCopyNotice(d)}
@@ -629,7 +640,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       )}
 
       {nativeShown && (
-        <NativeEditor key={nativeShown.versionId ?? 'derniere'} documentId={documentId} versionId={nativeShown.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(nativeShown.versionId)} startInEdit={!!startInEdit && !!nativeShown.auto} />
+        <NativeEditor key={nativeShown.versionId ?? 'derniere'} documentId={documentId} versionId={nativeShown.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(nativeShown.versionId)} startInEdit={!!startInEdit && !!nativeShown.auto} onWriting={setWriting} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);

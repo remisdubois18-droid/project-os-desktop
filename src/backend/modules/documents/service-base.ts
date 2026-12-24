@@ -235,14 +235,15 @@ export abstract class DocumentServiceBase {
 
   /**
    * Version arrivée après celle dont part la copie de travail, et dont cette copie, rangée dans le dossier commun, a le contenu. Un contenu plus
-   * ancien est un retour voulu par la personne. Copie posée par un collègue, sans départ noté ici : toutes comptent. `null` : aucune, ou autre
-   * rangement.
+   * ancien est un retour voulu par la personne. Copie posée par un collègue, sans départ noté ici : toutes comptent. Dossier d'un projet dont le
+   * partage s'est arrêté : toutes aussi, car il a pu rester tel quel pendant que le projet était ramené chez soi. `null` : aucune, ou autre rangement.
    */
   protected versionInCommonFolder(details: DetailsRow, reuse: boolean): VersionRow | null {
     const { db } = this.s;
-    if (documentsFolderOf(db) === null || this.projectPlace(details.working_path) !== null || !wasShared(db, details.project_id)) return null;
+    const inProject = this.projectPlace(details.working_path) !== null;
+    if (!wasShared(db, details.project_id) || (inProject ? projectFoldersOf(db)?.together(details.project_id) != null : documentsFolderOf(db) === null)) return null;
     const rows = this.versionRows(details.document_id);
-    const from = rows.findIndex((v) => v.id === this.baseOf(details.document_id)?.versionId);
+    const from = inProject ? -1 : rows.findIndex((v) => v.id === this.baseOf(details.document_id)?.versionId);
     const path = this.abs(details.working_path);
     return rows.slice(from + 1).findLast((v) => this.checkFile(path, v, reuse) === 'same') ?? null;
   }
@@ -253,7 +254,8 @@ export abstract class DocumentServiceBase {
    */
   protected followCommonCopy(details: DetailsRow, reuse: boolean): void {
     const known = this.s.lockLost ? null : this.versionInCommonFolder(details, reuse);
-    if (known === null || (this.baseOf(details.document_id) !== null && this.isOpenElsewhere(this.abs(details.working_path)))) return;
+    const base = this.baseOf(details.document_id);
+    if (known === null || base?.versionId === known.id || (base !== null && this.isOpenElsewhere(this.abs(details.working_path)))) return;
     this.s.tx(() => this.setBase(details.document_id, known));
   }
 
