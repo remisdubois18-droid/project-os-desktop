@@ -52,7 +52,8 @@ test('D-597 : départ des vues', async () => {
     ],
     views: [
       { key: 'liste', label: 'Demandes urgentes', kind: 'list', typeKeys: ['demande'], columns: ['ref', 'title', 'urgence', 'equipe', 'state'] },
-      { key: 'tableau', label: 'Tableau', kind: 'kanban', typeKeys: ['demande'] },
+      { key: 'tableau', label: 'Tableau', kind: 'kanban', typeKeys: ['demande'], showWhen: { op: 'neq', field: 'equipe', value: 'sud' } },
+      { key: 'rares', label: 'Demandes rares', kind: 'list', typeKeys: ['demande'], showWhen: { op: 'all', conditions: [{ op: 'eq', field: 'urgence', value: 'faible' }, { op: 'eq', field: 'equipe', value: 'sud' }] } },
     ],
   };
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition });
@@ -108,10 +109,30 @@ test('D-597 : départ des vues', async () => {
   await ongletProjet(page, 'Tableau', { exact: true });
   await expect(page.getByTestId('kanban-display-open')).toContainText('Équipe');
   await shot(page, 'd597-03-tableau');
+
+  // Ajouter puis déplacer une carte hors de la condition : c'est annoncé, jamais fait en silence.
+  const ligne = (nom: string) => page.getByRole('group', { name: nom, exact: true });
+  await ligne('Sud').getByRole('button', { name: /Ajouter une carte/ }).first().click();
+  await ligne('Sud').getByRole('textbox').fill('Façade');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('kanban-live')).toContainText('a été ajoutée, mais la condition de la vue la cache.');
+  await page.keyboard.press('Escape');
+  await page.locator('.kanban-card').filter({ hasText: 'Alarme' }).dragTo(ligne('Sud').locator('.kanban-cell').first());
+  await expect(page.getByTestId('kanban-live')).toContainText('n’est plus affichée : la condition de la vue la cache.');
+  await expect(page.locator('.kanban-card').filter({ hasText: 'Alarme' })).toHaveCount(0);
   await page.getByTestId('kanban-display-open').click();
   await page.getByTestId('kanban-display-lanes').selectOption({ label: 'Aucune' });
   await expect(page.getByTestId('kanban-display-open')).not.toContainText('Équipe');
   await page.getByTestId('kanban-display-reset').click();
   await expect(page.getByTestId('kanban-display-lanes')).toHaveValue('field:equipe');
+  await page.keyboard.press('Escape');
+
+  // Une vue que sa condition vide le dit, et montre tout d'un clic.
+  await ongletProjet(page, 'Demandes rares');
+  const vide = page.getByTestId('view-condition-empty');
+  await expect(vide).toContainText('Aucun élément ne remplit la condition de la vue.');
+  await shot(page, 'd597-04-vide');
+  await vide.getByRole('button', { name: 'Tout montrer' }).click();
+  await expect(titres.filter({ hasText: 'Badge' })).toBeVisible();
   await app.close();
 });

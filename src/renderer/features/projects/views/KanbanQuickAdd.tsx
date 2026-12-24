@@ -80,8 +80,10 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   // projet, et le type d'un tableau n'est pas forcément dans l'autre.
   const [chosen, setChosen] = useState<{ viewKey: string; typeKey: string } | null>(null);
   const typeKey = chosen && chosen.viewKey === view.key && types.some((t) => t.key === chosen.typeKey) ? chosen.typeKey : (types[0]?.key ?? view.typeKeys[0]!);
+  // Ce que la condition de la vue exige (D-597) : la carte reste sous les yeux.
+  const own = viewStartFields(ctx, view, typeKey);
   // T5b : coller plusieurs lignes ouvre un aperçu (50 cartes et 500 signes par ligne au plus ; rien n'est coupé en silence).
-  const paste = usePasteCards(call as unknown as PasteCall, { projectId: ctx.project.id, typeKey, viewKey: view.key, place }, (outcome) => onPasted?.(outcome.created));
+  const paste = usePasteCards(call as unknown as PasteCall, { projectId: ctx.project.id, typeKey, viewKey: view.key, place, fields: own }, (outcome) => onPasted?.(outcome.created));
   const [error, setError] = useState('');
   // Un titre à moitié saisi ne passe pas d'un tableau à l'autre.
   const [seenView, setSeenView] = useState(view.key);
@@ -119,8 +121,6 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     setError('');
   };
 
-  // Ce que la condition de la vue exige (D-597) : la carte reste sous les yeux.
-  const own = viewStartFields(ctx, view, typeKey);
   const missing = (type: ObjectTypeDef) => missingRequired(type.fields, { ...initialFieldValues(type.fields, {}).values, ...own }, { state: findWorkflow(def, type.key)?.initial ?? null }).length > 0;
 
   const fullSheet = (message?: string) => {
@@ -172,8 +172,8 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
       }
       // Lot (DATA-01, D-314) : créer et ranger vont ensemble ; un rangement refusé n'écrit rien, la phrase dit pourquoi.
       created = await withBatch(async (inBatch) => {
-        const made = (await inBatch('items.create', { projectId: ctx.project.id, typeKey, title: text, ...(Object.keys(own).length > 0 ? { fields: own } : {}) })) as Item;
-        if (wanted) await writeChanges(inBatch, made, wanted.changes);
+        let made = (await inBatch('items.create', { projectId: ctx.project.id, typeKey, title: text, ...(Object.keys(own).length > 0 ? { fields: own } : {}) })) as Item;
+        if (wanted) made = await writeChanges(inBatch, made, wanted.changes);
         if (top && place) {
           // Colonne sans carte classée, ou rang non calculé : rien à placer en tête (la carte arrive en bas, et c'est dit).
           if (place.first) {

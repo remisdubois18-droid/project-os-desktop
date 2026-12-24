@@ -5,6 +5,7 @@
  * compte « N éléments » le comptent une fois (`shownIds` = ce que le filtre retient).
  */
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, toIsoDate } from '../../../../core/domain/dates';
 import { stateCategory, findType } from '../../../../core/domain/method-model';
@@ -20,8 +21,8 @@ import { refNumber } from './common';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { KanbanFilterBar } from './KanbanFilterBar';
-import { FilterHidesAll, filterEmptiesPlanning } from './FilterHidesAll';
-import { FILTER_EMPTY_PLANNING } from './kanban-filter-messages';
+import { FilterHidesAll, ViewHidesAll, filterEmptiesPlanning } from './FilterHidesAll';
+import { FILTER_EMPTY_PLANNING, VIEW_EMPTY_DATED } from './kanban-filter-messages';
 import { makeFilterEnv, peopleIn } from './kanban-filter';
 import { columnsSource, useBoardColumnsView } from './board-columns-view';
 import { TimelineControls } from './TimelineControls';
@@ -49,6 +50,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const late = overdueIds(def, ctx.items, today);
   const blocked = blockedWords(def, ctx.items, today);
   const viewItems = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
+  const isPlanned = (i: Item) => planningSpan(def, i) !== null;
   // Filtre commun des vues (TL3) : une ligne masquée n'est pas rendue ; « Non planifiés » ne liste que les éléments gardés.
   const filter = useViewFilter(ctx, view, viewItems);
   const items = [...filter.kept].sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
@@ -59,8 +61,8 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const hasDates = useMemo(() => filter.kept.some((i) => planningSpan(def, i) !== null), [filter.kept, def]);
   // Ce que l'export peut offrir (TL3C) : tout ce que le filtre retient est affiché (lignes datées et « Non planifiés »), chaque élément une fois.
   const exportScope = useMemo<ViewExportScope>(
-    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, archived: filter.archived, ...(hasDates ? { drawing: { label: TIMELINE_PRINT_ENTRY, hint: TIMELINE_PRINT_ENTRY_HINT, wait: printWaiting ? TIMELINE_PRINT_WAIT : null, open: () => openPrint.current() } } : {}) }),
-    [viewItems.length, filter.kept, filter.narrowed, filter.archived, hasDates, printWaiting],
+    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived, ...(hasDates ? { drawing: { label: TIMELINE_PRINT_ENTRY, hint: TIMELINE_PRINT_ENTRY_HINT, wait: printWaiting ? TIMELINE_PRINT_WAIT : null, open: () => openPrint.current() } } : {}) }),
+    [viewItems.length, filter.kept, filter.narrowed, filter.byView, filter.archived, hasDates, printWaiting],
   );
 
   const rows = useMemo(
@@ -283,7 +285,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </p>
       )}
       {planned.length === 0 &&
-        (filterEmptiesPlanning({ active: filter.active, total: filter.unarchived.length, kept: filter.kept.length, hasDated: filter.unarchived.some((i) => planningSpan(def, i) !== null) }) ? (
+        (filter.viewEmpties(isPlanned) ? (
+          <ViewHidesAll text={VIEW_EMPTY_DATED} condition={filter.barProps.condition} />
+        ) : filterEmptiesPlanning({ active: filter.active, total: filter.allowed.length, kept: filter.kept.length, hasDated: filter.allowed.some(isPlanned) }) ? (
           <FilterHidesAll text={FILTER_EMPTY_PLANNING} />
         ) : copy ? (
           <p className="muted">Aucun élément daté dans votre périmètre.</p>

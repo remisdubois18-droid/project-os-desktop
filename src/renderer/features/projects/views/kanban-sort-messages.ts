@@ -21,6 +21,7 @@ export const SORT_CANCEL = 'Annuler';
 /** Raison dite d'un critère inactif. */
 export const SORT_NO_DUE = 'Aucune carte de cette colonne n’a d’échéance.';
 
+export const SORT_CONDITION_IGNORED = 'La condition de la vue est ignorée : toutes les cartes de la colonne sont triées.';
 export const SORT_FILTER_IGNORED = 'Le filtre est ignoré : toutes les cartes de la colonne sont triées.';
 export const SORT_ARCHIVED_STAY = 'Les cartes archivées ne sont pas déplacées.';
 export const SORT_AFTER = 'Après le tri, vous pouvez toujours glisser une carte à la main.';

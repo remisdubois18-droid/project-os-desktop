@@ -8,6 +8,7 @@ import type { Condition, FieldDef, MethodDefinition, ViewDef, WorkflowStateDef }
 import { axisChoices, knownAxis } from './board-axes';
 import { DEFAULT_DISPLAY, type BoardDisplay } from './board-display';
 import { conditionFields, evaluateCondition } from './conditions';
+import { dependentIssues } from './field-rules';
 import { availableColumns, groupChoices, type GroupChoice } from './list-display';
 import { findState, findType, findWorkflow } from './method-model';
 import { DEFAULT_VIEW_TABLE_OPTIONS, type ViewTableOptions } from './view-table';
@@ -43,8 +44,13 @@ export function startGroups(def: MethodDefinition, view: ViewDef): GroupChoice[]
   return [];
 }
 
-/** Colonnes sur lesquelles une liste peut être triée au départ. */
-export const startSorts = (def: MethodDefinition, view: ViewDef): string[] => (view.kind === 'list' ? availableColumns(def, view) : []);
+/** Colonnes sur lesquelles une liste peut être triée au départ ; une colonne de la vue dont le champ n'existe plus ne compte pas. */
+export function startSorts(def: MethodDefinition, view: ViewDef): string[] {
+  if (view.kind !== 'list') return [];
+  const { columns: _c, ...bare } = view;
+  const known = new Set(['ref', 'title', 'state', 'phase', ...viewFields(def, view).map((f) => f.key), ...availableColumns(def, bare)]);
+  return availableColumns(def, view).filter((c) => known.has(c));
+}
 
 /** Recherche, tri et éléments cachés à la première ouverture de la liste ; un tri qui n'existe plus est ignoré. */
 export function startOptions(def: MethodDefinition, view: ViewDef): ViewTableOptions {
@@ -73,14 +79,30 @@ function wanted(c: Condition): { field: string; value: string | number | boolean
   return [];
 }
 
+/** Le champ accepte-t-il cette valeur ? Un choix retiré de la liste, ou d'un autre genre, serait refusé à la création. */
+function accepts(f: FieldDef, value: string | number | boolean): boolean {
+  if (f.formula) return false;
+  if (f.type === 'enum' || f.type === 'multienum') return f.options?.some((o) => o.key === value && !o.retired) ?? false;
+  if (f.type === 'number') return typeof value === 'number';
+  if (f.type === 'boolean') return typeof value === 'boolean';
+  return typeof value === 'string';
+}
+
 /** Valeurs qu'un élément créé depuis la vue reçoit pour y rester (« Criticité = Forte ») ; le statut se gagne, il n'est jamais posé. */
 export function startFields(def: MethodDefinition, view: ViewDef, typeKey: string): Record<string, FieldValue> {
   if (!view.showWhen || !view.typeKeys.includes(typeKey)) return {};
+  const fields = findType(def, typeKey)?.fields ?? [];
   const out: Record<string, FieldValue> = {};
   for (const { field, value } of wanted(view.showWhen)) {
-    const f = findType(def, typeKey)?.fields.find((x) => x.key === field);
-    if (!f || f.formula) continue;
+    const f = fields.find((x) => x.key === field);
+    if (!f || !accepts(f, value)) continue;
     out[field] = f.type === 'multienum' ? [...(Array.isArray(out[field]) ? out[field] : []), String(value)] : value;
+  }
+  // Un choix qui dépend d'un autre champ (D-595) serait refusé sans lui : la personne le fait elle-même.
+  for (let again = true; again; ) {
+    const lost = dependentIssues(fields, out, Object.keys(out)).map((i) => (i.path ?? '').replace('fields.', ''));
+    for (const k of lost) delete out[k];
+    again = lost.length > 0;
   }
   return out;
 }

@@ -84,6 +84,21 @@ describe('départ d’une vue', () => {
     expect(make({ op: 'eq', field: 'state', value: 'clos' })).toEqual({});
     expect(make({ op: 'eq', field: 'niveau', value: null })).toEqual({});
     expect(startFields(def, list({ showWhen: FORT }), 'autre')).toEqual({});
+    // Un choix qui n'existe pas, ou d'un autre genre, serait refusé : il n'est pas posé.
+    expect(make({ op: 'eq', field: 'niveau', value: 'parti' })).toEqual({});
+    expect(make({ op: 'eq', field: 'note', value: 'trois' })).toEqual({});
+    expect(make({ op: 'eq', field: 'note', value: 3 })).toEqual({ note: 3 });
+  });
+
+  it('un choix qui dépend d’un autre champ n’est posé qu’avec lui', () => {
+    const type = def.objectTypes[0]!;
+    const cause = { key: 'cause', label: 'Cause', type: 'enum' as const, optionsFrom: 'niveau', options: [{ key: 'delai', label: 'Délai', parents: ['fort'] }] };
+    const linked: MethodDefinition = { ...def, objectTypes: [{ ...type, fields: [...type.fields, cause] }] };
+    const make = (showWhen: Condition) => startFields(linked, list({ showWhen }), 'risque');
+    const DELAI: Condition = { op: 'eq', field: 'cause', value: 'delai' };
+    expect(make(DELAI)).toEqual({});
+    expect(make({ op: 'all', conditions: [DELAI, FORT] })).toEqual({ cause: 'delai', niveau: 'fort' });
+    expect(make({ op: 'all', conditions: [DELAI, { op: 'eq', field: 'niveau', value: 'faible' }] })).toEqual({ niveau: 'faible' });
   });
 
   it('contrôle de la méthode', () => {
@@ -106,6 +121,10 @@ describe('départ d’une vue', () => {
     const v = list({ showWhen: FORT, sort: { key: 'niveau', dir: 'asc' }, groupBy: 'field:niveau', hideClosed: true });
     expect(removeTypeField(withView(v), 'risque', 'niveau').views[0]).toEqual(list({ showWhen: FORT, hideClosed: true }));
     expect(removeTypeField(withView(v), 'risque', 'note').views[0]).toEqual(v);
+    // Avec des colonnes choisies : le champ retiré n'est plus une colonne connue, le tri part aussi.
+    const columned = removeTypeField(withView({ ...v, columns: ['ref', 'title', 'niveau'] }), 'risque', 'niveau');
+    expect(columned.views[0]).toEqual(list({ showWhen: FORT, hideClosed: true, columns: ['ref', 'title'] }));
+    expect(issues({ ...v, showWhen: undefined, columns: ['ref', 'title'] } as ViewDef)).toEqual([]);
     expect(withoutLostStart(def, { ...v, kind: 'calendar' })).toEqual(list({ kind: 'calendar', showWhen: FORT }));
   });
 

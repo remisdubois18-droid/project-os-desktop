@@ -159,6 +159,8 @@ export interface ViewExportScope {
   total: number;
   shownIds: readonly string[];
   filterActive: boolean;
+  /** Seule la condition de la vue, réglée par la méthode, cache des lignes (D-597) : les phrases parlent d'elle, pas d'un filtre. */
+  byView?: boolean;
   archived: number;
   /** Planning seulement (DSA-22) : la frise elle-même, imprimable en PDF ; `wait` = pourquoi elle ne l'est pas encore. */
   drawing?: { label: string; hint: string; wait: string | null; open: () => void };

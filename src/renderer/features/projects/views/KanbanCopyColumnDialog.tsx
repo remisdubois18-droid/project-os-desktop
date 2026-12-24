@@ -14,6 +14,7 @@ import {
   COPY_CANCEL,
   COPY_CARDS_HELP,
   COPY_CHOICE,
+  COPY_CONDITION_IGNORED,
   COPY_FILTER_IGNORED,
   COPY_LIMIT_KEPT,
   COPY_NAME_FIELD,
@@ -30,13 +31,15 @@ export interface KanbanCopyColumnDialogProps {
   /** Cartes de la colonne, archivées exclues, filtre ignoré. */
   cardCount: number;
   filtering: boolean;
+  /** C'est la condition de la vue qui en cache, pas un filtre (D-597). */
+  byView?: boolean;
   busy: boolean;
   error?: string | null;
   onConfirm: (choice: { name: string; withCards: boolean }) => void;
   onClose: () => void;
 }
 
-export function KanbanCopyColumnDialog({ label, cardCount, filtering, busy, error, onConfirm, onClose }: KanbanCopyColumnDialogProps) {
+export function KanbanCopyColumnDialog({ label, cardCount, filtering, byView = false, busy, error, onConfirm, onClose }: KanbanCopyColumnDialogProps) {
   const [name, setName] = useState(() => copyColumnName(label));
   const [withCards, setWithCards] = useState(false);
   const [problem, setProblem] = useState('');
@@ -104,7 +107,7 @@ export function KanbanCopyColumnDialog({ label, cardCount, filtering, busy, erro
         <p className="small muted">{COPY_ARCHIVED_STAY}</p>
         {filtering && (
           <p className="small muted" data-testid="kanban-copy-filter-note">
-            {COPY_FILTER_IGNORED}
+            {byView ? COPY_CONDITION_IGNORED : COPY_FILTER_IGNORED}
           </p>
         )}
         {withCards && why === null && (
