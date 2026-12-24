@@ -8,7 +8,7 @@
  * seule, car ils dépendent de la méthode et non des réponses (`scenarioIndicators`, qui lit la règle du portefeuille).
  */
 import { useMemo, useState } from 'react';
-import type { FieldValue } from '../../../core/contracts/entities';
+import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { newScenario, setScenarioAnswer, setScenarioTitle, type ScenarioItem, type ScenarioStep, type TrialScenario } from '../../../core/studio/trial';
 import { FieldInput } from '../../components/FieldInput';
@@ -149,7 +149,7 @@ export function ScenarioCompare({ def, scenarios, actions }: { def: MethodDefini
               {questions.map((q) => (
                 <div key={q.key}>
                   <label htmlFor={`${scenario.id}-${q.key}`}>{q.label}</label>
-                  <FieldInput def={q} id={`${scenario.id}-${q.key}`} value={scenario.answers[q.key] as FieldValue | undefined} onChange={(v) => actions.answer(scenario.id, q.key, v)} />
+                  <FieldInput def={q} id={`${scenario.id}-${q.key}`} value={scenario.answers[q.key] as FieldValue | undefined} siblings={scenario.answers as FieldValues} onChange={(v) => actions.answer(scenario.id, q.key, v)} />
                 </div>
               ))}
               {questions.length === 0 && <p className="muted small">Cette méthode ne pose aucune question à la fiche du projet.</p>}

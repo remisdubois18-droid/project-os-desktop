@@ -7,6 +7,7 @@
  */
 import type { Item, ModuleCell, ModuleColumnValues } from '../contracts/entities';
 import type { MethodDefinition, ViewDef } from '../contracts/method';
+import { isFormattedNumber } from './number-format';
 import { displayValue } from './fields';
 import { findType, findWorkflow, stateCategory } from './method-model';
 import { isModuleColumn, moduleColumnsFor } from './view-columns';
@@ -130,11 +131,19 @@ export function viewCellText(def: MethodDefinition, item: Item, key: string, cel
   return displayValue(findType(def, item.typeKey)?.fields.find((f) => f.key === key), item.fields[key]);
 }
 
+/** Cellule d'un export : un nombre y garde toutes ses décimales, sans unité, pour rester un nombre dans un tableur (D-595). */
+function exportCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined): string {
+  const field = findType(def, item.typeKey)?.fields.find((f) => f.key === key);
+  if (!field || !isFormattedNumber(field)) return viewCellText(def, item, key, cells);
+  const { format: _f, unit: _u, decimals: _d, ...plain } = field;
+  return displayValue(plain, item.fields[key]);
+}
+
 /** Table complète d'une vue (export) : colonnes et lignes dans l'ordre affiché. */
 export function viewTable(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined): ViewTable {
   const keys = viewColumnKeys(def, view);
   return {
     columns: keys.map((k) => viewColumn(def, view, k)),
-    rows: viewRows(def, view, items, options, cells).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => viewCellText(def, i, k, cells)) })),
+    rows: viewRows(def, view, items, options, cells).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => exportCellText(def, i, k, cells)) })),
   };
 }
