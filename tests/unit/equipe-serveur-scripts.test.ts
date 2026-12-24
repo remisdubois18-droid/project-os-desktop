@@ -42,6 +42,7 @@ describe('installateur du petit serveur', () => {
   });
   it('tous les refus viennent avant la première écriture, dont les copies dans les données et le dossier du programme', () => {
     dansLOrdre(installer,
+      'if (-not (Test-Path -LiteralPath (Join-Path $ici $fichier) -PathType Leaf)) {\n    throw',
       "if ($copies -ne '' -and (SeMelent $copies $Donnees)) {\n  throw",
       'if ($dossier -ne \'\' -and (SeMelent $dossier $programme)) { throw',
       'Controler $Donnees $nom',
@@ -60,6 +61,18 @@ describe('installateur du petit serveur', () => {
     dansLOrdre(installer, 'New-Item -ItemType Directory -Path $dossier | Out-Null; $crees.Add($dossier)', '[void]$crees.Remove($Donnees)', '[void]$crees.Remove($copies)', 'finally {', '[IO.Directory]::Delete($dossier)');
     expect(installer.match(/Delete\(/g)).toHaveLength(1);
     expect(installer).not.toMatch(/Remove-Item|Clear-|Move-Item|Rename-Item|\brd\b|\bdel\b/i);
+  });
+  it('mise à jour arrêtée en route : dit que le serveur est arrêté, avec la commande qui le redémarre', () => {
+    dansLOrdre(installer,
+      '$coupe = $false\ntry {',
+      'if ($ancienne) {\n    Stop-ScheduledTask -TaskName $nom\n    $coupe = $true',
+      'Copy-Item',
+      'Register-ScheduledTask',
+      'New-NetFirewallRule',
+      '  Start-ScheduledTask -TaskName $nom\n  $coupe = $false\n}\nfinally {',
+      'if ($coupe) {',
+      `Write-Host "  Start-ScheduledTask -TaskName '$nom'"`);
+    expect(installer.match(/\$coupe = /g)).toHaveLength(3);
   });
   it('un chemin relu reste une donnée : jamais exécuté, jamais pris pour un motif', () => {
     for (const script of [installer, desinstaller]) {
@@ -91,7 +104,7 @@ describe('retrait du petit serveur', () => {
     expect(desinstaller).not.toMatch(/-Recurse|Clear-|\bMove-Item|Rename-Item|\brd\b|\bdel\b/i);
     expect(desinstaller.match(/Remove-Item/g)).toHaveLength(1);
     expect(desinstaller.match(/Delete\(/g)).toHaveLength(1);
-    const poses = (script: string): string => /foreach \(\$fichier in (@\([^)]*\))\)/.exec(script)![1]!;
+    const poses = (script: string): string => /@\('node\.exe'[^)]*\)/.exec(script)![0];
     expect(poses(desinstaller)).toBe(poses(installer));
   });
   it('dit où sont les données, et « toujours là » seulement après les avoir vues', () => {

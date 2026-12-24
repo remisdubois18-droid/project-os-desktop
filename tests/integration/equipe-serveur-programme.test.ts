@@ -162,11 +162,14 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     const libre = [...'QRSTUVWXYZ'].find((l) => !existsSync(`${l}:\\`))!;
     expect(await refus('-Donnees', donnees, '-Sauvegarde', `${libre}:\\`)).toContain('estabsentouvide');
     expect(await refus('-Donnees', join(process.env.ProgramFiles!, 'Project OS Serveur', 'donnees'))).toContain('estceluiduprogramme');
-    // Arrêt en route : le dossier créé, resté vide, repart. L'installation qui suit passe donc sans -Reprendre.
+    // Décompression partielle, ou fichier retiré par un antivirus : dit avant de rien créer.
     const incomplet = join(racine, 'Paquet incomplet');
     cpSync(paquet, incomplet, { recursive: true });
     rmSync(join(incomplet, 'LISEZ-MOI.txt'));
-    expect(await refusDe(join(incomplet, 'installer.ps1'), '-Donnees', donnees)).toContain('LISEZ-MOI.txt');
+    expect(await refusDe(join(incomplet, 'installer.ps1'), '-Donnees', donnees)).toContain('estincomplet:LISEZ-MOI.txt');
+    expect(existsSync(donnees)).toBe(false);
+    // Arrêt en route, ici un dossier demandé sous un fichier : celui des données, déjà créé et resté vide, repart. La suite passe donc sans -Reprendre.
+    expect(await refus('-Donnees', donnees, '-Sauvegarde', join(incomplet, 'LICENCES.txt'))).toContain('NewItemCommand');
     expect(existsSync(donnees)).toBe(false);
 
     const sortie = await powershell(installer, '-Adresse', '127.0.0.1', '-Port', port, '-Donnees', donnees, '-Sauvegarde', join(racine, 'sauvegardes'));
@@ -186,6 +189,15 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
       expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
     }
     expect(existsSync(join(process.env.ProgramData!, 'Project OS Serveur'))).toBe(false);
+    // Mise à jour arrêtée en route, par un fichier qu'un autre programme tient : l'équipe est coupée, c'est dit, et la commande donnée la remet.
+    const teneur = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${join(paquet, 'LISEZ-MOI.txt')}', 'Open', 'Read', 'None'); 'tenu'; Start-Sleep 90`]);
+    lances.push(teneur);
+    await new Promise((fait) => teneur.stdout.once('data', fait));
+    expect(await refus()).toContain("Start-ScheduledTask-TaskName'ProjectOSServeur'");
+    await expect(new ServerClient(adresse).state(jamais)).rejects.toMatchObject({ why: 'unreachable' });
+    await arret(teneur, 'SIGKILL');
+    await lance("Start-ScheduledTask -TaskName 'Project OS Serveur'");
+    await vi.waitFor(async () => expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]), { timeout: 30_000, interval: 1_000 });
     // Un autre dossier mettrait un serveur vide à la place de celui de l'équipe : rien n'est créé, et le serveur continue.
     const autre = join(racine, 'Autre dossier');
     expect(await refus('-Donnees', autre)).toContain('desinstaller.ps1');

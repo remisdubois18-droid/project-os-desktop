@@ -39,6 +39,12 @@ $moi = New-Object Security.Principal.WindowsPrincipal([Security.Principal.Window
 if (-not $moi.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   throw 'Ouvrez PowerShell « en tant qu''administrateur », puis relancez ce script.'
 }
+$fichiers = @('node.exe', 'serveur.js', 'LICENCES.txt', 'LICENCE-NODE.txt', 'desinstaller.ps1', 'LISEZ-MOI.txt')
+foreach ($fichier in $fichiers) {
+  if (-not (Test-Path -LiteralPath (Join-Path $ici $fichier) -PathType Leaf)) {
+    throw "Le paquet est incomplet : $fichier manque dans $ici. Décompressez-le de nouveau en entier, puis relancez. Si ce fichier disparaît encore, un antivirus le retire peut-être."
+  }
+}
 foreach ($valeur in @($Adresse, $Donnees, $Sauvegarde)) {
   if ($valeur -match '["\r\n]') { throw 'Un réglage contient un guillemet ou un retour à la ligne.' }
 }
@@ -117,9 +123,10 @@ if ($Port -eq 0) {
   if (Test-Path -LiteralPath $gardes) { $Port = (Get-Content -Raw -LiteralPath $gardes | ConvertFrom-Json).port }
 }
 
-# Tout ce qui peut être refusé l'est avant de créer un dossier et d'arrêter le serveur en place.
+# Ce qui se voit d'avance est refusé avant de créer un dossier et d'arrêter le serveur en place.
 Controler $Donnees $nom
 if ($copies -ne '') { Controler $copies "$nom - sauvegarde" }
+$coupe = $false
 try {
   Proteger $Donnees $nom
   if ($copies -ne '') { Proteger $copies "$nom - sauvegarde" }
@@ -127,10 +134,11 @@ try {
   # Arrêt de la version en place, le temps de remplacer ses fichiers.
   if ($ancienne) {
     Stop-ScheduledTask -TaskName $nom
+    $coupe = $true
     for ($i = 0; $i -lt 50 -and (Get-ScheduledTask -TaskName $nom).State -eq 'Running'; $i++) { Start-Sleep -Milliseconds 200 }
   }
   New-Item -ItemType Directory -Force -Path $programme | Out-Null
-  foreach ($fichier in @('node.exe', 'serveur.js', 'LICENCES.txt', 'LICENCE-NODE.txt', 'desinstaller.ps1', 'LISEZ-MOI.txt')) {
+  foreach ($fichier in $fichiers) {
     # Windows garde parfois l'ancien programme un instant après son arrêt.
     for ($i = 0; ; $i++) {
       try { Copy-Item -Force -LiteralPath (Join-Path $ici $fichier) -Destination $programme; break }
@@ -161,16 +169,23 @@ try {
       -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null
     [void]$crees.Remove($copies)
   }
+
+  Get-NetFirewallRule -DisplayName $nom -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+  New-NetFirewallRule -DisplayName $nom -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Program $node -Profile Domain, Private | Out-Null
+
+  Start-ScheduledTask -TaskName $nom
+  $coupe = $false
 }
 finally {
   # Arrêt en route : un dossier créé ici et resté vide repart, sinon le lancement suivant le refuserait. `Delete` refuse un dossier qui contient quelque chose.
   foreach ($dossier in $crees) { try { [IO.Directory]::Delete($dossier) } catch { } }
+  if ($coupe) {
+    Write-Host 'La mise à jour n''est pas allée au bout, et le serveur de l''équipe est arrêté. Ses données n''ont pas changé.' -ForegroundColor Yellow
+    Write-Host 'Relancez-la quand la cause ci-dessous est réglée. Pour redémarrer le serveur en attendant :'
+    Write-Host "  Start-ScheduledTask -TaskName '$nom'"
+  }
 }
 
-Get-NetFirewallRule -DisplayName $nom -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-New-NetFirewallRule -DisplayName $nom -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Program $node -Profile Domain, Private | Out-Null
-
-Start-ScheduledTask -TaskName $nom
 # Tant qu'il ne répond pas, la commande le dit sur la sortie des erreurs : ce n'est pas un échec du script.
 $ErrorActionPreference = 'Continue'
 $repond = $false
