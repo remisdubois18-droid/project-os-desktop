@@ -9,7 +9,8 @@ modifications par un **dossier partagé** que toute l’équipe peut ouvrir, ou 
 ce qui s’y trouve est chiffré.
 
 Le dossier ne demande aucune installation. Le serveur convient à une équipe sans dossier commun ; une personne doit l’installer sur une
-machine qui reste allumée ([mode d’emploi](SERVEUR-EQUIPE.md)).
+machine qui reste allumée ([mode d’emploi](SERVEUR-EQUIPE.md)). Le fichier à installer, `Project-OS-Serveur-equipe-…-windows.zip`, est remis
+avec l’installateur de Project OS.
 
 Rien n’est partagé d’office : personne ne voit vos projets tant que vous ne les partagez pas, un par un.
 

@@ -63,7 +63,7 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
     await shot(page, 'b6-livrable-relie');
     const livrables = await api<Item[]>(page, 'items.list', { projectId: p.id, typeKeys: ['livrable'] });
     expect(livrables.map((l) => [l.ref, l.title, l.state, l.phase])).toEqual([['L-1', 'Note de cadrage', 'a_produire', 'cadrage']]);
-    await ongletProjet(page, 'Livrables');
+    await ongletProjet(page, 'Livrables', { exact: true });
     await page.locator('tr[data-item-ref="L-1"]').getByRole('button', { name: /Note de cadrage/ }).click();
     await expect(dialog.getByTestId('related-items')).toContainText('Note de cadrage');
     await page.keyboard.press('Escape');

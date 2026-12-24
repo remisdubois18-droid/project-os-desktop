@@ -39,6 +39,7 @@ const RULES: Rule[] = [
   [/Serveur « [^»]* » injoignable \(ENOTFOUND\)/, 'connection', false],
   [/Serveur « [^»]* » injoignable \((ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|EPIPE)\)/, 'connection', true],
   [/Serveur « [^»]* » injoignable/, 'connection', null],
+  [/Serveur « [^»]* » : certificat du serveur non reconnu/, 'connection', false],
   [/temps de lecture épuisé/, 'connection', true],
   [/erreur (du serveur|de l’outil) \(5\d\d\)/, 'connection', true],
   [/répond par une redirection \(3\d\d\)/, 'connection', false],
