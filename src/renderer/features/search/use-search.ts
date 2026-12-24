@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SearchHit, SearchResult } from '../../../core/contracts/api/search';
 import type { SavedSearch, SearchChoices } from '../../../core/domain/saved-searches';
-import { hasCriteria, type SearchCriteria } from '../../../core/domain/search-filters';
+import { excludedWords, hasCriteria, type SearchCriteria } from '../../../core/domain/search-filters';
 import type { SearchSort } from '../../../core/domain/search-rank';
 import { parseQuery } from '../../../core/domain/search-text';
 import { dirtyGuards } from '../../components/leave-guard';
@@ -81,7 +81,7 @@ export function criteriaOf(c: SearchChoices, namesOf: NamesOf): SearchCriteria |
   };
 }
 
-export const hasChoices = (c: SearchChoices): boolean => !!(c.type || c.status || c.person || c.due || c.without?.trim());
+export const hasChoices = (c: SearchChoices): boolean => !!(c.type || c.status || c.person || c.due || excludedWords({ without: c.without }).length > 0);
 
 export class SearchController {
   private s: SearchState = initialSearchState();
@@ -146,6 +146,11 @@ export class SearchController {
     const { query, sort, includeArchived = false, includeTrash = false, type, status, person, due, without, projectId } = s;
     this.set({ query, sort, includeArchived, includeTrash, choices: { type, status, person, due, without, projectId } });
     this.submit();
+  }
+
+  /** Les personnes viennent d'être lues : une recherche par responsable déjà lancée est refaite avec toutes leurs écritures. */
+  peopleRead(): void {
+    if (this.s.choices.person && this.s.status !== 'idle') this.rerun();
   }
 
   loadMore(): void {

@@ -45,11 +45,14 @@ import {
   SORT_LABEL,
   noResultText,
   ANY_PROJECT,
+  GONE_PROJECT,
+  UNREAD_PROJECT,
   WITHOUT_LABEL,
   gesturesCountText,
   resultCountText,
 } from './search-messages';
 import { groupedHits, hasChoices, hasUnsavedDraft, requestOpening, useSearch } from './use-search';
+import type { SavedSearch } from '../../../core/domain/saved-searches';
 import type { SearchHit } from '../../../core/contracts/api/search';
 import { SEARCH_SORTS, type SearchSort } from '../../../core/domain/search-rank';
 import { Sign } from '../../components/icons';
@@ -67,6 +70,13 @@ export function SearchButton({ onOpen }: { onOpen(): void }) {
   );
 }
 
+/** Types des méthodes des projets, pour chercher par type avant toute réponse */
+async function readTypes(): Promise<string[]> {
+  const used = new Map((await call('projects.list', {})).map((p) => [`${p.methodKey}@${p.methodVersion}`, { key: p.methodKey, version: p.methodVersion }]));
+  const methods = await Promise.all([...used.values()].map((m) => call('methods.get', m)));
+  return [...new Set(methods.flatMap((m) => m.definition.objectTypes.map((t) => t.label)))].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
 export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** Rubriques de l'application présentes (S8). */ entries?: readonly { key: string; label: string }[] }) {
   const people = usePeople() ?? [];
   const { state, controller } = useSearch(undefined, (who) => {
@@ -76,6 +86,10 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   const saved = useSavedSearches();
   const toast = useToast();
   const projects = useQuery(() => call('projects.list', {}), [], neverChanges);
+  const allTypes = useQuery(readTypes, [], neverChanges);
+  // Personnes arrivées après le clic sur une recherche : elle est refaite avec leurs noms.
+  const peopleKey = people.map((p) => [p.name, p.self, ...(p.aliases ?? [])].join('|')).join('\n');
+  useEffect(() => controller.peopleRead(), [controller, peopleKey]);
   const { navigate } = useNavigation();
   const listId = useId();
   const headId = `${listId}-head`;
@@ -190,6 +204,11 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
     document.getElementById(`${listId}-q`)?.focus();
   };
 
+  const restore = async (s: SavedSearch) => {
+    const refused = await saved.put(s).catch(() => 'La recherche n’a pas pu être remise.');
+    if (refused) toast.error(refused);
+  };
+
   const count = state.status === 'ready' && state.total > 0 ? resultCountText(state.total) : '';
   // Des gestes proposés : « aucun résultat » ne contredit pas la liste ; l'annonce les compte.
   const empty =
@@ -227,7 +246,7 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
         </p>
         <SearchCriteriaBar
           choices={choices}
-          types={state.types}
+          types={state.types.length > 0 ? state.types : (allTypes.data ?? [])}
           people={people}
           onChange={(patch) => {
             setActive(-1);
@@ -244,7 +263,8 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
           <SearchShelf
             saved={saved}
             onRun={runSaved}
-            onRemoved={(s) => toast.success(`Recherche « ${s.name} » supprimée`, { actions: [{ label: 'Annuler', run: () => void saved.put(s) }] })}
+            onRemoved={(s) => toast.success(`Recherche « ${s.name} » supprimée`, { actions: [{ label: 'Annuler', run: () => void restore(s) }] })}
+            onFailed={() => toast.error('La recherche n’a pas pu être supprimée.')}
           />
         )}
         {refusal && (
@@ -292,6 +312,7 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
               Projet{' '}
               <select aria-label="Projet" value={choices.projectId ?? ''} onChange={(e) => controller.setChoices({ projectId: e.target.value || undefined })}>
                 <option value="">{ANY_PROJECT}</option>
+                {choices.projectId && !projects.data?.some((p) => p.id === choices.projectId) && <option value={choices.projectId}>{projects.data ? GONE_PROJECT : UNREAD_PROJECT}</option>}
                 {(projects.data ?? []).map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}

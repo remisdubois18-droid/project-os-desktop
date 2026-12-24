@@ -211,7 +211,7 @@ s’applique tout de suite et est gardé sur ce poste. Pour agrandir toute la fe
 | Ctrl + N | Créer, dans « Projets » ou dans un projet ouvert |
 | Ctrl + S | Enregistrer la saisie en cours (jamais une décision, un visa ou un vote) |
 | Ctrl + 1 à 5 | Ouvrir une des cinq parties, dans l’ordre du menu |
-| Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir un de ses espaces, dans l’ordre de son menu |
+| Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir une rubrique de son menu, dans l’ordre |
 | Ctrl + / | Voir tous les raccourcis, sans quitter l’écran |
 
 Sur un clavier français, **Ctrl + /** se fait avec **Ctrl + Maj + :** ou avec la touche **/** du pavé numérique. La liste
@@ -249,6 +249,7 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
 - **Trouver sans rien taper.** Quatre listes sous le champ gardent un type, un statut (**À faire ou en cours**, **Bloqué**,
   **En retard**, **Terminé**), un responsable ou une date. Elles se combinent entre elles et avec les mots tapés. **Plus de
   critères** ajoute le projet et les mots à écarter. Chaque ligne montre ce qui bloque, le retard, la date et la personne.
+  Avec un de ces critères ou un mot à écarter, la liste ne montre que des éléments et des réunions.
 - **Enregistrer une recherche.** **Enregistrer cette recherche** la garde sous le nom de votre choix, sur cet Espace de travail.
   À l’ouverture, la fenêtre montre vos recherches et quatre recherches prêtes, comme **Ce qui est bloqué**. « Moi » désigne
   toujours la personne qui utilise l’application. 40 recherches au plus.

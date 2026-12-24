@@ -2,7 +2,7 @@
  * Recherches prêtes et recherches enregistrées (D-600), montrées à l'ouverture de la fenêtre, avant toute saisie : un clic donne la liste.
  * « Enregistrer cette recherche » garde les mots, les critères et l'ordre du moment sous un nom.
  */
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { SAVED_SEARCH_NAME_MAX, type SavedSearch } from '../../../core/domain/saved-searches';
 import { newId } from '../../../core/domain/ids';
 import { Sign } from '../../components/icons';
@@ -20,10 +20,21 @@ export const READY_SEARCHES: readonly (SearchToRun & { name: string })[] = [
   { name: 'Ouverts sans responsable', query: '', status: 'open', person: { kind: 'none' }, sort: 'due' },
 ];
 
-export function SearchShelf({ saved, onRun, onRemoved }: { saved: SavedSearchesState; onRun(s: SearchToRun): void; onRemoved(s: SavedSearch): void }) {
+export function SearchShelf({ saved, onRun, onRemoved, onFailed }: { saved: SavedSearchesState; onRun(s: SearchToRun): void; onRemoved(s: SavedSearch): void; onFailed(): void }) {
   const [renaming, setRenaming] = useState<SavedSearch | null>(null);
+  const shelf = useRef<HTMLDivElement>(null);
+  // Le bouton utilisé disparaît : le focus va à la première recherche de la liste, jamais au début de la fenêtre.
+  const remove = (s: SavedSearch) =>
+    void saved.remove(s.id).then(() => {
+      onRemoved(s);
+      shelf.current?.querySelector<HTMLElement>(`button:not([data-of="${s.id}"])`)?.focus();
+    }, onFailed);
+  const endRename = (s: SavedSearch) => {
+    setRenaming(null);
+    requestAnimationFrame(() => shelf.current?.querySelector<HTMLElement>(`button[data-of="${s.id}"]`)?.focus());
+  };
   return (
-    <div className="search-shelf">
+    <div className="search-shelf" ref={shelf}>
       {saved.failed && <p className="small muted">{SAVED_UNREAD}</p>}
       {saved.list.length > 0 && (
         <section aria-label={SAVED_HEAD}>
@@ -32,16 +43,16 @@ export function SearchShelf({ saved, onRun, onRemoved }: { saved: SavedSearchesS
             {saved.list.map((s) => (
               <li key={s.id} className="search-saved" data-saved-search={s.name}>
                 {renaming?.id === s.id ? (
-                  <SearchNameForm initial={s.name} onCancel={() => setRenaming(null)} onSave={(name) => saved.put({ ...s, name })} onDone={() => setRenaming(null)} />
+                  <SearchNameForm initial={s.name} onCancel={() => endRename(s)} onSave={(name) => saved.put({ ...s, name })} onDone={() => endRename(s)} />
                 ) : (
                   <>
-                    <button type="button" className="search-saved-run" onClick={() => onRun(s)}>
+                    <button type="button" className="search-saved-run" data-of={s.id} onClick={() => onRun(s)}>
                       <Sign kind="search" /> {s.name}
                     </button>
-                    <Button variant="ghost" size="sm" aria-label={`Renommer « ${s.name} »`} onClick={() => setRenaming(s)}>
+                    <Button variant="ghost" size="sm" data-of={s.id} aria-label={`Renommer « ${s.name} »`} onClick={() => setRenaming(s)}>
                       Renommer
                     </Button>
-                    <Button variant="ghost" size="sm" aria-label={`Supprimer « ${s.name} »`} onClick={() => void saved.remove(s.id).then(() => onRemoved(s))}>
+                    <Button variant="ghost" size="sm" data-of={s.id} aria-label={`Supprimer « ${s.name} »`} onClick={() => remove(s)}>
                       Supprimer
                     </Button>
                   </>
@@ -80,7 +91,17 @@ function SearchNameForm({ initial, onSave, onDone, onCancel }: { initial: string
     else onDone();
   };
   return (
-    <form className="search-name-form" onSubmit={(e) => void submit(e)}>
+    <form
+      className="search-name-form"
+      onSubmit={(e) => void submit(e)}
+      // Échap ferme ce champ seulement, pas la fenêtre.
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        onCancel();
+      }}
+    >
       <FormField label={SAVE_NAME_LABEL} htmlFor={id} error={error}>
         <input id={id} type="text" autoFocus maxLength={SAVED_SEARCH_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
       </FormField>
@@ -97,12 +118,20 @@ function SearchNameForm({ initial, onSave, onDone, onCancel }: { initial: string
 /** Bouton « Enregistrer cette recherche », puis son nom. */
 export function SaveSearch({ saved, search, onSaved }: { saved: SavedSearchesState; search: SearchToRun; onSaved(name: string): void }) {
   const [open, setOpen] = useState(false);
+  const button = useRef<HTMLSpanElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) button.current?.querySelector('button')?.focus();
+    wasOpen.current = open;
+  }, [open]);
   if (!saved.ready) return null;
   if (!open) {
     return (
-      <Button variant="ghost" size="sm" className="search-save" onClick={() => setOpen(true)}>
-        <Sign kind="star" /> {SAVE_SEARCH}
-      </Button>
+      <span ref={button}>
+        <Button variant="ghost" size="sm" className="search-save" onClick={() => setOpen(true)}>
+          <Sign kind="star" /> {SAVE_SEARCH}
+        </Button>
+      </span>
     );
   }
   return (

@@ -44,6 +44,8 @@ test('D-600 : critères, recherche enregistrée, reprise et suppression', async 
 
     await page.keyboard.press('Control+K');
     await capture('recherche-ouverture');
+    // Le type se choisit avant toute recherche.
+    await expect(dialogue(page).getByLabel('Type').getByRole('option', { name: 'Action', exact: true })).toHaveCount(1);
     await dialogue(page).getByRole('button', { name: 'Mes éléments en retard' }).click();
     await expect(resultats(page).getByRole('option')).toHaveCount(1);
     await expect(resultats(page)).toContainText('Relire le cahier des charges');
@@ -69,6 +71,11 @@ test('D-600 : critères, recherche enregistrée, reprise et suppression', async 
     await page.keyboard.press('Control+K');
     await expect(dialogue(page).getByRole('button', { name: 'Tous les retards', exact: true })).toBeVisible();
     await capture('recherche-enregistree');
+    await dialogue(page).getByRole('button', { name: 'Renommer « Tous les retards »' }).click();
+    // Échap ferme le nom, pas la fenêtre, et rend le focus.
+    await page.keyboard.press('Escape');
+    await expect(dialogue(page).getByLabel('Nom de la recherche')).toHaveCount(0);
+    await expect(dialogue(page).getByRole('button', { name: 'Tous les retards', exact: true })).toBeFocused();
     await dialogue(page).getByRole('button', { name: 'Renommer « Tous les retards »' }).click();
     await dialogue(page).getByLabel('Nom de la recherche').fill('Retards à traiter');
     await dialogue(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();

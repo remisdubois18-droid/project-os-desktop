@@ -36,6 +36,8 @@ export interface SearchRunParams {
   projectId?: string;
   includeTrash: boolean;
   includeArchived?: boolean;
+  /** « due » : au-delà du plafond de lignes, les plus proches échéances sont gardées. */
+  sort?: string | undefined;
   /** Critères (D-600) : seuls les éléments et les réunions sont alors cherchés. */
   criteria?: SearchCriteria | undefined;
 }
@@ -144,6 +146,9 @@ export function versionLabel(version: number, circuit: Pick<VersionCircuit, 'sta
   return `Version ${version} · ${circuit ? circuitSummary(circuit.state, circuit.verdicts).text : 'aucun circuit de visa'}`;
 }
 
+/** Échéance en nombre pour l'ordre (AAAAMMJJ) ; sans échéance : en dernier. */
+const byDue = (row: SearchRawRow): number => (row.facts?.due ? Number(row.facts.due.replaceAll('-', '')) : 99_999_999);
+
 const yieldTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes ; tout le reste n'est pas un texte à chercher. */
@@ -205,10 +210,22 @@ export class SearchService {
     const wants = (kind: SearchKind): boolean => (!filtered || kind === 'card' || kind === 'meeting') && (p.kinds === undefined || p.kinds.includes(kind));
     const rows: SearchRawRow[] = [];
     let capped = false;
+    // « Par échéance » (D-600) : au-delà du plafond, tout est lu et les échéances les plus proches sont gardées ; un autre ordre s'arrête là.
+    let full = false;
+    const keepSoonest = (): void => {
+      rows.sort((a, b) => byDue(a) - byDue(b));
+      rows.length = SEARCH_RAW_MAX;
+    };
     const add = (row: SearchRawRow): boolean => {
+      // Une ligne archivée qui ne sera pas montrée ne prend pas la place d'une autre.
+      if (row.state === 'archived' && !p.includeArchived) return true;
       if (rows.length >= SEARCH_RAW_MAX) {
         capped = true;
-        return false;
+        if (p.sort !== 'due') {
+          full = true;
+          return false;
+        }
+        if (rows.length >= 2 * SEARCH_RAW_MAX) keepSoonest();
       }
       rows.push(row);
       return true;
@@ -220,7 +237,7 @@ export class SearchService {
     const candidates = words.length === 0 ? null : await this.candidates(words, p.projectId);
     const ids = (projectId: string, kind: IndexKind): Ids => (candidates === null ? null : (candidates.get(projectId)?.get(kind) ?? []));
     for (const row of projects) {
-      if (capped) break;
+      if (full) break;
       // Index : un projet sans aucun candidat n'est pas lu (ni lui, ni ses éléments).
       if (candidates !== null && !candidates.has(row.id)) continue;
       const projectDeleted = row.deleted_at !== null;
@@ -236,16 +253,17 @@ export class SearchService {
         }
         if (def) {
           const archived = this.archivedIds(row.id, def);
-          if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => capped, archived, ids(row.id, 'item'), types);
-          if (wants('comment') && !capped) await this.commentRows(row, def, projectDeleted, words, p, add, () => capped, archived, ids(row.id, 'comment'));
-          if (wants('case') && !capped) await this.caseRows(row, def, projectDeleted, words, p, add, () => capped, archived, ids(row.id, 'case'));
-          if (documents && !capped) await this.documentRows(row, def, projectDeleted, words, p, add, () => capped, ids(row.id, 'version'));
-          if (wants('file') && !capped) await this.fileRows(row, def, projectDeleted, words, p, add, () => capped, archived, 'card', ids(row.id, 'cardfile'));
-          if (wants('file') && !capped) await this.fileRows(row, def, projectDeleted, words, p, add, () => capped, archived, 'meeting', ids(row.id, 'meetingfile'));
+          if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => full, archived, ids(row.id, 'item'), types);
+          if (wants('comment') && !full) await this.commentRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'comment'));
+          if (wants('case') && !full) await this.caseRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'case'));
+          if (documents && !full) await this.documentRows(row, def, projectDeleted, words, p, add, () => full, ids(row.id, 'version'));
+          if (wants('file') && !full) await this.fileRows(row, def, projectDeleted, words, p, add, () => full, archived, 'card', ids(row.id, 'cardfile'));
+          if (wants('file') && !full) await this.fileRows(row, def, projectDeleted, words, p, add, () => full, archived, 'meeting', ids(row.id, 'meetingfile'));
         }
       }
       await yieldTurn();
     }
+    if (rows.length > SEARCH_RAW_MAX) keepSoonest();
     return { rows, wordCount: words.length, capped, types: [...types].sort((a, b) => a.localeCompare(b, 'fr')) };
   }
 
@@ -330,6 +348,8 @@ export class SearchService {
         if (!values && !isMeeting) continue; // fiche illisible : la ligne est ignorée, jamais une exception
         const facts = searchFacts(def, { typeKey: item.type_key, state: item.state, fields: values ?? {} }, today);
         if (!factsMatch(criteria, facts, today)) continue;
+        // « Sans responsable » : seulement ce qui peut en avoir un (une réunion n'en a pas).
+        if (criteria.people?.length === 0 && !type.roles?.assignee) continue;
         const fields: SearchRawField[] = [];
         let unwanted = false;
         const push = (field: SearchField, text: string): void => {
