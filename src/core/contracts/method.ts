@@ -393,6 +393,19 @@ export type FormLayoutDef = z.infer<typeof FormLayoutSchema>;
  * Total d'un type (D-611) : nombre, somme, moyenne, plus petite ou plus grande valeur, part terminée, sur les éléments reliés à chacun de ses
  * éléments. Calculé à la lecture, jamais écrit dans l'élément. Colonne de vue : `rollup.<clé>`.
  */
+/**
+ * Période d'une vue (D-612), comptée depuis le jour où on la regarde : `past` (avant aujourd'hui), `today`, `next` (d'aujourd'hui à N jours),
+ * `until` (`next`, retards compris), `last` (les N derniers jours, aujourd'hui compris). Hors de `Condition`, qui ne lit jamais l'horloge.
+ */
+export const VIEW_PERIODS = ['past', 'today', 'next', 'until', 'last'] as const;
+export type ViewPeriodKind = (typeof VIEW_PERIODS)[number];
+export const VIEW_PERIOD_MAX_DAYS = 3650;
+export const ViewPeriodSchema = z.discriminatedUnion('when', [
+  z.strictObject({ field: keySchema, when: z.enum(['past', 'today']) }),
+  z.strictObject({ field: keySchema, when: z.enum(['next', 'until', 'last']), days: z.number().int().min(1).max(VIEW_PERIOD_MAX_DAYS) }),
+]);
+export type ViewPeriod = z.infer<typeof ViewPeriodSchema>;
+
 export const ROLLUP_OPS = ['count', 'sum', 'avg', 'min', 'max', 'done'] as const;
 export type RollupOp = (typeof ROLLUP_OPS)[number];
 /** Totaux d'un type : ils se lisent ensemble dans la fiche (une demande de `projects.columnValues`). */
@@ -551,6 +564,8 @@ export const ViewSchema = z.strictObject({
    * peut toujours choisir autrement. `showWhen` : champs des types de la vue, `title` et `state` ; jamais `linked`.
    */
   showWhen: z.lazy(() => ConditionSchema).optional(),
+  /** Seulement les éléments dont cette date tombe dans la période (D-612) ; s'ajoute à `showWhen`. */
+  showPeriod: ViewPeriodSchema.optional(),
   /** Liste : colonne de tri à la première ouverture. */
   sort: z.strictObject({ key: z.string().min(1).max(120), dir: z.enum(['asc', 'desc']) }).optional(),
   /** Liste : groupes (`state`, `due`, `phase`, `field:<clé>`). Kanban : lignes (`person`, `priority`, `due`, `type`, `phase`, `field:<clé>`). */

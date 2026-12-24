@@ -390,6 +390,8 @@ Sous **À l’ouverture**, choisissez le point de départ d’une vue :
 
 - **Montrer seulement certains éléments** : par exemple une vue « Risques forts » où la criticité vaut « Forte ». Un élément
   ajouté depuis cette vue reçoit la valeur demandée. Un encart du tableau de bord qui liste la vue suit la même condition.
+- **Montrer seulement une période** : par exemple « Échéance, dans les 30 prochains jours », avec ou sans les retards. La période suit
+  le jour où la vue est ouverte. Elle s’ajoute à la condition. Un élément sans cette date n’y figure pas.
 - **Trier par**, **Regrouper par** et **Masquer les éléments terminés ou annulés**, pour une liste.
 - **Lignes du tableau**, pour un Kanban.
 
