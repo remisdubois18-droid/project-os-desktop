@@ -50,8 +50,9 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
   it('le petit serveur d’équipe part avec l’installateur : fabriqué, son empreinte écrite, les deux déposés, et dit dans la remise', () => {
     const installateur = bloc('installateur');
     const [construit, depose] = [installateur.indexOf('node scripts/build-team-server.mjs --windows'), installateur.indexOf('uses: actions/upload-artifact@')];
-    expect(construit).toBeGreaterThan(installateur.indexOf('node scripts/dist-win-complet.mjs'));
-    expect(depose).toBeGreaterThan(construit);
+    // Il télécharge Node : fait avant toute étape longue, un échec ne perd pas des installateurs déjà construits.
+    expect(construit).toBeGreaterThan(installateur.indexOf('npm.cmd ci'));
+    for (const longue of ['fetch-local-stt.mjs', 'prepare-composants.mjs', 'dist-win.mjs', 'dist-win-complet.mjs']) expect(installateur.indexOf(`node scripts/${longue}`), longue).toBeGreaterThan(construit);
     expect(installateur.slice(construit, depose)).toMatch(/node scripts\/build-team-server\.mjs --windows\n\s+if \(\$LASTEXITCODE -ne 0\) \{ exit \$LASTEXITCODE \}/);
     // Le même nom que celui que donne la construction.
     expect(installateur).toContain('Get-Item "release/Project-OS-Serveur-equipe-$version-windows.zip"');

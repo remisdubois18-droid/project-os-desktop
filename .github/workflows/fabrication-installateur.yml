@@ -86,7 +86,7 @@ jobs:
     name: Installateur Windows
     needs: composant-one
     runs-on: windows-2022
-    # Plafonds des étapes : 12 + 45 + 30 + 60 + 10 = 157 min, plus l'installation et le dépôt de l'artefact.
+    # Plafonds des étapes : 12 + 10 + 45 + 30 + 60 = 157 min, plus l'installation et le dépôt de l'artefact.
     timeout-minutes: 180
     # Aucun droit d'attestation ici : ce travail lance `npm ci` (scripts d'installation des dépendances) et toute la
     # construction ; le jeton qui signe l'attestation n'existe que dans le travail « attester », qui ne lance aucun code du dépôt.
@@ -114,6 +114,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/install.js
           exit $LASTEXITCODE
+      # D-541 : le mode d'emploi du guide commence par ce fichier ; il part donc avec l'installateur. Node pour Windows vient de
+      # nodejs.org, fixé par son empreinte (scripts/build-team-server.mjs). Fait avant les étapes longues : si ce téléchargement
+      # échoue, le passage s'arrête en quelques minutes, sans perdre des installateurs déjà construits.
+      - name: Construire le petit serveur d'équipe pour Windows (zip et empreinte)
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          node scripts/build-team-server.mjs --windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $zip = Get-Item "release/Project-OS-Serveur-equipe-$version-windows.zip"
+          $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($zip.Name)" | Out-File -FilePath "release/$($zip.Name).sha256" -Encoding ascii
+          "### Petit serveur d'équipe`n`n- $($zip.Name) : $([math]::Round($zip.Length / 1MB)) Mo, SHA-256 ``$hash``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
       - name: Java 21 de l'image pour les lecteurs Access et .mpp
         shell: pwsh
         run: |
@@ -166,19 +180,6 @@ jobs:
             "$hash  $($setup.Name)" | Out-File -FilePath "release/$nom.sha256" -Encoding ascii
             "- $($setup.Name) : $([math]::Round($setup.Length / 1MB)) Mo, SHA-256 ``$hash``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           }
-      # D-541 : le mode d'emploi du guide commence par ce fichier ; il part donc avec l'installateur. Node pour Windows vient de
-      # nodejs.org, fixé par son empreinte (scripts/build-team-server.mjs).
-      - name: Construire le petit serveur d'équipe pour Windows (zip et empreinte)
-        timeout-minutes: 10
-        shell: pwsh
-        run: |
-          node scripts/build-team-server.mjs --windows
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
-          $zip = Get-Item "release/Project-OS-Serveur-equipe-$version-windows.zip"
-          $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $($zip.Name)" | Out-File -FilePath "release/$($zip.Name).sha256" -Encoding ascii
-          "- $($zip.Name) : $([math]::Round($zip.Length / 1MB)) Mo, SHA-256 ``$hash``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
       - name: Déposer l'installateur, son empreinte et sa liste de composants (90 jours pour une remise, 7 pour un essai)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # même révision que la Recette Windows
         with:
