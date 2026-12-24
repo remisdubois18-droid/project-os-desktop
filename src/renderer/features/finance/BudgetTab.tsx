@@ -48,6 +48,7 @@ import {
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
 import './budget-tete.css';
+import './finance-frise.css';
 
 export function NotConfigured({ what, text, issues, testId }: { what: string; text: string; issues: Issue[]; testId: string }) {
   return (
@@ -229,6 +230,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                 <tr>
                   <th scope="col">Réf.</th>
                   <th scope="col">Objet</th>
+                  <th scope="col">Alerte</th>
                   <th scope="col">État</th>
                   <th scope="col">Catégorie</th>
                   {showYear && <th scope="col">Année</th>}
@@ -248,7 +250,6 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       Origine du coût final estimé
                     </th>
                   )}
-                  <th scope="col">Alerte</th>
                 </tr>
               </thead>
               <tbody>
@@ -262,24 +263,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       </button>
                       {l.excluded && <span className="small muted"> (exclue des totaux)</span>}
                     </td>
-                    <td>
-                      <StateBadge workflow={findWorkflow(def, l.typeKey)} state={l.state} />
-                    </td>
-                    <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>
-                    {showYear && <td>{budgetLineYearsText(l) ?? <span className="muted">—</span>}</td>}
-                    {o?.natureConfigured && <td>{l.natureLabel ?? <span className="muted">—</span>}</td>}
-                    {lineAmounts.map((m) => (
-                      <td key={m.key} className="finance-num" data-finance-col={m.key}>
-                        <OutlookAmount value={l[m.key]} currency={s.currency} reason={m.available ? undefined : BUDGET_NOT_TRACKED} />
-                      </td>
-                    ))}
-                    {lineCols.map((c) => (
-                      <td key={c.key} className="finance-num" data-finance-col={c.key}>
-                        <OutlookAmount value={l[c.lineKey]} currency={s.currency} reason={c.key !== 'forecast' && l[c.lineKey] === null ? BUDGET_NOT_TRACKED : undefined} />
-                      </td>
-                    ))}
-                    {o && <td className="small" data-finance-col="estimateSource">{estimateSourceLabel(l) ?? <span className="muted">—</span>}</td>}
-                    <td>
+                    {/* D-517 : l'alerte suit l'objet ; en dernière colonne, elle sortait de la fenêtre. */}
+                    <td className="finance-alert-cell">
                       {splitSignal(l) && (
                         <span className="finance-flag finance-flag-warning" data-finance="repartition">
                           {splitSignal(l)}
@@ -298,6 +283,23 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       )}
                       {!splitSignal(l) && (l.excluded || (l.overruns.length === 0 && !l.paidOverrun)) && <span className="muted small">—</span>}
                     </td>
+                    <td>
+                      <StateBadge workflow={findWorkflow(def, l.typeKey)} state={l.state} />
+                    </td>
+                    <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>
+                    {showYear && <td>{budgetLineYearsText(l) ?? <span className="muted">—</span>}</td>}
+                    {o?.natureConfigured && <td>{l.natureLabel ?? <span className="muted">—</span>}</td>}
+                    {lineAmounts.map((m) => (
+                      <td key={m.key} className="finance-num" data-finance-col={m.key}>
+                        <OutlookAmount value={l[m.key]} currency={s.currency} reason={m.available ? undefined : BUDGET_NOT_TRACKED} />
+                      </td>
+                    ))}
+                    {lineCols.map((c) => (
+                      <td key={c.key} className="finance-num" data-finance-col={c.key}>
+                        <OutlookAmount value={l[c.lineKey]} currency={s.currency} reason={c.key !== 'forecast' && l[c.lineKey] === null ? BUDGET_NOT_TRACKED : undefined} />
+                      </td>
+                    ))}
+                    {o && <td className="small" data-finance-col="estimateSource">{estimateSourceLabel(l) ?? <span className="muted">—</span>}</td>}
                   </tr>
                   {(pieces(l)?.explanation || pieces(l)?.gap) && (
                     <tr data-pieces-of={l.ref} className={l.excluded ? 'finance-excluded' : undefined}>
