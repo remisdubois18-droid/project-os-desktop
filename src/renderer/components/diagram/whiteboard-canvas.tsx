@@ -256,13 +256,13 @@ export default function WhiteboardCanvas({
   const pressed = useRef<string | null>(null);
   useEffect(() => setInkNotice(null), [notice]);
   /** Gomme en cours : dernière position du pointeur, et si le geste a déjà retiré un tracé. */
-  const rubbing = useRef<{ x: number; y: number; more: boolean } | null>(null);
-  const rub = (e: { clientX: number; clientY: number }) => {
+  const rubbing = useRef<{ pointer: number; x: number; y: number; more: boolean } | null>(null);
+  const rub = (e: { pointerId: number; clientX: number; clientY: number }) => {
     const last = rubbing.current;
-    if (!last) return;
+    if (!last || last.pointer !== e.pointerId) return;
     const at = { x: e.clientX, y: e.clientY };
     const ids = strokesAlong(last, at);
-    rubbing.current = { ...at, more: last.more || ids.length > 0 };
+    rubbing.current = { ...last, ...at, more: last.more || ids.length > 0 };
     if (ids.length > 0) onErase(ids, last.more);
   };
   const flow = useRef<ReactFlowInstance<WhiteboardAnyFlowNode> | null>(null);
@@ -298,10 +298,13 @@ export default function WhiteboardCanvas({
           from.current = flow.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }) ?? null;
         }} onPointerDownCapture={(e) => {
           pressed.current = editing && tool === 'arrow' && e.button === 0 ? elementAt(e) : null;
-          rubbing.current = editing && tool === 'eraser' && e.button === 0 ? { x: e.clientX, y: e.clientY, more: false } : null;
+          // Un second doigt posé (zoom) arrête la gomme : elle ne relie jamais deux doigts.
+          rubbing.current = editing && tool === 'eraser' && e.button === 0 && e.isPrimary ? { pointer: e.pointerId, x: e.clientX, y: e.clientY, more: false } : null;
           rub(e);
+        }} onPointerCancel={() => {
+          rubbing.current = null;
         }} onPointerMove={(e) => {
-          if ((e.buttons & 1) === 0) rubbing.current = null;
+          if ((e.buttons & 1) === 0 && rubbing.current?.pointer === e.pointerId) rubbing.current = null;
           rub(e);
         }} onPointerUp={(e) => {
           rubbing.current = null;

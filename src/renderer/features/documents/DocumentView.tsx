@@ -7,6 +7,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { canOpenDirectly } from '../../../core/documents/program-files';
 import { activeContentWarning, NOT_OPENABLE_SHOWN } from './open-warning';
 import { plural } from '../../components/text';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { useQuery } from '../../api/hooks';
 import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -405,7 +406,9 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(initialVersionId ? { documentId, versionId: initialVersionId } : null);
-  const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true; write?: true; resume?: DraftCopy } | null>(openNative ? { documentId, auto: true } : null);
+  const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true; write?: true; resume?: DraftCopy; /** Une ouverture de plus : l'éditeur repart de la version demandée, même s'il la montrait au départ. */ turn?: number } | null>(openNative ? { documentId, auto: true } : null);
+  /** Un texte en cours dans l'éditeur se garde ou s'abandonne d'abord, par la question commune. */
+  const openEditor = (what: { versionId?: string; write?: true }) => afterLeaveGuards(() => setNative((n) => ({ documentId, ...what, turn: (n?.turn ?? 0) + 1 })));
   const [merging, setMerging] = useState<ApartVersionView | null>(null);
   const runner = useRunner();
   const { run, error, busy } = runner;
@@ -498,8 +501,8 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           {/* L'éditeur ouvert sur la dernière version porte son propre « Modifier dans Project OS » : jamais deux boutons du même
               nom. Une ouverture d'office ne vaut que pour une page Word : un autre fichier garde ce bouton. Une page Word s'ouvre en
               écriture ; une présentation ou un classeur montre d'abord ce qui ne se modifie pas ici. */}
-          {nativeAllowed && !(native && !native.versionId && native.documentId === documentId && (!native.auto || /\.docx$/i.test(latest?.fileName ?? ''))) && (
-            <Button disabled={busy} onClick={() => setNative({ documentId, ...(writable && /\.docx$/i.test(latest?.fileName ?? '') ? { write: true as const } : {}) })} data-testid="document-native">
+          {nativeAllowed && !(native && (!native.versionId || native.versionId === latest?.id) && native.documentId === documentId && (!native.auto || /\.docx$/i.test(latest?.fileName ?? ''))) && (
+            <Button disabled={busy} onClick={() => openEditor(writable && /\.docx$/i.test(latest?.fileName ?? '') ? { write: true } : {})} data-testid="document-native">
               {writable ? 'Modifier dans Project OS' : 'Lire dans Project OS'}
             </Button>
           )}
@@ -629,7 +632,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       )}
       {/* Clé propre à l'éditeur : partagée avec un autre bloc de la page, elle laisserait l'ancien éditeur à l'écran. */}
       {native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? ''))) && (
-        <NativeEditor key={`editeur:${native.resume?.id ?? native.versionId ?? 'derniere'}`} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} write={!!native.write} resume={native.resume} />
+        <NativeEditor key={`editeur:${native.resume?.id ?? native.versionId ?? 'derniere'}:${native.turn ?? 0}`} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} write={!!native.write} resume={native.resume} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);
@@ -742,7 +745,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                         Voir les écarts avec les données
                       </Button>
                       {v.intact && NATIVE_EDITABLE.test(v.fileName) && (
-                        <Button size="sm" onClick={() => setNative({ documentId, versionId: v.id })} aria-label={`Lire la version ${v.version} dans Project OS`}>
+                        <Button size="sm" onClick={() => openEditor({ versionId: v.id })} aria-label={`Lire la version ${v.version} dans Project OS`}>
                           Lire dans Project OS
                         </Button>
                       )}
@@ -771,7 +774,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           writable={writable}
           onSaved={(versionId) => {
             detail.reload();
-            if (versionId) setNative({ documentId, versionId });
+            if (versionId) setNative((n) => ({ documentId, versionId, turn: (n?.turn ?? 0) + 1 }));
           }}
         />
       )}

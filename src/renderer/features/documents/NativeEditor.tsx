@@ -78,6 +78,15 @@ interface KeptText {
   slideDraft: Record<string, string>;
   slideOrder: string[] | null;
   cellDraft: Record<string, string>;
+  /** Dernière version enregistrée sans quitter l'écriture : sans elle, une fusion repartirait de trop loin et déferait un changement. */
+  written?: Written;
+}
+/** Version faite par Ctrl + S pendant l'écriture, et ce qu'elle contient. */
+interface Written {
+  version: number;
+  versionId: string;
+  draft: DraftBlock[];
+  office: string;
 }
 interface Resumed extends KeptText {
   id: string;
@@ -87,7 +96,11 @@ interface Resumed extends KeptText {
 export function resumedText(copy: DraftCopy): Resumed | null {
   try {
     const t = JSON.parse(copy.content) as Partial<KeptText> | null;
-    return t?.v === 1 && typeof t.sourceVersionId === 'string' && Array.isArray(t.draft) ? { ...(t as KeptText), id: copy.id, baseVersion: copy.baseVersion } : null;
+    if (t?.v !== 1 || typeof t.sourceVersionId !== 'string' || !Array.isArray(t.draft)) return null;
+    // Clés à part de celles que la page donnera, les mêmes dans les deux listes : un bloc ajouté se retrouve dans ce qui a été enregistré.
+    const keyed = (blocks: readonly DraftBlock[]) => blocks.map((x) => ({ ...x, key: `r:${x.key}` }));
+    const { written, ...kept } = t as KeptText;
+    return { ...kept, draft: keyed(kept.draft), ...(written && Array.isArray(written.draft) ? { written: { ...written, draft: keyed(written.draft) } } : {}), id: copy.id, baseVersion: copy.baseVersion };
   } catch {
     return null;
   }
@@ -136,7 +149,7 @@ export function NativeEditor({ documentId, versionId, projectId, title, writable
 function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave, resumed }: { resumed: Resumed | null; startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
   const runner = useRunner();
   const { run, busy, error, setError } = runner;
-  const [draft, setDraft] = useState<DraftBlock[]>(() => resumed?.draft.map((x, i) => ({ ...x, key: `r${i}` })) ?? initialDraft(doc));
+  const [draft, setDraft] = useState<DraftBlock[]>(() => resumed?.draft ?? initialDraft(doc));
   /** Images de la version lue, et celles que la personne a ajoutées. */
   const [pictures, setPictures] = useState<NativePictures>(() => ({ ...doc.pictures, ...resumed?.pictures }));
   /** Dernier état rendu par la page : un enregistrement qui a attendu une image lit celui-ci, pas celui de son départ. */
@@ -159,7 +172,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   /** Dernière version connue quand la modification a commencé : la base envoyée à l'enregistrement (refus si une autre est arrivée). */
   const [base, setBase] = useState(resumed?.baseVersion ?? doc.latestVersion);
   /** Dernière version enregistrée sans quitter l'écriture (Ctrl + S), et ce qu'elle contient. */
-  const [written, setWritten] = useState<{ version: number; versionId: string; draft: DraftBlock[]; office: string } | null>(null);
+  const [written, setWritten] = useState<Written | null>(resumed?.written ?? null);
   /** Pendant l'enregistrement, la page ne reçoit plus de frappe : ce qui s'écrirait alors serait perdu avec l'ancien éditeur. */
   const [saving, setSaving] = useState(false);
   /** De même pendant l'enregistrement d'une fusion. */
@@ -201,7 +214,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     read: () => {
       const known = latest.current.pictures;
       const added = office ? [] : newPictures(latest.current.draft.map((x) => x.block), known);
-      const kept: KeptText = { v: 1, sourceVersionId: doc.versionId, note, slideDraft, slideOrder, cellDraft, draft: office ? [] : latest.current.draft, pictures: Object.fromEntries(added.map((x) => [x.id, known[x.id]!])) };
+      const kept: KeptText = { v: 1, sourceVersionId: doc.versionId, note, slideDraft, slideOrder, cellDraft, draft: office ? [] : latest.current.draft, pictures: Object.fromEntries(added.map((x) => [x.id, known[x.id]!])), ...(written ? { written } : {}) };
       return JSON.stringify(kept);
     },
     // Page devenue illisible en écriture : la copie n'est pas reprise, elle continue d'attendre.
@@ -222,8 +235,11 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const point = useRef({ base, written });
   point.current = { base, written };
 
+  const closing = useRef(false);
   /** `stay` (Ctrl + S) : la version s'enregistre et l'écriture continue, sans perdre ni le curseur ni ce qui se tape pendant ce temps. */
   const saveOnce = async (chosen: number | undefined, stay: boolean): Promise<boolean> => {
+    // Tout vient d'être enregistré et l'écriture se ferme : l'enregistrement qui attendait n'a plus rien à faire.
+    if (closing.current) return true;
     // Lu au moment d'agir : un enregistrement qui a attendu le précédent part de la version que celui-ci vient de faire.
     const { note, slideDraft, slideOrder, cellDraft, orderChange, officeNow } = now.current;
     const written = point.current.written;
@@ -270,6 +286,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       setOther(null);
       setNotice(null);
     } else if (last) {
+      closing.current = true;
       copy.drop();
       setEditing(false);
       setOther(null);
@@ -279,8 +296,10 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   };
   /** L'un après l'autre : un second Ctrl + S, un clic ou le verrouillage attendent le premier au lieu d'entrer en conflit avec lui. */
   const inFlight = useRef<Promise<unknown>>(Promise.resolve());
+  const waiting = useRef(0);
   const save = (chosen?: number, stay = false): Promise<boolean> => {
-    const next = inFlight.current.then(() => saveNow.current(chosen, stay));
+    waiting.current += 1;
+    const next = inFlight.current.then(() => saveNow.current(chosen, stay)).finally(() => void (waiting.current -= 1));
     inFlight.current = next.catch(() => undefined);
     return next;
   };
@@ -315,7 +334,8 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   // Ctrl + S pendant l'écriture, avant le raccourci commun (`shell/shortcuts.ts`), qui cliquerait le bouton et ferait quitter l'écriture.
   const quickSave = useRef<() => boolean>(() => false);
   quickSave.current = () => {
-    if (!unsaved || busy || saving || joining) return false;
+    // Occupé par un autre enregistrement : celui-ci attend son tour. Occupé par autre chose : rien ne part.
+    if (!unsaved || (busy && waiting.current === 0) || saving || joining) return false;
     void save(undefined, true);
     return true;
   };

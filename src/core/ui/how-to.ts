@@ -83,7 +83,7 @@ export const HOW_TO: readonly HowTo[] = [
       'Ouvrez le projet, volet « Documents », rubrique « Documents ».',
       'Cliquez « Créer un livrable (note de cadrage…) » : les documents proposés s’affichent, « Note de cadrage » en fait partie.',
       'Cliquez « Créer ce livrable » : le document est préparé avec les informations déjà saisies dans le projet ; une information absente est signalée, jamais inventée.',
-      'Cliquez « Modifier dans Project OS » pour compléter le document, puis « Enregistrer comme version… ».',
+      'Cliquez « Modifier dans Project OS » pour compléter le document, puis « Enregistrer comme version ».',
       'Si la rubrique « Documents » n’existe pas, la méthode du projet ne prévoit pas de documents.',
     ],
   },

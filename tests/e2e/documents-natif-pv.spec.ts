@@ -124,7 +124,7 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   const editor = page.getByTestId('native-editor');
   await expect(editor.getByTestId('native-read')).toContainText('Procès-verbal de recette — Paie agents');
   await expect(editor.getByTestId('native-read')).toContainText('Décision : (à compléter)');
-  await docView.getByTestId('document-native').click();
+  await editor.getByTestId('native-start').click();
   const decision = editor.getByLabel('Décision', { exact: true });
   await expect(decision).toHaveValue('');
   await expect(decision).toHaveAttribute('placeholder', /À compléter : /);

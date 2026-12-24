@@ -80,7 +80,7 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   await expect(editor.getByTestId('native-read')).toContainText('Steering committee');
   await expect(editor.locator('[data-native-locked]')).toHaveCount(1);
   await expect(editor.locator('[data-native-locked]')).toContainText('Passage verrouillé (plusieurs langues dans le paragraphe) : gardé tel quel.');
-  await docView.getByTestId('document-native').click();
+  await editor.getByTestId('native-start').click();
   await expect(blocDePage(editor, 1)).toHaveText('Steering committee');
   await expect(editor.getByLabel('Owner', { exact: true })).toHaveValue('Claire');
 
