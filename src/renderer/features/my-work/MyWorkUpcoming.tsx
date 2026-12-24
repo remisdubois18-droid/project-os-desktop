@@ -14,6 +14,9 @@ import { rowMeta, UPCOMING_DAYS, workRows, type MyWork, type MyWorkListKind, typ
 
 /** Titres des listes complètes propres à ce module ; « Tous mes éléments ouverts » suit l'étendue de l'écran. */
 export const LIST_TITLES: Partial<Record<MyWorkListKind, (scope: MyWorkScope) => string>> = {
+  blocked: () => 'Éléments bloqués',
+  overdue: () => 'En retard',
+  week: () => 'À faire cette semaine',
   upcoming: () => `À venir (${UPCOMING_DAYS} jours)`,
   open: (scope) => (scope === 'mine' ? 'Tous mes éléments ouverts' : 'Tous les éléments ouverts'),
 };

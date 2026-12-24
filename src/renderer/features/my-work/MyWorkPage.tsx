@@ -18,6 +18,9 @@
  *
  * D-454 (audit de simplicité du 17/12/2026, « Ma journée ») : une seule colonne ; en tête, « À faire aujourd’hui » (retards et jour
  * même, puis « Plus tard cette semaine », ERG-15) remplace les encarts « En retard » et « À faire cette semaine » ; les autres familles ne paraissent qu’avec un élément.
+ *
+ * D-516 (apparence « Frise ») : le jour et trois nombres en tête, les sept jours, ce qui est bloqué (`MyWorkBlocked.tsx`), puis deux colonnes :
+ * à gauche « À faire aujourd’hui », à droite les autres encarts dans l’ordre choisi et « Mes projets ».
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { lineRef, qualifiedRef } from '../../../core/domain/qualified-ref';
@@ -26,6 +29,8 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { RetentionLine } from '../../components/RetentionReminder';
+import { dayInWords } from '../../components/dates';
+import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
 import { Button, DashboardCard, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { usePrefs } from '../../shell/menu/usePreferences';
@@ -47,6 +52,7 @@ import {
   mineIncomplete,
   myWorkEncarts,
   MY_WORK_MILESTONES,
+  MY_WORK_PROJECTS,
   MY_WORK_WEEK,
   nextScopeMemory,
   personKeyOf,
@@ -57,6 +63,7 @@ import {
   watchMeta,
   watchRows,
   watchUnreadOf,
+  withoutBlocked,
   workRows,
   type MyWork,
   type MyWorkListKind,
@@ -64,18 +71,23 @@ import {
   type ScopeMemory,
 } from './data';
 import { MyWorkFullList } from './MyWorkFullList';
+import { BlockedSection } from './MyWorkBlocked';
+import { MyProjects } from './MyWorkProjects';
 import { TodaySection } from './MyWorkToday';
+import { weekOf, WeekStrip } from './MyWorkWeek';
 import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
 import { lazyScreen } from '../../components/lazy-screen';
 import './my-work-today.css';
+import './my-work-frise.css';
 
 const ENCART_LABELS: Record<string, string> = {
-  overdue: 'À faire aujourd’hui : en retard',
+  overdue: 'À faire aujourd’hui : bloqué et en retard',
   'meetings-week': 'Réunions de la semaine',
   decisions: 'Décisions à prendre',
   proposals: 'Propositions à valider',
   [MY_WORK_WEEK]: 'À faire aujourd’hui : cette semaine',
   [MY_WORK_MILESTONES]: 'Jalons à surveiller',
+  [MY_WORK_PROJECTS]: 'Mes projets',
 };
 
 /**
@@ -206,6 +218,12 @@ function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home:
   );
 }
 
+/** Prénom à saluer : le premier mot du nom qui n'est pas tout en majuscules (« DUPONT Marie »), sinon le premier mot ; sans nom, rien. */
+export function firstNameOf(name: string | undefined): string {
+  const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  return words.find((x) => x.length > 1 && x !== x.toLocaleUpperCase('fr')) ?? words[0] ?? '';
+}
+
 const RELOAD_KINDS = /^(project|item|link|meeting.*|proposal|workspace|method)$/;
 
 export function MyWorkPage() {
@@ -240,8 +258,16 @@ export function MyWorkPage() {
   const fallback =
     !!loaded && scope === 'all' && nextMemory?.chosen == null && loaded.activeCount > 0 && !hasMine(loaded, encarts) && !hasDeciding(loaded, encarts) && !hasWatching(loaded, encarts);
   const incomplete = !!loaded && mineIncomplete(loaded);
-  const w: MyWork | undefined = loaded ? scopeWork(loaded, scope) : undefined;
+  const all: MyWork | undefined = loaded ? scopeWork(loaded, scope) : undefined;
+  // Blocages montrés à part (D-516) : retirés des retards et de la semaine, partout où cet écran les liste ou les compte.
+  const w = all && encarts.includes('overdue') ? withoutBlocked(all) : all;
   const otherExist = (w?.otherCount ?? 0) > 0;
+  // Blocages (D-516) : en tête de l'écran ; masquer « À faire aujourd'hui : bloqué et en retard » les retire aussi.
+  const blocked = encarts.includes('overdue') ? workRows(w, 'blocked') : [];
+  const openMeeting = (projectId: string, meetingId: string) => {
+    requestMeeting(projectId, meetingId);
+    navigate({ kind: 'project', projectId, tab: 'tab:meetings' });
+  };
   const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
 
   const render: Record<string, () => ReactNode> = {
@@ -253,6 +279,8 @@ export function MyWorkPage() {
         today={w?.today}
         overdue={encarts.includes('overdue') ? workRows(w, 'overdue') : []}
         week={encarts.includes(MY_WORK_WEEK) ? workRows(w, 'week') : []}
+        hasBlocked={blocked.length > 0}
+        lateShown={encarts.includes('overdue')}
         mineTail={mineTail}
         onOpen={openItem}
         onFull={setFullList}
@@ -279,13 +307,11 @@ export function MyWorkPage() {
                   <button
                     type="button"
                     className="link-button"
-                    onClick={() => {
-                      requestMeeting(p.project.id, m.item.id);
-                      navigate({ kind: 'project', projectId: p.project.id, tab: 'tab:meetings' });
-                    }}
+                    onClick={() => openMeeting(p.project.id, m.item.id)}
                   >
                     <span className="ref">{qualifiedRef(p.project, m.item.ref)}</span> {m.item.title}
                   </button>
+                  {w?.today === m.date && <strong className="my-work-when">Aujourd’hui</strong>}
                   <span className="small muted">
                     {p.project.name} · {formatDateFr(m.date!)}
                   </span>
@@ -428,8 +454,18 @@ export function MyWorkPage() {
     },
   };
 
+  // « Mes projets » (D-516) accompagne le reste : à lui seul, il ne remplace pas la phrase « rien ne demande votre attention ».
+  render[MY_WORK_PROJECTS] = () => loaded && <MyProjects work={loaded} mine={scope === 'mine'} onOpen={(projectId) => navigate({ kind: 'project', projectId })} onAll={() => navigate({ kind: 'projects' })} />;
+
   // S1 (D-431, règle C5 « rien de vide affiché ») : un encart sans élément ni note ne s'affiche pas ; tous vides, une phrase les remplace.
-  const shown = w ? todayLayout(encarts).filter((k) => (k === TODAY ? todayHasContent(encarts, w, loaded, scope) : encartHasContent(k, w, loaded, scope))) : [];
+  const shown = w ? todayLayout(encarts).filter((k) => k !== MY_WORK_PROJECTS && (k === TODAY ? todayHasContent(encarts, w, loaded, scope) : encartHasContent(k, w, loaded, scope))) : [];
+
+  const active = !!w && w.activeCount > 0;
+  const side = active ? todayLayout(encarts).filter((k) => k === MY_WORK_PROJECTS || (k !== TODAY && shown.includes(k))) : [];
+  const calm = shown.length === 0 && blocked.length === 0;
+  const lateCount = encarts.includes('overdue') ? workRows(w, 'overdue').length : 0;
+  const todayCount = encarts.includes(MY_WORK_WEEK) ? workRows(w, 'week').filter(({ e }) => e.date === w?.today).length : 0;
+  const firstName = firstNameOf(loaded?.me?.name);
 
   const failed = w ? w.projects.filter((p) => p.failed.length > 0).length : 0;
   // Projets tenus en copie partielle (L5-3) : leurs nombres ne couvrent que les éléments reçus, et c'est dit.
@@ -437,18 +473,25 @@ export function MyWorkPage() {
 
   return (
     <div className="page my-work">
-      <header className="page-header">
+      <header className={`page-header${active ? ' my-work-header' : ''}`}>
         <div>
           <h1>Mon travail</h1>
-          <p className="muted">
-            {scope === 'mine' ? 'Ce qui vous concerne dans vos projets actifs.' : 'Ce qui demande votre attention dans vos projets actifs.'}
-          </p>
+          {active && <p className="my-work-hello">Bonjour{firstName && ` ${firstName}`}</p>}
+          {active && <p className="muted my-work-date">{dayInWords(w.today)}</p>}
         </div>
         {/* S1 (D-431) : « Nouveau projet » vit dans Portefeuille › Projets (un espace vide garde « Créer mon premier projet ») ;
             « Personnaliser » n'apparaît qu'avec quelque chose à personnaliser. */}
-        {w && w.activeCount > 0 && (
+        {active && (
           <div className="page-header-actions">
-            <Button onClick={() => setCustomizing(!customizing)} aria-expanded={customizing}>
+            <div className="my-work-scope" role="group" aria-label="Étendue de « Mon travail »">
+              <Button size="sm" variant="ghost" aria-pressed={scope === 'mine'} onClick={() => setChosenScope('mine')}>
+                Ce qui me concerne
+              </Button>
+              <Button size="sm" variant="ghost" aria-pressed={scope === 'all'} onClick={() => setChosenScope('all')}>
+                Tous mes projets
+              </Button>
+            </div>
+            <Button variant="ghost" onClick={() => setCustomizing(!customizing)} aria-expanded={customizing}>
               Personnaliser
             </Button>
           </div>
@@ -499,15 +542,20 @@ export function MyWorkPage() {
             : 'Choisissez une méthode fournie ou la méthode vierge, puis donnez un nom au projet.'}
         </EmptyState>
       )}
-      {w && w.activeCount > 0 && (
-        <div className="view-toolbar" role="group" aria-label="Étendue de « Mon travail »">
-          <Button size="sm" variant="secondary" aria-pressed={scope === 'mine'} onClick={() => setChosenScope('mine')}>
-            Ce qui me concerne
-          </Button>
-          <Button size="sm" variant="secondary" aria-pressed={scope === 'all'} onClick={() => setChosenScope('all')}>
-            Tous mes projets
-          </Button>
-        </div>
+      {active && blocked.length + lateCount + todayCount > 0 && (
+        <p className="my-work-summary" data-testid="my-work-summary">
+          {blocked.length > 0 && (
+            <span className="is-blocked">
+              <Sign kind="blocked" /> {plural(blocked.length, 'bloqué', 'bloqués')}
+            </span>
+          )}
+          {lateCount > 0 && (
+            <span className="is-late">
+              <Sign kind="late" /> {lateCount} en retard
+            </span>
+          )}
+          {todayCount > 0 && <span>{todayCount} à rendre aujourd’hui</span>}
+        </p>
       )}
       {fallback && loaded && (
         <p className="muted small" role="status" data-testid="my-work-scope-note">
@@ -523,16 +571,30 @@ export function MyWorkPage() {
           « Ce qui me concerne » peut être incomplet : des données n’ont pas pu être lues.
         </p>
       )}
-      {w && w.activeCount > 0 && shown.length === 0 && (
+      {active && calm && !encarts.includes('overdue') && (
         <p className="muted" role="status" data-testid="my-work-all-clear">
-          Rien ne demande votre attention{mineTail} : aucun retard, rien à faire cette semaine, aucune réunion, décision, jalon ni proposition en attente.
+          Rien à montrer{mineTail}. Les blocages et les retards sont masqués : « Personnaliser » les rétablit.
         </p>
       )}
-      {w && w.activeCount > 0 && shown.length > 0 && (
+      {active && calm && encarts.includes('overdue') && (
+        <p className="muted" role="status" data-testid="my-work-all-clear">
+          Rien ne demande votre attention{mineTail} : aucun blocage, aucun retard, rien à faire cette semaine, aucune réunion, décision, jalon ni proposition en attente.
+        </p>
+      )}
+      {active && (
+        <WeekStrip days={weekOf(all ?? w, { due: encarts.includes(MY_WORK_WEEK), meetings: encarts.includes('meetings-week') })} onOpen={openItem} onMeeting={openMeeting} />
+      )}
+      {active && <BlockedSection rows={blocked} today={w.today} onOpen={openItem} onFull={() => setFullList('blocked')} />}
+      {active && (shown.length > 0 || side.length > 0) && (
         <div className="my-work-grid">
-          {shown.map((k) => (
-            <div key={k}>{render[k]?.()}</div>
-          ))}
+          {shown.includes(TODAY) && <div className="my-work-main">{render[TODAY]!()}</div>}
+          {side.length > 0 && (
+            <div className="my-work-side">
+              {side.map((k) => (
+                <div key={k}>{render[k]?.()}</div>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {copies > 0 && (

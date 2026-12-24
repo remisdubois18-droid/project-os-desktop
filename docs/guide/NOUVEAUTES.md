@@ -22,6 +22,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   listes, le retard s’écrit en jours et chaque responsable a ses initiales.
 - Planning et Calendrier : ce qui est bloqué se voit en rouge, avec une main. Un retard se voit en jaune, avec son nombre de
   jours ; dans le Planning, un trait jaune va de l’échéance à aujourd’hui.
+- « Mon travail » : les sept prochains jours en cases, à ouvrir d’un clic. Ce qui est bloqué vient ensuite, en rouge,
+  avec le motif. Les retards sont écrits en jours, et « Mes projets » montre où en est chaque projet.
+- Portefeuille : les projets bloqués viennent en premier, puis ceux en retard. Une barre montre l’avancement de chacun ;
+  le graphique s’ouvre sous le tableau.
 - Risques d’un projet : la liste vient en premier, du plus critique au moins critique, avec la personne en charge. La
   matrice est dessous.
 - Budget d’un projet : les montants sont en grands chiffres, avec une barre qui montre la part de l’enveloppe déjà commandée

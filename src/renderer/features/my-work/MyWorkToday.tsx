@@ -6,7 +6,10 @@
  * pour les deux listes ensemble ; le surplus de chaque famille s'ouvre en entier (UI-09). Données déjà chargées par `data.ts`.
  */
 import type { ReactNode } from 'react';
+import { dayNumber } from '../../../core/domain/dates';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
+import { weekdayOf } from '../../components/dates';
+import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
 import { rowMeta, type MyWorkRow } from './data';
 
@@ -19,6 +22,8 @@ export function TodaySection({
   today,
   overdue,
   week,
+  hasBlocked = false,
+  lateShown = true,
   mineTail,
   onOpen,
   onFull,
@@ -29,6 +34,10 @@ export function TodaySection({
   overdue: MyWorkRow[];
   /** Éléments à échéance d'aujourd'hui à dans six jours, par date. */
   week: MyWorkRow[];
+  /** Des éléments bloqués sont montrés plus haut (`MyWorkBlocked.tsx`) : `withoutBlocked` les a retirés des deux listes, et la phrase vide le dit. */
+  hasBlocked?: boolean;
+  /** La famille des retards est affichée ; masquée, la phrase vide n'en dit rien. */
+  lateShown?: boolean;
   mineTail: string;
   onOpen: (projectId: string, itemId: string) => void;
   /** Ouvre la liste complète d'une famille. */
@@ -36,22 +45,30 @@ export function TodaySection({
   /** Suite de la partie (« À venir »). */
   children?: ReactNode;
 }) {
-  const dueToday = week.filter(({ e }) => e.date === today);
-  const later = week.filter(({ e }) => e.date !== today);
-  const now: Line[] = [...overdue.map((row) => ({ kind: 'overdue' as const, row })), ...dueToday.map((row) => ({ kind: 'week' as const, row }))];
+  const byDate = (a: MyWorkRow, b: MyWorkRow) => (a.e.date ?? '').localeCompare(b.e.date ?? '');
+  const free = [...week].sort(byDate);
+  const dueToday = free.filter(({ e }) => e.date === today);
+  const later = free.filter(({ e }) => e.date !== today);
+  const lateRows = [...overdue].sort(byDate); // le plus ancien retard d'abord, tous projets réunis
+  const now: Line[] = [...lateRows.map((row) => ({ kind: 'overdue' as const, row })), ...dueToday.map((row) => ({ kind: 'week' as const, row }))];
+  const lateDays = (date: string | null) => (today && date ? dayNumber(today) - dayNumber(date) : 0);
   const shownNow = now.slice(0, SHOWN);
   const shownLater = later.slice(0, SHOWN - shownNow.length);
-  const moreOverdue = overdue.length > SHOWN;
-  const moreWeek = shownNow.length - Math.min(overdue.length, SHOWN) + shownLater.length < week.length;
+  const moreOverdue = lateRows.length > SHOWN;
+  const moreWeek = shownNow.length - Math.min(lateRows.length, SHOWN) + shownLater.length < free.length;
   const line = ({ kind, row }: Line) => (
     <li key={row.e.id} className="cockpit-entry" data-item-ref={row.e.ref} data-today={kind}>
       <button type="button" className="link-button" onClick={() => onOpen(row.p.project.id, row.e.id)}>
         <span className="ref">{qualifiedRef(row.p.project, row.e.ref)}</span> {row.e.title}
       </button>
-      <span className="small muted">
-        {kind === 'overdue' && <strong className="my-work-late">En retard · </strong>}
-        {rowMeta(kind, row)}
-      </span>
+      {kind === 'overdue' && (
+        <strong className="my-work-late">
+          {lateDays(row.e.date) > 0 && <span>{plural(lateDays(row.e.date), 'jour', 'jours')} de retard</span>}
+          <span className={lateDays(row.e.date) > 0 ? 'sr-only' : undefined}>En retard · </span>
+        </strong>
+      )}
+      {kind === 'week' && row.e.date && <strong className="my-work-when">{row.e.date === today ? 'Aujourd’hui' : weekdayOf(row.e.date)}</strong>}
+      <span className="small muted my-work-meta">{rowMeta(kind, row)}</span>
     </li>
   );
   const weekButton = moreWeek && (
@@ -70,7 +87,7 @@ export function TodaySection({
       </h2>
       {now.length === 0 ? (
         <p className="muted small">
-          {later.length === 0 ? `Aucun élément en retard ni à faire cette semaine${mineTail}.` : `Aucun élément en retard ni à faire aujourd’hui${mineTail}.`}
+          {!lateShown ? `Rien à faire aujourd’hui${mineTail}.` : hasBlocked ? `Rien d’autre en retard ni à faire aujourd’hui${mineTail}.` : later.length === 0 ? `Aucun élément en retard ni à faire cette semaine${mineTail}.` : `Aucun élément en retard ni à faire aujourd’hui${mineTail}.`}
         </p>
       ) : (
         <ul className="cockpit-list my-work-today-list">

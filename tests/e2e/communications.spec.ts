@@ -163,6 +163,11 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   await expect(preview).toContainText('version 1 publiée le');
   await expect(page.getByLabel('Réunion du compte rendu')).toContainText('Comité de suivi');
   await page.getByRole('radio', { name: /Word/ }).check();
+  // Les copies d'un robot se suivent à moins d'une seconde : l'application les réunit dans une même notification, où la même phrase
+  // paraîtrait deux fois. On repart sans notification.
+  const fermer = page.getByRole('button', { name: 'Fermer la notification' });
+  if (await fermer.count()) await fermer.first().click({ timeout: 2_000 }).catch(() => undefined);
+  await expect(page.getByText('Copié avec mise en forme')).toHaveCount(0);
   await page.getByRole('button', { name: 'Copier', exact: true }).click();
   await expect(page.getByText('Copié avec mise en forme')).toBeVisible();
   clip = await readClipboard(app);

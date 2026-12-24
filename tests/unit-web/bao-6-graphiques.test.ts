@@ -408,18 +408,19 @@ group('avancement du portefeuille', () => {
     renderToStaticMarkup(
       createElement(NavigationContext.Provider, { value: { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } }, createElement(IndicatorsPanel, { data: overview, initialQuery })),
     );
-  it('monté dans le panneau, après la barre de recherche, avant la synthèse', () => {
+  it('monté dans le panneau, après la synthèse, avant les détails (D-516)', () => {
     const html = render();
     const toolbar = html.indexOf('data-portfolio="compteur"');
     const chart = html.indexOf('data-chart="avancement"');
     const synth = html.indexOf('id="portfolio-priorites-title"');
     expect(toolbar).toBeGreaterThan(0);
-    expect(chart).toBeGreaterThan(toolbar);
-    expect(synth).toBeGreaterThan(chart);
+    expect(synth).toBeGreaterThan(toolbar);
+    expect(chart).toBeGreaterThan(synth);
+    expect(html.indexOf('data-portfolio="projets"')).toBeGreaterThan(chart);
   });
   it('suit la même recherche que la synthèse', () => {
     const html = render('alpha');
-    const table = html.slice(html.indexOf('data-chart="avancement"'), html.indexOf('id="portfolio-priorites-title"'));
+    const table = html.slice(html.indexOf('data-chart="avancement"'), html.indexOf('data-portfolio="projets"'));
     expect(table).toContain('P1 — Alpha');
     expect(table).not.toContain('Gamma');
     expect(render('zzz')).not.toContain('data-chart="avancement"');

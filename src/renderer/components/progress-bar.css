@@ -1,0 +1,12 @@
+@layer ecrans {
+/* Part terminée d'un projet (progress-bar.tsx) : « Mes projets » et le tableau du Portefeuille. */
+.progress-line { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--border); }
+.progress-line > i { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+@media (forced-colors: active) {
+  .progress-line { border: 1px solid CanvasText; }
+  .progress-line > i { background: Highlight; forced-color-adjust: none; }
+}
+@media print {
+  .progress-line, .progress-line > i { print-color-adjust: exact; }
+}
+}
