@@ -87,9 +87,13 @@ export interface DiagramCanvasProps {
   onPlace(id: string, x: number, y: number): void;
   /** Liaison tirée à la souris d'un nœud vers un autre. */
   onLink(from: string, to: string): void;
+  /** Double clic sur un nœud : son libellé passe en saisie. */
+  onRename?(id: string): void;
+  /** Change à chaque disposition automatique : le dessin est recadré. */
+  fitAgain?: number;
 }
 
-export default function DiagramCanvas({ model, selectedId, readOnly, label, taskLabelOf, onSelect, onPlace, onLink }: DiagramCanvasProps) {
+export default function DiagramCanvas({ model, selectedId, readOnly, label, taskLabelOf, onSelect, onPlace, onLink, onRename, fitAgain = 0 }: DiagramCanvasProps) {
   const colorMode = useColorMode();
   const root = useRef<HTMLDivElement>(null);
   const fromModel = useMemo(() => toFlowNodes(model, selectedId, taskLabelOf, readOnly), [model, selectedId, taskLabelOf, readOnly]);
@@ -98,9 +102,9 @@ export default function DiagramCanvas({ model, selectedId, readOnly, label, task
   const [nodes, setNodes] = useState<DiagramFlowNode[]>(fromModel);
   useEffect(() => setNodes(fromModel), [fromModel]);
 
-  // Un nœud ajouté ou retiré : le dessin est recadré pour que tout reste visible (après la mesure des nœuds).
+  // Un nœud ou un couloir ajouté ou retiré, un schéma disposé : le dessin est recadré pour que tout reste visible (après la mesure des nœuds).
   const flow = useRef<ReactFlowInstance<DiagramFlowNode> | null>(null);
-  const count = model.nodes.length;
+  const count = `${model.nodes.length}/${model.lanes?.length ?? 0}/${fitAgain}`;
   useEffect(() => {
     const timer = globalThis.setTimeout(() => void flow.current?.fitView({ padding: 0.2, maxZoom: 1 }), 50);
     return () => globalThis.clearTimeout(timer);
@@ -125,6 +129,9 @@ export default function DiagramCanvas({ model, selectedId, readOnly, label, task
         onNodesChange={(changes: NodeChange<DiagramFlowNode>[]) => setNodes((current) => applyNodeChanges(changes.filter((c) => c.type === 'position' || c.type === 'dimensions'), current))}
         onNodeClick={(_event, node) => {
           if (node.type === 'diagram') onSelect(node.id);
+        }}
+        onNodeDoubleClick={(_event, node) => {
+          if (!readOnly && node.type === 'diagram') onRename?.(node.id);
         }}
         onPaneClick={() => onSelect(null)}
         onNodeDragStop={(_event, node) => {
