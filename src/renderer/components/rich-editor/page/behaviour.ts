@@ -16,9 +16,9 @@ import type { NativeBlock } from '../../../../core/contracts/api/documents';
 import { safeRichLink } from '../../../../core/domain/rich-text-links';
 import { RichLinkNode } from '../RichLinkNode';
 import { FORMATS, $nodeOf, type Placed } from './convert';
-import { $isPageTextNode, PageTextNode, type PageNode } from './nodes';
+import { $isPageTextNode, PageTextNode } from './nodes';
 import {
-  $applyStart, $enter, $insertPlaced, $keepPageBlocks, $moveBlocks, $pageNodeOf, $pageNodes, $pasteLink, $readSelection, $removeBlock, $selectedBlocks, $shiftDepth, $stopAtWidget, $toggleDone, blocksOfText, copyOf, plainOf,
+  $applyStart, $enter, $insertPlaced, $keepPageBlocks, $moveBlocks, $pageNodeOf, $pageNodes, $pasteLink, $readSelection, $removeBlock, $restoreLocked, $selectedBlocks, $shiftDepth, $stopAtWidget, $toggleDone, blocksOfText, copyOf, plainOf,
 } from './ops';
 
 /** Marque d'une mise à jour qui charge la page : jamais une écriture de la personne. */
@@ -122,9 +122,11 @@ export interface PageBehaviour {
   onLink(): void;
   /** Un passage verrouillé avait été retiré avec le reste : il est revenu à sa place. */
   onLockedKept(): void;
+  /** Un déplacement a été refusé : il croiserait deux passages qui vont ensemble. */
+  onTied(): void;
 }
 
-export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKept }: PageBehaviour): () => void {
+export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKept, onTied }: PageBehaviour): () => void {
   const refuse = () => true;
   const locked = blocks.flatMap((b, i) => (b.kind === 'locked' ? [i] : []));
   let loaded = false;
@@ -154,7 +156,7 @@ export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKe
       }
       if (event.altKey && !mod && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
         event.preventDefault();
-        $moveBlocks($selectedBlocks(), event.key === 'ArrowUp' ? -1 : 1);
+        if ($moveBlocks($selectedBlocks(), event.key === 'ArrowUp' ? -1 : 1) === false) onTied();
         return true;
       }
       return false;
@@ -248,11 +250,7 @@ export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKe
       if (missing.length === 0) return;
       editor.update(() => {
         for (const i of missing) {
-          const node = $nodeOf({ block: blocks[i]!, from: i, like: null });
-          let before: PageNode | null = null;
-          for (const n of $pageNodes()) if ((n.getOrigin().from ?? Infinity) < i) before = n;
-          if (before) before.insertAfter(node, false);
-          else $getRoot().splice(0, 0, [node]);
+          $restoreLocked($nodeOf({ block: blocks[i]!, from: i, like: null }));
         }
       }, { tag: HISTORY_MERGE_TAG });
       onLockedKept();

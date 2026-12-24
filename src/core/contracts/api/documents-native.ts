@@ -78,8 +78,8 @@ export type NativeBlock =
   | { kind: 'text'; text: string; links: NativeLink[]; spans: NativeSpan[]; role?: NativeRole; depth?: number; list?: string; styled?: true }
   | { kind: 'table'; columns: string[]; rows: { cells: string[]; links: NativeLink[][] }[]; styled?: true }
   | { kind: 'divider'; page?: true }
-  /** `tied` : ouvre ou ferme un repère qui court sur plusieurs blocs (sommaire, signet) ; ces blocs gardent leur ordre entre eux. */
-  | { kind: 'locked'; reason: string; preview: string; tied?: true };
+  /** `tied` : repères partagés avec un autre passage verrouillé (sommaire, signet) ; deux passages du même repère gardent leur ordre. */
+  | { kind: 'locked'; reason: string; preview: string; tied?: string[] };
 
 /** Résultat de `documents.readNative`. */
 export interface NativeDocument {

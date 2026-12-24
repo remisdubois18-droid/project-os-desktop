@@ -105,6 +105,8 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const [base, setBase] = useState(doc.latestVersion);
   /** Pendant l'enregistrement, la page ne reçoit plus de frappe : ce qui s'écrirait alors serait perdu avec l'ancien éditeur. */
   const [saving, setSaving] = useState(false);
+  /** De même pendant l'enregistrement d'une fusion. */
+  const [joining, setJoining] = useState(false);
   const [conflict, setConflict] = useState<{ message: string; latest: number } | null>(null);
   const [other, setOther] = useState<NativeDocument | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -291,6 +293,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
             setEditing(false);
             onShowVersion(saved.versions[saved.versions.length - 1]?.id);
           }}
+          onBusy={setJoining}
           onCompareAgain={() => void openMerge()}
           onCancel={() => setMerging(null)}
         />
@@ -336,9 +339,9 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       {!editing && doc.editable && (office ? <OfficeView doc={doc} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <NativeReadView blocks={doc.blocks} />)}
 
       {editing && (
-        <div className="native-edit" data-testid="native-edit">
+        <div className="native-edit" data-testid="native-edit" inert={saving || joining}>
           {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} slideOrder={slideOrder} onSlideOrder={setSlideOrder} />}
-          {!office && <div inert={saving}><PageEditor renderWidget={(view) => <PageWidget {...view} />} draft={draft} blocks={doc.blocks} onChange={setDraft} label="Mise en forme du texte" api={page} autoFocus={startInEdit} /></div>}
+          {!office && <PageEditor renderWidget={(view) => <PageWidget {...view} />} draft={draft} blocks={doc.blocks} onChange={setDraft} label="Mise en forme du texte" api={page} autoFocus={startInEdit} />}
           <div className="native-save-bar">
             <FormField label="Note de version" htmlFor={`${headingId}-note`} hint="Facultative. La nouvelle version s’ajoute ; aucune version n’est remplacée.">
               <input id={`${headingId}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />

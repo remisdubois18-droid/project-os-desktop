@@ -384,26 +384,43 @@ export function lookAtDepth(look: NativeLook, depth: number, parts: NativeParts)
   const here = parts.list(numId, level);
   if (!here || parts.list(numId, depth)?.kind !== here.kind) return null;
   const numPr: RunProp = { name: 'w:numPr', xml: `<w:numPr><w:ilvl w:val="${depth}"/><w:numId w:val="${numId}"/></w:numPr>` };
-  if (own) return { ...look, pPr: look.pPr.map((p) => (p === own ? numPr : p)) };
-  const at = look.pPr.findIndex((p) => !BEFORE_LIST.has(p.name));
-  return { ...look, pPr: at < 0 ? [...look.pPr, numPr] : [...look.pPr.slice(0, at), numPr, ...look.pPr.slice(at)] };
+  // Un retrait écrit sur le paragraphe cacherait celui du nouveau niveau.
+  const pPr = look.pPr.filter((p) => p.name !== 'w:ind');
+  if (own) return { ...look, pPr: pPr.map((p) => (p === own ? numPr : p)) };
+  const at = pPr.findIndex((p) => !BEFORE_LIST.has(p.name));
+  return { ...look, pPr: at < 0 ? [...pPr, numPr] : [...pPr.slice(0, at), numPr, ...pPr.slice(at)] };
 }
 
 /** Case du fichier, cochée ou décochée : le contrôle garde son nom, son repère et ses signes. `null` : forme que l'on ne sait pas changer. */
 export function toggledBox(box: NonNullable<NativeLook['box']>, done: boolean): NativeLook['box'] | null {
   const checked = /<(\w+):checked\b[^>]*\/>/;
-  const prefix = checked.exec(box.xml)?.[1];
+  const opening = /<(\w+):checkbox\b[^>]*[^/]>|<(\w+):checkbox>/;
+  const found = opening.exec(box.xml);
+  const prefix = checked.exec(box.xml)?.[1] ?? found?.[1] ?? found?.[2];
   const cut = box.xml.indexOf('<w:sdtContent>');
   if (!prefix || cut < 0) return null;
   const state = new RegExp(`<${prefix}:${done ? 'checkedState' : 'uncheckedState'}\\b[^>]*>`).exec(box.xml)?.[0] ?? '';
   const code = parseInt(/:val="([0-9A-Fa-f]{1,5})"/.exec(state)?.[1] ?? (done ? '2612' : '2610'), 16);
   const font = /:font="([^"]*)"/.exec(state)?.[1];
   const content = box.xml.slice(cut);
+  const mark = `<${prefix}:checked ${prefix}:val="${done ? 1 : 0}"/>`;
+  const head = box.xml.slice(0, cut);
+  // Case sans état écrit (jamais cochée) : il s'ajoute en tête du contrôle.
+  const withState = (body: string) => ({ ...box, xml: (checked.test(head) ? head.replace(checked, () => mark) : head.replace(opening, (all) => all + mark)) + body });
   const sign = /<w:t(?: [^>]*)?>[^<]*<\/w:t>|<w:sym [^>]*\/>/g;
   if ((content.match(sign) ?? []).length !== 1) return null;
+  // Signe dessiné par une police de symboles : la même écriture est gardée, sinon Word montrerait une lettre.
+  if (font && /<w:sym /.test(content)) {
+    const char = (code < 0x100 ? 0xf000 + code : code).toString(16).toUpperCase().padStart(4, '0');
+    return withState(content.replace(sign, () => `<w:sym w:font="${font}" w:char="${char}"/>`));
+  }
   const drawn = content.replace(sign, () => `<w:t>${String.fromCodePoint(code)}</w:t>`);
+  if (font && !drawn.includes('<w:rFonts ')) {
+    const fonts = `<w:rFonts w:ascii="${font}" w:eastAsia="${font}" w:hAnsi="${font}" w:cs="${font}"/>`;
+    return withState(drawn.replace(/(<w:r(?: [^>]*)?>)(?:<w:rPr\/>|<w:rPr>(<w:rStyle [^>]*\/>)?((?:(?!<\/w:rPr>).)*)<\/w:rPr>)?(?=<w:t>)/, (_all, run: string, style = '', rest = '') => `${run}<w:rPr>${style}${fonts}${rest}</w:rPr>`));
+  }
   const dressed = font ? drawn.replace(/<w:rFonts [^>]*>/g, (f) => f.replace(/(w:(?:ascii|eastAsia|hAnsi|cs)=)"[^"]*"/g, (_all, name: string) => `${name}"${font}"`)) : drawn;
-  return { ...box, xml: box.xml.slice(0, cut).replace(checked, () => `<${prefix}:checked ${prefix}:val="${done ? 1 : 0}"/>`) + dressed };
+  return withState(dressed);
 }
 
 /** Paragraphe vidé : sa marque prend la mise en forme du texte, celui qu'on y saisira plus tard la retrouve. */

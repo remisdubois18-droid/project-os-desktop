@@ -184,43 +184,56 @@ export function $stopAtWidget(isBackward: boolean): boolean {
   return true;
 }
 
-/** Passages verrouillés qui vont ensemble (début et fin d'un sommaire, d'un signet) : dans l'ordre du fichier. */
-const $tiedOrder = (): string => $pageNodes().filter((n) => !$isPageTextNode(n) && n.getWidget().block.kind === 'locked' && (n.getWidget().block as { tied?: true }).tied).map((n) => n.getKey()).join();
+/** Paires de passages qui vont ensemble (début et fin d'un sommaire, d'un signet) et dont l'ordre n'est pas celui du fichier. */
+function $crossed(): Set<string> {
+  const tied = $pageNodes().flatMap((n) => {
+    const block = $isPageTextNode(n) ? null : n.getWidget().block;
+    return block?.kind === 'locked' && block.tied ? [{ from: n.getOrigin().from ?? 0, keys: block.tied }] : [];
+  });
+  const out = new Set<string>();
+  tied.forEach((a, i) => tied.slice(i + 1).forEach((b) => { if (a.from > b.from && a.keys.some((k) => b.keys.includes(k))) out.add(`${a.from} ${b.from}`); }));
+  return out;
+}
 
-/** Fait un déplacement, ou le défait s'il croise deux passages qui vont ensemble. */
-export function $keepingTied(blocks: readonly PageNode[], move: () => void): boolean {
-  const before = $tiedOrder();
-  const last = blocks[blocks.length - 1]!;
-  const next = last.getNextSibling();
+/** Fait un déplacement, ou le défait s'il croise deux passages qui vont ensemble. Rapprocher de l'ordre du fichier reste permis. */
+function $keepingTied(move: () => void, undo: () => void): boolean {
+  const before = $crossed();
   move();
-  if ($tiedOrder() === before) return true;
-  for (const b of blocks) {
-    if (next) next.insertBefore(b, false);
-    else $getRoot().append(b);
-  }
+  if ([...$crossed()].every((pair) => before.has(pair))) return true;
+  undo();
   return false;
 }
 
-/** Monte ou descend les blocs choisis, ensemble. Rend `false` au bord de la page. */
-export function $moveBlocks(blocks: readonly PageNode[], by: 1 | -1): boolean {
-  if (blocks.length === 0) return false;
+/** Monte ou descend les blocs choisis, ensemble. `null` au bord de la page, `false` si deux passages qui vont ensemble se croiseraient. */
+export function $moveBlocks(blocks: readonly PageNode[], by: 1 | -1): boolean | null {
+  if (blocks.length === 0) return null;
   const edge = by < 0 ? blocks[0]!.getPreviousSibling() : blocks[blocks.length - 1]!.getNextSibling();
-  if (!edge) return false;
-  const before = $tiedOrder();
+  if (!edge) return null;
   const put = (way: 1 | -1) => (way < 0 ? blocks[blocks.length - 1]!.insertAfter(edge, false) : blocks[0]!.insertBefore(edge, false));
-  put(by);
-  if ($tiedOrder() === before) return true;
-  put(by < 0 ? 1 : -1);
-  return false;
+  return $keepingTied(() => put(by), () => put(by < 0 ? 1 : -1));
+}
+
+/** Remet dans la page un passage verrouillé retiré : à son rang, et jamais de l'autre côté d'un passage qui va avec lui. */
+export function $restoreLocked(node: PageNode): void {
+  const from = node.getOrigin().from ?? 0;
+  const keys = $isPageTextNode(node) || node.getWidget().block.kind !== 'locked' ? [] : ((node.getWidget().block as { tied?: string[] }).tied ?? []);
+  const mates = (n: PageNode) => !$isPageTextNode(n) && n.getWidget().block.kind === 'locked' && ((n.getWidget().block as { tied?: string[] }).tied ?? []).some((k) => keys.includes(k));
+  let before: PageNode | null = null;
+  for (const n of $pageNodes()) {
+    const rank = n.getOrigin().from ?? Infinity;
+    if (rank > from && mates(n)) break;
+    if (rank < from) before = n;
+  }
+  if (before) before.insertAfter(node, false);
+  else $getRoot().splice(0, 0, [node]);
 }
 
 /** Pose un bloc devant un autre (`null` : à la fin). */
 export function $placeBefore(node: PageNode, before: PageNode | null): boolean {
   if (before?.is(node) || (before && node.getNextSibling()?.is(before))) return true;
-  return $keepingTied([node], () => {
-    if (before) before.insertBefore(node, false);
-    else $getRoot().append(node);
-  });
+  const next = node.getNextSibling();
+  const put = (at: LexicalNode | null) => void (at ? at.insertBefore(node, false) : $getRoot().append(node));
+  return $keepingTied(() => put(before), () => put(next));
 }
 
 /** Signes de début de ligne : ce qui est écrit devant l'espace devient une forme. */
@@ -332,6 +345,18 @@ export function plainOf(blocks: readonly NativeBlock[], inline = false): string 
 const text = (t: string, role?: TextShape['role'], depth = 0): NativeBlock => ({ kind: 'text', text: t, links: [], spans: t ? [{ kind: 'text', text: t }] : [], ...(role ? { role } : {}), ...(role && depth ? { depth } : {}) });
 
 /** Texte collé d'ailleurs : une ligne, un bloc ; listes, cases et titres reconnus à leur signe ; lignes à tabulations, un tableau. */
+/** Numéro qu'aurait l'élément suivant de la liste en cours, à ce retrait ; 1 sans liste numérotée. */
+function nextNumber(out: readonly NativeBlock[], depth: number): number {
+  let n = 1;
+  for (let i = out.length - 1; i >= 0; i--) {
+    const b = out[i]!;
+    if (b.kind !== 'text' || !b.role || !isListed({ kind: 'text', role: b.role }) || (b.depth ?? 0) < depth) break;
+    if ((b.depth ?? 0) > depth) continue;
+    if (b.role !== 'number') break;
+    n++;
+  }
+  return n;
+}
 export function blocksOfText(raw: string): NativeBlock[] {
   // Caractères de contrôle retirés (Word les refuse), fins de ligne ramenées à une seule.
   const lines = raw.replace(/\r\n?|\u2028|\u2029/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/\n+$/, '').split('\n');
@@ -358,8 +383,7 @@ export function blocksOfText(raw: string): NativeBlock[] {
     const item = /^(\s*)(?:(?:[-*•–▪]\s+)?\[([ xX]?)\]|([-*•▪])|(\d{1,3})[.)])\s+(.*)$/.exec(line);
     const head = /^(#{1,3})\s+(.+)$/.exec(line);
     // Une liste qui ne commence pas à 1 garde ses numéros, écrits dans le texte : la page numérote toujours depuis 1.
-    const last = out[out.length - 1];
-    if (item && !(item[4] && item[4] !== '1' && !(last?.kind === 'text' && last.role))) {
+    if (item && !(item[4] && item[4] !== '1' && Number(item[4]) !== nextNumber(out, Math.floor(item[1]!.replace(/\t/g, '  ').length / 2)))) {
       const depth = Math.min(NATIVE_DEPTH_MAX, Math.floor(item[1]!.replace(/\t/g, '  ').length / 2));
       const prev = out[out.length - 1];
       const above = prev?.kind === 'text' && prev.role && isListed({ kind: 'text', role: prev.role }) ? (prev.depth ?? 0) + 1 : 0;
