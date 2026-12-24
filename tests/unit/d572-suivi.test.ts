@@ -6,7 +6,7 @@ import { computeChangeImpacts } from '../../src/core/changes/impacts';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import { decisionActionDraft, decisionAlert, decisionCounts, decisionReviewDeadlines, filterDecisions, itemDecisionEntries, replacementDraft, sortDecisions } from '../../src/core/decisions';
 import { resolveDeliverablesConfig } from '../../src/core/deliverables/config';
-import { canReserve, deliverableCounts, deliverableMove, deliverableRows, reserveDrafts } from '../../src/core/deliverables/follow-up';
+import { deliverableCounts, deliverableMove, deliverableRows, reserveDrafts, reserveTypeKey } from '../../src/core/deliverables/follow-up';
 import { changesTables } from '../../src/core/documents/register-print';
 import { phasesMethod as def, simpleMethod } from '../../src/core/methods/builtin';
 import { raidBlockOf, setDecisionReason, validateRaidConfig } from '../../src/core/raid';
@@ -152,7 +152,7 @@ describe('livrables', () => {
     const m = structuredClone(def);
     m.objectTypes.find((t) => t.key === 'reserve')!.fields.find((f) => f.key === 'campagne')!.required = true;
     expect(reserveDrafts(m, l, 'Logo')[0]!.typeKey).toBe('action');
-    expect(canReserve(m)).toBe(true);
+    expect(reserveTypeKey(m)).not.toBeNull();
   });
 
   it('un geste suit les passages que la méthode prévoit', () => {

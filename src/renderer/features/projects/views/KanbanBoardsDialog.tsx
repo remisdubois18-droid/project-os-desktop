@@ -10,6 +10,7 @@ import { boardTypes, ownBoardOf, PROJECT_BOARD_NAME_MAX, PROJECT_BOARDS_MAX, val
 import { foldText } from '../../../../core/domain/text';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { Button, FormField, Modal } from '../../../components/ui';
+import { teamRightNote } from '../../../../core/domain/project-writable';
 import type { ProjectContext } from '../../types';
 import { CardFormModal } from './KanbanCardDialogs';
 import * as M from './kanban-boards-messages';
@@ -29,6 +30,7 @@ export function KanbanBoardsDialog({ ctx, viewKey, labels, onClose }: KanbanBoar
   const views = def.views.filter((v) => v.kind === 'kanban');
   const boards = ctx.boards ?? [];
   const retired = boards.filter((b) => b.retiredAt !== null);
+  const retireNote = teamRightNote(ctx.project, 'pilotage', 'delete');
   const open = (key: string) => {
     onClose();
     ctx.showView(key);
@@ -82,7 +84,7 @@ export function KanbanBoardsDialog({ ctx, viewKey, labels, onClose }: KanbanBoar
                 {board && (
                   <>
                     <Button size="sm" variant="ghost" aria-label={M.editName(v.label)} disabled={busy} onClick={() => setForm({ board })}>{M.EDIT}</Button>
-                    <Button size="sm" variant="ghost" aria-label={M.retireName(v.label)} disabled={busy} onClick={() => void run('board.retireBoard', board)}>{M.RETIRE}</Button>
+                    <Button size="sm" variant="ghost" aria-label={M.retireName(v.label)} title={retireNote ?? undefined} disabled={busy || !!retireNote} onClick={() => void run('board.retireBoard', board)}>{M.RETIRE}</Button>
                   </>
                 )}
               </div>
@@ -99,7 +101,7 @@ export function KanbanBoardsDialog({ ctx, viewKey, labels, onClose }: KanbanBoar
                 {b.name}
                 <span className="kanban-views-actions">
                   <Button size="sm" variant="ghost" aria-label={M.editName(b.name)} disabled={busy} onClick={() => setForm({ board: b })}>{M.EDIT}</Button>
-                  <Button size="sm" aria-label={M.restoreName(b.name)} disabled={busy} onClick={() => void run('board.restoreBoard', b)}>{M.RESTORE}</Button>
+                  <Button size="sm" aria-label={M.restoreName(b.name)} title={retireNote ?? undefined} disabled={busy || !!retireNote} onClick={() => void run('board.restoreBoard', b)}>{M.RESTORE}</Button>
                 </span>
               </li>
             ))}
