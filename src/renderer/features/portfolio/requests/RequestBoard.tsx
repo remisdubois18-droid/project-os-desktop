@@ -5,8 +5,9 @@
 import { useState } from 'react';
 import type { PortfolioRequest } from '../../../../core/contracts/api/portfolio-demand';
 import { REQUEST_URGENCY_LABELS } from '../../../../core/contracts/api/portfolio-demand';
-import { answerLateDays, columnOf, REQUEST_COLUMNS, requestMove, type RequestColumnKey } from '../../../../core/portfolio/request-follow';
+import { columnOf, REQUEST_COLUMNS, requestMove, WAITING_STATUSES, type RequestColumnKey } from '../../../../core/portfolio/request-follow';
 import { Avatar } from '../../../components/Avatar';
+import { plural } from '../../../components/text';
 import { AnswerTag, costLabel, scoreLabel, StatusTag } from './request-text';
 
 /** Cartes montrées dans « Terminées » : les plus récentes ; la liste donne toutes les autres. */
@@ -80,7 +81,8 @@ export function RequestBoard({
                   </button>
                   <p className="demand-card-from muted small">{[r.ref, r.direction || r.requester].filter(Boolean).join(' · ')}</p>
                   <div className="demand-card-facts">
-                    {col.key === 'done' ? <StatusTag status={r.status} /> : (r.answerBy || answerLateDays(r, today) > 0 || col.key !== 'accepted') && <AnswerTag request={r} today={today} />}
+                    {col.key === 'done' && <StatusTag status={r.status} />}
+                    {WAITING_STATUSES.has(r.status) && <AnswerTag request={r} today={today} />}
                     {r.urgency === 'high' && <span className="demand-tag">Urgence {REQUEST_URGENCY_LABELS.high.toLowerCase()}</span>}
                     {r.score !== null && <span className="demand-tag">Score {scoreLabel(r)}</span>}
                     {costLabel(r) && <span className="demand-tag">{costLabel(r)}</span>}
@@ -94,7 +96,7 @@ export function RequestBoard({
                 </li>
               ))}
             </ul>
-            {all.length > cards.length && <p className="muted small">Les {all.length - cards.length} plus anciennes sont dans la liste.</p>}
+            {all.length > cards.length && <p className="muted small">{plural(all.length - cards.length, 'autre, plus ancienne', 'autres, plus anciennes')} : Liste, puis Afficher « Toutes ».</p>}
           </section>
         );
       })}

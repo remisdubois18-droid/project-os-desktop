@@ -6,8 +6,10 @@ import type { PortfolioRequest, RequestStatus } from '../contracts/api/portfolio
 import { dayNumber } from '../domain/dates';
 import { normalizeLabel } from '../domain/text';
 
-/** Statuts où une réponse est encore due : la demande n'est ni acceptée, ni refusée, ni traitée. */
-export const WAITING_STATUSES: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying', 'postponed']);
+/** Statuts où une réponse est encore due : rien n'a été décidé. « Reportée » est une réponse, avec sa justification. */
+export const WAITING_STATUSES: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying']);
+/** Statuts où la demande se modifie et se décide encore. */
+export const OPEN_TO_DECISION: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying', 'postponed']);
 
 /** Jours de retard de la réponse promise ; 0 : à l'heure, déjà décidée, ou sans date promise. */
 export function answerLateDays(r: Pick<PortfolioRequest, 'status' | 'answerBy'>, today: string): number {
@@ -35,6 +37,7 @@ export function sortRequests(list: readonly PortfolioRequest[], sort: RequestSor
   const compare: Record<RequestSort, (a: PortfolioRequest, b: PortfolioRequest) => number> = {
     todo: (a, b) =>
       Number(WAITING_STATUSES.has(b.status)) - Number(WAITING_STATUSES.has(a.status)) ||
+      Number(OPEN_TO_DECISION.has(b.status)) - Number(OPEN_TO_DECISION.has(a.status)) ||
       answerLateDays(b, today) - answerLateDays(a, today) ||
       promised(a).localeCompare(promised(b)) ||
       URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency] ||
@@ -69,7 +72,7 @@ export const columnOf = (status: RequestStatus): RequestColumnKey => REQUEST_COL
 export function requestMove(status: RequestStatus, to: RequestColumnKey): 'start' | 'reopen' | 'decide' | null {
   if (status === 'converted' || columnOf(status) === to || to === 'new') return null;
   if (to === 'qualifying') return status === 'new' ? 'start' : 'reopen';
-  return WAITING_STATUSES.has(status) ? 'decide' : null;
+  return OPEN_TO_DECISION.has(status) ? 'decide' : null;
 }
 
 /* ------------------------------------------------------------------ Demandes qui se ressemblent */

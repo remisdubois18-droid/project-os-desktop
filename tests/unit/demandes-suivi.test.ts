@@ -17,6 +17,7 @@ describe('réponse attendue', () => {
     expect(answerLateDays({ status: 'new', answerBy: '2031-03-07' }, TODAY)).toBe(3);
     expect(answerLateDays({ status: 'new', answerBy: TODAY }, TODAY)).toBe(0);
     expect(answerLateDays({ status: 'accepted', answerBy: '2031-03-07' }, TODAY)).toBe(0);
+    expect(answerLateDays({ status: 'postponed', answerBy: '2031-03-07' }, TODAY)).toBe(0);
     expect(answerLateDays({ status: 'new', answerBy: null }, TODAY)).toBe(0);
     expect(waitingDays({ status: 'qualifying' }, '2031-03-01', TODAY)).toBe(9);
     expect(waitingDays({ status: 'rejected' }, '2031-03-01', TODAY)).toBeNull();
@@ -25,13 +26,14 @@ describe('réponse attendue', () => {
   it('« à traiter d’abord » : retard, date promise, urgence, ancienneté ; les décidées à la fin', () => {
     const list = [
       demande('1', { status: 'accepted', answerBy: '2031-01-01' }),
+      demande('7', { status: 'postponed', answerBy: '2031-01-01' }),
       demande('2'),
       demande('3', { urgency: 'high' }),
       demande('4', { answerBy: '2031-03-20' }),
       demande('5', { answerBy: '2031-03-09' }),
       demande('6', { answerBy: '2031-03-01' }),
     ];
-    expect(sortRequests(list, 'todo', TODAY).map((r) => r.id)).toEqual(['6', '5', '4', '3', '2', '1']);
+    expect(sortRequests(list, 'todo', TODAY).map((r) => r.id)).toEqual(['6', '5', '4', '3', '2', '7', '1']);
   });
 
   it('un score ou un coût absent passe après les autres ; deux devises ne sont pas mêlées', () => {

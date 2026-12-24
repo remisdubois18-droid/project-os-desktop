@@ -7,7 +7,7 @@ import type { PortfolioCriterion } from '../../../../core/contracts/api/portfoli
 import { REQUEST_OUTCOME_LABELS, REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS, type PortfolioPrograms, type PortfolioRequest, type RequestOutcome } from '../../../../core/contracts/api/portfolio-demand';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { formatAmount } from '../../../../core/finance/format';
-import { answerLateDays, WAITING_STATUSES } from '../../../../core/portfolio/request-follow';
+import { answerLateDays, OPEN_TO_DECISION } from '../../../../core/portfolio/request-follow';
 import { requestProjectFields } from '../../../../core/portfolio/request-to-project';
 import { call } from '../../../api/client';
 import { lazyScreen } from '../../../components/lazy-screen';
@@ -59,7 +59,7 @@ export function RequestDialog({
     if (deciding) decision.current?.scrollIntoView({ block: 'center' });
   }, [deciding]);
   const openProject = useOpenProject();
-  const editable = WAITING_STATUSES.has(r.status);
+  const editable = OPEN_TO_DECISION.has(r.status);
   const active = criteria.filter((c) => c.archivedAt === null);
   const program = programs?.programs.find((p) => p.id === r.programId) ?? null;
 
@@ -203,7 +203,7 @@ export function RequestDialog({
                     ))}
                 </fieldset>
                 <FormField label="Justification" htmlFor="dm-note" required>
-                  <textarea id="dm-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+                  <textarea id="dm-note" rows={2} data-autofocus={deciding ? '' : undefined} value={note} onChange={(e) => setNote(e.target.value)} />
                 </FormField>
                 <Button variant="primary" type="submit" disabled={busy || !outcome || !note.trim()}>
                   Enregistrer la décision
