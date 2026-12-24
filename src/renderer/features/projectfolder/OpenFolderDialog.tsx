@@ -325,6 +325,11 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
           ))}
         </div>
       )}
+      {opened.newer > 0 && (
+        <div className="banner banner-warning" role="status" data-testid="open-folder-newer">
+          <p>{T.newerLine(opened.newer)}</p>
+        </div>
+      )}
       {opened.unreadable > 0 && <p className="small muted">{T.unreadableLine(opened.unreadable)}</p>}
       {opened.more && <p className="small muted">{T.MORE}</p>}
       {picked !== null && picked !== HERE && (

@@ -6,7 +6,7 @@
  * personne. Ce qui reste à poser se lit dans la base seule (`pending`).
  */
 import { randomUUID } from 'node:crypto';
-import { PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, PROJECT_KEY_MAX_PREVIOUS, PROJECT_KEY_REFUSALS, projectKeyFileName, setAsideKeyName, type FolderProof, type PendingProjectKey, type ProjectCopyState, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
+import { PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, PROJECT_KEY_MAX_PREVIOUS, PROJECT_KEY_REFUSALS, PROJECT_KEY_VERSION, projectKeyFileName, setAsideKeyName, type FolderProof, type PendingProjectKey, type ProjectCopyState, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { recoveryReference } from '../../workspace/recovery-file';
@@ -15,7 +15,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import { copyError, sha256Hex } from './crypto';
-import { drawProjectKey, keyFileWithPassword, onlyLacksEnvelopes, openWithKnown, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
+import { drawProjectKey, keyFileWithPassword, onlyLacksEnvelopes, openWithKnown, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, raisedKeyFile, renewProjectKey, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
 import { ensureProjectsKey, identityOf, keyRow, keyRows, openedRow, projectsKeyDue, readProjectsKeys, refuseFull, renewRow, replaceProjectsKey, storeKeyFile, wantedKeyId, type KeyRow, type ProjectsKeys } from './projects-key';
 import { ProjectStore, type AppDir } from './store';
 
@@ -319,7 +319,10 @@ export class ProjectKeys {
   private async drawnAndPlaced(projectId: string): Promise<KeyPlacement> {
     const folder = this.access.row(projectId);
     if (!folder) return { state: 'none' };
-    if (this.row(folder.folder_id)) return this.place(projectId);
+    if (this.row(folder.folder_id)) {
+      await this.raise(folder);
+      return this.place(projectId);
+    }
     const looked = await this.inFolder(folder, async (dir, name) => {
       const found = await dir.small(name, PROJECT_KEY_MAX_BYTES);
       const judged = found === null ? null : this.judge(found, identityOf(folder), null);
@@ -335,6 +338,22 @@ export class ProjectKeys {
       if (this.stillThere(folder) && !this.row(folder.folder_id)) this.store(drawProjectKey(identityOf(folder), this.ensureProjectsKey(), recoveryReference(this.s.db)));
     });
     return this.place(projectId);
+  }
+
+  /** Fichier de clé fait avant la version 2 : la base garde le nouveau, posé avant la première copie faite avec cette version. */
+  private async raise(folder: FolderRow): Promise<void> {
+    const raised = () => {
+      const row = this.stillThere(folder) ? this.row(folder.folder_id) : null;
+      const reading = row && parseKeyFile(row.key_file, identityOf(row));
+      if (!row || reading?.kind !== 'ok' || reading.file.formatVersion === PROJECT_KEY_VERSION) return null;
+      const { file, ring } = this.opened(row);
+      return raisedKeyFile(file, ring);
+    };
+    if (raised() === null) return;
+    await this.access.write(() => {
+      const file = raised();
+      if (file) this.store(file);
+    });
   }
 
   /* ------------------------------------------------------------------ Mot de passe du projet */
