@@ -65,6 +65,15 @@ export interface PortfolioRequest {
   desiredDate: string | null;
   urgency: RequestUrgency;
   estimate: string;
+  /** Coût prévu, dans `currency` ; null : non chiffré (D-575). */
+  cost: number | null;
+  currency: string;
+  /** Charge prévue, en jours ; null : non estimée. */
+  loadDays: number | null;
+  /** Personne chargée de qualifier la demande et d'y répondre ; vide : personne. */
+  owner: string;
+  /** Date promise pour la réponse ; dépassée tant que la demande n'est pas décidée, elle est montrée en retard. */
+  answerBy: string | null;
   programId: Id | null;
   status: RequestStatus;
   /** Projet créé à partir de la demande (`converted`). */
@@ -180,6 +189,11 @@ const requestFields = {
   desiredDate: isoDate.nullable(),
   urgency: z.enum(['low', 'normal', 'high']),
   estimate: text('Estimation', 2_000),
+  cost: z.number().min(0, 'Coût prévu : montant positif attendu.').max(1e12, 'Coût prévu : montant trop grand.').nullable(),
+  currency: line('Devise', 16).pipe(z.string().min(1, 'La devise du coût est obligatoire.')),
+  loadDays: z.number().min(0, 'Charge prévue : nombre de jours positif attendu.').max(1_000_000, 'Charge prévue : nombre trop grand.').nullable(),
+  owner: line('Personne chargée de la réponse', 200),
+  answerBy: isoDate.nullable(),
   programId: idSchema.nullable(),
 };
 
@@ -198,6 +212,11 @@ export const portfolioDemandParams = {
     desiredDate: requestFields.desiredDate.optional(),
     urgency: requestFields.urgency.optional(),
     estimate: requestFields.estimate.optional(),
+    cost: requestFields.cost.optional(),
+    currency: requestFields.currency.optional(),
+    loadDays: requestFields.loadDays.optional(),
+    owner: requestFields.owner.optional(),
+    answerBy: requestFields.answerBy.optional(),
     programId: requestFields.programId.optional(),
   }),
   /** Modifie une demande non décidée (reçue, en qualification ou reportée). */
@@ -214,6 +233,11 @@ export const portfolioDemandParams = {
     desiredDate: requestFields.desiredDate.optional(),
     urgency: requestFields.urgency.optional(),
     estimate: requestFields.estimate.optional(),
+    cost: requestFields.cost.optional(),
+    currency: requestFields.currency.optional(),
+    loadDays: requestFields.loadDays.optional(),
+    owner: requestFields.owner.optional(),
+    answerBy: requestFields.answerBy.optional(),
     programId: requestFields.programId.optional(),
   }),
   /** Note (1 à 5) d'une demande sur un critère actif, ou `null` pour la retirer. Passe une demande reçue en qualification. */
@@ -229,6 +253,8 @@ export const portfolioDemandParams = {
     outcome: z.enum(['accepted', 'simple', 'rejected', 'postponed']),
     note: text('Justification', 4_000).pipe(z.string().min(1, 'Justification de la décision obligatoire.')),
   }),
+  /** Commence la qualification d'une demande reçue, sans attendre la première note (D-575). */
+  'portfolio.startQualification': z.strictObject({ id: idSchema, rev: z.number().int().min(1) }),
   /** Remet en qualification une demande décidée (sauf devenue projet) ; les décisions passées restent. */
   'portfolio.reopenRequest': z.strictObject({ id: idSchema, rev: z.number().int().min(1) }),
   /**
@@ -275,6 +301,7 @@ export interface PortfolioDemandResults {
   'portfolio.updateRequest': PortfolioRequest;
   'portfolio.setRequestScore': PortfolioRequest;
   'portfolio.decideRequest': PortfolioRequest;
+  'portfolio.startQualification': PortfolioRequest;
   'portfolio.reopenRequest': PortfolioRequest;
   'portfolio.convertRequest': PortfolioRequest;
   'portfolio.programs': PortfolioPrograms;

@@ -18,6 +18,7 @@ import {
   reopenRequest,
   saveProgram,
   setRequestScore,
+  startQualification,
   updateRequest,
 } from './demand';
 import { portfolioDecisions } from './decisions';
@@ -49,6 +50,7 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
     'portfolio.updateRequest': (p) => updateRequest(ctx.requireSession(), p),
     'portfolio.setRequestScore': (p) => setRequestScore(ctx.requireSession(), p.id, p.criterionId, p.score),
     'portfolio.decideRequest': (p) => decideRequest(ctx.requireSession(), p),
+    'portfolio.startQualification': (p) => startQualification(ctx.requireSession(), p.id, p.rev),
     'portfolio.reopenRequest': (p) => reopenRequest(ctx.requireSession(), p.id, p.rev),
     'portfolio.convertRequest': (p) => convertRequest(ctx.requireSession(), p),
     'portfolio.programs': () => listPrograms(ctx.requireSession()),

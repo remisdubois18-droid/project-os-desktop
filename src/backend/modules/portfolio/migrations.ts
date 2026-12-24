@@ -168,4 +168,17 @@ export const portfolioMigrations: Migration[] = [
       db.exec('DROP TABLE IF EXISTS portfolio_capacities;');
     },
   },
+  {
+    id: 'portfolio.0005_demandes_chiffrees',
+    description: 'D-575 : coût, charge, personne chargée de la réponse et date promise d’une demande',
+    up(db) {
+      db.exec(`
+        ALTER TABLE portfolio_requests ADD COLUMN cost REAL CHECK (cost IS NULL OR cost >= 0);
+        ALTER TABLE portfolio_requests ADD COLUMN currency TEXT NOT NULL DEFAULT '€';
+        ALTER TABLE portfolio_requests ADD COLUMN load_days REAL CHECK (load_days IS NULL OR load_days >= 0);
+        ALTER TABLE portfolio_requests ADD COLUMN owner TEXT NOT NULL DEFAULT '';
+        ALTER TABLE portfolio_requests ADD COLUMN answer_due TEXT;
+      `);
+    },
+  },
 ];
