@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
 import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverables';
+import { DOCUMENT_SORTS, folderPaths, folderTree, sortDocuments, type DocumentSort } from '../../../core/documents/shelves';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -17,6 +18,7 @@ import { concernsDocuments } from './common';
 import { CreateDeliverableDialog } from './CreateDeliverableDialog';
 import { attachDeliverable, attachSentence, type AttachCall, type AttachResult } from './deliverable-attach';
 import { DocumentView } from './DocumentView';
+import { DocumentsTree, FolderDialog, type FolderDialogState } from './DocumentsTree';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
@@ -39,28 +41,27 @@ export const isHandover = (key: string | undefined): boolean => key === HANDOVER
 const EMPTY_TEXT =
   'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image. Un fichier Word, Excel ou PowerPoint s’affiche si ce logiciel, ou LibreOffice, est installé sur votre poste. Sinon, ouvrez-le dans l’éditeur de votre poste.';
 
-function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null }) {
+function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null; /** Chemin du dossier, dit quand la liste n'est pas en dossiers. */ folder?: string | undefined }) {
   return (
-    <li>
-      <button type="button" className={`documents-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={d.item.ref}>
-        <span className="documents-row-title">
-          <span className="ref">{d.item.ref}</span> {d.item.title}
-        </span>
-        <span className="documents-row-meta small">
-          {d.typeLabel}
-          {d.currentVersion !== null ? ` · version ${d.currentVersion}` : ' · sans fichier'}
-          {d.templateName ? ` · ${d.templateName}` : ''}
-        </span>
-        <span className="documents-row-badges">
-          <StateBadge workflow={findWorkflow(ctx.method.definition, d.item.typeKey)} state={d.item.state} />
-          {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
-          {d.workingCopy === 'unreachable' && <Badge tone="warning">Fichier illisible pour l’instant</Badge>}
-          {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
-          {d.archived && <Badge tone="muted">Archivé</Badge>}
-        </span>
-        {excerpt && <span className="documents-excerpt small">{excerpt}</span>}
-      </button>
-    </li>
+    <button type="button" className={`documents-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={d.item.ref}>
+      <span className="documents-row-title">
+        <span className="ref">{d.item.ref}</span> {d.item.title}
+      </span>
+      <span className="documents-row-meta small">
+        {d.typeLabel}
+        {d.currentVersion !== null ? ` · version ${d.currentVersion}` : ' · sans fichier'}
+        {d.templateName ? ` · ${d.templateName}` : ''}
+        {folder ? ` · ${folder}` : ''}
+      </span>
+      <span className="documents-row-badges">
+        <StateBadge workflow={findWorkflow(ctx.method.definition, d.item.typeKey)} state={d.item.state} />
+        {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
+        {d.workingCopy === 'unreachable' && <Badge tone="warning">Fichier illisible pour l’instant</Badge>}
+        {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
+        {d.archived && <Badge tone="muted">Archivé</Badge>}
+      </span>
+      {excerpt && <span className="documents-excerpt small">{excerpt}</span>}
+    </button>
   );
 }
 
@@ -130,8 +131,22 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const docTypeKeys = typesWithTrait(ctx.method.definition, 'document').map((t) => t.key);
   const templates = useQuery(() => (writable ? call('documents.listTemplates', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, ctx.project.methodKey, writable], concernsDocuments(null));
   const noTemplate = canAdd && !!templates.data && !templates.data.some((t) => t.publishedVersion !== null && !!t.typeKey && docTypeKeys.includes(t.typeKey));
-  const hits = list.data ?? [];
-  const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
+  // D-591 : dossiers, tri et statut. Une recherche ou un statut choisi montre une seule liste, chaque ligne dit son dossier.
+  const shelves = useQuery(() => call('documents.shelves', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
+  const [sort, setSort] = useState<DocumentSort>('recent');
+  const [state, setState] = useState('');
+  const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
+  /** Dossier où ranger la page qui s'écrit. */
+  const [writeIn, setWriteIn] = useState<string | null>(null);
+  const states = [...new Set((list.data ?? []).flatMap((h) => (h.document.stateLabel ? [h.document.stateLabel] : [])))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const wantedState = states.includes(state) ? state : '';
+  const hits = sortDocuments((list.data ?? []).filter((h) => !wantedState || h.document.stateLabel === wantedState), sort, (h) => h.document);
+  const flat = query.trim() !== '' || wantedState !== '';
+  const paths = new Map(folderPaths(folderTree(shelves.data?.folders ?? [])).map((f) => [f.id, f.path]));
+  const row = (h: SearchHit) => (
+    <DocumentRow d={h.document} ctx={ctx} selected={h.document.item.id === current} onSelect={() => setSelected(h.document.item.id)} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
+  );
+  const current = hits.some((h) => h.document.item.id === selected) || (selected && !flat) ? selected : null;
 
   /**
    * Document généré (fenêtre « Générer un document », ou directement par « Créer ce livrable », NOV-01) : sélectionné ; pour un
@@ -197,6 +212,9 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
         </div>
         {writable && (
           <OtherActions>
+            <Button size="sm" onClick={() => setFolderDialog({ kind: 'create', parentId: null })}>
+              Nouveau dossier…
+            </Button>
             <Button size="sm" onClick={() => setMerging(true)}>
               Générer depuis une liste…
             </Button>
@@ -206,6 +224,21 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           <FormField label="Rechercher (titre, statut, texte)" htmlFor="documents-search">
             <input id="documents-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
           </FormField>
+          {(list.data?.length ?? 0) > 1 && (
+            <FormField label="Trier par" htmlFor="documents-sort">
+              <select id="documents-sort" value={sort} onChange={(e) => setSort(e.target.value as DocumentSort)}>
+                {DOCUMENT_SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </FormField>
+          )}
+          {states.length > 1 && (
+            <FormField label="Statut" htmlFor="documents-state">
+              <select id="documents-state" value={wantedState} onChange={(e) => setState(e.target.value)}>
+                <option value="">Tous</option>
+                {states.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </FormField>
+          )}
           <label className="checkbox small">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les documents archivés
           </label>
@@ -219,14 +252,23 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       {/* D-517 : tant qu'aucun document n'est ouvert, la liste prend toute la largeur. */}
       <div className={current ? 'documents-layout' : 'documents-layout documents-layout-single'}>
         <nav className="documents-list" aria-label="Documents du projet">
-          <ErrorBanner error={list.error} />
+          <ErrorBanner error={list.error ?? shelves.error} />
           {list.loading && !list.data && <Spinner />}
-          {!list.data ? null : hits.length === 0 ? (
+          {!list.data ? null : !flat && shelves.data && shelves.data.folders.length > 0 ? (
+            <DocumentsTree
+              shelves={shelves.data}
+              hits={hits}
+              writable={writable}
+              renderRow={row}
+              onDialog={setFolderDialog}
+              {...(canAdd ? { onWrite: (id: string) => { setWriteIn(id); setWriting(true); } } : {})}
+            />
+          ) : hits.length === 0 ? (
             <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : 'Aucun document pour l’instant.'}</p>
           ) : (
             <ul className="documents-rows" aria-label={query.trim() ? 'Résultats de la recherche' : 'Documents'}>
               {hits.map((h) => (
-                <DocumentRow key={h.document.item.id} d={h.document} ctx={ctx} selected={h.document.item.id === current} onSelect={() => setSelected(h.document.item.id)} excerpt={h.excerpt} />
+                <li key={h.document.item.id}>{row(h)}</li>
               ))}
             </ul>
           )}
@@ -253,7 +295,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
                   {HANDOVER_HINT}
                 </p>
               )}
-              <DocumentView key={current} documentId={current} ctx={ctx} openNative={fresh === current || (deliverable?.step === 'generated' && deliverable.documentId === current)} startInEdit={fresh === current} initialVersionId={current === requested?.documentId ? requested.versionId || undefined : undefined} />
+              <DocumentView key={current} documentId={current} ctx={ctx} onOpenDocument={(id) => { setQuery(''); setState(''); setSelected(id); }} openNative={fresh === current || (deliverable?.step === 'generated' && deliverable.documentId === current)} startInEdit={fresh === current} initialVersionId={current === requested?.documentId ? requested.versionId || undefined : undefined} />
             </>
           ) : (
             <>
@@ -278,15 +320,22 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       {writing && (
         <NewPageDialog
           ctx={ctx}
-          onClose={() => setWriting(false)}
+          folderId={writeIn}
+          onClose={() => {
+            setWriting(false);
+            setWriteIn(null);
+          }}
           onDone={(id) => {
             setWriting(false);
+            setWriteIn(null);
             setQuery('');
+            setState('');
             setFresh(id);
             setSelected(id);
           }}
         />
       )}
+      {folderDialog && shelves.data && <FolderDialog projectId={ctx.project.id} shelves={shelves.data} state={folderDialog} onClose={() => setFolderDialog(null)} />}
       {adding && (
         <AddDocumentDialog
           ctx={ctx}

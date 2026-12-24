@@ -2,13 +2,13 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { PAGE_STARTERS } from '../../../core/documents/page-docx';
 import { typesWithTrait } from '../../../core/domain/method-model';
-import { call } from '../../api/client';
+import { withBatch } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
 import { TITLE_MAX } from './add-document';
 
-export function NewPageDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onClose: () => void; onDone: (documentId: string) => void }) {
+export function NewPageDialog({ ctx, folderId, onClose, onDone }: { ctx: ProjectContext; /** Dossier où la page se range (D-591). */ folderId: string | null; onClose: () => void; onDone: (documentId: string) => void }) {
   const types = typesWithTrait(ctx.method.definition, 'document');
   const [title, setTitle] = useState('');
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? 'document');
@@ -23,7 +23,12 @@ export function NewPageDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; o
     submitting.current = true;
     try {
       const blocks = PAGE_STARTERS.find((s) => s.key === starter)!.blocks;
-      const doc = await run(() => call('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), blocks }), 'Page créée');
+      // Page et rangement : un seul lot, jamais une page créée à moitié rangée.
+      const doc = await run(() => withBatch(async (send) => {
+        const made = await send('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), blocks });
+        if (folderId) await send('documents.shelve', { documentId: made.item.id, folderId });
+        return made;
+      }), 'Page créée');
       if (doc) onDone(doc.item.id);
     } finally {
       submitting.current = false;

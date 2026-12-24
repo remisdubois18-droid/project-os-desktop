@@ -17,6 +17,8 @@ import { ExportCopyAction, ExportOfficeAction } from './ExportOfficeAction';
 import { ExportPdfAction } from './ExportPdfAction';
 import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
 import { PreviewFileAction } from './PreviewFileAction';
+import { FolderChoice } from './DocumentsTree';
+import { RelatedDocuments } from './RelatedDocuments';
 import { GenerateDialog } from './GenerateDialog';
 import { DocumentViewerPanel } from './DocumentViewerPanel';
 // SCHEMAS (ajout) : un schéma s'ouvre dans l'onglet « Schémas », pas dans un programme du poste.
@@ -376,7 +378,7 @@ function savedDrafts(doc: NativeDocument, mine: readonly NativeMergeMine[]): Dra
  * `openNative` (Doc-B3, facultative) : l'éditeur natif de la page est ouvert d'office au montage (livrable tout juste généré
  * par « Créer ce livrable »), avec la même garde que « Modifier dans Project OS » ; toujours le seul `NativeEditor`.
  */
-export function DocumentView({ documentId, ctx, openNative, startInEdit, initialVersionId }: { documentId: string; ctx: ProjectContext; openNative?: boolean; /** D-590 : page tout juste créée, ouverte en écriture. */ startInEdit?: boolean; initialVersionId?: string | undefined }) {
+export function DocumentView({ documentId, ctx, openNative, startInEdit, initialVersionId, onOpenDocument }: { documentId: string; ctx: ProjectContext; /** Ouvre un document lié ; absent : sa fiche. */ onOpenDocument?: (documentId: string) => void; openNative?: boolean; /** D-590 : page tout juste créée, ouverte en écriture. */ startInEdit?: boolean; initialVersionId?: string | undefined }) {
   const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
   // `initialVersionId` (mandat D-288, X-S, passage PI-3) : version trouvée par la recherche globale, choisie et ouverte dans la
   // visionneuse à l'arrivée ; une version qui n'existe plus retombe sur la dernière (rien n'est restauré).
@@ -443,6 +445,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
             {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
             {d.archived && <Badge tone="muted">Archivé le {formatDateTime(d.archivedAt!)}</Badge>}
             {d.templateName && <span className="muted small">Modèle « {d.templateName} »</span>}
+            <FolderChoice documentId={documentId} projectId={ctx.project.id} writable={writable} />
           </div>
         </div>
         <div className="documents-actions">
@@ -683,6 +686,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
 
       {version && version.intact && /\.docx$/i.test(version.fileName) && <NativeReviewSection documentId={documentId} versionId={version.id} version={version.version} projectId={ctx.project.id} />}
 
+      <RelatedDocuments doc={d} projectId={ctx.project.id} writable={writable} onOpen={onOpenDocument ?? ctx.openItem} />
       <CardComments itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
 
       {lastGenerated?.report && (

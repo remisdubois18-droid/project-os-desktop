@@ -13,8 +13,8 @@ Relevé du 24/12/2026. « Fait » veut dire : dans le code de `version-2` et ess
 | Tableau : lignes et colonnes ajoutées, retirées | Notion, Word | fait (D-590) |
 | Plan cliquable, nombre de mots | Word | fait (D-590) |
 | Image dans la page, alignement, couleur | Notion, Word | à faire |
-| Dossiers dans des dossiers | Confluence | prévu (D-591) |
-| Tri, filtres, liens entre documents et leurs retours | Notion, Confluence | prévu (D-591) |
+| Dossiers dans des dossiers | Confluence | fait (D-591) |
+| Tri, filtre par statut, liens entre documents et leurs retours | Notion, Confluence | fait (D-591) |
 | Markdown, HTML, OpenDocument, texte | Notion | prévu (D-593) |
 | Visas : compléments | — | à relever (D-593) |
 

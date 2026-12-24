@@ -22,6 +22,7 @@ export const PERSON_NAME_COLUMNS: ReadonlySet<string> = new Set([
   'updated_by',
   'decided_by',
   'archived_by',
+  'placed_by',
   'reverted_by',
   'captured_by',
   'added_by',

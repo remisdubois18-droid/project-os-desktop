@@ -72,6 +72,12 @@ export const ACTION_LABELS: Record<string, string> = {
   'projectfolder.brought_back': 'Projet ramené dans l’Espace de travail',
   'projectfolder.file_found': 'Fichier retrouvé dans le dossier du projet',
   'documents.copy_recreated': 'Fichier recréé dans le dossier du projet',
+  // D-591 : classement des documents.
+  'documents.shelf_created': 'Dossier de documents créé',
+  'documents.shelf_renamed': 'Dossier de documents renommé',
+  'documents.shelf_moved': 'Dossier de documents déplacé',
+  'documents.shelf_removed': 'Dossier de documents supprimé',
+  'documents.shelved': 'Document rangé',
   'projectfolder.relocated': 'Dossier du projet retrouvé',
   'projectfolder.recovered': 'Projet repris sans son dossier',
   'projectfolder.marker_restored': 'Fiche du dossier du projet remise',
