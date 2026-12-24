@@ -1,0 +1,123 @@
+/** Textes et petites règles des écrans de l'équipe (D-536) : fonctions pures, essayées à part. */
+import type { TeamActiveView, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind } from '../../../core/contracts/api/team';
+import type { TeamAccess } from '../../../core/contracts/team';
+import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
+import { plural } from '../../components/text';
+import { formatDateTime } from '../../components/dates';
+
+export const TEAM_SECTION_KEY = 'team';
+export const TEAM_SECTION_LABEL = 'Équipe';
+/** À dire à chaque retrait : les droits n'effacent pas ce qui est déjà arrivé. */
+export const KEEPS_RECEIVED = 'Ce qui a déjà été reçu reste sur ses ordinateurs.';
+
+const MINUTE = 60_000;
+
+/** « à l'instant », « il y a 5 minutes », « il y a 3 heures », puis la date. */
+export function agoText(iso: string, now: number = Date.now()): string {
+  const minutes = Math.floor((now - Date.parse(iso)) / MINUTE);
+  if (minutes < 1) return 'à l’instant';
+  if (minutes < 60) return `il y a ${plural(minutes, 'minute', 'minutes')}`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `il y a ${plural(hours, 'heure', 'heures')}` : `le ${formatDateTime(iso)}`;
+}
+
+/** Une seule réponse à « Est-ce que tout est à jour ? ». */
+export interface ExchangeSummary {
+  tone: 'ok' | 'busy' | 'problem';
+  title: string;
+  detail: string;
+}
+
+const PROBLEM_TITLES: Readonly<Record<TeamProblemKind, string>> = {
+  unreachable: 'Dossier de l’équipe injoignable',
+  readOnly: 'Dossier de l’équipe en lecture seule',
+  full: 'Dossier de l’équipe plein',
+  otherTeam: 'Ce dossier est celui d’une autre équipe',
+  needsUpdate: 'Project OS est à mettre à jour',
+  damaged: 'Un envoi est illisible',
+  other: 'Échange impossible',
+};
+export const problemTitle = (kind: TeamProblemKind): string => PROBLEM_TITLES[kind];
+
+const records = (n: number): string => plural(n, 'modification', 'modifications');
+
+export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): ExchangeSummary {
+  const last = e.lastOkAt === null ? 'Aucun échange réussi pour le moment.' : `Dernier échange ${agoText(e.lastOkAt, now)}.`;
+  if (e.problem) {
+    const kept = e.toSend > 0 ? ` ${records(e.toSend)} à envoyer, ${e.toSend > 1 ? 'gardées' : 'gardée'} ici en attendant.` : '';
+    return { tone: 'problem', title: problemTitle(e.problem.kind), detail: `${e.problem.message}${kept} ${last}` };
+  }
+  if (e.running) return { tone: 'busy', title: 'Échange en cours…', detail: last };
+  if (e.toSend > 0) return { tone: 'busy', title: `${records(e.toSend)} à envoyer`, detail: last };
+  if (e.waiting > 0) return { tone: 'busy', title: `${records(e.waiting)} en attente`, detail: `Il manque l’envoi d’un autre ordinateur. ${last}` };
+  if (e.lastOkAt === null) return { tone: 'busy', title: 'Premier échange à venir', detail: 'Il part tout seul.' };
+  return { tone: 'ok', title: 'Tout est à jour', detail: last };
+}
+
+const DAY = 24 * 60 * MINUTE;
+/** Hors du bureau, un dossier injoignable est ordinaire : le bandeau n'en parle qu'après un jour. Le reste demande un geste. */
+export const problemToAnnounce = (e: TeamExchangeView, now: number = Date.now()): boolean =>
+  e.problem !== null && (e.problem.kind !== 'unreachable' || now - Date.parse(e.problem.since) >= DAY);
+
+/** Dernier signe d'une personne : celui de son ordinateur le plus récent. */
+export function lastSeenOf(m: TeamMemberView): string | null {
+  return m.devices.reduce<string | null>((last, d) => (d.lastSeenAt !== null && (last === null || d.lastSeenAt > last) ? d.lastSeenAt : last), null);
+}
+
+/** Vous d'abord, puis par nom. */
+export const sortMembers = (members: readonly TeamMemberView[]): TeamMemberView[] =>
+  [...members].sort((a, b) => Number(b.me) - Number(a.me) || a.name.localeCompare(b.name, 'fr'));
+
+const listed = (rubrics: readonly TeamRubric[]): string => rubrics.map((r) => TEAM_RUBRIC_LABELS[r]).join(', ');
+
+/** Ce que des droits permettent, le plus fort d'abord ; une ligne par droit. */
+export function rightsLines(right: (rubric: TeamRubric) => TeamRight): string[] {
+  const of = (r: TeamRight) => TEAM_RUBRICS.filter((rubric) => right(rubric) === r);
+  const [remove, edit, read] = [of('delete'), of('edit'), of('read')];
+  if (remove.length === TEAM_RUBRICS.length) return ['Modifier et supprimer partout'];
+  if (edit.length === TEAM_RUBRICS.length) return ['Modifier partout, sans supprimer'];
+  if (read.length === TEAM_RUBRICS.length) return ['Lire, sans rien modifier'];
+  return [
+    ...(remove.length ? [`Modifier et supprimer : ${listed(remove)}`] : []),
+    ...(edit.length ? [`Modifier : ${listed(edit)}`] : []),
+    ...(read.length ? [remove.length + edit.length > 0 ? 'Lire le reste' : 'Lire'] : []),
+  ];
+}
+export const profileLines = (cells: TeamProfileCells): string[] => rightsLines((r) => cells[r] ?? 'read');
+
+/** Valeur d'une liste de choix pour un accès, et retour. */
+export const accessKey = (a: TeamAccess): string => (a.kind === 'profile' ? `profile:${a.profileId}` : a.kind);
+export function accessOf(key: string): TeamAccess {
+  if (key === 'owner') return { kind: 'owner' };
+  return key.startsWith('profile:') ? { kind: 'profile', profileId: key.slice('profile:'.length) } : { kind: 'none' };
+}
+
+export function accessChoices(team: Pick<TeamActiveView, 'profiles'>): { value: string; label: string }[] {
+  return [
+    { value: 'none', label: 'Aucun accès' },
+    ...team.profiles.map((p) => ({ value: `profile:${p.id}`, label: p.name })),
+    { value: 'owner', label: 'Responsable (tous les droits)' },
+  ];
+}
+
+export const accessLabel = (a: TeamAccess, team: Pick<TeamActiveView, 'profiles'>): string =>
+  accessChoices(team).find((c) => c.value === accessKey(a))?.label ?? 'Profil inconnu ici';
+
+/** Ce que le dossier choisi permet, pour créer une équipe ou pour y entrer ; `null` : rien à dire, on peut continuer. */
+export function placeRefusal(check: TeamPlaceCheck, purpose: 'create' | 'join' | 'move'): string | null {
+  if (check.state === 'unusable') return check.message ?? 'Ce dossier ne convient pas.';
+  if (check.state === 'team' && purpose === 'create') return 'Une équipe se sert déjà de ce dossier. Pour y entrer, demandez un code à l’un de ses administrateurs.';
+  if (check.state === 'empty' && purpose === 'join') return 'Aucune équipe dans ce dossier. Vérifiez son emplacement avec la personne qui vous a invité.';
+  return null;
+}
+
+/** « Ordinateur de Camille », « Ordinateur d’Inès » (le h, muet ou non, garde « de »). */
+export function defaultDeviceLabel(person: string): string {
+  const name = person.trim();
+  if (name === '') return 'Mon ordinateur';
+  return /^[aeiouyœæ]/iu.test(name.normalize('NFD')) ? `Ordinateur d’${name}` : `Ordinateur de ${name}`;
+}
+
+/** Nom posé par l'application tant que la personne n'a pas dit le sien : jamais proposé à une équipe. */
+const PLACEHOLDER_NAME = 'Utilisateur';
+export const knownName = (name: string | undefined): string => (name === undefined || name === PLACEHOLDER_NAME ? '' : name);

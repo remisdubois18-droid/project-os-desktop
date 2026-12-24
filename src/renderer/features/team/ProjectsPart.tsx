@@ -1,0 +1,65 @@
+/** Onglet « Projets partagés » : lesquels, qui en est responsable, et qui peut les ouvrir. */
+import { useState } from 'react';
+import type { TeamActiveView } from '../../../core/contracts/api/team';
+import { Button, EmptyState, Modal } from '../../components/ui';
+import { plural } from '../../components/text';
+import { useNavigation } from '../../shell/navigation';
+import { ProjectAccess, ShareDialog } from './ProjectAccess';
+
+export function ProjectsPart({ team }: { team: TeamActiveView }) {
+  const nav = useNavigation();
+  const [sharing, setSharing] = useState(false);
+  const [managing, setManaging] = useState<string | null>(null);
+  const share = (
+    <Button variant="primary" onClick={() => setSharing(true)}>
+      Partager un projet…
+    </Button>
+  );
+  const managed = team.projects.find((p) => p.id === managing);
+  return (
+    <>
+      {team.projects.length === 0 ? (
+        <EmptyState title="Aucun projet partagé" action={share}>
+          Un projet partagé est le même pour toutes les personnes que vous choisissez.
+        </EmptyState>
+      ) : (
+        <>
+          <div className="team-part-head">
+            <h2>{plural(team.projects.length, 'projet partagé', 'projets partagés')}</h2>
+            {share}
+          </div>
+          <ul className="team-list">
+            {team.projects.map((p) => (
+              <li key={p.id} className="team-row" data-shared-project={p.name}>
+                <div className="team-row-main">
+                  <span className="team-row-title">
+                    {p.here ? (
+                      <button type="button" className="link-button" onClick={() => nav.navigate({ kind: 'project', projectId: p.id })}>
+                        {p.name}
+                      </button>
+                    ) : (
+                      p.name
+                    )}
+                  </span>
+                  <span className="muted small">
+                    {p.ownerNames.length > 1 ? 'Responsables' : 'Responsable'} : {p.ownerNames.join(', ') || 'aucun'} · {plural(p.memberCount, 'personne', 'personnes')}
+                    {!p.here && ' · pas encore reçu sur cet ordinateur'}
+                  </span>
+                </div>
+                <Button size="sm" onClick={() => setManaging(p.id)} aria-label={`Accès au projet ${p.name}`}>
+                  Accès…
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {sharing && <ShareDialog team={team} project={null} onClose={() => setSharing(false)} />}
+      {managed && (
+        <Modal title={`Accès à « ${managed.name} »`} onClose={() => setManaging(null)} footer={<Button onClick={() => setManaging(null)}>Fermer</Button>}>
+          <ProjectAccess team={team} project={managed} />
+        </Modal>
+      )}
+    </>
+  );
+}

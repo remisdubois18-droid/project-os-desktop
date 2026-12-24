@@ -1,0 +1,145 @@
+/** Onglet « Profils » : réglages de droits nommés, donnés ensuite à chaque personne, projet par projet. */
+import { useId, useState, type FormEvent } from 'react';
+import type { TeamActiveView, TeamProfileView } from '../../../core/contracts/api/team';
+import { TEAM_EXAMPLE_PROFILES, TEAM_RIGHT_LABELS, TEAM_RIGHTS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
+import { call } from '../../api/client';
+import { askConfirm } from '../../components/confirm-dialog';
+import { useLockGuard } from '../../components/leave-guard';
+import { OtherActions } from '../../components/OtherActions';
+import { plural } from '../../components/text';
+import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { profileLines } from './team-texts';
+import { useTeamRunner } from './use-team';
+
+/** Une case absente vaut Lecture : elle n'est jamais écrite. */
+export function withRight(cells: TeamProfileCells, rubric: TeamRubric, right: TeamRight): TeamProfileCells {
+  const kept = TEAM_RUBRICS.flatMap((r): [TeamRubric, TeamCellRight][] => {
+    const value = r === rubric ? right : teamProfileRight(cells, r);
+    return value === 'read' ? [] : [[r, value]];
+  });
+  return Object.fromEntries(kept);
+}
+
+function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profile: TeamProfileView | null; onClose: () => void }) {
+  const id = useId();
+  const runner = useTeamRunner();
+  const [name, setName] = useState(profile?.name ?? '');
+  const [cells, setCells] = useState<TeamProfileCells>(profile?.cells ?? {});
+  useLockGuard(name !== (profile?.name ?? '') || cells !== (profile?.cells ?? cells), 'refuse');
+  const same = team.profiles.some((p) => p.id !== profile?.id && p.name.trim().toLocaleLowerCase('fr') === name.trim().toLocaleLowerCase('fr'));
+  const ready = name.trim() !== '' && !same;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (ready && (await runner.run(() => call('team.saveProfile', { profileId: profile?.id ?? null, name: name.trim(), cells: { ...cells } }), 'Profil enregistré'))) onClose();
+  };
+  return (
+    <Modal
+      title={profile ? `Modifier le profil « ${profile.name} »` : 'Nouveau profil'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
+            Enregistrer le profil
+          </Button>
+          <Button onClick={onClose}>Annuler</Button>
+        </>
+      }
+    >
+      <form id={id} onSubmit={(e) => void submit(e)}>
+        <ErrorBanner error={runner.error} />
+        <FormField label="Nom du profil" htmlFor={`${id}-name`} required error={same ? 'Un profil porte déjà ce nom.' : undefined}>
+          <input id={`${id}-name`} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} data-autofocus />
+        </FormField>
+        <p className="muted small">Tout le projet se lit toujours. « Suppression » comprend « Modification ».</p>
+        <div className="team-rights">
+          {TEAM_RUBRICS.map((r) => (
+            <div key={r} className="team-rights-row">
+              <label htmlFor={`${id}-${r}`}>{TEAM_RUBRIC_LABELS[r]}</label>
+              <select id={`${id}-${r}`} value={teamProfileRight(cells, r)} onChange={(e) => setCells(withRight(cells, r, e.target.value as TeamRight))}>
+                {TEAM_RIGHTS.map((right) => (
+                  <option key={right} value={right}>
+                    {TEAM_RIGHT_LABELS[right]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+        {profile !== null && profile.usedBy > 0 && <p className="muted small">Le changement vaut pour {plural(profile.usedBy, 'accès déjà donné', 'accès déjà donnés')}.</p>}
+      </form>
+    </Modal>
+  );
+}
+
+export function ProfilesPart({ team }: { team: TeamActiveView }) {
+  const runner = useTeamRunner();
+  const [editing, setEditing] = useState<{ profile: TeamProfileView | null } | null>(null);
+  const examples = TEAM_EXAMPLE_PROFILES.filter((e) => !team.profiles.some((p) => p.name === e.name));
+  const remove = async (p: TeamProfileView) => {
+    const ok = await askConfirm({ title: `Supprimer le profil « ${p.name} » ?`, message: 'Personne ne s’en sert. Les autres profils ne changent pas.', confirmLabel: 'Supprimer le profil', cancelLabel: 'Garder' });
+    if (ok) await runner.run(() => call('team.removeProfile', { profileId: p.id }), 'Profil supprimé');
+  };
+  return (
+    <>
+      <div className="team-part-head">
+        <h2>{plural(team.profiles.length, 'profil', 'profils')}</h2>
+        {team.admin && (
+          <Button variant="primary" onClick={() => setEditing({ profile: null })}>
+            Nouveau profil…
+          </Button>
+        )}
+      </div>
+      <p className="muted">Un profil dit ce qu’une personne peut faire dans un projet. Il se choisit à chaque partage.</p>
+      <ErrorBanner error={runner.error} />
+      <ul className="team-list">
+        {team.profiles.map((p) => (
+          <li key={p.id} className="team-row" data-profile={p.name}>
+            <div className="team-row-main">
+              <span className="team-row-title">{p.name}</span>
+              {profileLines(p.cells).map((line) => (
+                <span key={line} className="small">
+                  {line}
+                </span>
+              ))}
+              <span className="muted small">{p.usedBy === 0 ? 'Pas encore utilisé' : `Utilisé pour ${plural(p.usedBy, 'accès', 'accès')}`}</span>
+            </div>
+            {team.admin && (
+              <>
+                <Button size="sm" onClick={() => setEditing({ profile: p })} aria-label={`Modifier le profil ${p.name}`}>
+                  Modifier…
+                </Button>
+                {p.usedBy === 0 && (
+                  <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void remove(p)} aria-label={`Supprimer le profil ${p.name}`}>
+                    Supprimer…
+                  </Button>
+                )}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {team.admin && examples.length > 0 && (
+        <OtherActions label="Ajouter un profil tout prêt">
+          <ul className="team-list">
+            {examples.map((e) => (
+              <li key={e.name} className="team-row">
+                <div className="team-row-main">
+                  <span className="team-row-title">{e.name}</span>
+                  {profileLines(e.cells).map((line) => (
+                    <span key={line} className="small">
+                      {line}
+                    </span>
+                  ))}
+                </div>
+                <Button size="sm" disabled={runner.busy} onClick={() => void runner.run(() => call('team.saveProfile', { profileId: null, name: e.name, cells: { ...e.cells } }), 'Profil ajouté')} aria-label={`Ajouter le profil ${e.name}`}>
+                  Ajouter
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </OtherActions>
+      )}
+      {editing && <ProfileDialog team={team} profile={editing.profile} onClose={() => setEditing(null)} />}
+    </>
+  );
+}
