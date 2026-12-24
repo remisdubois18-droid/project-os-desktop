@@ -522,6 +522,8 @@ const INTEGRATED: Record<string, string> = {
   'timesheets.0006_visa_covered': '83f974ebc2b43d66be84d547207dae30d84132102cf5fed0c20119c8d4ebd664',
   // Équipe : avis à lire et déjà lus de « À vérifier » (D-537).
   'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',
+  // Équipe : contenus fermés des feuilles de secours, et retour d'un ordinateur avec la sienne (D-547) ; table et colonne vides, aucune lecture.
+  'team.0310_rescue': '25254da15de133d586b8f729cf8e1364067d8da5cd4d8d0ccf428ff58463d273',
   // Équipe : ce que la personne de ce poste a déjà vu des avis (D-618).
   'team.1001_notices': 'ee1ecb49a0d55bd5b915e4cbc992f02f462982884205496dfd2ff4591f91f9f3',
   // D-544 : taux d'un projet partagé, notes et taux fermés ; tables neuves. Les notes d'un projet déjà partagé y sont inscrites, à fermer.

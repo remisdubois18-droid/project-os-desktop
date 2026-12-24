@@ -16,6 +16,7 @@ import type { GestureArgs, GestureName, GestureResult } from '../../../../shared
 import { locationOf } from '../../../../shared/location';
 import { SHARED_FOLDER_RULES } from '../../../../shared/rules';
 import { withPassage } from '../../../../workspace/passage';
+import { deviceIdOf } from '../../keys/envelope';
 import { isOneDevice, teamFolderCause, TeamFolderAway } from './causes';
 import {
   BLOB_DIRS, blobFile, blobNameOf, coveredRuns, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lengthOf, openContainer, packContainer, parseHead, parsePulse, parseReceived,
@@ -134,15 +135,20 @@ export class FolderTransport implements TeamTransport {
     });
   }
 
-  append(scope: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal): Promise<void> {
+  /** `afterErased` : ce qui manque avant `from` a été effacé pour de bon ; la suite repart de là, et qui ne l'avait pas reçu attend un instantané. */
+  append(scope: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal, afterErased = false): Promise<void> {
     return this.call(signal, () => {
       this.requireNames(scope);
       if (envelopes.length === 0) return Promise.resolve();
       if (!Number.isSafeInteger(from) || from < 1 || from + envelopes.length > 9_999_999_999) throw new PosError('VALIDATION', 'Numéro d’envoi invalide.');
       if (envelopes.some((e) => e.length === 0 || e.length > FOLDER_LIMITS.envelopeBytes)) throw new PosError('VALIDATION', 'Un envoi à l’équipe est vide ou trop gros.', { reason: 'tooBig' });
       this.grouping?.abort();
-      return this.alone(() => this.appendOwn(scope, from, envelopes, signal));
+      return this.alone(() => this.appendOwn(scope, from, envelopes, afterErased, signal));
     });
+  }
+  /** Remet des lots d'un autre ordinateur, sous son nom, à une place qui les a perdus (D-546). Chacun porte la signature de son auteur : le geste ne permet rien de neuf. */
+  bring(scope: string, signKey: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal): Promise<void> {
+    return new FolderTransport({ ...this.o, deviceId: deviceIdOf(signKey) }).append(scope, from, envelopes, signal);
   }
 
   acknowledge(received: Received, signal: AbortSignal): Promise<void> {
@@ -312,7 +318,8 @@ export class FolderTransport implements TeamTransport {
         /* injoignable : le prochain passage réussi préviendra */
       }
       if (stopped) return;
-      const news = now !== null && now !== before;
+      // Injoignable depuis ce coup d'œil : le passage qui suit dit la panne sans attendre son heure.
+      const news = now === null ? before !== null : now !== before;
       before = now;
       plan();
       if (news) onNews();
@@ -338,7 +345,7 @@ export class FolderTransport implements TeamTransport {
 
   /* ------------------------------------------------------------------ Dossier de cet ordinateur */
 
-  private async appendOwn(scope: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal): Promise<void> {
+  private async appendOwn(scope: string, from: number, envelopes: readonly Uint8Array[], afterErased: boolean, signal: AbortSignal): Promise<void> {
     const sealed = sealDigest(envelopes.at(-1)!);
     if (sealed === null) throw new PosError('VALIDATION', 'Ce qui est déposé n’est pas un envoi à l’équipe.');
     const head = await this.settleOwn(signal, false);
@@ -351,7 +358,11 @@ export class FolderTransport implements TeamTransport {
       first = there.first;
       last = Math.max(there.seq, first - 1);
     }
-    if (from > last + 1) throw new TeamTransportError('gap', 'Le dossier de l’équipe n’a pas tous les envois précédents de cet ordinateur.', last);
+    if (from > last + 1) {
+      if (!afterErased) throw new TeamTransportError('gap', 'Le dossier de l’équipe n’a pas tous les envois précédents de cet ordinateur.', last);
+      first = from;
+      last = from - 1;
+    }
     if (from < first) throw retired(last);
     let same = 0;
     // Déjà déposés : chacun doit être le même. Un fichier abîmé ne dit rien, il est redéposé.

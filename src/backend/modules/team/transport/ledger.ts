@@ -18,6 +18,18 @@ export interface OutgoingLots {
   from: number;
   /** Octets exacts des enveloppes, tels que gardés : un nouvel essai redépose les mêmes. */
   envelopes: readonly Uint8Array[];
+  /** Ceux d'avant ont été effacés pour de bon, et la place ne les a plus : la suite repart après eux (D-546). */
+  afterErased?: boolean;
+}
+
+/** Ce que la place n'a plus d'un autre ordinateur, et que celui-ci a reçu. */
+export interface MissingLots {
+  scope: string;
+  deviceId: string;
+  signKey: string;
+  from: number;
+  /** Il a quitté l'équipe, ou c'est une ancienne identité d'ici : il ne les redéposera pas. */
+  isGone: boolean;
 }
 
 export interface OwnLots {
@@ -54,6 +66,11 @@ export interface TeamLedger {
    */
   compare(scope: string, from: number, envelopes: readonly Uint8Array[]): 'same' | 'forked' | 'foreign';
 
+  /** Place perdue ou vidée (D-546) : ce qui y manque des autres, et que cet ordinateur peut remettre. */
+  missing?(heads: readonly TeamHead[]): MissingLots[];
+  /** Ces lots, tels que leur auteur les a signés, 32 Mo au plus ; vide : plus rien à remettre. */
+  resend?(lots: MissingLots): readonly Uint8Array[];
+
   /**
    * Premier numéro à lire chez cet ordinateur ; `null` : rien (tout est reçu, portée inconnue ou sans clé, ordinateur retiré, cet ordinateur-ci).
    * Demandé de nouveau après chaque remise.
@@ -85,6 +102,12 @@ export interface TeamLedger {
    * ou écriture de la base y passe par `local`. `incoming` : à qui dire où en est ce qui s'y lit encore, comme un projet qui vient de s'ouvrir ici.
    */
   prepare?(transport: TeamTransport, signal: AbortSignal, local: InBase, incoming?: Incoming): Promise<void>;
+  /** Cet ordinateur échange désormais ailleurs : il le laisse écrit à cette place. */
+  leave?(transport: TeamTransport, signal: AbortSignal): Promise<void>;
+  /** Noms sous lesquels un tel mot se pose, par n'importe quel ordinateur : ils ne suivent pas l'équipe à une autre place. */
+  localNames?(): ReadonlySet<string>;
+  /** Personne qui a laissé un tel mot à la place d'ici ; `null` : aucune. */
+  gone?(): string | null;
   /** Après un passage : contenus reçus à prendre, demandes d'entrée, instantanés, ménage (`housekeeping.ts`). Mêmes règles. */
   tend?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
 }

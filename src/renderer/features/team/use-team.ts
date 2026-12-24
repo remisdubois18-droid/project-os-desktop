@@ -35,7 +35,7 @@ export function useTeam(everyMs = PAGE_EVERY_MS, place = ''): QueryState<TeamOve
 }
 
 /** `null` : pas d'équipe, rien n'est demandé. */
-export function useExchange(team: TeamActiveView | null, everyMs = PAGE_EVERY_MS): QueryState<TeamExchangeView | null> {
+export function useExchange(team: Pick<TeamActiveView, 'id'> | null, everyMs = PAGE_EVERY_MS): QueryState<TeamExchangeView | null> {
   const q = useQuery<TeamExchangeView | null>(() => (team ? call('team.exchange') : Promise.resolve(null)), [team?.id], never);
   useReread(q.reload, everyMs);
   return q;
