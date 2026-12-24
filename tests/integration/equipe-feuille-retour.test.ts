@@ -221,7 +221,7 @@ describe('ce qui manque, ce qui se croise', () => {
     expect(await etape(neuf)).toBe('removed');
   });
 
-  it('l’ordinateur dit perdu annule la feuille au même moment : tous sortent, l’écran le dit, et un administrateur tranche', async () => {
+  it('l’ordinateur dit perdu annule la feuille au même moment : il reste, le neuf attend, et un administrateur est appelé', async () => {
     const bo = await ordinateur('Bo');
     await admet(ana, bo, true);
     const cy = await ordinateur('Cy');
@@ -243,6 +243,23 @@ describe('ce qui manque, ce qui se croise', () => {
     const vue = await neuf.call('team.overview');
     expect([vue.kind, vue.kind === 'removed' ? vue.toSettle : vue.kind === 'rescue' && vue.step === 'spent' && vue.why]).toEqual(['rescue', 'crossed']);
     expect((await ana.equipe()).conflicts).toHaveLength(1);
+  });
+
+  it('la même chose pour la personne qui a créé l’équipe : personne ne peut trancher, la feuille est dite annulée', async () => {
+    const { bo } = await projetPartage();
+    const feuille = await imprime(ana);
+    await tour(bo, ana);
+    const neuf = await revient(feuille);
+    await neuf.echange();
+    await termine(neuf);
+    await ana.call('team.sheetCancel', { sheetId: (await feuilleDe(ana))!.id });
+    await neuf.echange();
+    await passage(ana);
+    await passage(neuf);
+    await tour(bo, ana);
+    expect(await etape(neuf)).toBe('cancelled');
+    expect((await bo.equipe()).conflicts).toEqual([]);
+    expect((await ana.call('team.overview')).kind).toBe('active');
   });
 
   it('deux ordinateurs neufs avec la même feuille : la même issue partout, et chacun le lit à l’écran', async () => {
