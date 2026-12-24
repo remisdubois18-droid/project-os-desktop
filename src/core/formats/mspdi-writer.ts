@@ -166,7 +166,10 @@ export function planningFromMpx(p: MpxProject): Pick<MspdiProject, 'name' | 'tit
     return { get, id, uid: get(98) || id };
   });
   const uidById = new Map(rows.map((r) => [r.id, r.uid]));
-  const num = (v: string) => (v === '' || Number.isNaN(Number(v.replace('%', '').replace(',', '.'))) ? null : Number(v.replace('%', '').replace(',', '.')));
+  const num = (v: string) => {
+    const n = Number(v.replaceAll('%', '').replace(',', '.'));
+    return v === '' || Number.isNaN(n) ? null : n;
+  };
   const tasks: MspdiTask[] = rows.map(({ get, id, uid }) => ({
     uid,
     id,
