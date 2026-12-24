@@ -278,8 +278,8 @@ export function WorkloadScenarioDialog({
                 onClose={() => setArbitrating(false)}
                 onSaved={(a) => {
                   setArbitrating(false);
-                  setGiven(JSON.stringify(options));
-                  setMessage(`Arbitrage ${a.ref} enregistré avec la simulation (« Autres vues », « Arbitrages »).`);
+                  if (a.inputs.workload) setGiven(JSON.stringify(options));
+                  setMessage(`Arbitrage ${a.ref} enregistré ${a.inputs.workload ? 'avec' : 'sans'} la simulation (« Autres vues », « Arbitrages »).`);
                 }}
               />
             )}

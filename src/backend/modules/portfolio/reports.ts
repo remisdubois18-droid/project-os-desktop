@@ -191,7 +191,7 @@ function lookupOf(s: WorkspaceSession, svc: PortfolioService, today: string, inc
       const p = s.db.get<{ name: string; status: ProjectStatus; deleted_at: string | null }>('SELECT name, status, deleted_at FROM projects WHERE id = ?', key);
       if (!p) return { label: 'Projet effacé', why: 'gone' };
       if (p.deleted_at !== null) return { label: `${p.name} (à la corbeille)`, why: 'trash' };
-      return p.status === 'active' ? { label: p.name, why: null } : { label: `${p.name} (${p.status === 'closed' ? 'clôturé' : 'archivé'})`, why: 'closed' };
+      return p.status === 'active' || includeClosed ? { label: p.name, why: null } : { label: `${p.name} (${p.status === 'closed' ? 'clôturé' : 'archivé'})`, why: 'closed' };
     }
     if (dim === 'person') return { label: key, why: null };
     // Portée par une demande ou un projet compté, même si ce cadre n'en montre aucune ligne : la valeur vit. Sinon, seulement chez les clos.

@@ -154,6 +154,17 @@ describe('rapports sur tous les projets (D-577)', () => {
     expect(await notes('state', 'En cours', 'items')).toEqual(['Filtre à revoir : En cours (projets clôturés).']);
   });
 
+  it('projet clôturé sans élément, clôturés comptés : rien à revoir dans le filtre', async () => {
+    const { app } = await world();
+    const vide = await app.call('projects.create', { name: 'Vide', methodKey: 'builtin.simple' });
+    await close(app, vide.id);
+    const notes = async (includeClosed: boolean) => {
+      const widget = { ...template('sante').widgets[0]!, title: 'T', source: 'items' as const, filters: [{ dim: 'project' as const, keys: [vide.id] }] };
+      return (await app.call('portfolio.runReport', { today: TODAY, definition: { ...emptyReport('€', [widget]), includeClosed }, reading: [] })).widgets[0]!.notes;
+    };
+    expect([await notes(false), await notes(true)]).toEqual([['Filtre à revoir : Vide (clôturé).'], []]);
+  });
+
   it('un type sans échéance ou sans statut « bloqué » n’est pas « 0 » : le cadre le dit là où la valeur manque', async () => {
     const { app, a } = await world();
     await app.call('items.create', { projectId: a, typeKey: 'decision', title: 'Choisir' } as never);

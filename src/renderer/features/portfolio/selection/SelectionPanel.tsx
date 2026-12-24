@@ -233,9 +233,8 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
   const create = (from: PortfolioSelection | null) =>
     actions.run(async () => {
       await edits.settled();
-      const taken = new Set(q.data!.selections.map((s) => s.name));
       let n = active.length + 1;
-      while (taken.has(`Essai ${n}`)) n += 1;
+      while (nameTaken('Un essai', `Essai ${n}`, q.data!.selections, null)) n += 1;
       const s = await call('portfolio.saveSelection', {
         name: `Essai ${n}`,
         budget: from?.budget ?? null,

@@ -65,6 +65,7 @@ export function rowSentence(row: PortfolioRoadmapRow): string {
   }
   if (row.milestones.length === 0) parts.push('Aucun jalon daté');
   else parts.push(`${plural(row.milestones.length, 'jalon', 'jalons')} : ${row.milestones.map((m) => `${qualifiedRef(row, m.ref)} ${m.title} le ${formatDateFr(m.date)}`).join(' ; ')}`);
-  parts.push(row.dependencyConflicts === 0 ? 'Aucune dépendance en conflit' : plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit'));
+  // Un projet clos n'alerte plus : ses conflits se lisent dans « Dépendances », sans être niés ici.
+  if (row.status === 'active') parts.push(row.dependencyConflicts === 0 ? 'Aucune dépendance en conflit' : plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit'));
   return `${parts.join('. ')}.`;
 }

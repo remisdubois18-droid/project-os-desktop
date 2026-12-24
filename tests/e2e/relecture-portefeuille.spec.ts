@@ -60,7 +60,7 @@ test('demande : Échap demande avant de jeter la saisie ; un changement fait ail
   // Changé ailleurs pendant la saisie : le coût reste, le besoin se confirme.
   await invoke(page, 'portfolio.updateRequest', { id: demande.id, rev: demande.rev, cost: 9000, need: 'Une autre version' });
   await form.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(form.locator('[data-conflit-saisie]')).toContainText('Besoin exprimé. Enregistrez de nouveau');
+  await expect(form.locator('[data-conflit-saisie]')).toContainText('Besoin exprimé (« Une autre version » maintenant). Enregistrez de nouveau');
   await form.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(form).toBeHidden();
   const { requests } = await invoke<{ requests: { cost: number; need: string }[] }>(page, 'portfolio.requests', undefined);
@@ -171,7 +171,7 @@ test('programme et objectif changés ailleurs ; champ quitté au clavier ; nombr
   await form.getByLabel('But', { exact: true }).fill('Répondre en deux jours');
   await invoke(page, 'portfolio.saveProgram', { id: programme.id, rev: programme.rev, name: 'Relation clients', envelope: 2000, description: 'Autre but' });
   await form.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(form.locator('[data-conflit-saisie]')).toContainText('But. Enregistrez de nouveau');
+  await expect(form.locator('[data-conflit-saisie]')).toContainText('But (« Autre but » maintenant). Enregistrez de nouveau');
   await form.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(form).toBeHidden();
   const { programs } = await invoke<{ programs: { description: string; endsOn: string; envelope: number }[] }>(page, 'portfolio.programs', undefined);
@@ -220,5 +220,11 @@ test('programme et objectif changés ailleurs ; champ quitté au clavier ; nombr
   await page.getByLabel('Nom de l’essai').fill('Essai large');
   await page.getByLabel('Nom de l’essai').press('Enter');
   await expect.poll(saved).toEqual([['Essai 1', 3000], ['Essai large', 3000]]);
+  // Le nom proposé évite aussi un nom qui ne diffère que par les majuscules.
+  await page.getByLabel('Nom de l’essai').fill('essai 3');
+  await page.getByLabel('Nom de l’essai').press('Enter');
+  await expect.poll(saved).toEqual([['Essai 1', 3000], ['essai 3', 3000]]);
+  await page.getByRole('button', { name: 'Copier dans un nouvel essai' }).click();
+  await expect.poll(saved).toEqual([['Essai 1', 3000], ['essai 3', 3000], ['Essai 4', 3000]]);
   await app.close();
 });
