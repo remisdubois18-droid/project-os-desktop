@@ -65,7 +65,7 @@ button.kanban-card-count:hover { background: var(--surface-2); color: var(--text
 .kanban-views-new { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 
 /* Mesures */
-.kanban-flow { display: grid; gap: 20px; }
+.kanban-flow { position: relative; display: grid; gap: 20px; }
 .kanban-flow section { display: grid; gap: 8px; }
 .kanban-flow-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0; }
 .kanban-flow-figures dt { color: var(--text-2); font-size: var(--size-small); }

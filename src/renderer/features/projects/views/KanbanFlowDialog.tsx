@@ -1,7 +1,7 @@
 /** Fenêtre « Mesures du tableau » (D-553) : ce qui est terminé, en combien de temps, et ce qui n'avance plus. Des cartes, jamais des personnes. */
 import { useMemo, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
-import { FLOW_PERIODS, flowReport, stillCards, type FlowCard, type FlowPeriod, type FlowState, type Spread } from '../../../../core/domain/board-flow';
+import { FLOW_PERIODS, flowReport, STILL_DAYS, stillCards, type FlowCard, type FlowPeriod, type FlowState, type Spread } from '../../../../core/domain/board-flow';
 import { Chart } from '../../../components/chart/Chart';
 import type { ChartModel, ChartTone } from '../../../components/chart/model';
 import { shortDay } from '../../../components/dates';
@@ -9,7 +9,10 @@ import { plural } from '../../../components/text';
 import { Button, Modal, Spinner } from '../../../components/ui';
 import './kanban-look.css';
 
-const jours = (n: number): string => `${String(n).replace('.', ',')} ${n >= 2 ? 'jours' : 'jour'}`;
+const jours = (n: number): string => n === 0 ? 'Moins d’un jour' : `${String(n).replace('.', ',')} ${n >= 2 ? 'jours' : 'jour'}`;
+const CARDS = { kind: 'count', label: 'cartes', one: 'carte' } as const;
+/** Une courbe se lit avec une quinzaine de points ; le dernier jour est toujours le dernier point. */
+const POINTS = 15;
 /** Trois courbes au plus, quel que soit le nombre de statuts. */
 const STAGES: readonly { category: FlowState['category']; label: string; tone: ChartTone }[] = [
   { category: 'todo', label: 'À faire', tone: 'envelope' },
@@ -29,25 +32,31 @@ export function KanbanFlowDialog({ cards, failed, states, items, today, onOpen, 
     categoryNoun: ['semaine', 'semaines'],
     categories: report.weeks.map((w) => shortDay(w.monday)),
     series: [{ key: 'done', label: 'Terminées', tone: 'planned', values: report.weeks.map((w) => w.done) }],
-    unit: { kind: 'count', label: 'cartes' },
+    unit: CARDS,
+    whole: true,
+    manyCategories: true,
   };
+  const step = report ? Math.ceil(report.days.length / POINTS) : 1;
+  const points = report ? report.days.map((_, day) => day).filter((day) => (report.days.length - 1 - day) % step === 0) : [];
   const flow: ChartModel | null = report && {
-    title: 'Cartes à faire, en cours et terminées, jour après jour',
+    title: 'Cartes à faire, en cours et terminées, au fil des jours',
     categoryHeader: 'Jour',
     categoryNoun: ['jour', 'jours'],
-    categories: report.days.map(shortDay),
+    categories: points.map((day) => shortDay(report.days[day]!)),
     series: STAGES.map((stage) => {
       const bands = report.bands.filter((b) => states.some((s) => s.key === b.key && s.category === stage.category));
-      return { key: stage.category, label: stage.label, tone: stage.tone, shape: 'line', values: report.days.map((_, day) => bands.reduce((sum, b) => sum + b.counts[day]!, 0)) };
+      return { key: stage.category, label: stage.label, tone: stage.tone, shape: 'line', values: points.map((day) => bands.reduce((sum, b) => sum + b.counts[day]!, 0)) };
     }),
-    unit: { kind: 'count', label: 'cartes' },
+    unit: CARDS,
+    whole: true,
+    manyCategories: true,
   };
   const delay = (title: string, help: string, s: Spread | null) => (
     <div>
       <dt>{title}</dt>
       <dd>
         <strong>{s ? jours(s.median) : '—'}</strong>
-        <span className="small muted">{s ? `Pour une carte sur deux. Huit sur dix : ${jours(s.most)} au plus.` : help}</span>
+        <span className="small muted">{s ? `Pour une carte sur deux.${s.most === 0 ? '' : ` Huit sur dix : ${jours(s.most)} au plus.`}` : help}</span>
       </dd>
     </div>
   );
@@ -81,7 +90,7 @@ export function KanbanFlowDialog({ cards, failed, states, items, today, onOpen, 
             <section>
               <h3>Cartes qui n’avancent plus</h3>
               {still.length === 0 ? (
-                <p className="muted">Aucune carte ouverte.</p>
+                <p className="muted">Toutes les cartes ouvertes ont bougé ces {STILL_DAYS} derniers jours.</p>
               ) : (
                 <ul className="kanban-flow-still">
                   {still.map((c) => (

@@ -62,8 +62,9 @@ describe('cartes terminées et délais', () => {
 describe('cartes qui n’avancent plus', () => {
   it('les plus anciennes d’abord, sans les terminées', () => {
     const cards = [card('a', '2026-12-20'), card('b', '2026-11-01', ['2026-12-13', 'doing']), card('c', '2026-01-01', ['2026-01-02', 'done'])];
-    expect(stillCards(cards, states, TODAY)).toEqual([{ itemId: 'b', state: 'doing', days: 10 }, { itemId: 'a', state: 'todo', days: 3 }]);
+    expect(stillCards(cards, states, TODAY)).toEqual([{ itemId: 'b', state: 'doing', days: 10 }]);
     expect(stillCards(cards, states, TODAY, 1)).toHaveLength(1);
+    expect(stillCards(cards, states, TODAY, 0)).toHaveLength(0);
     expect(daysSince(sinceOf(cards[2]!), TODAY)).toBe(355);
   });
 });
