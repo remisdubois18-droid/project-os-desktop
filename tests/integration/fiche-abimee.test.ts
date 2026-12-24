@@ -93,3 +93,22 @@ describe('réunions', () => {
     for (const m of ['meetings.get', 'meetings.preparation']) expect(await tente(() => a.app.call(m as never, { meetingId: m1 } as never)), m).toHaveProperty('ok');
   }, 90_000);
 });
+
+describe('une fiche abîmée se dit', () => {
+  it('avec sa référence, la raison, et si elle est encore dans les listes', async () => {
+    const [a] = (await postes('Ana')) as [Poste];
+    const projet = (await a.app.call('projects.create', { name: 'P', code: 'P', methodKey: 'builtin.simple' })).id;
+    const [champ, type, saine, jetee] = await Promise.all(['Champ', 'Type', 'Saine', 'Jetée'].map((t) => creer(a, projet, t)));
+    const dites = () => a.app.call('items.unreadable', { projectId: projet });
+    expect(await dites()).toEqual([]);
+    abimer(a, champ!.id);
+    a.s.db.run("UPDATE items SET type_key = 'disparu' WHERE id = ?", type!.id);
+    a.s.db.run("UPDATE items SET type_key = 'disparu', deleted_at = created_at WHERE id = ?", jetee!.id);
+    const vues = (await a.app.call('items.list', { projectId: projet })).map((i) => i.id);
+    expect(vues.sort()).toEqual([champ!.id, saine!.id].sort());
+    expect(await dites()).toEqual([
+      { id: champ!.id, ref: champ!.ref, title: 'Champ', reason: 'values', shown: true },
+      { id: type!.id, ref: type!.ref, title: 'Type', reason: 'type', shown: false },
+    ]);
+  }, 90_000);
+});

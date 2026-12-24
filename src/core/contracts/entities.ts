@@ -446,6 +446,18 @@ export type Provenance =
    */
   | { kind: 'connector'; connectionId: Id; syncId: Id; sourceLabel: string; tool?: string; externalKey?: string };
 
+/**
+ * Fiche enregistrée que l'application ne sait pas lire en entier. `type` : la méthode du projet n'a pas son type ; `values` : une valeur ne correspond
+ * plus à son champ. `shown` : elle est dans les listes, sans ce qui ne se lit pas.
+ */
+export interface UnreadableItem {
+  id: string;
+  ref: string;
+  title: string;
+  reason: 'type' | 'values';
+  shown: boolean;
+}
+
 export interface Item {
   id: Id;
   projectId: Id;
