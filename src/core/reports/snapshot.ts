@@ -95,7 +95,7 @@ export function buildReportFrozen(
     pendingDecisions: c.pendingDecisions.map((e) => frozenEntry(e)),
     nextAction: c.nextAction ? frozenEntry(c.nextAction) : null,
     nextMeeting: c.nextMeeting ? frozenEntry(c.nextMeeting) : null,
-    risks: p.risks ? p.risks.slice(0, REPORT_SNAPSHOT_MAX).map((r) => ({ id: r.id, ref: cut(r.ref, REPORT_REF_MAX), title: cut(r.title, REPORT_TITLE_MAX), level: cutOrNull(r.level, LABEL_MAX), score: r.score })) : null,
+    risks: p.risks ? p.risks.slice(0, REPORT_SNAPSHOT_MAX).map((r) => ({ id: r.id, ref: cut(r.ref, REPORT_REF_MAX), title: cut(r.title, REPORT_TITLE_MAX), level: cutOrNull(r.level, LABEL_MAX), score: r.score, ...(r.opportunity ? { opportunity: true } : {}) })) : null,
     baselineGaps: p.baselineGaps ? { unit: p.baselineGaps.unit, lines: p.baselineGaps.lines.map((l) => ({ id: l.id, text: cut(l.text, GAP_TEXT_MAX) })) } : null,
     incompleteParts: [],
     ...(p.measures ? { measures: frozenMeasures(p.measures) } : {}),

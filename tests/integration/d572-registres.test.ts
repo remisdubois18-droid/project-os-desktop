@@ -1,11 +1,13 @@
 /**
- * Registres complétés (D-572 à D-574 ; UC-17, UC-19, UC-09) sur l'API réelle et la méthode fournie : remplacement d'une décision lu par le
- * registre, réserves d'un livrable validé en un seul lot, export des quatre registres.
+ * Registres complétés (D-570, D-572 à D-574 ; UC-17, UC-19, UC-09) sur l'API réelle et la méthode fournie : remplacement d'une décision lu par
+ * le registre, réserves d'un livrable validé en un seul lot, export des quatre registres, risques et opportunités du rapport d'un point.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { docxAdapter } from '../../src/backend/modules/documents/docx';
+import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import { answerDeliverable, type AnswerCall } from '../../src/core/deliverables/answer';
 import { resolveDeliverablesConfig } from '../../src/core/deliverables/config';
@@ -121,5 +123,24 @@ describe('export d’un registre', () => {
     await exporter('changes');
     expect(html()).toContain('Approuvée');
     expect(html()).not.toContain('(approuvée)');
+  });
+});
+
+describe('rapport d’un point (D-570)', () => {
+  it('Word et diaporama : une opportunité est dite à part, jamais comptée parmi les risques ouverts', async () => {
+    const menace = await creer('risque', 'Retard du prestataire', { nature: 'menace', probabilite: 'probable', impact: 'fort' });
+    const chance = await creer('risque', 'Subvention possible', { nature: 'opportunite', probabilite: 'quasi_certain', impact: 'critique' });
+    const point = await app.call('report.create', { projectId, reportDate: TODAY, weather: 'watch', weatherNote: '' });
+    const cible = { projectId, reportId: point.id, sections: ['risks' as const] };
+    const textes = [
+      (await docxAdapter.read((await app.call('report.exportWord', { ...cible, targetPath: join(env.root, 'point.docx') })).written.path)).text,
+      (await pptxAdapter.read((await app.call('report.exportDeck', { ...cible, targetPath: join(env.root, 'point.pptx') })).written.path)).text,
+    ];
+    for (const texte of textes) {
+      const lignes = texte.split('\n').filter((l) => l.includes(menace.ref) || l.includes(chance.ref));
+      expect(lignes).toHaveLength(2);
+      expect(lignes[0]).toContain(`${menace.ref} — Retard du prestataire`);
+      expect(lignes[1]).toContain(`Opportunité : ${chance.ref} — Subvention possible`);
+    }
   });
 });

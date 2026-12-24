@@ -66,6 +66,8 @@ export interface ReportFrozenRisk {
   title: string;
   level: string | null;
   score: number | null;
+  /** D-570 : opportunité, dite à part dans le rapport ; absent : menace, ou point enregistré avant cette mention. */
+  opportunity?: true | undefined;
 }
 
 /** Ligne d'écart à la référence : `id` de l'élément, `null` pour un jalon de phase. */
@@ -429,7 +431,7 @@ export const reportFrozenSchema = z.strictObject({
   nextAction: frozenEntrySchema.nullable(),
   nextMeeting: frozenEntrySchema.nullable(),
   risks: z
-    .array(z.strictObject({ id: idSchema, ref: z.string().max(REPORT_REF_MAX), title: z.string().max(REPORT_TITLE_MAX), level: z.string().max(LABEL_MAX).nullable(), score: z.number().finite().nullable() }))
+    .array(z.strictObject({ id: idSchema, ref: z.string().max(REPORT_REF_MAX), title: z.string().max(REPORT_TITLE_MAX), level: z.string().max(LABEL_MAX).nullable(), score: z.number().finite().nullable(), opportunity: z.literal(true).optional() }))
     .max(REPORT_SNAPSHOT_MAX)
     .nullable(),
   baselineGaps: z
