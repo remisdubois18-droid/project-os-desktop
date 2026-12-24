@@ -13,7 +13,7 @@ export const ACTIVITY_TITLE = 'Pour vous';
 export const ACTIVITY_EMPTY = 'Rien pour vous dans cette période.';
 export const ACTIVITY_MARK_ALL = 'Tout marquer comme vu';
 export const ACTIVITY_NEW = 'Nouveau';
-export const ACTIVITY_HORIZON_NOTE = `Mentions, assignations, commentaires et visas des ${ACTIVITY_DAYS} derniers jours (au plus ${ACTIVITY_EVENTS_PER_PROJECT} derniers changements par projet), calculés depuis l’historique de vos projets. Rien ne sort du poste ; « vu » est gardé sur ce poste.`;
+export const ACTIVITY_HORIZON_NOTE = `Mentions, assignations, commentaires et visas des ${ACTIVITY_DAYS} derniers jours (au plus ${ACTIVITY_EVENTS_PER_PROJECT} derniers changements par projet), calculés depuis l’historique de vos projets. Le calcul se fait sur ce poste, et « vu » n’est gardé que sur ce poste.`;
 export const ACTIVITY_SOLO_NOTE = 'Sur un poste seul, tous les gestes sont les vôtres : « Pour vous » reste normalement vide (sauf projet reçu d’une autre personne).';
 /** Dans une équipe (D-540). */
 export const ACTIVITY_TEAM_NOTE = 'Vos collègues apparaissent ici quand ils vous mentionnent, vous confient un élément ou commentent les vôtres. Vos propres gestes, sur tous vos ordinateurs, n’y sont pas.';
