@@ -12,8 +12,9 @@
  */
 import type { AssistantPreview, AssistantRun, AssistantRunResult, ProviderCatalogEntry, ProviderConfig, ProviderOptions, ProvidersCatalog, ProviderTestResult, ProviderVerification } from '../../../core/contracts/api/providers';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
-import type { ClaudeConnection, TranscribeResult } from '../../../core/contracts/api/providers';
-import { CLAUDE_CONNECTION_LABEL, CLAUDE_MAX_TOKENS, CLAUDE_PROVIDER_ID, CLAUDE_TEST_MAX_TOKENS, CLAUDE_TIMEOUT_SECONDS, preferredClaudeModel } from '../../../core/providers/claude';
+import type { AssistantConnection, TranscribeResult } from '../../../core/contracts/api/providers';
+import { isServiceAddress, keyService, preferredModel, type KeyServiceId } from '../../../core/providers/key-services';
+import { defaultLimits, endpointSettings, testMaxTokens } from '../../../core/providers/endpoint-settings';
 import type { FieldValues, Proposal } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -22,7 +23,7 @@ import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, chec
 import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
-import { retentionNotice, retentionPlan } from '../../../core/providers/retention';
+import { retentionNotice } from '../../../core/providers/retention';
 import { PreviewMemory } from './preview-memory';
 import { citedOnOriginal, maskIfOutside, withoutUnknownLabels, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -46,7 +47,7 @@ import { lastVerification, runVerification, verifiedProviders } from './verifica
 import { CHATGPT_CONNECTION_LABEL, CHATGPT_HOST_SLOT, CHATGPT_NOT_CONNECTED, CHATGPT_PROVIDER_ID, CHATGPT_RECONNECT, ChatGptAccounts, chatGptEndpoints, chatGptSecretsOf, readChatGptRecord } from './chatgpt-account';
 import { claudeCodeStatus, runClaudeCode } from './claude-code-runner';
 import { CLAUDE_CODE_CONNECTION_LABEL, CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID, CLAUDE_CODE_TIMEOUT_SECONDS, claudeCodeAuthLabel } from '../../../core/providers/claude-code';
-import { type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, DEFAULT_MAX_TOKENS, DEFAULT_TIMEOUT_SECONDS, type FailedRunBase, type FailedRunRecord, type LedgerRunRow, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, type RunRow, TEST_PROMPT, TEST_TIMEOUT_SECONDS, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
+import { type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, type FailedRunBase, type FailedRunRecord, type LedgerRunRow, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, type RunRow, TEST_PROMPT, TEST_TIMEOUT_SECONDS, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
 
 const secretKey = (id: string) => `providers/${id}`;
 /** Envoi sans aperçu fait, ou avec un aperçu déjà utilisé ou expiré (D-344). */
@@ -205,7 +206,7 @@ export class ProviderService {
       if (d.requires.includes('apiVersion') && !o.apiVersion) out.push('Saisissez la version d’API (aucune valeur n’est supposée).');
       if (key.state === 'other-address') out.push('Clé à ressaisir : celle de ce poste a été saisie pour une autre adresse.');
       else if (d.auth === 'api-key' && key.state !== 'ok') out.push('Enregistrez la clé du fournisseur (coffre du poste).');
-      else if (d.auth === 'account' && key.state !== 'ok') out.push('Connectez votre compte (bouton « Se connecter avec ChatGPT »).');
+      else if (d.auth === 'account' && key.state !== 'ok') out.push('Connectez votre compte (bouton « Continuer avec ChatGPT »).');
     } else if (!engineReadiness().ok) out.push(`Moteur de transcription incomplet : ${engineReadiness().detail} (le contrôle du moteur le redit).`);
     if (!lastTest || !lastTest.ok || !lastTest.current) out.push(local ? 'Lancez le contrôle du moteur (bouton « Vérifier le moteur ») : il n’utilise pas le réseau.' : 'Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
     return out;
@@ -375,6 +376,11 @@ export class ProviderService {
       this.record(r.id, 'archived', `Connexion « ${r.label} » retirée (clé effacée du coffre du poste ; historique conservé)`);
     });
     // Après la validation : la clé n'est plus utile. Une clé absente n'est pas une erreur.
+    if (this.descriptor(this.row(p.id)).auth === 'account') {
+      // Jetons effacés tout de suite ; le retrait chez OpenAI suit, sans retenir l'écran.
+      void this.#chatgpt.disconnect(p.id).catch(() => undefined);
+      return this.get(p.id);
+    }
     try {
       this.#secrets.delete(secretKey(p.id));
     } catch {
@@ -399,11 +405,12 @@ export class ProviderService {
     return this.get(r.id);
   }
 
-  clearKey(p: { id: string }): ProviderConfig {
+  async clearKey(p: { id: string }): Promise<ProviderConfig> {
     const r = this.row(p.id);
-    if (this.descriptor(r).auth === 'account') this.#chatgpt.forget(r.id);
-    const removed = this.#secrets.delete(secretKey(r.id));
-    if (removed) this.s.tx(() => this.record(r.id, 'key_cleared', `Clé de « ${r.label} » effacée du coffre du poste`));
+    // Trace écrite dès l'effacement du poste, sans attendre la réponse du service au retrait.
+    const trace = () => this.s.tx(() => this.record(r.id, 'key_cleared', `Clé de « ${r.label} » effacée du coffre du poste`));
+    if (this.descriptor(r).auth === 'account') await this.#chatgpt.disconnect(r.id, trace);
+    else if (this.#secrets.delete(secretKey(r.id))) trace();
     return this.get(r.id);
   }
 
@@ -435,22 +442,28 @@ export class ProviderService {
    * compte renouvelé avant l'échéance (et une seule reprise après un refus 401) pour une connexion par compte ; sinon
    * le transport HTTP borné.
    */
-  async #send(configId: string, spec: HttpRequestSpec, timeoutMs: number): Promise<{ status: number; text: string }> {
+  async #send(configId: string, spec: HttpRequestSpec, timeoutMs: number, signal?: AbortSignal): Promise<{ status: number; text: string }> {
     const r = this.row(configId);
     const d = this.descriptor(r);
     assertFixedAddress(r, d);
     if (d.protocol === 'claude-code') {
       if (spec.method !== 'POST') throw new AssistantError('bad_request', 'Claude Code ne fournit pas de liste de modèles.');
-      return runClaudeCode(spec.body ?? '', timeoutMs);
+      return runClaudeCode(spec.body ?? '', timeoutMs, signal);
     }
-    if (d.auth !== 'account') return sendHttp(spec, timeoutMs);
+    if (d.auth !== 'account') return sendHttp(spec, timeoutMs, undefined, signal);
     const origin = originOf(r.base_url);
     if (originOf(spec.url) !== origin) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
     const withToken = (token: string): HttpRequestSpec => ({ ...spec, headers: { ...spec.headers, authorization: `Bearer ${token}` } });
-    const token = await this.#chatgpt.accessToken(configId, origin);
-    const res = await sendHttp(withToken(token), timeoutMs);
+    /** Jeton en vigueur ; un arrêt demandé pendant son renouvellement est dit tout de suite après, sans envoi. */
+    const access = async (stale: string | null = null): Promise<string> => {
+      const token = await this.#chatgpt.accessToken(configId, origin, stale);
+      if (signal?.aborted) throw new AssistantError('cancelled', 'Demande arrêtée par vous : aucune réponse n’a été demandée au service.');
+      return token;
+    };
+    const token = await access();
+    const res = await sendHttp(withToken(token), timeoutMs, undefined, signal);
     if (res.status !== 401) return res;
-    return sendHttp(withToken(await this.#chatgpt.accessToken(configId, origin, token)), timeoutMs);
+    return sendHttp(withToken(await access(token)), timeoutMs, undefined, signal);
   }
 
   async test(id: string): Promise<ProviderTestResult> {
@@ -464,7 +477,7 @@ export class ProviderService {
     let listed: ModelInfo[] | null = null;
     let error: AssistantError | null = null;
     let measured = false;
-    const timeoutMs = Math.min(o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS, TEST_TIMEOUT_SECONDS) * 1000;
+    const timeoutMs = Math.min(o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds, TEST_TIMEOUT_SECONDS) * 1000;
     try {
       // Moteur embarqué (R-34) : auto-test sans réseau — présence des fichiers, chargement, inférence sur un silence.
       if (d.transcriptionProtocol === LOCAL_STT_PROTOCOL) {
@@ -510,7 +523,7 @@ export class ProviderService {
           steps.push({ label: 'Clé', ok: false, detail: 'Aucune clé enregistrée dans le coffre du poste.' });
           throw new AssistantError('auth', 'Enregistrez la clé du fournisseur avant le test.');
         }
-        const settings = { baseUrl: endpoint.url!, model: r.model ?? '', apiVersion: o.apiVersion ?? null };
+        const settings = endpointSettings(d, { url: endpoint.url!, model: r.model ?? '', apiVersion: o.apiVersion, sendsOutside: !endpoint.loopback });
         const modelsReq = listProtocol === 'claude-code' ? null : buildModelsRequest(listProtocol, settings, secret);
         if (modelsReq) {
           try {
@@ -537,9 +550,7 @@ export class ProviderService {
           // Transcription : le test n'envoie aucun audio ; la transcription se vérifie au premier envoi, après accord.
           steps.push({ label: 'Modèle', ok: true, detail: `Modèle « ${r.model} » retenu. Le test n’envoie aucun audio : la transcription se vérifie au premier envoi, après votre accord.` });
         } else {
-          // Anthropic : les modèles récents réfléchissent avant de répondre et la réflexion compte dans la limite (16 ne suffit pas).
-          const testMax = d.protocol === 'anthropic' ? CLAUDE_TEST_MAX_TOKENS : 16;
-          const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: testMax });
+          const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: testMaxTokens(d) });
           const res = await this.#send(id, chat, d.protocol === 'claude-code' ? Math.max(timeoutMs, 120_000) : timeoutMs);
           const answer = parseChatResponse(d.protocol, res.status, res.text, r.model);
           measured = true;
@@ -614,7 +625,7 @@ export class ProviderService {
         model: r.model,
         destination: endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
         scope,
-        maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,
+        maxTokens: o.maxTokens ?? defaultLimits(d).maxTokens,
         onStation: endpoint?.loopback ?? false,
       },
       test: async () => {
@@ -639,38 +650,50 @@ export class ProviderService {
     const o = this.options(r);
     const endpoint = checkEndpoint(r.base_url ?? '', o.allowInsecure ?? false);
     if (!d.protocol || !endpoint.ok || !r.model) throw new AssistantError('bad_request', 'Réglage de la connexion incomplet.');
-    const spec = buildChatRequest(d.protocol, { baseUrl: endpoint.url!, model: r.model, apiVersion: o.apiVersion ?? null }, this.#secretFor(r, d), request);
-    const res = await this.#send(r.id, spec, (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000);
+    const spec = buildChatRequest(d.protocol, endpointSettings(d, { url: endpoint.url!, model: r.model, apiVersion: o.apiVersion, sendsOutside: !endpoint.loopback }), this.#secretFor(r, d), request);
+    const res = await this.#send(r.id, spec, (o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds) * 1000);
     return parseChatResponse(d.protocol, res.status, res.text, r.model).text;
   }
 
-  /* ------------------------------------------------------------------ Connexion simplifiée à Claude */
+  /* ------------------------------------------------------------------ Connexion par clé en une étape */
 
   /**
-   * Connexion à Claude en une étape (chantier ASSISTANT-IA-CLAUDE) : la connexion Anthropic de l'espace est reprise (la
-   * plus ancienne non retirée) ou créée désactivée avec les réglages de `core/providers/claude.ts` ; la clé est
-   * enregistrée dans le coffre du poste ; la liste des modèles est lue (aucune donnée de l'espace n'est envoyée) ; le
-   * modèle demandé, sinon le modèle proposé, est retenu ; le test de connexion est lancé et enregistré. Rien n'est
-   * activé : l'accord reste à donner par `enable`.
+   * Service branché par clé en une étape (D-318, étendu par D-581) : la connexion de ce service est reprise (la plus
+   * ancienne non retirée) ou créée désactivée ; la clé va dans le coffre du poste ; `chooseModel` fait la suite. Rien
+   * n'est activé : l'accord reste à donner par `enable`.
    */
-  async connectClaude(p: { key: string; model?: string | undefined; baseUrl?: string | undefined }): Promise<ClaudeConnection> {
-    let cfg = this.list().find((c) => c.providerId === CLAUDE_PROVIDER_ID) ?? null;
-    const claudeOptions = (o: ProviderOptions): ProviderOptions => ({ ...o, maxTokens: Math.max(o.maxTokens ?? 0, CLAUDE_MAX_TOKENS), timeoutSeconds: Math.max(o.timeoutSeconds ?? 0, CLAUDE_TIMEOUT_SECONDS) });
-    if (!cfg) {
-      cfg = this.create({ providerId: CLAUDE_PROVIDER_ID, label: CLAUDE_CONNECTION_LABEL, ...(p.baseUrl ? { baseUrl: p.baseUrl } : {}), options: claudeOptions({}) });
-    } else {
-      const wanted = claudeOptions(cfg.options);
-      const urlChanged = p.baseUrl !== undefined && checkEndpoint(p.baseUrl).url !== cfg.baseUrl;
-      if (urlChanged || JSON.stringify(wanted) !== JSON.stringify(cfg.options)) cfg = this.update({ id: cfg.id, rev: cfg.rev, ...(urlChanged ? { baseUrl: p.baseUrl } : {}), options: wanted });
-    }
+  async connectKey(p: { providerId: KeyServiceId; key: string; model?: string | undefined; baseUrl?: string | undefined }): Promise<AssistantConnection> {
+    let cfg = this.list().find((c) => c.providerId === p.providerId) ?? null;
+    if (!cfg) cfg = this.create({ providerId: p.providerId, label: keyService(p.providerId)!.label, baseUrl: p.baseUrl });
+    else if (p.baseUrl !== undefined && checkEndpoint(p.baseUrl).url !== cfg.baseUrl) cfg = this.update({ id: cfg.id, rev: cfg.rev, baseUrl: p.baseUrl });
+    // La clé part à l'adresse gardée dans l'espace : une autre que celle du service (espace venu d'ailleurs) est refusée ici,
+    // où l'écran ne nomme que le service (D-581). Une adresse de ce poste ne fait rien sortir.
+    if (p.baseUrl === undefined && cfg.sendsOutside && !isServiceAddress(p.providerId, cfg.baseUrl)) throw new PosError('VALIDATION', `L’adresse de « ${cfg.label} » n’est pas celle du service (${keyService(p.providerId)!.company}) : la clé n’a pas été envoyée. Vérifiez l’adresse dans « Services d’IA », ou retirez cette connexion.`);
+    const slot = secretKey(cfg.id);
+    const before = cfg.hasKey ? this.#secrets.get(slot) : null;
     cfg = this.setKey({ id: cfg.id, key: p.key });
-    const models = await this.#listModelIds(cfg.id);
-    cfg = this.get(cfg.id);
-    // Modèle demandé, sinon celui déjà choisi s'il est toujours offert (changer de clé ne change pas de modèle), sinon le
-    // plus récent.
-    const model = p.model ?? (cfg.model && models.includes(cfg.model) ? cfg.model : preferredClaudeModel(models));
-    if (!model) throw new PosError('VALIDATION', 'Anthropic n’a rendu aucun modèle pour cette clé : vérifiez la clé dans la console Anthropic.');
-    if (model !== cfg.model) cfg = this.update({ id: cfg.id, rev: cfg.rev, model });
+    try {
+      return await this.chooseModel({ id: cfg.id, model: p.model });
+    } catch (e) {
+      // Nouvelle clé refusée : l'ancienne, qui servait peut-être déjà, est remise.
+      if (before !== null) {
+        this.#secrets.set(slot, before);
+        this.s.tx(() => this.record(cfg.id, 'key_set', `Nouvelle clé de « ${cfg.label} » refusée : l’ancienne est gardée`));
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Choix du modèle puis test (D-581) : la liste est lue auprès du service (aucune donnée de l'espace n'est envoyée) ; le
+   * modèle demandé est retenu, sinon celui déjà choisi s'il est toujours offert, sinon le modèle proposé. N'active rien.
+   */
+  async chooseModel(p: { id: string; model?: string | undefined }): Promise<AssistantConnection> {
+    const models = await this.#listModelIds(p.id);
+    const cfg = this.get(p.id);
+    const model = p.model ?? (cfg.model && models.includes(cfg.model) ? cfg.model : preferredModel(cfg.providerId, models));
+    if (!model) throw new PosError('VALIDATION', cfg.sendsOutside ? `« ${cfg.label} » ne propose aucun modèle pour cet accès : vérifiez-le auprès du service.` : `Aucun modèle n’est installé dans « ${cfg.label} » : téléchargez-en un, puis recommencez.`);
+    if (model !== cfg.model) this.update({ id: cfg.id, rev: cfg.rev, model });
     const test = await this.test(cfg.id);
     return { config: this.get(cfg.id), test, models };
   }
@@ -702,7 +725,7 @@ export class ProviderService {
    * désactivée, le modèle demandé (alias, « sonnet » par défaut) retenu, puis le test lancé (Claude Code présent et
    * connecté, courte demande fixe). Rien n'est activé.
    */
-  async connectClaudeCode(p: { model?: string | undefined }): Promise<ClaudeConnection> {
+  async connectClaudeCode(p: { model?: string | undefined }): Promise<AssistantConnection> {
     let cfg = this.list().find((c) => c.providerId === CLAUDE_CODE_PROVIDER_ID) ?? this.create({ providerId: CLAUDE_CODE_PROVIDER_ID, label: CLAUDE_CODE_CONNECTION_LABEL, options: { timeoutSeconds: CLAUDE_CODE_TIMEOUT_SECONDS } });
     const model = p.model ?? cfg.model ?? CLAUDE_CODE_MODELS[0].id;
     if (model !== cfg.model) cfg = this.update({ id: cfg.id, rev: cfg.rev, model });
@@ -725,7 +748,7 @@ export class ProviderService {
     if (!req) return [];
     let listed: ModelInfo[];
     try {
-      const res = await this.#send(id, req, Math.min(o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS, TEST_TIMEOUT_SECONDS) * 1000);
+      const res = await this.#send(id, req, Math.min(o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds, TEST_TIMEOUT_SECONDS) * 1000);
       listed = parseModelsResponse(d.protocol, res.status, res.text);
     } catch (e) {
       if (isVaultLockedError(e)) throw e;
@@ -865,7 +888,7 @@ export class ProviderService {
     if (moment === 'run') checkConsent(consent, { assistant: p.assistant, task, source: p.recordingGuard ? 'transcription' : 'text' });
     const { gaps } = checkPreviewConsent(consent, { assistant: p.assistant, task });
     // « store: false » (IA-ANON, étape 2 ; effet non vérifié, voir `retention.ts`) : seulement en ligne, pour le seul service OpenAI.
-    const settings = { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null, noRetention: retentionPlan({ providerId: d.id, protocol: d.protocol!, sendsOutside }).noRetention };
+    const settings = endpointSettings(d, { url: endpoint.url!, model, apiVersion: o.apiVersion, sendsOutside });
     let secret: string | null = null;
     if (d.auth !== 'none') secret = this.#secretFor(r, d);
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
@@ -874,7 +897,7 @@ export class ProviderService {
     const parts = splitForAssistant(masked ? masked.text : p.text.trim());
     let specs;
     try {
-      specs = parts.map((part) => buildChatRequest(d.protocol!, settings, secret, meetingActionsRequest(part, o.maxTokens ?? DEFAULT_MAX_TOKENS)));
+      specs = parts.map((part) => buildChatRequest(d.protocol!, settings, secret, meetingActionsRequest(part, o.maxTokens ?? defaultLimits(d).maxTokens)));
     } catch (e) {
       throw new PosError('VALIDATION', errorMessages(e).join(' '));
     }
@@ -898,7 +921,7 @@ export class ProviderService {
     // IA-ANON (relance 2) : `sourceParts` est le texte **d'origine** de chaque partie (positions et empreinte des citations) ;
     // `sources` garde aussi le texte retraduit, auquel la réponse retraduite est comparée.
     const sources = masked ? masked.sources(parts) : null;
-    return { preview, row: r, descriptor: d, requests: specs, sourceParts: sources ? sources.map((x) => x.original) : parts, sources, masked, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
+    return { preview, row: r, descriptor: d, requests: specs, sourceParts: sources ? sources.map((x) => x.original) : parts, sources, masked, timeoutMs: (o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds) * 1000 };
   }
 
   /** Vrai si l'accord enregistré sur cette ligne couvre encore l'envoi (relecture après la réponse, T3). */
@@ -1183,7 +1206,7 @@ export class ProviderService {
     if (sha256(bytes) !== audio.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.');
     try {
       const spec = buildTranscriptionRequest({ baseUrl: endpoint.url!, model: r.model }, secret, bytes, audio);
-      const res = await sendHttp(spec, (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000);
+      const res = await sendHttp(spec, (o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds) * 1000);
       const result = parseTranscriptionResponse(res.status, res.text, r.model);
       return { result, configLabel: r.label, providerLabel: d.label, model: result.model, destination: destinationLabel(endpoint) };
     } catch (e) {
@@ -1338,8 +1361,8 @@ export class ProviderService {
           baseUrl,
           destination: destinationLabel(endpoint),
           sendsOutside,
-          timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000,
-          maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,
+          timeoutMs: (o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds) * 1000,
+          maxTokens: o.maxTokens ?? defaultLimits(d).maxTokens,
           costs: costsOf(o),
           consent: parseJson<StoredConsent | null>(r.consent ?? 'null', null),
         };
@@ -1352,13 +1375,13 @@ export class ProviderService {
         if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
         let spec: HttpRequestSpec;
         try {
-          spec = buildChatRequest(protocol, { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null, noRetention: retentionPlan({ providerId: d.id, protocol, sendsOutside }).noRetention }, secret, request);
+          spec = buildChatRequest(protocol, endpointSettings(d, { url: endpoint.url!, model, apiVersion: o.apiVersion, sendsOutside }), secret, request);
         } catch (e) {
           throw new PosError('VALIDATION', errorMessages(e).join(' '));
         }
         return { spec, shown: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body: spec.body ?? '' } };
       },
-      send: async (conn, spec) => {
+      send: async (conn, spec, signal) => {
         // Contrôle d'origine (T3, §2.2.1) : schéma, hôte et port de la requête égaux à ceux de la connexion **enregistrée**
         // (jamais ceux de `conn`, que l'appelant peut avoir modifiés), avant tout réseau.
         const stored = this.row(conn.configId);
@@ -1366,7 +1389,7 @@ export class ProviderService {
         if (!origin || origin !== originOf(stored.base_url)) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
         const protocol = this.descriptor(stored).protocol;
         if (!protocol) throw new AssistantError('bad_request', 'Cette connexion n’a pas d’adaptateur d’assistant : rien n’a été envoyé.');
-        const res = await this.#send(conn.configId, spec, conn.timeoutMs);
+        const res = await this.#send(conn.configId, spec, conn.timeoutMs, signal);
         const answer = parseChatResponse(protocol, res.status, res.text, conn.model);
         return { text: answer.text, model: answer.model, usage: answer.usage };
       },
