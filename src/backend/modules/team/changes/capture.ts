@@ -153,6 +153,8 @@ export class Capture {
       const direct = table.paths[0] && !table.paths[0].via ? table.paths[0].column : null;
       const rows = direct ? this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE ${q(direct)} = ? ORDER BY rowid`, project) : this.db.all<Row>(`SELECT * FROM ${q(table.name)}`);
       for (const row of rows) {
+        // Une case prise sur la fiche d'un autre projet n'est pas une saisie d'ici.
+        if (table.scope === 'time' && typeof row.item_id === 'string' && this.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id <> ?', row.item_id, project)) continue;
         if (!table.travels(row) || staysPersonal(this.register, table, row) || (table.name === 'method_versions' && row.origin === 'builtin')) continue;
         if (this.scopeOf(table, row, only, project === null) === scope && !there.has(`${table.name} ${keyOf(table, row)}`)) out.add(scope, this.insert(table, row));
       }
