@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { decisionCounts } from '../../src/core/decisions';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -138,5 +139,19 @@ describe('registre unique des décisions (FUN-07)', () => {
     // Aucun import d'un autre module backend (seuls le noyau, la session et le contrat des modules).
     expect(code).not.toMatch(/from '\.\.\/(?!types'|\.\.\/)/);
     expect(code).toContain('readDecisions');
+  });
+
+  it('projet clôturé puis archivé : ses décisions restent, avec son statut, mais ne pressent plus', async () => {
+    const { app, alpha, beta } = await base();
+    for (const p of [alpha, beta]) await app.call('items.create', { projectId: p.id, typeKey: 'decision', title: `Décider ${p.name}`, fields: { date_limite: '2020-01-10' } });
+    const counts = async () => decisionCounts((await app.call('decisions.register', {})).entries, '2026-12-24');
+    expect(await counts()).toEqual({ pending: 2, late: 2, review: 0 });
+    await app.call('projects.close', { id: alpha.id, rev: await rev(app, alpha.id), kind: 'derogation', comment: 'Projet arrêté' });
+    expect(await counts()).toEqual({ pending: 1, late: 1, review: 0 });
+    await app.call('projects.archive', { id: alpha.id, rev: await rev(app, alpha.id) });
+    const reg = await app.call('decisions.register', {});
+    expect(decisionCounts(reg.entries, '2026-12-24')).toEqual({ pending: 1, late: 1, review: 0 });
+    expect(reg.projects.map((p) => [p.name, p.status])).toEqual([['Alpha', 'archived'], ['Beta', undefined]]);
+    expect(reg.entries.filter((e) => e.source === 'item').map((e) => [e.title, e.closed])).toEqual([['Décider Beta', undefined], ['Décider Alpha', true]]);
   });
 });

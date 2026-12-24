@@ -1,6 +1,7 @@
 /**
  * Connecteurs — socle du service : lignes, source distante, secrets, politique d'écriture, état lu, relevés de synchronisation (US-053).
  */
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { createHmac, randomBytes } from 'node:crypto';
 import { relative } from 'node:path';
 import type { ConnectorPolicy, ConnectorSummary, ConnectorSync, ConnectorSyncCounts, ConnectorSyncDetail, ConnectorSyncRow, RemoteConfig } from '../../../core/contracts/api/connectors';
@@ -26,6 +27,7 @@ import { unpackSessionKey } from '../../../core/connectors/session-key';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { remoteGet, remoteProblems } from './remote';
 import { plural } from '../../../core/domain/text';
+import { LIVE_PROJECT } from './trashed';
 import { type Analysis, CONNECTOR_ENTITY, CONNECTOR_SYNC_ENTITY, type Config, type ConnectionRow, EMPTY_COUNTS, type Fingerprint, HASHED_PREFIX, type LinkRow, POLICY_WITHOUT_ACCOUNT, SOURCE_READ_BUDGET_MS, type Snapshot, type StoredPolicy, type SyncRow, type WriteAccount, accountOf, causeOf, fileNameOf, fileOutcomeOf, incomingCalendar, isSourceKind, linkKeyId, linkKeyName } from './service-support';
 
 /** Un seul verrou par connexion et par espace ouvert : la lecture et le renvoi vers l'outil ne se croisent jamais. */
@@ -389,7 +391,7 @@ export abstract class ConnectorServiceBase {
     }
     const last = this.lastSync(r.id);
     const applied = last?.outcome === 'applied' ? last : this.lastSync(r.id, 'applied');
-    const linked = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_links WHERE connection_id = ?', r.id)?.n ?? 0;
+    const linked = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_links WHERE connection_id = ? AND base <> \'{}\'', r.id)?.n ?? 0;
     return {
       id: r.id,
       projectId: r.project_id,
@@ -428,7 +430,7 @@ export abstract class ConnectorServiceBase {
       // Fiche d'un élément (x-c-titre, D-310 Q9) : sources actives qui le suivent aujourd'hui, avec son numéro dans l'outil.
       const rows = this.s.db.all<ConnectionRow & { following_key: string | null }>(
         `SELECT c.*, l.row_key AS following_key FROM connector_connections c JOIN connector_links l ON l.connection_id = c.id
-         WHERE l.item_id = ? AND c.archived_at IS NULL AND (? IS NULL OR c.project_id = ?) ORDER BY c.created_at, c.id`,
+         WHERE l.item_id = ? AND c.archived_at IS NULL AND c.${LIVE_PROJECT} AND (? IS NULL OR c.project_id = ?) ORDER BY c.created_at, c.id`,
         p.followingItemId,
         p.projectId ?? null,
         p.projectId ?? null,
@@ -439,7 +441,7 @@ export abstract class ConnectorServiceBase {
     }
     return this.s.db
       .all<ConnectionRow>(
-        `SELECT * FROM connector_connections WHERE (? IS NULL OR project_id = ?) AND (? = 1 OR archived_at IS NULL) ORDER BY created_at, id`,
+        `SELECT * FROM connector_connections WHERE ${LIVE_PROJECT} AND (? IS NULL OR project_id = ?) AND (? = 1 OR archived_at IS NULL) ORDER BY created_at, id`,
         p.projectId ?? null,
         p.projectId ?? null,
         p.includeArchived ? 1 : 0,
@@ -536,7 +538,7 @@ export abstract class ConnectorServiceBase {
           action: 'created',
           data: { ref: 'Connecteur', title: a.conn.label, summary: (file
               ? `Synchronisation « ${a.conn.label} » échouée : Project OS inchangé, mais le fichier « ${fileNameOf(a.conn.file_path)} » ${file.previousCopy ? 'réécrit' : 'créé'} n’a pas pu être remis en état — ${cause}`
-              : `Synchronisation « ${a.conn.label} » échouée, rien n’a été modifié : ${cause}`) + (how.policy ? ` — application par la politique configurée par ${how.policy.configuredBy} le ${how.policy.configuredAt.slice(0, 10)}` : ''), connectionId: a.conn.id, error: cause, cause: classified, mode: how.mode },
+              : `Synchronisation « ${a.conn.label} » échouée, rien n’a été modifié : ${cause}`) + (how.policy ? ` — application par la politique configurée par ${how.policy.configuredBy} le ${formatDateFr(toIsoDate(new Date(how.policy.configuredAt)))}` : ''), connectionId: a.conn.id, error: cause, cause: classified, mode: how.mode },
           correlationId: syncId,
         });
       });

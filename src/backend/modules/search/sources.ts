@@ -8,8 +8,10 @@
  * gestionnaire `search.run`, qui le met en forme et le coupe avant toute sortie (`shapeSearch`).
  * Aucun module n'appelle `search.run`.
  *
- * Données hostiles (D-60 (14)) : l'archive est jointe à `items` avec `project_id` égal ; un commentaire dont le projet diffère de
- * celui de sa carte est ignoré ; un `fields` illisible ou un `type_key` inconnu de la méthode ignore la ligne.
+ * Les cartes archivées ne se lisent pas ici : le module des tableaux les donne par sa règle (`HIDDEN_CARDS_SERVICE`).
+ *
+ * Données hostiles (D-60 (14)) : un commentaire dont le projet diffère de celui de sa carte est ignoré ; un `fields` illisible ou un
+ * `type_key` inconnu de la méthode ignore la ligne.
  */
 
 export interface SearchSource {
@@ -29,10 +31,8 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'card_comments', owner: 'comments', columns: ['id', 'item_id', 'project_id', 'text', 'created_at', 'edited_at', 'deleted_at'] },
   { table: 'checklist_items', owner: 'checklists', columns: ['id', 'item_id', 'project_id', 'list_id', 'text', 'updated_at'] },
   { table: 'checklist_lists', owner: 'checklists', columns: ['id', 'item_id', 'project_id', 'title'] },
-  { table: 'board_archived_cards', owner: 'boards', columns: ['item_id', 'project_id'] },
-  { table: 'board_archived_columns', owner: 'boards', columns: ['column_id', 'project_id', 'view_key'] },
-  { table: 'board_columns', owner: 'boards', columns: ['id', 'project_id', 'view_key'] },
-  { table: 'board_placements', owner: 'boards', columns: ['item_id', 'view_key', 'project_id', 'column_id'] },
+  // Case « Terminé » d'une carte sans statuts : elle n'est plus à faire ni en retard (critères de la recherche).
+  { table: 'board_done', owner: 'boards', columns: ['item_id', 'project_id'] },
   // Mandat D-288, tranche X-S (S32-a) : texte de chaque version d'un document (lu tel que le module Documents l'a gardé à
   // l'écriture), archivage du document, état des visas de la version. Lecture seule.
   { table: 'document_versions', owner: 'documents', columns: ['id', 'document_id', 'project_id', 'version', 'content_text', 'created_at'] },
@@ -58,14 +58,8 @@ export const SQL = {
   /** Participants des réunions d'un projet (FUN-N22), joints à `items` avec ce projet. */
   meetingParticipants: 'SELECT p.meeting_id AS meeting_id, p.name AS name FROM meeting_participants p JOIN items i ON i.id = p.meeting_id WHERE i.project_id = ? ORDER BY p.position',
   agendaPoints: 'SELECT a.meeting_id AS meeting_id, a.title AS title, a.notes AS notes FROM meeting_agenda a JOIN items i ON i.id = a.meeting_id WHERE i.project_id = ?',
-  /** Carte archivée une à une : l'archive est jointe à `items` avec le même projet (une ligne forgée d'un autre projet est ignorée). */
-  archivedCards: 'SELECT a.item_id AS item_id FROM board_archived_cards a JOIN items i ON i.id = a.item_id AND i.project_id = a.project_id WHERE a.project_id = ?',
-  /** Cartes rangées dans une colonne archivée (colonne jointe : une ligne forgée n'est jamais comptée). */
-  archivedColumnCards:
-    'SELECT p.item_id AS item_id, p.view_key AS view_key FROM board_placements p ' +
-    'JOIN board_archived_columns ac ON ac.column_id = p.column_id AND ac.project_id = p.project_id AND ac.view_key = p.view_key ' +
-    'JOIN board_columns c ON c.id = ac.column_id AND c.project_id = ac.project_id AND c.view_key = ac.view_key ' +
-    'JOIN items i ON i.id = p.item_id AND i.project_id = p.project_id WHERE p.project_id = ?',
+  /** Cartes cochées « Terminé », jointes à `items` avec le même projet. */
+  doneCards: 'SELECT d.item_id AS item_id FROM board_done d JOIN items i ON i.id = d.item_id AND i.project_id = d.project_id WHERE d.project_id = ?',
   /** Commentaires non supprimés d'un projet, avec leur carte (jointure sur le même projet : un commentaire discordant est ignoré). */
   commentsPage:
     'SELECT c.id AS id, c.item_id AS item_id, c.text AS text, c.created_at AS created_at, c.edited_at AS edited_at, ' +

@@ -26,6 +26,7 @@ interface Props {
 export function KanbanRuleEditor({ rule, columns, labels, busy, onSave, onClose }: Props) {
   const id = useId();
   const [draft, setDraft] = useState<Draft>(() => toDraft(rule));
+  const [start] = useState(draft);
   const [error, setError] = useState('');
   const complete = (): boolean =>
     (draft.when.kind === 'dueIn' ? draft.when.ref !== '' : !needsColumn(draft.when.kind) && !needsLabel(draft.when.kind) ? true : draft.when.ref !== '') &&
@@ -60,6 +61,8 @@ export function KanbanRuleEditor({ rule, columns, labels, busy, onSave, onClose 
     <Modal
       title={rule ? EDITOR_EDIT : EDITOR_NEW}
       onClose={onClose}
+      // Conditions et actions choisies dans des listes : la règle à moitié composée ne part pas sans question.
+      unsaved={draft !== start && !busy}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} data-testid="rule-editor-cancel">{EDITOR_CANCEL}</Button>

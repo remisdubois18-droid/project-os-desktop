@@ -14,6 +14,7 @@ import { fieldsProblem, TEMPLATE_ENTRIES_MAX, TEMPLATE_ENTRY_MAX, TEMPLATE_LABEL
 import { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS } from './checklist-lists';
 import { isLabelColor, LABEL_NAME_MAX, LABELS_PER_PROJECT_MAX } from './labels';
 import { BOARD_LIMIT_MAX, BOARD_LIMIT_MIN } from './board-limits';
+import { checkScheduling, CONSTRAINT_TYPES, type TaskScheduling } from './task-constraint';
 import { isBlankText } from './text';
 
 /** Bornes [H]. */
@@ -58,6 +59,8 @@ export interface ContentCard {
   fields: Record<string, string | number | boolean | string[] | null>;
   labelNames: string[];
   lists: ContentList[];
+  /** Contrainte de date et date limite (D-555) ; absent : aucune (les modèles gardés avant n'en ont pas). */
+  scheduling?: TaskScheduling;
 }
 
 export interface BoardContent {
@@ -78,6 +81,15 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const onlyKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(v).every((k) => keys.includes(k)) && keys.every((k) => k in v);
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length >= 1 && v.length <= max && v === v.trim() && !isBlankText(v) && !CONTROL.test(v);
 const isTextList = (v: unknown, max: number, itemMax: number): v is string[] => Array.isArray(v) && v.length <= max && v.every((t) => isText(t, itemMax));
+
+/** Contrainte et date limite lisibles : mêmes règles que `items.setScheduling`. */
+function isScheduling(v: unknown): boolean {
+  const dateOrNull = (d: unknown): boolean => d === null || typeof d === 'string';
+  if (!isObject(v) || !onlyKeys(v, ['constraint', 'deadline']) || !dateOrNull(v.deadline)) return false;
+  const c = v.constraint;
+  if (c !== null && !(isObject(c) && onlyKeys(c, ['type', 'date']) && (CONSTRAINT_TYPES as readonly unknown[]).includes(c.type) && dateOrNull(c.date))) return false;
+  return checkScheduling(v as unknown as TaskScheduling).ok;
+}
 
 export const CONTENT_INVALID = 'Le contenu de ce tableau n’est pas lisible : rien n’est enregistré.';
 
@@ -113,7 +125,9 @@ export function boardContentProblem(content: unknown): string | null {
     if (!labelNamesOk(t.labelNames) || !isTextList(t.entries, TEMPLATE_ENTRIES_MAX, TEMPLATE_ENTRY_MAX)) return 'Les étiquettes ou les cases d’un modèle de carte ne sont pas lisibles.';
   }
   for (const c of cards) {
-    if (!isObject(c) || !onlyKeys(c, ['column', 'typeKey', 'title', 'fields', 'labelNames', 'lists'])) return CONTENT_INVALID;
+    if (!isObject(c)) return CONTENT_INVALID;
+    const { scheduling, ...card } = c;
+    if (!onlyKeys(card, ['column', 'typeKey', 'title', 'fields', 'labelNames', 'lists']) || (scheduling !== undefined && !isScheduling(scheduling))) return CONTENT_INVALID;
     if (!(c.column === null ? columns.length === 0 : typeof c.column === 'number' && Number.isInteger(c.column) && c.column >= 0 && c.column < columns.length)) return CONTENT_INVALID;
     if (!isText(c.typeKey, MODEL_CARD_TYPE_MAX) || !isText(c.title, TEMPLATE_TITLE_MAX)) return 'Une carte a un titre ou un type que la copie ne peut pas reprendre.';
     if (fieldsProblem(c.fields) !== null) return 'Les champs d’une carte ne sont pas lisibles.';

@@ -4,8 +4,10 @@
  * geste (« Annuler la migration » / « Garder »). Échap, la croix et le fond refusent ; le focus est sur le bouton sûr et
  * revient au déclencheur à la fermeture (`Modal`). Le bouton du geste a le style « danger » quand le geste détruit quelque chose.
  */
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, Modal } from './ui';
+import { LEAVE_TITLE, leaveAnswered } from './window-typing';
 
 export interface ConfirmRequest {
   /** Titre de la fenêtre, en une question courte (« Annuler la migration ? »). */
@@ -20,8 +22,8 @@ export interface ConfirmRequest {
   danger?: boolean;
 }
 
-/** Fenêtre de confirmation (présentation seule) : `onCancel` pour Échap, la croix, le fond et le bouton sûr. */
-export function ConfirmDialog({ request, onConfirm, onCancel }: { request: ConfirmRequest; onConfirm: () => void; onCancel: () => void }) {
+/** Fenêtre de confirmation (présentation seule) : `onCancel` pour Échap, la croix, le fond et le bouton sûr. `children` : après la phrase. */
+export function ConfirmDialog({ request, onConfirm, onCancel, children }: { request: ConfirmRequest; onConfirm: () => void; onCancel: () => void; children?: ReactNode }) {
   return (
     <Modal
       title={request.title}
@@ -38,6 +40,7 @@ export function ConfirmDialog({ request, onConfirm, onCancel }: { request: Confi
       }
     >
       <p style={{ whiteSpace: 'pre-line' }}>{request.message}</p>
+      {children}
     </Modal>
   );
 }
@@ -56,8 +59,10 @@ export function refuseOpenConfirms(): void {
 /**
  * Pose la fenêtre et rend la réponse : `true` seulement si la personne a cliqué le bouton du geste. Rien n'est fait avant :
  * l'appelant attend (`if (!(await askConfirm(...))) return;`). Montée à part dans la page (aucun hôte à déclarer dans l'écran).
+ * « Quitter sans enregistrer ? » déjà accepté à la fermeture de la fenêtre commune n'est pas redemandé.
  */
 export function askConfirm(request: ConfirmRequest): Promise<boolean> {
+  if (leaveAnswered() && request.title === LEAVE_TITLE) return Promise.resolve(true);
   return new Promise((resolve) => {
     const host = document.createElement('div');
     host.setAttribute('data-confirm-host', '');

@@ -52,7 +52,7 @@ export const SIGNATURE_PHRASES: Record<SignatureReason, string> = {
   signer_unknown:
     'Ce fichier est signé par une personne que cet ordinateur ne connaît pas. Vérifiez qui l’a fait, puis cliquez sur « C’est bien cette personne » pour la reconnaître. Rien n’a été modifié.',
   signer_retired: 'Ce fichier est signé par une personne que vous avez décidé de ne plus reconnaître : il n’a pas été utilisé. Rien n’a été modifié.',
-  signing_unavailable: 'Le coffre de cet ordinateur n’est pas utilisable : choisissez un coffre dans Paramètres › Coffre, puis réessayez. Rien n’a été écrit.',
+  signing_unavailable: 'Le coffre de cet ordinateur n’est pas utilisable : choisissez un coffre dans Paramètres › Coffre à mots de passe, puis réessayez. Rien n’a été écrit.',
   own_signer: 'Ce fichier a été fait par cet ordinateur : il est déjà reconnu et ne peut pas être retiré. Rien n’a été modifié.',
   name_invalid: 'Le nom de la personne doit faire de 1 à 80 caractères, sans caractère de contrôle ni code technique. Rien n’a été modifié.',
 };

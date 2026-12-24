@@ -1,7 +1,7 @@
 /**
  * Essai R-12 de CF1a, inversé par CONN-S2b (fiche `connecteurs-familles` §3.2, point 11) : avec l'entrée « Redmine » (testée
- * sur serveur simulé) au catalogue de la version, le formulaire « Nouvelle connexion » propose « Depuis un outil » pour un
- * tableur, jamais pour un agenda. Parcours de bout en bout (UC-39) contre un Redmine simulé local : connexion, clé d'API
+ * sur serveur simulé) au catalogue de la version, « Nouvelle connexion » propose « Un outil » dès la première question
+ * (G-connecteurs-7), et le formulaire d'un fichier ne parle que de fichiers. Parcours de bout en bout (UC-39) contre un Redmine simulé local : connexion, clé d'API
  * dans le coffre, test de connexion, analyse sur 2 pages, application confirmée, relance sans doublon, lecture seule.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -40,15 +40,14 @@ test('parcours Redmine de bout en bout (UC-39)', async () => {
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Intranet', methodKey: 'builtin.simple' });
     await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
-    const where = page.getByRole('group', { name: 'Emplacement du fichier' });
-    // Tableur (genre par défaut) : les emplacements d'avant, plus « Depuis un outil ».
-    await expect(page.getByRole('radio', { name: 'Tableur d’échange (CSV ou Excel)', exact: true })).toBeChecked();
-    await expect(where.locator('label')).toHaveText(['Sur ce poste', 'Sur un serveur WebDAV (dont Nextcloud)', 'Depuis un outil']);
+    // Un outil se choisit dès la première question : ni genre de fichier, ni emplacement à trouver ensuite.
+    await page.getByRole('radio', { name: 'Un outil (GLPI, Jira…)', exact: true }).check();
+    await expect(page.getByRole('heading', { name: 'Nouvelle connexion à un outil' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Emplacement du fichier' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Genre de connecteur' })).toHaveCount(0);
     // Création d'une source Redmine : adresse de l'instance, jeton, correspondances proposées d'office.
     await page.getByLabel('Nom de la connexion').fill('Demandes Redmine');
-    await page.getByLabel('Depuis un outil').click();
-    // Le sous-formulaire de la source s'affiche, un seul bouton de transport est coché, et l'aide de l'adresse vient du descripteur.
-    await expect(page.getByLabel('Sur un serveur WebDAV (dont Nextcloud)')).not.toBeChecked();
+    // Le sous-formulaire de la source s'affiche, et l'aide de l'adresse vient du descripteur.
     await expect(page.getByText('Depuis un outil : Redmine : demandes')).toBeVisible();
     await expect(page.getByText('La lecture n’écrit jamais rien dans l’outil.')).toBeVisible();
     await page.getByLabel('Adresse de base de l’outil (API)').fill(redmine.url);
@@ -67,6 +66,9 @@ test('parcours Redmine de bout en bout (UC-39)', async () => {
     await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
     await page.getByRole('button', { name: 'Créer la connexion' }).click();
     await expect(page.getByRole('heading', { name: 'Connexion « Demandes Redmine »' })).toBeVisible();
+    // Un outil seulement lu : aucune politique d'écriture à régler, le service la refuserait.
+    await expect(page.getByText('Chaque lecture de l’outil est confirmée par vous.')).toBeVisible();
+    await expect(page.getByText('Appliquer selon une politique')).toHaveCount(0);
 
     // Clé d'API dans le coffre du poste, puis test de connexion (un seul GET).
     await page.getByLabel('Jeton', { exact: true }).fill(REDMINE_API_KEY);
@@ -92,7 +94,7 @@ test('parcours Redmine de bout en bout (UC-39)', async () => {
   }
 });
 
-test('R-12 inversé (agenda) : jamais « Depuis un outil » pour un agenda', async () => {
+test('R-12 inversé : le formulaire d’un fichier ne propose pas d’outil, pour un tableur comme pour un agenda', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
@@ -107,7 +109,8 @@ test('R-12 inversé (agenda) : jamais « Depuis un outil » pour un agenda', asy
     await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
     const where = page.getByRole('group', { name: 'Emplacement du fichier' });
-    await expect(where.locator('label')).toHaveText(['Sur ce poste', 'Sur un serveur WebDAV (dont Nextcloud)', 'Depuis un outil']);
+    await expect(page.getByRole('radio', { name: 'Tableur d’échange (CSV ou Excel)', exact: true })).toBeChecked();
+    await expect(where.locator('label')).toHaveText(['Sur ce poste', 'Sur un serveur WebDAV (dont Nextcloud)']);
     await page.getByRole('radio', { name: 'Agenda (ICS)', exact: true }).check();
     await expect(where.locator('label')).toHaveText(['Sur ce poste', 'Sur un serveur WebDAV (dont Nextcloud)', 'Dans un agenda CalDAV']);
     await expect(page.getByText('Depuis un outil')).toHaveCount(0);

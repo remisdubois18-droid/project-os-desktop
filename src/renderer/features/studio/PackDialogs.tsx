@@ -449,7 +449,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
                 vient.
               </p>
               <FormField label={`Pour confirmer, écrivez le nom de la méthode : ${preview.name}`} htmlFor="studio-import-confirm-name">
-                <input id="studio-import-confirm-name" value={typedName} maxLength={200} autoComplete="off" spellCheck={false} onChange={(e) => setTypedName(e.target.value)} />
+                <input id="studio-import-confirm-name" data-typing-ignored value={typedName} maxLength={200} autoComplete="off" spellCheck={false} onChange={(e) => setTypedName(e.target.value)} />
               </FormField>
             </div>
           )}

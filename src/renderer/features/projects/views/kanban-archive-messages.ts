@@ -21,8 +21,8 @@ export const CARD_ARCHIVED = 'Carte archivée';
 export const CARD_ARCHIVED_BAR_UNDO = 'Annuler';
 export const CARD_ARCHIVED_BAR_CLOSE = 'Fermer ce message';
 export const undoName = (ref: string, title: string): string => `Annuler l’archivage de la carte ${ref} — ${title}`;
-export const archiveFailed = (ref: string, message: string): string => `${ref} : la carte n’a pas été archivée. ${message}`;
-export const restoreFailed = (ref: string, message: string): string => `${ref} : la carte n’a pas été restaurée. ${message}`;
+export const archiveFailed = (ref: string, message: string): string => `${ref} : rien n’a été archivé. ${message}`;
+export const restoreFailed = (ref: string, message: string): string => `${ref} : rien n’a été restauré. ${message}`;
 export const cardRestoredAnnouncement = (ref: string): string => `${ref} restaurée.`;
 export const restoredFellBack = (column: string): string => `Sa colonne n’est plus là : la carte est revenue dans « ${column} ».`;
 export const restoredLimitNote = (column: string, limit: number): string => `« ${column} » dépasse maintenant sa limite de ${plural(limit, 'carte', 'cartes')}.`;
@@ -46,9 +46,11 @@ export const originColumn = (name: string): string => `Colonne d’origine : ${n
 export const NO_COLUMN = 'Première colonne';
 export const UNKNOWN_CARD = 'Carte introuvable';
 
-// ---- Fiche d'une carte
-export const ITEM_ARCHIVED = 'Cette carte est archivée du tableau.';
-export const ITEM_ARCHIVED_DETAIL = 'Elle n’apparaît ni sur le tableau ni dans les autres vues, mais elle reste dans le projet.';
+// ---- Fiche d'un élément : elle dit « élément »
+export const ITEM_ARCHIVED = 'Cet élément est archivé du tableau.';
+export const ITEM_ARCHIVED_DETAIL = 'Il n’apparaît ni sur le tableau ni dans les autres vues, mais il reste dans le projet.';
+export const restoreItemName = (ref: string, title: string): string => `Restaurer l’élément ${ref} — ${title}`;
+export const itemRestoredAnnouncement = (ref: string): string => `${ref} est de nouveau sur le tableau.`;
 
 // ---- Autres vues (Liste, Calendrier, Planning)
 /** Mention visible : un texte simple, jamais un lien ni la couleur seule ; l'export contient toutes les cartes. */

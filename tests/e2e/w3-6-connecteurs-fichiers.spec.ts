@@ -118,7 +118,7 @@ test('W3-6 classeur XLSX : feuille choisie, décision « prise » à confirmer a
   // Liste des feuilles lue après le choix du fichier : champ libre d'ici là (lu trop tôt sur le PC de la recette du 18/12).
   await expect(page.getByLabel('Feuille synchronisée').locator('option', { hasText: 'Décisions' })).toHaveCount(1, { timeout: 15_000 });
   await page.getByLabel('Feuille synchronisée').selectOption('Décisions');
-  await page.getByLabel('Type d’objet synchronisé').selectOption({ label: 'Décision' });
+  await page.getByLabel('Type d’élément synchronisé').selectOption({ label: 'Décision' });
   await aucuneEntorse(page, 'formulaire de classeur');
   await sansDefilementHorizontal(page, 'formulaire de classeur');
   await page.getByLabel('Maître de « Statut »').selectOption('file');

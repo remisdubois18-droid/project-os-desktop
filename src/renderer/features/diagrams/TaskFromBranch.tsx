@@ -11,7 +11,7 @@ import { Button, FormField } from '../../components/ui';
 import { hasItemRight } from '../../../core/domain/project-writable';
 import type { ProjectContext } from '../types';
 import type { OpResult } from './model-ops';
-import { branchTaskTypes, runTaskFromBranch, taskFromBranchSentence, unsavedLink, type BranchCall } from './task-from-branch-run';
+import { branchTaskTypes, runTaskFromBranch, nodeWord, taskFromBranchSentence, theNode, unsavedLink, type BranchCall } from './task-from-branch-run';
 
 export interface TaskFromBranchProps {
   ctx: ProjectContext;
@@ -25,7 +25,8 @@ export interface TaskFromBranchProps {
   apply(op: OpResult, base?: DiagramModel): void;
   /** Modèle à jour, libellé en cours de saisie compris (`null` : libellé refusé, rien n'est fait). */
   current(): DiagramModel | null;
-  saved(model: DiagramModel, version: number): void;
+  /** `base` : modèle envoyé ; l'écran peut avoir changé depuis. */
+  saved(model: DiagramModel, version: number, base: DiagramModel): void;
   announce(message: string): void;
 }
 
@@ -38,6 +39,7 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
   const node = model.nodes.find((n) => n.id === selectedId);
   if (readOnly || types.length === 0 || !node || node.itemId !== undefined) return null;
 
+  const word = nodeWord(model);
   const run = async () => {
     // Le libellé en cours de saisie entre d'abord dans le modèle : il devient le titre de la tâche.
     const base = current();
@@ -56,13 +58,13 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
         return;
       }
       const result = rolledBack ? { ...got, item: null, linked: false, version: null, model: null } : got;
-      if (result.item && result.linked && result.model && result.version !== null) saved(result.model, result.version);
+      if (result.item && result.linked && result.model && result.version !== null) saved(result.model, result.version, base);
       else {
         // Sans lot seulement (jamais à l'écran) : tâche créée mais schéma non enregistré, la branche est reliée à l'écran.
         const link = unsavedLink(result, base, selectedId);
         if (link) apply(link.op, link.base);
       }
-      announce(taskFromBranchSentence(result));
+      announce(taskFromBranchSentence(result, word));
     } catch (e) {
       announce(notSavedSentence(atomicWhy(e)));
     } finally {
@@ -72,9 +74,9 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
 
   return (
     <details className="diagrams-task-from-branch" data-testid="diagram-task-from-branch">
-      <summary className="small">Créer une tâche depuis cette branche</summary>
+      <summary className="small">Créer une tâche depuis cette {word}</summary>
       <p className="muted small">
-        La tâche est créée dans le projet, avec le libellé de la branche pour titre, et le schéma est enregistré avec son lien{dirty ? ' (et vos changements en cours)' : ''}, en une seule fois : si l’un des deux
+        La tâche est créée dans le projet, avec le libellé de {theNode(word)} pour titre, et le schéma est enregistré avec son lien{dirty ? ' (et vos changements en cours)' : ''}, en une seule fois : si l’un des deux
         échoue, rien n’est écrit.
       </p>
       {types.length > 1 && (
@@ -89,7 +91,7 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
         </FormField>
       )}
       <Button size="sm" disabled={busy || typeKey === '' || node.label.trim() === ''} onClick={() => void run()} data-testid="diagram-task-create">
-        Créer la tâche et relier la branche
+        Créer la tâche et relier {theNode(word)}
       </Button>
     </details>
   );

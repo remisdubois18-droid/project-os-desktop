@@ -93,6 +93,18 @@ export interface StoredPersonCapacity {
   readonly updatedAt: string;
   readonly updatedBy: string;
 }
+
+/**
+ * Port du module pour la liste des personnes : `people.remove` l'appelle avant de retirer une fiche, dans sa transaction. Ce que le module
+ * gardait d'elle seule part avec elle, puisque aucun écran ne le montrerait plus.
+ */
+export const RESOURCES_PEOPLE_SERVICE = 'resources.people';
+export interface ResourcesPeoplePort {
+  /** `cited` : un projet partagé la cite encore ; sa capacité, vue de l'équipe, y reste. */
+  personRemoved(personId: string, cited: boolean): void;
+}
+/** Repli quand le module des ressources n'est pas inscrit : rien à retirer. */
+export const NO_RESOURCES_PEOPLE: ResourcesPeoplePort = { personRemoved: () => undefined };
 export interface ResourceCapacitiesSource {
   list(): readonly StoredPersonCapacity[];
 }

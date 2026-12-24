@@ -26,6 +26,7 @@ const SWALLOWED: Readonly<Record<string, string>> = {
   'features/projects/DecisionRequestDialog.tsx#readDecisionDocuments': 'pièce illisible citée comme telle dans la demande',
   'features/projects/ExpectedDocuments.tsx#readEvidenceFacts': 'pièce sans fait : la preuve est dite « non vérifiable »',
   'features/projects/views/automation-run.ts#dueDaysFrom': 'calcul, pas une lecture : jours refusés, l’échéance n’est pas posée et la phrase le dit',
+  'features/projects/views/team-others.ts#readOtherTasks': 'projets non lus comptés et dits au-dessus du plan de l’équipe',
   'features/projects/views/use-automations.ts#loadDueDays': 'jours non lus : l’échéance n’est pas posée, la phrase le dit',
   'features/projects/views/use-current-person.ts#loadScreenScope': 'liste des personnes non lue : le nom du profil, règle D-319',
   'features/projects/views/use-current-person.ts#readScreenScope': 'même lecture que `useCurrentPerson`, qui dit l’échec sur le même écran',

@@ -15,6 +15,7 @@
  *   `parent-links.ts`) ; le plan de repoussement d'un geste reste sur les dates propres de chaque élément.
  */
 import type { Item, Link, PhaseState } from '../../../../core/contracts/entities';
+import type { DependencyEnd } from '../../../../core/contracts/api/portfolio';
 import type { MethodDefinition, StateCategory } from '../../../../core/contracts/method';
 import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import type { CriticalPathLink, CriticalPathTask } from '../../../../core/domain/critical-path';
@@ -25,10 +26,11 @@ import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { schedulingOf, type TaskConstraint } from '../../../../core/domain/task-constraint';
 import { planningSpan } from '../../../../core/domain/workday-spans';
+import { lineRef } from '../../../../core/domain/qualified-ref';
 import { computeWbsRollups } from '../../../../core/domain/wbs-rollup';
 import { buildWbsTree, type WbsNode } from '../../../../core/domain/wbs-tree';
 import { withParentLinks } from '../../../../core/domain/parent-links';
-import { END_BEFORE_START, NO_DATE_ROLE, NO_START_ROLE, NO_START_VALUE } from './gantt-messages';
+import { ABSENT_END, END_BEFORE_START, NO_DATE_ROLE, NO_START_ROLE, NO_START_VALUE, OTHER_PROJECT_END, type ExternalWhy, type UnseenWhy } from './gantt-messages';
 
 export interface GanttRow {
   id: string;
@@ -81,8 +83,12 @@ export interface GanttModel {
   unplanned: Item[];
   /** Liens dont les deux extrémités sont des lignes montrées (flèches). */
   links: GanttLinkView[];
-  /** Liens vers ou depuis un autre projet : mention, hors du calcul. */
-  external: { id: string; itemId: string; otherRef: string | null; direction: 'pred' | 'succ' }[];
+  /** Liens dont un bout n'est pas dans le projet : mention, hors du calcul. `why` : où est ce bout (`null` : pas encore lu). */
+  external: { id: string; itemId: string; otherRef: string | null; direction: 'pred' | 'succ'; why: ExternalWhy | null }[];
+  /** Nom de chaque bout absent du projet (lignes montrées ou non), pour les phrases d'un geste. */
+  otherRefs: ReadonlyMap<string, string>;
+  /** Prédécesseurs du projet, comptés dans le calcul, qui n'ont pas de ligne ici : la liste les nomme avec la raison. */
+  unseen: (GanttLinkView & { why: UnseenWhy })[];
   /** Entrée du calcul : tous les éléments datés du Planning (indépendamment du filtre d'affichage), annulés exclus. */
   cpmTasks: (CriticalPathTask & { assignee: string | null })[];
   /** Liens écrits (recalcul, repoussement d'un geste). */
@@ -95,7 +101,7 @@ export interface GanttModel {
    * GANTT-LIENS : entrée du plan de repoussement — tous les éléments du Planning (annulés compris, avec leur catégorie : le plan ne déplace ni un
    * terminé ni un annulé), leur période (`planningSpan`) et s'ils sont des jalons.
    */
-  planTasks: { id: string; start: string | null; end: string | null; milestone: boolean; category: StateCategory | null; constraint?: TaskConstraint }[];
+  planTasks: { id: string; start: string | null; end: string | null; milestone: boolean; category: StateCategory | null; started: boolean; constraint?: TaskConstraint }[];
   /** Éléments qui ont des sous-éléments dans le Planning (tâches récapitulatives : jamais déplacées par le recalcul, D-323). */
   parentIds: ReadonlySet<string>;
 }
@@ -109,6 +115,10 @@ export interface GanttModelInput {
   /** Tous les éléments du projet (pour reconnaître un lien interne au projet). */
   projectItems: readonly Item[];
   links: readonly Link[] | null;
+  /** Bouts des liens absents du projet, lus par `portfolio.dependencies` ; sans eux, le modèle ne dit que ce que le lien prouve. */
+  ends?: ReadonlyMap<string, DependencyEnd> | null | undefined;
+  /** Éléments archivés du tableau (T4a) : sans ligne, mais toujours dans le calcul. */
+  archived?: ReadonlySet<string>;
   phases: readonly PhaseState[] | null;
   /** Parents pliés (état de l'écran, rien d'enregistré) : leurs sous-éléments ne sont pas montrés. */
   collapsed?: ReadonlySet<string>;
@@ -118,6 +128,17 @@ const refNumber = (ref: string): number => {
   const m = /(\d+)\s*$/.exec(ref);
   return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
 };
+
+/**
+ * Bout d'un lien absent du projet : supprimé (corbeille), d'un autre projet lisible, ou hors de ce poste. Un lien appartient au projet de son successeur :
+ * un successeur absent de son propre projet est donc supprimé, même sans lecture.
+ */
+function externalEnd(l: Link, id: string, projectId: string | undefined, ends: GanttModelInput['ends']): { why: ExternalWhy | null; ref: string | null } {
+  const end = ends?.get(id);
+  if (l.toEnd && id === l.toId) return { why: l.toEnd.deleted ? 'deleted' : 'unreadable', ref: l.toEnd.ref };
+  if (end) return { why: end.deleted ? 'deleted' : 'other_project', ref: end.projectId === projectId ? end.ref : lineRef(end, end.ref) };
+  return { why: id === l.fromId && l.projectId === projectId ? 'deleted' : null, ref: null };
+}
 
 export function buildGanttModel(a: GanttModelInput): GanttModel {
   const rows: GanttRow[] = [];
@@ -191,25 +212,35 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   }
 
   const shown = new Set(rows.map((r) => r.id));
-  const inProject = new Set(a.projectItems.map((i) => i.id));
+  const inProject = new Map(a.projectItems.map((i) => [i.id, i]));
   const links: GanttLinkView[] = [];
   const external: GanttModel['external'] = [];
+  const otherRefs = new Map<string, string>();
+  const unseen: GanttModel['unseen'] = [];
   const cpmLinks: CriticalPathLink[] = [];
+  const unseenWhy = (id: string): UnseenWhy =>
+    a.archived?.has(id) ? 'archived' : !viewIds.has(id) ? 'outside_view' : unplanned.some((i) => i.id === id) ? 'no_dates' : 'hidden';
   for (const l of a.links ?? []) {
     if (l.kind !== DEPENDENCY_KIND) continue;
     const pred = l.toId;
     const succ = l.fromId;
     const timing = { ...(l.dependencyType && l.dependencyType !== 'fs' ? { type: l.dependencyType } : {}), ...(l.lagDays ? { lag: l.lagDays } : {}) };
-    const predIn = inProject.has(pred);
-    const succIn = inProject.has(succ);
+    const predIn = inProject.get(pred);
+    const succIn = inProject.get(succ);
     if (!predIn || !succIn) {
-      if (succIn && shown.has(succ)) external.push({ id: l.id, itemId: succ, otherRef: l.toEnd?.ref ?? null, direction: 'pred' });
-      if (predIn && shown.has(pred)) external.push({ id: l.id, itemId: pred, otherRef: null, direction: 'succ' });
-      cpmLinks.push({ pred, succ, external: true });
+      const other = predIn ? succ : pred;
+      const { why, ref } = externalEnd(l, other, (predIn ?? succIn)?.projectId, a.ends);
+      otherRefs.set(other, ref ?? (why === 'deleted' ? ABSENT_END : OTHER_PROJECT_END));
+      if (succIn && shown.has(succ)) external.push({ id: l.id, itemId: succ, otherRef: ref, direction: 'pred', why });
+      if (predIn && shown.has(pred)) external.push({ id: l.id, itemId: pred, otherRef: ref, direction: 'succ', why });
+      // Un élément supprimé n'est ni à repousser ni « dans un autre projet » : son lien n'entre dans aucun calcul.
+      if (why !== 'deleted') cpmLinks.push({ pred, succ, external: true });
       continue;
     }
     cpmLinks.push({ pred, succ, ...timing });
-    if (shown.has(pred) && shown.has(succ)) links.push({ id: l.id, pred, succ, ...timing });
+    if (!shown.has(succ)) continue;
+    if (shown.has(pred)) links.push({ id: l.id, pred, succ, ...timing });
+    else unseen.push({ id: l.id, pred, succ, ...timing, why: unseenWhy(pred) });
   }
 
   const cancelled = new Set<string>();
@@ -217,7 +248,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   const cpmTasks: GanttModel['cpmTasks'] = [];
   for (const item of a.viewItems) {
     const span0 = planningSpan(a.def, item);
-    planTasks.push({ id: item.id, start: span0?.start ?? null, end: span0?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), category: stateCategory(a.def, item.typeKey, item.state), // Un parent suit ses sous-éléments : sa contrainte, posée avant qu'il en ait, n'agit plus.
+    planTasks.push({ id: item.id, start: span0?.start ?? null, end: span0?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), category: stateCategory(a.def, item.typeKey, item.state), started: !!item.actualStart, // Un parent suit ses sous-éléments : sa contrainte, posée avant qu'il en ait, n'agit plus.
       ...(item.constraintType && !tree.byId.get(item.id)?.children.length ? { constraint: schedulingOf(item).constraint! } : {}) });
     if (stateCategory(a.def, item.typeKey, item.state) === 'cancelled') {
       cancelled.add(item.id);
@@ -233,7 +264,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   // Liens posés sur un parent : valent pour ses sous-éléments dans le calcul (D-329 (2), `parent-links.ts`).
   const parentOf = new Map<string, string | null>(a.viewItems.map((i) => [i.id, i.parentId && viewIds.has(i.parentId) ? i.parentId : null]));
   const cpmTreeLinks = parentIds.size > 0 ? withParentLinks(parentOf, cpmLinks, new Set(cpmTasks.map((t) => t.id))) : cpmLinks;
-  return { rows, unplanned, links, external, cpmTasks, cpmLinks, cpmTreeLinks, cancelled, planTasks, parentIds };
+  return { rows, unplanned, links, external, otherRefs, unseen, cpmTasks, cpmLinks, cpmTreeLinks, cancelled, planTasks, parentIds };
 }
 
 /* -------------------------------------------------------------------------------------------------- Plans d'écriture des dates */
@@ -247,29 +278,34 @@ const written = (v: unknown): string | null => (typeof v === 'string' && isIsoDa
 function keysOf(def: MethodDefinition, item: Item) {
   const type = findType(def, item.typeKey);
   const startKey = startKeyOf(type);
-  const endKey = dueKeyOf(type);
+  // Décision : la date montrée est la sienne, sinon sa date limite ; on déplace celle qu'on voit.
+  const own = type?.traits.includes('decision') && !startKey ? type.roles?.date : undefined;
+  const endKey = own && written(item.fields[own]) ? own : dueKeyOf(type);
   return { startKey, endKey, realStart: startKey ? written(item.fields[startKey]) : null, realEnd: endKey ? written(item.fields[endKey]) : null };
 }
 
 /**
- * Déplacer toute la barre : chaque date réellement écrite est décalée par `shift` (jours de travail au clavier, jours du calendrier à la souris) ; une
- * date absente reste absente. `shift` rend `null` hors bornes.
+ * Donner à l'élément la période `to` : son début va sur la clé de début, sa fin sur la clé de fin, jamais d'après l'ancienne valeur (début et fin
+ * peuvent être le même jour). Une date absente reste absente ; deux dates écrites à l'envers le restent. `to` nul : hors bornes.
  */
-export function planMove(def: MethodDefinition, item: Item, shift: (iso: string) => string | null): DatePlan {
+export function planSpan(def: MethodDefinition, item: Item, to: { start: string; end: string } | null): DatePlan {
   const { startKey, endKey, realStart, realEnd } = keysOf(def, item);
+  if (realStart === null && realEnd === null) return { ok: false, why: NO_DATE_ROLE };
+  if (to === null) return { ok: false, why: 'date hors de 2000 à 2999' };
+  const reversed = realStart !== null && realEnd !== null && realStart > realEnd;
   const fields: Record<string, string> = {};
   const before: Record<string, string | null> = {};
-  for (const [key, value] of [[startKey, realStart], [endKey, realEnd]] as const) {
-    if (!key || value === null) continue;
-    const next = shift(value);
-    if (next === null) return { ok: false, why: 'date hors de 2000 à 2999' };
-    fields[key] = next;
-    before[key] = value;
+  if (startKey && realStart !== null) {
+    fields[startKey] = reversed ? to.end : to.start;
+    before[startKey] = realStart;
   }
-  if (Object.keys(fields).length === 0) return { ok: false, why: NO_DATE_ROLE };
-  const s = (startKey && fields[startKey]) ?? (endKey && fields[endKey])!;
-  const e = (endKey && fields[endKey]) ?? s;
-  return { ok: true, fields, before, start: s <= e ? s : e, end: s <= e ? e : s };
+  if (endKey && realEnd !== null) {
+    fields[endKey] = reversed ? to.start : to.end;
+    before[endKey] = realEnd;
+  }
+  // Une seule date écrite : la période se réduit à elle.
+  const one = realEnd === null ? to.start : realStart === null ? to.end : null;
+  return { ok: true, fields, before, start: one ?? to.start, end: one ?? to.end };
 }
 
 /** Allonger ou raccourcir par la fin : le type doit avoir un début, et le début doit être écrit. La fin ne passe jamais avant le début. */

@@ -8,7 +8,7 @@ import type { ProjectFileInspection, ProjectFileList, ProjectFileListEntry } fro
 import type { NameStatus } from '../../../core/contracts/api/core';
 import type { ProjectFileReason } from '../../../core/contracts/project-file';
 import { NAME_PHRASES } from '../../../core/domain/session-name';
-import { notCarriedText, refusalSentence, refusalText, type RefusalSide } from '../../../core/domain/sharing-text';
+import { notCarriedLines, refusalSentence, refusalText, type RefusalSide } from '../../../core/domain/sharing-text';
 import { displayText } from '../../../core/domain/project-file';
 import { plural } from '../../components/text';
 import { formatDayOf } from '../../components/dates';
@@ -168,9 +168,7 @@ export function previewView(i: ProjectFileInspection, name: NameStatus | null): 
     ],
     documents: docs,
     attachments: pieces,
-    notCarried: Object.entries(i.notCarried)
-      .filter(([, n]) => n > 0)
-      .map(([k, n]) => notCarriedText(k, n)),
+    notCarried: notCarriedLines(i.notCarried),
     warnings,
     identity,
     blockers: i.blockers.map((b) => refusalSentence(b.reason)),
@@ -214,7 +212,7 @@ export function nameView(s: NameStatus): { state: string; hint: string; canChang
   if (!s.confirmed)
     return {
       state: 'proposé par ce poste, pas encore confirmé',
-      hint: 'Il sera confirmé au premier partage de projet. D’ici là vous pouvez le changer librement avec « Modifier mon nom », dans la barre de gauche.',
+      hint: 'Il sera confirmé au premier partage de projet. D’ici là vous pouvez le changer librement avec « Modifier », à côté de votre nom, en bas du menu de gauche.',
       canChange: false,
     };
   if (!s.locked) return { state: 'confirmé : modifiable une seule fois', hint: 'Si vous le changez, ce sera la seule fois. Les actions déjà faites gardent leur nom dans l’historique.', canChange: true };

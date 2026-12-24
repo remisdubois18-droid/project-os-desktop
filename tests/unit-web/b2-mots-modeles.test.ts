@@ -17,8 +17,8 @@ const lire = (nom: string): string => {
   return source;
 };
 
-/** Les sept fichiers d'écran de B2, `replace-draft.ts` (qui compose des messages) et le fichier des mots. */
-const ECRANS = ['TemplateView.tsx', 'TemplatesPage.tsx', 'AssociationFields.tsx', 'GenerateDialog.tsx', 'GenerationFields.tsx', 'FieldControlsPanel.tsx', 'TemplateFileActions.tsx'];
+/** Les sept fichiers d'écran de B2, la génération depuis une liste (G-documents-7), `replace-draft.ts` (qui compose des messages) et le fichier des mots. */
+const ECRANS = ['TemplateView.tsx', 'TemplatesPage.tsx', 'AssociationFields.tsx', 'GenerateDialog.tsx', 'GenerationFields.tsx', 'FieldControlsPanel.tsx', 'TemplateFileActions.tsx', 'MergeDialog.tsx'];
 const FICHIERS = [...ECRANS, 'replace-draft.ts', 'mots-modeles.ts'];
 
 /** Mots remplacés (colonne « Aujourd'hui » de la table) : [mot, expression de recherche]. */

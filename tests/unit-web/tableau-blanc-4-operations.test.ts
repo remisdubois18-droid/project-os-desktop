@@ -151,10 +151,10 @@ describe('TABLEAU-BLANC TB-4 — tracés', () => {
     expect(r.model.strokes.at(-1)).toEqual({ id: 't3', color: 'blue', width: 'thick', points: [0, 0, 10.5, 10], arrow: true });
     expect(r.model.strokes[0]).toBe(m.strokes[0]);
     expect(r.model.nodes).toBe(m.nodes);
-    const erased = ok(eraseStroke(r.model, 't1'));
+    const erased = ok(eraseStroke(r.model, ['t1']));
     expect(erased.model.strokes.map((s) => s.id)).toEqual(['t2', 't3']);
     expect(erased.model.strokes[0]).toBe(m.strokes[1]);
-    expect(ko(eraseStroke(m, 'zz'))).toBe('Tracé introuvable.');
+    expect(ko(eraseStroke(m, ['zz']))).toBe('Tracé introuvable.');
   });
 
   it('un tracé non arrondi, ou au-delà d’une borne, est refusé avec la phrase du noyau et n’est jamais rangé', () => {
@@ -190,6 +190,6 @@ describe('TABLEAU-BLANC TB-4 — modèle rendu', () => {
     const bad = { ...sampleWhiteboard(), strokes: [{ id: 't1', color: 'blue', width: 'thin', points: [0, 0, Number.NaN, 1] }] } as WhiteboardModel;
     expect(ko(moveElement(bad, 'e1', 20, 0))).toBe('Tracé « t1 » : point 2 : nombre fini attendu.');
     const badNode = { ...sampleWhiteboard(), nodes: [...sampleWhiteboard().nodes, { id: 'e9', label: '<b>\n', shape: 'rect', x: 0, y: 0 }] } as WhiteboardModel;
-    expect(ko(eraseStroke(badNode, 't1'))).toBe('Élément : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle.');
+    expect(ko(eraseStroke(badNode, ['t1']))).toBe('Élément : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle.');
   });
 });

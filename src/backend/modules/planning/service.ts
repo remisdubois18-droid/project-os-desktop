@@ -7,6 +7,7 @@
  */
 import type { PlanningDays } from '../../../core/contracts/api/planning';
 import { PosError } from '../../../core/contracts/errors';
+import { shownSpans } from '../../../core/domain/wbs-rollup';
 import { planningDays } from '../../../core/domain/workday-spans';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readCalendars } from '../workcal/read';
@@ -20,6 +21,6 @@ export class PlanningService {
     const view = def.views.find((v) => v.key === p.viewKey);
     if (!view || view.kind !== 'timeline') throw new PosError('VALIDATION', 'Cette vue n’est pas un planning : les jours non travaillés ne se lisent que pour un planning.');
     const items = this.s.items.listReadable({ projectId: p.projectId });
-    return { projectId: p.projectId, ...planningDays({ calendars: readCalendars(this.s.db, { projectId: p.projectId }), def, items, typeKeys: view.typeKeys, from: p.from, to: p.to }) };
+    return { projectId: p.projectId, ...planningDays({ calendars: readCalendars(this.s.db, { projectId: p.projectId }), def, items, typeKeys: view.typeKeys, spanOf: shownSpans(def, items, view.typeKeys).of, from: p.from, to: p.to }) };
   }
 }

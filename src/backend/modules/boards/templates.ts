@@ -1,7 +1,7 @@
 /**
  * Service des modèles de carte (T5b, UC-16, UC-37, UC-42). Un modèle appartient au projet et suit son fichier (trois tables
  * répliquées de portée projet : le modèle, ses étiquettes **par leur nom**, ses cases). On l'enregistre depuis une carte, on l'archive,
- * on le restaure ; on ne le modifie pas et on ne le supprime jamais. Aucune carte, aucune étape, aucun nombre du projet ne change
+ * on le restaure ; on ne le modifie pas (seul un nom de personne y suit sa fiche) et on ne le supprime jamais. Aucune carte, aucune étape, aucun nombre du projet ne change
  * (D-66) : créer une carte depuis un modèle passe par `items.create` (suite de l'écran), pas par ici.
  *
  * Une ligne de Journal par geste, de genre `board`, rattachée au projet, de résumé **sans nom, sans titre, sans nombre**.
@@ -12,10 +12,11 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { BoardTemplateRecord, BoardTemplatesState } from '../../../core/contracts/api/boards';
-import type { Project } from '../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { FieldValues, Project } from '../../../core/contracts/entities';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { cleanLine } from '../../../core/domain/board-paste';
 import {
+  fittingFields,
   readTemplate,
   TEMPLATE_ARCHIVED_SUMMARY,
   TEMPLATE_RESTORED_SUMMARY,
@@ -26,8 +27,10 @@ import {
   templatesTooMany,
   validateTemplateDraft,
 } from '../../../core/domain/board-templates';
+import { NAME_SEPARATOR } from '../../../core/domain/fields';
 import { decideCreation } from '../../../core/domain/item-decisions';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { listedRenameRefusal, listsPerson, replacePersonValues, usesPerson, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface TemplateRow {
@@ -54,7 +57,7 @@ export class BoardTemplateService {
 
   /** Modèles du projet (actifs et archivés), dans l'ordre de création ; lecture défensive (aucune exception sur une ligne forgée). */
   getTemplates(projectId: string): BoardTemplatesState {
-    const { project } = this.project(projectId, false);
+    const { project, def } = this.project(projectId, false);
     const rows = this.s.db.all<TemplateRow>(
       'SELECT id, project_id, type_key, title, fields, created_at, created_by, archived_at, archived_by FROM board_card_templates WHERE project_id = ? ORDER BY created_at, id',
       project.id,
@@ -71,11 +74,24 @@ export class BoardTemplateService {
         archivedAt: r.archived_at === null ? null : String(r.archived_at),
         archivedBy: r.archived_by === null ? null : cleanLine(String(r.archived_by)),
       };
-      return read.usable
-        ? { ...base, title: read.title, usable: true, fields: read.fields as BoardTemplateRecord['fields'], labelNames: read.labelNames, entries: read.entries }
-        : { ...base, title: read.title, usable: false, fields: {}, labelNames: [], entries: [] };
+      if (!read.usable) return { ...base, title: read.title, usable: false, fields: {}, labelNames: [], entries: [] };
+      // Le modèle gardé ne change pas : seul ce que la carte reprendra est rendu, avec le nom de ce qui est laissé.
+      const type = findType(def, base.typeKey);
+      const { fields, unfit } = type ? fittingFields(type.fields, read.fields) : { fields: read.fields, unfit: [] };
+      const leftFields = unfit.map((f) => ({ label: f.label ?? this.formerLabel(project, base.typeKey, f.key), ...(f.partly ? { partly: f.partly } : {}) }));
+      return { ...base, title: read.title, usable: true, fields: fields as BoardTemplateRecord['fields'], ...(leftFields.length > 0 ? { leftFields } : {}), labelNames: read.labelNames, entries: read.entries };
     });
     return { projectId: project.id, templates };
+  }
+
+  /** Nom d'un champ que la méthode n'a plus, lu dans la plus récente de ses versions (ou de celles dont elle est la copie) qui l'a ; à défaut, sa clé. */
+  private formerLabel(project: Project, typeKey: string, key: string): string {
+    const keys = [project.methodKey, ...this.s.methods.ancestorsOf(project.methodKey)];
+    for (const m of this.s.methods.list().filter((x) => keys.includes(x.key))) {
+      const label = findType(this.s.methods.definition(m.key, m.version), typeKey)?.fields.find((f) => f.key === key)?.label;
+      if (label) return label;
+    }
+    return key;
   }
 
   /** Un seul instant pour toutes les écritures du geste : l'opération porte cet instant, les autres postes et le point le reprennent (mêmes heures partout). */
@@ -136,5 +152,41 @@ export class BoardTemplateService {
 
   private record(project: Project, summary: string, action: string): void {
     this.s.record({ projectId: project.id, entityKind: 'board', entityId: project.id, action: `board.${action}`, data: { summary } });
+  }
+}
+
+/** D-328 : personnes choisies dans les champs d'un modèle de carte, réécrites au renommage et à la fusion ; un modèle archivé suit le nom sans compter. */
+export class TemplatePersonNames implements PersonNameHolder {
+  readonly what = ['modèle de carte', 'modèles de carte'] as const;
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private citing(name: string): { row: TemplateRow; defs: readonly FieldDef[]; fields: FieldValues }[] {
+    return this.s.db.all<TemplateRow>('SELECT * FROM board_card_templates ORDER BY project_id, created_at, id').flatMap((row) => {
+      const read = readTemplate({ id: row.id, typeKey: row.type_key, title: row.title, fields: row.fields, labelNames: [], entries: [] });
+      const defs = findType(this.s.projects.methodOf(this.s.projects.get(row.project_id)), row.type_key)?.fields ?? [];
+      const fields = (read.usable ? read.fields : {}) as FieldValues;
+      return usesPerson(defs, fields, name) ? [{ row, defs, fields }] : [];
+    });
+  }
+
+  usage(name: string): number {
+    return this.citing(name).filter(({ row }) => row.archived_at === null).length;
+  }
+
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
+    let n = 0;
+    for (const { row, defs, fields } of this.citing(from)) {
+      const next = replacePersonValues(defs, fields, from, to);
+      if (!next || this.s.handedBack(row.project_id) || within?.(row.project_id) === false) continue;
+      this.s.projects.assertLentConfirmed({ id: row.project_id });
+      if (NAME_SEPARATOR.test(to) && listsPerson(defs, fields, from)) {
+        const message = listedRenameRefusal(from, to);
+        throw new PosError('VALIDATION', message, [{ path: 'name', message }]);
+      }
+      this.s.db.run('UPDATE board_card_templates SET fields = ? WHERE id = ?', JSON.stringify(next), row.id);
+      this.s.record({ projectId: row.project_id, entityKind: 'board', entityId: row.project_id, action: 'board.templateSaved', data: { summary: TEMPLATE_SAVED_SUMMARY }, correlationId });
+      n += 1;
+    }
+    return n;
   }
 }

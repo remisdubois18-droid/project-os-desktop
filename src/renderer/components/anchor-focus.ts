@@ -11,6 +11,8 @@ import { useEffect, useRef } from 'react';
 import './anchor-focus.css';
 
 export const ANCHOR_TARGET_CLASS = 'anchor-target';
+/** Carte « Archive du projet » de la Fiche projet : un écran d'un autre module peut y mener. */
+export const PROJECT_ARCHIVE_ANCHOR = 'archive-du-projet';
 
 /** Élément de l'écran qui porte ce repère (comparaison exacte, sans sélecteur construit à partir du repère). */
 export function findAnchor(root: ParentNode, anchor: string): HTMLElement | null {

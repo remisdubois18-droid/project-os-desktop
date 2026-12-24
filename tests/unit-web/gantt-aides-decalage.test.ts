@@ -1,6 +1,6 @@
 /**
  * FINITIONS-D280 F2 (BAO-15 demande 5, CH-12) — aides communes des décalages, prouvées chez leurs deux appelants : `shiftWritesOf` (écritures des pas
- * d'un plan : élément relu, jours de travail **de son calendrier**, refus de `planMove` gardé, élément introuvable) et `daysNote` (« Jours comptés : … »)
+ * d'un plan : élément relu, jours de travail **de son calendrier**, refus de `planSpan` gardé, élément introuvable) et `daysNote` (« Jours comptés : … »)
  * sont appelées par le Gantt (`successorWrites`) et par le report d'une demande de changement (`reportWrites`, `buildPreview`). Une mutation de l'aide
  * doit rougir les deux. Octobre 2031 : 13 lundi, 16 jeudi, 17 vendredi, 20 lundi ; jours de Paule du lundi au jeudi ; équipe du lundi au vendredi.
  */
@@ -29,7 +29,7 @@ const item = (id: string, fields: Record<string, string>, extra: Partial<Item> =
   ({ id, projectId: 'p', typeKey: 'carte', ref: `R-${id}`, title: `Titre ${id}`, state: 'afaire', fields, phase: null, rev: 2, deletedAt: null, ...extra }) as unknown as Item;
 const dep = (id: string, succ: string, pred: string): Link => ({ id, projectId: 'p', fromId: succ, toId: pred, kind: 'depends_on', createdAt: '', createdBy: '' }) as Link;
 
-// A 13-14 déplacé au 14-15 ; B (jours de Paule) et C dépendent de A. C est relu sous un type sans rôle de date : `planMove` le refuse.
+// A 13-14 déplacé au 14-15 ; B (jours de Paule) et C dépendent de A. C est relu sous un type sans rôle de date : `planSpan` le refuse.
 const A = item('A', { debut: '2031-10-13', echeance: '2031-10-14' });
 const B = item('B', { debut: '2031-10-15', echeance: '2031-10-16' });
 const C = item('C', { debut: '2031-10-15', echeance: '2031-10-15' });
@@ -40,7 +40,7 @@ const rowDays = new Map<string, RowDays>([
 ]);
 
 describe('Gantt (`successorWrites`) : aides communes', () => {
-  it('jours de la personne, refus de planMove gardé, phrase des jours', () => {
+  it('jours de la personne, refus de planSpan gardé, phrase des jours', () => {
     const items = [A, B, C];
     const model = buildGanttModel({ def, viewItems: items, kept: items, projectItems: items, links: [dep('l1', 'B', 'A'), dep('l2', 'C', 'A')], phases: null });
     const fresh = new Map<string, Item>([...items.map((i) => [i.id, i] as const), ['C', { ...C, typeKey: 'note' } as Item]]);
@@ -57,7 +57,7 @@ describe('Gantt (`successorWrites`) : aides communes', () => {
 });
 
 describe('report d’une demande (`reportWrites`, `buildPreview`) : mêmes aides', () => {
-  it('jours de la personne, refus de planMove gardé, élément introuvable sans identifiant', () => {
+  it('jours de la personne, refus de planSpan gardé, élément introuvable sans identifiant', () => {
     const steps = [
       { id: 'B', days: 1, start: '', end: '', mention: null, direct: true },
       { id: 'C', days: 1, start: '', end: '', mention: null, direct: true },

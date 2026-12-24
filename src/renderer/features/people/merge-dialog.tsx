@@ -7,6 +7,7 @@
  * alias ni personne (jamais une fusion), et la proposition ne revient plus pour ces deux noms. « Ne rien fusionner » n'écrit toujours rien.
  */
 import { useId, useState } from 'react';
+import type { PersonRecord } from '../../../core/contracts/api/people';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { notifyPeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
@@ -15,12 +16,14 @@ import { DISTINCT_BUTTON, distinctHint, distinctToast, mergeConfirmText, mergedT
 
 /** Fenêtre de confirmation : le nom gardé se choisit ici ; « Ne rien fusionner » a le focus. */
 /** `listed` : noms des personnes inscrites dans la liste — la fenêtre dit si la personne gardée sera inscrite et si l'écriture absorbée quitte la liste. */
+/** `people` : la liste, pour citer les autres écritures de la personne absorbée, qui la suivent. */
 /** `refusable` : la paire est une proposition de fusion en cours (écritures voisines, pas déjà refusée) — le refus mémorisé est alors offert. */
 export function MergeDialog({
   names,
   listed,
   known,
   refusable = false,
+  people = [],
   onDone,
   onClose,
 }: {
@@ -28,6 +31,7 @@ export function MergeDialog({
   listed: readonly string[];
   known: readonly string[];
   refusable?: boolean;
+  people?: readonly PersonRecord[];
   onDone: () => void;
   onClose: () => void;
 }) {
@@ -37,6 +41,7 @@ export function MergeDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const absorb = keep === names[0] ? names[1] : names[0];
+  const follow = people.find((p) => p.name === absorb)?.aliases.map((a) => a.name) ?? [];
   const confirm = async () => {
     setBusy(true);
     setError(null);
@@ -93,7 +98,7 @@ export function MergeDialog({
           </label>
         ))}
       </fieldset>
-      <p data-people="texte-fusion">{mergeConfirmText(keep, absorb, { keepListed: listed.includes(keep), absorbListed: listed.includes(absorb) })}</p>
+      <p data-people="texte-fusion">{mergeConfirmText(keep, absorb, { keepListed: listed.includes(keep), absorbListed: listed.includes(absorb), follow })}</p>
       {refusable && (
         <p className="small muted" data-people="texte-refus">
           {distinctHint(names)}

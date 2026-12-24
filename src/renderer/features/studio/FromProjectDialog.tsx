@@ -67,6 +67,7 @@ export function FromProjectDialog({ methods, archivedKeys, onClose, onCreated }:
     <Modal
       title="Partir d’un projet"
       onClose={close}
+      ownQuestion
       footer={
         <>
           <Button disabled={busy} onClick={close}>

@@ -10,7 +10,7 @@ describe('T12a : phrases de la fenêtre', () => {
   it('le titre, l’entrée et les états, exacts', () => {
     expect(m.RULES_TITLE).toBe('Règles automatiques');
     expect(m.RULES_ENTRY).toBe('Règles automatiques…');
-    expect(m.RULE_STATE).toEqual({ active: 'Active', disabled: 'Désactivée', fix: 'À corriger', aside: 'Mise de côté' });
+    expect(m.RULE_STATE).toEqual({ active: 'Active', disabled: 'Désactivée', fix: 'À corriger', aside: 'Mise de côté', idle: 'Sans effet ici' });
     expect(m.PAUSE_ON).toBe('Mettre en pause les automatisations');
     expect(m.PAUSE_OFF).toBe('Reprendre les automatisations');
   });

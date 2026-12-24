@@ -16,14 +16,19 @@ import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonUsage, type ProjectFilter } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
-import { closeNames } from '../../../core/people';
+import { closeNames, NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectorySource, type PersonResolver } from '../../../core/people';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { isPersonField, NAME_SEPARATOR } from '../../../core/domain/fields';
-import { listsPerson, separatorRefusal } from '../../../core/people/fields';
+import { listedRenameRefusal, listsPerson } from '../../../core/people/fields';
 
 function registryOf(s: WorkspaceSession): PeopleRegistry {
   return s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY);
+}
+
+/** Autres écritures des personnes de la liste, relues à l'appel ; sans module `people` : aucune. */
+export function peopleNames(s: WorkspaceSession): PersonResolver {
+  return personResolver(s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
 }
 
 /** Valeurs à écrire, champs « personne » réglés ; nouvelles fiches inscrites. Doit être appelée dans la transaction de l'écriture. */
@@ -39,17 +44,58 @@ export function settlePersonFields(s: WorkspaceSession, defs: readonly FieldDef[
 /**
  * Changement de version (D-613) : les noms d'un champ de texte devenu « personne » ou « plusieurs personnes » entrent dans la liste des
  * personnes. Un autre genre de champ ne porte pas de nom : une date ne devient jamais une personne.
- * Un nom voisin devient une fiche au lieu d'arrêter le changement ; la fusion la propose ensuite.
+ * Un nom qui ne diffère d'une seule fiche que par la casse ou les accents prend cette fiche ; sinon il en devient une, sans rien arrêter.
  */
 export function settleMigratedPersons(s: WorkspaceSession, from: readonly FieldDef[], to: readonly FieldDef[], values: FieldValues): FieldValues {
-  const texts = new Set(from.filter((d) => d.type === 'text' || d.type === 'longtext').map((d) => d.key));
-  const defs = to.filter((d) => isPersonField(d) && texts.has(d.key));
+  const defs = textsToPersons(from, to);
   if (!defs.length) return values;
+  return keptPersons(s, { near: 'take' })(defs, values);
+}
+
+function textsToPersons(from: readonly FieldDef[], to: readonly FieldDef[]): FieldDef[] {
+  const texts = new Set(from.filter((d) => d.type === 'text' || d.type === 'longtext').map((d) => d.key));
+  return to.filter((d) => isPersonField(d) && texts.has(d.key));
+}
+
+/** Personnes que `settleMigratedPersons` inscrirait pour ces valeurs, prises l'une après l'autre ; rien n'est écrit. */
+export function arrivingPersons(s: WorkspaceSession, moved: readonly { from: readonly FieldDef[]; to: readonly FieldDef[]; values: FieldValues }[]): string[] {
+  const directory = registryOf(s).directory();
+  const names: string[] = [];
+  for (const { from, to, values } of moved) {
+    const defs = textsToPersons(from, to);
+    if (!defs.length) continue;
+    const people = [...directory.people, ...names.map((name) => ({ id: name, name, aliases: [] }))];
+    const plan = settlePersonValues(defs, {}, values, { ...directory, people }, { lenient: true, near: 'take' });
+    if (plan.ok) names.push(...plan.register);
+  }
+  return names;
+}
+
+/**
+ * Règle sans refus les personnes de valeurs gardées, l'une après l'autre : nom d'aujourd'hui d'une fiche renommée ou fusionnée ; une personne
+ * absente de la liste y entre. Sert au changement de version et à son retour arrière, dans la transaction de l'écriture.
+ */
+export function keptPersons(s: WorkspaceSession, opts: { near?: 'take' } = {}): (defs: readonly FieldDef[], values: FieldValues) => FieldValues {
   const registry = registryOf(s);
-  const plan = settlePersonValues(defs, {}, values, registry.directory(), { lenient: true });
-  if (!plan.ok) return values;
-  if (plan.register.length) registry.register(plan.register);
-  return plan.values;
+  let directory = registry.directory();
+  return (defs, values) => {
+    const plan = settlePersonValues(defs, {}, values, directory, { lenient: true, ...opts });
+    if (!plan.ok) return values;
+    if (plan.register.length) {
+      registry.register(plan.register);
+      directory = registry.directory();
+    }
+    return plan.values;
+  };
+}
+
+/** Personnes citées par des valeurs gardées et absentes de la liste : `keptPersons` les y remettrait. */
+export function absentPersons(s: WorkspaceSession, kept: readonly { defs: readonly FieldDef[]; values: FieldValues }[]): string[] {
+  const directory = registryOf(s).directory();
+  return [...new Set(kept.flatMap(({ defs, values }) => {
+    const plan = settlePersonValues(defs, {}, values, directory, { lenient: true });
+    return plan.ok ? plan.register : [];
+  }))];
 }
 
 /**
@@ -127,7 +173,7 @@ export class PersonNames implements PersonNamesPort {
       if (next || touched.length) this.s.projects.assertLentConfirmed({ id: project.id });
       // D-613 : une liste de personnes ne reçoit jamais un nom qu'un fichier relirait comme deux personnes.
       if (NAME_SEPARATOR.test(to) && (listsPerson(projectDefs, current, from) || items.some(({ row, defs }) => listsPerson(defs, parseJson<FieldValues>(row.fields, {}), from)))) {
-        const message = `« ${from} » figure dans une liste de personnes : ${separatorRefusal(to)} Choisissez un nom sans ces signes.`;
+        const message = listedRenameRefusal(from, to);
         throw new PosError('VALIDATION', message, [{ path: 'name', message }]);
       }
       if (next) {

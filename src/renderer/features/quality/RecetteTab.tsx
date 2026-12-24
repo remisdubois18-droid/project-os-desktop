@@ -1,9 +1,9 @@
 /**
  * Onglet « Recette » d'un projet (chantier BAO-14 étape 2 ; UC-16, UC-20 en partie) : campagnes et leurs résultats, anomalies
- * ouvertes par gravité, réserves ouvertes, bloquantes et levées avec leur origine (réunion, campagne), et « Préparer une
+ * ouvertes par gravité, réserves ouvertes, bloquantes et levées avec leur origine (réunion, campagne, livrable), et « Préparer une
  * campagne » avec « Annuler ». Affiché seulement si le bloc `modules.quality` de la méthode est valide.
  *
- * Lectures : `ctx.items` (déjà lus par la page du projet, copie invitée comprise) ; `links.list` (origine « réunion », liens de la
+ * Lectures : `ctx.items` (déjà lus par la page du projet, copie invitée comprise) ; `links.list` (origines « réunion » et « livrable », liens de la
  * matrice de traçabilité, étape 3) et
  * `phases.overview` (réserves texte des décisions de jalon, citées en lecture) ; écrire dépend du seul projet modifiable.
  * AUCUNE transition n'est lancée ici : une réserve se lève dans sa fiche, par
@@ -46,7 +46,7 @@ import { TraceabilityMatrix } from './TraceabilityMatrix';
 import { ALREADY_PREPARED, preparedTestIds, prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
 
 export const RESERVE_STATUS_LABELS: Record<ReserveStatus, string> = { open: 'Ouvertes', blocked: 'Bloquantes', lifted: 'Levées', cancelled: 'Annulées' };
-export const READ_ONLY_TEXT = 'Ce projet est en lecture : l’onglet montre la recette sans rien modifier.';
+export const READ_ONLY_TEXT = 'Ce projet est en lecture : la rubrique montre la recette sans rien modifier.';
 export const PARTIAL_TEXT = 'Copie partielle : les compteurs ne portent que sur les éléments de cette copie.';
 export const LIFT_HINT = 'Une réserve se lève dans sa fiche, par une personne, selon les statuts de la méthode.';
 export const ANOMALIES_ALL_CAMPAIGNS = 'Anomalies ouvertes sur ses cas de test (toutes campagnes)';
@@ -315,7 +315,12 @@ function ReservesTable({ ctx, rows, byId, def }: { ctx: Pick<ProjectContext, 'op
                       {' '}Réunion <ItemLink ctx={ctx} item={byId.get(m)} id={m} />
                     </span>
                   ))}
-                  {!r.campaignId && r.meetingIds.length === 0 && <span className="muted">—</span>}
+                  {r.deliverableIds.map((d) => (
+                    <span key={d}>
+                      {' '}Livrable <ItemLink ctx={ctx} item={byId.get(d)} id={d} />
+                    </span>
+                  ))}
+                  {!r.campaignId && r.meetingIds.length + r.deliverableIds.length === 0 && <span className="muted">—</span>}
                 </td>
               </tr>
             );
@@ -360,7 +365,7 @@ function MilestoneReserves({
           <li key={d.id}>
             <blockquote className="quality-quote">{d.reserves}</blockquote>
             <span className="small muted">
-              {d.decidedBy}, {d.decidedAt.slice(0, 10)}
+              {d.decidedBy}, {formatDateFr(d.decidedAt.slice(0, 10))}
             </span>
             {follow?.(d)}
           </li>
@@ -484,7 +489,7 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
 }
 
 export function RecetteView(p: {
-  ctx: Pick<ProjectContext, 'openItem' | 'items' | 'project'>;
+  ctx: Pick<ProjectContext, 'openItem' | 'items' | 'project'> & Partial<Pick<ProjectContext, 'createItem'>>;
   def: MethodDefinition;
   config: QualityConfig;
   overview: QualityOverview;
@@ -518,12 +523,22 @@ export function RecetteView(p: {
   const showCampaigns = overview.campaigns.length > 0 || !!p.refusal || !!p.pvError;
   const showAnomalies = overview.anomalies.open > 0;
   const nothingYet = !showCampaigns && !showAnomalies && !hasReserves;
+  const emptyTypes = [config.tests?.typeKey, config.campaigns?.typeKey].flatMap((k) => def.objectTypes.filter((t) => t.key === k));
   return (
     <div className="quality" data-quality="onglet">
       {nothingYet && (
         <p className="muted" data-quality="vide">
           Aucune campagne, anomalie ni réserve pour l’instant.
         </p>
+      )}
+      {nothingYet && writable && emptyTypes.length > 0 && (
+        <div className="quality-inline">
+          {emptyTypes.map((t, i) => (
+            <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem?.(t.key)}>
+              + {t.label}
+            </Button>
+          ))}
+        </div>
       )}
       {isCopy(ctx.project) && <p className="banner banner-info">{PARTIAL_TEXT}</p>}
       {!writable && <p className="banner banner-info">{note ?? READ_ONLY_TEXT}</p>}

@@ -13,7 +13,7 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import { civilOf, isDay, momentInstant, touches } from '../../../../core/connectors/agenda/moments';
-import { AgendaConflictError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
 import { isKnownTimeZone } from '../../../../core/connectors/ics';
 import { ianaZone } from '../../../../core/connectors/agenda/ics-resource';
 import { addDays } from '../../../../core/domain/dates';
@@ -159,6 +159,9 @@ export function graphAgendaPort(p: { exchange: GraphExchange; stationZone: strin
     },
     get: ({ calendarId, id }) => get(calendarId, id),
     async create({ calendarId, draft }) {
+      const same = `singleValueExtendedProperties/Any(ep: ep/id eq '${GRAPH_KEY_PROPERTY}' and ep/value eq '${draft.ownKey.replace(/'/g, "''")}')`;
+      const there = (await readAll(`${calendar(calendarId)}/events?$filter=${encodeURIComponent(same)}&${query}`, 'Lecture de l’agenda Outlook')).map(eventOf).find((e) => !e.cancelled);
+      if (there) throw new AgendaExistsError(there);
       const body = {
         subject: draft.title,
         body: { contentType: 'text', content: draft.description },

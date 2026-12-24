@@ -26,7 +26,8 @@ import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ConfirmClose, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
-import { fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
+import { dirtyGuards, fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
+import { nextRank } from '../../components/typing-ledger';
 import { ReadFailed } from '../../components/query-state';
 import { CHANGED_ELSEWHERE_TITLE, CONFLICT_INTRO, KEEP_MINE, TAKE_THEIRS, conflictLine, type ItemKey } from './item-merge';
 import { itemControlId, useFieldGestures, useItemAutosave } from './use-item-autosave';
@@ -53,15 +54,18 @@ import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { CardReuse } from './CardReuse';
 import { childrenWarning, WbsSection } from './wbs/WbsSection';
+import { conflictsAfterDeletion } from './removal-conflicts';
 import { ItemSchedulingSection } from './ItemSchedulingSection';
 import { ItemRollups } from './ItemRollups';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
 import { ItemTimeSection } from './time/ItemTimeSection';
+import { RepeatNotice } from './status-repeat/RepeatNotice';
+import { TimerNotice } from './time/StopTimer';
 import { Sign } from '../../components/icons';
 import { ItemProgressSection } from './ItemProgressSection';
 import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
-import { askConfirm } from '../../components/confirm-dialog';
+import { ConfirmDialog } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 import { heldMessages, issuePlace, messagesByPlace, missingLeadText } from './item-issues';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -88,9 +92,9 @@ export const RELATED_TITLE = 'Éléments reliés';
  */
 export const PHASE_FIELD_HINT = 'Le jalon de cette étape compte l’élément ; s’il reste ouvert une fois l’étape passée, le jalon de l’étape suivante le compte aussi.';
 export const RELATED_UNREAD = 'Les éléments reliés n’ont pas pu être lus. Rouvrez la fiche pour réessayer.';
-export const RELATED_DECISION_HINT = 'onglet « Étapes et jalons », historique des décisions';
+export const RELATED_DECISION_HINT = 'rubrique « Étapes et jalons », historique des décisions';
 /** Décision de clôture : son historique est dans la fiche du projet. */
-export const RELATED_CLOSURE_HINT = 'onglet « Fiche projet », clôture du projet';
+export const RELATED_CLOSURE_HINT = 'rubrique « Fiche projet », clôture du projet';
 
 export interface RelatedEntry {
   item: Item;
@@ -390,6 +394,7 @@ export function ItemEditor({
   /** Statut affiché : reçoit le focus du clavier après un changement de statut (le bouton utilisé disparaît ; ACC-N04, D-380). */
   const stateNow = useRef<HTMLParagraphElement>(null);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   // « Comprendre les champs » (UI-05) : dialogue ouvert par-dessus la fiche — la saisie n'est ni perdue ni modifiée.
   const [fieldsHelpOpen, setFieldsHelpOpen] = useState(false);
   /** « Enregistrer et fermer » : création valide, ou enregistrement en échec à réessayer. */
@@ -399,6 +404,17 @@ export function ItemEditor({
   // Fiche existante : seule une saisie que quelque chose empêche d'enregistrer est « à perdre » ; le reste part tout seul. Au verrouillage
   // de l'espace (D-481) : le champ quitté s'enregistre, et ce qui ne peut pas l'être va dans la copie proposée à la réouverture.
   useDirtyGuard(engine ? () => engine.blocked() : dirty, canSave ? saveAndClose : undefined);
+  // Saisies qu'une section garde jusqu'à son propre bouton (« Dates imposées », commentaire ; planning-11). Ouvertes après la fiche : celles de
+  // l'écran du dessous n'en font pas partie.
+  const openedAt = useRef(0);
+  openedAt.current ||= nextRank();
+  const sectionDrafts = () => dirtyGuards().filter((g) => (g.since ?? 0) > openedAt.current);
+  /** « Enregistrer et fermer » : la fiche, puis chaque section ; la première qui refuse garde la fiche ouverte et dit pourquoi. */
+  const saveAll = async () => {
+    if (!(await saveAndClose())) return false;
+    for (const g of sectionDrafts()) if (!(await g.save?.())) return false;
+    return true;
+  };
   /** Champ à corriger ou à trancher en premier. */
   const focusBlocked = () => {
     const s = engine?.snapshot();
@@ -416,16 +432,17 @@ export function ItemEditor({
     // Échap depuis un champ : on le quitte comme à la souris (une date à moitié tapée n'est lue qu'à ce moment).
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.closest(ITEM_FIELDS)) active.blur();
+    const leave = () => (sectionDrafts().length > 0 ? setConfirmExit(true) : onClose());
     const now = engine.snapshot();
     if (!now.dirty && !now.failure) {
-      onClose();
+      leave();
       return;
     }
     if (closing.current) return;
     closing.current = true;
     void engine.flush().then((ok) => {
       closing.current = false;
-      if (ok) onClose();
+      if (ok) leave();
       else setConfirmExit(true);
     });
   };
@@ -600,17 +617,19 @@ export function ItemEditor({
     }
   };
 
-  const remove = async () => {
+  const askRemove = async () => {
     if (!item || !engine) return;
     await engine.flush();
     // La saisie du titre vient peut-être de partir : la question nomme ce qui est enregistré, pas la version affichée au clic.
     const current = engine.snapshot().item ?? item;
     // Dépendances entrantes (UC-21) : d'autres éléments, éventuellement d'autres projets, attendent celui-ci.
-    const incoming = await call('links.list', { projectId, itemId: item.id, kind: 'depends_on', includeIncoming: true })
-      .then((links) => links.filter((l) => l.toId === item.id).length)
-      .catch(() => 0);
-    const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '') + childrenWarning(items, item.id);
-    if (!(await askConfirm({ title: 'Supprimer cet élément ?', message: `Supprimer ${current.ref} « ${current.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }))) return;
+    const incoming = await conflictsAfterDeletion(projectId, [item.id]).catch(() => 0);
+    const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'dépendance sera signalée', 'dépendances seront signalées')} en conflit, car un autre élément attend celui-ci.` : '') + childrenWarning(items, item.id);
+    setRemoving(`Supprimer ${current.ref} « ${current.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`);
+  };
+  const remove = async () => {
+    setRemoving(null);
+    if (!item || !engine) return;
     try {
       const deleted = await engine.exclusive((latest) => call('items.delete', { id: latest.id, rev: latest.rev }));
       // NOV-19, ERG-05 (audit du 21/12) : le titre, « Annuler » pendant au moins 10 secondes (restauration ordinaire, mêmes contrôles
@@ -709,6 +728,10 @@ export function ItemEditor({
   // Champs et gestes d'écriture inactifs : projet en lecture, ou élément supprimé (rien ne s'y enregistre).
   const writable = !readOnly && !item?.deletedAt;
 
+  /** Sections à demander avant de sortir ; « Enregistrer et fermer » seulement si tout ce qui attend sait s'enregistrer. */
+  const waiting = confirmExit ? sectionDrafts() : [];
+  const canSaveAll = (canSave || (waiting.length > 0 && !engine?.blocked())) && waiting.every((g) => g.save);
+
   // Sortie (UI-02, D-478) : croix, Échap, fond, « Fermer » et « Annuler » passent par `requestClose`.
   return (
     // V-13 : fiche où l'on écrit ; aucune en création (la fiche peut s'ouvrir par-dessus une réunion ou un document). Sans effet sur la mise en page.
@@ -716,11 +739,13 @@ export function ItemEditor({
     <Modal
       title={heading}
       onClose={requestClose}
+      // Les champs de l'élément répondent pour eux-mêmes ; un commentaire, une case ou un réglage en cours est demandé par la fenêtre.
+      ownQuestion={engine ? () => engine.blocked() : true}
       wide
       footer={
         <>
           {item && !item.deletedAt && !readOnly && (
-            <Button variant="danger" onClick={() => void remove()} className="footer-left" disabled={deleteNote !== null} title={deleteNote ?? undefined}>
+            <Button variant="danger" onClick={() => void askRemove()} className="footer-left" disabled={deleteNote !== null} title={deleteNote ?? undefined}>
               Supprimer
             </Button>
           )}
@@ -1025,9 +1050,16 @@ export function ItemEditor({
     </Modal>
     {item && writable && <ItemLabelsDialog item={item} projectId={projectId} teamRights={teamRights} labels={itemLabels} />}
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
+    {removing !== null && item && (
+      <ConfirmDialog request={{ title: 'Supprimer cet élément ?', message: removing, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }} onConfirm={() => void remove()} onCancel={() => setRemoving(null)}>
+        <TimerNotice scope={{ itemIds: [item.id] }} once="l’élément supprimé" />
+        <RepeatNotice projectId={projectId} itemIds={[item.id]} />
+      </ConfirmDialog>
+    )}
     {confirmExit && (
       <ConfirmClose
-        message={engine ? `${saveState(auto, type).text} Que souhaitez-vous faire ?` : undefined}
+        // L'état de la fiche ne parle que de ses champs (« Le reste est enregistré ») : avec une section en attente, la phrase générale.
+        message={engine && waiting.length === 0 ? `${saveState(auto, type).text} Que souhaitez-vous faire ?` : undefined}
         onContinue={() => {
           setConfirmExit(false);
           // Une fois la fenêtre de sortie retirée : elle rend d'abord le curseur au bouton.
@@ -1039,9 +1071,9 @@ export function ItemEditor({
           onClose();
         }}
         onSave={
-          canSave
+          canSaveAll
             ? () =>
-                void saveAndClose().then((ok) => {
+                void saveAll().then((ok) => {
                   // Échec : la fenêtre de sortie se ferme, la fiche montre l'erreur.
                   if (ok) onClose();
                   else setConfirmExit(false);

@@ -21,10 +21,10 @@ describe('textes du Planning', () => {
     expect(m.NO_ASSIGNEE).toBe('Les éléments de cette vue n’ont pas de responsable.');
     expect(m.columnsReason('none')).toBe('Possible avec un tableau Kanban ; ce projet n’en a pas.');
     expect(m.columnsReason('added')).toBe('Les tableaux ajoutés à ce projet ne servent pas à regrouper.');
-    expect(m.columnsReason('partial')).toBe('Le tableau Kanban de ce projet ne montre pas tous les types d’éléments de cette vue.');
     // ERG-06 (audit du 21/12) : Planning sans élément daté.
     expect(m.NOTHING_DATED).toBe('Ajoutez une action avec une date de début ou une échéance pour la voir ici.');
-    expect(m.columnsReason('several')).toBe('Ce projet a plusieurs tableaux : choisissez le regroupement dans le tableau.');
+    // mots-7 : dit ce qui bloque ; l'ancienne phrase renvoyait à un choix « dans le tableau » qui ne regroupe pas la frise.
+    expect(m.columnsReason('several')).toBe('Possible avec un seul tableau Kanban ; ce projet en a plusieurs.');
     expect(m.columnsReason('mixed')).toBe('Les éléments de cette vue n’ont pas un tableau commun.');
   });
   it('titres de groupe : intitulé et nombre d’éléments, « sans … » en dernier', () => {

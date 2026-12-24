@@ -9,13 +9,25 @@ const IGNORED_LABEL = /^(rechercher|chercher|filtrer|filtre)\b/i;
 const SECRET_AUTOCOMPLETE = /password|one-time-code/;
 const SECRET_LABEL = /mot de passe|phrase secrète|code secret|clé (d.)?(api|accès|secrète)|jeton|secret/i;
 
-const text = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+const clean = (s: string): string => s.replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+const text = (el: Element | null | undefined): string => clean(el?.textContent ?? '');
+
+/** Champ ou bouton posé dans une étiquette : son contenu (les choix d'une liste, par exemple) n'est pas le nom du champ. */
+const CONTROLS = new Set(['SELECT', 'INPUT', 'TEXTAREA', 'BUTTON']);
+type NameNode = Pick<Node, 'nodeName' | 'textContent'> & { childNodes: ArrayLike<NameNode> };
+
+/** Nom écrit dans une étiquette, sans les champs et les boutons qu'elle contient (exporté pour l'essai). */
+export function labelText(label: NameNode | null | undefined): string {
+  const words = (n: NameNode): string =>
+    Array.from(n.childNodes, (c) => (CONTROLS.has(c.nodeName) ? ' ' : c.childNodes.length > 0 ? words(c) : (c.textContent ?? ''))).join('');
+  return label ? clean(words(label)) : '';
+}
 
 function byIds(ids: string | null): string {
   return (ids ?? '')
     .split(/\s+/)
     .filter(Boolean)
-    .map((id) => text(document.getElementById(id)))
+    .map((id) => labelText(document.getElementById(id)))
     .filter(Boolean)
     .join(' ');
 }
@@ -27,7 +39,7 @@ function legendOf(el: Element): string {
 
 /** Nom du champ tel que la personne le lit. */
 function labelOf(el: HTMLElement): string {
-  const own = byIds(el.getAttribute('aria-labelledby')) || el.getAttribute('aria-label') || text((el as HTMLInputElement).labels?.[0]);
+  const own = byIds(el.getAttribute('aria-labelledby')) || el.getAttribute('aria-label') || labelText((el as HTMLInputElement).labels?.[0]);
   return (own || el.getAttribute('placeholder') || legendOf(el) || 'Saisie sans nom').slice(0, 300);
 }
 

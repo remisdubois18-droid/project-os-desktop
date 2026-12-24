@@ -60,7 +60,9 @@ Une décision importée avec un statut « prise » est signalée ; l’import de
 ## Annuler un lot
 
 Onglet **Imports** du projet : chaque lot est listé avec son auteur. **Annuler ce lot…** (motif obligatoire) défait
-les créations et mises à jour du lot.
+les créations et mises à jour du lot, avancement et dates imposées compris. Il retire aussi les liens et la référence de planning
+créés par le lot. Un avancement, une date imposée ou un lien changé depuis l’import reste tel quel. Pour un lot trop ancien, la
+fenêtre dit que l’avancement restera.
 
 ![Après annulation du lot](images/h06-annulation.webp)
 
@@ -113,6 +115,9 @@ La case « Reprendre l’avancement, les dates imposées et la référence » re
 de chaque tâche d’un XML de Microsoft Project. L’export du planning les écrit de même. « Ne pas commencer avant » n’est pas repris
 quand sa date est le début de la tâche : Microsoft Project la pose tout seul dès qu’on tape une date. Un fichier `.mpp` ou
 `.mpx` ne donne pas ses contraintes : enregistrez-le en XML.
+
+Une tâche terminée part à 100 % vers Microsoft Project, qui demande alors un début et une fin réels. Si vous ne les avez pas saisis,
+le fichier porte les dates prévues. Au retour, elles ne sont jamais prises pour une saisie.
 
 ## Planning : tâches de même nom
 
@@ -187,8 +192,7 @@ Les liens eux-mêmes sont recréés par la case **Recréer les liens entre les t
 ## Importer l'export d'un outil de gestion de projet
 
 À l'étape **Correspondances**, le menu **Profil d’outil** pré-remplit les destinations des colonnes d'après l'export de
-Jira (Cloud ou Data Center, même export), Microsoft Project (export CSV ou Excel de la liste des tâches ; les fichiers
-XML et MPX sont déjà lus), Smartsheet, Asana ou monday.com, ou d'après l'export d'un outil **sur site** : Redmine,
+Jira (Cloud ou Data Center, même export), Microsoft Project, Smartsheet, Asana ou monday.com, ou d'après l'export d'un outil **sur site** : Redmine,
 OpenProject, GitLab auto-hébergé, Azure DevOps Server ou GLPI (export CSV de la liste des tickets) (Jira Data Center et Microsoft Project Server produisent les
 mêmes exports que Jira et Microsoft Project : utilisez ces profils). **Appliquer le profil** remplit aussi la correspondance des
 statuts de l'outil (« To Do », « In Progress », « Done »… vers les états de la méthode du projet) lorsqu'un état de la
@@ -205,7 +209,7 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   l'outil. Ceux d'Azure DevOps Server (code fermé) sont moins sûrs, tout comme les statuts par défaut d'OpenProject et d'Azure DevOps, et les états
   « Résolu » et « Commentaire » de Redmine (laissés à la main). Pour GitLab, le rapprochement se fait sur l'adresse du
   ticket (colonne « URL »), unique sur l'instance : deux projets GitLab peuvent donc être importés dans un même projet
-  ProjectOS sans confusion. Si l'export n'a plus de colonne « URL », ou si un projet GitLab est renommé ou déplacé
+  Project OS sans confusion. Si l'export n'a plus de colonne « URL », ou si un projet GitLab est renommé ou déplacé
   (son adresse change), les tickets déjà importés ne sont plus retrouvés par la clé et le rapprochement se fait par titre.
   Pour GLPI, le format suit celui de GLPI 9.5, 10 et 11 : en-têtes en français ou en anglais,
   séparateur de la préférence de l'utilisateur (« ; » par défaut), numéro « ID » en clé externe, statuts « Nouveau »,
@@ -222,7 +226,7 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   l'aperçu, jamais comme dates fausses.
 - **Rapprochement** : d'abord par le **numéro de ticket de l'outil** (cible « Clé externe » : « Issue key » de Jira,
   « Task ID » d'Asana, « ID » de monday.com, « Unique ID » de Microsoft Project, identifiant de ligne de Smartsheet),
-  puis par la référence ProjectOS (colonne « Référence ProjectOS » ajoutée à l'export), puis par le titre. Le numéro est
+  puis par la référence Project OS (colonne « Référence Project OS » ajoutée à l'export), puis par le titre. Le numéro est
   gardé dans la provenance de chaque élément **créé** par l'import : à la réimportation, un ticket dont le titre a
   changé est retrouvé et mis à jour, sans doublon. L'aperçu et le compte rendu disent « retrouvé par le numéro de
   ticket de l'outil ». Un numéro n'est comparé qu'aux éléments importés par le même profil. Un élément rapproché par son

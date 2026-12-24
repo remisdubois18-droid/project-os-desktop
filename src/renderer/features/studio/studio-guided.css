@@ -16,7 +16,8 @@
 .wizard-reason { margin: 0; color: var(--danger); font-weight: var(--weight-medium); }
 
 /* Essai « Essayer ma méthode » (E1-METHODE-GUIDEE) — classes préfixées « trial- ». */
-.trial { display: grid; gap: 10px; min-width: 0; }
+/* Colonne bornée : seul le tableau défile de côté, jamais la fenêtre. */
+.trial { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .trial h4, .trial h5 { margin: 4px 0; }
 .trial-add { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px 10px; background: var(--surface-2); }
 .trial-add-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 12px; }

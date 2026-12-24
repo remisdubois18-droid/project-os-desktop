@@ -13,6 +13,7 @@ import { exceptProjectContent } from '../api/refresh';
 import { ReadFailures } from '../components/read-failures';
 import { Button, ConfirmClose, FormField, Modal } from '../components/ui';
 import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../components/leave-guard';
+import { leaveField, windowTyping } from '../components/window-typing';
 import { MenuIcon, Sign } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
@@ -235,15 +236,23 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
       if (!s) return;
       e.preventDefault();
       if (s.kind === 'save') {
-        const button = saveButton();
+        // Comme à la souris : le champ où l'on écrit est quitté d'abord, sa valeur part avec le reste ; le curseur y revient ensuite.
+        const field = leaveField();
+        const button = saveButton(field ?? document.activeElement);
         if (button === 'auto') sayRef.current('Cette fiche s’enregistre toute seule.');
         else if (button === 'none') sayRef.current('Ctrl + S ne sert pas ici : utilisez les boutons de l’écran.');
         else if (button === 'idle') sayRef.current('Rien à enregistrer pour le moment, ou il manque une information.');
         else if (button === 'several') sayRef.current('Placez d’abord le curseur dans ce que vous voulez enregistrer.');
         else button.click();
+        if (field?.isConnected && document.activeElement === document.body) field.focus();
         return;
       }
       if (searchOpenRef.current || otherDialogOpen()) return;
+      if (s.kind !== 'help') {
+        // Une valeur prise à la sortie du champ ne se perd pas en changeant d'écran ; si une question suit, le curseur reviendra au champ.
+        const field = leaveField();
+        if (field?.isConnected && dirtyGuards().length > 0) field.focus();
+      }
       if (s.kind === 'space') return openSpaceRef.current(SPACES[s.index]!.key);
       if (s.kind === 'help') return setShortcutsOpen(true);
       if (s.kind === 'project-space') {
@@ -601,7 +610,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             answerClose(true);
           }}
           onSave={
-            dirtyGuards().every((g) => g.save)
+            !windowTyping() && dirtyGuards().every((g) => g.save)
               ? () => {
                   setCloseBusy(true);
                   void (async () => {

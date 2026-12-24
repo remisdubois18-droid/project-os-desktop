@@ -95,6 +95,39 @@ test('liste : terminer, modifier sur place, gestes groupés, groupes, vue gardé
   await dialog.getByRole('button', { name: 'Enregistrer la vue' }).click();
   await expect(dialog.getByRole('list', { name: 'Vues enregistrées' })).toContainText('Par personne');
   await shot(page, 'd561-affichage');
+  // Un nom déjà pris se voit avant d'enregistrer ; un remplacement et une suppression s'annulent.
+  const savedViews = async () => (await api<{ entries: { scope: string; data: { lists?: Record<string, { saved: { name: string; display: { groupBy: string } }[] }> } }[] }>(page, 'ui.getPreferences', undefined)).entries.filter((e) => e.scope === `lists:${projectId}`).flatMap((e) => Object.values(e.data.lists ?? {})).flatMap((l) => l.saved.map((v) => `${v.name} : ${v.display.groupBy}`));
+  const byPerson = 'Par personne : field:responsable';
+  await expect.poll(savedViews).toEqual([byPerson]);
+  await dialog.getByLabel('Regrouper par').selectOption({ label: 'Aucun' });
+  await dialog.getByLabel('Garder cet affichage sous un nom').fill('par personne');
+  await expect(dialog.locator('#list-save-name-hint')).toHaveText('Une vue « Par personne » existe déjà : elle sera remplacée.');
+  await expect(dialog.getByRole('button', { name: 'Enregistrer la vue' })).toHaveCount(0);
+  await shot(page, 'd561-nom-deja-pris');
+  await dialog.getByRole('button', { name: 'Remplacer la vue' }).click();
+  const replaced = page.locator('.toast', { hasText: 'Vue « Par personne » remplacée' });
+  await expect(replaced).toBeVisible();
+  await expect.poll(savedViews).toEqual(['Par personne : none']);
+  // Une autre vue enregistrée entre-temps reste là après « Annuler ».
+  await dialog.getByLabel('Garder cet affichage sous un nom').fill('Simple');
+  await dialog.getByRole('button', { name: 'Enregistrer la vue' }).click();
+  await expect.poll(savedViews).toEqual(['Par personne : none', 'Simple : none']);
+  await shot(page, 'd561-vue-remplacee', { hideNotifications: false });
+  await replaced.getByRole('button', { name: 'Annuler' }).click();
+  await expect.poll(savedViews).toEqual([byPerson, 'Simple : none']);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Supprimer la vue Par personne' }).click();
+  const removed = page.locator('.toast', { hasText: 'Vue « Par personne » supprimée' });
+  await expect(removed).toBeVisible();
+  await expect.poll(savedViews).toEqual(['Simple : none']);
+  await expect(dialog.getByRole('list', { name: 'Vues enregistrées' })).not.toContainText('Par personne');
+  await expect(dialog.getByLabel('Garder cet affichage sous un nom')).toBeFocused();
+  await shot(page, 'd561-vue-supprimee', { hideNotifications: false });
+  await removed.getByRole('button', { name: 'Annuler' }).click();
+  await expect.poll(savedViews).toEqual([byPerson, 'Simple : none']);
+  // La vue remise s'ouvre d'un clic, avec son regroupement.
+  await dialog.getByRole('list', { name: 'Vues enregistrées' }).getByRole('button', { name: 'Par personne', exact: true }).click();
+  await expect(dialog.getByLabel('Regrouper par')).toHaveValue('field:responsable');
   await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
   await page.getByRole('button', { name: 'Ajouter dans Camille' }).click();
   await page.locator('#list-add-title').fill('Rendre les clés');

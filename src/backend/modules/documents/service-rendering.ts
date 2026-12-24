@@ -4,11 +4,12 @@
 import { readFileSync } from '../../util/fs';
 import { join } from 'node:path';
 import type { Binding, BindingIssue, GenerationReport, TemplatePreview, TemplateSlot } from '../../../core/contracts/api/documents';
-import type { Item, Project } from '../../../core/contracts/entities';
+import type { Item, ModuleCell, Project } from '../../../core/contracts/entities';
 import { type Issue, PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { buildRenderModel, sampleRenderModel, validateBindings, type BudgetTotals, type DataContext } from '../../../core/documents/sources';
 import { computeCockpit } from '../../../core/domain/cockpit';
+import { rollupCells } from '../../../core/domain/rollups';
 import { reportEditionsOf } from '../../../core/reports/edition-port';
 import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { projectBudget } from '../../../core/finance/project-budget';
@@ -243,6 +244,17 @@ export abstract class DocumentRendering extends DocumentTemplates {
         });
         return (itemId: string, typeKey: string) => {
           return [...new Set(ends().get(itemId) ?? [])].map((id) => live.find((it) => it.id === id)).filter((it): it is Item => !!it && it.typeKey === typeKey);
+        };
+      })(),
+      // Totaux de la méthode (D-611) : même calcul que la fiche et les listes, une fois par colonne ; un document qui se crée y est.
+      totals: (() => {
+        const links = once(() => this.s.links.list({ projectId: project.id }));
+        const known = new Map<string, Record<string, ModuleCell>>();
+        const all = doc && !items.some((it) => it.id === doc.id) ? [...items, doc] : items;
+        return (column: string) => {
+          const cells = known.get(column) ?? rollupCells(def, column, all, links());
+          known.set(column, cells);
+          return cells;
         };
       })(),
     };

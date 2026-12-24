@@ -11,9 +11,9 @@
  *
  * Un profil ne vise que `title`, `ref`, `state`, `phase` et les champs `field:*` que la méthode du projet possède ;
  * une cible absente de la méthode n'est pas proposée. La clé de ticket de l'outil (« Issue key »…) n'est volontairement
- * **pas** rapprochée de la référence ProjectOS (risque de collision avec une référence existante) : elle alimente la
+ * **pas** rapprochée de la référence Project OS (risque de collision avec une référence existante) : elle alimente la
  * cible « Clé externe » (CONN-S1b, D-41), gardée dans la provenance de l'objet créé et utilisée en premier au
- * rapprochement ; seule une colonne « Référence ProjectOS » ajoutée à l'export alimente `ref`. La clé n'est comparée
+ * rapprochement ; seule une colonne « Référence Project OS » ajoutée à l'export alimente `ref`. La clé n'est comparée
  * qu'aux objets importés par le même profil. Microsoft Project : seul « Unique ID » est une clé stable (« ID » n'est que
  * le numéro de ligne, qui change quand on insère une tâche) ; il n'est donc pas pris pour clé.
  *
@@ -39,7 +39,7 @@
  *   Username, Confidential, Locked, Due Date, Created At (UTC), Updated At (UTC), Closed At (UTC), Milestone, Weight,
  *   Labels, Time Estimate, Time Spent ; État = `Open` ou `Closed` seulement ; en-têtes en anglais, non traduits).
  *   « Issue ID » est le numéro **dans le projet** (`iid`), pas un numéro unique de l'instance : deux projets importés
- *   dans un même projet ProjectOS auraient chacun un « ticket 31 » et le rapprochement mettrait à jour un mauvais
+ *   dans un même projet Project OS auraient chacun un « ticket 31 » et le rapprochement mettrait à jour un mauvais
  *   élément. **CONN-S1a3 (décision d'ORCH, 2026-10-26)** : la clé externe est donc la colonne « URL » (adresse du
  *   ticket, unique sur l'instance) ; « Issue ID » reste une colonne non reconnue. Sans colonne « URL », le
  *   rapprochement retombe sur le titre. Limite : si un projet GitLab change d'adresse (renommé, déplacé), ses
@@ -102,7 +102,8 @@ const readFrom = (repo: string, branch: string, paths: string[]): string[] => pa
 const GLPI_READ_DATE = '(lu le 2026-12-05)';
 const glpiRead = (branch: string, paths: string[]): string[] => paths.map((p) => `glpi-project/glpi @ ${branch} : ${p} ${GLPI_READ_DATE}`);
 
-const REF_PROJECTOS = ['reference projectos', 'ref projectos', 'projectos ref', 'projectos reference'];
+/** Le nom du produit s'écrit « Project OS » ; « ProjectOS », son ancien nom, reste reconnu dans les fichiers déjà préparés. */
+const REF_PROJECTOS = ['project os', 'projectos'].flatMap((name) => [`reference ${name}`, `ref ${name}`, `${name} ref`, `${name} reference`]);
 
 export const TOOL_PROFILES: ToolProfile[] = [
   {
@@ -129,7 +130,7 @@ export const TOOL_PROFILES: ToolProfile[] = [
   },
   {
     key: 'microsoft-project',
-    label: 'Microsoft Project (export CSV ou Excel de la liste des tâches)',
+    label: 'Microsoft Project',
     sources: '[N]',
     columns: [
       { headers: ['Name', 'Task Name', 'Nom', 'Nom de la tâche'], target: 'title' },

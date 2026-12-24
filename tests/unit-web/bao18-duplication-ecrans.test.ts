@@ -50,6 +50,7 @@ const result = (over: Partial<ProjectCopyResult> = {}): ProjectCopyResult => ({
   labelsTotal: 1,
   itemsDone: 4,
   itemsTotal: 4,
+  schedulingDone: 0,
   refsDone: 1,
   refsTotal: 1,
   linksDone: 2,
@@ -88,12 +89,12 @@ describe('la fenêtre « Dupliquer un projet… »', () => {
     expect(html).toContain('aria-label="Décaler les dates de (jours du calendrier)"');
     expect(html).toContain(M.PROJECT_COPY_DATES_HELP);
   });
-  it('ce qui est dupliqué et ce qui ne l’est jamais est dit avant le clic, et la duplication non atomique', () => {
+  it('ce qui est dupliqué et ce qui ne l’est jamais est dit avant le clic, comme le « tout ou rien »', () => {
     const html = form();
     for (const t of [...M.PROJECT_COPY_COPIED, ...M.PROJECT_COPY_NEVER]) expect(html).toContain(t);
-    expect(html).toContain('Les statuts : chaque élément part au statut de départ.');
-    expect(html).toContain('Les dépendances vers un autre projet.');
-    expect(html).toContain(M.PROJECT_COPY_PARTIAL_PROMISE);
+    expect(html).toContain('Les statuts et l’avancement réel : chaque élément part au statut de départ.');
+    expect(html).toContain('Les dépendances vers un autre projet et les liens d’un autre genre.');
+    expect(html).toContain(M.PROJECT_COPY_ALL_OR_NOTHING);
   });
   it('un refus est dit dans une région `alert` et les options sont cachées', () => {
     const html = form({ problem: SOURCE_LENT_HERE, showOptions: false });

@@ -24,6 +24,7 @@ import { compareSemver } from '../domain/semver';
 import { boundedTitle, describeInto, type ItemDraft } from '../raid/treatments';
 import { reserveStatus, type ReserveStatus } from './campaigns';
 import { resolveQualityConfig } from './config';
+import { allReserveLines, norm } from './reserve-lines';
 
 /** Seule nature de décision dont les réserves se suivent une à une. */
 export const FOLLOWED_KIND = 'approved_with_reserves';
@@ -97,49 +98,12 @@ export function followUpgradeHint(def: MethodDefinition, published: readonly Met
 }
 
 /**
- * Puce ou numéro de tête (`-`, `–`, `—`, `•`, `*`, `·`, `1.`, `1)`, `(1)`, `a)`), retiré seulement s'il est suivi d'une espace : « -5 % »
- * et « –5 % » restent entiers.
- */
-const BULLET = /^\s*(?:[-–—•*·]+|\d{1,3}[.)]|\(\d{1,3}\)|\(?[a-zA-Z]\))(?:\s+|$)/;
-/** Forme de comparaison des lignes (casse et espaces ignorés) : seule règle, employée aussi par la fenêtre. */
-export const norm = (s: string): string => s.toLocaleLowerCase('fr').replace(/\s+/g, ' ').trim();
-
-/** Ligne nettoyée : puce ou numéro de tête, espaces et « ; » final retirés. */
-function cleanLine(raw: string): string {
-  return raw
-    .replace(BULLET, '')
-    .trim()
-    .replace(/\s*;+\s*$/, '')
-    .trim();
-}
-
-/**
- * Lignes d'un texte de réserves : découpé sur les sauts de ligne ; une seule ligne non vide qui contient « ; » est découpée sur
- * « ; ». Jamais sur la virgule ni le point. Lignes vides et doublons (sans tenir compte de la casse ni des espaces) écartés ;
- * `MAX_RESERVE_LINES` au plus, `dropped` dit combien sont laissées de côté. Le texte de chaque ligne est entier (le titre est
- * borné au brouillon).
+ * Lignes d'un texte de réserves (`allReserveLines`), `MAX_RESERVE_LINES` au plus ; `dropped` dit combien sont laissées de côté. La limite de
+ * la fenêtre porte, elle, sur les lignes non suivies : `followLines`.
  */
 export function reserveLines(text: string): { lines: string[]; dropped: number } {
-  const lines = allLines(text);
+  const lines = allReserveLines(text);
   return { lines: lines.slice(0, MAX_RESERVE_LINES), dropped: Math.max(0, lines.length - MAX_RESERVE_LINES) };
-}
-
-/** Toutes les lignes, sans limite (la limite de la fenêtre porte sur les lignes non suivies : `followLines`). */
-function allLines(text: string): string[] {
-  let parts = text.replace(/\r\n?/g, '\n').split('\n');
-  const filled = parts.filter((p) => p.trim() !== '');
-  if (filled.length === 1 && filled[0]!.includes(';')) parts = filled[0]!.split(';');
-  const seen = new Set<string>();
-  const lines: string[] = [];
-  for (const p of parts) {
-    const line = cleanLine(p);
-    if (!line) continue;
-    const k = norm(line);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    lines.push(line);
-  }
-  return lines;
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -263,7 +227,7 @@ export interface FollowLine {
  * les lignes **non suivies** : une fois les premières suivies, les suivantes sont offertes ; `dropped` compte celles laissées de côté.
  */
 export function followLines(text: string, followed: readonly FollowedReserve[]): { lines: FollowLine[]; dropped: number } {
-  const marked = allLines(text).map((t) => ({
+  const marked = allReserveLines(text).map((t) => ({
     text: t,
     followed: followed.find((f) => f.description.includes(sourcePhrase(t)) || norm(f.item.title) === norm(boundedTitle(t)))?.item ?? null,
   }));

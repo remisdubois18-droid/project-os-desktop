@@ -15,7 +15,7 @@ export const BUDGET_EXPORT_NOTES = [
   'Les virements entre lignes y sont, avec le prévu d’avant et d’après.',
   'Dans le classeur Excel, un montant est un nombre au format de la devise du budget : Excel peut l’additionner.',
   'Le fichier contient les lignes du budget, et le registre des risques si vous l’incluez.',
-  'Le tableau « Dépassements » liste les dépassements passés et présents des lignes, avec leurs causes et qui les a traités.',
+  'Le tableau « Payé au-delà du commandé » liste les dépassements passés et présents des lignes, avec leurs causes et qui les a traités.',
   'Le total du coût des ressources y figure si des taux sont saisis, sans nommer une personne ni un taux. Transmettez alors le fichier en connaissance de cause.',
 ];
 

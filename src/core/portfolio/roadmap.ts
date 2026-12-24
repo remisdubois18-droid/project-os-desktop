@@ -7,12 +7,12 @@
  * - étapes, fins prévues et jalons de sortie : seulement pour un projet dont la vue des étapes est donnée ; sinon
  *   « Étapes non lues » (marque `card` retirée, D-428 lot 3) ;
  * - conflits de dépendance : nombre fourni par l'appelant (`portfolio.overview`), jamais recompté ici.
- * Un élément supprimé est ignoré.
+ * Un élément supprimé ou annulé est ignoré.
  */
 import type { Indicator, PortfolioRoadmapMilestone, PortfolioRoadmapPhase, PortfolioRoadmapRow } from '../contracts/api/portfolio';
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { findType, roleDate } from '../domain/method-model';
+import { findType, roleDate, stateCategory } from '../domain/method-model';
 import { phaseMilestoneLabel } from '../domain/phases';
 import { planningSpan } from '../domain/workday-spans';
 import type { PortfolioPhasesView } from './indicators';
@@ -33,8 +33,9 @@ export interface RoadmapProjectInput {
 export const ROADMAP_RULES: readonly string[] = [
   'Période d’un projet : du plus petit début à la plus grande fin de ses éléments datés (même règle que la frise du planning). Un projet sans élément daté n’a pas de barre : « Aucune date ».',
   'Jalons : éléments de type jalon qui ont une date. Un jalon sans date n’est pas placé.',
+  'Un élément ou un jalon annulé ne compte plus : ni dans la période, ni parmi les jalons.',
   'Étapes et fins prévues : celles de chaque projet ; « Étapes non lues » si elles n’ont pas pu être lues. Une fin prévue dépassée de l’étape en cours d’un projet actif est signalée.',
-  'Conflits : nombre de dépendances en conflit du projet, comme dans la rubrique « Dépendances ».',
+  'Conflits : nombre de dépendances en conflit d’un projet actif, comme dans la rubrique « Dépendances ».',
   'La feuille de route ne change rien aux projets : elle se lit seulement.',
 ];
 
@@ -67,7 +68,8 @@ export function computeRoadmapRow(input: RoadmapProjectInput, today: string): Po
   let datedItems = 0;
   const milestones: PortfolioRoadmapMilestone[] = [];
   for (const it of input.items) {
-    if (it.deletedAt) continue;
+    // Annulé : ni jalon, ni date du projet, comme au tableau de bord.
+    if (it.deletedAt || stateCategory(input.def, it.typeKey, it.state) === 'cancelled') continue;
     const span = planningSpan(input.def, it);
     if (span) {
       datedItems += 1;

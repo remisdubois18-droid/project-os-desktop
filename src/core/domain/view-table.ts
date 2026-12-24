@@ -7,12 +7,14 @@
  */
 import type { Item, ModuleCell, ModuleColumnValues } from '../contracts/entities';
 import type { MethodDefinition, ViewDef } from '../contracts/method';
-import { isFormattedNumber } from './number-format';
-import { displayValue } from './fields';
+import { shownField } from './amount-fields';
+import { displayValue, exactValue, itemNames, linkedText, type ItemNames } from './fields';
 import { findType, findWorkflow, stateCategory } from './method-model';
 import { chosenColumns } from './list-display';
 import { isRollupColumn } from './rollups';
+import { roleCellText, roleColumnKeys, roleColumnLabel } from './view-role-columns';
 import { isModuleColumn, moduleColumnsFor } from './view-columns';
+import type { ShownSpans } from './wbs-rollup';
 
 /** Options d'affichage d'une vue : recherche, masquage des éléments terminés ou annulés, tri. */
 export interface ViewTableOptions {
@@ -56,8 +58,10 @@ export function refNumber(ref: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+type SortOnly = Pick<ModuleCell, 'sort'>;
+
 /** Tri de deux valeurs calculées : absentes en dernier ; nombres entre eux, textes selon l'ordre du français. */
-export function compareCells(a: ModuleCell | undefined, b: ModuleCell | undefined): number {
+export function compareCells(a: SortOnly | undefined, b: SortOnly | undefined): number {
   const va = a?.sort ?? null;
   const vb = b?.sort ?? null;
   if (va === vb) return 0;
@@ -67,9 +71,9 @@ export function compareCells(a: ModuleCell | undefined, b: ModuleCell | undefine
   return String(va).localeCompare(String(vb), 'fr', { numeric: true });
 }
 
-/** Colonnes de la vue : celles choisies par la personne, sinon celles configurées, sinon référence, titre, statut et colonnes calculées de ses types. */
+/** Colonnes de la vue : celles choisies par la personne, sinon celles configurées, sinon référence, titre, statut, dates et responsable (hors Liste) et colonnes calculées de ses types. */
 export function viewColumnKeys(def: MethodDefinition, view: ViewDef, chosen?: readonly string[]): string[] {
-  return chosenColumns(def, view, chosen) ?? view.columns ?? ['ref', 'title', 'state', ...moduleColumnsFor(def, view.typeKeys).map((c) => c.key)];
+  return chosenColumns(def, view, chosen) ?? view.columns ?? ['ref', 'title', 'state', ...roleColumnKeys(def, view), ...moduleColumnsFor(def, view.typeKeys).map((c) => c.key)];
 }
 
 /** Libellé d'une colonne, tel qu'affiché en en-tête. */
@@ -79,6 +83,8 @@ export function viewColumn(def: MethodDefinition, view: ViewDef, key: string): V
   if (key === 'title') return { key, label: types[0]?.titleLabel ?? 'Titre' };
   if (key === 'state') return { key, label: 'Statut' };
   if (key === 'phase') return { key, label: 'Étape' };
+  const role = roleColumnLabel(key);
+  if (role) return { key, label: role };
   if (isModuleColumn(key)) {
     const c = moduleColumnsFor(def, view.typeKeys).find((x) => x.key === key);
     return c ? { key, label: c.label, description: c.description } : { key, label: key };
@@ -90,8 +96,21 @@ export function viewColumn(def: MethodDefinition, view: ViewDef, key: string): V
   return { key, label: key };
 }
 
-/** Objets de la vue, filtrés et triés comme à l'écran. */
-export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined): Item[] {
+/** Clé de tri d'un champ « lien vers un élément » : ce qu'il montre, « S-2 » avant « S-10 ». */
+const linkSorts = (items: readonly Item[], key: string, names: ItemNames): Record<string, SortOnly> =>
+  Object.fromEntries(items.map((i) => {
+    const v = i.fields[key];
+    return [i.id, { sort: typeof v === 'string' && v !== '' ? linkedText(v, names) : null }];
+  }));
+
+/** La colonne montre-t-elle un champ « lien vers un élément » d'un des types de la vue ? Il faut alors les noms de tout le projet. */
+export const isLinkColumn = (def: MethodDefinition, view: ViewDef, key: string): boolean => view.typeKeys.some((k) => findType(def, k)?.fields.find((f) => f.key === key)?.type === 'reference');
+
+/**
+ * Objets de la vue, filtrés et triés comme à l'écran. `names` : les éléments du projet, pour trier un champ « lien vers un élément »
+ * par ce qu'il montre ; absent : `items` est déjà tout le projet.
+ */
+export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined, names?: ItemNames): Item[] {
   const q = options.query.trim().toLowerCase();
   const list = items
     .filter((i) => view.typeKeys.includes(i.typeKey))
@@ -102,8 +121,8 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
       return c !== 'done' && c !== 'cancelled';
     });
   const { key, dir } = options.sort;
-  if (isModuleColumn(key)) {
-    const byItem = cells?.[key] ?? {};
+  if (isModuleColumn(key) || isLinkColumn(def, view, key)) {
+    const byItem: Record<string, SortOnly> = isModuleColumn(key) ? (cells?.[key] ?? {}) : linkSorts(list, key, names ?? itemNames(items));
     // Sans valeur : en dernier dans les deux sens.
     const without = (i: Item) => (byItem[i.id]?.sort ?? null) === null;
     return [...list].sort((a, b) => Number(without(a)) - Number(without(b)) || compareCells(byItem[a.id], byItem[b.id]) * dir || refNumber(a.ref) - refNumber(b.ref));
@@ -126,8 +145,14 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
   });
 }
 
-/** Texte d'une cellule, tel qu'affiché (statut et phase par leur libellé, champ par sa valeur affichée). */
-export function viewCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined): string {
+/** Champ d'un élément, tel que sa méthode le montre. */
+const fieldAt = (def: MethodDefinition, item: Item, key: string) => {
+  const field = findType(def, item.typeKey)?.fields.find((f) => f.key === key);
+  return field && shownField(def, item.typeKey, field);
+};
+
+/** Texte d'une cellule, tel qu'affiché (statut et phase par leur libellé, champ par sa valeur affichée, élément lié par son nom). */
+export function viewCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined, names?: ItemNames): string {
   if (key === 'ref') return item.ref;
   if (key === 'title') return item.title;
   if (key === 'state') {
@@ -136,27 +161,35 @@ export function viewCellText(def: MethodDefinition, item: Item, key: string, cel
   }
   if (key === 'phase') return def.phases.find((p) => p.key === item.phase)?.label ?? '';
   if (isModuleColumn(key)) return cells?.[key]?.[item.id]?.text ?? '';
-  return displayValue(findType(def, item.typeKey)?.fields.find((f) => f.key === key), item.fields[key]);
+  return displayValue(fieldAt(def, item, key), item.fields[key], names);
 }
 
-/** Cellule d'un export : un nombre y garde toutes ses décimales, sans unité, pour rester un nombre dans un tableur (D-595). */
-function exportCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined): string {
+/** Cellule d'un fichier de tableur : un nombre y garde toutes ses décimales, sans unité (D-595). */
+function exactCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined, names: ItemNames): string {
   // Un total suit la même règle (D-611) : sa valeur exacte.
-  if (isRollupColumn(key)) {
-    const cell = cells?.[key]?.[item.id];
-    if (typeof cell?.sort === 'number') return displayValue({ key, label: key, type: 'number' }, cell.sort);
-  }
-  const field = findType(def, item.typeKey)?.fields.find((f) => f.key === key);
-  if (!field || !isFormattedNumber(field)) return viewCellText(def, item, key, cells);
-  const { format: _f, unit: _u, decimals: _d, ...plain } = field;
-  return displayValue(plain, item.fields[key]);
+  const total = isRollupColumn(key) ? cells?.[key]?.[item.id]?.sort : undefined;
+  if (typeof total === 'number') return String(total);
+  const field = fieldAt(def, item, key);
+  return field?.type === 'number' ? exactValue(field, item.fields[key]) : viewCellText(def, item, key, cells, names);
+}
+
+export interface ViewTableExport {
+  /** Ordre des lignes à l'écran (regroupement). */
+  arrange?: (rows: Item[]) => Item[];
+  /** Éléments du projet, pour nommer un élément lié ; absent : `items` est déjà tout le projet. */
+  names?: ItemNames;
+  /** Fichier de tableur (par défaut) : nombres exacts. `false` : document à lire, mêmes textes qu'à l'écran. */
+  exact?: boolean;
+  /** Périodes que la vue montre (dates d'un élément qui a des sous-éléments). */
+  spans?: ShownSpans | undefined;
 }
 
 /** Table complète d'une vue (export) : colonnes et lignes dans l'ordre affiché. */
-export function viewTable(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined, arrange: (rows: Item[]) => Item[] = (rows) => rows): ViewTable {
+export function viewTable(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined, { arrange = (rows) => rows, names = itemNames(items), exact = true, spans }: ViewTableExport = {}): ViewTable {
   const keys = viewColumnKeys(def, view, options.columns);
+  const text = exact ? exactCellText : viewCellText;
   return {
     columns: keys.map((k) => viewColumn(def, view, k)),
-    rows: arrange(viewRows(def, view, items, options, cells)).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => exportCellText(def, i, k, cells)) })),
+    rows: arrange(viewRows(def, view, items, options, cells, names)).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => roleCellText(def, i, k, spans) ?? text(def, i, k, cells, names)) })),
   };
 }

@@ -13,6 +13,7 @@ import { SetAsideLine } from './SetAsideLine';
 import { UncitedFilesLine } from './UncitedFilesLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
+import { EncryptedExportOpenCard } from './EncryptedExportOpen';
 import { DamagedOriginals, FolderReport, HeldCopies } from './FolderReport';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
 import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
@@ -20,7 +21,7 @@ import { formatSize } from '../../../core/domain/text';
 import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, isCancelled, useBackupProgress, useMarkBackupPageShown } from './common';
 import { BACKUP_ANCHORS } from './ReminderBanner';
 import { useAnchorFocus } from '../../components/anchor-focus';
-import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
+import { ENCRYPTED_EXPORT_ANCHOR, NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import './backup.css';
 import { MoreHelp } from '../../components/MoreHelp';
 import { plural } from '../../components/text';
@@ -205,8 +206,8 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
         sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports.
       </p>
       <p className="muted small" data-testid="backup-schedule-station-data">
-        Chaque sauvegarde programmée est une sauvegarde complète : elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans
-        motif) et les notes privées des réunions ; un export n’en contient pas.
+        Chaque sauvegarde programmée est complète. Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les notes privées
+        des réunions, vos tâches personnelles et votre plan du jour. Un export n’en contient pas.
       </p>
       <ErrorBanner error={view.error} />
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
@@ -510,7 +511,7 @@ export function BackupResult({ result, onRestore }: { result: Result; onRestore:
           <h2 id="backup-result-title">Données exportées</h2>
           <p className="backup-path">{result.path}</p>
           <p>
-            {formatSize(result.size)} · JSON « project-os/export » v1 {result.encrypted ? 'chiffré' : 'en clair (JSON non chiffré)'}
+            {formatSize(result.size)} · {result.encrypted ? 'Export chiffré : « Ouvrir un export chiffré » le rouvre avec son mot de passe' : 'fichier lisible, non chiffré'}
             {result.replaced ? ' · fichier existant remplacé' : ''}
           </p>
         </>
@@ -611,9 +612,9 @@ export function BackupPage() {
       // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
       const target = await call('shell.chooseSaveTarget', plain
         ? {
-            title: 'Exporter les données de l’Espace de travail (JSON en clair)',
+            title: 'Exporter les données de l’Espace de travail (fichier lisible, non chiffré)',
             defaultPath: defaultBackupName(ws.data?.name ?? 'Espace', 'json', 'export'),
-            filters: [{ name: 'Export JSON en clair', extensions: ['json'] }],
+            filters: [{ name: 'Export lisible, non chiffré', extensions: ['json'] }],
           }
         : {
             title: 'Exporter les données de l’Espace de travail (chiffré)',
@@ -719,16 +720,16 @@ export function BackupPage() {
         )}
         {/* F1 (UX-R01) : précaution de remise dépliée à la demande, après le geste. */}
         <MoreHelp label="Ce qu’elle contient">
-          <p>Comme l’export, la sauvegarde contient toutes les données de l’Espace de travail : à remettre seulement à une personne qui peut tout lire.</p>
+          <p>La sauvegarde contient toutes les données de l’Espace de travail : à remettre seulement à une personne qui peut tout lire.</p>
           <p data-testid="backup-save-station-data">
-            Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes
-            privées des réunions ; un export n’en contient pas.
+            Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les notes privées des réunions, vos tâches personnelles et
+            votre plan du jour. Un export n’en contient pas.
           </p>
         </MoreHelp>
       </section>
 
       {/* Audit de simplicité (S5) : un seul geste en tête, « Sauvegarder » ; les autres sont repliés dessous. */}
-      <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule || anchor === BACKUP_ANCHORS.autos} testId="backup-other-actions">
+      <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule || anchor === BACKUP_ANCHORS.autos || anchor === ENCRYPTED_EXPORT_ANCHOR} testId="backup-other-actions">
       <div className="backup-grid">
         <section className="card backup-card" aria-labelledby="backup-check">
           <h2 id="backup-check">Vérifier une sauvegarde</h2>
@@ -750,10 +751,10 @@ export function BackupPage() {
         </section>
         <section className="card backup-card" aria-labelledby="backup-export">
           <h2 id="backup-export">Exporter les données</h2>
-          <p className="muted">Document JSON : méthodes, projets, éléments, liens, propositions et historique.</p>
+          <p className="muted">Un seul fichier : méthodes, projets, éléments, liens, propositions et historique.</p>
           <p className="muted small">
-            L’export contient toutes les données de l’Espace de travail, y compris celles des autres personnes (historique,
-            opérations de synchronisation, transcriptions). À remettre seulement à une personne qui peut tout lire.
+            L’export contient les données de l’Espace de travail, y compris celles des autres personnes (historique, transcriptions). À remettre
+            seulement à une personne qui peut tout lire. Vos notes privées de réunion, vos tâches personnelles et votre plan du jour n’y sont pas.
           </p>
           <label className="checkbox">
             <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} disabled={running} /> Anonymiser les
@@ -794,6 +795,7 @@ export function BackupPage() {
               </div>
               {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
               <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+              <p className="muted small">Seul Project OS le rouvre : « Ouvrir un export chiffré », plus bas.</p>
               <Button
                 disabled={running || !passwordOk(exportPw, exportPw2)}
                 onClick={() => void exportData(false)}
@@ -818,6 +820,7 @@ export function BackupPage() {
         <ProjectDossierExport busy={running} />
         {/* Mandat D-288, s36a2 : ouvrir et vérifier un dossier exporté (lecture d'un fichier hors de l'espace, sans trace). */}
         <ProjectDossierOpenCard busy={running} />
+        <EncryptedExportOpenCard busy={running} />
         <DocumentsReplayCard busy={running} />
       </div>
 
@@ -924,9 +927,9 @@ export function BackupPage() {
         >
           <p>Le fichier sera lisible par quiconque l’obtient : aucun mot de passe ne le protège.</p>
           <p>
-            Il contient toutes les données de l’Espace de travail, y compris celles des autres personnes
-            {anonymize ? ' (leurs noms seront remplacés par des pseudonymes)' : ' (cochez l’anonymisation pour remplacer leurs noms)'}, et des
-            données propres à ce PC.
+            Il contient les données de l’Espace de travail, y compris celles des autres personnes
+            {anonymize ? ' (leurs noms seront remplacés par des pseudonymes)' : ' (cochez l’anonymisation pour remplacer leurs noms)'}, et les
+            journaux de ce PC (envois aux assistants et aux connecteurs).
           </p>
           <p className="muted small">
             Si l’application s’arrête brutalement pendant l’écriture, un fichier temporaire en clair dont le nom finit par

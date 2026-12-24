@@ -8,7 +8,7 @@ describe('Access interchange and loss checks', () => {
   it('retains NULL, empty text, spaces and rows with no values', () => {
     const r = parseAccessResult(fixture([null, { kind: 'text', value: '' }, { kind: 'text', value: '  ' }]), 'export-table');
     expect(accessTable(r).rows).toHaveLength(3);
-    expect(r.rows.map((r) => accessCellDisplay(r.cells[0]!))).toEqual(['NULL (valeur absente)', 'Texte vide ("")', 'Espaces (2)']);
+    expect(r.rows.map((r) => accessCellDisplay(r.cells[0]!))).toEqual(['Valeur absente', 'Texte vide ("")', 'Espaces (2)']);
     expect(accessMappingDiagnostics(r, columns, target('text'), { mapping: ['field:n'] }).map((d) => d.code)).toEqual(['EMPTY_TEXT_LOSS', 'WHITESPACE_LOSS']);
   });
   it.each([

@@ -56,6 +56,8 @@ export interface SelectionCandidate {
   cost: number | null;
   currency: string;
   loadDays: number | null;
+  /** Projet dont le budget est encore vide : référence de la demande d'origine, qui donne le coût. */
+  costFrom?: string;
 }
 
 export interface PortfolioSelections {

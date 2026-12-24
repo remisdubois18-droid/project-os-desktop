@@ -85,17 +85,12 @@ describe('RES-PERS : la liste des personnes', () => {
     expect(counts(a)).toEqual({ events: before.events + 1, people: 1, aliases: 1 });
   });
 
-  it('fusion de deux personnes inscrites : une écriture à la fois (relance 1, B3), la personne absorbée quitte la liste ; défaire une fusion rend l’écriture à elle-même', async () => {
+  it('fusion de deux personnes inscrites : la personne absorbée quitte la liste, ses autres écritures la suivent ; défaire une fusion rend l’écriture à elle-même', async () => {
     const { a } = await world();
     await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
     await a.call('people.merge', { keep: 'Martin Jean', absorb: 'M. Jean', confirmed: true });
-    // « Martin Jean » a sa propre autre écriture : elle n'est pas absorbée d'un bloc ; chaque écriture se confirme.
-    await expect(a.call('people.merge', { keep: 'Jean Martin', absorb: 'Martin Jean', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION' });
-    const [martin] = (await a.call('people.list')).people.filter((p) => p.name === 'Martin Jean');
-    await a.call('people.unmerge', { id: martin!.id, alias: 'M. Jean' });
-    await a.call('people.merge', { keep: 'Jean Martin', absorb: 'Martin Jean', confirmed: true });
-    const merged = await a.call('people.merge', { keep: 'Jean Martin', absorb: 'M. Jean', confirmed: true });
-    expect(names(merged)).toEqual([['Jean Martin', ['J. Martin', 'Martin Jean', 'M. Jean']]]);
+    const merged = await a.call('people.merge', { keep: 'Jean Martin', absorb: 'Martin Jean', confirmed: true });
+    expect(names(merged)).toEqual([['Jean Martin', ['J. Martin', 'M. Jean', 'Martin Jean']]]);
     const jean = merged.people[0]!;
     expect(names(await a.call('people.unmerge', { id: jean.id, alias: 'Martin Jean' }))).toEqual([['Jean Martin', ['J. Martin', 'M. Jean']]]);
     await expect(a.call('people.unmerge', { id: jean.id, alias: 'Martin Jean' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -155,10 +150,11 @@ describe('RES-PERS : la charge regroupe par personne', () => {
     const jean = async () => (await a.call('finance.workload', { projectId: alpha.id })).resources.find((r) => r.resource === 'Jean Martin')!;
     expect((await jean()).cells[0]).toMatchObject({ load: 4, overload: false });
     await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
-    expect((await jean()).days).toEqual({ origin: 'person', person: 'J. Martin' });
+    expect((await jean()).days).toEqual({ origin: 'person', person: 'Jean Martin' });
     expect((await jean()).cells[0]).toMatchObject({ load: 4, capacity: 3, overload: true });
-    // Les jours de travail eux-mêmes ne sont pas réécrits.
-    expect((await a.call('workcal.get')).people.map((p) => p.name)).toEqual(['J. Martin']);
+    // Les jours de travail eux-mêmes ne sont pas réécrits : la lecture les donne à la personne.
+    expect((await a.call('workcal.get')).people.map((p) => p.name)).toEqual(['Jean Martin']);
+    expect(a.requireSession().db.all('SELECT name FROM workcal_people')).toEqual([{ name: 'J. Martin' }]);
   });
 });
 

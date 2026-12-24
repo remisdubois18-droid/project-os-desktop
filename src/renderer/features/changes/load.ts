@@ -1,7 +1,8 @@
 /**
  * Lectures de l'onglet « Changements » (BAO-15), par `call`. Aucune méthode d'API nouvelle : `links.list` existe.
  */
-import type { BaselineComparison, Link } from '../../../core/contracts/entities';
+import type { BaselineComparison, Item, Link } from '../../../core/contracts/entities';
+import { envelopeAlreadyMoved, envelopeChanges, traceAfter, type EnvelopeMove } from '../../../core/changes/envelope-history';
 import { REPORTED_LINK_KIND } from '../../../core/changes/follow-up';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { call } from '../../api/client';
@@ -45,6 +46,33 @@ export const SAVING_LINK_KINDS = [RELEASED_LINK, RELEASED_PLANNED_LINK, REALLOCA
 /** Traces des effets d'économie du projet (les quatre genres). */
 export async function loadSavingLinks(projectId: string): Promise<Link[]> {
   return (await Promise.all(SAVING_LINK_KINDS.map((kind) => call('links.list', { projectId, kind })))).flat();
+}
+
+/** Éléments à la corbeille que visent les traces des reports et des effets d'économie : leur référence et leur type restent connus. */
+export async function loadTrashedTargets(projectId: string): Promise<Item[]> {
+  const links = (await Promise.all([REPORTED_LINK, ...SAVING_LINK_KINDS].map((kind) => call('links.list', { projectId, kind })))).flat();
+  // Borne du contrat de `items.list`.
+  const ids = [...new Set(links.map((l) => l.toId))].slice(0, 5000);
+  return ids.length === 0 ? [] : (await call('items.list', { projectId, ids, includeDeleted: true })).filter((i) => i.deletedAt);
+}
+
+/**
+ * L'enveloppe porte-t-elle déjà ce mouvement (`delta` signé) pour cette demande ? Lu de l'historique, car la suppression définitive d'une ligne
+ * efface la trace sans remettre l'enveloppe. `unread` : historique non lu.
+ */
+export async function loadEnvelopeAlready(projectId: string, field: string, changeId: string, delta: number): Promise<'yes' | 'no' | 'unread'> {
+  try {
+    const kinds = new Set<string>([REPORTED_LINK, ...SAVING_LINK_KINDS]);
+    const same = envelopeChanges(await call('history.list', { projectId, entityId: projectId, kinds: ['project'], limit: 1000 }), field).filter((m) => Math.abs(m.delta) === Math.abs(delta));
+    const moves: EnvelopeMove[] = [];
+    for (const m of same) {
+      const next = await call('history.list', { projectId, kinds: ['project', 'item', 'link'], beforeSeq: m.seq + 10, limit: 10 });
+      moves.push({ ...m, change: traceAfter(next, m.seq, kinds) });
+    }
+    return envelopeAlreadyMoved(moves, changeId, delta) ? 'yes' : 'no';
+  } catch {
+    return 'unread';
+  }
 }
 
 /** Dépendances du projet (comme le Gantt). */

@@ -64,6 +64,7 @@ export function IshikawaContent({ data, editable, onChange }: Props) {
   return (
     <div className="analyses-ishikawa" data-analyses="ishikawa">
       {toggle}
+      {drawing && <IshikawaDrawing data={data} />}
       <div className="analyses-field">
         <label htmlFor={effectId}>Effet étudié</label>
         <input id={effectId} value={data.effect} maxLength={500} onChange={(e) => onChange({ ...data, effect: e.target.value })} />
@@ -96,7 +97,6 @@ export function IshikawaContent({ data, editable, onChange }: Props) {
         Ajouter une famille
       </Button>
       <p className="small muted">Les causes vides ne sont pas gardées à l’enregistrement.</p>
-      {drawing && <IshikawaDrawing data={data} />}
     </div>
   );
 }

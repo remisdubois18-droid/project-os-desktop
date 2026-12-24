@@ -51,7 +51,12 @@ function ChannelSendDialog({ channels, choices, onClose }: { channels: ChannelSu
   const [text, setText] = useState('');
   const [shown, setShown] = useState<{ content: ChannelContent; preview: ChannelPreview } | null>(null);
   const [consent, setConsent] = useState(false);
-  const { busy, error, run } = useRunner();
+  const { busy, error, run } = useRunner({ once: true });
+  // Pendant l'envoi, la fenêtre reste : son résultat, même incertain, doit être lu.
+  const [sending, setSending] = useState(false);
+  const close = () => {
+    if (!sending) onClose();
+  };
   // Numéro de la saisie : un aperçu rendu après un changement n'est pas montré.
   const entry = useRef(0);
   const channel = channels.find((c) => c.id === channelId) ?? channels[0]!;
@@ -74,21 +79,31 @@ function ChannelSendDialog({ channels, choices, onClose }: { channels: ChannelSu
     run(async () => {
       if (!shown || !consent) return;
       const { preview, content: sent } = shown;
-      reset();
-      await call('connectors.channelSend', { id: preview.channelId, content: sent, fingerprint: preview.fingerprint, consent: true });
+      setSending(true);
+      try {
+        await call('connectors.channelSend', { id: preview.channelId, content: sent, fingerprint: preview.fingerprint, consent: true });
+      } catch (e) {
+        // Un aperçu ne sert qu'une fois : le suivant se redemande.
+        reset();
+        throw e;
+      } finally {
+        setSending(false);
+      }
       toast.success(`Message envoyé dans « ${preview.label} »`);
       onClose();
     });
   return (
     <Modal
       title="Envoyer dans un canal"
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
-          <Button onClick={onClose}>Fermer</Button>
+          <Button disabled={sending} onClick={close}>
+            Fermer
+          </Button>
           {shown ? (
             <Button variant="primary" disabled={busy || !consent} onClick={() => void send()}>
-              Envoyer
+              {sending ? 'Envoi en cours…' : 'Envoyer'}
             </Button>
           ) : (
             <Button variant="primary" disabled={busy || !content} onClick={() => void ask()}>

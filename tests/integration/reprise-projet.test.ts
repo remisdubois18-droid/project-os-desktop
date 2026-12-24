@@ -129,7 +129,8 @@ describe('ordinateur neuf', () => {
     expect((await openAll(b, proof)).opened.continuations).toMatchObject([{ relation: 'new', problems: [] }]);
     expect(await take(b, proof)).toMatchObject({ mode: 'created' });
     const kept = (x: Station) => Object.fromEntries(Object.entries(rowsOf(x, projectId)).map(([t, rows]) => [t, rows.length]));
-    expect(kept(b)).toMatchObject({ ...kept(a), events: expect.any(Number) });
+    // Les jours portés par un prêt ne voyagent qu'avec lui.
+    expect(kept(b)).toMatchObject({ ...kept(a), events: expect.any(Number), workcal_project_copies: 0 });
   });
 
   it('le dossier et la feuille de secours suffisent : tout est là, sauf ce qui ne voyage pas', async () => {

@@ -578,8 +578,8 @@ export interface ImportBatch {
   revertedAt: string | null;
   revertedBy: string | null;
   revertReason: string | null;
-  /** Annulation possible, sinon motifs du refus. */
-  revertible: { ok: boolean; reasons: string[] };
+  /** Annulation possible, sinon motifs du refus. `kept` : ce qu'une annulation possible ne rendra pourtant pas ; absent : elle rend tout. */
+  revertible: { ok: boolean; reasons: string[]; kept?: string[] };
 }
 
 export interface ImportBatchDetail extends ImportBatch {

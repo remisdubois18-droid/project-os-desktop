@@ -7,7 +7,7 @@
  * anonyme n'a jamais de table « une ligne par personne » : rien, dans ses données, ne relie deux réponses d'un même bulletin.
  */
 import type { FieldValue } from '../contracts/entities';
-import { displayValue } from '../domain/fields';
+import { displayValue, exactValue } from '../domain/fields';
 import { questionFields, type SurveyQuestion } from './model';
 import type { Shuffle, SurveySummary } from './results';
 
@@ -68,6 +68,6 @@ export function responsesTable(questions: readonly SurveyQuestion[], responses: 
   const fields = questionFields(questions);
   return {
     header: ['Répondant', ...fields.map((f) => f.label)],
-    rows: responses.map((r, i) => [opts.pseudonyms ? `Personne ${i + 1}` : r.respondentName, ...fields.map((f) => displayValue(f, r.answers[f.key]))]),
+    rows: responses.map((r, i) => [opts.pseudonyms ? `Personne ${i + 1}` : r.respondentName, ...fields.map((f) => exactValue(f, r.answers[f.key]))]),
   };
 }

@@ -563,7 +563,7 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                 <input id={fid(...base, 'budget', 'currency')} value={budget.currency ?? ''} maxLength={8} placeholder="€" onChange={(e) => setPart('budget', withOptional(budget, 'currency', e.target.value))} />
               </div>
               <div className="studio-label">
-                <label htmlFor={fid(...base, 'budget', 'warningRatio')}>Seuil d’alerte (% de l’enveloppe ou du prévu)</label>
+                <label htmlFor={fid(...base, 'budget', 'warningRatio')}>Seuil d’alerte (% du prévu)</label>
                 <input
                   id={fid(...base, 'budget', 'warningRatio')}
                   type="number"
@@ -644,10 +644,6 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                 <label htmlFor={fid(...base, 'workload', 'unit')}>Unité de charge</label>
                 <input id={fid(...base, 'workload', 'unit')} value={workload.unit} maxLength={20} onChange={(e) => setPart('workload', { ...workload, unit: e.target.value })} />
               </div>
-              <label className="checkbox studio-check">
-                <input type="checkbox" checked={workload.includeDone === true} onChange={(e) => setPart('workload', withOptional(workload, 'includeDone', e.target.checked || undefined))} />
-                Compter aussi les éléments terminés
-              </label>
             </div>
             <Button size="sm" variant="danger" onClick={() => setPart('workload', undefined)}>
               Ne plus suivre la charge

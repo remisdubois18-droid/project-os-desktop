@@ -72,6 +72,7 @@ describe('R-c : grille de la personne', () => {
     expect(lockMessage('2026-12-02T09:00:00.000Z', 'Paul')).toBe('Période visée le 02/12/2026 par Paul : demandez le retrait du visa.');
   });
   it('période refusée : le motif et ce qu’il faut faire', () => {
-    expect(refusalText(review.refusals[0]!)).toBe('Vos temps du 01/10/2026 au 31/10/2026 ont été refusés : « Il manque le 19 ». Corrigez-les : la période repassera « à viser ».');
+    expect(refusalText(review.refusals[0]!, null)).toBe('Vos temps du 01/10/2026 au 31/10/2026 ont été refusés : « Il manque le 19 ». Corrigez-les : la période repassera « à viser ».');
+    expect(refusalText(review.refusals[0]!, 'Paul')).toBe('Les temps de Paul du 01/10/2026 au 31/10/2026 ont été refusés : « Il manque le 19 ». Corrigez-les : la période repassera « à viser ».');
   });
 });

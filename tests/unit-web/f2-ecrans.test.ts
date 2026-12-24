@@ -220,7 +220,7 @@ describe('F2 — dépôt, création, refus', () => {
 describe('F2 — Mon nom, lecture seule', () => {
   it('non confirmé, confirmé (modifiable une fois), verrouillé', () => {
     expect(nameView(status())).toMatchObject({ canChange: false, state: 'proposé par ce poste, pas encore confirmé' });
-    expect(nameView(status()).hint).toContain('« Modifier mon nom »');
+    expect(nameView(status()).hint).toContain('« Modifier », à côté de votre nom');
     expect(nameView(status({ confirmed: true }))).toMatchObject({ canChange: true, state: 'confirmé : modifiable une seule fois' });
     const l = nameView(status({ confirmed: true, locked: true, changesLeft: 0 }));
     expect(l).toMatchObject({ canChange: false, state: 'confirmé : ne peut plus être changé' });

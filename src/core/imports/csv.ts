@@ -5,6 +5,7 @@
  */
 import type { TaskScheduling } from '../domain/task-constraint';
 import type { PlanningTaskLinks } from './planning-links';
+import type { PlanningItemOrigin } from './planning-return';
 import { plural } from '../domain/text';
 import type { ImportDelimiter } from '../contracts/api/imports';
 import { PosError } from '../contracts/errors';
@@ -312,6 +313,8 @@ export interface CsvTable {
   planningLinks?: PlanningTaskLinks[];
   /** D-559 : contrainte et date limite de chaque ligne, dans l'ordre de `rows` (XML de projet seulement). */
   planningScheduling?: (TaskScheduling | null)[];
+  /** D-559 : élément de Project OS d'où vient chaque ligne, dans l'ordre de `rows` (planning exporté par Project OS seulement). */
+  planningOrigins?: (PlanningItemOrigin | null)[];
   /** D-424 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
   planningLinksNote?: string;
 }

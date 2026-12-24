@@ -6,10 +6,11 @@
  * à l'écran par l'éditeur du tableau blanc (`features/diagrams/WhiteboardEditor.tsx`, étape TB-5), qui le charge à la demande.
  *
  * Outils : sélection (déplacer, redimensionner par `NodeResizer`, relier par les poignées), rectangle, ellipse, losange,
- * note, texte (un clic dans le dessin pose l'élément), flèche (un clic sur un élément, puis sur un autre), crayon (calque
- * `whiteboard-ink.tsx`), gomme (un clic sur un tracé le retire). Déplacer la vue et zoomer : la brique (molette, glisser le
- * fond avec l'outil de sélection) ; boutons de zoom de la brique (`Controls`), libellés français et thème réemployés du
- * canevas des schémas (`ARIA_FR`, `useColorMode` de `DiagramCanvas.tsx`, TB-D18).
+ * note, texte (un clic dans le dessin pose l'élément), flèche (un clic sur un élément, puis sur un autre, ou un glisser de
+ * l'un à l'autre), crayon (calque `whiteboard-ink.tsx`), gomme (un clic sur un tracé, ou un glisser en travers, le retire), vote (un clic sur une note).
+ * Hors de l'outil de sélection, aucun élément ne bouge : un clic un peu tremblé reste un clic. Déplacer la vue et zoomer : la
+ * brique (molette, glisser le fond avec l'outil de sélection) ; boutons de zoom de la brique (`Controls`), libellés français et
+ * thème réemployés du canevas des schémas (`ARIA_FR`, `useColorMode` de `DiagramCanvas.tsx`, TB-D18).
  *
  * Sûreté : tout texte est rendu par React **en texte** (jamais `innerHTML`) ; aucun lien, aucune ressource n'est chargé
  * depuis le contenu ; les seules images (étape TB-7) sont celles du modèle validé, montrées par une `<img>` dont l'adresse
@@ -44,6 +45,24 @@ const ARIA_WHITEBOARD: Partial<AriaLabelConfig> = {
 const ResizeEnd = createContext<(id: string, box: { x: number; y: number; w: number; h: number }) => void>(() => undefined);
 
 const ATTRIBUTION_LABEL = 'Tableau blanc dessiné avec la bibliothèque React Flow';
+/** Outil flèche : dit après le premier clic. */
+const ARROW_NEXT = 'Cliquez l’élément d’arrivée.';
+
+/** Note, forme ou texte sous un point de l'écran ; `null` sinon. */
+const elementAt = (e: { clientX: number; clientY: number }) => globalThis.document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-whiteboard-node]')?.getAttribute('data-whiteboard-node') ?? null;
+
+/** Pas de la gomme entre deux positions du pointeur, en pixels : un geste rapide ne saute aucun tracé. */
+const ERASE_STEP = 5;
+/** Tracés touchés par la gomme d'un point de l'écran à un autre. */
+function strokesAlong(a: { x: number; y: number }, b: { x: number; y: number }): string[] {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / ERASE_STEP));
+  const found = new Set<string>();
+  for (let k = 0; k <= steps; k++) {
+    const id = globalThis.document.elementFromPoint(a.x + ((b.x - a.x) * k) / steps, a.y + ((b.y - a.y) * k) / steps)?.getAttribute('data-erase');
+    if (id) found.add(id);
+  }
+  return [...found];
+}
 
 /** Repère d'un élément verrouillé (D-592). */
 const Lock = () => (
@@ -174,7 +193,10 @@ export interface WhiteboardCanvasProps {
   onCreate(shape: WhiteboardShape | 'section', x: number, y: number): void;
   /** Fin d'un geste du crayon : points prêts à ranger, et la phrase d'un tracé coupé. */
   onStroke(points: number[], notice: string | null): void;
-  onErase(strokeId: string): void;
+  /** Tracés touchés par la gomme ; `more` : suite du même geste (un seul pas d'annulation). */
+  onErase(ids: string[], more: boolean): void;
+  /** Double clic sur un élément ou une section : son texte passe en saisie. */
+  onRename?(id: string): void;
   /** Reçoit la vue du canevas une fois la brique prête (TB-7 : place d'une image collée ou déposée). */
   view?: { current: WhiteboardView | null };
 }
@@ -200,11 +222,13 @@ export default function WhiteboardCanvas({
   onCreate,
   onStroke,
   onErase,
+  onRename,
   view,
 }: WhiteboardCanvasProps) {
   const chosen = selectedIds ?? selectedId;
+  const fixed = readOnly || tool !== 'select';
   // Sections, puis images, puis les éléments.
-  const fromModel = useMemo<WhiteboardAnyFlowNode[]>(() => [...toWhiteboardFlowSections(model, chosen, readOnly), ...toWhiteboardFlowImages(model, chosen, readOnly), ...toWhiteboardFlowNodes(model, chosen, taskLabelOf, readOnly)], [model, chosen, taskLabelOf, readOnly]);
+  const fromModel = useMemo<WhiteboardAnyFlowNode[]>(() => [...toWhiteboardFlowSections(model, chosen, fixed), ...toWhiteboardFlowImages(model, chosen, fixed), ...toWhiteboardFlowNodes(model, chosen, taskLabelOf, fixed)], [model, chosen, taskLabelOf, fixed]);
   const edges = useMemo(() => toWhiteboardFlowEdges(model), [model]);
   // Copie locale le temps d'un glisser ou d'un redimensionnement ; toute nouvelle version du modèle la remplace.
   const [nodes, setNodes] = useState<WhiteboardAnyFlowNode[]>(fromModel);
@@ -224,9 +248,23 @@ export default function WhiteboardCanvas({
   // Phrase du crayon (refus, tracé coupé), montrée sous le canevas jusqu'au geste suivant.
   const [inkNotice, setInkNotice] = useState<string | null>(null);
   // Outil flèche : élément de départ choisi, en attente de l'élément d'arrivée.
-  const [arrowFrom, setArrowFrom] = useState<string | null>(null);
-  useEffect(() => setArrowFrom(null), [tool]);
+  const [arrowStart, setArrowStart] = useState<string | null>(null);
+  useEffect(() => setArrowStart(null), [tool]);
+  // Départ supprimé entre-temps : plus rien n'est attendu.
+  const arrowFrom = arrowStart !== null && model.nodes.some((n) => n.id === arrowStart) ? arrowStart : null;
+  /** Outil flèche : élément où le bouton a été enfoncé ; relâché sur un autre, la flèche est tirée. */
+  const pressed = useRef<string | null>(null);
   useEffect(() => setInkNotice(null), [notice]);
+  /** Gomme en cours : dernière position du pointeur, et si le geste a déjà retiré un tracé. */
+  const rubbing = useRef<{ pointer: number; x: number; y: number; more: boolean } | null>(null);
+  const rub = (e: { pointerId: number; clientX: number; clientY: number }) => {
+    const last = rubbing.current;
+    if (!last || last.pointer !== e.pointerId) return;
+    const at = { x: e.clientX, y: e.clientY };
+    const ids = strokesAlong(last, at);
+    rubbing.current = { ...last, ...at, more: last.more || ids.length > 0 };
+    if (ids.length > 0) onErase(ids, last.more);
+  };
   const flow = useRef<ReactFlowInstance<WhiteboardAnyFlowNode> | null>(null);
   const root = useRef<HTMLDivElement>(null);
   // La mention de la bibliothèque reste ; son nom accessible est mis en français (comme le canevas des schémas).
@@ -244,7 +282,12 @@ export default function WhiteboardCanvas({
     if (r.ok) onStroke(r.points, r.notice);
   };
 
-  const shown = inkNotice ?? notice;
+  const link = (from: string, to: string) => {
+    onLink(from, to);
+    setArrowStart(null);
+  };
+
+  const shown = arrowFrom !== null ? ARROW_NEXT : (inkNotice ?? notice);
   return (
     <div className={`whiteboard-canvas whiteboard-canvas--${tool}`} data-tool={tool}>
       <div className="diagram-canvas" ref={root} role="group" aria-label={`Dessin du tableau blanc « ${label} »`} data-testid="whiteboard-canvas" tabIndex={-1} onMouseDownCapture={(e) => {
@@ -253,6 +296,22 @@ export default function WhiteboardCanvas({
           // Maj étendrait la sélection du texte de la page.
           if (e.shiftKey) e.preventDefault();
           from.current = flow.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }) ?? null;
+        }} onPointerDownCapture={(e) => {
+          pressed.current = editing && tool === 'arrow' && e.button === 0 ? elementAt(e) : null;
+          // Un second doigt posé (zoom) arrête la gomme : elle ne relie jamais deux doigts.
+          rubbing.current = editing && tool === 'eraser' && e.button === 0 && e.isPrimary ? { pointer: e.pointerId, x: e.clientX, y: e.clientY, more: false } : null;
+          rub(e);
+        }} onPointerCancel={() => {
+          rubbing.current = null;
+        }} onPointerMove={(e) => {
+          if ((e.buttons & 1) === 0 && rubbing.current?.pointer === e.pointerId) rubbing.current = null;
+          rub(e);
+        }} onPointerUp={(e) => {
+          rubbing.current = null;
+          const start = pressed.current;
+          pressed.current = null;
+          const end = start === null ? null : elementAt(e);
+          if (start !== null && end !== null && end !== start) link(start, end);
         }} data-color-mode={colorMode}>
         <ResizeEnd.Provider value={onResize}>
           <ReactFlow
@@ -282,13 +341,13 @@ export default function WhiteboardCanvas({
                 return;
               }
               if (tool === 'arrow' && editing && node.type === 'whiteboard') {
-                if (arrowFrom === null || arrowFrom === node.id) setArrowFrom(node.id);
-                else {
-                  onLink(arrowFrom, node.id);
-                  setArrowFrom(null);
-                }
+                if (arrowFrom === null || arrowFrom === node.id) setArrowStart(node.id);
+                else link(arrowFrom, node.id);
               }
               onSelect(node.id, event.ctrlKey || event.metaKey);
+            }}
+            onNodeDoubleClick={(_event, node) => {
+              if (editing && tool === 'select' && node.type !== 'whiteboardImage') onRename?.(node.id);
             }}
             onInit={(instance) => {
               flow.current = instance;
@@ -308,7 +367,7 @@ export default function WhiteboardCanvas({
             }}
             onPaneClick={(event) => {
               onSelect(null);
-              setArrowFrom(null);
+              setArrowStart(null);
               if (shape !== null && flow.current) {
                 const p = flow.current.screenToFlowPosition({ x: event.clientX, y: event.clientY });
                 onCreate(shape, p.x, p.y);
@@ -341,8 +400,8 @@ export default function WhiteboardCanvas({
             onConnect={(c) => {
               if (c.source && c.target) onLink(c.source, c.target);
             }}
-            nodesDraggable={editing && tool === 'select'}
-            nodesConnectable={editing && tool === 'select'}
+            nodesDraggable={!fixed}
+            nodesConnectable={!fixed}
             nodesFocusable={false}
             edgesFocusable={false}
             elementsSelectable={tool !== 'pen' && tool !== 'eraser'}
@@ -361,7 +420,7 @@ export default function WhiteboardCanvas({
           >
             <Background />
             <Controls showInteractive={false} />
-            <WhiteboardInk strokes={model.strokes} drawing={editing && tool === 'pen'} erasing={editing && tool === 'eraser'} color={inkColor} width={inkWidth} onInk={ink} onErase={onErase} />
+            <WhiteboardInk strokes={model.strokes} drawing={editing && tool === 'pen'} erasing={editing && tool === 'eraser'} color={inkColor} width={inkWidth} onInk={ink} />
           </ReactFlow>
         </ResizeEnd.Provider>
       </div>

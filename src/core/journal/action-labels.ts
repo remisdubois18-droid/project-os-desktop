@@ -192,6 +192,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Colonnes du tableau Kanban (D1B) : le détail est dans le résumé (`data.summary`).
   'board.columnAdded': 'Colonne ajoutée',
   'board.columnsAdded': 'Colonnes ajoutées',
+  'board.methodFollowed': 'Colonnes mises à jour avec la version de la méthode',
+  'board.methodFollowUndone': 'Colonnes remises comme avant le changement de version',
   'board.columnRenamed': 'Colonne renommée',
   'board.columnMoved': 'Colonne déplacée',
   'board.columnRemoved': 'Colonne retirée',
@@ -236,6 +238,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'docReview.visaGiven': 'Visa posé',
   'docReview.visaChanged': 'Visa changé',
   'docReview.visaInscribed': 'Visa reçu inscrit',
+  'docReview.reviewerRenamed': 'Relecteur renommé',
   'docReview.closed': 'Circuit de visa clos',
   'docReview.withdrawn': 'Circuit de visa retiré',
   // Boutons du Kanban (T11a) : le nom du bouton et les nombres sont dans le détail de l'événement, le résumé n'en porte aucun.

@@ -88,7 +88,7 @@ test('IA-REF — une demande de formule apparaît dans « Envois » après l’e
 
     const INSTRUCTION = 'Le reste à engager ZQF : prévu moins engagé.';
     const send = async () => {
-      await insert.getByLabel('Type d’objet').selectOption('ligne_budgetaire');
+      await insert.getByLabel('Type d’élément').selectOption('ligne_budgetaire');
       await insert.getByLabel('Champ à calculer').selectOption('montant_realise');
       await insert.getByLabel('Ce que le champ doit calculer').fill(INSTRUCTION);
       await insert.getByRole('button', { name: 'Voir ce qui serait envoyé' }).click();

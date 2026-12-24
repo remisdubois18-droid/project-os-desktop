@@ -22,8 +22,8 @@
  *   sur le réel (déplacement `actual`, même vers le passé) et ses successeurs partent du réel ; un lien ne la repousse jamais (dite `actual` s'il
  *   voudrait). Une tâche dont les dates ne s'écrivent pas (`locked`) n'est pas déplacée, mais ses successeurs partent aussi de son réel ;
  * - travail en retard (D-337, « Replanifier le travail » de Microsoft Project), seulement avec un jour d'état `statusDate` : une tâche commencée non
- *   finie (ni « terminée ») dont le reste, `ceil(durée × (1 − % / 100))` jours de travail, ne tient plus avant sa fin finit le jour de travail qui suit
- *   le jour d'état + ce reste ; une tâche non commencée dont le début est passé part du jour de travail qui suit le jour d'état (durée gardée) ;
+ *   finie (ni « terminée ») dont la fin est passée finit le jour de travail qui suit le jour d'état + son reste, `ceil(durée × (1 − % / 100))` jours de
+ *   travail ; une fin à venir ne bouge pas, donc refaire le recalcul ne repousse rien de plus ; une tâche non commencée dont le début est passé part du jour de travail qui suit le jour d'état (durée gardée) ;
  *   déplacements marqués `late`, successeurs qui suivent ; une tâche à venir n'est jamais avancée ;
  * - tâche annulée ou sans dates : hors du calcul (comme le chemin critique) ; liens vers un autre projet, vers une tâche hors du calcul, ou en double
  *   entre les deux mêmes tâches : ignorés et comptés ;
@@ -38,7 +38,7 @@
 import type { StateCategory } from '../contracts/method';
 import { cycleMembers } from './critical-path';
 import { isIsoDate } from './dates';
-import { effectiveTiming, linkCalendar, linkGap, shiftWorkdays, type DependencyType, type TimedTask } from './link-timing';
+import { effectiveTiming, linkCalendar, linkGap, shiftWorkdays, spanFrom, spanUntil, type DependencyType, type TimedTask } from './link-timing';
 import { constraintBreach, isCeiling, type TaskConstraint } from './task-constraint';
 import { workdayGap } from './workday-spans';
 import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
@@ -91,7 +91,7 @@ export interface RescheduleInput {
   /**
    * D-337, « Replanifier le travail inachevé » de Microsoft Project : jour d'état (AAAA-MM-JJ, le jour du poste) après lequel le travail en retard est
    * reporté. Une tâche commencée et non finie garde son début réel, et le reste de sa durée (`1 − pourcentage achevé`, en jours de travail, au moins 1)
-   * reprend le premier jour de travail **après** ce jour : sa fin est repoussée si elle tombait avant. Une tâche non commencée (ni début réel, ni
+   * reprend le premier jour de travail **après** ce jour, si sa fin est passée. Une tâche non commencée (ni début réel, ni
    * terminée, ni commencée par son état) ne commence pas avant ce même jour. Absent : rien n'est reporté (comme avant).
    */
   statusDate?: string | null;
@@ -213,18 +213,6 @@ function actualSpan(t: RescheduleTask, d: TimedTask, cal: WorkCalendar, days: nu
   return end === null ? null : { start: s, end, milestone: false };
 }
 
-/** Période de `days` jours de travail qui commence à `iso` (ou au premier jour de travail suivant) ; jalon : ce seul jour. */
-function spanFrom(cal: WorkCalendar, iso: string, days: number, milestone: boolean): TimedTask | null {
-  const start = isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, 1);
-  const end = start === null || milestone || days <= 1 ? start : shiftWorkdays(cal, start, days - 1);
-  return start === null || end === null ? null : { start, end, milestone };
-}
-/** Période de `days` jours de travail qui finit à `iso` (ou au dernier jour de travail d'avant). */
-function spanUntil(cal: WorkCalendar, iso: string, days: number, milestone: boolean): TimedTask | null {
-  const end = isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, -1);
-  const start = end === null || milestone || days <= 1 ? end : shiftWorkdays(cal, end, -(days - 1));
-  return start === null || end === null ? null : { start, end, milestone };
-}
 /** Période qui respecte juste un plafond ou une date exacte (D-555). */
 function hardSpan(cal: WorkCalendar, c: TaskConstraint, days: number, milestone: boolean): TimedTask | null {
   if (c.date === null) return null;
@@ -378,7 +366,9 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
       const remaining = Math.max(1, Math.ceil(days * (1 - Math.min(99, Math.max(0, task.percentComplete ?? 0)) / 100)));
       const from = calResume(cal);
       const end = from === null ? null : remaining === 1 ? from : shiftWorkdays(cal, from, remaining - 1);
-      if (end !== null && end > real.end) {
+      // Seulement si la fin est passée : une fin à venir a pu être posée par un report d'avant, et la durée ainsi allongée ne dit plus le reste à faire.
+      // Sans cette borne, chaque recalcul repousserait encore la même tâche.
+      if (end !== null && resume >= real.end) {
         real = { start: real.start, end, milestone: false };
         late = true;
       }

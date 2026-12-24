@@ -105,6 +105,8 @@ const ATTACHED: readonly (readonly [table: string, column: string])[] = [
 const DRAFTS = 'meeting_minutes_drafts';
 
 const hostile = (): PosError => fileError('hostile');
+/** Tout identifiant cité dans un texte. */
+export const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const keyText = (values: readonly Value[]): string => JSON.stringify(values);
 const blocker = (reason: 'handed_back_update' | 'update_unknown' | 'changed_here' | 'already_current' | 'history_older' | 'history_diverged' | 'in_trash'): Planned => ({ blockers: [{ reason, message: PROJECT_FILE_PHRASES[reason] }], plan: null });
 
@@ -222,6 +224,8 @@ export function planUpdate(input: PlanInput): Planned {
   const erased: UpdatePlan['erased'] = [];
   /** Ce que l'autre suite a effacé, d'après le Journal qu'elle porte. */
   const purgedThere = new Set<string>();
+  /** Ce que désignait et citait ici chaque événement que l'autre suite a effacé. */
+  const forgotten: string[][] = [];
   const retired: { table: string; protectedRow: boolean; columns: readonly string[]; row: Value[] }[] = [];
   const protectedChanges: { mine: Value; theirs: Value }[] = [];
   const displaced = new Set<string>();
@@ -263,6 +267,7 @@ export function planUpdate(input: PlanInput): Planned {
         if (!erasures.accepts(theirs)) return false;
         erased.push({ id: String(mine[idAt]), data: theirs[dataAt] as string });
         purgedThere.add(String(mine[entityAt]));
+        forgotten.push(mine.flatMap((v) => (typeof v === 'string' ? (v.match(UUID_IN_TEXT) ?? []) : [])));
         return true;
       };
       for (const [k, r] of localByKey) {
@@ -350,6 +355,8 @@ export function planUpdate(input: PlanInput): Planned {
   }
 
   const erasedItems = erasedRows(retired, purgedThere);
+  // Un prêt n'efface du Journal d'ici que ce qui parlait d'un élément parti pour de bon : le passé d'un élément qui reste ne se réécrit pas.
+  if (!input.folder && forgotten.some((ids) => !ids.some((id) => erasedItems.has(id)))) throw hostile();
   const erasedTitles = retired.filter((r) => erasedItems.has(String(r.row[r.columns.indexOf('id')]))).flatMap(titleOf);
   // U7 : une ligne en ajout seul ne part qu'avec un élément supprimé pour de bon dans l'autre suite, et ne change que de ce qui le citait.
   const scrubbed = (v: Value): Value => (typeof v !== 'string' ? v : erasedItems.has(v) ? null : (scrubPurgedJson(v, erasedItems) ?? v));

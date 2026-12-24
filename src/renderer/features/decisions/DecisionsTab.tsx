@@ -11,6 +11,7 @@ import { useQuery } from '../../api/hooks';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
 import { DecisionRegisterTable } from './DecisionRegister';
 
@@ -33,6 +34,7 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
       <h2 id="decisions-tab-title" className="sr-only">
         Registre des décisions
       </h2>
+      <MethodUpdateNote ctx={ctx} screen="decisions" />
       <ErrorBanner error={reg.error} title="Registre des décisions non lu." />
       {!reg.data && !reg.error && <Spinner />}
       {reg.data && (

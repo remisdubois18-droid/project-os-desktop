@@ -2,65 +2,70 @@
  * Affichage choisi d'une liste (D-561) : colonnes, regroupement et vues enregistrées, gardés dans les préférences de la personne
  * (`lists:<projet>`). L'écran change tout de suite ; l'écriture suit, et un échec est dit sans défaire ce que l'on voit.
  */
-import { useRef, useState } from 'react';
-import { SAVED_LISTS_MAX, type ListDisplay, type ListsLayout } from '../../../../core/ui/layout';
+import { useState } from 'react';
+import type { ListDisplay } from '../../../../core/ui/layout';
 import { toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
 import { usePrefs } from '../../../shell/menu/usePreferences';
-
-type ListEntry = ListsLayout['lists'][string];
-const NOTHING: ListEntry = { current: null, saved: [] };
-const nameKey = (name: string) => name.trim().toLocaleLowerCase('fr');
-
-/** Vues enregistrées avec celle-ci en plus ; un nom déjà pris est remplacé. `null` : plus de place. */
-export function withSaved(saved: ListEntry['saved'], name: string, display: ListDisplay): ListEntry['saved'] | null {
-  const at = saved.findIndex((s) => nameKey(s.name) === nameKey(name));
-  if (at >= 0) return saved.map((s, i) => (i === at ? { name: name.trim(), display } : s));
-  return saved.length >= SAVED_LISTS_MAX ? null : [...saved, { name: name.trim(), display }];
-}
+import { NOTHING, changeList, forgetView, saveView, type GoneView, type ListStore, type SavedViews } from './list-views';
 
 export interface ListDisplayState {
   current: ListDisplay | null;
-  saved: ListEntry['saved'];
+  saved: SavedViews;
   /** Les choix se gardent d'une ouverture à l'autre. */
   keeps: boolean;
   setCurrent: (display: ListDisplay | null) => void;
-  /** Rend `false` s'il n'y a plus de place. */
-  saveAs: (name: string, display: ListDisplay) => boolean;
-  forget: (name: string) => void;
+  /** Un remplacement est dit, avec « Annuler ». */
+  saveAs: (name: string, display: ListDisplay) => Promise<'saved' | 'full' | 'failed'>;
+  forget: (name: string) => Promise<void>;
 }
 
 export function useListDisplay(projectId: string, viewKey: string): ListDisplayState {
   const prefs = usePrefs();
   const toast = useToast();
-  const stored = prefs?.lists?.(projectId) ?? null;
+  const stored = prefs?.lists?.(projectId)?.lists[viewKey] ?? NOTHING;
   // Ce que l'écran vient de choisir passe devant la lecture, qui arrive après l'écriture.
-  const [local, setLocal] = useState<Record<string, Partial<ListEntry>>>({});
-  const latest = useRef<Record<string, Partial<ListEntry>>>({});
-  const queue = useRef<Promise<void>>(Promise.resolve());
-  const merged = (key: string, mine: Partial<ListEntry> | undefined): ListEntry => ({ ...(stored?.lists[key] ?? NOTHING), ...mine });
-  const entry = merged(viewKey, local[viewKey]);
-  // Un choix fait avant la lecture des préférences ne garde que lui-même : les vues enregistrées ne sont pas remplacées par « aucune ».
-  const write = (next: Partial<ListEntry>) => {
-    latest.current = { ...latest.current, [viewKey]: { ...latest.current[viewKey], ...next } };
-    setLocal(latest.current);
-    if (!prefs?.canSave) return;
-    const lists = { ...(stored?.lists ?? {}), ...Object.fromEntries(Object.entries(latest.current).map(([key, mine]) => [key, merged(key, mine)])) };
-    queue.current = queue.current
-      .then(() => prefs.save(`lists:${projectId}`, { format: 'project-os/ui-lists', version: 1, projectId, lists }))
-      .catch((e: unknown) => toast.error('L’affichage de la liste n’a pas été gardé', [toApiError(e).message]));
+  const [local, setLocal] = useState<Record<string, ListDisplay | null>>({});
+  const place = `${projectId} ${viewKey}`;
+  const store: ListStore | null = prefs && !prefs.cannotSaveReason ? { projectId, viewKey, save: prefs.save } : null;
+  const show = (current: ListDisplay | null) => setLocal((all) => ({ ...all, [place]: current }));
+  const failed = (what: string) => (e: unknown) => toast.error(what, [toApiError(e).message]);
+  const announce = (title: string, view: GoneView) => {
+    const undo = async () => {
+      const refusal = await view.undo();
+      if (refusal) toast.error(refusal);
+    };
+    toast.success(title, { actions: [{ label: 'Annuler', run: () => void undo().catch(failed(`La vue « ${view.name} » n’a pas été remise`)) }] });
   };
   return {
-    current: entry.current,
-    saved: entry.saved,
+    current: place in local ? local[place]! : stored.current,
+    saved: stored.saved,
     keeps: prefs?.canSave === true,
-    setCurrent: (current) => write({ current }),
-    saveAs: (name, display) => {
-      const saved = withSaved(entry.saved, name, display);
-      if (!saved) return false;
-      write({ current: display, saved });
-      return true;
+    setCurrent: (current) => {
+      show(current);
+      if (store) void changeList(store, (entry) => ({ ...(entry ?? NOTHING), current })).catch(failed('L’affichage de la liste n’a pas été gardé'));
     },
-    forget: (name) => write({ saved: entry.saved.filter((s) => s.name !== name) }),
+    saveAs: async (name, display) => {
+      if (!store) return 'failed';
+      try {
+        const { full, replaced } = await saveView(store, name, display);
+        if (full) return 'full';
+        show(display);
+        if (replaced) announce(`Vue « ${replaced.name} » remplacée`, replaced);
+        return 'saved';
+      } catch (e) {
+        failed('La vue n’a pas été enregistrée')(e);
+        return 'failed';
+      }
+    },
+    forget: async (name) => {
+      if (!store) return;
+      try {
+        const view = await forgetView(store, name);
+        if (view) announce(`Vue « ${view.name} » supprimée`, view);
+      } catch (e) {
+        failed(`La vue « ${name} » n’a pas été supprimée`)(e);
+      }
+    },
   };
 }

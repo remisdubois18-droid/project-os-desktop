@@ -7,9 +7,8 @@
  *   prendre », une ligne par projet, lue de `phases.overview` (libellé du jalon, date prévue, rôle décideur et personne attribuée,
  *   points obligatoires restants), sans aucun nouveau calcul. Lecture faite seulement par l'écran (`stageExits`) et seulement si le
  *   droit est acquis ; refus ou échec : dits, jamais une liste vide trompeuse.
- * - EXT-F-2b (choix de la session, à confirmer : D-PIL-3 reste en vigueur pour `designatedOn`) : en « Ce qui me concerne », les
- *   décisions dont la personne est le décideur s'ajoutent à l'encart « Décisions à prendre » seulement (`deciding`), sans entrer
- *   dans `mine.itemIds` ni dans `hasMine` ; elles comptent pour le mode d'arrivée (`defaultScope`).
+ * - EXT-F-2b (choix de la session, à confirmer) : en « Ce qui me concerne », les décisions dont la personne est le décideur
+ *   (responsable de l'élément, `concernsPerson`) et les fins d'étape qu'elle doit décider sont dans « Décisions à prendre ».
  *
  * Simulation du client comme `pil-mon-travail-moi.test.ts` ; le parcours réel est `tests/e2e/mandat-f-mon-travail.spec.ts`.
  */
@@ -236,26 +235,24 @@ describe('Relecture X-F1 — copie partielle, chargement dépassé, panne et « 
   });
 });
 
-describe('EXT-F-2b — le décideur retrouve ses décisions dans « Ce qui me concerne » (affichage seulement)', () => {
-  it('décisions dont il est le décideur (nom exact) et fin d’étape dont il est le décideur attendu ; D-PIL-3 inchangé', async () => {
+describe('EXT-F-2b — le décideur retrouve ses décisions dans « Ce qui me concerne »', () => {
+  it('décisions dont il est le décideur (nom exact) et fin d’étape dont il est le décideur attendu', async () => {
     setup({ profile: 'Bruno' });
     const w = await screen();
     const mine = scopeWork(w, 'mine').projects[0]!;
-    expect(mine.decisions).toEqual([]); // désignation (`designatedOn`) : inchangée
-    expect(mine.deciding!.map((e) => e.id)).toEqual(['d1']); // « bruno » (casse) n'est pas Bruno
+    expect(mine.decisions.map((e) => e.id)).toEqual(['d1']); // « bruno » (casse) n'est pas Bruno
     expect(workRows(scopeWork(w, 'mine'), 'decisions').map((r) => r.e.id)).toEqual(['d1']);
     expect(mine.exits!.map((x) => x.phaseKey)).toEqual(['cadrage']);
-    expect(w.projects[0]!.mine!.itemIds).toEqual([]); // aucun élément « désigné » de plus
-    expect(hasMine(w, ENCARTS)).toBe(false);
+    expect(w.projects[0]!.mine!.itemIds).toEqual(['d1']);
+    expect(hasMine(w, ENCARTS)).toBe(true);
     expect(hasDeciding(w, ENCARTS)).toBe(true);
     expect(defaultScope(w, ENCARTS)).toBe('mine'); // il arrive sur ce qui le concerne
     expect(hasDeciding(w, ['overdue'])).toBe(false); // encart « Décisions » masqué : ne compte pas
   });
 
-  it('« Tous mes projets » : toutes les décisions et toutes les fins d’étape, sans liste « décideur » à part', async () => {
+  it('« Tous mes projets » : toutes les décisions et toutes les fins d’étape', async () => {
     setup({ profile: 'Bruno' });
     const all = scopeWork(await screen(), 'all').projects[0]!;
-    expect(all.deciding).toBeUndefined();
     expect(all.decisions.map((e) => e.id).sort()).toEqual(['d1', 'd2', 'd3']);
     expect(all.exits).toHaveLength(1);
   });
@@ -266,7 +263,7 @@ describe('EXT-F-2b — le décideur retrouve ses décisions dans « Ce qui me co
     expect(hasDeciding(w, ENCARTS)).toBe(false);
     expect(defaultScope(w, ENCARTS)).toBe('all');
     const mine = scopeWork(w, 'mine').projects[0]!;
-    expect(mine.deciding).toEqual([]);
+    expect(mine.decisions).toEqual([]);
     expect(mine.exits).toEqual([]);
   });
 });

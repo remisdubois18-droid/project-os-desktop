@@ -34,11 +34,13 @@ describe('identifiants des tables reprises dans le fichier du projet', () => {
 
   it('la liste ne garde rien de périmé ni de contradictoire', () => {
     const known = new Set(idColumns().map((c) => `${c.table}.${c.column}`));
-    for (const [place, { target }] of Object.entries(LOOSE_REFERENCES)) {
+    for (const [place, { target, mayBeGone }] of Object.entries(LOOSE_REFERENCES)) {
       expect(known.has(place), place).toBe(true);
       expect(place.split('.')[1]! in NOT_A_ROW, place).toBe(false);
       expect(carried(target), `${place} → ${target}`).toBe(true);
-      expect(schema.get(target)!.columns.some((c) => c.name === 'id'), target).toBe(true);
+      const columns = schema.get(target)!.columns.map((c) => c.name);
+      // Une ligne qui a pu partir est cherchée dans les autres projets du receveur, par ces deux colonnes.
+      expect(columns, target).toEqual(expect.arrayContaining(mayBeGone === undefined ? ['id'] : ['id', 'project_id']));
     }
     for (const column of Object.keys(NOT_A_ROW)) expect(idColumns().some((c) => c.column === column), column).toBe(true);
   });

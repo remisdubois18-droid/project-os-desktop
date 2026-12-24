@@ -1,5 +1,5 @@
 /** Composants d'interface partagés (responsable : coordination). Les modules les réutilisent. */
-import { cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import { retryOf } from '../api/read-failures';
 import { hasSlowReads, retrySlowReads, SLOW_READ_MS } from '../api/read-loop';
@@ -7,6 +7,7 @@ import { useFocusBack } from './focus-back';
 import { EmptyDrawing } from './frise-drawing';
 import { Sign, StatusIcon } from './icons';
 import { ErrorBoundary } from './error-boundary';
+import { leaveAnswered, leaveField, typingWatch, watchWindow } from './window-typing';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -262,21 +263,59 @@ function focusablesOf(root: HTMLElement): HTMLElement[] {
   });
 }
 
+/**
+ * Fenêtre commune. Échap, un clic à côté, la croix et « Fermer » quittent d'abord le champ où est le curseur, comme un clic ailleurs, puis
+ * demandent avant de perdre un texte tapé que rien n'a enregistré (`window-typing.ts`) ; « Annuler » ne demande rien.
+ */
 export function Modal({
   title,
   onClose,
   children,
   footer,
   wide,
+  ownQuestion = false,
+  unsaved = false,
 }: {
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** `onClose` pose lui-même la question avant de perdre la saisie, ou rien n'y est à garder : la fenêtre ne demande pas. */
+  ownQuestion?: boolean | (() => boolean);
+  /** Saisie faite par des boutons ou des listes, qu'aucune frappe ne montre : à demander aussi. */
+  unsaved?: boolean;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
+  // Lu au moment du geste : quitter le champ a pu redessiner l'écran.
+  const latest = useRef({ onClose, ownQuestion, unsaved });
+  latest.current = { onClose, ownQuestion, unsaved };
+  const asking = useRef(false);
+  /** La fermeture perdrait-elle une saisie que personne d'autre ne garde ? */
+  const lost = useCallback((): boolean => {
+    const { ownQuestion: own, unsaved: chosen } = latest.current;
+    const frame = ref.current;
+    const watch = typingWatch.get();
+    if (!frame || !watch || (typeof own === 'function' ? own() : own)) return false;
+    return chosen || watch.typedIn(frame);
+  }, []);
+  const leave = useCallback(
+    (close: () => void) => {
+      if (asking.current || !ref.current) return;
+      const field = leaveField(ref.current);
+      if (lost()) {
+        asking.current = true;
+        void typingWatch.get()!.leave(lost, () => ref.current && close()).finally(() => (asking.current = false));
+        return;
+      }
+      close();
+      // Restée ouverte (travail en cours) : le curseur revient au champ.
+      if (field && !latest.current.ownQuestion) setTimeout(() => field.isConnected && document.activeElement === document.body && field.focus(), 0);
+    },
+    [lost],
+  );
+  const dismiss = useCallback(() => leave(() => latest.current.onClose()), [leave]);
   const previous = useRef<Element | null>(null);
   const [me] = useState(() => ++modalSeq);
   // Niveau d'empilement : une fenêtre ouverte alors que d'autres le sont passe au-dessus d'elles, même si elle est montée plus haut dans
@@ -336,7 +375,7 @@ export function Modal({
         if (e.defaultPrevented) return;
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        dismiss();
         return;
       }
       if (e.key === 'Tab') {
@@ -361,14 +400,24 @@ export function Modal({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [me, onClose]);
+  }, [me, dismiss]);
+
+  useLayoutEffect(() => watchWindow(lost), [lost]);
+  /** « Fermer » du pied de la fenêtre : même question que la croix, puis le geste du bouton. */
+  const onFooterClick = (e: ReactMouseEvent) => {
+    const button = (e.target as Element).closest('button');
+    if (!button || leaveAnswered() || button.textContent?.trim() !== 'Fermer' || !lost()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    leave(() => button.click());
+  };
 
   return (
-    <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && topModalIs(me) && !surUneNotification(e.clientX, e.clientY) && onClose()}>
+    <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && e.detail < 2 && topModalIs(me) && !surUneNotification(e.clientX, e.clientY) && dismiss()}>
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="modal-header">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="modal-close" aria-label="Fermer" onClick={onClose}>
+          <button type="button" className="modal-close" aria-label="Fermer" onClick={dismiss}>
             <Sign kind="no" />
           </button>
         </header>
@@ -376,7 +425,11 @@ export function Modal({
         <div className="modal-body">
           <ErrorBoundary level="dialog">{children}</ErrorBoundary>
         </div>
-        {footer && <footer className="modal-footer">{footer}</footer>}
+        {footer && (
+          <footer className="modal-footer" onClickCapture={onFooterClick}>
+            {footer}
+          </footer>
+        )}
       </div>
     </div>
   );

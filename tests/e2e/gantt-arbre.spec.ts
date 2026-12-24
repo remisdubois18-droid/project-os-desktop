@@ -2,8 +2,8 @@
  * FINITIONS-D280 F2 (BAO-2 demande 6, UC-16) — Gantt en arbre sur le produit construit : sous-éléments en retrait sous leur parent, barre du parent
  * calculée à partir des sous-éléments (jamais écrite) et dessinée à part, mention quand les dates propres ne couvrent pas, barre du parent refusée au
  * clavier (Alt + flèches, Alt + Maj + flèches) et à la souris sans aucune écriture, plier et déplier par un bouton au clavier (Entrée, Espace,
- * `aria-expanded`), parent successeur d'un lien : dates propres repoussées comme avant, barre toujours celle des sous-éléments ; thèmes clair et
- * sombre. Dates fixes lointaines (octobre 2031, lundi 13).
+ * `aria-expanded`), parent successeur d'un lien : le sous-élément trop tôt est repoussé, jamais les dates propres du parent (planning-13, comme le
+ * recalcul), et sa barre suit ; thèmes clair et sombre. Dates fixes lointaines (octobre 2031, lundi 13).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -134,16 +134,16 @@ test('Gantt en arbre : retrait, barre de parent calculée et fixe, plier au clav
   // Rien d'enregistré : aucune écriture du lot.
   expect((await api<ItemLite>(page, 'items.get', { id: L.id })).rev).toBe(L.rev);
 
-  // Le lot, successeur de X : X déplacé d'un jour de travail repousse les dates propres du lot (comme avant) ; la barre reste celle des sous-éléments.
+  // Le lot, successeur de X : X déplacé d'un jour de travail repousse Cartons (16-20), seul sous-élément trop tôt ; les dates propres du lot ne bougent pas.
   await row(X).getByTestId('gantt-row').focus();
   await page.keyboard.press('Alt+ArrowRight');
-  await expect(announce).toContainText(`${L.ref} (+ 1 j)`);
-  await expect.poll(() => fields(L)).toMatchObject({ debut: '2031-10-16', echeance: '2031-10-17' });
-  await expect(row(L).getByTestId('gantt-parent-dates')).toHaveText('(dates calculées des sous-éléments ; dates propres : 16/10/2031 → 17/10/2031 ; dates propres plus courtes)');
-  await expect(row(L).locator('td').first()).toHaveText('15/10/2031');
-  expect(await fields(A)).toMatchObject({ debut: '2031-10-15', echeance: '2031-10-17' });
+  await expect(announce).toContainText(`${A.ref} (+ 1 j)`);
+  await expect.poll(() => fields(A)).toMatchObject({ debut: '2031-10-16', echeance: '2031-10-20' });
+  await expect(row(L).locator('td').first()).toHaveText('16/10/2031');
+  expect(await fields(L)).toMatchObject({ debut: '2031-10-15', echeance: '2031-10-16' });
+  expect(await fields(B)).toMatchObject({ debut: '2031-10-20', echeance: '2031-10-22' });
   await view.getByTestId('gantt-undo').click();
-  await expect.poll(() => fields(L)).toMatchObject({ debut: '2031-10-15', echeance: '2031-10-16' });
+  await expect.poll(() => fields(A)).toMatchObject({ debut: '2031-10-15', echeance: '2031-10-17' });
 
   // Thème sombre : la barre du lot suit les jetons du produit. D-333 : le crochet du parent est dessiné par le texte de la barre (`.pos-gantt-bar`),
   // pour ne plus rogner sa marge ni sa barre grise.
