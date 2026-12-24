@@ -8,6 +8,7 @@
 import { appendFileSync } from 'node:fs';
 import type { DesktopReminderSkip, ReminderCounts, ReminderSettings } from '../core/contracts/api/shell';
 import { plural } from '../core/domain/text';
+import { remindersNow } from '../core/reminders/personal';
 
 export type { ReminderCounts, ReminderSettings };
 
@@ -101,7 +102,7 @@ export class DesktopReminders {
 
   /** Rappels posés par la personne et arrivés à l'heure (D-602) : un nombre, jamais leur texte. Sans garde du jour : l'heure est choisie. */
   notifyPersonal(count: number): { shown: boolean; reason?: DesktopReminderSkip } {
-    return this.show(`${plural(count, 'rappel demandé', 'rappels demandés')} pour maintenant`);
+    return this.show(remindersNow(count));
   }
 
   /** Mentions, éléments confiés et réponses arrivés d'un collègue (D-540) : un nombre, jamais qui ni quoi. */

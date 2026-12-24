@@ -10,7 +10,7 @@ import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
 import { ReadFailed } from '../../components/query-state';
 import { useToast } from '../../components/toast';
-import { Button, FormField, Modal } from '../../components/ui';
+import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
 import { createReminder, moveReminder, removeReminder, restoreReminder, usePersonalReminders } from './personal-data';
 import { CHOOSE_WHEN, DONE, isDue, LATER, momentOf, NEW_REMINDER, REMIND_ME, reminderText } from './personal-model';
 import './personal.css';
@@ -42,10 +42,15 @@ export function WhenMenu({ label, ariaLabel, due, dialogTitle, note, onChoose }:
 /** Date, heure et note. `onSave` rend la raison d'un refus, ou `null`. */
 export function WhenDialog({ title, note: initial, noteRequired, onClose, onSave }: { title: string; note: string; noteRequired: boolean; onClose(): void; onSave(when: ReminderWhen, note: string): Promise<string | null> }) {
   const id = useId();
-  const soon = new Date(Date.now() + 3_600_000);
-  const [day, setDay] = useState(() => localDay(soon));
-  const [time, setTime] = useState(() => localTime(soon));
-  const [note, setNote] = useState(initial);
+  const [start] = useState(() => {
+    const soon = new Date(Date.now() + 3_600_000);
+    return { day: localDay(soon), time: localTime(soon), note: initial };
+  });
+  const [day, setDay] = useState(start.day);
+  const [time, setTime] = useState(start.time);
+  const [note, setNote] = useState(start.note);
+  const [leaving, setLeaving] = useState(false);
+  const close = () => (day !== start.day || time !== start.time || note !== start.note ? setLeaving(true) : onClose());
   const [error, setError] = useState<{ field: 'note' | 'when' | 'save'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
@@ -64,10 +69,10 @@ export function WhenDialog({ title, note: initial, noteRequired, onClose, onSave
   return (
     <Modal
       title={title}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={close}>Annuler</Button>
           <Button variant="primary" type="submit" form={`${id}-form`} disabled={busy}>
             Poser le rappel
           </Button>
@@ -88,6 +93,7 @@ export function WhenDialog({ title, note: initial, noteRequired, onClose, onSave
         </div>
         {error?.field === 'save' && <p role="alert">{error.text}</p>}
       </form>
+      {leaving && <ConfirmClose onContinue={() => setLeaving(false)} onDiscard={onClose} />}
     </Modal>
   );
 }

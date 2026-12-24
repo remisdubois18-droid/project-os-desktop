@@ -198,7 +198,7 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
       footer={
         <>
           <Button onClick={close}>Annuler</Button>
-          <Button variant="primary" disabled={busy} onClick={() => void submit()}>
+          <Button data-shortcut="save" variant="primary" disabled={busy} onClick={() => void submit()}>
             Enregistrer
           </Button>
         </>

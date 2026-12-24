@@ -1,6 +1,6 @@
 /** Mots et règles d'affichage des rappels posés par la personne (D-602). */
 import type { PersonalReminder } from '../../../core/contracts/api/reminders';
-import { plural } from '../../../core/domain/text';
+import { remindersNow } from '../../../core/reminders/personal';
 import { formatDateTime } from '../../components/dates';
 
 export const REMIND_ME = 'Me le rappeler';
@@ -30,4 +30,4 @@ export function momentOf(r: PersonalReminder): string {
 }
 
 /** Titre du message à l'écran quand des rappels arrivent à l'heure. */
-export const arrivedText = (due: readonly PersonalReminder[]): string => (due.length === 1 ? `Rappel : ${reminderText(due[0]!)}` : `${plural(due.length, 'rappel demandé', 'rappels demandés')} pour maintenant`);
+export const arrivedText = (due: readonly PersonalReminder[]): string => (due.length === 1 ? `Rappel : ${reminderText(due[0]!)}` : remindersNow(due.length));

@@ -243,14 +243,14 @@ export const ACTION_LABELS: Record<string, string> = {
   'rules.changed': 'Règle automatique modifiée',
   'rules.enabled': 'Règle automatique activée',
   'rules.disabled': 'Règle automatique désactivée',
-  'rules.archived': 'Règle automatique mise de côté',
+  'rules.archived': 'Règle automatique archivée',
   'rules.restored': 'Règle automatique remise en service',
   'rules.fired': 'Une règle automatique a agi',
   'rules.skipped': 'Une règle automatique n’a pas pu agir',
   'rules.applied': 'Règle automatique appliquée',
   'rules.cap': 'Plafond de règles atteint',
   'rules.cap_set': 'Plafond des règles réglé',
-  // Automatismes d'un projet (D-603) : le nom est dans le détail de l'événement.
+  // Automatismes d'un projet (D-603) : le nom s'ajoute au libellé (`journalEventText`).
   'flows.saved': 'Automatisme réglé',
   'flows.enabled': 'Automatisme activé',
   'flows.disabled': 'Automatisme désactivé',
@@ -265,8 +265,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'automation.button_restored': 'Bouton remis en service',
   'automation.button_paused': 'Bouton mis en pause',
   'automation.button_resumed': 'Bouton remis en marche',
-  'automation.project_paused': 'Automatisations mises en pause',
-  'automation.project_resumed': 'Automatisations reprises',
+  'automation.project_paused': 'Automatismes mis en pause',
+  'automation.project_resumed': 'Automatismes repris',
   'automation.run_started': 'Bouton utilisé',
   'automation.run_finished': 'Bilan du bouton',
   'automation.run_undone': 'Exécution annulée',
@@ -410,4 +410,16 @@ export function journalActionText(action: string, entityKind?: string, changes?:
     if (after === 'exigé') return 'Exigence de code remise sur ce poste';
   }
   return (entityKind ? KIND_ACTION_LABELS[entityKind]?.[action] : undefined) ?? ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? action;
+}
+
+/** Nom de l'automatisme (D-603) que porte un événement `flows.*` ; `null` : sans nom, ou contenu effacé. */
+export function flowNameOf(ev: { action: string; data: unknown }): string | null {
+  const name = ev.action.startsWith('flows.') ? (ev.data as { Automatisme?: unknown } | null)?.Automatisme : null;
+  return typeof name === 'string' && name.trim() ? name : null;
+}
+
+/** Action d'un événement au Journal ; un automatisme y est nommé : « Un automatisme a agi : « Relance » ». */
+export function journalEventText(ev: { action: string; entityKind: string; changes: readonly { field: string; after?: unknown }[]; data: unknown }): string {
+  const flow = flowNameOf(ev);
+  return `${journalActionText(ev.action, ev.entityKind, ev.changes)}${flow ? ` : « ${flow} »` : ''}`;
 }

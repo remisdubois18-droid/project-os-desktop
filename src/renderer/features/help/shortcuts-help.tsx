@@ -1,6 +1,6 @@
 /**
  * Onglet « Raccourcis » de l'Aide (ERG-18, audit du 21/12/2026) : les touches de l'application, écran par écran. Une touche
- * ajoutée ou changée dans le code se met à jour ici ; l'essai `audit2112-accessibilite` compare les touches générales au code.
+ * ajoutée ou changée dans le code se met à jour ici ; `raccourcis-complets` échoue si une touche annoncée par un écran manque.
  * D-601 : Ctrl + / montre la même liste dans une fenêtre, depuis n'importe quel écran, avec un champ pour y chercher.
  */
 import { useState } from 'react';
@@ -13,12 +13,15 @@ interface Shortcut {
   does: string;
 }
 
+/** Même case que « f » et « x » (D-554). */
+const CARD_KEYS_ON = ', quand la case « Touches f et x » de la fenêtre « Filtrer » est cochée.';
+
 export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[] }[] = [
   {
     title: 'Partout',
     rows: [
       { keys: 'Ctrl + K', does: 'Rechercher, aller à un écran ou demander à l’assistant.' },
-      { keys: 'Ctrl + N', does: 'Créer un projet dans « Projets », ou l’élément du bouton « + » dans un projet ouvert.' },
+      { keys: 'Ctrl + N', does: 'Créer avec le bouton de l’écran : un projet, un élément, une réunion, un document, un sondage, un automatisme…' },
       { keys: 'Ctrl + S', does: 'Enregistrer la saisie en cours. Une décision, un visa ou un vote se valide toujours avec son bouton.' },
       ...SPACES.map((s, i) => ({ keys: `Ctrl + ${i + 1}`, does: `Ouvrir la partie « ${s.label} ».` })),
       { keys: 'Ctrl + Maj + 1 à 8', does: 'Dans un projet : ouvrir une rubrique de son menu, dans l’ordre.' },
@@ -41,7 +44,13 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Flèches', does: 'Passer d’une carte à l’autre.' },
       { keys: 'Alt + flèche haut ou bas', does: 'Monter ou descendre la carte.' },
       { keys: 'Alt + flèche gauche ou droite', does: 'Passer la carte dans la colonne voisine.' },
+      { keys: 'Alt + Maj + flèche haut ou bas', does: 'Passer la carte dans la ligne voisine, quand le tableau est coupé en lignes.' },
       { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Sur le titre d’une colonne : la déplacer.' },
+      { keys: 'E', does: `Modifier la carte${CARD_KEYS_ON}` },
+      { keys: 'D', does: `Déplacer la carte${CARD_KEYS_ON}` },
+      { keys: 'L', does: `Ouvrir les étiquettes de la carte${CARD_KEYS_ON}` },
+      { keys: 'Ctrl + Z', does: 'Annuler le dernier déplacement.' },
+      { keys: 'Échap', does: 'Quitter « Choisir des cartes ».' },
     ],
   },
   {
@@ -52,10 +61,36 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     ],
   },
   {
+    title: 'Liste',
+    rows: [
+      { keys: 'Flèches', does: 'Passer d’une case à l’autre.' },
+      { keys: 'Entrée', does: 'Ouvrir la case, puis garder ce qui est écrit.' },
+      { keys: 'Échap', does: 'Quitter la case sans rien changer.' },
+    ],
+  },
+  {
+    title: 'Liste, affichage « Arbre » (découpage)',
+    rows: [
+      { keys: 'Flèche haut ou bas', does: 'Passer d’une ligne à l’autre.' },
+      { keys: 'Flèche droite ou gauche', does: 'Déplier ou replier la ligne.' },
+      { keys: 'Début, Fin', does: 'Aller à la première ou à la dernière ligne.' },
+      { keys: 'Entrée', does: 'Ouvrir la fiche.' },
+      { keys: 'Alt + Maj + flèche droite', does: 'Ranger l’élément sous la ligne au-dessus : il devient son sous-élément.' },
+      { keys: 'Alt + Maj + flèche gauche', does: 'Remonter l’élément d’un niveau.' },
+    ],
+  },
+  {
     title: 'Planning (Gantt), dans la liste sous le diagramme',
     rows: [
       { keys: 'Alt + flèche gauche ou droite', does: 'Déplacer l’élément d’un jour de travail.' },
       { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Raccourcir ou allonger l’élément d’un jour de travail.' },
+    ],
+  },
+  {
+    title: 'Planning, affichage « Équipe »',
+    rows: [
+      { keys: 'Alt + flèche gauche ou droite', does: 'Déplacer la tâche d’un jour.' },
+      { keys: 'Alt + flèche haut ou bas', does: 'Donner la tâche à une autre personne.' },
     ],
   },
   {
@@ -66,11 +101,60 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     ],
   },
   {
+    title: 'Tableau blanc et schémas',
+    rows: [
+      { keys: 'Flèche haut ou bas', does: 'Dans le plan : choisir un élément.' },
+      { keys: 'Alt + N', does: 'Ajouter un élément.' },
+      { keys: 'F2', does: 'Modifier le texte de l’élément.' },
+      { keys: 'Entrée', does: 'Garder le texte écrit.' },
+      { keys: 'Alt + L', does: 'Relier l’élément à un autre.' },
+      { keys: 'Alt + flèches', does: 'Déplacer l’élément. Avec Maj, il va plus loin.' },
+      { keys: 'Suppr', does: 'Supprimer l’élément.' },
+      { keys: 'Ctrl + Z', does: 'Annuler la dernière modification.' },
+    ],
+  },
+  {
+    title: 'Tableau blanc',
+    rows: [
+      { keys: 'Flèche gauche ou droite', does: 'Après Alt + N : passer d’un choix à l’autre. Entrée l’ajoute.' },
+      { keys: 'Ctrl + Y', does: 'Rétablir ce qui vient d’être annulé.' },
+      { keys: 'Ctrl + D', does: 'Dupliquer les éléments choisis.' },
+      { keys: 'Ctrl + A', does: 'Choisir tous les éléments.' },
+      { keys: 'Maj + flèches', does: 'Dans le plan : choisir plusieurs éléments à la suite.' },
+      { keys: 'Ctrl + flèches, puis Ctrl + Espace', does: 'Dans le plan : choisir des éléments séparés.' },
+      { keys: 'Ctrl + Entrée', does: 'Garder le texte d’une note, où Entrée passe à la ligne.' },
+      { keys: 'Ctrl + V', does: 'Coller une image PNG ou JPEG.' },
+    ],
+  },
+  {
+    title: 'Page d’un document',
+    rows: [
+      { keys: '/', does: 'Ajouter un titre, une liste, un tableau ou une image.' },
+      { keys: 'Alt + flèche haut ou bas', does: 'Déplacer le bloc.' },
+      { keys: 'Tab, Maj + Tab', does: 'Décaler un élément de liste.' },
+      { keys: 'Ctrl + Entrée', does: 'Cocher ou décocher une case.' },
+      { keys: 'Ctrl + Z, Ctrl + Y', does: 'Annuler, rétablir.' },
+    ],
+  },
+  {
+    title: 'Diapositives en réunion',
+    rows: [
+      { keys: 'Flèche droite, Page suivante', does: 'Passer à la diapositive suivante.' },
+      { keys: 'Flèche gauche, Page précédente', does: 'Revenir à la diapositive précédente.' },
+      { keys: 'Début, Fin', does: 'Aller à la première ou à la dernière.' },
+      { keys: 'B', does: 'Mettre l’écran noir, ou revenir à la diapositive.' },
+    ],
+  },
+  {
+    title: 'Méthode en préparation',
+    rows: [{ keys: 'Ctrl + Z, Ctrl + Y', does: 'Annuler ou rétablir la dernière modification.' }],
+  },
+  {
     title: 'Textes mis en forme et commentaires',
     rows: [
       { keys: 'Ctrl + B, Ctrl + I, Ctrl + U', does: 'Gras, italique, souligné.' },
       { keys: 'Ctrl + K', does: 'Dans un texte : ajouter ou changer un lien.' },
-      { keys: 'Ctrl + Entrée', does: 'Publier le commentaire.' },
+      { keys: 'Ctrl + Entrée', does: 'Publier le commentaire, ou poser la question à l’assistant.' },
     ],
   },
 ];

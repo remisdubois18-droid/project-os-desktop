@@ -1,5 +1,5 @@
 /**
- * État de la fenêtre « Règles automatiques » (T12a/T12b, UC-37) : lecture des règles, des colonnes et des étiquettes du tableau,
+ * État de la fenêtre « Règles des cartes sans statut » (T12a/T12b, UC-37) : lecture des règles, des colonnes et des étiquettes du tableau,
  * écritures directes. Copie partielle : aucun appel, ni entrée, ni fenêtre. L'état est propre à chaque tableau : tout est relu quand `projectId` ou
  * `viewKey` change ; aucune valeur de l'ancien n'est gardée (leçon 6). La pause est
  * celle de T11 (`automation.setPaused`).

@@ -16,7 +16,7 @@ import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry
 import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
 import type { ViewScope } from '../domain/view-start';
-import { journalActionText } from '../journal/action-labels';
+import { journalEventText } from '../journal/action-labels';
 import { PROPOSAL_SOURCE_LABELS } from '../journal/proposal-sources';
 import { documentReviewCell } from './columns';
 import { applyOverlay, composedCardIds } from '../ui/dashboard';
@@ -237,7 +237,7 @@ function proposalsTable(list: Proposal[] | undefined): PrintTable {
 }
 
 /**
- * « Dernières modifications » : date, auteur, action en clair (`journalActionText`) et objet.
+ * « Dernières modifications » : date, auteur, action en clair (`journalEventText`) et objet.
  * La phrase détaillée de l’écran (`describeProjectEvent`) n’est pas reprise.
  */
 function activityTable(list: HistoryEvent[] | undefined, items: Item[]): PrintTable {
@@ -255,7 +255,7 @@ function activityTable(list: HistoryEvent[] | undefined, items: Item[]): PrintTa
   return {
     heading: 'Dernières modifications',
     columns: ['Date', 'Auteur', 'Action', 'Objet'],
-    rows: list.slice(0, DASHBOARD_ACTIVITY_LIMIT).map((ev) => [dateTime(ev.at), or(ev.actorName), journalActionText(ev.action, ev.entityKind, ev.changes), subject(ev)]),
+    rows: list.slice(0, DASHBOARD_ACTIVITY_LIMIT).map((ev) => [dateTime(ev.at), or(ev.actorName), journalEventText(ev), subject(ev)]),
   };
 }
 

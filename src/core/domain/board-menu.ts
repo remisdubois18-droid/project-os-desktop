@@ -90,9 +90,9 @@ export interface BoardMenuState {
   canSelect?: boolean;
   /** T5b : « Modèles de carte… » : modèles lus, projet actif, hors copie reçue. */
   canTemplates?: boolean;
-  /** T11a : « Automatisations… » : boutons lus, hors copie reçue ; la fenêtre se lit même projet clos. */
+  /** T11a : « Boutons et cartes qui se répètent… » : boutons lus, hors copie reçue ; la fenêtre se lit même projet clos. */
   canAutomations?: boolean;
-  /** T12a : « Règles automatiques… » : règles lues, hors copie reçue ; la fenêtre se lit même projet clos. */
+  /** T12a : « Règles des cartes sans statut… » : règles lues, hors copie reçue ; la fenêtre se lit même projet clos. */
   canRules?: boolean;
   /** T9b : « Copier le tableau… » : tableau libre lu en entier ; offert aussi sur un projet clos ou archivé (c'est une lecture) ; jamais sur une copie reçue. */
   canCopyBoard?: boolean;

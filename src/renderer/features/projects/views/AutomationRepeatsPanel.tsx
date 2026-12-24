@@ -1,5 +1,5 @@
 /**
- * Section « Cartes qui se répètent » de la fenêtre « Automatisations » (T11c, UC-16) : choisir un modèle de carte de T5b, la colonne (par défaut celle des
+ * Section « Cartes qui se répètent » de la fenêtre « Boutons et cartes qui se répètent » (T11c, UC-16) : choisir un modèle de carte de T5b, la colonne (par défaut celle des
  * cartes nouvelles), la cadence (tous les N jours, semaines ou mois), la première date et l'échéance de la carte créée (aucune, le jour même, ou N jours
  * après) ; mettre en pause ; mettre de côté (jamais supprimer). Lecture seule (projet clos) : la
  * section se lit, rien ne se règle. La création elle-même se fait à l'ouverture du tableau (`use-open-repeats.ts`), pas ici. Affichage seul : l'écran

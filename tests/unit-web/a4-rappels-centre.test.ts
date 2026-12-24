@@ -116,7 +116,8 @@ describe('panneau « Rappels du jour » (rendu statique)', () => {
     const html = render(reminders([]));
     expect(html).toContain('Réglages des rappels');
     expect(html).toContain('Notification de bureau');
-    expect(html).toContain('Au lancement de l’application');
+    expect(html).toContain('À l’ouverture de l’Espace de travail');
+    expect(html).not.toContain('lancement de l’application');
     expect(html).toContain('Une fois par jour');
     expect(html).toContain(SETTINGS_NOTE);
     expect(SETTINGS_NOTE).toBe('Les rappels ne s’affichent que lorsque l’application est ouverte. Rien n’est envoyé hors de ce poste.');

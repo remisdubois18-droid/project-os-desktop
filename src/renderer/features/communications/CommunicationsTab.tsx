@@ -168,7 +168,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
           <Button size="sm" disabled={busy || !writable} onClick={() => void addStandard()}>
             Ajouter ce standard
           </Button>
-          <Button size="sm" disabled={busy || !writable} onClick={() => void create()}>
+          <Button size="sm" data-shortcut={planConfig?.plan ? undefined : 'new'} disabled={busy || !writable} onClick={() => void create()}>
             Nouvelle communication
           </Button>
           <ChannelSend projectId={projectId} choices={[{ key: 'progress', label: 'Point d’avancement', content: { kind: 'progress' } }, { key: 'text', label: 'Texte libre', content: null }]} />

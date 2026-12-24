@@ -277,8 +277,8 @@ export class RuleService {
       const row = this.rule(project.id, p.ruleId);
       const card = this.card(project.id, p.cardId);
       const now = this.s.now();
-      if (this.paused(project.id)) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune règle n’agit.', { why: 'paused' });
-      if (row.archived_at !== null || row.enabled !== 1 || this.problemOf(row) !== null) throw new PosError('IMMUTABLE', 'Cette règle est désactivée, mise de côté ou à corriger : elle n’agit pas.', { why: 'rule' });
+      if (this.paused(project.id)) throw new PosError('IMMUTABLE', 'Les automatismes du projet sont en pause : aucune règle n’agit.', { why: 'paused' });
+      if (row.archived_at !== null || row.enabled !== 1 || this.problemOf(row) !== null) throw new PosError('IMMUTABLE', 'Cette règle est désactivée, archivée ou à corriger : elle n’agit pas.', { why: 'rule' });
       if (card.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : aucune règle n’agit.', { why: 'card' });
       const used = this.hourRows(project.id, now).filter((r) => r.status !== 'skipped').length;
       if (used >= this.cap(project.id)) throw new PosError('CONFLICT', 'Le plafond de règles de l’heure est atteint.', { why: 'cap' });
@@ -364,7 +364,7 @@ export class RuleService {
       const card = this.card(project.id, p.itemId);
       const now = this.s.now();
       if (!isNearDay(day.value, now.slice(0, 10), RULE_TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', 'Le jour du poste est trop éloigné de l’horloge : vérifiez la date de l’ordinateur.', [{ path: 'today', message: 'trop éloigné' }]);
-      if (this.paused(project.id)) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune règle n’agit.', { why: 'paused' });
+      if (this.paused(project.id)) throw new PosError('IMMUTABLE', 'Les automatismes du projet sont en pause : aucune règle n’agit.', { why: 'paused' });
       const spec = readRuleSpec(row.spec);
       if (row.archived_at !== null || row.enabled !== 1 || !spec || !isDueTrigger(spec.when) || this.problemOf(row) !== null) throw new PosError('IMMUTABLE', 'Cette règle n’est pas une règle d’échéance active : elle n’agit pas.', { why: 'rule' });
       if (card.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : aucune règle n’agit.', { why: 'card' });

@@ -215,12 +215,12 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="documents-bar">
         <div className="documents-bar-create">
           {noTemplate && (
-            <Button variant="primary" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
+            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
               {MOTS.creerLivrable}
             </Button>
           )}
           {writable && (
-            <Button variant={noTemplate ? 'secondary' : 'primary'} onClick={() => setGenerating(true)}>
+            <Button variant={noTemplate ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
               Générer un document
             </Button>
           )}

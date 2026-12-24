@@ -90,9 +90,9 @@ test('D-603 : composer un automatisme, le voir agir, l’arrêter', async () => 
     await expect(premier.getByRole('switch')).toBeFocused();
     const seconde = (await appelPont(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Sans échéance', fields: {} })) as { fields: Record<string, unknown> };
     expect(seconde.fields.echeance ?? null).toBe(null);
-    await ecran.getByRole('button', { name: 'Tout mettre en pause' }).click();
+    await ecran.getByRole('button', { name: 'Mettre les automatismes en pause' }).click();
     await expect(ecran.getByRole('status')).toContainText('En pause');
-    await ecran.getByRole('button', { name: 'Reprendre' }).click();
+    await ecran.getByRole('button', { name: 'Reprendre les automatismes' }).click();
     await expect(ecran.getByRole('status')).toHaveCount(0);
 
     // Supprimé, puis remis.

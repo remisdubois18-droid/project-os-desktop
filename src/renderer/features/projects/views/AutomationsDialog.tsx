@@ -1,5 +1,5 @@
 /**
- * Fenêtre « Automatisations » du tableau (T11a, UC-16, UC-37) : les boutons de tableau (et de carte, pour les régler), « Appuyer » avec **aperçu et
+ * Fenêtre « Boutons et cartes qui se répètent » du tableau (T11a, UC-16, UC-37) : les boutons de tableau (et de carte, pour les régler), « Appuyer » avec **aperçu et
  * « Appliquer »**, l'interrupteur « Mettre en pause » du projet, les exécutions récentes avec « Annuler cette exécution », les lignes
  * « Interrompue » (Reprendre / Laisser, seulement pour leur auteur sur ce poste). Projet en lecture seule : la fenêtre se lit, rien ne s'appuie.
  * Affichage seul : l'écran décide (`useAutomations`) et appelle l'API. Les titres de cartes sont rendus par React, sans interprétation.
