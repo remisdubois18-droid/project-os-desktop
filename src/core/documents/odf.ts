@@ -26,6 +26,7 @@ import {
   planRender,
   PLACEHOLDER_RE,
   RenderBudget,
+  reportSections,
   scalarTag,
   type RenderPlanEngine,
   TAG_PREFIX,
@@ -37,6 +38,7 @@ import {
   type RenderReport,
 } from './wordml';
 import { readValue } from './missing-marker';
+import { inspectSections, parseSectionMarker, SectionPass, type SectionEngine } from './sections';
 import { attr, cloneNode, decodeXml, el, elements, escapeXml, rootElement, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from './xml';
 
 /* ------------------------------------------------------------------ Parties */
@@ -399,9 +401,60 @@ function rowListSlots(tr: XmlElement): string[] {
   return slots;
 }
 
-/** Recense les emplacements d'une partie ODF (lecture seule), dans la même synthèse que le DOCX. */
-export function inspectOdfPart(doc: XmlDocument, into?: PartInspection): PartInspection {
+const RANGE_STARTS: Record<string, string> = {
+  'text:bookmark-start': 'text:bookmark-end',
+  'text:reference-mark-start': 'text:reference-mark-end',
+  'text:change-start': 'text:change-end',
+  'text:toc-mark-start': 'text:toc-mark-end',
+  'office:annotation': 'office:annotation-end',
+};
+const RANGE_IDS = ['text:name', 'text:change-id', 'text:id', 'office:name'];
+const ROW_HOLDERS = new Set(['table:table', 'table:table-rows', 'table:table-header-rows', 'table:table-row-group']);
+const ODF_LAST_PARAGRAPH = new Set(['table:table-cell', 'draw:text-box', 'text:note-body', 'office:text']);
+
+/** Parties sous condition d'un texte ODF (D-599) ; classeurs et présentations n'en ont pas. */
+const ODF_SECTIONS: SectionEngine = {
+  isParagraph: (e) => PARAGRAPHS.has(e.name),
+  isRow: (e) => e.name === ROW,
+  holdsRows: (e) => ROW_HOLDERS.has(e.name),
+  isTable: (e) => e.name === 'table:table',
+  skipped: (e) => SKIPPED.has(e.name),
+  text: (p) => paragraphText(p),
+  hasObjects: (p) => {
+    const seen = (e: XmlElement): boolean => elements(e).some((c) => c.name.startsWith('draw:') || seen(c));
+    return seen(p);
+  },
+  needsParagraph: (e) => ODF_LAST_PARAGRAPH.has(e.name),
+  tablesMerge: false,
+  emptyParagraph: () => el('text:p'),
+  remains: () => [],
+  inseparable: (nodes) => {
+    const open = new Map<string, number>();
+    const visit = (n: XmlNode) => {
+      if (n.type !== 'element') return;
+      const start = RANGE_STARTS[n.name];
+      const id = RANGE_IDS.map((a) => attr(n, a)).find((x) => x !== undefined) ?? '';
+      // Une annotation sans nom ne porte pas sur un passage.
+      if (start && !(n.name === 'office:annotation' && id === '')) open.set(`${start} ${id}`, (open.get(`${start} ${id}`) ?? 0) + 1);
+      else if (Object.values(RANGE_STARTS).includes(n.name)) open.set(`${n.name} ${id}`, (open.get(`${n.name} ${id}`) ?? 0) - 1);
+      n.children.forEach(visit);
+    };
+    nodes.forEach(visit);
+    return [...open.values()].every((x) => x === 0) ? null : 'un signet, un commentaire ou une révision suivie';
+  },
+  names: (p) => matchesOf(atomsOf(p)).flatMap((m) => (m.name ? [m.name] : [])),
+};
+
+/** Recense les emplacements d'une partie ODF (lecture seule), dans la même synthèse que le DOCX ; `text` : document texte, avec conditions. */
+export function inspectOdfPart(doc: XmlDocument, into?: PartInspection, text = false): PartInspection {
   const acc: PartInspection = into ?? { slots: new Map(), malformed: [] };
+  const markers = new Set<XmlNode>();
+  for (const r of text ? textRoots(doc) : []) {
+    const found = inspectSections(r, ODF_SECTIONS);
+    (acc.tests ??= []).push(...found.tests);
+    (acc.sections ??= []).push(...found.problems);
+    for (const m of found.markers) markers.add(m);
+  }
   const entry = (slot: string) => {
     let e = acc.slots.get(slot);
     if (!e) {
@@ -412,7 +465,7 @@ export function inspectOdfPart(doc: XmlDocument, into?: PartInspection): PartIns
   };
   const visit = (container: XmlElement, rowSlot: string | null) => {
     for (const c of elements(container)) {
-      if (SKIPPED.has(c.name)) continue;
+      if (SKIPPED.has(c.name) || markers.has(c)) continue;
       if (c.name === ROW) {
         const slots = rowListSlots(c);
         visit(c, slots[0] ?? null);
@@ -431,6 +484,7 @@ export function inspectOdfPart(doc: XmlDocument, into?: PartInspection): PartIns
         }
         for (const m of direct) {
           if (!m.name) {
+            if (text && parseSectionMarker(m.inner)) continue;
             if (!acc.malformed.includes(m.inner)) acc.malformed.push(m.inner);
             continue;
           }
@@ -471,6 +525,7 @@ export class OdfRenderer {
   /** Noms de signets déjà posés (tout le paquet : un nom de signet est unique). */
   private readonly names = new Set<string>();
   private missingInPart = false;
+  private readonly sections: SectionPass;
   private readonly plan: RenderBudget;
 
   constructor(
@@ -482,7 +537,10 @@ export class OdfRenderer {
      * un signet (« source file could not be loaded »).
      */
     private readonly bookmarks = true,
+    /** Document texte : ses parties sous condition sont appliquées (D-599). */
+    private readonly text = false,
   ) {
+    this.sections = new SectionPass(model, ODF_SECTIONS);
     this.plan = new RenderBudget(budget.maxChars, budget.maxNodes);
   }
 
@@ -584,7 +642,10 @@ export class OdfRenderer {
   /** Remplit une partie de texte ODF (modifiée en place). */
   renderPart(doc: XmlDocument): void {
     this.missingInPart = false;
-    for (const r of textRoots(doc)) planRender(r, this.model, ODF_PLAN, this.plan);
+    if (this.text) for (const r of textRoots(doc)) this.sections.apply(r);
+    const plan: RenderPlanEngine = { ...ODF_PLAN, names: (p) => this.sections.note(ODF_PLAN.names(p)) };
+    for (const r of textRoots(doc)) planRender(r, this.model, plan, this.plan);
+    if (this.text) reportSections(this.report, this.sections);
     for (const r of textRoots(doc)) this.renderContainer(r);
     if (this.missingInPart) addMissingStyle(doc);
     for (const r of textRoots(doc)) {

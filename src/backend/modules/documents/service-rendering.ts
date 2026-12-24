@@ -140,7 +140,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
     t: TemplateRow | null,
     v: TemplateVersionRow | null,
     methodVersion: string | null,
-    rendered: { filled: string[]; missing: { slot: string; rowKey: string | null; column: string | null; label: string }[]; unbound: string[]; leftover?: string[] },
+    rendered: { filled: string[]; missing: { slot: string; rowKey: string | null; column: string | null; label: string }[]; unbound: string[]; leftover?: string[]; parts?: { condition: string; shown: boolean }[]; hidden?: string[] },
     issues: BindingIssue[],
     rows: Record<string, string[]>,
     missingWithReasons: GenerationReport['missing'],
@@ -168,6 +168,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
       ],
       lists: Object.entries(rows).map(([slot, r]) => ({ slot, label: bindings.find((b) => b.slot === slot)?.label ?? slot, rows: r.length })),
       notices: macroNotices(v ? parseJson<string[]>(v.notices, []) : []),
+      ...(rendered.parts ? { parts: rendered.parts, hidden: rendered.hidden ?? [] } : {}),
     };
   }
 
