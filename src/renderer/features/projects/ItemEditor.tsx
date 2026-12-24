@@ -635,6 +635,7 @@ export function ItemEditor({
       // NOV-19, ERG-05 (audit du 21/12) : le titre, « Annuler » pendant au moins 10 secondes (restauration ordinaire, mêmes contrôles
       // que depuis la corbeille), et le chemin vers les éléments supprimés.
       toast.success(`« ${deleted.title} » est dans la corbeille (${deleted.ref})`, {
+        about: [item.id],
         actions: [
           {
             label: 'Annuler',
