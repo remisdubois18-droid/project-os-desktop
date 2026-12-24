@@ -681,6 +681,9 @@ pendant que vous travaillez. Il se voit en haut de tous les écrans et continue 
 que vous pouvez corriger avant de l’enregistrer. Un seul minuteur tourne à la fois. Si le projet compte en jours, une journée vaut
 sept heures ; changez ce nombre dans la fenêtre si besoin.
 
+Avant de supprimer l’élément, ou de clôturer ou supprimer son projet, l’application dit que le minuteur tourne et propose d’enregistrer le
+temps d’abord. Sinon, le minuteur reste affiché : restaurez l’élément pour garder ce temps, ou arrêtez-le sans enregistrer.
+
 La rubrique **Temps** d’un projet est affichée quand la méthode du projet configure la charge. Elle sert à suivre l’**avancement** et le **reste à faire** des
 éléments, pas à évaluer les personnes : il n’y a ni classement, ni alerte de feuille non remplie, ni total comparé entre personnes.
 
