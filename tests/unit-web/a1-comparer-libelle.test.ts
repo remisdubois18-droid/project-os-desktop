@@ -6,6 +6,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { withoutTags } from '../helpers/texte-html';
 import type { DocumentVersion } from '../../src/core/contracts/api/documents';
 import source from '../../src/renderer/features/documents/DocumentView.tsx?raw';
 import { VersionGestures } from '../../src/renderer/features/documents/VersionGestures';
@@ -30,7 +31,7 @@ const ligne = ({ version = 2, fileName = 'Note.docx', shown = false, intact = tr
   );
 /** Entrées du menu, dans l'ordre : texte et état. */
 const entrees = (html: string) =>
-  [...html.matchAll(/<button[^>]*role="menuitem"([^>]*)>([\s\S]*?)<\/button>/g)].map((m) => `${m[2]!.replace(/<[^>]+>/g, '')}${m[1]!.includes('aria-disabled') ? ' (inactif)' : ''}`);
+  [...html.matchAll(/<button[^>]*role="menuitem"([^>]*)>([\s\S]*?)<\/button>/g)].map((m) => `${withoutTags(m[2]!)}${m[1]!.includes('aria-disabled') ? ' (inactif)' : ''}`);
 
 describe('gestes de la table des versions (A1)', () => {
   it('le geste qui change la version lue existe et ne dit plus « Comparer »', () => {
