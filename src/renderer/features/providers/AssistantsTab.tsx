@@ -4,7 +4,7 @@
  * destination, confirme l'envoi ; l'assistant ne crée que des **propositions**, validées ou rejetées ici par un humain
  * (`proposals.accept` / `proposals.reject` du noyau, D-08). Rien n'est créé sans validation.
  */
-import { ProcessingPlace } from '../../components/processing-place';
+import { MeetingActionsPreview } from './MeetingActionsPreview';
 import { useId, useState } from 'react';
 import type { ProposalAlert } from '../../../core/contracts/api/meetings';
 import type { AssistantPreview, AssistantRunResult } from '../../../core/contracts/api/providers';
@@ -325,23 +325,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
               Voir les données envoyées
             </Button>
             {preview && (
-              <div className="providers-preview" aria-label="Données envoyées">
-                <p>
-                  Destination : <strong>{preview.config.destination}</strong> — {preview.config.providerLabel}, modèle « {preview.config.model} ».
-                </p>
-                <ProcessingPlace provider={preview.config.providerLabel} sendsOutside={preview.config.sendsOutside} destination={preview.config.destination} />
-                <ul className="small">
-                  {preview.dataSent.map((d) => (
-                    <li key={d}>{d}</li>
-                  ))}
-                </ul>
-                <p className="small muted">
-                  {preview.request.method} {preview.request.url} · {preview.size} caractères{preview.requests.length > 1 ? ` en ${preview.requests.length} parties` : ''} · coûts et limites : {preview.costs}
-                </p>
-                <details>
-                  <summary>Contenu exact de la requête</summary>
-                  <pre className="providers-pre">{preview.request.body}</pre>
-                </details>
+              <MeetingActionsPreview preview={preview}>
                 <Button
                   variant="primary"
                   disabled={busy}
@@ -357,7 +341,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
                 >
                   {busy ? 'Envoi en cours…' : `Envoyer à ${preview.config.label}`}
                 </Button>
-              </div>
+              </MeetingActionsPreview>
             )}
             {result && (
               <div className={result.run.outcome === 'failed' ? 'banner banner-error' : 'banner banner-info'} role={result.run.outcome === 'failed' ? 'alert' : 'status'}>
