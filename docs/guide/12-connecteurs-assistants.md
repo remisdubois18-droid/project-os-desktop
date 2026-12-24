@@ -1474,3 +1474,22 @@ GLPI, Jira Data Center, Azure DevOps en ligne, Asana et Todoist se lisent seulem
 - **Trace.** **Envois déjà faits** garde les résultats sur ce poste, sans les valeurs envoyées.
 
 Ces renvois n’ont pas encore été essayés avec un vrai compte : commencez par un projet d’essai de votre outil.
+
+## Réseau d’une organisation : certificats et proxy
+
+**Certificats.** Un serveur interne prouve qui il est par un certificat, souvent signé par votre organisation. Sous Windows, Project OS
+reconnaît les certificats que le service informatique a installés dans Windows, comme Edge ou Chrome. Il les lit à son démarrage : après une
+installation, quittez Project OS, puis relancez-le.
+
+**« Certificat du serveur non reconnu ».** Rien n’a été envoyé. Donnez le message complet au service informatique. Project OS ne propose pas
+de passer outre. Le certificat peut :
+
+- ne pas être installé dans Windows ;
+- être périmé ;
+- porter le nom d’un autre serveur ;
+- ne pas être fait pour cet usage.
+
+**Proxy.** Certaines organisations font passer Internet par un serveur intermédiaire, le proxy. Project OS **ne lit pas** le proxy réglé dans
+Windows. Si votre réseau l’impose, Google, Microsoft 365, les canaux de discussion et les services d’IA en ligne restent injoignables, alors
+qu’ils s’ouvrent dans le navigateur. Demandez au service informatique un accès direct à ces adresses. Les serveurs internes joints sans proxy ne
+sont pas concernés.

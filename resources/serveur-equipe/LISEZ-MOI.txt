@@ -1,6 +1,8 @@
 Petit serveur d'équipe de Project OS
 
-Installer ou mettre à jour
+Tout se fait dans une fenêtre PowerShell ouverte en tant qu'administrateur.
+
+Installer
 1. Décompressez ce dossier sur la machine qui servira de serveur.
 2. Ouvrez PowerShell en tant qu'administrateur, dans ce dossier.
 3. Lancez, avec le nom par lequel les autres ordinateurs joignent cette machine :
@@ -9,10 +11,22 @@ Installer ou mettre à jour
 
 Si le dossier des données existe déjà (réinstallation, copie remise), ajoutez -Reprendre.
 
-Autres commandes, dans la même fenêtre
+Mettre à jour
+Relancez installer.ps1 de la nouvelle version, sans réglage. Le serveur garde son dossier de données, son adresse et sa copie de nuit :
+     powershell -ExecutionPolicy Bypass -File .\installer.ps1
+
+Arrêter et redémarrer
+Le serveur est une tâche planifiée de Windows, pas un service :
+     Stop-ScheduledTask -TaskName 'Project OS Serveur'
+     Start-ScheduledTask -TaskName 'Project OS Serveur'
+
+Autres commandes
+Les deux premières lignes servent à toutes. Si vous avez donné -Donnees à l'installation, mettez ce dossier-là dans $d.
      $s = "$env:ProgramFiles\Project OS Serveur"
-     & "$s\node.exe" "$s\serveur.js" lien --donnees "$env:ProgramData\Project OS Serveur"
-     & "$s\node.exe" "$s\serveur.js" nouveau-code --donnees "$env:ProgramData\Project OS Serveur"
+     $d = "$env:ProgramData\Project OS Serveur"
+     & "$s\node.exe" "$s\serveur.js" verifier --donnees $d
+     & "$s\node.exe" "$s\serveur.js" lien --donnees $d
+     & "$s\node.exe" "$s\serveur.js" nouveau-code --donnees $d
 
 Retirer
      powershell -ExecutionPolicy Bypass -File .\desinstaller.ps1

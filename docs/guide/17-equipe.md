@@ -49,6 +49,8 @@ Une équipe échange par un **dossier partagé** ou par un **petit serveur**. Po
 | Ce qui passe par là | Chiffré | Chiffré | Un fichier en clair |
 | Mode d’emploi | Ce chapitre | Ce chapitre et [l’installation](SERVEUR-EQUIPE.md) | [Chapitre 16](16-partage-de-projet.md) |
 
+Pour le petit serveur, le fichier à installer, `Project-OS-Serveur-equipe-…-windows.zip`, est remis avec l’installateur de Project OS.
+
 Vous pouvez commencer par un dossier et passer au serveur plus tard, ou l’inverse.
 
 ## Créer une équipe
@@ -65,6 +67,7 @@ Une seule personne crée l’équipe. Les autres la rejoignent avec un code.
 ![La fenêtre « Créer une équipe » remplie, avec le dossier partagé choisi](images/eq-01-creer.webp)
 
 Un dossier est essayé dès que vous le choisissez, un serveur quand vous créez l’équipe. S’il ne convient pas, l’écran dit pourquoi.
+Si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
 
 **À savoir :**
 

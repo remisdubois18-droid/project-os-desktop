@@ -21,7 +21,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Équipe », dans le Portefeuille, crée une équipe et invite une personne avec un code. Elle le saisit chez elle par « J’ai reçu un code… ».
 - Avant de la faire entrer, comparez avec elle les mots de contrôle affichés. Un code ajoute aussi votre autre ordinateur.
 - Les changements passent, chiffrés, par un dossier partagé ou un petit serveur. Chacun passe de l’un à l’autre par
-  « Changer d’endroit… », sur chacun de ses ordinateurs.
+  « Changer d’endroit… », sur chacun de ses ordinateurs. Le fichier du serveur est remis avec l’installateur de Project OS.
 - « Partager un projet… » choisit ce que chaque personne peut lire, modifier ou supprimer. L’onglet « Profils » règle ces droits par rubrique.
 - « À vérifier » montre côte à côte deux valeurs changées en même temps, et vous choisissez. Une saisie non retenue y reste, avec la raison.
 - L’écran montre qui est là et qui modifie la même fiche que vous. Si vous masquez votre présence, vous ne voyez plus celle des autres.
@@ -172,6 +172,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Déposez un document dans Google Drive ou dans un dossier Nextcloud, ou reprenez-y un fichier.
 - « Envoyer dans un canal… » publie un point d’avancement, un compte rendu ou une tâche, après votre relecture. Six outils sont acceptés :
   Teams, Slack, Mattermost, Rocket.Chat, Google Chat et Discord.
+- Sous Windows, un serveur interne est reconnu quand le certificat de votre organisation est installé dans Windows. Un certificat refusé est dit
+  clairement, et rien n’est envoyé.
 - La messagerie accepte un compte Google ou Microsoft. Ajoutez une pièce jointe aux documents, et lisez les réponses des invités.
 
 ### Sauvegarde et protection des données
@@ -210,6 +212,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un écran en panne ou une fiche illisible laisse le reste utilisable. « Réessayer cet écran » relance l’écran.
 - Quitter une page non enregistrée demande confirmation. Une note de réunion tapée juste avant la fermeture est gardée.
 - Un total du budget est toujours la somme des montants affichés. L’avancement compte les actions, les livrables, les jalons et les documents.
+- Un Gantt qui commence dans le futur s’ouvre toujours avec ses dates et ses flèches.
+- Quand un antivirus ou une sauvegarde tient un fichier de l’équipe, l’écran le dit, et l’échange reprend tout seul.
+- Un fichier provisoire tenu par l’antivirus ne fait plus échouer une opération réussie sur un document.
+- Une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
 - Les grands projets s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez.
 - La désinstallation garde vos réglages, sauf si vous cochez la case qui les efface. Elle ne touche jamais vos Espaces de travail.
 
