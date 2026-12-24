@@ -196,8 +196,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ligne réécrite ou ajoutée hors de Project OS ; il donne une « empreinte de fin » à noter pour comparer plus tard.
   L'ouverture d'un grand espace ne relit plus toutes ses données à chaque fois : la base refuse d'elle-même une donnée
   abîmée.
-- Historique d’un projet : « Exceptions justifiées uniquement » cherche dans tout l’historique, même ancien. Chaque ligne dit de quoi
-  elle parle, en français. Les changements des jours de travail se lisent en clair, avec leurs dates.
+- Historique d’un projet : « Exceptions justifiées uniquement » cherche dans tout l’historique, même ancien,
+  jalons et clôture compris. Chaque ligne dit de quoi elle parle, en français. Les changements des jours de travail se lisent
+  en clair, avec leurs dates.
 - Kanban : une colonne de centaines de cartes s'affiche plus vite et prend moins de mémoire ; les cartes éloignées
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier

@@ -29,9 +29,9 @@ import {
   HISTORY_END,
   HISTORY_MORE,
   HISTORY_NO_COMMENT,
-  HISTORY_NO_DEROGATION,
   eventsAdded,
   eventsShown,
+  noDerogation,
 } from './views/kanban-menu-messages';
 
 // Déplacé dans `history-text` (partagé avec la table des événements du point) ; ré-exporté pour les appelants.
@@ -153,7 +153,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
       </div>
       {history.data && history.data.length === 0 && !commentsOnly && !onlyDerogations && <EmptyState title={copy ? 'Aucun événement visible dans votre périmètre.' : 'Aucun événement'} />}
       {commentsOnly && history.data && events.length === 0 && <EmptyState title={HISTORY_NO_COMMENT} />}
-      {onlyDerogations && !history.loading && history.data && events.length === 0 && <EmptyState title={HISTORY_NO_DEROGATION} />}
+      {onlyDerogations && !history.loading && history.data && events.length === 0 && <EmptyState title={noDerogation(copy)} />}
       <HistoryEventsTable events={events} method={ctx.method} byId={byId} projectName={projectName} projectId={ctx.project.id} openItem={ctx.openItem} />
       {canMore && (
         <Button size="sm" data-testid="history-more" disabled={busy} onClick={() => void loadMore()}>
