@@ -7,8 +7,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { ProjectSummary } from '../../src/core/contracts/entities';
+import type { ProjectSummary, ProjectTeamRights } from '../../src/core/contracts/entities';
 import { DeleteProjectDialogView, ProjectTrashSectionView } from '../../src/renderer/features/projects/ProjectTrashPanel';
+import { SharedProjectWarning, type SharedProjectState } from '../../src/renderer/features/projects/SharedProjectWarning';
 import { ProjectsNoticeRegion, TrashedProjectsTable } from '../../src/renderer/features/projects/TrashedProjects';
 import { TrashedProjectNoticeView } from '../../src/renderer/features/projects/TrashedProjectNotice';
 import { TrashedChip } from '../../src/renderer/features/projects/ProjectsPage';
@@ -66,6 +67,27 @@ describe('fenêtre de confirmation', () => {
   });
 });
 
+describe('projet partagé avec une équipe', () => {
+  const owner = { owner: true, rights: {} } as unknown as ProjectTeamRights;
+  const shared = (over: Partial<SharedProjectState> = {}): SharedProjectState => ({ reach: { names: ['Bo', 'Cy'], mine: false, canStop: true }, stopping: false, stopped: false, error: null, stop: noop, ...over });
+  it('la section ne dit plus « vos listes » ; la fenêtre nomme les personnes, propose d’arrêter le partage, et son bouton dit « pour tout le monde »', () => {
+    expect(html(createElement(ProjectTrashSectionView, { project: { ...project, teamRights: owner }, onAsk: noop }))).toContain('il disparaît aussi chez les personnes qui y ont accès');
+    const warning = createElement(SharedProjectWarning, { shared: shared(), gesture: 'delete', disabled: false });
+    const out = html(createElement(DeleteProjectDialogView, { project, itemCount: 3, busy: false, error: null, shared: true, warning, onCancel: noop, onConfirm: noop }));
+    expect(out).toContain('Ce projet est partagé avec Bo et Cy.');
+    expect(out).toContain('>Arrêter le partage</button>');
+    expect(out).toContain('>Supprimer pour tout le monde</button>');
+  });
+  it('sans pouvoir arrêter le partage : pas de bouton, l’écran dit à qui demander ; partage arrêté : le résultat est annoncé', () => {
+    const cannot = html(createElement(SharedProjectWarning, { shared: shared({ reach: { names: ['Bo'], mine: false, canStop: false } }), gesture: 'erase', disabled: false }));
+    expect(cannot).not.toContain('<button');
+    expect(cannot).toContain('demandez d’abord à un administrateur');
+    const done = html(createElement(SharedProjectWarning, { shared: shared({ reach: null, stopped: true }), gesture: 'erase', disabled: false }));
+    expect(done).not.toContain('partagé avec');
+    expect(done).toMatch(/role="status"[^>]*>Le partage est arrêté\./);
+  });
+});
+
 describe('puce « Supprimés (N) »', () => {
   it('absente si N = 0 ; sinon un bouton dont le nom porte le nombre', () => {
     expect(html(createElement(TrashedChip, { count: 0, pressed: false, onClick: noop }))).toBe('');
@@ -118,6 +140,12 @@ describe('avis d’un projet supprimé', () => {
     expect(out).toContain('>Restaurer le projet</button>');
     expect(out).toContain('>Retour aux projets</button>');
     expect(out).not.toContain('role="tab"');
+  });
+  it('projet partagé, sans en être responsable : « Restaurer » grisé, avec la raison', () => {
+    const teamRights = { owner: false, rights: {} } as unknown as ProjectTeamRights;
+    const out = html(createElement(TrashedProjectNoticeView, { project: { ...deleted, teamRights }, busy: false, error: null, onRestore: noop, onBack: noop }));
+    expect(out).toMatch(/<button[^>]*\sdisabled[^>]*>Restaurer le projet/);
+    expect(out).toContain('responsable');
   });
   it('en cours : atteignable au clavier', () => {
     const busy = html(createElement(TrashedProjectNoticeView, { project: deleted, busy: true, error: null, onRestore: noop, onBack: noop }));

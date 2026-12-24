@@ -24,6 +24,7 @@ const contents = (p: RetentionProject) => `${plural(p.items, 'élément', 'élé
 function stateText(p: RetentionProject, state: RetentionState): string {
   if (p.block === 'held') return `Gelé par ${p.hold!.by} le ${formatDateTime(p.hold!.at)} : ${p.hold!.reason}`;
   if (p.block === 'lent') return 'Prêté, donné ou rendu : jamais effacé par cette règle';
+  if (p.block === 'shared') return 'Partagé avec votre équipe : jamais effacé par cette règle tant que le partage dure';
   if (p.block === 'no_date') return 'Date de clôture inconnue : jamais effacé par cette règle';
   if (state.rule === null) return 'Gardé sans limite';
   if (p.eraseOn !== null) return `Sera effacé le ${formatDateFr(p.eraseOn)}`;
@@ -268,6 +269,7 @@ export function RetentionPage() {
         <MoreHelp>
           <ul>
             <li>Un projet en cours n’est jamais concerné. Un projet rouvert arrête le compte, qui reprend à sa nouvelle clôture. Un projet prêté ou gelé n’est jamais effacé.</li>
+            <li>Un projet partagé avec votre équipe n’est jamais effacé non plus : il partirait chez tout le monde. Arrêtez d’abord le partage, chacun garde alors sa copie.</li>
             <li>Avec le projet partent ses éléments, réunions, documents et fichiers, et la fiche d’une personne qui n’est plus citée ailleurs dans l’Espace de travail.</li>
             <li>Le Journal garde la suite des lignes du projet effacé (date, auteur, nature), sans leur contenu.</li>
             <li>Rien n’est effacé si la copie de sécurité ne peut pas être faite, ni si le dernier rappel n’a pas été affiché devant vous.</li>
