@@ -177,6 +177,25 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   trash_purges: { key: byId, place: at.every, remove: 'delete', isArchive: true, frozen: true },
 };
 
+/**
+ * Ce qui agit plus tard, chez un autre. `does` : la colonne qui dit quoi faire. `setting` : le réglage, toujours écrit entier ; la colonne `back`,
+ * qui remet la ligne en service, l'emporte avec elle. Deux saisies faites en même temps ne se mélangent donc pas en un réglage que personne n'a fait.
+ */
+export const ACTING_TABLES: Readonly<Record<string, { does: string; setting: readonly string[]; back: string }>> = {
+  flows: { does: 'spec', setting: ['spec', 'enabled', 'since'], back: 'removed_at' },
+  automation_rules: { does: 'spec', setting: ['spec', 'enabled'], back: 'archived_at' },
+  automation_buttons: { does: 'steps', setting: ['steps', 'paused'], back: 'archived_at' },
+  automation_card_repeats: { does: 'template_id', setting: ['template_id', 'target_column', 'unit', 'every', 'first_on', 'due_offset', 'paused'], back: 'archived_at' },
+  // La carte change à chaque avance, toujours pour une autre du même type : une avance ne défait pas une pause faite en même temps.
+  automation_due_repeats: { does: 'target_card', setting: [], back: 'archived_at' },
+};
+/** Colonnes à écrire avec celle-ci, elle comprise. */
+export function writtenWith(table: string, column: string): readonly string[] {
+  const acting = ACTING_TABLES[table];
+  if (!acting) return [];
+  return acting.setting.includes(column) ? acting.setting : column === acting.back ? [column, ...acting.setting] : [];
+}
+
 /** Qui change une table de la portée « équipe ». */
 export type TeamTableWho =
   /** Administrateur seulement. */

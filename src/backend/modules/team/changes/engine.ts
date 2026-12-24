@@ -420,7 +420,7 @@ export class TeamChanges {
       if (!t || !row || scope === null) throw new PosError('NOT_FOUND', 'Cette ligne n’est plus là.');
       const out: TeamCell[] = [];
       const loud = t.columns.find((c) => !t.quiet.has(c) && !t.split.has(c) && c !== t.trash && !t.key.includes(c) && !t.frozen.has(c) && c !== 'project_id' && !this.requireLaw().guards(table, c));
-      for (const cell of cells) {
+      for (const cell of new Set(cells.flatMap((c) => [c, ...(t.together.get(c) ?? [])]))) {
         const at = cell.indexOf('/');
         const column = cell === '' ? loud : at < 0 ? cell : cell.slice(0, at);
         if (column === undefined || !t.columns.includes(column) || t.frozen.has(column)) throw new PosError('VALIDATION', 'Cette valeur ne se confirme pas.');

@@ -7,6 +7,7 @@ import { formatDateFr, isIsoDate } from '../domain/dates';
 import { absencePeriodText, shortDay } from '../domain/role-absence';
 import { plural } from '../domain/text';
 import { sameName } from '../domain/workcal-resolve';
+import { memberNameKey } from '../team/rights/judge';
 
 /** Mots du visa (réponse à la Q5), sur le modèle des décisions de jalon, **sans dérogation**. */
 export const VISA_VERDICTS = ['favorable', 'favorable_with_reserves', 'unfavorable'] as const;
@@ -119,7 +120,7 @@ export interface TeamStanding {
   owner: boolean;
 }
 const mayInscribe = (circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, team: TeamStanding | null): boolean =>
-  isOpener(circuit, actorId) || (team !== null && (team.owner || sameName(team.name, reviewer.name)));
+  isOpener(circuit, actorId) || (team !== null && (team.owner || memberNameKey(team.name) === memberNameKey(reviewer.name)));
 
 /** Inscrire un visa reçu. `waitsFor` (D-610) : nom du relecteur dont le visa doit venir d'abord ; `null` : aucun. `team` : `null` hors d'un projet partagé. */
 export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, waitsFor: string | null = null, team: TeamStanding | null = null): ReviewCheck<null> {
