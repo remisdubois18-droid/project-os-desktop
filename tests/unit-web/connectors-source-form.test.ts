@@ -8,7 +8,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { ConnectorCatalogEntry } from '../../src/core/contracts/api/connectors';
+import { SOURCE_REMOTE_KINDS, type ConnectorCatalogEntry } from '../../src/core/contracts/api/connectors';
 import { CONNECTOR_CATALOG, connectorActivatable, connectorStatusLabel } from '../../src/core/connectors/catalog';
 import { parseDescriptor, SOURCE_ID_COLUMN, type RestSourceDescriptor } from '../../src/core/connectors/descriptor';
 import { RestSourceForm, RestSourceFormView } from '../../src/renderer/features/connectors/sources/RestSourceForm';
@@ -217,6 +217,24 @@ describe('CORR-UC39-ECRAN défauts 1 et 2 : vocabulaire d’un outil', () => {
     expect(f).toContain('Serveur WebDAV');
     expect(f).toContain('Mot de passe d’application');
     expect(f).toContain('Lecture seule : aucun fichier n’est écrit.');
+  });
+
+  it('politique d’écriture : jamais proposée là où le service la refuse (outil lu, agenda reçu) ; gardée pour un fichier et un agenda exporté', () => {
+    const base = { id: 'c1', rev: 1, transport: 'file', hasSecret: false, secretToReEnter: false, kind: 'spreadsheet', policy: { mode: 'confirm' }, filePath: '/essai/suivi.csv' };
+    const remote = (kind: string) => ({ ...base, transport: 'webdav', remote: { kind, url: 'https://outil.exemple.test', auth: 'none' } });
+    const calendar = (over: object) => ({ ...base, kind: 'calendar', calendar: { calendarName: 'Projet', include: { actions: true, milestones: true, meetings: true }, ...over } });
+    const t = (c: unknown) => text(renderToStaticMarkup(createElement(ConnectionAccess, { connection: c as never, onChanged: () => undefined })));
+    for (const kind of SOURCE_REMOTE_KINDS) {
+      expect(t(remote(kind)), kind).not.toMatch(/Politique d’écriture|Enregistrer la politique|fichier/);
+      expect(t(remote(kind)), kind).toContain('Chaque lecture de l’outil est confirmée par vous.');
+    }
+    const incoming = t(calendar({ direction: 'incoming' }));
+    expect(incoming).not.toMatch(/Politique d’écriture|Enregistrer la politique/);
+    expect(incoming).toContain('Chaque lecture de l’agenda est confirmée par vous.');
+    for (const c of [base, remote('webdav'), calendar({}), { ...calendar({}), transport: 'webdav', remote: { kind: 'caldav', url: 'https://agenda.exemple.test/projet/', auth: 'none' } }]) {
+      expect(t(c)).toContain('Enregistrer la politique');
+      expect(t(c)).not.toContain('est confirmée par vous');
+    }
   });
 
   it('analyse d’une source : « lecture de l’outil », jamais « le fichier sera créé » ; fichier inchangé', () => {

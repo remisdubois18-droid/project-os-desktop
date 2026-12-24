@@ -15,7 +15,8 @@ import { AgendaReview, RunResult } from './AgendaReview';
 import { runLine } from './review';
 import { sourceLabel } from './sources';
 
-type View = { id: string; kind: 'review' | 'edit' | 'history' } | null;
+/** `round` : numéro de la comparaison demandée ; un nouveau « Comparer » sur la même ligne la refait. */
+type View = { id: string; kind: 'review' | 'edit' | 'history'; round?: number } | null;
 
 function History({ id }: { id: string }) {
   const runs = useQuery(() => call('connectors.agendaRuns', { id }), [id], (n) => n.some((x) => x.entityKind === 'connector_sync'));
@@ -126,7 +127,7 @@ export function AgendaPanel({ projectId, creating, onCreatingChange }: { project
                   <strong>{c.label}</strong> — {sourceLabel(c.provider)}, « {c.calendarLabel} »{projectId ? '' : ` — ${c.projectName}`}
                 </span>
                 <div className="connectors-actions">
-                  <Button size="sm" variant="primary" disabled={c.secret === 'missing'} aria-label={`Comparer l’agenda « ${c.label} »`} onClick={() => setView({ id: c.id, kind: 'review' })}>
+                  <Button size="sm" variant="primary" disabled={c.secret === 'missing'} aria-label={`Comparer l’agenda « ${c.label} »`} onClick={() => setView((v) => ({ id: c.id, kind: 'review', round: (v?.round ?? 0) + 1 }))}>
                     Comparer
                   </Button>
                   <OtherActions label="Autres actions">
@@ -151,7 +152,7 @@ export function AgendaPanel({ projectId, creating, onCreatingChange }: { project
                 {c.secret === 'missing' && <Badge tone="warning">Mot de passe à saisir</Badge>}
               </div>
               {c.secret === 'missing' && <SecretField c={c} onDone={() => list.reload()} />}
-              {open === 'review' && <AgendaReview key={`${c.id}-${c.rev}`} connection={c} onClose={() => setView(null)} onApplied={() => list.reload()} />}
+              {open === 'review' && <AgendaReview key={`${c.id}-${c.rev}`} connection={c} round={view?.round ?? 0} onClose={() => setView(null)} onApplied={() => list.reload()} />}
               {open === 'edit' && (
                 <AgendaEdit
                   connection={c}
