@@ -40,7 +40,8 @@ export interface Poste {
 /** Règles d'essai : `refuse` rend une raison, ou `null`. */
 export const regles = (refuse: (lot: JudgedLot) => string | null = () => null): TeamLaw => ({ judge: refuse, guards: () => false, isOut: () => false, reopened: () => [] });
 
-export async function ouvrirPoste(nom: string, law: TeamLaw = regles()): Promise<Poste> {
+/** `avant` : ce qui est fait sur ce poste avant qu'il n'entre dans l'équipe. */
+export async function ouvrirPoste(nom: string, law: TeamLaw = regles(), avant?: (app: BackendApp) => Promise<void>): Promise<Poste> {
   const env = testEnv();
   const deviceId = newId();
   const app = env.makeApp({ defaultUserName: nom });
@@ -53,6 +54,7 @@ export async function ouvrirPoste(nom: string, law: TeamLaw = regles()): Promise
     setIdMaker(idMark(deviceId));
     return call(...args);
   }) as typeof app.call;
+  await avant?.(app);
   changes.useLaw(law);
   changes.begin(deviceId, newId());
   return {
@@ -125,7 +127,10 @@ const ouverts: Poste[] = [];
 export const fermerPostes = (): void => ouverts.splice(0).forEach((p) => p.fermer());
 
 export async function postes(...noms: string[]): Promise<Poste[]> {
-  const liste = await Promise.all(noms.map((n) => ouvrirPoste(n)));
+  return ouvrir(noms.map((nom) => ({ nom })));
+}
+export async function ouvrir(ceux: readonly { nom: string; avant?: (app: BackendApp) => Promise<void> }[]): Promise<Poste[]> {
+  const liste = await Promise.all(ceux.map(({ nom, avant }) => ouvrirPoste(nom, regles(), avant)));
   ouverts.push(...liste);
   return liste;
 }

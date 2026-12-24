@@ -34,9 +34,23 @@ const ROWS: Record<string, Record<string, TeamValue>> = {
   'board_columns/other': { project_id: OTHER },
   'automation_due_repeats/s1': { project_id: P },
   'doc_review_circuits/v1': { project_id: P, document_id: 't1', version_id: null },
+  'flows/f1': { project_id: P },
+  'automation_rules/r1': { project_id: P },
+  'board_card_templates/c1': { project_id: P, type_key: 'cost' },
+  'doc_review_reviewers/alex': { project_id: P, circuit_id: 'v1' },
+  'doc_review_reviewers/moi': { project_id: P, circuit_id: 'v1' },
+  'doc_review_reviewers/dehors': { project_id: P, circuit_id: 'v1' },
   'import_rows/b1,1': {},
   'method_versions/m,1': {},
   'document_templates/dt': {},
+};
+const automatisme = (...then: Record<string, unknown>[]): string => JSON.stringify({ typeKey: 'task', when: { kind: 'created' }, only: [], then });
+const VUES: Record<string, Record<string, TeamValue>> = {
+  'automation_rules/r1': { spec: '{"then":[{"kind":"archive"}]}', view_key: 'tout' },
+  'flows/f1': { spec: automatisme({ kind: 'create', typeKey: 'risk' }) },
+  'doc_review_reviewers/alex': { reviewer_name: 'Alex Petit' },
+  'doc_review_reviewers/moi': { reviewer_name: 'Camille Martin' },
+  'doc_review_reviewers/dehors': { reviewer_name: 'Une personne du support' },
 };
 const facts: RightsFacts = {
   made: (id) => !id.startsWith('ailleurs'),
@@ -46,9 +60,9 @@ const facts: RightsFacts = {
     if (table === 'items') return column === 'project_id' ? (ITEMS[String(key[0])]?.[1] ?? null) : (ITEMS[String(key[0])]?.[0] ?? null);
     return ROWS[`${table}/${key.join(',')}`]?.[column] ?? null;
   },
+  seen: (table, key, column) => VUES[`${table}/${key.join(',')}`]?.[column] ?? null,
   itemType: (id) => ITEMS[id]?.[0] ?? null,
-  projectMethod: (id) => (id === P ? { key: 'm', version: '1.0.0' } : null),
-  typeTraits: () => TYPES,
+  projectMethod: (id) => (id === P ? { traits: TYPES, boards: new Map([['cartes', ['task']], ['tout', ['task', 'risk']]]) } : null),
 };
 
 const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner'> & Pick<LotAuthor, 'personId' | 'admin'>> = {}): LotAuthor => ({
@@ -360,5 +374,69 @@ describe('phrases du refus', () => {
     expect(refusalMessage(judge(author({ taches: 'edit' }), row('update', 'items', ['c1'], { title: 'x' }), row('update', 'items', ['r1'], { deleted_at: 'd' }))!)).toBe(
       'Ce geste demande la Suppression sur « Risques », et la Modification sur « Budget ». Demandez à la personne responsable du projet.',
     );
+  });
+});
+
+describe('au nom d’un autre', () => {
+  const pilote = author({ pilotage: 'edit', taches: 'edit' });
+  const flow = (kind: 'insert' | 'update', id: string, cells: Record<string, TeamValue>) => judge(pilote, row(kind, 'flows', [id], { ...(kind === 'insert' ? { id, project_id: P } : {}), ...cells }));
+  const manque = { code: 'right', missing: [{ rubric: 'risques', right: 'edit' }] };
+  it('régler un automatisme demande la Modification de ce qu’il écrit', () => {
+    expect(flow('insert', 'n', { spec: automatisme({ kind: 'comment', text: 'x' }, { kind: 'create', typeKey: 'task' }) })).toBeNull();
+    expect(flow('insert', 'n', { spec: automatisme({ kind: 'state', to: 'fait' }, { kind: 'create', typeKey: 'risk' }) })).toEqual(manque);
+    expect(flow('update', 'f1', { spec: automatisme({ kind: 'create', typeKey: 'risk' }) })).toEqual(manque);
+    expect(judge(author({ pilotage: 'edit' }), row('insert', 'flows', ['n'], { id: 'n', project_id: P, spec: automatisme({ kind: 'comment', text: 'x' }) }))).toMatchObject({ code: 'right' });
+    expect(judge(author({ pilotage: 'edit' }), row('insert', 'flows', ['n'], { id: 'n', project_id: P, spec: automatisme({ kind: 'remind', text: 'x' }) }))).toBeNull();
+  });
+  it('le remettre en service aussi, mais pas l’arrêter', () => {
+    expect(flow('update', 'f1', { enabled: 1 })).toEqual(manque);
+    expect(flow('update', 'f1', { enabled: 0 })).toBeNull();
+    expect(flow('update', 'f1', { name: 'Suite' })).toBeNull();
+    const efface = author({ pilotage: 'delete' });
+    expect(judge(efface, row('update', 'flows', ['f1'], { removed_at: 'd' }))).toBeNull();
+    expect(judge(efface, row('update', 'flows', ['f1'], { removed_at: null }))).toEqual(manque);
+  });
+  it('de même pour les règles, les boutons et les répétitions d’un tableau, selon ses cartes', () => {
+    const neuf = (who: LotAuthor, table: string, cells: Record<string, TeamValue>) => judge(who, row('insert', table, ['n'], { id: 'n', project_id: P, ...cells }));
+    const regle = (view_key: string, kind: string) => ({ view_key, spec: JSON.stringify({ when: {}, only: [], then: [{ kind }] }) });
+    expect(neuf(pilote, 'automation_rules', regle('cartes', 'comment'))).toBeNull();
+    expect(neuf(pilote, 'automation_rules', regle('tout', 'comment'))).toEqual(manque);
+    expect(neuf(pilote, 'automation_rules', regle('cartes', 'archive'))).toEqual({ code: 'right', missing: [{ rubric: 'taches', right: 'delete' }] });
+    expect(neuf(pilote, 'automation_rules', regle('ailleurs', 'comment'))).toMatchObject({ code: 'right' });
+    expect(judge(pilote, row('update', 'automation_rules', ['r1'], { enabled: 0 }))).toBeNull();
+    for (const cells of [{ enabled: 1 }, { view_key: 'cartes' }] as Record<string, TeamValue>[]) expect(judge(pilote, row('update', 'automation_rules', ['r1'], cells)), JSON.stringify(cells)).toMatchObject({ code: 'right' });
+    const bouton = (target: Record<string, unknown>) => ({ view_key: 'cartes', steps: JSON.stringify({ target, steps: [{ kind: 'done', done: true }] }) });
+    expect(neuf(pilote, 'automation_buttons', bouton({ kind: 'card' }))).toBeNull();
+    expect(neuf(pilote, 'automation_buttons', bouton({ kind: 'new', template: 'c1', column: 'x' }))).toEqual({ code: 'right', missing: [{ rubric: 'budget', right: 'edit' }] });
+    expect(neuf(pilote, 'automation_card_repeats', { template_id: 'c1' })).toEqual({ code: 'right', missing: [{ rubric: 'budget', right: 'edit' }] });
+    const serie = (card: string) => judge(pilote, row('insert', 'automation_due_repeats', ['n'], { series: 'n', project_id: P, target_card: card }));
+    expect([serie('t1'), serie('r1')]).toEqual([null, manque]);
+  });
+  it('un tableau ajouté garde ses types, et ses règles les suivent', () => {
+    const id = '01a2a717-f948-7010-b96e-413721fb0f9a';
+    const cle = `tableau_${id.replaceAll('-', '')}`;
+    const tableau = (view_key: string) => row('insert', 'board_extra', [id], { id, project_id: P, view_key, name: 'T', type_keys: '["risk"]' });
+    const regle = row('insert', 'automation_rules', ['n'], { id: 'n', project_id: P, view_key: cle, spec: '{"then":[{"kind":"comment"}]}' });
+    expect(judge(pilote, tableau(cle))).toBeNull();
+    expect(judge(pilote, tableau(cle), regle)).toEqual(manque);
+    expect(judge(pilote, tableau('cartes'))).toEqual({ code: 'unexpected', table: 'board_extra' });
+  });
+  it('un contenu d’automatisme illisible est refusé', () => {
+    for (const spec of ['{', '[]', 'null', '{"then":[{}]}', '{"typeKey":"task","then":[null]}', '{"typeKey":"task","then":[{"typeKey":3}]}']) expect(flow('insert', 'n', { spec }), spec).toEqual({ code: 'unexpected', table: 'flows' });
+  });
+  it('un relecteur donne son visa lui-même ; celui d’une personne hors de l’équipe s’inscrit comme reçu', () => {
+    const relit = author({ documents: 'edit' });
+    const avis = (who: LotAuthor, id: string, cells: Record<string, TeamValue>) => judge(who, row('update', 'doc_review_reviewers', [id], cells));
+    const recu = { verdict: 'favorable', inscribed: 1 };
+    expect(avis(relit, 'alex', recu)).toEqual({ code: 'notReviewer' });
+    expect(avis(relit, 'alex', { reason: 'x' })).toEqual({ code: 'notReviewer' });
+    expect(avis(owner, 'alex', recu)).toBeNull();
+    expect(avis(relit, 'moi', { verdict: 'favorable', inscribed: 0 })).toBeNull();
+    expect(avis(relit, 'dehors', recu)).toBeNull();
+    expect(avis(relit, 'dehors', { verdict: 'favorable', inscribed: 0 })).toEqual({ code: 'notReviewer' });
+    expect(avis(relit, 'alex', { reviewer_name: 'Camille Martin' })).toEqual({ code: 'unexpected', table: 'doc_review_reviewers' });
+    const neuf = (cells: Record<string, TeamValue>) => judge(relit, row('insert', 'doc_review_reviewers', ['n'], { id: 'n', project_id: P, circuit_id: 'v1', reviewer_name: 'Alex\u200b Petit', inscribed: 0, ...cells }));
+    expect(neuf({ verdict: null })).toBeNull();
+    expect(neuf({ verdict: 'favorable' })).toEqual({ code: 'notReviewer' });
   });
 });

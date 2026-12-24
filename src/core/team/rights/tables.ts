@@ -232,11 +232,23 @@ export const FIXED_COLUMNS: Readonly<Record<string, readonly string[]>> = Object
   }),
 );
 
+/** Colonnes qui changent, et que `judge.ts` lit pourtant. */
+const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  doc_review_circuits: ['state'],
+  doc_review_reviewers: ['reviewer_name', 'inscribed'],
+  automation_due_occurrences: ['undone'],
+  board_extra: ['view_key', 'type_keys'],
+  flows: ['spec', 'enabled'],
+  automation_rules: ['spec', 'view_key', 'enabled'],
+  automation_buttons: ['steps', 'view_key', 'paused'],
+  automation_card_repeats: ['template_id', 'paused'],
+  automation_due_repeats: ['target_card', 'paused'],
+};
+
 /** Colonnes qu'une règle lit dans le lot : toujours écrites entières et en clair, pour qu'un texte mis à part n'y cache rien. */
 export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries([
   ...Object.entries(PROJECT_TABLE_RULES).map(([table, rule]) => {
-    const more = table === 'doc_review_circuits' ? ['state'] : table === 'automation_due_occurrences' ? ['undone'] : [];
-    return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...more])] as const;
+    return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(READ_COLUMNS[table] ?? [])])] as const;
   }),
   ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : [])])] as const),
 ]);
