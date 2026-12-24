@@ -467,6 +467,10 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0015_agenda_deux_sens': '3832f58a2a2aa4f4decbbe0859cdf6c1b4ea2df56100b452aa34c3696dd9674c',
   // D-587 : comptes Google et dossiers Nextcloud ou WebDAV de ce poste.
   'connectors.0016_google': 'e4a4b6d4c80af03c1179a2de3fda7524dbc6a41c5811ecda1b6550a77e1e86f9',
+  // D-588 : canaux de discussion et trace de leurs envois ; tables neuves, aucune lecture.
+  'connectors.0017_canaux': '842196335328e5d90bc527b5779209d92af10ea224552c9b45812074a2f91c12',
+  // D-588 : compte de messagerie par compte, événement d'une invitation, pièces reçues ; ajout seul, aucune lecture.
+  'connectors.0018_messagerie_comptes': '502028971f0ac7df156569f9ac770614b8421f177506e3b888cf09bc4af8954e',
 };
 
 /**

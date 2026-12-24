@@ -23,6 +23,7 @@
 import { z } from 'zod';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, type ImportTargetOption } from './imports';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
+import { connectorsCanauxParams, mailLoginSchema, type ConnectorsCanauxResults, type MailLoginSummary } from './connectors-canaux';
 import type { ConnectorCatalogDescriptor } from '../../connectors/catalog';
 import { connectorsAgendaParams, type ConnectorsAgendaResults } from './connectors-agenda';
 import { connectorsGoogleParams, type ConnectorsGoogleResults } from './connectors-google';
@@ -277,6 +278,8 @@ const mailMinutesInput = {
       location: z.string().max(500).optional(),
     })
     .optional(),
+  /** D-588 : annule l'invitation de la réunion `meetingId` pour les personnes de `to` (`METHOD:CANCEL`). Jamais avec `invitation` ni `minutes`. */
+  cancelInvitation: z.literal(true).optional(),
 };
 /** Envois Microsoft 365 (CONN-M365) : mêmes bornes que la messagerie, rattachés à un projet (trace) et, s'il y a lieu, à une réunion. */
 const m365MailInput = {
@@ -443,6 +446,8 @@ export const connectorsParams = {
      */
     imap: mailServerSchema.extend({ mailbox: z.string().trim().min(1).max(200) }).optional(),
     smtp: mailServerSchema.extend({ from: z.string().trim().min(3).max(320) }).optional(),
+    /** D-588 : connexion par compte Google ou Microsoft, à la place d'un mot de passe. */
+    login: mailLoginSchema.optional(),
   }),
   'connectors.mailArchive': z.strictObject({ id: idSchema, rev: revSchema }),
   /**
@@ -554,6 +559,8 @@ export const connectorsParams = {
   'connectors.m365PlannerPreview': z.strictObject(m365PlannerInput),
   /** Reprise confirmée des tâches retenues : actions créées tout ou rien ; une tâche déjà reprise dans ce projet est refusée. */
   'connectors.m365PlannerImport': z.strictObject({ ...m365PlannerInput, taskIds: z.array(graphIdParam).min(1).max(500), fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  /* Canaux de discussion (D-588). */
+  ...connectorsCanauxParams,
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -857,7 +864,7 @@ export interface ConnectorComparisonReset {
   reset: number;
 }
 
-export interface ConnectorsResults extends ConnectorsAgendaResults, ConnectorsGoogleResults {
+export interface ConnectorsResults extends ConnectorsAgendaResults, ConnectorsGoogleResults, ConnectorsCanauxResults {
   'connectors.catalog': ConnectorCatalogEntry[];
   'connectors.setSecret': ConnectorSummary;
   'connectors.clearSecret': ConnectorSummary;
@@ -922,7 +929,10 @@ export interface MailAccount {
   /** Boîte lue ; `null` : messagerie d'envoi seul (mandat D-288, tranche envois, L2bis-A7). */
   imap: (MailServerSummary & { mailbox: string }) | null;
   smtp: (MailServerSummary & { from: string }) | null;
+  /** Mot de passe au coffre, ou compte connecté (`login`). */
   hasSecret: boolean;
+  /** D-588 : connexion par compte Google ou Microsoft ; `null` ou absent : mot de passe. */
+  login?: MailLoginSummary | null;
   rev: number;
   createdAt: string;
   createdBy: string;
@@ -930,7 +940,7 @@ export interface MailAccount {
 }
 
 export interface MailMessageSummary {
-  /** Clé stable du message (`<uidvalidity>/<uid>`). */
+  /** Clé stable du message (`<uidvalidity>/<uid>`, suivie d'une marque du dossier quand il a été changé). */
   key: string;
   from: string;
   subject: string;
@@ -997,6 +1007,8 @@ export interface MailSendTrace {
    * d'avant `connectors.0012`). Facultatif dans la forme.
    */
   kind?: 'mail' | 'invitation';
+  /** D-588 : vrai si l'envoi annule une invitation. */
+  cancel?: boolean;
 }
 
 /* ------------------------------------------------------------------ Microsoft 365 (CONN-M365) */
