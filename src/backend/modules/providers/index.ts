@@ -21,6 +21,7 @@ import { hasAssistantData } from './service-support';
 import { ProviderService } from './service';
 import { configureStationModels, localTranscriptionBusy } from './localEngine';
 import { cancelModelInstall, downloadModel, importModel, LocalModelError, modelInstallProgress } from './localModel';
+import { providerUsage } from './usage';
 import { AnswerStore } from './answers';
 import { DataClassStore } from './data-classes';
 import { FillService } from './fill';
@@ -126,7 +127,8 @@ export const providersModule: BackendModule = {
       'providers.update': (p) => svc().update(p),
       'providers.archive': (p) => svc().archive(p),
       'providers.setKey': (p) => svc().setKey(p),
-      'providers.connectClaude': (p) => svc().connectClaude(p),
+      'providers.connectKey': (p) => svc().connectKey(p),
+      'providers.chooseModel': (p) => svc().chooseModel(p),
       'providers.connectChatGpt': () => svc().connectChatGpt(),
       'providers.cancelChatGpt': (p) => svc().cancelChatGpt(p),
       'providers.connectClaudeCode': (p) => svc().connectClaudeCode(p),
@@ -141,6 +143,8 @@ export const providersModule: BackendModule = {
       'providers.transcribe': (p) => svc().transcribe(p),
       'providers.askPreview': (p) => ask().askPreview(p),
       'providers.ask': (p) => ask().ask(p),
+      'providers.cancelAsk': (p) => ask().cancelAsk(p),
+      'providers.usage': () => providerUsage(ctx.requireSession()),
       'providers.askRuns': (p) => ask().askRuns(p ?? {}),
       'providers.answers': (p) => answers().list(p ?? {}),
       'providers.deleteAnswer': (p) => answers().erase(p.id),
