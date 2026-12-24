@@ -84,7 +84,6 @@ export class TeamBook implements TeamLedger, TeamLog {
   private versionsAt = -Infinity;
   /** Actes déjà lus dans des lots qui attendent derrière un lot fermé. */
   private readonly peeked = new Map<string, PendingAct[]>();
-  private readonly closersOf = new Map<string, { mark: string; keyIds: readonly string[] }>();
   /** Doubles déjà cherchés, sans résultat, dans cet état du transport. */
   private readonly searched = new Map<string, string>();
 
@@ -245,12 +244,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     };
   }
   closers(scope: string): readonly string[] {
-    const mark = JSON.stringify(this.s.db.get('SELECT count(*) AS n, max(rowid) AS last, sha256 FROM team_links WHERE scope = ?', scope));
-    const known = this.closersOf.get(scope);
-    if (known?.mark === mark) return known.keyIds;
-    const keyIds = this.s.db.all<{ k: string }>("SELECT DISTINCT json_extract(seal, '$.header.keyId') AS k FROM team_links WHERE scope = ? ORDER BY k", scope).map((r) => r.k);
-    this.closersOf.set(scope, { mark, keyIds });
-    return keyIds;
+    return this.chain.keys(scope);
   }
 
   received(scope: string): TeamHeads | null;
@@ -340,7 +334,7 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   own(): Record<string, OwnLots> {
     this.foreign.clear();
-    const own = this.s.db.all<{ scope: string; made: number }>('SELECT scope, max(seq) AS made FROM team_ops WHERE device_id = ? GROUP BY scope', this.deviceId());
+    const own = this.s.db.all<{ scope: string; made: number }>('SELECT * FROM (SELECT s.scope, (SELECT max(o.seq) FROM team_ops o WHERE o.scope = s.scope AND o.device_id = ?) AS made FROM team_scopes s) WHERE made IS NOT NULL', this.deviceId());
     return Object.fromEntries(
       own.map(({ scope, made }) => {
         const deposited = this.sent(scope);
@@ -420,8 +414,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   private unsent(): number {
     const state = this.membership.state();
     const own = this.s.db.all<{ scope: string; open: number; n: number }>(
-      `SELECT o.scope, s.closed_at IS NULL AS open, count(*) AS n FROM team_ops o JOIN team_scopes s ON s.scope = o.scope LEFT JOIN team_sent d ON d.scope = o.scope
-       WHERE o.device_id = ? AND o.seq > coalesce(d.seq, 0) AND (s.closed_at IS NULL OR o.sha256 IS NOT NULL) GROUP BY o.scope`,
+      `SELECT s.scope, s.closed_at IS NULL AS open, (SELECT count(*) FROM team_ops o WHERE o.scope = s.scope AND o.device_id = ?
+         AND o.seq > coalesce((SELECT seq FROM team_sent d WHERE d.scope = s.scope), 0) AND (s.closed_at IS NULL OR o.sha256 IS NOT NULL)) AS n FROM team_scopes s`,
       this.deviceId(),
     );
     // Un projet fermé à la personne : ce qu'elle y avait écrit ne partira plus.
@@ -430,7 +424,8 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   /** Dépose, à côté des lots fermés, les contenus qu'ils citent ; un lot n'est prêt qu'ensuite. */
   private async placeContents(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
-    const own = await local(() => this.s.db.all<{ scope: string; seq: number }>('SELECT scope, max(seq) AS seq FROM team_ops WHERE device_id = ? AND sha256 IS NOT NULL GROUP BY scope', this.deviceId()));
+    const own = await local(() => this.s.db.all<{ scope: string; seq: number }>(`SELECT * FROM (SELECT s.scope, (SELECT o.seq FROM team_ops o WHERE o.scope = s.scope AND o.device_id = ? AND o.sha256 IS NOT NULL ORDER BY o.seq DESC LIMIT 1) AS seq
+      FROM team_scopes s) WHERE seq IS NOT NULL`, this.deviceId()));
     for (const { scope, seq } of own) {
       const from = await local(() => Math.max(this.sent(scope), this.ready.get(scope) ?? 0));
       const cited = await local(() => this.s.db.all<{ seq: number; cells: string }>("SELECT seq, cells FROM team_rows WHERE scope = ? AND device_id = ? AND seq > ? AND seq <= ? AND cells LIKE '%\"large\"%' ORDER BY seq", scope, this.deviceId(), from, seq));
@@ -735,16 +730,15 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   /**
-   * Redépose les textes longs que d'autres citent et que cet ordinateur a lus. Leur auteur a pu ne les remettre qu'à un seul poste, ou les retirer : les lots
+   * Redépose les textes longs que cet ordinateur a écrits ou lus. Leur auteur a pu ne les remettre qu'à un seul poste, ou les retirer : les lots
    * qui les citent, et ceux qui viennent après, attendraient sinon pour toujours chez les autres. Un texte effacé pour de bon n'est plus ici, et ne repart pas.
    */
   private async keepTexts(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
     if (performance.now() - this.textsAt < BOOK_TIMES.textsMs || !(await local(() => this.isIn() && this.identity() !== null))) return;
     const held = await local(() => {
       const texts = new Map<string, { scope: string; place: Parameters<typeof closeContent>[0]; key: Buffer }>();
-      for (const { scope, deviceId, seq, sha256 } of this.changes.receivedTexts()) {
-        const seal = this.role(scope) === 'read' ? this.chain.seal(scope, deviceId, seq) : null;
-        const header = seal === null ? null : (JSON.parse(seal) as ReadEnvelope['seal']).header;
+      for (const { scope, deviceId, seq, sha256 } of this.changes.heldTexts()) {
+        const header = this.role(scope) === 'read' ? this.headerOf(scope, deviceId, seq) : null;
         const key = header && this.ring()?.get(header.scope, header.keyId);
         if (!header || !key) continue;
         const place = { teamId: header.teamId, scope: header.scope, sha256 };
@@ -765,6 +759,15 @@ export class TeamBook implements TeamLedger, TeamLog {
       if (bytes) await ifThere(transport.putBlob(ref, bytes, signal));
     }
     this.textsAt = performance.now();
+  }
+
+  /** En-tête d'un lot jugé : d'après son scellé, ou d'après l'enveloppe gardée pour un lot d'ici déjà déposé. */
+  private headerOf(scope: string, deviceId: string, seq: number): ReadEnvelope['seal']['header'] | null {
+    const seal = this.chain.seal(scope, deviceId, seq);
+    if (seal !== null) return (JSON.parse(seal) as ReadEnvelope['seal']).header;
+    if (deviceId !== this.deviceId() || seq > this.sent(scope)) return null;
+    const [own] = this.changes.envelopes(scope, seq, 1);
+    return own?.seq === seq ? (readEnvelope(Buffer.from(own.envelope))?.envelope.header ?? null) : null;
   }
 
   private mayPlaceFiles(): boolean {
@@ -955,7 +958,7 @@ export class TeamBook implements TeamLedger, TeamLog {
   private contested(): ReadEnvelope['seal'][] {
     const state = this.membership.state();
     const cited = new Map<string, Map<string, () => string | null>>();
-    for (const w of this.s.db.all<{ scope: string; deviceId: string; seq: number }>("SELECT scope, device_id AS deviceId, seq FROM team_ops WHERE state = 'waiting' AND reason = 'fork' ORDER BY rowid")) {
+    for (const w of this.s.db.all<{ scope: string; deviceId: string; seq: number }>("SELECT scope, device_id AS deviceId, seq FROM team_ops INDEXED BY team_ops_waiting WHERE state = 'waiting' AND reason = 'fork' ORDER BY rowid")) {
       const text = this.chain.seal(w.scope, w.deviceId, w.seq);
       if (text === null) continue;
       const { header } = JSON.parse(text) as ReadEnvelope['seal'];

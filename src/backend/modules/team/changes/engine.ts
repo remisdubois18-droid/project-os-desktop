@@ -705,12 +705,11 @@ export class TeamChanges {
     return [...out.values()];
   }
 
-  /** Textes longs présents ici, cités par des lots d'autres ordinateurs déjà jugés. */
-  receivedTexts(): { scope: string; deviceId: string; seq: number; sha256: string }[] {
+  /** Textes longs présents ici, cités par des lots déjà jugés, ceux d'ici compris une fois fermés. */
+  heldTexts(): { scope: string; deviceId: string; seq: number; sha256: string }[] {
     const out: { scope: string; deviceId: string; seq: number; sha256: string }[] = [];
     for (const r of this.s.db.all<{ scope: string; deviceId: string; seq: number; cells: string }>(
-      "SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE o.state <> 'waiting' AND r.device_id <> ? AND r.cells LIKE '%\"large\"%'",
-      this.register.writer()?.deviceId ?? '',
+      "SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE o.state <> 'waiting' AND o.sha256 IS NOT NULL AND r.cells LIKE '%\"large\"%'",
     )) {
       for (const c of JSON.parse(r.cells) as TeamCell[]) if ('large' in c && this.register.hasText(c.large)) out.push({ scope: r.scope, deviceId: r.deviceId, seq: r.seq, sha256: c.large });
     }

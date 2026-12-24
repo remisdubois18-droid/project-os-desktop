@@ -15,6 +15,21 @@ export interface ClosedLot extends Link {
   envelope: string;
 }
 
+/**
+ * Valeurs différentes d'une portée, dans l'ordre, en sautant de l'une à l'autre dans l'index : un `DISTINCT` ou un `GROUP BY` relirait tout l'historique, à
+ * chaque passage.
+ */
+function distinct(db: Db, table: 'team_links' | 'team_ops', value: 'device_id' | "json_extract(seal, '$.header.keyId')", scope: string): string[] {
+  return db
+    .all<{ v: string }>(
+      `WITH RECURSIVE found (v) AS (SELECT min(${value}) FROM ${table} WHERE scope = ?1
+       UNION ALL SELECT (SELECT min(${value}) FROM ${table} WHERE scope = ?1 AND ${value} > found.v) FROM found WHERE found.v IS NOT NULL)
+       SELECT v FROM found WHERE v IS NOT NULL`,
+      scope,
+    )
+    .map((r) => r.v);
+}
+
 export class Chain {
   constructor(private readonly db: Db) {}
 
@@ -37,13 +52,15 @@ export class Chain {
   /** Derniers lots de tous dans une portée, ceux d'ici compris une fois fermés. */
   heads(scope: string): TeamHeads {
     const heads: TeamHeads = {};
-    const rows = this.db.all<Link & { d: string }>(
-      `SELECT d, max(seq) AS seq, sha256 FROM (SELECT device_id AS d, seq, sha256 FROM team_links WHERE scope = ?1
-       UNION ALL SELECT device_id, seq, sha256 FROM team_ops WHERE scope = ?1 AND sha256 IS NOT NULL) GROUP BY d`,
-      scope,
-    );
-    for (const { d, seq, sha256 } of rows) heads[d] = { seq, sha256 };
+    for (const d of new Set([...distinct(this.db, 'team_links', 'device_id', scope), ...distinct(this.db, 'team_ops', 'device_id', scope)].sort())) {
+      const last = this.last(scope, d);
+      if (last) heads[d] = last;
+    }
     return heads;
+  }
+  /** Clés qui ont fermé les lots de cette portée. */
+  keys(scope: string): string[] {
+    return distinct(this.db, 'team_links', "json_extract(seal, '$.header.keyId')", scope);
   }
 
   add(scope: string, { envelope, seal, sha256 }: ReadEnvelope, bytes: Uint8Array | null): void {
