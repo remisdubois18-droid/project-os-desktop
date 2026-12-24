@@ -205,6 +205,9 @@ for (const m of ['portfolio.saveProgram', 'portfolio.archiveProgram']) EXCEPTION
 EXCEPTIONS['portfolio.saveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 
+// D-586 : arrêt de l'envoi vers un agenda.
+EXCEPTIONS['connectors.agendaStop'] = 'arrêt d’une mise à jour en cours : aucune ligne écrite, l’application arrêtée est déjà gardée';
+
 // BAO-9 (ajout seul, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu — celle du projet passe par `assertWritable` dans
 // le service (`mailsend/service.ts`, balayage statique ; essai réel du projet clos : `bao9-phrase-droits`) ; celle de l'espace
 // est un réglage de l'espace, pas une ligne de projet.

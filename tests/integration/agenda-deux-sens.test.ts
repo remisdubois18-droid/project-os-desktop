@@ -382,6 +382,41 @@ describe('agenda relié de nouveau, et écarts qu’on ne peut pas écrire', () 
   });
 });
 
+describe('mise à jour longue : où elle en est, et l’arrêt', () => {
+  it('l’arrêt laisse finir l’événement en cours ; le bilan dit ce qui n’est pas parti, et la suite repart de là', async () => {
+    for (let i = 1; i <= 5; i += 1) await action(`Relire ${i}`, '2026-11-12');
+    const c = await connect();
+    expect(await app.call('connectors.agendaProgress', { id: c.id })).toBeNull();
+    expect(await app.call('connectors.agendaStop', { id: c.id })).toEqual({ stopping: false });
+    const seen: unknown[] = [];
+    dav.options.beforeWrite = async () => {
+      seen.push(await app.call('connectors.agendaProgress', { id: c.id }));
+      if (seen.length === 2) expect(await app.call('connectors.agendaStop', { id: c.id })).toEqual({ stopping: true });
+    };
+    const run = await apply(await analyse(c));
+    expect(seen).toEqual([{ done: 0, total: 5, stopping: false }, { done: 1, total: 5, stopping: false }]);
+    expect(run.counts).toEqual({ done: 2, changed: 0, unknown: 0, failed: 0, left: 3 });
+    expect([run.lines.length, dav.resources.size]).toEqual([2, 2]);
+    expect(await app.call('connectors.agendaProgress', { id: c.id })).toBeNull();
+    expect((await app.call('connectors.agendaRuns', { id: c.id }))[0]!.counts.left).toBe(3);
+    expect(JSON.stringify(app.requireSession().db.all('SELECT * FROM events'))).toContain('arrêté avant 3 autres changements');
+    // Demandé pendant la relecture qui précède le premier envoi : rien ne part.
+    dav.options.beforeWrite = null;
+    const again = await analyse(c);
+    const early = apply(again);
+    const refused = expect(early).rejects.toThrow(/arrêtée avant le premier changement/);
+    await app.call('connectors.agendaStop', { id: c.id });
+    await refused;
+    expect(dav.resources.size).toBe(2);
+    // L'arrêt ne vaut que pour cette fois : la comparaison suivante propose le reste, sans doublon.
+    dav.options.beforeWrite = null;
+    const rest = await analyse(c);
+    expect([rest.rows.length, rest.unchanged]).toEqual([3, 2]);
+    expect((await apply(rest)).counts).toEqual({ done: 3, changed: 0, unknown: 0, failed: 0 });
+    expect(dav.resources.size).toBe(5);
+  });
+});
+
 describe('Outlook par Microsoft Graph', () => {
   let m365: SimulatedM365;
   let g: AgendaGraph;
