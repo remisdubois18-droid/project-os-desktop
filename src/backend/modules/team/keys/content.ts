@@ -30,13 +30,20 @@ export function closeContent(at: ContentPlace, key: Uint8Array, bytes: Uint8Arra
 
 /** `null` : autre clé, contenu abîmé, ou pas celui que le lot cite. L'empreinte d'un morceau ne se contrôle qu'une fois le fichier entier. */
 export function openContent(at: ContentPlace, key: Uint8Array, closed: Uint8Array): Buffer | null {
+  const bytes = openNote(at, key, closed);
+  return bytes !== null && (at.part || createHash('sha256').update(bytes).digest('hex') === at.sha256) ? bytes : null;
+}
+
+/** Contenu qui change sous le même nom, connu d'avance de ceux qui le cherchent : rien n'y garantit ce qu'il dit. */
+export const notePlace = (teamId: string, what: string, deviceId: string): ContentPlace => ({ teamId, scope: { kind: 'team' }, sha256: createHash('sha256').update(`project-os/team-note/1\n${what}\n${deviceId}`).digest('hex') });
+
+export function openNote(at: ContentPlace, key: Uint8Array, closed: Uint8Array): Buffer | null {
   if (closed.byteLength < 28) return null;
   try {
     const decipher = createDecipheriv('aes-256-gcm', key, closed.subarray(0, 12), { authTagLength: 16 });
     decipher.setAAD(boundTo(at));
     decipher.setAuthTag(closed.subarray(12, 28));
-    const bytes = Buffer.concat([decipher.update(closed.subarray(28)), decipher.final()]);
-    return at.part || createHash('sha256').update(bytes).digest('hex') === at.sha256 ? bytes : null;
+    return Buffer.concat([decipher.update(closed.subarray(28)), decipher.final()]);
   } catch {
     return null;
   }
