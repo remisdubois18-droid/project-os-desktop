@@ -256,27 +256,39 @@ export class TeamState {
    */
   listConflicts(): { memberId: string; deviceIds: [string, string] }[] {
     const removedBy = (target: string, by: string): boolean => (this.ownRemovals.get(target) ?? []).some((c) => c.by.deviceId === by);
-    const isOpen = ({ memberId, deviceIds }: { memberId: string; deviceIds: readonly string[] }): boolean => !this.memberRemovals.has(memberId) && deviceIds.every((id) => !this.deviceRemovals.has(id));
+    const isOpen = ({ memberId, deviceIds }: { memberId: string; deviceIds: readonly string[] }): boolean => !this.memberRemovals.has(memberId) && deviceIds.every((id) => this.devices.has(id) && !this.deviceRemovals.has(id));
     const crossed = [...this.ownRemovals.keys()].flatMap((a) =>
       [...this.ownRemovals.keys()]
-        .filter((b) => a < b && removedBy(a, b) && removedBy(b, a) && !this.deviceRemovals.has(a) && !this.deviceRemovals.has(b))
+        .filter((b) => a < b && removedBy(a, b) && removedBy(b, a))
         .flatMap((b) => {
           const memberId = this.devices.get(a)?.device.memberId;
-          return memberId === undefined || this.memberRemovals.has(memberId) ? [] : [{ memberId, deviceIds: [a, b] as [string, string] }];
+          return memberId === undefined ? [] : [{ memberId, deviceIds: [a, b] as [string, string] }];
         }),
     );
-    return [...crossed, ...[...this.cancelledReturns.values()].filter(isOpen)];
+    // Un ordinateur tombé avec celui qui l'avait fait entrer n'est plus à départager.
+    return [...crossed, ...this.cancelledReturns.values()].filter(isOpen);
   }
   /**
    * Ordinateurs sortis par une feuille de secours, sans annulation connue et sans qu'un administrateur l'ait encore dit lui aussi. Il le redit : l'ordinateur
-   * perdu, peut-être volé, ne défait plus ce retour par une annulation tardive.
+   * perdu, peut-être volé, ne défait plus ce retour par une annulation tardive. `entered` : avec ceux qu'a retirés depuis cet ordinateur, entré avec la
+   * feuille ; jamais d'office, car il a pu être volé à son tour.
    */
-  listUnconfirmedReturns(): { memberId: string; deviceId: string }[] {
+  listUnconfirmedReturns(entered?: string): { memberId: string; deviceId: string }[] {
+    const disputed = new Set(this.listConflicts().flatMap((c) => c.deviceIds));
     return [...this.ownRemovals].flatMap(([deviceId, changes]) => {
       const memberId = this.devices.get(deviceId)?.device.memberId;
       const isOpen = memberId !== undefined && !this.memberRemovals.has(memberId) && !this.sheets.has(deviceId) && !this.deviceRemovals.has(deviceId);
-      return isOpen && changes.some((c) => this.sheets.has(c.by.deviceId)) ? [{ memberId, deviceId }] : [];
+      return isOpen && changes.some((c) => this.sheets.has(c.by.deviceId) || (c.by.deviceId === entered && !c.self && !disputed.has(deviceId))) ? [{ memberId, deviceId }] : [];
     });
+  }
+  /** Cet ordinateur, ou l'un de ceux qui l'ont fait entrer, est-il celui-là ? */
+  comesFrom(deviceId: string, origin: string): boolean {
+    const steps = new Set<string>();
+    for (let at: string | undefined = deviceId; at !== undefined && !steps.has(at); at = this.devices.get(at)?.added.deviceId) {
+      if (at === origin) return true;
+      steps.add(at);
+    }
+    return false;
   }
   /**
    * Écarté par un autre ordinateur de la même personne, seul à dire jusqu'où valent ses lots : un administrateur peut redire ce retrait d'après ce qu'il a
@@ -554,8 +566,15 @@ export class TeamState {
       for (let step: TeamActOp | null = op; step && own.has(step.deviceId) && !steps.has(step.deviceId); step = own.get(step.deviceId) ?? null) steps.set(step.deviceId, step);
       return [...steps.values()];
     };
-    /** Deux ordinateurs se sont retirés l'un l'autre et un administrateur a tranché contre celui-ci : son retrait de l'autre tombe, même déjà reçu. */
-    const settledAgainst = (op: TeamActOp, target: string): boolean => origins(op).some((at) => this.deviceRemovals.has(at.deviceId) && limits.some((l) => l.by === target && l.target === at.deviceId));
+    /**
+     * Deux ordinateurs se sont retirés l'un l'autre et un administrateur a tranché contre celui-ci : son retrait de l'autre tombe, même déjà reçu. Compte seulement ce
+     * qui suit l'autre : un ordinateur qu'il a fait entrer n'est pas de la suite écartée, même si l'autre en venait lui-même.
+     */
+    const settledAgainst = (op: TeamActOp, target: string): boolean => {
+      const line = origins(op);
+      const end = line.findIndex((at) => at.deviceId === target);
+      return (end < 0 ? line : line.slice(0, end)).some((at) => this.deviceRemovals.has(at.deviceId) && limits.some((l) => l.by === target && l.target === at.deviceId));
+    };
     /**
      * Feuille annulée par un ordinateur de la personne, qui ne l'avait pas vue servir : l'annulation l'emporte, pour qu'un papier égaré ne serve plus jamais. La
      * feuille ne retire alors personne ; un administrateur qui retire l'ordinateur en cause fait revenir ce qu'elle a fait.
