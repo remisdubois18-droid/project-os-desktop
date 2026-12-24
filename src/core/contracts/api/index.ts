@@ -63,8 +63,10 @@ import { trashParams, type TrashApi } from './trash';
 import { retentionParams, type RetentionApi } from './retention';
 import { projectfolderParams, type ProjectfolderApi } from './projectfolder';
 import { projectcopyParams, type ProjectcopyApi } from './projectcopy';
+// Équipe (D-536) : ce que les écrans demandent ; gestionnaires dans le module `team`.
+import { teamParams, type TeamApi } from './team';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & DocumentsMergeApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & SurveysApi & TimesheetsApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi & RetentionApi & ProjectfolderApi & ProjectcopyApi & RemindersApi & FlowsApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & DocumentsMergeApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & SurveysApi & TimesheetsApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi & RetentionApi & ProjectfolderApi & ProjectcopyApi & RemindersApi & FlowsApi & TeamApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -160,6 +162,8 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   reminder: remindersParams,
   // Automatismes d'un projet, « Quand… alors… » (D-603) : module `flows`.
   flow: flowsParams,
+  // Équipe (D-536) : membres, droits, partage d'un projet, échanges : module `team`.
+  team: teamParams,
 };
 
 /** Toutes les méthodes connues → schéma de paramètres. */

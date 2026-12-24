@@ -152,6 +152,8 @@ export const shellParams = {
    * `shell.clearCopiedSecret`, seulement s'il est encore dans le presse-papiers. Le secret n'est gardé nulle part.
    */
   'shell.copySecret': z.strictObject({ secret: z.string().min(1).max(4096) }),
+  /** Copie un texte ordinaire (réponse de l'assistant, saisie retrouvée…) : gardé comme toute copie, jamais effacé (D-582). */
+  'shell.copyText': z.strictObject({ text: z.string().min(1).max(1_000_000) }),
   /** Vide le presse-papiers s'il contient encore le dernier secret copié par `shell.copySecret`. */
   'shell.clearCopiedSecret': noParams,
   /**
@@ -249,6 +251,7 @@ export interface ShellResults {
   'shell.openPath': null;
   'shell.showItemInFolder': null;
   'shell.copySecret': { clearAfterSeconds: number };
+  'shell.copyText': null;
   /** `cleared` : le presse-papiers contenait encore le secret et a été vidé. */
   'shell.clearCopiedSecret': { cleared: boolean };
   /** `shown` faux : `reason` dit pourquoi (réglage coupé, système sans notification, déjà fait ce lancement, rien à signaler). */

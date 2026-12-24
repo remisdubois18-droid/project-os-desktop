@@ -46,6 +46,19 @@ function fakeTimers(): TimerLike & { fire(): void; pending: number } {
 }
 
 describe('secret copié dans le presse-papiers (P-8)', () => {
+  it('un texte ordinaire (`shell.copyText`, D-582) n’est jamais effacé, même copié juste après un secret', async () => {
+    const clip = fakeClipboard();
+    const timers = fakeTimers();
+    const sc = new SecretClipboard(clip, timers);
+    await sc.copy('jeton-secret');
+    await sc.copyPlain('Réponse de l’assistant');
+    timers.fire();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(clip.text).toBe('Réponse de l’assistant');
+    expect(clip.clears).toBe(0);
+  });
+
   it('copie, puis efface au bout du délai si le secret est encore là', async () => {
     const clip = fakeClipboard();
     const timers = fakeTimers();

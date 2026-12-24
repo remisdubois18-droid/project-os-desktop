@@ -73,7 +73,7 @@ describe('assistant « Projet »', () => {
     const c = await connect('openai', server.base.openai);
     const { preview, body } = await askAll(c.id);
     expect(body).toBe(preview.request.body);
-    expect(Object.keys(JSON.parse(body) as object)).toEqual(['model', 'messages', 'max_tokens']);
+    expect(Object.keys(JSON.parse(body) as object)).toEqual(['model', 'messages', 'max_completion_tokens']);
     expect(preview.notices).not.toContain(RETENTION_REQUESTED);
     expect(preview.notices).not.toContain(RETENTION_NOT_SENT);
   });
@@ -107,6 +107,6 @@ describe('assistant « Réunion — actions »', () => {
 
     const local = await connect('openai', server.base.openai);
     const localPreview = await app.call('providers.preview', input(local.id));
-    expect(Object.keys(JSON.parse(localPreview.request.body) as object)).toEqual(['model', 'messages', 'max_tokens']);
+    expect(Object.keys(JSON.parse(localPreview.request.body) as object)).toEqual(['model', 'messages', 'max_completion_tokens']);
   });
 });
