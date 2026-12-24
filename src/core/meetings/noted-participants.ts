@@ -6,13 +6,29 @@ import type { FieldValues } from '../contracts/entities';
 import type { ObjectTypeDef } from '../contracts/method';
 import { displayValue } from '../domain/fields';
 
-export function notedParticipants(type: Pick<ObjectTypeDef, 'fields'> | undefined, fields: FieldValues | undefined, participants: readonly unknown[]): string {
+type MeetingType = Pick<ObjectTypeDef, 'fields'> | undefined;
+
+function notedText(type: MeetingType, fields: FieldValues | undefined, participants: readonly unknown[]): string {
   if (participants.length > 0) return '';
   const def = type?.fields.find((f) => f.key === 'participants') ?? type?.fields.find((f) => f.label.trim().toLowerCase() === 'participants');
+  return def ? displayValue(def, fields?.[def.key]) : '';
+}
+
+/** Sans tiret ni puce devant, sans virgule ni point-virgule à la fin. */
+const bare = (text: string): string => text.replace(/^[\s•*-]+|[\s,;]+$/gu, '');
+
+export function notedParticipants(type: MeetingType, fields: FieldValues | undefined, participants: readonly unknown[]): string {
   // Un nom par ligne, avec ou sans tiret : une seule liste, comme les noms d'un compte rendu.
-  const lines = def ? displayValue(def, fields?.[def.key]).split('\n') : [];
-  return lines
-    .map((l) => l.replace(/^[\s•*-]+|[\s,;]+$/gu, ''))
-    .filter(Boolean)
-    .join(', ');
+  return notedText(type, fields, participants).split('\n').map(bare).filter(Boolean).join(', ');
+}
+
+/**
+ * Les mêmes noms, un par un, pour le geste « Reprendre ces noms » : coupés sur une virgule, un point-virgule ou un retour à la ligne, jamais
+ * dans une parenthèse ni sur un autre signe (« et », barre, tiret), qui peut faire partie d'un nom.
+ */
+export function notedNames(type: MeetingType, fields: FieldValues | undefined, participants: readonly unknown[]): string[] {
+  return notedText(type, fields, participants)
+    .split(/\n|[,;](?![^()\n]*\))/u)
+    .map(bare)
+    .filter((name) => /\p{L}/u.test(name));
 }

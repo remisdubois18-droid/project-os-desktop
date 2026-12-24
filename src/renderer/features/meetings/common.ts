@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { mergeMinutesSections } from '../../../core/meetings/merge';
-import { call } from '../../api/client';
+import { missingParticipants } from '../../../core/meetings/participant-names';
+import { directoryOf } from '../../../core/people';
+import { atomicWhy, call, withBatch } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { allSettled, inOrder, readAndAdopt, type LocalCopy } from '../../components/old-meeting-notes';
@@ -30,6 +32,29 @@ export function meetingProposeOffered(input: { editable: boolean; def: MethodDef
 }
 
 export const concernsProject = (projectId: string) => (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
+
+/** Participant repris d'une autre source ; la présence n'est jamais reprise, elle se constate à la réunion. */
+export interface ParticipantToTake {
+  name: string;
+  role?: string;
+  email?: string;
+}
+
+/**
+ * Inscrit ces personnes à la réunion, en un seul lot (DATA-01, D-351) : toutes ou aucune. Une personne déjà inscrite, ou citée deux fois sous
+ * deux écritures de sa fiche, est passée. Rend le nombre de personnes ajoutées.
+ */
+export async function takeParticipants(meetingId: string, people: readonly ParticipantToTake[], current: readonly { name: string }[]): Promise<number> {
+  if (people.length === 0) return 0;
+  const missing = missingParticipants(directoryOf(await call('people.list')), people, current);
+  if (missing.length > 0)
+    await withBatch(async (c) => {
+      for (const p of missing) await c('meetings.addParticipant', { meetingId, ...p });
+    }).catch((e: unknown) => {
+      throw new Error(`${atomicWhy(e).replace(/[.\s]+$/, '')}. Aucun participant n’a été repris.`);
+    });
+  return missing.length;
+}
 
 /* ------------------------------------------------------------------ Formulaires d'une étape */
 
