@@ -3,6 +3,7 @@
  * prend alors un autre nom court, tiré de son contenu : le même partout. Les projets qui la suivaient la suivent toujours, avec tous leurs champs.
  */
 import type { TeamCell } from '../../../../core/contracts/team';
+import { twinKey } from '../../../../core/domain/method-twin';
 import { checksumOf } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { insertRow } from './arrange';
@@ -46,6 +47,7 @@ export function keepTwinMethods(port: TwinPort): void {
       // Avec les autres versions d'ici : le projet pourra toujours passer de l'une à l'autre.
       for (const version of s.db.all<Row>("SELECT * FROM method_versions WHERE method_key = ? AND status <> 'draft' ORDER BY version = ? DESC, version", row.method_key, row.version))
         copyMethod(s, version, key);
+      markMigrations(s, row);
       for (const id of own) follow(s, id, key);
     });
     // Le nouveau nom part avec la méthode, qui voyage parce qu'un projet partagé la suit.
@@ -78,6 +80,17 @@ export function mendTwinMethods({ s, catalog, register, chosenBy, share }: TwinP
   }
 }
 
+/** Un changement de version fait avant que Project OS n'en garde l'empreinte : son retour en arrière doit retrouver le contenu d'ici. */
+function markMigrations(s: WorkspaceSession, { method_key, version, checksum }: Row): void {
+  s.db.run(
+    `UPDATE project_migrations SET snapshot = json_set(snapshot, '$.project.method_checksum', ?)
+      WHERE from_key = ? AND from_version = ? AND reverted_at IS NULL AND json_extract(snapshot, '$.project.method_checksum') IS NULL`,
+    checksum,
+    method_key,
+    version,
+  );
+}
+
 const followers = (s: WorkspaceSession, method: Row): string[] =>
   s.db.all<{ id: string }>('SELECT id FROM projects WHERE method_key = ? AND method_version = ? ORDER BY id', method.method_key, method.version).map((p) => p.id);
 
@@ -102,9 +115,6 @@ function replacedSoon({ s, catalog, register }: TwinPort): Row[] {
     return born !== '' && born < stamp ? [] : [row];
   });
 }
-
-/** « pret. » est réservé aux méthodes livrées. */
-export const twinKey = (key: string, checksum: string): string => `${key.replace(/^pret\./, 'user.')}_${checksum.slice(0, 8)}`;
 
 /** Copiée de l'ancien nom court : ses modèles de document servent toujours. */
 function copyMethod(s: WorkspaceSession, row: Row, key: string): void {

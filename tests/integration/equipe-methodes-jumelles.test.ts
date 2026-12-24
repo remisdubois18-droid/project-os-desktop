@@ -134,7 +134,12 @@ it('le projet qui change de nom de méthode garde ses autres versions, le retour
   const [reste, monte] = [await projet(bo, 'RESTE', BO), await projet(bo, 'MONTE', BO)];
   await importe(bo, { ...deBo, version: '1.1.0' });
   await bo.call('projects.migrate', { id: monte.id, rev: await rev(bo, monte.id), toVersion: '1.1.0' });
-  await bo.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Note.docx')), name: 'Note', methodKey: CLE, typeKey: deBo.objectTypes.find((t) => t.traits?.includes('document'))!.key });
+  await bo.call('documents.importTemplate', {
+    sourcePath: writeDocx(join(env.root, 'Note.docx')),
+    name: 'Note',
+    methodKey: CLE,
+    typeKey: deBo.objectTypes.find((t) => t.traits?.includes('document'))!.key,
+  });
   const modeles = async (projectId: string) => (await bo.call('documents.listTemplates', { projectId })).map((t) => t.name);
   const avant = await modeles(reste.id);
   expect(avant).toContain('Note');
@@ -148,6 +153,20 @@ it('le projet qui change de nom de méthode garde ses autres versions, le retour
   await bo.call('projects.revertMigration', { id: monte.id, migrationId: montee!.id, rev: await rev(bo, monte.id) });
   expect(methode(bo, monte.id).nom).toBe('Atelier (autre contenu)');
   for (const p of [reste, monte]) expect(await champs(bo, p.fiche)).toMatchObject(BO);
+});
+
+it.each([true, false])('le retour en arrière retrouve la méthode d’avant, même si l’autre sait tout lire (instantané ancien : %s)', async (ancien) => {
+  const bo = await ordinateur('Bo');
+  await importe(bo, deBo);
+  const p = await projet(bo, 'BO', {});
+  await importe(bo, { ...deBo, version: '1.1.0' });
+  await bo.call('projects.migrate', { id: p.id, rev: await rev(bo, p.id), toVersion: '1.1.0' });
+  if (ancien) bo.s.db.run("UPDATE project_migrations SET snapshot = json_remove(snapshot, '$.project.method_checksum')");
+  await importe(ana, deAna);
+  await admet(ana, bo);
+  const [montee] = await bo.call('projects.migrations', { id: p.id });
+  await bo.call('projects.revertMigration', { id: p.id, migrationId: montee!.id, rev: await rev(bo, p.id) });
+  expect(methode(bo, p.id).nom).toBe('Atelier (autre contenu)');
 });
 
 it('une base restaurée avant l’arrivée de l’autre méthode ne perd aucun champ', async () => {

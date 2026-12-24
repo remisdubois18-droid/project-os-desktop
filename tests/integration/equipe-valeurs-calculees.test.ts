@@ -11,21 +11,21 @@ const dates = [
   { key: 'pose', label: 'Début', type: 'date' as const },
   { key: 'retrait', label: 'Fin', type: 'date' as const },
 ];
-function methode() {
+function methode(calcule: Record<string, unknown> = duree, version = '1.0.0') {
   const d = structuredClone(simpleMethod);
   d.objectTypes
     .find((t) => t.key === 'action')!
-    .fields.push(...dates, duree, { key: 'libelle', label: 'Libellé', type: 'text', formula: { op: 'concat', args: [{ field: 'title' }, { value: ' / ' }, { field: 'nb_jours' }] } });
-  d.projectFields.push(...dates, duree);
-  return { ...d, key: 'user.calculs', version: '1.0.0', name: 'Calculs' };
+    .fields.push(...dates, calcule as typeof duree, { key: 'libelle', label: 'Libellé', type: 'text', formula: { op: 'concat', args: [{ field: 'title' }, { value: ' / ' }, { field: 'nb_jours' }] } });
+  d.projectFields.push(...dates, calcule as typeof duree);
+  return { ...d, key: 'user.calculs', version, name: 'Calculs' };
 }
 const DEPART = { pose: '2027-03-01', retrait: '2027-03-05' };
 
-async function depart(): Promise<{ liste: Poste[]; a: Poste; b: Poste; c: Poste; projet: string; fiche: string; scope: TeamScope }> {
+async function depart(definition = methode()): Promise<{ liste: Poste[]; a: Poste; b: Poste; c: Poste; projet: string; fiche: string; scope: TeamScope }> {
   const liste = await ouvrir([{ nom: 'Ana' }, { nom: 'Bo' }, { nom: 'Cy' }]);
   const [a, b, c] = liste as [Poste, Poste, Poste];
   suivre(liste, { kind: 'team' });
-  await a.app.call('methods.importDefinition', { definition: methode() });
+  await a.app.call('methods.importDefinition', { definition });
   const projet = (await a.app.call('projects.create', { name: 'Calculs', code: 'CALC', methodKey: 'user.calculs', fields: DEPART })).id;
   const fiche = (await a.app.call('items.create', { projectId: projet, typeKey: 'action', title: 'Poser', fields: DEPART })).id;
   const scope = a.changes.shareProject(projet);
@@ -77,6 +77,43 @@ it('la date en désaccord se choisit, la durée la suit ; une date retirée reti
   for (const p of liste) {
     expect(calcul(p, fiche)).not.toHaveProperty('nb_jours');
     expect(calcul(p, fiche).libelle).toBe('Autre titre / ');
+  }
+  memeEtat(liste, scope);
+});
+
+it('deux dates justes chacune de son côté donnent une durée hors bornes : elle se vide, et la fiche se corrige', async () => {
+  const { liste, a, b, c, fiche, scope } = await depart(methode({ ...duree, min: 0 }));
+  await modifier(a, fiche, { fields: { pose: '2027-03-04' } });
+  await modifier(b, fiche, { fields: { retrait: '2027-03-02' } });
+  echanger(liste);
+  for (const p of liste) {
+    expect(calcul(p, fiche)).toMatchObject({ pose: '2027-03-04', retrait: '2027-03-02' });
+    expect(calcul(p, fiche)).not.toHaveProperty('nb_jours');
+  }
+  await modifier(c, fiche, { fields: { retrait: '2027-03-09' } });
+  echanger(liste);
+  for (const p of liste) expect(calcul(p, fiche).nb_jours).toBe(5);
+  memeEtat(liste, scope);
+});
+
+it('un champ qui n’est plus calculé garde partout la valeur montrée', async () => {
+  const { liste, a, b, c, projet, fiche, scope } = await depart();
+  const rev = (p: Poste) => p.s.projects.get(projet).rev;
+  const [rA, rB] = [rev(a), rev(b)];
+  await modifier(a, fiche, { fields: { pose: '2027-03-02' } });
+  await modifier(b, fiche, { fields: { retrait: '2027-03-08' } });
+  await a.app.call('projects.update', { id: projet, rev: rA, fields: { pose: '2027-03-02' } });
+  await b.app.call('projects.update', { id: projet, rev: rB, fields: { retrait: '2027-03-08' } });
+  echanger(liste);
+  await a.app.call('methods.importDefinition', { definition: methode({ key: 'nb_jours', label: 'Durée', type: 'number' }, '1.1.0') });
+  await a.app.call('projects.migrate', { id: projet, rev: rev(a), toVersion: '1.1.0' });
+  echanger(liste);
+  await modifier(c, fiche, { title: 'Ensuite' });
+  echanger(liste);
+  for (const p of liste) {
+    expect(calcul(p, fiche).nb_jours).toBe(6);
+    expect(p.s.projects.get(projet).fields.nb_jours).toBe(6);
+    expect(desaccords(p)).toEqual([]);
   }
   memeEtat(liste, scope);
 });
