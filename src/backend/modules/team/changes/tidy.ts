@@ -9,7 +9,7 @@ import { ERASED, isErased, markNumber } from '../../../../core/team/rights/marks
 import type { Db } from '../../../db/sqlite';
 import type { Capture } from './capture';
 import type { Catalog, ExchangedTable } from './catalog';
-import { blankLines, keyText, keyValues, type Register } from './register';
+import { blankLines, keyText, keyValues, type OpState, type Register } from './register';
 
 /** Ce que les autres ordinateurs encore dans l'équipe ont dit au même moment, dans une portée. */
 export interface ScopeReports {
@@ -26,6 +26,7 @@ interface Line {
   key: string;
   kind: string;
   cells: string;
+  state: OpState;
 }
 
 /** Dans la transaction de l'appelant. Vrai : des contenus ont été retirés. */
@@ -63,7 +64,7 @@ export function tidyScope(db: Db, catalog: Catalog, register: Register, capture:
   return true;
 }
 
-/** Lignes que la suppression définitive d'un élément emporte sans que la base les y rattache : un lot refusé n'y passe pas, son texte part ici. */
+/** Lignes que la suppression définitive d'un élément emporte sans que la base les y rattache. Celles d'un lot refusé ne sont nulle part : leur texte part ici. */
 const GOES_WITH_ITEM: Readonly<Record<string, readonly string[]>> = {
   proposals: ['target_item_id', 'result_item_id', 'source_id'],
   flow_runs: ['item'],
@@ -71,12 +72,15 @@ const GOES_WITH_ITEM: Readonly<Record<string, readonly string[]>> = {
   rule_runs: ['card'],
   rule_fired: ['card'],
   import_rows: ['item_id'],
+  automation_runs: ['target_card'],
+  automation_due_repeats: ['target_card'],
+  automation_due_occurrences: ['card', 'next_card'],
 };
 
 /** Le nom d'une étiquette de modèle est dans sa clé. */
 function hideLabelNames(db: Db, scope: string, table: ExchangedTable, keys: readonly string[]): void {
   const at = table.key.indexOf('label_name');
-  let last = Math.max(0, ...keys.map((k) => String(keyValues(k)[at])).map((name) => markNumber(name) ?? 0));
+  let last = keys.reduce((max, k) => Math.max(max, markNumber(String(keyValues(k)[at])) ?? 0), 0);
   for (const key of keys) {
     const parts = keyValues(key);
     if (isErased(parts[at])) continue;
@@ -86,7 +90,11 @@ function hideLabelNames(db: Db, scope: string, table: ExchangedTable, keys: read
 }
 
 function tidyTable(db: Db, register: Register, capture: Capture, scope: string, table: ExchangedTable, gone: Map<string, string>, whole: boolean, members: ReadonlySet<string>, erased: (l: Line) => boolean): void {
-  const lines = db.all<Line>('SELECT device_id, seq, n, key, kind, cells FROM team_rows WHERE scope = ? AND tbl = ?', scope, table.name);
+  const lines = db.all<Line>(
+    'SELECT r.device_id, r.seq, r.n, r.key, r.kind, r.cells, o.state FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE r.scope = ? AND r.tbl = ?',
+    scope,
+    table.name,
+  );
   const write = (l: Line, cells: readonly TeamCell[]): void => {
     const text = JSON.stringify(cells);
     if (text !== l.cells) db.run('UPDATE team_rows SET cells = ? WHERE scope = ? AND device_id = ? AND seq = ? AND n = ?', text, scope, l.device_id, l.seq, l.n);
@@ -115,14 +123,20 @@ function tidyTable(db: Db, register: Register, capture: Capture, scope: string, 
   const ids = new Set(gone.keys());
   for (const [key, all] of byKey) {
     const id = table.key.length === 1 ? String(keyValues(key)[0]) : null;
-    const cites = GOES_WITH_ITEM[table.name] ?? [];
-    const lost = all.some(erased) || (id !== null && gone.has(id)) || (parents.size > 0 && all.some((l) => l.kind === 'insert' && cellsOf(l).some((c) => parents.has(c.column) && 'value' in c && gone.has(String(c.value))))) || (cites.length > 0 && all.some((l) => cellsOf(l).some((c) => cites.includes(c.column) && 'value' in c && gone.has(String(c.value)))));
+    // Une ligne que l'équipe a acceptée ne part que par ce qu'elle dit elle-même : un lot refusé qui la réécrit n'emporte pas celle d'un autre.
+    const births = all.filter((l) => l.kind === 'insert');
+    const agreed = births.filter((l) => l.state === 'accepted');
+    const citing = agreed.length > 0 ? parents : new Set([...parents, ...(GOES_WITH_ITEM[table.name] ?? [])]);
+    const cites = (l: Line): boolean => cellsOf(l).some((c) => citing.has(c.column) && 'value' in c && gone.has(String(c.value)));
+    const orphan = citing.size > 0 && !births.some((l) => l.state === 'waiting') && (agreed.length > 0 ? agreed : births).some(cites);
+    const lost = all.some(erased) || (id !== null && gone.has(id)) || orphan;
     if (lost) {
       blank(all);
       // Ce qui en dépendait part à son tour : les tables se suivent, parentes d'abord.
       if (id !== null && !gone.has(id)) gone.set(id, '');
-    } else if (table.scrubbed.length > 0) {
-      for (const l of all) write(l, cellsOf(l).map(withoutIds));
+    } else {
+      for (const l of births) if (citing.size > 0 && l.state === 'refused' && cites(l)) blank([l]);
+      if (table.scrubbed.length > 0) for (const l of all) write(l, cellsOf(l).map(withoutIds));
     }
   }
 }
