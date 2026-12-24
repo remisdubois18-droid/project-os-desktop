@@ -131,7 +131,7 @@ describe('une équipe par un dossier partagé', () => {
   }, 60_000);
 
   it('rien de lisible dans le dossier : ni nom de projet, ni titre, ni texte long, même mis à part', async () => {
-    const { bo, projet, fiche } = await projetPartage();
+    const { bo, fiche } = await projetPartage();
     // Un texte à part se dépose à côté des lots : plus court ici, pour qu'une fiche suffise.
     Object.assign(TEAM_LIMITS, { cellChars: 1000 });
     const texte = 'Le métier attend une réponse. '.repeat(100);
