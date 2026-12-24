@@ -4,15 +4,16 @@
  *
  * Un geste est d'abord essayé à blanc : ce que les autres postes refuseraient est refusé ici, avant d'être écrit.
  */
+import { createHash } from 'node:crypto';
 import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
-import { admittedDevices, type Admitted } from '../../../../core/team/devices';
+import { admittedDevices, boundedHeads, REFILLS, type Admitted } from '../../../../core/team/devices';
 import { covers, seqsOf } from '../../../../core/team/merge';
 import type { SecretStore } from '../../../app/secrets';
 import { vaultLockedError } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
-import { isDeviceCard, isSignedBy, teamProofs, type ReadEnvelope } from '../keys/envelope';
+import { isDeviceCard, isSignedBy, sealDigest, teamProofs, type ReadEnvelope } from '../keys/envelope';
 import { readIdentity, vaultOutOfService, type DeviceIdentity, type IdentityState } from '../keys/identity';
 import { dueKeyTurns, Keyring, scopesOf, type KeyTurn, type ScopeKey } from '../keys/scope-keys';
 import { teamPort } from './ports';
@@ -38,9 +39,7 @@ const TEAM = { kind: 'team' } as const;
 const DRAFT = 'à venir';
 /** Retraits complétés d'un même lot. */
 const CUTS = 100;
-/** Un administrateur rend d'office sa part à un ordinateur qui l'a épuisée, tant que sa personne n'en a pas eu plus que cela. */
-const REFILL = 32;
-const NONE: Admitted = { shares: new Map(), spent: new Set() };
+const NONE: Admitted = { shares: new Map(), spent: new Set(), refills: new Map() };
 
 interface Known {
   token: string;
@@ -76,6 +75,7 @@ export class Membership {
   /** Lots déjà lus, par empreinte ; fiches déjà contrôlées ; remises de clé déjà essayées. */
   private readonly parsed = new Map<string, TeamActOp>();
   private readonly cards = new Map<string, boolean>();
+  private readonly seals = new Map<string, boolean>();
   private readonly tried = new Map<string, Buffer | null>();
 
   constructor(
@@ -254,7 +254,7 @@ export class Membership {
     const { acts } = teamPort(this.s, 'log').pending();
     for (let size = -1; size !== ring.size; ) {
       size = ring.size;
-      ring.learn(identity, acts((keyId) => ring.get(TEAM, keyId)));
+      ring.learn(identity, acts((keyId) => ring.get(TEAM, keyId)).map((p) => p.act));
     }
     return ring;
   }
@@ -365,17 +365,27 @@ export class Membership {
   private refills(state: TeamState): TeamAct[] {
     const me = this.self()!.member_id;
     if (!state.listMembers().some((m) => m.id === me && m.admin && !m.removed)) return [];
-    const devices = state.listDevices();
-    const had = (memberId: string): number => devices.filter((d) => d.device.memberId === memberId).length;
-    return devices.filter(({ device, removed }) => !removed && this.admitted.spent.has(device.id) && had(device.memberId) <= REFILL).map(({ device }): TeamAct => ({ kind: 'device-add', device })).slice(0, CUTS);
+    const { spent, refills } = this.admitted;
+    const given = new Map(refills);
+    return state
+      .listDevices()
+      .filter(({ device: { id, memberId }, removed }) => {
+        const had = given.get(memberId) ?? 0;
+        if (removed || !spent.has(id) || had >= REFILLS) return false;
+        given.set(memberId, had + 1);
+        return true;
+      })
+      .map(({ device }): TeamAct => ({ kind: 'device-add', device }))
+      .slice(0, CUTS);
   }
 
   /** Derniers lots reçus ici dans ces portées. Une portée non suivie ici ne se cite pas : la dire vide effacerait le travail honnête. Qui la suit complétera. */
   private cutAt(scopes: readonly TeamScope[], counts: (deviceId: string) => boolean): TeamCut {
+    const members = new Map(this.state()!.listDevices().map(({ device }) => [device.id, device.memberId]));
     return Object.fromEntries(
       scopes.map(teamScopeKey).flatMap((scope) => {
         const received = teamPort(this.s, 'log').received(scope);
-        return received ? [[scope, Object.fromEntries(Object.entries(received).filter(([id]) => counts(id)))]] : [];
+        return received ? [[scope, boundedHeads(Object.fromEntries(Object.entries(received).filter(([id]) => counts(id))), (h) => h.seq, (id) => members.get(id))]] : [];
       }),
     );
   }
@@ -409,9 +419,10 @@ export class Membership {
   private turnsFor({ op, state }: Plan): { turns: KeyTurn[]; ring: Keyring } {
     const identity = this.identity();
     const ring = this.freshRing(identity);
+    const pending = teamPort(this.s, 'log').pending().acts((keyId) => ring.get(TEAM, keyId));
     const turns: KeyTurn[] = [];
     let wraps = 0;
-    for (const turn of dueKeyTurns({ state, ops: [...this.ops(), op], ring, identity, memberId: this.self()!.member_id, closers: (scope) => teamPort(this.s, 'log').closers(teamScopeKey(scope)) })) {
+    for (const turn of dueKeyTurns({ state, ops: [...this.ops(), op], ring, identity, memberId: this.self()!.member_id, closers: (scope) => teamPort(this.s, 'log').closers(teamScopeKey(scope)), pending: () => pending })) {
       wraps += turn.for.length;
       if (turns.length > 0 && (op.acts.length + turns.length >= TEAM_LIMITS.acts || wraps > WRAPS)) break;
       turns.push(turn);
@@ -461,14 +472,25 @@ export class Membership {
     const ring = this.ring();
     const forks = (acts: readonly TeamAct[]) => acts.flatMap((act) => (act.kind === 'device-forked' ? [act] : []));
     const at = ({ first: { header } }: Extract<TeamAct, { kind: 'device-forked' }>): string => `${teamScopeKey(header.scope)} ${header.deviceId}`;
-    const pending = forks([...found, ...teamPort(this.s, 'log').pending().acts((keyId) => ring.get(TEAM, keyId))]);
+    const pending = forks([...found, ...teamPort(this.s, 'log').pending().acts((keyId) => ring.get(TEAM, keyId)).map((p) => p.act)]);
     if (pending.length === 0) return false;
     const known = new Map<string, number>();
     for (const act of forks(this.ops().flatMap((op) => op.acts))) known.set(at(act), Math.min(known.get(at(act)) ?? Infinity, act.first.header.seq));
-    const news = pending.filter((act) => act.first.header.seq < (known.get(at(act)) ?? Infinity) && this.tryOut([act]).refused.length === 0);
+    // La signature d'abord, une seule fois par preuve : une personne écartée peut en laisser des milliers de fausses.
+    const news = pending.filter((act) => act.first.header.seq < (known.get(at(act)) ?? Infinity) && this.isProof(act)).slice(0, CUTS);
     if (news.length === 0) return false;
-    this.s.tx(() => void this.commit('team.reportCopy', [...new Map(news.map((act) => [`${at(act)} ${act.first.header.seq}`, act])).values()].slice(0, CUTS)));
+    const { refused } = this.tryOut(news);
+    const kept = [...new Map(news.filter((_, i) => !refused.includes(i)).map((act) => [`${at(act)} ${act.first.header.seq}`, act])).values()];
+    if (kept.length === 0) return false;
+    this.s.tx(() => void this.commit('team.reportCopy', kept));
     return true;
+  }
+  private isProof({ first, second }: Extract<TeamAct, { kind: 'device-forked' }>): boolean {
+    const key = JSON.stringify([this.signKeys.get(first.header.deviceId), first, second]);
+    const id = createHash('sha256').update(key).digest('hex');
+    let known = this.seals.get(id);
+    if (known === undefined) this.seals.set(id, (known = first.header.deviceId === second.header.deviceId && first.header.seq === second.header.seq && teamScopeKey(first.header.scope) === teamScopeKey(second.header.scope) && sealDigest(first) !== sealDigest(second) && this.proofs(this.self()!.team_id).seals(first, second)));
+    return known;
   }
 }
 

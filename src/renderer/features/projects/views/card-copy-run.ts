@@ -13,7 +13,7 @@
 import type { Atomic } from '../../../api/atomic';
 import type { Checklist } from '../../../../core/contracts/api/checklists';
 import type { LabelState } from '../../../../core/contracts/api/labels';
-import type { Item } from '../../../../core/contracts/entities';
+import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
@@ -344,6 +344,8 @@ export interface PasteTarget {
   viewKey: string;
   /** Colonne où ranger chaque carte ; `first` : c'est la colonne qui reçoit les cartes nouvelles (rien à ranger). Absent : colonne provisoire ou repli. */
   place?: { columnId: string; first: boolean } | undefined;
+  /** Valeurs que la condition de la vue exige (D-597) : les cartes collées y restent visibles. */
+  fields?: Record<string, FieldValue> | undefined;
   /** Étiquette qui fait entrer la carte dans un tableau ajouté (D-606). */
   labelId?: string | null;
 }
@@ -383,6 +385,7 @@ export async function runPaste(
     failure: null,
   };
   const placeHere = !!target.place && !target.place.first;
+  const own = target.fields && Object.keys(target.fields).length > 0 ? { fields: target.fields } : {};
   for (let i = 0; i < lines.length; i++) {
     if (shouldStop()) {
       out.stopped = true;
@@ -391,7 +394,7 @@ export async function runPaste(
     let stage: 'create' | 'place' = 'create';
     const one = async (c: PasteCall): Promise<Item> => {
       stage = 'create';
-      const item = (await c('items.create', { projectId: target.projectId, typeKey: target.typeKey, title: lines[i] })) as Item;
+      const item = (await c('items.create', { projectId: target.projectId, typeKey: target.typeKey, title: lines[i], ...own })) as Item;
       if (placeHere) {
         stage = 'place';
         await c('board.placeCard', { itemId: item.id, viewKey: target.viewKey, columnId: target.place!.columnId });
@@ -420,6 +423,7 @@ export async function runPaste(
         projectId: target.projectId,
         typeKey: target.typeKey,
         title: lines[i],
+        ...own,
       })) as Item;
     } catch (e) {
       out.failure = { line: i + 1, stage: 'create', reason: reasonOf(e) };

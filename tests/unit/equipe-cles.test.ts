@@ -127,7 +127,7 @@ class Crew {
   }
   due(name: string): KeyTurn[] {
     const { identity, memberId } = this.people.get(name)!;
-    return dueKeyTurns({ state: this.state(), ops: this.ops, ring: this.ring(name), identity, memberId, closers: () => [] });
+    return dueKeyTurns({ state: this.state(), ops: this.ops, ring: this.ring(name), identity, memberId, closers: () => [], pending: () => [] });
   }
   settle(name: string): KeyTurn[] {
     const due = this.due(name);

@@ -7,6 +7,7 @@ import { isProjectTrashed } from '../../../../core/domain/project-trash';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import type { TeamState } from '../../../../core/team/acts';
 import { teamProfileRight, TEAM_RUBRICS, type TeamProfileCells } from '../../../../core/team/profiles';
+import { boundedHeads } from '../../../../core/team/devices';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { myRights, sharedScope } from './gate';
 import { teamHere, type TeamHere } from './port';
@@ -174,18 +175,22 @@ export class TeamRightsService {
     const devices = here.state.listDevices().map(({ device }) => device);
     return who.reduce<TeamCut>((cut, { scope, memberId }) => {
       const mine = this.cut(here, scope, devices.filter((d) => d.memberId === memberId).map((d) => d.id));
-      for (const [key, heads] of Object.entries(mine)) cut[key] = { ...cut[key], ...heads };
+      for (const [key, heads] of Object.entries(mine)) cut[key] = this.bounded(here, { ...cut[key], ...heads });
       return cut;
     }, {});
   }
 
+  private bounded(here: TeamHere, heads: TeamHeads): TeamHeads {
+    const members = new Map(here.state.listDevices().map(({ device }) => [device.id, device.memberId]));
+    return boundedHeads(heads, (h) => h.seq, (id) => members.get(id));
+  }
   private cut(here: TeamHere, scope: TeamProjectScope, devices: readonly string[]): TeamCut {
     return Object.fromEntries(
       [scope, { ...scope, kind: 'time' as const }].map((x) => {
         const key = teamScopeKey(x);
         const received = here.received(key);
         const heads: TeamHeads = Object.fromEntries(devices.flatMap((id) => (received[id] ? [[id, received[id]]] : [])));
-        return [key, heads];
+        return [key, this.bounded(here, heads)];
       }),
     );
   }

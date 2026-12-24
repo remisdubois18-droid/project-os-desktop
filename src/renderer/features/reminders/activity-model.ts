@@ -15,6 +15,8 @@ export const ACTIVITY_MARK_ALL = 'Tout marquer comme vu';
 export const ACTIVITY_NEW = 'Nouveau';
 export const ACTIVITY_HORIZON_NOTE = `Mentions, assignations, commentaires et visas des ${ACTIVITY_DAYS} derniers jours (au plus ${ACTIVITY_EVENTS_PER_PROJECT} derniers changements par projet), calculés depuis l’historique de vos projets. Rien ne sort du poste ; « vu » est gardé sur ce poste.`;
 export const ACTIVITY_SOLO_NOTE = 'Sur un poste seul, tous les gestes sont les vôtres : « Pour vous » reste normalement vide (sauf projet reçu d’une autre personne).';
+/** Dans une équipe (D-540). */
+export const ACTIVITY_TEAM_NOTE = 'Vos collègues apparaissent ici quand ils vous mentionnent, vous confient un élément ou commentent les vôtres. Vos propres gestes, sur tous vos ordinateurs, n’y sont pas.';
 export const ACTIVITY_UNIDENTIFIED = 'Votre nom n’est pas connu sur ce poste : ce qui vous concerne ne peut pas être montré.';
 export const ACTIVITY_PEOPLE_UNREAD = 'Liste des personnes non lue : les mentions ne sont pas comptées.';
 export const ACTIVITY_SEEN_UNREAD = 'Marque « vu » non lue : toutes les lignes sont montrées comme nouvelles.';
@@ -30,6 +32,16 @@ export function activityBadgeCount(load: ActivityLoad | null): number {
  */
 export function activityNoticesRelevant(notices: readonly ChangeNotice[]): boolean {
   return notices.some((n) => n.entityKind === 'item' || n.entityKind === 'comment' || n.entityKind === 'document_review');
+}
+
+/**
+ * Lignes à annoncer par une notification du poste (D-540) : celles que le chargement précédent n'avait pas encore lues, et que la personne n'a pas
+ * vues. `null` avant : premier chargement, rien n'est annoncé.
+ */
+export function arrivedForYou(before: ActivityLoad | null, now: ActivityLoad): number {
+  if (!before || !before.identified || !now.identified || now.team !== true || now.seenFailed) return 0;
+  const from = Math.max(before.lastSeq ?? 0, now.mark ?? 0);
+  return now.result.lines.filter((l) => l.seq > from).length;
 }
 
 /** Ajout au nom accessible du bouton (après la phrase actuelle, inchangée). */

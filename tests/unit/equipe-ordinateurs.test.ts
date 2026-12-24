@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamAct, TeamDevice } from '../../src/core/contracts/team';
 import type { TeamActOp } from '../../src/core/team/acts';
-import { admittedDevices, DEVICE_SHARE, shareOf } from '../../src/core/team/devices';
+import { admittedDevices, boundedHeads, DEVICE_SHARE, shareOf } from '../../src/core/team/devices';
 
 const device = (id: string, memberId: string): TeamDevice => ({ id, memberId, label: id, signKey: id, exchangeKey: id, proof: '' });
 const add = (id: string, memberId = 'bo'): TeamAct => ({ kind: 'device-add', device: device(id, memberId) });
@@ -65,5 +65,17 @@ describe('part d’ordinateurs', () => {
     const rendu = [...plein, op('d-ana', 3, [add('d-bo')]), op('d-bo', 2, range(7).map((i) => add(`e-${i}`)))];
     expect(range(7).map((i) => admis(rendu).get(`e-${i}`))).toEqual([32, 16, 8, 4, 2, 1, undefined]);
     for (const [id, part] of admis(plein)) expect(admis(rendu).get(id)).toBe(part);
+  });
+  it('compte les parts rendues à chaque personne, pas ses ordinateurs inscrits un à un', () => {
+    const ops = [...debut(), op('d-ana', 3, [add('d-bo'), add('d-bo-b')]), op('d-bo', 1, [add('d-1')]), op('d-ana', 4, [add('d-1')])];
+    expect(calcul(ops).refills.get('bo')).toBe(2);
+    expect(calcul(debut()).refills.get('bo')).toBe(0);
+  });
+  it('une liste trop longue garde des ordinateurs de chacun', () => {
+    const heads = Object.fromEntries([...range(600).map((i) => [`x${i}`, 1_000 + i]), ['d-ana', 1], ['d-cy', 2]]);
+    const gardes = boundedHeads(heads, (n: number) => n, (id) => (id.startsWith('x') ? 'bo' : id));
+    expect(Object.keys(gardes)).toHaveLength(512);
+    expect(gardes).toMatchObject({ 'd-ana': 1, 'd-cy': 2, x599: 1_599 });
+    expect(boundedHeads({ a: 1 }, (n) => n, () => undefined)).toEqual({ a: 1 });
   });
 });

@@ -8,13 +8,20 @@
  *
  * Un administrateur qui inscrit de nouveau un ordinateur déjà là lui rend une part entière, quand la sienne est épuisée.
  */
-import type { TeamDevice } from '../contracts/team';
+import { TEAM_LIMITS, type TeamDevice } from '../contracts/team';
 import type { TeamActOp } from './acts';
 
 /** Assez pour six ordinateurs de suite, ou six inscrits par le même. */
 export const DEVICE_SHARE = 64;
 /** Ordinateurs que donne une part entière. */
 const GIFTS = 6;
+/** Parts qu'un administrateur rend d'office à une personne dont un ordinateur a épuisé la sienne. */
+export const REFILLS = 2;
+/**
+ * Ordinateurs qu'une personne peut avoir en tout, retirés compris, par ordinateur qu'un administrateur a inscrit pour elle, celui-ci compris. Un petit serveur
+ * qui en refuserait moins laisserait dehors un ordinateur que l'équipe admet.
+ */
+export const MEMBER_DEVICES = DEVICE_SHARE * (1 + REFILLS);
 
 /** Parts données tour à tour par un ordinateur qui en tient `share` : 64 donne 32, 16, 8, 4, 2, 1, puis 0. */
 export function shareOf(share: number, index: number): number {
@@ -28,6 +35,8 @@ export interface Admitted {
   shares: ReadonlyMap<string, number>;
   /** Ordinateurs dont la part est épuisée, sans qu'ils aient tenté d'aller au-delà : une part de plus leur servirait. */
   spent: ReadonlySet<string>;
+  /** Parts rendues à chaque personne. */
+  refills: ReadonlyMap<string, number>;
 }
 
 /**
@@ -82,5 +91,30 @@ export function admittedDevices(ops: readonly TeamActOp[], root: string, isCard:
     const next = given.get(key) ?? 0;
     if (giftOf(key, next) === 0 && (next === 0 || giftOf(key, next - 1) > 0)) spent.add(id);
   }
-  return { shares, spent };
+  const refills = new Map<string, number>();
+  for (const [key, n] of full) {
+    const memberId = key.split(' ')[1]!;
+    refills.set(memberId, (refills.get(memberId) ?? 0) + n - (partial.has(key) ? 0 : 1));
+  }
+  return { shares, spent, refills };
+}
+
+/**
+ * Une liste ne cite qu'un nombre borné d'ordinateurs. Au-delà, chaque personne garde les siens tour à tour, du plus actif au moins actif : qui en ajoute
+ * trop ne prend la place de personne.
+ */
+export function boundedHeads<T>(heads: Readonly<Record<string, T>>, seqOf: (head: T) => number, memberOf: (deviceId: string) => string | undefined): Record<string, T> {
+  const all = Object.entries(heads);
+  if (all.length <= TEAM_LIMITS.devices) return { ...heads };
+  const ranks = new Map<string, number>();
+  const ranked = all
+    .sort(([a, x], [b, y]) => seqOf(y) - seqOf(x) || (a < b ? -1 : 1))
+    .map(([id, head]) => {
+      const member = memberOf(id) ?? '';
+      const rank = ranks.get(member) ?? 0;
+      ranks.set(member, rank + 1);
+      // Un ordinateur que l'équipe ne connaît pas passe après tous les autres.
+      return { id, head, rank: member === '' ? Infinity : rank };
+    });
+  return Object.fromEntries(ranked.sort((a, b) => (a.rank === b.rank ? 0 : a.rank - b.rank)).slice(0, TEAM_LIMITS.devices).map(({ id, head }) => [id, head]));
 }

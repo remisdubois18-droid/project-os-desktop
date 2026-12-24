@@ -70,6 +70,8 @@ export interface FilterEnv {
   me?: string | null;
   /** Valeur du champ qui tient le rôle `description` (TL3) ; absent : la description n'est pas cherchée. */
   descriptionOf?: (card: FilterCard) => string | null;
+  /** Condition de la vue réglée par la méthode (D-597) : s'ajoute au filtre, même vide ; « Effacer » ne la lève pas. Absent : aucune. */
+  onlyIf?: (card: FilterCard) => boolean;
 }
 
 /** Étiquettes posées, par carte (une carte sans pose n'a pas d'entrée). */
@@ -188,6 +190,7 @@ function haystack(card: FilterCard, env: FilterEnv): string {
 }
 
 export function matchesFilter(card: FilterCard, f: KanbanFilter, env: FilterEnv): boolean {
+  if (env.onlyIf && !env.onlyIf(card)) return false;
   const words = wordsOf(f.text);
   if (words.length > 0) {
     const text = haystack(card, env);
@@ -212,8 +215,11 @@ export function matchesFilter(card: FilterCard, f: KanbanFilter, env: FilterEnv)
   return true;
 }
 
+/** Quelque chose peut être masqué : un critère de la personne, ou la condition de la vue. */
+export const mayHide = (f: KanbanFilter, env: FilterEnv): boolean => isFilterActive(f) || env.onlyIf !== undefined;
+
 export function applyFilter<T extends FilterCard>(cards: readonly T[], f: KanbanFilter, env: FilterEnv): T[] {
-  return isFilterActive(f) ? cards.filter((c) => matchesFilter(c, f, env)) : [...cards];
+  return mayHide(f, env) ? cards.filter((c) => matchesFilter(c, f, env)) : [...cards];
 }
 
 /** La même règle pour des éléments quelconques (Liste, Calendrier, Planning) : un `Item` est une `FilterCard`. */
@@ -221,9 +227,12 @@ export function applyToItems<T extends FilterCard>(items: readonly T[], f: Kanba
   return applyFilter(items, f, env);
 }
 
+/** Masqué par le filtre de la personne : ce que la condition de la vue cache déjà n'est pas compté, « Effacer » ne le rendrait pas. */
+const hiddenByPerson = (c: FilterCard, f: KanbanFilter, env: FilterEnv): boolean => !matchesFilter(c, f, env) && (env.onlyIf?.(c) ?? true);
+
 /** Éléments masqués parmi ceux qui sont donnés. */
 export function hiddenCount(items: readonly FilterCard[], f: KanbanFilter, env: FilterEnv): number {
-  return isFilterActive(f) ? items.filter((c) => !matchesFilter(c, f, env)).length : 0;
+  return isFilterActive(f) ? items.filter((c) => hiddenByPerson(c, f, env)).length : 0;
 }
 
 const own = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
@@ -284,7 +293,7 @@ export function normalizeFilter(raw: unknown): KanbanFilter {
 /** Cartes masquées par le filtre dans les colonnes **affichées** (celles d'une colonne masquée par un réglage ne comptent pas). */
 export function hiddenCardCount(columns: readonly { cards: readonly FilterCard[] }[], f: KanbanFilter, env: FilterEnv): number {
   if (!isFilterActive(f)) return 0;
-  return columns.reduce((n, col) => n + col.cards.filter((c) => !matchesFilter(c, f, env)).length, 0);
+  return columns.reduce((n, col) => n + col.cards.filter((c) => hiddenByPerson(c, f, env)).length, 0);
 }
 
 /** Responsables présents sur les cartes : valeurs distinctes, dans l'ordre sans accents ni casse. */

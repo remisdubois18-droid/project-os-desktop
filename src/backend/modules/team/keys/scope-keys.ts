@@ -103,6 +103,13 @@ export interface KeyDuty {
   memberId: string;
   /** Clés qui ont fermé les lots reçus d'une portée. */
   closers(scope: TeamScope): readonly string[];
+  /** Actes reçus, pas encore jugés, et leur auteur. */
+  pending(): readonly PendingAct[];
+}
+
+export interface PendingAct {
+  by: string;
+  act: TeamAct;
 }
 
 /**
@@ -113,12 +120,14 @@ export interface KeyDuty {
  * - Toute clé tenue ici est à remettre aux ordinateurs qui ont droit à la portée et ne l'ont pas reçue, les anciennes comprises (relire l'historique).
  * - Qui remet une clé sans la tirer ne se nomme pas : elle ne se met pas en service pour autant (`TeamState`).
  * - De même pour une clé que l'équipe ne reconnaît pas, si elle a fermé un lot lu ici (`closers`) : ce lot, cité par les suivants, arrêterait sinon ceux à
- *   qui son auteur ne l'a pas remise. L'acte est refusé, mais la clé s'apprend quand même (`Keyring.learn`).
+ *   qui son auteur ne l'a pas remise. L'acte est refusé, mais la clé s'apprend quand même (`Keyring.learn`). Un simple membre ne la remet qu'à ceux qui
+ *   peuvent en tirer une, et qui la remettront aux autres. Personne ne la remet tant qu'un administrateur ou un responsable l'a peut-être tirée dans un lot
+ *   qui attend : ce lot écarte peut-être quelqu'un.
  *
  * Ne compte comme remise que celle faite par cet ordinateur, un administrateur ou un responsable : un membre pourrait sinon priver un autre de la clé en
  * lui remettant une fausse. Les clés neuves entrent dans `ring` : à rappeler avec un `ring` neuf si le geste est annulé.
  */
-export function dueKeyTurns({ state, ops, ring, identity, memberId, closers }: KeyDuty): KeyTurn[] {
+export function dueKeyTurns({ state, ops, ring, identity, memberId, closers, pending }: KeyDuty): KeyTurn[] {
   const { teamId, deviceId } = identity;
   const me = state.listMembers().find((m) => m.id === memberId);
   if (!me || me.removed || state.listDevices().find((d) => d.device.id === deviceId)?.removed !== false) return [];
@@ -141,11 +150,14 @@ export function dueKeyTurns({ state, ops, ring, identity, memberId, closers }: K
     };
 
     const known = state.keyIdsOf(scope);
+    const drawn = new Set(pending().flatMap(({ by, act }) => (act.kind === 'key-turn' && teamScopeKey(act.scope) === teamScopeKey(scope) && owns(members.get(by)) ? [act.keyId] : [])));
     if (allowed.has(deviceId)) {
       for (const keyId of new Set([...known, ...closers(scope)])) {
         const key = ring.get(scope, keyId);
+        const isKnown = known.includes(keyId);
+        if (!key || (!isKnown && drawn.has(keyId))) continue;
         const has = given(keyId);
-        if (key) turn({ keyId, key }, readers.filter((d) => d.id !== deviceId && !has.has(d.id)));
+        turn({ keyId, key }, readers.filter((d) => d.id !== deviceId && !has.has(d.id) && (isKnown || owns(memberId) || owns(d.memberId))));
       }
     }
     const usable = state.usableKeyId(scope);

@@ -1,18 +1,23 @@
 /** Rubrique « Équipe » (D-536) : l'état des échanges d'abord, les demandes à répondre, puis les personnes, les projets et les profils. */
-import { useState } from 'react';
-import type { TeamActiveView } from '../../../core/contracts/api/team';
+import { useContext, useState } from 'react';
+import type { TeamActiveView, TeamExchangeView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { OtherActions } from '../../components/OtherActions';
 import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
+import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { ConflictsPart } from './ConflictsPart';
 import { ExchangeLine } from './ExchangeLine';
 import { MembersPart } from './MembersPart';
-import { PlaceField } from './PlaceField';
+import { PlaceField, type PlaceChoice } from './PlaceField';
+import { PlaceLine } from './PlaceLine';
 import { ProfilesPart } from './ProfilesPart';
 import { ProjectsPart } from './ProjectsPart';
 import { RequestsPart } from './RequestsPart';
+import { REVIEW_ANCHOR, reviewTabLabel } from './review/review-texts';
+import { ReviewPart } from './review/ReviewPart';
+import { useReview } from './review/use-review';
 import { TeamJoining, TeamStart } from './TeamStart';
-import { TEAM_SECTION_LABEL } from './team-texts';
+import { carriedNote, TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
 import { useExchange, useTeam, stay, useTeamRunner } from './use-team';
 
 const PARTS = [
@@ -20,22 +25,50 @@ const PARTS = [
   { key: 'projects', label: 'Projets partagés' },
   { key: 'profiles', label: 'Profils' },
 ] as const;
-type PartKey = (typeof PARTS)[number]['key'];
+type PartKey = (typeof PARTS)[number]['key'] | 'review';
 
-function MoveDialog({ onClose }: { onClose: () => void }) {
+type Place = TeamExchangeView['place'];
+
+function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
   const runner = useTeamRunner();
-  const [folder, setFolder] = useState<string | null>(null);
+  const [place, setPlace] = useState<PlaceChoice | null>(null);
+  /** Changement fait, mais tout n'a pas suivi : à lire avant de fermer. */
+  const [note, setNote] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
   const move = async () => {
-    if (folder !== null && (await runner.run(() => call('team.movePlace', { folderPath: folder }), 'Dossier de l’équipe changé'))) onClose();
+    if (place === null) return;
+    setMoving(true);
+    const moved = await runner.run(() => call('team.movePlace', place), 'Endroit des échanges changé');
+    setMoving(false);
+    if (!moved) return;
+    const incomplete = carriedNote(moved.carried);
+    if (incomplete === null) onClose();
+    else setNote(incomplete);
   };
+  if (note !== null)
+    return (
+      // Une autre fenêtre pour React : elle prend le focus et se lit à voix haute.
+      <Modal
+        key="note"
+        title="Tout n’a pas suivi"
+        onClose={onClose}
+        footer={
+          <Button variant="primary" onClick={onClose} data-autofocus>
+            J’ai compris
+          </Button>
+        }
+      >
+        <p>{note}</p>
+      </Modal>
+    );
   return (
     <Modal
-      title="Le dossier de l’équipe a changé de place"
+      title="Échanger à un autre endroit"
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="primary" disabled={folder === null || runner.busy} onClick={() => void move()}>
-            Utiliser ce dossier
+          <Button variant="primary" disabled={place === null || runner.busy} onClick={() => void move()}>
+            Échanger à cet endroit
           </Button>
           <Button disabled={runner.busy} onClick={onClose}>
             Annuler
@@ -44,42 +77,56 @@ function MoveDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <ErrorBanner error={runner.error} />
-      <p>Déplacez d’abord le dossier entier. Chaque personne refait ensuite ce choix sur son ordinateur.</p>
-      <PlaceField purpose="move" folder={folder} onChange={setFolder} runner={runner} />
+      <p>Chaque personne refait ce choix sur chacun de ses ordinateurs. D’ici là, les deux endroits ne se voient pas.</p>
+      <PlaceField purpose="move" now={now?.kind ?? 'folder'} place={place} onChange={setPlace} runner={runner} />
+      <p className="muted small" role="status">
+        {moving ? 'Changement en cours. S’il y a beaucoup à reprendre, il peut durer plusieurs minutes.' : ''}
+      </p>
     </Modal>
   );
 }
 
-function Place({ folderPath }: { folderPath: string }) {
+const PLACE_LABELS = { folder: 'Dossier partagé de l’équipe', server: 'Serveur de l’équipe' } as const;
+const PLACE_NOTES = { folder: 'Les échanges y sont chiffrés. Ne changez pas son contenu à la main.', server: 'Les échanges y sont chiffrés : le serveur ne peut pas les lire.' } as const;
+
+function PlacePart({ place }: { place: Place }) {
   const [moving, setMoving] = useState(false);
   return (
-    <OtherActions label="Dossier partagé de l’équipe">
-      <p>
-        <span className="team-path">{folderPath}</span>
-      </p>
-      <p className="muted small">Les échanges y sont chiffrés. Ne changez pas son contenu à la main.</p>
-      <Button onClick={() => setMoving(true)}>Il a changé de place…</Button>
-      {moving && <MoveDialog onClose={() => setMoving(false)} />}
+    <OtherActions label={place === null ? 'Endroit des échanges' : PLACE_LABELS[place.kind]} openWhen={place === null}>
+      {place === null ? (
+        <p>Cet ordinateur ne sait pas où l’équipe échange. Indiquez le dossier partagé ou le serveur.</p>
+      ) : (
+        <>
+          <div>
+            <PlaceLine place={place} />
+          </div>
+          <p className="muted small">{PLACE_NOTES[place.kind]}</p>
+        </>
+      )}
+      <Button onClick={() => setMoving(true)}>{place === null ? 'Indiquer l’endroit…' : 'Changer d’endroit…'}</Button>
+      {moving && <MoveDialog now={place} onClose={() => setMoving(false)} />}
     </OtherActions>
   );
 }
 
 function ActiveTeam({ team }: { team: TeamActiveView }) {
-  const [part, setPart] = useState<PartKey>('members');
+  const nav = useContext(NavigationContext);
+  const [part, setPart] = useState<PartKey>(nav && sectionAnchorOf(nav.route, TEAM_SECTION_KEY) === REVIEW_ANCHOR ? 'review' : 'members');
+  const review = useReview();
   const exchange = useExchange(team);
   const place = exchange.data?.place ?? null;
-  const folderPath = place?.kind === 'folder' ? place.folderPath : null;
   return (
     <>
       <ExchangeLine exchange={exchange} />
       <ConflictsPart team={team} />
       <RequestsPart team={team} />
-      <Tabs tabs={[...PARTS]} active={part} onChange={setPart} label="Équipe" panelClassName="tab-panel team-part">
-        {part === 'members' && <MembersPart team={team} folderPath={folderPath} />}
+      <Tabs tabs={[...PARTS, { key: 'review', label: reviewTabLabel(review.data) }]} active={part} onChange={setPart} label="Équipe" panelClassName="tab-panel team-part">
+        {part === 'members' && <MembersPart team={team} place={place} />}
         {part === 'projects' && <ProjectsPart team={team} />}
         {part === 'profiles' && <ProfilesPart team={team} />}
+        {part === 'review' && <ReviewPart review={review} />}
       </Tabs>
-      {folderPath !== null && <Place folderPath={folderPath} />}
+      {exchange.data && <PlacePart place={place} />}
     </>
   );
 }
