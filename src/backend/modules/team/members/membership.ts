@@ -5,7 +5,7 @@
  * Un geste est d'abord essayé à blanc : ce que les autres postes refuseraient est refusé ici, avant d'être écrit.
  */
 import { PosError } from '../../../../core/contracts/errors';
-import { teamScopeKey, type TeamAct, type TeamCut, type TeamHead } from '../../../../core/contracts/team';
+import { teamScopeKey, type TeamAct, type TeamCut, type TeamHead, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
 import type { SecretStore } from '../../../app/secrets';
 import { vaultLockedError } from '../../../app/secrets';
@@ -158,13 +158,20 @@ export class Membership {
 
   /* ---------------------------------------------------------------- Écriture */
 
-  /** Range un lot de la portée « équipe » reçu, signature et suite contrôlées. Dans la transaction qui le garde. Déjà là : sans effet. */
+  /**
+   * Range un lot de la portée « équipe », signature et suite contrôlées, dans la transaction qui le garde. Tous y passent, même sans acte : le calcul de
+   * l'équipe a besoin de la suite entière. Déjà là : sans effet.
+   */
   receive(op: TeamActOp): void {
-    if (op.acts.length === 0) return;
     this.s.db.run(
       'INSERT INTO team_acts (device_id, seq, sha256, stamp, seen, acts) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (device_id, seq) DO NOTHING',
       op.deviceId, op.seq, op.sha256, op.stamp, JSON.stringify(op.seen), JSON.stringify(op.acts),
     );
+  }
+
+  /** Retire les lots d'un ordinateur à partir de `from`, avant de ranger la version qui compte (`TeamState.wantedVersions`, `TeamLog.recover`). */
+  drop(deviceId: string, from: number): void {
+    this.s.db.run('DELETE FROM team_acts WHERE device_id = ? AND seq >= ?', deviceId, from);
   }
 
   /** Signe et range ces actes, avec les clés à remettre ou à changer à cause d'eux, en un seul lot. Dans la transaction en cours. */
@@ -188,37 +195,58 @@ export class Membership {
   settle(heads: readonly TeamHead[]): boolean {
     if (this.s.inBatch || this.standing() !== 'in' || this.identityState().state !== 'ready') return false;
     return this.s.tx(() => {
-      const acts = this.missingCuts(heads);
-      let plan = this.tryOut(acts);
-      // Un acte refusé, ou qui ne referme rien (retrait contesté entre deux ordinateurs d'une même personne), reviendrait à chaque passage.
-      const open = new Set(plan.state.openCuts().map((c) => `${c.deviceId} ${teamScopeKey(c.scope)}`));
-      const useful = acts.filter((act, i) => !plan.refused.includes(i) && !(act.kind === 'device-remove' && Object.keys(act.cut).some((scope) => open.has(`${act.deviceId} ${scope}`))));
-      if (useful.length < acts.length) plan = this.tryOut(useful);
+      const removals = this.useful(this.missingCuts(this.state()!, heads, 'removals'));
+      const acts = [...removals, ...this.useful(this.missingCuts(this.tryOut(removals).state, heads, 'accesses'), removals)];
+      const plan = this.tryOut(acts);
       const due = this.turnsFor(plan);
-      if (useful.length + due.turns.length === 0) return false;
+      if (acts.length + due.turns.length === 0) return false;
       this.write('team.settle', plan, due);
       return true;
     });
   }
 
-  private missingCuts(heads: readonly TeamHead[]): TeamAct[] {
-    const state = this.state()!;
+  /**
+   * Retraits, fins de nomination, arrêts de partage et accès fermés qui ne disent pas quel est le dernier lot de chaque ordinateur écarté : on les redit
+   * avec cette coupure. Les accès viennent après le reste, qui suffit souvent : fermer un accès parce que le projet n'est plus partagé l'ôterait pour de bon.
+   */
+  private missingCuts(state: TeamState, heads: readonly TeamHead[], what: 'removals' | 'accesses'): TeamAct[] {
     const devices = new Map(state.listDevices().map((d) => [d.device.id, d]));
-    const cutAt = (deviceIds: readonly string[], scopes: readonly string[]): TeamCut =>
-      Object.fromEntries(scopes.map((scope) => [scope, Object.fromEntries(heads.filter((h) => h.scope === scope && deviceIds.includes(h.deviceId)).map((h) => [h.deviceId, { seq: h.seq, sha256: h.sha256 }]))]));
+    const shared = new Set(state.listProjects().map(teamScopeKey));
+    const cutAt = (scopes: readonly TeamScope[], counts: (deviceId: string) => boolean): TeamCut =>
+      Object.fromEntries(scopes.map(teamScopeKey).map((scope) => [scope, Object.fromEntries(heads.filter((h) => h.scope === scope && counts(h.deviceId)).map((h) => [h.deviceId, { seq: h.seq, sha256: h.sha256 }]))]));
     const open = state.openCuts();
-    const removed = [...new Set(open.map((c) => c.deviceId))].filter((id) => devices.get(id)!.removed);
-    const removals = removed.map((deviceId): TeamAct => ({ kind: 'device-remove', deviceId, cut: cutAt([deviceId], open.filter((c) => c.deviceId === deviceId).map((c) => teamScopeKey(c.scope))) }));
-    const accesses = new Map<string, TeamAct>();
+    const acts = new Map<string, TeamAct>();
     for (const { deviceId, scope } of open) {
-      const { device, removed: out } = devices.get(deviceId)!;
-      if (out || scope.kind === 'team' || scope.kind === 'admins') continue;
-      const project = { ...scope, kind: 'project' as const };
-      const theirs = [...devices.values()].filter((d) => d.device.memberId === device.memberId).map((d) => d.device.id);
-      // Un nouvel accès remplace le précédent : il cite donc le projet et ses temps, même si un seul manquait.
-      accesses.set(`${device.memberId} ${teamScopeKey(project)}`, { kind: 'access-set', project, memberId: device.memberId, access: { kind: 'none' }, cut: cutAt(theirs, [teamScopeKey(project), teamScopeKey({ ...project, kind: 'time' })]) });
+      const { device: { memberId }, removed } = devices.get(deviceId)!;
+      const theirs = (id: string): boolean => devices.get(id)?.device.memberId === memberId;
+      if (removed) {
+        if (what === 'removals') acts.set(deviceId, { kind: 'device-remove', deviceId, cut: cutAt(open.filter((c) => c.deviceId === deviceId).map((c) => c.scope), (id) => id === deviceId) });
+      } else if (scope.kind === 'admins') {
+        if (what === 'removals') acts.set(memberId, { kind: 'member-admin', memberId, admin: false, cut: cutAt([scope], theirs) });
+      } else if (scope.kind !== 'team') {
+        const project = { ...scope, kind: 'project' as const };
+        const key = teamScopeKey(project);
+        // La dernière règle remplace la précédente : elle cite donc le projet et ses temps, même si un seul manquait.
+        const both: TeamScope[] = [project, { ...project, kind: 'time' }];
+        if (what === 'accesses') acts.set(`${memberId} ${key}`, { kind: 'access-set', project, memberId, access: { kind: 'none' }, cut: cutAt(both, theirs) });
+        else if (!shared.has(key)) acts.set(key, { kind: 'project-unshare', project, cut: cutAt(both, () => true) });
+      }
     }
-    return [...removals, ...accesses.values()];
+    return [...acts.values()];
+  }
+
+  /** Parmi ces actes, ceux que les autres accepteraient et qui referment quelque chose : les autres reviendraient à chaque passage. */
+  private useful(acts: readonly TeamAct[], after: readonly TeamAct[] = []): TeamAct[] {
+    const count = (kept: readonly TeamAct[]): number => this.tryOut([...after, ...kept]).state.openCuts().length;
+    let left = count([]);
+    const kept: TeamAct[] = [];
+    for (const act of acts) {
+      const then = count([...kept, act]);
+      if (then >= left) continue;
+      kept.push(act);
+      left = then;
+    }
+    return kept;
   }
 
   /** Le lot que ces actes donneraient, l'équipe qui en résulterait, et les places des actes refusés. Rien n'est écrit. */

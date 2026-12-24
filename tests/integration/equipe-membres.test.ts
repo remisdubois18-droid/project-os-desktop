@@ -4,6 +4,8 @@ import { sealEntry, openEntry, entryRef, drawNonce, commitmentOf, digestOf } fro
 import { deviceCard, readEnvelope } from '../../src/backend/modules/team/keys/envelope';
 import { drawIdentity } from '../../src/backend/modules/team/keys/identity';
 import { MemorySecretStore, vaultLockedError } from '../../src/backend/app/secrets';
+import type { TeamAct } from '../../src/core/contracts/team';
+import { newId } from '../../src/core/domain/ids';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { admit, passAll, SharedPlace, TestPost } from '../helpers/equipe';
 
@@ -202,7 +204,7 @@ describe('administrer', () => {
     const me = (await ana.view()).members[0]!;
     await expect(ana.call('team.removeMember', { memberId: me.id })).rejects.toThrow(/dernier administrateur/);
     await expect(ana.call('team.setAdmin', { memberId: me.id, admin: false })).rejects.toThrow(/dernier administrateur/);
-    await expect(ana.call('team.removeDevice', { deviceId: me.devices[0]!.id })).rejects.toThrow(/dernier administrateur/);
+    await expect(ana.call('team.removeDevice', { deviceId: me.devices[0]!.id })).rejects.toThrow(/a créé l’équipe/);
   });
   it('un second administrateur ne retire pas la créatrice ; un membre quitte l’équipe, puis peut en rejoindre une', async () => {
     const [bo, cy] = [await post('bo'), await post('cy')];
@@ -210,15 +212,20 @@ describe('administrer', () => {
     await admit(bo, cy, newcomer('Cy'));
     await passAll([ana, bo, cy]);
     const members = (await bo.view()).members;
-    await expect(bo.call('team.removeMember', { memberId: members.find((m) => m.name === 'Ana')!.id })).rejects.toThrow(/nommé avant/);
+    const anaId = members.find((m) => m.name === 'Ana')!.id;
+    await expect(bo.call('team.removeMember', { memberId: anaId })).rejects.toThrow(/nommé avant/);
+    await expect(ana.call('team.removeMember', { memberId: anaId })).rejects.toThrow(/a créé l’équipe/);
     const cyId = members.find((m) => m.name === 'Cy')!.id;
     expect(await cy.call('team.removeMember', { memberId: cyId })).toMatchObject({ kind: 'removed' });
     const old = keyOf(ana);
     await passAll([cy, ana, bo]);
     expect(keyOf(ana)).not.toBe(old);
     expect(keyOf(bo)).toBe(keyOf(ana));
-    await admit(ana, cy, newcomer('Cy'));
-    expect((await cy.view()).members.map((m) => m.name)).toEqual(['Ana', 'Bo', 'Cy']);
+    // Partie, la personne reste dans la liste, sans ordinateur : elle revient avec un code, ou un administrateur la retire.
+    expect((await ana.view()).members.map((m) => [m.name, m.devices.length])).toEqual([['Ana', 1], ['Bo', 1], ['Cy', 0]]);
+    await admit(ana, cy, { kind: 'member', memberId: cyId });
+    expect((await cy.view()).members.map((m) => [m.name, m.devices.length])).toEqual([['Ana', 1], ['Bo', 1], ['Cy', 1]]);
+    expect(keyOf(cy)).toBe(keyOf(ana));
   });
   it('un administrateur nommé, démis, puis nommé de nouveau : tous le voient, et la clé réservée suit', async () => {
     const bo = await post('bo');
@@ -235,6 +242,57 @@ describe('administrer', () => {
     await passAll([ana, bo]);
     expect((await bo.view()).admin).toBe(true);
     expect(reserved(bo)).toBe(reserved(ana));
+  });
+});
+
+describe('projets partagés', () => {
+  const settled = async (posts: TestPost[]) => {
+    await passAll(posts);
+    const count = [...place.lots.values()].flat().length;
+    await passAll(posts);
+    expect([...place.lots.values()].flat()).toHaveLength(count);
+    return posts.map((p) => p.members.membership.state()!.openCuts());
+  };
+  it('clés remises aux seules personnes admises ; retrait, arrêt du partage et fin de nomination se complètent, une seule fois', async () => {
+    const [bo, cy] = [await post('bo'), await post('cy')];
+    await admit(ana, bo, newcomer('Bo'));
+    await admit(ana, cy, newcomer('Cy'));
+    await passAll([ana, bo, cy]);
+    const project = { kind: 'project' as const, id: newId(), by: bo.members.membership.self()!.device_id };
+    const [profile] = (await bo.view()).profiles;
+    const cyId = cy.members.membership.self()!.member_id;
+    const write = (p: TestPost, acts: TeamAct[]) => p.session.tx(() => p.members.membership.commit('essai', acts));
+    const projectKey = (p: TestPost) => p.members.membership.ring().current(p.members.membership.state()!, project)?.keyId ?? null;
+    const open = { kind: 'access-set' as const, project, memberId: cyId, access: { kind: 'profile' as const, profileId: profile!.id }, cut: {} };
+    write(bo, [{ kind: 'project-share', project }, open]);
+    expect(await settled([bo, cy, ana])).toEqual([[], [], []]);
+    expect([projectKey(bo) !== null, projectKey(cy) === projectKey(bo), projectKey(ana)]).toEqual([true, true, null]);
+    expect((await cy.view()).projects).toMatchObject([{ id: project.id, here: false, ownerNames: ['Bo'], memberCount: 2 }]);
+
+    const first = projectKey(bo);
+    write(bo, [{ ...open, access: { kind: 'none' } }]);
+    expect(await settled([bo, cy, ana])).toEqual([[], [], []]);
+    expect([projectKey(bo) !== first, projectKey(cy)]).toEqual([true, null]);
+    expect(() => write(cy, [open])).toThrow(/droits dans l’équipe/);
+
+    write(bo, [open]);
+    write(bo, [{ kind: 'project-unshare', project, cut: {} }]);
+    expect(await settled([bo, cy, ana])).toEqual([[], [], []]);
+    write(bo, [{ kind: 'project-share', project }]);
+    await settled([bo, cy, ana]);
+    // L'accès donné avant l'arrêt du partage est revenu avec lui.
+    expect(cy.members.membership.state()!.accessOf(project, cyId)).toEqual(open.access);
+
+    await ana.call('team.setAdmin', { memberId: cyId, admin: true });
+    await passAll([ana, cy]);
+    await ana.call('team.setAdmin', { memberId: cyId, admin: false });
+    expect(await settled([ana, bo, cy])).toEqual([[], [], []]);
+
+    await ana.call('team.removeMember', { memberId: cyId });
+    // La personne retirée ne lit pas la suite : seuls les autres voient les retraits complétés.
+    expect((await settled([ana, bo, cy])).slice(0, 2)).toEqual([[], []]);
+    expect(projectKey(bo)).not.toBeNull();
+    expect(projectKey(cy)).toBeNull();
   });
 });
 

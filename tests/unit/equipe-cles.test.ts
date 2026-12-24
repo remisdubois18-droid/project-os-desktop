@@ -116,7 +116,7 @@ class Crew {
   write(name: string, acts: TeamAct[], sha256?: string): void {
     const deviceId = this.device(name);
     const seq = this.ops.filter((o) => o.deviceId === deviceId).length + 1;
-    const seen = Object.fromEntries([...new Set(this.ops.map((o) => o.deviceId))].filter((d) => d !== deviceId).map((d) => [d, this.ops.filter((o) => o.deviceId === d).length]));
+    const seen = Object.fromEntries([...new Set(this.ops.map((o) => o.deviceId))].filter((d) => d !== deviceId).map((d) => [d, this.ops.filter((o) => o.deviceId === d).length] as const).map(([d, n]) => [d, { seq: n, sha256: this.ops.filter((o) => o.deviceId === d)[n - 1]!.sha256 }]));
     this.ops.push({ deviceId, seq, sha256: sha256 ?? `${deviceId}-${seq}`, stamp: String((this.clock += 1)).padStart(6, '0'), seen, acts });
   }
   state = () => new TeamState(this.ops, { teamId: TEAM, root: ROOT }, teamProofs(TEAM, () => null));
@@ -173,7 +173,7 @@ describe('remises et changements dus', () => {
     const crew = new Crew().join('bo', true);
     const [shared, reserved] = [crew.current('bo', team), crew.current('bo', { kind: 'admins' })];
     expect(reserved).toBe(crew.current('ana', { kind: 'admins' }));
-    crew.write('bo', [{ kind: 'member-admin', memberId: crew.id('bo'), admin: false, cut: {} }]);
+    crew.write('ana', [{ kind: 'member-admin', memberId: crew.id('bo'), admin: false, cut: {} }]);
     expect(crew.settle('ana').map((a) => a.scope.kind)).toEqual(['admins']);
     expect(crew.current('ana', { kind: 'admins' })).not.toBe(reserved);
     expect(crew.current('bo', team)).toBe(shared);

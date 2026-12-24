@@ -59,6 +59,7 @@ export async function createTeam(s: WorkspaceSession, ctx: ModuleContext, p: { n
 }
 
 const activeAdmins = (state: TeamState): string[] => state.listMembers().filter((m) => m.admin && !m.removed).map((m) => m.id);
+const founderOf = (membership: Membership): string | undefined => membership.ops().flatMap((op) => (op.sha256 === membership.self()!.root ? op.acts : [])).flatMap((act) => (act.kind === 'open' ? [act.member.id] : []))[0];
 const NO_ADMIN = 'C’est le dernier administrateur de l’équipe. Nommez d’abord un autre administrateur : sans lui, personne ne pourrait plus inviter ni retirer quelqu’un.';
 
 /** Ce que la personne demande sur un membre : relu dans la transaction, puis écrit d'un seul lot. */
@@ -74,6 +75,12 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
     if (!member) throw new PosError('NOT_FOUND', change.kind === 'removeDevice' ? 'Cet ordinateur n’est plus dans l’équipe.' : 'Cette personne n’est plus dans l’équipe.');
     const admins = activeAdmins(state);
     const last = admins.length === 1 && admins[0] === member.id;
+    const theirs = live.filter((d) => d.memberId === member.id);
+    const leaving = change.kind === 'remove' && member.id === membership.self()!.member_id;
+    if (member.id === founderOf(membership) && (leaving || (change.kind === 'removeDevice' && theirs.length === 1))) {
+      if (last && leaving) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
+      throw new PosError('CONFLICT', 'La personne qui a créé l’équipe y garde au moins un ordinateur : personne d’autre ne pourrait l’y remettre. Rien n’a changé.', { reason: 'teamFounder' });
+    }
     if (change.kind === 'admin') {
       if (change.admin === member.admin) return;
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
@@ -81,10 +88,11 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
       entrance.tell(change.admin ? 'admin_add' : 'admin_remove', { name: member.name });
     } else if (change.kind === 'remove') {
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
-      membership.commit('team.removeMember', [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
+      // Partir, c'est retirer ses propres ordinateurs : un ordinateur volé ne doit pas pouvoir exclure la personne.
+      membership.commit('team.removeMember', leaving ? theirs.map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
       entrance.tell('member_remove', { name: member.name });
     } else {
-      if (last && live.filter((d) => d.memberId === member.id).length === 1) {
+      if (last && theirs.length === 1) {
         throw new PosError('CONFLICT', 'C’est le seul ordinateur du dernier administrateur. Nommez d’abord un autre administrateur, ou ajoutez un autre ordinateur.', { reason: 'teamLastAdmin' });
       }
       membership.commit('team.removeDevice', [{ kind: 'device-remove', deviceId: change.deviceId, cut: {} }]);
