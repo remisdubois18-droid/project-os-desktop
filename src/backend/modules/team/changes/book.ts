@@ -636,7 +636,8 @@ export class TeamBook implements TeamLedger, TeamLog {
     const ring = this.ring();
     const teamId = this.membership.self()?.team_id;
     if (!state || !ring || teamId === undefined) return [];
-    return this.changes.register.scopes().filter((x) => this.roleIn(state, x.key) === 'read').map((x) => ({
+    // Les temps d'un projet ont leur propre portée, sans aucun fichier : ceux du projet n'y partent pas.
+    return this.changes.register.scopes().filter((x) => x.scope.kind !== 'time' && this.roleIn(state, x.key) === 'read').map((x) => ({
       ...x,
       teamId,
       current: ring.current(state, x.scope),
