@@ -11,8 +11,8 @@ import { resolveDeliverablesConfig } from '../../../core/deliverables/config';
 import { deliverableRows, RESERVE_LINK_KIND } from '../../../core/deliverables/follow-up';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { printedBy, type PrintTable } from '../../../core/documents/print-html';
-import { changesTables, decisionsTables, deliverablesSummary, deliverablesTables, REGISTER_TITLES, registerDocument, risksTables } from '../../../core/documents/register-print';
-import { findState, findWorkflow } from '../../../core/domain/method-model';
+import { changesTables, decisionsTables, deliverablesSummary, deliverablesTables, plainRisksTable, REGISTER_TITLES, registerDocument, risksTables } from '../../../core/documents/register-print';
+import { findState, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
@@ -39,12 +39,16 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
   const currency = budget?.currency ?? '€';
   if (p.register === 'risks') {
     const first = await ctx.app.call('risks.register', { projectId, scope: 'all' });
-    if (!first.configured) throw new PosError('VALIDATION', 'La méthode de ce projet ne règle pas les risques : rien à exporter.');
-    const registers = [first];
+    const registers = first.configured ? [first] : [];
     for (const t of first.types) if (t.typeKey !== first.typeKey) registers.push(await ctx.app.call('risks.register', { projectId, typeKey: t.typeKey, scope: 'all' }));
     const kept = registers.filter((r) => r.rows.length > 0);
-    const rows = kept.reduce((n, r) => n + r.rows.length, 0);
-    return { rows, summary: `${plural(rows, 'risque', 'risques')}.`, tables: risksTables(kept, currency) };
+    // Types portant l'usage « risque » que la méthode ne cote pas : écrits sans niveau, jamais tus.
+    const plain = typesWithTrait(def, 'risk')
+      .filter((t) => !registers.some((r) => r.typeKey === t.key))
+      .map((type) => ({ type, items: session.items.list({ projectId, typeKeys: [type.key] }) }))
+      .filter((x) => x.items.length > 0);
+    const rows = kept.reduce((n, r) => n + r.rows.length, 0) + plain.reduce((n, x) => n + x.items.length, 0);
+    return { rows, summary: `${plural(rows, 'risque', 'risques')}.`, tables: [...risksTables(kept, currency), ...plain.map((x) => plainRisksTable(def, x.type, x.items))] };
   }
   const items = session.items.list({ projectId });
   const links = (...kinds: string[]) => kinds.flatMap((kind) => session.links.list({ projectId, kind }));

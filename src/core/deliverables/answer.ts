@@ -1,4 +1,4 @@
-/** Réponse à un livrable remis (D-574) : elle passe par la transition ordinaire, avec son commentaire dans l'historique. */
+/** Remise d'un livrable et réponse (D-574) : elle passe par la transition ordinaire, avec son commentaire dans l'historique. */
 import type { ApiParams, ApiResult } from '../contracts/api';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -8,7 +8,10 @@ import { RESERVE_LINK_KIND, reserveDrafts } from './follow-up';
 /** Appel de l'API donné par l'appelant (l'écran : l'appel d'un lot). */
 export type AnswerCall = <M extends 'items.transition' | 'items.create' | 'links.create'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
-export type DeliverableAnswer = 'accept' | 'reserves' | 'refuse';
+export type DeliverableAnswer = 'submit' | 'accept' | 'reserves' | 'refuse';
+
+/** Statut où mène une réponse. */
+export const answerState = (cfg: DeliverableTypeConfig, answer: DeliverableAnswer): string => (answer === 'submit' ? cfg.submittedState : answer === 'refuse' ? cfg.reworkState : cfg.acceptedState);
 
 /** Commentaire gardé dans l'historique. */
 export const answerComment = (answer: DeliverableAnswer, text: string): string | undefined =>
@@ -20,7 +23,7 @@ export const answerComment = (answer: DeliverableAnswer, text: string): string |
  */
 export async function answerDeliverable(call: AnswerCall, def: MethodDefinition, item: Pick<Item, 'id' | 'ref' | 'rev' | 'title' | 'projectId'>, cfg: DeliverableTypeConfig, answer: DeliverableAnswer, text: string): Promise<{ reserves: number }> {
   const comment = answerComment(answer, text);
-  await call('items.transition', { id: item.id, rev: item.rev, to: answer === 'refuse' ? cfg.reworkState : cfg.acceptedState, ...(comment ? { comment } : {}) });
+  await call('items.transition', { id: item.id, rev: item.rev, to: answerState(cfg, answer), ...(comment ? { comment } : {}) });
   if (answer !== 'reserves') return { reserves: 0 };
   const drafts = reserveDrafts(def, item, text);
   for (const draft of drafts) {

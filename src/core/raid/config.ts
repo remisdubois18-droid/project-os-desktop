@@ -46,7 +46,7 @@ export const RaidRiskReviewConfigSchema = z.strictObject({
 export const RaidDecisionConfigSchema = z.strictObject({
   typeKey: keySchema,
   /** Champ texte du « pourquoi » de la décision. */
-  reasonField: keySchema,
+  reasonField: keySchema.optional(),
   /** D-572 : date avant laquelle la décision doit être prise ; dépassée, une décision ouverte est « en retard ». */
   dueField: keySchema.optional(),
   /** D-572 : date à laquelle une décision prise doit être relue. */

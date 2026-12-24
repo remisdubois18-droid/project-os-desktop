@@ -6,10 +6,10 @@ import { computeChangeImpacts } from '../../src/core/changes/impacts';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import { decisionActionDraft, decisionAlert, decisionCounts, decisionReviewDeadlines, filterDecisions, itemDecisionEntries, replacementDraft, sortDecisions } from '../../src/core/decisions';
 import { resolveDeliverablesConfig } from '../../src/core/deliverables/config';
-import { deliverableCounts, deliverableRows, reserveDrafts, reserveTypeKey } from '../../src/core/deliverables/follow-up';
+import { canReserve, deliverableCounts, deliverableMove, deliverableRows, reserveDrafts } from '../../src/core/deliverables/follow-up';
 import { changesTables } from '../../src/core/documents/register-print';
 import { phasesMethod as def, simpleMethod } from '../../src/core/methods/builtin';
-import { raidBlockOf, setDecisionReason } from '../../src/core/raid';
+import { raidBlockOf, setDecisionReason, validateRaidConfig } from '../../src/core/raid';
 import { setDecisionField } from '../../src/core/raid/edit';
 
 const TODAY = '2026-06-15';
@@ -57,20 +57,42 @@ describe('décisions', () => {
     const gone = item('action', 'annulee');
     const [e] = entries([d, done, gone], [link(done, d, 'relates'), link(gone, d, 'relates')]);
     expect(e!.followUp!.actions).toEqual([{ id: done.id, ref: done.ref, title: done.title, done: true }]);
-    expect(decisionActionDraft(def, e!, 'action').fields.description).toContain('Former l’équipe');
-    expect(replacementDraft(def, e!, 'decision').title).toBe(d.title);
+    expect(decisionActionDraft(def, e!)!.fields.description).toContain('Former l’équipe');
+    expect(replacementDraft(def, e!, 'decision')!.title).toBe(d.title);
   });
 
   it('rappel des décisions prises à relire, jamais des autres', () => {
     const near = item('decision', 'prise', { date_revue: '2026-06-16' });
     const items = [near, item('decision', 'prise', { date_revue: '2026-12-01' }), item('decision', 'a_instruire', { date_revue: '2026-06-16' })];
     expect(decisionReviewDeadlines(def, items, TODAY, null).map((d) => d.item.id)).toEqual([near.id]);
+    // Remplacée : elle ne se relit plus. Remplacement encore à l'étude : le rappel reste.
+    const taken = item('decision', 'prise');
+    const open = item('decision', 'a_instruire');
+    expect(decisionReviewDeadlines(def, [near, taken], TODAY, null, [link(taken, near, 'supersedes')])).toEqual([]);
+    expect(decisionReviewDeadlines(def, [near, open], TODAY, null, [link(open, near, 'supersedes')])).toHaveLength(1);
+  });
+
+  it('« pourquoi » vide : la description reste la raison montrée', () => {
+    expect(entries([item('decision', 'prise', { description: 'Moins cher' })])[0]!.reason).toBe('Moins cher');
+    expect(entries([item('decision', 'prise', { description: 'Moins cher', motif: 'Prêt à temps' })])[0]!.reason).toBe('Prêt à temps');
+  });
+
+  it('un type qui exige une information inconnue ne propose pas le geste ; une description courte est bornée', () => {
+    const m = structuredClone(def);
+    const action = m.objectTypes.find((t) => t.key === 'action')!;
+    action.fields.find((f) => f.key === 'description')!.type = 'text';
+    const e = { ref: 'D-1', title: 'T', followUp: { consequences: 'x'.repeat(900) } } as never;
+    expect(decisionActionDraft(m, e)!.fields.description).toHaveLength(500);
+    for (const t of m.objectTypes) if (t.traits.includes('action')) t.fields.push({ key: 'exige', label: 'Exigé', type: 'text', required: true });
+    expect(decisionActionDraft(m, e)).toBeNull();
   });
 
   it('changer le champ du « pourquoi » garde les autres réglages (défaut corrigé)', () => {
     const cfg = (m: typeof def) => raidBlockOf(m).decisions?.[0];
     expect(cfg(setDecisionReason(def, 'decision', 'description'))).toMatchObject({ reasonField: 'description', dueField: 'date_limite', reviewField: 'date_revue' });
     expect(cfg(setDecisionField(def, 'decision', 'dueField', ''))).not.toHaveProperty('dueField');
+    expect(cfg(setDecisionReason(def, 'decision', ''))).toMatchObject({ dueField: 'date_limite', consequencesField: 'consequences' });
+    expect(validateRaidConfig(raidBlockOf(setDecisionReason(def, 'decision', '')), def).issues).toEqual([]);
   });
 });
 
@@ -90,12 +112,17 @@ describe('changements', () => {
     expect(follow.get(urgent.id)!.urgency).toMatchObject({ label: 'Immédiate', top: true });
     expect(follow.get(ok.id)!.actions).toHaveLength(1);
     const effect = changeEffect(impacts, follow);
-    expect(effect).toEqual({ pending: 3, late: 1, delay: { approved: 5, pending: 2 }, cost: { approved: 1000, pending: -100 }, unrated: 2 });
+    expect(effect).toEqual({ pending: 3, late: 1, delay: { approved: 5, pending: 2, unrated: 2 }, cost: { approved: 1000, pending: -100, unrated: 1 } });
     // Hausse approuvée pas encore reportée et hausse en attente ; une économie ne baisse pas l'enveloppe toute seule.
     const ligne = item('ligne_budgetaire', 'prevue');
     const outlook = (links: Link[]) => envelopeOutlook(impacts, 5000, links, [...items, ligne], new Set(['ligne_budgetaire']));
     expect(outlook([])).toEqual({ current: 5000, toReport: 1000, pending: 200, after: 6200 });
     expect(outlook([link(ok, ligne, 'changes.reported')])).toMatchObject({ toReport: 0, after: 5200 });
+    // Demande reportée puis rouverte : l'enveloppe la contient déjà.
+    expect(outlook([link(calm, ligne, 'changes.reported')])).toMatchObject({ pending: 0, after: 6000 });
+    // Un impact que la méthode ne règle pas n'est pas un zéro.
+    const partial = computeChangeImpacts(def, { types: [{ typeKey: 'changement', urgencyField: 'urgence' }] }, items);
+    expect(changeEffect(partial, follow)).toMatchObject({ cost: null, delay: null });
     // Un report au planning n'est pas un report au budget.
     expect(outlook([link(ok, act, 'changes.reported')])).toMatchObject({ toReport: 1000 });
     const tables = changesTables({ rows: impacts.rows, follow, effect, stateLabel: () => '', envelope: outlook([]), currency: '€' });
@@ -118,8 +145,22 @@ describe('livrables', () => {
   });
 
   it('une réserve par ligne ; sans type de réserve, une action', () => {
-    expect(reserveTypeKey(def)).toBe('reserve');
-    expect(reserveTypeKey(simpleMethod)).toBe('action');
-    expect(reserveDrafts(def, { id: 'l', ref: 'L-1', title: 'Maquette' }, ' Logo \n\nTexte').map((d) => d.title)).toEqual(['Logo', 'Texte']);
+    const l = { id: 'l', ref: 'L-1', title: 'Maquette' };
+    expect(reserveDrafts(def, l, ' Logo \n\nTexte').map((d) => [d.typeKey, d.title])).toEqual([['reserve', 'Logo'], ['reserve', 'Texte']]);
+    expect(reserveDrafts(simpleMethod, l, 'Logo')[0]!.typeKey).toBe('action');
+    // Une réserve qui exige sa campagne ne peut pas naître ici : une action la remplace.
+    const m = structuredClone(def);
+    m.objectTypes.find((t) => t.key === 'reserve')!.fields.find((f) => f.key === 'campagne')!.required = true;
+    expect(reserveDrafts(m, l, 'Logo')[0]!.typeKey).toBe('action');
+    expect(canReserve(m)).toBe(true);
+  });
+
+  it('un geste suit les passages que la méthode prévoit', () => {
+    const l = item('livrable', 'a_produire');
+    expect(deliverableMove(def, l, 'a_valider')).toBe('direct');
+    const m = structuredClone(def);
+    m.workflows.find((w) => w.key === 'livrable')!.transitions = [{ from: ['en_redaction'], to: 'a_valider', commentRequired: true }];
+    expect(deliverableMove(m, l, 'a_valider')).toBe('none');
+    expect(deliverableMove(m, { ...l, state: 'en_redaction' }, 'a_valider')).toBe('comment');
   });
 });

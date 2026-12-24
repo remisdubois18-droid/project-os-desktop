@@ -8,6 +8,8 @@ import type { MethodDefinition } from '../contracts/method';
 import { dayNumber } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleDate, roleField, stateCategory, typesWithTrait } from '../domain/method-model';
+import { checkTransition } from '../domain/workflow';
+import { actionTypeKeys, firstDraft, linkedDraft, linksByItem, type ItemDraft } from '../raid/treatments';
 import { DELIVERABLE_LINK_KIND } from '../documents/deliverable-item';
 import { resolveQualityConfig } from '../quality/config';
 import type { DeliverablesConfig, DeliverableTypeConfig } from './config';
@@ -46,9 +48,10 @@ export function deliverableRows(def: MethodDefinition, config: DeliverablesConfi
   const types = new Set(typesWithTrait(def, 'deliverable').map((t) => t.key));
   const byId = new Map(items.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
   const refOf = (i: Item): DeliverableRef => ({ id: i.id, ref: i.ref, title: i.title });
+  const linksOf = linksByItem(links);
   const linked = (id: string, kind: string): Item[] => {
     const out = new Map<string, Item>();
-    for (const l of links) {
+    for (const l of linksOf(id)) {
       if (l.kind !== kind) continue;
       const other = l.fromId === id ? byId.get(l.toId) : l.toId === id ? byId.get(l.fromId) : undefined;
       if (other && other.id !== id) out.set(other.id, other);
@@ -129,23 +132,31 @@ export function deliverableSteps(cfg: DeliverableTypeConfig, events: readonly Hi
     });
 }
 
-/** Type des réserves : celui de la recette si la méthode en a un, sinon la première action ; `null` : réserves non suivies. */
-export function reserveTypeKey(def: MethodDefinition): string | null {
-  return resolveQualityConfig(def).config?.reserves?.typeKey ?? def.objectTypes.find((t) => t.traits.includes('action'))?.key ?? null;
+/** Brouillon d'une réserve : le type des réserves de la recette, sinon la première action ; `null` : la méthode n'a aucun type utilisable. */
+function reserveDraft(def: MethodDefinition, row: DeliverableRef, line: string): ItemDraft | null {
+  const quality = resolveQualityConfig(def).config?.reserves?.typeKey;
+  return firstDraft([...(quality ? [quality] : []), ...actionTypeKeys(def)].map((k) => linkedDraft(def, k, line, [line, `Réserve sur le livrable ${row.ref} « ${row.title} ».`])));
 }
 
+/** Les réserves peuvent-elles être suivies par la méthode ? */
+export const canReserve = (def: MethodDefinition): boolean => reserveDraft(def, { id: '', ref: '', title: '' }, 'x') !== null;
+
 /** Une réserve par ligne écrite ; le texte entier est gardé dans la description. */
-export function reserveDrafts(def: MethodDefinition, row: DeliverableRef, text: string): { typeKey: string; title: string; fields: Record<string, string> }[] {
-  const typeKey = reserveTypeKey(def);
-  if (!typeKey) return [];
-  const description = roleField(findType(def, typeKey), 'description');
-  return text
+export const reserveDrafts = (def: MethodDefinition, row: DeliverableRef, text: string): ItemDraft[] =>
+  text
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l !== '')
-    .map((line) => ({
-      typeKey,
-      title: line.length > 500 ? `${line.slice(0, 499)}…` : line,
-      fields: description ? { [description.key]: `${line}\nRéserve sur le livrable ${row.ref} « ${row.title} ».` } : {},
-    }));
+    .flatMap((line) => reserveDraft(def, row, line) ?? []);
+
+/** Comment un livrable peut passer à un statut : d'un clic, avec un commentaire, par sa fiche (condition à remplir), ou pas du tout. */
+export type DeliverableMove = 'direct' | 'comment' | 'sheet' | 'none';
+
+export function deliverableMove(def: MethodDefinition, item: Pick<Item, 'typeKey' | 'title' | 'state' | 'fields'>, to: string): DeliverableMove {
+  const type = findType(def, item.typeKey);
+  const workflow = findWorkflow(def, item.typeKey);
+  if (!type || !workflow || item.state === to) return 'none';
+  const check = checkTransition(workflow, item, to, type.fields, type.key);
+  if (check.allowed) return check.commentRequired ? 'comment' : 'direct';
+  return check.transition ? 'sheet' : 'none';
 }

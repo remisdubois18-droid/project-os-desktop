@@ -5,11 +5,11 @@
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, isIsoDate } from '../domain/dates';
-import { findType, roleField, stateCategory } from '../domain/method-model';
-import { CHAIN_LINK_KIND } from '../raid/treatments';
+import { findType, stateCategory } from '../domain/method-model';
+import { actionTypeKeys, CHAIN_LINK_KIND, firstDraft, linkedDraft, linksByItem, type ItemDraft } from '../raid/treatments';
 import { SOON_DAYS } from '../reminders/work';
 import type { ChangesConfig } from './config';
-import type { ChangeImpacts, ChangeRow, ImpactTotal } from './impacts';
+import type { ChangeImpacts, ChangeRow, ImpactAxis, ImpactTotal } from './impacts';
 
 export interface ChangeFollowUp {
   /** `rank` : place dans la liste de la méthode, de la plus faible à la plus forte ; `top` : la plus forte. */
@@ -34,6 +34,7 @@ const localDay = (at: string): string | null => {
 
 export function changeFollowUps(def: MethodDefinition, config: ChangesConfig | null, rows: readonly ChangeRow[], items: readonly Item[], links: readonly Link[], today: string): Map<string, ChangeFollowUp> {
   const byId = new Map(items.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
+  const linksOf = linksByItem(links);
   const out = new Map<string, ChangeFollowUp>();
   for (const row of rows) {
     const item = byId.get(row.id);
@@ -48,7 +49,7 @@ export function changeFollowUps(def: MethodDefinition, config: ChangesConfig | n
     const left = due && row.status === 'pending' ? dayNumber(due) - dayNumber(today) : null;
     const created = localDay(item.createdAt);
     const actions: ChangeFollowUp['actions'] = [];
-    for (const l of links) {
+    for (const l of linksOf(row.id)) {
       if (l.kind !== CHAIN_LINK_KIND) continue;
       const other = l.fromId === row.id ? byId.get(l.toId) : l.toId === row.id ? byId.get(l.fromId) : undefined;
       if (!other || actions.some((a) => a.id === other.id) || !findType(def, other.typeKey)?.traits.includes('action')) continue;
@@ -87,20 +88,30 @@ export interface ChangeEffect {
   pending: number;
   late: number;
   /** Somme des impacts, économies et gains compris. */
-  delay: { approved: number; pending: number };
-  cost: { approved: number; pending: number };
-  /** Demandes en attente dont le coût ou le délai n'est pas chiffré : la somme en attente est alors incomplète. */
+  delay: AxisEffect | null;
+  cost: AxisEffect | null;
+}
+
+/** `null` à la place d'un axe : la méthode ne règle cet impact pour aucune demande, aucune somme n'a de sens. */
+export interface AxisEffect {
+  approved: number;
+  pending: number;
+  /** Demandes approuvées ou en attente sans valeur : la somme est alors incomplète. */
   unrated: number;
 }
 
 export function changeEffect(impacts: ChangeImpacts, follow: ReadonlyMap<string, ChangeFollowUp>): ChangeEffect {
   const pending = impacts.rows.filter((r) => r.status === 'pending');
+  const counted = impacts.rows.filter((r) => r.status === 'pending' || r.status === 'approved');
+  const axis = (key: ImpactAxis): AxisEffect | null =>
+    impacts.rows.every((r) => r[key].kind === 'unset')
+      ? null
+      : { approved: net(impacts.approved[key]), pending: net(impacts.pending[key]), unrated: counted.filter((r) => r[key].kind !== 'value').length };
   return {
     pending: pending.length,
     late: pending.filter((r) => (follow.get(r.id)?.late ?? 0) > 0).length,
-    delay: { approved: net(impacts.approved.delay), pending: net(impacts.pending.delay) },
-    cost: { approved: net(impacts.approved.cost), pending: net(impacts.pending.cost) },
-    unrated: pending.filter((r) => r.delay.kind === 'empty' || r.cost.kind === 'empty').length,
+    delay: axis('delay'),
+    cost: axis('cost'),
   };
 }
 
@@ -124,15 +135,10 @@ export function envelopeOutlook(impacts: ChangeImpacts, envelope: number, links:
   const rise = (r: ChangeRow) => (r.cost.kind === 'value' ? Math.max(0, r.cost.value) : 0);
   const sum = (rows: ChangeRow[]) => rows.reduce((n, r) => n + rise(r), 0);
   const toReport = sum(impacts.rows.filter((r) => r.status === 'approved' && !reported.has(r.id)));
-  const pending = sum(impacts.rows.filter((r) => r.status === 'pending'));
+  const pending = sum(impacts.rows.filter((r) => r.status === 'pending' && !reported.has(r.id)));
   return { current: envelope, toReport, pending, after: envelope + toReport + pending };
 }
 
-/** Action proposée pour appliquer une demande approuvée ; `null` si la méthode n'a pas de type d'action. */
-export function changeActionDraft(def: MethodDefinition, row: Pick<ChangeRow, 'ref' | 'title'>): { typeKey: string; title: string; fields: Record<string, string> } | null {
-  const type = def.objectTypes.find((t) => t.traits.includes('action'));
-  if (!type) return null;
-  const description = roleField(type, 'description');
-  const title = `Appliquer ${row.ref} : ${row.title}`;
-  return { typeKey: type.key, title: title.length > 500 ? `${title.slice(0, 499)}…` : title, fields: description ? { [description.key]: `Pour appliquer la demande ${row.ref} « ${row.title} ».` } : {} };
-}
+/** Action proposée pour appliquer une demande approuvée ; `null` si la méthode n'a pas de type d'action utilisable. */
+export const changeActionDraft = (def: MethodDefinition, row: Pick<ChangeRow, 'ref' | 'title'>): ItemDraft | null =>
+  firstDraft(actionTypeKeys(def).map((k) => linkedDraft(def, k, `Appliquer ${row.ref} : ${row.title}`, [`Pour appliquer la demande ${row.ref} « ${row.title} ».`])));

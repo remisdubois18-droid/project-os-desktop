@@ -3,6 +3,7 @@ import { DELIVERABLES_MODULE_ID, validateDeliverablesConfig, type DeliverableTyp
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { fieldsOfType, setModuleBlock } from '../../../core/studio/module-blocks';
+import { Button } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
 
 const blockTypes = (draft: MethodDefinition): DeliverableTypeConfig[] => {
@@ -27,8 +28,8 @@ export function withDeliverableConfig(draft: MethodDefinition, typeKey: string, 
 
 export function DeliverablesStudioInsert({ draft, apply }: StudioDraftContext) {
   const types = typesWithTrait(draft, 'deliverable');
-  if (types.length === 0) return null;
   const block = draft.modules?.[DELIVERABLES_MODULE_ID];
+  if (types.length === 0 && block === undefined) return null;
   const issues = block === undefined ? [] : validateDeliverablesConfig(block, draft).issues;
   return (
     <fieldset className="card" data-testid="deliverables-studio">
@@ -73,11 +74,14 @@ export function DeliverablesStudioInsert({ draft, apply }: StudioDraftContext) {
         );
       })}
       {issues.length > 0 && (
-        <ul className="small text-danger" role="alert">
-          {issues.map((i, n) => (
-            <li key={n}>{i.message}</li>
-          ))}
-        </ul>
+        <>
+          <ul className="small text-danger" role="alert">
+            {issues.map((i, n) => (
+              <li key={n}>{i.message}</li>
+            ))}
+          </ul>
+          <Button onClick={() => apply(setModuleBlock(draft, DELIVERABLES_MODULE_ID, undefined))}>Retirer le réglage</Button>
+        </>
       )}
     </fieldset>
   );
