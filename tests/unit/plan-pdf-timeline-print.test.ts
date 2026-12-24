@@ -78,6 +78,10 @@ describe('document de la frise', () => {
     expect(doc.subtitle).toBe('Planning — frise par jour, regroupée par responsable');
     expect(doc.tables[0]!.rows.map((r) => r[0])).toEqual(['Responsable : Alice (1)', 'A-1 · x', 'Sans responsable (1)', 'A-2 · y']);
     expect(groupHeading('none', null, 3)).toBe('');
+    // Champ « Plusieurs personnes » (D-613) : le libellé du champ fait les titres.
+    const people = timelinePrintDocument(base({ groupBy: 'field:equipe', groupField: 'Participants', groups: [{ label: 'Zoé', rows: [{ ref: 'A-1', title: 'x', start: '2031-03-03', end: '2031-03-04' }] }] }));
+    expect([people.subtitle, people.tables[0]!.rows[0]![0]]).toEqual(['Planning — frise par jour, regroupée par participants', 'Participants : Zoé (1)']);
+    expect(groupHeading('field:equipe', null, 2, 'Participants')).toBe('Sans participants (2)');
   });
   it('éléments sans date : tableau « Non planifiés » ; frise vide mais non planifiés : pas de tableau de frise', () => {
     const doc = timelinePrintDocument(base({ groups: [], unplanned: [{ ref: 'A-9', title: 'Sans date' }] }));
