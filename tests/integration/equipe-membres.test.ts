@@ -624,8 +624,14 @@ describe('relecture de sécurité', () => {
     await bo2.log.send(place.transport(two), AbortSignal.timeout(5_000));
     await passAll([ana]);
     expect((await ana.view()).conflicts.map((c) => [c.memberName, c.devices.map((d) => d.id).sort()])).toEqual([['Bo', [one, two].sort()]]);
+    await passAll([bo, bo2]);
+    for (const p of [bo, bo2]) expect(await p.call('team.overview', {})).toMatchObject({ kind: 'removed', toSettle: true });
     const after = await ana.call('team.removeDevice', { deviceId: two });
     expect(after).toMatchObject({ conflicts: [] });
     expect((await ana.view()).members.find((m) => m.name === 'Bo')!.devices.map((d) => d.id)).toEqual([one]);
+    await passAll([ana, bo, bo2]);
+    expect((await bo.view()).kind).toBe('active');
+    const lost = await bo2.call('team.overview', {});
+    expect([lost.kind, 'toSettle' in lost]).toEqual(['removed', false]);
   });
 });
