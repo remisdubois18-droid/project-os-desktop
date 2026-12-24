@@ -24,6 +24,7 @@ import type { FinanceConfigState, WorkloadPeriodKind } from '../../../core/contr
 import type { AssignmentPart, PersonAssignment, PersonCapacity, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
+import { hasTeamRight } from '../../../core/domain/project-writable';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
@@ -114,12 +115,12 @@ export class ResourcesService {
   }
 
   /**
-   * Le projet se modifie-t-il encore ? Non s'il est clôturé, archivé, à la corbeille ou introuvable (`projectWriteRefusal`, la règle
+   * Le projet se modifie-t-il encore, par la personne d'ici ? Non sans le droit « Temps » d'un projet partagé (D-539), ni s'il est clôturé, archivé, à la corbeille ou introuvable (`projectWriteRefusal`, la règle
    * d'`assertWritable` ; comme le port de la fusion des temps, D4 point 3). Lecture seule, sans erreur. Ne sert qu'à `reconcile`.
    */
   private modifiable(projectId: string): boolean {
     const row = this.s.db.get<{ status: Project['status']; deleted_at: string | null }>('SELECT status, deleted_at FROM projects WHERE id = ?', projectId);
-    return !!row && projectWriteRefusal({ status: row.status, deletedAt: row.deleted_at }) === null;
+    return !!row && projectWriteRefusal({ status: row.status, deletedAt: row.deleted_at }) === null && hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, projectId) ?? undefined }, 'temps');
   }
 
   /**
@@ -486,9 +487,18 @@ export class ResourcesService {
       if (same(before) !== same(after)) {
         const now = this.s.now();
         const who = this.s.actor.name;
-        this.s.db.run('DELETE FROM resources_assignments WHERE item_id = ?', itemId);
-        for (const p of check.parts) {
-          this.s.db.run('INSERT INTO resources_assignments (project_id, item_id, person_id, percent, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)', projectId, itemId, p.personId, p.percent, now, who);
+        // Seules les parts qui changent sont écrites (D-539) : celle qu'un collègue change au même moment reste la sienne.
+        const wished = new Map(check.parts.map((p) => [p.personId, p.percent]));
+        for (const r of this.s.db.all<AssignmentRow>('SELECT project_id, item_id, person_id, percent FROM resources_assignments WHERE item_id = ?', itemId)) {
+          if (wished.get(r.person_id) === r.percent) wished.delete(r.person_id);
+          else if (!wished.has(r.person_id)) this.s.db.run('DELETE FROM resources_assignments WHERE item_id = ? AND person_id = ?', itemId, r.person_id);
+        }
+        for (const [personId, percent] of wished) {
+          this.s.db.run(
+            `INSERT INTO resources_assignments (project_id, item_id, person_id, percent, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT (item_id, person_id) DO UPDATE SET percent = excluded.percent, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+            projectId, itemId, personId, percent, now, who,
+          );
         }
         this.syncKnown(dir, this.resolver(dir));
         const summary = after.length === 0 ? `Affectations de ${item.ref} retirées` : `Affectations de ${item.ref} : ${text(after).join(', ')}`;

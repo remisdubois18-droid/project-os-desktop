@@ -34,6 +34,8 @@ type LogWrite = Parameters<TeamLog['write']>[0];
 export interface TeamBookHooks {
   /** L'identité ou l'équipe a changé : les échanges reprennent sous la nouvelle. */
   restart(): void;
+  /** Tout ce qui était reçu est montré : ce qui en découle ici peut s'écrire, avant l'envoi. */
+  settled?(): void;
   /** Vrai : l'identité de cet ordinateur-là est dans le coffre de celui-ci. */
   isMine(deviceId: string): boolean;
 }
@@ -597,6 +599,7 @@ export class TeamBook implements TeamLedger, TeamLog {
       if (this.halted || !this.isIn()) return;
       this.shareCommon();
       this.giveAgain();
+      this.hooks.settled?.();
       this.sealAll();
     });
     await this.placeContents(transport, signal, local);

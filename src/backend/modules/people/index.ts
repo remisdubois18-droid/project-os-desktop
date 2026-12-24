@@ -13,6 +13,7 @@ import { plural } from '../../../core/domain/text';
 import { PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../core/people/fields';
 import { isPersonTracesHtml, personTracesHtml, type PersonTraces } from '../../../core/people/everything';
+import { PEOPLE_FOLLOW_SERVICE, type PeopleFollow } from '../../../core/people/team';
 import { PEOPLE_FICHES_PORT, type PeopleFichesPort } from '../../../core/people/port';
 import { SEARCH_FILES_PORT, type SearchFiles } from '../../../core/search/port';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -90,6 +91,8 @@ export const peopleModule: BackendModule = {
       directory: () => readPeopleDirectory(s.db),
       register: (names) => s.service('people', (x) => new PeopleService(x)).register(names),
     }));
+    // D-539 : ce que l'équipe a changé dans la liste se suit dans les projets d'ici.
+    session.service<PeopleFollow>(PEOPLE_FOLLOW_SERVICE, (s) => s.service('people', (x) => new PeopleService(x)));
     // D-469 : fiches qui ne sont plus citées après l'effacement d'un projet à l'échéance.
     session.service<PeopleFichesPort>(PEOPLE_FICHES_PORT, peopleFiches);
   },

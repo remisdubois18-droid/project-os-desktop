@@ -49,7 +49,13 @@ export function readPeople(db: Db): PeopleState {
 /** La liste pour un calcul qui regroupe par personne. Jamais d'erreur : une liste illisible vaut une liste vide (aucun regroupement). */
 export function readPeopleDirectory(db: Db): PeopleDirectory {
   try {
-    return directoryOf(readPeople(db));
+    const dir = directoryOf(readPeople(db));
+    const absorbed = db.all<{ person_id: string; absorbed_id: string }>('SELECT person_id, absorbed_id FROM people_aliases WHERE absorbed_id IS NOT NULL');
+    if (absorbed.length === 0) return dir;
+    return { ...dir, people: dir.people.map((p) => {
+      const ids = absorbed.filter((a) => a.person_id === p.id).map((a) => a.absorbed_id);
+      return ids.length > 0 ? { ...p, absorbed: ids } : p;
+    }) };
   } catch {
     return EMPTY_PEOPLE;
   }

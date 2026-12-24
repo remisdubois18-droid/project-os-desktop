@@ -35,6 +35,8 @@ export interface PersonEntry {
   readonly aliases: readonly string[];
   /** La fiche marquée « moi » (D-319) ; absent : elle ne l'est pas. */
   readonly me?: true;
+  /** Fiches fusionnées dans celle-ci (D-539) : ce qui les cite encore est à elle. Absent : aucune. */
+  readonly absorbed?: readonly string[];
 }
 
 export interface PeopleDirectory {

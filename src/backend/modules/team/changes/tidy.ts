@@ -9,7 +9,8 @@ import type { Db } from '../../../db/sqlite';
 import type { Capture } from './capture';
 import type { Catalog, ExchangedTable } from './catalog';
 import { blankCells, keyValues, type Register } from './register';
-import { erasuresOf, tidyTimes } from './time-scope';
+import { tidyTimes } from './time-rows';
+import { erasuresOf } from './time-scope';
 
 /** Ce que les autres ordinateurs encore dans l'équipe ont dit au même moment, dans une portée. */
 export interface ScopeReports {
