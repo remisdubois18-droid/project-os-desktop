@@ -100,7 +100,7 @@ describe('lots', () => {
     STORE_RULES.smallRuns = 8;
     const { transport, deviceId } = ana;
     for (let n = 1; n <= 20; n++) await transport.append(projet, n, lots(n, n), jamais);
-    const suites = () => serveur.ecrits().match(new RegExp(`${projet}/lots-\\d+-\\d+\\.lots\\n`, 'g'))!.length;
+    const suites = () => serveur.ecrits().match(new RegExp(`${projet}[\\\\/]lots-\\d+-\\d+\\.lots\\n`, 'g'))!.length;
     expect(suites()).toBeLessThan(9);
     await transport.retire(projet, 10, jamais);
     await transport.retire(projet, 99, jamais);
@@ -354,7 +354,7 @@ async function lente(p: PosteServeur, methode: string, chemin: string, corps: Ui
   await p.transport.heads(jamais);
   const jeton = await (p.transport as unknown as { token: Promise<string> }).token;
   const octets = Buffer.from(corps);
-  const req = request(`${serveur.origine}/v1/${chemin}`, { method: methode, rejectUnauthorized: false, headers: { authorization: `Bearer ${jeton}`, 'content-length': String(octets.length), ...entetes } });
+  const req = request(`${serveur.origine}/v1/${chemin}`, { method: methode, ca: serveur.cert, checkServerIdentity: () => undefined, headers: { authorization: `Bearer ${jeton}`, 'content-length': String(octets.length), ...entetes } });
   const statut = new Promise<number>((fait, rate) => req.on('response', (res) => (res.resume(), fait(res.statusCode!))).on('error', rate));
   req.write(octets.subarray(0, 1));
   await new Promise((fait) => setTimeout(fait, 100));
@@ -523,7 +523,7 @@ describe('à qui l’on parle', () => {
 
   it('demandes trop grosses ou coupées : refusées, le serveur continue', async () => {
     const statut = await new Promise<number>((fait, rate) => {
-      const req = request(`${serveur.origine}/v1/entree`, { method: 'POST', rejectUnauthorized: false, headers: { 'content-length': '999999999' } }, (res) => (res.resume(), fait(res.statusCode!)));
+      const req = request(`${serveur.origine}/v1/entree`, { method: 'POST', ca: serveur.cert, checkServerIdentity: () => undefined, headers: { 'content-length': '999999999' } }, (res) => (res.resume(), fait(res.statusCode!)));
       req.on('error', rate);
       req.write('{');
     });
