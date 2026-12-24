@@ -78,6 +78,20 @@ async function requireSame(at: TeamSub): Promise<void> {
 }
 
 /**
+ * Met `temp` à la place d'un fichier de cet ordinateur. Windows refuse avec le même code (`EPERM`) un fichier tenu par un autre programme, un fichier en
+ * lecture seule et un manque de droit. Ici, le provisoire vient d'être écrit dans ce dossier : le droit d'écrire est là, c'est donc le fichier présent
+ * qui est tenu ou protégé.
+ */
+async function replaceOwn(temp: string, target: string): Promise<void> {
+  try {
+    await renameOver(temp, target);
+  } catch (e) {
+    if (['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e)) && (await lstatOrNull(target))?.isFile()) throw teamFolderRefusal('busy', target);
+    throw e;
+  }
+}
+
+/**
  * Regarde un dossier choisi : de quelle équipe est-il ? `create` : en fait celui de cette équipe s'il n'est à aucune.
  */
 export async function openTeamFolder({ folder, create }: { folder: string; create: string | null }, tick: Tick): Promise<{ teamId: string | null }> {
@@ -193,7 +207,7 @@ export async function writeTeamSheet({ text, sheet, ...at }: TeamPlace & { devic
     await writeFile(temp, text, { flag: 'wx', flush: true });
     tick.alive();
     await requireSame(own);
-    await renameOver(temp, target);
+    await replaceOwn(temp, target);
   } finally {
     removeTemporary(temp);
   }
@@ -241,7 +255,7 @@ export async function placeTeamFile({ source, name, replace, ...at }: TeamSub & 
     if ((await contentOf(temp, tick))?.sha256 !== copied.sha256) throw new PosError('STORAGE', 'Un envoi à l’équipe ne se relit pas à l’identique : il n’a pas été gardé. Vérifiez le disque du serveur.', { reason: 'notReadBack' });
     tick.alive();
     await requireSame(at);
-    if (present !== null) await renameOver(temp, target);
+    if (present !== null) await replaceOwn(temp, target);
     else await placeNew(temp, target);
     return 'written';
   } catch (e) {
