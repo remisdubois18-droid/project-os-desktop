@@ -41,6 +41,8 @@ interface Stream {
   first: number;
   last: number;
   sha256: string | null;
+  /** Numéro de son dernier changement visible des autres (`mark`). */
+  at?: number;
 }
 interface Blob {
   size: number;
@@ -51,10 +53,14 @@ interface Blob {
 export interface Depositor {
   /** Ordinateurs de cette personne, comptés ensemble : elle ne prend pas plus de la moitié de la place. `null` : sans compter (administrateur). */
   devices: readonly string[] | null;
+  /** Tous ceux qu'elle a eus, écartés compris : en changer ne lui rend pas toute sa part. */
+  ever?: readonly string[];
   /** Lots sans lesquels personne ne peut plus être écarté : ils passent avec la dernière réserve. */
   isVital?: boolean;
   isTeam?: boolean;
 }
+/** Signe de vie d'un ordinateur ; ce qu'il a reçu reste dans `recu.json`. */
+type Sign = Pick<TeamSign, 'deviceId' | 'at'>;
 const ANYONE: Depositor = { devices: null };
 interface Usage {
   runs: Map<string, number>;
@@ -91,7 +97,9 @@ export class TeamStore {
   private readonly base: string;
   private readonly streams = new Map<string, Map<string, Stream>>();
   private readonly blobs = new Map<string, Map<string, Blob>>();
-  private readonly signs_ = new Map<string, TeamSign>();
+  private readonly signs_ = new Map<string, Sign>();
+  /** Taille de ce que chacun dit avoir reçu. */
+  private readonly signBytes = new Map<string, number>();
   private readonly turns = new Turns();
   private readonly listeners = new Set<(deviceId: string) => void>();
   /** Place prise par chaque ordinateur, et place promise aux dépôts en route. */
@@ -99,6 +107,9 @@ export class TeamStore {
   private readonly held = new Set<{ deviceId: string; bytes: number }>();
   private readonly admissions = new Turns();
   private receipts = 0;
+  /** Avance à chaque lot déposé ou retiré. Une liste se fait une fois pour tous ceux qui la demandent, pas une fois chacun. */
+  private mark_ = 0;
+  private readonly told = new Map<number, Buffer>();
   private team: string | null = null;
 
   private constructor(dir: string, private readonly readOnly: boolean) {
@@ -126,6 +137,7 @@ export class TeamStore {
     for (const name of await readdir(this.base)) await rm(join(this.base, name), { recursive: true, force: true });
     this.blobs.clear();
     this.signs_.clear();
+    this.signBytes.clear();
     this.usage.clear();
     await placeBytes(this.base, TEAM_MARKER, [markerText(teamId)]);
     this.team = teamId;
@@ -142,9 +154,22 @@ export class TeamStore {
 
   /* ------------------------------------------------------------------ Lots */
 
-  heads(): TeamHead[] {
+  get mark(): number {
+    return this.mark_;
+  }
+  /** `since` : seulement les suites changées après ce numéro. */
+  heads(since = -1): TeamHead[] {
     return [...this.streams].sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([deviceId, scopes]) =>
-      [...scopes].flatMap(([scope, { first, last, sha256 }]) => (last >= first && sha256 !== null ? [{ scope, deviceId, first, seq: last, sha256 }] : [])));
+      [...scopes].flatMap(([scope, { first, last, sha256, at = 0 }]) => (at > since && last >= first && sha256 !== null ? [{ scope, deviceId, first, seq: last, sha256 }] : [])));
+  }
+  /** La même liste, prête à partir. */
+  headsText(since = -1): Buffer {
+    const known = this.told.get(since);
+    if (known !== undefined) return known;
+    if (this.told.size >= 8) this.told.clear();
+    const text = Buffer.from(JSON.stringify(this.heads(since)));
+    this.told.set(since, text);
+    return text;
   }
 
   read(deviceId: string, scope: string, from: number, to: number, maxBytes: number = TEAM_SERVER_LIMITS.readBytes): Promise<Uint8Array[]> {
@@ -205,7 +230,14 @@ export class TeamStore {
 
   private keep(deviceId: string, scope: string, stream: Stream): void {
     const scopes = this.streams.get(deviceId) ?? new Map<string, Stream>();
-    scopes.set(scope, stream);
+    const before = scopes.get(scope);
+    // Un regroupement ne change rien pour les autres.
+    const isSame = before !== undefined && before.first === stream.first && before.last === stream.last && before.sha256 === stream.sha256;
+    if (!isSame) {
+      this.mark_ += 1;
+      this.told.clear();
+    }
+    scopes.set(scope, { ...stream, at: isSame ? before.at ?? 0 : this.mark_ });
     this.streams.set(deviceId, scopes);
   }
 
@@ -275,21 +307,42 @@ export class TeamStore {
 
   /* ------------------------------------------------------------------ Signes de vie */
 
-  signs(): TeamSign[] {
+  signs(): Sign[] {
     return [...this.signs_.values()];
   }
-  acknowledge(deviceId: string, received: Received, check = free): Promise<void> {
+  /** `person` : ses ordinateurs, dont les réponses se comptent ensemble. */
+  acknowledge(deviceId: string, received: Received, check = free, person: readonly string[] = [deviceId]): Promise<void> {
     return this.alone(deviceId, '', async () => {
-      check();
       this.receipts += 1;
       const text = receivedText(this.team!, deviceId, received, this.receipts);
-      if (Buffer.byteLength(text) > FOLDER_LIMITS.receivedBytes || parseReceived(text, this.team!, deviceId) === null) throw new Refusal('bad');
-      const dir = join(this.base, deviceId);
-      await mkdir(dir, { recursive: true, mode: 0o700 });
-      await placeBytes(dir, RECEIVED_FILE, [text]);
-      this.signs_.set(deviceId, { deviceId, at: new Date().toISOString(), received });
-      this.changed(deviceId);
+      const bytes = Buffer.byteLength(text);
+      if (bytes > FOLDER_LIMITS.receivedBytes || parseReceived(text, this.team!, deviceId) === null) throw new Refusal('bad');
+      const isFirst = !this.signs_.has(deviceId);
+      await this.inRoom(deviceId, bytes, ANYONE, async () => {
+        check();
+        // Compté et retenu d'un trait, avant d'écrire : des envois simultanés ne se partagent pas la même place.
+        const others = this.countOf(person.filter((id) => id !== deviceId), (id) => this.signBytes.get(id));
+        if (others + bytes > TEAM_SERVER_LIMITS.personReceived) throw new Refusal('full');
+        this.signBytes.set(deviceId, bytes);
+        const dir = join(this.base, deviceId);
+        await mkdir(dir, { recursive: true, mode: 0o700 });
+        await placeBytes(dir, RECEIVED_FILE, [text]);
+        this.signs_.set(deviceId, { deviceId, at: new Date().toISOString() });
+      });
+      // Le premier signe apprend à qui l'a invité que sa réponse est arrivée. Les suivants n'apportent rien à prendre : ils ne réveillent personne.
+      if (isFirst) this.changed(deviceId);
     });
+  }
+  /** Ce qu'a reçu un ordinateur qui n'est plus admis ne sert à personne. */
+  async forgetSigns(isIn: (deviceId: string) => boolean): Promise<void> {
+    for (const deviceId of [...this.signs_.keys()].filter((id) => !isIn(id))) {
+      await this.alone(deviceId, '', async () => {
+        if (isIn(deviceId)) return;
+        await rm(join(this.base, deviceId, RECEIVED_FILE), { force: true });
+        this.signs_.delete(deviceId);
+        this.signBytes.delete(deviceId);
+      });
+    }
   }
 
   /* ------------------------------------------------------------------ Contenus */
@@ -315,6 +368,8 @@ export class TeamStore {
     const { dir, file } = this.blobAt(deviceId, ref);
     return this.alone(deviceId, blobKey(ref), () => this.inRoom(deviceId, size, by, async () => {
       if (by.devices !== null && !this.blobs.get(blobKey(ref))?.has(deviceId) && this.countOf(by.devices, (d) => this.usage.get(d)?.blobs.size) >= TEAM_SERVER_LIMITS.blobs) throw new Refusal('full');
+      if (by.ever && !this.blobs.get(blobKey(ref))?.has(deviceId) && this.countOf(by.ever, (d) => this.usage.get(d)?.blobs.size) >= 2 * TEAM_SERVER_LIMITS.blobs) throw new Refusal('full');
+      if (!this.blobs.has(blobKey(ref)) && this.blobs.size >= TEAM_SERVER_LIMITS.allBlobs) throw new Refusal('full');
       this.requireScope(deviceId, ref.scope, by);
       this.usageOf(deviceId).scopes.add(ref.scope);
       await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -444,8 +499,9 @@ export class TeamStore {
       // Fiche d'un dossier partagé ou d'une copie remise ici : vraie à l'arrivée seulement, le serveur ne la tient pas à jour.
       if (head !== null && !this.readOnly) await rm(join(own, HEAD_FILE), { force: true });
       if (names.includes(RECEIVED_FILE)) {
-        const received = parseReceived(await readFile(join(own, RECEIVED_FILE), 'utf8'), marker.teamId, deviceId) ?? {};
-        this.signs_.set(deviceId, { deviceId, at: (await stat(join(own, RECEIVED_FILE))).mtime.toISOString(), received });
+        const { mtime, size } = await stat(join(own, RECEIVED_FILE));
+        this.signBytes.set(deviceId, size);
+        this.signs_.set(deviceId, { deviceId, at: mtime.toISOString() });
       }
     }
   }
@@ -524,15 +580,16 @@ export class TeamStore {
     return n;
   }
   /** Une suite de plus. Celles de l'équipe et des administrateurs passent toujours : c'est par elles qu'on écarte quelqu'un. */
-  private requireScope(deviceId: string, scope: string, { devices }: Depositor): void {
+  private requireScope(deviceId: string, scope: string, { devices, ever }: Depositor): void {
     if (scope === 'team' || scope === 'admins' || this.usage.get(deviceId)?.scopes.has(scope)) return;
     const scopesOf = (id: string): number | undefined => this.usage.get(id)?.scopes.size;
     if (devices !== null && this.countOf(devices, scopesOf) >= TEAM_SERVER_LIMITS.scopes) throw new Refusal('full');
+    if (ever && this.countOf(ever, scopesOf) >= 2 * TEAM_SERVER_LIMITS.scopes) throw new Refusal('full');
     if (this.countOf(this.usage.keys(), scopesOf) >= TEAM_SERVER_LIMITS.allScopes) throw new Refusal('full');
   }
 
   /** Réserve la place le temps du dépôt : des envois simultanés ne se partagent pas la même. */
-  private async inRoom<T>(deviceId: string, bytes: number, { devices, isVital = false, isTeam = false }: Depositor, work: () => Promise<T>): Promise<T> {
+  private async inRoom<T>(deviceId: string, bytes: number, { devices, ever, isVital = false, isTeam = false }: Depositor, work: () => Promise<T>): Promise<T> {
     const mine = { deviceId, bytes };
     await this.admissions.take('', async () => {
       // Relevé avant de regarder le disque : un dépôt qui finit pendant ce temps est compté deux fois, jamais oublié.
@@ -543,12 +600,14 @@ export class TeamStore {
       if (isVital ? left < STORE_RULES.lastBytes + bytes : left - sum(promised) < STORE_RULES.freeBytes + bytes) throw new Refusal('full');
       // Certains systèmes ne comptent pas les entrées : ils disent zéro.
       if (files > 0 && ffree < (isVital ? STORE_RULES.lastFiles : STORE_RULES.freeFiles)) throw new Refusal('full');
-      const isSpared = isTeam && devices !== null && this.countOf(devices, (id) => this.usage.get(id)?.teamBytes) + bytes <= STORE_RULES.teamBytes;
+      const isSpared = isTeam && devices !== null && this.countOf(devices, (id) => this.usage.get(id)?.teamBytes) + bytes <= STORE_RULES.teamBytes
+        && this.countOf(ever ?? [], (id) => this.usage.get(id)?.teamBytes) + bytes <= 2 * STORE_RULES.teamBytes;
       if (devices !== null && !isSpared) {
         const bytesOf = (id: string): number | undefined => this.usage.get(id)?.bytes;
         const taken = this.countOf(devices, bytesOf) + sum(promised.filter((h) => devices.includes(h.deviceId)));
         const whole = this.countOf(this.usage.keys(), bytesOf) + left - STORE_RULES.freeBytes;
         if (taken + bytes > whole / 2) throw new Refusal('full');
+        if (ever && this.countOf(ever, bytesOf) + sum(promised.filter((h) => ever.includes(h.deviceId))) + bytes > (whole * 3) / 4) throw new Refusal('full');
         const entriesOf = (id: string): number => entries(this.usage.get(id));
         if (files > 0 && this.countOf(devices, entriesOf) >= (this.countOf(this.usage.keys(), entriesOf) + ffree - STORE_RULES.freeFiles) / 2) throw new Refusal('full');
       }
