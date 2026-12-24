@@ -8,6 +8,7 @@ import type { Item, Link, Proposal } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { addDays, formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
+import { DECIDED_IN } from '../raid/decisions';
 import { findState, findType, findWorkflow, roleDate, roleField, roleValue, stateCategory } from '../domain/method-model';
 import { compareMeetingStart } from './order';
 
@@ -21,7 +22,7 @@ export interface PreparationInput {
   items: Item[];
   /** Propositions en attente du projet. */
   pendingProposals: Proposal[];
-  /** Liens du projet (seuls `produced_by` sont utilisés). */
+  /** Liens du projet : éléments nés en réunion (`produced_by`) et décisions qui y sont prises (`decided_in`). */
   links: Link[];
   /** Objets déjà traités par l'ordre du jour de la réunion. */
   agendaItemIds: Iterable<string>;
@@ -130,7 +131,7 @@ export function buildPreparation(input: PreparationInput): Preparation {
   const prev = previousMeeting(method, meeting, input.items, input.meetingHours);
   if (prev) {
     const prevDate = meetingDate(method, prev)!;
-    const producedIds = new Set(input.links.filter((l) => l.kind === 'produced_by' && l.toId === prev.id).map((l) => l.fromId));
+    const producedIds = new Set(input.links.filter((l) => (l.kind === 'produced_by' || l.kind === DECIDED_IN) && l.toId === prev.id).map((l) => l.fromId));
     const produced = others.filter((i) => producedIds.has(i.id));
     const shown = new Set([...overdue, ...dueSoon, ...remaining, ...decisions, ...produced].map((i) => i.id));
     const since = others.filter((i) => !shown.has(i.id) && i.createdAt.slice(0, 10) >= prevDate);

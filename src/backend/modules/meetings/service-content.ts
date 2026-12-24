@@ -11,6 +11,7 @@ import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, typesWithTrait } from '../../../core/domain/method-model';
+import { DECIDED_IN } from '../../../core/raid';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { AGENDA_OUTCOME_LABELS, unhandledPoints } from '../../../core/meetings/agenda-plan';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
@@ -72,7 +73,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       meeting: c.meeting,
       items: this.s.items.listReadable({ projectId: c.project.id }),
       pendingProposals: this.s.proposals.list({ projectId: c.project.id, status: ['pending'] }),
-      links: this.s.links.list({ projectId: c.project.id, kind: 'produced_by' }),
+      links: ['produced_by', DECIDED_IN].flatMap((kind) => this.s.links.list({ projectId: c.project.id, kind })),
       agendaItemIds: this.agenda(meetingId)
         .map((p) => p.itemId)
         .filter((x): x is string => !!x),

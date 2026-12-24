@@ -56,6 +56,27 @@ export async function takeParticipants(meetingId: string, people: readonly Parti
   return missing.length;
 }
 
+/**
+ * Ajouts faits à la suite (« taper, Entrée, taper, Entrée ») : ils partent l'un après l'autre, dans l'ordre, sans attendre la réponse pour
+ * continuer à taper. Le champ se vide dès l'envoi ; un texte refusé y revient s'il est libre, sinon il est rendu dans `refused`.
+ */
+export function useAddQueue<T extends { text: string }>(send: (sent: T) => Promise<boolean>, giveBack: (sent: T) => boolean): { add: (sent: T) => Promise<void>; refused: string[] } {
+  const tail = useRef<Promise<void>>(Promise.resolve());
+  const [refused, setRefused] = useState<string[]>([]);
+  const latest = useRef({ send, giveBack });
+  latest.current = { send, giveBack };
+  const add = (sent: T) => {
+    setRefused((r) => r.filter((t) => t !== sent.text));
+    tail.current = tail.current.then(async () => {
+      if (!(await latest.current.send(sent)) && !latest.current.giveBack(sent)) setRefused((r) => [...r, sent.text]);
+    });
+    return tail.current;
+  };
+  return { add, refused };
+}
+
+export const refusedWords = (refused: readonly string[]): string => `Pas ajouté : ${refused.map((t) => `« ${t} »`).join(', ')}. Saisissez de nouveau ce qui manque.`;
+
 /* ------------------------------------------------------------------ Formulaires d'une étape */
 
 /** Formulaires ouverts dans l'étape affichée : changer d'étape les referme, alors que les outils de la réunion restent ouverts. */

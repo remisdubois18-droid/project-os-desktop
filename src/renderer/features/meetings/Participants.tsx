@@ -3,7 +3,7 @@
  * geste « Ajouter les participants » de l'envoi du compte rendu. Rendu en préparation et en tenue.
  * Le nom propose la liste des personnes ; il se tape aussi librement, pour un invité extérieur, qui n'y entre pas.
  */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
 import { findType } from '../../../core/domain/method-model';
 import { notedNames, notedParticipants } from '../../../core/meetings/noted-participants';
@@ -13,7 +13,7 @@ import { usePeople } from '../../components/people-context';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { ATTENDANCE_LABELS, takeParticipants } from './common';
+import { ATTENDANCE_LABELS, refusedWords, takeParticipants, useAddQueue, useStepGuard } from './common';
 import { useRunner } from '../../components/use-runner';
 
 /** `inSession` : pendant la tenue, la personne qu'on ajoute est là ; avant, sa présence n'est pas encore connue. */
@@ -24,6 +24,22 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
   const [email, setEmail] = useState('');
   const [attendance, setAttendance] = useState<Attendance>(start);
   const { run, error, busy } = useRunner();
+  const adder = useRunner();
+  const typed = useRef('');
+  typed.current = `${name}${role}${email}`;
+  // Participant tapé et pas encore ajouté : quitter la rubrique ou l'étape demande confirmation.
+  useStepGuard(typed.current.trim() !== '');
+  const adds = useAddQueue<{ text: string; role: string; email: string; attendance: Attendance }>(
+    async (sent) => !!(await adder.run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name: sent.text, attendance: sent.attendance, ...(sent.role.trim() ? { role: sent.role } : {}), ...(sent.email.trim() ? { email: sent.email.trim() } : {}) }), (p) => (p.name === sent.text.trim() ? '' : `Participant inscrit sous le nom de sa fiche : ${p.name}`))),
+    (sent) => {
+      if (typed.current) return false;
+      setName(sent.text);
+      setRole(sent.role);
+      setEmail(sent.email);
+      setAttendance(sent.attendance);
+      return true;
+    },
+  );
   const editable = detail.editable.content;
   const type = findType(ctx.method.definition, detail.meeting.typeKey);
   const noted = notedParticipants(type, detail.meeting.fields, detail.participants);
@@ -36,17 +52,13 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    const sent = { name, role, email, attendance };
-    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name: sent.name, attendance: sent.attendance, ...(sent.role.trim() ? { role: sent.role } : {}), ...(sent.email.trim() ? { email: sent.email.trim() } : {}) }), (p) => (p.name === sent.name.trim() ? '' : `Participant inscrit sous le nom de sa fiche : ${p.name}`));
-    // Chaque champ n'est remis à zéro que s'il n'a pas changé pendant l'envoi : le participant suivant, commencé avant la
-    // réponse, est gardé (recette Windows du 2026-12-16) ; la présence choisie pour ce participant ne se reporte pas sur le
-    // suivant (W3-3).
-    if (r) {
-      setName((v) => (v === sent.name ? '' : v));
-      setRole((v) => (v === sent.role ? '' : v));
-      setEmail((v) => (v === sent.email ? '' : v));
-      setAttendance((v) => (v === sent.attendance ? start : v));
-    }
+    if (!name.trim()) return;
+    // Champs vidés dès l'envoi : le participant suivant se tape sans attendre ; la présence choisie ne se reporte pas (W3-3).
+    setName('');
+    setRole('');
+    setEmail('');
+    setAttendance(start);
+    await adds.add({ text: name, role, email, attendance });
   };
   return (
     <section className="meetings-block" aria-labelledby="meetings-participants-h">
@@ -117,7 +129,7 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
         </table>
       )}
       {editable && (
-        <form className="meetings-inline-form" onSubmit={add}>
+        <form className="meetings-inline-form" onSubmit={add} data-add-participant>
           <div>
             <label htmlFor="meetings-part-name">Nom du participant</label>
             <input id="meetings-part-name" list="meetings-part-people" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
@@ -145,9 +157,11 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
               ))}
             </select>
           </div>
-          <Button type="submit" disabled={busy || !name.trim()}>
+          <Button type="submit" disabled={!name.trim()}>
             Ajouter le participant
           </Button>
+          <ErrorBanner error={adder.error} />
+          {adds.refused.length > 0 && <p role="alert">{refusedWords(adds.refused)}</p>}
         </form>
       )}
     </section>
