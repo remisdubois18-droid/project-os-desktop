@@ -3,7 +3,7 @@
  * l'espace ouvert.
  */
 import { createContext, useCallback, useContext } from 'react';
-import type { DashboardOverlay, HomeLayout, UiDocument } from '../../../core/ui/layout';
+import type { DashboardOverlay, HomeLayout, ListsLayout, UiDocument } from '../../../core/ui/layout';
 import { providedHome } from '../../../core/ui/templates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -19,6 +19,8 @@ export interface Preferences {
   home: HomeLayout;
   /** Surcouche d'un tableau de bord de méthode, s'il y en a une. */
   dashboard(methodKey: string): DashboardOverlay | null;
+  /** Affichage des listes d'un projet (D-561) ; `null` : rien d'enregistré. */
+  lists(projectId: string): ListsLayout | null;
   save(scope: string, data: UiDocument): Promise<void>;
   /** Revient au modèle. */
   reset(scope: string): Promise<void>;
@@ -48,6 +50,7 @@ export function usePreferences(): Preferences {
     // Sans disposition enregistrée : modèle « Personne seule », calculé et jamais écrit.
     home: (entry('home') as HomeLayout | undefined) ?? providedHome('personne-seule'),
     dashboard: (methodKey) => (entry(`dashboard:${methodKey}`) as DashboardOverlay | undefined) ?? null,
+    lists: (projectId) => (entry(`lists:${projectId}`) as ListsLayout | undefined) ?? null,
     save,
     reset,
   };

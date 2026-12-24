@@ -1,0 +1,111 @@
+/** Fenêtres de « Ma journée » (D-563) : choisir un jour, modifier une tâche personnelle. */
+import { useState } from 'react';
+import type { OwnTask } from '../../../core/contracts/api/myday';
+import { addDays, isIsoDate } from '../../../core/domain/dates';
+import { toApiError } from '../../api/client';
+import { dayInWords } from '../../components/dates';
+import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { writeMyDay } from '../projects/time/my-day-store';
+
+/** Lundi de la semaine suivante. */
+export const nextMonday = (today: string): string => addDays(today, ((8 - new Date(`${today}T00:00:00Z`).getUTCDay()) % 7) || 7);
+
+export function DayDialog({ title, subject, from, confirm, onPick, onClose }: { title: string; subject: string; /** Premier jour permis. */ from: string; confirm: string; onPick: (day: string) => void; onClose: () => void }) {
+  const [day, setDay] = useState(addDays(from, 1));
+  const valid = isIsoDate(day) && day >= from;
+  const pick = () => {
+    if (!valid) return;
+    onPick(day);
+    onClose();
+  };
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={!valid} onClick={pick}>
+            {confirm}
+          </Button>
+        </>
+      }
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          pick();
+        }}
+      >
+        <p>{subject}</p>
+        <div className="day-dialog-choices">
+          {[
+            ['Demain', addDays(from, 1)] as const,
+            ['Lundi prochain', nextMonday(from)] as const,
+            ['Dans une semaine', addDays(from, 7)] as const,
+          ].map(([label, d]) => (
+            <Button key={label} size="sm" aria-pressed={day === d} onClick={() => setDay(d)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+        <FormField label="Jour" htmlFor="day-dialog-day" required hint={valid ? dayInWords(day) : undefined} error={valid ? undefined : 'Choisissez un jour à partir d’aujourd’hui.'}>
+          <input id="day-dialog-day" type="date" data-autofocus min={from} value={day} onChange={(e) => setDay(e.target.value)} />
+        </FormField>
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  );
+}
+
+export function OwnTaskDialog({ task, onClose }: { task: OwnTask; onClose: () => void }) {
+  const [title, setTitle] = useState(task.title);
+  const [dueOn, setDueOn] = useState(task.dueOn ?? '');
+  const [high, setHigh] = useState(task.high);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ReturnType<typeof toApiError> | null>(null);
+  const save = async () => {
+    if (!title.trim() || busy) return;
+    setBusy(true);
+    try {
+      await writeMyDay('myday.updateTask', { id: task.id, title: title.trim(), dueOn: dueOn || null, high });
+      onClose();
+    } catch (e) {
+      setError(toApiError(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title="Tâche personnelle"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={busy || !title.trim()} onClick={() => void save()}>
+            Enregistrer
+          </Button>
+        </>
+      }
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <ErrorBanner error={error} />
+        <FormField label="Titre" htmlFor="own-task-title" required>
+          <input id="own-task-title" type="text" maxLength={500} data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} />
+        </FormField>
+        <FormField label="Échéance" htmlFor="own-task-due">
+          <input id="own-task-due" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+        </FormField>
+        <label className="checkbox">
+          <input type="checkbox" checked={high} onChange={(e) => setHigh(e.target.checked)} /> Priorité haute
+        </label>
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  );
+}

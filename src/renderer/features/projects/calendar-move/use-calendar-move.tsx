@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
-import { projectWritable } from '../../../../core/domain/project-writable';
+import { hasItemRight, itemRightNote, projectWritable, typesWritable } from '../../../../core/domain/project-writable';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { call, withBatch } from '../../../api/client';
@@ -60,8 +60,10 @@ export interface CalendarMove {
   };
   /** Zone `aria-live`, « Annuler », « Repousser les suivantes » et la phrase de lecture seule : rendue à la fin de la vue. */
   bar: ReactElement;
-  /** Projet modifiable ici. */
+  /** Au moins un type de la vue se modifie ici. */
   can: boolean;
+  /** Cet élément se modifie ici : dans un projet partagé, cela dépend de son type (D-535). */
+  canMove: (item: Item) => boolean;
   /** Dit un changement fait par la vue (élément ajouté), avec son « Annuler » (D-557). */
   tell: (text: string, undo: GanttUndo | null) => void;
   /** Décale un élément de `days` jours du calendrier, et le pose chez une personne si `person` est donné ; même écriture, même « Annuler ». */
@@ -69,14 +71,15 @@ export interface CalendarMove {
   create: (payload: Parameters<typeof createItem>[1]) => ReturnType<typeof createItem>;
 }
 
-export function useCalendarMove(ctx: ProjectContext, hint: string = M.HINT): CalendarMove {
+export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[], hint: string = M.HINT): CalendarMove {
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
-  const writable = projectWritable(ctx.project);
+  const writable = typesWritable(ctx.project, def, typeKeys);
   // Copie ou projet non modifiable : jamais de geste.
   const can = !copy && writable;
-  const refusal = can ? null : M.readOnlySentence(copy);
+  const canMove = (item: Item): boolean => can && hasItemRight(ctx.project, def, item.typeKey);
+  const refusal = can ? null : ((!copy && projectWritable(ctx.project) ? itemRightNote(ctx.project, def, typeKeys[0] ?? '') : null) ?? M.readOnlySentence(copy));
 
   // Lectures des jours et des liens : seulement si le geste est offert (aucune lecture inutile).
   const team = useQuery(() => (can ? loadTeamCalendar(projectId) : Promise.resolve(null)), [projectId, can], planRefresh(projectId));
@@ -151,6 +154,8 @@ export function useCalendarMove(ctx: ProjectContext, hint: string = M.HINT): Cal
     if (!can) return refusal ? say(refusal) : undefined;
     const item = currentItem(id);
     if (!item) return say(G.ITEM_GONE);
+    const denied = itemRightNote(ctx.project, def, item.typeKey);
+    if (denied) return say(denied);
     const personKey = findType(def, item.typeKey)?.roles?.assignee;
     const changes = person !== undefined && person !== assigneeOf(def, item);
     if (changes && !personKey) return say(M.NO_PERSON);
@@ -273,9 +278,9 @@ export function useCalendarMove(ctx: ProjectContext, hint: string = M.HINT): Cal
     },
   });
   const chipProps: CalendarMove['chipProps'] = (item) => ({
-    draggable: can,
+    draggable: canMove(item),
     onDragStart: (e) => {
-      if (!can) return e.preventDefault();
+      if (!canMove(item)) return e.preventDefault();
       dragged.current = item.id;
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData(DRAG_TYPE, item.id);
@@ -292,9 +297,12 @@ export function useCalendarMove(ctx: ProjectContext, hint: string = M.HINT): Cal
       if (!key) return say(M.NO_DATE);
       move(item.id, shiftDays(fresh.fields[key] as string, delta), true);
     },
-    ...(can ? { 'aria-keyshortcuts': M.KEYSHORTCUTS } : {}),
+    ...(canMove(item) ? { 'aria-keyshortcuts': M.KEYSHORTCUTS } : {}),
   });
 
+  /** Annuler un ajout met à la corbeille : la Suppression est demandée (D-535). */
+  const added = message.undo?.kind === 'created' ? currentItem(message.undo.itemId) : undefined;
+  const undoNote = added ? itemRightNote(ctx.project, def, added.typeKey, 'delete') : null;
   const bar = (
     <div className="calendar-move" ref={barRef} data-testid="calendar-move">
       <p className="muted small calendar-move-hint">{can ? hint : refusal}</p>
@@ -307,11 +315,11 @@ export function useCalendarMove(ctx: ProjectContext, hint: string = M.HINT): Cal
         </button>
       )}
       {message.undo && (
-        <button type="button" className="btn btn-secondary btn-sm" ref={undoRef} onClick={undo} disabled={busy}>
+        <button type="button" className="btn btn-secondary btn-sm" ref={undoRef} onClick={undo} title={undoNote ?? undefined} disabled={busy || undoNote !== null}>
           {busy ? G.WORKING : G.UNDO}
         </button>
       )}
     </div>
   );
-  return { cellProps, chipProps, bar, can, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, create: (payload) => createItem(gcall, payload) };
+  return { cellProps, chipProps, bar, can, canMove, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, create: (payload) => createItem(gcall, payload) };
 }

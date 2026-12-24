@@ -15,7 +15,7 @@ export const CARD_ENTRY: Record<CardMenuKey, string> = {
 };
 export const cardMenuName = (itemRef: string): string => `Menu de ${itemRef}`;
 
-/** Entrées d'une carte, dans l'ordre d'affichage. */
+/** Entrées d'une carte, dans l'ordre d'affichage ; une carte qui ne se modifie pas n'a pas de menu. */
 export function cardMenuKeys(can: { write: boolean; labels: boolean; cover: boolean; archive: boolean }): CardMenuKey[] {
   if (!can.write) return [];
   return ['open', 'edit', 'move', ...(can.labels ? (['labels'] as const) : []), ...(can.cover ? (['cover'] as const) : []), 'copy', ...(can.archive ? (['archive'] as const) : [])];

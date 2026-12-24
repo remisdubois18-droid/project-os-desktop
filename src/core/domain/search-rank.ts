@@ -39,8 +39,8 @@ export const FIELD_WEIGHT: Record<SearchField, number> = {
 
 export const KIND_WEIGHT: Record<MatchKind, number> = { word: 3, prefix: 2, part: 1 };
 
-export type SearchSort = 'relevance' | 'recent' | 'project' | 'title';
-export const SEARCH_SORTS: readonly SearchSort[] = ['relevance', 'recent', 'project', 'title'];
+export type SearchSort = 'relevance' | 'recent' | 'project' | 'title' | 'due';
+export const SEARCH_SORTS = ['relevance', 'recent', 'project', 'title', 'due'] as const satisfies readonly SearchSort[];
 
 /** Ce qu'un champ d'une ligne apporte : mots trouvés (indices de la requête) et extrait de ce champ. */
 export interface FieldHits {
@@ -57,6 +57,8 @@ export interface RankInput {
   projectName: string;
   title: string;
   fields: FieldHits[];
+  /** Échéance (AAAA-MM-JJ), pour l'ordre « par échéance » : sans date, en dernier. */
+  due?: string | null;
 }
 
 export interface Ranked<T extends RankInput> {
@@ -107,6 +109,8 @@ function compare<T extends RankInput>(sort: SearchSort, a: Ranked<T>, b: Ranked<
   switch (sort) {
     case 'relevance':
       return b.score - a.score || tail();
+    case 'due':
+      return byCode(a.line.due ?? '9999', b.line.due ?? '9999') || tail();
     case 'recent':
       return tail();
     case 'project':

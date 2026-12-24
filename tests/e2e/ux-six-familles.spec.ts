@@ -98,7 +98,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     { famille: 'Réunions et communication', onglets: ['Réunions', 'Parties prenantes', 'Communications', 'Sondages'] },
     { famille: 'Budget et achats', onglets: ['Budget'] },
     { famille: 'Documents', onglets: ['Documents', 'Schémas', 'Imports', 'Mises en production'] },
-    { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés'] },
+    { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Automatismes', 'Éléments supprimés'] },
   ]);
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');

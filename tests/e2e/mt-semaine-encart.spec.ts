@@ -74,7 +74,7 @@ test('« À faire cette semaine » : compté, borné à la semaine, sans doublon
   await expect(week.locator('[data-today]', { hasText: 'Pour Carla cette semaine' })).toHaveCount(0);
 
   // Ouverture de la fiche au clic.
-  await week.getByRole('button', { name: /Échéance dans six jours/ }).click();
+  await week.locator('.link-button', { hasText: /Échéance dans six jours/ }).click();
   await expect(page.getByRole('dialog', { name: /Échéance dans six jours/ })).toBeVisible();
   await app.close();
 });

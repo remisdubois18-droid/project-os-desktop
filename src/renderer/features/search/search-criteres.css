@@ -1,0 +1,21 @@
+@layer ecrans {
+/* D-600 : critères sous le champ, recherches enregistrées à l'ouverture, statut et date à droite de chaque résultat. */
+.search-criteria { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.search-choice { width: auto; max-width: 220px; color: var(--text-2); }
+.search-choice.is-set { border-color: var(--primary); background: var(--primary-soft); color: var(--text); font-weight: var(--weight-medium); }
+.search-shelf { display: flex; flex-direction: column; gap: var(--space-4); }
+.search-shelf-head { margin: 0 0 var(--space-2); font-size: var(--size-body); font-weight: var(--weight-strong); color: var(--text-2); }
+.search-shelf-list { list-style: none; margin: 0; padding: 0; }
+.search-saved { display: flex; align-items: center; gap: var(--space-1); border-radius: var(--radius-btn); }
+.search-saved:hover { background: var(--surface-2); }
+.search-saved-run { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 0; background: transparent; color: var(--text); font: inherit; font-weight: var(--weight-medium); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.search-ready { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.search-name-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+.search-name-form .form-field { margin: 0; min-width: 260px; }
+.search-found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.search-option-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.search-option-line .search-option-main { min-width: 0; overflow-wrap: anywhere; }
+.search-facts { display: flex; flex: none; align-items: center; gap: var(--space-2); color: var(--text-2); font-size: var(--size-small); }
+.search-more-criteria .search-options { align-items: flex-end; gap: var(--space-3) var(--space-4); padding-top: var(--space-2); }
+.search-more-criteria .check { padding-bottom: var(--space-2); }
+}

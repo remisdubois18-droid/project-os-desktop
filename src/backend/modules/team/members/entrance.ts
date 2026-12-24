@@ -201,7 +201,7 @@ export class Entrance {
     const bytes = await awayFromQueue(async () => (await places.open(folderPath, 'team', { teamId: null, deviceId: null })).getBlob(entryRef(code, 'offer'), signal, isOffer));
     const offer = bytes && openEntry(code, 'offer', bytes);
     if (!offer && seen.broken) throw new PosError('VALIDATION', 'Cette invitation est abîmée. Demandez un nouveau code.', { reason: 'teamBadOffer' });
-    if (!offer) throw new PosError('NOT_FOUND', 'Aucune invitation ne correspond à ce code dans ce dossier. Vérifiez le dossier, ou attendez une minute : l’invitation vient peut-être d’être faite.', { reason: 'teamNoOffer' });
+    if (!offer) throw new PosError('NOT_FOUND', 'Aucune invitation ne correspond à ce code à cet endroit. Vérifiez le dossier ou l’adresse du serveur, ou attendez une minute : l’invitation vient peut-être d’être faite.', { reason: 'teamNoOffer' });
     const now = this.s.clockNow();
     if (offer.expiresAt <= now) throw new PosError('VALIDATION', EXPIRED, { reason: 'teamCodeExpired' });
     const identity = drawIdentity(this.secrets, offer.teamId);
@@ -255,6 +255,11 @@ export class Entrance {
   entry(): { teamName: string; deviceLabel: string; controlWord: string | null; askedAt: string; refused: string | null } | null {
     const entry = this.readEntry();
     return entry && { teamName: entry.offer.teamName, deviceLabel: entry.request.device.label, controlWord: entry.words, askedAt: entry.request.askedAt, refused: entry.refused };
+  }
+  /** Nom de l'invitation à laquelle répond la demande en cours : le petit serveur l'exige d'un ordinateur qu'il ne connaît pas (D-541). */
+  offerName(): string | null {
+    const entry = this.readEntry();
+    return entry && entryRef(entry.code, 'offer').name;
   }
   private readEntry(): Entry | null {
     const text = this.team.self()?.entry;

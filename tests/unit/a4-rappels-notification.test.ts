@@ -228,3 +228,32 @@ describe('contrat des rappels : entiers bornés, aucun texte', () => {
     }
   });
 });
+
+describe('rappel posé par la personne (D-602)', () => {
+  const at = '2026-10-28T14:00:00.000Z';
+  const after = new Date('2026-10-28T14:00:30.000Z');
+  const locked = { workspaceOpen: false, opening: false, now: after };
+
+  it('Espace de travail verrouillé à l’heure : une seule invitation, sans nombre ni titre', () => {
+    const { r, f } = service();
+    r.expectPersonal(at);
+    expect(r.invitePersonal({ ...locked, now: new Date('2026-10-28T13:59:00.000Z') })).toBe(false);
+    expect(r.invitePersonal({ ...locked, workspaceOpen: true })).toBe(false);
+    expect(r.invitePersonal({ ...locked, opening: true })).toBe(false);
+    expect(r.invitePersonal(locked)).toBe(true);
+    expect(r.invitePersonal(locked)).toBe(false);
+    expect(f.shown).toHaveLength(1);
+    expect(JSON.stringify(f.shown)).not.toMatch(/\d/);
+  });
+
+  it('rappel retiré avant l’heure, ou notifications coupées : aucune invitation', () => {
+    const { r, f } = service();
+    r.expectPersonal(at);
+    r.expectPersonal(null);
+    expect(r.invitePersonal(locked)).toBe(false);
+    const off = service({ enabled: false });
+    off.r.expectPersonal(at);
+    expect(off.r.invitePersonal(locked)).toBe(false);
+    expect([...f.shown, ...off.f.shown]).toEqual([]);
+  });
+});

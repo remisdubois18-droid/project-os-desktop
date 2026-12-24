@@ -13,7 +13,9 @@
  */
 import { useRef, useState } from 'react';
 import type { ApiParams, ApiResult } from '../../core/contracts/api';
-import type { FieldValue, Item, Link } from '../../core/contracts/entities';
+import type { FieldValue, Item, Link, Project } from '../../core/contracts/entities';
+import type { MethodDefinition } from '../../core/contracts/method';
+import { hasItemRight, itemRightNote } from '../../core/domain/project-writable';
 import { CHAIN_LINK_KIND } from '../../core/raid/treatments';
 import { atomicWhy, toApiError, undoNotSavedSentence, withBatch, type Atomic } from '../api/client';
 import { plural } from './text';
@@ -265,6 +267,9 @@ export function LinkedCreateView(p: LinkedViewProps) {
     </div>
   );
 }
+
+/** Droits du geste dans un projet partagé (D-535) : créer, puis « Annuler » qui met à la corbeille. L'appelant vérifie l'élément d'origine, que le lien touche aussi. */
+export const linkedRights = (project: Pick<Project, 'teamRights'>, def: MethodDefinition, typeKey: string) => ({ offered: hasItemRight(project, def, typeKey), undoNote: itemRightNote(project, def, typeKey, 'delete') });
 
 /** Geste complet : état gardé par la ligne, une `LinkedCreation` par geste (verrou compris). */
 export function LinkedCreate(p: Omit<LinkedViewProps, 'snapshot' | 'busy' | 'onCreate' | 'onRelink' | 'onUndo'> & { call: LinkedCall; input: () => LinkedInput | null }) {

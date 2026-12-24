@@ -78,7 +78,7 @@ describe('T11c : règle, échéance de la carte créée, idempotence', () => {
     for (const bad of [
       { ...ok, firstOn: '2026-02-31' },
       { ...ok, firstOn: '02/11/2026' },
-      { ...ok, unit: 'year' },
+      { ...ok, unit: 'weekdays' },
       { ...ok, every: 0 },
       { ...ok, every: 366 },
       { ...ok, dueOffset: -1 },
@@ -95,7 +95,7 @@ describe('T11c : règle, échéance de la carte créée, idempotence', () => {
     const once = validateRepeat(ok);
     expect(once.ok && validateRepeat(once.value)).toEqual(once);
     expect(readRepeat('month', 1, '2026-11-02', null)?.dueOffset).toBeNull();
-    expect(readRepeat('year', 1, '2026-11-02', null)).toBeNull();
+    expect(readRepeat('weekdays', 1, '2026-11-02', null)).toBeNull();
   });
   it('échéance de la carte créée : aucune, le jour même, ou N jours après la date de la carte', () => {
     // CAL-f : N jours de travail après la date (lundi à vendredi, sans férié), la date exclue ; l'issue dit d'où viennent les jours.
