@@ -1,0 +1,432 @@
+/**
+ * Vue « Choix selon le budget » du Portefeuille (D-576) : quels projets et quelles demandes tiennent dans le budget et les jours
+ * disponibles, en gardant le plus fort total de scores. On essaie plusieurs limites, on impose ou on écarte, on compare les essais,
+ * puis on enregistre la décision comme arbitrage. Rien n'est modifié dans les projets ni dans les demandes.
+ */
+import { useMemo, useState } from 'react';
+import type { PortfolioSelection, SelectionCandidate, SelectionEntry, SelectionMode } from '../../../../core/contracts/api/portfolio-selection';
+import { parseNumber } from '../../../../core/domain/values';
+import { formatAmount, formatMoney } from '../../../../core/finance/format';
+import { budgetCurve, displayOrder, scoreShare, SELECTION_REASON_LABELS, selectionKey, solveSelection, type SelectionOutcome, type SelectionRow } from '../../../../core/portfolio/selection';
+import { call } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
+import { Chart } from '../../../components/chart/Chart';
+import { Sign } from '../../../components/icons';
+import { OtherActions } from '../../../components/OtherActions';
+import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
+import { ProgressBar } from '../../../components/progress-bar';
+import { plural } from '../../../components/text';
+import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../../components/ui';
+import { useRunner } from '../../../components/use-runner';
+import { useNavigation } from '../../../shell/navigation';
+import { ArbitrationForm, type ArbitrationDraft } from '../arbitrations/ArbitrationsPanel';
+import { Rules, useOpenProject } from '../shared';
+import { CompareSelections } from './CompareSelections';
+import { useSelectionEdits } from './use-selection';
+import './selection.css';
+
+const MODE_LABELS: Record<SelectionMode, string> = { auto: 'Automatique', in: 'Toujours retenir', out: 'Toujours écarter' };
+
+/** Nombre facultatif, enregistré en quittant le champ ou par Entrée ; illisible : la phrase sous le champ, rien n'est enregistré. */
+function NumberField({ id, label, hint, value, onCommit, compact = false }: { id: string; label: string; hint?: string; value: number | null; onCommit: (n: number | null) => void; compact?: boolean }) {
+  const shown = value === null ? '' : formatAmount(value);
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | undefined>();
+  const commit = () => {
+    if (text === null) return;
+    const parsed = text.trim() === '' ? { ok: true as const, value: null } : parseNumber(text);
+    if (!parsed.ok) return setError(parsed.error);
+    if (parsed.value !== null && parsed.value < 0) return setError('Un nombre positif est attendu.');
+    setError(undefined);
+    setText(null);
+    if (parsed.value !== value) onCommit(parsed.value);
+  };
+  const input = (
+    <input
+      id={id}
+      inputMode="decimal"
+      value={text ?? shown}
+      placeholder={compact ? 'À saisir' : 'Sans limite'}
+      aria-label={compact ? label : undefined}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={compact && error ? `${id}-error` : undefined}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+      }}
+    />
+  );
+  if (compact)
+    return (
+      <>
+        {input}
+        {error && (
+          <span id={`${id}-error`} role="alert" className="selection-error">
+            {error}
+          </span>
+        )}
+      </>
+    );
+  return (
+    <FormField label={label} htmlFor={id} hint={hint} error={error}>
+      {input}
+    </FormField>
+  );
+}
+
+function TextField({ id, label, value, onCommit }: { id: string; label: string; value: string; onCommit: (v: string) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const commit = () => {
+    const next = text?.trim();
+    setText(null);
+    if (next && next !== value) onCommit(next);
+  };
+  return (
+    <FormField label={label} htmlFor={id}>
+      <input id={id} value={text ?? value} maxLength={id.endsWith('currency') ? 16 : 120} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
+    </FormField>
+  );
+}
+
+/** Trois nombres à lire d'abord : combien, à quel coût, pour quelle part du score. */
+function Summary({ selection: s, outcome: o, showLoad }: { selection: PortfolioSelection; outcome: SelectionOutcome; showLoad: boolean }) {
+  const share = scoreShare(o);
+  return (
+    <div className="selection-summary" role="status" data-essai-resultat="">
+      <p>
+        <strong>{o.kept}</strong> {o.kept > 1 ? 'retenus' : 'retenu'} sur {o.rows.length}
+      </p>
+      <div className={o.overBudget ? 'is-over' : undefined}>
+        <p>
+          <strong>
+            {formatMoney(o.cost)} {s.currency}
+          </strong>
+          {s.budget !== null && ` sur ${formatMoney(s.budget)}`}
+        </p>
+        {s.budget !== null && <ProgressBar done={o.cost} counted={s.budget} />}
+        {o.overBudget && s.budget !== null && (
+          <p className="selection-over">
+            <Sign kind="warning" /> Dépasse de {formatMoney(o.cost - s.budget)} {s.currency}
+          </p>
+        )}
+        {o.keptWithoutCost > 0 && <p className="muted small">{plural(o.keptWithoutCost, 'élément retenu sans coût', 'éléments retenus sans coût')}</p>}
+      </div>
+      {showLoad && (
+        <div className={o.overLoad ? 'is-over' : undefined}>
+          <p>
+            <strong>{formatAmount(o.loadDays)} j</strong>
+            {s.loadDays !== null && ` sur ${formatAmount(s.loadDays)}`}
+          </p>
+          {s.loadDays !== null && <ProgressBar done={o.loadDays} counted={s.loadDays} />}
+          {o.overLoad && s.loadDays !== null && (
+            <p className="selection-over">
+              <Sign kind="warning" /> Dépasse de {formatAmount(o.loadDays - s.loadDays)} j
+            </p>
+          )}
+          {o.keptWithoutLoad > 0 && <p className="muted small">{plural(o.keptWithoutLoad, 'élément retenu sans charge', 'éléments retenus sans charge')}</p>}
+        </div>
+      )}
+      {share !== null && (
+        <p>
+          <strong>{Math.round(share * 100)} %</strong> du score total
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CandidateRow({ row: r, candidate, currency, showLoad, onEntry, onOpen }: { row: SelectionRow; candidate: SelectionCandidate | undefined; currency: string; showLoad: boolean; onEntry: (patch: Partial<SelectionEntry>) => void; onOpen: () => void }) {
+  const cost = candidate?.cost ?? null;
+  // Un coût connu se lit ; un coût absent, d'une autre devise ou déjà saisi ici se saisit dans l'essai.
+  const typeCost = r.costTyped || cost === null || r.foreign !== null;
+  const id = `sel-${r.kind}-${r.id}`;
+  return (
+    <tr data-choix={r.name} data-retenu={r.kept}>
+      <td>{r.kept ? <span className="selection-kept"><Sign kind="yes" /> Retenu</span> : <span className="muted">Non</span>}</td>
+      <th scope="row">
+        <button type="button" className="link-button" onClick={onOpen}>
+          {r.name}
+        </button>
+        <span className="demand-from">{[r.kind === 'request' ? 'Demande' : 'Projet', r.ref, candidate?.program ?? candidate?.direction].filter(Boolean).join(' · ')}</span>
+      </th>
+      <td>{r.score === null ? '—' : `${Math.round(r.score)} %`}</td>
+      <td className="selection-number">
+        {typeCost ? (
+          <>
+            <NumberField compact id={`${id}-cost`} label={`Coût de ${r.name} (${currency})`} value={r.costTyped ? r.cost : null} onCommit={(n) => onEntry({ cost: n })} />
+            {r.foreign && <span className="muted small">{`${formatMoney(r.foreign.cost)} ${r.foreign.currency}`}</span>}
+          </>
+        ) : (
+          `${formatMoney(cost)} ${currency}`
+        )}
+      </td>
+      {showLoad && (
+        <td className="selection-number">
+          <NumberField compact id={`${id}-load`} label={`Charge de ${r.name} (jours)`} value={r.loadDays} onCommit={(n) => onEntry({ loadDays: n })} />
+        </td>
+      )}
+      <td className="muted">{SELECTION_REASON_LABELS[r.reason]}</td>
+      <td>
+        <select aria-label={`Votre choix pour ${r.name}`} value={r.mode} onChange={(e) => onEntry({ mode: e.target.value as SelectionMode })}>
+          {(Object.keys(MODE_LABELS) as SelectionMode[]).map((m) => (
+            <option key={m} value={m}>
+              {MODE_LABELS[m]}
+            </option>
+          ))}
+        </select>
+      </td>
+    </tr>
+  );
+}
+
+const ARBITRATION_PROJECTS_MAX = 200;
+
+/** Arbitrage proposé : chaque projet avec son effet ; les demandes sont nommées, leur décision reste à prendre dans leur fiche. */
+function arbitrationDraft(s: PortfolioSelection, o: SelectionOutcome): ArbitrationDraft {
+  const all = o.rows.filter((r) => r.kind === 'project');
+  // Un arbitrage cite 200 projets au plus ; au-delà, seulement ceux qui sont retenus. L'essai joint les a tous.
+  const projects = all.length <= ARBITRATION_PROJECTS_MAX ? all : all.filter((r) => r.kept).slice(0, ARBITRATION_PROJECTS_MAX);
+  return {
+    title: s.name,
+    // Aucun nom dans le texte : ils sont dans les lignes, d'où un projet effacé peut être retiré.
+    decision: `${plural(o.kept, 'élément retenu', 'éléments retenus')} sur ${o.rows.length}, pour ${formatMoney(o.cost)} ${s.currency}${s.budget !== null ? ` sur un budget de ${formatMoney(s.budget)} ${s.currency}` : ''}.`,
+    projectIds: projects.map((r) => r.id),
+    notes: Object.fromEntries(projects.map((r) => [r.id, r.kept ? 'Retenu' : 'Non retenu'])),
+    selection: { id: s.id, label: s.name },
+  };
+}
+
+export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today: string; onRecorded: () => void; onShowPriorities: () => void }) {
+  const q = useQuery(() => call('portfolio.selections', { today }), [today]);
+  const edits = useSelectionEdits(q.reload);
+  const actions = useRunner({ once: true });
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const [deciding, setDeciding] = useState<ArbitrationDraft | null>(null);
+  const openProject = useOpenProject();
+  const nav = useNavigation();
+  const active = (q.data?.selections ?? []).filter((s) => s.archivedAt === null);
+  const saved = active.find((s) => s.id === chosenId) ?? active[0] ?? null;
+  const current = saved ? edits.shown(saved) : null;
+  const candidates = q.data?.candidates;
+  const outcome = useMemo(() => (current && candidates ? solveSelection(current, candidates) : null), [current, candidates]);
+  const curve = useMemo(() => (current && candidates ? budgetCurve(current, candidates) : []), [current, candidates]);
+
+  if (q.error) return <ErrorBanner error={q.error} />;
+  if (!q.data || !candidates) return <Spinner />;
+  const archived = q.data.selections.filter((s) => s.archivedAt !== null);
+
+  const create = (from: PortfolioSelection | null) =>
+    actions.run(async () => {
+      await edits.settled();
+      const taken = new Set(q.data!.selections.map((s) => s.name));
+      let n = active.length + 1;
+      while (taken.has(`Essai ${n}`)) n += 1;
+      const s = await call('portfolio.saveSelection', {
+        name: `Essai ${n}`,
+        budget: from?.budget ?? null,
+        currency: from?.currency ?? candidates.find((c) => c.cost !== null)?.currency ?? '€',
+        loadDays: from?.loadDays ?? null,
+        entries: from?.entries ?? [],
+      });
+      setChosenId(s.id);
+      setComparing(false);
+    });
+  const archive = (id: string, value: boolean) => actions.run(() => call('portfolio.archiveSelection', { id, archived: value }));
+
+  if (!saved || !current || !outcome)
+    return (
+      <div className="portfolio-panel">
+        <ErrorBanner error={actions.error} />
+        <EmptyState
+          title="Quels projets tiennent dans votre budget ?"
+          action={
+            candidates.length > 0 ? (
+              <Button variant="primary" disabled={actions.busy} onClick={() => void create(null)}>
+                Créer un essai
+              </Button>
+            ) : undefined
+          }
+        >
+          {candidates.length > 0
+            ? 'Donnez un budget : l’essai retient les projets et les demandes qui rapportent le plus sans le dépasser.'
+            : 'Il faut au moins un projet actif ou une demande à traiter.'}
+        </EmptyState>
+        <ArchivedList list={archived} busy={actions.busy} onRestore={(id) => void archive(id, false)} />
+      </div>
+    );
+
+  const setEntry = (row: SelectionRow, patch: Partial<SelectionEntry>) => {
+    const key = selectionKey(row);
+    const before = current.entries.find((e) => selectionKey(e) === key) ?? { kind: row.kind, id: row.id, mode: 'auto' as const, cost: null, loadDays: null };
+    edits.change(saved, { entries: [...current.entries.filter((e) => selectionKey(e) !== key), { ...before, ...patch }] });
+  };
+  const unrated = outcome.rows.filter((r) => r.score === null).length;
+  // Les jours ne se montrent que lorsqu'ils comptent : une limite donnée, ou une charge saisie dans l'essai.
+  const showLoad = current.loadDays !== null || current.entries.some((e) => e.loadDays !== null);
+  const byKey = new Map(candidates.map((c) => [selectionKey(c), c]));
+
+  return (
+    <div className="portfolio-panel selection">
+      <div className="selection-tabs">
+        <span role="group" aria-label="Essais" className="selection-trials">
+          {active.map((s) => (
+            <Button
+              key={s.id}
+              size="sm"
+              aria-pressed={!comparing && s.id === saved.id}
+              onClick={() => {
+                setChosenId(s.id);
+                setComparing(false);
+              }}
+            >
+              {edits.shown(s).name}
+            </Button>
+          ))}
+          {active.length > 1 && (
+            <Button size="sm" aria-pressed={comparing} onClick={() => setComparing(!comparing)}>
+              Comparer les essais
+            </Button>
+          )}
+        </span>
+        <Button size="sm" variant="ghost" disabled={actions.busy} onClick={() => void create(current)}>
+          Copier dans un nouvel essai
+        </Button>
+        {!comparing && (
+          <span className="selection-end">
+            <ScreenExportButton
+              testId="choix"
+              title="Exporter l’essai"
+              intro={`L’essai « ${current.name} » : ses limites, son résultat et la raison de chaque ligne.`}
+              fileStem={`${current.name} ${today}`}
+              onExport={async (format, target) => {
+                const { refused } = await edits.settled();
+                if (refused) throw refused;
+                return call('documents.exportSheet', { sheet: { kind: 'selection', id: saved.id }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed });
+              }}
+            />
+            <Button
+              variant="primary"
+              onClick={() => {
+                // L'essai joint est celui qui est enregistré : après un refus, on relit d'abord ce qui l'est vraiment.
+                void edits.settled().then(({ refused }) => {
+                  if (refused) return;
+                  const last = edits.shown(saved);
+                  setDeciding(arbitrationDraft(last, solveSelection(last, candidates)));
+                });
+              }}
+            >
+              Enregistrer la décision…
+            </Button>
+          </span>
+        )}
+      </div>
+      <ErrorBanner error={edits.error} />
+      <ErrorBanner error={actions.error} />
+      {comparing ? (
+        <CompareSelections selections={active.map(edits.shown)} candidates={candidates} />
+      ) : (
+        <div key={saved.id}>
+          <div className="selection-limits">
+            <TextField id="sel-name" label="Nom de l’essai" value={current.name} onCommit={(name) => edits.change(saved, { name })} />
+            <NumberField id="sel-budget" label="Budget" value={current.budget} onCommit={(budget) => edits.change(saved, { budget })} />
+            <TextField id="sel-currency" label="Devise" value={current.currency} onCommit={(currency) => edits.change(saved, { currency })} />
+            <NumberField id="sel-load" label="Jours disponibles" value={current.loadDays} onCommit={(loadDays) => edits.change(saved, { loadDays })} />
+          </div>
+          <Summary selection={current} outcome={outcome} showLoad={showLoad} />
+          {!outcome.exact && <p className="muted small">Bon ensemble trouvé ; toutes les combinaisons n’ont pas été examinées.</p>}
+          {unrated > 0 && (
+            <p className="selection-hint">
+              {plural(unrated, 'élément n’a pas toutes ses notes : le calcul ne peut pas le choisir', 'éléments n’ont pas toutes leurs notes : le calcul ne peut pas les choisir')}.{' '}
+              <button type="button" className="link-button" onClick={onShowPriorities}>
+                Noter les projets
+              </button>
+            </p>
+          )}
+          <div className="table-wrap">
+            <table className="table selection-table" aria-label="Projets et demandes de l’essai">
+              <thead>
+                <tr>
+                  <th scope="col">Résultat</th>
+                  <th scope="col">Projet ou demande</th>
+                  <th scope="col">Score</th>
+                  <th scope="col" className="selection-number">Coût</th>
+                  {showLoad && <th scope="col" className="selection-number">Jours</th>}
+                  <th scope="col">Pourquoi</th>
+                  <th scope="col">Votre choix</th>
+                </tr>
+              </thead>
+              <tbody>
+                {displayOrder(outcome.rows).map((r) => (
+                  <CandidateRow
+                    key={selectionKey(r)}
+                    row={r}
+                    candidate={byKey.get(selectionKey(r))}
+                    currency={current.currency}
+                    showLoad={showLoad}
+                    onEntry={(patch) => setEntry(r, patch)}
+                    onOpen={() => (r.kind === 'project' ? openProject(r.id, 'cockpit') : nav.navigate({ kind: 'section', key: 'requests', anchor: r.id }))}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {curve.length > 2 && (
+            <section className="selection-curve" aria-label="Ce que rapporte chaque budget">
+              <h3>Ce que rapporte chaque budget</h3>
+              <Chart
+                name="choix-budget"
+                height={240}
+                model={{
+                  title: 'Part du score total selon le budget',
+                  categoryHeader: 'Budget',
+                  categoryNoun: ['budget', 'budgets'],
+                  categories: curve.map((p) => `${formatAmount(p.budget)} ${current.currency}`),
+                  series: [{ key: 'score', label: 'Part du score total', tone: 'progress', values: curve.map((p) => p.score), shape: 'line' }],
+                  unit: { kind: 'percent' },
+                  notes: curve.map((p) => `${plural(p.kept, 'retenu', 'retenus')}${p.budget === current.budget ? ', budget de l’essai' : ''}`),
+                }}
+              />
+            </section>
+          )}
+          <OtherActions testId="essai-gestes">
+            <Button size="sm" disabled={actions.busy} onClick={() => void archive(saved.id, true)}>
+              Mettre cet essai de côté
+            </Button>
+          </OtherActions>
+        </div>
+      )}
+      <ArchivedList list={archived} busy={actions.busy} onRestore={(id) => void archive(id, false)} />
+      <Rules rules={q.data.rules} />
+      {deciding && (
+        <ArbitrationForm
+          draft={deciding}
+          onClose={() => setDeciding(null)}
+          onSaved={() => {
+            setDeciding(null);
+            onRecorded();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ArchivedList({ list, busy, onRestore }: { list: readonly PortfolioSelection[]; busy: boolean; onRestore: (id: string) => void }) {
+  if (list.length === 0) return null;
+  return (
+    <OtherActions label={`Essais mis de côté (${list.length})`} testId="essais-de-cote">
+      <ul className="demand-program-list">
+        {list.map((s) => (
+          <li key={s.id}>
+            {s.name}{' '}
+            <Button size="sm" disabled={busy} onClick={() => onRestore(s.id)} aria-label={`Remettre ${s.name}`}>
+              Remettre
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </OtherActions>
+  );
+}

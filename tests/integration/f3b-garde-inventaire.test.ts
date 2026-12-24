@@ -166,6 +166,7 @@ BY_SERVICE.portfolio = ['portfolio.setScore'];
 BY_SERVICE.portfolio.push('portfolio.convertRequest', 'portfolio.classifyProject', 'portfolio.recordArbitration');
 for (const m of ['portfolio.createRequest', 'portfolio.updateRequest', 'portfolio.setRequestScore', 'portfolio.decideRequest', 'portfolio.reopenRequest', 'portfolio.startQualification'])
   EXCEPTIONS[m] = 'demande reçue avant tout projet (ressource de l’espace), pas une ligne de projet';
+for (const m of ['portfolio.saveSelection', 'portfolio.archiveSelection']) EXCEPTIONS[m] = 'essai de choix selon le budget (ressource de l’Espace de travail), aucun projet écrit';
 for (const m of ['portfolio.saveProgram', 'portfolio.archiveProgram']) EXCEPTIONS[m] = 'programme du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.saveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';

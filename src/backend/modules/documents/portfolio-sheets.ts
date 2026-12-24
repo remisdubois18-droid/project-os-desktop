@@ -7,6 +7,8 @@ import type { ExportSheet } from '../../../core/contracts/api/documents-exports'
 import { PosError } from '../../../core/contracts/errors';
 import { printedBy, type PrintDocument } from '../../../core/documents/print-html';
 import { requestsPrintDocument } from '../../../core/documents/requests-print';
+import { selectionPrintDocument } from '../../../core/documents/selection-print';
+import { solveSelection } from '../../../core/portfolio/selection';
 import type { ModuleContext } from '../types';
 import { screenExportTarget, writeScreenExport } from './bao16-common';
 
@@ -28,6 +30,17 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const shown = [...new Set(sheet.ids)].flatMap((id) => byId.get(id) ?? []);
       if (shown.length === 0) throw new PosError('VALIDATION', 'Aucune demande à exporter.');
       return { doc: requestsPrintDocument({ requests: shown, total: requests.length, today, footer: printedBy(new Date()) }), count: shown.length };
+    },
+  },
+  selection: {
+    stem: 'choix-des-projets',
+    name: 'Choix des projets',
+    async build(ctx, sheet, today) {
+      const { selections, candidates } = await ctx.app.call('portfolio.selections', { today });
+      const selection = selections.find((x) => x.id === sheet.id);
+      if (!selection) throw new PosError('NOT_FOUND', 'Essai introuvable.');
+      const outcome = solveSelection(selection, candidates);
+      return { doc: selectionPrintDocument({ selection, outcome, today, footer: printedBy(new Date()) }), count: outcome.rows.length };
     },
   },
 };

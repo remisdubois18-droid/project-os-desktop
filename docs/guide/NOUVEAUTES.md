@@ -654,6 +654,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Demandes : un tableau par statut où l’on glisse les cartes, à côté de la liste. Chaque demande peut avoir un
   responsable, une date de réponse promise, un coût et une charge en jours. Les réponses en retard se voient en jaune, en
   tête de page ; une demande qui ressemble à une autre est signalée pendant la saisie ; la liste s’exporte en PDF ou en Excel.
+- Portefeuille, « Choix selon le budget » : donnez un budget, l’application montre quels projets et quelles demandes retenir.
+  Vous pouvez en imposer ou en écarter, comparer plusieurs essais, puis garder la décision avec ses chiffres.
 
 ## 0.9.0
 
