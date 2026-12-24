@@ -50,7 +50,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const blocked = blockedWords(def, ctx.items, today);
   const viewItems = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
   // Filtre commun des vues (TL3) : une ligne masquée n'est pas rendue ; « Non planifiés » ne liste que les éléments gardés.
-  const filter = useViewFilter(ctx, view.typeKeys, viewItems);
+  const filter = useViewFilter(ctx, view, viewItems);
   const items = [...filter.kept].sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
 
   // DSA-22 : « Exporter la frise en PDF… » est offert par la fenêtre « Exporter… » ; le geste lit la frise au moment du clic.
@@ -59,8 +59,8 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const hasDates = useMemo(() => filter.kept.some((i) => planningSpan(def, i) !== null), [filter.kept, def]);
   // Ce que l'export peut offrir (TL3C) : tout ce que le filtre retient est affiché (lignes datées et « Non planifiés »), chaque élément une fois.
   const exportScope = useMemo<ViewExportScope>(
-    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived, ...(hasDates ? { drawing: { label: TIMELINE_PRINT_ENTRY, hint: TIMELINE_PRINT_ENTRY_HINT, wait: printWaiting ? TIMELINE_PRINT_WAIT : null, open: () => openPrint.current() } } : {}) }),
-    [viewItems.length, filter.kept, filter.active, filter.archived, hasDates, printWaiting],
+    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, archived: filter.archived, ...(hasDates ? { drawing: { label: TIMELINE_PRINT_ENTRY, hint: TIMELINE_PRINT_ENTRY_HINT, wait: printWaiting ? TIMELINE_PRINT_WAIT : null, open: () => openPrint.current() } } : {}) }),
+    [viewItems.length, filter.kept, filter.narrowed, filter.archived, hasDates, printWaiting],
   );
 
   const rows = useMemo(

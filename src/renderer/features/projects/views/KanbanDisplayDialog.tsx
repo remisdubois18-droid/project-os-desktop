@@ -2,7 +2,7 @@
 import { useId, useState } from 'react';
 import type { BoardSavedView, BoardViewConfig } from '../../../../core/contracts/api/boards';
 import type { AxisChoice } from '../../../../core/domain/board-axes';
-import { CARD_DETAILS, DEFAULT_DISPLAY, EXTRA_FIELDS_MAX, sameDisplay, type BoardDisplay, type CardDetail, type FieldChoice } from '../../../../core/domain/board-display';
+import { CARD_DETAILS, EXTRA_FIELDS_MAX, sameDisplay, type BoardDisplay, type CardDetail, type FieldChoice } from '../../../../core/domain/board-display';
 import { VIEWS_PER_BOARD_MAX, VIEW_NAME_MAX, validateViewName } from '../../../../core/domain/board-look';
 import { call, toApiError } from '../../../api/client';
 import { Button, FormField, Modal } from '../../../components/ui';
@@ -28,6 +28,8 @@ export interface KanbanDisplayDialogProps {
   viewKey: string;
   display: BoardDisplay;
   onChange: (next: BoardDisplay) => void;
+  /** Affichage de départ, choisi par la méthode ou celui de l'application. */
+  start: BoardDisplay;
   axes: readonly AxisChoice[];
   fields: readonly FieldChoice[];
   sums: readonly FieldChoice[];
@@ -42,7 +44,7 @@ export interface KanbanDisplayDialogProps {
   onClose: () => void;
 }
 
-export function KanbanDisplayDialog({ projectId, viewKey, display, onChange, axes, fields, sums, hasStates, views, config, canSave, onApply, onClose }: KanbanDisplayDialogProps) {
+export function KanbanDisplayDialog({ projectId, viewKey, display, onChange, start, axes, fields, sums, hasStates, views, config, canSave, onApply, onClose }: KanbanDisplayDialogProps) {
   const id = useId();
   const set = (patch: Partial<BoardDisplay>) => onChange({ ...display, ...patch });
   const axisOptions = (other: string | null) =>
@@ -59,7 +61,7 @@ export function KanbanDisplayDialog({ projectId, viewKey, display, onChange, axe
       onClose={onClose}
       footer={
         <>
-          <Button disabled={sameDisplay(display, DEFAULT_DISPLAY)} data-testid="kanban-display-reset" onClick={() => onChange(DEFAULT_DISPLAY)}>
+          <Button disabled={sameDisplay(display, start)} data-testid="kanban-display-reset" onClick={() => onChange(start)}>
             Revenir à l’affichage de départ
           </Button>
           <Button variant="primary" onClick={onClose}>

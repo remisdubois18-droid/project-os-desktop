@@ -375,6 +375,16 @@ Onglet **Vues** : ajoutez des vues (liste, Kanban, planning, calendrier), choisi
 vue Kanban n’affiche que des types sans statuts, une remarque rappelle que c’est un **tableau libre** : la méthode ne fixe
 pas de statuts pour ces cartes. Dans tous les projets, les colonnes du tableau sont à la personne qui l’utilise, et déplacer une
 carte ne change jamais son statut ni ne la termine.
+
+Sous **À l’ouverture**, choisissez le point de départ d’une vue :
+
+- **Montrer seulement certains éléments** : par exemple une vue « Risques forts » où la criticité vaut « Forte ». Un élément
+  ajouté depuis cette vue reçoit la valeur demandée. Un encart du tableau de bord qui liste la vue suit la même condition.
+- **Trier par**, **Regrouper par** et **Masquer les éléments terminés ou annulés**, pour une liste.
+- **Lignes du tableau**, pour un Kanban.
+
+Chacun garde la main dans son projet : voir [Travailler dans la liste](04-projets-vues.md#travailler-dans-la-liste).
+
 Onglet **Tableau de bord** : **Composer le tableau de bord** (encarts à ajouter, retirer, ordonner ; liste d’une vue
 filtrée par état).
 

@@ -58,7 +58,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
 
   const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
   // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
-  const filter = useViewFilter(ctx, view.typeKeys, viewItems);
+  const filter = useViewFilter(ctx, view, viewItems);
   const { byDate, undated } = useMemo(() => {
     const map = new Map<string, Item[]>();
     let none = 0;
@@ -97,8 +97,8 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   // Ce que l'export peut offrir (TL3C, P2) : « affiché » = ce que le filtre retient, quel que soit le mois visible et le nombre de pastilles
   // par jour, éléments sans date compris (ils sont dans le fichier) ; « tout » = les éléments des types de la vue, archivés compris.
   const exportScope = useMemo<ViewExportScope>(
-    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived, undated }),
-    [viewItems, filter.kept, filter.active, filter.archived, undated],
+    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, archived: filter.archived, undated }),
+    [viewItems, filter.kept, filter.narrowed, filter.archived, undated],
   );
   const dayCell = (iso: string, dayOfMonth: number, outside: boolean, cap: number) => {
     const list = byDate.get(iso) ?? [];

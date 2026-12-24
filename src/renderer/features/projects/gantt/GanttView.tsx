@@ -75,7 +75,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const copy = isCopy(ctx.project);
   const writableProject = projectWritable(ctx.project);
   const viewItems = useMemo(() => ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)), [ctx.items, view.typeKeys]);
-  const filter = useViewFilter(ctx, view.typeKeys, viewItems);
+  const filter = useViewFilter(ctx, view, viewItems);
 
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId) || workspaceChanged(n);
   const links = useQuery(() => call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }), [projectId], concerns);
