@@ -106,7 +106,7 @@ describe('planning d’un projet → XML de projet (planningToMspdi)', () => {
   const N = item('6', {});
   const links = [dep('l1', '3', '2', { dependencyType: 'ss', lagDays: 1 }), dep('l2', '4', '3'), dep('l3', '3', 'ailleurs'), { ...dep('l4', '3', '2'), kind: 'relates_to' } as Link];
   const run = (calendar = week, reference: Map<string, { start: string; end: string } | null | 'absent'> | null = null) =>
-    planningToMspdi({ def, viewItems: [P, A, B, J, X, N], projectItems: [P, A, B, J, X, N], links, calendar, reference });
+    planningToMspdi({ def, viewItems: [P, A, B, J, X, N], projectItems: [P, A, B, J, X, N], links, calendar, reference, today: '2027-01-29' });
 
   it('arbre (parent sans date propre : barre calculée), jalon, tâche annulée inactive, élément sans date non écrit', () => {
     const r = run();

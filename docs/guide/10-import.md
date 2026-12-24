@@ -114,6 +114,9 @@ de chaque tâche d’un XML de Microsoft Project. L’export du planning les éc
 quand sa date est le début de la tâche : Microsoft Project la pose tout seul dès qu’on tape une date. Un fichier `.mpp` ou
 `.mpx` ne donne pas ses contraintes : enregistrez-le en XML.
 
+Une tâche terminée part à 100 % vers Microsoft Project, qui demande alors un début et une fin réels. Si vous ne les avez pas saisis,
+le fichier porte les dates prévues. Au retour, elles ne sont jamais prises pour une saisie.
+
 ## Planning : tâches de même nom
 
 Dans un planning (XML de Microsoft Project, `.mpx`, `.mpp`), deux tâches peuvent porter le même nom (« Essais »,

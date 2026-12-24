@@ -2,7 +2,8 @@
  * Planning d'un projet → XML de projet de Microsoft Project (MSPDI ; D-337, suite de D-323, D-329 et D-333 ; UC-16, UC-19, UC-21) : noyau pur, sans
  * base ni horloge. Construit le modèle écrit par `mspdiXml` à partir de ce que montre le Gantt : mêmes éléments (types de la vue), même arbre
  * (`buildWbsTree`, barre d'un parent calculée par `computeWbsRollups`), mêmes dates (`exportedPeriod`), mêmes dépendances (`depends_on` d'un même projet,
- * type et décalage), avancement réel saisi (D-333) et, si une référence est choisie, ses dates (`referenceSpans`, D-329) en référence n° 0.
+ * type et décalage), même avancement (D-333 ; une tâche terminée est à 100 %, `exportedProgress`) et, si une référence est choisie, ses dates
+ * (`referenceSpans`, D-329) en référence n° 0.
  *
  * Choix (réversibles) :
  * - une tâche feuille non commencée porte une contrainte « Ne pas commencer avant » sa date écrite : Microsoft Project replanifie à l'ouverture, la
@@ -27,7 +28,7 @@ import { countWorkdays, type WorkCalendar } from '../domain/workdays';
 import { DEPENDENCY_KIND } from '../portfolio/dependencies';
 import { assigneeOf } from '../reminders/work';
 import type { MspdiResource } from '../imports/mspdi';
-import { exportedPeriod } from '../imports/planning-return';
+import { exportedPeriod, exportedProgress } from '../imports/planning-return';
 import type { MspdiWriteTask } from './mspdi-writer';
 
 export interface PlanningExportInput {
@@ -41,6 +42,8 @@ export interface PlanningExportInput {
   calendar: WorkCalendar | null;
   /** Dates de la référence choisie par élément (`referenceSpans`) ; `null` : aucune référence écrite. */
   reference: ReadonlyMap<string, ReferenceSpan> | null;
+  /** Jour du poste : aucune date réelle écrite n'est après lui. */
+  today: string;
 }
 
 export interface PlanningExport {
@@ -137,12 +140,12 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     const ref = a.reference?.get(item.id);
     const span = ref && ref !== 'absent' ? ref : null;
     if (span) withReference += 1;
-    const actualStart = r.summary ? null : (item.actualStart ?? null);
+    const progress = r.summary ? null : exportedProgress(a.def, item, { start: r.start, end: r.end }, a.today);
     return {
       uid: String(i + 1),
       id: String(i + 1),
       name: item.title || item.ref,
-      origin: { ref: item.ref, id: item.id },
+      origin: { ref: item.ref, id: item.id, ...(progress?.filled ? { filledActuals: progress.filled } : {}) },
       outlineLevel: r.level,
       outlineNumber: r.outline,
       wbs: r.outline,
@@ -151,16 +154,16 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
       durationHours,
       milestone: r.milestone,
       summary: r.summary,
-      percentComplete: r.summary ? null : (item.percentComplete ?? 0),
+      percentComplete: progress?.percentComplete ?? null,
       notes: '',
       predecessors: preds.get(item.id) ?? [],
       resourceNames: assignee ? [assignee] : [],
-      actualStart,
-      actualFinish: r.summary ? null : (item.actualEnd ?? null),
+      actualStart: progress?.actualStart ?? null,
+      actualFinish: progress?.actualEnd ?? null,
       baselineStart: span ? (r.milestone ? span.end : span.start) : null,
       baselineFinish: span ? span.end : null,
       baselineDurationHours: span ? hoursOf(span.start, span.end) : null,
-      constraintStart: r.summary || actualStart ? null : r.start,
+      constraintStart: r.summary || progress?.actualStart ? null : r.start,
       ...(item.constraintType || item.deadline ? { scheduling: r.summary ? { constraint: null, deadline: item.deadline ?? null } : schedulingOf(item) } : {}),
       ...(cancelled ? { inactive: true } : {}),
     };
