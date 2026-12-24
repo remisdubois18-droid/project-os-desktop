@@ -151,6 +151,8 @@ export interface TeamProjectView {
   mine: Record<TeamRubric, TeamRight> | null;
   /** La personne peut partager ce projet, changer les accès et arrêter le partage. */
   canManage: boolean;
+  /** La personne peut aussi nommer ou retirer un responsable, et arrêter le partage : administrateur, ou qui a partagé le projet. */
+  canNameOwners: boolean;
   /** Toutes les personnes de l'équipe, celles sans accès comprises (`{ kind: 'none' }`). Vide sans équipe. */
   access: { memberId: string; access: TeamAccess }[];
 }

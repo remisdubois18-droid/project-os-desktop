@@ -13,6 +13,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import { call, toApiError } from '../../../api/client';
 import { subscribeCardEvents } from './automation-events';
 import { runDueRepeat, undoDueRun, type DueCall } from './automation-due';
+import { inOneLot } from './one-lot';
 import { readButtonContext, LENT_REASON } from './automation-run';
 import { dueAdvanced, dueLentRefused, dueOffNote, duePartial, dueRefused, dueUndone, dueUndoPartial, DUE_PAUSED_NOTE, DUE_PROJECT_PAUSED_NOTE } from './automation-due-messages';
 import { loadDueDays, STATION } from './use-automations';
@@ -51,7 +52,7 @@ export async function advanceDue(cur: { projectId: string; def: MethodDefinition
     const today = toIsoDate(new Date());
     const dueDays = await loadDueDays(today, cur.projectId);
     const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: repeat.viewKey, def: cur.def, me: scope.me ?? '', withoutTemplates: true, dueDays });
-    const out = await runDueRepeat(pinned, { ctx, item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: STATION });
+    const out = await inOneLot((c) => runDueRepeat(c, { ctx, item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: STATION }));
     if (!stillHere()) return null;
     if (!out.started) return { text: dueRefused(out.refusal ?? 'l’avance n’a pas pu démarrer.'), run: null };
     const lent = out.failures.some((f) => f.reason === LENT_REASON);
@@ -107,7 +108,7 @@ export function useDueRepeat(a: { projectId: string; viewKey: string; def: Metho
       const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
       const fresh = state.runs.find((x) => x.id === run.id) ?? run;
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', withoutTemplates: true });
-      const out = await undoDueRun(pinned, { ctx, run: fresh, state });
+      const out = await inOneLot((c) => undoDueRun(c, { ctx, run: fresh, state }));
       if (out.failure) setNote({ text: out.failure, run: null });
       else setNote({ text: out.kept.length === 0 ? dueUndone(out.restored) : dueUndoPartial(out.restored, out.kept.map((k) => `${k.ref} : ${k.why}`).join(' ; ')), run: null });
     } catch (e) {

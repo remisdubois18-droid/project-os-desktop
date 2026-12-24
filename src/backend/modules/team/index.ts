@@ -4,11 +4,13 @@
  */
 import type { BackendModule } from '../types';
 import { createMembersHandlers } from './members/handlers';
+import { myRights } from './rights/gate';
 import { createRightsHandlers } from './rights/handlers';
 import { createTransportHandlers } from './transport/handlers';
 
 export const teamModule: BackendModule = {
   id: 'team',
   migrations: [],
+  teamRightsOf: myRights,
   createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx) }),
 };
