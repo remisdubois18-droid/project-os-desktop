@@ -20,7 +20,7 @@ import { fileStateOf } from '../../util/managed-file';
 import { awaitedField, isUnproven } from '../../workspace/awaited-contents';
 import { meetingHoursOf } from '../../workspace/meeting-hours';
 import { projectFoldersOf } from '../../workspace/project-folders';
-import { type AgendaRow, type AttachmentRefCall, type AttachmentRow, type DetailsRow, type DraftRow, MEETING_SOURCE_KIND, type MeetingContext, type MinutesRow, PRESENTED_ACTION, type ParticipantRow, parsePresentedEvent, toAgenda, toDraft, toParticipant, toVersion } from './service-support';
+import { type AgendaRow, ASSISTANT_SOURCE_KIND, type AttachmentRefCall, type AttachmentRow, type DetailsRow, type DraftRow, MEETING_SOURCE_KIND, type MeetingContext, type MinutesRow, PRESENTED_ACTION, type ParticipantRow, parsePresentedEvent, toAgenda, toDraft, toParticipant, toVersion } from './service-support';
 
 const FOLDER_UNREACHABLE = 'le dossier du projet ne répond pas';
 
@@ -130,7 +130,8 @@ export abstract class MeetingServiceBase {
           date: meetingDate(def, item),
           category: stateCategory(def, item.typeKey, item.state),
           agendaCount: count('SELECT COUNT(*) AS n FROM meeting_agenda WHERE meeting_id = ?', item.id),
-          pendingProposals: this.s.proposals.list({ projectId, sourceKind: MEETING_SOURCE_KIND, sourceId: item.id, status: ['pending'] }).length,
+          // Celles de l'assistant s'examinent au même endroit : le même nombre que l'onglet « Propositions » de la réunion.
+          pendingProposals: [MEETING_SOURCE_KIND, ASSISTANT_SOURCE_KIND].reduce((n, sourceKind) => n + this.s.proposals.list({ projectId, sourceKind, sourceId: item.id, status: ['pending'] }).length, 0),
           minutesVersion: lastVersion === null || lastVersion === undefined ? null : Number(lastVersion),
           hours: meetingHoursOfRow(details),
           seriesId: details?.series_id ?? null,

@@ -103,6 +103,14 @@ function FollowingDialog({ detail, count, onClose }: { detail: MeetingDetail; co
   );
 }
 
+/** Ce que fait « Arrêter la série » ; les cas gardés sont ceux de `removeFollowing` (service des réunions). */
+export const stopSeriesWords = (next: number): string =>
+  [
+    `${plural(next, 'réunion suivante part à la corbeille, sauf si elle a déjà un contenu à garder', 'réunions suivantes partent à la corbeille, sauf celles qui ont déjà un contenu à garder')}.`,
+    'Est gardée une réunion qui a des notes, même privées, une pièce jointe, une proposition, un enregistrement ou un compte rendu.',
+    'Est aussi gardée celle dont un point est traité, reporté, incertain, repris d’une autre réunion ou lié à un élément du projet.',
+  ].join('\n');
+
 export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?: ((meetingId: string) => void) | undefined }) {
   const [dialog, setDialog] = useState<'repeat' | 'following' | null>(null);
   const { run, error, busy } = useRunner();
@@ -115,14 +123,14 @@ export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?
   const stop = async () => {
     const ok = await askConfirm({
       title: 'Arrêter la série ?',
-      message: `${plural(next.length, 'réunion suivante part', 'réunions suivantes partent')} à la corbeille. Celles où il y a déjà des notes, un enregistrement ou un compte rendu sont gardées.`,
+      message: stopSeriesWords(next.length),
       confirmLabel: 'Mettre à la corbeille',
       cancelLabel: 'Garder la série',
     });
     if (!ok) return;
     void run(
       () => call('meetings.removeFollowing', { meetingId: detail.meeting.id }),
-      (r) => `${plural(r.removed, 'réunion mise à la corbeille', 'réunions mises à la corbeille', 'Aucune réunion mise à la corbeille')}${r.kept ? ` ; ${plural(r.kept, 'réunion gardée', 'réunions gardées')} car on y a déjà écrit` : ''}`,
+      (r) => `${plural(r.removed, 'réunion mise à la corbeille', 'réunions mises à la corbeille', 'Aucune réunion mise à la corbeille')}${r.kept ? ` ; ${plural(r.kept, 'réunion gardée, qui a déjà un contenu', 'réunions gardées, qui ont déjà un contenu')}` : ''}`,
     );
   };
 
