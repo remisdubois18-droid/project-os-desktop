@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 const METHOD = pilotageSimpleMethod();
-const TABLES = ['resources_rates', 'resources_assignments', 'resources_known_people', 'resources_capacities'];
+const TABLES = ['resources_rates', 'resources_project_rates', 'resources_assignments', 'resources_known_people', 'resources_capacities'];
 
 async function world() {
   env = testEnv();
@@ -40,11 +40,11 @@ const loads = (w: { resources: { resource: string | null; total: number }[] }) =
 
 /* ============================================================================================ 1. Déclarations */
 describe('BAO-5 — module propre au poste et catalogue', () => {
-  it('quatre tables propres au poste, aucune méthode captée, événements du poste', () => {
+  it('cinq tables propres au poste, aucune méthode captée, événements du poste', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'resources')!;
     expect(m.replication).toEqual({ stationTables: TABLES, stationEventKinds: ['resource_rate', 'resource_assignment', 'resource_capacity'] });
     expect(m.tableScopes).toBeUndefined();
-    expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init', 'resources.0002_capacities']);
+    expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init', 'resources.0002_capacities', 'resources.0003_project_rates']);
   });
 
   it('aucune colonne de nom dans les tables : des identifiants, des nombres, une empreinte, des colonnes « *_at » et « *_by »', async () => {

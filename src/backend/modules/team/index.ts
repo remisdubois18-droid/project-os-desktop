@@ -6,6 +6,7 @@ import { TEAM_PLACES_SERVICE, type TeamPlacesOf } from '../../../core/team/place
 import { owned } from '../../util/purge-rows';
 import type { BackendModule } from '../types';
 import { changesMigrations, CHANGES_STATION_TABLES } from './changes/migrations';
+import { filesMigrations, FILES_STATION_TABLES } from './files/migrations';
 import { connectTeam, openTeam } from './here';
 import { createLifeHandlers } from './life/handlers';
 import { leavePresence, startPresence } from './life/presence';
@@ -21,7 +22,7 @@ import { createTransportHandlers } from './transport/handlers';
 
 export const teamModule: BackendModule = {
   id: 'team',
-  migrations: [...changesMigrations, ...membersMigrations, ...reviewMigrations, ...sealedMigrations],
+  migrations: [...changesMigrations, ...membersMigrations, ...reviewMigrations, ...filesMigrations, ...sealedMigrations],
   onSessionStart: (session, modules) => {
     openTeam(session, modules);
     session.service<TeamPlacesOf>(TEAM_PLACES_SERVICE, (s) => (projectId) => placesOf(s, projectId, lastExchangeAt(s)));
@@ -39,5 +40,5 @@ export const teamModule: BackendModule = {
   purgeProjectData: (session, projectId) => ['sealed_keys', 'sealed_notes', 'sealed_rates', 'team_drawn_keys', 'team_shown_notes'].reduce((n, table) => n + Number(session.db.run(`DELETE FROM ${table} WHERE project_id = ?`, projectId).changes), 0),
   beforeClose: async (session, hurry) => void (await Promise.all([leavePresence(session), settleTeamExchange(session, hurry)])),
   createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx), ...createLifeHandlers(ctx), ...createReviewHandlers(ctx) }),
-  replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations', ...REVIEW_STATION_TABLES, ...SEALED_STATION_TABLES], stationEventKinds: ['team'] },
+  replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations', ...REVIEW_STATION_TABLES, ...FILES_STATION_TABLES, ...SEALED_STATION_TABLES], stationEventKinds: ['team'] },
 };
