@@ -4,6 +4,7 @@ import { lockOwner } from '../../src/backend/modules/projectfolder/together';
 import { editorLocksOf, nameKey } from '../../src/backend/workspace/editor-locks';
 import { markerTeam, parseProjectFolderMarker } from '../../src/core/contracts/project-folder';
 import { openedLabel, openedNotice } from '../../src/renderer/features/documents/opened-texts';
+import { bringBackLines, TEAM_BRING_BACK_KEEPER } from '../../src/renderer/features/projectfolder/texts';
 
 const ID = '01a2a78b-5e17-72fb-9279-61ae20216ebb';
 const seul = { format: 'project-os/project-folder', formatVersion: 1, folderId: ID, projectId: ID, projectName: 'Site', workspaceId: ID, createdAt: '2026-12-24T10:00:00.000Z' };
@@ -50,6 +51,29 @@ describe('fichier de verrou', () => {
   it('les noms de Word perdent leurs premiers signes, sans distinguer les majuscules', () => {
     expect(editorLocksOf('Cahier.docx')).toContain(nameKey('~$hier.docx'));
     expect(editorLocksOf('Cahier.docx')).toContain('.~lock.cahier.docx#');
+  });
+});
+
+describe('« Ramener le projet » : ce que la fenêtre annonce du dossier', () => {
+  const lignes = (shared: boolean, teamFolder: boolean, keeper = true) => bringBackLines({ shared, teamFolder, keeper });
+  const VIDE = 'puis retirés du dossier';
+  const ENTIER = 'Rien n’est retiré du dossier';
+
+  it('vidé tant que sa fiche ne nomme pas d’équipe, entier ensuite, même après l’arrêt du partage', () => {
+    for (const shared of [true, false]) {
+      expect(lignes(shared, false).join(' ')).toContain(VIDE);
+      expect(lignes(shared, false).join(' ')).not.toContain(ENTIER);
+      expect(lignes(shared, true).join(' ')).toContain(ENTIER);
+      expect(lignes(shared, true).join(' ')).not.toContain(VIDE);
+    }
+  });
+  it('après l’arrêt du partage : qui lit encore les fichiers, et comment les effacer', () => {
+    expect(lignes(false, true).join(' ')).toMatch(/lisibles par toute personne qui a accès au dossier\..*les effacer vous-même\./);
+    expect(lignes(false, true)).not.toContain(TEAM_BRING_BACK_KEEPER);
+    expect([lignes(true, true).at(-1), lignes(true, true, false).includes(TEAM_BRING_BACK_KEEPER)]).toEqual([TEAM_BRING_BACK_KEEPER, false]);
+  });
+  it('vingt-cinq mots au plus par phrase', () => {
+    for (const phrase of [lignes(false, false), lignes(true, true), lignes(false, true)].flat().flatMap((l) => l.split(/(?<=[.:])\s/))) expect(phrase.split(/\s+/).length).toBeLessThanOrEqual(25);
   });
 });
 

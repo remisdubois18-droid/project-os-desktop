@@ -127,8 +127,7 @@ export abstract class DocumentSync extends DocumentVersions {
         if (c.item.deletedAt || !c.details || c.details.archived_at || projectWriteRefusal(c.project) !== null || this.s.handedBack(c.project.id)) return null; // F3D : une copie rendue se traite comme un projet clos
         const plan = this.planFileVersion(c.item, c.details, prep.staged, 'external', prep.text, prep.note, this.nextVersion(documentId));
         this.writeVersion(plan, c.details, written);
-        this.sawOpened(documentId, prep.staged.sha256);
-        if (!this.isOpenInProgram(documentId)) this.closeIfDone(documentId);
+        this.settleOpening(c.details, prep.staged.sha256);
         this.digests.delete(this.abs(c.details.working_path));
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plan.number}`, { ref: c.item.ref, version: plan.number });
         return { documentId, ref: c.item.ref, version: plan.number };
@@ -165,7 +164,7 @@ export abstract class DocumentSync extends DocumentVersions {
     // soit dit (`prepareReleve`) ; automatique, passé.
     if (this.copyLink(details.working_path) || (!this.stores(details.project_id) && this.copyLink(`files/documents/${documentId}/versions`))) return mode !== 'automatic';
     const different = this.checkFile(this.abs(details.working_path), this.copyReference(documentId, latest), mode === 'automatic') === 'different';
-    if (!different && this.openingOf(documentId) !== null) this.isOpenInProgram(documentId);
+    if (!different && this.isLockToCheck(documentId)) this.isOpenInProgram(documentId);
     return different && !this.isSettledTogether(details, mode);
   }
 
@@ -190,9 +189,12 @@ export abstract class DocumentSync extends DocumentVersions {
     if (open) return true;
     const opening = this.openingOf(id);
     // Le texte était déjà là quand la personne a ouvert le document : il n'est pas d'elle.
-    if (opening === null || this.digestNow(path) === opening.seen) return !together.keeper || Date.now() - statSync(path).mtimeMs < FOLDER_REST_MS;
+    const now = this.digestNow(path);
+    if (opening === null || now === opening.seen) return !together.keeper || Date.now() - statSync(path).mtimeMs < FOLDER_REST_MS;
     // La version que la personne avait sous les yeux est d'un collègue et n'est pas encore arrivée : enregistrée tout de suite, la sienne paraîtrait faite à part.
-    return !this.versionRows(id).some((v) => v.sha256 === opening.seen) && Date.parse(this.s.now()) - opening.at < SEEN_WAIT_MS;
+    const waits = !this.versionRows(id).some((v) => v.sha256 === opening.seen) && Date.parse(this.s.now()) - opening.at < SEEN_WAIT_MS;
+    if (waits && opening.written !== now) this.noteOpened('UPDATE document_openings SET written = ? WHERE document_id = ?', now, id);
+    return waits;
   }
 
   /** Dossier tenu à plusieurs : un relevé demandé laisse le texte en cours dans le logiciel d'un collègue, et le dit. */
@@ -337,7 +339,10 @@ export abstract class DocumentSync extends DocumentVersions {
     const link = latest ? this.copyLink(c.details.working_path) : null;
     if (link && syncModeOf(p) === 'automatic') return null;
     if (!latest || (!link && this.workingStatus(c.details, latest, syncModeOf(p) === 'automatic') !== 'modified')) return null;
+    // Dossier tenu à plusieurs : mêmes règles que pour les autres formats (`prepareReleve`).
+    if (!link && this.isSettledTogether(c.details, syncModeOf(p))) return null;
     this.assertDocWritable(c);
+    if (!link && syncModeOf(p) === 'explicit') this.refuseOngoing(c.details);
     const path = this.abs(c.details.working_path);
     if (link && link !== path) throw copyReadRefusal(true, 'ELOOP');
     const bytes = readOneCopy(path);
@@ -365,6 +370,7 @@ export abstract class DocumentSync extends DocumentVersions {
         const { content, text } = this.importedContent(path, read);
         const plan = this.planFileVersion(c.item, c.details, content, 'external', text, read.note, this.nextVersion(c.item.id));
         this.writeVersion(plan, c.details, written);
+        this.settleOpening(c.details, read.sha256);
         this.digests.delete(path);
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plan.number}`, { ref: c.item.ref, version: plan.number });
         return { documentId: c.item.id, ref: c.item.ref, version: plan.number };

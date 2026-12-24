@@ -12,7 +12,7 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { OpenFolderDialog } from './OpenFolderDialog';
 import { ProjectCopyPart } from './ProjectCopyPart';
-import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING, TAKE_COPY_LINES, TAKEN_ELSEWHERE, TEAM_BRING_BACK_KEEPER, TEAM_BRING_BACK_LINES, TEAM_COPY_ELSEWHERE, TEAM_FOLDER, TEAM_HINT } from './texts';
+import { ACCEPT_LINES, bringBackLines, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING, TAKE_COPY_LINES, TAKEN_ELSEWHERE, TEAM_COPY_ELSEWHERE, TEAM_FOLDER, TEAM_HINT } from './texts';
 
 const TONES: Record<ProjectFolderStatus, string> = { workspace: 'neutral', reachable: 'success', toConfirm: 'warning', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
 /** Pendant une copie, l'avancement est relu à ce rythme. */
@@ -125,7 +125,8 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
 
   const bringBack = () =>
     run(async () => {
-      const message = [...(q.data?.shared ? TEAM_BRING_BACK_LINES : BRING_BACK_LINES), ...(q.data?.shared && q.data.keeper ? [TEAM_BRING_BACK_KEEPER] : [])].join('\n');
+      // L'état affiché peut dater : le partage a pu commencer ou s'arrêter depuis.
+      const message = bringBackLines(await call('projectfolder.state', { projectId })).join('\n');
       if (!(await askConfirm({ title: 'Ramener le projet dans l’Espace de travail ?', message, confirmLabel: 'Ramener le projet', cancelLabel: 'Annuler', danger: false }))) return null;
       return call('projectfolder.bringBack', { projectId });
     }, 'Le projet est rangé dans l’Espace de travail');

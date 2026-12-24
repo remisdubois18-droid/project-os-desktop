@@ -468,6 +468,7 @@ const INTEGRATED: Record<string, string> = {
   'documents.0009_dossiers': '92294d7dc85f03429bc3d354ce69802bc2fb753307482dd9bc300282cb5296d1',
   'documents.0010_depart': 'c39af49317ad60064b9f8b579fdda13ed35c586e8b0abfb9661007bbab069366',
   'documents.0011_ouvertures': 'c780cd2deb3f9c5f97e57e429b9383bebfa23949e27ac5439788619e6f3220a5',
+  'documents.0012_ouvertures_reconnues': '21c72cab5daa7f04cb6468728ed096e789bcafeadc51307589596f723b1c87c6',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
   'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',
   // D-555 : contrainte de date et date limite des éléments ; colonnes nulles, aucune ligne réécrite.

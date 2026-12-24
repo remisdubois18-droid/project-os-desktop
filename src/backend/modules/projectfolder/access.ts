@@ -174,6 +174,8 @@ export class FolderAccess implements ProjectFolderAccess {
     if (running) return running;
     const run = this.contact(row, write)
       .then(async (seen) => {
+        // Espace de travail fermé pendant l'attente : sa base ne se lit plus. L'appel qui attendait le dit lui-même.
+        if (this.s.isClosed) return seen;
         // Un collègue s'est chargé de la copie du projet : ce dossier sert toujours ici, mais plus rien n'y est déposé en double.
         if (seen === null && row.kept === 1 && this.expected(row).teamId !== null && (await this.contact(row, false, true)) === 'otherFolder') this.leaveKeeping(row);
         const cause = seen === 'otherFolder' && row.team !== null && this.expected(row).teamId === null ? 'notShared' : seen;
@@ -236,7 +238,7 @@ export class FolderAccess implements ProjectFolderAccess {
     if (row === null) return null;
     const known = this.known.get(projectId);
     const recent = known !== undefined && Date.now() - known.at < (known.cause === null ? SHARED_FOLDER_RULES.reachableForMs : SHARED_FOLDER_RULES.unreachableForMs);
-    return (recent ? Promise.resolve() : this.probe(row, false)).then(() => (this.unreachable(projectId) === null ? (this.beforeUse(projectId) ?? undefined) : undefined));
+    return (recent ? Promise.resolve() : this.probe(row, false)).then(() => (!this.s.isClosed && this.unreachable(projectId) === null ? (this.beforeUse(projectId) ?? undefined) : undefined));
   }
 
   glance(projectId: string): Promise<void> | null {

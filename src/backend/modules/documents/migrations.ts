@@ -272,4 +272,12 @@ export const documentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'documents.0012_ouvertures_reconnues',
+    description: 'Documents ouverts depuis ce poste : texte reconnu comme celui de la personne, pas encore enregistré (D-538)',
+    up(db) {
+      // written : empreinte de ce texte. Rouvrir le document ne le fait pas passer pour celui d'un collègue, ni l'inverse.
+      db.exec('ALTER TABLE document_openings ADD COLUMN written TEXT');
+    },
+  },
 ];

@@ -56,6 +56,8 @@ function copyThere(path: string): boolean {
 
 /** Document ouvert dans un logiciel sans fichier de verrou : tenu pour ouvert d'ici pendant ce délai. */
 const OPENING_KEPT_MS = 7 * 86_400_000;
+/** Tant qu'un logiciel tient le document, ce délai repart, une fois par jour. */
+const OPENING_RENEWED_MS = 86_400_000;
 const VERSIONS_SEEN = 'versions_seen';
 const lineageOf = (r: VersionRow) => ({ id: r.id, version: Number(r.version), base: r.made_from, sha256: r.sha256 });
 
@@ -909,16 +911,30 @@ export abstract class DocumentVersions extends DocumentRendering {
    * une version à son nom ; et cette version part de ce que la personne avait sous les yeux (`seen`), même si le dossier a changé depuis. Gardé dans la
    * base : la personne peut fermer Project OS avant son logiciel. Un logiciel sans fichier de verrou ne dit pas quand il se ferme : oublié après un délai.
    */
-  protected openingOf(documentId: string): { at: number; seen: string } | null {
-    const r = this.s.db.get<{ opened_at: string; seen: string }>('SELECT opened_at, seen FROM document_openings WHERE document_id = ?', documentId);
+  protected openingOf(documentId: string): { at: number; seen: string; written: string | null; locked: boolean } | null {
+    const r = this.s.db.get<{ opened_at: string; seen: string; written: string | null; locked: number }>('SELECT opened_at, seen, written, locked FROM document_openings WHERE document_id = ?', documentId);
     const at = r === undefined ? 0 : Date.parse(r.opened_at);
-    return r === undefined || !(Date.parse(this.s.now()) - at < OPENING_KEPT_MS) ? null : { at, seen: r.seen };
+    return r === undefined || !(Date.parse(this.s.now()) - at < OPENING_KEPT_MS) ? null : { at, seen: r.seen, written: r.written, locked: r.locked === 1 };
+  }
+  private ago(ms: number): string {
+    return new Date(Date.parse(this.s.now()) - ms).toISOString();
+  }
+  /** Ouvert d'ici, ou tenu par un logiciel la dernière fois, même il y a longtemps : le fichier de verrou est à regarder. */
+  protected isLockToCheck(documentId: string): boolean {
+    return this.s.db.get('SELECT 1 AS x FROM document_openings WHERE document_id = ? AND (locked = 1 OR opened_at > ?)', documentId, this.ago(OPENING_KEPT_MS)) !== undefined;
+  }
+  /** Repris sur un autre poste, l'Espace de travail se lit encore, mais rien ne s'y note. */
+  protected noteOpened(sql: string, ...values: (string | null)[]): void {
+    if (!this.s.lockLost) this.s.db.run(sql, ...values);
   }
 
-  /** Un logiciel tient-il ce fichier ? S'il vient de le rendre, et que tout est enregistré, le document n'est plus ouvert d'ici. */
+  /** Un logiciel tient-il ce fichier ? Tant que oui, l'ouverture d'ici ne s'oublie pas. */
   protected lookAtLock(documentId: string, path: string): boolean {
     const open = this.isOpenElsewhere(path);
-    if (open) this.s.db.run('UPDATE document_openings SET locked = 1 WHERE document_id = ? AND locked = 0', documentId);
+    if (open) {
+      this.noteOpened('UPDATE document_openings SET locked = 1 WHERE document_id = ? AND locked = 0 AND opened_at > ?', documentId, this.ago(OPENING_KEPT_MS));
+      this.noteOpened('UPDATE document_openings SET opened_at = ? WHERE document_id = ? AND locked = 1 AND opened_at < ?', this.s.now(), documentId, this.ago(OPENING_RENEWED_MS));
+    }
     return open;
   }
   /** Refermé sans rien y changer, ou dossier revenu à une version connue : ce qui s'y écrira ensuite n'est pas de la personne d'ici. */
@@ -934,21 +950,30 @@ export abstract class DocumentVersions extends DocumentRendering {
     return typeof read === 'object' ? read.sha : null;
   }
   protected closeIfDone(documentId: string): void {
-    this.s.db.run('DELETE FROM document_openings WHERE document_id = ? AND locked = 1', documentId);
+    this.noteOpened('DELETE FROM document_openings WHERE document_id = ? AND locked = 1', documentId);
   }
 
   /** La personne va ouvrir ce fichier. Un collègue le tient déjà : son logiciel le montrera en lecture seule, elle n'y écrira pas. */
   private noteOpening(documentId: string, path: string): void {
     if (this.isOpenElsewhere(path)) return;
-    const seen = this.digestNow(path);
-    // Rouvert avant d'être enregistré : ce texte est celui de la personne, et part toujours de ce qu'elle avait d'abord sous les yeux.
+    const now = this.digestNow(path);
+    if (now === null) return;
+    // Rouvert avant d'être enregistré : ce texte n'est celui de la personne que si un relevé l'a reconnu, ou si un logiciel a tenu le document depuis
+    // qu'elle l'a ouvert ; il part alors toujours de ce qu'elle avait d'abord sous les yeux. Sans rien qui le dise, un collègue a pu l'écrire.
     const before = this.openingOf(documentId);
-    if (before !== null && before.seen !== seen && !this.versionRows(documentId).some((v) => v.sha256 === seen)) return;
-    if (seen !== null) this.s.db.run('INSERT OR REPLACE INTO document_openings (document_id, opened_at, seen) VALUES (?, ?, ?)', documentId, this.s.now(), seen);
+    const own = before !== null && before.seen !== now && (before.locked || before.written === now) && !this.versionRows(documentId).some((v) => v.sha256 === now);
+    this.noteOpened('INSERT OR REPLACE INTO document_openings (document_id, opened_at, seen, written) VALUES (?, ?, ?, ?)', documentId, this.s.now(), own ? before.seen : now, own ? now : null);
   }
-  /** Ce que la personne a écrit est enregistré : son logiciel montre maintenant ce contenu. */
-  protected sawOpened(documentId: string, sha256: string): void {
-    this.s.db.run('UPDATE document_openings SET seen = ? WHERE document_id = ?', sha256, documentId);
+  /** Dossier tenu à plusieurs : ce que la personne a écrit est enregistré ; son logiciel montre ce contenu, ou bien il est refermé. */
+  protected settleOpening(details: DetailsRow, sha256: string): void {
+    const id = details.document_id;
+    if (projectFoldersOf(this.s.db)?.together(details.project_id) == null) return;
+    this.noteOpened('UPDATE document_openings SET seen = ?, written = NULL WHERE document_id = ?', sha256, id);
+    try {
+      if (!this.isOpenInProgram(id)) this.closeIfDone(id);
+    } catch {
+      // Le dossier ne répond plus : la version est enregistrée quand même, et le relevé suivant dira si le document est refermé.
+    }
   }
 
   /** Un éditeur a posé son fichier de verrou à côté de ce document. */
