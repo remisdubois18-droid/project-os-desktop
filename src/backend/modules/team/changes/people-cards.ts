@@ -9,8 +9,10 @@
  * Le nom désigne la personne : deux ordinateurs qui ajoutent « Marie Dupont » chacun de son côté donnent la même fiche.
  */
 import { normalizeName, sameName } from '../../../../core/domain/workcal-resolve';
+import { PERSON_NAME_MAX } from '../../../../core/people';
 import { quoteIdent as q, type Db } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
+import { readJson } from '../../../util/json';
 import type { ExchangedTable, Row } from './catalog';
 import { keyText, keyValues, type Register } from './register';
 import { TIME_TABLES } from './time-scope';
@@ -96,22 +98,27 @@ export function settleCard(db: Db, register: Register, teamId: string, person: s
 export interface Citation {
   person: string;
   project: string;
+  /** Le nom ou la capacité viennent d'être changés ici : le projet les suit. Sinon, ce qu'il en dit déjà reste. */
+  changed?: true;
 }
 const citing = (t: ExchangedTable): boolean => t.scope === 'time' && t.name !== CITED && t.key.includes('person_id');
 
 /** Personnes que citent les lignes de temps d'un projet. */
-export function peopleIn(db: Db, tables: readonly ExchangedTable[], project: string): Citation[] {
+export function peopleIn(db: Db, tables: readonly ExchangedTable[], project: string, changed?: true): Citation[] {
   const cited = tables.filter(citing).flatMap((t) => db.all<{ p: string }>(`SELECT DISTINCT person_id AS p FROM ${q(t.name)} WHERE project_id = ?`, project).map((r) => r.p));
-  return [...new Set(cited)].map((person) => ({ person, project }));
+  return [...new Set(cited)].map((person) => ({ person, project, ...(changed && { changed }) }));
 }
 /** Personnes que citent ces lignes dans ces projets, et projets où sont citées celles dont la fiche ou la capacité vient de changer. */
 export function peopleAt(db: Db, touched: readonly { table: ExchangedTable; key: string }[], projects: ReadonlySet<string>): Citation[] {
   const out = new Map<string, Citation>();
-  const add = (person: string, project: string): void => void (projects.has(project) && out.set(`${project} ${person}`, { person, project }));
+  const add = (person: string, project: string, changed?: true): void => {
+    const at = `${project} ${person}`;
+    if (projects.has(project) && (changed || !out.has(at))) out.set(at, { person, project, ...(changed && { changed }) });
+  };
   for (const { table, key } of touched) {
     if (isCardTable(table.name)) {
       const person = String(keyValues(key)[0]);
-      for (const r of db.all<{ project_id: string }>('SELECT project_id FROM people_cited WHERE person_id = ?', person)) add(person, r.project_id);
+      for (const r of db.all<{ project_id: string }>('SELECT project_id FROM people_cited WHERE person_id = ?', person)) add(person, r.project_id, true);
     } else if (citing(table)) {
       const row = db.get<{ project_id: string }>(`SELECT project_id FROM ${q(table.name)} WHERE ${table.key.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...keyValues(key));
       if (row) add(String(keyValues(key)[table.key.indexOf('person_id')]), row.project_id);
@@ -129,12 +136,12 @@ const CAPACITIES = 'SELECT unit, period, capacity FROM resources_capacities WHER
 
 /** Note avec chaque projet le nom et la capacité, tels qu'ils sont ici, des personnes citées qui ne sont pas de l'équipe. */
 export function cite(db: Db, register: Register, cited: readonly Citation[], mayWrite: (project: string) => boolean): void {
-  for (const { person, project } of cited) {
+  for (const { person, project, changed } of cited) {
     const card = isTeamCard(register, person) ? undefined : db.get<{ name: string }>('SELECT name FROM people WHERE id = ?', person);
     if (!card || !mayWrite(project)) continue;
     db.run(
       `INSERT INTO people_cited (project_id, person_id, name, capacities) VALUES (?, ?, ?, ?)
-       ON CONFLICT (project_id, person_id) DO UPDATE SET name = excluded.name, capacities = excluded.capacities WHERE name <> excluded.name OR capacities <> excluded.capacities`,
+       ON CONFLICT (project_id, person_id) DO ${changed ? 'UPDATE SET name = excluded.name, capacities = excluded.capacities WHERE name <> excluded.name OR capacities <> excluded.capacities' : 'NOTHING'}`,
       project, person, card.name, JSON.stringify(db.all<Capacity>(CAPACITIES, person)),
     );
   }
@@ -150,8 +157,14 @@ export function beforeWriting(db: Db, register: Register, table: ExchangedTable,
 function makeRoom(db: Db, register: Register, wants: readonly Row[], mine: () => string | null): () => void {
   let me: string | null = null;
   for (const { id, name } of wants) {
+    // Un membre est une personne à part entière : une autre fiche d'ici ne porte plus son nom ni ses heures.
+    for (const a of db.all<{ alias: string; person_id: string; absorbed_id: string | null }>('SELECT alias, person_id, absorbed_id FROM people_aliases')) {
+      if (a.absorbed_id === id || sameName(a.alias, String(name))) db.run('DELETE FROM people_aliases WHERE alias = ?', a.alias);
+    }
     const here = db.get<{ id: string; me: number }>('SELECT id, me FROM people WHERE name = ? AND id <> ?', name, id);
     if (!here || isKnown(db, register, here.id) || (here.me === 1 && mine() !== id)) continue;
+    // Sa capacité est celle qu'il dit, pas celle notée ici avant qu'il entre.
+    if (mine() !== id) db.run('DELETE FROM resources_capacities WHERE person_id = ?', here.id);
     if (giveCard(db, here.id, String(id))) me = String(id);
   }
   return () => {
@@ -174,7 +187,10 @@ function welcome(db: Db, register: Register, wants: readonly Row[]): () => void 
   };
 }
 
-function nameHere(db: Db, register: Register, person: string, name: string): void {
+function nameHere(db: Db, register: Register, person: string, raw: string): void {
+  const name = normalizeName(raw);
+  // Écrit par un autre ordinateur, sans les contrôles d'ici : ses heures restent, sans nom.
+  if (person === '' || name === '' || name.length > PERSON_NAME_MAX || /\p{Cc}/u.test(name)) return;
   // Fondue dans une autre fiche de cette liste : elle y reste.
   if (db.get('SELECT 1 AS x FROM people_aliases WHERE absorbed_id = ?', person)) return;
   const people = db.all<{ id: string; name: string; me: number }>('SELECT id, name, me FROM people');
@@ -201,8 +217,8 @@ function nameHere(db: Db, register: Register, person: string, name: string): voi
 
 function listOf(text: unknown): Capacity[] {
   if (typeof text !== 'string') return [];
-  const list: unknown = JSON.parse(text);
-  return Array.isArray(list) ? (list as Partial<Capacity>[]).filter((c): c is Capacity => typeof c?.unit === 'string' && (c.period === 'week' || c.period === 'month') && typeof c.capacity === 'number' && c.capacity >= 0) : [];
+  const list = readJson(text);
+  return Array.isArray(list) ? (list as Partial<Capacity>[]).filter((c): c is Capacity => typeof c?.unit === 'string' && (c.period === 'week' || c.period === 'month') && Number.isFinite(c.capacity) && c.capacity! >= 0) : [];
 }
 /** Une capacité changée ailleurs l'est ici ; retirée ailleurs, elle part si c'est celle qui en venait. */
 function takeCapacities(db: Db, person: string, was: readonly Capacity[], now: readonly Capacity[]): void {

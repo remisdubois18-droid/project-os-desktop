@@ -278,6 +278,11 @@ export class TeamState {
     const readers = new Set(this.readersOf(scope).map((d) => d.id));
     return this.keyIdsOf(scope).findLast((keyId) => [...(this.keyHolders.get(pair(teamScopeKey(scope), keyId)) ?? [])].every((id) => readers.has(id))) ?? null;
   }
+  /** Tous les détenteurs de cette clé sont encore dans l'équipe, qu'ils lisent ou non la portée. */
+  isHeldInTeam(scope: TeamScope, keyId: string): boolean {
+    const inside = new Set(this.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
+    return [...(this.keyHolders.get(pair(teamScopeKey(scope), keyId)) ?? [])].every((id) => inside.has(id));
+  }
   /**
    * Ordinateurs écartés dont aucun retrait ne cite une portée : ils pourraient encore y écrire en taisant ce qu'ils savent. Un administrateur
    * complète par un nouveau retrait. Un double (`device-forked`) y figure partout : il reste à retirer l'ordinateur.

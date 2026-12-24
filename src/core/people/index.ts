@@ -242,6 +242,12 @@ export function validatePersonName(raw: string, dir: PeopleDirectory, selfId?: s
   return { ok: true, name };
 }
 
+/** Identifiant écrit → personne de la liste : celle qui a absorbé cette fiche, sinon la fiche elle-même, listée ou non. */
+export function keeperOf(dir: PeopleDirectory): (id: string) => string {
+  const kept = new Map(dir.people.flatMap((p) => (p.absorbed ?? []).map((id) => [id, p.id] as const)));
+  return (id) => kept.get(id) ?? id;
+}
+
 /** Ce qu'une fusion confirmée écrit : la personne gardée (créée si elle n'est pas dans la liste), **une** écriture de plus, la personne absorbée. */
 export type MergePlan =
   | {

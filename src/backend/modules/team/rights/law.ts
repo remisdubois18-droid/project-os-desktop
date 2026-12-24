@@ -4,7 +4,7 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { teamScopeKey, type TeamAct, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
+import { teamScopeKey, type TeamAct, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import type { TeamOpRef, TeamRefusal, TeamState } from '../../../../core/team/acts';
 import type { OpRef } from '../../../../core/team/merge';
 import { lotAuthor } from '../../../../core/team/rights/author';
@@ -49,10 +49,11 @@ class RightsLaw implements TeamLaw {
 
   /**
    * D-278 : les heures faites restent dans le projet. Celles qu'une personne a notées pour elle-même avant de recevoir le retrait de son accès comptent,
-   * selon le droit qu'elle se connaissait. Un ordinateur ou un membre retiré de l'équipe n'y a pas droit.
+   * selon le droit qu'elle se connaissait, avec le refus de sa période que cette correction lève. Un ordinateur ou un membre retiré de l'équipe n'y a pas droit.
    */
   private isOwnWork(lot: JudgedLot, state: TeamState, ref: TeamOpRef): boolean {
-    if (lot.scope.kind !== 'time' || lot.rows.some((r) => r.table !== 'timesheets_entries' || r.kind === 'purge')) return false;
+    const isHours = (r: TeamRow): boolean => r.table === 'timesheets_entries' && r.kind !== 'purge';
+    if (lot.scope.kind !== 'time' || !lot.rows.some(isHours) || lot.rows.some((r) => !isHours(r) && !(r.table === 'timesheets_visas' && r.kind === 'delete'))) return false;
     const then = lotAuthor(state, { ...ref, asKnown: true });
     if (!then.ok || then.author.personId === null || lot.rows.some((r) => r.key[1] !== then.author.personId)) return false;
     return judgeLot(lot, then.author, this.factsFor(lot, state)) === null;
