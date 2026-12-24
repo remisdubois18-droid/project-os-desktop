@@ -44,13 +44,15 @@ function disqueDe(place: number): void {
   STORE_RULES.disk = () => Promise.resolve({ bsize: 1, bavail: STORE_RULES.freeBytes + total - pris(), files: 0, ffree: 0 });
 }
 /** Demande des lots, et ne lit jamais la réponse. */
+/** Une connexion coupée avant d'aboutir est rendue aussi : Windows refuse d'emblée ce que Linux met en attente (recette du 24/12/2026). */
+const rendue = (s: Socket, fait: (s: Socket) => void): Socket => s.on('error', () => undefined).on('close', () => fait(s));
 const sourd = (chemin: string, t: string): Promise<Socket> => new Promise((fait) => {
   const s = connectTls({ host: '127.0.0.1', port: serveur.port, ca: serveur.cert, checkServerIdentity: () => undefined, ALPNProtocols: ['http/1.1'] }, () => {
     s.pause();
     s.write(`GET /v1/${chemin} HTTP/1.1\r\nhost: x\r\nauthorization: Bearer ${t}\r\n\r\n`);
     fait(s);
   });
-  s.on('error', () => undefined);
+  rendue(s, fait);
 });
 const attends = (ms: number) => new Promise((f) => setTimeout(f, ms));
 
@@ -428,7 +430,7 @@ describe('connexions', () => {
     regle({ strangers: 20 });
     const prises = await Promise.all(Array.from({ length: 60 }, () => new Promise<Socket>((fait) => {
       const s = connectTcp(serveur.port, '127.0.0.1', () => fait(s));
-      s.on('error', () => undefined).resume();
+      rendue(s, fait).resume();
     })));
     await expect.poll(() => prises.filter((s) => !s.destroyed).length).toBeLessThanOrEqual(20);
     const neuf = poste();
@@ -453,7 +455,7 @@ describe('connexions', () => {
           s.write('POST /v1/entree HTTP/1.1\r\nhost: x\r\ncontent-length: 100\r\n\r\n{');
           fait(s);
         });
-        s.on('error', () => undefined);
+        rendue(s, fait);
       })))));
       await expect.poll(tenues).toBeLessThanOrEqual(LIMITES.strangers);
       expect((await fetch(`http://127.0.0.1:${port}/v1/etat`)).status).toBe(200);
