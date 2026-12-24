@@ -22,6 +22,7 @@ import { hasItemRight, itemRightNote, writesSomething } from '../../../core/doma
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
 import { NO_TEAM_PLACES, placeInCharge, TEAM_PLACES_SERVICE, type TeamPlace, type TeamPlaces, type TeamPlacesOf } from '../../../core/team/places';
+import { closedAs } from '../../../core/reminders/closed';
 import { localDay } from '../../../core/reminders/personal';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -249,10 +250,10 @@ export class FlowService {
       const type = findType(def, typeKey);
       const seen = new Set(this.s.db.all<{ k: string }>("SELECT item || ' ' || due_on AS k FROM flow_due WHERE flow = ?", f.row.id).map((r) => r.k));
       // Lecture légère : seuls les éléments dont le jour est venu sont relus en entier.
-      const rows = this.s.db.all<{ id: string; ref: string; state: string | null; fields: string; created_at: string }>('SELECT id, ref, state, fields, created_at FROM items WHERE project_id = ? AND type_key = ? AND deleted_at IS NULL ORDER BY seq', projectId, typeKey);
+      const rows = this.s.db.all<{ id: string; ref: string; state: string | null; board_done: number; fields: string; created_at: string }>('SELECT id, ref, state, EXISTS (SELECT 1 FROM board_done d WHERE d.item_id = items.id) AS board_done, fields, created_at FROM items WHERE project_id = ? AND type_key = ? AND deleted_at IS NULL ORDER BY seq', projectId, typeKey);
       for (const row of rows) {
         const due = dueOf(type, { fields: readFields(row.fields) });
-        if (due === null || !isDate(due) || isClosed(def, { typeKey, state: row.state }) || seen.has(`${row.id} ${due}`)) continue;
+        if (due === null || !isDate(due) || closedAs(def, { typeKey, state: row.state, boardDone: row.board_done === 1 }) !== null || seen.has(`${row.id} ${due}`)) continue;
         // Ce qui était déjà passé au réglage, ou à l'arrivée de l'élément (import compris), n'est pas rattrapé.
         const created = localDay(new Date(row.created_at));
         if (!dueReached(when.days, due, today, created > f.row.since ? created : f.row.since) || this.failedToday(f.row.id, row.id, today)) continue;
