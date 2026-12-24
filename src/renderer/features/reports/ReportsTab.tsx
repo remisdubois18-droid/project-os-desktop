@@ -934,7 +934,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="reports-toolbar">
         <h2>Points d’avancement</h2>
         {writable && !creating && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
             Nouveau point
           </Button>
         )}

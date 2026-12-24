@@ -113,7 +113,7 @@ export const missedDates = (dates: readonly string[], older: number): string => 
 export const missedButtonNote = (n: number): string => `${plural(Math.min(n, MISSED_MAX), 'carte sera créée', 'cartes seront créées')} (${MISSED_MAX} au plus).`;
 export const blockedAtOpening = (n: number, why: string): string => `${why} : ${plural(n, 'carte devait être créée, elle ne l’a pas été', 'cartes devaient être créées, elles ne l’ont pas été')}.`;
 export const BLOCK_LENT = 'Projet prêté';
-export const BLOCK_PAUSED = 'Les automatisations du projet sont en pause';
+export const BLOCK_PAUSED = 'Les automatismes du projet sont en pause';
 export const BLOCK_READ_ONLY = 'Ce projet ne se modifie pas';
 export const overCap = (n: number): string => `${plural(n, 'répétition attend', 'répétitions attendent')} la prochaine ouverture (${OPEN_MAX_CARDS_CREATED} cartes au plus sont créées à une ouverture).`;
 export const notApplicable = (title: string, why: string): string => `${why} (${title}).`;

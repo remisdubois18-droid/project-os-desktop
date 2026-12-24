@@ -1,5 +1,5 @@
 /**
- * T12a — l'écran « Règles automatiques », vérifié sur les sources (les essais du projet web n'ont pas les types de Node ; aucun .tsx importé) : l'entrée du menu
+ * T12a — l'écran « Règles des cartes sans statut », vérifié sur les sources (les essais du projet web n'ont pas les types de Node ; aucun .tsx importé) : l'entrée du menu
  * n'ouvre jamais la clôture (la clé `rules` a sa branche avant `closure.start`), le libellé « (en pause) » est calculé, aucun bouton n'est ajouté au tableau, l'état
  * « À corriger » est relié à la règle (`aria-describedby`), aucun stockage navigateur ni minuterie.
  */
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 const src = (f: string): string => readFileSync(`src/renderer/features/projects/views/${f}`, 'utf8');
 
-describe('T12a : écran « Règles automatiques » (sources)', () => {
+describe('T12a : écran « Règles des cartes sans statut » (sources)', () => {
   it('le libellé « (en pause) » est calculé dans le menu', () => {
     expect(src('KanbanBoardMenu.tsx')).toContain("k === 'rules' && rulesPaused === true ? RULES_ENTRY_PAUSED");
   });

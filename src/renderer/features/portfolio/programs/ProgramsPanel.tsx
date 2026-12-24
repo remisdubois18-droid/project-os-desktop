@@ -235,14 +235,14 @@ export function ProgramsPanel({ today }: { today: string }) {
       <ErrorBanner error={failed ?? error ?? unclassified} />
       <section aria-label="Programmes">
         {active.length === 0 ? (
-          <EmptyState title={aside.length ? 'Aucun programme en cours' : 'Aucun programme'} action={<Button variant="primary" onClick={() => setCreating(true)}>Nouveau programme</Button>}>
+          <EmptyState title={aside.length ? 'Aucun programme en cours' : 'Aucun programme'} action={<Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>Nouveau programme</Button>}>
             Un programme réunit des projets qui servent un même but.
           </EmptyState>
         ) : (
           <>
             <div className="program-part">
               <span className="muted">Projets clôturés et archivés compris.</span>
-              <Button variant="primary" onClick={() => setCreating(true)}>
+              <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
                 Nouveau programme
               </Button>
             </div>

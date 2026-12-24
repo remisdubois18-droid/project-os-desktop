@@ -474,7 +474,7 @@ export function ElementPacksPage({ onBack }: { onBack: () => void }) {
         <div className="create-group">
           <Button onClick={onBack}>Retour aux méthodes</Button>
           <Button onClick={() => setDialog('import')}>Importer un ensemble…</Button>
-          <Button variant="primary" onClick={() => setDialog('create')}>
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDialog('create')}>
             Créer un ensemble…
           </Button>
         </div>

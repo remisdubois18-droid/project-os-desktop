@@ -668,7 +668,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
             ))}
           </ul>
         )}
-        <Button variant="primary" disabled={!projectWritable(ctx.project, 'pilotage')} onClick={() => afterLeaveGuards(() => setCreating(true))}>
+        <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" disabled={!projectWritable(ctx.project, 'pilotage')} onClick={() => afterLeaveGuards(() => setCreating(true))}>
           Nouveau sondage
         </Button>
         <p className="survey-actions">

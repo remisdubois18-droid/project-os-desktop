@@ -789,7 +789,7 @@ export async function undoSavingEffect(call: BudgetCall, undo: SavingUndo): Prom
     }
     for (const [i, l] of order.entries()) {
       try {
-        await call('items.update', { id: l.id, rev: l.rev, fields: { [l.field]: l.before } });
+        await call('items.update', { id: l.id, rev: l.rev, fields: { [l.field]: l.before }, undo: true });
         out.linesRestored.push({ ref: l.ref, value: plannedShown(l.before, l) });
       } catch (e) {
         if (isStale(e)) out.linesChanged = [l.ref];

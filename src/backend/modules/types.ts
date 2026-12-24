@@ -4,7 +4,7 @@
  */
 import type { ApiMethod, ApiParsedParams, ApiResult } from '../../core/contracts/api';
 import type { FileRef } from '../../core/contracts/capture';
-import type { Item, ModuleCell, Project, ProjectTeamRights, WorkspaceOpening } from '../../core/contracts/entities';
+import type { FieldValues, Item, ModuleCell, Project, ProjectTeamRights, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue } from '../../core/contracts/errors';
 import type { MethodDefinition } from '../../core/contracts/method';
 import type { Migration } from '../db/migrations';
@@ -309,17 +309,24 @@ export interface BackendModule {
    * Crochet après `items.transition` (fiche SCR-A2b) : appelé dans la transaction de la transition, après `record`.
    * Une erreur levée annule la transition : le module qui ne doit pas la bloquer rattrape ses échecs dans un sous-`tx`.
    */
-  afterItemTransition?(session: WorkspaceSession, e: { item: Item; from: string | null; to: string }): void;
+  afterItemTransition?(session: WorkspaceSession, e: { item: Item; before: Item; from: string | null; to: string; undo?: boolean }): void;
   /** Ce que ce module ajoute à l'événement d'un changement de statut, dans sa transaction : ce que la personne avait alors sous les yeux. */
   itemTransitionFacts?(session: WorkspaceSession, item: Item): Record<string, unknown> | null;
   /** Crochets après `items.create` et `items.update` (D-603), dans la transaction de l'écriture ; mêmes règles que `afterItemTransition`. */
   afterItemCreate?(session: WorkspaceSession, e: { item: Item }): void;
-  afterItemUpdate?(session: WorkspaceSession, e: { item: Item; before: Item }): void;
+  afterItemUpdate?(session: WorkspaceSession, e: { item: Item; before: Item; undo?: boolean }): void;
+  /** Crochet après la case « Terminé » d'une carte sans statuts (D-66), cochée ou décochée ; mêmes règles. */
+  afterItemMarked?(session: WorkspaceSession, e: { item: Item; done: boolean }): void;
+  /**
+   * Crochet avant l'annulation d'un geste, dans sa transaction : le module défait ce qu'il avait fait à cause de lui. `to` : où
+   * l'annulation ramène. Une erreur levée refuse l'annulation entière.
+   */
+  beforeItemUndo?(session: WorkspaceSession, e: { item: Item; to: UndoTarget }): void;
   /**
    * Gestes sur un élément que ce module prête aux automatismes (D-603), par nom : un module n'en importe pas un autre. `text` : ce qu'il faut
    * écrire. Dans la transaction de l'appelant ; une erreur annule l'automatisme.
    */
-  itemGestures?: Readonly<Record<string, (session: WorkspaceSession, e: { itemId: string; text: string }) => void>>;
+  itemGestures?: Readonly<Record<string, ItemGesture>>;
   /**
    * Crochet après `projects.create` (fiche P1a) : appelé dans la transaction de la création, après l'inscription au
    * journal. Une erreur levée annule la création du projet.
@@ -383,13 +390,25 @@ export interface ProjectMigrated {
 /** Crochets du changement de version, par module. */
 export type ProjectMigrationHooks = ReadonlyMap<string, Pick<BackendModule, 'afterProjectMigrate' | 'afterProjectMigrationRevert'>>;
 /** Crochets « après transition d'un objet » par module (fiche SCR-A2b) ; appelés dans la transaction de `items.transition`. */
-export type ItemTransitionHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { item: Item; from: string | null; to: string }) => void>;
+export type ItemTransitionHooks = ReadonlyMap<string, NonNullable<BackendModule['afterItemTransition']>>;
 
 /** Crochets et gestes des modules autour d'un élément (D-603), réunis à l'ouverture de l'espace. */
 export interface ItemHooks {
   created: readonly NonNullable<BackendModule['afterItemCreate']>[];
   updated: readonly NonNullable<BackendModule['afterItemUpdate']>[];
-  gestures: ReadonlyMap<string, (session: WorkspaceSession, e: { itemId: string; text: string }) => void>;
+  marked: readonly NonNullable<BackendModule['afterItemMarked']>[];
+  undoing: readonly NonNullable<BackendModule['beforeItemUndo']>[];
+  gestures: ReadonlyMap<string, ItemGesture>;
+}
+
+/** Où ramène une annulation : des champs, un statut, ou `null`, avant le dernier changement de statut, champs compris. */
+export type UndoTarget = { fields: FieldValues } | { state: string } | null;
+
+export interface ItemGesture {
+  /** Rend l'identifiant de ce qui est écrit. */
+  run(session: WorkspaceSession, e: { itemId: string; text: string }): string;
+  /** Retire ce que `run` a écrit ; sans effet s'il n'y est plus. */
+  undo(session: WorkspaceSession, id: string): void;
 }
 
 /** Garde d'un projet donné (F3B) : lève `FORBIDDEN` quand la personne doit confirmer. */

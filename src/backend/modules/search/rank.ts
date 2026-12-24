@@ -28,6 +28,7 @@ export function shapeSearch(raw: SearchRawResult, params: { includeArchived?: bo
     ref: line.row.ref,
     typeLabel: line.row.typeLabel,
     state: line.row.state,
+    ...(line.row.projectState ? { projectState: line.row.projectState } : {}),
     snippet: snippetField === 'title' || snippetField === 'name' ? '' : snippet,
     snippetField,
     ...(line.row.parent ? { parent: line.row.parent } : {}),

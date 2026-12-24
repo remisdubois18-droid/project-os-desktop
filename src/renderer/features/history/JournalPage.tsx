@@ -10,7 +10,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { ENCRYPTED_EXPORT_ANCHOR, NavigationContext } from '../../shell/navigation';
-import { journalActionText } from '../projects/action-labels';
+import { journalEventText } from '../projects/action-labels';
 import './history.css';
 import { plural } from '../../components/text';
 import { changeLabel, changeValue, shownChanges, type JournalMethod } from './journal-labels';
@@ -311,7 +311,7 @@ export function JournalPage() {
                       <span className="muted small">{KIND_LABELS[ev.entityKind] ?? ev.entityKind} · </span>
                       {ev.subject}
                     </td>
-                    <td>{journalActionText(ev.action, ev.entityKind, ev.changes)}</td>
+                    <td>{journalEventText(ev)}</td>
                     <td>
                       <Button size="sm" variant="ghost" aria-expanded={open.has(ev.id)} aria-controls={`detail-${ev.id}`} onClick={() => toggle(ev.id)}>
                         {open.has(ev.id) ? 'Masquer' : 'Détail'}

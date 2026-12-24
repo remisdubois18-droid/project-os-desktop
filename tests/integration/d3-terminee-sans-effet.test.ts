@@ -139,6 +139,9 @@ const READERS = [
   // dans le chargeur de l'écran des rappels ; le calcul du projet (cockpit, rappels du projet, portefeuille…) ne cite toujours jamais la marque
   // (l'essai suivant le prouve). Passage accordé par ORCH le 2026-10-30.
   'src/renderer/features/reminders/data.ts',
+  // D-603 : pour un type sans statuts, « terminé » se dit par cette case ; les automatismes et les rappels de la personne la lisent comme un statut terminé.
+  'src/backend/modules/flows/service.ts',
+  'src/backend/modules/reminders/service.ts',
   // D-614 (« Toutes les tâches ») : Kanban de tous les projets ; la marque y range la carte dans « Terminé », et le déplacement la pose ou la
   // retire par `board.setDone`, comme dans le Kanban du projet ; jamais un calcul du projet.
   'src/renderer/features/all-tasks/data.ts',

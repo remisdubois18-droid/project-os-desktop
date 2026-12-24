@@ -3,6 +3,7 @@
  * Les heures sont celles du poste ; un rappel lié à l'échéance la suit quand elle change.
  */
 import { addDays } from '../domain/dates';
+import { plural } from '../domain/text';
 
 export type ReminderWhen =
   /** Instant choisi (ISO, UTC). */
@@ -25,6 +26,9 @@ export function localInstant(day: string, time: string): string | null {
   // Heure sautée au passage à l'heure d'été : acceptée (une heure plus tard) ; jour ou mois impossible : refusé.
   return at.getFullYear() === y && at.getMonth() === mo - 1 && at.getDate() === d && h < 24 && mi < 60 ? at.toISOString() : null;
 }
+
+/** Rappels arrivés à l'heure, à l'écran et sur le poste. « Demandés » serait faux : un automatisme a pu les poser (D-603). */
+export const remindersNow = (n: number): string => `${plural(n, 'rappel', 'rappels')} pour maintenant`;
 
 const two = (n: number): string => String(n).padStart(2, '0');
 export const localDay = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;

@@ -13,6 +13,7 @@
  */
 import { withProjectCode } from '../../../core/domain/qualified-ref';
 import { PosError } from '../../../core/contracts/errors';
+import type { ProjectStatus } from '../../../core/contracts/entities';
 import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchState } from '../../../core/contracts/api/search';
 import { circuitSummary, type CircuitState, type VisaVerdict } from '../../../core/doc-reviews';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -22,7 +23,7 @@ import { resolveMeetingsConfig, meetingTypeOf } from '../../../core/meetings/con
 import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-rank';
 import { projectPrefix, splitQualified } from '../../../core/domain/qualified-ref';
 import { excludedWords, factsMatch, hasCriteria, searchFacts, typeMatches, type SearchCriteria } from '../../../core/domain/search-filters';
-import { matchText, parseQuery, searchFold, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
+import { matchText, parseQuery, searchFold, trimPunctuation, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { HIDDEN_CARDS_SERVICE, type HiddenCards } from '../../../core/domain/board-archive';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -51,6 +52,7 @@ interface ProjectRow {
   fields: string;
   method_key: string;
   method_version: string;
+  status: ProjectStatus;
   updated_at: string;
   deleted_at: string | null;
 }
@@ -202,10 +204,11 @@ export class SearchService {
   }
 
   async run(p: SearchRunParams): Promise<SearchRawResult> {
-    // RCD-19 : « SIRH · A-3 », recopié d'un écran, cherche « A-3 » dans les projets dont c'est le préfixe.
+    // RCD-19 : « SIRH · A-3 », recopié d'un écran (même entre guillemets), cherche « A-3 » dans les projets dont c'est le préfixe.
     const all = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
     const split = splitQualified(p.query);
-    const named = split ? all.filter((r) => searchFold(projectPrefix(r)) === searchFold(split.prefix)) : [];
+    const key = (prefix: string): string => trimPunctuation(searchFold(prefix));
+    const named = split ? all.filter((r) => key(projectPrefix(r)) === key(split.prefix)).filter((r) => !split.loose || this.s.db.get('SELECT 1 AS x FROM items WHERE project_id = ? AND ref = ?', r.id, split.rest.toUpperCase())) : [];
     const projects = named.length > 0 ? named : all;
     const filtered = hasCriteria(p.criteria);
     const parsed = parseQuery(split && named.length > 0 ? split.rest : p.query);
@@ -213,6 +216,9 @@ export class SearchService {
     if (parsed.problem === 'short') throw new PosError('VALIDATION', SEARCH_TOO_SHORT);
     if (parsed.problem === 'empty' && !filtered) throw new PosError('VALIDATION', 'Tapez ce que vous cherchez.');
     const words = parsed.words;
+    // Un statut ou une échéance demande ce qui reste à suivre : un projet clôturé ou archivé n'est lu que si on le demande.
+    const activeOnly = (p.criteria?.status !== undefined || p.criteria?.due !== undefined) && !p.includeArchived && p.projectId === undefined;
+    const statusOf = new Map(projects.map((r) => [r.id, r.status]));
     const types = new Set<string>();
     const wants = (kind: SearchKind): boolean => (!filtered || kind === 'card' || kind === 'meeting') && (p.kinds === undefined || p.kinds.includes(kind));
     const rows: SearchRawRow[] = [];
@@ -234,7 +240,8 @@ export class SearchService {
         }
         if (rows.length >= 2 * SEARCH_RAW_MAX) keepSoonest();
       }
-      rows.push(row);
+      const status = statusOf.get(row.projectId);
+      rows.push(status === undefined || status === 'active' ? row : { ...row, projectState: status });
       return true;
     };
 
@@ -250,6 +257,7 @@ export class SearchService {
       const projectDeleted = row.deleted_at !== null;
       // Un projet supprimé n'est cherché qu'avec la case « corbeille » ; ses éléments suivent.
       if (projectDeleted && !p.includeTrash) continue;
+      if (activeOnly && row.status !== 'active') continue;
       if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add, this.definitionOf(row));
       if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file')) {
         let def: MethodDefinition | null = null;

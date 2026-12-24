@@ -102,7 +102,7 @@ la main. **Marquer revu** demande la date de la prochaine revue (proposée d’a
 seule modification de l’élément visible dans son historique, la date du jour comme dernière revue.
 
 **Dans le centre « Rappels ».** Les revues **en retard** et **à faire** figurent aussi dans le centre « Rappels »,
-dans le groupe **Échéances des modules**, placé après les autres groupes (« Revue du risque : » suivi du titre du
+dans le groupe **Risques, marchés et décisions à revoir**, placé après les autres groupes (« Revue du risque : » suivi du titre du
 risque). Elles sont comptées avec les mêmes jours de travail que les autres rappels. Un risque déjà rappelé dans un
 autre groupe (par exemple « Échéances proches » pour son échéance de traitement) n’y est pas répété ; une revue à
 planifier (sans date) reste seulement dans l’onglet RAID. La notification de bureau compte aussi ce groupe, par un
@@ -949,7 +949,7 @@ approche entre dans « Échéances proches » du centre « Rappels », puis « E
 « Soldé »** : sinon il reste « en retard » au tableau de bord.
 
 **Préavis dans les rappels.** La date limite de préavis d’un marché **ouvert** (ni soldé, ni annulé) figure dans le
-groupe « Échéances des modules » du centre « Rappels », sous le titre « Préavis du marché : … », dès qu’elle est
+groupe « Risques, marchés et décisions à revoir » du centre « Rappels », sous le titre « Préavis du marché : … », dès qu’elle est
 passée ou qu’elle tombe aujourd’hui ou dans les 3 prochains jours de travail (même compte et même calendrier que les
 autres rappels : celui de la personne responsable, sinon l’équipe). Elle compte dans la notification du bureau («
 échéances de modules »). L’horizon du préavis réglé dans la méthode ne joue que pour l’alerte de l’onglet et de

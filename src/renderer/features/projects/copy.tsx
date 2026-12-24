@@ -13,7 +13,7 @@ import { call } from '../../api/client';
 import { Badge, Button, EmptyState, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, COPY_HISTORY_NOTE, copyScopeCount, methodBadgeLabel, neutralDateTime } from './copy-text';
-import { describeItemEvent } from './history-text';
+import { describeItemEvent, withFlowNames } from './history-text';
 import { StateBadge } from './StateBadge';
 
 export { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, COPY_HISTORY_NOTE, copyScopeCount, isCopy, methodBadgeLabel, neutralDateTime } from './copy-text';
@@ -129,6 +129,7 @@ export function CopyItemView({ item, method, names, onClose }: { item: Item; met
   // Historique de l'élément (MC69-U-2).
   const history = useQuery(() => call('history.list', { entityId: item.id, limit: 50 }), [item.id]);
   const events = history.data ?? [];
+  const say = withFlowNames(events, (ev) => describeItemEvent(ev, type, method, item.typeKey));
   const fields: { key: string; label: string; text: string }[] = type
     ? type.fields.map((f) => ({ key: f.key, label: f.label, text: displayValue(f, item.fields[f.key], names) }))
     : Object.entries(item.fields).map(([key, v]) => ({ key, label: key, text: displayValue(undefined, v as FieldValue) }));
@@ -213,7 +214,7 @@ export function CopyItemView({ item, method, names, onClose }: { item: Item; met
                   <span className="small muted">
                     {neutralDateTime(ev.at) ?? '—'} · {ev.actorName ?? '—'}
                   </span>
-                  <span className="small">{describeItemEvent(ev, type, method, item.typeKey)}</span>
+                  <span className="small">{say(ev)}</span>
                 </li>
               ))}
             </ol>

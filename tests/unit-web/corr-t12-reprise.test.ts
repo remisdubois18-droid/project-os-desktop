@@ -131,7 +131,7 @@ describe('CORR-T12-REPRISE', () => {
       await settle();
     }
     expect(said).toHaveLength(1);
-    expect(said[0]).toMatch(/non appliquées sur 1 carte : les automatisations sont en pause/);
+    expect(said[0]).toMatch(/non appliquées sur 1 carte : les automatismes sont en pause/);
     expect(writes()).toBe(0);
     expect(count('rule.skip') + count('rule.begin')).toBe(0);
     open(said, '2026-03-12')(); // le lendemain : elle peut être dite de nouveau

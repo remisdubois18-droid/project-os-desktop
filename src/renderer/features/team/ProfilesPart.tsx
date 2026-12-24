@@ -108,7 +108,7 @@ export function ProfilesPart({ team }: { team: TeamActiveView }) {
       <div className="team-part-head">
         <h2>{plural(team.profiles.length, 'profil', 'profils')}</h2>
         {team.admin && (
-          <Button variant="primary" onClick={() => setEditing({ profile: null })}>
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setEditing({ profile: null })}>
             Nouveau profil…
           </Button>
         )}

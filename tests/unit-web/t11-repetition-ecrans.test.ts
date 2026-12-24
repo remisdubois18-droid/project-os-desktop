@@ -1,6 +1,6 @@
 /**
  * T11c — écrans des cartes qui se répètent, rendu statique : bandeau d'ouverture (zone annoncée), section « Cartes qui se répètent » de la fenêtre
- * « Automatisations », phrases (dates en toutes lettres, accords, mots simples, promesses vraies). Le comportement (ouverture réelle, clics, clavier, focus,
+ * « Boutons et cartes qui se répètent », phrases (dates en toutes lettres, accords, mots simples, promesses vraies). Le comportement (ouverture réelle, clics, clavier, focus,
  * annulation) est prouvé par `tests/e2e/t11-repetition.spec.ts`. Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
  */
 import { createElement } from 'react';

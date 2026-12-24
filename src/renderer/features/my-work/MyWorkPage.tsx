@@ -573,7 +573,7 @@ export function MyWorkPage() {
           title={otherExist ? 'Aucun projet actif pour l’instant' : 'Aucun projet pour l’instant'}
           action={
             <>
-              <Button variant="primary" onClick={() => setCreating(true)}>
+              <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
                 {otherExist ? 'Créer un projet' : 'Créer mon premier projet'}
               </Button>
               {otherExist && <Button onClick={() => navigate({ kind: 'projects', filter: 'all' })}>Voir mes projets clôturés ou archivés</Button>}
