@@ -94,6 +94,14 @@ export function relinkText(team: Pick<TeamActiveView, 'relink' | 'members'>): { 
   };
 }
 
+/** Ordinateur sorti par un autre ordinateur de la même personne : ce qu'un administrateur rend en le retirant à son tour. */
+export const cutQuestion = (person: string, device: string): ConfirmRequest => ({
+  title: `Retirer « ${device} » pour de bon ?`,
+  message: `Il ne reviendra plus. Ce qu’il avait envoyé avant sa sortie est rendu à l’équipe, même ce que l’autre ordinateur de ${person} avait écarté. S’il a été volé, voyez d’abord avec cette personne.`,
+  confirmLabel: 'Retirer pour de bon',
+  cancelLabel: 'Annuler',
+});
+
 const REVIEW_GOES = ' Ce qui attend dans « À vérifier » disparaît aussi.';
 /** Fermer une équipe où il n'y a plus que cet ordinateur : ce qui reste, ce qui ne servira plus, et ce que devient l'endroit des échanges. `toCheck` : saisies à vérifier. */
 export function closeQuestion(team: Pick<TeamActiveView, 'name' | 'invitations' | 'requests'>, place: TeamExchangeView['place'], toCheck: number): ConfirmRequest {
