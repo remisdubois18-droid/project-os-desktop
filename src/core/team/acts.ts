@@ -258,6 +258,10 @@ export class TeamState {
     const restated = this.deviceRemovals.get(deviceId) ?? [];
     return own.some((c) => restated.length === 0 || Object.keys(c.cut).some((scope) => !restated.some((r) => r.cut[scope]))) || this.sharesToRestate(deviceId).length > 0;
   }
+  /** Retraits de cet ordinateur par un autre de la même personne : leur lot, et ce qu'il cite, qu'on ne croit que d'un ordinateur encore là. */
+  ownCutsOf(deviceId: string): { by: OpRef; cut: TeamCut }[] {
+    return (this.ownRemovals.get(deviceId) ?? []).filter((c) => !c.self).map(({ by, cut }) => ({ by, cut: this.isDeviceOut(by.deviceId) ? {} : cut }));
+  }
   /**
    * Projets partagés par cet ordinateur qu'un administrateur peut encore rendre (`lastBack`) : tombés avec lui, ou restés sans ce qu'il avait envoyé à
    * l'équipe, dont leur méthode.

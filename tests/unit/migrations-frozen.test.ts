@@ -506,6 +506,8 @@ const INTEGRATED: Record<string, string> = {
   'team.0204_kept': '6e7fc7b73f0557b4fbb4b3f4df79d151505aeb5915c1a577b0c5512cbfb6808c',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
+  // Équipe : ce qui était tenu d'un ordinateur en apprenant son retrait (D-533) ; colonne vide, aucune lecture.
+  'team.0301_held': '3fb7e1184c1c488ec635619255e0112bfa5fbb1351a3d6b2ff8de03d5ca7e91c',
   'team.0801_files': '88edce9c24c777da22e805bf983cf608dd3a4310bd43f2f0a7906af7a210f06b',
   // D-539 : fiche fusionnée, dernier nom suivi, personnes citées dans un projet partagé, empreinte d'un visa ; ajouts vides, aucune lecture.
   'people.0007_team': 'e85dcc32224885ca715cd9be146c364c6f100c041920e3411e69d78d4abcc8c3',
