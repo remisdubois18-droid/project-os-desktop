@@ -7,7 +7,8 @@
  */
 import { useRef, useState } from 'react';
 import type { BoardTemplateRecord } from '../../../../core/contracts/api/boards';
-import type { Item } from '../../../../core/contracts/entities';
+import type { Item, Project } from '../../../../core/contracts/entities';
+import { hasItemRight, itemRightNote } from '../../../../core/domain/project-writable';
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
 import { findType } from '../../../../core/domain/method-model';
 import { Button, Modal } from '../../../components/ui';
@@ -51,13 +52,15 @@ export interface KanbanTemplatesDialogProps {
   failed: boolean;
   /** Archiver et restaurer permis (projet actif) ; sinon la liste se lit seulement. */
   canManage: boolean;
+  /** Pourquoi archiver ou restaurer un modèle de ce type est grisé dans un projet partagé (D-535). */
+  manageNote?: (typeKey: string) => string | null;
   typeLabel: (typeKey: string) => string;
   onArchive: (t: BoardTemplateRecord) => Promise<void>;
   onRestore: (t: BoardTemplateRecord) => Promise<void>;
   onClose: () => void;
 }
 
-export function KanbanTemplatesDialog({ templates, loading, failed, canManage, typeLabel, onArchive, onRestore, onClose }: KanbanTemplatesDialogProps) {
+export function KanbanTemplatesDialog({ templates, loading, failed, canManage, manageNote, typeLabel, onArchive, onRestore, onClose }: KanbanTemplatesDialogProps) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const top = useRef<HTMLHeadingElement>(null);
@@ -89,7 +92,7 @@ export function KanbanTemplatesDialog({ templates, loading, failed, canManage, t
       <span className="kanban-template-title">{t.title}</span>
       <span className="small muted"> {t.usable ? templateSummary(typeLabel(t.typeKey), t.entries.length, t.labelNames.length) : TEMPLATE_UNUSABLE}</span>
       {canManage && (
-        <Button size="sm" disabled={busy === t.id} aria-label={restore ? templateRestoreName(t.title) : templateArchiveName(t.title)} onClick={() => void act(t, list, restore)} data-testid={restore ? 'template-restore' : 'template-archive'}>
+        <Button size="sm" title={manageNote?.(t.typeKey) ?? undefined} disabled={busy === t.id || !!manageNote?.(t.typeKey)} aria-label={restore ? templateRestoreName(t.title) : templateArchiveName(t.title)} onClick={() => void act(t, list, restore)} data-testid={restore ? 'template-restore' : 'template-archive'}>
           {restore ? TEMPLATE_RESTORE : TEMPLATE_ARCHIVE}
         </Button>
       )}
@@ -149,6 +152,7 @@ export interface KanbanTemplateLayerProps {
   def: MethodDefinition;
   view: ViewDef;
   projectId: string;
+  project: Pick<Project, 'teamRights'>;
   /** Lecture seule du tableau (projet clos, archivé, repli) : la liste se lit, rien ne s'écrit. */
   locked: boolean;
   /** Colonne visée par « Ajouter une carte depuis un modèle… » : son nom, si c'est celle qui reçoit les cartes nouvelles, et sa phrase de limite. */
@@ -158,7 +162,7 @@ export interface KanbanTemplateLayerProps {
 }
 
 /** Fenêtres des modèles de carte du tableau : la liste, et « Ajouter une carte depuis un modèle… ». Les noms de type viennent de la méthode. */
-export function KanbanTemplateLayer({ open, onClose, state, def, view, projectId, locked, columnInfo, hiddenByFilter }: KanbanTemplateLayerProps) {
+export function KanbanTemplateLayer({ open, onClose, state, def, view, projectId, project, locked, columnInfo, hiddenByFilter }: KanbanTemplateLayerProps) {
   const typeLabel = (key: string): string => findType(def, key)?.label ?? key;
   const hasSteps = (key: string): boolean => !!findType(def, key)?.workflow;
   if (open === null) return null;
@@ -169,6 +173,7 @@ export function KanbanTemplateLayer({ open, onClose, state, def, view, projectId
         loading={state.loading}
         failed={state.failed}
         canManage={!locked}
+        manageNote={(typeKey) => itemRightNote(project, def, typeKey, 'delete')}
         typeLabel={typeLabel}
         onArchive={(t) => state.archive(t)}
         onRestore={(t) => state.restore(t)}
@@ -178,7 +183,7 @@ export function KanbanTemplateLayer({ open, onClose, state, def, view, projectId
   }
   const info = columnInfo(open.columnKey);
   if (!info) return null;
-  const usable = (state.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey));
+  const usable = (state.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey) && hasItemRight(project, def, t.typeKey));
   const create = async (t: BoardTemplateRecord, title: string): Promise<FromTemplateOutcome> => {
     // Lot (DATA-01, D-314) : la carte, ses étiquettes et ses cases vont ensemble ; un refus en cours n'écrit rien (un rangement manqué la laisse
     // où arrivent les cartes nouvelles, et c'est dit).
