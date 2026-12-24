@@ -35,6 +35,8 @@ export interface DocReviewReviewer {
   receivedOn?: string;
   /** Gestes possibles d'après les gardes du noyau. */
   canInscribe: boolean;
+  /** D-610 : relecteur dont le visa est attendu avant celui-ci (circuit « l'un après l'autre ») . Absent : aucun. */
+  waitsFor?: string;
   canChange: boolean;
 }
 
@@ -46,6 +48,8 @@ export interface DocReviewCircuit {
   versionId: string;
   /** Date souhaitée (AAAA-MM-JJ), facultative. */
   dueOn: string | null;
+  /** D-610 : relecteurs consultés l'un après l'autre, dans leur ordre. Absent : tous à la fois. */
+  inTurn?: true;
   state: CircuitState;
   openedByName: string | null;
   openedAt: Timestamp;
@@ -68,7 +72,7 @@ export interface DocReviewPending {
   version: number;
   given: number;
   total: number;
-  /** Relecteurs dont le visa manque, dans l'ordre du circuit. */
+  /** Relecteurs dont le visa est attendu maintenant, dans l'ordre du circuit ; l'un après l'autre (D-610) : le premier seul. */
   waiting: string[];
   dueOn: string | null;
 }
@@ -96,6 +100,7 @@ export const docReviewParams = {
     version: z.number().int().positive(),
     reviewers: z.array(reviewer).max(REVIEWERS_MAX * 5),
     dueOn: dueOn.optional(),
+    inTurn: z.boolean().optional(),
   }),
   // j4b : `receivedOn` (date déclarée, visa reçu seulement) et `givenAs` (relevé) : ajouts facultatifs.
   'docReview.changeVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), cause: longText, source: longText.optional(), receivedOn: dueOn.optional(), givenAs: givenAs.optional() }),

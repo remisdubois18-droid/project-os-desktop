@@ -379,6 +379,14 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
 
   def.views.forEach((v, i) => {
     const p = `views[${i}]`;
+    if (v.showWhen) {
+      const { showWhen } = v;
+      const reasons = v.typeKeys.map((k) => {
+        const t = def.objectTypes.find((x) => x.key === k);
+        return impossibleReasons([showWhen], { typeLabel: t?.label ?? k, fields: t?.fields ?? [], states: def.workflows.find((w) => w.key === t?.workflow)?.states ?? [], fromState: null });
+      });
+      if (reasons.length > 0 && reasons.every((r) => r.length > 0)) findings.push({ rule: 'unusable_view', severity: 'warning', path: `${p}.showWhen`, message: `La vue « ${v.label} » ne montrera jamais rien : sa condition est impossible. ${reasons[0]!.join(' ')}` });
+    }
     if (v.kind === 'list' && v.columns && v.columns.length === 0) {
       findings.push({ rule: 'unusable_view', severity: 'warning', path: `${p}.columns`, message: `La vue liste « ${v.label} » n’affiche aucune colonne.` });
     }

@@ -30,6 +30,7 @@ export class SharedPlace {
   /** Contenus tenus par un autre logiciel. */
   readonly busy = new Set<string>();
   readonly signed = new Set<string>();
+  readonly pulses = new Map<string, Uint8Array>();
   teamId: string | null = null;
   failAt: number | null = null;
   calls = 0;
@@ -60,6 +61,8 @@ export class SharedPlace {
       },
       acknowledge: async () => (this.step(), void this.signed.add(deviceId!)),
       signs: async () => (this.step(), [...this.signed].map((id) => ({ deviceId: id, at: '2026-12-24T08:00:00.000Z', received: {} }))),
+      pulse: async (bytes) => (this.step(), void (bytes === null ? this.pulses.delete(deviceId!) : this.pulses.set(deviceId!, bytes))),
+      pulses: async () => (this.step(), [...this.pulses].map(([id, bytes]) => ({ deviceId: id, at: '2026-12-24T08:00:00.000Z', bytes }))),
       retire: async () => undefined,
       putBlob: async (ref, bytes) => (this.step(), void this.blobs.set(nameOf(ref), bytes)),
       getBlob: async (ref, _signal, fits = () => true) => {

@@ -139,9 +139,9 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   rule_runs: { key: byId, place: at.some, remove: 'delete', parents: { rule: 'automation_rules', card: 'items' } },
   rule_fired: { key: ['rule', 'card', 'fire_key'], place: at.some, remove: 'delete', parents: { rule: 'automation_rules', card: 'items' } },
   flows: { key: byId, place: at.pilotage, remove: 'delete', hides: ['removed_at'] },
-  flow_runs: { key: byId, place: at.some, remove: 'delete', parents: { flow: 'flows', item: 'items' } },
+  flow_runs: { key: byId, place: at.some, remove: 'edit', parents: { flow: 'flows', item: 'items' } },
   // Partagée : une échéance déjà traitée sur un ordinateur ne l'est pas une seconde fois sur un autre.
-  flow_due: { key: ['flow', 'item', 'due_on'], place: at.some, remove: 'delete', parents: { flow: 'flows', item: 'items' } },
+  flow_due: { key: ['flow', 'item', 'due_on'], place: at.some, remove: 'edit', parents: { flow: 'flows', item: 'items' } },
 
   /* Réunions */
   meeting_details: { key: ['meeting_id'], place: at.reunions, remove: 'delete', parents: { meeting_id: 'items' } },

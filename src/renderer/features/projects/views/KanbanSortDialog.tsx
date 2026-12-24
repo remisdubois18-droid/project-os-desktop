@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { SORT_CRITERIA, criterionUsable, type SortCard, type SortKind } from '../../../../core/domain/board-sort';
 import { Sign } from '../../../components/icons';
 import { Button, Modal } from '../../../components/ui';
-import { SORT_AFTER, SORT_ARCHIVED_STAY, SORT_CANCEL, SORT_FIELD, SORT_FILTER_IGNORED, SORT_LABEL, SORT_NO_DUE, SORT_SUBMIT, sortTitle } from './kanban-sort-messages';
+import { SORT_AFTER, SORT_ARCHIVED_STAY, SORT_CANCEL, SORT_CONDITION_IGNORED, SORT_FIELD, SORT_FILTER_IGNORED, SORT_LABEL, SORT_NO_DUE, SORT_SUBMIT, sortTitle } from './kanban-sort-messages';
 import './kanban-sort.css';
 
 export interface KanbanSortDialogProps {
@@ -16,13 +16,15 @@ export interface KanbanSortDialogProps {
   /** Cartes de la colonne (filtre ignoré) : seul `due` sert ici, à dire si l'échéance a un sens. */
   cards: readonly SortCard[];
   filtering: boolean;
+  /** C'est la condition de la vue qui en cache, pas un filtre (D-597). */
+  byView?: boolean;
   busy: boolean;
   error?: string | null;
   onConfirm: (kind: SortKind) => void;
   onClose: () => void;
 }
 
-export function KanbanSortDialog({ label, cards, filtering, busy, error, onConfirm, onClose }: KanbanSortDialogProps) {
+export function KanbanSortDialog({ label, cards, filtering, byView = false, busy, error, onConfirm, onClose }: KanbanSortDialogProps) {
   const first = SORT_CRITERIA.find((k) => criterionUsable(cards, k))!;
   const [kind, setKind] = useState<SortKind>(first);
   return (
@@ -67,7 +69,7 @@ export function KanbanSortDialog({ label, cards, filtering, busy, error, onConfi
       )}
       {filtering && (
         <p className="small muted" data-testid="kanban-sort-filter-note">
-          {SORT_FILTER_IGNORED}
+          {byView ? SORT_CONDITION_IGNORED : SORT_FILTER_IGNORED}
         </p>
       )}
       <p className="small muted">{SORT_ARCHIVED_STAY}</p>

@@ -62,4 +62,14 @@ export const docReviewsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'docreviews.0003_un_par_un',
+    description: 'Relecteurs consultés l’un après l’autre (D-610)',
+    up(db) {
+      db.exec(`
+        -- in_turn = 1 : les visas se demandent dans l'ordre des relecteurs (position), chacun après le visa du précédent.
+        ALTER TABLE doc_review_circuits ADD COLUMN in_turn INTEGER NOT NULL DEFAULT 0 CHECK (in_turn IN (0, 1));
+      `);
+    },
+  },
 ];

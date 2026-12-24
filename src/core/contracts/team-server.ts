@@ -32,6 +32,8 @@ export const TEAM_SERVER_LIMITS = {
   guestMs: 30 * 24 * 3600_000,
   /** Ce que les ordinateurs disent avoir reçu, rendu d'un coup. */
   signsBytes: 24 * 1024 * 1024,
+  /** Un signe passager plus vieux n'est plus rendu. */
+  pulseMs: 5 * 60_000,
   /** Connexions ouvertes par une même machine. */
   peerConnections: 500,
   sessionMs: 24 * 3600_000,
@@ -99,6 +101,8 @@ export const serverHeadsSchema = z.object({
 export const serverStateSchema = z.object({ format: z.literal(TEAM_SERVER_FORMAT), version: z.int(), teamId: uuid.nullable() });
 export const serverWelcomeSchema = z.object({ token: z.string().min(20).max(200), role: z.enum(['admin', 'member', 'guest', 'gone']) });
 export const serverSignsSchema = z.array(z.object({ deviceId: uuid, at: z.iso.datetime(), received: z.record(scopeKeySchema, teamSeenSchema) }));
+/** Signes passagers (D-540) : `data` en base64. Le serveur les tient en mémoire seulement, `TEAM_SERVER_LIMITS.pulseMs` au plus. */
+export const serverPulsesSchema = z.array(z.object({ deviceId: uuid, at: z.iso.datetime(), data: z.base64().max(Math.ceil(TEAM_LIMITS.pulseBytes / 3) * 4) })).max(TEAM_LIMITS.devices);
 
 /**
  * Raisons d'un refus, dites avec le statut HTTP. `retired`, `gap`, `taken`, `damaged` : celles du contrat des transports, avec `last` ; `session` : se
