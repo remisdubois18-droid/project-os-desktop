@@ -363,7 +363,7 @@ export class TeamReview {
         if (!removals.has(place)) removals.set(place, register.writes(r.scope, 'items', key).findLast((w) => w.cells.some((c) => c.column === 'deleted_at' && this.valueOf(c) !== null)));
         const removal = removals.get(place);
         const added = register.writes(r.scope, table, keyText([r.id])).find((w) => w.deviceId === r.device_id && w.seq === r.seq);
-        if (!removal || !added || sawOp(removal, added) || sawOp(added, removal)) continue;
+        if (!removal || !added || knewOp(removal, added) || knewOp(added, removal)) continue;
         const by = this.said(r.scope, removal, '');
         if (by.mine) continue;
         const at = lost.get(r.item) ?? { scope: r.scope, item: r.item, projectId: r.project_id, words: new Set<string>(), by };
