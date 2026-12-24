@@ -1,19 +1,64 @@
 /** D-535 entre trois vrais Espaces de travail : ce qu'un poste refuse chez son auteur, les autres le refusent aussi quand cet auteur triche. */
 import { afterEach, describe, expect, it } from 'vitest';
-import { teamScopeKey, type TeamRow } from '../../src/core/contracts/team';
+import { teamScopeKey, type TeamRow, type TeamScope } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
 import { formatHlc, parseHlc, tick } from '../../src/core/team/hlc';
 import { runDueRepeat, undoDueRun, type DueCall } from '../../src/renderer/features/projects/views/automation-due';
 import { FIXED_COLUMNS } from '../../src/core/team/rights/tables';
 import { birthFacts } from '../../src/backend/modules/team/changes/register';
 import { sha256 } from '../../src/backend/util/hash';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { equipe, fabriquer, idDe, membre, partout, refus, verdicts } from '../helpers/equipe-droits';
 import { hasard } from '../helpers/hasard';
 import { lotOf } from '../helpers/lot-ecran';
-import { creer, echanger, effacer, fermerPostes, lire, memeEtat, modifier, regles, supprimer, type Envoi } from '../helpers/postes';
+import { creer, echanger, effacer, fermerPostes, lire, memeEtat, modifier, regles, supprimer, type Envoi, type Poste } from '../helpers/postes';
 import { context, publishWithOwner, VIEW } from './t11-exec-montage';
 
 afterEach(fermerPostes);
+
+describe('heures notées après un retrait (D-539)', () => {
+  it('qui a cité le retrait ne peut plus dire qu’il l’ignorait ; un responsable enlève les heures de qui le tait', async () => {
+    const { a, b, c, scope, projet, fiche: id, donner } = await equipe(partout('edit'), async (p) => {
+      await p.app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+      return 'exemple.simple_pilotage';
+    }, { avecFiches: true });
+    const moi = membre(b);
+    const time: TeamScope = { ...scope, kind: 'time' };
+    b.changes.useLaw(regles());
+    const noter = (jour: string, n: number): Envoi[] => {
+      b.s.tx(() => b.s.db.run("INSERT INTO timesheets_entries (project_id, item_id, person_id, day, quantity, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, 'j', '2026-12-01T00:00:00.000Z', 'Bao')", projet, id, moi, jour, n));
+      return b.envoyer();
+    };
+    const heures = (p: Poste) => p.s.db.all<{ day: string }>('SELECT day FROM timesheets_entries ORDER BY day').map((r) => r.day);
+    donner(b, 'none');
+    const retrait = a.envoyer();
+    c.recevoir(retrait);
+    // Il tait le retrait : ses propres heures passent, tant qu'il ne le cite pas.
+    for (const jour of ['2026-11-16', '2026-11-17']) {
+      const envoi = noter(jour, 1);
+      for (const p of [a, c]) p.recevoir(envoi);
+    }
+    expect(heures(a)).toEqual(['2026-11-16', '2026-11-17']);
+    memeEtat([a, c], time);
+    a.s.tx(() => a.s.db.run('DELETE FROM timesheets_entries'));
+    const efface = a.envoyer();
+    for (const p of [b, c]) p.recevoir(efface);
+    expect(heures(c)).toEqual([]);
+    // Il l'a maintenant reçu et cité : ni un lot ordinaire, ni un lot qui prétend revenir en arrière.
+    b.recevoir(retrait);
+    const [suivant] = noter('2026-11-18', 1) as [Envoi];
+    const cite = suivant.header.teamSeen[a.deviceId]!;
+    expect(cite.seq).toBeGreaterThan(1);
+    for (const p of [a, c]) p.recevoir([suivant]);
+    const [menteur] = noter('2026-11-19', 1) as [Envoi];
+    for (const p of [a, c]) p.recevoir([{ ...menteur, header: { ...menteur.header, teamSeen: { [a.deviceId]: { ...cite, seq: 1 } } } }]);
+    for (const p of [a, c]) {
+      expect(heures(p), p.nom).toEqual([]);
+      expect(refus(p), p.nom).toHaveLength(2);
+    }
+    memeEtat([a, c], time);
+  }, 60_000);
+});
 
 describe('droits entre plusieurs ordinateurs', () => {
   it('un geste permis passe partout ; un geste refusé ne s’enregistre même pas chez son auteur', async () => {

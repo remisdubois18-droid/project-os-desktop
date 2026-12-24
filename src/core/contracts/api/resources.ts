@@ -17,8 +17,8 @@
  * - **capacité** (D-328, audit US-012) : une seule par personne, par unité de charge et par période (« 4 j par semaine »), saisie ici
  *   et lue telle quelle par l'onglet « Charge » de chaque projet et par la charge du portefeuille ; jamais convertie ; une capacité
  *   saisie dans une autre unité ou pour une autre période ne s'applique pas ;
- * - tant que le partage en équipe est en pause, les tables du module sont **propres au poste** (comme la liste des personnes) : ni
- *   répliquées, ni dans le fichier d'un projet ; aucune méthode n'est captée ni rejouée.
+ * - **équipe** (D-539) : les affectations partent avec un projet partagé, la capacité avec la fiche de la personne ; **un taux ne quitte jamais
+ *   cet ordinateur**. Rien de tout cela n'entre dans le fichier d'un projet.
  */
 import { z } from 'zod';
 import { WORKLOAD_PERIODS } from './finance';
@@ -146,6 +146,18 @@ export interface ResourceCard {
   projects: PersonProject[];
 }
 
+/**
+ * D-278, D-539 : travail prévu d'un membre de l'équipe qui n'a pas accès au projet. Ses heures faites restent à son nom ; ce qui lui restait à faire
+ * attend que quelqu'un le reprenne.
+ */
+export interface LeftoverWork {
+  personId: string;
+  name: string;
+  /** Éléments ouverts où cette personne a une part, et ceux dont elle est responsable. */
+  assignments: number;
+  items: number;
+}
+
 const part = z.strictObject({
   personId: idSchema,
   percent: z.number().gt(0, 'Une part est supérieure à 0 %.').max(100, 'Une part ne dépasse pas 100 %.'),
@@ -172,6 +184,13 @@ export const resourcesParams = {
    * projet clos, archivé, supprimé ou prêté.
    */
   'resources.assign': z.strictObject({ projectId: idSchema, itemId: idSchema, parts: z.array(part).max(ASSIGNMENT_PARTS_MAX) }),
+  /** D-278 : travail prévu laissé par des membres de l'équipe sans accès au projet ; vide pour un projet non partagé. */
+  'resources.leftovers': z.strictObject({ projectId: idSchema }),
+  /**
+   * D-278 : une personne reprend ce travail, en un seul geste : les parts et la responsabilité des éléments ouverts passent de `from` à `to`. Les éléments
+   * terminés ou annulés et les temps passés ne changent pas.
+   */
+  'resources.takeOver': z.strictObject({ projectId: idSchema, from: idSchema, to: idSchema }),
   /** D-328 : capacités de toutes les personnes de la liste, triées par nom, unité et période. */
   'resources.capacities': noParams,
   /**
@@ -191,6 +210,8 @@ export interface ResourcesResults {
   'resources.person': ResourceCard;
   'resources.setRate': PersonRate;
   'resources.assign': ResourceItem;
+  'resources.leftovers': LeftoverWork[];
+  'resources.takeOver': LeftoverWork[];
   'resources.capacities': PersonCapacity[];
   'resources.setCapacity': PersonCapacity[];
 }

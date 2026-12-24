@@ -31,6 +31,7 @@ import type {
   LentWriteGate,
   HandedBackOf,
   HandedBackInfo,
+  TeamNamesOf,
   TeamRightsOf,
   ViewColumnProviders,
 } from '../modules/types';
@@ -109,6 +110,7 @@ export class WorkspaceSession {
   readonly handedBackProvider: HandedBackOf | null;
   /** Droits d'équipe d'un projet (D-535), fournis par le module `team` ; `null` : aucune équipe. */
   readonly teamRightsOf: TeamRightsOf | null;
+  readonly teamNamesOf: TeamNamesOf | null;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
   /** Crochets après création et modification d'un élément, et gestes prêtés aux automatismes (D-603). */
@@ -144,6 +146,7 @@ export class WorkspaceSession {
     lentWriteGate?: LentWriteGate | null;
     handedBackOf?: HandedBackOf | null;
     teamRightsOf?: TeamRightsOf | null;
+    teamNamesOf?: TeamNamesOf | null;
     itemTransitionHooks?: ItemTransitionHooks;
     itemHooks?: ItemHooks;
     projectCreateHooks?: ProjectCreateHooks;
@@ -160,6 +163,7 @@ export class WorkspaceSession {
     this.lentWriteGate = opts.lentWriteGate ?? null;
     this.handedBackProvider = opts.handedBackOf ?? null;
     this.teamRightsOf = opts.teamRightsOf ?? null;
+    this.teamNamesOf = opts.teamNamesOf ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
     this.itemHooks = opts.itemHooks ?? { created: [], updated: [], gestures: new Map() };
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
