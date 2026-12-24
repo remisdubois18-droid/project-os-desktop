@@ -1,0 +1,112 @@
+/** Une ligne de la vue Liste : la choisir, la terminer, ouvrir sa fiche, modifier une information sur place (UC-16, D-561). */
+import { memo, type ReactNode } from 'react';
+import type { Item, ModuleCell } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { displayValue } from '../../../../core/domain/fields';
+import type { LabelRecord } from '../../../../core/domain/labels';
+import { findType, findWorkflow } from '../../../../core/domain/method-model';
+import { isModuleColumn } from '../../../../core/domain/view-columns';
+import { Avatar } from '../../../components/Avatar';
+import { OverdueTag } from '../../../components/overdue';
+import { sameProps } from '../../../components/stable-callbacks';
+import { StateBadge } from '../StateBadge';
+import { ListLabelsCell } from '../views/ListLabelsCell';
+import { ModuleCellView } from '../views/module-columns';
+import { cellEditable } from './list-edit';
+import { ListCellEditor, type CellEdit } from './ListCellEditor';
+import { TaskCheck } from './TaskLine';
+
+export interface ListRowProps {
+  item: Item;
+  /** Cette ligne parmi toutes : un élément à deux étiquettes est dans deux groupes. */
+  rowKey: string;
+  def: MethodDefinition;
+  columns: readonly string[];
+  /** Valeurs des colonnes calculées par un module. */
+  cells: Readonly<Record<string, ModuleCell | undefined>>;
+  /** Colonne qui porte la mention « En retard » ; `null` : l'élément n'est pas en retard. */
+  lateColumn: string | null;
+  /** Étiquettes de l'élément ; `null` : la colonne n'est pas affichée. */
+  labels: readonly LabelRecord[] | null;
+  /** Projet modifiable : cases et modification sur place. */
+  writable: boolean;
+  selected: boolean;
+  /** Colonne en cours de modification sur cette ligne. */
+  editing: string | null;
+  onOpen: (id: string) => void;
+  onSelect: (id: string, on: boolean, range: boolean) => void;
+  onCheck: (item: Item, done: boolean) => void;
+  onEdit: (rowKey: string, column: string) => void;
+  onSave: (item: Item, edit: CellEdit) => Promise<boolean>;
+  onDone: (rowKey: string, column: string, refocus: boolean) => void;
+}
+
+/** Redessinée seulement si ce qu'elle montre a changé (RCI-11). */
+export const ListRow = memo(function ListRow(p: ListRowProps) {
+  const { item: i, def, columns, cells, lateColumn, labels, writable } = p;
+  const type = findType(def, i.typeKey);
+  const due = type?.roles?.due ? i.fields[type.roles.due] : undefined;
+  const plain = (c: string): ReactNode => {
+    const field = type?.fields.find((f) => f.key === c);
+    const text = displayValue(field, i.fields[c]);
+    return field?.type === 'person' && text ? (
+      <span className="list-person">
+        <Avatar name={text} />
+        {text}
+      </span>
+    ) : (
+      text
+    );
+  };
+  const value = (c: string): ReactNode => {
+    if (c === 'state') return <StateBadge workflow={findWorkflow(def, i.typeKey)} state={i.state} />;
+    if (c === 'phase') return def.phases.find((x) => x.key === i.phase)?.label ?? '';
+    if (isModuleColumn(c)) return <ModuleCellView cell={cells[c]} column={c} />;
+    return plain(c);
+  };
+  const cell = (c: string): ReactNode => {
+    if (c === 'ref') return <span className="ref">{i.ref}</span>;
+    if (c === 'title')
+      return (
+        <button type="button" className="link-button" onClick={() => p.onOpen(i.id)}>
+          {i.title}
+        </button>
+      );
+    if (!writable || !cellEditable(def, i, c)) return value(c);
+    if (p.editing === c) return <ListCellEditor item={i} def={def} column={c} onSave={p.onSave} onDone={(refocus) => p.onDone(p.rowKey, c, refocus)} />;
+    const shown = value(c);
+    return (
+      // Hors de l'ordre de Tab : on y va avec les flèches depuis le titre, une longue liste garde un seul arrêt par ligne.
+      <button type="button" className="list-cell" tabIndex={-1} title="Modifier" data-cell={`${p.rowKey} ${c}`} onClick={() => p.onEdit(p.rowKey, c)}>
+        {shown || <span className="sr-only">Vide</span>}
+      </button>
+    );
+  };
+  return (
+    <tr data-item-ref={i.ref} className={[lateColumn ? 'is-overdue' : '', p.selected ? 'is-chosen' : ''].filter(Boolean).join(' ') || undefined}>
+      {columns.map((c, at) => (
+        <td key={c}>
+          {at === 0 && writable && (
+            <input
+              type="checkbox"
+              className="list-choose"
+              aria-label={`Choisir ${i.ref}`}
+              checked={p.selected}
+              onChange={(e) => p.onSelect(i.id, e.target.checked, (e.nativeEvent as MouseEvent).shiftKey === true)}
+            />
+          )}
+          {c === 'title' && writable ? (
+            <span className="list-title">
+              <TaskCheck item={i} def={def} onCheck={p.onCheck} />
+              {cell(c)}
+            </span>
+          ) : (
+            cell(c)
+          )}
+          {c === lateColumn && <> <OverdueTag compact due={typeof due === 'string' ? due : undefined} /></>}
+        </td>
+      ))}
+      {labels && <ListLabelsCell labels={labels} />}
+    </tr>
+  );
+}, sameProps<ListRowProps>);

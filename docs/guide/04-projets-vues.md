@@ -73,7 +73,7 @@ Sous le titre, une ligne donne le **statut** et les changements possibles. Si l�
 motif écrit à ce moment-là et dit depuis quand. Viennent ensuite les informations courtes, chacune dans une case : responsable,
 échéance (avec les jours de retard), priorité, début, étape, étiquettes. Changez une valeur directement dans sa case. La barre de mise en forme de la description apparaît quand vous
 écrivez dedans. Dans la colonne de droite, les gestes plus rares (copier l’élément, le garder comme modèle, ajouter un
-sous-élément, automatismes, répétition) sont sous **Plus d’options**. À la création, rien n’est enregistré avant **Créer** ;
+sous-élément, automatismes) sont sous **Plus d’options**. À la création, rien n’est enregistré avant **Créer** ;
 sous un **Créer** grisé, la raison est écrite (« Donnez un titre »). Après **Supprimer**, la notification propose
 **Annuler** (pendant au moins 10 secondes) et **Voir les éléments supprimés** ; le lien **Corbeille du projet**, sous le
 menu du projet, y mène aussi.
@@ -113,8 +113,31 @@ temps, l'annulation ne force rien et dit pourquoi. Pour changer l'ordre de deux 
 Kanban : c'est **le même ordre** (monter une carte dans le Kanban la monte aussi dans l'arbre).
 
 **Dans la fiche**, la section **Découpage** donne le parent (à choisir parmi les éléments du projet, ou « aucun »), la
-liste des sous-éléments, et **Ajouter un sous-élément** : saisissez un titre, l'élément est créé sous celui-ci et sa
-fiche s'ouvre.
+liste des sous-éléments et leur avancement. Chaque sous-élément montre son statut, son échéance et sa personne ; la case ronde
+le termine, son titre ouvre sa fiche. **Ajouter un sous-élément** : saisissez un titre puis Entrée, et continuez avec le
+suivant. Une liste collée crée un sous-élément par ligne (50 au plus).
+
+La section **Dépendances** dit ce que l'élément **attend** et ce qu'il **bloque**. Choisissez « Attend », « Bloque » ou
+« Reliée à », cherchez l'autre élément par son titre ou sa référence, puis Entrée. La croix retire le lien ; « Annuler » le
+remet. Ce sont les mêmes dépendances que dans le Planning.
+
+### Travailler dans la liste
+
+Dans un projet modifiable, la vue **Liste** se remplit et se corrige sans ouvrir de fiche.
+
+- **Terminer** : cochez la case ronde devant le titre. « Annuler » rend le statut d'avant.
+- **Modifier une information** : cliquez dans sa case. Un choix fait à la souris s'enregistre aussitôt. Le reste s'enregistre
+  avec Entrée, ou en quittant la case. Échap garde l'ancienne valeur. Au clavier, les flèches passent d'une case à l'autre
+  depuis le titre.
+- **Choisir plusieurs lignes** : une case à cocher paraît à gauche au survol ; Majuscule prend toutes les lignes entre deux
+  clics. Une barre propose alors le statut, le responsable, l'échéance (nouvelle date, ou décaler d'un nombre de jours) et
+  « Autres gestes » : étiquette, autre information, étape, parent, corbeille. Les lignes que le geste ne peut pas changer
+  sont nommées, avec la raison. Un seul « Annuler » défait tout le geste.
+- **Ajouter une ligne** : sous la liste, un titre et Entrée. Dans un groupe, « Ajouter » donne à la nouvelle ligne la
+  personne, la priorité ou l'étiquette de ce groupe.
+- **Affichage…** : regroupez les lignes (par statut, échéance, personne, étape, étiquette…), choisissez les colonnes et leur
+  ordre, et gardez cet affichage sous un nom. Ces choix sont les vôtres : ils ne changent ni la méthode ni le projet. L'export
+  reprend les colonnes affichées et l'ordre des groupes.
 
 **Cumuls** (calculés à l'affichage, jamais écrits dans les champs) :
 - **charge** : somme des sous-éléments, dans l'unité de la méthode ; la valeur propre du parent est rappelée à côté
@@ -849,7 +872,7 @@ Un **bouton** enchaîne quelques gestes que vous feriez à la main, en un seul a
 
 ### L'échéance qui se répète
 
-Une carte dont l'échéance **revient** (une réunion mensuelle, un rapport hebdomadaire) se règle dans sa **fiche**, section « Échéance qui se répète » : cochez **« Répéter l'échéance »** après avoir choisi la cadence : choisissez « tous les N jours, jours de travail, semaines ou mois ». La carte doit être sans étapes, dans un tableau, et avoir une échéance : la répétition part de cette date. Pour les mois, le **jour du mois** de l'échéance est gardé (le 31 janvier + 1 mois donne le 28 ou le 29 février, puis le 31 mars). **La façon de compter se choisit à la création** : « tous les N jours, semaines ou mois » compte en jours du calendrier ; « **tous les N jours de travail** » compte les jours de travail de la personne responsable de la carte suivante (celle de la carte, ou la valeur par défaut du champ « Responsable » du type), sinon ceux de l'équipe, et pour un projet emprunté les jours portés par le prêt : la date suivante vient N jours de travail après l'échéance précédente ; le début de la carte garde son écart en jours du calendrier avec l'échéance, et peut donc tomber un jour non travaillé. Une répétition réglée avant cette mise à jour garde sa façon de compter. **« Changer la façon de compter… »** (bouton de la section) la change à partir d'aujourd'hui : l'échéance de la carte ne bouge pas, et la prochaine avance (« Terminé ») compte avec la nouvelle façon depuis elle. Le Journal note chaque changement, sans date.
+Une carte dont l'échéance **revient** (une réunion mensuelle, un rapport hebdomadaire) se règle dans sa **fiche**, section « Échéance qui se répète » : cochez **« Répéter l'échéance »** après avoir choisi la cadence : choisissez « tous les N jours, jours de travail, semaines, mois ou ans ». Vous pouvez aussi choisir **certains jours de la semaine** (le lundi et le jeudi) ou **un jour dans le mois** (le 2e mardi, le dernier vendredi). La fiche dit tout de suite l'échéance suivante, sauf en jours de travail. La carte doit être sans étapes, dans un tableau, et avoir une échéance : la répétition part de cette date. Pour les mois, le **jour du mois** de l'échéance est gardé (le 31 janvier + 1 mois donne le 28 ou le 29 février, puis le 31 mars). **La façon de compter se choisit à la création** : « tous les N jours, semaines ou mois » compte en jours du calendrier ; « **tous les N jours de travail** » compte les jours de travail de la personne responsable de la carte suivante (celle de la carte, ou la valeur par défaut du champ « Responsable » du type), sinon ceux de l'équipe, et pour un projet emprunté les jours portés par le prêt : la date suivante vient N jours de travail après l'échéance précédente ; le début de la carte garde son écart en jours du calendrier avec l'échéance, et peut donc tomber un jour non travaillé. Une répétition réglée avant cette mise à jour garde sa façon de compter. **« Changer la façon de compter… »** (bouton de la section) la change à partir d'aujourd'hui : l'échéance de la carte ne bouge pas, et la prochaine avance (« Terminé ») compte avec la nouvelle façon depuis elle. Le Journal note chaque changement, sans date.
 
 - **Ce qui se passe quand vous cochez « Terminé »** (depuis le tableau, sur ce poste, application ouverte). L'**occurrence du mois est rangée telle quelle** (ses commentaires, ses cases cochées, ses informations : elle reste consultable et restaurable, comme une carte archivée ; **rien n'est supprimé**). **Une seule carte propre** la remplace sur le tableau : même titre, mêmes étiquettes et mêmes champs, **l'échéance suivante** (et le début, avec le même écart), **aucun commentaire**, **cases décochées**. Elle se range juste sous l'occurrence, dans la même colonne. Un message reste affiché : « Occurrence rangée telle quelle. Échéance avancée au 10/12/2026. » avec **« Annuler »**.
 - **Le calcul part de l'ancienne échéance**, pas du jour où vous cochez. Si la carte était en retard de plusieurs périodes, l'échéance saute jusqu'à la première date qui n'est pas passée, et le message le dit (« 3 périodes passées ont été sautées »).
@@ -862,7 +885,7 @@ Une carte dont l'échéance **revient** (une réunion mensuelle, un rapport hebd
 
 ### L'échéance qui se répète sur une action à statuts
 
-La section précédente dit que la carte doit être sans étapes ; **une action qui suit des statuts** (« À faire », « Fait »…) a désormais, elle aussi, une section « Échéance qui se répète » dans sa **fiche**, à condition que son type soit dans un tableau et ait au moins un statut **terminé**. Le réglage est le même que pour une carte : « Répéter l'échéance », tous les N jours, jours de travail, semaines ou mois, pause, « Changer la façon de compter… ». Un type sans statut terminé est refusé : « Ce type n'a pas de statut terminé : son échéance ne se répète pas. »
+La section précédente dit que la carte doit être sans étapes ; **une action qui suit des statuts** (« À faire », « Fait »…) a désormais, elle aussi, une section « Échéance qui se répète » dans sa **fiche**, à condition que son type soit dans un tableau et ait au moins un statut **terminé**. Le réglage est le même que pour une carte : « Répéter l'échéance », tous les N jours, jours de travail, semaines, mois ou ans, jours de la semaine choisis, jour dans le mois, pause, « Changer la façon de compter… ». Un type sans statut terminé est refusé : « Ce type n'a pas de statut terminé : son échéance ne se répète pas. »
 
 - **Ce qui se passe quand vous passez l'action à un statut terminé** depuis sa fiche (cadre « Statut », sur ce poste, application ouverte) : **l'action suivante est créée** par votre écran. Elle a le même titre, les mêmes informations, les mêmes étiquettes et la même liste à cocher (cases décochées), **l'échéance suivante** (calculée comme pour une carte, à partir de l'ancienne échéance), **aucun commentaire**, et le **statut de départ** de la méthode. Elle se range juste sous l'action terminée dans le tableau. Un message dit « Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. L’action terminée reste telle quelle. » avec **« Annuler »**.
 - **Une sous-tâche garde son élément parent** : l'action suivante a le même parent que l'action terminée (vue Arbre). Si ce parent a été supprimé entre-temps, l'action suivante est créée sans parent, à la racine, et le message le dit.

@@ -35,6 +35,7 @@ import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
 import { ModulePanels } from './module-panels';
 import { ProjectHistory } from './ProjectHistory';
+import { StatusRepeatWatcher } from './status-repeat/StatusRepeatWatcher';
 import { ProposalsTab } from './ProposalsTab';
 import { ProjectSheet } from './ProjectSheet';
 import { CalendarView } from './views/CalendarView';
@@ -390,6 +391,7 @@ export function ProjectPage({
 
   return (
     <div className="page page-project" {...(copy ? { 'data-partial': 'copy' } : {})}>
+      {!copy && <StatusRepeatWatcher defOf={(id) => (id === project.id ? ctx.method.definition : null)} />}
       {/* F1 (UI-R01) : en-tête resserré, la frise des étapes sur la ligne de la méthode, pour que le contenu de la rubrique arrive tôt. */}
       <header className="page-header project-header">
         <div className="project-title">

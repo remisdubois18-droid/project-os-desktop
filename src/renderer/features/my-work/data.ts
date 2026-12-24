@@ -44,6 +44,7 @@ import { lineDueLabel } from '../../../core/reminders/due-label';
 import { call } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { plural } from '../../components/text';
+import { canCheck } from '../projects/tasks/task-gestures';
 import { ensureLatest, loadGenerations, SupersededLoadError } from '../../api/load-generations';
 
 /**
@@ -107,6 +108,10 @@ export type BlockedEntry = CockpitEntry & { state?: string | null | undefined };
 
 export interface ProjectWork {
   project: ProjectSummary;
+  /** Méthode du projet (D-563 : cocher, reporter, ajouter) ; absente : projet non lu. */
+  def?: MethodDefinition;
+  /** Éléments qui ont un statut « terminé » : leur case se coche. */
+  checkable?: ReadonlySet<string>;
   overdue: CockpitEntry[];
   /** Éléments bloqués du projet, avec ou sans échéance (D-516) : montrés à part, avant les retards ; absent = rien. */
   blocked?: BlockedEntry[];
@@ -597,6 +602,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
   const watched = watchCtx && def ? await watchOf(project, def, items, overview, me, isLatest, watchCtx) : null;
   return {
     project,
+    ...(def ? { def, checkable: new Set(items.filter((i) => canCheck(def, i)).map((i) => i.id)) } : {}),
     overdue: cockpit?.overdue ?? [],
     ...(cockpit?.blocked.length ? { blocked: cockpit.blocked.map((e) => ({ ...e, state: items.find((i) => i.id === e.id)?.state })) } : {}),
     week: detail ? dueThisWeek(detail.method.definition, items, today, weekEnd) : [],

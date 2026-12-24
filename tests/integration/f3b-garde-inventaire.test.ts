@@ -370,6 +370,17 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'resources.setRate',
   'resources.assign',
   'activity.markSeen',
+  // Ma journée (D-562, D-563) : propre au poste, ne modifie aucun élément.
+  'myday.addTask',
+  'myday.updateTask',
+  'myday.setTaskDone',
+  'myday.removeTask',
+  'myday.plan',
+  'myday.unplan',
+  'myday.order',
+  'myday.setMinutes',
+  'myday.startTimer',
+  'myday.clearTimer',
 ]);
 
 /** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */

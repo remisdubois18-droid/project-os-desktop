@@ -6,7 +6,7 @@
  */
 import type { Item } from '../../../../core/contracts/entities';
 import { formatDateFr } from '../../../../core/domain/dates';
-import type { RepeatUnit } from '../../../../core/domain/automation-dates';
+import { nthOf, weekdaysOf, type RepeatUnit } from '../../../../core/domain/automation-dates';
 import { NON_WORKDAY_PHRASE } from '../../../../core/domain/automation-steps';
 import { isWorkday } from '../../../../core/domain/workdays';
 import { plural } from '../../../components/text';
@@ -20,6 +20,12 @@ export const DUE_UNIT_DAY = 'jours';
 export const DUE_UNIT_WORKDAY = 'jours de travail';
 export const DUE_UNIT_WEEK = 'semaines';
 export const DUE_UNIT_MONTH = 'mois';
+export const DUE_UNIT_LABEL: Record<RepeatUnit, string> = {
+  day: DUE_UNIT_DAY, workday: DUE_UNIT_WORKDAY, week: DUE_UNIT_WEEK, weekdays: 'semaines, jours choisis', month: DUE_UNIT_MONTH, monthday: 'mois, un jour de la semaine', year: 'ans',
+};
+/** Jours de la semaine, le lundi d'abord, et rangs dans le mois (D-564). */
+export const WEEKDAY_WORDS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'] as const;
+export const NTH_WORDS = ['1er', '2e', '3e', '4e', 'dernier'] as const;
 export const DUE_SAVE = 'Enregistrer';
 export const DUE_STOP = 'Ne plus répéter';
 export const DUE_PAUSE = 'Mettre cette répétition en pause';
@@ -44,6 +50,21 @@ export const DUE_PREVIOUS_ARCHIVED = 'rangée';
 export const previousLink = (unit: RepeatUnit): string => (unit === 'month' ? 'Mois précédents' : DUE_PREVIOUS_TITLE);
 export const previousLinkCount = (unit: RepeatUnit, n: number): string => `${previousLink(unit)} (${n})`;
 
+/** « le lundi et le jeudi », « le 2e mardi » ; '' : la cadence n'a pas de jours à elle. */
+const anchorText = (unit: RepeatUnit, anchorDay: number): string => {
+  if (unit === 'weekdays') {
+    const days = weekdaysOf(anchorDay).map((d) => `le ${WEEKDAY_WORDS[d]}`);
+    return days.length <= 1 ? (days[0] ?? '') : `${days.slice(0, -1).join(', ')} et ${days[days.length - 1]}`;
+  }
+  const nth = unit === 'monthday' ? nthOf(anchorDay) : null;
+  return nth ? `le ${NTH_WORDS[nth.nth - 1]} ${WEEKDAY_WORDS[nth.weekday]}` : unit === 'month' ? `le ${anchorDay}` : '';
+};
+/** La cadence en entier : « Toutes les 2 semaines, le lundi et le jeudi ». */
+export const cadenceText = (r: { unit: RepeatUnit; every: number; anchorDay: number }): string => {
+  const days = anchorText(r.unit, r.anchorDay);
+  return `${dueEveryText(r.unit, r.every)}${days === '' ? '' : r.unit === 'month' ? ` (${days})` : `, ${days}`}`;
+};
+
 export const dueEveryText = (unit: RepeatUnit, every: number): string => {
   switch (unit) {
     case 'day':
@@ -51,9 +72,13 @@ export const dueEveryText = (unit: RepeatUnit, every: number): string => {
     case 'workday':
       return every === 1 ? 'Chaque jour de travail' : `Tous les ${every} jours de travail`;
     case 'week':
+    case 'weekdays':
       return every === 1 ? 'Chaque semaine' : `Toutes les ${every} semaines`;
     case 'month':
+    case 'monthday':
       return every === 1 ? 'Chaque mois' : `Tous les ${every} mois`;
+    case 'year':
+      return every === 1 ? 'Chaque année' : `Tous les ${every} ans`;
   }
 };
 
