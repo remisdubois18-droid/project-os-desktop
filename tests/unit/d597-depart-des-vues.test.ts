@@ -12,6 +12,7 @@ import { removeTypeField } from '../../src/core/studio/editing';
 import { viewStartWords } from '../../src/core/studio/method-words';
 import { simulateMethod } from '../../src/core/studio/simulation';
 
+const JOUR = '2027-01-15';
 const def = {
   format: METHOD_FORMAT,
   formatVersion: 1,
@@ -47,7 +48,7 @@ const issues = (v: ViewDef) => validateMethodDefinition(withView(v)).issues.map(
 describe('départ d’une vue', () => {
   it('une vue sans départ se lit comme avant', () => {
     expect(ViewSchema.parse(list())).toEqual(list());
-    expect(viewShows(def, list(), item('1'))).toBe(true);
+    expect(viewShows(def, list(), item('1'), JOUR)).toBe(true);
     expect(startOptions(def, list())).toEqual(DEFAULT_VIEW_TABLE_OPTIONS);
     expect(startGroup(def, list())).toBe('none');
     expect(startDisplay(def, board())).toBe(DEFAULT_DISPLAY);
@@ -56,10 +57,10 @@ describe('départ d’une vue', () => {
 
   it('la condition lit les champs, le titre et le statut', () => {
     const v = list({ showWhen: { op: 'all', conditions: [FORT, { op: 'neq', field: 'state', value: 'clos' }] } });
-    expect(viewShows(def, v, item('1', { niveau: 'fort' }))).toBe(true);
-    expect(viewShows(def, v, item('2', { niveau: 'faible' }))).toBe(false);
-    expect(viewShows(def, v, item('3', { niveau: 'fort' }, { state: 'clos' }))).toBe(false);
-    expect(viewShows(def, v, item('4'))).toBe(false);
+    expect(viewShows(def, v, item('1', { niveau: 'fort' }), JOUR)).toBe(true);
+    expect(viewShows(def, v, item('2', { niveau: 'faible' }), JOUR)).toBe(false);
+    expect(viewShows(def, v, item('3', { niveau: 'fort' }, { state: 'clos' }), JOUR)).toBe(false);
+    expect(viewShows(def, v, item('4'), JOUR)).toBe(false);
   });
 
   it('tri, regroupement et terminés cachés ; un réglage inconnu est ignoré', () => {
@@ -76,28 +77,28 @@ describe('départ d’une vue', () => {
   });
 
   it('un élément créé depuis la vue reçoit ce qu’elle exige, jamais plus', () => {
-    const make = (showWhen: Condition) => startFields(def, list({ showWhen }), 'risque');
+    const make = (showWhen: Condition) => startFields(def, list({ showWhen }), 'risque', JOUR);
     expect(make({ op: 'all', conditions: [FORT, { op: 'eq', field: 'themes', value: 'a' }, { op: 'eq', field: 'themes', value: 'b' }] })).toEqual({ niveau: 'fort', themes: ['a', 'b'] });
     expect(make({ op: 'in', field: 'niveau', values: ['faible'] })).toEqual({ niveau: 'faible' });
     expect(make({ op: 'any', conditions: [FORT, { op: 'filled', field: 'qui' }] })).toEqual({});
     expect(make({ op: 'not', condition: FORT })).toEqual({});
     expect(make({ op: 'eq', field: 'state', value: 'clos' })).toEqual({});
     expect(make({ op: 'eq', field: 'niveau', value: null })).toEqual({});
-    expect(startFields(def, list({ showWhen: FORT }), 'autre')).toEqual({});
+    expect(startFields(def, list({ showWhen: FORT }), 'autre', JOUR)).toEqual({});
     // Un choix qui n'existe pas, ou d'un autre genre, serait refusé : il n'est pas posé.
     expect(make({ op: 'eq', field: 'niveau', value: 'parti' })).toEqual({});
     expect(make({ op: 'eq', field: 'note', value: 'trois' })).toEqual({});
     expect(make({ op: 'eq', field: 'note', value: 3 })).toEqual({ note: 3 });
     expect(make({ op: 'eq', field: 'fin', value: 'demain' })).toEqual({});
     const lien: MethodDefinition = { ...def, objectTypes: [{ ...def.objectTypes[0]!, fields: [{ key: 'lien', label: 'Lien', type: 'reference', refType: 'risque' }] }] };
-    expect(startFields(lien, list({ showWhen: { op: 'eq', field: 'lien', value: 'abc' } }), 'risque')).toEqual({});
+    expect(startFields(lien, list({ showWhen: { op: 'eq', field: 'lien', value: 'abc' } }), 'risque', JOUR)).toEqual({});
   });
 
   it('un choix qui dépend d’un autre champ n’est posé qu’avec lui', () => {
     const type = def.objectTypes[0]!;
     const cause = { key: 'cause', label: 'Cause', type: 'enum' as const, optionsFrom: 'niveau', options: [{ key: 'delai', label: 'Délai', parents: ['fort'] }] };
     const linked: MethodDefinition = { ...def, objectTypes: [{ ...type, fields: [...type.fields, cause] }] };
-    const make = (showWhen: Condition) => startFields(linked, list({ showWhen }), 'risque');
+    const make = (showWhen: Condition) => startFields(linked, list({ showWhen }), 'risque', JOUR);
     const DELAI: Condition = { op: 'eq', field: 'cause', value: 'delai' };
     expect(make(DELAI)).toEqual({});
     expect(make({ op: 'all', conditions: [DELAI, FORT] })).toEqual({ cause: 'delai', niveau: 'fort' });
@@ -140,6 +141,6 @@ describe('départ d’une vue', () => {
   it('l’encart du tableau de bord suit la condition', () => {
     const items = [item('1', { niveau: 'fort' }), item('2', { niveau: 'faible' })];
     expect(viewCardEntries(def, ['risque'], items, { limit: 6 }).total).toBe(2);
-    expect(viewCardEntries(def, ['risque'], items, { limit: 6, showWhen: FORT }).entries.map((e) => e.ref)).toEqual(['R-1']);
+    expect(viewCardEntries(def, ['risque'], items, { limit: 6, scope: { showWhen: FORT, today: JOUR } }).entries.map((e) => e.ref)).toEqual(['R-1']);
   });
 });

@@ -61,8 +61,9 @@ export class Chain {
   closedDevices(scope: string): string[] {
     return this.db.all<{ d: string }>('SELECT DISTINCT device_id AS d FROM team_links WHERE scope = ? AND envelope IS NOT NULL ORDER BY device_id', scope).map((r) => r.d);
   }
+  /** Sans ceux d'une portée qui n'est plus partagée ici : plus rien ne les ouvrira. */
   countClosed(): number {
-    return this.db.get<{ n: number }>('SELECT count(*) AS n FROM team_links WHERE envelope IS NOT NULL')!.n;
+    return this.db.get<{ n: number }>('SELECT count(*) AS n FROM team_links l WHERE envelope IS NOT NULL AND NOT EXISTS (SELECT 1 FROM team_scopes s WHERE s.scope = l.scope AND s.closed_at IS NOT NULL)')!.n;
   }
   opened(scope: string, deviceId: string, seq: number): void {
     this.db.run('UPDATE team_links SET envelope = NULL WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);

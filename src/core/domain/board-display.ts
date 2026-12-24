@@ -3,6 +3,7 @@
  * d'écran, qui ne change aucune carte. Le choix en cours reste sur ce poste ; un affichage gardé sous un nom est enregistré dans le projet.
  */
 import type { MethodDefinition } from '../contracts/method';
+import { rollupColumn } from './rollups';
 
 /** Informations d'une carte que l'on peut montrer ou cacher ; le titre et le blocage restent toujours. */
 export const CARD_DETAILS = ['cover', 'labels', 'ref', 'type', 'due', 'priority', 'person', 'checklist', 'counts', 'since'] as const;
@@ -64,7 +65,11 @@ export function extraFieldChoices(def: MethodDefinition, typeKeys: readonly stri
   return unique(
     typesIn(def, typeKeys).flatMap((t) => {
       const shown = new Set([t.roles?.assignee, t.roles?.priority, t.roles?.due, t.roles?.description]);
-      return t.fields.filter((f) => !shown.has(f.key) && !['longtext', 'reference', 'url'].includes(f.type)).map((f) => ({ key: f.key, label: f.label }));
+      return [
+        ...t.fields.filter((f) => !shown.has(f.key) && !['longtext', 'reference', 'url'].includes(f.type)).map((f) => ({ key: f.key, label: f.label })),
+        // Totaux de la méthode (D-611) : choisis un par un, pour ne pas charger la carte.
+        ...(t.rollups ?? []).map((r) => ({ key: rollupColumn(r.key), label: r.label })),
+      ];
     }),
   );
 }

@@ -20,6 +20,7 @@ import { newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKe
 import { ConditionsEditor } from './ConditionsEditor';
 import { Button, Tabs } from '../../components/ui';
 import { FieldsEditor } from './FieldsEditor';
+import { RollupsEditor } from './RollupsEditor';
 import { FormLayoutEditor } from './FormLayoutEditor';
 import { ROLE_FIELD_TYPES, ROLE_LABELS } from './labels';
 import { Fold, useFolds } from './Fold';
@@ -35,6 +36,7 @@ const TYPE_SECTION_TABS: { key: TypeSection; label: string }[] = [
   { key: 'identity', label: 'Identité et usages' },
   { key: 'form', label: 'Formulaire' },
   { key: 'rules', label: 'Contrôles de cohérence' },
+  { key: 'rollups', label: 'Totaux' },
 ];
 
 /** Contrôles de cohérence du type (UC-11) : condition à respecter, gravité, message. */
@@ -164,7 +166,7 @@ function TypeEditor({
     <section className="studio-panel" aria-label={`Type ${type.label}`}>
       <Tabs
         label={`Parties du type ${type.label}`}
-        tabs={TYPE_SECTION_TABS.map((t) => (t.key === 'fields' ? { ...t, label: `Champs (${type.fields.length})` } : t.key === 'rules' && type.rules?.length ? { ...t, label: `${t.label} (${type.rules.length})` } : t))}
+        tabs={TYPE_SECTION_TABS.map((t) => (t.key === 'fields' ? { ...t, label: `Champs (${type.fields.length})` } : t.key === 'rules' && type.rules?.length ? { ...t, label: `${t.label} (${type.rules.length})` } : t.key === 'rollups' && type.rollups?.length ? { ...t, label: `${t.label} (${type.rollups.length})` } : t))}
         active={section}
         onChange={onSection}
       />
@@ -304,6 +306,12 @@ function TypeEditor({
         <>
           <h3>Contrôles de cohérence</h3>
           <RulesEditor type={type} ti={ti} states={def.workflows.find((w) => w.key === type.workflow)?.states ?? []} onChange={(rules) => setOptional('rules', rules)} />
+        </>
+      )}
+      {section === 'rollups' && (
+        <>
+          <h3>Totaux sur les éléments liés</h3>
+          <RollupsEditor def={def} ti={ti} onChange={onChange} />
         </>
       )}
     </section>

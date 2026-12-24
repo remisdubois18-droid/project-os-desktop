@@ -107,7 +107,7 @@ export abstract class DocumentReuse extends DocumentNative {
       let documents: Item[];
       try {
         documents = this.s.items
-          .list({ projectId: candidate.id })
+          .listReadable({ projectId: candidate.id })
           .filter((it) => !it.deletedAt && (findType(def, it.typeKey)?.traits.includes('document') || this.details(it.id)))
           .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
       } catch {
@@ -346,7 +346,7 @@ export abstract class DocumentReuse extends DocumentNative {
       const genRows = [...new Set(Object.keys(generated).filter((k) => k.startsWith(`${b.slot}[`)).map((k) => k.slice(b.slot.length + 1, k.indexOf(']'))))];
       const curRows = current.rows[b.slot] ?? [];
       const inDoc = docRows.get(b.slot) ?? new Set<string>();
-      const itemOf = (ref: string) => this.s.items.list({ projectId: c.project.id }).find((i) => i.ref === ref && i.typeKey === b.typeKey) ?? null;
+      const itemOf = (ref: string) => this.s.items.listReadable({ projectId: c.project.id }).find((i) => i.ref === ref && i.typeKey === b.typeKey) ?? null;
       for (const ref of curRows) {
         if (!genRows.includes(ref)) {
           const it = itemOf(ref);

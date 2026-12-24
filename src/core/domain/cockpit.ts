@@ -4,8 +4,8 @@
  * métier n'est interprété.
  */
 import type { Item } from '../contracts/entities';
-import { viewShows } from './view-start';
-import type { Condition, MethodDefinition, ObjectTypeDef, StateCategory } from '../contracts/method';
+import { viewShows, type ViewScope } from './view-start';
+import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../contracts/method';
 import { findState, findType, findWorkflow, roleDate } from './method-model';
 import { evaluateRules } from './rules';
 import { OPEN_STATE_CATEGORIES } from './dashboard';
@@ -96,11 +96,11 @@ export function viewCardEntries(
   def: MethodDefinition,
   typeKeys: readonly string[],
   items: Item[],
-  opts: { categories?: readonly StateCategory[] | undefined; limit: number; /** Condition de la vue (D-597) : l'encart liste ce qu'elle montre. */ showWhen?: Condition | undefined },
+  opts: { categories?: readonly StateCategory[] | undefined; limit: number; /** Condition et période de la vue (D-597, D-612) : l'encart liste ce qu'elle montre. */ scope?: (ViewScope & { today: string }) | undefined },
 ): { total: number; entries: CockpitEntry[] } {
   const wanted = opts.categories;
   const matches = items
-    .filter((i) => !i.deletedAt && typeKeys.includes(i.typeKey) && viewShows(def, opts, i))
+    .filter((i) => !i.deletedAt && typeKeys.includes(i.typeKey) && (!opts.scope || viewShows(def, opts.scope, i, opts.scope.today)))
     .filter((i) => {
       const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
       // Sans catégorie (type sans workflow) : élément ouvert, retenu dès qu'un état ouvert l'est (NOUVEAU-C-10).

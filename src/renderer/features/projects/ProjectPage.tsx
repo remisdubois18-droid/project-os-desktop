@@ -44,7 +44,9 @@ import { ListTreeSwitch } from './wbs/ListTreeSwitch';
 import { PlanningSwitch } from './gantt/PlanningSwitch';
 import { ViewActions } from './views/view-actions';
 import { ViewToolbarExtra } from './views/view-toolbar-extra';
-import { viewStartFields } from './views/use-view-condition';
+import { useToast } from '../../components/toast';
+import { addedOutsideList } from './views/kanban-filter-messages';
+import { staysInView, viewStartFields } from './views/use-view-condition';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
@@ -102,6 +104,7 @@ export function ProjectPage({
   initialAnchor?: string | undefined;
 }) {
   const { navigate, route } = useNavigation();
+  const toast = useToast();
   const menuSlot = useProjectMenuSlot();
   // Changement d'espace : les lectures du projet repartent.
   const concerns = (n: ChangeNotice[]) =>
@@ -502,6 +505,10 @@ export function ProjectPage({
             teamRights={project.teamRights}
             deleteNote={editingItem ? itemRightNote(project, def, editingItem.typeKey, 'delete') : null}
             onClose={closeEditor}
+            onSaved={(saved) => {
+              // Créé depuis une vue réglée (D-612) : dit quand elle ne le montre pas.
+              if (editor.mode === 'create' && activeView?.typeKeys.includes(saved.typeKey) && !staysInView(ctx, activeView, saved)) toast.info(addedOutsideList(1));
+            }}
             onOpenItem={(id) => {
               afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));
             }}

@@ -324,7 +324,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   counts(): { toSend: number; waiting: number } {
-    const waiting = this.s.db.get<{ n: number }>("SELECT count(*) AS n FROM team_ops WHERE state = 'waiting'")!.n + this.chain.countClosed();
+    // Ordinateur retiré : ce qui restait fermé le restera.
+    const waiting = this.membership.standing() === 'out' ? 0 : this.s.db.get<{ n: number }>("SELECT count(*) AS n FROM team_ops WHERE state = 'waiting'")!.n + this.chain.countClosed();
     return { toSend: this.isIn() ? this.unsent() : 0, waiting };
   }
   private unsent(): number {
