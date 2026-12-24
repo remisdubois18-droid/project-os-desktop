@@ -181,7 +181,7 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         <p className="muted">{T.EMPTY}</p>
       ) : (
         <div className="team-plan" role="region" aria-label={T.TEAM_REGION} data-weeks={display.weeks}>
-          <div className="team-row team-head" aria-hidden="true">
+          <div className="team-plan-row team-head" aria-hidden="true">
             <span className="team-person" />
             <div className="team-track" style={columns}>
               {isos.map((iso, k) => (
@@ -193,7 +193,7 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
             </div>
           </div>
           {rows.map((r, rowIndex) => (
-            <section key={r.person ?? ''} className="team-row" data-person={r.person ?? ''} aria-label={r.person ?? T.NO_ONE}>
+            <section key={r.person ?? ''} className="team-plan-row" data-person={r.person ?? ''} aria-label={r.person ?? T.NO_ONE}>
               <h3 className="team-person">
                 <Avatar name={r.person} />
                 <span>
