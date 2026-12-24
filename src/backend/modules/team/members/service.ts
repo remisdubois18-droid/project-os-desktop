@@ -59,7 +59,11 @@ export async function createTeam(s: WorkspaceSession, ctx: ModuleContext, p: { n
   places.soon();
 }
 
-const activeAdmins = (state: TeamState): string[] => state.listMembers().filter((m) => m.admin && !m.removed).map((m) => m.id);
+/** Administrateurs qui ont encore un ordinateur : les autres sont partis, et ne peuvent plus rien pour l'équipe. */
+function activeAdmins(state: TeamState): string[] {
+  const present = new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.memberId));
+  return state.listMembers().filter((m) => m.admin && !m.removed && present.has(m.id)).map((m) => m.id);
+}
 const founderOf = (membership: Membership): string | undefined => membership.ops().flatMap((op) => (op.sha256 === membership.self()!.root ? op.acts : [])).flatMap((act) => (act.kind === 'open' ? [act.member.id] : []))[0];
 const NO_ADMIN = 'C’est le dernier administrateur de l’équipe. Nommez d’abord un autre administrateur : sans lui, personne ne pourrait plus inviter ni retirer quelqu’un.';
 
