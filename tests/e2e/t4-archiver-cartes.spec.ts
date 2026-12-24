@@ -102,7 +102,7 @@ test('archiver une carte : elle quitte le tableau, le focus passe à un contrôl
   // Le bouton « Archiver » est un texte visible, après « Étiquettes » dans l'ordre de tabulation.
   await expect(archiveBtn(page, 'C-2', 'Carte 2')).toHaveText('Archiver');
   const order = await card(page, 'C-2').locator('button, input').evaluateAll((els) => els.map((e) => (e as unknown as { textContent: string; getAttribute(n: string): string | null }).getAttribute('aria-label') ?? (e as unknown as { textContent: string }).textContent));
-  expect(order.at(-1)).toBe('Archiver la carte C-2 — Carte 2');
+  expect(order.slice(-2)).toEqual(['Archiver la carte C-2 — Carte 2', 'Menu de C-2']); // le menu de la carte ferme la marche (D-554)
 
   // 1. À la souris : la carte quitte le tableau, « 5 sur 5 » ne la compte plus, le message est une région d'état, le focus va à la carte suivante.
   await archiveBtn(page, 'C-2', 'Carte 2').click();
