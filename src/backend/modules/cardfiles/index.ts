@@ -47,7 +47,7 @@ export const cardfilesModule: BackendModule = {
    */
   replication: {
     replicatedTables: ['card_files'],
-    managedFiles: [{ table: 'card_files', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: attachmentPlace }],
+    managedFiles: [{ table: 'card_files', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: attachmentPlace('card_files') }],
   },
   tableScopes: { card_files: { kind: 'project', project: { column: 'project_id' } } },
   /**

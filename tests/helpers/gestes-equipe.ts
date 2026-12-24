@@ -1,0 +1,105 @@
+/** Gestes d'une équipe tirés au hasard (D-532, D-542) : chacun passe par la même porte que l'écran. Sans Vitest : un processus à part peut s'en servir. */
+import { PosError } from '../../src/core/contracts/errors';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { WorkspaceSession } from '../../src/backend/workspace/session';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import type { Hasard } from './hasard';
+
+/** Ce qu'un geste demande d'un poste. */
+export interface PosteDeGestes {
+  nom: string;
+  app: Pick<BackendApp, 'call'>;
+  s: WorkspaceSession;
+}
+type Geste = (p: PosteDeGestes, h: Hasard, projet: string) => Promise<unknown> | unknown;
+export type Gestes = readonly (readonly [poids: number, nom: string, faire: Geste])[];
+/** Rien à prendre : le geste n'a pas d'objet sur ce poste, à ce moment. */
+class Rien extends Error {}
+const pris = <T>(x: T | undefined): T => {
+  if (x === undefined) throw new Rien('Rien à prendre.');
+  return x;
+};
+const un = <T>(p: PosteDeGestes, h: Hasard, sql: string, ...params: unknown[]): T => pris(h.parmi(p.s.db.all<T>(sql, ...params)));
+const fiche = (p: PosteDeGestes, h: Hasard, projet: string) => un<{ id: string; rev: number; type_key: string; state: string }>(p, h, 'SELECT id, rev, type_key, state FROM items WHERE project_id = ? AND deleted_at IS NULL ORDER BY id', projet);
+const appel = (p: PosteDeGestes, methode: string, params: unknown): Promise<unknown> => (p.app.call as (m: string, x: unknown) => Promise<unknown>)(methode, params);
+
+/** Chaque geste passe par la même porte que l'écran ; un refus normal (fiche disparue, boucle) ou une liste vide ne comptent pas. */
+export const GESTES_DU_PROJET: Gestes = [
+  [14, 'créer', (p, h, projectId) => appel(p, 'items.create', { projectId, typeKey: h.parmi(['action', 'risk', 'decision']), title: `Fiche ${h.nombre(1000)} de ${p.nom}` })],
+  [12, 'renommer', (p, h, projet) => { const f = fiche(p, h, projet); return appel(p, 'items.update', { id: f.id, rev: f.rev, title: `Titre ${h.nombre(1000)} de ${p.nom}` }); }],
+  [12, 'remplir', (p, h, projet) => { const f = fiche(p, h, projet); return appel(p, 'items.update', { id: f.id, rev: f.rev, fields: { [h.parmi(['description', 'echeance'])!]: h.parmi([null, `2027-0${1 + h.nombre(9)}-15`])! } }); }],
+  [8, 'avancer', async (p, h, projet) => { const f = fiche(p, h, projet); const t = pris(h.parmi((await appel(p, 'items.availableTransitions', { id: f.id })) as { to: string }[])); await appel(p, 'items.transition', { id: f.id, rev: f.rev, to: t.to }); }],
+  [8, 'ranger', (p, h, projet) => appel(p, 'items.setParent', { id: fiche(p, h, projet).id, parentId: h.nombre(4) === 0 ? null : fiche(p, h, projet).id })],
+  [8, 'relier', (p, h, projet) => appel(p, 'links.create', { projectId: projet, fromId: fiche(p, h, projet).id, toId: fiche(p, h, projet).id, kind: h.parmi(['depends_on', 'relates_to']) })],
+  [4, 'délier', (p, h, projet) => appel(p, 'links.delete', { id: un<{ id: string }>(p, h, 'SELECT id FROM links WHERE project_id = ? ORDER BY id', projet).id })],
+  [6, 'commenter', (p, h, projet) => appel(p, 'comment.add', { itemId: fiche(p, h, projet).id, text: `Mot ${h.nombre(1000)}` })],
+  [3, 'retirer un mot', (p, h, projet) => appel(p, 'comment.remove', { id: un<{ id: string }>(p, h, 'SELECT id FROM card_comments WHERE project_id = ? ORDER BY id', projet).id })],
+  [3, 'étiquette', (p, h, projet) => appel(p, 'label.create', { projectId: projet, name: `Lot ${h.nombre(6)}`, color: h.parmi(['bleu', 'vert', 'rouge']) })],
+  [6, 'étiqueter', (p, h, projet) => appel(p, h.nombre(3) === 0 ? 'label.detach' : 'label.attach', { itemId: fiche(p, h, projet).id, labelId: un<{ id: string }>(p, h, 'SELECT id FROM labels WHERE project_id = ? ORDER BY id', projet).id })],
+  [2, 'retirer une étiquette', (p, h, projet) => appel(p, 'label.remove', { projectId: projet, id: un<{ id: string }>(p, h, 'SELECT id FROM labels WHERE project_id = ? ORDER BY id', projet).id })],
+  [5, 'liste', (p, h, projet) => appel(p, 'checklist.add', { itemId: fiche(p, h, projet).id, text: `À voir ${h.nombre(100)}` })],
+  [5, 'cocher', (p, h, projet) => { const c = un<{ id: string; done: number }>(p, h, 'SELECT id, done FROM checklist_items WHERE project_id = ? ORDER BY id', projet); return appel(p, 'checklist.toggle', { id: c.id, done: c.done === 0 }); }],
+  [2, 'décocher et retirer', (p, h, projet) => appel(p, 'checklist.remove', { id: un<{ id: string }>(p, h, 'SELECT id FROM checklist_items WHERE project_id = ? ORDER BY id', projet).id })],
+  [5, 'supprimer', (p, h, projet) => { const f = fiche(p, h, projet); return appel(p, 'items.delete', { id: f.id, rev: f.rev }); }],
+  [2, 'restaurer', (p, h, projet) => { const f = un<{ id: string; rev: number }>(p, h, 'SELECT id, rev FROM items WHERE project_id = ? AND deleted_at IS NOT NULL ORDER BY id', projet); return appel(p, 'items.restore', { id: f.id, rev: f.rev }); }],
+  [2, 'effacer pour de bon', (p, h, projet) => appel(p, 'trash.purge', { projectId: projet, targets: [{ kind: 'item', id: un<{ id: string }>(p, h, 'SELECT id FROM items WHERE project_id = ? AND deleted_at IS NOT NULL ORDER BY id', projet).id }] })],
+  [3, 'point d’avancement', (p, h, projet) => appel(p, 'report.create', { projectId: projet, reportDate: `2027-01-${10 + h.nombre(10)}`, weather: h.parmi(['good', 'bad']), weatherNote: '' })],
+  [2, 'retirer un point', (p, h, projet) => appel(p, 'report.remove', { id: un<{ id: string }>(p, h, 'SELECT id FROM progress_reports WHERE project_id = ? AND deleted_at IS NULL ORDER BY id', projet).id })],
+  [2, 'référence du planning', (p, h, projet) => appel(p, 'baselines.capture', { projectId: projet, label: `Référence ${h.nombre(100)}` })],
+  [3, 'date d’étape', async (p, h, projet) => { const { phases } = (await appel(p, 'phases.overview', { projectId: projet })) as { phases: { key: string; plannedEnd: string | null }[] }; const e = pris(h.parmi(phases)); return appel(p, 'phases.plan', { projectId: projet, phaseKey: e.key, previousPlannedEnd: e.plannedEnd, plannedEnd: `2027-03-${10 + h.nombre(10)}` }); }],
+  [3, 'réunion', (p, h, projet) => appel(p, 'meetings.schedule', { projectId: projet, title: `Réunion ${h.nombre(100)}`, date: '2027-02-10' })],
+  [4, 'participant', (p, h, projet) => appel(p, 'meetings.addParticipant', { meetingId: un<{ id: string }>(p, h, 'SELECT meeting_id AS id FROM meeting_details WHERE project_id = ? ORDER BY meeting_id', projet).id, name: `Personne ${h.nombre(20)}` })],
+  [3, 'compte rendu', async (p, h, projet) => { const meetingId = un<{ id: string }>(p, h, 'SELECT meeting_id AS id FROM meeting_details WHERE project_id = ? ORDER BY meeting_id', projet).id; await appel(p, 'meetings.generateMinutes', { meetingId }); return appel(p, 'meetings.publishMinutes', { meetingId, reason: 'Correction' }); }],
+  [2, 'colonne', (p, h, projet) => appel(p, 'board.createColumn', { projectId: projet, viewKey: 'kanban', label: `Colonne ${h.nombre(50)}`, rank: 'M' })],
+  [4, 'placer', (p, h, projet) => appel(p, 'board.placeCard', { itemId: fiche(p, h, projet).id, viewKey: 'kanban', columnId: un<{ id: string }>(p, h, 'SELECT id FROM board_columns WHERE project_id = ? ORDER BY id', projet).id })],
+  [2, 'renommer le projet', (p, h, projet) => appel(p, 'projects.update', { id: projet, rev: p.s.projects.get(projet).rev, name: `Projet ${h.nombre(100)}` })],
+];
+
+/** D-539 : temps, visas et affectations, mêlés aux gestes d'au-dessus (éléments effacés pour de bon, projets renommés) dans une autre portée. */
+const LUNDIS = ['2026-11-09', '2026-11-16', '2026-11-23'] as const;
+const plus = (jour: string, n: number): string => new Date(Date.parse(`${jour}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const personne = (p: PosteDeGestes, h: Hasard): string => un<{ id: string }>(p, h, 'SELECT id FROM people ORDER BY id').id;
+const periode = (p: PosteDeGestes, h: Hasard, projectId: string) => {
+  const start = h.parmi(LUNDIS)!;
+  return { projectId, personId: personne(p, h), start, end: plus(start, 6) };
+};
+export const GESTES_DE_TEMPS: Gestes = [
+  [30, 'saisir un temps', (p, h, projet) => appel(p, 'timesheets.setFor', { projectId: projet, personId: personne(p, h), entries: [{ itemId: fiche(p, h, projet).id, day: plus(h.parmi(LUNDIS)!, h.nombre(5)), quantity: h.parmi([null, 0.5, 1, 1.5])! }] })],
+  [14, 'viser', (p, h, projet) => appel(p, 'timesheets.approve', periode(p, h, projet))],
+  [5, 'ôter un visa', (p, h, projet) => { const v = un<{ person_id: string; period_start: string; period_end: string }>(p, h, 'SELECT person_id, period_start, period_end FROM timesheets_visas WHERE project_id = ? ORDER BY person_id, period_start', projet); return appel(p, 'timesheets.unapprove', { projectId: projet, personId: v.person_id, start: v.period_start, end: v.period_end }); }],
+  [5, 'refuser une période', (p, h, projet) => appel(p, 'timesheets.refuse', { ...periode(p, h, projet), reason: `Motif ${h.nombre(50)}` })],
+  [2, 'régler les visas', (p, h, projet) => appel(p, 'timesheets.setReviewSettings', { projectId: projet, mode: h.nombre(4) === 0 ? 'none' : 'visa', period: 'week' })],
+  [6, 'affecter', (p, h, projet) => appel(p, 'resources.assign', { projectId: projet, itemId: fiche(p, h, projet).id, parts: h.nombre(4) === 0 ? [] : [{ personId: personne(p, h), percent: 10 * (1 + h.nombre(10)) }] })],
+  [4, 'reste à faire', (p, h, projet) => appel(p, 'timesheets.setRemaining', { projectId: projet, itemId: fiche(p, h, projet).id, remaining: h.parmi([null, 2, 5])! })],
+];
+
+/** Un projet dont la méthode suit les temps, avec deux personnes de plus et leurs premières heures, à viser chaque semaine. */
+export async function preparerTemps(appeler: (methode: string, params: unknown) => Promise<unknown>): Promise<string> {
+  await appeler('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  const { id: projectId } = (await appeler('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'exemple.simple_pilotage' })) as { id: string };
+  const { id: itemId } = (await appeler('items.create', { projectId, typeKey: 'action', title: 'Écrire le cahier des charges' })) as { id: string };
+  await appeler('people.add', { name: 'Marie' });
+  const { people } = (await appeler('people.add', { name: 'Noé' })) as { people: { id: string }[] };
+  for (const { id: personId } of people) await appeler('timesheets.setFor', { projectId, personId, entries: LUNDIS.map((day) => ({ itemId, day, quantity: 1 })) });
+  await appeler('timesheets.setReviewSettings', { projectId, mode: 'visa', period: 'week' });
+  return projectId;
+}
+
+export const faits = new Map<string, number>();
+export const refus = new Map<string, string>();
+export async function geste(p: PosteDeGestes, h: Hasard, projet: string, possibles: Gestes = GESTES_DU_PROJET): Promise<void> {
+  let n = h.nombre(possibles.reduce((t, [poids]) => t + poids, 0));
+  await faireGeste(p, h, projet, possibles.find(([poids]) => (n -= poids) < 0)!);
+}
+/** Faux si ce geste est refusé ou sans objet. */
+export async function faireGeste(p: PosteDeGestes, h: Hasard, projet: string, [, nom, faire]: Gestes[number]): Promise<boolean> {
+  try {
+    await faire(p, h, projet);
+    faits.set(nom, (faits.get(nom) ?? 0) + 1);
+    return true;
+  } catch (e) {
+    if (!(e instanceof PosError && e.code !== 'INTERNAL') && !(e instanceof Rien)) throw e;
+    refus.set(nom, e.message);
+    return false;
+  }
+}
