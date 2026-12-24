@@ -1,9 +1,9 @@
 /** Ajouter des éléments depuis la liste, sans ouvrir de fiche (D-561) : un titre et Entrée, ou plusieurs lignes collées. */
 import { useRef, useState, type FormEvent } from 'react';
-import type { FieldValue, Item } from '../../../../core/contracts/entities';
+import type { Item } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef, ViewDef } from '../../../../core/contracts/method';
 import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
-import type { GroupPreset } from '../../../../core/domain/list-display';
+import { presetFields, type GroupPreset } from '../../../../core/domain/list-display';
 import { toApiError, withBatch } from '../../../api/client';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
@@ -25,11 +25,6 @@ export interface ListAddProps {
   onClose: () => void;
 }
 
-/** Ce que la création écrit d'office : seulement les champs que ce type possède. */
-export function presetFields(type: ObjectTypeDef, preset: GroupPreset): Record<string, FieldValue> {
-  return Object.fromEntries(Object.entries(preset.fields ?? {}).filter(([k]) => type.fields.some((f) => f.key === k)));
-}
-
 export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps) {
   const toast = useToast();
   const [title, setTitle] = useState('');
@@ -39,7 +34,8 @@ export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps)
   const input = useRef<HTMLInputElement>(null);
   const type = types.find((t) => t.key === typeKey) ?? types[0];
   if (!type) return null;
-  const fields = { ...viewStartFields(ctx, view, type.key), ...presetFields(type, preset) };
+  const start = viewStartFields(ctx, view, type.key);
+  const fields = { ...start, ...presetFields(type, preset, types, start) };
 
   const add = async (titles: readonly string[]) => {
     if (titles.length === 0 || running.current) return;

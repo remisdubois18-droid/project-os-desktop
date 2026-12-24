@@ -7,6 +7,7 @@ import type { PersonTraceGroup } from '../../../core/people/everything';
 export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, string]>> = {
   people: ['fiche', 'Fiche'],
   people_aliases: ['fiche', 'Autre écriture du nom'],
+  people_cited: ['fiche', 'Nom et capacité dans un projet partagé'],
   people_distinct: ['fiche', 'Noms dits différents'],
   actors: ['fiche', 'Nom de session'],
   resources_capacities: ['fiche', 'Capacité'],
@@ -143,6 +144,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
 /** Tables dont une ligne trouvée est montrée en entier : elle décrit la personne, pas seulement un texte qui la cite. */
 export const WHOLE_ROW: ReadonlySet<string> = new Set([
   'meeting_participants',
+  'people_cited',
   'resources_capacities',
   'resources_rates',
   'resources_assignments',

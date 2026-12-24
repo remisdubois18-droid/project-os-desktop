@@ -2,10 +2,9 @@
 import type { DragEvent, KeyboardEvent, RefObject } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import { dragCarriesColumn } from '../../../../core/domain/board-arrange';
-import type { AxisChange } from '../../../../core/domain/board-axes';
 import { dropIntent } from '../../../../core/domain/board-status';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
-import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
+import { call, toApiError, withBatch } from '../../../api/client';
 import { planFilteredDrop, planFilteredKeyMove } from './kanban-filter';
 import { FOLD_SKIPPED } from './kanban-fold-messages';
 import { announceEdge, announcePosition } from './kanban-messages';
@@ -15,20 +14,13 @@ import type { BoardScope, DoneColumn } from './kanban-scope';
 import { publishCardMoved } from './rules-events';
 import type { BoardFocus } from './use-board-focus';
 import type { LimitGuard } from './use-limit-guard';
+import type { SideWrite } from './move-undo';
 import type { MoveUndo } from './use-move-undo';
 import type { useStatusDrop } from './use-status-follow';
 
 export const ARROWS: Readonly<Record<string, KeyDirection | undefined>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 /** kanban-focus (CH-363) : annonce d'une touche Alt + flèche ignorée tant que le geste précédent n'est pas revenu dans la liste. */
 const KEY_BUSY = 'Déplacement en cours : réessayez dans un instant.';
-
-/** Valeurs du groupe d'arrivée (D-550) : `write` dans le même lot que le déplacement, `written` une fois le lot validé. */
-export interface SideWrite {
-  write: (call: CallFn, item: Item) => Promise<void>;
-  written: () => void;
-  /** Les mêmes valeurs, pour les remettre si le geste est annulé (D-605). */
-  changes: readonly AxisChange[];
-}
 
 export interface CardMove {
   item: Item;
@@ -90,6 +82,7 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       rank: plan.rank,
       state,
       changes: also?.changes ?? [],
+      base: also?.base,
     });
     // Le statut d'un document ou d'une réunion ne s'annule pas (D-605) : le bouton n'est pas proposé.
     const traits = state === null ? [] : (def.objectTypes.find((t) => t.key === item.typeKey)?.traits ?? []);
@@ -167,7 +160,7 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
     const intent = goes;
     if (intent?.kind !== 'transition') return place(move, column, announce);
     const note = [move.note, limitNote(column, item.id)].filter(Boolean).join(' ') || null;
-    return statusDrop.start({ item, to: intent.to, stateLabels, column: { key: column.key, label }, fromColumnLabel: from?.label ?? '', rawColumn: rawPlacement(item.id), rank: plan.rank, position: plan.position, total: plan.total, limitAsk: limitAskFor(column, item), note, also, onWritten: () => toast.success(`${item.ref} → ${label}`, keep(move, intent.to)) });
+    return statusDrop.start({ item, to: intent.to, stateLabels, column: { key: column.key, label }, fromColumnLabel: from?.label ?? '', rawColumn: rawPlacement(item.id), rank: plan.rank, position: plan.position, total: plan.total, limitAsk: limitAskFor(column, item), note, also, onWritten: (before) => toast.success(`${item.ref} → ${label}`, keep({ ...move, item: before }, intent.to)) });
   };
 
   const failure = (e: unknown) => toast.error(e instanceof Error && e.message === RANK_OVERFLOW_MESSAGE ? RANK_OVERFLOW_MESSAGE : 'Cette carte ne peut pas être placée ici.');

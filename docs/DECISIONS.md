@@ -258,3 +258,6 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-608 | Documents : images, alignement et couleurs dans la page Word | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-608.md) |
 | D-609 | Documents : partir d'une page web ou d'un fichier OpenDocument, ce qui n'est pas repris étant dit avant | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-609.md) |
 | D-610 | Visas : relecteurs consultés l'un après l'autre | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-610.md) |
+| D-611 | Méthodes : totaux calculés sur les éléments reliés, jamais écrits | Demande du propriétaire (« compléter »), construction validée par la coordination, 2026-12-24. [détail](decisions/D-611.md) |
+| D-612 | Méthodes : une vue limitée à une période, sans date dans les conditions | Demande du propriétaire (« compléter »), construction validée par la coordination, 2026-12-24. [détail](decisions/D-612.md) |
+| D-613 | Studio : champ « Plusieurs personnes », avec toujours un seul responsable | Demande du propriétaire (« compléter »), construction validée par la coordination, 2026-12-24. [détail](decisions/D-613.md) |

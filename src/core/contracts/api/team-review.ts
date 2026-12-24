@@ -18,7 +18,7 @@ export const teamReviewParams = {
   }),
   /** « C'est vu » : ne se montre plus sur cet ordinateur. */
   'team.readReview': z.strictObject({ entries: z.array(z.strictObject(seen)).min(1).max(500) }),
-  /** Refait une saisie refusée, telle quelle. Lève si elle l'est encore. */
+  /** Refait une saisie refusée, telle quelle, ou ajoute au projet les temps d'un avis `late`. Lève si elle l'est encore. */
   'team.proposeAgain': z.strictObject(seen),
 };
 
@@ -27,9 +27,10 @@ export const teamReviewParams = {
  * - `removed` : retirée par l'une, modifiée par l'autre : elle est restée ;
  * - `decisions` : deux décisions sur le même jalon, la dernière compte ;
  * - `refused` : saisie d'ici que l'équipe n'a pas retenue ;
+ * - `late` : temps d'un membre arrivés après le retrait ou la baisse de son accès (D-539), chez qui gère les temps : `again` les ajoute au projet, `seen` les écarte ;
  * - `moved` : numéro ou nom changé, lien ou ligne mis de côté.
  */
-export type TeamReviewKind = 'value' | 'removed' | 'decisions' | 'refused' | 'moved';
+export type TeamReviewKind = 'value' | 'removed' | 'decisions' | 'refused' | 'late' | 'moved';
 /** `shown`, `other`, `delete` : `team.settleReview` ; `recompute` : comme `shown`, pour une valeur calculée ; `seen` : `team.readReview` ; `again` : `team.proposeAgain`. */
 export type TeamReviewAction = 'shown' | 'recompute' | 'other' | 'delete' | 'seen' | 'again';
 

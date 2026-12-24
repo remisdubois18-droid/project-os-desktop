@@ -3,7 +3,8 @@
  * retirer), placement des champs, champs non placés visibles, aperçu fidèle à la fiche (`formSections` du noyau,
  * mêmes classes que l'éditeur d'élément). Réordonnancement par boutons, utilisable au clavier.
  */
-import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
+import type { Issue } from '../../../core/contracts/errors';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { formSections } from '../../../core/domain/method-model';
 import {
@@ -26,19 +27,6 @@ import { MOTS } from './mots-methodes';
 import { isWideField } from '../../../core/domain/fields';
 
 const UNPLACED = '';
-
-/** Au-delà, la liste des champs d'une section est repliée quand on arrive sur la fiche (ERG-01 : une fiche tient en peu d'écrans). */
-const SHOWN_FIELDS = 5;
-
-/** Champs d'une section. Ouverte ou repliée, la liste le reste quand un champ y entre, en sort ou change de rang. */
-function SectionFields({ count, folded, children }: { count: number; folded: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(!folded);
-  return (
-    <Fold title={`${plural(count, 'champ', 'champs')} dans cette section`} open={open} onToggle={setOpen}>
-      {children}
-    </Fold>
-  );
-}
 
 /** Aperçu de la fiche : même découpage et mêmes éléments que l'éditeur d'élément, en lecture seule. */
 function FormPreview({ type }: { type: ObjectTypeDef }) {
@@ -83,11 +71,14 @@ function FormPreview({ type }: { type: ObjectTypeDef }) {
 export function FormLayoutEditor({
   type,
   ti,
+  issues = [],
   onChange,
   idBase,
 }: {
   type: ObjectTypeDef;
   ti: number;
+  /** Problèmes de la méthode : ceux d'une section repliée se comptent sur sa ligne. */
+  issues?: readonly Issue[] | undefined;
   onChange: (type: ObjectTypeDef) => void;
   /** Chemin des identifiants (erreurs cliquables) ; par défaut le formulaire du type `ti` (`projectForm` : fiche projet, EC-10). */
   idBase?: readonly (string | number)[];
@@ -97,15 +88,22 @@ export function FormLayoutEditor({
   const [label, setLabel] = useState('');
   const [first, setFirst] = useState('');
   const sections = type.form?.sections ?? [];
-  // Relevé une fois, à l'arrivée : les champs que la personne est en train de ranger ne se replient jamais sous ses yeux.
-  const [long] = useState(() => new Set(sections.filter((s) => s.fields.length > SHOWN_FIELDS).map((s) => s.key)));
+  // Une ligne par section, un clic l'ouvre (ERG-01 : une fiche tient en peu d'écrans) ; une section neuve s'ouvre d'elle-même.
+  // Suivies par leur clé : déplacer un champ change deux sections à la fois, aucune ne doit se refermer.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (key: string, open: boolean) => setOpened((now) => (now.has(key) === open ? now : new Set(open ? [...now, key] : [...now].filter((k) => k !== key))));
+  /** Applique le changement et ouvre la section qu'il ajoute. */
+  const changeAndOpen = (next: ObjectTypeDef) => {
+    onChange(next);
+    for (const s of next.form?.sections ?? []) if (!sections.some((x) => x.key === s.key)) toggle(s.key, true);
+  };
   const fieldLabel = (key: string) => type.fields.find((f) => f.key === key)?.label ?? key;
   const firstField = first && type.fields.some((f) => f.key === first) ? first : unplaced[0] ?? type.fields[0]?.key ?? '';
 
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim() || !firstField) return;
-    onChange(addSection(type, label, [firstField]));
+    changeAndOpen(addSection(type, label, [firstField]));
     setLabel('');
     setFirst('');
   };
@@ -132,7 +130,7 @@ export function FormLayoutEditor({
       {!type.form ? (
         <div className="studio-row">
           <span className="muted">Aucune section : la fiche présente les champs dans leur ordre.</span>
-          <Button size="sm" onClick={() => onChange(enableForm(type))}>
+          <Button size="sm" onClick={() => changeAndOpen(enableForm(type))}>
             Organiser en sections
           </Button>
         </div>
@@ -146,48 +144,54 @@ export function FormLayoutEditor({
             {sections.map((s, j) => {
               const sb = [...base, 'sections', j] as const;
               return (
-                <fieldset key={s.key} className="studio-card" id={fid(...sb)} data-section={s.key}>
-                  <legend>Section {s.label || '(sans intitulé)'}</legend>
-                  <div className="studio-card-actions">
-                    <code className="studio-key" title={MOTS.shortNameStable}>
-                      {s.key}
-                    </code>
-                    <Button size="sm" variant="ghost" aria-label={`Monter la section ${s.label}`} disabled={j === 0} onClick={() => onChange(moveSection(type, s.key, -1))}>
-                      ↑
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Descendre la section ${s.label}`}
-                      disabled={j === sections.length - 1}
-                      onClick={() => onChange(moveSection(type, s.key, 1))}
-                    >
-                      ↓
-                    </Button>
-                    <Button size="sm" variant="danger" aria-label={`Retirer la section ${s.label}`} onClick={() => onChange(removeSection(type, s.key))}>
-                      Retirer
-                    </Button>
-                  </div>
-                  <div className="studio-grid">
-                    <div className="studio-label">
-                      <label htmlFor={fid(...sb, 'label')}>Intitulé de la section</label>
-                      <input id={fid(...sb, 'label')} value={s.label} maxLength={120} onChange={(e) => onChange(updateSection(type, s.key, { label: e.target.value }))} />
+                <Fold
+                  key={s.key}
+                  title={`Section ${s.label || '(sans intitulé)'}`}
+                  detail={`${plural(s.fields.length, 'champ', 'champs')}${s.collapsed ? ', repliée à l’ouverture' : ''}`}
+                  alerts={issues.filter((i) => `${(i.path ?? '').replace(/\[(\d+)\]/g, '.$1')}.`.startsWith(`${sb.join('.')}.`)).length}
+                  open={opened.has(s.key)}
+                  onToggle={(open) => toggle(s.key, open)}
+                >
+                  <fieldset className="studio-card" id={fid(...sb)} data-section={s.key} aria-label={`Section ${s.label || '(sans intitulé)'}`}>
+                    <div className="studio-card-actions">
+                      <code className="studio-key" title={MOTS.shortNameStable}>
+                        {s.key}
+                      </code>
+                      <Button size="sm" variant="ghost" aria-label={`Monter la section ${s.label}`} disabled={j === 0} onClick={() => onChange(moveSection(type, s.key, -1))}>
+                        ↑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Descendre la section ${s.label}`}
+                        disabled={j === sections.length - 1}
+                        onClick={() => onChange(moveSection(type, s.key, 1))}
+                      >
+                        ↓
+                      </Button>
+                      <Button size="sm" variant="danger" aria-label={`Retirer la section ${s.label}`} onClick={() => onChange(removeSection(type, s.key))}>
+                        Retirer
+                      </Button>
                     </div>
-                    <div className="studio-label">
-                      <label htmlFor={fid(...sb, 'description')}>Description (facultatif)</label>
-                      <input
-                        id={fid(...sb, 'description')}
-                        value={s.description ?? ''}
-                        maxLength={500}
-                        onChange={(e) => onChange(updateSection(type, s.key, { description: e.target.value || undefined }))}
-                      />
+                    <div className="studio-grid">
+                      <div className="studio-label">
+                        <label htmlFor={fid(...sb, 'label')}>Intitulé de la section</label>
+                        <input id={fid(...sb, 'label')} value={s.label} maxLength={120} onChange={(e) => onChange(updateSection(type, s.key, { label: e.target.value }))} />
+                      </div>
+                      <div className="studio-label">
+                        <label htmlFor={fid(...sb, 'description')}>Description (facultatif)</label>
+                        <input
+                          id={fid(...sb, 'description')}
+                          value={s.description ?? ''}
+                          maxLength={500}
+                          onChange={(e) => onChange(updateSection(type, s.key, { description: e.target.value || undefined }))}
+                        />
+                      </div>
+                      <label className="checkbox studio-check">
+                        <input type="checkbox" id={fid(...sb, 'collapsed')} checked={s.collapsed === true} onChange={(e) => onChange(updateSection(type, s.key, { collapsed: e.target.checked }))} />
+                        Repliée à l’ouverture
+                      </label>
                     </div>
-                    <label className="checkbox studio-check">
-                      <input type="checkbox" id={fid(...sb, 'collapsed')} checked={s.collapsed === true} onChange={(e) => onChange(updateSection(type, s.key, { collapsed: e.target.checked }))} />
-                      Repliée à l’ouverture
-                    </label>
-                  </div>
-                  <SectionFields count={s.fields.length} folded={long.has(s.key)}>
                     <ol className="studio-list" id={fid(...sb, 'fields')} aria-label={`Champs de la section ${s.label}`}>
                       {s.fields.map((k, n) => (
                         <li key={k} className="studio-row">
@@ -210,9 +214,9 @@ export function FormLayoutEditor({
                         </li>
                       ))}
                     </ol>
-                  </SectionFields>
-                  {s.fields.length === 1 && <p className="hint small">Une section contient au moins un champ : déplacer ce champ retire la section.</p>}
-                </fieldset>
+                    {s.fields.length === 1 && <p className="hint small">Une section contient au moins un champ : déplacer ce champ retire la section.</p>}
+                  </fieldset>
+                </Fold>
               );
             })}
           </div>

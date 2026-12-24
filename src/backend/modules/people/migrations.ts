@@ -100,4 +100,25 @@ export const peopleMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'people.0007_team',
+    description: 'Mode équipe (D-539) : fiche fusionnée derrière une autre écriture, personnes citées dans un projet partagé, dernier nom suivi d’un membre',
+    up(db) {
+      db.exec(`
+        -- Vide : l'écriture ne vient pas d'une fiche inscrite. L'identifiant seul : ce qui cite encore la fiche fusionnée se lit sous la fiche gardée.
+        ALTER TABLE people_aliases ADD COLUMN absorbed_id TEXT;
+        -- Dernier nom que les projets de ce poste ont suivi ; vide : fiche de cette seule liste, que rien de reçu ne change. Ne part pas.
+        ALTER TABLE people ADD COLUMN followed TEXT;
+        -- Nom et capacité des personnes citées par les temps d'un projet partagé : ils voyagent avec ce projet seul.
+        CREATE TABLE people_cited (
+          project_id TEXT NOT NULL,
+          person_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          capacities TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(capacities)),
+          PRIMARY KEY (project_id, person_id)
+        );
+        CREATE INDEX people_cited_person ON people_cited (person_id);
+      `);
+    },
+  },
 ];
