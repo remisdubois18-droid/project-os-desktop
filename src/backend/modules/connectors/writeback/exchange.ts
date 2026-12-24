@@ -7,7 +7,7 @@ import type { RemoteConfig } from '../../../../core/contracts/api/connectors';
 import type { RestSourceDescriptor } from '../../../../core/connectors/descriptor';
 import { quotaOf } from '../../../../core/connectors/rate-limit';
 import { requestUrl, type ToolRequest } from '../../../../core/connectors/writeback';
-import { certificateCause } from '../certificate';
+import { certificateCause } from '../../../util/certificate';
 import { exchangeTyped } from '../remote';
 
 /** Taille maximale d'une réponse : un enregistrement ou une liste de choix. */
