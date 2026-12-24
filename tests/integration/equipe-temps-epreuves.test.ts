@@ -65,7 +65,7 @@ describe('fusions et membres', () => {
     const { unit, currency } = await ana.call('resources.project', { projectId: projet });
     await saisir(ana, projet, await ajoute(ana, 'Durand'), item, LUN, 2);
     await saisir(ana, projet, marie, item, MAR, 1);
-    await ana.call('resources.setRate', { personId: marie, amount: 100, currency, unit });
+    await ana.call('resources.setRate', { personId: marie, amount: 100, currency, unit, projectId: projet });
     await ana.call('people.merge', { keep: 'Marie', absorb: 'Durand', confirmed: true });
     const cout = new TimesheetsService(ana.s).valuedForEarnedValue(projet, { until: '2026-12-31' })!;
     expect(cout.unratedQuantity).toBe(0);

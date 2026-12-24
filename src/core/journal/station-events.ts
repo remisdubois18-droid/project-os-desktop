@@ -8,3 +8,9 @@ export function isStationEvent(action: string): boolean {
     ['sync.', 'backup.', 'workspace.', 'app.', 'profile.', 'shell.', 'security.', 'access.'].some((p) => action.startsWith(p))
   );
 }
+
+/**
+ * Événement du portefeuille noté sur un projet : demande d'origine, arbitrage, programme ou direction, note de priorité (D-543). Le
+ * portefeuille appartient à l'espace, pas au projet : ces lignes restent au Journal d'ici et ne partent avec aucun projet.
+ */
+export const isPortfolioEvent = (action: string): boolean => action.startsWith('portfolio.');

@@ -65,6 +65,7 @@ import { DashboardExportButton } from '../../components/print/DashboardExportBut
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { isPortfolioEvent } from '../../../core/journal/station-events';
 
 /** Identifiant de l'encart « Avancement » (composition et surcouche personnelle). */
 const PROGRESS_CARD_ID = 'builtin:avancement';
@@ -453,7 +454,13 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const allRows = useMemo(() => [...lateRows, ...aheadRows], [lateRows, aheadRows]);
   const span = useFriseWindow(allRows, today);
   const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
-  const recent = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 8 }), [ctx.project.id], concerns);
+  // Projet partagé : cette page s'imprime, les demandes et les arbitrages du portefeuille n'y paraissent pas (D-543).
+  const isShared = ctx.project.teamRights !== undefined;
+  const recent = useQuery(
+    async () => (await call('history.list', { projectId: ctx.project.id, limit: isShared ? 50 : 8 })).filter((e) => !isShared || !isPortfolioEvent(e.action)).slice(0, 8),
+    [ctx.project.id, isShared],
+    concerns,
+  );
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
   const recentDetail = withFlowNames(recent.data ?? [], (ev) => describeProjectEvent(ev, ctx.method, byId).detail);
   const hasPhases = ctx.method.definition.phases.length > 0;

@@ -4,8 +4,9 @@
  * plusieurs postes, sans simulation, est le lot D-542.
  */
 import type { ElectronApplication } from '@playwright/test';
-import type { TeamActiveView, TeamExchangeView, TeamOverview, TeamProjectView } from '../../../src/core/contracts/api/team';
+import type { TeamActiveView, TeamExchangeView, TeamOverview, TeamProjectView, TeamSharedProjectView } from '../../../src/core/contracts/api/team';
 import { IPC_INVOKE_CHANNEL } from '../../../src/core/contracts/bridge';
+import type { TeamAccess } from '../../../src/core/contracts/team';
 import { TEAM_BASE_PROFILES } from '../../../src/core/team/profiles';
 
 export interface ReponseSimulee {
@@ -64,6 +65,24 @@ export const SERVEUR = `https://serveur-equipe:8743/#empreinte=${'ab12'.repeat(1
 
 export const echange = (plus: Partial<TeamExchangeView> = {}): TeamExchangeView => ({ place: { kind: 'folder', folderPath: DOSSIER }, running: false, lastOkAt: avant(3), toSend: 0, waiting: 0, problem: null, ...plus });
 
+/** Une ligne de « Projets partagés » : reçu ici, Camille en est responsable. */
+export const projetVu = (plus: Partial<TeamSharedProjectView> & Pick<TeamSharedProjectView, 'id'>): TeamSharedProjectView => ({ name: 'Refonte du portail', here: true, ownerNames: ['Camille Martin'], ownerIds: [ID.camille], holderIds: [ID.camille, ID.nadia], canManage: true, access: [], canNameOwners: true, memberCount: 2, ...plus });
+
+/** Un projet partagé par Camille, tel que l'équipe le liste. */
+export const partage = (id: string, name: string, nadia: TeamAccess = { kind: 'none' }, plus: Partial<TeamSharedProjectView> = {}): TeamSharedProjectView => ({
+  id,
+  name,
+  here: true,
+  ownerNames: ['Camille Martin'],
+  ownerIds: [ID.camille],
+  holderIds: [ID.camille, ID.nadia],
+  memberCount: nadia.kind === 'none' ? 1 : 2,
+  canManage: true,
+  canNameOwners: true,
+  access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: nadia }, { memberId: ID.hugo, access: { kind: 'none' } }],
+  ...plus,
+});
+
 /** Équipe d'exemple : Camille (cet ordinateur, administrateur), Nadia et Hugo. */
 export function equipe(plus: Partial<TeamActiveView> = {}): TeamActiveView {
   return {
@@ -71,16 +90,22 @@ export function equipe(plus: Partial<TeamActiveView> = {}): TeamActiveView {
     id: ID.equipe,
     name: 'Projets communs',
     admin: true,
+    relink: null,
+    closable: false,
+    alone: false,
     members: [
-      { id: ID.hugo, name: 'Hugo Bernard', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo', here: false, addedAt: avant(9000), lastSeenAt: null }] },
-      { id: ID.nadia, name: 'Nadia Leroy', personId: null, admin: false, me: false, projectCount: 1, devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia', here: false, addedAt: avant(9000), lastSeenAt: avant(12) }] },
+      { id: ID.hugo, name: 'Hugo Bernard', personId: null, admin: false, founder: false, senior: false, me: false, projectCount: 0, cutDevices: [], sheet: null, devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo', here: false, addedAt: avant(9000), lastSeenAt: null }] },
+      { id: ID.nadia, name: 'Nadia Leroy', personId: null, admin: false, founder: false, senior: false, me: false, projectCount: 1, cutDevices: [], sheet: null, devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia', here: false, addedAt: avant(9000), lastSeenAt: avant(12) }] },
       {
         id: ID.camille,
         name: 'Camille Martin',
         personId: null,
         admin: true,
+        founder: true,
+        senior: false,
         me: true,
         projectCount: 1,
+        cutDevices: [], sheet: null,
         devices: [
           { id: ID.poste, label: 'Ordinateur du bureau', here: true, addedAt: avant(9900), lastSeenAt: avant(3) },
           { id: ID.portable, label: 'Portable', here: false, addedAt: avant(5000), lastSeenAt: avant(1500) },
@@ -91,7 +116,10 @@ export function equipe(plus: Partial<TeamActiveView> = {}): TeamActiveView {
     projects: [],
     invitations: [],
     requests: [],
+    returns: [],
     conflicts: [],
+    restorable: [],
+    disputes: [],
     ...plus,
   };
 }

@@ -89,6 +89,8 @@ type KeyFound = { kind: 'ok'; file: ProjectKeyFile; bytes: Buffer } | { kind: 'm
 interface Here {
   name: string;
   events: ReadonlySet<string>;
+  /** Tout l'historique du projet, même ce qui ne part pas : une copie d'avant D-543 a pu s'arrêter à un événement du portefeuille. */
+  known: ReadonlySet<string>;
   head: string;
   at: string | null;
 }
@@ -239,7 +241,8 @@ export class ProjectTakeOver {
     const row = this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ? AND deleted_at IS NULL', projectId);
     if (!row) return null;
     const events = this.localEvents(projectId);
-    return { name: row.name, events: new Set(events.map((e) => e.id)), head: this.copies.headOf(projectId), at: events.at(-1)?.at ?? null };
+    const known = this.s.db.all<{ id: string }>(`SELECT id FROM events WHERE project_id = ? AND ${liveEvent(this.s.db, 'events')}`, projectId);
+    return { name: row.name, events: new Set(events.map((e) => e.id)), known: new Set(known.map((e) => e.id)), head: this.copies.headOf(projectId), at: events.at(-1)?.at ?? null };
   }
 
   /** Événements de la suite d'aujourd'hui qui vont dans une copie. */
@@ -255,7 +258,7 @@ export class ProjectTakeOver {
   }
 
   private survey<T>(dir: AppDir, projectId: string, ring: ProjectKeyring, accepted: ReadonlySet<string>, here: Here | null, use: (read: ReadFile, copy: SeenCopy) => Promise<T>): Promise<Survey<T>> {
-    return surveyCopies({ dir, ring, judge: copyJudge(this.s, this.host.secrets, this.keys, ring.folderId), accepted, local: here?.events ?? new Set(), head: here?.head ?? null, dropped: droppedEvents(this.s.db, projectId), use });
+    return surveyCopies({ dir, ring, judge: copyJudge(this.s, this.host.secrets, this.keys, ring.folderId), accepted, local: here?.known ?? new Set(), head: here?.head ?? null, dropped: droppedEvents(this.s.db, projectId), use });
   }
 
   /** Copie vérifiée comme un fichier reçu, et comparée à ce qui est ici. Un refus est rendu avec elle : les autres copies restent à voir. */
@@ -346,7 +349,7 @@ export class ProjectTakeOver {
       // Clé renouvelée pendant la reprise : la suite d'ici a pu être fermée avec celle d'avant.
       if (this.keys.keyIdOf(shown.marker.folderId) !== wanted || this.keys.onlyReads(file, held) !== (next !== null)) throw changed();
       act.keep.forEach((id) => act.seen.add(id));
-      this.folders.register(shown, names, stored);
+      this.folders.register(shown, names, stored, true);
       this.noteTake(shown.marker.folderId, false);
       this.keys.inherit(file, ring, bytes, next);
       this.copies.taken(this.target(shown), survey.tags, [...act.seen]);

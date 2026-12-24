@@ -34,7 +34,7 @@ import {
   type SurveyMode,
   type SurveySummary,
 } from '../../../core/surveys';
-import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
+import { isShared, projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterLeaveGuards } from '../../components/leave-guard';
@@ -259,8 +259,8 @@ function LoadedCard({
  * « Nouveau sondage pour cette réunion » : la fenêtre de l'onglet « Sondages » (une seule forme, règle CH-12), avec la réunion,
  * son titre et une phrase de note.
  */
-export function MeetingNewSurveyDialog({ projectId, meetingId, onClose, onCreated }: { projectId: string; meetingId: string; onClose: () => void; onCreated: (s: Survey) => void }) {
-  return <NewSurveyDialog projectId={projectId} meetingId={meetingId} title="Nouveau sondage pour cette réunion" note={TAB_NOTE} onClose={onClose} onCreated={onCreated} />;
+export function MeetingNewSurveyDialog({ projectId, meetingId, shared, onClose, onCreated }: { projectId: string; meetingId: string; shared?: boolean; onClose: () => void; onCreated: (s: Survey) => void }) {
+  return <NewSurveyDialog projectId={projectId} meetingId={meetingId} shared={shared} title="Nouveau sondage pour cette réunion" note={TAB_NOTE} onClose={onClose} onCreated={onCreated} />;
 }
 
 /**
@@ -465,6 +465,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
         <MeetingNewSurveyDialog
           projectId={projectId}
           meetingId={meetingId}
+          shared={isShared(ctx.project.project)}
           onClose={() => setDialog(null)}
           onCreated={(s) => {
             setDialog(null);

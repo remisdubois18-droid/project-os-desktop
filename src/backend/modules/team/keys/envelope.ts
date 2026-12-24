@@ -37,21 +37,40 @@ const read = (envelope: TeamEnvelope): ReadEnvelope => {
   return { envelope, seal, sha256: sealDigest(seal) };
 };
 
-/** Ferme et signe un lot de cet ordinateur. Lève pour un lot que les autres refuseraient : c'est une faute du programme, jamais de la personne. */
-export function sealOp(identity: DeviceIdentity, header: TeamHeader, op: TeamOp, key: Uint8Array): SealedOp {
-  teamHeaderSchema.parse(header);
-  const problem = teamOpProblem(header, teamOpSchema.parse(op));
-  if (problem !== null) throw new Error(problem);
-  if (header.deviceId !== identity.deviceId || header.teamId !== identity.teamId) throw new Error('Ce lot est celui d’un autre ordinateur.');
+/** `op` tel que le contrat le range : le même texte, donc les mêmes octets, chez son auteur et chez qui l'a reçu (`closeAgain`). */
+function closed(header: TeamHeader, iv: Uint8Array, op: TeamOp, key: Uint8Array): { data: string; tag: string } {
   const body = utf8(JSON.stringify(op));
   if (body.length > TEAM_LIMITS.opBytes) throw new RangeError('Lot trop gros : à partager en morceaux.');
-  const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   cipher.setAAD(utf8(teamAssociatedText(header)));
   const data = Buffer.concat([cipher.update(body), cipher.final()]).toString('base64');
-  const open = { header, iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
+  return { data, tag: cipher.getAuthTag().toString('base64') };
+}
+
+/** Ferme et signe un lot de cet ordinateur. Lève pour un lot que les autres refuseraient : c'est une faute du programme, jamais de la personne. */
+export function sealOp(identity: DeviceIdentity, header: TeamHeader, op: TeamOp, key: Uint8Array): SealedOp {
+  teamHeaderSchema.parse(header);
+  const sound = teamOpSchema.parse(op);
+  const problem = teamOpProblem(header, sound);
+  if (problem !== null) throw new Error(problem);
+  if (header.deviceId !== identity.deviceId || header.teamId !== identity.teamId) throw new Error('Ce lot est celui d’un autre ordinateur.');
+  const iv = randomBytes(12);
+  const { data, tag } = closed(header, iv, sound, key);
+  const open = { header, iv: iv.toString('base64'), tag };
   const envelope = teamEnvelopeSchema.parse({ ...open, data, signature: signBytes(identity.signing, utf8(teamSignedText({ ...open, data: sha256(data) }))) });
   return { ...read(envelope), bytes: utf8(canonicalJson(envelope)) };
+}
+
+/**
+ * Refait, octet pour octet, un lot dont il ne reste que le scellé, d'après son contenu gardé au registre (D-546). `null` : ce n'est plus le contenu que
+ * son auteur a signé. Ce qui est effacé pour de bon ne peut donc pas revenir par là.
+ */
+export function closeAgain({ header, iv, tag, signature }: Omit<TeamSeal, 'data'>, op: TeamOp, key: Uint8Array, sha: string): Buffer | null {
+  const sound = teamOpSchema.safeParse(op);
+  if (!sound.success) return null;
+  const { data } = closed(header, Buffer.from(iv, 'base64'), sound.data, key);
+  const envelope = { header, iv, tag, data, signature };
+  return sealDigest(sealOf(envelope)) === sha ? utf8(canonicalJson(envelope)) : null;
 }
 
 /** `null` : illisible, ou écrit autrement que sous sa seule forme admise. */
@@ -98,14 +117,19 @@ export function teamIdOfKey(key: Uint8Array): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 export const deviceIdOf = (signKey: string): string => teamIdOfKey(Buffer.from(signKey, 'base64'));
+/**
+ * L'identifiant dit lui-même s'il est celui d'une feuille de secours (D-547) : chaque clé se tire jusqu'à tomber du bon côté. Un ordinateur ordinaire ne peut
+ * donc jamais se faire passer pour une feuille, même après coup, ni une feuille pour un ordinateur.
+ */
+export const isSheetId = (deviceId: string): boolean => deviceId.endsWith('ff');
 
-/** Fiche de cet ordinateur, signée par lui, telle que l'équipe l'inscrit. */
-export function deviceCard(identity: DeviceIdentity, memberId: string, label: string): TeamDevice {
-  const card = { id: identity.deviceId, memberId, label, signKey: identity.signing.publicKey, exchangeKey: identity.exchange.publicKey, proof: '' };
+/** Fiche de cet ordinateur, signée par lui, telle que l'équipe l'inscrit. `rescue` : celle d'une feuille de secours (D-547), signée avec le reste. */
+export function deviceCard(identity: DeviceIdentity, memberId: string, label: string, rescue = false): TeamDevice {
+  const card = { id: identity.deviceId, memberId, label, signKey: identity.signing.publicKey, exchangeKey: identity.exchange.publicKey, proof: '', ...(rescue ? { rescue } : {}) };
   return { ...card, proof: signBytes(identity.signing, utf8(teamDeviceText(identity.teamId, card))) };
 }
 
-export const isDeviceCard = (teamId: string, device: TeamDevice): boolean => deviceIdOf(device.signKey) === device.id && isExchangeKey(device.exchangeKey) && verifyBytes(device.signKey, utf8(teamDeviceText(teamId, device)), device.proof);
+export const isDeviceCard = (teamId: string, device: TeamDevice): boolean => deviceIdOf(device.signKey) === device.id && isSheetId(device.id) === (device.rescue === true) && isExchangeKey(device.exchangeKey) && verifyBytes(device.signKey, utf8(teamDeviceText(teamId, device)), device.proof);
 
 /** Contrôles de clés que demande le calcul de l'équipe. Il les refait à chaque passage : le résultat est gardé. `signKeyOf` : voir `TeamActs`. */
 export function teamProofs(teamId: string, signKeyOf: (deviceId: string) => string | null): TeamProofs {

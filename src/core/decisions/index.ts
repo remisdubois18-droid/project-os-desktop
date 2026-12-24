@@ -46,6 +46,9 @@ export const DECISION_SOURCE_MILESTONE = 'milestone';
 export const DECISION_SOURCE_VISA = 'visa';
 /** Réouverture d'un projet clôturé (audit du 2026-12-16, FUN-N30) : motif et auteur, lus dans l'historique du projet. */
 export const DECISION_SOURCE_REOPENING = 'reopening';
+/** Portefeuille (D-320) : arbitrage enregistré, suite donnée à une demande. */
+export const DECISION_SOURCE_ARBITRATION = 'arbitrage';
+export const DECISION_SOURCE_REQUEST = 'demande';
 
 /**
  * Où ouvrir une décision depuis le registre : la fiche d'un élément, un onglet de son projet (le premier de `projectIds`) —

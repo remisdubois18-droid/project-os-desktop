@@ -9,6 +9,7 @@ import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { meetingsMigrations } from './migrations';
 import { exportMinutes, minutesFile, olderMinutesFile } from './minutes-export';
+import { awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
 import { attachmentPlace, attachmentSource } from '../../workspace/integrity';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { onShares, shareRootOf, withShareScope } from '../../workspace/share-run';
@@ -80,6 +81,8 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResul
 const isPlain = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 
 async function deckOf(session: WorkspaceSession, row: { id: string; file_name: string; sha256: string }, path: string, there = isPlain(path)): Promise<SlideDeckResult> {
+  const awaited = there ? null : awaitedState(session.db, row.sha256, { source: 'meeting_attachments', owner: row.id });
+  if (awaited) throw awaitedRefusal(`Le fichier de « ${row.file_name} »`, awaited);
   if (!there) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id: row.id });
   const kind = viewKindOf(row.file_name);
   if (kind === 'pdf' || kind === 'image') return pdfOrImageDeck(row, path, kind);

@@ -15,11 +15,11 @@ import { usePeopleChanged } from '../../components/people-context';
 import { PersonCapacityEditor } from '../../components/PersonCapacityEditor';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
-import { costText, parseAmount, RATE_RULE, RESOURCES_STATION_NOTE } from './resources-messages';
+import { costText, parseAmount, PROJECT_RATE_NOTE, RATE_RULE, RATES_HIDDEN, RESOURCES_STATION_NOTE } from './resources-messages';
 
 
 /** Saisie du taux : montant, devise, unité de charge (proposées : celles du projet d'où la fiche est ouverte). */
-function RateForm({ card, rate, unit, currency, onSaved }: { card: ResourceCard; rate: PersonRate; unit: string; currency: string; onSaved: () => void }) {
+function RateForm({ card, projectId, rate, unit, currency, onSaved }: { card: ResourceCard; projectId: string; rate: PersonRate; unit: string; currency: string; onSaved: () => void }) {
   const toast = useToast();
   const id = useId();
   const current = rate.entries.length === 1 ? rate.entries[0]! : null;
@@ -33,7 +33,7 @@ function RateForm({ card, rate, unit, currency, onSaved }: { card: ResourceCard;
     setBusy(true);
     setError(null);
     try {
-      await call('resources.setRate', { personId: card.person.id, amount: value, currency: c, unit: u });
+      await call('resources.setRate', { personId: card.person.id, amount: value, currency: c, unit: u, projectId });
       toast.success(done);
       onSaved();
     } catch (e) {
@@ -102,7 +102,7 @@ function RateForm({ card, rate, unit, currency, onSaved }: { card: ResourceCard;
           Taux actuel : {rateText(current)} — saisi le {formatDateTime(current.updatedAt)} par {current.updatedBy}.
         </p>
       )}
-      <p className="small muted">{RATE_RULE}</p>
+      <p className="small muted">{card.rateScope === 'project' ? PROJECT_RATE_NOTE : RATE_RULE}</p>
     </>
   );
 }
@@ -139,9 +139,9 @@ function Capacities({ card, projectId, projectName }: { card: ResourceCard; proj
 
 export function ResourceCardDialog({ personId, projectId, projectName, unit, currency, onClose }: { personId: string; projectId: string; projectName: string; unit: string; currency: string; onClose: () => void }) {
   const q = useQuery(
-    () => call('resources.person', { personId }),
-    [personId],
-    (n) => n.some((x) => x.entityKind.startsWith('resource_') || x.entityKind === 'item' || x.entityKind === 'workspace'),
+    () => call('resources.person', { personId, projectId }),
+    [personId, projectId],
+    (n) => n.some((x) => x.entityKind.startsWith('resource_') || x.entityKind === 'item' || x.entityKind === 'project' || x.entityKind === 'workspace'),
   );
   usePeopleChanged(q.reload);
   const card = q.data;
@@ -160,7 +160,13 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
             </dl>
 
             <h3>Taux</h3>
-            <RateForm key={JSON.stringify(card.rate)} card={card} rate={card.rate} unit={unit} currency={currency} onSaved={q.reload} />
+            {card.rateScope === 'hidden' ? (
+              <p className="muted small" data-resources="taux-reserves">
+                {RATES_HIDDEN}
+              </p>
+            ) : (
+              <RateForm key={JSON.stringify(card.rate)} card={card} projectId={projectId} rate={card.rate} unit={unit} currency={currency} onSaved={q.reload} />
+            )}
 
             <h3>Capacités et jours de travail</h3>
             <Capacities card={card} projectId={projectId} projectName={projectName} />

@@ -2,12 +2,13 @@
  * Fiches de personnes des membres (D-539) : chaque membre a la sienne, la même sur chaque ordinateur, et c'est sa fiche « moi ». Après un échange, ce que
  * la liste reçue a changé (nom) se suit dans les projets d'ici.
  */
+import { PosError } from '../../../../core/contracts/errors';
 import { sameName } from '../../../../core/domain/workcal-resolve';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../../core/people/fields';
 import { NO_PEOPLE_FOLLOW, PEOPLE_FOLLOW_SERVICE, type PeopleFollow, type TeamPeople } from '../../../../core/people/team';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { TeamChanges } from '../changes/engine';
-import { myRights, sharedScope } from '../rights/gate';
+import { linkedScope, myRights } from '../rights/gate';
 import { teamHere, type TeamHere } from '../rights/port';
 import type { TeamCards } from './ports';
 
@@ -24,6 +25,15 @@ export function memberCards(s: WorkspaceSession, changes: TeamChanges): TeamCard
       return card ? changes.settleCard(card.id) : null;
     },
     share: (personId) => void changes.shareCards([personId]),
+    rename(personId, name) {
+      const { people } = registry().directory();
+      if (!people.some((p) => p.id === personId)) return;
+      const other = people.find((p) => p.id !== personId && [p.name, ...p.aliases].some((n) => sameName(n, name)));
+      if (other) {
+        throw new PosError('CONFLICT', `Une autre fiche de votre liste de personnes porte déjà ce nom : « ${other.name} ». Si c’est la même personne, réunissez d’abord les deux fiches, puis recommencez. Rien n’a changé.`, { reason: 'teamCardName' });
+      }
+      registry().rename(personId, name);
+    },
   };
 }
 
@@ -44,7 +54,7 @@ export function teamPeople(s: WorkspaceSession, changes: TeamChanges): TeamPeopl
     },
     without(projectId) {
       const here = inTeam();
-      const scope = here && sharedScope(here, projectId);
+      const scope = here && linkedScope(s, here, projectId);
       if (!here || !scope) return null;
       const members = here.state.listMembers();
       const inside = new Set(members.filter((m) => !m.removed && here.state.accessOf(scope, m.id).kind !== 'none').map((m) => m.personId));
@@ -71,7 +81,7 @@ export class CardsFollower {
 
   /** Projet d'ici, ou partagé dont cette personne est responsable : un seul ordinateur y réécrit les noms, et le Journal ne le dit qu'une fois. */
   private isMine(here: TeamHere, projectId: string): boolean {
-    const scope = sharedScope(here, projectId);
+    const scope = linkedScope(this.s, here, projectId);
     const devices = here.state.listDevices();
     if (!scope) {
       // Copie d'un projet dont le partage s'est arrêté : la changer empêcherait de le suivre de nouveau.

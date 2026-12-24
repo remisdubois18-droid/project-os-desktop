@@ -1,12 +1,13 @@
 /** D-532 : relevé des changements d'un poste, et application de ceux des autres. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEAM_LIMITS, teamScopeKey, type TeamCell } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
-import { formatHlc, parseHlc } from '../../src/core/team/hlc';
+import { formatHlc, MAX_AHEAD_MS, parseHlc } from '../../src/core/team/hlc';
 import type { TeamLaw } from '../../src/backend/modules/team/changes/engine';
 import { verifyEventChain } from '../../src/backend/workspace/event-chain';
 import { creer, echanger, effacer, etat, fermerPostes, lire, memeEtat, modifier, parent, partage, postes, regles, supprimer, type Envoi, type Poste } from '../helpers/postes';
 
+afterEach(() => vi.restoreAllMocks());
 afterEach(fermerPostes);
 
 const conflits = (p: Poste): { tbl: string; key: string; cell: string }[] => p.s.db.all('SELECT tbl, key, cell FROM team_conflicts ORDER BY tbl, key, cell');
@@ -125,7 +126,7 @@ describe('effacement définitif', () => {
     for (const [p, q] of [[a!, b!], [b!, a!]] as const) {
       expect(p.changes.tidy(cle, { deposited: 1e6, others: [{ deviceId: q.deviceId, received: vus(q), made: vus(p)[q.deviceId]!, teamMade: 0 }] })).toBe(true);
       expect([...traces(p, 'Secret-Alpha'), ...traces(p, 'Secret-Beta')]).toEqual([]);
-      expect(p.changes.birth(cle, 'items', [fiche], { scope, refs: [{ deviceId: p.deviceId, seq: 1e6 }], seen: vus(p), teamSeen: {} })).toMatchObject({ row: { id: fiche, project_id: projet, type_key: 'action' } });
+      expect(p.changes.birth(cle, 'items', [fiche], { scope, refs: [{ deviceId: p.deviceId, seq: 1e6 }], seen: vus(p), teamSeen: {}, stamp: '9' })).toMatchObject({ row: { id: fiche, project_id: projet, type_key: 'action' } });
     }
     // Le ménage ne change rien à ce qu'on voit, et la suite se réunit toujours.
     memeEtat([a!, b!], scope);
@@ -167,7 +168,7 @@ describe('ce que l’équipe refuse', () => {
     const law: TeamLaw = {
       judge: (lot) => (lot.deviceId === b!.deviceId && lot.scope.kind === 'project' && !ouvert ? 'lecture' : null),
       guards: () => false,
-      isOut: () => false,
+      isOut: () => false, between: () => [], mayBear: () => true,
       reopened: (lot) => {
         ouvert = lot.acts.length > 0;
         return [{ scope: teamScopeKey(scope), deviceId: b!.deviceId, from: 1 }];
@@ -184,19 +185,17 @@ describe('ce que l’équipe refuse', () => {
     memeEtat([a!, b!], scope);
   });
 
-  it('un lot daté avant ce qu’il cite, ou mal formé, compte comme reçu sans rien changer ; les suivants passent', async () => {
+  it('un lot daté avant le précédent du même ordinateur, ou mal formé, compte comme reçu sans rien changer ; les suivants passent', async () => {
     const { postes: [a, b], fiche } = await partage('Ana', 'Bao');
-    await modifier(b!, fiche, { title: 'Un' });
-    await modifier(b!, fiche, { title: 'Deux' });
-    await modifier(b!, fiche, { title: 'Trois' });
-    const [un, deux, trois] = b!.envoyer() as [Envoi, Envoi, Envoi];
+    for (const title of ['Un', 'Deux', 'Trois', 'Quatre']) await modifier(b!, fiche, { title });
+    const [un, deux, trois, quatre] = b!.envoyer() as [Envoi, Envoi, Envoi, Envoi];
     const avant = { ...parseHlc(un.header.stamp), wall: 1 };
     const inconnue: TeamCell = { column: 'inventee', value: 'x' };
-    a!.recevoir([{ ...un, header: { ...un.header, stamp: formatHlc(avant) } }, { ...deux, op: { ...deux.op, rows: deux.op.rows.map((r) => ({ ...r, cells: [...r.cells, inconnue] })) } }]);
+    a!.recevoir([un, { ...deux, header: { ...deux.header, stamp: formatHlc(avant) } }, { ...trois, op: { ...trois.op, rows: trois.op.rows.map((r) => ({ ...r, cells: [...r.cells, inconnue] })) } }]);
     expect(refus(a!).sort()).toEqual(['dated', 'malformed']);
-    expect(lire(a!, fiche).title).toBe('Écrire le cahier des charges');
-    a!.recevoir([trois]);
-    expect(lire(a!, fiche).title).toBe('Trois');
+    expect(lire(a!, fiche).title).toBe('Un');
+    a!.recevoir([quatre]);
+    expect(lire(a!, fiche).title).toBe('Quatre');
   });
 });
 
@@ -232,6 +231,37 @@ describe('ce qui attend', () => {
     a!.changes.putText(long);
     while (a!.changes.advance());
     expect(lire(a!, fiche).title).toBe(long);
+  });
+
+  it.each([
+    ['quatre minutes', 4 * 60_000],
+    ['deux jours', 2 * 86_400_000],
+  ])('un lot daté %s trop tard : une fois reçu, la saisie suivante de l’autre ordinateur le remplace, sans désaccord', async (_nom, avance) => {
+    const { postes: [a, b], scope, fiche } = await partage('Ana', 'Bao');
+    const horloge = (p: Poste, ms: number) => vi.spyOn(p.s, 'clockNow').mockImplementation(() => new Date(Date.now() + ms).toISOString());
+    const chezAna = horloge(a!, avance);
+    await modifier(a!, fiche, { title: 'Daté en avance' });
+    const chezBao = horloge(b!, 0);
+    const lots = a!.envoyer();
+    b!.recevoir(lots);
+    const attend = avance > MAX_AHEAD_MS;
+    expect(attentes(b!)).toEqual(attend ? ['clock'] : []);
+    // Trop en avance, il attend son heure : deux jours passent, et Bao le reçoit.
+    if (attend) {
+      chezBao.mockRestore();
+      horloge(b!, avance);
+      while (b!.changes.advance());
+    }
+    expect(lire(b!, fiche).title).toBe('Daté en avance');
+    await modifier(b!, fiche, { title: 'Titre de Bao' });
+    chezAna.mockRestore();
+    horloge(a!, avance);
+    a!.recevoir(b!.envoyer());
+    for (const p of [a!, b!]) {
+      expect(lire(p, fiche).title).toBe('Titre de Bao');
+      expect(conflits(p)).toEqual([]);
+    }
+    memeEtat([a!, b!], scope);
   });
 
   it('deux versions sous le même numéro : celle que l’équipe garde remplace l’autre', async () => {

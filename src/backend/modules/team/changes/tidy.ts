@@ -7,6 +7,7 @@ import { scrubPurgedJson, type PurgedEventData } from '../../../../core/trash';
 import type { OpRef } from '../../../../core/team/merge';
 import { ERASED, isErased, markNumber } from '../../../../core/team/rights/marks';
 import type { Db } from '../../../db/sqlite';
+import { cellsWithoutProjects } from './admin-scope';
 import type { Catalog, ExchangedTable } from './catalog';
 import { isToken, oldest, Purged, UUIDS, type Purge } from './purged';
 import { blankLines, keyText, keyValues, type OpState, type Register } from './register';
@@ -53,8 +54,15 @@ export function tidyScope(db: Db, catalog: Catalog, register: Register, scope: s
   // Un lot d'ici pas encore déposé partirait vidé.
   if ((received[own] ?? 0) > reports.deposited) return false;
   const held = Math.min(reports.deposited, ...reports.others.map((o) => o.received[own] ?? 0));
-  // Ceux de l'équipe restent chez leur auteur, qui peut ainsi remettre un fichier disparu du dossier partagé.
-  if (scope !== 'team') db.run('UPDATE team_ops SET envelope = NULL WHERE scope = ? AND device_id = ? AND seq <= ? AND envelope IS NOT NULL', scope, own, held);
+  // Ceux de l'équipe restent entiers chez leur auteur. Des autres il garde le scellé, dont il refait l'enveloppe si la place les perd (D-546), tant que leur contenu est au registre.
+  if (scope !== 'team') db.run(`UPDATE team_ops SET envelope = json_set(envelope, '$.data', '') WHERE scope = ? AND device_id = ? AND seq <= ? AND json_extract(envelope, '$.data') <> ''`, scope, own, held);
+  // Ceux des autres, de même : ce que tous ont reçu n'est plus à redonner.
+  if (scope !== 'team') {
+    for (const { d } of db.all<{ d: string }>('SELECT DISTINCT device_id AS d FROM team_kept WHERE scope = ?', scope)) {
+      const all = Math.min(...reports.others.map((o) => (o.deviceId === d ? o.made : (o.received[d] ?? 0))));
+      db.run('DELETE FROM team_kept WHERE scope = ? AND device_id = ? AND seq <= ?', scope, d, Math.min(all, Number.MAX_SAFE_INTEGER));
+    }
+  }
 
   const project = register.scopes().find((s) => s.key === scope)?.project ?? null;
   if (project !== null && erasuresOf(scope) !== scope) return tidyTimes(db, catalog, register, scope, project);
@@ -154,7 +162,9 @@ function tidyTable(db: Db, register: Register, scope: string, table: ExchangedTa
       if (id !== null) gone.follows(table.name, id);
     } else {
       for (const l of births) if (citing.length > 0 && l.state === 'refused' && cites(l)) blank([l]);
-      if (table.scrubbed.length > 0) for (const l of all) write(l, cellsOf(l).map(withoutIds));
+      if (table.scope === 'admins') {
+        for (const l of all) if (!(l.kind === 'insert' && l.state === 'refused' && cites(l))) write(l, cellsWithoutProjects(register, table.name, keyValues(key), cellsOf(l), ids));
+      } else if (table.scrubbed.length > 0) for (const l of all) write(l, cellsOf(l).map(withoutIds));
     }
   }
 }

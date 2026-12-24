@@ -133,8 +133,10 @@ export interface PeopleRegistry {
   directory(): PeopleDirectory;
   /** Inscrit ces noms comme nouvelles fiches (dans la transaction en cours). */
   register(names: readonly string[]): void;
+  /** Renomme une fiche, comme depuis la liste des personnes : l'ancien nom reste une autre écriture (dans la transaction en cours). */
+  rename(id: string, name: string): void;
 }
-export const NO_PEOPLE_REGISTRY: PeopleRegistry = { directory: () => ({ people: [] }), register: () => undefined };
+export const NO_PEOPLE_REGISTRY: PeopleRegistry = { directory: () => ({ people: [] }), register: () => undefined, rename: () => undefined };
 
 /** Où une fiche est citée : éléments (non supprimés) et projets dont un champ « personne » porte son nom. */
 export interface PersonUsage {

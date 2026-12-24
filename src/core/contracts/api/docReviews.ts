@@ -15,6 +15,8 @@ export interface DocReviewReviewer {
   /** Colonne gardée telle quelle : `null` pour tout relecteur nommé dans cette version. */
   accountId: string | null;
   name: string;
+  /** Autres noms de la même personne, renommée depuis (D-549) : ses rôles les portent peut-être. Absent : aucun. */
+  otherNames?: string[];
   verdict: VisaVerdict | null;
   reason: string | null;
   /** Vrai : visa reçu, inscrit avec sa source ; faux avec un visa : donné par le relecteur lui-même (D-535), ou ligne ancienne. */
@@ -106,6 +108,7 @@ const givenAs = z.strictObject({
 
 export const docReviewParams = {
   'docReview.list': z.strictObject({ documentId: idSchema }),
+  /** `versionId` décide de la version visée ; `version` est le numéro lu à l'écran, qui a pu changer depuis (D-538). */
   'docReview.open': z.strictObject({
     documentId: idSchema,
     versionId: idSchema,

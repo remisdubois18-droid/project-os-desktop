@@ -59,6 +59,8 @@ export async function openFile(path: string): Promise<{ file: FileHandle; st: Bi
     return { file, st };
   } catch (e) {
     await file.close().catch(() => undefined);
+    // Retiré par son auteur entre l'ouverture et ce contrôle.
+    if (isAbsent(e)) return null;
     throw e;
   }
 }

@@ -73,6 +73,40 @@ export const GESTES_DE_TEMPS: Gestes = [
   [4, 'reste à faire', (p, h, projet) => appel(p, 'timesheets.setRemaining', { projectId: projet, itemId: fiche(p, h, projet).id, remaining: h.parmi([null, 2, 5])! })],
 ];
 
+/** D-543 : demandes, programmes, essais et arbitrages des administrateurs ; chacun a aussi des projets à lui, que les autres n'ont pas. */
+const dem = (p: PosteDeGestes, h: Hasard, ou = '1') => un<{ id: string; rev: number }>(p, h, `SELECT id, rev FROM portfolio_requests WHERE ${ou} ORDER BY id`);
+const projets = (p: PosteDeGestes): { id: string; name: string; rev: number }[] => p.s.db.all('SELECT id, name, rev FROM projects WHERE deleted_at IS NULL ORDER BY id');
+const MONTANTS = [null, 1_000, 25_000.5] as const;
+export const GESTES_DU_PORTEFEUILLE: Gestes = [
+  [10, 'demander', (p, h) => appel(p, 'portfolio.createRequest', { title: `Demande ${h.nombre(1000)} de ${p.nom}`, cost: h.parmi(MONTANTS)!, ...(h.nombre(3) === 0 ? { need: `Besoin ${h.nombre(50)} `.repeat(300) } : {}) })],
+  [12, 'corriger une demande', (p, h) => { const d = dem(p, h, "status IN ('new', 'qualifying', 'postponed')"); return appel(p, 'portfolio.updateRequest', { id: d.id, rev: d.rev, [h.parmi(['title', 'sponsor', 'need'])!]: `Texte ${h.nombre(1000)} de ${p.nom}` }); }],
+  [4, 'classer une demande', (p, h) => { const d = dem(p, h, "status IN ('new', 'qualifying', 'postponed')"); return appel(p, 'portfolio.updateRequest', { id: d.id, rev: d.rev, programId: h.parmi([null, ...p.s.db.all<{ id: string }>('SELECT id FROM portfolio_programs WHERE archived_at IS NULL ORDER BY id').map((x) => x.id)])! }); }],
+  [10, 'noter une demande', (p, h) => appel(p, 'portfolio.setRequestScore', { id: dem(p, h, "status <> 'converted'").id, criterionId: un<{ id: string }>(p, h, 'SELECT id FROM portfolio_criteria WHERE archived_at IS NULL ORDER BY id').id, score: h.parmi([null, 1, 3, 5])! })],
+  [8, 'décider', (p, h) => { const d = dem(p, h, "status IN ('new', 'qualifying', 'postponed')"); return appel(p, 'portfolio.decideRequest', { id: d.id, rev: d.rev, outcome: h.parmi(['accepted', 'accepted', 'rejected', 'postponed', 'simple'])!, note: `Raison ${h.nombre(100)}` }); }],
+  [3, 'revenir sur une décision', (p, h) => { const d = dem(p, h, "status IN ('accepted', 'rejected', 'postponed', 'simple')"); return appel(p, 'portfolio.reopenRequest', { id: d.id, rev: d.rev }); }],
+  [4, 'faire un projet d’une demande', (p, h) => { const d = dem(p, h, "status = 'accepted'"); return appel(p, 'portfolio.convertRequest', { id: d.id, rev: d.rev, projectId: pris(h.parmi(projets(p))).id }); }],
+  [3, 'programme', (p, h) => appel(p, 'portfolio.saveProgram', { name: `Programme ${h.nombre(8)}`, envelope: h.parmi(MONTANTS)! })],
+  [3, 'changer un programme', (p, h) => { const x = un<{ id: string; rev: number }>(p, h, 'SELECT id, rev FROM portfolio_programs WHERE archived_at IS NULL ORDER BY id'); return appel(p, 'portfolio.saveProgram', { id: x.id, rev: x.rev, name: `Programme ${h.nombre(8)}`, sponsor: `Personne ${h.nombre(9)}` }); }],
+  [2, 'ranger un programme', (p, h) => appel(p, 'portfolio.archiveProgram', { id: un<{ id: string }>(p, h, 'SELECT id FROM portfolio_programs ORDER BY id').id, archived: h.nombre(3) > 0 })],
+  [2, 'classer un projet', (p, h) => appel(p, 'portfolio.classifyProject', { projectId: pris(h.parmi(projets(p))).id, programId: un<{ id: string }>(p, h, 'SELECT id FROM portfolio_programs WHERE archived_at IS NULL ORDER BY id').id, direction: null })],
+  [5, 'essai de choix', (p, h) => {
+    const x = h.nombre(2) === 0 ? undefined : h.parmi(p.s.db.all<{ id: string; rev: number }>('SELECT id, rev FROM portfolio_selections WHERE archived_at IS NULL ORDER BY id'));
+    const cites = [...projets(p).map((y) => ({ kind: 'project', id: y.id })), ...p.s.db.all<{ id: string }>('SELECT id FROM portfolio_requests ORDER BY id').map((y) => ({ kind: 'request', id: y.id }))];
+    return appel(p, 'portfolio.saveSelection', { ...(x ? { id: x.id, rev: x.rev } : {}), name: `Essai ${h.nombre(20)}`, budget: h.parmi(MONTANTS)!, currency: '€', loadDays: null, entries: h.melanger(cites).slice(0, 4).map((c) => ({ ...c, mode: h.parmi(['auto', 'in', 'out'])!, cost: h.parmi(MONTANTS)!, loadDays: null })) });
+  }],
+  [1, 'ranger un essai', (p, h) => appel(p, 'portfolio.archiveSelection', { id: un<{ id: string }>(p, h, 'SELECT id FROM portfolio_selections ORDER BY id').id, archived: h.nombre(2) === 0 })],
+  [5, 'arbitrer', (p, h) => {
+    const essai = h.nombre(2) === 0 ? h.parmi(p.s.db.all<{ id: string }>('SELECT id FROM portfolio_selections WHERE archived_at IS NULL ORDER BY id')) : undefined;
+    return appel(p, 'portfolio.recordArbitration', { title: `Arbitrage ${h.nombre(100)}`, decidedOn: '2026-11-09', decision: 'On garde.', projects: h.melanger(projets(p)).slice(0, 3).map((x) => ({ projectId: x.id, note: `Effet ${h.nombre(20)}` })), ...(essai ? { selection: { id: essai.id, today: '2026-11-09' } } : {}) });
+  }],
+  [4, 'projet à soi', (p, h) => appel(p, 'projects.create', { name: `Projet ${h.nombre(1000)} de ${p.nom}`, methodKey: 'builtin.simple' })],
+  [2, 'effacer un projet à soi', async (p, h, commun) => {
+    const x = pris(h.parmi(projets(p).filter((y) => y.id !== commun)));
+    await appel(p, 'projects.delete', { id: x.id, rev: x.rev });
+    return appel(p, 'trash.purgeProject', { projectId: x.id, confirmName: x.name });
+  }],
+];
+
 /** Un projet dont la méthode suit les temps, avec deux personnes de plus et leurs premières heures, à viser chaque semaine. */
 export async function preparerTemps(appeler: (methode: string, params: unknown) => Promise<unknown>): Promise<string> {
   await appeler('methods.importDefinition', { definition: pilotageSimpleMethod() });

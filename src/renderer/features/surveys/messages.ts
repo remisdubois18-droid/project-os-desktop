@@ -2,7 +2,7 @@
  * Textes des écrans des sondages (chantier SONDAGES, D-258). Les limites de l'anonymat sont dites à l'écran, sans détour, à la
  * création d'un sondage anonyme et en tête de l'urne (« Limites à dire » de la fiche ; question 7 au propriétaire).
  */
-
+import type { SurveyUrn } from '../../../core/contracts/api/surveys';
 import type { SurveyMode } from '../../../core/surveys';
 
 /** Ce que l'anonymat garantit. */
@@ -48,6 +48,43 @@ export const URN_ELSEWHERE_NOTE =
 export const CLOSE_WITHOUT_RESULTS =
   'Aucune synthèse ne sera montrée. Les bulletins restés sur le poste qui a ouvert le sondage y seront supprimés sans être comptés. Si ce poste fonctionne encore, faites la clôture là-bas. Un sondage anonyme clos ne se rouvre pas.';
 export const OTHER_STATION_NOTE = 'Répondre depuis un autre poste : par fichier de réponse (sondage nominatif).';
+
+/* Projet partagé avec une équipe : chacun répond depuis son ordinateur, sauf aux sondages anonymes (D-258 : l'urne ne voyage pas). */
+export const SHARED_ANONYMOUS_NOTE =
+  'Ce projet est partagé : on ne vote que sur l’ordinateur qui ouvre le sondage. Vos collègues ne pourront pas voter depuis le leur. Pour que chacun réponde depuis son ordinateur, choisissez « Nominatif ».';
+export const SHARED_NAMED_NOTE = 'Ce projet est partagé : toute personne qui y a accès lira les réponses, avec les noms.';
+/** Ajoutée à la confirmation d'ouverture d'un sondage anonyme. */
+export const SHARED_OPEN_ANONYMOUS = 'Ce projet est partagé : vos collègues devront voter sur cet ordinateur. Sa synthèse ne pourra se faire que d’ici.';
+export const SHARED_URN_HERE_NOTE = 'Vos collègues voient ce sondage, mais ils ne peuvent voter que sur cet ordinateur.';
+export const sharedUrnElsewhere = (openedBy: string): string =>
+  `${openedBy} a ouvert ce sondage sur son ordinateur. C’est là que l’on vote, et là qu’il se clôt. La synthèse arrivera ici après la clôture.`;
+export const SHARED_ANSWER_NOTE =
+  'Vos collègues répondent ici depuis leur ordinateur, s’ils peuvent modifier quelque chose dans ce projet. Les autres répondent par un fichier de réponse. Toute personne qui a accès au projet lit les réponses, avec les noms.';
+export const SHARED_READER_NOTE = 'Ce projet vous est ouvert en Lecture. Pour répondre, demandez le fichier du questionnaire, puis cliquez sur « Répondre à un questionnaire reçu ».';
+/** Bloc « Réponse par fichier ». */
+export const FILE_NOTE =
+  'Pour une personne qui répond depuis un autre poste : remettez-lui le fichier de questionnaire (courriel, clé, dossier partagé) ; elle répond dans son application et vous renvoie un fichier de réponse, que vous importez ici. La réponse est nominative. Rien n’est envoyé par l’application.';
+export const SHARED_FILE_NOTE =
+  'Pour une personne qui n’a pas accès au projet, ou qui l’a en Lecture : remettez-lui le fichier du questionnaire. Elle répond dans son application et vous renvoie un fichier de réponse, que vous importez ici. La réponse porte son nom. L’application n’envoie pas ces fichiers.';
+
+export interface OpenSurveyView {
+  mode: SurveyMode;
+  urn: SurveyUrn;
+  shared: boolean;
+  /** La personne peut enregistrer une réponse ici. */
+  mayAnswer: boolean;
+  /** Projet en cours, ouvert à la personne en Lecture. Un projet clos n'accepte aucune réponse, même par fichier. */
+  reader: boolean;
+  openedBy: string;
+}
+/** Phrases d'un sondage ouvert : `top` près du compteur ou de l'urne, `bottom` en fin de bloc ; `null` : rien à dire. */
+export function openNotes(v: OpenSurveyView): { top: string | null; bottom: string | null } {
+  if (!v.shared) return { top: v.urn === 'elsewhere' ? URN_ELSEWHERE_NOTE : null, bottom: OTHER_STATION_NOTE };
+  if (v.mode === 'anonymous') return { top: v.urn === 'here' ? SHARED_URN_HERE_NOTE : sharedUrnElsewhere(v.openedBy), bottom: null };
+  if (v.reader) return { top: SHARED_READER_NOTE, bottom: null };
+  return { top: null, bottom: v.mayAnswer ? SHARED_ANSWER_NOTE : null };
+}
+
 export const VOTE_NOT_DECISION = 'Un résultat de sondage est une information. Une décision reste à saisir par une personne, dans le registre des décisions.';
 export const COPY_BALLOT_NOTE = 'Recopiez un bulletin reçu sur papier ou à l’oral. Aucun nom n’est demandé ni enregistré.';
 export const NAMED_ENTRY_NOTE = 'Saisissez la réponse d’une personne, sous son nom. Une réponse est posée en entier : elle remplace, elle ne complète pas.';
@@ -66,10 +103,10 @@ export const REMOVE_OPEN_ELSEWHERE = 'Les bulletins déjà déposés restent sur
 export const READ_RESPONSE_NOTE = 'Lire une réponse demande de pouvoir modifier ce projet.';
 
 /** Question posée avant l'ouverture : elle parle du mode qui est à l'écran. */
-export const openSurveyMessage = (mode: SurveyMode, unsaved: boolean): string =>
+export const openSurveyMessage = (mode: SurveyMode, unsaved: boolean, shared = false): string =>
   `${unsaved ? 'Vos modifications seront enregistrées d’abord. ' : ''}${
     mode === 'anonymous'
-      ? 'Une fois ouvert, le questionnaire, le mode et le seuil ne changent plus. Ce poste devient le poste de l’urne : les bulletins y restent jusqu’à la clôture. Un sondage anonyme clos ne se rouvre pas.'
+      ? `Une fois ouvert, le questionnaire, le mode et le seuil ne changent plus. Ce poste devient le poste de l’urne : les bulletins y restent jusqu’à la clôture. Un sondage anonyme clos ne se rouvre pas.${shared ? ` ${SHARED_OPEN_ANONYMOUS}` : ''}`
       : 'Une fois ouvert, le questionnaire et le mode ne changent plus.'
   }`;
 

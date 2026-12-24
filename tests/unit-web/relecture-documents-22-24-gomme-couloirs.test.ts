@@ -38,11 +38,11 @@ describe('couloirs', () => {
 });
 
 describe('tâche créée depuis un nœud', () => {
-  const run = (model: DiagramModel) => runTaskFromBranch(async () => null, { projectId: 'p', documentId: 'd', baseVersion: 1, model: { ...model, nodes: model.nodes.map((n, i) => (i === 0 ? { ...n, itemId: 'x' } : n)) }, nodeId: model.nodes[0]!.id, typeKey: 't' });
+  const run = (model: DiagramModel) => runTaskFromBranch(async () => null, { projectId: 'p', documentId: 'd', baseVersion: 1, baseVersionId: 'v1', model: { ...model, nodes: model.nodes.map((n, i) => (i === 0 ? { ...n, itemId: 'x' } : n)) }, nodeId: model.nodes[0]!.id, typeKey: 't' });
   it('« étape » dans une procédure, « branche » dans une carte d’idées', async () => {
     expect((await run(sampleProcedure())).failures[0]!.message).toBe('Cette étape est déjà reliée à une tâche.');
     expect((await run(sampleMindmap())).failures[0]!.message).toBe('Cette branche est déjà reliée à une tâche.');
-    const done = { item: { id: 'i', ref: 'A-1', title: 'T' }, linked: true, version: 2, model: null, failures: [] };
+    const done = { item: { id: 'i', ref: 'A-1', title: 'T' }, linked: true, version: 2, versionId: 'v2', model: null, failures: [] };
     expect(taskFromBranchSentence(done, 'étape')).toBe('Tâche A-1 créée et reliée à l’étape ; version 2 du schéma enregistrée.');
   });
 });

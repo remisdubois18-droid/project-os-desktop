@@ -25,7 +25,7 @@ import { lookAtLevels, readWhole } from './inspect';
 import { publish, stage, undo } from './publish';
 import { lookAtReserved } from './reserved';
 import { listKeyFiles, readSmallFile, writeSmallFile } from './small-files';
-import { dropTeamFiles, findTeamFiles, listTeamDirs, openTeamFolder, placeTeamFile, readTeamSheets, writeTeamSheet } from './team-files';
+import { dropTeamFiles, findTeamFiles, listTeamDirs, openTeamFolder, placeTeamFile, readTeamSheets, sizeTeamFiles, weighTeamDevice, writeTeamSheet } from './team-files';
 import type { Tick } from './tick';
 
 /** Fichier d'un dossier de projet : `name` peut contenir des « / », et n'est jamais atteint à travers un lien. */
@@ -274,6 +274,8 @@ export const GESTURES = {
   placeTeamFile,
   dropTeamFiles,
   findTeamFiles,
+  sizeTeamFiles,
+  weighTeamDevice,
 } satisfies Record<string, (args: never, tick: Tick) => Promise<unknown>>;
 
 export type Gestures = typeof GESTURES;

@@ -16,7 +16,7 @@ import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type
 import { addDays } from '../../../../core/domain/dates';
 import { hostOf } from '../../../../core/providers/endpoint';
 import { resourceName } from '../caldav';
-import { certificateCause } from '../certificate';
+import { certificateCause } from '../../../util/certificate';
 import { exchange, exchangeTyped, type TypedExchange } from '../remote';
 
 export interface CaldavServer {

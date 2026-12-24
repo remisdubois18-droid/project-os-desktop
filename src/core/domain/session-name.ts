@@ -12,6 +12,8 @@ export type { NameHistoryEntry, NameStatus };
 
 /** Longueur maximale d'un nom, comme le contrat de `profile.update`. */
 export const NAME_MAX = 120;
+/** Nom d'une personne qui n'a rien dit, sur un ordinateur dont le compte n'en donne pas. */
+export const NO_NAME = 'Utilisateur';
 /** Anciens noms gardés dans les réglages du poste. */
 export const NAME_HISTORY_MAX = 10;
 

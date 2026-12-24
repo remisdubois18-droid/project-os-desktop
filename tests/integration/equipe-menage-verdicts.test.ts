@@ -59,7 +59,7 @@ it('chaque lot se juge de même avant et après le ménage, accès ouvert ou cou
     return p.s.db.all<{ seq: number }>('SELECT seq FROM team_ops WHERE scope = ? AND device_id = ? ORDER BY seq', cle, b.deviceId).map(({ seq }) => {
       const ref = { deviceId: b.deviceId, seq };
       const op = register.op(cle, ref)!;
-      return teamLawOf(p.s).judge({ scope, refs: [ref], deviceId: b.deviceId, memberId: op.memberId, ...register.seensOf(cle, ref)!, rows: register.rowsOf(cle, ref), acts: op.acts });
+      return teamLawOf(p.s).judge({ scope, refs: [ref], deviceId: b.deviceId, memberId: op.memberId, stamp: op.stamp, ...register.seensOf(cle, ref)!, rows: register.rowsOf(cle, ref), acts: op.acts });
     });
   };
   const tous = a.changes.teamOps();

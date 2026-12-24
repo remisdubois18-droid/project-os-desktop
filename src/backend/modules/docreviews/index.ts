@@ -1,6 +1,7 @@
 /**
  * Module backend « docreviews » (BAO-21, étape 3) : circuit de visa d'un document. Contrat : src/core/contracts/api/docReviews.ts.
- * La version visée est lue par `documents.get`, sans importer `documents`. Aucun gestionnaire n'écrit dans un élément.
+ * La version visée est lue par `documents.get`, sans importer `documents` ; son numéro du moment, par le noyau (`versionNumberNow`).
+ * Aucun gestionnaire n'écrit dans un élément.
  */
 import type { DocReviewsApi } from '../../../core/contracts/api';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';

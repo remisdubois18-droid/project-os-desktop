@@ -46,7 +46,7 @@ const render = (): ReactElement => {
 async function open(content: unknown): Promise<ReactElement> {
   fake.reset();
   client.answer = (method) => {
-    if (method === 'documents.readDiagram') return { documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, title: 'Schéma', content, outline: '' };
+    if (method === 'documents.readDiagram') return { documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, latestVersionId: 'v3', title: 'Schéma', content, outline: '' };
     throw new Error(`Appel inattendu : ${method}`);
   };
   render();
