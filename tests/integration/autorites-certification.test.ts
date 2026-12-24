@@ -12,12 +12,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { buildSync } from 'esbuild';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureTechLog } from '../../src/backend/app/tech-log';
 import { caldavPort } from '../../src/backend/modules/connectors/agenda/caldav-port';
 import { postToChannel } from '../../src/backend/modules/connectors/channels/post';
 import { googleSend } from '../../src/backend/modules/connectors/google/api';
-import { imapList } from '../../src/backend/modules/connectors/mail-wire';
+import { imapList, smtpProbe } from '../../src/backend/modules/connectors/mail-wire';
 import { downloadPreauthorized, graphSend } from '../../src/backend/modules/connectors/microsoft/graph';
 import { refreshTokens } from '../../src/backend/modules/connectors/oauth';
 import { exchange, exchangeTyped } from '../../src/backend/modules/connectors/remote';
@@ -30,6 +30,7 @@ import { STORAGE_ROOT } from '../../src/core/connectors/storage/files';
 import type { RemoteConfig } from '../../src/core/contracts/api/connectors';
 import { pinOf } from '../../src/team-server/certificate';
 import { AutoriteEssai } from '../helpers/autorite-essai';
+import { startSimulatedRelay } from '../helpers/simulated/mandat-envois-relais';
 
 const jamais = new AbortController().signal;
 const dossier = mkdtempSync(join(tmpdir(), 'pos-autorites-'));
@@ -186,6 +187,40 @@ describe('certificat refusé : dit comme tel, rien n’est parti', () => {
     expect(await message(imapList(boite, 'mot-de-passe', 'INBOX', 5))).toBe('Serveur IMAP « 127.0.0.1 » : certificat du serveur non reconnu (UNSPECIFIED) : rien n’a été envoyé.');
   });
 
+  /** Essai du serveur d'envoi à l'adresse 127.0.0.1 : cause du refus et mots de passe reçus par le serveur, en liaison directe puis après STARTTLS. */
+  const envoi = async (tls: { key: string; cert: string }) => {
+    const relais = await startSimulatedRelay(tls);
+    relais.mechanisms = ['PLAIN'];
+    const issues: string[] = [];
+    try {
+      for (const security of ['tls', 'starttls'] as const) {
+        relais.starttls = security === 'starttls';
+        const port = security === 'tls' ? relais.tlsPort : relais.port;
+        issues.push(await message(smtpProbe({ host: '127.0.0.1', port, security, username: relais.user }, relais.password)));
+      }
+      return { issues, motsDePasse: relais.authLines.length };
+    } finally {
+      await relais.close();
+    }
+  };
+
+  it('envoi de messages vers une adresse IP : le certificat doit porter cette adresse, « localhost » ne suffit pas', async () => {
+    trustWindowsAuthorities('win32', magasin(() => [organisation.cert]));
+    const autreNom = expect.stringContaining('ERR_TLS_CERT_ALTNAME_INVALID') as unknown;
+    expect(await envoi(organisation.serveur({ sansAdresse: true }))).toEqual({ issues: [autreNom, autreNom], motsDePasse: 0 });
+    expect(await envoi(organisation.serveur())).toEqual({ issues: ['aucune erreur', 'aucune erreur'], motsDePasse: 2 });
+  });
+
+  it('messagerie : la variable qui coupe le contrôle des certificats est sans effet', async () => {
+    vi.stubEnv('NODE_TLS_REJECT_UNAUTHORIZED', '0');
+    try {
+      const inconnu = expect.stringContaining('UNABLE_TO_VERIFY_LEAF_SIGNATURE') as unknown;
+      expect(await envoi(inconnue.serveur())).toEqual({ issues: [inconnu, inconnu], motsDePasse: 0 });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('outil, connexion, Google, Microsoft et canaux', async () => {
     const outil = { tool: 'Outil', remote: { kind: 'rest', url: `${interne}/api/`, auth: 'none' }, secret: null, descriptor: {} } as unknown as ToolAccess;
     expect(await askTool(outil, { method: 'POST', path: ['fiches'], body: { titre: 'x' } } as unknown as Parameters<typeof askTool>[1])).toEqual({ kind: 'not_sent', cause: `Outil : ${CAUSE}. Voyez avec votre service informatique.`, stop: true });
@@ -209,24 +244,38 @@ describe('processus neuf', () => {
           import { exchangeTyped } from './src/backend/modules/connectors/remote';
           import { ServerClient } from './src/backend/modules/team/transport/server/client';
           import { trustWindowsAuthorities } from './src/backend/process/authorities';
+          import { serveBackend } from './src/backend/process/service';
           const [url, ajout, methode, pin = null] = process.argv.slice(2);
+          if (ajout === 'service') serveBackend({ handle: () => undefined, on: () => undefined, emit: () => undefined });
           if (ajout === 'avec') trustWindowsAuthorities('win32');
           if (methode === 'equipe') void new ServerClient({ origin: url, pin }).state(new AbortController().signal).catch((e) => process.stdout.write(JSON.stringify(e.why)));
           else void exchangeTyped({ kind: 'webdav', url, auth: 'none' }, null, methode ?? 'GET').then((r) => process.stdout.write(JSON.stringify(r.ok ? r.response.status : r.failure)));`,
         resolveDir: resolve('.'),
         loader: 'ts',
       },
-      bundle: true, platform: 'node', format: 'cjs', outfile: programme, logLevel: 'silent',
+      bundle: true, packages: 'external', platform: 'node', format: 'cjs', outfile: programme, logLevel: 'silent',
     });
     writeFileSync(join(dossier, 'autorite.pem'), organisation.cert);
   });
   const lance = (commande: string, args: string[], env: NodeJS.ProcessEnv = process.env): Promise<string> => new Promise((fait, rate) => {
-    execFile(commande, args, { timeout: 60_000, env }, (e, sortie, erreurs) => (e ? rate(new Error(`${commande} ${args.join(' ')}\n${sortie}\n${erreurs}`)) : fait(sortie)));
+    execFile(commande, args, { timeout: 60_000, env: { ...env, NODE_PATH: resolve('node_modules') } }, (e, sortie, erreurs) => (e ? rate(new Error(`${commande} ${args.join(' ')}\n${sortie}\n${erreurs}`)) : fait(sortie)));
   });
   const demande = async (url: string, ajout: 'avec' | 'sans', env?: NodeJS.ProcessEnv): Promise<unknown> => JSON.parse(await lance(process.execPath, [programme, `${url}/suivi.csv`, ajout], env));
 
+  const moteurElectron = createRequire(import.meta.url)('electron') as unknown as string;
   const avecElectron = async (...args: string[]): Promise<unknown> =>
-    JSON.parse(await lance(createRequire(import.meta.url)('electron') as unknown as string, [programme, ...args], { ...process.env, NODE_OPTIONS: '', ELECTRON_RUN_AS_NODE: '1' }));
+    JSON.parse(await lance(moteurElectron, [programme, ...args], { ...process.env, NODE_OPTIONS: '', ELECTRON_RUN_AS_NODE: '1' }));
+
+  it('la partie locale retire la variable qui coupe le contrôle des certificats, sous Node et sous Electron', async () => {
+    const env = { ...process.env, NODE_OPTIONS: '', NODE_TLS_REJECT_UNAUTHORIZED: '0' };
+    const url = `${await serveur(inconnue.serveur())}/suivi.csv`;
+    // Témoin : sans la partie locale, la variable laisse tout passer.
+    expect(JSON.parse(await lance(process.execPath, [programme, url, 'sans'], env))).toBe(200);
+    recues = 0;
+    expect(JSON.parse(await lance(process.execPath, [programme, url, 'service'], env))).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+    expect(JSON.parse(await lance(moteurElectron, [programme, url, 'service'], { ...env, ELECTRON_RUN_AS_NODE: '1' }))).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+    expect(recues).toBe(0);
+  }, 180_000);
 
   it('moteur d’Electron : usage de clé refusé pendant la mise en liaison, donc rien n’est parti, même en écriture', async () => {
     const url = await serveur(organisation.serveur({ mauvaisUsage: true }));
