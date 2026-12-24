@@ -358,6 +358,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Un espace qui garde beaucoup de documents s'ouvre aussi vite qu'un espace vide : les fichiers sont contrôlés en
   arrière-plan, et « Vérifier les fichiers » (page Sauvegarde) les relit tous à la demande.
 - Un projet supprimé peut être effacé définitivement depuis « Projets », rubrique « Supprimés », en retapant son nom.
+- Suppression définitive : un point d’avancement gardé perd aussi la prochaine action et la prochaine réunion effacées. Les points
+  déjà gardés sont nettoyés à l’ouverture de l’espace.
 - Import d'un planning : deux tâches de même nom ne sont plus fusionnées ni ignorées, et l'aperçu annonce les lignes
   ignorées.
 - Après un arrêt brutal pendant une copie, les fichiers que plus rien ne cite ne partent plus dans les sauvegardes ;

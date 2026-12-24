@@ -76,7 +76,7 @@ export function isPurgedEventData(data: unknown): data is PurgedEventData {
 }
 
 /**
- * Retire d'une valeur JSON gardée (instantané, cliché, annexe) toute entrée de liste qui **est** un objet effacé : son `id` vaut l'un
+ * Retire d'une valeur JSON gardée (instantané, cliché, annexe) toute entrée de liste, et vide toute clé (`null`), qui **est** un objet effacé : son `id` vaut l'un
  * des identifiants donnés ; une entrée sans `id` propre (pièce d'annexe, ligne de cliché) l'est si une propriété directe en `…Id`
  * (`documentId`, `itemId`…) en vaut un. Une entrée qui a son propre `id` et ne fait que citer un objet effacé (`parentId`, `fromId`)
  * reste : seul l'identifiant opaque demeure, sans contenu. Parcours en profondeur. Rend la valeur nettoyée et le nombre d'entrées
@@ -100,7 +100,12 @@ export function scrubPurged(value: unknown, ids: ReadonlySet<string>): { value: 
     }
     if (typeof v === 'object' && v !== null) {
       const out: Record<string, unknown> = {};
-      for (const [k, x] of Object.entries(v)) out[k] = walk(x);
+      for (const [k, x] of Object.entries(v)) {
+        // L'objet effacé rangé seul sous une clé (prochaine action ou réunion d'un point) : la clé reste, vide.
+        const drop = typeof x === 'object' && x !== null && !Array.isArray(x) && cites(x);
+        if (drop) removed++;
+        out[k] = drop ? null : walk(x);
+      }
       return out;
     }
     return v;

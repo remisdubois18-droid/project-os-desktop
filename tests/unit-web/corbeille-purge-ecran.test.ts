@@ -89,6 +89,8 @@ describe('nettoyage des instantanés', () => {
     const v = { items: [{ id: 'a', title: 'Secret' }, { id: 'b' }], frozen: { pieces: [{ documentId: 'a' }, { documentId: 'c' }] } };
     expect(scrubPurged(v, ids)).toEqual({ value: { items: [{ id: 'b' }], frozen: { pieces: [{ documentId: 'c' }] } }, removed: 2 });
     expect(scrubPurgedJson(JSON.stringify({ items: [{ id: 'b' }] }), ids)).toBeNull();
+    // Un objet effacé rangé sous une clé (prochaine action, prochaine réunion d'un point) : `null`.
+    expect(scrubPurged({ frozen: { nextAction: { id: 'a', title: 'Secret' }, nextMeeting: { id: 'c' } } }, ids)).toEqual({ value: { frozen: { nextAction: null, nextMeeting: { id: 'c' } } }, removed: 1 });
     // Une entrée vivante qui cite seulement l'objet effacé reste (aucun contenu de l'objet effacé n'y figure).
     const live = { items: [{ id: 'b', parentId: 'a', title: 'Vivant' }], pieces: [{ title: 'x', note: 'a' }] };
     expect(scrubPurged(live, ids)).toEqual({ value: live, removed: 0 });
