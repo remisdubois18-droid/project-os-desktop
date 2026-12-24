@@ -25,7 +25,7 @@ import type {
   PortfolioRisks,
   PortfolioTotal,
 } from '../contracts/api/portfolio';
-import type { BudgetMeasure, BudgetTypeConfig, FinanceConfigState } from '../contracts/api/finance';
+import type { BudgetMeasure, BudgetTransfers, BudgetTypeConfig, FinanceConfigState } from '../contracts/api/finance';
 import type { RiskLevelRef, RisksConfigState, RiskTypeConfig } from '../contracts/api/risks';
 import { progressTypeFilter } from '../domain/cockpit';
 import { isIsoDate } from '../domain/dates';
@@ -34,7 +34,8 @@ import { formatMoney, linePaidOverrun, paidOverrunAlertKind, paidOverrunMessage,
 import { countedAmounts } from '../finance/budget';
 import { procurementBudgetFeed, toBudgetExtra } from '../procurement/budget-feed';
 import { resolveProcurementConfig } from '../procurement/config';
-import { levelOf, resolveRisksConfig } from '../risks';
+import { computeTransfers, invalidTransferText, negativePlannedText, plannedOf } from '../finance/budget-transfers';
+import { isOpportunity, levelOf, resolveRisksConfig } from '../risks';
 
 /**
  * Vue des phases suffisante aux indicateurs (EC-19) : seuls les champs lus par `phaseIndicator` et
@@ -309,6 +310,8 @@ interface BudgetLineLite {
   title: string;
   typeKey: string;
   planned: number | null;
+  /** D-571 : prévu de départ, avant les virements. */
+  initial: number | null;
   committed: number | null;
   actual: number | null;
   overruns: BudgetMeasure[];
@@ -322,7 +325,7 @@ interface BudgetLineLite {
 const MEASURE_FR: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'commandé', actual: 'payé' };
 
 /** Totaux et alertes de `computeBudget` réduits à ce que la ligne consomme (mêmes règles, même ordre d'alertes). */
-function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], project: Project): Indicator<PortfolioBudget> {
+function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], transfers: BudgetTransfers | null, project: Project): Indicator<PortfolioBudget> {
   const state = prepared.finance;
   if (!state.config?.budget) {
     return na(state.issues.length ? 'La configuration du budget ou de la charge de la méthode est invalide.' : 'La méthode du projet ne configure pas de budget.');
@@ -358,7 +361,9 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], project: P
       }
     }
   }
+  for (const t of transfers?.rows ?? []) if (t.status === 'invalid') alerts.push({ level: 'warning', message: invalidTransferText(t) });
   for (const l of lines) {
+    if (l.planned !== null && l.planned < 0) alerts.push({ level: 'danger', message: negativePlannedText(l, l.initial, money) });
     for (const m of l.overruns) {
       alerts.push({ level: 'danger', message: `${l.ref} « ${l.title} » : ${MEASURE_FR[m]} ${money(l[m]!)} supérieur au prévu ${money(l.planned!)}.` });
     }
@@ -399,6 +404,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
   const decisions: PortfolioItemRef[] = [];
   let nextMilestone: PortfolioItemRef | null = null;
   const riskRows = new Map<string, RiskRowLite[]>();
+  const moves = prep.finance.config?.budget ? computeTransfers(def, prep.finance.config.budget, items) : { transfers: null, net: new Map<string, number>() };
   const budgetLines: BudgetLineLite[] = [];
 
   for (const i of live) {
@@ -430,7 +436,8 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
         }
       }
       const risk = prep.riskSlots.get(i.typeKey);
-      if (risk) {
+      // D-570 : une opportunité n'est pas un risque élevé du projet ; elle reste dans la rubrique « RAID ».
+      if (risk && !isOpportunity(risk.cfg, i.fields)) {
         const cfg = risk.cfg;
         const pv = i.fields[cfg.probabilityField];
         const iv = i.fields[cfg.impactField];
@@ -449,14 +456,14 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     }
     const bc = prep.budgetCfgByType.get(i.typeKey);
     if (bc && category !== 'cancelled') {
-      const planned = numOf(i.fields, bc.plannedField);
+      const { planned, initial } = plannedOf(bc, i.fields, moves.net.get(i.id));
       const { committed, actual } = countedAmounts(pieces?.[i.id], bc, { committed: numOf(i.fields, bc.committedField), actual: numOf(i.fields, bc.actualField) });
       const overruns: BudgetMeasure[] = [];
       if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
       if (planned !== null && actual !== null && actual > planned) overruns.push('actual');
       const paid = linePaidOverrun(bc, i.fields, committed, actual, slot?.type);
       const kind = paidOverrunAlertKind(paid);
-      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, committed, actual, overruns, paidOverrun: paid && kind ? { kind, computed: paid.computed, required: paid.required } : null });
+      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, initial, committed, actual, overruns, paidOverrun: paid && kind ? { kind, computed: paid.computed, required: paid.required } : null });
     }
   }
   overdue.sort(byDateThenRef);
@@ -478,7 +485,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     blocked: prep.hasBlocked ? ok(blocked) : na('Sans objet : la méthode n’a pas d’état « bloqué ».'),
     pendingDecisions: prep.hasDecision ? ok(decisions) : na('Sans objet : la méthode n’a pas de type de décision.'),
     risks: risksIndicator(prep, riskRows),
-    budget: budgetIndicator(prep, budgetLines, project),
+    budget: budgetIndicator(prep, budgetLines, moves.transfers, project),
     dependencyConflicts: input.dependencyConflicts,
     lastActivity: activity(input.lastEvent, input.lastEventSummary),
     program: input.classification?.program ?? null,

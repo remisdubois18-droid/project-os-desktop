@@ -219,6 +219,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'resources.project',
   'risks.config',
   'risks.register',
+  'risks.trend',
   'risks.validateConfig',
   'rule.list',
   'rule.listFired',

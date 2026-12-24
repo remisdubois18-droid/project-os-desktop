@@ -8,7 +8,8 @@
  * - pour un type de décision, le champ du « pourquoi » (`decisions`).
  * Aucune valeur métier codée : ni périodicité, ni seuil, ni libellé d'une méthode particulière. `reviewEveryDays` ne sert
  * qu'à proposer la prochaine date de revue, toujours modifiable par la personne.
- * Le bloc `modules.risks` n'est jamais étendu (schéma strict : un ancien poste rejetterait le bloc).
+ * D-570 à D-572 : les champs du coût d'un risque sont dans `modules.risks` ; ceux d'une décision (date limite, options étudiées,
+ * conséquences, date de revue) sont ici, à côté du « pourquoi ».
  */
 import { z } from 'zod';
 import type { Issue } from '../contracts/errors';
@@ -46,6 +47,13 @@ export const RaidDecisionConfigSchema = z.strictObject({
   typeKey: keySchema,
   /** Champ texte du « pourquoi » de la décision. */
   reasonField: keySchema,
+  /** D-572 : date avant laquelle la décision doit être prise ; dépassée, une décision ouverte est « en retard ». */
+  dueField: keySchema.optional(),
+  /** D-572 : date à laquelle une décision prise doit être relue. */
+  reviewField: keySchema.optional(),
+  /** D-572 : champs texte des options étudiées et des conséquences. */
+  optionsField: keySchema.optional(),
+  consequencesField: keySchema.optional(),
 });
 
 export const RaidConfigSchema = z.strictObject({
@@ -188,6 +196,10 @@ export function crossCheckRaidConfig(config: RaidConfig, def: MethodDefinition):
     if (!type) return void issues.push({ path: `${p}.typeKey`, message: `Type d’élément inconnu : ${cfg.typeKey}.` });
     if (!type.traits.includes('decision')) issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » doit porter l’usage « ${TRAIT_LABELS.decision} ».` });
     checkField(type, cfg.reasonField, ['text', 'longtext'], `${p}.reasonField`, 'Pourquoi', issues);
+    checkField(type, cfg.dueField, ['date'], `${p}.dueField`, 'À décider avant le', issues, true);
+    checkField(type, cfg.reviewField, ['date'], `${p}.reviewField`, 'À relire le', issues, true);
+    checkField(type, cfg.optionsField, ['text', 'longtext'], `${p}.optionsField`, 'Options étudiées', issues);
+    checkField(type, cfg.consequencesField, ['text', 'longtext'], `${p}.consequencesField`, 'Conséquences', issues);
   });
   return issues;
 }
