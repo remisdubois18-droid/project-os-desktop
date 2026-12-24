@@ -15,6 +15,7 @@ import { parseJson } from '../../../util/json';
 import { requireRev } from '../../core/errors';
 import { ConnectorServiceBase } from '../service-base';
 import { CONNECTOR_ENTITY, type ConnectionRow } from '../service-support';
+import { remoteProblems } from '../remote';
 import { askTool, type ToolAccess } from './exchange';
 
 interface SettingsRow {
@@ -80,6 +81,8 @@ export abstract class WritebackSettingsService extends ConnectorServiceBase {
 
   protected access(t: Target): ToolAccess {
     const remote = this.remoteOf(t.conn)!;
+    const problems = remoteProblems(remote);
+    if (problems.length) throw new PosError('VALIDATION', `${problems.join(' ')} ${NOTHING}`);
     const secret = this.secretOf(t.conn);
     return { tool: t.adapter.tool, remote, secret, descriptor: this.sourceContext(t.conn, remote, null).descriptor };
   }

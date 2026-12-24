@@ -49,7 +49,7 @@ export const redmineWriteback: WritebackAdapter = {
     // Avant Redmine 5.0, la liste manque : l'envoi est tenté et la relecture dit ce qui a été retenu.
     const forbidden = !!status && Array.isArray(allowed) && !asList(allowed).some((s) => textOf(s.id) === status.ref);
     const { fields, columns } = fieldsOf(forbidden ? changes.filter((c) => c !== status) : changes, FIELDS);
-    return { ...single({ method: 'PUT', path: ['issues', `${id}.json`], body: { issue: fields } }, columns), refused: forbidden ? [{ column: 'Statut', reason: `Redmine n’offre pas le passage vers « ${status.text} » à votre compte pour cette demande.` }] : [] };
+    return { ...single({ method: 'PUT', path: ['issues', `${id}.json`], body: { issue: fields } }, columns), refused: forbidden ? [{ column: 'Statut', reason: `Redmine n’offre pas le passage vers « ${status.text} » à cette connexion pour cette demande.` }] : [] };
   },
   create: (_ctx, changes, choices) => {
     const { fields, columns } = fieldsOf(changes.filter((c) => c.column !== 'Statut'), FIELDS);
