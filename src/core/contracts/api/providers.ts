@@ -31,6 +31,7 @@ import type { DataClassKey } from '../../providers/data-classes';
 import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
 import { ASSISTANT_KINDS } from '../../providers/assistants';
 import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_HISTORY_ANSWER_MAX, ASK_HISTORY_MAX, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PORTFOLIO_ASK_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
+import { KEY_SERVICE_IDS } from '../../providers/key-services';
 import { MODEL_CAPABILITY_KEYS } from '../../providers/protocols';
 import type { Proposal } from '../entities';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
@@ -194,11 +195,20 @@ export const providersParams = {
   }),
   'providers.clearKey': z.strictObject({ id: idSchema }),
   /**
-   * Connexion à Claude en une étape (chantier ASSISTANT-IA-CLAUDE) : reprend la connexion Anthropic de l'espace (ou la
-   * crée, désactivée), enregistre la clé dans le coffre du poste, lit la liste des modèles, retient le modèle demandé
-   * (sinon le plus récent des modèles « Opus », puis « Sonnet », puis le premier de la liste) et lance le test de
-   * connexion. N'active rien : l'activation reste `providers.enable`, avec l'accord explicite.
+   * Service branché par clé en une étape (D-318, D-581) : reprend la connexion de ce service (ou la crée, désactivée),
+   * enregistre la clé dans le coffre du poste, puis fait comme `providers.chooseModel`. N'active rien.
    */
+  'providers.connectKey': z.strictObject({
+    providerId: z.enum(KEY_SERVICE_IDS),
+    key: z.string().min(4, 'La clé fait moins de 4 caractères : elle ne pourrait pas être masquée dans les messages du fournisseur.').max(4000),
+    model: z.string().trim().min(1).max(200).optional(),
+    baseUrl: urlParam.optional(),
+  }),
+  /**
+   * Lit la liste des modèles, retient le modèle demandé (sinon celui déjà choisi s'il est toujours offert, sinon le modèle
+   * proposé) et lance le test (D-581). N'active rien : l'activation reste `providers.enable`, avec l'accord explicite.
+   */
+  'providers.chooseModel': z.strictObject({ id: idSchema, model: z.string().trim().min(1).max(200).optional() }),
   /**
    * Compte ChatGPT (D-430) : connexion « ChatGPT (mon compte) » reprise ou créée désactivée, page de connexion d'OpenAI
    * ouverte dans le navigateur du système ; le retour est attendu en arrière-plan (`account.pending`, puis
@@ -212,11 +222,6 @@ export const providersParams = {
    * modèle (alias « sonnet », « opus », « haiku ») retenu, test lancé. N'active rien.
    */
   'providers.connectClaudeCode': z.strictObject({ model: z.enum(['sonnet', 'opus', 'haiku']).optional() }),
-  'providers.connectClaude': z.strictObject({
-    key: z.string().min(4, 'La clé fait moins de 4 caractères : elle ne pourrait pas être masquée dans les messages du fournisseur.').max(4000),
-    model: z.string().trim().min(1).max(200).optional(),
-    baseUrl: urlParam.optional(),
-  }),
   /** Test de connexion (appel réseau explicite) : liste des modèles si possible, puis courte requête au modèle choisi. */
   'providers.test': z.strictObject({ id: idSchema }),
   /**
@@ -287,6 +292,10 @@ export const providersParams = {
     z.strictObject({ ...askPortfolioInput, fingerprint: askFingerprint }),
   ]),
   /** Traces des demandes de `providers.ask` (sans contenu), du plus récent au plus ancien. */
+  /** Arrête la demande en cours sur une connexion (D-582) : la réponse n'est ni attendue ni gardée. */
+  'providers.cancelAsk': z.strictObject({ configId: idSchema }),
+  /** Consommation du mois en cours par connexion (D-582), d'après les traces d'envoi ; jamais un prix. */
+  'providers.usage': noParams,
   'providers.askRuns': z
     .strictObject({ projectId: idSchema.optional(), configId: idSchema.optional(), assistant: z.enum(ASK_ASSISTANT_KINDS).optional() })
     .optional(),
@@ -425,11 +434,24 @@ export interface ProviderConfig {
   archivedAt: string | null;
 }
 
-/** Résultat de la connexion à Claude : la connexion, le test lancé et les modèles lus (identifiants). */
-export interface ClaudeConnection {
+/** Résultat d'une connexion en une étape : la connexion, le test lancé et les modèles lus (identifiants). */
+export interface AssistantConnection {
   config: ProviderConfig;
   test: ProviderTestResult;
   models: string[];
+}
+
+/** Consommation d'une connexion pendant le mois en cours, telle que dite par le service (D-582). */
+export interface ProviderUsage {
+  configId: string;
+  /** Premier jour du mois compté (`AAAA-MM-JJ`). */
+  since: string;
+  requests: number;
+  /** Unités de texte (jetons) envoyées et reçues, somme des demandes qui les ont dites. */
+  inputTokens: number;
+  outputTokens: number;
+  /** Demandes dont le service n'a pas dit la consommation (échec, arrêt, service muet). */
+  unknown: number;
 }
 
 export interface ProvidersCatalog {
@@ -631,10 +653,11 @@ export interface ProvidersResults {
   'providers.archive': ProviderConfig;
   'providers.setKey': ProviderConfig;
   'providers.clearKey': ProviderConfig;
-  'providers.connectClaude': ClaudeConnection;
+  'providers.connectKey': AssistantConnection;
+  'providers.chooseModel': AssistantConnection;
   'providers.connectChatGpt': ProviderConfig;
   'providers.cancelChatGpt': ProviderConfig;
-  'providers.connectClaudeCode': ClaudeConnection;
+  'providers.connectClaudeCode': AssistantConnection;
   'providers.test': ProviderTestResult;
   'providers.verify': ProviderVerification;
   'providers.enable': ProviderConfig;
@@ -644,6 +667,8 @@ export interface ProvidersResults {
   'providers.runs': AssistantRun[];
   'providers.askPreview': AskPreview;
   'providers.ask': AskResult;
+  'providers.cancelAsk': { cancelled: boolean };
+  'providers.usage': ProviderUsage[];
   'providers.askRuns': AskRun[];
   'providers.answers': ProviderAnswer[];
   'providers.deleteAnswer': { id: string };

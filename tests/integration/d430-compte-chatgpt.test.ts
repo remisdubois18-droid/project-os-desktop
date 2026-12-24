@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { setChatGptEndpointsForTests } from '../../src/backend/modules/providers/chatgpt-account';
+import { CHATGPT_REVOKE_UNCONFIRMED, setChatGptEndpointsForTests } from '../../src/backend/modules/providers/chatgpt-account';
 import type { ProviderConfig } from '../../src/core/contracts/api/providers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -30,8 +30,8 @@ let opened: string[];
 
 beforeAll(async () => {
   siwc = await startSimulatedSiwc();
-  api = await startSimulatedAssistantServer({ key: null });
-  setChatGptEndpointsForTests({ issuer: siwc.base, authorize: `${siwc.base}/api/accounts/authorize`, token: `${siwc.base}/api/accounts/oauth/token`, jwks: `${siwc.base}/.well-known/jwks.json`, resource: 'https://api.openai.com/v1', api: api.base.openai });
+  api = await startSimulatedAssistantServer({ key: null, accountModels: true });
+  setChatGptEndpointsForTests({ issuer: siwc.base, authorize: `${siwc.base}/api/accounts/authorize`, token: `${siwc.base}/api/accounts/oauth/token`, jwks: `${siwc.base}/.well-known/jwks.json`, discovery: `${siwc.base}/.well-known/openid-configuration`, resource: 'https://api.openai.com/v1', api: api.base.openai });
 });
 afterAll(async () => {
   setChatGptEndpointsForTests(null);
@@ -40,7 +40,8 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  siwc.set({ grantPlan: true, forgeIdToken: false, wrongNonce: false, omitScope: false, refreshDelayMs: 0 });
+  siwc.set({ grantPlan: true, forgeIdToken: false, wrongNonce: false, omitScope: false, refreshDelayMs: 0, failRevoke: false });
+  siwc.revocations.length = 0;
   opened = [];
   env = testEnv();
   secrets = new MemorySecretStore();
@@ -164,6 +165,29 @@ describe('compte ChatGPT (D-430)', () => {
     expect(c.hasKey).toBe(false);
     expect(secrets.get(`providers/${c.id}`)).toBeNull();
     expect(c.activationBlockers.join(' ')).toContain('Connectez votre compte');
+    // L'accès est aussi retiré chez OpenAI, par le jeton de renouvellement.
+    expect(siwc.revocations).toHaveLength(1);
+    expect(siwc.revocations[0]!.get('token')).toMatch(/^jeton-renouvellement-/);
+    expect(siwc.revocations[0]!.get('token_type_hint')).toBe('refresh_token');
+    expect(c.account?.lastError ?? null).toBeNull();
+  });
+
+  it('modèle proposé tout seul après la connexion, puis essayé (D-581)', async () => {
+    const c = await connect();
+    api.set({ key: siwc.accessToken() });
+    const r = await app.call('providers.chooseModel', { id: c.id });
+    expect(r.config.model).toBe('modele-simule-a');
+    expect(r.test.ok, r.test.error ?? '').toBe(true);
+    expect(r.config.enabled).toBe(false);
+  });
+
+  it('retrait non confirmé par OpenAI : le poste a tout effacé et la personne est prévenue (D-580)', async () => {
+    const c = await connect();
+    siwc.set({ failRevoke: true });
+    const after = await app.call('providers.clearKey', { id: c.id });
+    expect(secrets.get(`providers/${c.id}`)).toBeNull();
+    expect(after.hasKey).toBe(false);
+    expect(after.account?.lastError).toBe(CHATGPT_REVOKE_UNCONFIRMED);
   });
 
   it('jeton d’identité falsifié, autre « nonce » ou droit d’usage refusé : rien n’est gardé, la cause est dite', async () => {
@@ -191,14 +215,14 @@ describe('compte ChatGPT (D-430)', () => {
     await expect(app.call('providers.create', { providerId: 'chatgpt-account', label: 'Autre', baseUrl: 'https://autre.example.test/v1' })).rejects.toThrow('est fixée');
     // Adresse gardée qui ne correspond plus à l'API du compte (espace venu d'ailleurs) : rien n'est envoyé ni ouvert.
     const before = api.requests.length;
-    setChatGptEndpointsForTests({ issuer: siwc.base, authorize: `${siwc.base}/api/accounts/authorize`, token: `${siwc.base}/api/accounts/oauth/token`, jwks: `${siwc.base}/.well-known/jwks.json`, resource: 'https://api.openai.com/v1', api: 'https://autre.example.test/v1' });
+    setChatGptEndpointsForTests({ issuer: siwc.base, authorize: `${siwc.base}/api/accounts/authorize`, token: `${siwc.base}/api/accounts/oauth/token`, jwks: `${siwc.base}/.well-known/jwks.json`, discovery: `${siwc.base}/.well-known/openid-configuration`, resource: 'https://api.openai.com/v1', api: 'https://autre.example.test/v1' });
     try {
       const t = await app.call('providers.test', { id: c.id });
       expect(t.ok).toBe(false);
       expect(t.error).toContain('a été modifiée');
       await expect(app.call('providers.connectChatGpt', undefined)).rejects.toThrow('a été modifiée');
     } finally {
-      setChatGptEndpointsForTests({ issuer: siwc.base, authorize: `${siwc.base}/api/accounts/authorize`, token: `${siwc.base}/api/accounts/oauth/token`, jwks: `${siwc.base}/.well-known/jwks.json`, resource: 'https://api.openai.com/v1', api: api.base.openai });
+      setChatGptEndpointsForTests({ issuer: siwc.base, authorize: `${siwc.base}/api/accounts/authorize`, token: `${siwc.base}/api/accounts/oauth/token`, jwks: `${siwc.base}/.well-known/jwks.json`, discovery: `${siwc.base}/.well-known/openid-configuration`, resource: 'https://api.openai.com/v1', api: api.base.openai });
     }
     expect(api.requests.length).toBe(before);
   });
@@ -216,6 +240,9 @@ describe('compte ChatGPT (D-430)', () => {
     const t = await pending;
     expect(t.ok).toBe(false);
     expect(secrets.get(`providers/${c.id}`)).toBeNull();
+    // Le jeton rendu trop tard est retiré chez OpenAI, comme l'ancien.
+    await expect.poll(() => siwc.revocations.length).toBe(2);
+    expect(siwc.revocations[0]!.get('token')).not.toBe(siwc.revocations[1]!.get('token'));
   });
 
   it('une clé saisie est refusée pour une connexion par compte', async () => {
