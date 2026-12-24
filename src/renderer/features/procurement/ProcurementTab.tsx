@@ -251,7 +251,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
             ))}
       </div>
       <p className="small muted">
-        Le registre des marchés (liste, impression, export) est l’onglet voisin quand la méthode le prévoit. Montants additionnés tels que saisis (aucune
+        Le registre des marchés (liste, impression, export) est la rubrique voisine quand la méthode le prévoit. Montants additionnés tels que saisis (aucune
         conversion HT ou TTC). Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».
         {!s.budgetLinked && ' Les montants ne sont pas comparés au budget : la méthode de ce projet ne relie pas les commandes et les factures à une ligne budgétaire.'}
       </p>

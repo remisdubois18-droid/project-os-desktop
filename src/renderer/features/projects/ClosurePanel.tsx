@@ -29,6 +29,8 @@ export function closureKinds(o: Pick<ClosureOverview, 'canClose' | 'derogable'>)
 
 /** Phrases d'indisponibilité de la clôture (mêmes mots dans la fiche et dans le menu). */
 export const PHASES_FIRST_NOTE = 'Toutes les étapes doivent d’abord avoir passé leur jalon (rubrique « Étapes et jalons »).';
+/** La même, avec l'issue que la fenêtre propose déjà quand la méthode permet une exception. */
+export const phasesFirstNote = (o: Pick<ClosureOverview, 'derogable'>): string => (o.derogable ? `${PHASES_FIRST_NOTE} Sinon, clôturez avec une exception justifiée.` : PHASES_FIRST_NOTE);
 export const CLOSE_BLOCKED_NOTE = 'Clôture impossible tant que les prérequis ne sont pas remplis.';
 
 /** Manques de la clôture dits à l'écran hors des prérequis : tant que des étapes n'ont pas passé leur jalon, `PHASES_FIRST_NOTE`. */
@@ -208,7 +210,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       {project.status === 'active' && project.handedBack !== undefined && <p className="small muted">{readOnlyNote(project)}</p>}
       {project.status === 'active' && project.handedBack === undefined && (
         <>
-          {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
+          {!o.phasesComplete && <p className="small">{phasesFirstNote(o)}</p>}
           {o.approval ? (
             <ApprovalNote approval={o.approval} what="de la clôture" />
           ) : o.decider && (

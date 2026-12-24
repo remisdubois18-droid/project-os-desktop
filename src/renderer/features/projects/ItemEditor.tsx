@@ -88,9 +88,9 @@ export const RELATED_TITLE = 'Éléments reliés';
  */
 export const PHASE_FIELD_HINT = 'Le jalon de cette étape compte l’élément ; s’il reste ouvert une fois l’étape passée, le jalon de l’étape suivante le compte aussi.';
 export const RELATED_UNREAD = 'Les éléments reliés n’ont pas pu être lus. Rouvrez la fiche pour réessayer.';
-export const RELATED_DECISION_HINT = 'onglet « Étapes et jalons », historique des décisions';
+export const RELATED_DECISION_HINT = 'rubrique « Étapes et jalons », historique des décisions';
 /** Décision de clôture : son historique est dans la fiche du projet. */
-export const RELATED_CLOSURE_HINT = 'onglet « Fiche projet », clôture du projet';
+export const RELATED_CLOSURE_HINT = 'rubrique « Fiche projet », clôture du projet';
 
 export interface RelatedEntry {
   item: Item;

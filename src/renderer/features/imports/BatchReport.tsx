@@ -190,7 +190,7 @@ function RevertDialog({ batch, onClose, onDone }: { batch: ImportBatch; onClose:
       {batch.kind === 'documents' ? (
         <p>
           {plural(batch.counts.created, 'document créé par ce lot sera supprimé avec ses versions', 'documents créés par ce lot seront supprimés avec leurs versions')} (suppression logique : ils
-          passent dans l’onglet Éléments supprimés, la trace reste dans l’historique). L’annulation est tracée dans l’historique.
+          passent dans la rubrique « Éléments supprimés », la trace reste dans l’historique). L’annulation est tracée dans l’historique.
         </p>
       ) : (
         <p>

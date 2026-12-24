@@ -890,7 +890,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       notice: () => {
         const port = fakeNotificationPort() ?? electronNotificationPort(Notification);
         if (!port.isSupported()) return;
-        const n = port.create({ title: APP_NAME, body: `${APP_NAME} reste ouvert dans la zone de notification pour vos rappels. Pour le quitter : clic droit sur son icône, puis « Quitter ».` });
+        const n = port.create({ title: APP_NAME, body: `${APP_NAME} reste ouvert dans la zone de notification pour vos rappels. Pour le quitter : clic droit sur son icône, puis « Quitter ${APP_NAME} ».` });
         n.onClick(showMainWindow);
         n.show();
       },
