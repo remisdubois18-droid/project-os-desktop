@@ -18,6 +18,7 @@ import { PlaceLine } from './PlaceLine';
 import { ProfilesPart } from './ProfilesPart';
 import { ProjectsPart } from './ProjectsPart';
 import { RelinkPart } from './RelinkPart';
+import { RenameDialog } from './RenameDialog';
 import { RequestsPart } from './RequestsPart';
 import { ReturnsPart, TeamRescue } from './RescuePart';
 import { REVIEW_ANCHOR, reviewTabLabel } from './review/review-texts';
@@ -186,12 +187,18 @@ export function TeamPage() {
     heading.current?.focus();
     if (from === 'joining' || from === 'rescue') toast.success(`Vous êtes dans l’équipe « ${teamName} ». Les projets qu’on vous ouvre arriveront dans « Projets ».`);
   }, [kind, teamName, toast]);
+  const [renaming, setRenaming] = useState(false);
   return (
     <div className="page team-page">
       <header className="page-header">
         <h1 ref={heading} tabIndex={-1}>
           {team?.kind === 'active' ? `${TEAM_SECTION_LABEL} ${quoted(team.name)}` : TEAM_SECTION_LABEL}
         </h1>
+        {team?.kind === 'active' && team.admin && (
+          <Button size="sm" variant="ghost" onClick={() => setRenaming(true)}>
+            Renommer l’équipe…
+          </Button>
+        )}
       </header>
       <ErrorBanner error={error} />
       {!team && !error && <Spinner />}
@@ -205,6 +212,7 @@ export function TeamPage() {
         </>
       )}
       {team?.kind === 'active' && <ActiveTeam key={team.id} team={team} />}
+      {renaming && team?.kind === 'active' && <RenameDialog team={team} target={{ kind: 'team' }} onClose={() => setRenaming(false)} />}
     </div>
   );
 }

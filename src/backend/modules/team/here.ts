@@ -17,7 +17,7 @@ import { settleNotices } from './life/notices';
 import { CardsFollower, memberCards, teamPeople } from './members/cards';
 import { Membership } from './members/membership';
 import { attachTeamPorts, type TeamPlaces } from './members/ports';
-import { teamMembersOf } from './members/service';
+import { rename, teamMembersOf } from './members/service';
 import { TeamJournal } from './rights/journal';
 import { teamLawOf } from './rights/law';
 import { provideTeam, type TeamHere } from './rights/port';
@@ -233,7 +233,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     },
     lastSeenAt: (deviceId) => exchange().lastSeenAt(deviceId),
   };
-  attachTeamPorts(session, { log: book, places, cards: memberCards(session, teamChangesOf(session)) });
+  attachTeamPorts(session, { log: book, places, cards: memberCards(session, teamChangesOf(session)), naming: { rename: (id, name) => rename(session, ctx, { kind: 'member', id }, name) } });
   wired.set(session, { book, membership, sealed });
   align();
 }

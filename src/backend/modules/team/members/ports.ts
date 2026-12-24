@@ -85,9 +85,18 @@ export interface TeamCards {
   cardOf(name: string, personId: string | null): string | null;
   /** La donne à toute l'équipe. */
   share(personId: string): void;
+  /** Change le nom de cette fiche (D-549) ; pas dans la liste d'ici : sans effet. */
+  rename(personId: string, name: string): void;
+}
+
+/** Noms des membres (D-549), pour « À vérifier ». */
+export interface TeamNaming {
+  /** Nomme la personne et sa fiche, avec les mêmes contrôles que depuis la page Équipe. Dans la transaction de l'appelant. */
+  rename(memberId: string, name: string): void;
 }
 
 export interface TeamPorts {
+  naming: TeamNaming;
   log: TeamLog;
   cards: TeamCards;
   places: TeamPlaces;

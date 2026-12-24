@@ -13,6 +13,7 @@ import { newId, UUID_PATTERN } from '../../../../core/domain/ids';
 import { findType } from '../../../../core/domain/method-model';
 import { twinKey } from '../../../../core/domain/method-twin';
 import { isProjectTrashed, projectWriteRefusal } from '../../../../core/domain/project-trash';
+import type { TeamMemberState } from '../../../../core/team/acts';
 import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { projectRight, type ProjectRight } from '../../../../core/team/rights/judge';
 import { isErased } from '../../../../core/team/rights/marks';
@@ -36,6 +37,7 @@ import { cellId, foldRow, type Write } from '../changes/fold';
 import { keyText, keyValues, type OpHeader } from '../changes/register';
 import { teamChangesOf } from '../changes/service';
 import { projectOf } from '../changes/time-scope';
+import { teamPort } from '../members/ports';
 import { portfolioSharing } from '../portfolio-sharing';
 import { myRights } from '../rights/gate';
 import { teamHere } from '../rights/port';
@@ -233,6 +235,8 @@ export class TeamReview {
       const { scope, tbl, key } = first;
       const row = this.rowOf(tbl, key);
       if (!row || this.isTrashed(tbl, row)) return [];
+      // Le nom d'un membre se règle par un administrateur seul : les autres n'ont rien à y faire.
+      if (tbl === 'people' && first.cell === 'name' && this.memberOf(key) && !this.isAdmin()) return [];
       const t = this.table(tbl);
       const project = this.project(scopes.get(scope)!);
       const group = this.groupOf(t, first.cell);
@@ -893,6 +897,8 @@ export class TeamReview {
       else if (computed) this.s.items.update({ id: entry.itemId!, rev: this.s.items.get(entry.itemId!).rev, fields: {} });
       if (choice.kind === 'shown') {
         const left = this.cellsOf(scope, table, key, cell);
+        const member = table === 'people' && left.includes('name') ? this.memberOf(key) : null;
+        if (member) teamPort(this.s, 'naming').rename(member.id, String(this.rowOf(table, key)!.name));
         if (left.length > 0) this.changes.affirm(table, key, left);
         if (!computed) this.tell(place, entry, `${entry.field} : ${quoted(entry.shown!.text)} gardé, ${entry.others.map((o) => `${quoted(o.text)} (${o.memberName ?? 'autre personne'})`).join(', ')} écarté`);
         if (!computed) this.recompute(scope, table, key, entry);
@@ -938,6 +944,11 @@ export class TeamReview {
     return group.some((c) => open.includes(c)) ? [...group] : [];
   }
 
+  /** Le membre de l'équipe dont c'est la fiche. */
+  private memberOf(key: string): TeamMemberState | null {
+    return teamHere(this.s)?.state.listMembers().find((m) => !m.removed && m.personId === String(keyValues(key)[0])) ?? null;
+  }
+
   /** Reprend la valeur d'un autre lot. Une fiche passe par sa saisie ordinaire, pour les mêmes contrôles et le même Journal qu'à la main. */
   private take(scope: string, table: string, key: string, cells: readonly string[], ref: OpRef): void {
     const values = cells.flatMap((cell) => {
@@ -958,6 +969,11 @@ export class TeamReview {
       else if (one.column === 'phase') this.s.items.update({ id, rev, phase: one.value === null ? null : String(one.value) });
       else this.s.items.update({ id, rev, fields: { [one.key!]: one.value === null ? null : (JSON.parse(String(one.value)) as string) } });
       return;
+    }
+    if (table === 'people' && one.column === 'name') {
+      // La fiche d'un membre porte le nom qu'il a dans l'équipe : les deux changent ensemble (D-549).
+      const member = this.memberOf(key);
+      if (member) return teamPort(this.s, 'naming').rename(member.id, String(one.value));
     }
     const now = this.rowOf(table, key)!;
     const set: Row = {};

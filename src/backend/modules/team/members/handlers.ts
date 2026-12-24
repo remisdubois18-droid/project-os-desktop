@@ -2,11 +2,11 @@
 import type { TeamApi, TeamOverview } from '../../../../core/contracts/api/team';
 import type { Handlers, ModuleContext } from '../../types';
 import { placeText, readable } from '../transport/places';
-import { changeMember, createTeam, knowReturn, overviewOf, teamMembersOf } from './service';
+import { changeMember, createTeam, knowReturn, overviewOf, rename, teamMembersOf } from './service';
 
 type MembersMethod =
   | 'team.overview' | 'team.create' | 'team.invite' | 'team.cancelInvitation' | 'team.join' | 'team.cancelJoin' | 'team.close'
-  | 'team.sheetPrepare' | 'team.sheetConfirm' | 'team.sheetCancel' | 'team.sheetUse' | 'team.sheetFinish' | 'team.knowReturn' | 'team.answerRequest' | 'team.setAdmin' | 'team.removeMember' | 'team.removeDevice';
+  | 'team.sheetPrepare' | 'team.sheetConfirm' | 'team.sheetCancel' | 'team.sheetUse' | 'team.sheetFinish' | 'team.knowReturn' | 'team.answerRequest' | 'team.setAdmin' | 'team.removeMember' | 'team.removeDevice' | 'team.rename';
 
 /** Une demande d'entrée lit le dossier de l'équipe : au-delà, il ne répond pas. */
 const JOIN_MS = 60_000;
@@ -52,5 +52,6 @@ export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<Memb
       await sheets.requireUnused(sheets.cancelledBy({ deviceId: p.deviceId }), true);
       return after(changeMember(ctx.requireSession(), ctx, { kind: 'removeDevice', ...p }));
     },
+    'team.rename': (p) => after(rename(ctx.requireSession(), ctx, p.target, p.name)),
   };
 }

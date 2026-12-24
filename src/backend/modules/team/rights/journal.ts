@@ -37,7 +37,7 @@ const quoted = (name: string): string => `« ${name} »`;
 function linesOf(s: WorkspaceSession, here: TeamHere, ops: readonly TeamActOp[], isOld: (op: TeamActOp) => boolean): Line[] {
   const { state, memberId: me } = here;
   const names = new Map(state.listMembers().map((m) => [m.id, m.name]));
-  const devices = new Map(state.listDevices().map(({ device }) => [device.id, device]));
+  const devices = new Map(state.listDevices().map(({ device, label }) => [device.id, { ...device, label }]));
   const nameOf = (id: string | undefined): string => names.get(id ?? '') ?? 'une autre personne';
   const titles = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects').map((p) => [p.id, p.name]));
 

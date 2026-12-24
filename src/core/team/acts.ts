@@ -23,6 +23,7 @@ import { teamScopeKey, type TeamAccess, type TeamAct, type TeamCut, type TeamDev
 import { jsonEqual } from '../domain/canonical';
 import { settleRemovals, type Grant, type Hold, type OpenDispute, type Removal, type Settlement, type TeamFacts } from './disputes';
 import { covers, seqsOf, type OpRef } from './merge';
+import { memberNameKey } from './names';
 import type { TeamProfileCells } from './profiles';
 
 /**
@@ -157,6 +158,8 @@ const textOf = (lists: readonly (readonly unknown[])[]): string => JSON.stringif
 const refOf = (op: TeamActOp): TeamOpRef => ({ deviceId: op.deviceId, seq: op.seq, scope: TEAM, teamSeen: withOwn(op) });
 const changeOf = <V>(op: TeamActOp, act: TeamAct, value: V, cut: TeamCut = {}): Change<V> => ({ value, stamp: op.stamp, index: op.acts.indexOf(act), by: { deviceId: op.deviceId, seq: op.seq }, seen: withOwn(op), heads: op.seen, cut, self: false });
 
+const targetKey = (target: Extract<TeamAct, { kind: 'rename' }>['target']): string => (target.kind === 'team' ? 'team' : `${target.kind} ${target.id}`);
+
 type Act<K extends TeamAct['kind']> = Extract<TeamAct, { kind: K }>;
 
 /** De quoi lire qui est là. `proven` : doubles prouvés. */
@@ -177,7 +180,9 @@ interface Round {
 }
 
 export class TeamState {
-  readonly name: string;
+  private readonly firstName: string;
+  /** Noms donnés ensuite (D-549), par cible : `targetKey`. */
+  private readonly renames = new Map<string, Change<string>[]>();
   private readonly members = new Map<string, { id: string; name: string; personId: string | null }>();
   private readonly memberAdds = new Map<string, OpRef>();
   /** Tous les lots qui ont fait entrer chaque personne, quand les retraits se jugent ensemble : réinviter quelqu’un ne remplace pas son entrée. */
@@ -246,7 +251,7 @@ export class TeamState {
     if (!opening || opening.seq !== 1 || open?.kind !== 'open' || !proofs.device(open.device) || open.device.id !== opening.deviceId || open.device.memberId !== open.member.id) {
       throw new Error('L’ouverture de l’équipe est introuvable ou ne correspond pas à l’invitation.');
     }
-    this.name = open.name;
+    this.firstName = open.name;
     this.founderId = open.member.id;
     this.rootDevice = open.device.id;
     for (const op of all) for (const act of op.acts) if (act.kind === 'device-add' && proofs.device(act.device)) push(this.enrolments, act.device.id, { deviceId: op.deviceId, seq: op.seq, memberId: act.device.memberId });
@@ -287,6 +292,7 @@ export class TeamState {
         again = fallen.length > 0;
       }
     }
+    this.readNames(all, accepted);
     this.readAccess(all, accepted);
     this.readKeys(all, accepted);
     this.readKeyHolders(all, accepted);
@@ -333,11 +339,15 @@ export class TeamState {
   }
 
   /** L'équipe telle qu'elle est après tous les actes reçus. */
-  listMembers(): TeamMemberState[] {
-    return [...this.members.values()].map(({ id, name, personId }) => ({ id, name, personId, admin: this.isAdmin(id), removed: this.memberRemovals.has(id) }));
+  get name(): string {
+    return latest(this.renames.get('team'), this.firstName);
   }
-  listDevices(): { device: TeamDevice; removed: boolean }[] {
-    return [...this.devices.values()].map(({ device }) => ({ device, removed: this.isDeviceOut(device.id) }));
+  listMembers(): TeamMemberState[] {
+    return [...this.members.values()].map(({ id, name, personId }) => ({ id, name: latest(this.renames.get(targetKey({ kind: 'member', id })), name), personId, admin: this.isAdmin(id), removed: this.memberRemovals.has(id) }));
+  }
+  /** `label` : le nom à montrer. `device.label` est celui que l'ordinateur a signé en entrant. */
+  listDevices(): { device: TeamDevice; label: string; removed: boolean }[] {
+    return [...this.devices.values()].map(({ device }) => ({ device, label: latest(this.renames.get(targetKey({ kind: 'device', id: device.id })), device.label), removed: this.isDeviceOut(device.id) }));
   }
   /** Litiges ouverts entre administrateurs. */
   listDisputes(): readonly OpenDispute[] {
@@ -360,7 +370,7 @@ export class TeamState {
     return this.sheets.has(deviceId);
   }
   /** De même, sans les feuilles de secours : les ordinateurs dont on attend un signe, ou sur lesquels quelqu'un peut travailler. */
-  listComputers(): { device: TeamDevice; removed: boolean }[] {
+  listComputers(): { device: TeamDevice; label: string; removed: boolean }[] {
     return this.listDevices().filter(({ device }) => !this.sheets.has(device.id));
   }
   /**
@@ -460,11 +470,38 @@ export class TeamState {
     return this.settle(teamScopeKey(project), memberId, () => true);
   }
   /** Membres que connaissait l'auteur d'un lot, partis depuis ou non. */
-  membersKnownBy({ teamSeen }: TeamOpRef): { id: string; name: string }[] {
-    return [...this.members.values()].filter(({ id }) => {
-      const added = this.memberAdds.get(id);
-      return !added || covers(teamSeen, { [added.deviceId]: added.seq });
-    });
+  membersKnownBy(teamSeen: TeamSeen): { id: string; personId: string | null; names: string[] }[] {
+    return [...this.members.values()].filter(({ id }) => this.isMemberKnown(id, teamSeen)).map(({ id, personId }) => ({ id, personId, names: this.namesKnownBy(teamSeen, id) }));
+  }
+  /** Tous les noms de ce membre que connaissait l'auteur d'un lot, celui du moment à la fin. */
+  namesKnownBy(teamSeen: TeamSeen, memberId: string): string[] {
+    const later = (this.renames.get(targetKey({ kind: 'member', id: memberId })) ?? []).filter((c) => knows(teamSeen, c)).sort(byPlace);
+    return [this.members.get(memberId)!.name, ...later.map((c) => c.value)];
+  }
+  /** Autres membres qui portent ou ont porté ce nom, partis ou non ; la même personne revenue sous un nouveau membre ne compte pas. */
+  holdersOf(name: string, { id, personId }: { id: string | null; personId: string | null }): TeamMemberState[] {
+    const key = memberNameKey(name);
+    return this.listMembers().filter((m) => m.id !== id && (m.personId === null || m.personId !== personId) && this.allNames(m.id).some((n) => memberNameKey(n) === key));
+  }
+  /** Tous les noms de la personne qui porte ou a porté celui-ci, et ces autres écritures, sauf ceux d'une autre personne ; aucun si elles sont plusieurs. */
+  namesOf(name: string, spellings: readonly string[] = []): string[] {
+    const personOf = (m: TeamMemberState): string => m.personId ?? m.id;
+    const holders = (n: string): Set<string> => new Set(this.holdersOf(n, { id: null, personId: null }).map(personOf));
+    const [person, ...others] = holders(name);
+    if (others.length > 0) return [];
+    const own = this.listMembers().filter((m) => personOf(m) === person).flatMap((m) => this.allNames(m.id));
+    return [...new Set([...own, ...spellings])].filter((n) => [...holders(n)].every((p) => p === person));
+  }
+  /** Change avec ce que l'équipe dit des noms. */
+  namesMark(): string {
+    return JSON.stringify([...this.members.values(), [...this.renames].map(([key, changes]) => [key, changes.map((c) => [c.by, c.index, c.value])])]);
+  }
+  private allNames(id: string): string[] {
+    return [this.members.get(id)!.name, ...(this.renames.get(targetKey({ kind: 'member', id })) ?? []).map((c) => c.value)];
+  }
+  private isMemberKnown(id: string, seen: TeamSeen): boolean {
+    const added = this.memberAdds.get(id);
+    return !added || covers(seen, { [added.deviceId]: added.seq });
   }
   /** Cette personne a pris part à ce projet : son ordinateur l'a partagé, ou un accès lui a été donné un jour, même retiré depuis. */
   tookPart(project: TeamProjectScope, memberId: string): boolean {
@@ -1117,6 +1154,54 @@ export class TeamState {
         return true;
       default:
         return false;
+    }
+  }
+
+  /**
+   * Noms donnés (D-549). Un nom déjà porté par un autre membre se refuse d'après ce que l'auteur avait reçu : un nom donné ailleurs au même moment ne
+   * défait rien, les deux personnes sont alors homonymes, comme deux personnes invitées sous le même nom.
+   */
+  private readNames(all: readonly TeamActOp[], accepted: Set<TeamAct>): void {
+    const given = all.flatMap((op) => {
+      const acts = op.acts.filter((act): act is Act<'rename'> => act.kind === 'rename' && memberNameKey(act.name) !== '');
+      const author = acts.length > 0 && this.authorOf(refOf(op));
+      if (!author || !author.ok) return [];
+      const admin = this.isAdminFor(author.memberId, refOf(op));
+      const seen = withOwn(op);
+      return acts.filter(({ target }) => {
+        if (target.kind === 'team') return admin;
+        if (target.kind === 'member') return admin && this.members.has(target.id) && this.isMemberKnown(target.id, seen);
+        const found = this.devices.get(target.id);
+        return found?.device.memberId === author.memberId && covers(seen, { [found.added.deviceId]: found.added.seq });
+      }).map((act) => ({ act, key: memberNameKey(act.name), change: changeOf(op, act, act.name) }));
+    });
+    const personOf = (id: string): string => this.members.get(id)!.personId ?? id;
+    type Given = (typeof given)[number];
+    const isBefore = (c: Change<string>, now: Change<string>): boolean => (c.by.deviceId === now.by.deviceId && c.by.seq === now.by.seq ? c.index < now.index : knows(now.seen, c));
+    // Par nom : une longue suite de noms donnés ne se relit pas en entier pour chacun.
+    const born = new Map<string, string[]>();
+    for (const m of this.members.values()) push(born, memberNameKey(m.name), m.id);
+    const sameKey = new Map<string, Given[]>();
+    for (const g of given) if (g.act.target.kind === 'member') push(sameKey, g.key, g);
+    /** Un nom refusé n'est à personne : ceux que l'auteur connaissait se règlent donc d'abord. */
+    const free = new Map<Given, boolean>();
+    const isFree = (g: Given): boolean => {
+      const { target } = g.act;
+      if (target.kind !== 'member') return true;
+      const known = free.get(g);
+      if (known !== undefined) return known;
+      free.set(g, false);
+      const isOther = (id: string): boolean => id !== target.id && personOf(id) !== personOf(target.id);
+      const taken =
+        (born.get(g.key) ?? []).some((id) => isOther(id) && this.isMemberKnown(id, g.change.seen)) ||
+        sameKey.get(g.key)!.some((o) => o.act.target.kind === 'member' && isOther(o.act.target.id) && isBefore(o.change, g.change) && isFree(o));
+      free.set(g, !taken);
+      return !taken;
+    };
+    for (const g of given) {
+      if (!isFree(g)) continue;
+      push(this.renames, targetKey(g.act.target), g.change);
+      accepted.add(g.act);
     }
   }
 

@@ -4,7 +4,8 @@
  */
 import { KEY_PATTERN, METHOD_KEY_PATTERN } from '../../contracts/method';
 import type { TeamCell, TeamRow, TeamValue } from '../../contracts/team';
-import { LABELS, memberNameKey, withoutPeople, workOf } from './judge';
+import { memberNameKey } from '../names';
+import { LABELS, withoutPeople, workOf } from './judge';
 import { ERASED, isErased, markNumber } from './marks';
 import { ACTING_TABLES, PLAIN_COLUMNS, PROJECT_TABLE_RULES } from './tables';
 import { isSoundCell } from './values';
