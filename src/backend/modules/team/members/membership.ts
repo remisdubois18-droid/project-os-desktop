@@ -4,19 +4,21 @@
  *
  * Un geste est d'abord essayé à blanc : ce que les autres postes refuseraient est refusé ici, avant d'être écrit.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { PosError } from '../../../../core/contracts/errors';
-import { TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamScope } from '../../../../core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamHeader, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
 import { admittedDevices, boundedHeads, maybeAdmins, REFILLS, type Admitted } from '../../../../core/team/devices';
+import { formatHlc, parseHlc } from '../../../../core/team/hlc';
 import { covers, seqsOf } from '../../../../core/team/merge';
 import type { SecretStore } from '../../../app/secrets';
 import { vaultLockedError } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
-import { isDeviceCard, isSignedBy, sealDigest, teamProofs, type ReadEnvelope } from '../keys/envelope';
+import { schemaOf } from '../changes/engine';
+import { deviceCard, isDeviceCard, isSignedBy, sealDigest, sealOp, teamProofs, type ReadEnvelope } from '../keys/envelope';
 import { readIdentity, vaultOutOfService, type DeviceIdentity, type IdentityState } from '../keys/identity';
-import { dueKeyTurns, Keyring, scopesOf, type KeyTurn, type ScopeKey } from '../keys/scope-keys';
+import { closeScopeKey, dueKeyTurns, Keyring, scopesOf, type KeyTurn, type ScopeKey } from '../keys/scope-keys';
 import { teamPort } from './ports';
 
 export interface TeamSelf {
@@ -30,11 +32,33 @@ export interface TeamSelf {
   device_label: string;
   since: string;
   entry: string | null;
+  rescue: string | null;
   welcome: string;
 }
 
 /** Place tenue avant une demande d'entrée (base remise sur un ordinateur neuf, ordinateur retiré) : gardée dans la demande, elle revient si la personne y renonce. */
 export const placeSchema = z.strictObject({ team_id: z.string(), name: z.string(), root: z.string(), member_id: z.string(), device_id: z.string(), next_device_id: z.string().nullable(), device_label: z.string(), since: z.string(), welcome: z.string() });
+
+/** Retour de cet ordinateur avec une feuille de secours (D-547) : il lit l'équipe au nom de la feuille, jusqu'à ce qu'elle l'y inscrive (`rescue.ts`). */
+const rescueSchema = z.strictObject({
+  /** La feuille : un ordinateur de la personne. */
+  deviceId: z.string(),
+  memberName: z.string(),
+  printedAt: z.string(),
+  /** Un premier passage a tout lu. */
+  read: z.boolean(),
+  /** Ordinateurs qui ont reçu plus que ce que la place a encore, ou dont un envoi ne se lit pas. */
+  gaps: z.array(z.string()),
+  /** Ordinateurs que la personne dit perdus ; `null` : pas encore dit. Et ce qui manquait quand elle a choisi de continuer quand même. */
+  lost: z.array(z.string()).nullable(),
+  accepted: z.array(z.string()),
+  /** Le lot de la feuille, tel que signé (base64). Un seul est jamais signé : un nouvel essai redépose le même. */
+  lot: z.string().nullable(),
+  /** La feuille a servi : cet ordinateur parle en son propre nom. */
+  done: z.boolean(),
+  before: placeSchema.nullable(),
+});
+export type RescueMark = z.infer<typeof rescueSchema>;
 
 /** Destinataires de clés dans un même lot (environ 230 octets chacun). Le reste part au passage suivant. */
 const WRAPS = 10_000;
@@ -72,7 +96,7 @@ const refusal = (acts: readonly TeamAct[]): PosError => {
 
 export class Membership {
   private known: Known | null = null;
-  private ringOf: { ops: readonly TeamActOp[]; mark: string; deviceId: string; ring: Keyring } | null = null;
+  private ringOf: { ops: readonly TeamActOp[]; mark: string; at: string; ring: Keyring } | null = null;
   /** Clés de signature vues dans l'équipe, et celles des seuls ordinateurs admis. */
   private readonly signKeys = new Map<string, string>();
   private admitted: Admitted = NONE;
@@ -97,7 +121,16 @@ export class Membership {
     const self = this.s.db.get<TeamSelf>('SELECT * FROM team_self WHERE id = 1') ?? null;
     if (!this.writing || self?.status !== 'joining') return self;
     const before = placeSchema.nullable().parse((JSON.parse(self.entry!) as { before: unknown }).before);
-    return before && { ...before, status: 'active', entry: null };
+    return before && { ...before, status: 'active', entry: null, rescue: null };
+  }
+  rescueMark(): RescueMark | null {
+    const text = this.self()?.rescue;
+    return text ? rescueSchema.parse(JSON.parse(text)) : null;
+  }
+  /** Feuille de secours au nom de laquelle cet ordinateur échange pour l'instant ; `null` : en son propre nom. */
+  sheetInUse(): string | null {
+    const mark = this.rescueMark();
+    return mark === null || mark.done ? null : mark.deviceId;
   }
 
   private load(): Known {
@@ -140,7 +173,7 @@ export class Membership {
     return new TeamState(ops, { teamId: self.team_id, root: self.root }, { ...proofs, device: (device) => shares.has(device.id) && proofs.device(device) });
   }
   private isCard(teamId: string, device: TeamDevice): boolean {
-    const at = JSON.stringify([teamId, device.id, device.memberId, device.label, device.signKey, device.exchangeKey, device.proof]);
+    const at = JSON.stringify([teamId, device.id, device.memberId, device.label, device.signKey, device.exchangeKey, device.proof, device.rescue]);
     let known = this.cards.get(at);
     if (known === undefined) this.cards.set(at, (known = isDeviceCard(teamId, device)));
     return known;
@@ -222,8 +255,25 @@ export class Membership {
       if (memberId === me || gone.has(memberId)) return true;
       if (rivals.has(id)) return false;
       const byOthers = [...(removers.get(id) ?? [])].some((by) => devices.get(by)?.device.memberId !== memberId);
-      return byOthers || ![...devices.values()].some((d) => d.device.memberId === memberId && !d.removed);
+      return byOthers || !state.listComputers().some((d) => d.device.memberId === memberId && !d.removed);
     };
+  }
+
+  /** Où en est une feuille de secours. `used` : son lot est là ; `out` : annulée, ou personne retirée ; `unknown` : son inscription n'est pas lue ici. */
+  sheetState(id: string): 'unknown' | 'ready' | 'used' | 'out' {
+    const known = this.state()?.listDevices().find((d) => d.device.id === id);
+    if (this.ops().some((op) => op.deviceId === id)) return 'used';
+    return known === undefined ? 'unknown' : known.removed ? 'out' : 'ready';
+  }
+  /** Feuilles encore bonnes, de toute l'équipe. */
+  sheets(): TeamDevice[] {
+    const state = this.state();
+    return state === null ? [] : state.listDevices().flatMap(({ device, removed }) => (!removed && state.isSheet(device.id) ? [device] : []));
+  }
+  /** Celles que cet ordinateur a inscrites. */
+  sheetsAddedBy(deviceId: string): string[] {
+    const added = new Set(this.ops().flatMap((op) => (op.deviceId === deviceId ? op.acts : [])).flatMap((act) => (act.kind === 'device-add' ? [act.device.id] : [])));
+    return this.sheets().flatMap(({ id }) => (added.has(id) ? [id] : []));
   }
 
   /** Date (temps universel) du retrait de cet ordinateur ou de sa personne. */
@@ -247,7 +297,7 @@ export class Membership {
   /** Aucun autre ordinateur dans l'équipe, ni deux à départager. Une personne sans ordinateur n'y compte pas. */
   isAlone(): boolean {
     const state = this.state();
-    return state !== null && this.rivals().length === 0 && state.listDevices().every((d) => d.removed || d.device.id === this.self()!.device_id);
+    return state !== null && this.rivals().length === 0 && state.listComputers().every((d) => d.removed || d.device.id === this.self()!.device_id);
   }
 
   /** Clés de cet ordinateur, ou une erreur que la personne peut comprendre. */
@@ -267,20 +317,29 @@ export class Membership {
     const { ops } = this.load();
     const identity = this.identity();
     const { mark } = teamPort(this.s, 'log').pending();
-    if (this.ringOf?.ops !== ops || this.ringOf.deviceId !== identity.deviceId || this.ringOf.mark !== mark) this.ringOf = { ops, mark, deviceId: identity.deviceId, ring: this.freshRing(identity) };
+    const at = `${identity.deviceId} ${this.sheetInUse() ?? ''}`;
+    if (this.ringOf?.ops !== ops || this.ringOf.at !== at || this.ringOf.mark !== mark) this.ringOf = { ops, mark, at, ring: this.freshRing(identity) };
     return this.ringOf.ring;
   }
-  private freshRing(identity: DeviceIdentity): Keyring {
+  private freshRing(own: DeviceIdentity): Keyring {
     const ring = new Keyring(this.tried);
-    ring.learn(identity, JSON.parse(this.self()?.welcome ?? '[]') as KeyTurn[]);
-    ring.learn(identity, this.ops().flatMap((op) => op.acts));
+    const sheet = this.sheetIdentity();
+    const learn = (acts: readonly TeamAct[]): void => [own, ...(sheet ? [sheet] : [])].forEach((identity) => ring.learn(identity, acts));
+    learn(JSON.parse(this.self()?.welcome ?? '[]') as KeyTurn[]);
+    learn(this.ops().flatMap((op) => op.acts));
     // Une clé attend parfois dans un lot que retient celui qu'elle ouvrirait.
     const { acts } = teamPort(this.s, 'log').pending();
     for (let size = -1; size !== ring.size; ) {
       size = ring.size;
-      ring.learn(identity, acts((keyId) => ring.get(TEAM, keyId)).map((p) => p.act));
+      learn(acts((keyId) => ring.get(TEAM, keyId)).map((p) => p.act));
     }
     return ring;
+  }
+  /** Clés de la feuille dont cet ordinateur se sert, gardées dans son coffre le temps du retour. */
+  private sheetIdentity(): DeviceIdentity | null {
+    const id = this.sheetInUse();
+    const found = id === null ? null : readIdentity(this.secrets, this.self()!.team_id, id);
+    return found?.state === 'ready' ? found.identity : null;
   }
 
   /** Cet ordinateur est inscrit, dans la limite de ce que chacun peut ajouter (`admittedDevices`) : ses lots se lisent. */
@@ -436,6 +495,40 @@ export class Membership {
       left = then;
     }
     return kept;
+  }
+
+  /**
+   * Le seul lot d'une feuille de secours (`TeamState.isSheetLot`), fermé et signé d'ici avec ses clés : cet ordinateur entre, ceux que la personne a perdus
+   * sortent, ses feuilles aussi, celle-ci en dernier. Il n'est pas écrit au registre : il se relira comme celui d'un autre ordinateur. Rend ses octets.
+   */
+  sheetLot(lost: readonly string[]): Buffer {
+    const self = this.self()!;
+    const state = this.state();
+    const sheet = this.sheetIdentity();
+    if (!state || !sheet) throw new PosError('CONFLICT', 'Cette feuille de secours ne peut pas servir pour l’instant. Rien n’a changé.', { reason: 'teamSheet' });
+    const ring = this.ring();
+    const device = deviceCard(this.identity(), self.member_id, self.device_label);
+    const others = this.sheets().flatMap((d) => (d.memberId === self.member_id && d.id !== sheet.deviceId ? [d.id] : []));
+    const out = [...lost, ...others, sheet.deviceId].map((deviceId): TeamAct => ({ kind: 'device-remove', deviceId, cut: {} }));
+    // Aussi celles que l'équipe ne reconnaît pas, si elles ont fermé un lot lu ici (`dueKeyTurns`) : la plus récente d'abord.
+    const usable = state.usableKeyId(TEAM);
+    const known = new Set([...(usable === null ? [] : [usable]), ...[...state.keyIdsOf(TEAM)].reverse(), ...teamPort(this.s, 'log').closers('team')]);
+    const turns = [...known].flatMap((keyId): KeyTurn[] => {
+      const key = ring.get(TEAM, keyId);
+      return key ? [{ kind: 'key-turn', scope: TEAM, keyId, for: [closeScopeKey({ keyId, key }, { teamId: self.team_id, scope: TEAM }, device)] }] : [];
+    });
+    const add: TeamAct = { kind: 'device-add', device };
+    const acts = [add, ...out, ...turns].slice(0, TEAM_LIMITS.acts);
+    const draft = teamPort(this.s, 'log').draft();
+    const members = new Map(state.listDevices().map((d) => [d.device.id, d.device.memberId]));
+    const stamp = formatHlc({ ...parseHlc(draft.stamp), node: sheet.deviceId });
+    const seen = boundedHeads(draft.seen, (h) => h.seq, (id) => members.get(id));
+    const after = this.stateOf(self, [...this.ops(), { deviceId: sheet.deviceId, seq: 1, stamp, seen, sha256: DRAFT, acts }]);
+    const key = this.keyFor(state, after, acts, ring);
+    if (!key || after.refusedActs.get(`${sheet.deviceId} 1`)?.length) throw new PosError('CONFLICT', 'L’équipe n’accepterait pas ce retour. Rien n’a changé.', { reason: 'teamSheet' });
+    const header: TeamHeader = { format: TEAM_ENVELOPE_FORMAT, version: TEAM_ENVELOPE_VERSION, teamId: self.team_id, scope: TEAM, deviceId: sheet.deviceId, seq: 1, previous: null, stamp, seen, teamSeen: {}, keyId: key.keyId };
+    const op = { id: randomUUID(), gestureId: randomUUID(), memberId: self.member_id, method: 'team.sheetUse', at: instantOf(stamp), schema: schemaOf(this.s.db), part: { n: 1, of: 1 }, rows: [], files: [], acts };
+    return sealOp(sheet, header, op, key.key).bytes;
   }
 
   /** Le lot que ces actes donneraient, l'équipe qui en résulterait, et les places des actes refusés. Rien n'est écrit. */

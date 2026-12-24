@@ -63,4 +63,21 @@ export const membersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'team.0310_rescue',
+    description: 'Feuilles de secours : contenus fermés gardés pour toute l’équipe, et retour d’un ordinateur avec une feuille',
+    up(db) {
+      db.exec(`
+        -- Contenu fermé de chaque feuille de secours de l'équipe, tel que déposé : chaque ordinateur en garde une copie, et la remet si elle manque. Personne n'y lit rien.
+        CREATE TABLE team_sheets (
+          device_id TEXT PRIMARY KEY,
+          content BLOB NOT NULL,
+          -- Vu en place pour la dernière fois ; NULL : pas encore déposé.
+          placed_at TEXT
+        );
+        -- Retour avec une feuille de secours, en cours ou fini (JSON : la feuille, ce qui manque, ordinateurs perdus, lot signé). Jamais les mots.
+        ALTER TABLE team_self ADD COLUMN rescue TEXT CHECK (rescue IS NULL OR json_valid(rescue));
+      `);
+    },
+  },
 ];
