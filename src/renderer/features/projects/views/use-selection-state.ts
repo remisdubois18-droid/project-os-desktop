@@ -14,8 +14,8 @@ export interface UndoAction {
   text: string;
   /** Nom accessible du bouton « Annuler » (il cite ce qui est annulé). */
   name: string;
-  /** Défait l'opération en une seule opération ; rend la phrase d'annonce. Lève une erreur dite si c'est impossible. */
-  run: () => Promise<string>;
+  /** Défait l'opération en une seule opération ; rend la phrase d'annonce (`null` : déjà dite). Lève une erreur dite si c'est impossible. */
+  run: () => Promise<string | null>;
 }
 
 interface State {

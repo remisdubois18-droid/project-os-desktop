@@ -24,9 +24,15 @@ import { readScreenScope } from './use-current-person';
  * avoir plusieurs (D-606).
  */
 const opened = new Set<string>();
-const boardOf = (b: { projectId: string; viewKey: string }): string => `${b.projectId} ${b.viewKey}`;
+/** Bandeau d'un tableau quitté pendant l'écriture : ce qu'elle a créé se dit au retour sur ce tableau, jamais sur un autre. */
+const waiting = new Map<string, OpenNote>();
+type Board = { projectId: string; viewKey: string };
+const boardOf = (b: Board): string => `${b.projectId} ${b.viewKey}`;
 /** Essais seulement : repartir d'une session neuve. */
-export const resetOpenedForTests = (): void => opened.clear();
+export const resetOpenedForTests = (): void => {
+  opened.clear();
+  waiting.clear();
+};
 
 export interface OpenNote {
   /** Phrases du bandeau, annoncées (une zone `role="status"`). */
@@ -82,20 +88,30 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
   const [busy, setBusy] = useState(false);
   const live = useRef({ projectId, viewKey, def, skip, writable });
   live.current = { projectId, viewKey, def, skip, writable };
-  // État propre à chaque projet (L6) : rien de l'ancien projet ne reste affiché.
+  const shown = useRef(true);
+  // État propre à chaque tableau (L6) : rien de l'ancien ne reste affiché ; ce qui attendait ici se montre.
   useEffect(() => {
-    setNote(null);
+    const board = boardOf({ projectId, viewKey });
+    shown.current = true;
+    setNote(waiting.get(board) ?? null);
+    waiting.delete(board);
     setBusy(false);
+    return () => {
+      shown.current = false;
+    };
   }, [projectId, viewKey]);
+  /** Le tableau `b` n'est plus à l'écran : la personne en regarde un autre, ou une autre page. */
+  const leftBoard = useCallback((b: Board) => !shown.current || boardOf(live.current) !== boardOf(b), []);
+  /** Montre le bandeau sur son tableau : tout de suite, ou quand la personne y revient. */
+  const tell = useCallback((b: Board, next: OpenNote) => (leftBoard(b) ? void waiting.set(boardOf(b), next) : setNote(next)), [leftBoard]);
 
   const open = useCallback(async (): Promise<void> => {
     const cur = live.current;
-    const left = () => live.current.projectId !== cur.projectId || live.current.viewKey !== cur.viewKey;
     try {
       const pinned: OpenCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
       const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
       // Tableau quitté avant d'avoir rien écrit : il aura son ouverture la prochaine fois qu'il s'affiche.
-      if (left()) return void opened.delete(boardOf(cur));
+      if (leftBoard(cur)) return void opened.delete(boardOf(cur));
       const today = toIsoDate(new Date());
       const scope = await readScreenScope();
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '' });
@@ -117,18 +133,17 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       };
       const why = due > 0 ? await blocked() : null;
       if (why !== null) {
-        setNote({ lines: [blockedAtOpening(due, why)], created: [], missed: [] });
+        tell(cur, { lines: [blockedAtOpening(due, why)], created: [], missed: [] });
         return;
       }
-      if (left()) return void opened.delete(boardOf(cur));
+      if (leftBoard(cur)) return void opened.delete(boardOf(cur));
       const result = await runOpening(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION });
-      if (left()) return;
       const lines = linesOf(result, () => '');
-      if (lines.length > 0) setNote({ lines, created: result.created, missed: result.missed });
+      if (lines.length > 0) tell(cur, { lines, created: result.created, missed: result.missed });
     } catch (e) {
-      setNote({ lines: [toApiError(e).message], created: [], missed: [] });
+      tell(cur, { lines: [toApiError(e).message], created: [], missed: [] });
     }
-  }, []);
+  }, [leftBoard, tell]);
 
   useEffect(() => {
     const board = boardOf({ projectId, viewKey });
@@ -155,13 +170,13 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
         for (const k of out.kept) kept.push(`${k.ref} : ${k.why}`);
         if (out.failure) kept.push(out.failure);
       }
-      setNote({ lines: [undoneOpening(restored), ...(kept.length > 0 ? [undoKept(kept.length, kept.join(' ; '))] : [])], created: [], missed: note?.missed ?? [] });
+      tell(cur, { lines: [undoneOpening(restored), ...(kept.length > 0 ? [undoKept(kept.length, kept.join(' ; '))] : [])], created: [], missed: note?.missed ?? [] });
     } catch (e) {
-      setNote({ lines: [toApiError(e).message], created: [], missed: note?.missed ?? [] });
+      tell(cur, { lines: [toApiError(e).message], created: [], missed: note?.missed ?? [] });
     } finally {
       setBusy(false);
     }
-  }, [note]);
+  }, [note, tell]);
 
   const makeMissed = useCallback(async (): Promise<void> => {
     const cur = live.current;
@@ -177,13 +192,13 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       if (needsDaysForMissed(state.cardRepeats, wanted)) ctx.dueDays = await loadDueDays(today, cur.projectId);
       const out = await createMissed(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION, missed: wanted });
       const lines = missedLinesOf(out);
-      setNote({ lines: lines.length > 0 ? lines : [missedCreated([])], created: [...(note?.created ?? []), ...out.created], missed: [] });
+      tell(cur, { lines: lines.length > 0 ? lines : [missedCreated([])], created: [...(note?.created ?? []), ...out.created], missed: [] });
     } catch (e) {
-      setNote({ lines: [toApiError(e).message], created: note?.created ?? [], missed: [] });
+      tell(cur, { lines: [toApiError(e).message], created: note?.created ?? [], missed: [] });
     } finally {
       setBusy(false);
     }
-  }, [note]);
+  }, [note, tell]);
 
   return { note, busy, undo, createMissed: makeMissed, close: () => setNote(null) };
 }

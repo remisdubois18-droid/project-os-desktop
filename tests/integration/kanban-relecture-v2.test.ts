@@ -8,7 +8,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { CallFn } from '../../src/renderer/api/atomic';
 import { undoGroupMove } from '../../src/renderer/features/projects/views/group-undo';
 import { changedElsewhere, saveQuickEdit, TITLE, type Typed } from '../../src/renderer/features/projects/views/quick-edit';
-import { changeStatus, undoGesture, type GestureResult } from '../../src/renderer/features/projects/tasks/task-gestures';
+import { changeStatus, changeValues, undoGesture, type GestureResult } from '../../src/renderer/features/projects/tasks/task-gestures';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
 
@@ -126,6 +126,18 @@ describe('« Annuler » un statut changé depuis une liste', () => {
     await expect(w.app.call('items.undoTransition', { id: card.id, rev: last.rev, to: card.state! })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(await w.get(card.id)).toEqual(last);
     const r = await undoGesture(w.batch as never, first.undo!);
-    expect([r.restored + r.skipped.length, (await w.passages(card.id)).some((e) => (e.data as { undo?: boolean }).undo)]).toEqual([1, false]);
+    expect(r).toMatchObject({ restored: 1, skipped: [] });
+    expect((await w.get(card.id)).state).toBe(card.state);
+    expect((await w.passages(card.id)).some((e) => (e.data as { undo?: boolean }).undo)).toBe(false);
+  });
+});
+
+describe('geste de la Liste refusé pour un élément', () => {
+  it('dit le problème, jamais « Certaines valeurs sont invalides. »', async () => {
+    const w = await setup();
+    const card = w.cards[0]!;
+    const r = await changeValues(w.batch as never, [card], () => ({ fields: { echeance: 'demain' } }), w.def);
+    expect(r).toMatchObject({ changed: [], skipped: [{ ref: card.ref, why: expect.stringContaining('« Échéance »') }] });
+    expect(r.skipped[0]!.why).not.toContain('Certaines valeurs');
   });
 });

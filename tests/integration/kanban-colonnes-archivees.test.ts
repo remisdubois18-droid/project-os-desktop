@@ -61,11 +61,29 @@ describe('archiver la colonne d’un statut', () => {
     expect(await hidden()).toEqual([]);
   });
 
-  it('une carte qui prend le statut d’une colonne déjà archivée est masquée avec elle, et comptée dans le panneau', async () => {
+  it('une carte qui prend le statut d’une colonne déjà archivée reste visible, même si elle y était partie une première fois', async () => {
     const { app, at, column, card, go, hidden } = await setup();
+    const gone = await go(await go(await card('Carte partie'), 'en_cours'), 'terminee');
     await app.call('board.archiveColumn', { ...at, id: column('Terminée') });
-    const late = await go(await go(await card('Carte finie plus tard'), 'en_cours'), 'terminee');
-    expect(await hidden()).toEqual([late.id]);
+    await go(await go(await card('Carte finie plus tard'), 'en_cours'), 'terminee');
+    expect(await hidden()).toEqual([gone.id]);
+    const reopened = await go(gone, 'en_cours');
+    expect(await hidden()).toEqual([]);
+    await go(reopened, 'terminee');
+    expect(await hidden()).toEqual([]);
+    // La colonne restaurée montre les deux.
+    await app.call('board.restoreColumn', { ...at, id: column('Terminée') });
+    expect(await hidden()).toEqual([]);
+  });
+
+  it('« Non » : une carte rangée dans une colonne archivée y reste quand son statut change', async () => {
+    const { app, projectId, at, column, card, go, hidden } = await setup();
+    await app.call('board.setStatusChoice', { projectId, followsStatus: false });
+    const kept = await card('Carte rangée');
+    await app.call('board.placeCard', { itemId: kept.id, viewKey: at.viewKey, columnId: column('Terminée') });
+    await app.call('board.archiveColumn', { ...at, id: column('Terminée') });
+    await go(kept, 'en_cours');
+    expect(await hidden()).toEqual([kept.id]);
   });
 
   it('colonne du premier statut : ses cartes partent, une carte neuve reste visible', async () => {

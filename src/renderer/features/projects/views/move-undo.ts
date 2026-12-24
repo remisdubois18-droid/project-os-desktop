@@ -105,7 +105,7 @@ export async function undoMove(move: DoneMove, batch: Atomic<CallFn>): Promise<b
     if (!untouchedSince(move, { item: now, column, labelIds: labels.filter((l) => l.itemId === item.id).map((l) => l.labelId) })) return false;
     // Dans l'ordre inverse du geste : les valeurs d'abord, puis le passage, qui rend ses propres champs (D-596).
     now = await writeChanges(inBatch, now, invertChanges(move.base ?? item, move.changes));
-    if (move.state !== null) now = await inBatch('items.undoTransition', { id: item.id, rev: now.rev });
+    if (move.state !== null) now = await inBatch('items.undoTransition', { id: item.id, rev: now.rev, ...(item.state === null ? {} : { to: item.state }) });
     // Un rangement ne se retire pas : une carte qui n'en avait pas est rangée dans la colonne où elle était affichée.
     const back = rawColumn ?? fromColumn?.key ?? null;
     if (toColumn !== null && back && column !== back) await inBatch('board.placeCard', { itemId: item.id, viewKey, columnId: back });

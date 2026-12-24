@@ -60,9 +60,9 @@ export const statusNotPlaced = (ref: string, stateLabel: string, reason: string)
   `${ref} passe à « ${stateLabel} » ; statut changé, mais la carte n’a pas pu être rangée : ${reason}`;
 
 /* --------------------------------------------------------------------------------------- Gestes groupés en « Oui » (D-66) */
-/** Cartes rangées par un geste groupé dans une colonne-statut d'un autre statut : elles gardent leur statut et restent dans sa colonne. */
+/** Cartes rangées par un geste groupé dans une colonne-statut d'un autre statut : elles gardent leur statut et paraissent dans sa colonne. */
 export const groupedKept = (n: number, column: string): string =>
-  `${plural(n, 'carte rangée', 'cartes rangées')} dans « ${column} » ; ${n > 1 ? 'elles gardent leur statut et restent dans la colonne de leur statut' : 'elle garde son statut et reste dans la colonne de son statut'}.`;
+  `${plural(n, 'carte rangée', 'cartes rangées')} dans « ${column} » ; ${n > 1 ? 'elles gardent leur statut et sont dans la colonne de leur statut' : 'elle garde son statut et est dans la colonne de son statut'}.`;
 /** La même chose, avant d'écrire : dans la fenêtre qui choisit la colonne d'arrivée. */
 export const groupedWillKeep = (n: number, column: string): string =>
-  `${plural(n, 'carte a un autre statut que', 'cartes ont un autre statut que')} « ${cutColumnName(column)} » : ${n > 1 ? 'elles resteront dans la colonne de leur statut' : 'elle restera dans la colonne de son statut'}. Pour changer un statut, glissez la carte.`;
+  `${plural(n, 'carte a un autre statut que', 'cartes ont un autre statut que')} « ${cutColumnName(column)} » : ${n > 1 ? 'elles seront dans la colonne de leur statut' : 'elle sera dans la colonne de son statut'}. Pour changer un statut, glissez la carte.`;

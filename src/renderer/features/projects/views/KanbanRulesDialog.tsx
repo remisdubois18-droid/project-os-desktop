@@ -67,9 +67,10 @@ export function KanbanRulesDialog({ ui, reach, asideNote = null, onFlows, onClos
               </ul>
             )}
             {!ui.writable && <p className="small" data-testid="rules-read-only">{RULES_READ_ONLY}</p>}
+            {/* Sans effet ici, le bouton part une fois la pause levée : le focus va à la liste. */}
             {(reach !== 'none' || state.paused) && (
               <div className="rules-pause">
-                <Button disabled={!ui.writable || ui.busy} onClick={() => void act(async () => (await ui.setPaused(!state.paused)) ?? null, state.paused ? RESUMED_NOW : PAUSED_NOW)} data-testid="rules-pause">
+                <Button disabled={!ui.writable || ui.busy} onClick={() => void act(async () => (await ui.setPaused(!state.paused)) ?? null, state.paused ? RESUMED_NOW : PAUSED_NOW, reach === 'none')} data-testid="rules-pause">
                   {state.paused ? PAUSE_OFF : PAUSE_ON}
                 </Button>
                 <span className="small muted">{PAUSE_NOTE}</span>

@@ -9,6 +9,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { isEmpty } from '../../../../core/domain/empty';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import type { Atomic, CallFn } from '../../../api/atomic';
+import { refusalText } from '../../../api/refusal';
 
 export interface Skipped {
   ref: string;
@@ -43,9 +44,9 @@ async function attempt<T>(skipped: Skipped[], ref: string, write: () => Promise<
   try {
     return await write();
   } catch (e) {
-    const { code, message, details } = e as { code?: string; message?: string; details?: { batch?: string; issues?: { message: string }[] } };
-    if (!code || !ITEM_REFUSALS.has(code) || details?.batch) throw e;
-    skipped.push({ ref, why: details?.issues?.map((i) => i.message).join(' ') || (message ?? 'refusé') });
+    const { code, message, details } = e as { code?: string; message?: string; details?: { batch?: string } | { message: string }[] };
+    if (!code || !ITEM_REFUSALS.has(code) || (details && 'batch' in details && details.batch)) throw e;
+    skipped.push({ ref, why: refusalText({ message: message ?? 'refusé', issues: Array.isArray(details) ? details : [] }) });
     return null;
   }
 }

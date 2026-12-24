@@ -53,7 +53,6 @@ export function statusLayout(s: WorkspaceSession, project: Project, view: ViewDe
     visible,
     statusColumns: visible,
     archivedStatusColumns: all.filter((c) => archived.has(c.columnId)),
-    initialState: info.mode === 'fixed' ? info.workflow.initial : null,
     visibleIds: new Set(known.filter((id) => !archived.has(id))),
     knownIds: new Set(known),
   };

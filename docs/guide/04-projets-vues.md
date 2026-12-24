@@ -272,7 +272,7 @@ changent **jamais** un statut : une carte qui garde son statut reste affichée d
 avant que vous validiez, et le message d’après le redit. En « Oui », on
 ne crée pas de carte dans la colonne d’un statut autre que le statut de départ (une carte naît au statut de départ). Une
 colonne que l’on archive part avec les cartes **qu’elle montre**, et elles seules. Une carte qui prend plus tard le statut d’une colonne
-archivée est masquée avec elle ; le panneau **Éléments archivés** la compte (restaurez la colonne pour la retrouver). Le Kanban ne décide jamais d’une étape ni d’un jalon du projet,
+archivée **reste visible** : là où elle est rangée, sinon avec les cartes nouvelles. Une carte qui se bloque ne disparaît donc jamais. Le Kanban ne décide jamais d’une étape ni d’un jalon du projet,
 et la case « Terminé » des cartes sans statuts reste un simple repère. Le choix n’est pas recopié quand on duplique un projet
 (la question est reposée) ; il est gardé quand le projet est clôturé puis rouvert.
 
@@ -776,7 +776,7 @@ les cartes de cette colonne » ; **Supprimer** reste la corbeille des cartes.
   colonne archivée). Les cartes arrivent **à la fin** de la colonne d’arrivée, **dans l’ordre d’avant**, et **gardent leur étape**. Si la
   colonne d’arrivée atteint ou dépasse sa limite de cartes, la fenêtre le dit avant d’écrire (« … dépassera sa limite : 5 cartes sur 3. Les
   cartes seront déplacées quand même. ») : une limite signale, elle ne bloque jamais. Au plus 500 cartes à la fois. Une ligne du Journal par carte
-  (« A-12 déplacée dans « Fait » »). Quand le statut suit la colonne, la fenêtre compte les cartes qui resteront dans la colonne de leur
+  (« A-12 déplacée dans « Fait » »). Quand le statut suit la colonne, la fenêtre compte les cartes qui seront dans la colonne de leur
   statut. Le message d’après propose **Annuler**. À la fermeture, le focus revient au menu de la colonne. Les cartes archivées à part ne sont pas déplacées.
 - **Faire de cette colonne celle des cartes nouvelles.** « Les cartes créées en dehors du tableau (fiche, import, réunion) arrivent dans cette colonne. »
   Sans réglage, c’est la première colonne non archivée, comme avant. Le réglage **ne fait bouger aucune carte à l’écran** : les cartes qui n’avaient
@@ -987,7 +987,7 @@ Une **règle automatique** fait toute seule, à votre place, un petit geste que 
 - **Jusqu'à deux « Seulement si… »** (facultatif) : la carte est (ou n'est pas) dans une colonne, a (ou n'a pas) une étiquette, n'est pas terminée.
 - **De une à trois actions « Alors… »** : ranger la carte dans une colonne (en bas de la colonne), poser ou enlever une étiquette, la cocher ou la décocher « Terminé », ajouter un commentaire (toujours le même texte), l'archiver.
 
-**Ce qu'une règle ne fait jamais.** Elle ne change **ni l'échéance, ni le responsable, ni l'étape** d'une carte, et elle ne touche **jamais une carte à statuts** (la ligne « n'a pas pu agir : la carte a des statuts » le dit au Journal). Si toutes les cartes du tableau ont un statut, la fenêtre le dit, marque ses règles « Sans effet ici » et propose **Ouvrir les automatismes** (voir « Automatismes d’un projet »). Elle ne change donc rien à l'avancement, aux rappels, au tableau de bord ni au portefeuille : seule la place, les étiquettes, la case « Terminé », les commentaires et l'archive de la carte bougent.
+**Ce qu'une règle ne fait jamais.** Elle ne change **ni l'échéance, ni le responsable, ni l'étape** d'une carte, et elle ne touche **jamais une carte à statuts** (la ligne « n'a pas pu agir : la carte a des statuts » le dit au Journal). Si toutes les cartes du tableau ont un statut, la fenêtre le dit, marque ses règles « Sans effet ici » et propose **Ouvrir les automatismes** (voir « Automatismes d’un projet »). Une règle ne change donc rien à l'avancement, aux rappels, au tableau de bord ni au portefeuille : seule la place, les étiquettes, la case « Terminé », les commentaires et l'archive de la carte bougent.
 
 **Ce que fait une règle ne réveille pas une autre règle.** Seul **votre geste** réveille les règles d'événement (les règles d'échéance, elles, agissent à l'ouverture de l'application) : ranger une carte (glisser-déposer, Alt+flèches, y compris quand le chef de projet a choisi que le statut suit la colonne et que le dépôt change le statut : une seule fois par dépôt), en ajouter une par l'ajout rapide, poser une étiquette (depuis la fiche ou la fenêtre des étiquettes), cocher « Terminé ». Une règle qui range une carte dans une colonne n'en réveille donc aucune autre, et une règle qui pose l'étiquette qui la réveille n'agit qu'une fois.
 

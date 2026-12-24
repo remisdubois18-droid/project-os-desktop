@@ -531,6 +531,11 @@ export class ItemService {
         if (c.before === null || c.before === undefined) delete fields[key];
         else fields[key] = c.before as FieldValues[string];
       }
+      // Un autre champ changé depuis peut rendre obligatoire celui que l'annulation viderait : rien n'est annulé à moitié.
+      const missing = (values: FieldValues) => missingRequired(type.fields, values, { title: current.title, state: before }).length;
+      if (missing(fields) > missing(current.fields) && this.s.db.get("SELECT 1 AS x FROM events WHERE project_id = ? AND entity_id = ? AND action = 'updated' AND seq > ?", project.id, current.id, last.seq)) {
+        throw new PosError('CONFLICT', UNDO_CHANGED);
+      }
       this.s.db.run('UPDATE items SET state = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', before, JSON.stringify(fields), this.s.now(), this.s.actor.name, current.id);
       this.s.record({
         projectId: project.id,

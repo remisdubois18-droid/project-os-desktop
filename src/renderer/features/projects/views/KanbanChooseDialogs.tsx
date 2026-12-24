@@ -43,7 +43,7 @@ export function ChooseMoveDialog({
   busy: boolean;
   /** Nombre de cartes qui arrivent réellement dans la colonne `id` (celles qui y sont déjà ne comptent pas deux fois). */
   addedTo: (columnId: string) => number;
-  /** Nombre de cartes qui resteront dans la colonne de leur statut. */
+  /** Nombre de cartes qui seront dans la colonne de leur statut, pas dans celle-ci. */
   keptBy: (columnId: string) => number;
   onConfirm: (destinationId: string) => void;
   onClose: () => void;

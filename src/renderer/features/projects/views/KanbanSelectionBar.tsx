@@ -85,7 +85,7 @@ export interface SelectionLayerProps {
   /** Le statut suit-il la colonne ? (une carte d'un autre statut reste dans la sienne) */
   statusLayout: StatusLayout | null;
   /** Suite des gestes que Ctrl + Z défait. */
-  undo: Pick<MoveUndo, 'push' | 'forget'>;
+  undo: Pick<MoveUndo, 'push' | 'has'>;
   labels: LabelsUiState;
   canArchive: boolean;
   guard: LimitGuard;
@@ -151,7 +151,7 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
         const text = [moved > 0 ? cardsMoved(moved, dest.label) : null, kept > 0 ? groupedKept(kept, dest.label) : null].filter(Boolean).join(' ');
         const own = (list: readonly CardPlacement[]) => list.filter((c) => changed.has(c.itemId));
         const move: GroupMove = { projectId: p.projectId, viewKey: p.viewKey, after: own(plan.moves), before: own(plan.undo) };
-        // Le bouton de la barre et Ctrl + Z défont le même geste : l'un retire l'autre.
+        // Le bouton de la barre et Ctrl + Z défont le même geste, par la même suite : jamais deux fois, et l'un retire l'autre.
         const step: UndoStep = {
           viewKey: p.viewKey,
           undo: async () => {
@@ -164,13 +164,12 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
           text,
           name: undoMoveName(changed.size),
           run: async () => {
-            const result = await step.undo();
-            p.undo.forget(step);
-            if (!result.done) toast.error(result.text);
-            return result.text;
+            await undoStep();
+            if (!p.undo.has(step)) select.dropUndo(bar);
+            return null;
           },
         };
-        p.undo.push(step);
+        const undoStep = p.undo.push(step);
         select.setUndo(bar);
         p.say(text);
         select.clear();
@@ -342,8 +341,10 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
               select.setBusy(true);
               try {
                 const text = await action.run();
-                select.setUndo(null);
-                p.say(text);
+                if (text !== null) {
+                  select.setUndo(null);
+                  p.say(text);
+                }
                 select.focusDone();
               } catch (e) {
                 const message = undoFailed(toApiError(e).message);

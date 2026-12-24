@@ -5,6 +5,7 @@ import type { ObjectTypeDef, ViewDef } from '../../../../core/contracts/method';
 import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
 import { presetFields, type GroupPreset } from '../../../../core/domain/list-display';
 import { toApiError, withBatch } from '../../../api/client';
+import { refusalText } from '../../../api/refusal';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button } from '../../../components/ui';
@@ -62,7 +63,7 @@ export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps)
       input.current?.focus();
     } catch (e) {
       const err = toApiError(e);
-      toast.error('Rien n’a été ajouté', err.reasons.length > 0 ? err.reasons : [err.message]);
+      toast.error('Rien n’a été ajouté', [refusalText(err)]);
     } finally {
       running.current = false;
       setBusy(false);

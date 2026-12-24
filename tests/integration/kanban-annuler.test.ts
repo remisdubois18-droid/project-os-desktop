@@ -55,6 +55,14 @@ describe('items.undoTransition', () => {
     expect(await refusal(app.call('items.undoTransition', { id: card.id, rev: start.rev }))).toBe('CONFLICT');
   });
 
+  it('un autre passage a eu lieu entre-temps et a fini au même statut : rien n’est annulé', async () => {
+    const { app, card, go, move, undo } = await setup();
+    const started = await go(card, 'en_cours');
+    const again = await go(await go(started, 'terminee'), 'en_cours');
+    expect(await refusal(undo(move(card, { state: 'en_cours' })))).toBe('CONFLICT');
+    expect(await app.call('items.get', { id: card.id })).toEqual(again);
+  });
+
   it('les mesures du tableau ne voient ni le passage ni son annulation ; le Journal garde les deux (relevé kanban-2)', async () => {
     const { app, project, card, go } = await setup();
     const at = { projectId: project.id, viewKey: VIEW };
