@@ -327,6 +327,7 @@ describe('export vers un serveur', () => {
         "documents.exportDashboard",
         "documents.exportDiagram",
         "documents.exportDiagramPng",
+        "documents.exportMethod",
         "documents.exportNative",
         "documents.exportOfficeFile",
         "documents.exportOriginal",

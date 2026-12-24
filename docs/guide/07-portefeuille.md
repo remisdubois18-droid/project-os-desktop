@@ -5,9 +5,9 @@
 
 ## Indicateurs
 
-Rubrique **Vue d’ensemble** (partie **Portefeuille**, en tête du menu : la partie s’ouvre sur elle) : la page s’ouvre sur **Projets à surveiller**, sa seule vue d’arrivée. Les six
-autres vues — **Dépendances**, **Charge partagée**, **Feuille de route**, **Priorités**, **Programmes**, **Arbitrages** — se
-choisissent sous **Autres vues**, à droite ; **← Projets à surveiller** y ramène. La synthèse
+Rubrique **Vue d’ensemble** (partie **Portefeuille**, en tête du menu : la partie s’ouvre sur elle) : la page s’ouvre sur **Projets à surveiller**, sa seule vue d’arrivée. Les sept
+autres vues — **Dépendances**, **Charge partagée**, **Feuille de route**, **Priorités**, **Programmes et objectifs**, **Arbitrages**,
+**Choix selon le budget** — se choisissent sous **Autres vues**, à droite ; **← Projets à surveiller** y ramène. La synthèse
 **Priorités par projet** vient en premier — une ligne
 par projet, cinq colonnes (Projet avec son étape, Avancement avec une barre, Blocages, En retard, Prochain jalon) pour repérer
 une décision sans lire douze colonnes. Les projets qui ont le plus de blocages viennent d’abord, puis ceux qui ont le plus de retards. **Chaque valeur ouvre le projet source** sur le bon onglet.
@@ -213,18 +213,70 @@ acceptée. Le score reste une aide, jamais une décision.
   projet ». **Ouvrir le projet** y mène ensuite.
 ![Une demande qualifiée puis acceptée](images/demande-acceptee.webp)
 
-## Programmes
+## Programmes et objectifs
 
-La vue **Programmes** du Portefeuille (sous **Autres vues**) regroupe les projets qui servent un même objectif et en donne les totaux.
+Un programme réunit des projets qui servent un même but. La vue **Programmes et objectifs** du Portefeuille (sous **Autres
+vues**) montre une carte par programme : avancement, éléments bloqués, retards et objectifs atteints. Les projets clôturés et
+archivés comptent dans l’avancement et le budget, mais plus dans les alertes.
 
-- **Totaliser par** « programme » ou « direction » : un tableau donne, pour chaque groupe, le nombre de **Projets**,
-  l’**Avancement**, les éléments **En retard**, **Bloqués**, les **Décisions en attente** et les **Dépendances en conflit**,
-  calculés sur les projets de la synthèse (un indicateur sans objet pour la méthode d’un projet n’est pas compté).
-- **Programmes.** Le champ **Nouveau programme** et le bouton **Ajouter** créent un programme ; chaque ligne montre le
-  nombre de ses projets et propose **Renommer** et **Mettre de côté** (ou **Remettre**). Un programme n’est jamais supprimé.
-- **Classement des projets.** Un tableau donne, pour chaque projet, son **Programme** (liste, « Aucun » possible) et sa
-  **Direction** (texte libre qui propose les directions déjà saisies) ; le changement s’enregistre aussitôt.
-![Onglet « Programmes » : totaux par programme et par direction](images/portefeuille-programmes.webp)
+- **Créer.** **Nouveau programme** demande un nom ; le reste est facultatif : but, commanditaire, responsable, début, fin
+  prévue, enveloppe et devise. La fiche du programme s’ouvre ensuite.
+- **La fiche.** Cliquez le nom d’un programme. En haut : l’avancement, les éléments bloqués et en retard, la fin prévue et le
+  budget de ses projets face à l’enveloppe. Un dépassement est écrit en toutes lettres.
+- **Ses projets.** Choisissez un projet, puis **Rattacher**, **Détacher** le retire sans rien effacer. Les barres placent chaque
+  projet dans le temps ; le trait marque aujourd’hui.
+- **Ses objectifs.** **Nouvel objectif** fixe un résultat à atteindre : un nombre (de 20 % à 80 % de dossiers en ligne) ou un oui ou
+  non. Une échéance, un responsable et les projets qui y contribuent se choisissent dans la même fenêtre.
+- **Noter une mesure.** Cliquez le nom d’un objectif, puis donnez la date et la valeur. La courbe montre le chemin parcouru.
+  Un jour porte une seule mesure : la noter de nouveau la corrige.
+- **L’état d’un objectif** se calcule seul. « À surveiller » : le chemin parcouru a plus de 10 points de retard sur le temps
+  passé entre le début et l’échéance. « Dans les temps » : il suit. « En cours » : sans début ou sans échéance, rien ne se
+  compare. S’y ajoutent « Pas encore mesuré », « Atteint » et « En retard ».
+- **Exporter** (sur la fiche) : un fichier PDF ou Excel avec les chiffres, les objectifs et les projets.
+- **Classer les projets** (replié) : un tableau donne, pour chaque projet, son **Programme** et sa **Direction** ; le changement
+  s’enregistre aussitôt. **Totaux par direction** compte les projets, l’avancement et les retards de chaque direction.
+
+Un programme ou un objectif n’est jamais supprimé : il se met de côté, puis se remet depuis **Mis de côté**, en bas de la vue.
+![Vue « Programmes et objectifs »](images/portefeuille-programmes.webp)
+
+## Choix selon le budget
+
+La vue **Choix selon le budget** du Portefeuille (sous **Autres vues**) répond à une question : quels projets et quelles
+demandes tiennent dans le budget ?
+
+- **Créer un essai**, puis donner un **Budget** et, si besoin, des **Jours disponibles**. L’essai retient aussitôt
+  l’ensemble qui a le plus fort total de scores sans dépasser ces limites. En tête : combien sont retenus, leur coût et leur
+  part du score total. Un dépassement s’écrit en rouge.
+- Chaque ligne dit **pourquoi** elle est retenue ou non. **Votre choix** l’emporte sur le calcul : **Toujours retenir** ou
+  **Toujours écarter**. Un coût absent se saisit dans la ligne ; il ne change ni le projet ni la demande.
+- Un élément sans toutes ses notes ne peut pas être choisi par le calcul : **Noter les projets** ouvre les priorités.
+- **Ce que rapporte chaque budget** : la courbe montre à partir de quel montant dépenser plus n’apporte presque plus rien.
+- **Copier dans un nouvel essai** garde le premier et permet d’en régler un autre. **Comparer les essais** les met côte à côte ;
+  ce qui change de l’un à l’autre vient en premier.
+- **Enregistrer la décision…** prépare un arbitrage avec les projets retenus et non retenus. L’essai y est joint avec tous ses
+  chiffres : le modifier ensuite ne change pas la décision gardée. Une demande retenue reste à accepter dans sa fiche.
+- **Exporter…** donne l’essai en PDF ou en Excel. **Mettre cet essai de côté** le range ; **Remettre** le fait revenir.
+
+Les réglages d’un essai s’enregistrent tout seuls. Rien ne change dans les projets ni dans les demandes.
+
+## Rapports
+
+La rubrique **Rapports** (partie **Portefeuille**) montre tous les projets en une page.
+
+- La première fois, choisissez un modèle : **Santé des projets**, **Qui fait quoi** ou **Budget et demandes**. **Rapport vide**
+  laisse tout composer. **Nouveau rapport** en ajoute un autre ; le dernier ouvert revient à la visite suivante.
+- **Filtrer** : les listes en haut (projet, programme, direction, personne) agissent sur toute la page. Un clic sur une barre fait la
+  même chose avec sa valeur ; un second clic ou **Tout afficher** revient à l’ensemble. Un cadre qui ne connaît pas un filtre le dit.
+- **Voir d’où vient un nombre** : un clic sur le nombre, ou **Voir les lignes**, ouvre la liste. Ce qui est bloqué vient d’abord, puis
+  ce qui est en retard. Un clic sur une ligne ouvre la tâche, le projet ou la demande.
+- **Modifier** ouvre la composition : **Ajouter un cadre**, **Régler**, déplacer avec les flèches, **Retirer**. Un cadre est un nombre,
+  des barres, une courbe ou un tableau. L’aperçu suit chaque réglage. Tout s’enregistre tout seul ; **Terminer** revient à la lecture.
+- **Garder ces filtres dans le rapport** les applique à chaque ouverture. Un filtre sur une personne ne se garde jamais.
+- **Exporter…** donne le rapport en PDF ou en Excel, avec les filtres affichés. **Mettre ce rapport de côté** le range ; **Remettre** le
+  fait revenir.
+
+Les projets clôturés et archivés ne comptent pas, sauf si vous cochez la case. Les montants d’une autre devise ne sont pas
+convertis : le cadre dit combien de lignes manquent.
 
 ## Arbitrages
 

@@ -140,7 +140,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
     t: TemplateRow | null,
     v: TemplateVersionRow | null,
     methodVersion: string | null,
-    rendered: { filled: string[]; missing: { slot: string; rowKey: string | null; column: string | null; label: string }[]; unbound: string[]; leftover?: string[] },
+    rendered: { filled: string[]; missing: { slot: string; rowKey: string | null; column: string | null; label: string }[]; unbound: string[]; leftover?: string[]; parts?: { condition: string; shown: boolean }[]; hidden?: string[] },
     issues: BindingIssue[],
     rows: Record<string, string[]>,
     missingWithReasons: GenerationReport['missing'],
@@ -166,8 +166,10 @@ export abstract class DocumentRendering extends DocumentTemplates {
           message: `Emplacement non remplacé, laissé tel quel dans le document : ${x} (lien, révision, champ ou saut de ligne dans le modèle).`,
         })),
       ],
-      lists: Object.entries(rows).map(([slot, r]) => ({ slot, label: bindings.find((b) => b.slot === slot)?.label ?? slot, rows: r.length })),
+      // Une liste restée dans une partie cachée n'a aucune ligne dans le document.
+      lists: Object.entries(rows).filter(([slot]) => rendered.filled.includes(slot) || !(rendered.hidden ?? []).some((h) => h.startsWith(`${slot}.`))).map(([slot, r]) => ({ slot, label: bindings.find((b) => b.slot === slot)?.label ?? slot, rows: r.length })),
       notices: macroNotices(v ? parseJson<string[]>(v.notices, []) : []),
+      ...(rendered.parts ? { parts: rendered.parts, hidden: rendered.hidden ?? [] } : {}),
     };
   }
 

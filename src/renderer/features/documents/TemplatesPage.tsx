@@ -124,7 +124,7 @@ function ImportDialog({ onClose, onImported, minutes = false }: { onClose: () =>
           label="Fichier modèle (document Word, tableur ou présentation)"
           htmlFor="documents-import-path"
           required
-          hint={MOTS.placerChamps}
+          hint={`${MOTS.placerChamps} ${MOTS.partiesSousCondition}`}
         >
           <div className="input-row">
             <input id="documents-import-path" value={path} onChange={(e) => setPath(e.target.value)} placeholder="Chemin du fichier" />
