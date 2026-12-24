@@ -7,7 +7,7 @@ import { Button, ErrorBanner } from '../../../components/ui';
 import type { Runner } from '../../../components/use-runner';
 import { NavigationContext } from '../../../shell/navigation';
 import { agoText } from '../team-texts';
-import { dropQuestion, saidBy, valueText } from './review-texts';
+import { dropQuestion, joined, saidBy, valueText } from './review-texts';
 
 function Value({ value, tag, action }: { value: TeamReviewValue; tag: string | null; action: React.ReactNode }) {
   return (
@@ -53,7 +53,7 @@ function Entry({ entry: e, message, runner, locked }: { entry: TeamReviewEntry; 
   };
   return (
     <div className="team-review-entry" data-review={e.kind} role="group" aria-label={about}>
-      {message && <p>{message}</p>}
+      {message && <p>{joined(message)}</p>}
       {e.shown && (
         <ul className="team-review-values">
           <Value
@@ -91,7 +91,7 @@ function Entry({ entry: e, message, runner, locked }: { entry: TeamReviewEntry; 
         <dl className="team-review-lines">
           {e.lines.map((l, i) => (
             <div key={i}>
-              <dt>{l.label}</dt>
+              <dt>{joined(l.label)}</dt>
               <dd>
                 <span className="team-review-text">{valueText(l.text)}</span>
                 {l.now !== null && <span className="muted small">Dans le projet : {valueText(l.now)}</span>}
@@ -135,7 +135,7 @@ export function ReviewCard({ entries, runner, inItem = false, locked = false }: 
   const latest = entries.reduce((a, e) => (e.at > a ? e.at : a), '');
   // Un avis sur le projet lui-même porte déjà son nom.
   const place = first.projectName !== null && (first.subject === first.projectName || first.subject.includes(`« ${first.projectName} »`)) ? null : first.projectName;
-  const title = inItem ? (several ? null : first.field) : first.subject;
+  const title = inItem ? (several ? null : first.field) : joined(first.subject);
   return (
     <article className="card team-review-card" aria-label={inItem ? (first.field ?? first.subject) : first.subject}>
       {title !== null && (
@@ -152,7 +152,7 @@ export function ReviewCard({ entries, runner, inItem = false, locked = false }: 
           {!inItem && <p className="muted small">{[several ? null : first.field, place, latest === '' ? null : agoText(latest)].filter(Boolean).join(' · ')}</p>}
         </header>
       )}
-      {said !== null && <p>{said}</p>}
+      {said !== null && <p>{joined(said)}</p>}
       {entries.map((e) => (
         <Fragment key={e.id}>
           {several && <h4>{e.field}</h4>}

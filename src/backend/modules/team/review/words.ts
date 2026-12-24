@@ -98,7 +98,7 @@ export const rowWord = (table: string): string => ROW_WORDS[table] ?? 'Ligne du 
 
 /** Colonnes d'une table, puis colonnes communes. */
 const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  items: { parent_id: 'Rattachement', state: 'Statut', deadline: 'Date limite' },
+  items: { parent_id: 'Parent', state: 'Statut', deadline: 'Date limite' },
   projects: { status: 'État du projet', method_version: 'Méthode' },
   board_columns: { label: 'Nom de la colonne' },
   board_display: { label: 'Nom de la colonne', hidden: 'Colonne masquée' },

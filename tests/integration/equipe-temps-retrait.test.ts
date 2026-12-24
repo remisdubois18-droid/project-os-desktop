@@ -104,7 +104,7 @@ describe('heures notées après la coupure', () => {
     // Bo apprend le retrait : ses saisies sont chez lui, avec la raison.
     await tour(bo);
     const gardees = await aVerifier(bo, 'refused');
-    expect(gardees.map((e) => e.lines.map((l) => l.text))).toEqual(expect.arrayContaining([expect.arrayContaining(['7'])]));
+    expect(gardees.map((e) => e.lines.map((l) => l.text))).toEqual(expect.arrayContaining([expect.arrayContaining(['7 j'])]));
     for (const e of gardees) expect(e.message).toContain('Donnez ces temps à la personne responsable du projet');
   });
 

@@ -55,6 +55,25 @@ describe('la même information, saisie en même temps', () => {
     }
   }, 60_000);
 
+  it('une valeur calculée ne fait pas d’avis : elle suit le choix fait sur ce dont elle dépend', async () => {
+    const { bo, fiche } = await projetPartage();
+    await champ(ana, fiche, { debut: '2027-01-04' });
+    await tour(ana, bo);
+    await champ(ana, fiche, { echeance: '2027-01-08' });
+    await champ(bo, fiche, { echeance: '2027-01-15' });
+    await tour(ana, bo, ana);
+    const vue = await seule(ana);
+    expect(vue.field).toBe('Échéance');
+    await ana.call('team.settleReview', { id: vue.id, mark: vue.mark, choice: { kind: 'other', key: vue.others[0]!.key } });
+    await tour(ana, bo);
+    for (const o of [ana, bo]) {
+      expect((await revoir(o)).total).toBe(0);
+      const { fields } = await lire(o, fiche);
+      expect(Object.values(fields)).toContain(fields.echeance === '2027-01-08' ? 5 : 12);
+      expect(o.s.db.all('SELECT * FROM team_conflicts')).toEqual([]);
+    }
+  }, 60_000);
+
   it('un choix fait sur une liste dépassée est refusé, et ne change rien', async () => {
     const { bo, fiche } = await projetPartage();
     await renomme(ana, fiche, 'Titre d’Ana');
@@ -134,8 +153,38 @@ describe('retirée ici, modifiée là', () => {
     await bo.call('team.settleReview', { id: vue.id, mark: vue.mark, choice: { kind: 'delete' } });
     await tour(bo, ana);
     expect(await ana.fiches(projet)).toEqual([]);
+    // Ana, qui croyait son travail gardé, l'apprend ; une fois lu, c'est fini.
+    const partie = await seule(ana);
+    expect(partie).toMatchObject({ kind: 'removed', itemId: null, actions: ['seen'], message: 'Bo a supprimé cet élément malgré votre modification. Il est dans la corbeille du projet.' });
+    await ana.call('team.readReview', { entries: [{ id: partie.id, mark: partie.mark }] });
     expect((await revoir(ana)).total).toBe(0);
     expect((await revoir(bo)).total).toBe(0);
+  }, 60_000);
+});
+
+describe('ajoutée ici, supprimée là', () => {
+  it('un commentaire et une case partis avec la fiche se disent à leur auteur seulement', async () => {
+    const { bo, projet, fiche } = await projetPartage();
+    await acces(bo, projet, 'Suppression');
+    await tour(ana, bo);
+    await ana.call('comment.add', { itemId: fiche, text: 'Vu ce matin' });
+    await bo.call('items.delete', { id: fiche, rev: (await lire(bo, fiche)).rev });
+    await tour(ana, bo, ana);
+    const vue = await seule(ana);
+    expect(vue).toMatchObject({ kind: 'removed', actions: ['seen'], message: 'Bo a supprimé cet élément pendant que vous y ajoutiez un commentaire. Il est dans la corbeille du projet, avec votre ajout.' });
+    expect((await revoir(bo)).total).toBe(0);
+    await ana.call('team.readReview', { entries: [{ id: vue.id, mark: vue.mark }] });
+    expect((await revoir(ana)).total).toBe(0);
+  }, 60_000);
+
+  it('un commentaire déjà connu de qui supprime ne fait aucun avis', async () => {
+    const { bo, projet, fiche } = await projetPartage();
+    await acces(bo, projet, 'Suppression');
+    await ana.call('comment.add', { itemId: fiche, text: 'Vu ce matin' });
+    await tour(ana, bo);
+    await bo.call('items.delete', { id: fiche, rev: (await lire(bo, fiche)).rev });
+    await tour(bo, ana);
+    expect((await revoir(ana)).total).toBe(0);
   }, 60_000);
 });
 
@@ -161,7 +210,7 @@ describe('saisie refusée après coup', () => {
       { label: 'Titre', text: 'Titre de Bo', now: 'Écrire le cahier des charges' },
       { label: 'Titre', text: 'Nouvelle de Bo', now: null },
     ]));
-    for (const e of entries) expect(e.message).toMatch(/Votre saisie n’est pas dans le projet ; elle est gardée ici\.$/);
+    for (const e of entries) expect(e.message).toBe('Votre accès au projet a changé avant l’arrivée de cette saisie. Demandez l’accès à la personne responsable du projet. Votre saisie n’est pas dans le projet ; elle est gardée ici.');
     expect((await revoir(ana)).total).toBe(0);
     await bo.call('team.readReview', { entries: entries.map(({ id, mark }) => ({ id, mark })) });
     await renomme(ana, (await ana.call('items.list', { projectId: projet }))[0]!.id, 'Changé par Ana');
@@ -175,6 +224,7 @@ describe('saisie refusée après coup', () => {
     await tour(ana, bo);
     for (let i = 0; i < 2; i++) {
       const e = (await revoir(bo)).entries.find((x) => x.actions.includes('again'))!;
+      expect(e.message).toMatch(/^Votre accès avait changé avant l’arrivée de cette saisie\. Vous avez de nouveau l’accès : vous pouvez la proposer à nouveau\./);
       await bo.call('team.proposeAgain', { id: e.id, mark: e.mark });
     }
     expect((await revoir(bo)).total).toBe(0);
@@ -218,8 +268,30 @@ describe('numéros et décisions', () => {
     const vue = (await revoir(ana)).entries.find((e) => e.kind === 'decisions')!;
     expect([vue.shown!, ...vue.others].map((v) => v.text).sort()).toEqual(['Refusé : Budget absent', 'Refusé : Dossier incomplet']);
     expect(vue.subject).toMatch(/^Jalon « /);
+    expect(vue.message).toBe('Deux décisions ont été prises en même temps. L’étape n’est pas passée : une nouvelle décision peut être prise.');
     await decide(ana, 'Vu avec Bo');
     await tour(ana, bo);
     for (const o of [ana, bo]) expect((await revoir(o)).entries.filter((e) => e.kind === 'decisions')).toEqual([]);
+  }, 60_000);
+
+  it('un accord et un refus en même temps : l’étape est passée, la carte dit que l’accord compte', async () => {
+    const { bo } = await projetPartage();
+    const projet = (await ana.call('projects.create', { name: 'Par étapes', code: 'ETAPES', methodKey: 'builtin.phases' })).id;
+    await ana.call('team.shareProject', { projectId: projet, access: [{ memberId: (await membre(bo)).id, access: { kind: 'owner' } }] });
+    await tour(ana, bo);
+    const decide = async (o: Ordinateur, kind: 'derogation' | 'rejected', comment: string) => {
+      const p = (await o.call('projects.get', { id: projet })).project;
+      await o.call('phases.decide', { projectId: projet, rev: p.rev, phaseKey: p.currentPhase!, kind, comment });
+    };
+    await decide(ana, 'derogation', 'Accord donné en réunion');
+    await new Promise((f) => setTimeout(f, 20));
+    await decide(bo, 'rejected', 'Budget absent');
+    await tour(ana, bo, ana);
+    for (const o of [ana, bo]) {
+      const vue = (await revoir(o)).entries.find((e) => e.kind === 'decisions')!;
+      expect(vue.shown!.text).toContain('Accord donné en réunion');
+      expect(vue.others.map((v) => v.text)).toEqual(['Refusé : Budget absent']);
+      expect(vue.message).toMatch(/L’étape est passée : la décision de .+ s’applique\. Si elle ne convient pas, voyez-le ensemble\.$/);
+    }
   }, 60_000);
 });
