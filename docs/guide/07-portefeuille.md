@@ -139,7 +139,7 @@ ne change rien aux projets.
   que la frise du planning). Un projet sans élément daté n’a pas de barre : la ligne dit « Aucune date ».
 - **▲** marque la fin prévue d’une étape (planifiée dans l’onglet Étapes du projet) ; **▲!** dit qu’elle est dépassée
   pour l’étape en cours d’un projet actif. **◆** marque un jalon daté (élément de type jalon qui a une date) ; un jalon
-  sans date n’est pas placé. Le trait pointillé est **aujourd’hui**.
+  sans date n’est pas placé. Le trait vertical, avec sa pastille « Aujourd’hui », est la date du jour.
 - Si les étapes d’un projet n’ont pas pu être lues, la ligne dit « Étapes non lues ».
 - « N dépendances en conflit » reprend le nombre de la rubrique « Dépendances » et y mène d’un clic.
 - Le nom du projet est un bouton : clic ou Entrée ouvre le projet. Chaque ligne a aussi une phrase lue par le lecteur
