@@ -118,8 +118,9 @@ Une contrainte de la base ne refuse jamais un lot, sinon le résultat dépendrai
 
 - Le créateur ouvre l'équipe : son ordinateur signe l'acte de départ. Toute la suite (invitation, profil, retrait) est une chaîne de lots
   signés, contrôlée par chaque poste (`src/core/team/acts.ts`). L'invitation porte l'empreinte du lot d'ouverture.
-- **Rang des administrateurs** : on ne retire, ne nomme ou n'équipe que quelqu'un nommé après soi. Deux retraits croisés n'ont donc qu'une issue, même
-  si l'un antidate. Conséquence : personne d'autre ne retire le créateur. **[confirmé]** le 2026-12-24 : un autre administrateur doit pouvoir le retirer ; à faire (D-545)
+- **Rang des administrateurs** : on ne démet, ne renomme administrateur ou n'équipe que quelqu'un nommé après soi. Le retrait, lui, ne regarde pas le
+  rang : un administrateur peut retirer celui qui a créé l'équipe, **[confirmé]** le 2026-12-24. Deux administrateurs qui se retirent l'un l'autre
+  sont départagés par un troisième ([D-545](../decisions/D-545.md)).
 - Personne ne se retire ni ne se démet lui-même comme membre (un voleur le ferait) : on part en retirant ses ordinateurs.
 - Un ordinateur retiré n'exclut plus personne. Entre deux ordinateurs d'une même personne qui se retirent l'un l'autre sans s'être vus, les deux
   sortent. Un administrateur retire le volé : ce que le voleur a fait ensuite tombe, le travail écarté revient.
