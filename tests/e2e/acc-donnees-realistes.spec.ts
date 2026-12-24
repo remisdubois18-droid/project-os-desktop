@@ -165,7 +165,7 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
 
   // Vues de l'écran Portefeuille (dépendances entre actions comprises).
   await rubrique(page, 'Vue d’ensemble');
-  for (const o of ['Dépendances', 'Charge partagée', 'Feuille de route', 'Priorités', 'Programmes', 'Arbitrages']) {
+  for (const o of ['Dépendances', 'Charge partagée', 'Feuille de route', 'Priorités', 'Programmes et objectifs', 'Arbitrages']) {
     // Audit de simplicité (S4, D-447) : les vues autres que « Projets à surveiller » sont sous « Autres vues ».
     await vuePortefeuille(page, o);
     await mesurer(page, `Portefeuille › Portefeuille › ${o}`, releve);
