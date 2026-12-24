@@ -174,3 +174,14 @@ describe('écarts initial / révisé expliqués par les décisions (EXT-D5, S19)
     expect(changed[0]).toMatchObject({ delta: null, byDecisions: null, unexplained: null });
   });
 });
+
+describe('liste dépendante obligatoire (D-595)', () => {
+  it('la liste dont elle dépend est demandée aussi', () => {
+    const def = structuredClone(DEF);
+    def.objectTypes.find((t) => t.key === 'ligne_budgetaire')!.fields.push(
+      { key: 'famille', label: 'Famille', type: 'enum', options: [{ key: 'a', label: 'A' }] },
+      { key: 'poste', label: 'Poste', type: 'enum', required: true, optionsFrom: 'famille', options: [{ key: 'x', label: 'X', parents: ['a'] }] },
+    );
+    expect(budgetLineTypes(def, FIN)[0]!.asked.map((f) => f.key)).toEqual(['famille', 'poste']);
+  });
+});
