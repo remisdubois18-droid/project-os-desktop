@@ -41,12 +41,12 @@ import { meetingPlaceField } from '../../../core/meetings/place';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
-import { useDirtyGuard } from '../../components/leave-guard';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { meetingPreparationPanels } from '../registry';
 import type { ProjectContext } from '../types';
 import { ReadyLine, ReadyList } from '../../components/ready-line';
+import { useStepGuard } from './common';
 import { MODE_LABELS } from './MinutesMode';
 import './before-session.css';
 import { CAPABILITY_NOTE, CAPABILITY_STATE_LABELS, hostRequestMessage, MEETING_PLATFORM_LABELS, meetingPlatform, platformCapabilities, type MeetingPlatform } from '../../../core/meetings/invitation';
@@ -312,7 +312,7 @@ export function PlaceForm({ meeting, field, onDone }: { meeting: Item; field: Fi
   const saved = meeting.fields[field.key] ?? null;
   const [value, setValue] = useState<FieldValue>(saved);
   const { run, error, busy } = useRunner();
-  useDirtyGuard((value ?? '') !== (saved ?? ''));
+  useStepGuard((value ?? '') !== (saved ?? ''));
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const text = typeof value === 'string' ? value.trim() : '';

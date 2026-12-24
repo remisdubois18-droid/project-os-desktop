@@ -25,7 +25,7 @@ import { MeetingSends } from '../../components/send-by-mail/MeetingSends';
 import { StateBadge } from '../projects/StateBadge';
 import { meetingPanels } from '../registry';
 import type { MeetingProposalSource, ProjectContext } from '../types';
-import { concernsProject, meetingProposeOffered } from './common';
+import { concernsProject, leaveStep, meetingProposeOffered } from './common';
 import { ProposalDialog } from './ProposalDialog';
 import type { PassageRange } from '../../../core/meetings/proposal-source';
 import { notedParticipants } from '../../../core/meetings/noted-participants';
@@ -199,6 +199,9 @@ export function MeetingContent({
     requestPassage(meetingId, recordingId, range);
     setStep('minutes');
   };
+  const goTo = (next: Step) => {
+    if (next !== step) leaveStep(() => setStep(next));
+  };
 
   return (
     <article className="meetings-meeting" data-meeting-ref={m.ref} {...typingRecord('meeting', meetingId)}>
@@ -263,7 +266,7 @@ export function MeetingContent({
       )}
       {/* Mandat D-288, r2-source (RD-3a, D-300) : réunion tenue et enregistrée, un clic propose la transcription et le brouillon ;
           l'avancement se suit dans « Compte rendu ». Rien n'est lancé sans ce clic. */}
-      {d.category === 'done' && step !== 'minutes' && <ClosurePrompt detail={d} onFollow={() => setStep('minutes')} />}
+      {d.category === 'done' && step !== 'minutes' && <ClosurePrompt detail={d} onFollow={() => goTo('minutes')} />}
       {d.category === 'cancelled' && (
         <div className="banner banner-warning meetings-state" role="status" data-meeting-state="cancelled">
           <strong>Réunion annulée.</strong> Son contenu est en lecture seule. Les propositions déjà faites peuvent encore être acceptées ou
@@ -277,7 +280,7 @@ export function MeetingContent({
       <TabGroups<Step>
         label="Zones de la réunion — avant : préparation ; pendant : notes ; après : compte rendu et suites"
         active={step}
-        onChange={setStep}
+        onChange={goTo}
         groups={[
           { key: 'avant', label: 'Avant', tabs: [{ key: 'preparation', label: `Préparation (${d.agenda.length})` }] },
           { key: 'pendant', label: 'Pendant', tabs: [{ key: 'session', label: 'Tenue' }] },

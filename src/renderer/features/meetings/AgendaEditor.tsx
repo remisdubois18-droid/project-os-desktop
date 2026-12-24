@@ -2,7 +2,7 @@
  * Ordre du jour d'une réunion en préparation : intitulé, temps prévu, but et intervenant de chaque point (D-565), rangement à la
  * souris ou au clavier, total comparé à la durée de la réunion, et reprise des points laissés par la réunion précédente (D-566).
  */
-import { useState, type DragEvent, type FormEvent } from 'react';
+import { useRef, useState, type DragEvent, type FormEvent, type RefObject } from 'react';
 import { AGENDA_DURATION_MAX, AGENDA_PURPOSES, type AgendaPoint, type AgendaPurpose, type MeetingDetail, type Preparation } from '../../../core/contracts/api/meetings';
 import { findType } from '../../../core/domain/method-model';
 import { AGENDA_PURPOSE_LABELS, agendaPlanWords, agendaText, agendaTotals, minutesLabel, plannedStarts } from '../../../core/meetings/agenda-plan';
@@ -11,13 +11,13 @@ import { call } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { dayInWords, formatDate } from '../../components/dates';
 import { Sign } from '../../components/icons';
-import { useDirtyGuard } from '../../components/leave-guard';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
 import { hoursText } from './BeforeSession';
-import { readRecoveryCopy } from './common';
+import { readRecoveryCopy, useStepGuard } from './common';
 import { privateTextOf } from './PrivateNotes';
 import './agenda.css';
 
@@ -50,15 +50,17 @@ export function pointLossWords(p: { title: string; notes: string; unsaved: strin
   return words.length ? words.join('\n') : null;
 }
 
-function PointForm({ point, people, onDone }: { point: AgendaPoint; people: readonly string[]; onDone: () => void }) {
+/** `changed` : vrai tant que ce formulaire a une saisie à perdre. */
+function PointForm({ point, people, changed, onDone }: { point: AgendaPoint; people: readonly string[]; changed: RefObject<boolean>; onDone: () => void }) {
   const [title, setTitle] = useState(point.title);
   const [duration, setDuration] = useState(point.durationMin ? String(point.durationMin) : '');
   const [purpose, setPurpose] = useState<AgendaPurpose | ''>(point.purpose ?? '');
   const [presenter, setPresenter] = useState(point.presenter ?? '');
   const { run, error, busy } = useRunner();
   const minutes = durationToSend(duration);
-  // RCI-05 (audit du 21/12/2026) : point en cours de modification : quitter la rubrique demande confirmation.
-  useDirtyGuard(title !== point.title || duration !== (point.durationMin ? String(point.durationMin) : '') || purpose !== (point.purpose ?? '') || presenter !== (point.presenter ?? ''));
+  // RCI-05 (audit du 21/12/2026) : point en cours de modification : quitter la rubrique, l'étape ou ce point demande confirmation.
+  changed.current = title !== point.title || duration !== (point.durationMin ? String(point.durationMin) : '') || purpose !== (point.purpose ?? '') || presenter !== (point.presenter ?? '');
+  useStepGuard(changed.current);
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (minutes === undefined) return;
@@ -153,16 +155,23 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
   const [title, setTitle] = useState('');
   const [duration, setDuration] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
+  const editingChanged = useRef(false);
   const [dragged, setDragged] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const { run, error, busy } = useRunner();
-  // RCI-05 : intitulé d'un nouveau point tapé et pas encore ajouté : quitter la rubrique demande confirmation.
-  useDirtyGuard(title.trim() !== '');
+  // RCI-05 : intitulé d'un nouveau point tapé et pas encore ajouté : quitter la rubrique ou l'étape demande confirmation.
+  useStepGuard(title.trim() !== '');
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
   const people = detail.participants.map((p) => p.name);
   const starts = plannedStarts(points, detail.hours);
   const minutes = durationToSend(duration);
 
+  const closeEdit = () => {
+    editingChanged.current = false;
+    setEditing(null);
+  };
+  /** Ouvre un point ; celui qui est déjà ouvert se referme : question s'il a changé (le nouveau point commencé, lui, reste). */
+  const edit = (id: string) => (editing !== null && editingChanged.current ? afterLeaveGuards(() => setEditing(id)) : setEditing(id));
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (minutes === undefined) return;
@@ -260,7 +269,7 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
                   {starts[i] && <span className="agenda-start">{starts[i]}</span>}
                 </span>
                 {editing === p.id ? (
-                  <PointForm point={p} people={people} onDone={() => setEditing(null)} />
+                  <PointForm point={p} people={people} changed={editingChanged} onDone={closeEdit} />
                 ) : (
                   <>
                     <span className="agenda-main">
@@ -287,7 +296,7 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
                           <Button size="sm" variant="ghost" disabled={busy || i === points.length - 1} onClick={() => void run(() => call('meetings.moveAgendaPoint', { id: p.id, direction: 'down' }))} aria-label={`Descendre le point « ${p.title} »`}>
                             <Sign kind="down" />
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setEditing(p.id)} aria-label={`Modifier le point « ${p.title} »`}>
+                          <Button size="sm" variant="ghost" onClick={() => edit(p.id)} aria-label={`Modifier le point « ${p.title} »`}>
                             Modifier
                           </Button>
                           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(p)} aria-label={`Retirer le point « ${p.title} »`}>

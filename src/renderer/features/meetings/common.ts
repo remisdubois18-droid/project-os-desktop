@@ -5,6 +5,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { mergeMinutesSections } from '../../../core/meetings/merge';
 import { call } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { allSettled, inOrder, readAndAdopt, type LocalCopy } from '../../components/old-meeting-notes';
 
 export type { LocalCopy };
@@ -29,6 +30,29 @@ export function meetingProposeOffered(input: { editable: boolean; def: MethodDef
 }
 
 export const concernsProject = (projectId: string) => (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
+
+/* ------------------------------------------------------------------ Formulaires d'une étape */
+
+/** Formulaires ouverts dans l'étape affichée : changer d'étape les referme, alors que les outils de la réunion restent ouverts. */
+const stepForms = new Set<() => boolean>();
+
+/** Garde de sortie d'un formulaire sans copie de secours : la question ordinaire (`useDirtyGuard`), posée aussi au changement d'étape. */
+export function useStepGuard(dirty: boolean): void {
+  useDirtyGuard(dirty);
+  const now = useRef(dirty);
+  now.current = dirty;
+  useEffect(() => {
+    const form = () => now.current;
+    stepForms.add(form);
+    return () => void stepForms.delete(form);
+  }, []);
+}
+
+/** Change d'étape ; la question n'est posée que si l'étape a une saisie à perdre (un enregistrement en cours, lui, continue). */
+export function leaveStep(go: () => void): void {
+  if ([...stepForms].some((dirty) => dirty())) afterLeaveGuards(go);
+  else go();
+}
 
 /* ------------------------------------------------------------------ Saisies non enregistrées */
 

@@ -22,6 +22,7 @@ import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -644,6 +645,10 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const next = openUpcoming(meetings, today).find((m) => m.date !== null) ?? null;
   const current = meetings.find((m) => m.item.id === selected) ? selected : null;
   const writable = projectWritable(ctx.project, 'reunions');
+  /** Ouvre une autre réunion : celle qui est ouverte se referme, une saisie sans copie de secours fait poser la question. */
+  const open = (id: string) => {
+    if (id !== current) afterLeaveGuards(() => setSelected(id));
+  };
 
   return (
     <div className="meetings">
@@ -658,10 +663,12 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
             <Button
               className="meetings-followups-btn"
               aria-pressed={followUps && !current}
-              onClick={() => {
-                setSelected(null);
-                setFollowUps(!followUps || !!current);
-              }}
+              onClick={() =>
+                afterLeaveGuards(() => {
+                  setSelected(null);
+                  setFollowUps(!followUps || !!current);
+                })
+              }
             >
               Suites des réunions
             </Button>
@@ -674,7 +681,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <ul className="meetings-rows">
               {upcoming.map((m) => (
-                <MeetingRow key={m.item.id} m={m} ctx={ctx} today={today} selected={m.item.id === current} onSelect={() => setSelected(m.item.id)} />
+                <MeetingRow key={m.item.id} m={m} ctx={ctx} today={today} selected={m.item.id === current} onSelect={() => open(m.item.id)} />
               ))}
             </ul>
           )}
@@ -690,7 +697,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
                   ctx={ctx}
                   today={today}
                   selected={m.item.id === current}
-                  onSelect={() => setSelected(m.item.id)}
+                  onSelect={() => open(m.item.id)}
                   {...(writable && meetingToClose(m, today) ? { toClose: { writable } } : {})}
                 />
               ))}
@@ -699,7 +706,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
         </nav>
         <section className="meetings-detail" aria-label="Réunion sélectionnée">
           {current ? (
-            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} onOpenMeeting={setSelected} />
+            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} onOpenMeeting={open} />
           ) : followUps ? (
             <FollowUps ctx={ctx} today={today} onOpenMeeting={setSelected} />
           ) : next ? (
@@ -735,7 +742,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           onClose={() => setScheduling(false)}
           onScheduled={(id) => {
             setScheduling(false);
-            setSelected(id);
+            open(id);
           }}
         />
       )}
