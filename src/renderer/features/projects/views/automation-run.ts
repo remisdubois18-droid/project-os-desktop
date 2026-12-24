@@ -10,7 +10,7 @@
  * confirmation de prêt au lieu de le répéter. **Jamais** de changement d’étape ni d’action sur le projet.
  */
 import type { Item } from '../../../../core/contracts/entities';
-import type { BoardArchiveState, BoardState, BoardTemplatesState } from '../../../../core/contracts/api/boards';
+import type { BoardArchiveState, BoardState, BoardTemplateRecord, BoardTemplatesState } from '../../../../core/contracts/api/boards';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { RunRecord } from '../../../../core/contracts/api/automations';
 import type { MethodDefinition } from '../../../../core/contracts/method';
@@ -45,7 +45,8 @@ import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import { findType } from '../../../../core/domain/method-model';
 import { boardHolds, boardLabelOf, labelledCards, ownBoardOf } from '../../../../core/domain/project-boards';
 import { calendarFor, normalizeName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
-import { runTemplateCard, type CopyCall } from './card-copy-run';
+import { refusalText, runTemplateCard, type CopyCall } from './card-copy-run';
+import { fromTemplateMissingFields, fromTemplateMissingLabels } from './kanban-template-messages';
 
 export type RunCall = CopyCall;
 
@@ -64,7 +65,7 @@ export interface ButtonContext {
   items: Item[];
   labels: { id: string; name: string }[];
   assignments: { itemId: string; labelId: string }[];
-  templates: { id: string; typeKey: string; title: string; usable: boolean; archivedAt: string | null; fields: Record<string, unknown>; labelNames: string[]; entries: string[] }[];
+  templates: { id: string; typeKey: string; title: string; usable: boolean; archivedAt: string | null; fields: Record<string, unknown>; labelNames: string[]; entries: string[]; leftFields?: BoardTemplateRecord['leftFields'] }[];
   /**
    * Jours de travail de la personne responsable, lus par l'écran (`use-automations.ts`, jamais ici : CAL-f, D-164). **Absent = jours non lus** : l'échéance d'un
    * geste « dans N jours de travail » n'est pas posée et la phrase le dit.
@@ -95,8 +96,8 @@ export interface ButtonRunResult {
 }
 
 const errOf = (e: unknown): { message: string; reason: string | null; code: string | null } => {
-  const err = e as { message?: unknown; code?: unknown; details?: { reason?: unknown } | null };
-  return { message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
+  const err = e as { code?: unknown; details?: { reason?: unknown } | null };
+  return { message: refusalText(e), reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
 };
 export const LENT_REASON = 'lent_confirmation_required';
 
@@ -158,7 +159,7 @@ export async function readButtonContext(call: RunCall, a: { projectId: string; v
     items,
     labels: labelState.labels.map((l) => ({ id: l.id, name: l.name })),
     assignments: labelState.assignments.map((x) => ({ itemId: x.itemId, labelId: x.labelId })),
-    templates: templates.map((t) => ({ id: t.id, typeKey: t.typeKey, title: t.title, usable: t.usable, archivedAt: t.archivedAt, fields: t.fields, labelNames: t.labelNames, entries: t.entries })),
+    templates: templates.map((t) => ({ id: t.id, typeKey: t.typeKey, title: t.title, usable: t.usable, archivedAt: t.archivedAt, fields: t.fields, labelNames: t.labelNames, entries: t.entries, ...(t.leftFields ? { leftFields: t.leftFields } : {}) })),
     ...(a.dueDays ? { dueDays: a.dueDays } : {}),
   };
 }
@@ -394,7 +395,7 @@ export async function runButton(
       const r = await runTemplateCard(
         call,
         ctx.projectId,
-        { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries },
+        { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries, leftFields: t.leftFields },
         t.title,
         { viewKey: ctx.viewKey, columnId: first ? null : a.spec.target.column, labelId: boardLabelIn(ctx) },
       );
@@ -406,6 +407,8 @@ export async function runButton(
         const card: EffectCard = { id: r.item.id, created: true, changes: [] };
         result.effects.cards.push(card);
         for (const f of r.failures) result.failures.push({ ref: r.item.ref, message: f.message, reason: f.reason });
+        if (r.missingFields.length > 0) notes.push(fromTemplateMissingFields(r.missingFields));
+        if (r.missingLabels.length > 0) notes.push(fromTemplateMissingLabels(r.missingLabels));
         let item = r.item;
         for (const step of a.spec.steps) {
           if (stopped) break;

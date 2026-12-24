@@ -16,6 +16,7 @@ import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { cleanLine } from '../../../core/domain/board-paste';
 import {
+  fittingFields,
   readTemplate,
   TEMPLATE_ARCHIVED_SUMMARY,
   TEMPLATE_RESTORED_SUMMARY,
@@ -54,7 +55,7 @@ export class BoardTemplateService {
 
   /** Modèles du projet (actifs et archivés), dans l'ordre de création ; lecture défensive (aucune exception sur une ligne forgée). */
   getTemplates(projectId: string): BoardTemplatesState {
-    const { project } = this.project(projectId, false);
+    const { project, def } = this.project(projectId, false);
     const rows = this.s.db.all<TemplateRow>(
       'SELECT id, project_id, type_key, title, fields, created_at, created_by, archived_at, archived_by FROM board_card_templates WHERE project_id = ? ORDER BY created_at, id',
       project.id,
@@ -71,11 +72,24 @@ export class BoardTemplateService {
         archivedAt: r.archived_at === null ? null : String(r.archived_at),
         archivedBy: r.archived_by === null ? null : cleanLine(String(r.archived_by)),
       };
-      return read.usable
-        ? { ...base, title: read.title, usable: true, fields: read.fields as BoardTemplateRecord['fields'], labelNames: read.labelNames, entries: read.entries }
-        : { ...base, title: read.title, usable: false, fields: {}, labelNames: [], entries: [] };
+      if (!read.usable) return { ...base, title: read.title, usable: false, fields: {}, labelNames: [], entries: [] };
+      // Le modèle gardé ne change pas : seul ce que la carte reprendra est rendu, avec le nom de ce qui est laissé.
+      const type = findType(def, base.typeKey);
+      const { fields, unfit } = type ? fittingFields(type.fields, read.fields) : { fields: read.fields, unfit: [] };
+      const leftFields = unfit.map((f) => ({ label: f.label ?? this.formerLabel(project, base.typeKey, f.key), ...(f.partly ? { partly: f.partly } : {}) }));
+      return { ...base, title: read.title, usable: true, fields: fields as BoardTemplateRecord['fields'], ...(leftFields.length > 0 ? { leftFields } : {}), labelNames: read.labelNames, entries: read.entries };
     });
     return { projectId: project.id, templates };
+  }
+
+  /** Nom d'un champ que la méthode n'a plus, lu dans la plus récente de ses versions (ou de celles dont elle est la copie) qui l'a ; à défaut, sa clé. */
+  private formerLabel(project: Project, typeKey: string, key: string): string {
+    const keys = [project.methodKey, ...this.s.methods.ancestorsOf(project.methodKey)];
+    for (const m of this.s.methods.list().filter((x) => keys.includes(x.key))) {
+      const label = findType(this.s.methods.definition(m.key, m.version), typeKey)?.fields.find((f) => f.key === key)?.label;
+      if (label) return label;
+    }
+    return key;
   }
 
   /** Un seul instant pour toutes les écritures du geste : l'opération porte cet instant, les autres postes et le point le reprennent (mêmes heures partout). */

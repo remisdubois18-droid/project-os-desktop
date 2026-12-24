@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import type { ProjectBoard } from '../../../../core/contracts/entities';
 import { boardMode } from '../../../../core/domain/board';
 import type { LabelRecord } from '../../../../core/domain/labels';
-import { boardTypes, ownBoardOf, PROJECT_BOARD_NAME_MAX, PROJECT_BOARDS_MAX, validateBoardName } from '../../../../core/domain/project-boards';
+import { BOARD_TYPES_GONE, boardsWithoutType, boardTypes, lacksTypes, ownBoardOf, PROJECT_BOARD_NAME_MAX, PROJECT_BOARDS_FULL, PROJECT_BOARDS_MAX, validateBoardName } from '../../../../core/domain/project-boards';
 import { foldText } from '../../../../core/domain/text';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { Button, FormField, Modal } from '../../../components/ui';
@@ -30,6 +30,7 @@ export function KanbanBoardsDialog({ ctx, viewKey, labels, onClose }: KanbanBoar
   const views = def.views.filter((v) => v.kind === 'kanban');
   const boards = ctx.boards ?? [];
   const retired = boards.filter((b) => b.retiredAt !== null);
+  const full = boards.length - retired.length >= PROJECT_BOARDS_MAX;
   const retireNote = teamRightNote(ctx.project, 'pilotage', 'delete');
   const open = (key: string) => {
     onClose();
@@ -56,6 +57,9 @@ export function KanbanBoardsDialog({ ctx, viewKey, labels, onClose }: KanbanBoar
       setBusy(false);
     }
   };
+  const retireButton = (board: ProjectBoard) => (
+    <Button size="sm" variant="ghost" aria-label={M.retireName(board.name)} title={retireNote ?? undefined} disabled={busy || !!retireNote} onClick={() => void run('board.retireBoard', board)}>{M.RETIRE}</Button>
+  );
   const cardsOf = (board: ProjectBoard) => (board.labelId === null ? M.ALL_CARDS : M.labelCards(labels.find((l) => l.id === board.labelId)?.name ?? null));
   return (
     <Modal
@@ -64,7 +68,7 @@ export function KanbanBoardsDialog({ ctx, viewKey, labels, onClose }: KanbanBoar
       footer={
         <>
           <Button onClick={onClose}>{M.CLOSE}</Button>
-          <Button variant="primary" data-testid="boards-new" disabled={busy || boards.length - retired.length >= PROJECT_BOARDS_MAX} onClick={() => setForm({ board: null })}>
+          <Button variant="primary" data-testid="boards-new" disabled={busy || full} onClick={() => setForm({ board: null })}>
             {M.NEW_BOARD}
           </Button>
         </>
@@ -84,27 +88,40 @@ export function KanbanBoardsDialog({ ctx, viewKey, labels, onClose }: KanbanBoar
                 {board && (
                   <>
                     <Button size="sm" variant="ghost" aria-label={M.editName(v.label)} disabled={busy} onClick={() => setForm({ board })}>{M.EDIT}</Button>
-                    <Button size="sm" variant="ghost" aria-label={M.retireName(v.label)} title={retireNote ?? undefined} disabled={busy || !!retireNote} onClick={() => void run('board.retireBoard', board)}>{M.RETIRE}</Button>
+                    {retireButton(board)}
                   </>
                 )}
               </div>
             </li>
           );
         })}
+        {boardsWithoutType(def, boards).map((b) => (
+          <li key={b.id} data-board={b.viewKey}>
+            <div>
+              <strong>{b.name}</strong>
+              <span className="small muted">{BOARD_TYPES_GONE}</span>
+            </div>
+            <div className="kanban-views-actions">{retireButton(b)}</div>
+          </li>
+        ))}
       </ul>
+      {full && <p className="small muted">{PROJECT_BOARDS_FULL}</p>}
       {retired.length > 0 && (
         <section className="kanban-views-edit" data-testid="boards-retired">
           <h3>{M.RETIRED_TITLE}</h3>
           <ul>
-            {retired.map((b) => (
-              <li key={b.id}>
-                {b.name}
-                <span className="kanban-views-actions">
-                  <Button size="sm" variant="ghost" aria-label={M.editName(b.name)} disabled={busy} onClick={() => setForm({ board: b })}>{M.EDIT}</Button>
-                  <Button size="sm" aria-label={M.restoreName(b.name)} title={retireNote ?? undefined} disabled={busy || !!retireNote} onClick={() => void run('board.restoreBoard', b)}>{M.RESTORE}</Button>
-                </span>
-              </li>
-            ))}
+            {retired.map((b) => {
+              const note = lacksTypes(def, b) ? BOARD_TYPES_GONE : retireNote;
+              return (
+                <li key={b.id}>
+                  {b.name}
+                  <span className="kanban-views-actions">
+                    <Button size="sm" variant="ghost" aria-label={M.editName(b.name)} disabled={busy} onClick={() => setForm({ board: b })}>{M.EDIT}</Button>
+                    <Button size="sm" aria-label={M.restoreName(b.name)} title={note ?? undefined} disabled={busy || !!note} onClick={() => void run('board.restoreBoard', b)}>{M.RESTORE}</Button>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

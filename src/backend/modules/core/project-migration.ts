@@ -73,6 +73,8 @@ interface Snapshot {
   /** État des phases avant la migration (stu-T4) ; absent d'un instantané plus ancien. */
   phases?: PhaseRowSnapshot[];
   items: { id: string; fields: FieldValues; state: string | null; rev: number; phase?: string | null }[];
+  /** Ce que chaque module a changé en suivant la nouvelle version (studio-1) ; absent : rien, ou instantané d'avant. */
+  modules?: Record<string, unknown>;
 }
 
 export class ProjectMigrationService {
@@ -351,6 +353,11 @@ export class ProjectMigrationService {
         who,
         project.id,
       );
+      // Avant l'événement « migré » : ce que les modules inscrivent au Journal n'empêche pas le retour à l'ancienne version.
+      for (const [id, m] of this.s.projectMigrationHooks) {
+        const saved = m.afterProjectMigrate!(this.s, { projectId: project.id, from, to, toVersion: params.toVersion, migrationId, now });
+        if (saved !== undefined) snapshot.modules = { ...snapshot.modules, [id]: saved };
+      }
       const ev = this.s.record({
         projectId: project.id,
         entityKind: 'project',
@@ -558,6 +565,7 @@ export class ProjectMigrationService {
         );
         this.s.record({ projectId: project.id, entityKind: 'item', entityId: saved.id, action: 'migration_reverted', changes, data: { ref: current.ref }, correlationId: row.id });
       }
+      for (const [id, saved] of Object.entries(snap.modules ?? {})) this.s.projectMigrationHooks.get(id)?.afterProjectMigrationRevert?.(this.s, { projectId: project.id, migrationId: row.id, now, saved });
       const backKey = snap.project.method_key ?? row.from_key ?? project.methodKey;
       this.s.db.run(
         'UPDATE projects SET method_key = ?, method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
