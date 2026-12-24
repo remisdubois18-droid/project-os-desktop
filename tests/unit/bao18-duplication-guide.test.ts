@@ -36,4 +36,11 @@ describe('guide : « Dupliquer un projet »', () => {
     expect(text).not.toMatch(/en partie créé|les documents et leurs versions|le budget, les temps passés|automatisations/);
     for (const word of ['rien n’est créé', 'date limite', 'contrainte de date', 'automatismes', 'affectations de personnes']) expect(text).toContain(word);
   });
+  // D-314, D-351 : carte, tableau et modèle de carte passent par le lot de l'écran, comme la duplication d'un projet.
+  it('copie d’un élément, d’une colonne, d’un tableau et carte tirée d’un modèle : tout ou rien, jamais une copie partielle', () => {
+    const text = guide.slice(0, guide.indexOf('## Dupliquer un projet')).replace(/\s+/g, ' ');
+    expect(text).not.toMatch(/n’est pas atomique|existe, partiel|les cartes déjà copiées restent/);
+    expect(text).toContain('**Tout ou rien.** Si la carte, une étiquette ou une case est refusée, rien n’est créé');
+    expect(text).toContain('**Tout ou rien** : si vous l’arrêtez ou si une opération échoue, rien n’est créé');
+  });
 });

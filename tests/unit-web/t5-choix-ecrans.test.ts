@@ -55,7 +55,7 @@ describe('barre d’actions', () => {
     expect(out).toContain('aria-describedby="kanban-select-why"');
     expect(out).toContain('Choisissez au moins une carte.');
     expect(out).not.toMatch(/ disabled(=|>| )/);
-    expect(out).toContain('Choisissez des cartes, puis une action. Déplacer, Étiqueter et Archiver s’appliquent à toutes les cartes choisies ou à aucune. Copier crée les cartes une par une.');
+    expect(out).toContain('Choisissez des cartes, puis une action. Déplacer, Étiqueter, Archiver et Copier s’appliquent à toutes les cartes choisies ou à aucune.');
   });
   it('trois cartes choisies : « 3 cartes choisies », actions actives, « Tout désélectionner » et « Terminer » présents', () => {
     const out = layer({ selected: ['a', 'b', 'c'] }, { raw: ['a', 'b', 'c'] });
