@@ -119,7 +119,7 @@ fichier est rangé dans le dossier partagé, et la liste **Prêts en cours** not
 
 Dans « Ouvrir un projet du dossier partagé », le détail d’un fichier montre son offre (« Don de Paul à Marie, prêt jusqu’au … »).
 **Reprendre** crée le projet sur ce poste. Si le fichier **vous est adressé**, aucun motif n’est demandé ; sinon — un fichier
-« Enregistrer » ordinaire, un don à quelqu’un d’autre, un retour qui ne répond pas à un prêt de ce poste — un **motif** de 2 à 500
+« Enregistrer » ordinaire, un don à quelqu’un d’autre, un retour qui ne répond pas à un prêt de ce poste — un **motif** de 3 à 500
 caractères est **obligatoire**. C’est une reprise **sans l’accord** de la personne qui tenait le projet : le motif est écrit dans
 l’historique du projet, qui voyage avec lui. La personne qui l’avait ne le voit qu’après un geste de la nouvelle détentrice
 (enregistrer ou donner le projet) : l’application n’écrit rien dans le dossier de sa propre initiative. Un don déjà repris ne se

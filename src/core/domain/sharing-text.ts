@@ -10,6 +10,7 @@
  * du noyau. Proposé (P-9), à relire par le propriétaire.
  */
 import type { MigrationSide, ProjectFileReason } from '../contracts/project-file';
+import { MOTIVE_LENGTH } from '../contracts/project-relay';
 import { plural } from './text';
 
 export type RefusalSide = MigrationSide;
@@ -69,7 +70,7 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
     advice: `Vérifiez la date et l’heure des deux postes, puis réessayez. ${NOTHING_CHANGED}`,
   },
   motive_required: { finding: 'Ce fichier ne vous est pas adressé : le reprendre, c’est reprendre le projet sans l’accord de la personne qui le tenait.', advice: `Indiquez le motif de la reprise, puis réessayez. ${NOTHING_CHANGED}` },
-  motive_invalid: { finding: 'Le motif n’est pas valable : il doit faire de 3 à 500 caractères, sans caractère de contrôle ni code technique.', advice: `Corrigez le motif, puis réessayez. ${NOTHING_CHANGED}` },
+  motive_invalid: { finding: `Le motif n’est pas valable : il doit faire de ${MOTIVE_LENGTH}, sans caractère de contrôle ni code technique.`, advice: `Corrigez le motif, puis réessayez. ${NOTHING_CHANGED}` },
   recipient_invalid: { finding: 'Le nom de la personne à qui donner le projet n’est pas valable.', advice: `Écrivez un nom habituel, puis réessayez. ${NOTHING_WRITTEN}` },
   offer_changed: { finding: 'Ce fichier a changé depuis que vous l’avez regardé.', advice: `Regardez-le de nouveau avant de le reprendre. ${NOTHING_CHANGED}` },
   update_unknown: { finding: 'Ce projet n’a pas été donné ni rendu depuis ce poste : ce fichier ne le remplace pas.', advice: 'Gardez votre version. Rien n’a été modifié.' },

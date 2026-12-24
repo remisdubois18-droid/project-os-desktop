@@ -4,6 +4,7 @@
  */
 import type { FolderContinuation, FolderOpened, FolderProject, FolderStranger, FolderTaken } from '../../../core/contracts/project-copy';
 import { PROJECT_FOLDER_MARKER } from '../../../core/contracts/project-folder';
+import { MOTIVE_LENGTH, RELAY_LIMITS } from '../../../core/contracts/project-relay';
 import { plural } from '../../../core/domain/text';
 
 type DateText = (iso: string) => string;
@@ -111,7 +112,9 @@ export const MOTIVE_LEAD = 'Ce dossier sert à un autre Espace de travail. Si vo
 /** La fiche du dossier est déjà passée à cet Espace de travail, et la suite a été coupée. */
 export const BEGUN_LEAD = 'Une reprise de ce dossier a commencé ici et n’est pas allée au bout. Dites de nouveau pourquoi : la première réponse n’a pas été gardée.';
 export const MOTIVE_LABEL = 'Pourquoi reprenez-vous ce projet ?';
-export const MOTIVE_HINT = 'De 2 à 500 caractères. Votre réponse est écrite dans le Journal du projet.';
+export const MOTIVE_HINT = `De ${MOTIVE_LENGTH}. Votre réponse est écrite dans le Journal du projet.`;
+/** Le bouton attend la longueur que la reprise accepte (`judgeMotive`), comptée comme elle. */
+export const motiveLongEnough = (motive: string): boolean => [...motive.trim()].length >= RELAY_LIMITS.motiveMin;
 export const TAKE = 'Reprendre ce projet';
 export const TAKING = 'Reprise en cours… Ne débranchez pas le dossier.';
 
