@@ -4,10 +4,10 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
-import { dayNumber } from '../../../core/domain/dates';
+import { addDays } from '../../../core/domain/dates';
 import { dayMark, type DayMark } from '../../../core/domain/day-marks';
 import { findType } from '../../../core/domain/method-model';
-import { itemWritable } from '../../../core/domain/project-writable';
+import { itemReadOnlyReason, itemWritable } from '../../../core/domain/project-writable';
 import { projectPrefix, qualifiedRef } from '../../../core/domain/qualified-ref';
 import { plural } from '../../components/text';
 import { EmptyState } from '../../components/ui';
@@ -26,12 +26,30 @@ import { useTeamDays } from './team-days';
 /** Mode et jour affichés, gardés tant que l'application est ouverte. */
 let remembered: CalendarDisplay = CALENDAR_DEFAULT;
 
-/** Changement de date demandé, en attente des jours et des liens de son projet. */
+/** Changement de date demandé, en attente des jours et des liens de son projet : `days` jours après `to`, sinon après la date enregistrée. */
 interface Shift {
   projectId: string;
   itemId: string;
+  to: string | null;
   days: number;
   byKeyboard: boolean;
+}
+interface Gestures {
+  /** Projets dont une date vient de changer ici, le dernier d'abord : chacun garde sa phrase et son « Annuler ». */
+  projects: readonly string[];
+  /** Un geste au plus par élément, dans l'ordre. */
+  queue: readonly Shift[];
+}
+
+/** Ajoute un geste. Au clavier, les pas s'ajoutent à celui qui attend ; à la souris, le jour visé remplace tout. Deux projets restent, plus ceux qui attendent. */
+export function withGesture({ projects, queue }: Gestures, shift: Shift): Gestures {
+  const waiting = queue.find((s) => s.itemId === shift.itemId);
+  const next = waiting && shift.to === null ? { ...shift, to: waiting.to, days: waiting.days + shift.days } : shift;
+  const others = projects.filter((id) => id !== shift.projectId);
+  return {
+    projects: [shift.projectId, ...others.filter((id, i) => i === 0 || queue.some((s) => s.projectId === id))],
+    queue: waiting ? queue.map((s) => (s === waiting ? next : s)) : [...queue, next],
+  };
 }
 
 const named = (owner: ProjectTasks, item: Item): Item => ({ ...item, ref: qualifiedRef(owner.project, item.ref) });
@@ -74,16 +92,15 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen 
   const markOf = (iso: string): DayMark | undefined => (days ? dayMark(iso, days.team, days.all, people) : undefined);
 
   const dragged = useRef<PlacedEntry | null>(null);
-  /** Projets dont une date vient de changer ici, le dernier d'abord : chacun garde sa phrase et son « Annuler ». */
-  const [moving, setMoving] = useState<readonly string[]>([]);
-  const [shift, setShift] = useState<Shift | null>(null);
-  const prepare = (projectId: string) => setMoving((now) => (now[0] === projectId ? now : [projectId, ...now.filter((id) => id !== projectId)].slice(0, 2)));
-  const ask = (item: Item, by: number, byKeyboard: boolean) => {
-    const projectId = ownerOf(item).project.id;
-    prepare(projectId);
-    // Deux gestes rapides sur le même élément s'ajoutent en attendant la lecture.
-    setShift((now) => ({ projectId, itemId: item.id, byKeyboard, days: by + (now?.itemId === item.id ? now.days : 0) }));
+  const [gestures, setGestures] = useState<Gestures>({ projects: [], queue: [] });
+  /** Projet dont une pastille voyage : ses jours et ses liens se lisent pendant ce temps. */
+  const [carried, setCarried] = useState<string | null>(null);
+  const [refused, setRefused] = useState('');
+  const ask = (item: Item, to: string | null, days: number) => {
+    setRefused('');
+    setGestures((now) => withGesture(now, { projectId: ownerOf(item).project.id, itemId: item.id, to, days, byKeyboard: to === null }));
   };
+  const taken = useCallback((shift: Shift) => setGestures((now) => ({ ...now, queue: now.queue.filter((s) => s !== shift) })), []);
   const move: Pick<CalendarMove, 'cellProps' | 'chipProps'> = {
     cellProps: (iso) => ({
       onDragOver: (e) => {
@@ -99,8 +116,8 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen 
         dragged.current = null;
         if (!entry) return;
         e.preventDefault();
-        const by = dayNumber(iso) - dayNumber(entry.end);
-        if (by !== 0) ask(entry.item, by, false);
+        // Le jour visé, jamais un écart : la date a pu changer ailleurs pendant le voyage.
+        if (iso !== entry.end) ask(entry.item, iso, 0);
       },
     }),
     chipProps: (item) => {
@@ -114,17 +131,18 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen 
           dragged.current = entry;
           e.dataTransfer.effectAllowed = 'move';
           e.dataTransfer.setData('text/plain', item.ref);
-          // Les jours et les liens du projet se lisent pendant que la pastille voyage.
-          prepare(owner.project.id);
+          setCarried(owner.project.id);
         },
         onDragEnd: () => {
           dragged.current = null;
+          setCarried(null);
         },
         onKeyDown: (e) => {
           const by = keyDelta(e);
           if (by === null) return;
           e.preventDefault();
-          ask(item, by, true);
+          if (writable) ask(item, null, by);
+          else setRefused(`${owner.project.name} : ${itemReadOnlyReason(owner.project, owner.def, item.typeKey) ?? ''}`);
         },
         ...(writable ? { 'aria-keyshortcuts': 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown' } : {}),
       };
@@ -142,7 +160,8 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen 
       </>
     );
   };
-  const open = (item: Item) => onOpen(ownerOf(item).project.id, item.id);
+  // Ouverte depuis « +N autres », la fiche y ramène.
+  const open = (item: Item) => onOpen(ownerOf(item).project.id, item.id, openDay !== null ? moreSelector(openDay) : undefined);
   const common = { defOf: (item: Item) => ownerOf(item).def, late, blocked, today };
   const { mode } = display;
   const anchor = display.anchor ?? today;
@@ -169,24 +188,28 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen 
       )}
       {openDay !== null && <CalendarDayDialog {...common} iso={openDay} items={entriesOfDay(entries, openDay).map((e) => e.item)} before={projectOf} onClose={() => setOpenDay(null)} onOpenItem={open} />}
       {failed && <p className="muted small">{DAYS_UNREAD}</p>}
-      {mode !== 'list' && <p className="muted small">{HINT}</p>}
-      {moving.map((id) => {
+      {mode !== 'list' && projects.length > 0 && <p className="muted small">{HINT}</p>}
+      <p className="small all-tasks-refused" role="status">
+        {refused}
+      </p>
+      {[...new Set([...gestures.projects, ...(carried ? [carried] : [])])].map((id) => {
         const data = everyProject.find((p) => p.project.id === id);
-        return data && <ProjectDates key={id} data={data} shift={shift?.projectId === id ? shift : null} onTaken={() => setShift(null)} />;
+        return data && <ProjectDates key={id} data={data} shift={gestures.queue.find((s) => s.projectId === id) ?? null} onTaken={taken} />;
       })}
     </div>
   );
 }
 
 /** Gestes de date d'un projet : ceux de son propre calendrier. Un geste part quand ses jours et ses liens sont lus. */
-function ProjectDates({ data, shift, onTaken }: { data: ProjectTasks; shift: Shift | null; onTaken: () => void }) {
+function ProjectDates({ data, shift, onTaken }: { data: ProjectTasks; shift: Shift | null; onTaken: (shift: Shift) => void }) {
   const { project, def, items } = data;
   const ctx = useMemo(() => ({ project, method: { definition: def }, items: items.map((i) => named(data, i)) }), [data, project, def, items]);
   const move = useCalendarMove(ctx, [...new Set(data.tasks.map((t) => t.item.typeKey))], '');
   useEffect(() => {
     if (!shift || !move.ready) return;
-    onTaken();
-    move.place(shift.itemId, shift.days, shift.byKeyboard);
+    onTaken(shift);
+    if (shift.to === null) move.place(shift.itemId, shift.days, shift.byKeyboard);
+    else move.moveTo(shift.itemId, addDays(shift.to, shift.days), shift.byKeyboard);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shift, move.ready]);
   return move.bar;

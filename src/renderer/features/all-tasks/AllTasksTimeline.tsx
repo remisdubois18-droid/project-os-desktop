@@ -11,7 +11,7 @@ import { nonWorkingSpans, planningSpan } from '../../../core/domain/workday-span
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { Sign } from '../../components/icons';
 import { BlockedTag, OverdueTag } from '../../components/overdue';
-import { MoreButton } from '../../components/slices';
+import { MoreButton, sliceWith } from '../../components/slices';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
 import { isPointMilestone, milestoneTimelineName, milestoneTimelineTitle } from '../projects/milestones/milestone-marks';
@@ -34,7 +34,7 @@ interface Settings {
 }
 /** Gardé tant que l'application est ouverte. */
 let remembered: Settings = { scale: 'auto', done: false, folds: {} };
-/** Jour au bord gauche quand une fiche s'ouvre : la frise y revient. Ouverte autrement, elle commence une semaine avant aujourd'hui. */
+/** Jour au bord gauche quand une fiche s'est ouverte d'ici : la frise y revient. */
 let leftWhenOpened: number | null = null;
 
 interface Part {
@@ -44,7 +44,7 @@ interface Part {
 type Open = (projectId: string, itemId: string) => void;
 type Frame = Pick<PlanFrame, 'from' | 'plan'> & { todayLeft: number };
 
-export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen }: CommonViewProps) {
+export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen, back }: CommonViewProps) {
   const [settings, setSettings] = useState(remembered);
   const change = useCallback((next: Partial<Settings>) => setSettings((remembered = { ...remembered, ...next })), []);
   const parts = useMemo(() => projects.map((owner): Part => ({ owner, plan: planProject(owner.def, owner.tasks, today, settings.done) })), [projects, today, settings.done]);
@@ -59,10 +59,10 @@ export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen 
   const fold = useCallback((projectId: string, folded: boolean) => change({ folds: { ...remembered.folds, [projectId]: folded } }), [change]);
   const latest = useRef(onOpen);
   latest.current = onOpen;
-  const leftDay = useRef(dayNumber(today) - 7);
+  const leftDay = useRef((back !== null ? leftWhenOpened : null) ?? dayNumber(today) - 7);
   const open = useCallback<Open>((projectId, itemId) => {
     leftWhenOpened = leftDay.current;
-    latest.current(projectId, itemId);
+    latest.current(projectId, itemId, `[data-project-id="${CSS.escape(projectId)}"] .all-tasks-fold`);
   }, []);
   const { days, failed } = useTeamDays();
 
@@ -73,7 +73,7 @@ export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen 
         <Chart frame={frame} today={today} leftDay={leftDay} team={days?.team.calendar ?? null} which={shown.map((p) => p.owner.project.id).join()} onRoom={setRoom}>
           {(drawn) =>
             shown.map(({ owner, plan }) => (
-              <ProjectPart key={owner.project.id} owner={owner} plan={plan} frame={drawn} folded={settings.folds[owner.project.id] ?? startFolded} onFold={fold} onOpen={open} />
+              <ProjectPart key={owner.project.id} owner={owner} plan={plan} frame={drawn} folded={settings.folds[owner.project.id] ?? startFolded} back={back} onFold={fold} onOpen={open} />
             ))
           }
         </Chart>
@@ -125,8 +125,6 @@ function Chart({ frame, today, leftDay, team, which, onRoom, children }: { frame
 
   const placed = useRef(0);
   useLayoutEffect(() => {
-    if (leftWhenOpened !== null) leftDay.current = leftWhenOpened;
-    leftWhenOpened = null;
     const el = scroller.current!;
     el.scrollLeft = Math.round((leftDay.current - from) * dayWidth);
     placed.current = el.scrollLeft;
@@ -177,14 +175,14 @@ function Chart({ frame, today, leftDay, team, which, onRoom, children }: { frame
 }
 
 /** Un projet : son titre, qui le replie, puis ses éléments datés par tranches. Replié, une barre fine dit sa période. */
-const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, onFold, onOpen }: Part & { frame: Frame; folded: boolean; onFold: (projectId: string, folded: boolean) => void; onOpen: Open }) {
+const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, back, onFold, onOpen }: Part & { frame: Frame; folded: boolean; back: string | null; onFold: (projectId: string, folded: boolean) => void; onOpen: Open }) {
   const { project } = owner;
   const { rows, undated, period } = plan;
-  const [limit, setLimit] = useState(SLICE);
+  const [limit, setLimit] = useState(() => sliceWith(rows.findIndex((r) => r.task.item.id === back), SLICE));
   const open = rows.length > 0 && !folded;
-  // Replié, le projet dit quand même ce qui bloque, puis ce qui est en retard.
-  const blocked = rows.filter((r) => r.task.blocked !== null).length;
-  const late = rows.filter((r) => r.task.late && r.task.blocked === null).length;
+  // Replié, le projet dit quand même ce qui bloque, avec ou sans date, puis ce qui est en retard.
+  const blocked = owner.tasks.filter((t) => t.blocked !== null).length;
+  const late = owner.tasks.filter((t) => t.late && t.blocked === null).length;
   const dates = period && (period.start === period.end ? `le ${formatDateFr(period.start)}` : `du ${formatDateFr(period.start)} au ${formatDateFr(period.end)}`);
   const title = (
     <>

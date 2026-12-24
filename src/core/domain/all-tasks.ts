@@ -86,12 +86,12 @@ export const taskDue = (def: MethodDefinition, item: Item): string | null => rol
 
 export type DueFilter = 'all' | 'late' | 'week' | 'none';
 
-/** Filtre d'échéance ; `late` ne garde que les tâches ouvertes. */
-export function dueMatches(filter: DueFilter, due: string | null, open: boolean, today: string): boolean {
+/** Filtre d'échéance ; `late` : la marque de retard de la tâche, pour que le filtre et l'écran disent la même chose. */
+export function dueMatches(filter: DueFilter, due: string | null, late: boolean, today: string): boolean {
   if (filter === 'all') return true;
+  if (filter === 'late') return late;
   if (filter === 'none') return due === null;
-  if (due === null) return false;
-  return filter === 'late' ? open && due < today : due >= today && due <= addDays(today, 6);
+  return due !== null && due >= today && due <= addDays(today, 6);
 }
 
 /** Ordre d'une colonne : échéance la plus proche d'abord, sans date à la fin ; « Terminé » : la plus récemment modifiée d'abord. */

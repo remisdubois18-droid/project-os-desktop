@@ -235,6 +235,11 @@ test('au-delà de 200 lignes, les projets s’ouvrent repliés et un projet se l
   await expect(lignes).toHaveCount(120);
   await expect(titres.first()).toBeInViewport();
   await expect(frise.locator('.timeline-header')).toBeInViewport();
+  // Retour d'une fiche ouverte dans la seconde tranche : la ligne est là, avec le focus.
+  await lignes.last().locator('.timeline-label-col button').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).last().click();
+  await expect(lignes).toHaveCount(120);
+  await expect(lignes.last().locator('.timeline-label-col button')).toBeFocused();
   // Un projet choisi seul s'ouvre, même après 200 lignes au total.
   await main.getByLabel('Projet', { exact: true }).selectOption({ label: 'Bureaux' });
   await expect(titres).toHaveCount(1);

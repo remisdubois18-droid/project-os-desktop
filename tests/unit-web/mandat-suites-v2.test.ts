@@ -228,7 +228,7 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
   });
   it('la fiche ramène à l’écran d’où elle vient', () => {
     expect(screenBehind({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'my-work' })).toEqual({ kind: 'my-work' });
-    expect(screenBehind({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'all-tasks' })).toEqual({ kind: 'section', key: 'all-tasks' });
+    expect(screenBehind({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'all-tasks' })).toEqual({ kind: 'section', key: 'all-tasks', anchor: 'i1' });
   });
 
   // Gardes de source (portée, non comportement) : la preuve du geste est l'e2e `mandat-suites-v2.spec.ts` (Échap, « Abandonner les

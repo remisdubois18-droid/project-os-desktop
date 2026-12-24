@@ -38,7 +38,8 @@ describe('Lignes d’un projet', () => {
     expect(planProject(phasesMethod, [task('A-1', {})], TODAY, false)).toEqual({ rows: [], undated: 1, far: 0, doneHidden: 0, period: null });
   });
   it('compte sans la dessiner une date à plus de dix ans', () => {
-    const plan = planProject(phasesMethod, [task('A-1', { echeance: '0226-12-01' }), task('A-2', { echeance: '2999-01-01' }), task('A-3', { echeance: '2027-01-01' })], TODAY, false);
+    // Une seule des deux dates suffit : l'année de la fin mal tapée étirait la frise de tous les projets.
+    const plan = planProject(phasesMethod, [task('A-1', { echeance: '0226-12-01' }), task('A-2', { debut: '2026-12-01', echeance: '2062-12-30' }), task('A-3', { echeance: '2027-01-01' })], TODAY, false);
     expect(refsOf(plan)).toEqual(['A-3']);
     expect(plan.far).toBe(2);
     expect(plan.period).toEqual({ start: '2027-01-01', end: '2027-01-01' });

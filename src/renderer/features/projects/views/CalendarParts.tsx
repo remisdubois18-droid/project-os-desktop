@@ -110,7 +110,7 @@ export function CalendarList({ days, defOf, colorOf, before, late, blocked, toda
               const state = findState(findWorkflow(defOf(i), i.typeKey), i.state);
               const closed = state?.category === 'done' || state?.category === 'cancelled';
               return (
-                <li key={i.id} data-item-ref={i.ref}>
+                <li key={i.id} data-item-ref={i.ref} data-item-id={i.id}>
                   <button type="button" className={closed ? 'closed' : undefined} style={{ borderLeftColor: colorOf?.(i) }} onClick={() => onOpen(i)}>
                     <Avatar name={person} />
                     <span className="calendar-list-title">

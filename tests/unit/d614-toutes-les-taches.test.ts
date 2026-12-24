@@ -99,10 +99,11 @@ describe('Filtre et ordre', () => {
   it('filtre par échéance', () => {
     const t = '2026-12-24';
     expect(dueMatches('late', '2026-12-23', true, t)).toBe(true);
+    // Une réunion passée a une date, mais aucune marque de retard : le filtre ne la garde pas.
     expect(dueMatches('late', '2026-12-23', false, t)).toBe(false);
-    expect(dueMatches('week', '2026-12-30', true, t)).toBe(true);
-    expect(dueMatches('week', '2026-12-31', true, t)).toBe(false);
-    expect(dueMatches('none', null, true, t)).toBe(true);
+    expect(dueMatches('week', '2026-12-30', false, t)).toBe(true);
+    expect(dueMatches('week', '2026-12-31', false, t)).toBe(false);
+    expect(dueMatches('none', null, false, t)).toBe(true);
   });
   it('met l’échéance la plus proche en tête, les dernières terminées en tête de « Terminé »', () => {
     const a = { due: '2026-12-30', updatedAt: '2026-12-01', ref: 'A' };

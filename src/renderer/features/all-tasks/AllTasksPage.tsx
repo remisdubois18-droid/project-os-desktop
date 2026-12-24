@@ -2,14 +2,14 @@
  * Rubrique « Toutes les tâches » du Portefeuille (D-614 à D-616) : le travail de tous les projets actifs en Kanban, en calendrier et en planning.
  * La fiche s'ouvre dans son projet et se referme ici. L'affichage et les filtres restent en place tant que l'application est ouverte.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { dueMatches, type CommonView, type DueFilter } from '../../../core/domain/all-tasks';
 import { toIsoDate } from '../../../core/domain/dates';
 import { projectPrefix } from '../../../core/domain/qualified-ref';
 import { searchFold } from '../../../core/domain/search-text';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
-import { useNavigation } from '../../shell/navigation';
+import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import '../projects/gantt/gantt-switch.css';
 import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
 import { AllTasksBoard } from './AllTasksBoard';
@@ -33,8 +33,8 @@ const VIEWS: readonly { key: CommonView; label: string; lead: string }[] = [
 ];
 let remembered: Filters = NO_FILTER;
 let rememberedView: CommonView = 'kanban';
-/** Élément dont la fiche vient d'être ouverte : au retour, il reprend le focus à sa place. */
-let opened: string | null = null;
+/** Ce qui reçoit le focus au retour d'une fiche si son élément n'est pas dessiné. */
+let openedFrom: string | undefined;
 
 /** Ce que reçoit chaque affichage. */
 export interface CommonViewProps {
@@ -45,7 +45,10 @@ export interface CommonViewProps {
   today: string;
   /** Ligne d'outils : les filtres communs, puis les réglages propres à l'affichage. */
   tools: (own?: ReactNode) => ReactNode;
-  onOpen: (projectId: string, itemId: string) => void;
+  /** Ouvre la fiche. `from` : sélecteur du bouton qui y a mené, repris au retour si l'élément lui-même n'est pas dessiné. */
+  onOpen: (projectId: string, itemId: string, from?: string) => void;
+  /** Élément dont la fiche vient de se refermer : sa tranche est dessinée d'emblée. */
+  back: string | null;
 }
 
 function filtered(projects: readonly ProjectTasks[], f: Filters, today: string): ProjectTasks[] {
@@ -54,7 +57,7 @@ function filtered(projects: readonly ProjectTasks[], f: Filters, today: string):
     if (f.project && p.project.id !== f.project) return [];
     const tasks = p.tasks.filter((t) => {
       if (f.person && (f.person === NOBODY ? t.person !== null : t.person !== f.person)) return false;
-      if (!dueMatches(f.due, t.due, t.column !== 'done', today)) return false;
+      if (!dueMatches(f.due, t.due, t.late, today)) return false;
       if (words.length === 0) return true;
       const text = searchFold(`${projectPrefix(p.project)} ${t.item.ref} ${t.item.title}`);
       return words.every((w) => text.includes(w));
@@ -64,7 +67,7 @@ function filtered(projects: readonly ProjectTasks[], f: Filters, today: string):
 }
 
 export function AllTasksPage() {
-  const { navigate } = useNavigation();
+  const { navigate, route } = useNavigation();
   const q = useAllTasks();
   const [filters, setFilters] = useState(remembered);
   const [view, setView] = useState(rememberedView);
@@ -75,13 +78,18 @@ export function AllTasksPage() {
   const read = q.data?.projects;
   const today = toIsoDate(new Date());
   const all = useMemo(() => read && forView(read, view), [read, view]);
+  const [back, setBack] = useState(() => sectionAnchorOf(route, 'all-tasks'));
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!all || opened === null) return;
-    const trigger = document.querySelector<HTMLElement>(`.all-tasks [data-item-id="${CSS.escape(opened)}"] :is(.kanban-card-open, .calendar-chip, .link-button)`);
-    opened = null;
+    if (!all || back === null) return;
+    setBack(null);
+    // Un geste fait pendant la lecture passe avant : le focus n'est rendu que si personne ne l'a.
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const find = (selector: string) => document.querySelector<HTMLElement>(`.all-tasks ${selector}`);
+    const trigger = find(`[data-item-id="${CSS.escape(back)}"] :is(.kanban-card-open, .calendar-chip, .calendar-list button, .link-button)`) ?? (openedFrom ? find(openedFrom) : null);
     trigger?.scrollIntoView({ block: 'center', inline: 'nearest' });
-    trigger?.focus({ preventScroll: true });
-  }, [all]);
+    (trigger ?? heading.current)?.focus({ preventScroll: true });
+  }, [all, back]);
   const shown = useMemo(() => filtered(all ?? [], filters, today), [all, filters, today]);
   const people = useMemo(() => [...new Set((all ?? []).flatMap((p) => p.tasks.flatMap((t) => (t.person ? [t.person] : []))))].sort((a, b) => a.localeCompare(b, 'fr')), [all]);
   const total = (all ?? []).reduce((n, p) => n + p.tasks.length, 0);
@@ -132,17 +140,17 @@ export function AllTasksPage() {
       {own && <div className="all-tasks-own">{own}</div>}
     </div>
   );
-  const onOpen = (projectId: string, itemId: string) => {
-    opened = itemId;
+  const onOpen: CommonViewProps['onOpen'] = (projectId, itemId, from) => {
+    openedFrom = from;
     navigate({ kind: 'project', projectId, itemId, returnTo: 'all-tasks' });
   };
-  const props: CommonViewProps = { projects: shown, everyProject: all ?? [], today, tools, onOpen };
+  const props: CommonViewProps = { projects: shown, everyProject: all ?? [], today, tools, onOpen, back };
 
   return (
     <div className="page all-tasks">
       <header className="page-header">
         <div>
-          <h1>Toutes les tâches</h1>
+          <h1 ref={heading} tabIndex={-1}>Toutes les tâches</h1>
           <p className="muted">{VIEWS.find((v) => v.key === view)!.lead}</p>
         </div>
         <div className="gantt-switch" role="radiogroup" aria-label="Affichage des tâches">

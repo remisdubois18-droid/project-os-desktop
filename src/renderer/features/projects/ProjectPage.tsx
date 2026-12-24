@@ -575,9 +575,9 @@ export function myWorkReturnOf(route: Route, projectId: string): string | null {
   return route.kind === 'project' && route.projectId === projectId && route.returnTo !== undefined ? (route.itemId ?? null) : null;
 }
 
-/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614), sinon « Mon travail ». */
+/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614), qui reprend à l'élément refermé, sinon « Mon travail ». */
 export function screenBehind(route: Route): Route {
-  return route.kind === 'project' && route.returnTo === 'all-tasks' ? { kind: 'section', key: 'all-tasks' } : { kind: 'my-work' };
+  return route.kind === 'project' && route.returnTo === 'all-tasks' ? { kind: 'section', key: 'all-tasks', anchor: route.itemId } : { kind: 'my-work' };
 }
 
 export function closesToMyWork(editor: EditorTarget | null, returnItemId: string | null): boolean {

@@ -20,6 +20,8 @@
 .all-tasks :is(.calendar-chip, .calendar-tail, .calendar-list, .calendar-day-list) .project-code { display: inline-block; max-width: 96px; margin-right: 5px; padding: 0 5px; vertical-align: bottom; background: var(--surface); }
 .all-tasks .is-lane-end > .calendar-chip :is(.project-code, .milestone-word) { display: none; }
 .all-tasks .view.calendar > .view-toolbar { margin-bottom: 8px; }
+.all-tasks-refused { margin: 6px 0 0; }
+.all-tasks-refused:empty { margin: 0; }
 .all-tasks .view.calendar > .view-toolbar > .calendar-mode { margin: 0 0 0 auto; }
 /* Planning commun (D-616) : la frise prend la hauteur qui reste et défile seule ; les dates et le titre du projet ouvert restent en vue.
    Fenêtre basse ou grand zoom : c'est la page qui défile, comme pour le Planning d'un projet. */

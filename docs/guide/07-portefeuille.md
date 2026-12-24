@@ -74,12 +74,13 @@ sans la date du point (voir plus haut).
 ## Toutes les tâches
 
 Rubrique **Toutes les tâches** (partie **Portefeuille**, sous **Vue d’ensemble**) : les tâches de tous vos projets actifs sur un seul écran.
-Rien n’est recopié : vous voyez et vous changez les mêmes tâches que dans chaque projet. Le code du projet, ou son nom s’il n’a pas de
-code, est écrit devant chaque titre. En haut à droite, trois affichages :
+Rien n’est recopié : vous voyez et vous changez les mêmes tâches que dans chaque projet. Chaque élément dit son projet, par son code
+ou, s’il n’en a pas, par son nom. En haut à droite, trois affichages :
 
-- **Kanban** : quatre colonnes communes, **À faire**, **En cours**, **Bloqué** et **Terminé**. Glisser une carte change son statut dans son projet,
-  avec les règles de ce projet. Si plusieurs statuts conviennent, l’écran vous demande lequel. Si aucun ne convient, la carte reste en place
-  et la raison est écrite. Au clavier, **Alt + flèche** déplace la carte. Le tableau peut se ranger par projet.
+- **Kanban** : quatre colonnes communes, **À faire**, **En cours**, **Bloqué** et **Terminé**. Une cinquième, **Sans statut**, paraît si un
+  projet a des cartes sans statut. Glisser une carte change son statut dans son projet, avec les règles de ce projet. Si plusieurs statuts
+  conviennent, l’écran vous demande lequel. Si aucun ne convient, la carte reste en place et la raison est écrite. Au clavier,
+  **Alt + flèche** déplace la carte. Le tableau peut se ranger par projet.
 - **Calendrier** : par **Mois**, par **Semaine** ou en **Liste**. Glisser un élément, ou **Alt + flèche**, change sa date dans son projet et garde
   sa durée. Une phrase sous la grille propose de repousser les tâches suivantes ou d’annuler.
 - **Planning** : une partie par projet, qui se replie d’un clic. Replié, un projet dit encore combien d’éléments sont bloqués ou en

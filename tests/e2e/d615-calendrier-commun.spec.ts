@@ -109,6 +109,11 @@ test('le calendrier réunit les dates de tous les projets et les change dans leu
     await main.getByRole('button', { name: 'Liste', exact: true }).click();
     await expect(main.getByTestId('calendar-list').locator('[data-item-ref]')).toHaveCount(7);
     await photo('liste');
+    // La fiche ouverte d'une ligne y ramène.
+    const ligne = main.getByTestId('calendar-list').locator('[data-item-ref]', { hasText: 'Dossier de reprise' }).getByRole('button');
+    await ligne.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).last().click();
+    await expect(ligne).toBeFocused();
     await main.getByRole('button', { name: 'Semaine', exact: true }).click();
     await expect(main.locator('.calendar-week-grid')).toBeVisible();
     await main.getByRole('button', { name: 'Mois', exact: true }).click();
@@ -124,6 +129,25 @@ test('le calendrier réunit les dates de tous les projets et les change dans leu
     await fiche.getByRole('button', { name: 'Fermer', exact: true }).last().click();
     await expect(main.getByRole('radio', { name: 'Calendrier' })).toBeChecked();
     await expect(pastille('Reprendre les contrats')).toBeFocused();
+  });
+
+  await test.step('« +N autres » : la fiche ouverte de là y ramène ; revenir par le menu ne prend pas le focus', async () => {
+    for (let n = 1; n <= 5; n++) await element(support, 'carte', `Changer l’écran ${n}`, { echeance: j(8) });
+    const autres = jour(j(8)).locator('.calendar-more');
+    await autres.click();
+    await page.getByTestId('calendar-day-list').getByRole('button', { name: /Changer l’écran 5/ }).click();
+    const fiche = page.getByRole('dialog');
+    await expect(fiche.getByRole('heading', { name: /Changer l’écran 5/ }).first()).toBeVisible();
+    await fiche.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+    await expect(autres).toBeFocused();
+    await pastille('Point du site').click();
+    await expect(fiche.getByRole('heading', { name: /Point du site/ }).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(pastille('Point du site')).toBeFocused();
+    await rubrique(page, 'Rapports');
+    await rubrique(page, 'Toutes les tâches');
+    await expect(pastille('Point du site')).toBeVisible();
+    await expect(pastille('Point du site')).not.toBeFocused();
   });
 
   await test.step('une tâche débloquée ailleurs se voit sans rien relancer', async () => {
