@@ -24,6 +24,9 @@ documents et les réunions attendus n’y figurent pas encore. Si le contenu d�
 
 ![Catalogue des méthodes](images/studio-01-catalogue.webp)
 
+**Chercher une méthode** ne garde que les cartes qui portent vos mots : le nom, la description, une étape ou un type
+d’élément. Les accents et les majuscules ne comptent pas.
+
 Les boutons d’une carte agissent sur la version qu’elle décrit :
 
 - **Utiliser** ouvre la création d’un projet avec cette méthode et cette version déjà choisies (« Retour » permet d’en
@@ -34,12 +37,15 @@ Les boutons d’une carte agissent sur la version qu’elle décrit :
   **Archiver…** (motif obligatoire) ;
 - une méthode archivée montre **Ouvrir** et **Restaurer**.
 
-### Créer une méthode : quatre chemins
+### Créer une méthode : cinq chemins
 
 Le bouton **Nouvelle méthode**, en haut, déplie le bandeau **Créer une méthode**, qui propose :
 
 - **Adapter une méthode existante (recommandé)** : choisissez la méthode de départ dans **Partir de**, donnez un **Nom de
   la méthode**, puis **Créer le brouillon** ;
+- **Partir d’un projet** : choisissez un projet et les éléments à reprendre. Le brouillon garde la méthode du projet, et ces
+  éléments sont proposés à chaque nouveau projet. Ni les personnes, ni les dates, ni les liens ne sont repris. Le projet ne
+  change pas ;
 - **Créer avec un assistant** : quelques questions (voir « Créer ma méthode par questions ») ;
 - **Importer un fichier** : une méthode exportée depuis Project OS (voir « Partager une méthode ou des éléments ») ;
 - **Créer une méthode vide** : un nom, puis **Créer le brouillon**.
@@ -516,6 +522,11 @@ nouveaux projets, ou ceux que vous faites changer de version.
 
 ![Version archivée](images/studio-04-depreciation.webp)
 
+## Imprimer la fiche d’une méthode
+
+**Fiche à imprimer…**, sur la page d’une version, écrit un PDF ou un classeur Excel. Il dit les étapes, les documents et réunions
+attendus, les règles, les statuts, les champs et les vues. Il se lit sans Project OS.
+
 ## Partager une méthode ou des éléments
 
 - **Méthode entière** : **Exporter la version…** (sous « Plus » d’une carte) ou **Exporter…** (page d’une version) produit un
@@ -556,6 +567,12 @@ faire correspondre, valeurs perdues à confirmer, usages retirés (les élément
 
 **Passer à la version …** applique le changement, avec un instantané. **Annuler le changement de version** revient en arrière
 tant que le projet n’a pas été modifié depuis.
+
+### Passer plusieurs projets ensemble
+
+Sur la page d’une version, le bloc **Projets** dit quels projets suivent la méthode, et dans quelle version. **Passer des
+projets à la version …** examine ceux qui sont en retard. Un projet **Prêt à passer** change de version avec les autres. Un projet
+qui demande un choix (un statut à remplacer, une valeur à perdre) s’ouvre avec **Ouvrir**, et vous choisissez dans sa fiche.
 
 ### Passer à une copie de sa méthode
 

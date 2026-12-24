@@ -306,9 +306,10 @@ describe('actions selon l’état de la version', () => {
 });
 
 describe('chemins de création', () => {
-  it('ordre, titres et phrases exacts d’E01b', () => {
+  it('ordre, titres et phrases exacts d’E01b, avec « Partir d’un projet » (D-598)', () => {
     expect(GALLERY_PATHS.map((p) => [p.id, p.title, p.text])).toEqual([
       ['adapt', 'Adapter une méthode existante (recommandé)', 'Partez d’une méthode proche de la vôtre ; l’originale ne change pas.'],
+      ['project', 'Partir d’un projet', 'La méthode d’un projet, avec ses éléments proposés d’office aux suivants.'],
       ['assistant', 'Créer avec un assistant', 'Quelques questions simples, puis un brouillon à essayer.'],
       ['import', 'Importer un fichier', 'Une méthode exportée depuis Project OS.'],
       ['blank', 'Créer une méthode vide', 'Pour les personnes habituées.'],

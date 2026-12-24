@@ -49,6 +49,10 @@ export const GALLERY = {
   chooseSource: 'Choisissez d’abord la méthode de départ.',
   /** STU-10 : pastille d'une méthode publiée dont un brouillon est en cours. */
   draftBadge: 'Brouillon en cours',
+  /** D-598 : recherche dans les cartes. */
+  search: 'Chercher une méthode',
+  searchHint: 'Nom, étape ou mot de la description',
+  noMatch: 'Aucune méthode ne correspond à cette recherche.',
   /** ERG-09, STU-13 : « Partir de » ne propose d'abord que la dernière version de chaque méthode. */
   showOldVersions: 'Afficher les anciennes versions',
 } as const;
@@ -145,16 +149,17 @@ export function sameNameWarning(name: string, methods: readonly Pick<MethodVersi
 
 /* ----------------------------------------------------------------- Chemins */
 
-export type PathId = 'adapt' | 'assistant' | 'import' | 'blank';
+export type PathId = 'adapt' | 'project' | 'assistant' | 'import' | 'blank';
 export interface GalleryPath {
   id: PathId;
   title: string;
   text: string;
 }
 
-/** Les quatre chemins d'E01b, dans leur ordre ; le titre est le nom accessible du bouton, la phrase sa description. */
+/** Les chemins de création, dans leur ordre (quatre d'E01b, plus « Partir d’un projet », D-598) ; le titre est le nom accessible du bouton, la phrase sa description. */
 export const GALLERY_PATHS: readonly GalleryPath[] = [
   { id: 'adapt', title: 'Adapter une méthode existante (recommandé)', text: 'Partez d’une méthode proche de la vôtre ; l’originale ne change pas.' },
+  { id: 'project', title: 'Partir d’un projet', text: 'La méthode d’un projet, avec ses éléments proposés d’office aux suivants.' },
   { id: 'assistant', title: 'Créer avec un assistant', text: 'Quelques questions simples, puis un brouillon à essayer.' },
   { id: 'import', title: 'Importer un fichier', text: 'Une méthode exportée depuis Project OS.' },
   { id: 'blank', title: 'Créer une méthode vide', text: 'Pour les personnes habituées.' },
@@ -485,4 +490,31 @@ export function versionRows(input: { methods: readonly MethodVersionSummary[]; k
     return { version: m.version, status: m.status, label: `${m.version} · ${state}`, shown, actions: kinds.map((k) => action(k, m.version, who)) };
   };
   return [...versions.filter((m) => m.status === 'draft'), ...versions.filter((m) => m.status !== 'draft')].map(row);
+}
+
+/* --------------------------------------------------------- Recherche (D-598) */
+
+const foldText = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr-FR');
+
+/**
+ * Cartes qui portent tous les mots cherchés, sans tenir compte des accents ni de la casse : nom, lignes de la carte, description,
+ * étapes et types d'éléments. Une recherche vide rend la galerie telle quelle.
+ */
+export function filterGallery(gallery: GalleryModel, query: string, contents?: ReadonlyMap<string, CardContent>): GalleryModel {
+  const words = foldText(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return gallery;
+  const textOf = (c: GalleryCard): string => {
+    const content = contents?.get(contentKey(c.key, c.version));
+    const def = content?.state === 'read' ? content.definition : libraryEntry(c.key, c.version)?.definition;
+    return foldText([c.name, ...c.lines, ...(def ? [def.description ?? '', ...def.phases.map((p) => p.label), ...def.objectTypes.flatMap((t) => [t.label, t.pluralLabel])] : [])].join(' '));
+  };
+  return {
+    sections: gallery.sections.map((s) => {
+      const cards = s.cards.filter((c) => {
+        const text = textOf(c);
+        return words.every((w) => text.includes(w));
+      });
+      return { ...s, cards, title: `${SECTION_TITLES[s.id]} (${cards.length})` };
+    }),
+  };
 }

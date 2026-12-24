@@ -1,35 +1,7 @@
 /** Libellés français des notions du format de méthode, pour le Studio. */
-import type { MethodOrigin, MethodStatus, FieldType, RoleKey, StateCategory, ViewKind } from '../../../core/contracts/method';
+import type { MethodOrigin, MethodStatus, FieldType, RoleKey } from '../../../core/contracts/method';
+export { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ROLE_LABELS, VIEW_KIND_LABELS } from '../../../core/studio/method-words';
 import { METHOD_STATUS_LABELS } from '../projects/method-choices';
-
-export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
-  text: 'Texte court',
-  longtext: 'Texte long',
-  number: 'Nombre',
-  boolean: 'Oui / non',
-  date: 'Date',
-  enum: 'Liste (un choix)',
-  multienum: 'Liste (plusieurs choix)',
-  person: 'Personne',
-  reference: 'Référence à un élément',
-  url: 'Lien (URL)',
-};
-
-export const CATEGORY_LABELS: Record<StateCategory, string> = {
-  todo: 'À faire',
-  active: 'En cours',
-  done: 'Terminé',
-  cancelled: 'Annulé',
-};
-
-export const ROLE_LABELS: Record<RoleKey, string> = {
-  start: 'Date de début (planning)',
-  due: 'Échéance (planning, calendrier)',
-  date: 'Date ponctuelle (calendrier)',
-  assignee: 'Responsable',
-  priority: 'Priorité',
-  description: 'Description principale',
-};
 
 /** Types de champ compatibles avec chaque rôle (règle de validation du noyau). */
 export const ROLE_FIELD_TYPES: Record<RoleKey, FieldType[]> = {
@@ -39,13 +11,6 @@ export const ROLE_FIELD_TYPES: Record<RoleKey, FieldType[]> = {
   assignee: ['person', 'text'],
   priority: ['enum'],
   description: ['longtext', 'text'],
-};
-
-export const VIEW_KIND_LABELS: Record<ViewKind, string> = {
-  list: 'Liste',
-  kanban: 'Kanban',
-  timeline: 'Planning',
-  calendar: 'Calendrier',
 };
 
 export const ORIGIN_LABELS: Record<MethodOrigin, string> = {
@@ -62,6 +27,3 @@ export const STATUS_TONES: Record<MethodStatus, string> = {
   published: 'success',
   deprecated: 'neutral',
 };
-
-/** Colonnes fixes disponibles dans une vue liste. */
-export const BUILTIN_COLUMNS: Record<string, string> = { ref: 'Référence', title: 'Titre', state: 'Statut' };

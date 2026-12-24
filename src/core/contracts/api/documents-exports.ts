@@ -71,6 +71,8 @@ export const documentsExportsParams = {
     format: z.enum(SCREEN_EXPORT_FORMATS),
     ...exportTarget,
   }),
+  /** Fiche d'une version de méthode (UC-07, D-598), en PDF (A4 portrait) ou en `.xlsx` : le serveur relit la version. */
+  'documents.exportMethod': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), format: z.enum(SCREEN_EXPORT_FORMATS), ...exportTarget }),
 } as const;
 
 /** Résultat d'un export d'écran : fichier écrit, nombre de tableaux, cellules raccourcies (classeur), empreinte. */
@@ -91,4 +93,5 @@ export interface DocumentsExportsResults {
    */
   'documents.exportDashboard': ScreenExportResult & { omitted: { label: string; reason: string }[] };
   'documents.exportPortfolio': ScreenExportResult & { projects: number };
+  'documents.exportMethod': ScreenExportResult;
 }

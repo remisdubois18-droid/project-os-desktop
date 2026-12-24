@@ -1,5 +1,5 @@
 /**
- * Galerie des méthodes (SM-12, E01 et E01b) : bandeau « Créer une méthode » (quatre chemins), rubriques de cartes, « Méthodes
+ * Galerie des méthodes (SM-12, E01 et E01b) : bandeau « Créer une méthode », recherche (D-598), rubriques de cartes, « Méthodes
  * prêtes à l’emploi », puis « Plus d’options » (replié) qui garde le tableau de toutes les versions (D-133). Composant de rendu :
  * classement, textes et noms viennent de `core/studio/gallery.ts` ; les lectures et les gestes restent à la page.
  *
@@ -12,6 +12,7 @@ import {
   contentKey,
   GALLERY,
   GALLERY_PATHS,
+  filterGallery,
   type CardAction,
   type CardContent,
   type GalleryCard,
@@ -24,6 +25,7 @@ import { Button } from '../../components/ui';
 import { MethodCard } from './MethodCard';
 import { MoreHelp } from '../../components/MoreHelp';
 import { GALLERY_CARDS, useRovingCards } from '../../components/roving-cards';
+import { plural } from '../../components/text';
 import { OtherActions } from '../../components/OtherActions';
 import { Sign } from '../../components/icons';
 
@@ -127,7 +129,8 @@ function Cards({ section, onAction }: { section: GallerySection; onAction: (card
 }
 
 export function MethodGallery({
-  gallery,
+  gallery: whole,
+  contents,
   onPath,
   onAction,
   onLibrary,
@@ -136,6 +139,8 @@ export function MethodGallery({
   otherActions,
 }: {
   gallery: GalleryModel;
+  /** Contenus déjà lus : la recherche porte aussi sur les étapes et la description. */
+  contents?: ReadonlyMap<string, CardContent>;
   onPath: (id: PathId) => void;
   onAction: (card: GalleryCard, action: CardAction) => void;
   /** Ouvre la fenêtre « Méthodes prêtes à l’emploi », gardée telle quelle. */
@@ -147,6 +152,10 @@ export function MethodGallery({
   /** Gestes rares de la page (packs d'éléments), repliés sous « Autres gestes » en bas de page. */
   otherActions?: ReactNode;
 }) {
+  const [query, setQuery] = useState('');
+  const searching = query.trim() !== '';
+  const gallery = filterGallery(whole, query, contents);
+  const found = gallery.sections.reduce((n, s) => n + s.cards.length, 0);
   const section = (id: GallerySection['id']) => gallery.sections.find((s) => s.id === id)!;
   const provided = section('provided');
   const space = section('space');
@@ -156,7 +165,7 @@ export function MethodGallery({
   useRovingCards(rootRef, GALLERY_CARDS); // DSA-17
   return (
     <div className="studio-gallery" data-gallery-root ref={rootRef}>
-      {/* Audit de simplicité (S4, D-448) : un seul bouton « Nouvelle méthode… », qui déplie les quatre façons de créer. */}
+      {/* Audit de simplicité (S4, D-448) : un seul bouton « Nouvelle méthode… », qui déplie les façons de créer. */}
       <details className="studio-more studio-gallery-new" data-gallery-new>
         <summary className="btn btn-primary" data-gallery-focus="new">
           {GALLERY.newMethod} <Sign kind="open" />
@@ -177,14 +186,21 @@ export function MethodGallery({
           </ul>
         </section>
       </details>
-      <section className="studio-gallery-section" data-gallery-section="provided">
+      <div className="studio-gallery-search">
+        <label htmlFor="gallery-search">{GALLERY.search}</label>
+        <input id="gallery-search" type="search" value={query} placeholder={GALLERY.searchHint} onChange={(e) => setQuery(e.target.value)} />
+        <span className="muted small" role="status">
+          {searching && (found === 0 ? GALLERY.noMatch : plural(found, 'méthode trouvée', 'méthodes trouvées'))}
+        </span>
+      </div>
+      <section className="studio-gallery-section" data-gallery-section="provided" hidden={searching && provided.cards.length === 0}>
         <h2>{provided.title}</h2>
         <MoreHelp>
           <p>{GALLERY.referenceNote}</p>
         </MoreHelp>
         <Cards section={provided} onAction={onAction} />
       </section>
-      <section className="studio-gallery-section" data-gallery-section="space">
+      <section className="studio-gallery-section" data-gallery-section="space" hidden={searching && space.cards.length === 0}>
         <h2>{space.title}</h2>
         {space.cards.length === 0 && <p className="muted">{GALLERY.noSpaceMethod}</p>}
         <Cards section={space} onAction={onAction} />
@@ -195,7 +211,7 @@ export function MethodGallery({
           <Cards section={imported} onAction={onAction} />
         </section>
       )}
-      <details className="studio-details studio-gallery-archived" data-gallery-section="archived">
+      <details className="studio-details studio-gallery-archived" data-gallery-section="archived" hidden={searching && archived.cards.length === 0} {...(searching && archived.cards.length > 0 ? { open: true } : {})}>
         <summary>{archived.title}</summary>
         {archived.cards.length === 0 && <p className="muted">{GALLERY.noArchived}</p>}
         <Cards section={archived} onAction={onAction} />

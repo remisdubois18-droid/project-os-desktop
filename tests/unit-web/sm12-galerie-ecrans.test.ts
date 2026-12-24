@@ -69,24 +69,25 @@ const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite ê
 
 describe('bandeau « Créer une méthode » (E01b)', () => {
   const html = gallery(BUILTINS);
-  it('quatre boutons, dans l’ordre, avec leur titre et leur phrase exacts', () => {
+  it('cinq boutons, dans l’ordre, avec leur titre et leur phrase exacts', () => {
     expect(plain(html)).toContain('Créer une méthode');
     const band = html.slice(html.indexOf('data-gallery-paths'), html.indexOf('data-gallery-section'));
     const titles = [...band.matchAll(/<button[^>]*data-gallery-path="([a-z]+)"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => [m[1], plain(decode(m[2]!)).trim()]);
     expect(titles).toEqual([
       ['adapt', 'Adapter une méthode existante (recommandé)'],
+      ['project', 'Partir d’un projet'],
       ['assistant', 'Créer avec un assistant'],
       ['import', 'Importer un fichier'],
       ['blank', 'Créer une méthode vide'],
     ]);
-    for (const text of ['Partez d’une méthode proche de la vôtre ; l’originale ne change pas.', 'Quelques questions simples, puis un brouillon à essayer.', 'Une méthode exportée depuis Project OS.', 'Pour les personnes habituées.']) {
+    for (const text of ['Partez d’une méthode proche de la vôtre ; l’originale ne change pas.', 'La méthode d’un projet, avec ses éléments proposés d’office aux suivants.', 'Quelques questions simples, puis un brouillon à essayer.', 'Une méthode exportée depuis Project OS.', 'Pour les personnes habituées.']) {
       expect(count(plain(decode(band)), text), text).toBe(1);
     }
   });
   it('le nom accessible de chaque bouton est son titre exact : la phrase est sa description (aria-describedby)', () => {
     const band = html.slice(html.indexOf('data-gallery-paths'), html.indexOf('data-gallery-section'));
     const buttons = [...band.matchAll(/<button[^>]*aria-describedby="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(5);
     for (const [, id, inner] of buttons) {
       // Le bouton ne contient que son titre ; la phrase est hors du bouton, sous l'identifiant cité.
       expect(inner).not.toContain('<span');
