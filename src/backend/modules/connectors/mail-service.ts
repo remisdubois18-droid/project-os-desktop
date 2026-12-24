@@ -137,7 +137,7 @@ interface InvitationAsk {
   timeZone: string;
   location?: string | undefined;
 }
-type SendAsk = { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined; invitation?: InvitationAsk | undefined; cancelInvitation?: true | undefined };
+type SendAsk = { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; minutesId?: string | undefined; format: 'docx' | 'html' } | undefined; invitation?: InvitationAsk | undefined; cancelInvitation?: true | undefined };
 
 /** Message prêt à remettre, tel que l'aperçu l'a montré. */
 interface Ready {

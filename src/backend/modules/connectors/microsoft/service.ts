@@ -81,7 +81,7 @@ export interface MicrosoftPorts {
   /** Réunion et ses versions publiées (`meetings.get`). */
   meeting(meetingId: string): Promise<MeetingDetail>;
   /** Fichier d'une version publiée du compte rendu, écrit à `targetPath` (`meetings.exportMinutes`). */
-  exportMinutes(p: { meetingId: string; version: number; format: 'docx' | 'html'; targetPath: string }): Promise<MinutesExport>;
+  exportMinutes(p: { meetingId: string; version: number; minutesId?: string | undefined; format: 'docx' | 'html'; targetPath: string }): Promise<MinutesExport>;
   /** D-358 : document du projet et ses versions (`documents.get`), pour un dépôt OneDrive ou SharePoint. */
   document(documentId: string): Promise<DocumentDetail>;
   /**
@@ -146,7 +146,7 @@ interface MailInput {
   to: string[];
   subject: string;
   body: string;
-  minutes?: { version: number; format: 'docx' | 'html' } | undefined;
+  minutes?: { version: number; minutesId?: string | undefined; format: 'docx' | 'html' } | undefined;
 }
 
 interface InviteInput extends Omit<InvitationInput, 'location'> {

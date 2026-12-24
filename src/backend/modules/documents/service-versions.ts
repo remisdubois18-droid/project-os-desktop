@@ -71,7 +71,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     // Copie remplacée par un lien, ou dans un dossier remplacé par un lien : jamais lue ; recréée à l'ouverture si seule la
     // copie est un lien (sinon l'ouverture est refusée : bandeau alors inexact, limite dite).
     if (this.copyLink(details.working_path)) return 'missing';
-    const check = this.checkFile(this.abs(details.working_path), this.copyReference(details.document_id, latest), reuse);
+    const check = this.checkCopy(details, latest, reuse);
     // Présent mais illisible (tenu par un autre logiciel, serveur qui tombe) : dans le dossier d'un projet, jamais dit introuvable.
     if (check === 'unreadable' && this.projectPlace(details.working_path) !== null) return 'unreachable';
     // Même règle pour le dossier des documents : quand il ne répond plus, aucun fichier n'est dit supprimé.
@@ -124,6 +124,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       templateId: details?.template_id ?? null,
       templateName: template?.name ?? null,
       currentVersion: latest ? Number(latest.version) : null,
+      ...(latest ? { currentVersionId: latest.id } : {}),
       archived: !!details?.archived_at,
       workingCopy: this.workingStatus(details, latest, true),
       awaitingReview: validated !== null && latest !== undefined && Number(latest.version) > validated,
@@ -1006,6 +1007,8 @@ export abstract class DocumentVersions extends DocumentRendering {
     } else {
       // Version arrivée d'un autre poste (§3.4) : copie **intacte** (octets de sa base) rafraîchie à l'ouverture ; copie
       // **modifiée** gardée telle quelle (son relevé créera une version de base antérieure, jamais une fausse version).
+      const known = this.versionInCommonFolder(c.details, false);
+      if (known !== null) this.setBase(documentId, known);
       const base = this.baseOf(documentId);
       if (base && base.versionId !== latest.id && this.checkFile(path, base, false) === 'same') {
         this.restoreWorkingCopy(latest, path, 'la copie de travail n’en est pas rafraîchie');

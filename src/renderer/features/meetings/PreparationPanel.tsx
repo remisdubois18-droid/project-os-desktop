@@ -105,7 +105,7 @@ export function reportPieces(report: Pick<ProgressReport, 'frozen' | 'annex'>): 
     seen.add(key);
     out.push(p);
   };
-  for (const p of [...(report.frozen?.pieces ?? []), ...(report.annex?.addedPieces ?? [])]) push({ documentId: p.id, title: p.title, version: p.version });
+  for (const p of [...(report.frozen?.pieces ?? []), ...(report.annex?.addedPieces ?? [])]) push({ documentId: p.id, title: p.title, version: p.version, ...(p.versionId ? { versionId: p.versionId } : {}) });
   for (const e of latestEditions(report)) push({ documentId: e.documentId, title: e.fileName, version: e.version, versionId: e.versionId });
   return out;
 }

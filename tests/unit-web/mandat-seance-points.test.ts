@@ -177,6 +177,15 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
     expect(await reasonOf('stopped')).toEqual([{ title: 'Note', reason: 'le fichier de la version 1 n’est jamais arrivé sur cet ordinateur' }]);
   });
 
+  it('dossier prérempli : la version du point est jointe par son identifiant, même quand son numéro a changé (D-538)', async () => {
+    const log: Array<[string, unknown]> = [];
+    const [other, seen] = [version('x', 2, '2'.repeat(64)), version('x', 3, '3'.repeat(64))];
+    const point = { frozen: { pendingDecisions: [], pieces: [{ id: 'x', ref: 'X', title: 'Note', version: 2, versionId: seen.id }] } } as unknown as ProgressReport;
+    const ask = fakeAsk({ 'documents.get': () => ({ versions: [other, seen] }), 'meetings.addAttachment': () => ({ id: 'a', fileName: 'v3.pdf', sha256: seen.sha256 }) }, log);
+    await prep.prefillFromReport('m1', point, { agenda: [], attachments: [] }, ask as never);
+    expect(log.find(([m]) => m === 'meetings.addAttachment')?.[1]).toEqual({ meetingId: 'm1', sourcePath: seen.absolutePath });
+  });
+
   it('dossier prérempli : document illisible pour le compte → dit, les autres pièces jointes quand même', async () => {
     const log: Array<[string, unknown]> = [];
     const ask = fakeAsk(

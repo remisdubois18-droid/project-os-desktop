@@ -626,7 +626,7 @@ export class ReportService {
     return ids.map((id) => {
       const d = docs.get(id);
       if (!d) throw refuse('Une pièce choisie n’est plus un document de ce projet : elle a peut-être été supprimée. Rien n’a été enregistré.');
-      return { id, ref: d.item.ref, title: d.item.title, version: d.currentVersion };
+      return { id, ref: d.item.ref, title: d.item.title, version: d.currentVersion, ...(d.currentVersionId ? { versionId: d.currentVersionId } : {}) };
     });
   }
 

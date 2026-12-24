@@ -266,7 +266,7 @@ export const M365_ATTACHMENT_MAX_BYTES = 2 * 1024 * 1024;
  */
 const mailMinutesInput = {
   meetingId: idSchema.optional(),
-  minutes: z.strictObject({ version: z.number().int().min(1), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
+  minutes: z.strictObject({ version: z.number().int().min(1), minutesId: idSchema.optional(), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
   /**
    * US-021 (D-353) : le message porte une **invitation** iCalendar (`text/calendar; method=REQUEST`) ; `to` sont les
    * invités, `subject` le titre de la réunion, `body` son texte. Heures civiles `AAAA-MM-JJTHH:MM` dans `timeZone`. Jamais
@@ -292,7 +292,7 @@ const m365MailInput = {
    * CONN-M365-2 : joint au courriel une version **publiée** du compte rendu de la réunion `meetingId` (obligatoire dans
    * ce cas), au format choisi. Le fichier est celui de `meetings.exportMinutes`. Même valeur à l'aperçu et à l'envoi.
    */
-  minutes: z.strictObject({ version: z.number().int().min(1), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
+  minutes: z.strictObject({ version: z.number().int().min(1), minutesId: idSchema.optional(), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
 };
 const m365InviteInput = {
   id: idSchema,

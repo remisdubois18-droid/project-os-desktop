@@ -937,6 +937,8 @@ export const meetingsParams = {
     .strictObject({
       meetingId: idSchema,
       version: z.number().int().min(1),
+      /** Le compte rendu que la personne a choisi : refus si ce numéro en désigne maintenant un autre (D-538). */
+      minutesId: idSchema.optional(),
       /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`) ; `odt`, `pdf` avec un modèle seulement. */
       format: z.enum(MINUTES_EXPORT_FORMATS).optional(),
       /** Modèle de compte rendu de l'organisation (contrat v3) ; absent : export simple, inchangé. */
