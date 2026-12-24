@@ -207,7 +207,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const { byKeyboard, doneFocus, pendingFocus, focusUi } = focus;
   // l3-6 : le choix (bandeau, « Plus tard », fenêtre « Changer… ») et le dépôt qui change le statut (refus, commentaire, exception).
   const statusChoice = useStatusChoice(ctx.project.id, (text) => setLive(text));
+  const leavesView = (now: Item, next: Item) => (condition.onlyIf?.(now) && !condition.onlyIf(next) ? leftTheView(next.ref) : null);
   const statusDrop = useStatusDrop({
+    leavesView,
     projectId: ctx.project.id,
     viewKey: view.key,
     def: ctx.method.definition,
@@ -398,7 +400,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   const scope: BoardScope = { projectId: ctx.project.id, view, def, allItems: ctx.items, items, board, visibleBoard, visibleIds, archive, statusLayout, columns, shownColumns, doneIds, intakeKey, moveLocked, toast, setLive };
   const drag: CardDrag = { dragging, setDragging, setOver, setDrop, pointerY };
-  const moves = cardMoves(scope, { drag, focus, guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say, leavesView: (now, next) => (condition.onlyIf?.(now) && !condition.onlyIf(next) ? leftTheView(next.ref) : null) });
+  const moves = cardMoves(scope, { drag, focus, guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say, leavesView });
   const { onDragOverColumn, onDrop, onCardKey } = moves;
   const inGrid = grid && gridMoves(scope, { grid, ctx: axisCtx, moves, drag, source: dragSource, closedLanes: lanesFold.ids, cardCell: focus.cardCell });
   const { arrangeColumns, moveNow } = arrangeGestures(scope, { busy: work.arranging, setBusy: (arranging) => setWork({ arranging }), focusUi });

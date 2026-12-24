@@ -32,7 +32,7 @@ afterEach(() => env.cleanup());
 
 describe('statut changé depuis une liste', () => {
   it('un seul élément : les champs sont demandés, rien n’est écrit avant la réponse ; « Annuler » remet le statut et les champs', async () => {
-    const item = await create({ domaine: 'logiciel' });
+    const item = await create({ domaine: 'logiciel', urgent: true, motif_urgence: 'Accueil fermé', clos_par: 'Zoé' });
     expect(await solve([item])).toMatchObject({ waiting: [item.ref], one: { item: { id: item.id }, option: { to: 'resolu' } } });
     expect(await get(item)).toMatchObject({ state: 'ouvert', rev: item.rev });
 
@@ -41,7 +41,36 @@ describe('statut changé depuis une liste', () => {
     expect(await undoGesture(atomic, r.undo!)).toMatchObject({ restored: 1, skipped: [] });
     const back = await get(item);
     expect(back.state).toBe('ouvert');
-    expect(back.fields.solution).toBeUndefined();
+    // Réponses et mises à jour automatiques (« Clos le », « Clos par », « Urgent ») : tout revient.
+    expect(back.fields).toEqual(item.fields);
+  });
+
+  it('un choix vidé par une réponse revient avec elle', async () => {
+    const m = methodeIncident();
+    m.version = '1.1.0';
+    m.workflows[0]!.transitions![0]!.ask = [{ field: 'solution', required: true }, { field: 'domaine' }];
+    await app.call('methods.importDefinition', { definition: m });
+    projectId = (await app.call('projects.create', { name: 'P2', methodKey: m.key, methodVersion: '1.1.0' })).id;
+    const item = await create({ domaine: 'materiel', cause: 'panne' });
+    const r = (await solve([item], { fields: { solution: 'ok', domaine: 'logiciel' } })) as GestureResult;
+    expect(r.changed[0]!.fields.cause).toBeUndefined();
+    await undoGesture(atomic, r.undo!);
+    expect((await get(item)).fields).toEqual({ domaine: 'materiel', cause: 'panne' });
+  });
+
+  it('statut remis mais champ devenu obligatoire : le dire, et compter l’élément comme remis', async () => {
+    const m = methodeIncident();
+    m.version = '1.2.0';
+    m.objectTypes[0]!.fields.find((f) => f.key === 'solution')!.requiredWhen = { op: 'eq', field: 'domaine', value: 'logiciel' };
+    await app.call('methods.importDefinition', { definition: m });
+    projectId = (await app.call('projects.create', { name: 'P3', methodKey: m.key, methodVersion: '1.2.0' })).id;
+    const item = await create();
+    const r = (await solve([item], { fields: { solution: 'ok' } })) as GestureResult;
+    const now = await get(item);
+    await app.call('items.update', { id: item.id, rev: now.rev, fields: { domaine: 'logiciel' } });
+    const u = await undoGesture(atomic, r.undo!);
+    expect(u).toMatchObject({ restored: 1, restoredIds: [item.id], skipped: [{ why: expect.stringContaining('son statut est remis') }] });
+    expect(await get(item)).toMatchObject({ state: 'ouvert', fields: { solution: 'ok' } });
   });
 
   it('une réponse corrigée depuis n’est pas effacée par « Annuler »', async () => {

@@ -88,6 +88,9 @@ describe('départ d’une vue', () => {
     expect(make({ op: 'eq', field: 'niveau', value: 'parti' })).toEqual({});
     expect(make({ op: 'eq', field: 'note', value: 'trois' })).toEqual({});
     expect(make({ op: 'eq', field: 'note', value: 3 })).toEqual({ note: 3 });
+    expect(make({ op: 'eq', field: 'fin', value: 'demain' })).toEqual({});
+    const lien: MethodDefinition = { ...def, objectTypes: [{ ...def.objectTypes[0]!, fields: [{ key: 'lien', label: 'Lien', type: 'reference', refType: 'risque' }] }] };
+    expect(startFields(lien, list({ showWhen: { op: 'eq', field: 'lien', value: 'abc' } }), 'risque')).toEqual({});
   });
 
   it('un choix qui dépend d’un autre champ n’est posé qu’avec lui', () => {
