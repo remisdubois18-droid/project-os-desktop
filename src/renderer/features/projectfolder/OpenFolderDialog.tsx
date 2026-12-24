@@ -26,9 +26,11 @@ interface OpenFolderDialogProps {
   onClose: () => void;
   onOpenProject: (projectId: string) => void;
   onTaken?: () => void;
+  /** Geste de la carte « Dossier du projet » qui garde le projet, quand la personne n'a ni mot de passe ni feuille ; absent ailleurs. */
+  keepWithout?: string | null;
 }
 
-export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onTaken }: OpenFolderDialogProps) {
+export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onTaken, keepWithout = null }: OpenFolderDialogProps) {
   const id = useId();
   const [project, setProject] = useState(initial);
   const [password, setPassword] = useState('');
@@ -214,6 +216,7 @@ export function OpenFolderDialog({ initial, startAt, onClose, onOpenProject, onT
             ))}
           </div>
         )}
+        {keepWithout !== null && !project.opens && <p>{T.noProofHere(keepWithout)}</p>}
         <ErrorBanner error={proofError && !words ? null : error} />
         {possible && (
           <form id={`${id}-proof`} onSubmit={submit} data-typing-ignored>
