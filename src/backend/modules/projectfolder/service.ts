@@ -893,7 +893,6 @@ export class ProjectFolderService {
         this.stillSame(projectId, before);
         this.s.tx(() => this.register(shown, files, true));
         await this.settleIn(projectId);
-        if (team === null) await folderSourcesOf(this.s.db).rebindCopies?.(projectId);
         if (takeOver) await this.leaveOldMinutes(projectId);
         return this.state(projectId);
       }
