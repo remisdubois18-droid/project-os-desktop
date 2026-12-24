@@ -192,6 +192,13 @@ arrive cochée ; décochez-la si les projets de la copie n’en ont pas besoin. 
 en barre, avec son **unité** et son nombre de **décimales montrées**. Un texte court peut être une **adresse électronique** ou un
 **téléphone** : une saisie qui n’en a pas la forme est refusée. La présentation ne change pas la valeur enregistrée.
 
+### Plusieurs personnes
+
+Le type de champ **Plusieurs personnes** cite des participants, des contributeurs ou des valideurs. Les noms viennent de la liste des
+personnes : renommer ou fusionner une fiche les met à jour. Une personne citée sur une action la retrouve dans **Mon travail**.
+
+Le **responsable** reste un champ **Personne** : une seule personne répond de l’élément. La charge et le coût ne comptent que lui.
+
 ### Totaux sur les éléments liés
 
 L’onglet **Totaux** d’un type compte ou additionne les éléments reliés à chaque élément. Exemple : le budget des actions d’un lot.
