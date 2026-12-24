@@ -1,44 +1,70 @@
-# Guide utilisateur de Project OS Desktop
+# Guide de Project OS
 
-Ce guide explique, en français simple, comment se servir de Project OS Desktop. Il s’adresse à une personne qui n’a
-jamais vu l’application.
+Project OS aide à mener des projets : tâches, planning, réunions, documents, risques, budget. Ce guide explique comment
+s’en servir, en français simple. Il s’adresse à une personne qui n’a jamais vu l’application.
 
-Project OS Desktop est une application **entièrement locale** : elle s’utilise seule, sur votre PC, sans compte, sans
-connexion obligatoire et sans travail à plusieurs postes. Pour passer un projet à quelqu’un, on échange un **fichier**
-(chapitre 16). Le travail en équipe est en construction (chapitre 17). Les chapitres suivent les **cinq parties** de l’application (**Ma journée**, **Portefeuille**,
-**Projet**, **Studio**, **Paramètres**) et le menu du projet, qui compte **huit volets**.
+Vos projets restent **sur votre ordinateur**. Vous travaillez seul, sans compte ni connexion. Si vous le voulez, vous
+partagez des projets avec **une équipe**, par un dossier commun ou par un petit serveur.
 
-Le guide ne contient **aucune règle propre à une organisation**. Les méthodes, seuils, modèles et exemples cités sont
-des **exemples**, que vous pouvez modifier ou ignorer.
+**Vous débutez ?** Lisez le [Départ rapide](00-depart-rapide.md) : votre premier projet, puis votre première équipe, en dix
+minutes chacun.
 
-## Sommaire
+Le même guide se lit dans l’application : **Aide**, onglet **Guide complet**.
 
-| # | Chapitre |
-|---|---|
-| 1 | [Installer et démarrer](01-installer-demarrer.md) |
-| 2 | [Espace de travail et sauvegarde](02-espace-sauvegarde.md) |
-| 3 | [Méthodes et Studio](03-methodes-studio.md) |
-| 4 | [Projets, actions et vues](04-projets-vues.md) |
-| 5 | [Étapes, jalons, changements et clôture](05-phases-jalons.md) |
-| 6 | [Risques et budget](06-risques-budget.md) |
-| 7 | [Portefeuille](07-portefeuille.md) |
-| 8 | [Documents et modèles](08-documents-modeles.md) |
-| 9 | [Réunions et enregistrements](09-reunions-enregistrements.md) |
-| 10 | [Importer un projet déjà commencé](10-import.md) |
-| 11 | [Extensions](11-extensions.md) |
-| 12 | [Connecteurs, fournisseurs et assistants](12-connecteurs-assistants.md) |
-| 13 | [Jours de travail](13-jours-de-travail.md) |
-| 14 | [Historique](14-historique.md) |
-| 15 | [Communications](15-communications.md) |
-| 16 | [Partage de projet par le dossier partagé](16-partage-de-projet.md) |
-| 17 | [Travailler en équipe](17-equipe.md) (en construction) |
-| 18 | [Schémas et tableau blanc](18-schemas.md) |
+## Pour commencer
 
-Pour la création d’une méthode pas à pas, un guide court est aussi proposé : [le guide du Studio](studio/README.md).
-Les mots employés à l’écran sont expliqués dans le [lexique](LEXIQUE.md).
+| # | Chapitre | Vous y trouvez |
+|---|---|---|
+| | [Départ rapide](00-depart-rapide.md) | Premier projet, première équipe, geste par geste |
+| 1 | [Installer et démarrer](01-installer-demarrer.md) | Installation, premier écran, menu, recherche, raccourcis |
+| 2 | [Espace de travail et sauvegarde](02-espace-sauvegarde.md) | Mot de passe, clé de secours, copies, restauration |
 
-## Les captures d’écran
+## Au quotidien
 
-Les images du dossier [`images/`](images/) montrent des **données d’exemple** (projets « Refonte intranet »,
-« Projet chiffré », etc.), jamais des données réelles. Sur votre écran, l’apparence peut différer légèrement
-(thème clair ou sombre, taille de la fenêtre).
+| # | Chapitre | Vous y trouvez |
+|---|---|---|
+| 21 | [Ma journée et rappels](21-ma-journee-rappels.md) | Ce qui vous attend aujourd’hui, le plan du jour, les rappels |
+| 4 | [Projets, actions et vues](04-projets-vues.md) | Créer un projet, suivre ses actions, son tableau de bord, sa corbeille |
+| 19 | [Kanban](19-kanban.md) | Colonnes, cartes, filtres et affichages |
+| 20 | [Planning et calendrier](20-planning-calendrier.md) | Durées, liens, chemin critique, charge de l’équipe |
+| 9 | [Réunions et enregistrements](09-reunions-enregistrements.md) | Ordre du jour, séance, compte rendu, transcription |
+| 8 | [Documents et modèles](08-documents-modeles.md) | Livrables, modèles de documents, versions, relecture |
+| 18 | [Schémas et tableau blanc](18-schemas.md) | Dessiner un processus, une organisation, une idée |
+| 15 | [Communications](15-communications.md) | Plan de communication, envois, sondages |
+| 13 | [Jours de travail](13-jours-de-travail.md) | Jours ouvrés, congés, jours fériés |
+
+## Piloter
+
+| # | Chapitre | Vous y trouvez |
+|---|---|---|
+| 5 | [Étapes, jalons, changements et clôture](05-phases-jalons.md) | Passer une étape, traiter un changement, clôturer |
+| 6 | [Risques et budget](06-risques-budget.md) | Risques, décisions, budget, achats, temps passé |
+| 7 | [Portefeuille](07-portefeuille.md) | Tous les projets ensemble : tâches, charge, demandes, rapports |
+| 14 | [Historique](14-historique.md) | Qui a fait quoi, et quand |
+
+## À plusieurs
+
+| # | Chapitre | Vous y trouvez |
+|---|---|---|
+| 17 | [Travailler en équipe](17-equipe.md) | Inviter, partager un projet, régler les droits, départager deux saisies |
+| | [Installer le petit serveur d’équipe](SERVEUR-EQUIPE.md) | Pour la personne qui gère la machine ; facultatif |
+| 16 | [Partage de projet par fichier](16-partage-de-projet.md) | Passer un projet à une personne qui n’est pas dans l’équipe |
+
+## Régler et relier
+
+| # | Chapitre | Vous y trouvez |
+|---|---|---|
+| 3 | [Méthodes et Studio](03-methodes-studio.md) | Choisir ou construire votre façon de mener un projet |
+| 10 | [Importer un projet déjà commencé](10-import.md) | Reprendre un fichier Excel, Word, MS Project… |
+| 11 | [Extensions](11-extensions.md) | Ajouter une fonction |
+| 12 | [Connecteurs, fournisseurs et assistants](12-connecteurs-assistants.md) | Messagerie, agenda, Microsoft 365, GLPI, assistant IA |
+
+Pour construire une méthode pas à pas, suivez aussi le [guide du Studio](studio/README.md). Les mots de l’application sont
+expliqués dans le [lexique](LEXIQUE.md). Ce qui a changé se lit dans les [nouveautés](NOUVEAUTES.md).
+
+## Les images et les exemples
+
+Les images montrent des **projets d’exemple**, jamais de vraies données. Votre écran peut être un peu différent : thème
+sombre, fenêtre plus petite, méthode qui n’a pas les mêmes volets.
+
+Les méthodes, les seuils et les modèles cités sont des exemples. Vous pouvez les changer, ou vous en passer.
