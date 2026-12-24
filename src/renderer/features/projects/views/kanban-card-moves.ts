@@ -30,6 +30,8 @@ export interface CardMove {
   plan: { rank: string | null; position: number; total: number };
   /** Nom de l'endroit d'arrivée, pour l'annonce et le message. */
   label: string;
+  /** Nom de l'endroit de départ, quand ce n'est pas celui de la colonne (tableau regroupé). */
+  fromLabel?: string;
   /** Phrase ajoutée à l'annonce. */
   note?: string | null;
   also?: SideWrite | undefined;
@@ -72,13 +74,14 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
   const rawPlacement = (itemId: string): string | null => board.board?.placements.find((p) => p.itemId === itemId)?.columnId ?? null;
 
   /** Retient le geste validé ; rend de quoi porter « Annuler » sur son annonce. */
-  const keep = ({ item, column, plan, also }: CardMove, state: string | null = null) => {
+  const keep = ({ item, column, plan, also, fromLabel }: CardMove, state: string | null = null) => {
     const from = columns.find((c) => c.cards.some((x) => x.id === item.id));
     const run = undo.remember({
       viewKey: view.key,
       item,
       rawColumn: rawPlacement(item.id),
       fromColumn: from && !from.provisional ? { key: from.key, label: from.label } : null,
+      fromLabel,
       toColumn: column && column.key !== from?.key ? column.key : null,
       rank: plan.rank,
       state,

@@ -55,6 +55,8 @@ export interface DoneMove {
   /** Rangement lu avant le geste (`null` : aucun) et colonne où la carte était affichée. */
   rawColumn: string | null;
   fromColumn: { key: string; label: string } | null;
+  /** Endroit de départ tel que la personne le voyait dans un tableau regroupé ; absent : la colonne. */
+  fromLabel?: string | undefined;
   /** Colonne d'arrivée ; `null` : la carte a gardé la sienne. */
   toColumn: string | null;
   /** Rang et statut écrits par le geste ; `null` : inchangés. */

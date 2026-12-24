@@ -452,7 +452,7 @@ test('projet archivé : le menu du tableau ne propose que l’historique du proj
   await expect(page.getByTestId('kanban-board-menu-note')).toHaveText('Ce projet est archivé : il ne peut plus être clôturé ni rouvert.');
   await boardMenuBtn(page).click();
   // T6a : le repli n'écrit rien, il reste offert même sur un projet archivé.
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Mesures du tableau…', 'Tout replier sauf la première', 'Automatisations…', 'Règles automatiques…', 'Imprimer en colonnes…', 'Exporter le projet…', 'Historique du projet']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Mesures du tableau…', 'Tout replier sauf la première', 'Automatisations…', 'Règles automatiques…', 'Éléments archivés (0)…', 'Imprimer en colonnes…', 'Exporter le projet…', 'Historique du projet']);
   await page.keyboard.press('Escape');
   // T6a : en lecture seule, le menu de chaque colonne ne propose que « Replier la colonne » (un état d'écran, il n'écrit rien).
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);

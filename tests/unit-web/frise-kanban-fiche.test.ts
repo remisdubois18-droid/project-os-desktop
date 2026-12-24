@@ -11,8 +11,8 @@ import { KanbanCard } from '../../src/renderer/features/projects/views/KanbanCar
 import { daysInState } from '../../src/renderer/features/projects/views/use-blocked-since';
 
 const TODAY = '2026-12-23';
-const passage = (seq: number, entityId: string, after: string, at: string, comment?: string) =>
-  ({ seq, id: `e${seq}`, at, entityId, entityKind: 'item', action: 'transitioned', changes: [{ field: 'state', before: null, after }], data: comment ? { comment } : null }) as unknown as HistoryEvent;
+const passage = (seq: number, entityId: string, after: string, at: string, comment?: string, before: string | null = null) =>
+  ({ seq, id: `e${seq}`, at, entityId, entityKind: 'item', action: 'transitioned', changes: [{ field: 'state', before, after }], data: comment ? { comment } : null }) as unknown as HistoryEvent;
 
 describe('initiales', () => {
   it('première lettre du premier et du dernier mot, en capitales', () => {
@@ -33,7 +33,7 @@ describe('depuis quand une carte est bloquée', () => {
     expect(blockedReason({ id: 'b', state: 'bloquee' }, events, TODAY)).toEqual({ text: null, at: null, days: null });
   });
   it('un déplacement annulé ne change ni le motif ni la durée (relevé kanban-2)', () => {
-    const undone = [...events, passage(10, 'a', 'terminee', '2026-12-23T09:00:00.000Z'), { ...passage(11, 'a', 'bloquee', '2026-12-23T09:00:05.000Z'), data: { comment: 'Déplacement annulé', undo: true } } as HistoryEvent];
+    const undone = [...events, passage(10, 'a', 'terminee', '2026-12-23T09:00:00.000Z', undefined, 'bloquee'), { ...passage(11, 'a', 'bloquee', '2026-12-23T09:00:05.000Z', undefined, 'terminee'), data: { comment: 'Déplacement annulé', undo: true } } as HistoryEvent];
     expect(blockedReason({ id: 'a', state: 'bloquee' }, undone, TODAY)).toEqual({ text: 'Attend la direction.', at: '2026-12-11T10:00:00.000Z', days: 12 });
     expect([...daysInState([{ id: 'a', state: 'bloquee' }], undone, TODAY)]).toEqual([['a', 12]]);
   });
