@@ -194,7 +194,8 @@ describe('CORR-UC39-ECRAN défauts 1 et 2 : vocabulaire d’un outil', () => {
       expect(t).not.toMatch(/fichier/i);
     }
     expect(connectionIntro(true)).toMatch(/outil/);
-    expect(transportHint('webdav', true)).toMatch(/lecture n’écrit jamais/i);
+    expect(connectionIntro(true)).toContain('La lecture n’écrit jamais rien dans l’outil.');
+    expect(transportHint('webdav', true)).toContain('L’outil n’est lu qu’à l’analyse et à l’application.');
     expect(genreHint('spreadsheet', false, true)).not.toMatch(/bidirectionnel|fichier/i);
     expect(genreHint('spreadsheet', false, false)).toContain('Bidirectionnel');
     // Les textes du connecteur de fichiers restent ceux d'avant.

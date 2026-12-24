@@ -60,6 +60,9 @@ export function WritebackPanel({ connectionId, onClose }: { connectionId: string
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState<'read' | 'send' | null>('read');
   const latest = useRef(0);
+  const top = useRef<HTMLElement>(null);
+  // Des réglages à l'aperçu ou au résultat, la hauteur change : le début du panneau reste à l'écran.
+  useEffect(() => top.current?.scrollIntoView?.({ block: 'start' }), [settings, result]);
 
   const run = async (next: WritebackChoices) => {
     const turn = ++latest.current;
@@ -91,9 +94,9 @@ export function WritebackPanel({ connectionId, onClose }: { connectionId: string
       setBusy(null);
     }
   };
-  useEffect(() => {
-    void reload();
-  }, [connectionId]);
+  const start = useRef(reload);
+  // Une fois à l'ouverture : le panneau est remonté pour une autre connexion (clé de `SyncPanel`).
+  useEffect(() => void start.current(), []);
 
   const send = async () => {
     if (!preview) return;
@@ -116,7 +119,7 @@ export function WritebackPanel({ connectionId, onClose }: { connectionId: string
   const tool = state?.tool ?? 'l’outil';
 
   return (
-    <section className="connectors-card" aria-labelledby={`${uid}-t`} data-writeback-panel>
+    <section className="connectors-card" aria-labelledby={`${uid}-t`} data-writeback-panel ref={top}>
       <h3 id={`${uid}-t`}>Renvoyer vers {tool}</h3>
       <ErrorBanner error={error} title="Le renvoi n’a pas abouti" />
       {state && settings && (
@@ -336,23 +339,21 @@ function WritebackSettings({ state, onSaved, onCancel }: { state: ConnectorWrite
   useEffect(() => {
     let alive = true;
     call('connectors.writebackOptions', { id: state.connectionId }).then(
-      (o) => {
-        if (!alive) return;
-        setOptions(o);
-        setStatuses(Object.fromEntries(state.states.map((s) => [s.key, s.status?.value ?? o.proposed[s.key]?.value ?? ''])));
-      },
+      (o) => alive && setOptions(o),
       (e: unknown) => alive && setError(toApiError(e)),
     );
     return () => {
       alive = false;
     };
   }, [state.connectionId]);
+  /** Choix fait ici, sinon celui déjà enregistré, sinon la proposition. */
+  const statusOf = (s: ConnectorWriteback['states'][number]) => statuses[s.key] ?? s.status?.value ?? options?.proposed[s.key]?.value ?? '';
   const save = async (enabled: boolean) => {
     setBusy(true);
     setError(null);
     const known = options?.statuses ?? [];
     const map = enabled
-      ? Object.fromEntries(Object.entries(statuses).flatMap(([k, v]) => known.filter((s) => s.value === v).slice(0, 1).map((s) => [k, { value: s.value, label: s.label, ref: s.ref }])))
+      ? Object.fromEntries(state.states.flatMap((x) => known.filter((s) => s.value === statusOf(x)).slice(0, 1).map((s) => [x.key, { value: s.value, label: s.label, ref: s.ref }])))
       : Object.fromEntries(state.states.flatMap((s) => (s.status ? [[s.key, s.status]] : [])));
     try {
       onSaved(await call('connectors.writebackSet', { id: state.connectionId, rev: state.rev, enabled, fields: enabled ? fields : state.fields.filter((f) => f.allowed).map((f) => f.target), statuses: map, create: Object.fromEntries(Object.entries(create).filter(([, v]) => v !== '')) }));
@@ -394,7 +395,7 @@ function WritebackSettings({ state, onSaved, onCancel }: { state: ConnectorWrite
             return (
               <div key={s.key} className="field">
                 <label htmlFor={`${uid}-${s.key}`}>{s.label}</label>
-                <select id={`${uid}-${s.key}`} value={statuses[s.key] ?? ''} disabled={accepted.length === 0} onChange={(e) => setStatuses({ ...statuses, [s.key]: e.target.value })}>
+                <select id={`${uid}-${s.key}`} value={statusOf(s)} disabled={accepted.length === 0} onChange={(e) => setStatuses({ ...statuses, [s.key]: e.target.value })}>
                   <option value="">{accepted.length === 0 ? 'Aucun statut de l’outil ne se lit ainsi' : 'Ne pas renvoyer'}</option>
                   {accepted.map((o) => (
                     <option key={o.value} value={o.value}>

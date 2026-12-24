@@ -27,9 +27,9 @@ export type ToolAnswer =
   | { kind: 'unknown'; cause: string; stop: true };
 
 function refusal(tool: string, status: number, write: boolean): { cause: string; stop: boolean } {
-  const right = write ? 'le compte n’a pas le droit de faire ce changement' : 'le compte n’a pas le droit de le lire';
+  const right = write ? 'ce changement n’est pas permis à la connexion' : 'cette lecture n’est pas permise à la connexion';
   if (status === 401) return { cause: `${tool} refuse le jeton (401) : vérifiez-le, avec les droits demandés pour le renvoi.`, stop: true };
-  if (status === 403) return { cause: `${tool} refuse l’accès (403) : ${right}, ou le jeton ne le permet pas.`, stop: false };
+  if (status === 403) return { cause: `${tool} refuse l’accès (403) : ${right}. Vérifiez le jeton et les accès donnés dans ${tool}.`, stop: false };
   if (status === 404 || status === 410) return { cause: `Introuvable dans ${tool} (${status}) : supprimé, déplacé, ou invisible pour ce compte.`, stop: false };
   if (status === 409 || status === 412) return { cause: `${tool} signale un changement fait entre-temps (${status}) : préparez de nouveau le renvoi.`, stop: false };
   if (status === 400 || status === 422) return { cause: `${tool} n’accepte pas cette valeur ou ce changement (${status}).`, stop: false };

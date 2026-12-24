@@ -119,6 +119,8 @@ export class WritebackService extends WritebackSettingsService {
 
   async prepare(id: string, choices: WritebackChoices): Promise<WritebackPreparation> {
     const { t, s, fields } = this.ready(id);
+    // Un envoi en cours a sa trace `pending` : elle ne se relit pas avant la fin.
+    if (this.inFlight.has(id)) throw new PosError('CONFLICT', 'Un renvoi est en cours pour cette connexion : attendez sa fin.');
     const access = this.access(t);
     const items = this.s.items.list({ projectId: t.project.id, includeDeleted: true });
     const byId = new Map(items.map((i) => [i.id, i]));
@@ -207,7 +209,7 @@ export class WritebackService extends WritebackSettingsService {
       this.mergeBase(t, item.id, ctx, arrived, record, fp);
       for (const p of pending) this.s.db.run('UPDATE connector_writeback_sends SET settled = 1, outcome = ?, cause = ? WHERE id = ?', all ? 'sent' : arrived.length ? 'partial' : 'not_sent', all ? 'Issue inconnue, relue depuis : arrivé.' : arrived.length ? 'Issue inconnue, relue depuis : arrivé en partie.' : 'Issue inconnue, relue depuis : non retrouvé dans l’outil.', p.id);
     });
-    return all ? 'L’envoi précédent, d’issue inconnue, est bien arrivé.' : arrived.length ? 'L’envoi précédent, d’issue inconnue, est arrivé en partie.' : 'L’envoi précédent, d’issue inconnue, n’est pas retrouvé dans l’outil.';
+    return all ? 'L’envoi précédent, d’issue inconnue, est bien arrivé.' : arrived.length ? 'L’envoi précédent, d’issue inconnue, est arrivé en partie.' : 'L’envoi précédent est d’issue inconnue : la valeur de Project OS n’est pas retrouvée dans l’outil.';
   }
 
   private sameNow(ctx: ValueContext, f: OfferedField, item: Item, record: ReadRecord): boolean {
@@ -420,7 +422,7 @@ export class WritebackService extends WritebackSettingsService {
       if (after?.ok && this.arrived(ctx, field, change.text, after.record)) {
         kept.push(field);
         line.done.push(field.label);
-      } else line.refused.push({ label: field.label, reason: why.get(column) ?? (accepted.has(column) ? `${t.adapter.tool} a accepté l’envoi sans retenir cette valeur : le compte n’a sans doute pas le droit de la changer.` : 'Non envoyé : le renvoi s’est arrêté.') });
+      } else line.refused.push({ label: field.label, reason: why.get(column) ?? (accepted.has(column) ? `${t.adapter.tool} a accepté l’envoi sans retenir cette valeur : ce changement n’est sans doute pas permis à la connexion.` : 'Non envoyé : le renvoi s’est arrêté.') });
     }
     line.outcome = !line.refused.length ? 'sent' : line.done.length ? 'partial' : bad?.kind === 'not_sent' ? 'not_sent' : 'refused';
     if (bad) line.cause = bad.cause;

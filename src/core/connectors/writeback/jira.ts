@@ -57,7 +57,7 @@ export const jiraWriteback: WritebackAdapter = {
     const offered = asList(at(extra, 'transitions')).filter((t) => t.isAvailable !== false && at(t.to, 'name') === status.text);
     // Un passage sans formulaire d'abord : un formulaire peut exiger des champs que Project OS ne connaît pas.
     const chosen = offered.find((t) => t.hasScreen !== true) ?? offered[0];
-    if (!chosen || !textOf(chosen.id)) return { ...plan, refused: [{ column: 'Statut', reason: `Ce ticket n’offre aucun passage vers « ${status.text} » à votre compte : changez-le dans Jira.` }] };
+    if (!chosen || !textOf(chosen.id)) return { ...plan, refused: [{ column: 'Statut', reason: `Ce ticket n’offre aucun passage vers « ${status.text} » à cette connexion : changez-le dans Jira.` }] };
     return { ...plan, steps: [...plan.steps, { request: { method: 'POST', path: [...ISSUE, id, 'transitions'], body: { transition: { id: textOf(chosen.id) } } }, columns: ['Statut'] }] };
   },
   create: (ctx, changes, choices) => {
