@@ -59,7 +59,14 @@ const detail = (over: Record<string, unknown> = {}) => ({
   proposals: [],
   attachments: [],
   minutesVersions: [],
-  minutesDraft: { meetingId: 'm1', rev: 1, generatedAt: '2027-01-12T09:00:00.000Z', updatedAt: '2027-01-12T09:00:00.000Z', updatedBy: 'Camille', sections: [{ key: 'faits', kind: 'facts', title: 'Faits', body: EMPTY_SECTION }] },
+  minutesDraft: {
+    meetingId: 'm1',
+    rev: 1,
+    generatedAt: '2027-01-12T09:00:00.000Z',
+    updatedAt: '2027-01-12T09:00:00.000Z',
+    updatedBy: 'Camille',
+    sections: [{ key: 'faits', kind: 'facts', title: 'Faits', body: EMPTY_SECTION }],
+  },
   generalNotes: '',
   ...over,
 });
@@ -69,7 +76,13 @@ const ctx = { project: { id: 'p1', status: 'active' }, items: [], method: { defi
 const PLACES = [
   { name: 'notes générales', field: 'meetings-general-notes', key: 'general:m1', save: 'Enregistrer les notes générales', saved: (text: string) => detail({ generalNotes: text }) },
   { name: 'notes d’un point', field: 'meetings-notes-pt1', key: 'notes:pt1', save: 'Enregistrer les notes', saved: (text: string) => detail({ agenda: [{ ...point, notes: text }] }) },
-  { name: 'section du compte rendu', field: 'meetings-min-faits', key: 'minutes:m1', save: 'Enregistrer les corrections', saved: (text: string) => detail({ minutesDraft: { ...detail().minutesDraft, rev: 2, sections: [{ key: 'faits', kind: 'facts', title: 'Faits', body: text }] } }) },
+  {
+    name: 'section du compte rendu',
+    field: 'meetings-min-faits',
+    key: 'minutes:m1',
+    save: 'Enregistrer les corrections',
+    saved: (text: string) => detail({ minutesDraft: { ...detail().minutesDraft, rev: 2, sections: [{ key: 'faits', kind: 'facts', title: 'Faits', body: text }] } }),
+  },
 ] as const;
 
 /** Ouvre l'étape et attend la lecture de la copie de secours. */
