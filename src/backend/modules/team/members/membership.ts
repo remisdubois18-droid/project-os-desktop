@@ -475,7 +475,7 @@ export class Membership {
     const pending = forks([...found, ...teamPort(this.s, 'log').pending().acts((keyId) => ring.get(TEAM, keyId)).map((p) => p.act)]);
     if (pending.length === 0) return false;
     const known = new Map<string, number>();
-    for (const act of forks(this.ops().flatMap((op) => op.acts))) known.set(at(act), Math.min(known.get(at(act)) ?? Infinity, act.first.header.seq));
+    for (const act of forks(this.ops().flatMap((op) => op.acts))) if (this.isProof(act)) known.set(at(act), Math.min(known.get(at(act)) ?? Infinity, act.first.header.seq));
     // La signature d'abord, une seule fois par preuve : une personne écartée peut en laisser des milliers de fausses.
     const news = pending.filter((act) => act.first.header.seq < (known.get(at(act)) ?? Infinity) && this.isProof(act)).slice(0, CUTS);
     if (news.length === 0) return false;

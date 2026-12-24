@@ -100,8 +100,14 @@ describe('un membre ne peut pas arrêter les autres', () => {
     expect(await cy.fiches(projet)).toEqual(expect.arrayContaining(['Fermée à part', 'Honnête']));
   }, 120_000);
 
-  it('deux versions d’un lot, une par lecteur : la preuve passe devant ce qu’elle retient', async () => {
+  it.each([false, true])('deux versions d’un lot, une par lecteur : la preuve passe devant ce qu’elle retient (fausse preuve posée avant : %s)', async (fausse) => {
     const { bo, cy } = await trois();
+    if (fausse) {
+      const { seal } = readEnvelope(Buffer.from(dernier(ana, 'team').envelope))!;
+      const faux = (tag: number) => ({ ...seal, header: { ...seal.header, deviceId: soi(bo).device_id, seq: 1 }, tag: Buffer.alloc(16, tag).toString('base64') });
+      force(bo, [{ kind: 'device-forked', first: faux(1), second: faux(2) }]);
+      await tour(bo, ana, cy);
+    }
     const chezBo = join(dossier, '.project-os-equipe', soi(bo).device_id);
     const avant = join(env.root, 'avant');
     cpSync(chezBo, avant, { recursive: true });
@@ -467,6 +473,27 @@ describe('clés, versions et remises sans fin', () => {
     // Bien au-dessus du temps attendu, bien en dessous de celui d'un nouvel essai de chaque remise.
     expect(performance.now() - debut).toBeLessThan(6_000);
   }, 240_000);
+
+  it('une réserve de clés inconnues ne retarde pas la clé neuve', async () => {
+    const { bo, cy } = await trois();
+    await ana.call('team.removeMember', { memberId: moi(bo).self()!.member_id });
+    const reserve = Array.from({ length: 40 }, drawScopeKey);
+    force(bo, reserve.map((k) => remise(bo, TEAM, k, [ana])));
+    for (const k of reserve) force(bo, [], k);
+    await teamPort(bo.s, 'log').send(depot(bo, soi(bo).device_id), signal);
+    const dan = await ordinateur('Dan');
+    await admet(ana, dan);
+    await tour(ana, dan, cy);
+    Object.assign(TEAM_LIMITS, { acts: 8 });
+    ana.marque();
+    await ana.call('team.removeMember', { memberId: moi(dan).self()!.member_id });
+    Object.assign(TEAM_LIMITS, { acts: 1_000 });
+    // La clé neuve part avec le retrait, dans le même lot.
+    expect(cleEnService(ana)).not.toBeNull();
+    await tour(ana, cy, ana, cy);
+    expect(cleEnService(cy)?.keyId).toBe(cleEnService(ana)!.keyId);
+    for (const k of reserve) expect(cleEnService(cy)?.keyId).not.toBe(k.keyId);
+  }, 180_000);
 
   it('un lot juste posé à la place d’un autre se dit abîmé', async () => {
     const { bo } = await trois();

@@ -130,7 +130,7 @@ export class TeamState {
   /** Qui tient chaque clé : ceux qui l'ont tirée, et ceux à qui elle a été remise. */
   private readonly keyHolders = new Map<string, Set<string>>();
   /** Lots qui inscrivent chaque ordinateur au nom de chaque personne. */
-  private readonly enrolments = new Map<string, OpRef[]>();
+  private readonly enrolments = new Map<string, (OpRef & { memberId: string })[]>();
   /** Premier numéro en double, par portée et ordinateur. */
   private readonly forks = new Map<string, number>();
   /** Lots qui portent la preuve d'un double, par ordinateur. */
@@ -151,7 +151,7 @@ export class TeamState {
     this.members.set(open.member.id, open.member);
     this.devices.set(open.device.id, { device: open.device, added: opening, act: open });
     const accepted = new Set<TeamAct>([open]);
-    for (const op of all) for (const act of op.acts) if (act.kind === 'device-add' && proofs.device(act.device)) push(this.enrolments, `${act.device.id} ${act.device.memberId}`, { deviceId: op.deviceId, seq: op.seq });
+    for (const op of all) for (const act of op.acts) if (act.kind === 'device-add' && proofs.device(act.device)) push(this.enrolments, act.device.id, { deviceId: op.deviceId, seq: op.seq, memberId: act.device.memberId });
     this.readForks(all, teamId, proofs, accepted);
     const byDevice = new Map<string, TeamActOp[]>();
     for (const op of all) {
@@ -523,7 +523,7 @@ export class TeamState {
   /** L'auteur avait déjà reçu cette inscription : la redire rend une part (`admittedDevices`), mais l'ordinateur est entré la première fois. */
   private isRepeated({ device }: Act<'device-add'>, op: TeamActOp): boolean {
     const seen = seqsOf(op.seen);
-    return this.enrolments.get(`${device.id} ${device.memberId}`)?.some((e) => (e.deviceId === op.deviceId ? e.seq < op.seq : (seen[e.deviceId] ?? 0) >= e.seq)) ?? false;
+    return this.enrolments.get(device.id)?.some((e) => e.memberId === device.memberId && (e.deviceId === op.deviceId ? e.seq < op.seq : (seen[e.deviceId] ?? 0) >= e.seq)) ?? false;
   }
 
   private readTeamAct(act: TeamAct, op: TeamActOp, authorId: string, admin: boolean, proofs: TeamProofs, ranked: ReadonlySet<string>, named: (memberId: string, stamp: string) => void): boolean {
@@ -663,8 +663,12 @@ export class TeamState {
   }
   private wasReader(scope: TeamScope, deviceId: string, op: TeamActOp, seen: TeamSeen): boolean {
     const found = this.devices.get(deviceId);
-    if (!found || !covers(seen, { [found.added.deviceId]: found.added.seq })) return false;
-    const { memberId } = found.device;
+    if (!found) return false;
+    if (covers(seen, { [found.added.deviceId]: found.added.seq })) return this.wasReaderAs(found.device.memberId, scope, deviceId, op, seen);
+    // Inscrit aussi au nom d'une autre personne, et l'auteur ne connaissait que cette inscription-là : la clé lui a bien été remise.
+    return (this.enrolments.get(deviceId) ?? []).some((e) => (seen[e.deviceId] ?? 0) >= e.seq && this.wasReaderAs(e.memberId, scope, deviceId, op, seen));
+  }
+  private wasReaderAs(memberId: string, scope: TeamScope, deviceId: string, op: TeamActOp, seen: TeamSeen): boolean {
     if (this.removalsOf(deviceId, memberId).some((c) => knows(seen, c)) || this.forkedBy.get(deviceId)?.some((by) => (seen[by.deviceId] ?? 0) >= by.seq)) return false;
     if (scope.kind === 'team') return true;
     const at = { ...this.asKnownBy(op), teamSeen: seen };
