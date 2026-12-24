@@ -340,6 +340,38 @@ test('quitter l’équipe : la suite est dite, un projet sans repreneur aussi, e
   }
 });
 
+test('prendre celle de l’équipe : la question dit ce que devient la copie d’ici, puis l’écran suit (D-548)', async () => {
+  const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe({ projects: [] }) }, 'team.exchange': { data: echange() } });
+  const apart = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Refonte du portail (ma copie)', methodKey: 'builtin.simple', fields: {} });
+  const vue = (kind: 'none' | 'owner') => ({ data: { projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind } }, { memberId: ID.nadia, access: { kind: 'owner' as const } }] } });
+  await repondre(app, {
+    'team.overview': { data: equipe({ projects: [projetVu({ id: projet, notice: 'copy' })] }) },
+    'team.project': vue('none'),
+    'team.takeTeamCopy': { data: { projectId: apart.id, name: 'Refonte du portail (ma copie)' } },
+  });
+  try {
+    await rubrique(page, 'Projets');
+    await page.getByRole('button', { name: 'Refonte du portail', exact: true }).first().click();
+    await ongletProjet(page, 'Fiche projet');
+    const carte = page.getByTestId('project-team');
+    const prendre = carte.getByRole('button', { name: 'Prendre celle de l’équipe…' });
+    // Sans accès, rien n'arriverait : le geste n'est pas proposé.
+    await expect(carte).toContainText('donnez-vous d’abord un accès');
+    await expect(prendre).toHaveCount(0);
+    await repondre(app, { 'team.project': vue('owner') });
+    await prendre.click();
+    const question = fenetre(page, 'Prendre « Refonte du portail » de l’équipe ?');
+    await expect(question).toContainText('sous le nom « Refonte du portail (ma copie) »');
+    await shot(page, 'equipe-prendre-copie');
+    await question.getByRole('button', { name: 'Prendre celle de l’équipe' }).click();
+    await expect(page.getByText('Votre copie s’appelle maintenant « Refonte du portail (ma copie) »')).toBeVisible();
+    expect(await dernierAppel(app, 'team.takeTeamCopy')).toEqual({ projectId: projet });
+    await expect(page.getByRole('heading', { name: 'Refonte du portail (ma copie)' })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
 test('reprendre le travail prévu d’un membre dont l’accès a été retiré (D-278, D-539)', async () => {
   const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe({ projects: [] }) }, 'team.exchange': { data: echange() } });
   await appelPont(page, 'people.add', { name: 'Hugo Bernard' });

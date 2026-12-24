@@ -283,7 +283,7 @@ class Collected {
 
 const scrubbed = (text: Value, ids: ReadonlySet<string>): Value => (typeof text === 'string' ? (scrubPurgedJson(text, ids) ?? text) : text);
 
-const isErased = (row: Row): boolean => {
+export const isErased = (row: Row): boolean => {
   try {
     return typeof row.data === 'string' && isPurgedEventData(JSON.parse(row.data));
   } catch {

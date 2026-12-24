@@ -59,6 +59,11 @@ export const teamParams = {
   'team.shareProject': z.strictObject({ projectId: idSchema, access: z.array(z.strictObject({ memberId: idSchema, access: teamAccessSchema })).max(256) }),
   /** Arrête le partage : chacun garde ce qu'il a déjà reçu, plus rien ne s'échange. */
   'team.unshareProject': z.strictObject({ projectId: idSchema }),
+  /**
+   * Une copie arrivée autrement est déjà sur cet ordinateur (`notice: 'copy'`) : elle devient un projet à part, sous un autre nom, et celle de l'équipe
+   * arrive aux échanges suivants. Rien n'en part vers l'équipe.
+   */
+  'team.takeTeamCopy': z.strictObject({ projectId: idSchema }),
   /** Refusé s'il ne resterait aucun responsable du projet. */
   'team.setAccess': z.strictObject({ projectId: idSchema, memberId: idSchema, access: teamAccessSchema }),
 
@@ -246,6 +251,8 @@ export interface TeamResults {
   'team.project': TeamProjectView;
   'team.shareProject': TeamProjectView;
   'team.unshareProject': TeamProjectView;
+  /** Le projet à part. */
+  'team.takeTeamCopy': { projectId: string; name: string };
   'team.setAccess': TeamProjectView;
   'team.checkPlace': TeamPlaceCheck;
   'team.exchange': TeamExchangeView;

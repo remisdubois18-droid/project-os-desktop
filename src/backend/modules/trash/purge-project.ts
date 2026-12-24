@@ -90,7 +90,7 @@ export function eraseProjectRows(s: WorkspaceSession, modules: readonly BackendM
   const objectDirs: { dir: string; id: string }[] = [];
   const itemIds = s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ?', projectId).map((r) => r.id);
   // Suite du projet gardée à part (D-485) : ses éléments n'ont plus de ligne, mais encore des données du poste et des fichiers.
-  const aside = asideBelongings(s.db, projectId);
+  const aside = options.movedAside ? { itemIds: [], imports: [], files: [] } : asideBelongings(s.db, projectId);
   const known = [...itemIds, ...aside.itemIds];
   const purgedItems = new Set(known);
   for (const { path, sha256 } of aside.files) {
@@ -160,7 +160,7 @@ export function eraseProjectRows(s: WorkspaceSession, modules: readonly BackendM
         .all<{ id: string }>(`SELECT DISTINCT json_extract(data, '$.purgeId') AS id FROM events WHERE project_id = ? AND data IS NOT NULL AND json_valid(data) AND json_type(data, '$.purgeId') = 'text'`, projectId)
         .map((r) => r.id);
       let n = db.run(`UPDATE events SET changes = '[]', data = ? WHERE project_id = ? AND (data IS NULL OR data <> ?)`, token, projectId, token).changes;
-      const ids = [...entityIds];
+      const ids = options.movedAside ? [] : [...entityIds];
       for (let i = 0; i < ids.length; i += CHUNK) {
         const part = ids.slice(i, i + CHUNK);
         n += db.run(
@@ -170,7 +170,7 @@ export function eraseProjectRows(s: WorkspaceSession, modules: readonly BackendM
           token,
         ).changes;
       }
-      for (const id of [projectId, ...known]) {
+      for (const id of options.movedAside ? [] : [projectId, ...known]) {
         n += db.run(
           `UPDATE events SET changes = '[]', data = ? WHERE (project_id IS NULL OR project_id <> ?) AND (instr(data, ?) > 0 OR instr(changes, ?) > 0) AND (data IS NULL OR data <> ?)`,
           token,
@@ -205,6 +205,7 @@ export function eraseProjectRows(s: WorkspaceSession, modules: readonly BackendM
 }
 
 export const PROJECT_COPY_PURGE_SUMMARY = 'Copie d’un projet partagé retirée de cet ordinateur (nom, éléments, documents et fichiers)';
+export const PROJECT_COPY_ASIDE_SUMMARY = 'Copie d’un projet partagé mise à part sur cet ordinateur, pour recevoir celle de l’équipe';
 export const RECEIVED_PROJECT_PURGE_SUMMARY = 'Projet effacé définitivement par un membre de l’équipe (nom, éléments, documents et fichiers)';
 
 /** Objets effacés définitivement sur un autre ordinateur de l'équipe (D-532) : chaque module retire les siens ici. Mêmes règles de fichiers. */

@@ -63,9 +63,25 @@ Sous le nom d’un projet, la liste dit ce qui demande votre attention :
 - **Une autre copie de ce projet est déjà sur cet ordinateur** : elle vient d’un fichier, ou d’un partage précédent. Rien ne s’échange avec elle ;
 - **À la corbeille**, **Pas encore reçu** ou **Il ne vous est pas ouvert**.
 
+### Prendre le projet de l’équipe quand vous en avez déjà une copie
+
+Cliquez sur **Accès…**, puis sur **Prendre celle de l’équipe…**. Le bouton est aussi dans la **Fiche projet**.
+
+- Votre copie reste sur cet ordinateur, à part, sous le nom « … (ma copie) ». Vous y retrouvez tout : éléments, planning, temps, réunions,
+  documents, pièces jointes et historique. Son code change, les numéros des éléments ne changent pas ;
+- Celle de l’équipe arrive aux échanges suivants ;
+- Rien n’est mélangé et rien de votre copie ne part. Pour garder une saisie, refaites-la dans le projet de l’équipe.
+
+Fermez d’abord les documents de ce projet ouverts dans un autre logiciel. Ce geste attend dans deux cas :
+
+- votre copie est prêtée ou empruntée : terminez d’abord ce prêt ;
+- ses documents sont dans un dossier à part : ramenez-les d’abord dans l’Espace de travail.
+
+Dans votre copie, un compte rendu en préparation peut demander à être mis à jour. Un questionnaire déjà envoyé n’y
+est plus reconnu : exportez-le de nouveau.
+
 Un accès changé vaut tout de suite. Si l’écran répond que **cet ordinateur n’a pas encore lu tout le projet**, laissez un échange se faire, puis
-recommencez. Donner un accès n’attend pas. Retirer celui d’une personne qui n’est pas
-responsable non plus.
+recommencez. Donner un accès n’attend pas. Retirer celui d’une personne qui n’est pas responsable non plus.
 
 L’écran demande de confirmer avant d’ouvrir le projet à une personne, de nommer un responsable ou de
 retirer un accès.

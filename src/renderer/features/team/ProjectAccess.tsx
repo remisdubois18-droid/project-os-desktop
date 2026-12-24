@@ -10,7 +10,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { ProjectPresence } from './Presence';
-import { COPY_APART, orphanNote } from './project-texts';
+import { COPY_APART, orphanNote, takeCopyQuestion } from './project-texts';
 import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, hasLeft, rightsLines, sortMembers } from './team-texts';
 import { PAGE_EVERY_MS, useReread, stay, useTeamRunner } from './use-team';
 
@@ -98,8 +98,8 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
   );
 }
 
-/** Qui a accès à un projet ; les réglages s'enregistrent un par un, dès le choix. `here` faux : un administrateur le règle sans l'avoir reçu. */
-export function ProjectAccess({ team, project }: { team: TeamActiveView; project: { id: string; name: string; here?: boolean } }) {
+/** Qui a accès à un projet ; les réglages s'enregistrent un par un, dès le choix. `here` faux : un administrateur le règle sans l'avoir reçu. `onApart` : la copie d'ici vient de passer sous cet autre identifiant. */
+export function ProjectAccess({ team, project, onApart }: { team: TeamActiveView; project: { id: string; name: string; here?: boolean }; onApart?: (projectId: string) => void }) {
   const q = useQuery(() => call('team.project', { projectId: project.id }), [project.id, team.id]);
   useReread(q.reload, PAGE_EVERY_MS);
   const runner = useTeamRunner();
@@ -136,13 +136,31 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
     });
     if (ok) await runner.run(() => call('team.unshareProject', { projectId: project.id }), 'Le projet n’est plus partagé');
   };
+  const takeTeamCopy = async () => {
+    if (!(await askConfirm(takeCopyQuestion(project.name)))) return;
+    const apart = await runner.run(() => call('team.takeTeamCopy', { projectId: project.id }), (r) => `Votre copie s’appelle maintenant « ${r.name} »`);
+    if (apart) onApart?.(apart.projectId);
+  };
+  const open = team.members.some((m) => m.me && accessOfMember(m).kind !== 'none');
   const shown = sortMembers(team.members).filter((m) => (view.canManage && !hasLeft(team, m)) || accessOfMember(m).kind !== 'none');
   const { mine } = view;
   const orphan = !team.members.some((m) => accessOfMember(m).kind === 'owner' && !hasLeft(team, m));
   return (
     <>
       <ErrorBanner error={runner.error ?? error} />
-      {team.projects.some((p) => p.id === project.id && p.notice === 'copy') && <p>{COPY_APART}</p>}
+      {team.projects.some((p) => p.id === project.id && p.notice === 'copy') && (
+        <>
+          <p>
+            {COPY_APART}
+            {!open && ' Pour prendre celle de l’équipe, donnez-vous d’abord un accès.'}
+          </p>
+          {open && (
+            <Button disabled={runner.busy} onClick={() => void takeTeamCopy()}>
+              Prendre celle de l’équipe…
+            </Button>
+          )}
+        </>
+      )}
       {orphan && <p className="text-warning">{orphanNote(team, view.canNameOwners)}</p>}
       {!view.canManage && mine && (
         <p>
