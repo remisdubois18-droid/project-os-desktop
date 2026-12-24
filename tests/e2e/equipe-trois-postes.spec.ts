@@ -53,10 +53,12 @@ const actions = async (o: Ordinateur, projectId: string): Promise<string[]> => (
 
 test('trois ordinateurs partagent un projet ; l’un s’arrête net et retrouve tout', async () => {
   test.setTimeout(420_000);
-  const [ana, bo, cleo] = [await ouvrir('Ana'), await ouvrir('Bo'), await ouvrir('Cléo')];
-  const folderPath = join(ana.s.root, 'partage');
-  mkdirSync(folderPath);
+  const ouverts: Ordinateur[] = [];
   try {
+    for (const nom of ['Ana', 'Bo', 'Cléo']) ouverts.push(await ouvrir(nom));
+    const [ana, bo, cleo] = ouverts as [Ordinateur, Ordinateur, Ordinateur];
+    const folderPath = join(ana.s.root, 'partage');
+    mkdirSync(folderPath);
     await appelPont(ana.page, 'team.create', { name: 'Projets communs', memberName: 'Ana', personId: null, deviceLabel: 'Ordinateur d’Ana', folderPath });
     for (const o of [bo, cleo]) {
       const { code } = await appelPont<{ code: string }>(ana.page, 'team.invite', { who: { kind: 'new', name: o.nom, personId: null, admin: false } });
@@ -104,6 +106,6 @@ test('trois ordinateurs partagent un projet ; l’un s’arrête net et retrouve
     expect(ecrits.length).toBeGreaterThan(5_000);
     for (const mot of ['Refonte du portail', 'cahier des charges', 'Projets communs', 'Juste avant']) expect(ecrits.includes(mot), mot).toBe(false);
   } finally {
-    for (const o of [ana, bo, cleo]) await o.app.close().catch(() => undefined);
+    for (const o of ouverts) await o.app.close().catch(() => undefined);
   }
 });

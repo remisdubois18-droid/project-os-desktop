@@ -4,14 +4,12 @@
  */
 import { afterAll, afterEach, expect, it } from 'vitest';
 import { journee } from '../equipe/journee';
-import { jusqua, memeEtat, retirerProgrammes, tour, troisPostes, type Dehors, type Equipe } from '../equipe/postes';
+import { jusqua, memeEtat, retirerEquipes, retirerProgrammes, tour, troisPostes, type Dehors } from '../equipe/postes';
 import { dossierEssai, noter, relais, retablir } from './montage';
 
-let equipe: Equipe | null = null;
 afterEach(async () => {
   await relais('ouvert');
-  await equipe?.retire();
-  equipe = null;
+  await retirerEquipes();
 });
 afterAll(retirerProgrammes);
 
@@ -24,7 +22,6 @@ function partage(nom: string): Dehors {
 it('une équipe se forme, travaille et se retrouve', async () => {
   const debut = Date.now();
   const t = await troisPostes('dossier partagé', {}, partage('equipe'));
-  ({ equipe } = t);
   const { ana, bo, cleo, projet } = t;
   for (const p of [ana, bo, cleo]) await p.cree(projet, `Fiche de ${p.nom}`);
   await jusqua(async () => (await Promise.all([ana, bo, cleo].map((p) => p.titres(projet)))).every((x) => x.length === 4), ana, bo, cleo);
@@ -37,14 +34,14 @@ it('une équipe se forme, travaille et se retrouve', async () => {
 it.each([['franche', 'ferme'], ['muette', 'muet']] as const)('une journée, avec arrêts nets et coupure %s', async (nom, commande) => {
   const debut = Date.now();
   const t = await troisPostes('dossier partagé', {}, partage(`journee-${nom}`));
-  ({ equipe } = t);
+  const { equipe, cleo } = t;
   await journee(equipe, t.projet, {
     manches: 6,
     graine: 3,
     calmeMs: 240_000,
     async couper() {
-      await relais(commande);
-      return async () => void (await retablir());
+      expect(await relais(commande)).toBe(commande);
+      return { touches: [cleo], retablir: async () => void (await retablir()) };
     },
   });
   noter(`Équipe : gestes au hasard, un ordinateur arrêté net à chaque manche, coupure ${nom} d’un autre`, 'le même état partout, rien de perdu', `conforme, en ${Math.round((Date.now() - debut) / 1000)} s`, true);

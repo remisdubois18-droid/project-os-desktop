@@ -122,8 +122,9 @@ export class Poste {
 
 export const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function relais(commande: 'ouvert' | 'ferme' | 'muet' | `retard?ms=${number}`): Promise<void> {
-  await (await fetch(`${RELAIS}/${commande}`)).text();
+/** Rend l'état où se trouve alors le relais. */
+export async function relais(commande: 'ouvert' | 'ferme' | 'muet' | `retard?ms=${number}`): Promise<string> {
+  return ((await (await fetch(`${RELAIS}/${commande}`)).json()) as { mode: string }).mode;
 }
 
 /** Rétablit le partage et attend qu'un nouveau poste l'atteigne ; rend la durée en ms. */

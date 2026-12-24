@@ -3,14 +3,14 @@
  * droits de son auteur est refusé sur chaque ordinateur. Les fichiers sont ceux que l'application a déposés, retouchés sur le disque.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { pairFrom, signBytes } from '../../src/backend/modules/team/keys/curves';
-import { openContainer, packContainer, parseMarker, runName, runsOf, TEAM_DIR, TEAM_MARKER } from '../../src/backend/modules/team/transport/folder/layout';
 import { teamSignedText, type TeamEnvelope } from '../../src/core/contracts/team';
 import { canonicalJson } from '../../src/core/domain/canonical';
-import { LIEUX, membre, memeEtat, profil, retirerProgrammes, tour, troisPostes, type Equipe, type Etat, type Poste } from './postes';
+import { LIEUX, membre, memeEtat, profil, retirerEquipes, retirerProgrammes, tour, troisPostes, type Equipe, type Etat, type Poste } from './postes';
+import { Rangement } from './rangement';
 
 let equipe: Equipe;
 let ana: Poste;
@@ -19,39 +19,9 @@ let cleo: Poste;
 let projet: string;
 let chezBo: Rangement;
 let chezCleo: Rangement;
-afterEach(() => equipe?.retire());
+afterEach(retirerEquipes);
 afterAll(retirerProgrammes);
 
-/** Lots d'un ordinateur dans la portée du projet, tels qu'ils sont rangés. */
-class Rangement {
-  private readonly base = join(equipe.partage, TEAM_DIR);
-  readonly portee: string;
-  constructor(readonly ordinateur: string) {
-    const auteur = readdirSync(this.base).flatMap((d) => (d === TEAM_MARKER ? [] : readdirSync(join(this.base, d)))).find((d) => d.startsWith('project.'));
-    this.portee = auteur!;
-  }
-  private get dossier(): string {
-    return join(this.base, this.ordinateur, this.portee);
-  }
-  private de = (name: string) => ({ teamId: (parseMarker(readFileSync(join(this.base, TEAM_MARKER), 'utf8')) as { teamId: string }).teamId, deviceId: this.ordinateur, scope: this.portee, name });
-  lots(): Buffer[] {
-    return runsOf(readdirSync(this.dossier)).flatMap((r) => (openContainer(this.de(r.name), readFileSync(join(this.dossier, r.name))) ?? []).map((x) => Buffer.from(x!)));
-  }
-  /** Le dernier fichier de lots, dont le dernier lot devient `lot` ; les empreintes du fichier sont refaites. */
-  remplacerDernier(lot: Uint8Array): void {
-    const { name } = runsOf(readdirSync(this.dossier)).at(-1)!;
-    const chemin = join(this.dossier, name);
-    const lots = openContainer(this.de(name), readFileSync(chemin))! as Uint8Array[];
-    writeFileSync(chemin, Buffer.concat(packContainer(this.de(name), [...lots.slice(0, -1), lot])));
-  }
-  /** Un lot de plus à la suite. */
-  ajouter(lot: Uint8Array): void {
-    mkdirSync(this.dossier, { recursive: true });
-    const n = (runsOf(readdirSync(this.dossier)).at(-1)?.to ?? 0) + 1;
-    writeFileSync(join(this.dossier, runName(n, n)), Buffer.concat(packContainer(this.de(runName(n, n)), [lot])));
-  }
-}
-const rangement = async (p: Poste): Promise<Rangement> => new Rangement((await p.etat()).ordinateur!);
 /** Le petit serveur est arrêté pendant qu'on touche à ses fichiers, comme le ferait qui a la main sur sa machine. */
 async function intrusion(faire: () => void): Promise<void> {
   await equipe.tueServeur();
@@ -67,7 +37,7 @@ describe.each(LIEUX)('par un %s', (lieu) => {
     ({ equipe, ana, bo, cleo, projet } = await troisPostes(lieu));
     await bo.cree(projet, 'De Bo, reçue');
     await tour(bo, ana, cleo);
-    [chezBo, chezCleo] = [await rangement(bo), await rangement(cleo)];
+    [chezBo, chezCleo] = [await Rangement.de(bo), await Rangement.de(cleo)];
     // Les autres sont éteints : le petit serveur les aurait prévenus aussitôt.
     await Promise.all([ana, cleo].map((p) => p.ferme()));
     await bo.cree(projet, 'De Bo, touchée en route');
@@ -106,12 +76,23 @@ describe.each(LIEUX)('par un %s', (lieu) => {
   }, 60_000);
 
   it('un lot rejoué : à une autre place de la même suite, et sous le nom d’un autre ordinateur', async () => {
+    const lots = chezBo.lots();
+    let enlever = (): void => undefined;
     await intrusion(() => {
-      const lots = chezBo.lots();
       chezBo.remplacerDernier(lots.at(-2)!);
-      chezCleo.ajouter(lots.at(-2)!);
+      enlever = chezCleo.ajouter(lots.at(-2)!);
     });
     await refuse(['De Bo, reçue']);
+    // Les vrais fichiers remis en place, tout repart, l'envoi de Cléo compris.
+    await cleo.cree(projet, 'De Cléo, ensuite');
+    await intrusion(() => {
+      enlever();
+      chezBo.remplacerDernier(lots.at(-1)!);
+    });
+    for (const p of [cleo, bo, ana, cleo]) await p.passage();
+    await tour(ana, cleo, bo, ana);
+    await memeEtat(ana, bo, cleo);
+    for (const p of [ana, bo]) expect(await p.titres(projet), p.nom).toEqual(expect.arrayContaining(['De Bo, touchée en route', 'De Cléo, ensuite', 'D’Ana, ensuite']));
   }, 60_000);
 
   it('un lot signé par une autre personne de l’équipe', async () => {

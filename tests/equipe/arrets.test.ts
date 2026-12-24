@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Arrete, LIEUX, membre, memeEtat, retirerProgrammes, tour, troisPostes, type Equipe, type Poste } from './postes';
+import { cleNeuve } from './rangement';
 
 const TOUT = process.env.EQUIPE_ARRETS === 'tout';
 /** Étapes essayées par défaut dans chaque cas. */
@@ -16,9 +17,10 @@ const DELAI = TOUT ? 1_800_000 : 240_000;
 
 afterAll(retirerProgrammes);
 
-/** Mène `essai` pour des étapes réparties de 1 à `total`, ou pour toutes ; rend le nombre d'arrêts vraiment provoqués. */
-async function chaque(total: number, essai: (etape: number) => Promise<boolean>): Promise<number> {
+/** Mène `essai` pour des étapes réparties de 1 à `total`, ou pour toutes ; vérifie que les arrêts ont vraiment eu lieu. */
+async function chaque(total: number, essai: (etape: number) => Promise<boolean>): Promise<void> {
   const etapes = TOUT ? Array.from({ length: total }, (_, i) => i + 1) : [...new Set(Array.from({ length: QUELQUES }, (_, i) => 1 + Math.round((i * (total - 1)) / (QUELQUES - 1))))];
+  const essayees = etapes.length;
   let arrets = 0;
   let echec: Error | null = null;
   await Promise.all(Array.from({ length: ENSEMBLE }, async () => {
@@ -31,7 +33,9 @@ async function chaque(total: number, essai: (etape: number) => Promise<boolean>)
     }
   }));
   if (echec) throw echec as Error;
-  return arrets;
+  if (TOUT) process.stderr.write(`[arrêts] ${expect.getState().currentTestName} : ${arrets} arrêts pour ${total} étapes\n`);
+  // Le nombre d'étapes varie un peu d'un passage à l'autre : les toutes dernières peuvent ne pas être atteintes.
+  expect(arrets).toBeGreaterThanOrEqual(essayees - (TOUT ? Math.max(2, Math.ceil(total / 20)) : 2));
 }
 /** Vrai : le processus s'est arrêté pendant ce travail. */
 const arrete = (travail: Promise<unknown>): Promise<boolean> => travail.then(() => false, (e: unknown) => (e instanceof Arrete ? true : Promise.reject(e as Error)));
@@ -46,11 +50,6 @@ async function surCopie<T>(modele: Equipe, essai: (equipe: Equipe, postes: [Post
     await equipe.retire();
   }
 }
-const SUR = (fait: number, total: number): void => {
-  if (TOUT) process.stderr.write(`[arrêts] ${expect.getState().currentTestName} : ${fait} arrêts pour ${total} étapes\n`);
-  // Le nombre d'étapes varie un peu d'un passage à l'autre : la toute dernière peut ne pas être atteinte.
-  expect(fait).toBeGreaterThan(0);
-};
 
 describe.each(LIEUX)('par un %s', (lieu) => {
   let modele: Equipe;
@@ -64,7 +63,9 @@ describe.each(LIEUX)('par un %s', (lieu) => {
     await t.bo.cree(projet, 'De Bo, deux');
     // Arrêté avant l'envoi d'Ana : le petit serveur l'aurait prévenu aussitôt.
     await t.bo.tue();
-    await t.ana.cree(projet, 'D’Ana');
+    const deAna = await t.ana.cree(projet, 'D’Ana');
+    // Un long texte voyage à part de son lot : Bo aura aussi un contenu à prendre.
+    await t.ana.call('items.update', { id: deAna.id, rev: deAna.rev, fields: { description: 'La réponse est prête. '.repeat(100) } });
     await tour(t.ana);
     for (const p of [t.ana, t.cleo]) await p.ferme();
     await modele.arrete();
@@ -80,7 +81,7 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       return bo.etapes();
     });
     expect(total).toBeGreaterThan(20);
-    SUR(await chaque(total, (etape) => surCopie(modele, async (_e, [ana, bo, cleo]) => {
+    await chaque(total, (etape) => surCopie(modele, async (_e, [ana, bo, cleo]) => {
       await bo.demarre({ etapes: true });
       const { ordinateur } = await bo.etat();
       await bo.armer(etape);
@@ -95,7 +96,7 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       expect((await bo.etat()).ordinateur).toBe(ordinateur);
       expect(Object.keys(vu.partage)).toHaveLength(2);
       return coupe;
-    })), total);
+    }));
   }, DELAI);
 
   it('pendant un enregistrement', async () => {
@@ -106,7 +107,7 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       return bo.etapes();
     });
     expect(total).toBeGreaterThan(0);
-    SUR(await chaque(total, (etape) => surCopie(modele, async (_e, [ana, bo, cleo]) => {
+    await chaque(total, (etape) => surCopie(modele, async (_e, [ana, bo, cleo]) => {
       await bo.demarre({ etapes: true });
       await bo.armer(etape);
       const coupe = await arrete(bo.cree(projet, 'Au moment de la panne'));
@@ -119,7 +120,7 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       expect([ATTENDUS, ['Au moment de la panne', ...ATTENDUS]]).toContainEqual(titres);
       if (!coupe) expect(titres).toContain('Au moment de la panne');
       return coupe;
-    })), total);
+    }));
   }, DELAI);
 
   it('pendant le retrait d’une personne : le retrait aboutit, et elle ne lit plus la suite', async () => {
@@ -135,9 +136,10 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       await retrait(ana, id);
       return ana.etapes();
     });
-    SUR(await chaque(total, (etape) => surCopie(modele, async (_e, [ana, bo, cleo]) => {
+    await chaque(total, (etape) => surCopie(modele, async (_e, [ana, bo, cleo]) => {
       await ana.demarre({ etapes: true });
       const id = (await idDe(ana))!;
+      const deBo = (await ana.equipeVue()).members.find((m) => m.id === id)!.devices[0]!.id;
       await ana.armer(etape);
       const coupe = await arrete(retrait(ana, id));
       await ana.tue();
@@ -147,16 +149,17 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       await tour(ana, cleo, ana, cleo);
       await cleo.cree(projet, 'Sans Bo');
       await tour(cleo, ana);
+      await cleNeuve(ana, cleo, deBo);
       await bo.passage();
       expect(await bo.call('team.overview')).toMatchObject({ kind: 'removed' });
       expect(await bo.titres(projet)).not.toContain('Sans Bo');
       expect(await ana.titres(projet)).toEqual(['D’Ana', 'Sans Bo', 'Écrire le cahier des charges']);
       expect(await cleo.titres(projet)).toEqual(await ana.titres(projet));
       return coupe;
-    })), total);
+    }));
   }, DELAI);
 
-  it('pendant l’entrée d’une personne : elle finit par entrer, une seule fois', async () => {
+  it.each(['Dao', 'Ana'] as const)('pendant l’entrée de Dao, %s arrêtée : Dao finit par entrer, une seule fois', async (victime) => {
     /** Les gestes de l'invitée, chacun repris s'il a été coupé. */
     const entree = async (equipe: Equipe, ana: Poste, dao: Poste, code: string): Promise<void> => {
       if ((await dao.call('team.overview')).kind === 'none') await equipe.demande(dao, code);
@@ -169,26 +172,28 @@ describe.each(LIEUX)('par un %s', (lieu) => {
     };
     const total = await surCopie(modele, async (equipe, [ana]) => {
       const dao = await equipe.poste('Dao').demarre({ etapes: true });
-      await ana.demarre();
+      await ana.demarre({ etapes: true });
       const code = await equipe.invite(ana, dao);
-      await dao.armer(null);
+      const compte = victime === 'Dao' ? dao : ana;
+      await compte.armer(null);
       await entree(equipe, ana, dao, code);
-      return dao.etapes();
+      return compte.etapes();
     });
-    SUR(await chaque(total, (etape) => surCopie(modele, async (equipe, [ana, , cleo]) => {
+    await chaque(total, (etape) => surCopie(modele, async (equipe, [ana, , cleo]) => {
       const dao = await equipe.poste('Dao').demarre({ etapes: true });
-      await ana.demarre();
+      await ana.demarre({ etapes: true });
       const code = await equipe.invite(ana, dao);
-      await dao.armer(etape);
+      const coupee = victime === 'Dao' ? dao : ana;
+      await coupee.armer(etape);
       const coupe = await arrete(entree(equipe, ana, dao, code));
-      await dao.tue();
-      await Promise.all([dao.demarre(), cleo.demarre()]);
+      await coupee.tue();
+      await Promise.all([coupee.demarre(), cleo.demarre()]);
       if ((await dao.call('team.overview')).kind !== 'active') await entree(equipe, ana, dao, code);
       await tour(ana, dao, cleo, dao, ana);
       const memberId = await membre(dao);
       for (const p of [ana, cleo, dao]) expect((await p.equipeVue()).members.filter((m) => m.name === 'Dao').map((m) => [m.id, m.devices.length]), p.nom).toEqual([[memberId, 1]]);
       return coupe;
-    })), total);
+    }));
   }, DELAI);
 });
 
@@ -197,6 +202,8 @@ describe('le petit serveur lui-même', () => {
     const t = await troisPostes('petit serveur');
     const { equipe: modele, projet } = t;
     try {
+      await t.bo.cree(projet, 'De Bo, déjà déposée');
+      await tour(t.bo, t.ana, t.cleo);
       await t.bo.cree(projet, 'De Bo');
       await t.ana.cree(projet, 'D’Ana');
       // Arrêtés net : une fermeture enverrait ce qui reste.
@@ -207,19 +214,31 @@ describe('le petit serveur lui-même', () => {
         await bo.echange();
         return equipe.etapesServeur();
       });
-      SUR(await chaque(total, (etape) => surCopie(modele, async (equipe, [ana, bo, cleo]) => {
+      await chaque(total, (etape) => surCopie(modele, async (equipe, [ana, bo, cleo]) => {
         await Promise.all([ana, bo, cleo].map((p) => p.demarre()));
         await equipe.armeServeur(etape);
         const { problem } = await bo.passage();
         const coupe = problem !== null;
         if (coupe) expect(problem).toMatchObject({ kind: 'unreachable' });
+        // Ce que chacun croit déposé, le serveur l'a encore, avant que personne ne le lui redonne.
+        const croit = `SELECT o.device_id AS deviceId, s.scope, s.seq, o.sha256 FROM team_sent s JOIN team_writer w JOIN team_ops o ON o.scope = s.scope AND o.seq = s.seq AND o.device_id = w.device_id`;
+        const deposes = (await Promise.all([ana, bo].map((p) => p.lire<{ deviceId: string; scope: string; seq: number; sha256: string }>(croit)))).flat();
+        expect(new Set(deposes.map((d) => d.deviceId)).size).toBe(2);
+        await Promise.all([ana, bo, cleo].map((p) => p.tue()));
         await equipe.tueServeur();
         await equipe.demarreServeur();
+        const gardes = await equipe.lotsServeur();
+        for (const d of deposes) {
+          const la = gardes.find((g) => g.deviceId === d.deviceId && g.scope === d.scope);
+          expect(la?.seq ?? 0, d.scope).toBeGreaterThanOrEqual(d.seq);
+          if (la?.seq === d.seq) expect(la.sha256, d.scope).toBe(d.sha256);
+        }
+        await Promise.all([ana, bo, cleo].map((p) => p.demarre()));
         await tour(ana, bo, cleo, ana, bo);
         await memeEtat(ana, bo, cleo);
-        expect(await cleo.titres(projet)).toEqual(['De Bo', 'D’Ana', 'Écrire le cahier des charges']);
+        expect(await cleo.titres(projet)).toEqual(['De Bo', 'De Bo, déjà déposée', 'D’Ana', 'Écrire le cahier des charges']);
         return coupe;
-      })), total);
+      }));
     } finally {
       await modele.retire();
     }

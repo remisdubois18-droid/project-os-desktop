@@ -11,10 +11,10 @@ const GESTES = 4;
 
 /**
  * Les trois ordinateurs travaillent en même temps, et les échanges partent d'eux-mêmes. À chaque manche, l'un d'eux s'arrête net au hasard puis
- * repart ; une manche sur trois se passe sans l'endroit des échanges (`couper`, puis ce qu'il rend). À la fin, tous montrent la même chose, et chaque
+ * repart ; une manche sur trois se passe sans l'endroit des échanges (`couper`, puis `retablir`), et l'écran de ceux qui en sont privés (`touches`) le dit. À la fin, tous montrent la même chose, et chaque
  * fiche enregistrée est là, une seule fois.
  */
-export async function journee(equipe: Equipe, projet: string, o: { manches: number; graine: number; couper: (manche: number) => Promise<() => Promise<void>>; calmeMs?: number }): Promise<void> {
+export async function journee(equipe: Equipe, projet: string, o: { manches: number; graine: number; couper: (manche: number) => Promise<{ touches: Poste[]; retablir: () => Promise<void> }>; calmeMs?: number }): Promise<void> {
   const h = hasard(o.graine);
   const { postes } = equipe;
   let graine = o.graine * 1_000;
@@ -42,11 +42,21 @@ export async function journee(equipe: Equipe, projet: string, o: { manches: numb
     await victime.tue();
     await demarrer(victime);
   };
+  let coupures = 0;
   for (let manche = 0; manche < o.manches; manche++) {
-    const retablir = manche % 3 === 1 ? await o.couper(manche) : null;
+    const coupure = manche % 3 === 1 ? await o.couper(manche) : null;
     await Promise.all([...postes.map((p) => travailler(p, manche)), panne()]);
-    await retablir?.();
+    if (coupure) {
+      // La coupure a vraiment eu lieu : sans cela, l'essai ne prouverait rien.
+      const vue = async (): Promise<unknown[]> => Promise.all(coupure.touches.map(async (p) => (await p.call('team.exchange')).problem?.kind ?? null));
+      for (const fin = Date.now() + (o.calmeMs ?? 60_000); (await vue()).some((k) => k !== 'unreachable') && Date.now() < fin; ) await attendre(200);
+      expect(await vue()).toEqual(coupure.touches.map(() => 'unreachable'));
+      coupures += 1;
+      await coupure.retablir();
+    }
   }
+
+  expect(coupures).toBe(Math.floor((o.manches + 1) / 3));
 
   // Plus personne ne touche à rien : les échanges finissent seuls.
   const calme = async (): Promise<boolean> => {

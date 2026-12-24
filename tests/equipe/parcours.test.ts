@@ -1,12 +1,9 @@
 /** Trois ordinateurs, trois processus, par un dossier partagé puis par le petit serveur (D-542) : échanges, droits, retrait. */
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { LIEUX, membre, memeEtat, profil, retirerProgrammes, tour, troisPostes, type Equipe } from './postes';
+import { LIEUX, membre, memeEtat, profil, retirerEquipes, retirerProgrammes, tour, troisPostes } from './postes';
+import { cleNeuve } from './rangement';
 
-let equipe: Equipe | null = null;
-afterEach(async () => {
-  await equipe?.retire();
-  equipe = null;
-});
+afterEach(retirerEquipes);
 afterAll(retirerProgrammes);
 
 const TEXTE = 'Le métier attend une réponse avant vendredi. '.repeat(60).trim();
@@ -21,8 +18,7 @@ const lisibles = (ecrits: Buffer, mots: readonly string[]): string[] => mots.fil
 describe.each(LIEUX)('par un %s', (lieu) => {
   it('chacun travaille sans réseau, puis tous montrent la même chose ; rien ne se lit à l’endroit des échanges', async () => {
     const t = await troisPostes(lieu);
-    ({ equipe } = t);
-    const { ana, bo, cleo, projet } = t;
+    const { equipe, ana, bo, cleo, projet } = t;
     const [{ id }] = (await ana.call<{ id: string }[]>('items.list', { projectId: projet })) as [{ id: string }];
     // En même temps, sans s'être rien dit : la même fiche, deux champs différents, et des fiches neuves de même numéro.
     const rev = async (p: typeof ana): Promise<number> => (await p.call('items.get', { id })).rev;
@@ -47,16 +43,15 @@ describe.each(LIEUX)('par un %s', (lieu) => {
 
   it('un droit baissé puis rendu, une personne retirée : chaque ordinateur en tire la même conséquence', async () => {
     const t = await troisPostes(lieu);
-    ({ equipe } = t);
     const { ana, bo, cleo, projet } = t;
     const memberId = await membre(bo);
     // Bo écrit sans savoir que son droit vient de baisser : ce lot-là sera refusé partout, et rien de ce qui précède.
     await bo.cree(projet, 'Avant la baisse');
     await tour(bo, ana, cleo);
     await ana.call('team.setAccess', { projectId: projet, memberId, access: await profil(ana, 'Lecture') });
-    await tour(ana);
+    // Avant l'envoi d'Ana : le petit serveur préviendrait Bo aussitôt.
     await bo.cree(projet, 'Écrite trop tard');
-    await tour(bo, cleo, ana, bo);
+    await tour(ana, bo, cleo, ana, bo);
     for (const p of [ana, cleo]) expect(await p.titres(projet), p.nom).toEqual(['Avant la baisse', 'Écrire le cahier des charges']);
     await expect(bo.cree(projet, 'Refusée ici')).rejects.toThrow();
 
@@ -66,10 +61,12 @@ describe.each(LIEUX)('par un %s', (lieu) => {
     await tour(bo, ana, cleo);
     for (const p of [ana, cleo]) expect(await p.titres(projet), p.nom).toContain('Droit rendu');
 
+    const deBo = (await bo.etat()).ordinateur!;
     await ana.call('team.removeMember', { memberId });
     await tour(ana, cleo, ana, cleo);
     await cleo.cree(projet, 'Sans Bo');
     await tour(cleo, ana);
+    await cleNeuve(ana, cleo, deBo);
     await bo.passage();
     expect(await bo.call('team.overview')).toMatchObject({ kind: 'removed' });
     expect(await bo.titres(projet)).not.toContain('Sans Bo');

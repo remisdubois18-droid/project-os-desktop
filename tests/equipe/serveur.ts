@@ -20,6 +20,6 @@ const adresse = (code: string | null): string => serverAddressText({ origin: `ht
 process.on('disconnect', () => process.exit());
 process.on('message', (m: { id: number; ordre: string; args: { etape: number | null } }) => {
   if (m.ordre === 'armer') armer(m.args.etape);
-  process.send!({ id: m.id, ok: true, valeur: m.ordre === 'etapes' ? etapes() : null });
+  process.send!({ id: m.id, ok: true, valeur: m.ordre === 'etapes' ? etapes() : m.ordre === 'lots' ? store.heads() : null });
 });
 process.send!({ id: 0, ok: true, valeur: { port: ecoute, adresse: adresse(null), neuve: adresse(await access.code()) } });

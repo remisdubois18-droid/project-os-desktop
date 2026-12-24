@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: essai-dossier-partage-${{ github.ref }}
+  group: essai-dossier-partage-${{ github.ref }}-${{ inputs.partie }}
   cancel-in-progress: true
 
 jobs:
@@ -37,7 +37,7 @@ jobs:
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: abandon }
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: parcours }
     runs-on: ${{ matrix.systeme.machine }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.partie == 'equipe' && 95 || 60 }}
     env:
       POS_RESEAU_RESULTATS: ${{ github.workspace }}/build/essai-reseau/resultats.md
     steps:

@@ -7,6 +7,7 @@
 
 - La même version de Project OS sur les deux ordinateurs, **A** et **B**, chacun avec un Espace de travail neuf.
 - Un dossier partagé **vide**, que les deux ordinateurs ouvrent et où ils peuvent écrire.
+- Les étapes 4 et 10 demandent une version où les documents se partagent en équipe (D-538).
 - De quoi couper le réseau de B : Wi-Fi ou câble.
 
 ## Pas à pas
