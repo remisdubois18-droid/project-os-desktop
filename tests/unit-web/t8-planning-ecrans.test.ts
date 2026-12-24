@@ -57,17 +57,19 @@ describe('relevé des tableaux des méthodes fournies (fiche : « Par colonne »
     const counts = Object.fromEntries(methods.map((m) => [m.key, m.views.filter((v) => v.kind === 'kanban').length]));
     expect(counts).toMatchObject({ 'pret.agile': 2, 'pret.cycle_v': 2, 'pret.hybride': 2, 'pret.iterations_courtes': 2, 'pret.services': 3, 'pret.cinq_temps': 1, 'pret.etapes': 1, 'pret.flux': 1 });
   });
-  it('« Par colonne » : plusieurs tableaux = inactif avec sa raison ; un seul tableau qui couvre les éléments du Planning = actif', () => {
+  it('« Par colonne » : plusieurs tableaux = inactif avec sa raison ; un seul tableau qui a des éléments du Planning = actif', () => {
     const verdicts = Object.fromEntries(methods.map((m) => [m.key, m.views.filter((v) => v.kind === 'timeline').map((v) => columnsSource(m, v)).map((r) => (r.ok ? 'ok' : r.reason))]));
     for (const key of ['pret.agile', 'pret.cycle_v', 'pret.hybride', 'pret.iterations_courtes', 'pret.services']) expect(verdicts[key], key).toEqual(['several']);
-    for (const key of ['pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok' || v === 'none'), key).toBe(true);
+    // coherence-7 : un Planning qui montre aussi des jalons absents du tableau se regroupe ; ils vont « Dans aucune colonne ».
+    for (const key of ['builtin.simple', 'pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok'), key).toBe(true);
   });
   it('mode mixte ou projet sans tableau : inactif', () => {
     const m = structuredClone(methods.find((x) => x.key === 'pret.flux')!);
     const kanban = m.views.find((v) => v.kind === 'kanban')!;
     expect(columnsSource(m, { typeKeys: kanban.typeKeys })).toMatchObject({ ok: true });
     expect(columnsSource({ ...m, views: m.views.filter((v) => v.kind !== 'kanban') }, { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'none' });
-    expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'none' });
+    // coherence-7 : le projet a un tableau ; dire qu'il n'en a pas était faux.
+    expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'mixed' });
   });
 });
 

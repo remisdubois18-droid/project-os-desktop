@@ -10,7 +10,7 @@ import { useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { isEmptyProgress, progressOf, type ActualProgress } from '../../../core/domain/actual-progress';
+import { isDone, isEmptyProgress, progressOf, type ActualProgress } from '../../../core/domain/actual-progress';
 import { isMilestoneType } from '../../../core/domain/link-timing';
 import { planningSpan } from '../../../core/domain/workday-spans';
 import { call } from '../../api/client';
@@ -27,8 +27,17 @@ export function showsProgress(def: MethodDefinition, item: Item): boolean {
   return planningSpan(def, item) !== null || !isEmptyProgress(progressOf(item));
 }
 
-/** Texte de l'avancement saisi : « 40 %, commencée le 12/01/2026 ». */
-export function progressSummary(p: ActualProgress): string {
+/**
+ * Texte de l'avancement saisi : « 40 %, commencée le 12/01/2026 ». Un élément terminé vaut 100 %, comme dans le Gantt (`shownPercent`) : la phrase dit
+ * les dates réelles qui manquent, et l'avancement saisi avant s'il en était resté là.
+ */
+export function progressSummary(p: ActualProgress, done: boolean): string {
+  if (done) {
+    const dates = [p.actualStart ? `commencé le ${formatDateFr(p.actualStart)}` : null, p.actualEnd ? `fini le ${formatDateFr(p.actualEnd)}` : null];
+    const missing = !p.actualStart ? 'Début et fin réels non saisis.' : !p.actualEnd ? 'Fin réelle non saisie.' : null;
+    const typed = p.percentComplete > 0 && p.percentComplete < 100 ? `Dernier avancement saisi : ${p.percentComplete} %.` : null;
+    return [`${['Élément terminé : 100 %', ...dates].filter(Boolean).join(', ')}.`, missing, typed].filter(Boolean).join(' ');
+  }
   if (isEmptyProgress(p)) return PROGRESS_SECTION_NONE;
   return [`${p.percentComplete} %`, p.actualStart ? `commencée le ${formatDateFr(p.actualStart)}` : null, p.actualEnd ? `finie le ${formatDateFr(p.actualEnd)}` : null].filter(Boolean).join(', ') + '.';
 }
@@ -62,7 +71,7 @@ export function ItemProgressSection({ item, def, items }: { item: Item; def: Met
       ) : (
         <>
           <p className="small" data-testid="item-progress-value">
-            {progressSummary(progressOf(item))}
+            {progressSummary(progressOf(item), isDone(def, item))}
           </p>
           {!item.deletedAt && !open && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)} disabled={busy} data-testid="item-progress-open">

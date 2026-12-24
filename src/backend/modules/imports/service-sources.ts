@@ -374,7 +374,7 @@ export abstract class ImportSources extends ImportServiceBase {
           if (cell.target.startsWith('field:')) row.patch[cell.target.slice('field:'.length)] = null;
           else if (cell.target === 'phase') row.phaseValue = null;
           else if (cell.target === 'state') {
-            row.errors.push({ column: plan.columns[ci]!.header, message: 'Le statut NULL ne peut pas être conservé à la création : les statuts du type exigent un statut. Excluez cette colonne pour accepter son état initial.' });
+            row.errors.push({ column: plan.columns[ci]!.header, message: 'La case du statut est sans valeur, et un élément créé doit avoir un statut. Choisissez « Ne pas importer » pour cette colonne : l’élément prendra le statut de départ.' });
             row.status = 'error';
             row.proposed = null;
             row.decision = null;

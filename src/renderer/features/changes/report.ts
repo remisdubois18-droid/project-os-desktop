@@ -4,7 +4,7 @@
  * - le plan est `planChangeReport` (`core/changes/report-plan.ts`), qui appelle le plan de GANTT-LIENS (`planSuccessorShift`) en boucle ;
  * - l'entrée vient du modèle du Gantt (`buildGanttModel` : périodes, jalons, catégories, dépendances), les jours de chaque élément de `rowDaysOf`
  *   (personne en charge, sinon l'équipe avec la mention) ;
- * - les clés réelles des dates sont lues par `planMove` du Gantt, décalées par `shiftWorkdays` du calendrier de l'élément : aide commune
+ * - les clés réelles des dates sont lues par `planSpan` du Gantt, déplacées par `shiftPlan` sur le calendrier de l'élément : aide commune
  *   `shiftWritesOf` (`gantt-shift.ts`), la même que `successorWrites` (CH-12, BAO-15 demande 5) ;
  * - l'écriture est `writeShift` et l'annulation `undoChange` (`gantt-write.ts`) : un élément à la fois, avec son `rev` (un élément changé entre
  *   l'aperçu et la confirmation est refusé par le serveur : le report s'arrête et le dit) ; un seul « Annuler », à rebours, chaque élément relu.
@@ -18,10 +18,12 @@
 import { compareOptions, planChangeReport, type OptionApprover, type OptionsComparison, type ReportInput, type ReportPlan, type ReportStep } from '../../../core/changes/report-plan';
 import type { ChangeRow, ImpactValue } from '../../../core/changes/impacts';
 import type { FieldValue, Item, Link } from '../../../core/contracts/entities';
-import { findWorkflow } from '../../../core/domain/method-model';
+import { findWorkflow, stateCategory } from '../../../core/domain/method-model';
+import { schedulingOf } from '../../../core/domain/task-constraint';
 import { RACI_KINDS, computeRaciMatrix, resolveStakeholdersConfig } from '../../../core/stakeholders';
 import { call } from '../../api/client';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { shiftTree } from '../../../core/domain/parent-links';
 import type { DueDaysOf } from '../../../core/domain/automation-steps';
 import type { ShiftTask } from '../../../core/domain/successor-shift';
 import type { WorkCalendar } from '../../../core/domain/workdays';
@@ -29,6 +31,7 @@ import type { WorkcalOrigin } from '../../../core/contracts/api/workcal';
 import { assigneeOf } from '../../../core/reminders/compute';
 import { buildGanttModel } from '../projects/gantt/gantt-model';
 import { rowDaysOf, type RowDays } from '../projects/gantt/gantt-row-days';
+import { limitWarnings } from '../projects/scheduling-text';
 import { shiftWritesOf } from '../projects/gantt/gantt-shift';
 import { undoChange, writeShift, type GanttCall, type ShiftUndo, type ShiftWrite } from '../projects/gantt/gantt-write';
 import { REPORTED_LINK } from './load';
@@ -52,7 +55,9 @@ export function reportRowDays(d: ReportData): Map<string, RowDays> {
 function planInputOf(d: ReportData, rowDays: ReadonlyMap<string, RowDays>): Omit<ReportInput, 'approved' | 'delay' | 'affected'> {
   const model = buildGanttModel({ def: d.def, viewItems: d.items, kept: [], projectItems: d.items, links: d.dependencies, phases: null });
   const tasks: ShiftTask[] = model.planTasks.map((t) => ({ ...t, calendar: rowDays.get(t.id)?.calendar ?? null, mention: rowDays.get(t.id)?.mention ?? null }));
-  return { tasks, links: model.cpmLinks, calendar: d.team?.calendar ?? null, projectItemIds: new Set(d.items.map((i) => i.id)) };
+  // Un lien posé sur un parent vaut pour ses sous-éléments, comme dans le Gantt.
+  const { links, bars } = shiftTree(new Map(d.items.map((i) => [i.id, i.parentId ?? null])), model.cpmLinks, new Set(tasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
+  return { tasks, links, bars, calendar: d.team?.calendar ?? null, projectItemIds: new Set(d.items.map((i) => i.id)) };
 }
 
 /** Plan du report d'une demande : entrée tirée du modèle du Gantt (tous les éléments du projet). */
@@ -140,6 +145,31 @@ export function reportWrites(
     // Jamais l'identifiant interne à l'écran : un élément introuvable se dit « Un élément » avec la phrase existante du Gantt (relance 1).
     kept: w.kept.map((k) => ({ ref: k.item?.ref ?? 'Un élément', why: { text: k.why } })),
   };
+}
+
+/**
+ * Dates imposées et dates limites que le report ferait dépasser (D-555) : mêmes phrases que le Gantt, une par élément qui change de dates et n'est pas
+ * terminé. Lu sur le planning d'avant et d'après : la barre d'un parent suit ses sous-éléments, sa date limite compte donc aussi.
+ */
+export function planWarnings(d: ReportData, plan: ReportPlan): { id: string; text: string }[] {
+  if (plan.status !== 'ok' || !d.team) return [];
+  const rowDays = reportRowDays(d);
+  const byId = new Map(d.items.map((i) => [i.id, i]));
+  const written = new Map(reportWrites(d.def, plan.steps, (id) => byId.get(id), rowDays, d.team.calendar).writes.map((w) => [w.item.id, w.fields]));
+  const spansOf = (items: readonly Item[]) => {
+    const model = buildGanttModel({ def: d.def, viewItems: items, kept: [], projectItems: items, links: null, phases: null });
+    return { parentIds: model.parentIds, byId: new Map(model.cpmTasks.map((t) => [t.id, t])) };
+  };
+  const before = spansOf(d.items);
+  const after = spansOf(d.items.map((i) => (written.has(i.id) ? { ...i, fields: { ...i.fields, ...written.get(i.id) } } : i)));
+  return d.items.flatMap((i) => {
+    const [was, is] = [before.byId.get(i.id), after.byId.get(i.id)];
+    if (!is?.start || !is.end || (is.start === was?.start && is.end === was.end) || stateCategory(d.def, i.typeKey, i.state) === 'done') return [];
+    const scheduling = schedulingOf(i);
+    // La contrainte d'un parent n'agit plus (D-555).
+    const held = before.parentIds.has(i.id) ? { ...scheduling, constraint: null } : scheduling;
+    return limitWarnings(i.ref, held, { start: is.start, end: is.end }, rowDays.get(i.id)?.calendar ?? d.team!.calendar).map((text) => ({ id: i.id, text }));
+  });
 }
 
 /** Sous-ensemble de `call` employé ici, celui du Gantt (essais : un faux, ou l'application réelle). */

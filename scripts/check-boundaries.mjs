@@ -78,6 +78,8 @@ const DECLARED_EXCEPTIONS = [
   // D-485 : une suite préférée à celle d'ici retire de l'historique affiché les lignes de l'autre, par la même levée des protections que
   // l'effacement définitif.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/purge.ts', names: ['purgeableFile', 'withProtectionsLifted'] },
+  // D-559 (G-planning-1) : annuler un import retire la référence du planning qu'il a créée, par la même levée des protections.
+  { from: 'backend/modules/core/baselines.ts', to: 'backend/modules/trash/purge.ts', names: ['withProtectionsLifted'] },
   // D-485 : les fichiers d'un élément supprimé pour de bon dans la suite reprise partent par la liste d'effacement de la corbeille.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },

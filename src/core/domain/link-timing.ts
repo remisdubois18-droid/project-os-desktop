@@ -69,8 +69,8 @@
  *
  * ## Repoussement (plan de `successor-shift.ts`)
  *
- * Un successeur est repoussé du plus petit nombre k de **ses** jours de travail (`sh(calendrier de S, …, k)` sur son début et sa fin) qui rend l'écart du
- * lien positif ou nul ; jamais avancé (D-258 : « Non, seulement repousser »).
+ * Un successeur est repoussé du plus petit nombre k de **ses** jours de travail (`shifted` : son début avance de k, sa durée est gardée) qui rend l'écart
+ * du lien positif ou nul ; jamais avancé (D-258 : « Non, seulement repousser »).
  *
  * ## Une seule règle pour le Gantt et le portefeuille (MANDAT-AUTONOMIE, lot 1, tranche L1-A)
  *
@@ -146,6 +146,34 @@ export function shiftWorkdays(cal: WorkCalendar, iso: string, n: number): string
   } catch {
     return null;
   }
+}
+
+/**
+ * Période de `days` jours de travail (au moins un) qui commence à `iso`, ou au premier jour de travail suivant ; jalon : ce seul jour. `null` hors de
+ * 2000 à 2999.
+ */
+export function spanFrom(cal: WorkCalendar, iso: string, days: number, milestone: boolean): TimedTask | null {
+  const start = isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, 1);
+  const end = start === null || milestone || days <= 1 ? start : shiftWorkdays(cal, start, days - 1);
+  return start === null || end === null ? null : { start, end, milestone };
+}
+
+/** Période de `days` jours de travail (au moins un) qui finit à `iso`, ou au dernier jour de travail d'avant. */
+export function spanUntil(cal: WorkCalendar, iso: string, days: number, milestone: boolean): TimedTask | null {
+  const end = isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, -1);
+  const start = end === null || milestone || days <= 1 ? end : shiftWorkdays(cal, end, -(days - 1));
+  return start === null || end === null ? null : { start, end, milestone };
+}
+
+/**
+ * Seule règle d'un déplacement (geste, suivante repoussée, lissage, report d'une demande) : le début va au `k`-ième jour de travail après lui (avant,
+ * si `k` est négatif), puis la fin est recomptée pour garder la durée en jours de travail. Décaler chaque date à part allongerait une tâche écrite à
+ * partir d'un jour chômé. Jalon : d'un bloc, à sa date. `k` nul : inchangée. `null` hors de 2000 à 2999.
+ */
+export function shifted(cal: WorkCalendar, t: TimedTask, k: number): TimedTask | null {
+  if (k === 0) return t;
+  const first = shiftWorkdays(cal, t.milestone ? t.end : t.start, k);
+  return first === null ? null : spanFrom(cal, first, t.milestone ? 0 : countWorkdays(cal, t.start, t.end), t.milestone);
 }
 
 /** Dernier jour de travail de `cal` au plus tard le jour `iso` ; `null` si aucun depuis 2000. */
@@ -235,6 +263,9 @@ export function isMilestoneType(def: MethodDefinition, typeKey: string): boolean
   if (type.traits.includes('milestone')) return true;
   return type.roles?.start === undefined && type.roles?.due === undefined && type.roles?.date !== undefined;
 }
+
+/** Jalon dessiné comme un point dans la frise et son PDF : le trait « jalon » seul. Une réunion ou une décision datée, sans ce trait, reste une barre. */
+export const isPointMilestone = (def: MethodDefinition, typeKey: string): boolean => findType(def, typeKey)?.traits.includes('milestone') ?? false;
 
 /**
  * Passage arrière : le jour au plus tard du bout de P (`side`) permis par ce lien, sachant le début et la fin au plus tard de S. `null` hors bornes (la

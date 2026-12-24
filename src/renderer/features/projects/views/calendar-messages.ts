@@ -6,6 +6,10 @@ export const MODE_MONTH = 'Mois';
 export const MODE_WEEK = 'Semaine';
 export const MODE_LIST = 'Liste';
 export const LIST_EMPTY = 'Rien à cette date ce mois-ci.';
+/** Groupe des éléments en cours pendant le mois montré, qui finissent plus tard : « En cours, fin après février 2027 ». */
+export const laterTitle = (monthName: string): string => `En cours, fin après ${monthName}`;
+/** Pastille d'une tâche sans échéance, dont le début ne se change pas ici (D-558). */
+export const START_FIXED = 'Cet élément n’a qu’un début : changez-le dans le Gantt ou dans sa fiche.';
 export const ADD_FIELD = 'Titre du nouvel élément';
 export const ADD_TYPE = 'Type du nouvel élément';
 export const addName = (dayName: string): string => `Ajouter le ${dayName}`;

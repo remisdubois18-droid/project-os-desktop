@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type R
 import type { CommentThread } from '../../../core/contracts/api/comments';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { MentionText, MentionTextarea } from '../../components/mentions';
 import { MentionReach } from './MentionReach';
@@ -141,6 +142,10 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const about: CommentsAbout = idScope === 'document' || write.document ? 'document' : 'card';
   const readOnlyNote = cardDeleted ? commentsDeleted(about) : !write.active ? COMMENTS_PROJECT_CLOSED : write.note;
   const canWrite = readOnlyNote === null;
+  // Commentaire commencé, ou modifié sans être enregistré (planning-11) : fermer ou quitter le demande d'abord. Aucun `save` : publier prévient
+  // les personnes citées, l'écran ne le fait jamais à la place de la personne.
+  const edited = editing !== null && editing.text !== thread.data?.comments.find((c) => c.id === editing.id)?.text;
+  useDirtyGuard(canWrite && (draft.trim() !== '' || edited));
 
   useEffect(() => {
     if (!focusAfter) return;

@@ -6,6 +6,7 @@ import { IMPORT_MAX_ROWS } from '../../../core/contracts/api/imports';
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import type { ActualProgress } from '../../../core/domain/actual-progress';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import type { TaskScheduling } from '../../../core/domain/task-constraint';
 import type { PlannedRow } from '../../../core/imports';
@@ -67,6 +68,8 @@ export interface BeforeSnapshot {
   stateChanged: boolean;
   /** Dates imposées changées par la ligne (D-559) : `after` dit si quelqu'un les a changées depuis. */
   scheduling?: { before: TaskScheduling; after: TaskScheduling };
+  /** Avancement réel changé par la ligne (G-planning-1) : même règle. Absent d'un lot plus ancien, même s'il en a changé un (`keptOnRevert`). */
+  progress?: { before: ActualProgress; after: ActualProgress };
 }
 
 export type PreparedDatabase = {
@@ -161,10 +164,12 @@ export function referenceRowsOf(rows: readonly PlannedRow[]): { referenceRows?: 
   return n > 0 ? { referenceRows: n } : {};
 }
 
+/** Nom donné à la référence reprise d'un fichier ; il sert aussi à la retrouver pour annuler le lot. */
+export const referenceLabel = (fileName: string): string => `Référence reprise de ${fileName}`.slice(0, 200);
+
 /** D-337 : référence transportée par le lot (lignes gardées qui ont des dates de référence) ; rien sans elles. */
 export function referenceOf(rows: readonly PlannedRow[], fileName: string): { reference?: NonNullable<ImportApplyParams['reference']> } {
   const kept = rows.filter((r) => r.reference && (r.status === 'create' || r.status === 'update' || r.status === 'unchanged'));
   if (kept.length === 0) return {};
-  const label = `Référence reprise de ${fileName}`.slice(0, 200);
-  return { reference: { label, rows: kept.map((r) => ({ index: r.index, start: r.reference!.start, end: r.reference!.end })) } };
+  return { reference: { label: referenceLabel(fileName), rows: kept.map((r) => ({ index: r.index, start: r.reference!.start, end: r.reference!.end })) } };
 }
