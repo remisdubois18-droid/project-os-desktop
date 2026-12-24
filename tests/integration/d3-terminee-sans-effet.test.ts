@@ -150,6 +150,9 @@ const READERS = [
   'src/renderer/features/my-work/data.ts',
   // Encart d'une vue (« Cartes ») : il liste ce que la vue montre, comme son export ; `computeCockpit` ne reçoit rien de ces repères.
   'src/renderer/features/projects/CockpitView.tsx',
+  // D-563 : « Mon plan du jour » montre faite la carte cochée d'un tableau libre, que la personne y a placée elle-même. Plan privé du poste ; jamais
+  // un calcul du projet.
+  'src/backend/modules/myday/service.ts',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
