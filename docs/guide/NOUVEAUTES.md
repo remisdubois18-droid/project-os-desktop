@@ -9,6 +9,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- « Toutes les tâches », dans le Portefeuille : un seul Kanban réunit les tâches de tous vos projets actifs. Chaque carte porte le code de son
+  projet. Déplacer une carte change son statut dans son projet, avec les règles de ce projet. Vous pouvez filtrer et ranger par projet.
 - Champ « Plusieurs personnes » : une fiche peut citer plusieurs personnes, par exemple des participants. Chacune retrouve l’élément dans
   « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui. Une liste et un Kanban se regroupent par ce champ.
 - Studio, onglet « Formulaire » : chaque section tient sur une ligne et s’ouvre d’un clic. L’aperçu de la fiche se voit plus vite.
