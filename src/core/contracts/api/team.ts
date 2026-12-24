@@ -252,6 +252,13 @@ export interface TeamPlaceCheck {
   message: string | null;
 }
 
+/** `toSend` : d'ici vers l'équipe ; `toReceive` : déposés, à prendre ; `expected` : aucun ordinateur ne les a encore déposés. */
+export interface TeamFilesLeft {
+  toSend: number;
+  toReceive: number;
+  expected: number;
+}
+
 export type TeamProblemKind = 'unreachable' | 'readOnly' | 'full' | 'otherTeam' | 'needsUpdate' | 'clock' | 'damaged' | 'other';
 export interface TeamExchangeView {
   /** `null` : pas d'équipe. */
@@ -265,6 +272,8 @@ export interface TeamExchangeView {
   waiting: number;
   /** Des fichiers joints sont encore en route : le passage suivant continue. */
   filesLeft?: boolean;
+  /** Fichiers des projets partagés qui restent, au dernier passage ; absent : aucun. */
+  files?: TeamFilesLeft;
   /** Panne en cours ; les gestes ordinaires n'en dépendent jamais. `message` : phrase entière, lisible. */
   problem: { kind: TeamProblemKind; message: string; since: string } | null;
 }

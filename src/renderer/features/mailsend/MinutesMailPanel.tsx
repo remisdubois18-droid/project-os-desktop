@@ -37,9 +37,12 @@ import type { MeetingPanelContext } from '../types';
 
 /** Version publiée proposée au choix. */
 export interface PublishedVersion {
+  id?: string;
   version: number;
   publishedAt: string;
 }
+
+const keyOf = (v: PublishedVersion): string => v.id ?? String(v.version);
 
 /** Phrase dite quand aucune version publiée ne peut être jointe, selon l'état de la lecture. */
 export function noMinutesMessage(state: Exclude<MinutesReadState, 'published'>): string {
@@ -75,7 +78,7 @@ function MinutesMailCard(props: { projectId: string; projectName: string; projec
     [props.meetingId, props.projectId],
     (n) => n.some((x) => x.entityId === props.meetingId),
   );
-  const versions = [...(detail.data?.minutesVersions ?? [])].sort((x, y) => y.version - x.version).map((v) => ({ version: v.version, publishedAt: v.publishedAt }));
+  const versions = [...(detail.data?.minutesVersions ?? [])].sort((x, y) => y.version - x.version).map((v) => ({ id: v.id, version: v.version, publishedAt: v.publishedAt }));
   const minutes: MinutesReadState = minutesReadState({ loading: detail.loading, error: detail.error, data: detail.data });
   // Phrase réglée (R-2) : projet, sinon espace ; `null` (non lue) : la phrase du produit.
   const phrases = useMinutesPhrases(props.projectId);
@@ -104,7 +107,7 @@ export function MinutesMailForm(props: {
   const [toText, setToText] = useState('');
   const [subject, setSubject] = useState(props.meetingTitle ? `Compte rendu — ${props.meetingTitle}` : '');
   // `null` : la dernière version publiée (choix par défaut).
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [format, setFormat] = useState<MinutesFormat>('docx');
   const [state, setState] = useState<SendState>(NOTHING);
   const currentKey = useRef('');
@@ -114,7 +117,8 @@ export function MinutesMailForm(props: {
 
   const route = routes.find((r) => r.accountId === chosen) ?? routes[0]!;
   const latest = versions[0]?.version ?? null;
-  const version = picked !== null && versions.some((v) => v.version === picked) ? picked : latest;
+  const version = versions.find((v) => picked !== null && keyOf(v) === picked)?.version ?? latest;
+  const joined = versions.find((v) => v.version === version);
   // Phrase type : la version citée est celle jointe ; le texte la suit tant que la personne n'y a pas touché.
   const text = usePhraseBody(
     minutesMailBody({ projectName: props.projectName, projectCode: props.projectCode, meetingTitle: props.meetingTitle, version, publishedAt: publicationDay(versions.find((v) => v.version === version)?.publishedAt), today: toIsoDate(new Date()) }, props.phrases),
@@ -123,7 +127,7 @@ export function MinutesMailForm(props: {
   const body = text.body;
   const to = recipientsOf(toText);
   const block = version === null ? null : sendBlock({ subject, body, pending: [] }, to);
-  const what: SendInput = { kind: 'smtp', input: { id: route.accountId, to, subject: subject.trim(), body, meetingId: props.meetingId, ...(version !== null ? { minutes: { version, format } } : {}) } };
+  const what: SendInput = { kind: 'smtp', input: { id: route.accountId, to, subject: subject.trim(), body, meetingId: props.meetingId, ...(version !== null ? { minutes: { version, ...(joined?.id ? { minutesId: joined.id } : {}), format } } : {}) } };
   const inputKey = inputKeyOf(what);
   currentKey.current = inputKey;
   const preview = previewOf(state, inputKey);
@@ -214,7 +218,7 @@ export function MinutesMailForm(props: {
               </FormField>
               <PhraseRestore touched={text.touched} disabled={busy} onRestore={text.restore} />
               <FormField label="Compte rendu à joindre" htmlFor={`${uid}-version`} hint="Seule une version publiée se joint, jamais le brouillon.">
-                <select id={`${uid}-version`} value={version} onChange={(e) => setPicked(Number(e.target.value))}>
+                <select id={`${uid}-version`} value={version} onChange={(e) => setPicked(keyOf(versions.find((v) => v.version === Number(e.target.value))!))}>
                   {versions.map((v) => (
                     <option key={v.version} value={v.version}>
                       Version {v.version}, publiée le {formatDateTime(v.publishedAt)}

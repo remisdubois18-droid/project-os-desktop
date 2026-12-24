@@ -197,7 +197,7 @@ export class TeamExchange {
   /** Dernier passage connu : rien n'est demandé au réseau. */
   view(): TeamExchangeView {
     if (this.who === null) return { place: null, running: false, lastOkAt: null, toSend: 0, waiting: 0, problem: null };
-    const { toSend, waiting, filesLeft = false } = this.who.ledger.counts();
+    const { toSend, waiting, filesLeft = false, files } = this.who.ledger.counts();
     return {
       place: this.place === null ? null : 'server' in this.place ? { kind: 'server', address: this.place.server } : { kind: 'folder', folderPath: this.place.folder },
       running: this.pass !== null,
@@ -207,6 +207,7 @@ export class TeamExchange {
       ...(filesLeft && { filesLeft }),
       // Sorti de l'équipe, et il le sait : ce qui arrive aux échanges ne le regarde plus.
       problem: this.who.door?.isOut() === true ? null : this.problem,
+      ...(files ? { files } : {}),
     };
   }
 

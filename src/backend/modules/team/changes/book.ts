@@ -495,17 +495,19 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   /** Des fichiers n'ont pas eu le temps de passer. */
   private filesLeft = false;
-  counts(): { toSend: number; waiting: number; filesLeft?: boolean } {
+  counts(): ReturnType<TeamLedger['counts']> {
     const toSend = this.isIn() ? this.unsent() : this.hasQuit() ? this.closedUnsent() : 0;
+    const files = this.isIn() ? this.files.remaining() : null;
+    const left = files ? { files } : {};
     // Ordinateur retiré : ce qui restait fermé le restera.
-    if (this.isOut()) return { toSend, waiting: 0 };
+    if (this.isOut()) return { toSend, waiting: 0, ...left };
     // Ce qu'un ordinateur écarté dépose encore, ou celui qu'il inscrit, ne se lira jamais : personne ne l'attend.
     const state = this.membership.state();
     const present = state && new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
     const lost = this.unreadAdmins();
     const lots = [...this.s.db.all<{ scope: string; deviceId: string; n: number }>(`SELECT scope, device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND scope <> ? AND ${LIVE} GROUP BY scope, device_id`, lost), ...this.chain.countClosed(lost)].filter((l) => l.scope !== ADMINS || this.isAdminDevice(l.deviceId));
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
-    return { toSend, waiting, filesLeft: this.filesLeft };
+    return { toSend, waiting, filesLeft: this.filesLeft, ...left };
   }
   private closedUnsent(): number {
     return this.s.db.get<{ n: number }>('SELECT count(*) AS n FROM team_ops o LEFT JOIN team_sent d ON d.scope = o.scope WHERE o.device_id = ? AND o.sha256 IS NOT NULL AND o.seq > coalesce(d.seq, 0)', this.deviceId())!.n;

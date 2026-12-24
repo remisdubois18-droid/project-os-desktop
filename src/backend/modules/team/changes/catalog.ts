@@ -144,14 +144,15 @@ const FILES: Readonly<Record<string, { sha256: string; size: string }>> = {
 
 /**
  * Deux lignes reçues avec la même valeur unique. La plus ancienne garde la sienne ; pour les autres :
- * - `number` : prochain numéro libre ; `also` : colonnes qui le contiennent ;
+ * - `number` : prochain numéro libre ; `also` : colonnes qui le contiennent. `byAge` : des versions qui se suivent ; toutes se numérotent alors dans
+ *   l'ordre où elles ont été écrites, pour que la plus récente reste la dernière ;
  * - `text` : même texte suivi de « (2) » ou « -2 » ;
  * - `hide` : la ligne ne se montre pas tant que l'autre est là ;
  * - `random` : la valeur contient un identifiant tiré au hasard, le cas n'arrive pas ; s'il arrivait, comme `hide` ;
  * - `apart` : deux périodes qui se chevauchent, de `columns[0]` à `columns[1]`, pour les mêmes valeurs de `per` : la plus récente ne se montre pas.
  */
 export type UniqueRule =
-  | { kind: 'number'; columns: readonly string[]; number: string; also?: (row: Row, n: number) => Row }
+  | { kind: 'number'; columns: readonly string[]; number: string; byAge?: true; also?: (row: Row, n: number) => Row }
   | { kind: 'text'; columns: readonly string[]; text: string; join: (text: string, n: number) => string }
   | { kind: 'hide' | 'random'; columns: readonly string[]; when?: (row: Row) => boolean }
   | { kind: 'apart'; columns: readonly [string, string]; per: readonly string[] };
@@ -164,14 +165,14 @@ const templateFile = (row: Row, n: number): Row => ({ relative_path: versionFile
 export const UNIQUE_RULES: Readonly<Record<string, readonly UniqueRule[]>> = {
   items: [{ kind: 'number', columns: ['project_id', 'ref'], number: 'seq', also: itemRef }],
   projects: [{ kind: 'text', columns: ['code'], text: 'code', join: (t, n) => `${t}-${n}` }],
-  project_baselines: [{ kind: 'number', columns: ['project_id', 'number'], number: 'number' }],
-  meeting_minutes: [{ kind: 'number', columns: ['meeting_id', 'version'], number: 'version' }],
+  project_baselines: [{ kind: 'number', columns: ['project_id', 'number'], number: 'number', byAge: true }],
+  meeting_minutes: [{ kind: 'number', columns: ['meeting_id', 'version'], number: 'version', byAge: true }],
   document_versions: [
-    { kind: 'number', columns: ['document_id', 'version'], number: 'version', also: versionFile },
+    { kind: 'number', columns: ['document_id', 'version'], number: 'version', byAge: true, also: versionFile },
     { kind: 'random', columns: ['relative_path'] },
   ],
   document_template_versions: [
-    { kind: 'number', columns: ['template_id', 'version'], number: 'version', also: templateFile },
+    { kind: 'number', columns: ['template_id', 'version'], number: 'version', byAge: true, also: templateFile },
     { kind: 'random', columns: ['relative_path'] },
   ],
   import_mappings: [{ kind: 'text', columns: ['project_id', 'type_key', 'name'], text: 'name', join: (t, n) => `${t} (${n})` }],

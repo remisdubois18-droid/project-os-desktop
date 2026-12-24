@@ -12,6 +12,7 @@ import { renderChannelMessage, tooLongMessage } from '../../../../core/connector
 import { CHANNEL_TOOL_LABELS, checkChannelAddress, type ChannelTool } from '../../../../core/connectors/channels/tools';
 import type { ChannelContent, ChannelContentKind, ChannelPreview, ChannelSend, ChannelSummary } from '../../../../core/contracts/api/connectors-canaux';
 import type { MeetingDetail } from '../../../../core/contracts/api/meetings';
+import { chosenMinutes } from '../../../../core/meetings/chosen-minutes';
 import type { Item } from '../../../../core/contracts/entities';
 import { PosError } from '../../../../core/contracts/errors';
 import { toIsoDate } from '../../../../core/domain/dates';
@@ -189,7 +190,7 @@ export class ChannelService {
       case 'minutes': {
         this.ownItem(r, content.meetingId, 'Cette réunion');
         const d = await this.ports.meeting(content.meetingId);
-        const version = d.minutesVersions.find((v) => v.version === content.version);
+        const version = chosenMinutes(d.minutesVersions, content);
         if (!version) throw new PosError('VALIDATION', `La version ${content.version} du compte rendu n’est pas publiée. Rien n’a été envoyé.`);
         return minutesMessage({ projectName: project.name, meetingTitle: d.meeting.title, meetingDate: d.date, version });
       }

@@ -36,9 +36,20 @@ import { useRunner } from '../../components/use-runner';
 // (`NativeCompare.tsx`, une seule vue) ; la page du document (`DocumentView.tsx`) les lit encore ici.
 export { NativeBlockView, NativeVersionsCompare } from './NativeCompare';
 
+/** Version lue à l'écran : son identifiant la désigne, son numéro la nomme (il peut changer quand la version d'un collègue arrive). */
+export type VersionRead = Pick<NativeDocument, 'version' | 'versionId'>;
+
+/** Dernière version, dite par le refus d'un enregistrement ; `null` : ce refus n'en nomme pas. */
+export function arrivedVersion(e: { code: string; details?: unknown }): VersionRead | null {
+  const d = (e.details ?? {}) as { latestVersion?: unknown; latestVersionId?: unknown };
+  return e.code === 'CONFLICT' && typeof d.latestVersion === 'number' && typeof d.latestVersionId === 'string' ? { version: d.latestVersion, versionId: d.latestVersionId } : null;
+}
+
 export interface NativeMergePanelProps {
-  /** Version d'où part le brouillon (lue en blocs). */
+  /** Version commune, lue en blocs : celle d'où part le brouillon, ou celle que les deux versions ont en commun. */
   base: NativeDocument;
+  /** Version d'où part le brouillon. */
+  draftFrom?: VersionRead;
   /** Brouillon, bloc par bloc, avec son rang dans `base`. */
   mine: readonly NativeMergeMine[];
   /** Images que cite `mine`, par repère. */
@@ -60,30 +71,31 @@ export interface NativeMergePanelProps {
    * Une version plus récente est arrivée pendant la fusion : la relire et comparer de nouveau (brouillon) ; deux versions
    * enregistrées : `latest` est la version arrivée, d'où partira l'enregistrement (la fusion elle-même ne change pas).
    */
-  onCompareAgain: (latest: number) => void;
+  onCompareAgain: (latest: VersionRead) => void;
   onCancel: () => void;
   /**
    * doc-h2 : fusion de deux versions enregistrées (sans brouillon). `mine` est alors la version `other`, `base` leur version commune ;
    * `latest` : dernière version connue (l'enregistrement part d'elle, la version `theirs` restant la version de départ du fichier).
    */
-  saved?: { other: number; latest: number };
+  saved?: { other: VersionRead; latest: VersionRead };
 }
 
 /** Mots de l'écran : « mon brouillon » (Doc-H) ou « la version N » (doc-h2, deux versions enregistrées). */
 function wordsOf(saved: NativeMergePanelProps['saved'], v: number) {
-  const mine = saved ? `la version ${saved.other}` : 'mon brouillon';
+  const other = saved?.other.version;
+  const mine = saved ? `la version ${other}` : 'mon brouillon';
   return {
     mine,
     status: (status: NativeMergeStatus): string =>
       ({ same: 'Identique', mine: `Repris de ${mine}`, theirs: `Repris de la version ${v}`, merged: 'Fusionné (lignes distinctes)', locked: 'Passage verrouillé gardé tel quel' })[status],
     side: (side: NativeMergeSide): string =>
-      side === 'mine' ? `Garder ${mine}` : side === 'theirs' ? `Garder la version ${v}` : saved ? `Garder les deux (l’ajout de la version ${saved.other} puis celui de la version ${v})` : `Garder les deux (mon ajout puis celui de la version ${v})`,
+      side === 'mine' ? `Garder ${mine}` : side === 'theirs' ? `Garder la version ${v}` : saved ? `Garder les deux (l’ajout de la version ${other} puis celui de la version ${v})` : `Garder les deux (mon ajout puis celui de la version ${v})`,
     removed: (side: 'mine' | 'theirs' | 'both', feminine = false): string => {
       const e = feminine ? 'e' : '';
       return side === 'mine' ? `Retiré${e} dans ${mine}` : side === 'theirs' ? `Retiré${e} dans la version ${v}` : `Retiré${e} des deux côtés`;
     },
     /** Motif d'un conflit (texte du noyau, écrit pour un brouillon) dit avec les numéros des deux versions. */
-    reason: (text: string): string => (saved ? text.replaceAll('mon brouillon', `la version ${saved.other}`).replaceAll('la version arrivée', `la version ${v}`) : text),
+    reason: (text: string): string => (saved ? text.replaceAll('mon brouillon', `la version ${other}`).replaceAll('la version arrivée', `la version ${v}`) : text),
   };
 }
 type Words = ReturnType<typeof wordsOf>;
@@ -93,14 +105,14 @@ type Words = ReturnType<typeof wordsOf>;
  * service est écrit pour l'éditeur). Version arrivée (`latestVersion`), copie de travail relevée comme version (`external`), ou copie
  * de travail changée hors de Project OS pendant l'enregistrement (sans numéro). Autre refus : `null` (montré tel quel).
  */
-export function savedMergeRefusal(e: { code: string; details?: unknown }): { text: string; latest: number | null } | null {
+export function savedMergeRefusal(e: { code: string; details?: unknown }): { text: string; latest: VersionRead | null } | null {
   if (e.code !== 'CONFLICT') return null;
-  const d = (e.details ?? {}) as { latestVersion?: unknown; external?: unknown };
+  const latest = arrivedVersion(e);
   const after = 'Relisez les versions : la fusion sera enregistrée après elle, sans la reprendre (elle reste une version à part). Vos choix sont gardés.';
-  if (typeof d.latestVersion === 'number') {
-    return d.external === true
-      ? { text: `La copie de travail de ce document avait été modifiée hors de Project OS (éditeur du poste) : elle vient d’être enregistrée comme version ${d.latestVersion}. Rien n’a été enregistré pour la fusion. ${after}`, latest: d.latestVersion }
-      : { text: `La version ${d.latestVersion} est arrivée pendant la fusion : rien n’a été enregistré. ${after}`, latest: d.latestVersion };
+  if (latest) {
+    return (e.details as { external?: unknown }).external === true
+      ? { text: `La copie de travail de ce document avait été modifiée hors de Project OS (éditeur du poste) : elle vient d’être enregistrée comme version ${latest.version}. Rien n’a été enregistré pour la fusion. ${after}`, latest }
+      : { text: `La version ${latest.version} est arrivée pendant la fusion : rien n’a été enregistré. ${after}`, latest };
   }
   return { text: 'La copie de travail de ce document vient d’être modifiée hors de Project OS (éditeur du poste) : rien n’a été enregistré. Vos choix de fusion sont gardés à l’écran : enregistrez de nouveau ; la modification faite hors de Project OS sera d’abord enregistrée comme version à part.', latest: null };
 }
@@ -109,14 +121,14 @@ const defaultBlock = (block: NativeBlock): ReactNode => <NativeBlockView block={
 
 const STATUS_TONE: Record<NativeMergeStatus, 'neutral' | 'info' | 'success' | 'warning'> = { same: 'neutral', mine: 'info', theirs: 'info', merged: 'success', locked: 'warning' };
 
-export function NativeMergePanel({ base, mine, pictures, theirs, mineEdit, note, writable, renderBlock = defaultBlock, onSaved, onBusy, onCompareAgain, onCancel, saved }: NativeMergePanelProps) {
+export function NativeMergePanel({ base, draftFrom = base, mine, pictures, theirs, mineEdit, note, writable, renderBlock = defaultBlock, onSaved, onBusy, onCompareAgain, onCancel, saved }: NativeMergePanelProps) {
   const { run, busy, error } = useRunner();
   useEffect(() => {
     onBusy?.(busy);
     return () => onBusy?.(false);
   }, [busy, onBusy]);
   const [choices, setChoices] = useState<NativeMergeChoices>({});
-  const [newer, setNewer] = useState<{ message: string; latest: number } | null>(null);
+  const [newer, setNewer] = useState<{ message: string; latest: VersionRead } | null>(null);
   // doc-h2 : refus d'une copie de travail changée hors de Project OS pendant l'enregistrement d'une fusion (sans numéro de version).
   const [copyRefusal, setCopyRefusal] = useState<string | null>(null);
   const computed = useMemo(() => {
@@ -137,8 +149,8 @@ export function NativeMergePanel({ base, mine, pictures, theirs, mineEdit, note,
   const words = wordsOf(saved, v);
   // doc-h2 : note saisie sur l'écran de fusion (aucun éditeur autour) ; une relecture des versions efface le refus affiché.
   const [savedNote, setSavedNote] = useState('');
-  const latest = saved ? saved.latest : v;
-  useEffect(() => setNewer(null), [latest]);
+  const latest: VersionRead = saved ? saved.latest : theirs;
+  useEffect(() => setNewer(null), [latest.versionId]);
 
   const blockOf = (p: NativeMergeTaken): NativeBlock => (p.kind === 'theirs' ? theirs.blocks[p.theirs]! : mine[p.mine]!.block);
   const counts = useMemo(() => {
@@ -155,7 +167,7 @@ export function NativeMergePanel({ base, mine, pictures, theirs, mineEdit, note,
     if (!merge || missing.length > 0) return;
     setNewer(null);
     setCopyRefusal(null);
-    const fullNote = `Fusion d’un brouillon (à partir de la version ${base.version}) et de la version ${v}${note.trim() ? ` — ${note.trim()}` : ''}`.slice(0, 2000);
+    const fullNote = `Fusion d’un brouillon (à partir de la version ${draftFrom.version}) et de la version ${v}${note.trim() ? ` — ${note.trim()}` : ''}`.slice(0, 2000);
     // doc-h2 : la note de provenance est écrite par le service (« Fusion dans Project OS des versions A et B… ») ; seule la note
     // saisie est envoyée.
     const done = await run(
@@ -166,24 +178,27 @@ export function NativeMergePanel({ base, mine, pictures, theirs, mineEdit, note,
         if ('missing' in result) throw new Error(`Reste ${result.missing.length} choix à faire : rien n’est choisi à votre place.`);
         const added = newPictures(result.edits, pictures ?? {});
         const sent = added.length ? { pictures: added } : {};
-        const request = saved
-          ? { documentId: theirs.documentId, baseVersion: saved.latest, sourceVersion: v, blocks: result.edits, merge: { other: saved.other, common: base.version }, ...(savedNote.trim() ? { note: savedNote.trim() } : {}) }
-          : { documentId: theirs.documentId, baseVersion: v, blocks: result.edits, ...sent, note: fullNote };
-        return call('documents.saveNativeVersion', request);
+        const request = { documentId: theirs.documentId, baseVersion: latest.version, baseVersionId: latest.versionId, sourceVersion: v, sourceVersionId: theirs.versionId, blocks: result.edits };
+        return call(
+          'documents.saveNativeVersion',
+          saved
+            ? { ...request, merge: { other: saved.other.version, otherId: saved.other.versionId, common: base.version, commonId: base.versionId }, ...(savedNote.trim() ? { note: savedNote.trim() } : {}) }
+            : { ...request, draftVersionId: draftFrom.versionId, ...sent, note: fullNote },
+        );
       },
       (r) =>
         saved
-          ? `Version ${r.currentVersion} enregistrée : fusion des versions ${Math.min(v, saved.other)} et ${Math.max(v, saved.other)} (les versions précédentes sont conservées)`
+          ? `Version ${r.currentVersion} enregistrée : fusion des versions ${Math.min(v, saved.other.version)} et ${Math.max(v, saved.other.version)} (les versions précédentes sont conservées)`
           : `Version ${r.currentVersion} enregistrée : fusion de votre brouillon et de la version ${v} (les versions précédentes sont conservées)`,
       (e: ApiError) => {
         if (saved) {
           const r = savedMergeRefusal(e);
-          if (r?.latest != null) setNewer({ message: r.text, latest: r.latest });
+          if (r?.latest) setNewer({ message: r.text, latest: r.latest });
           else if (r) setCopyRefusal(r.text);
           return;
         }
-        const latest = (e.details as { latestVersion?: unknown } | undefined)?.latestVersion;
-        if (e.code === 'CONFLICT' && typeof latest === 'number') setNewer({ message: e.message, latest });
+        const arrived = arrivedVersion(e);
+        if (arrived) setNewer({ message: e.message, latest: arrived });
       },
     );
     if (done) onSaved(done);
@@ -197,15 +212,15 @@ export function NativeMergePanel({ base, mine, pictures, theirs, mineEdit, note,
         <h4 id={headingId}>
           {saved ? (
             <>
-              Fusionner la version {Math.min(v, saved.other)} et la version {Math.max(v, saved.other)} (version commune {base.version})
+              Fusionner la version {Math.min(v, saved.other.version)} et la version {Math.max(v, saved.other.version)} (version commune {base.version})
             </>
           ) : (
-            <>Comparer et fusionner — mon brouillon (à partir de la version {base.version}) et la version {v}</>
+            <>Comparer et fusionner — mon brouillon (à partir de la version {draftFrom.version}) et la version {v}</>
           )}
         </h4>
         {saved && (
           <p className="small muted">
-            Les deux versions sont comparées à partir de la version {base.version}. La version {v} est gardée telle quelle là où elle seule a changé ; ce que seule la version {saved.other} a changé est repris ; ce que les deux ont changé est à trancher par vous. Les versions existantes ne sont jamais modifiées.
+            Les deux versions sont comparées à partir de la version {base.version}. La version {v} est gardée telle quelle là où elle seule a changé ; ce que seule la version {saved.other.version} a changé est repris ; ce que les deux ont changé est à trancher par vous. Les versions existantes ne sont jamais modifiées.
           </p>
         )}
         {computed.failure && <p className="banner banner-warning" role="alert">{computed.failure}</p>}
@@ -222,18 +237,18 @@ export function NativeMergePanel({ base, mine, pictures, theirs, mineEdit, note,
           </p>
         )}
         {newer && (
-          <div className="banner banner-warning" role="alert" data-native-merge-newer={newer.latest}>
+          <div className="banner banner-warning" role="alert" data-native-merge-newer={newer.latest.version}>
             <p>{newer.message}</p>
             {saved ? (
               <Button size="sm" disabled={busy} onClick={() => onCompareAgain(newer.latest)}>Relire les versions (vos choix sont gardés)</Button>
             ) : (
-              <Button size="sm" disabled={busy} onClick={() => onCompareAgain(newer.latest)}>Comparer de nouveau avec la version {newer.latest}</Button>
+              <Button size="sm" disabled={busy} onClick={() => onCompareAgain(newer.latest)}>Comparer de nouveau avec la version {newer.latest.version}</Button>
             )}
           </div>
         )}
-        {saved && latest > Math.max(v, saved.other) && (
-          <p className="banner banner-info small" role="note" data-native-merge-later={latest}>
-            La version {latest} est plus récente que les deux versions fusionnées : elle n’est pas reprise dans cette fusion et reste une version à part. La fusion sera enregistrée comme version {latest + 1}.
+        {saved && latest.versionId !== theirs.versionId && latest.versionId !== saved.other.versionId && (
+          <p className="banner banner-info small" role="note" data-native-merge-later={latest.version}>
+            La version {latest.version} est plus récente que les deux versions fusionnées : elle n’est pas reprise dans cette fusion et reste une version à part. La fusion sera enregistrée comme version {latest.version + 1}.
           </p>
         )}
         {merge && theirs.editable && (
@@ -258,7 +273,7 @@ export function NativeMergePanel({ base, mine, pictures, theirs, mineEdit, note,
             <div className="documents-actions">
               {writable && (
                 <Button variant="primary" disabled={busy || missing.length > 0} onClick={() => void save()} data-testid="native-merge-save">
-                  Enregistrer la fusion comme version {latest + 1}
+                  Enregistrer la fusion comme version {latest.version + 1}
                 </Button>
               )}
               {missing.length > 0 && <span className="small muted" data-testid="native-merge-missing">Reste {missing.length} choix à faire : rien n’est choisi à votre place.</span>}

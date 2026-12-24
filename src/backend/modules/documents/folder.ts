@@ -19,7 +19,7 @@ import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:p
 import { PosError } from '../../../core/contracts/errors';
 import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderState } from '../../../core/contracts/api/documents';
 import type { Db } from '../../db/sqlite';
-import { documentContents, keptDocument, ownFolderOf } from '../../workspace/document-contents';
+import { documentContents, keptDocument, staysInStore } from '../../workspace/document-contents';
 import { awaitedRefusal, awaitedState, type Citer } from '../../workspace/awaited-contents';
 import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, keptFile, requiredFiles, type RequiredFile } from '../../workspace/integrity';
 import { keptContentsOf } from '../../workspace/kept-contents';
@@ -310,8 +310,8 @@ function recordedIn(db: Db, common: boolean): Recorded {
   const stay = new Set<string>();
   for (const c of documentContents(db)) {
     if (!c.rel.startsWith(DOCUMENTS_FILES_PREFIX) || keptDocument(db, c) === null) continue;
-    // Dans l'Espace de travail, ou pour un projet qui a son dossier, le magasin suffit : rien à copier, rien à attendre.
-    if (common && !ownFolderOf(db, c.rel)) kept.set(c.rel.slice(DOCUMENTS_FILES_PREFIX.length), c.sha256);
+    // Dans l'Espace de travail, ou pour un projet qui a son dossier ou son équipe, le magasin suffit : rien à copier, rien à attendre.
+    if (common && !staysInStore(db, c.rel)) kept.set(c.rel.slice(DOCUMENTS_FILES_PREFIX.length), c.sha256);
     else stay.add(c.rel);
   }
   const versions = new Map<string, string | null>();

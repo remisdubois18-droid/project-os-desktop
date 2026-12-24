@@ -126,7 +126,7 @@ function freeSpot(model: WhiteboardModel): { x: number; y: number } {
 export default function WhiteboardEditor({ ctx, documentId, opened, onClose, message, announce, imageEngine }: WhiteboardEditorProps) {
   const toast = useToast();
   const [model, setModel] = useState<WhiteboardModel>(opened.read.content);
-  const [loaded, setLoaded] = useState({ title: opened.read.title, baseVersion: opened.read.latestVersion });
+  const [loaded, setLoaded] = useState({ title: opened.read.title, baseVersion: opened.read.latestVersion, baseVersionId: opened.read.latestVersionId });
   const [older, setOlder] = useState<OlderOpen | null>(opened.skipped.length > 0 ? { opened: opened.read.version, skipped: opened.skipped, latest: opened.read.latestVersion, newerFormat: opened.newerFormat, restarted: false } : null);
   const [undo, setUndo] = useState<WhiteboardModel[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -251,9 +251,9 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     setBusy(true);
     setError(null);
     try {
-      const detail = await call('documents.saveDiagramVersion', { documentId, baseVersion: loaded.baseVersion, content });
-      const version = detail.versions[detail.versions.length - 1]!.version;
-      setLoaded({ title: detail.item.title, baseVersion: version });
+      const detail = await call('documents.saveDiagramVersion', { documentId, baseVersion: loaded.baseVersion, baseVersionId: loaded.baseVersionId, content });
+      const { version, id } = detail.versions[detail.versions.length - 1]!;
+      setLoaded({ title: detail.item.title, baseVersion: version, baseVersionId: id });
       setOlder(null);
       setDirty(false);
       announce(`Version ${version} du tableau blanc enregistrée.`);
@@ -565,6 +565,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       saving={busy}
       documentId={documentId}
       baseVersion={loaded.baseVersion}
+      baseVersionId={loaded.baseVersionId}
       current={flushText}
       saved={(r) => {
         // Seuls les liens sont repris : un changement fait pendant l'enregistrement reste, et reste à enregistrer.
@@ -572,7 +573,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
         const changed = now !== r.base;
         const links = new Map(r.model.nodes.flatMap((n) => (n.itemId ? [[n.id, n.itemId] as const] : [])));
         setModel(changed ? { ...now, nodes: now.nodes.map((n) => (n.shape === 'note' && !n.itemId && links.has(n.id) ? { ...n, itemId: links.get(n.id)! } : n)) } : r.model);
-        setLoaded((l) => ({ ...l, baseVersion: r.version }));
+        setLoaded((l) => ({ ...l, baseVersion: r.version, baseVersionId: r.versionId }));
         // Annuler rendrait les notes sans leurs liens, alors que les tâches existent.
         setUndo([]);
         setRedo([]);
@@ -665,7 +666,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
             {RESTART_LABEL}
           </Button>
         )}
-        {!older && <ExportActions documentId={documentId} title={loaded.title} version={loaded.baseVersion} dirty={dirty} formats={FORMATS} />}
+        {!older && <ExportActions documentId={documentId} title={loaded.title} version={loaded.baseVersion} versionId={loaded.baseVersionId} dirty={dirty} formats={FORMATS} />}
         <Button onClick={() => void close()} data-testid="diagram-close">
           Fermer
         </Button>

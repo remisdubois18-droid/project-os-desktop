@@ -69,6 +69,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
+  Une version qui arrive ne ferme pas ce que vous êtes en train d’écrire et ne remplace pas votre texte. Un modèle à macros venu
+  d’un collègue vous prévient avant de s’ouvrir.
+  La page « Équipe » compte les fichiers à envoyer et à recevoir : elle ne dit « Tout est à jour » qu’une fois tous passés.
 - Fiche qui ne peut pas être lue : le projet le dit en haut de l’écran, avec sa référence, la raison et quoi faire. Les autres fiches
   restent utilisables. Les exports des vues, du budget et des registres attendent, et la création d’un point d’avancement aussi,
   pour ne rien oublier. Le compte rendu d’une réunion qui la cite attend aussi. Le portefeuille et ses fichiers disent
