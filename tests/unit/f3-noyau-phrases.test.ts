@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PROJECT_FILE_PHRASES, PROJECT_FILE_REASONS } from '../../src/core/contracts/project-file';
 import { refusalText, refusalSentence, SHARING_FORBIDDEN_WORDS } from '../../src/core/domain/sharing-text';
 
-const NEW = ['clock_ahead', 'motive_required', 'motive_invalid', 'recipient_invalid', 'offer_changed', 'update_unknown', 'changed_here', 'already_current', 'history_older', 'history_diverged', 'relay_busy', 'holding', 'not_lent', 'not_given', 'date_invalid', 'in_trash', 'already_taken'] as const;
+const NEW = ['clock_ahead', 'motive_required', 'motive_invalid', 'recipient_invalid', 'offer_changed', 'update_unknown', 'changed_here', 'already_current', 'history_older', 'history_diverged', 'relay_busy', 'holding', 'not_lent', 'not_given', 'date_invalid', 'in_trash', 'erased_here', 'already_taken'] as const;
 
 describe('F3 noyau : phrases des raisons nouvelles', () => {
   it('chaque raison nouvelle est déclarée avec un constat et une conduite', () => {

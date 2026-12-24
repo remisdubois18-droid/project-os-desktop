@@ -16,6 +16,7 @@ import { BoardStatusChoiceService } from './status-choice';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { ProjectBoardService } from './extra';
 import { BoardLookService, ViewPersonNames } from './look';
+import { cardFileFollowers } from '../../util/card-file-removed';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & string> {
@@ -75,6 +76,8 @@ export const boardsModule: BackendModule = {
   onSessionOpen(session) {
     session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('boards.views', new ViewPersonNames(session));
     session.service<HiddenCards>(HIDDEN_CARDS_SERVICE, () => (projectId) => session.service('boards.archive', (s) => new BoardArchiveService(s)).hiddenCards(projectId));
+    // Une carte n'a plus de couverture quand l'image qui en servait est retirée.
+    cardFileFollowers(session).set('boards', (fileId) => session.db.run('DELETE FROM board_card_covers WHERE file_id = ?', fileId));
   },
   /** Une carte partie avec la colonne archivée de son statut en sort quand son statut change (D-606). */
   afterItemTransition: (session, e) => session.service('boards.archive', (s) => new BoardArchiveService(s)).leaveArchivedStatus(e.item, [e.from, e.to]),

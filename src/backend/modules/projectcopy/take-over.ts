@@ -32,7 +32,7 @@ import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
-import { displayText } from '../../../core/domain/project-file';
+import { displayText, erasedLines, namedTitles } from '../../../core/domain/project-file';
 import { judgeMotive, summarizeAbsence, type AbsenceEvent, type AbsenceSummary } from '../../../core/domain/project-relay';
 import { notCarriedLines } from '../../../core/domain/sharing-text';
 import { plural } from '../../../core/domain/text';
@@ -103,8 +103,6 @@ const KEY_PROBLEMS: Record<Exclude<KeyFound['kind'], 'ok'>, string> = {
   otherFolder: 'Le fichier de clé de ce dossier vient d’un autre dossier. Il n’a pas été utilisé.',
   tooNew: PROJECT_COPY_PHRASES.tooNew,
 };
-
-const ERASED_HERE = `Ce projet a été supprimé pour de bon de cet Espace de travail : il ne peut pas y revenir. Ouvrez-le depuis un autre Espace de travail. ${UNCHANGED}`;
 
 const changed = () => new PosError('CONFLICT', `Le dossier ou le projet a changé depuis son ouverture. ${UNCHANGED} Ouvrez de nouveau le dossier.`, { reason: 'changed' });
 const refusedBecause = (cause: ProjectFolderCause, folder: string) => new PosError('NOT_FOUND', `${PROJECT_FOLDER_CAUSES[cause].message} ${UNCHANGED}`, { reason: 'notReachable', cause, folder });
@@ -304,7 +302,7 @@ export class ProjectTakeOver {
   private refuseHeld(projectId: string): void {
     const refuse = (message: string) => new PosError('CONFLICT', message, { reason: 'held' });
     if (this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ? AND deleted_at IS NOT NULL', projectId)) throw refuse(PROJECT_FILE_PHRASES.in_trash);
-    if (this.erased(projectId)) throw refuse(ERASED_HERE);
+    if (this.erased(projectId)) throw refuse(PROJECT_FILE_PHRASES.erased_here);
     if (openRelayOf(this.s, projectId)?.role === 'gave') throw refuse(`Ce projet est donné ou prêté à une autre personne. Reprenez d’abord la main dessus. ${UNCHANGED}`);
     if (this.s.handedBack(projectId)) throw refuse(PROJECT_FILE_PHRASES.handed_back_update);
   }
@@ -656,20 +654,10 @@ const staysHereLines = (left: Readonly<Record<string, number>>): string[] => Obj
 const clearedLines = (n: number): string[] =>
   n === 0 ? [] : [`${plural(n, 'document n’est plus relié à son modèle, qui n’existe', 'documents ne sont plus reliés à leur modèle, qui n’existe')} pas dans cet Espace de travail.`];
 
-/** Trois titres au plus, puis le nombre des autres. */
-const named = (titles: readonly string[]): string =>
-  titles.slice(0, 3).map((t) => `« ${displayText(t)} »`).join(', ') + (titles.length > 3 ? ` et ${plural(titles.length - 3, 'autre', 'autres')}` : '');
-
 /** Supprimé pour de bon ici, et encore dans la copie : dit avant le choix. */
 function returningLines(titles: readonly string[]): string[] {
   if (titles.length === 0) return [];
-  return [`Vous avez supprimé pour de bon ${named(titles)}. ${titles.length === 1 ? 'Cette copie le contient encore : il reviendra.' : 'Cette copie les contient encore : ils reviendront.'}`];
-}
-
-/** Supprimé pour de bon dans l'autre suite, et encore ici : dit avant le choix. */
-function erasedLines(titles: readonly string[]): string[] {
-  if (titles.length === 0) return [];
-  return [`Supprimé pour de bon dans cette copie : ${named(titles)}. ${titles.length === 1 ? 'Il disparaîtra aussi d’ici.' : 'Ils disparaîtront aussi d’ici.'}`];
+  return [`Vous avez supprimé pour de bon ${namedTitles(titles)}. ${titles.length === 1 ? 'Cette copie le contient encore : il reviendra.' : 'Cette copie les contient encore : ils reviendront.'}`];
 }
 
 async function holderIn(dir: AppDir): Promise<{ account: string; at: string } | null> {

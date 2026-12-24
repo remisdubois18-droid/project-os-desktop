@@ -98,6 +98,8 @@ export const RELAY_FILE_PENDING_TEXT = 'Le dossier partagé ne répond plus : le
 
 /** Note du fichier de retour qui n'a pas pu être écrit (C7). */
 export const RETURN_NOT_WRITTEN_TEXT = 'Le fichier de retour n’a pas été écrit : choisissez « Rendre le projet » pour le refaire.';
+/** Retour écrit, mais que l'autre personne n'a pas pu reprendre. */
+export const RETURN_REDO_TEXT = 'Si l’autre personne n’a pas pu reprendre le fichier de retour, choisissez « Refaire le retour ».';
 
 /* ------------------------------------------------------------------ Confirmation avant modification (F3B) -------- */
 
