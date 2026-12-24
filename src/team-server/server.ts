@@ -10,7 +10,7 @@ import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { isBlobName, isDeviceId, isScope, sealDigest } from '../backend/modules/team/transport/folder/layout';
 import { deviceIdOf, isLotOf } from '../backend/modules/team/keys/envelope';
-import { teamSeenSchema, type TeamBlobRef, type TeamHead, type TeamSeen, type TeamSign } from '../core/contracts/team';
+import { TEAM_LIMITS, teamSeenSchema, type TeamBlobRef, type TeamHead, type TeamSeen, type TeamSign } from '../core/contracts/team';
 import {
   accessAddSchema, accessListSchema, blobKindSchema, helloSchema, openFrames, packFrames, pinnedAudience, scopeKeySchema, SERVER_REFUSALS, TEAM_SERVER_FORMAT, TEAM_SERVER_LIMITS, TEAM_SERVER_VERSION,
   type DeviceKey, type ServerHeads, type ServerRole, type ServerState, type ServerWelcome,
@@ -55,6 +55,8 @@ export class TeamServer {
   /** Dépôts d'invités en route, et invitation de ceux en place (oubliée par un redémarrage). */
   private readonly arriving = new Set<{ deviceId: string; door: string }>();
   private readonly doors = new Map<string, string>();
+  /** Dernier signe passager de chaque ordinateur (D-540) : en mémoire, sans réveiller personne. */
+  private readonly pulses = new Map<string, { at: number; data: string }>();
   private readonly now: () => number;
 
   constructor(private readonly o: TeamServerOptions) {
@@ -174,6 +176,15 @@ export class TeamServer {
       case 'PUT recu':
         await this.o.store.acknowledge(caller.device.id, await this.bodyOf(req, receivedSchema), still);
         break;
+      case 'GET ici':
+        return this.json(res, this.pulsesNow());
+      case 'PUT ici': {
+        const bytes = await this.bytesOf(req, TEAM_LIMITS.pulseBytes);
+        still();
+        if (bytes.length === 0) this.pulses.delete(caller.device.id);
+        else this.pulses.set(caller.device.id, { at: this.now(), data: bytes.toString('base64') });
+        break;
+      }
       case 'GET contenus':
         // Un nom de demande d'entrée ouvre un dépôt à un inconnu : seuls les administrateurs, qui portent tout d'une place à l'autre, en ont la liste.
         if (parts[3] === undefined && parts[2] === 'join' && caller.role !== 'admin') throw new Refusal('denied');
@@ -277,6 +288,11 @@ export class TeamServer {
     return this.o.store.signs().filter((s) => this.o.access.isActive(s.deviceId))
       .map((sign) => ({ sign, bytes: JSON.stringify(sign).length })).sort((a, b) => a.bytes - b.bytes)
       .filter(({ bytes }) => (size += bytes) <= TEAM_SERVER_LIMITS.signsBytes).map(({ sign }) => sign);
+  }
+
+  private pulsesNow(): { deviceId: string; at: string; data: string }[] {
+    for (const [id, { at }] of this.pulses) if (this.now() - at > TEAM_SERVER_LIMITS.pulseMs || !this.o.access.isActive(id)) this.pulses.delete(id);
+    return [...this.pulses].map(([deviceId, { at, data }]) => ({ deviceId, at: new Date(at).toISOString(), data }));
   }
 
   /** Reprise d'une autre place par un administrateur : lots d'un autre ordinateur, chacun signé de sa clé. */

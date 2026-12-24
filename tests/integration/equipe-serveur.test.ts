@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
 import { SERVER_TIMES, ServerClient } from '../../src/backend/modules/team/transport/server/client';
 import { SERVER_WATCH } from '../../src/backend/modules/team/transport/server/transport';
+import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import { packFrames, TEAM_SERVER_LIMITS } from '../../src/core/contracts/team-server';
 import { makeCertificate, pinOf } from '../../src/team-server/certificate';
 import { STORE_RULES, TeamStore } from '../../src/team-server/store';
@@ -189,6 +190,46 @@ describe('contenus et signes', () => {
     await serveur.demarre();
     await vi.waitFor(() => expect(chezBo).toHaveBeenCalled(), 5_000);
     for (const arret of arrets) arret();
+  });
+});
+
+describe('signes passagers (D-540)', () => {
+  it('gardés en mémoire seulement, remplacés, retirés, puis oubliés avec le temps', async () => {
+    const bo = await membre();
+    await ana.transport.pulse(Buffer.from('un'), jamais);
+    await ana.transport.pulse(Buffer.from('deux'), jamais);
+    const [signe, ...reste] = await bo.transport.pulses(jamais);
+    expect(reste).toEqual([]);
+    expect(signe).toMatchObject({ deviceId: ana.deviceId });
+    expect(Buffer.from(signe!.bytes).toString('utf8')).toBe('deux');
+    await ana.transport.pulse(null, jamais);
+    expect(await bo.transport.pulses(jamais)).toEqual([]);
+    await ana.transport.pulse(Buffer.from('trois'), jamais);
+    const maintenant = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(maintenant + TEAM_SERVER_LIMITS.pulseMs + 1_000);
+    expect(await bo.transport.pulses(jamais)).toEqual([]);
+  });
+
+  it('trop gros : refusé ; celui d’un ordinateur écarté disparaît', async () => {
+    const bo = await membre();
+    const gros = Buffer.alloc(TEAM_LIMITS.pulseBytes + 1);
+    await expect(bo.transport.pulse(gros, jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
+    const envoi = bo.transport as unknown as { ask: (m: string, p: string, a: object) => Promise<unknown> };
+    await expect(envoi.ask('PUT', 'ici', { signal: jamais, body: gros })).rejects.toMatchObject({ reason: 'tooBig' });
+    expect(await ana.transport.pulses(jamais)).toEqual([]);
+    await bo.transport.pulse(Buffer.from('petit'), jamais);
+    expect(await ana.transport.pulses(jamais)).toHaveLength(1);
+    await ana.transport.append('team', 2, lots(2, 2, 'ana'), jamais);
+    await admet();
+    expect(await ana.transport.pulses(jamais)).toEqual([]);
+  });
+
+  it('un inconnu n’en lit ni n’en dépose aucun', async () => {
+    await ana.transport.pulse(Buffer.from('ici'), jamais);
+    const inconnu = poste();
+    await inconnu.transport.pulse(Buffer.from('faux'), jamais).catch(() => undefined);
+    expect(await inconnu.transport.pulses(jamais).catch(() => [])).toEqual([]);
+    expect((await ana.transport.pulses(jamais)).map((p) => p.deviceId)).toEqual([ana.deviceId]);
   });
 });
 
