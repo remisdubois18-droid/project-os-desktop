@@ -11,13 +11,14 @@ import type { AppSettingsStore } from '../../../app/settings';
 import { awayFromQueue } from '../../../shared/call-place';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
+import { isLotOf } from '../keys/envelope';
 import { TeamFolderAway, teamFolderRefusal } from './folder/causes';
-import { FolderTransport } from './folder/transport';
+import { FolderTransport, type LotCheck } from './folder/transport';
 import { lookAtTeamPlace, type TeamFolderPlace, type TeamPlaceSetting } from './place';
 import { TeamServerAway, teamServerRefusal } from './server/causes';
 import { ServerClient } from './server/client';
-import { teamDoor } from './server/door';
-import { ServerTransport, type ServerDoor } from './server/transport';
+import { teamDoor, type TeamDoor } from './server/door';
+import { ServerTransport } from './server/transport';
 
 export type PlaceAt = Pick<TeamFolderPlace, 'folder' | 'real'> | { server: string };
 export interface PlaceUser {
@@ -39,7 +40,7 @@ export function addressOf(place: string): ServerAddress {
 const setting = (address: ServerAddress, teamId: string): TeamPlaceSetting => ({ teamId, server: serverAddressText({ ...address, code: null }), lastOkAt: null });
 
 /** Transport vers une place déjà contrôlée, sans rien en retenir. */
-export function transportTo(session: WorkspaceSession, place: PlaceAt, who: PlaceUser | null, door: ServerDoor | undefined): TeamTransport {
+export function transportTo(session: WorkspaceSession, place: PlaceAt, who: PlaceUser | null, door: TeamDoor | undefined): TeamTransport {
   const requireOwned = (): void => {
     if (session.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');
     session.requireLockOwned();
@@ -49,7 +50,19 @@ export function transportTo(session: WorkspaceSession, place: PlaceAt, who: Plac
     return new ServerTransport({ address: addressOf(place.server), who, door, requireOwned });
   }
   if (who === null) throw new Error('Un dossier d’équipe s’ouvre au nom d’un ordinateur.');
-  return new FolderTransport({ folder: place.folder, real: place.real, ...who, workspace: session.info.directory, requireOwned });
+  return new FolderTransport({ folder: place.folder, real: place.real, ...who, workspace: session.info.directory, requireOwned, ...(door === undefined ? {} : knownBy(door, who)) });
+}
+/** Ce que l'équipe d'ici sait des ordinateurs : de quoi écarter, dans un dossier où d'autres écrivent, un lot qui n'est pas de son auteur. */
+function knownBy(door: TeamDoor, { teamId, deviceId: me }: PlaceUser): { isLot: LotCheck; devices: () => readonly string[]; isEntering: () => boolean } {
+  return {
+    isLot: (deviceId, scope) => {
+      const signKey = deviceId === me ? (door.identity()?.signing.publicKey ?? null) : door.signKeyOf(deviceId);
+      // Auteur pas encore connu : son numéro et sa portée se contrôlent déjà ; sa signature, à la réception.
+      return (bytes, seq) => isLotOf(bytes, { teamId, deviceId, scope, seq, signKey });
+    },
+    isEntering: () => door.isEntering(),
+    devices: () => door.access()?.devices.map((d) => d.id) ?? [],
+  };
 }
 
 /** Quelle équipe se sert de ce serveur ? Lève la raison lisible s'il ne répond pas comme il faut. */

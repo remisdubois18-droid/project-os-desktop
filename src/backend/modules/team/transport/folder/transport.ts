@@ -19,11 +19,21 @@ import { withPassage } from '../../../../workspace/passage';
 import { isOneDevice, teamFolderCause, TeamFolderAway } from './causes';
 import {
   BLOB_DIRS, blobFile, blobNameOf, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, openContainer, packContainer, parseHead, parsePulse, parseReceived,
-  payloadSize, pulseText, receivedText, runName, runsOf, sealDigest, stretchFrom, stretchOf, TEAM_DIR, type Head, type HeadScope, type Received, type Run, type SheetKind,
+  payloadSize, pulseText, receivedText, runName, runsOf, sealDigest, stretchOf, TEAM_DIR, type Head, type HeadScope, type Received, type Run, type SheetKind,
 } from './layout';
 
 /** Rythme de l'écoute ; les essais le raccourcissent. */
-export const TEAM_WATCH = { everyMs: 10_000 };
+export const TEAM_WATCH = {
+  everyMs: 10_000,
+  /** Au plus tard après ce délai, cet ordinateur relit ses propres fichiers : quelqu'un a pu en retirer. */
+  ownMs: 5 * 60_000,
+};
+
+/** Juge, pour un ordinateur et une portée, si ces octets sont bien son lot de ce numéro. */
+export type LotCheck = (deviceId: string, scope: string) => (bytes: Uint8Array, seq: number) => boolean;
+
+/** Suites illisibles écartées avant de s'en tenir au dernier lot connu. */
+const SOUND_TRIES = 64;
 
 export interface TeamFolderOptions {
   /** Dossier choisi par la personne, et son chemin réel. */
@@ -35,6 +45,12 @@ export interface TeamFolderOptions {
   workspace: string;
   /** Avant chaque écriture : l'Espace de travail est ouvert, et n'a pas été repris ailleurs (`FolderAccess.requireOwned`). */
   requireOwned: () => void;
+  /** Un fichier dont les lots ne passent pas ce contrôle compte comme abîmé : un autre exemplaire est essayé. Absent : seuls les fichiers sont contrôlés. */
+  isLot?: LotCheck;
+  /** Ordinateurs connus de l'équipe : leurs dossiers se lisent avant tout autre. */
+  devices?: () => readonly string[];
+  /** Une entrée dans l'équipe est en cours : l'écoute regarde aussi les demandes et les réponses. */
+  isEntering?: () => boolean;
   shared?: SharedFolders;
 }
 
@@ -47,6 +63,9 @@ export class FolderTransport implements TeamTransport {
   private readonly heads_ = new Map<string, { stamp: string; at: number; head: Head | null }>();
   /** Fiche de cet ordinateur, contrôlée avec ses fichiers ; `null` : à refaire avant d'écrire. */
   private mine: Head | null = null;
+  private settledAt = 0;
+  /** Suites de cet ordinateur déjà vues illisibles : inutile de les rapporter à chaque dépôt. Lui seul les écrit. */
+  private readonly duds = new Set<string>();
   /** Plus haut numéro de fiche essayé : une fiche plus basse sur le serveur est une ancienne, à remettre à jour. */
   private tried = 0;
   /** Écritures de cet ordinateur, l'une après l'autre. */
@@ -64,7 +83,15 @@ export class FolderTransport implements TeamTransport {
       await this.refresh(signal);
       const own = this.heads_.get(this.o.deviceId)?.head ?? null;
       // Première fois, fiche perdue, ou ancienne fiche remise par une écriture restée en suspens.
-      if (this.mine === null || own === null || own.n !== this.mine.n || !sameScopes(own.scopes, this.mine.scopes)) await this.alone(() => this.settleOwn(signal, true));
+      if (this.mine === null || own === null || own.n !== this.mine.n || !sameScopes(own.scopes, this.mine.scopes) || Date.now() - this.settledAt >= TEAM_WATCH.ownMs) {
+        try {
+          await this.alone(() => this.settleOwn(signal, true));
+        } catch (e) {
+          // La place du dossier de cet ordinateur est prise : ceux des autres se lisent quand même, et le prochain dépôt dira pourquoi il échoue.
+          if (!(e instanceof TeamFolderAway) || e.why !== 'notAFolder') throw e;
+          this.mine = null;
+        }
+      }
       const all = [...this.heads_.entries()].map(([deviceId, { head }]) => ({ deviceId, scopes: deviceId === this.o.deviceId ? this.mine?.scopes : head?.scopes }));
       if (!this.heads_.has(this.o.deviceId) && this.mine !== null) all.push({ deviceId: this.o.deviceId, scopes: this.mine.scopes });
       return all.sort((a, b) => (a.deviceId < b.deviceId ? -1 : 1)).flatMap(({ deviceId, scopes }) =>
@@ -109,7 +136,7 @@ export class FolderTransport implements TeamTransport {
   /** `at` : horloge du serveur, la même pour tous. Une fiche là, mais illisible ou tenue, dit « rien reçu » : l'ordinateur retient alors tous les lots. */
   signs(signal: AbortSignal): Promise<TeamSign[]> {
     return this.call(signal, async () => {
-      const sheets = await this.ask('readTeamSheets', { ...this.place, known: {}, sheet: 'received' }, signal);
+      const { sheets } = await this.ask('readTeamSheets', { ...this.place, known: {}, prefer: this.prefer, sheet: 'received' }, signal);
       const latest = Math.max(0, ...sheets.map((s) => s.at));
       return sheets.map(({ deviceId, stamp, at, text }) => ({
         deviceId, at: new Date(stamp === null ? latest : at).toISOString(), received: parseReceived(text ?? '', this.o.teamId, deviceId) ?? {},
@@ -134,7 +161,7 @@ export class FolderTransport implements TeamTransport {
   pulses(signal: AbortSignal): Promise<TeamPulse[]> {
     return this.call(signal, async () => {
       const known = Object.fromEntries([...this.pulses_].map(([id, { stamp }]) => [id, stamp]));
-      const sheets = await this.ask('readTeamSheets', { ...this.place, known, sheet: 'pulse' }, signal);
+      const { sheets } = await this.ask('readTeamSheets', { ...this.place, known, prefer: this.prefer, sheet: 'pulse' }, signal);
       const before = new Map(this.pulses_);
       this.pulses_.clear();
       for (const { deviceId, stamp, at, text } of sheets) {
@@ -148,6 +175,12 @@ export class FolderTransport implements TeamTransport {
   }
   /** Dernier signe lu de chaque ordinateur : relu seulement s'il a changé. */
   private readonly pulses_ = new Map<string, { stamp: string; at: number; bytes: Uint8Array | null }>();
+
+  /** Ce qui n'a pas empêché le dernier passage, mais que quelqu'un doit savoir. */
+  notice(): TeamFolderAway | null {
+    return this.crowded ? new TeamFolderAway('crowded') : null;
+  }
+  private crowded = false;
 
   retire(scope: string, upTo: number, signal: AbortSignal): Promise<void> {
     return this.call(signal, () => {
@@ -185,7 +218,7 @@ export class FolderTransport implements TeamTransport {
       const { sub, file } = this.blobAt(ref);
       const maxBytes = FOLDER_LIMITS.blobBytes[ref.kind];
       let refused: unknown = null;
-      for (const { deviceId, size } of await this.ask('findTeamFiles', { ...this.place, sub, name: file }, signal)) {
+      for (const { deviceId, size } of await this.ask('findTeamFiles', { ...this.place, prefer: this.prefer, sub, name: file }, signal)) {
         if (size > maxBytes + FOLDER_LIMITS.containerHeaderBytes) continue;
         let parts: Awaited<ReturnType<FolderTransport['fetch']>>;
         try {
@@ -206,7 +239,7 @@ export class FolderTransport implements TeamTransport {
     return this.call(signal, async () => {
       const { sub } = this.blobAt({ scope, kind, name: '-' });
       const found = new Map<string, { name: string; size: number }>();
-      for (const file of await this.ask('findTeamFiles', { ...this.place, sub, name: null }, signal)) {
+      for (const file of await this.ask('findTeamFiles', { ...this.place, prefer: this.prefer, sub, name: null }, signal)) {
         const name = blobNameOf(file.name);
         const size = payloadSize({ teamId: this.o.teamId, deviceId: file.deviceId, scope, name: file.name }, file.size);
         if (name !== null && size !== null && !found.has(name)) found.set(name, { name, size });
@@ -223,7 +256,7 @@ export class FolderTransport implements TeamTransport {
     });
   }
 
-  /** Regarde les fiches toutes les dix secondes, et prévient quand celle d'un autre ordinateur change ou que le dossier répond de nouveau. */
+  /** Regarde les fiches toutes les dix secondes, et prévient quand celle d'un autre ordinateur change, quand une entrée en cours avance, ou que le dossier répond de nouveau. */
   watch(onNews: () => void): () => void {
     let stopped = false;
     let timer: NodeJS.Timeout | undefined;
@@ -232,7 +265,9 @@ export class FolderTransport implements TeamTransport {
       let now: string | null = null;
       try {
         await this.refresh(undefined);
-        now = JSON.stringify([...this.heads_].filter(([id]) => id !== this.o.deviceId).map(([id, { stamp }]) => [id, stamp]).sort());
+        const entries = this.o.isEntering?.() ? await this.ask('findTeamFiles', { ...this.place, prefer: this.prefer, sub: ['team', BLOB_DIRS.join], name: null }, undefined) : [];
+        const others = entries.filter((f) => f.deviceId !== this.o.deviceId).map((f) => [f.deviceId, f.name, f.size]);
+        now = JSON.stringify([others, [...this.heads_].filter(([id]) => id !== this.o.deviceId).map(([id, { stamp }]) => [id, stamp]).sort()]);
       } catch {
         /* injoignable : le prochain passage réussi préviendra */
       }
@@ -261,7 +296,13 @@ export class FolderTransport implements TeamTransport {
     const head = await this.settleOwn(signal, false);
     const runs = await this.runs(this.o.deviceId, scope, signal);
     const now = head.scopes[scope] ?? emptyScope();
-    const { first, last } = stretchOf(scope, runs, now.first);
+    let { first, last } = stretchOf(scope, runs, now.first);
+    if (last > now.seq) {
+      // Des noms annoncent plus que ce que cet ordinateur a relu : seul un lot lisible compte.
+      const there = await this.sound(scope, runs, now, signal);
+      first = there.first;
+      last = Math.max(there.seq, first - 1);
+    }
     if (from > last + 1) throw new TeamTransportError('gap', 'Le dossier de l’équipe n’a pas tous les envois précédents de cet ordinateur.', last);
     if (from < first) throw retired(last);
     let same = 0;
@@ -277,7 +318,9 @@ export class FolderTransport implements TeamTransport {
     for (const run of cut(from + same, envelopes.slice(same))) await this.placeRun(scope, run, signal);
     const end = from + envelopes.length - 1;
     if (end < last && now.seq === last) return;
-    const then = end >= last ? { first, seq: end, sha256: sealed } : await this.sound(scope, await this.runs(this.o.deviceId, scope, signal), first, signal);
+    const placed = { first, seq: end, sha256: sealed };
+    const beyond = end >= last ? placed : await this.sound(scope, await this.runs(this.o.deviceId, scope, signal), placed, signal);
+    const then = beyond.seq > end ? beyond : placed;
     if (now.seq === then.seq && now.sha256 === then.sha256) return;
     await this.writeHead({ ...head.scopes, [scope]: then }, signal);
   }
@@ -294,6 +337,7 @@ export class FolderTransport implements TeamTransport {
 
   private async placeFile(sub: string[], name: string, parts: readonly Uint8Array[], replace: boolean, signal: AbortSignal): Promise<'written' | 'same' | 'taken'> {
     this.o.requireOwned();
+    this.duds.delete(`${sub.join('/')}/${name}`);
     return withPassage(this.o.workspace, async (source) => {
       const output = await open(source, 'wx', 0o600);
       try {
@@ -313,38 +357,48 @@ export class FolderTransport implements TeamTransport {
   private async settleOwn(signal: AbortSignal, again: boolean): Promise<Head> {
     const { deviceId } = this.o;
     if (this.mine !== null && !again) return this.mine;
+    this.duds.clear();
     if (this.mine === null && !this.heads_.has(deviceId)) await this.refresh(signal);
     const read = this.heads_.get(deviceId)?.head ?? null;
     const [scopes] = await this.ask('listTeamDirs', { ...this.place, dirs: [{ deviceId, sub: [] }] }, signal);
-    const known = [...new Set([...scopes!.filter(isScope), ...Object.keys(this.mine?.scopes ?? read?.scopes ?? {})])].slice(0, FOLDER_LIMITS.scopes);
+    // Les portées déjà annoncées d'abord : d'autres dossiers, même nombreux, ne prennent pas leur place.
+    const known = [...new Set([...Object.keys(this.mine?.scopes ?? read?.scopes ?? {}), ...scopes!.filter(isScope)])].slice(0, FOLDER_LIMITS.scopes);
     const dirs = known.length === 0 ? [] : await this.ask('listTeamDirs', { ...this.place, dirs: known.map((scope) => ({ deviceId, sub: [scope] })) }, signal);
     const found: Record<string, HeadScope> = {};
     for (const [i, scope] of known.entries()) {
       const runs = runsOf(dirs[i]!);
-      found[scope] = await this.sound(scope, runs, (this.mine?.scopes[scope] ?? read?.scopes[scope])?.first ?? 0, signal);
+      found[scope] = await this.sound(scope, runs, this.mine?.scopes[scope] ?? read?.scopes[scope] ?? emptyScope(), signal);
     }
     // Un numéro démesuré écrit par un autre ne doit pas empêcher de compter plus loin.
     this.tried = Math.max(this.tried, (read?.n ?? 0) % 1e12);
     const settled: Head = { format: 'project-os/team-head', version: 1, teamId: this.o.teamId, deviceId, n: Math.max(this.tried, 1), scopes: found };
     this.mine = settled;
+    this.settledAt = Date.now();
     const same = read !== null && read.n === settled.n && sameScopes(read.scopes, found);
     if (!same && known.length > 0) await this.writeHead(found, signal);
     return this.mine;
   }
 
-  /** Ce qui peut être annoncé d'une portée : jusqu'au dernier lot qui se relit. L'empreinte vient du fichier, jamais d'une fiche. */
-  private async sound(scope: string, all: readonly Run[], first: number, signal: AbortSignal): Promise<HeadScope> {
+  /**
+   * Ce qui peut être annoncé d'une portée : jusqu'au dernier lot qui se relit. L'empreinte vient du fichier, jamais d'une fiche ni d'un nom. `known` :
+   * ce qui en était connu ; s'il y a trop de fichiers illisibles au-delà, son dernier lot est relu à la place.
+   */
+  private async sound(scope: string, all: readonly Run[], known: HeadScope, signal: AbortSignal): Promise<HeadScope> {
     let runs = all;
-    let at = stretchOf(scope, runs, first);
-    for (let tries = 0; at.last >= at.first && tries < 8; tries++) {
-      const { last } = at;
-      const { envelopes } = await this.collect(this.o.deviceId, scope, runs, last, last, signal);
-      const sha256 = envelopes[0] === undefined ? null : sealDigest(envelopes[0]);
-      if (sha256 !== null) return { first: at.first, seq: last, sha256 };
+    for (let tries = 0; tries < SOUND_TRIES; tries++) {
+      const { first, last } = stretchOf(scope, runs, known.first);
+      if (last < first) return { first, seq: 0, sha256: null };
+      const sha256 = await this.sealAt(scope, runs, last, signal);
+      if (sha256 !== null) return { first, seq: last, sha256 };
       runs = runs.filter((r) => r.to < last);
-      at = stretchFrom(runs, at.first);
     }
-    return { first: at.first, seq: 0, sha256: null };
+    const first = scope === 'team' ? 1 : Math.max(known.first, 1);
+    const sha256 = known.seq < first ? null : await this.sealAt(scope, all, known.seq, signal);
+    return sha256 === null ? { first: 1, seq: 0, sha256 } : { first, seq: known.seq, sha256 };
+  }
+  private async sealAt(scope: string, runs: readonly Run[], seq: number, signal: AbortSignal): Promise<string | null> {
+    const { envelopes } = await this.collect(this.o.deviceId, scope, runs, seq, seq, signal);
+    return envelopes[0] === undefined ? null : sealDigest(envelopes[0]);
   }
 
   private async writeHead(scopes: Record<string, HeadScope>, signal: AbortSignal): Promise<void> {
@@ -373,7 +427,8 @@ export class FolderTransport implements TeamTransport {
 
   private async refresh(signal: AbortSignal | undefined): Promise<void> {
     const known = Object.fromEntries([...this.heads_].map(([id, { stamp }]) => [id, stamp]));
-    const sheets = await this.ask('readTeamSheets', { ...this.place, known, sheet: 'head' }, signal);
+    const { sheets, whole } = await this.ask('readTeamSheets', { ...this.place, known, prefer: this.prefer, sheet: 'head' }, signal);
+    this.crowded = !whole;
     const present = new Set(sheets.map((s) => s.deviceId));
     for (const deviceId of [...this.heads_.keys()]) if (!present.has(deviceId)) this.heads_.delete(deviceId);
     for (const { deviceId, stamp, at, text } of sheets) {
@@ -392,6 +447,8 @@ export class FolderTransport implements TeamTransport {
   /** Lots de `from` à `to`, jusqu'au premier qui manque ou qui est abîmé, `readBytes` au plus. */
   private async collect(deviceId: string, scope: string, runs: readonly Run[], from: number, to: number, signal: AbortSignal): Promise<{ envelopes: Uint8Array[]; damaged: boolean }> {
     const envelopes: Uint8Array[] = [];
+    const isLot = this.o.isLot?.(deviceId, scope) ?? (() => true);
+    const isOwn = deviceId === this.o.deviceId;
     let size = 0;
     for (;;) {
       const need = from + envelopes.length;
@@ -400,10 +457,16 @@ export class FolderTransport implements TeamTransport {
       const before = envelopes.length;
       let damaged = false;
       for (const run of candidates) {
+        const dud = `${scope}/${run.name}`;
+        if (isOwn && this.duds.has(dud)) {
+          damaged = true;
+          continue;
+        }
         const parts = await this.fetch(deviceId, [scope], run.name, scope, FOLDER_LIMITS.runBytes + FOLDER_LIMITS.envelopeBytes, signal);
         if (parts === 'absent') continue;
+        if (isOwn && !parts?.some((part) => part !== null)) this.duds.add(dud);
         for (const part of parts?.slice(need - run.from, to - run.from + 1) ?? []) {
-          if (part === null || (size > 0 && size + part.length > FOLDER_LIMITS.readBytes)) break;
+          if (part === null || !isLot(part, from + envelopes.length) || (size > 0 && size + part.length > FOLDER_LIMITS.readBytes)) break;
           envelopes.push(part);
           size += part.length;
         }
@@ -434,6 +497,11 @@ export class FolderTransport implements TeamTransport {
 
   private get place(): { folder: string; teamId: string } {
     return { folder: this.o.folder, teamId: this.o.teamId };
+  }
+
+  /** Ordinateurs regardés avant tout autre dossier : celui-ci, ceux de l'équipe, puis ceux dont la fiche se lit déjà. */
+  private get prefer(): string[] {
+    return [this.o.deviceId, ...(this.o.devices?.() ?? []), ...[...this.heads_].filter(([id, { head }]) => head !== null && id !== this.o.deviceId).map(([id]) => id)];
   }
 
   private requireNames(scope: string, deviceId?: string): void {

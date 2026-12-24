@@ -266,6 +266,13 @@ export class Entrance {
     const entry = this.readEntry();
     return entry && entryRef(entry.code, 'offer').name;
   }
+  /** Clé de l'ordinateur qui invite : l'invitation la donne avant que son inscription n'arrive. */
+  inviterKeyOf(deviceId: string): string | null {
+    this.inviter = this.readEntry()?.offer.by ?? this.inviter;
+    return this.inviter?.id === deviceId ? this.inviter.signKey : null;
+  }
+  /** Reste connu juste après l'entrée, quand la demande est effacée et que l'inscription n'est pas encore lue. */
+  private inviter: EntryOffer['by'] | null = null;
   private readEntry(): Entry | null {
     const text = this.team.self()?.entry;
     return text ? entrySchema.parse(JSON.parse(text)) : null;
@@ -407,6 +414,7 @@ export class Entrance {
     await quietTx(this.s, () => {
       const { changes } = this.s.db.run(`UPDATE team_self SET status = 'active', entry = NULL, since = ?, welcome = ? WHERE id = 1 AND status = 'joining' AND device_id = ?`, this.s.clockNow(), JSON.stringify(answer.keys), request.device.id);
       if (changes === 0) return;
+      this.inviter = offer.by;
       this.begin({ teamId: offer.teamId, deviceId: request.device.id });
       this.tell('join', { name: offer.teamName });
     });
