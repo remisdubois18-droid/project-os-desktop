@@ -47,8 +47,14 @@ function PersonRow({
   busy,
   run,
   capacities,
+  member,
+  knownMe,
 }: {
   p: PersonRecord;
+  /** Fiche d'un membre de l'équipe : elle reste dans la liste, et « moi » ne se choisit pas. `rename` : un administrateur la renomme. */
+  member: { rename: boolean } | null;
+  /** L'équipe sait déjà qui vous êtes : « C'est moi » serait refusé. */
+  knownMe: boolean;
   /** D-328 : capacités de la personne ; `null` : illisibles. */
   capacities: readonly PersonCapacity[] | null;
   busy: boolean;
@@ -82,10 +88,10 @@ function PersonRow({
   };
   const wait = busy ? { disabled: 'Patientez : un enregistrement est en cours.' } : {};
   const entries: MenuEntry[] = [
-    ...(p.me ? [] : [{ key: 'moi', label: 'C’est moi', ...wait, onSelect: () => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`) }]),
+    ...(p.me || knownMe ? [] : [{ key: 'moi', label: 'C’est moi', ...wait, onSelect: () => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`) }]),
     // FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule.
     { key: 'tout', label: 'Tout ce qui la concerne', testId: 'people-tout', ...wait, onSelect: () => setEverything(true) },
-    { key: 'retirer', label: 'Retirer de la liste…', testId: 'people-retirer', separatorBefore: true, ...wait, onSelect: () => void remove() },
+    ...(member ? [] : [{ key: 'retirer', label: 'Retirer de la liste…', testId: 'people-retirer', separatorBefore: true, ...wait, onSelect: () => void remove() }]),
   ];
   return (
     <tr data-person={p.name} data-person-me={p.me ? 'oui' : undefined}>
@@ -94,6 +100,14 @@ function PersonRow({
           <span className="people-who">
             <Avatar name={p.name} />
             <span>{p.name}</span>
+            {member && (
+              <>
+                {' '}
+                <span className="badge" title="Cette personne est dans votre équipe.">
+                  Équipe
+                </span>
+              </>
+            )}
             {p.me && (
               <>
                 {' '}
@@ -149,9 +163,11 @@ function PersonRow({
       </td>
       <td className="people-gestures">
         <div className="people-actions">
-          <Button size="sm" variant="ghost" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
-            Renommer
-          </Button>
+          {(!member || member.rename) && (
+            <Button size="sm" variant="ghost" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
+              Renommer
+            </Button>
+          )}
           {/* Un seul geste visible par personne ; les autres, plus rares, dans le menu de la ligne. */}
           <MenuButton floating bare label={<Sign kind="more" />} ariaLabel={`Autres gestes pour ${p.name}`} entries={entries} />
           {everything && <EverythingDialog person={p} onClose={() => setEverything(false)} />}
@@ -189,6 +205,9 @@ export function PeopleList() {
   // D-328 : la capacité unique de chaque personne.
   const caps = useQuery(() => call('resources.capacities', undefined), [], capacityChanged);
   usePeopleChanged(caps.reload);
+  // Illisible, ou sans équipe : la liste garde tous ses gestes, et la partie locale tranche.
+  const team = useQuery(() => call('team.overview'), [], (n) => n.some((x) => x.entityKind === 'team' || x.entityKind === 'workspace')).data;
+  const memberOf = (id: string) => (team?.kind === 'active' && team.members.some((m) => m.personId === id) ? { rename: team.members.some((m) => m.me && m.admin) } : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [name, setName] = useState('');
@@ -277,6 +296,8 @@ export function PeopleList() {
                       <PersonRow
                         key={p.id}
                         p={p}
+                        member={memberOf(p.id)}
+                        knownMe={team?.kind === 'active' && team.members.some((m) => m.me && m.personId !== null)}
                         busy={busy}
                         run={run}
                         capacities={caps.data ? caps.data.filter((c) => c.personId === p.id) : null}

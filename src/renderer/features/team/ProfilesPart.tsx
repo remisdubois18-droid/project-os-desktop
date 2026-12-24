@@ -11,6 +11,18 @@ import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { profileLines } from './team-texts';
 import { stay, useTeamRunner } from './use-team';
 
+/** Deux noms que l'équipe confond : majuscules et accents ne comptent pas (même règle que `rights/service.ts`). */
+export const sameProfileName = (a: string, b: string): boolean => a.trim().localeCompare(b.trim(), 'fr', { sensitivity: 'base' }) === 0;
+
+/** Ce que couvre une rubrique, quand son nom ne le dit pas. */
+const RUBRIC_HINTS: Partial<Record<TeamRubric, string>> = {
+  pilotage: 'La fiche du projet, les étapes, les jalons et les points d’avancement.',
+  temps: 'Répartir le travail, valider les heures des autres.',
+  autres: 'Hypothèses, problèmes, parties prenantes et tout ce qui n’a pas sa ligne ici.',
+};
+
+const timesGiven = (n: number): string => (n === 1 ? 'une fois' : `${n} fois`);
+
 /** Une case absente vaut Lecture : elle n'est jamais écrite. */
 export function withRight(cells: TeamProfileCells, rubric: TeamRubric, right: TeamRight): TeamProfileCells {
   const kept = TEAM_RUBRICS.flatMap((r): [TeamRubric, TeamCellRight][] => {
@@ -27,7 +39,7 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
   const [start] = useState<TeamProfileCells>(profile?.cells ?? {});
   const [cells, setCells] = useState(start);
   useLockGuard(name !== (profile?.name ?? '') || cells !== start, 'refuse');
-  const same = team.profiles.some((p) => p.id !== profile?.id && p.name.trim().toLocaleLowerCase('fr') === name.trim().toLocaleLowerCase('fr'));
+  const same = team.profiles.some((p) => p.id !== profile?.id && sameProfileName(p.name, name));
   const ready = name.trim() !== '' && !same;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -51,14 +63,21 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
       <form id={id} onSubmit={(e) => void submit(e)}>
         <ErrorBanner error={runner.error} />
         <FormField label="Nom du profil" htmlFor={`${id}-name`} required error={same ? 'Un profil porte déjà ce nom.' : undefined}>
-          <input id={`${id}-name`} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} data-autofocus />
+          <input id={`${id}-name`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-autofocus />
         </FormField>
         <p className="muted small">Tout le projet se lit toujours. « Suppression » comprend « Modification ».</p>
         <div className="team-rights">
           {TEAM_RUBRICS.map((r) => (
             <div key={r} className="team-rights-row">
-              <label htmlFor={`${id}-${r}`}>{TEAM_RUBRIC_LABELS[r]}</label>
-              <select id={`${id}-${r}`} value={teamProfileRight(cells, r)} onChange={(e) => setCells(withRight(cells, r, e.target.value as TeamRight))}>
+              <div>
+                <label htmlFor={`${id}-${r}`}>{TEAM_RUBRIC_LABELS[r]}</label>
+                {RUBRIC_HINTS[r] && (
+                  <span id={`${id}-${r}-hint`} className="team-check-hint">
+                    {RUBRIC_HINTS[r]}
+                  </span>
+                )}
+              </div>
+              <select id={`${id}-${r}`} aria-describedby={RUBRIC_HINTS[r] && `${id}-${r}-hint`} value={teamProfileRight(cells, r)} onChange={(e) => setCells(withRight(cells, r, e.target.value as TeamRight))}>
                 {TEAM_RIGHTS.map((right) => (
                   <option key={right} value={right}>
                     {TEAM_RIGHT_LABELS[right]}
@@ -68,7 +87,7 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
             </div>
           ))}
         </div>
-        {profile !== null && profile.usedBy > 0 && <p className="muted small">Le changement vaut pour {plural(profile.usedBy, 'accès déjà donné', 'accès déjà donnés')}.</p>}
+        {profile !== null && profile.usedBy > 0 && <p className="muted small">Ce profil est déjà donné {timesGiven(profile.usedBy)}. Le changement vaudra partout où il est donné.</p>}
       </form>
     </Modal>
   );
@@ -77,7 +96,7 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
 export function ProfilesPart({ team }: { team: TeamActiveView }) {
   const runner = useTeamRunner();
   const [editing, setEditing] = useState<{ profile: TeamProfileView | null } | null>(null);
-  const examples = TEAM_EXAMPLE_PROFILES.filter((e) => !team.profiles.some((p) => p.name === e.name));
+  const examples = TEAM_EXAMPLE_PROFILES.filter((e) => !team.profiles.some((p) => sameProfileName(p.name, e.name)));
   const remove = async (p: TeamProfileView) => {
     const ok = await askConfirm({ title: `Supprimer le profil « ${p.name} » ?`, message: 'Personne ne s’en sert. Les autres profils ne changent pas.', confirmLabel: 'Supprimer le profil', cancelLabel: 'Garder' });
     if (ok) await runner.run(() => call('team.removeProfile', { profileId: p.id }), 'Profil supprimé');
@@ -104,7 +123,7 @@ export function ProfilesPart({ team }: { team: TeamActiveView }) {
                   {line}
                 </span>
               ))}
-              <span className="muted small">{p.usedBy === 0 ? 'Pas encore utilisé' : `Utilisé pour ${plural(p.usedBy, 'accès', 'accès')}`}</span>
+              <span className="muted small">{p.usedBy === 0 ? 'Pas encore donné' : `Donné ${timesGiven(p.usedBy)}.${team.admin ? ' Il se supprime quand plus personne ne l’a.' : ''}`}</span>
             </div>
             {team.admin && (
               <>

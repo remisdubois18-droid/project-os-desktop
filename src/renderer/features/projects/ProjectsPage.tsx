@@ -297,6 +297,7 @@ export function ProjectsPage() {
                 </span>
                 <span className="project-card-meta">
                   <Badge>{p.methodName ? `${p.methodName} v${p.methodVersion}` : 'Méthode inconnue sur ce poste'}</Badge>
+                  {p.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
                   {p.status !== 'active' && <Badge tone="warning">{STATUS_LABEL[p.status]}</Badge>}
                   {copy && (
                     <Badge tone="warning" title="Rendue d’une copie reçue du point : éléments du périmètre seulement, lecture seule">
