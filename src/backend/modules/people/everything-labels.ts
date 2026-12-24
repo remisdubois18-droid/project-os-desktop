@@ -173,6 +173,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'team_purged',
   'team_book',
   'team_sent',
+  'team_looked',
   'team_links',
 ]);
 

@@ -74,15 +74,23 @@ export class Chain {
   dropScope(scope: string): void {
     this.db.run('DELETE FROM team_links WHERE scope = ?', scope);
   }
-  /** Le droit de lire vient d'arriver : ce qui n'a été que contrôlé est à reprendre, contenu compris. */
-  dropUnread(scope: string): void {
+  /** Le droit de lire vient d'arriver : ce qui n'a été que contrôlé est à reprendre, contenu compris. À appeler avant de ranger la suite, sinon le trou resterait. */
+  dropUnread(scope: string, deviceId: string): void {
     this.db.run(
-      `DELETE FROM team_links WHERE scope = ? AND envelope IS NULL
-       AND seq > coalesce((SELECT max(o.seq) FROM team_ops o WHERE o.scope = team_links.scope AND o.device_id = team_links.device_id), 0)`,
+      `DELETE FROM team_links WHERE scope = ?1 AND device_id = ?2 AND envelope IS NULL
+       AND seq > coalesce((SELECT max(seq) FROM team_ops WHERE scope = ?1 AND device_id = ?2), 0)`,
       scope,
+      deviceId,
     );
+  }
+  isLooked(scope: string): boolean {
+    return this.db.get('SELECT 1 AS x FROM team_looked WHERE scope = ?', scope) !== undefined;
+  }
+  look(scope: string): void {
+    if (!this.isLooked(scope)) this.db.run('INSERT INTO team_looked (scope) VALUES (?)', scope);
   }
   clear(): void {
     this.db.run('DELETE FROM team_links');
+    this.db.run('DELETE FROM team_looked');
   }
 }

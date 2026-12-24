@@ -253,6 +253,33 @@ export class TeamChanges {
     });
   }
 
+  /**
+   * Suit de nouveau un projet dont le partage s'était arrêté, sous la même portée ou sous une neuve de la même personne. Faux : la copie d'ici a changé
+   * depuis, et ces saisies ne peuvent pas partir ; elle reste telle quelle.
+   */
+  resume(scope: TeamScope, before: TeamScope): boolean {
+    const [key, old] = [teamScopeKey(scope), teamScopeKey(before)];
+    if (scope.kind !== 'project') return false;
+    try {
+      return this.s.tx(() => {
+        this.commit();
+        // Une portée ne se montre qu'ouverte.
+        this.openScope(before);
+        const changed = this.capture.whole(old, scope.id, this.arranger.shown(old));
+        if (key === old) this.writeAll(changed);
+        else {
+          this.register.closeScope(old, this.s.now());
+          if (changed.length > 0) return false;
+          this.openScope(scope);
+        }
+        return true;
+      });
+    } catch (e) {
+      if (!PosError.is(e)) throw e;
+      return false;
+    }
+  }
+
   /** Cesse de suivre une portée ; les données restent sur ce poste. */
   unfollow(scope: string): void {
     this.s.tx(() => {

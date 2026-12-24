@@ -146,6 +146,8 @@ export const changesMigrations: Migration[] = [
           scope TEXT PRIMARY KEY,
           seq INTEGER NOT NULL
         );
+        -- Portées lues en entier au moins une fois : avant, ne rien y avoir reçu d'un ordinateur ne veut rien dire.
+        CREATE TABLE team_looked (scope TEXT PRIMARY KEY);
         -- Lots des autres, signature et suite contrôlées, qu'on les lise ou non : un retrait cite le dernier. seal : preuve d'un double.
         -- envelope : à ouvrir dès que sa clé est là ; vide ensuite, ou quand cet ordinateur contrôle sans avoir le droit de lire.
         CREATE TABLE team_links (
@@ -168,4 +170,4 @@ export const changesMigrations: Migration[] = [
     },
   },
 ];
-export const CHANGES_STATION_TABLES = ['team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_links', 'team_unsent'] as const;
+export const CHANGES_STATION_TABLES = ['team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_unsent'] as const;
