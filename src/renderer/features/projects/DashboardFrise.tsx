@@ -51,11 +51,12 @@ function dueText(row: FriseRow, today: string): { text: string; late: boolean } 
 }
 
 export function FriseAxis({ w, today }: { w: FriseWindow; today: string }) {
+  const tight = axisMarks(w, today, 'tight');
   return (
     <div className="frise-axis" aria-hidden="true">
       <div className="frise-track">
         {axisMarks(w, today).map((m) => (
-          <span key={m} style={{ left: `${frisePlace(w, m)}%` }}>
+          <span key={m} className={tight.includes(m) ? undefined : 'is-close'} style={{ left: `${frisePlace(w, m)}%` }}>
             {shortDay(m)}
           </span>
         ))}
