@@ -55,11 +55,32 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
   await form.getByLabel('Direction ou service').fill('Support');
   await form.getByLabel('Programme').selectOption({ label: 'Relation clients' });
   await form.getByLabel('Besoin exprimé').fill('Les clients attendent au téléphone.');
+  await form.getByLabel('Réponse promise pour le').fill('2020-01-06');
+  await form.getByLabel('Coût prévu').fill('douze');
+  await expect(form.getByRole('button', { name: 'Enregistrer la demande' })).toBeDisabled();
+  await form.getByLabel('Coût prévu').fill('12 500,50');
   await form.getByRole('button', { name: 'Enregistrer la demande' }).click();
+
+  // D-575 : la demande en retard se voit en tête ; le tableau par statut ; une demande proche est signalée.
+  await page.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).last().click();
+  await expect(page.locator('[data-demandes-retard]')).toHaveText('1 réponse en retard');
+  await expect(page.locator('tr[data-demande="DEM-001"]')).toContainText('12 500,50 €');
+  await page.getByRole('button', { name: 'Tableau', exact: true }).click();
+  const board = page.locator('[data-demandes-tableau]');
+  await board.locator('li[data-demande="DEM-001"]').dragTo(board.locator('[data-colonne="qualifying"]'));
+  await expect(board.locator('[data-colonne="qualifying"] li')).toHaveCount(1);
+  await shot(page, 'demandes-tableau');
+  await page.getByRole('button', { name: 'Nouvelle demande' }).click();
+  await form.getByLabel('Intitulé').fill('Prendre rendez-vous en ligne');
+  await expect(form.locator('[data-demandes-proches]')).toContainText('DEM-001');
+  await form.getByRole('button', { name: 'Annuler' }).click();
+  // Déposer dans « Acceptées » ouvre la fiche sur la décision, le choix déjà coché : rien n'est décidé sans justification.
+  await board.locator('li[data-demande="DEM-001"]').dragTo(board.locator('[data-colonne="accepted"]'));
 
   // Fiche : note, décision.
   const card = page.getByRole('dialog', { name: 'Demande DEM-001 — Rendez-vous en ligne' });
-  await expect(card.locator('[data-demande-statut]')).toHaveText('Reçue');
+  await expect(card.locator('[data-demande-statut]')).toHaveText('En qualification');
+  await expect(card.getByLabel('Accepter (devient un projet)')).toBeChecked();
   await card.getByLabel('Note « Valeur »').selectOption('4');
   await expect(card.locator('[data-demande-score]')).toHaveText('75 %');
   await expect(card.locator('[data-demande-statut]')).toHaveText('En qualification');
@@ -118,6 +139,9 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
   ({ app, page } = await launch(s));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('DSI', { timeout: 30_000 });
   await openSection(page, 'Demandes');
+  // La présentation choisie est gardée sur ce poste d'une ouverture à l'autre.
+  await expect(page.getByRole('button', { name: 'Tableau', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
   await page.locator('#demand-status').selectOption('all');
   await expect(page.locator('[data-demande="DEM-001"]')).toContainText('Devenue projet');
   const arbs = await invoke<{ ref: string; projects: { projectId: string }[] }[]>(page, 'portfolio.arbitrations', {});
