@@ -21,6 +21,7 @@ import { hasHugeNumber, isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { homeOf } from './ownership';
 import { cardIdOf, cite, isTeamCard, peopleAt, peopleIn, settleCard, type Citation } from './people-cards';
+import { TRASHED } from './purged';
 import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
 import { tidyScope, type ScopeReports } from './tidy';
 import { timesOf } from './time-rows';
@@ -91,7 +92,6 @@ const TEAM = 'team';
 /** Lignes rangées par transaction à la réception : l'écran reste disponible entre deux. */
 const CHUNK_ROWS = 2_000;
 const NOBODY: Head = { seq: 0, sha256: null, stamp: '', seen: {}, teamSeen: {} };
-const TRASHED = new Set(['items', 'progress_reports', 'survey_defs', 'projects']);
 
 export class TeamChanges {
   readonly register: Register;
@@ -985,7 +985,7 @@ export class TeamChanges {
       if (rows.some((r) => r.table !== 'events')) changed.push({ scope, ref: refs[0]! });
       places.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
       if (state === 'accepted') places.push(...this.notePurges(scope, refs, first.gestureId, first.stamp, rows));
-      else places.push(...this.forgetPurges(scope, refs));
+      else places.push(...this.forgetPurges(scope, refs), ...this.claimed(scope, rows));
     }
     return places;
   }
@@ -993,12 +993,19 @@ export class TeamChanges {
   /** Inscrit ce qu'un geste efface pour de bon ; rend les événements et les copies d'état qui le citaient. */
   private notePurges(scope: string, refs: readonly OpRef[], gestureId: string, stamp: string, rows: readonly TeamRow[]): Place[] {
     const purges = rows.filter((r) => r.kind === 'purge' && isOwnId(this.catalog.byName.get(r.table)?.key));
-    if (purges.length === 0) return [];
+    const claimed = this.claimed(scope, rows);
+    if (purges.length === 0) return claimed;
     const trace = rows.find((r) => r.table === 'trash_purges' && r.kind === 'insert');
     const purgeId = trace ? String(trace.key[0]) : gestureId;
     const { deviceId, seq } = refs[0]!;
-    for (const r of purges) this.s.db.run('INSERT OR IGNORE INTO team_purged (id, scope, device_id, seq, purge_id, stamp, target) VALUES (?, ?, ?, ?, ?, ?, ?)', String(r.key[0]), scope, deviceId, seq, purgeId, stamp, TRASHED.has(r.table) ? 1 : 0);
-    return this.citing(scope, purges.map((r) => ({ id: String(r.key[0]), target: TRASHED.has(r.table) })));
+    for (const r of purges) this.s.db.run('INSERT OR IGNORE INTO team_purged (tbl, id, scope, device_id, seq, purge_id, stamp, target) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', r.table, String(r.key[0]), scope, deviceId, seq, purgeId, stamp, TRASHED.includes(r.table) ? 1 : 0);
+    return [...claimed, ...this.citing(scope, purges.map((r) => ({ id: String(r.key[0]), target: TRASHED.includes(r.table) })))];
+  }
+  /** Créations dont l'identifiant est aussi celui d'une ligne effacée d'une autre table (`Purged`) : ce qui les cite se relit. */
+  private claimed(scope: string, rows: readonly TeamRow[]): Place[] {
+    const ids = rows.filter((r) => r.kind === 'insert' && TRASHED.includes(r.table)).map((r) => String(r.key[0]));
+    const taken = ids.filter((id) => this.s.db.get('SELECT 1 AS x FROM team_purged WHERE id = ? AND scope = ?', id, scope));
+    return taken.length === 0 ? [] : this.citing(scope, taken.map((id) => ({ id, target: true })));
   }
   private forgetPurges(scope: string, refs: readonly OpRef[]): Place[] {
     const { deviceId, seq } = refs[0]!;
