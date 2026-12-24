@@ -182,11 +182,11 @@ export function sharedDocumentPath(db: Db, workspaceDir: string, relative: strin
 
 /**
  * Intégration g43 (revue de SM-34, D-212) : le chemin lu dans la base (réplicable en équipe) ne sort jamais de son dossier. Contrôle
- * lexical, sans toucher au disque : un « .. » qui remonte au-dessus du dossier est refusé, jamais suivi.
+ * lexical, sans toucher au disque : un chemin qui remonte d'un dossier est refusé, jamais suivi, même s'il reste dans le sien.
  */
 function confined(directory: string, target: string, relativeText: string): string {
   const rel = pathRelative(directory, target);
-  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel) || relativeText.split(/[\\/]/).includes('..')) {
     throw new PosError('WORKSPACE_INVALID', 'Le chemin d’un fichier de l’Espace de travail sort de son dossier : il n’est pas lu.', { path: relativeText });
   }
   return target;

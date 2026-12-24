@@ -102,7 +102,7 @@ export class TeamFiles {
   private readonly posed = new Set<string>();
   /** Fichiers déposés illisibles : quand les reprendre. */
   private readonly unreadable = new Map<string, number>();
-  /** Listes de morceaux qui n'ont pas donné le fichier. */
+  /** Listes de morceaux qui n'ont pas donné le fichier, par fichier et par clé. */
   private readonly badLists = new Map<string, Set<string>>();
   /** Dépôts refaits à la demande depuis l'ouverture : combien de morceaux, puis la liste, l'ont été. */
   private readonly redone = new Map<string, number>();
@@ -275,15 +275,26 @@ export class TeamFiles {
   /** Un fichier : le déposer, le prendre, ou rien. Faux : il manque quelque part, ou il n'est pas encore à cette place. */
   private async settle(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, there: Set<string>, how: { small: boolean; until: number }): Promise<boolean> {
     if (this.away.has(file.sha256)) return false;
-    const place = whereIs(scope, file, there);
+    const places = whereIs(scope, file, there);
     if (this.isHere(file) && (await local(() => isKnown(this.s.db, scope.project, file.sha256)))) {
       // La taille annoncée n'est pas la sienne : cette ligne ne désigne aucun fichier.
       if ((this.here.get(file.sha256) ?? file.size) !== file.size) return true;
-      return this.deposit(transport, signal, local, scope, file, there, place, how.until);
+      return this.deposit(transport, signal, local, scope, file, there, places[0] ?? null, how.until);
     }
     // Un fichier d'ici, mis dans ce projet par quelqu'un d'autre, se traite comme un fichier absent : le prendre prouve qu'il l'a.
-    if (how.small || place === null || Date.now() < (this.unreadable.get(sizedKey(file)) ?? 0)) return false;
-    return this.fetch(transport, signal, local, scope, file, place, how.until);
+    if (how.small || places.length === 0 || Date.now() < (this.unreadable.get(sizedKey(file)) ?? 0)) return false;
+    // Un faux déposé sous une clé, ou un dépôt qui ne répond pas, ne cache pas le vrai, resté sous une autre.
+    let refused: unknown = null;
+    for (const place of places) {
+      try {
+        if (await this.fetch(transport, signal, local, scope, file, place, how.until)) return true;
+      } catch (e) {
+        if (!isOneDevice(e)) throw e;
+        refused ??= e;
+      }
+    }
+    if (refused !== null) throw refused;
+    return this.sayUnreadable(transport, signal, local, scope, file, (scope.current ?? places[0]!).key);
   }
 
   /* ---------------------------------------------------------------- Déposer */
@@ -456,11 +467,12 @@ export class TeamFiles {
   /* ---------------------------------------------------------------- Prendre */
 
   /** Faux : ce qui est déposé ne donne pas le fichier. */
-  private async fetch(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, { key }: ScopeKey, until: number): Promise<boolean> {
-    if (partsOf(file.size) > 1) return this.fetchParts(transport, signal, local, scope, file, key, until);
+  private async fetch(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, place: ScopeKey, until: number): Promise<boolean> {
+    if (partsOf(file.size) > 1) return this.fetchParts(transport, signal, local, scope, file, place, until);
+    const { key } = place;
     // L'empreinte se contrôle sur chaque exemplaire : le faux d'un ordinateur ne cache pas le vrai d'un autre.
     const bytes = await this.read(transport, signal, scope, placeOf(scope, file, 0), key, (b) => b.length === file.size && digest(b).toString('hex') === file.sha256);
-    if (bytes === null) return this.sayUnreadable(transport, signal, local, scope, file, key);
+    if (bytes === null) return false;
     this.moved += 1;
     await local(() => this.s.tx(() => (keepContent(this.s, file, { bytes }), this.arrived(scope, file))));
     await this.readable(transport, signal, local, scope, file);
@@ -468,16 +480,15 @@ export class TeamFiles {
   }
 
   /** Chaque ordinateur dépose sa liste de morceaux. Une liste qui ne mène pas au fichier est écartée, et la suivante essayée. */
-  private async fetchParts(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, key: Uint8Array, until: number): Promise<boolean> {
+  private async fetchParts(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, { key, keyId }: ScopeKey, until: number): Promise<boolean> {
     const of = partsOf(file.size);
-    const bad = this.badLists.get(sizedKey(file)) ?? new Set<string>();
-    this.badLists.set(sizedKey(file), bad);
+    // Gardées d'un passage à l'autre, tant qu'il reste une clé à essayer : sinon un passage trop court relirait toujours la même.
+    const badAt = `${sizedKey(file)} ${keyId}`;
+    const bad = this.badLists.get(badAt) ?? new Set<string>();
+    this.badLists.set(badAt, bad);
     for (;;) {
       const list = await this.read(transport, signal, scope, listPlace(scope, file), key, (b) => b.length === of * PRINT_BYTES && !bad.has(digest(b).toString('hex')));
-      if (list === null) {
-        bad.clear();
-        return this.sayUnreadable(transport, signal, local, scope, file, key);
-      }
+      if (list === null) return false;
       const name = digest(list).toString('hex');
       const partial = join(this.contents().privateDir(), `equipe-recu-${name}`);
       // Un morceau après l'autre : ceux d'un passage coupé sont déjà dans le fichier.
@@ -500,10 +511,14 @@ export class TeamFiles {
       } finally {
         await removePrivate(partial);
       }
-      this.badLists.delete(sizedKey(file));
+      this.forgetBadLists(scope, file);
       await this.readable(transport, signal, local, scope, file);
       return true;
     }
+  }
+
+  private forgetBadLists({ keys }: Followed, file: Wanted): void {
+    for (const { keyId } of keys) this.badLists.delete(`${sizedKey(file)} ${keyId}`);
   }
 
   /** Le premier exemplaire qui s'ouvre et convient ; `null` : aucun. */
@@ -523,6 +538,7 @@ export class TeamFiles {
 
   /** Ce qui est déposé sous ce nom ne se lit pas, ou n'est pas ce fichier : un ordinateur qui l'a le saura et déposera le sien. */
   private async sayUnreadable(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, key: Uint8Array): Promise<false> {
+    this.forgetBadLists(scope, file);
     this.unreadable.set(sizedKey(file), Date.now() + FILE_TIMES.unreadableMs);
     const name = unreadableName(scope, file, key);
     await local(() => this.s.tx(() => this.noteSent(scope.key, name, file)));
@@ -676,10 +692,11 @@ const askPlace = (scope: FileScope, file: Wanted): ContentPlace => extraPlace(sc
 const listPlace = (scope: FileScope, file: Wanted): ContentPlace => extraPlace(scope, file, 1);
 const unreadableName = (scope: FileScope, file: Wanted, key: Uint8Array): string => contentName(askPlace(scope, file), key);
 
-/** Clé sous laquelle tout le fichier est déposé, celle en service d'abord ; `null` : aucune. Un nom ne prouve pas ce qu'il y a dessous. */
-function whereIs(scope: Followed, file: Wanted, there: ReadonlySet<string>): ScopeKey | null {
+/** Clés sous lesquelles tout le fichier est déposé, celle en service d'abord. Un nom ne prouve pas ce qu'il y a dessous. */
+function whereIs(scope: Followed, file: Wanted, there: ReadonlySet<string>): ScopeKey[] {
   const of = partsOf(file.size);
-  return [...(scope.current ? [scope.current] : []), ...scope.keys].find(({ key }) => (of === 1 || there.has(contentName(listPlace(scope, file), key))) && range(of).every((n) => there.has(contentName(placeOf(scope, file, n), key)))) ?? null;
+  const keys = [...(scope.current ? [scope.current] : []), ...scope.keys.filter((k) => k.keyId !== scope.current?.keyId)];
+  return keys.filter(({ key }) => (of === 1 || there.has(contentName(listPlace(scope, file), key))) && range(of).every((n) => there.has(contentName(placeOf(scope, file, n), key))));
 }
 
 /** Rend la main entre deux blocs. */

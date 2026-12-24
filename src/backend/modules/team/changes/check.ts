@@ -1,5 +1,6 @@
 /** Ce qu'un lot reçu a le droit de contenir (D-532), jugé sur lui seul : deux ordinateurs rendent le même verdict. */
 import type { TeamCell, TeamRow, TeamScope } from '../../../../core/contracts/team';
+import { UUID_PATTERN } from '../../../../core/domain/ids';
 import type { Catalog, ExchangedTable } from './catalog';
 
 /** `later` : écrit par une version plus récente ; le lot attend la mise à jour de ce poste. `wrong` : à refuser. */
@@ -18,6 +19,9 @@ export function rowsProblem(catalog: Catalog, scope: TeamScope, rows: readonly T
   return later ? 'later' : null;
 }
 
+/** L'identifiant de ces lignes fait partie du chemin d'un fichier. */
+const NAMES_FOLDER = new Set(['items', 'document_versions', 'document_templates', 'document_template_versions', 'card_files', 'meeting_attachments']);
+
 function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unknown: RowsProblem): RowsProblem | null {
   if (!(scope.kind === 'team' ? table.scope === 'team' : scope.kind === 'project' && table.scope === 'project')) return unknown;
   if (row.key.length !== table.key.length) return 'wrong';
@@ -35,6 +39,7 @@ function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unkno
     if (cell.key === undefined) whole.set(cell.column, cell);
   }
   if (row.kind !== 'insert') return null;
+  if (NAMES_FOLDER.has(table.name) && !row.key.every((k) => typeof k === 'string' && UUID_PATTERN.test(k))) return 'wrong';
   const value = (c: string): unknown => {
     const cell = whole.get(c);
     return cell && 'value' in cell ? cell.value : undefined;
