@@ -8,6 +8,7 @@ import type { FieldValues, Item, Project, Provenance, TransitionOption } from '.
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
+import { outOfLimits, settleComputed, withoutFields } from '../../../core/domain/computed-limits';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
@@ -212,7 +213,13 @@ export class ItemService {
 
   private readItem(row: ItemRow, definition?: MethodDefinition): Item {
     const item = toItem(row);
-    const issues = fieldIssues(definition ?? this.context(item.projectId, item.typeKey).def, item.typeKey, item.fields);
+    const def = definition ?? this.context(item.projectId, item.typeKey).def;
+    let issues = fieldIssues(def, item.typeKey, item.fields);
+    if (issues?.length) {
+      // D-619 : un calcul enregistré hors des limites de son champ est laissé vide ; une valeur saisie qui ne se lit pas ferme la fiche.
+      item.fields = withoutFields(item.fields, outOfLimits(findType(def, item.typeKey)!.fields, item.fields).map((i) => i.field));
+      issues = fieldIssues(def, item.typeKey, item.fields);
+    }
     if (!issues) throw new PosError('WORKSPACE_INVALID', 'Le type enregistré de cet élément est absent de sa méthode. Rien n’a été modifié.', { entityId: item.id });
     if (issues.length) throw new PosError('WORKSPACE_INVALID', 'Les valeurs enregistrées ne correspondent plus à la méthode de cet élément. Rien n’a été modifié : conservez une copie de l’Espace de travail pour sa récupération.', { entityId: item.id, issues });
     return item;
@@ -381,7 +388,8 @@ export class ItemService {
       const defs = [...type.fields, ...budgetToolFields(def, type.key)];
       const patched = params.fields ? applyFieldPatch(defs, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
-      const computed = applyFormulas(defs, patched.values, title);
+      const { values: computed, issues: overLimits } = settleComputed(defs, current, applyFormulas(defs, patched.values, title));
+      issues.push(...overLimits);
       // BAO-8, relances 2 et 3 de 4a (CH-233) : marque « dépassement disparu » posée ou retirée par l'outil dans la même opération.
       const marked = params.fields ? paidOverrunGoneMark(def, type.key, current.fields, computed, params.fields) : computed;
       // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
