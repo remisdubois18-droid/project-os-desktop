@@ -48,7 +48,7 @@ const parking = (): number => 8e15 + Math.floor(Math.random() * 1e15);
 const MAX_PASSES = 50;
 
 /** Champs que cette version de méthode ne sait pas lire dans une fiche ; `null` : elle n'a pas ce type. */
-export type UnknownFields = (method: { key: string; version: string }, typeKey: string, values: Record<string, unknown>) => readonly string[] | null;
+export type UnknownFields = (method: { key: string; version: string }) => (typeKey: string, values: Record<string, unknown>) => readonly string[] | null;
 
 export class Arranger {
   private checker: SqliteDb | null = null;
@@ -81,7 +81,7 @@ export class Arranger {
 
   /**
    * Remet en accord les lignes données, et toutes celles que cela touche. À appeler dans une transaction, relevé vidé. `everything` : avec tout ce qui
-   * est mis de côté ; faux : l'appelant a donné ce qui peut en changer.
+   * est mis de côté ; faux : avec ce qui peut en changer (`widen`).
    */
   settle(places: Iterable<Place>, everything = true): void {
     const pass = this.pass(everything);
@@ -152,6 +152,8 @@ class Pass {
   private readonly todo = new Map<string, Map<string, string>>();
   private readonly written = new Set<string>();
   private readonly told = new Set<string>();
+  /** Méthode de chaque projet, le temps d'un passage : projets et méthodes sont écrits avant les fiches. */
+  private readonly readers = new Map<string, ReturnType<UnknownFields>>();
   private readonly erasedScopes = new Map<string, boolean>();
   private readonly projects: Map<string, string | null>;
   private readonly purged = new Map<string, Map<string, { purgeId: string; stamp: string; target: boolean }>>();
@@ -192,6 +194,7 @@ class Pass {
     const first = !this.started;
     for (const d of this.deferred) this.foreign.delete(`${d.scope} ${d.table} ${d.key}`);
     this.deferred = [];
+    this.readers.clear();
     this.todo.clear();
     this.written.clear();
     if (!this.started) {
@@ -200,7 +203,10 @@ class Pass {
     }
     for (const p of places) this.add(p.table, p.key, p.scope);
     const asked = this.deferred.length;
-    if (this.everything) for (const a of this.db.all<{ scope: string; tbl: string; key: string }>('SELECT scope, tbl, key FROM team_aside')) this.add(a.tbl, a.key, a.scope);
+    // Un identifiant ou un code pris par un autre projet, une version de méthode gardée pour un projet d'ici : ce qui les libère ne passe pas toujours
+    // par les lots, et un projet effacé n'entre pas dans le calcul.
+    const always = this.everything ? '' : " WHERE reason = 'taken' OR tbl IN ('method_versions', 'projects')";
+    for (const a of this.db.all<{ scope: string; tbl: string; key: string }>(`SELECT scope, tbl, key FROM team_aside${always}`)) this.add(a.tbl, a.key, a.scope);
     // Déjà réexaminées au premier passage : elles ne se renvoient pas l'une l'autre sans fin.
     if (!first) this.deferred.length = asked;
     for (const { table, scope, key } of this.taken.splice(0)) this.note(table, new Map([[key, { ...this.entryOf(table, scope, key), aside: { reason: 'taken', by: null } }]]));
@@ -208,9 +214,10 @@ class Pass {
     return this.deferred;
   }
 
+  /** Ce que cette portée montrerait. Le calcul peut faire entrer une ligne d'une autre portée : elle n'en est pas. */
   peek(scope: string): { table: ExchangedTable; key: string; row: Row }[] {
     for (const r of this.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ?', scope)) this.add(r.tbl, r.key, scope);
-    return this.catalog.tables.flatMap((table) => (this.todo.has(table.name) ? [...this.evaluate(table).values()].flatMap((e) => (e.show ? [{ table, key: e.key, row: e.show }] : [])) : []));
+    return this.catalog.tables.flatMap((table) => (this.todo.has(table.name) ? [...this.evaluate(table).values()].flatMap((e) => (e.show && e.scope === scope ? [{ table, key: e.key, row: e.show }] : [])) : []));
   }
 
   private rowAt(table: ExchangedTable, key: string): Row | undefined {
@@ -266,7 +273,9 @@ class Pass {
     const entries = this.evaluate(table);
     if (table.name === 'items') this.dropOwned('item', table, entries);
     if (table.name === 'survey_defs') this.dropOwned('survey', table, entries);
+    const arrived = [...entries.values()].some((e) => e.want === null || (e.show !== null && !this.rowAt(table, e.key)));
     this.write(table, entries);
+    this.wakeChildren(table, arrived);
     if (table.name === 'items') this.raiseCounters(entries);
     this.note(table, entries);
   }
@@ -289,6 +298,8 @@ class Pass {
       if (table.name === 'links') this.breakDependencyLoops(table, entries);
       // Une ligne de plus en jeu : on recommence avec elle.
       if (this.todo.get(table.name)!.size > before) continue;
+      if (!this.everything) this.widen(table, entries);
+      if (this.todo.get(table.name)!.size > before) continue;
       const known = invalid.size;
       for (const e of entries.values()) {
         if (!e.show || this.isValid(table, this.complete(table, e.show, true))) continue;
@@ -298,6 +309,43 @@ class Pass {
       // Une ligne qui s'en cache laisse derrière elle celles qui la citent dans la même table.
       if (!own || invalid.size === known) return entries;
     }
+  }
+
+  /**
+   * Fait entrer dans le calcul les lignes mises de côté que celles-ci peuvent changer. Une valeur disputée ne bouge que si une ligne montrée quitte la
+   * sienne, ou si la gagnante (`by_key`) est réexaminée ; un parent ou une boucle, que si une ligne arrive, part ou a un parent, même inchangé : la date
+   * de sa dernière écriture choisit le lien coupé. Le calcul sur ces seules lignes donne alors ce que donnerait le calcul sur toutes : `equipe-hasard.test.ts` le compare.
+   */
+  private widen(table: ExchangedTable, entries: ReadonlyMap<string, Entry>): void {
+    const aside = this.asidesOf(table.name);
+    if (aside.length === 0) return;
+    const listed = this.todo.get(table.name)!;
+    const claims = [...new Set(table.unique.flatMap((r) => r.columns))];
+    const ups = table.name === 'links' ? ['from_id', 'to_id', 'kind'] : table.references.filter((r) => r.table === table.name).flatMap((r) => r.from);
+    let freed = false;
+    let moved = false;
+    for (const e of entries.values()) {
+      const now = this.rowAt(table, e.key);
+      freed ||= now !== undefined && (!e.show || claims.some((c) => now[c] !== e.show![c]));
+      moved ||= ups.length > 0 && ((now === undefined) !== (e.show === null) || ups.some((c) => (e.show?.[c] ?? null) !== null || (now?.[c] ?? null) !== null));
+      if (freed && moved) break;
+    }
+    for (const a of aside) {
+      if (listed.has(a.key)) continue;
+      const disputed = DISPUTED.has(a.reason);
+      if ((disputed && (freed || (a.by_key !== null && listed.has(a.by_key)))) || (moved && (a.reason === 'cycle' || citesIn(a, ups)))) this.add(table.name, a.key, a.scope);
+    }
+  }
+
+  /** Une ligne arrive, ou n'est plus attendue : celles des autres tables qui la citent et sont de côté se relisent. */
+  private wakeChildren(table: ExchangedTable, arrived: boolean): void {
+    if (this.everything || !arrived) return;
+    const children = [...(this.catalog.childrenOf.get(table.name) ?? []).map(({ table: t, reference }) => ({ t, from: reference.from })), ...(table.name === 'events' ? this.catalog.tables.flatMap((t) => (t.eventNumber === null ? [] : [{ t, from: [t.eventNumber] }])) : [])];
+    for (const { t, from } of children) if (t !== table) for (const a of this.asidesOf(t.name)) if (citesIn(a, from)) this.add(t.name, a.key, a.scope);
+  }
+
+  private asidesOf(table: string): Aside[] {
+    return this.db.all<Aside>('SELECT scope, key, reason, by_key, wanted FROM team_aside WHERE tbl = ?', table);
   }
 
   private entryOf(table: ExchangedTable, scope: string, key: string): Entry {
@@ -346,8 +394,13 @@ class Pass {
   }
   private unknownIn(e: Entry, values: Record<string, unknown>): readonly string[] | null {
     if (e.table.name !== 'items') return [];
-    const method = this.db.get<{ key: string; version: string }>('SELECT method_key AS "key", method_version AS version FROM projects WHERE id = ?', e.show!.project_id);
-    return method ? this.unknownFields(method, String(e.show!.type_key), values) : [];
+    const project = String(e.show!.project_id);
+    let read = this.readers.get(project);
+    if (!read) {
+      const method = this.db.get<{ key: string; version: string }>('SELECT method_key AS "key", method_version AS version FROM projects WHERE id = ?', project);
+      this.readers.set(project, (read = method ? this.unknownFields(method) : () => []));
+    }
+    return read(String(e.show!.type_key), values);
   }
 
   private hide(e: Entry, reason: Reason, by: string | null): void {
@@ -785,6 +838,17 @@ class Pass {
     }
   }
 }
+
+interface Aside {
+  scope: string;
+  key: string;
+  reason: string;
+  by_key: string | null;
+  wanted: string;
+}
+const DISPUTED: ReadonlySet<string> = new Set(['number', 'text', 'twin']);
+/** La ligne attend un parent, ou a vidé l'une de ces colonnes faute de lui. */
+const citesIn = (a: Aside, columns: readonly string[]): boolean => a.reason === 'parent' || columns.some((c) => a.wanted.includes(`"${c}":`));
 
 const UUIDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
