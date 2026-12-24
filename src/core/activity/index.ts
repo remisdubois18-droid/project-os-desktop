@@ -162,7 +162,8 @@ export function computeForYou(
           s.typeKey = str(data.typeKey);
           s.fields = { ...(record(data.fields) ?? {}) };
           s.assigned = designates(s) === true && !mine(e) ? e : null;
-        } else if (e.action === 'updated') {
+        } else if (e.action === 'updated' || e.action === 'transitioned') {
+          // Un changement de statut peut aussi remplir des champs, dont le responsable (D-596).
           let touched = false;
           for (const c of e.changes) {
             if (c.field === 'title' && typeof c.after === 'string') s.title = c.after;

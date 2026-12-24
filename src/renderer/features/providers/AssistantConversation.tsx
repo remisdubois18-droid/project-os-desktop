@@ -25,6 +25,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { AnswerView } from './AnswerView';
+import { SentDetails, StopButton, usageChanged } from './conversation-parts';
 import { dataClassesSummary } from './DataSettingsPanel';
 import { PreviewView, failureText } from './ProjectAssistantPanel';
 
@@ -40,13 +41,17 @@ export const STARTERS: readonly { label: string; question: string; task: Task }[
     question: 'Propose les actions à créer, et les états ou échéances à mettre à jour, pour faire avancer le projet.',
     task: 'project.question',
   },
+  { label: 'Rédiger un compte rendu d’avancement', question: 'Rédige un court compte rendu d’avancement à envoyer : fait, en cours, retards, risques, décisions attendues.', task: 'project.status' },
+  { label: 'Préparer la prochaine réunion', question: 'Prépare la prochaine réunion du projet : ordre du jour, points à trancher et questions à poser, du plus urgent au moins urgent.', task: 'project.question' },
+  { label: 'Écrire un message de relance', question: 'Écris un message court et courtois pour relancer les actions en retard.', task: 'project.question' },
 ];
 
 export interface Turn {
   key: number;
   question: string;
   task: Task;
-  preview: AskPreview;
+  /** Aperçu de ce qui est parti ; `null` pour une réponse gardée, reprise. */
+  preview: AskPreview | null;
   /** `null` tant que la réponse n'est pas revenue. */
   result: AskResult | null;
 }
@@ -164,6 +169,7 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
       throw e;
     } finally {
       kept.reload();
+      usageChanged();
     }
     if (conv !== conversation.current) return;
     setTurns((t) => t.map((x) => (x.key === key ? { ...x, result } : x)));
@@ -190,6 +196,16 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
     setPending(null);
     setApproved(null);
     setError(null);
+  };
+
+  /** Reprend une réponse gardée (D-582) : elle ouvre une nouvelle conversation, dont la première question remontre l'aperçu. */
+  const resume = (a: ProviderAnswer) => {
+    if (!a.answer || a.question === null) return;
+    restart();
+    const run = { id: a.runId, errorKind: null } as AskResult['run'];
+    const result: AskResult = { run, answer: a.answer, error: null, warnings: a.warnings, proposals: [] };
+    setTurns([{ key: nextKey.current++, question: a.question, task: 'project.question', preview: null, result }]);
+    setFocusAnswer((n) => n + 1);
   };
 
   const lastAnswered = [...turns].reverse().find((t) => t.result !== null);
@@ -246,7 +262,10 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
               <strong>Vous :</strong> <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.question}</span>
             </p>
             {t.result === null ? (
-              <p className="muted small">L’assistant réfléchit…</p>
+              <div className="providers-actions">
+                <span className="muted small">L’assistant réfléchit…</span>
+                {t.preview && <StopButton configId={t.preview.config.id} />}
+              </div>
             ) : t.result.answer ? (
               <div {...(t === lastAnswered ? { 'data-answer-current': '' } : {})}>
                 <AnswerView
@@ -274,13 +293,10 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
               </div>
             ) : (
               <div className="banner banner-error" role="alert" data-answer-failed {...(t === lastAnswered ? { 'data-answer-current': '' } : {})}>
-                <strong>Aucune réponse.</strong> {failureText(t.result.run.errorKind)} Vous pouvez réessayer.
+                <strong>Aucune réponse.</strong> {failureText(t.result.run.errorKind)} {t.result.run.errorKind === 'cancelled' ? '' : 'Vous pouvez réessayer.'}
               </div>
             )}
-            <details className="providers-details" data-turn-sent>
-              <summary>Voir ce qui est parti</summary>
-              <PreviewView preview={t.preview} />
-            </details>
+            <SentDetails preview={t.preview} />
           </div>
         ))}
       </div>
@@ -350,7 +366,7 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
         {kept.error && !kept.data ? (
           <p className="small providers-error">Les réponses gardées n’ont pas pu être lues.</p>
         ) : (
-          <KeptAnswers projectId={projectId} answers={kept.data ?? []} reload={kept.reload} knownItemIds={knownItemIds} onOpenItem={onOpenItem} titleOf={titleOf} onAskAgain={(q) => setQuestion(q)} />
+          <KeptAnswers projectId={projectId} answers={kept.data ?? []} reload={kept.reload} knownItemIds={knownItemIds} onOpenItem={onOpenItem} titleOf={titleOf} onAskAgain={(q) => setQuestion(q)} onResume={resume} busy={busy} />
         )}
       </details>
     </section>
@@ -366,6 +382,8 @@ function KeptAnswers({
   onOpenItem,
   titleOf,
   onAskAgain,
+  onResume,
+  busy,
 }: {
   projectId: string;
   answers: readonly KeptAnswer[];
@@ -374,6 +392,8 @@ function KeptAnswers({
   onOpenItem: (id: string) => void;
   titleOf: (id: string) => string | null;
   onAskAgain: (question: string) => void;
+  onResume: (answer: KeptAnswer) => void;
+  busy: boolean;
 }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -396,6 +416,9 @@ function KeptAnswers({
                 </p>
                 <AnswerView text={a.answer.text} sources={a.answer.sources} notices={a.answer.notices} warnings={a.warnings} knownItemIds={knownItemIds} onOpenItem={onOpenItem} titleOf={titleOf} />
                 <div className="providers-actions">
+                  <Button size="sm" disabled={busy} onClick={() => onResume(a)}>
+                    Reprendre la conversation
+                  </Button>
                   <Button size="sm" onClick={() => onAskAgain(a.question ?? '')}>
                     Reposer cette question
                   </Button>
