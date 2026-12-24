@@ -135,22 +135,27 @@ export function personNamed<T extends Pick<PersonCalendarData, 'name' | 'account
 
 /** Ce que la liste des personnes dit d'un nom (`personResolver`). */
 interface PeopleNames {
-  canonical(name: string): string;
   namesOf(name: string): readonly string[];
+  groupsOf(name: string): readonly (readonly string[])[];
 }
 
 /**
- * Les jours notés suivent la personne renommée ou fusionnée : la ligne de son nom, sinon celle de sa première autre écriture, porte son nom
- * d'aujourd'hui et ses autres écritures. Une autre ligne de la même personne garde son nom : elle n'est pas comptée. Lecture seule.
+ * Les jours notés suivent la personne renommée ou fusionnée : une seule ligne compte, elle porte son nom d'aujourd'hui et ses autres écritures.
+ * C'est la dernière modifiée de celles qu'elle a eues sous son nom ou un ancien nom ; à défaut, celle d'une fiche fusionnée. Une ligne
+ * dépassée de la personne même n'est pas rendue ; celle d'une fiche fusionnée garde son nom et n'est pas comptée. Lecture seule.
  */
-export function followPeople<T extends Pick<PersonCalendarData, 'name' | 'account'>>(lines: readonly T[], people: PeopleNames): (T & { otherNames?: string[] })[] {
+export function followPeople<T extends Pick<PersonCalendarData, 'name' | 'account'> & { readonly updated_at?: string }>(lines: readonly T[], people: PeopleNames): (T & { otherNames?: string[] })[] {
   const byName = lines.filter((l) => l.account == null);
-  return lines.map((line) => {
-    if (line.account != null) return line;
+  const latest = (names: readonly string[]): T | undefined =>
+    names.flatMap((n) => byName.find((l) => sameName(l.name, n)) ?? []).reduce<T | undefined>((best, l) => (best && (best.updated_at ?? '') >= (l.updated_at ?? '') ? best : l), undefined);
+  return lines.flatMap((line) => {
+    if (line.account != null) return [line];
     const names = people.namesOf(line.name);
-    const counted = names.map((n) => byName.find((l) => sameName(l.name, n))).find((l) => l !== undefined);
-    if (names.length < 2 || counted !== line) return line;
-    return { ...line, name: names[0]!, otherNames: names.slice(1) };
+    if (names.length < 2) return [line];
+    const groups = people.groupsOf(line.name);
+    const counted = groups.map(latest).find((l) => l !== undefined);
+    if (counted === line) return [{ ...line, name: names[0]!, otherNames: names.slice(1) }];
+    return groups[0]!.some((n) => sameName(n, line.name)) ? [] : [line];
   });
 }
 

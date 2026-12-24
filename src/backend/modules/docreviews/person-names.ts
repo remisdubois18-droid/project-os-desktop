@@ -40,7 +40,7 @@ export class ReviewerNames implements PersonNameHolder {
 
   usage(name: string): number {
     const today = expectedName(this.s);
-    return this.awaited().filter((r) => sameName(today({ state: 'open' }, { ...r, verdict: null }), name)).length;
+    return this.awaited().filter((r) => sameName(today({ state: 'open' }, { ...r, verdict: null }), name) && !this.s.handedBack(r.project_id)).length;
   }
 
   replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {

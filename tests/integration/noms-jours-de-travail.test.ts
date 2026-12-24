@@ -100,4 +100,64 @@ describe('les jours de travail suivent la personne', () => {
     expect((await note('Ana Ruiz', [span('2027-02-09')])).people.map((p) => p.name)).toContain('Ana Ruiz-Diaz');
     expect(await works('Ana Ruiz-Diaz', '2027-02-09')).toBe(false);
   });
+
+  describe('jours corrigés entre deux changements de nom : la dernière saisie vaut', () => {
+    const rename = async (from: string, to: string) => app.call('people.rename', { id: await idOf(from), name: to });
+    const lines = async () => (await app.call('workcal.get')).people.map((p) => [p.name, p.off.map((o) => o.from)]);
+    beforeEach(async () => {
+      await task('Aa Un');
+      await note('Aa Un', [span('2027-02-02')]);
+      await rename('Aa Un', 'Bb Deux');
+      await note('Bb Deux', [span('2027-02-04')]);
+    });
+
+    it('renommée de nouveau, puis ses jours changés', async () => {
+      await rename('Bb Deux', 'Cc Trois');
+      // L'ancienne saisie est dépassée : elle ne se montre plus.
+      expect(await lines()).toEqual([['Cc Trois', ['2027-02-04']]]);
+      for (const name of ['Cc Trois', 'Bb Deux', 'Aa Un']) {
+        expect(await works(name, '2027-02-02'), name).toBe(true);
+        expect(await works(name, '2027-02-04'), name).toBe(false);
+      }
+      const after = await note('Cc Trois', [span('2027-02-04'), span('2027-02-08')]);
+      expect(after.people.map((p) => p.name)).toEqual(['Cc Trois']);
+      // Le jour retiré sous l'ancien nom se rétablit encore.
+      expect(after.withdrawn.map((w) => [w.person, w.from])).toEqual([['Cc Trois', '2027-02-02']]);
+      expect(await works('Cc Trois', '2027-02-02')).toBe(true);
+      expect(await works('Cc Trois', '2027-02-04')).toBe(false);
+    });
+
+    it('son premier nom repris, puis les jours d’alors saisis de nouveau', async () => {
+      await rename('Bb Deux', 'Aa Un');
+      expect(await lines()).toEqual([['Aa Un', ['2027-02-04']]]);
+      expect(await works('Aa Un', '2027-02-02')).toBe(true);
+      await note('Aa Un', [span('2027-02-02')]);
+      expect(await lines()).toEqual([['Aa Un', ['2027-02-02']]]);
+      expect(await works('Aa Un', '2027-02-04')).toBe(true);
+    });
+
+    it('absorbée par une personne sans jours', async () => {
+      await app.call('people.add', { name: 'Kk Garde' });
+      await app.call('people.merge', { keep: 'Kk Garde', absorb: 'Bb Deux', confirmed: true });
+      expect(await works('Kk Garde', '2027-02-02')).toBe(true);
+      expect(await works('Kk Garde', '2027-02-04')).toBe(false);
+    });
+
+    it('absorbée par une personne renommée qui a ses propres jours, plus anciens : les siens valent', async () => {
+      await note('Kk Garde', [span('2027-02-09')]);
+      await app.call('people.add', { name: 'Kk Garde' });
+      await rename('Kk Garde', 'Kk Gardien');
+      await note('Bb Deux', [span('2027-02-04')]);
+      await app.call('people.merge', { keep: 'Kk Gardien', absorb: 'Bb Deux', confirmed: true });
+      expect(await works('Kk Gardien', '2027-02-09')).toBe(false);
+      expect(await works('Kk Gardien', '2027-02-04')).toBe(true);
+    });
+
+    it('base d’avant, où rien ne dit d’où vient une autre écriture : le nom le plus récent vaut', async () => {
+      await rename('Bb Deux', 'Cc Trois');
+      app.requireSession().db.run('UPDATE people_aliases SET came_with = NULL');
+      expect(await works('Cc Trois', '2027-02-02')).toBe(true);
+      expect(await works('Cc Trois', '2027-02-04')).toBe(false);
+    });
+  });
 });

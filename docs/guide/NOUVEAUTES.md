@@ -709,7 +709,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   une demande d’accès. Un surnom ou une faute de frappe n’est pas trouvé : le résultat est à relire par une personne.
 - Renommer ou fusionner une personne met son nom à jour partout où elle est choisie, y compris dans les réunions, les visas attendus,
   le portefeuille, les modèles de carte et les filtres. Un compte rendu validé, un visa donné et le Journal gardent le nom du jour.
-- Liste des personnes : une personne déjà renommée peut être fusionnée avec une autre, et son ancien nom la suit.
+- Liste des personnes : une personne déjà renommée peut être fusionnée avec une autre, et son ancien nom la suit. Si vous défaites
+  la fusion, elle revient dans la liste avec ses anciens noms.
 - Retirer une personne retire aussi son taux et sa capacité. Le retrait est refusé tant qu’elle est choisie quelque part, par
   exemple dans une réunion à venir ou un programme.
 - Paramètres, nouvelle rubrique « Durées de conservation » : combien d’années garder un projet après sa clôture. Rien ne

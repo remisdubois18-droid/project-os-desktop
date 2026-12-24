@@ -31,6 +31,7 @@ describe('BAO-4 D4 : phrase de la fenêtre de fusion', () => {
     const text = mergeConfirmText('Paul', 'Claire', { keepListed: true, absorbListed: true, follow: ['Claire D.', 'C. Duval'] });
     expect(text).toContain('« Claire » deviendra une autre écriture de « Paul ». Ses autres écritures la suivront : « Claire D. », « C. Duval ».');
     expect(text).not.toContain('Seule l’écriture');
+    expect(text).toContain('« Claire » redeviendra un nom à part, et reviendra dans la liste avec les écritures qui l’ont suivie et leurs jours de travail.');
     expect(text.endsWith(` ${TIMES}`)).toBe(true);
   });
 

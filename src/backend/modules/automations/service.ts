@@ -725,7 +725,7 @@ export class ButtonPersonNames implements PersonNameHolder {
   }
 
   usage(name: string): number {
-    return this.rows().filter((r) => ButtonPersonNames.rewritten(r, name, null) !== null).length;
+    return this.rows().filter((r) => ButtonPersonNames.rewritten(r, name, null) !== null && !this.s.handedBack(r.project_id)).length;
   }
 
   replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
