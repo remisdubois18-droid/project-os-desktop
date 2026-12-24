@@ -23,6 +23,9 @@
   .layout:not(.nav-hidden) > .content {
     grid-area: 1 / 2 / -1 / 3;
     margin: 8px 8px 8px 0;
+    /* À peine moins qu'opaque (l'œil et la mesure des contrastes n'y voient rien) : sans carte graphique, Chromium peint en noir
+       le coin arrondi d'une page opaque qui défile et contient un tableau qui défile. */
+    background: color-mix(in srgb, var(--surface) 99.7%, transparent);
     border-radius: var(--radius-lg);
     box-shadow: 0 0 0 1px var(--card-border), var(--card-shadow);
   }
