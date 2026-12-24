@@ -170,6 +170,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'portfolio.priorities',
   'portfolio.programs',
   'portfolio.requests',
+  'portfolio.selections',
   'portfolio.roadmap',
   'portfolio.targets',
   'portfolio.workload',

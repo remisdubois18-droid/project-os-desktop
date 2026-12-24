@@ -181,4 +181,27 @@ export const portfolioMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'portfolio.0006_choix_budget',
+    description: 'D-576 : essais de choix des projets selon un budget et des jours disponibles',
+    up(db) {
+      db.exec(`
+        CREATE TABLE portfolio_selections (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          budget REAL CHECK (budget IS NULL OR budget >= 0),
+          currency TEXT NOT NULL,
+          load_days REAL CHECK (load_days IS NULL OR load_days >= 0),
+          note TEXT NOT NULL DEFAULT '',
+          entries TEXT NOT NULL DEFAULT '[]',
+          archived_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+      `);
+    },
+  },
 ];

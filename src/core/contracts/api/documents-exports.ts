@@ -44,6 +44,8 @@ const exportTarget = { targetPath: z.string().min(1).max(4096), overwrite: z.boo
 const exportSheet = z.discriminatedUnion('kind', [
   /** Demandes affichées, dans l'ordre de l'écran. */
   z.strictObject({ kind: z.literal('requests'), ids: z.array(idSchema).max(PORTFOLIO_EXPORT_MAX_PROJECTS, `On n’exporte pas plus de ${PORTFOLIO_EXPORT_MAX_PROJECTS.toLocaleString('fr-FR')} demandes à la fois.`) }),
+  /** Essai de choix selon le budget (D-576). */
+  z.strictObject({ kind: z.literal('selection'), id: idSchema }),
 ]);
 export type ExportSheet = z.infer<typeof exportSheet>;
 

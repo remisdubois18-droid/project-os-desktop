@@ -16,6 +16,7 @@
  */
 import { z } from 'zod';
 import type { Id, Timestamp } from '../entities';
+import type { SelectionOutcome } from '../../portfolio/selection';
 import { idSchema, noParams, type ModuleApi } from './common';
 import { workloadScenarioSchema, type PortfolioCriterion, type WorkloadScenarioResult } from './portfolio';
 
@@ -151,6 +152,18 @@ export interface ArbitrationInputs {
   priorities: ArbitrationPriorityRow[];
   /** Simulation de charge jointe, telle que calculée à l'enregistrement. */
   workload: { period: 'week' | 'month'; result: WorkloadScenarioResult } | null;
+  /** Essai de choix selon le budget retenu par la décision (D-576) ; absent des arbitrages d'avant. */
+  selection?: ArbitrationSelection | null;
+}
+
+/** Essai figé avec l'arbitrage : ses limites, et chaque projet ou demande avec ses chiffres et sa raison. */
+export interface ArbitrationSelection {
+  name: string;
+  budget: number | null;
+  currency: string;
+  loadDays: number | null;
+  note: string;
+  outcome: SelectionOutcome;
 }
 
 export interface PortfolioArbitration {
@@ -292,6 +305,8 @@ export const portfolioDemandParams = {
       .max(200, 'Au plus 200 projets.')
       .refine((ps) => new Set(ps.map((p) => p.projectId)).size === ps.length, 'Un projet est cité deux fois.'),
     workload: z.strictObject({ period: z.enum(['week', 'month']), includeClosed: z.boolean().optional(), scenario: workloadScenarioSchema }).optional(),
+    /** Essai à figer avec l'arbitrage, recalculé à l'enregistrement. */
+    selection: z.strictObject({ id: idSchema, today: isoDate }).optional(),
   }),
 } as const;
 

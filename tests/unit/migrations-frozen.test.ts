@@ -420,6 +420,7 @@ const INTEGRATED: Record<string, string> = {
   'portfolio.0004_drop_capacities': '6b7f1e785d58e1dbaade26b934ee0ceba99b1c94b0d333a6b24093429796a8c1',
   // D-575 : demandes chiffrées et suivies (branche `version-2`).
   'portfolio.0005_demandes_chiffrees': '7659bc23aeda39547ddd7d408df9c53344908e23bd94e97e2ec3fd9ab7b291d1',
+  'portfolio.0006_choix_budget': 'b03227ecb927d952c73bf8d6628f092e881273588f56dcbb0b5f50689c0e0ad3',
   // Audit du 2026-12-11, INT-04 (US-021, D-353) : nature d'un envoi par la messagerie du projet (`kind`, valeur par défaut 'mail'), DDL seul.
   'connectors.0012_mail_invitation': '5fa22f1b4d1cfe9c175496f513dd463cafca7003502d56285e3b5c7a6737d432',
   // D-358 (US-039) : lien de la réunion Teams gardé dans la trace d'une invitation Microsoft 365.

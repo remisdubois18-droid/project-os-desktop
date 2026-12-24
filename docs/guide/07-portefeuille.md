@@ -5,9 +5,9 @@
 
 ## Indicateurs
 
-Rubrique **Vue d’ensemble** (partie **Portefeuille**, en tête du menu : la partie s’ouvre sur elle) : la page s’ouvre sur **Projets à surveiller**, sa seule vue d’arrivée. Les six
-autres vues — **Dépendances**, **Charge partagée**, **Feuille de route**, **Priorités**, **Programmes**, **Arbitrages** — se
-choisissent sous **Autres vues**, à droite ; **← Projets à surveiller** y ramène. La synthèse
+Rubrique **Vue d’ensemble** (partie **Portefeuille**, en tête du menu : la partie s’ouvre sur elle) : la page s’ouvre sur **Projets à surveiller**, sa seule vue d’arrivée. Les sept
+autres vues — **Dépendances**, **Charge partagée**, **Feuille de route**, **Priorités**, **Programmes**, **Arbitrages**,
+**Choix selon le budget** — se choisissent sous **Autres vues**, à droite ; **← Projets à surveiller** y ramène. La synthèse
 **Priorités par projet** vient en premier — une ligne
 par projet, cinq colonnes (Projet avec son étape, Avancement avec une barre, Blocages, En retard, Prochain jalon) pour repérer
 une décision sans lire douze colonnes. Les projets qui ont le plus de blocages viennent d’abord, puis ceux qui ont le plus de retards. **Chaque valeur ouvre le projet source** sur le bon onglet.
@@ -225,6 +225,26 @@ La vue **Programmes** du Portefeuille (sous **Autres vues**) regroupe les projet
 - **Classement des projets.** Un tableau donne, pour chaque projet, son **Programme** (liste, « Aucun » possible) et sa
   **Direction** (texte libre qui propose les directions déjà saisies) ; le changement s’enregistre aussitôt.
 ![Onglet « Programmes » : totaux par programme et par direction](images/portefeuille-programmes.webp)
+
+## Choix selon le budget
+
+La vue **Choix selon le budget** du Portefeuille (sous **Autres vues**) répond à une question : quels projets et quelles
+demandes tiennent dans le budget ?
+
+- **Créer un essai**, puis donner un **Budget** et, si besoin, des **Jours disponibles**. L’essai retient aussitôt
+  l’ensemble qui a le plus fort total de scores sans dépasser ces limites. En tête : combien sont retenus, leur coût et leur
+  part du score total. Un dépassement s’écrit en rouge.
+- Chaque ligne dit **pourquoi** elle est retenue ou non. **Votre choix** l’emporte sur le calcul : **Toujours retenir** ou
+  **Toujours écarter**. Un coût absent se saisit dans la ligne ; il ne change ni le projet ni la demande.
+- Un élément sans toutes ses notes ne peut pas être choisi par le calcul : **Noter les projets** ouvre les priorités.
+- **Ce que rapporte chaque budget** : la courbe montre à partir de quel montant dépenser plus n’apporte presque plus rien.
+- **Copier dans un nouvel essai** garde le premier et permet d’en régler un autre. **Comparer les essais** les met côte à côte ;
+  ce qui change de l’un à l’autre vient en premier.
+- **Enregistrer la décision…** prépare un arbitrage avec les projets retenus et non retenus. L’essai y est joint avec tous ses
+  chiffres : le modifier ensuite ne change pas la décision gardée. Une demande retenue reste à accepter dans sa fiche.
+- **Exporter…** donne l’essai en PDF ou en Excel. **Mettre cet essai de côté** le range ; **Remettre** le fait revenir.
+
+Les réglages d’un essai s’enregistrent tout seuls. Rien ne change dans les projets ni dans les demandes.
 
 ## Arbitrages
 

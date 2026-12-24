@@ -15,17 +15,18 @@ import { plural } from '../../components/text';
 import { RoadmapPanel } from './roadmap/RoadmapPanel';
 import { PrioritiesPanel } from './priorities/PrioritiesPanel';
 import { ProgramsPanel } from './programs/ProgramsPanel';
+import { SelectionPanel } from './selection/SelectionPanel';
 import { ArbitrationsPanel } from './arbitrations/ArbitrationsPanel';
 import { PortfolioExportButton } from '../../components/print/PortfolioExportButton';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import { isArbitrationAnchor } from '../../../core/decisions';
 
-type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities' | 'programs' | 'arbitrations';
+type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities' | 'programs' | 'arbitrations' | 'selection';
 
 /**
  * Audit de simplicité du 17/12/2026 (lot S4, D-447) : la page sert une action, voir quels projets vont mal. Elle s'ouvre
- * sur « Projets à surveiller » ; les six autres vues sont rangées sous « Autres vues », une à la fois.
+ * sur « Projets à surveiller » ; les autres vues sont rangées sous « Autres vues », une à la fois.
  */
 export const MAIN_VIEW_LABEL = 'Projets à surveiller';
 export const OTHER_VIEWS: readonly { key: Exclude<PanelKey, 'indicators'>; label: string }[] = [
@@ -35,6 +36,7 @@ export const OTHER_VIEWS: readonly { key: Exclude<PanelKey, 'indicators'>; label
   { key: 'priorities', label: 'Priorités' },
   // Audit du 2026-12-11 (FUN-03, FUN-08) : programmes et directions, arbitrages enregistrés.
   { key: 'programs', label: 'Programmes' },
+  { key: 'selection', label: 'Choix selon le budget' },
   { key: 'arbitrations', label: 'Arbitrages' },
 ];
 
@@ -124,10 +126,13 @@ export function PortfolioPage() {
           {viewLabel}
         </h2>
         <span className="portfolio-toolbar-end">
-          <span className="portfolio-closed">
-            <input id="portfolio-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} />
-            <label htmlFor="portfolio-include-closed">Inclure les projets clôturés et archivés</label>
-          </span>
+          {/* L'essai ne porte que sur ce qui reste à décider : la case n'y ferait rien. */}
+          {panel !== 'selection' && (
+            <span className="portfolio-closed">
+              <input id="portfolio-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} />
+              <label htmlFor="portfolio-include-closed">Inclure les projets clôturés et archivés</label>
+            </span>
+          )}
           {panel === 'indicators' && overview.data && (
             <span className="screen-export-bar" data-print-hide="">
               <PortfolioExportButton today={today} includeClosed={includeClosed} projectIds={shownIds} />
@@ -149,6 +154,7 @@ export function PortfolioPage() {
         {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => setPanel('dependencies')} />}
         {panel === 'priorities' && <PrioritiesPanel includeClosed={includeClosed} />}
         {panel === 'programs' && (overview.error ? <ErrorBanner error={overview.error} /> : <ProgramsPanel overview={overview.data} />)}
+        {panel === 'selection' && <SelectionPanel today={today} onRecorded={() => setPanel('arbitrations')} onShowPriorities={() => setPanel('priorities')} />}
         {panel === 'arbitrations' && <ArbitrationsPanel anchor={opening} />}
       </div>
     </div>

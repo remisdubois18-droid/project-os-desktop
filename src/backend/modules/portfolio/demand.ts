@@ -15,6 +15,7 @@
 import type {
   ArbitrationInputs,
   ArbitrationPriorityRow,
+  ArbitrationSelection,
   PortfolioArbitration,
   PortfolioProgram,
   PortfolioPrograms,
@@ -638,6 +639,7 @@ function snapshotInputs(
   svc: PortfolioService,
   workload: { period: 'week' | 'month'; includeClosed?: boolean | undefined; scenario: WorkloadScenarioRequest } | undefined,
   includeClosed: boolean,
+  selection: ArbitrationSelection | null,
 ): ArbitrationInputs {
   const prio = portfolioPriorities(s, svc, includeClosed);
   const classes = classificationMap(s);
@@ -653,6 +655,7 @@ function snapshotInputs(
     criteria: prio.criteria.filter((c) => c.archivedAt === null).map((c) => ({ id: c.id, name: c.name, weight: c.weight, direction: c.direction })),
     priorities,
     workload: workload && scenario ? { period: workload.period, result: scenario } : null,
+    ...(selection ? { selection } : {}),
   };
 }
 
@@ -667,12 +670,14 @@ export function recordArbitration(
     projects: { projectId: string; note?: string | undefined }[];
     workload?: { period: 'week' | 'month'; includeClosed?: boolean | undefined; scenario: WorkloadScenarioRequest } | undefined;
   },
+  /** Essai de choix joint, déjà relevé (`selections.ts`). */
+  selection: ArbitrationSelection | null = null,
 ): PortfolioArbitration {
   // Données d'entrée relevées avant la transaction d'écriture (lecture seule ; les autres appels attendent leur tour, lot compris).
   // Les priorités figées couvrent aussi les projets clos dès qu'un projet cité est clos, ou que la simulation jointe les compte.
   const cited = p.projects.map((x) => s.projects.get(x.projectId));
   const includeClosed = p.workload?.includeClosed === true || cited.some((x) => x.status !== 'active');
-  const inputs = snapshotInputs(s, svc, p.workload, includeClosed);
+  const inputs = snapshotInputs(s, svc, p.workload, includeClosed, selection);
   return s.tx(() => {
     const projects = p.projects.map((x) => ({ project: s.projects.get(x.projectId), note: x.note?.trim() ?? '' }));
     // L'arbitrage s'inscrit à l'historique de chaque projet cité : même garde qu'une écriture de projet prêté ou donné (F3B).

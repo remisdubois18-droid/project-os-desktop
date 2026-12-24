@@ -9,7 +9,7 @@ Project Online (« Portfolio analysis overview », « Perform cost optimization 
 | Ce que font ces outils | Project OS avant | Suite |
 |---|---|---|
 | Demandes chiffrées, avec un responsable et une échéance de réponse ; vue par statut | texte libre, liste seule | D-575, fait |
-| Choisir les projets sous un budget et une capacité, comparer plusieurs essais, forcer un projet dedans ou dehors | score et simulation de charge, sans budget | D-576 |
+| Choisir les projets sous un budget et une capacité, comparer plusieurs essais, forcer un projet dedans ou dehors | score et simulation de charge, sans budget | D-576, fait |
 | Rapports composés par la personne, sur tous les projets : filtres, graphiques reliés, détail d'une valeur | indicateurs fixes, export | D-577 |
 | Fiche d'un programme : objectifs, commanditaire, enveloppe, bénéfices, avancement | nom, texte, totaux | D-578 |
 | Dépendances, feuille de route, charge partagée, priorités pondérées | présent | — |
