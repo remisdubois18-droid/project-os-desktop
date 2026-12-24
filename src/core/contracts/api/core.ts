@@ -107,6 +107,7 @@ export const HISTORY_KINDS = [
   'document_template',
   'element_pack',
   'extension',
+  'flow',
   'import',
   'item',
   'label',
