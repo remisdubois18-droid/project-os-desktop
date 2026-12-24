@@ -6,7 +6,7 @@ import { dragCarriesColumn } from '../../../../core/domain/board-arrange';
 import type { CardDrag, cardMoves } from './kanban-card-moves';
 import { ARROWS } from './kanban-card-moves';
 import { planFilteredDrop } from './kanban-filter';
-import { cellLabel, changesBetween, writeChanges, type BoardGrid, type GridCell } from './kanban-grid';
+import { cellLabel, changesBetween, publishChanges, writeChanges, type BoardGrid, type GridCell } from './kanban-grid';
 import { announceEdge } from './kanban-messages';
 import type { BoardScope } from './kanban-scope';
 
@@ -24,9 +24,11 @@ export interface GridTools {
   /** Case d'où la carte glissée est partie. */
   source: RefObject<string | null>;
   closedLanes: ReadonlySet<string>;
+  /** Case de la carte du geste : le focus y revient (`use-board-focus.ts`). */
+  cardCell: RefObject<{ id: string; cell: string } | null>;
 }
 
-export function gridMoves(scope: BoardScope, { grid, ctx, moves, drag, source, closedLanes }: GridTools) {
+export function gridMoves(scope: BoardScope, { grid, ctx, moves, drag, source, closedLanes, cardCell }: GridTools) {
   const { items, moveLocked, toast, setLive } = scope;
   const cells = grid.lanes.flatMap((l) => l.cells);
 
@@ -43,7 +45,7 @@ export function gridMoves(scope: BoardScope, { grid, ctx, moves, drag, source, c
       const plan = planFilteredDrop(to.full, to.shown, item, index);
       if (plan.noop && changes.length === 0) return false;
       const column = grid.columns.find((c) => c.key === to.column)?.board ?? null;
-      return await moves.commit({ item, column, plan, label: cellLabel(grid, to), also: changes.length > 0 ? (call, card) => writeChanges(call, card, changes) : undefined });
+      return await moves.commit({ item, column, plan, label: cellLabel(grid, to), also: changes.length > 0 ? { write: (call, card) => writeChanges(call, card, changes), written: () => publishChanges(scope.projectId, item.id, changes) } : undefined });
     } catch (err) {
       moves.failure(err);
       return false;
@@ -102,7 +104,11 @@ export function gridMoves(scope: BoardScope, { grid, ctx, moves, drag, source, c
       index = to.shown.length;
     } else if (index < 0 || index >= from.shown.length) return edge();
     const release = begin(item);
-    void moveTo(item, from, to, index).then(release);
+    cardCell.current = { id: item.id, cell: to.key };
+    void moveTo(item, from, to, index).then((done) => {
+      if (!done) cardCell.current = { id: item.id, cell: from.key };
+      release(done);
+    });
   };
   return { onDragOverCell, onDropCell, onCardKey };
 }

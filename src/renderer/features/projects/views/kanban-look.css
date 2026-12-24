@@ -90,6 +90,8 @@ button.kanban-card-count:hover { background: var(--surface-2); color: var(--text
 @media (hover: hover) { .kanban-cell:not(:hover, :focus-within) > .kanban-add { opacity: 0; } }
 .kanban-cover { height: 32px; margin: -12px -13px 0; border-radius: 10px 10px 0 0; overflow: hidden; background: var(--tint-bg, transparent); box-shadow: inset 0 -3px 0 var(--tint, transparent); }
 .kanban-cover:not([data-cover-color]) { height: auto; box-shadow: none; }
+/* Image absente du poste ou illisible : la carte reste sans couverture. */
+.kanban-cover:not([data-cover-color]):empty { display: none; }
 .kanban-cover ~ .kanban-card-blocked { margin-top: 0; border-radius: 0; }
 .kanban-card.is-compact { gap: 4px; padding: 7px 10px; }
 .kanban-card.is-compact > .kanban-card-blocked, .kanban-card.is-compact > .kanban-cover { margin: -7px -10px 2px; padding: 3px 10px; }

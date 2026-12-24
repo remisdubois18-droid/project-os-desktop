@@ -16,6 +16,7 @@ import {
   type BoardModeInfo,
   type FreeColumn,
 } from '../../../core/domain/board';
+import { limitUnderMin } from '../../../core/domain/board-look';
 import { limitClearedSummary, limitProblem, limitSetSummary } from '../../../core/domain/board-limits';
 import { cardHasDoneBox, DONE_DELETED, DONE_NOT_ON_BOARD, DONE_ON_STEPS, doneSummary } from '../../../core/domain/board-done';
 import { findType } from '../../../core/domain/method-model';
@@ -312,6 +313,8 @@ export class BoardService {
       const current = this.s.db.get<LimitRow>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.columnKey);
       const before = current ? Number(current.max_cards) : null;
       if (before === p.limit) return this.state(b);
+      const least = this.s.db.get<{ min_cards: number | null }>('SELECT min_cards FROM board_column_looks WHERE column_id = ? AND project_id = ?', column.id, b.project.id)?.min_cards ?? null;
+      if (p.limit !== null && least !== null && p.limit < Number(least)) throw new PosError('VALIDATION', limitUnderMin(Number(least)));
       if (p.limit === null) {
         this.s.db.run('DELETE FROM board_limits WHERE project_id = ? AND view_key = ? AND column_key = ?', b.project.id, b.view.key, p.columnKey);
         this.record(b, b.project.id, 'limitCleared', limitClearedSummary(name, before!));

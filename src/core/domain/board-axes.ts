@@ -83,7 +83,7 @@ export function axisChoices(ctx: Pick<AxisContext, 'def' | 'typeKeys' | 'labels'
   if (has('due')) out.push({ key: 'due', label: 'Échéance' });
   if (ctx.labels.length > 0) out.push({ key: 'label', label: 'Étiquette' });
   if (types.length > 1) out.push({ key: 'type', label: 'Type' });
-  if (ctx.def.phases.length > 1) out.push({ key: 'phase', label: 'Phase' });
+  if (ctx.def.phases.length > 1) out.push({ key: 'phase', label: 'Étape' });
   const seen = new Set<string>();
   for (const type of types) {
     const roles = new Set([type.roles?.assignee, type.roles?.priority]);
@@ -177,7 +177,7 @@ export function groupKeysOf(axis: BoardAxis, card: AxisCard, ctx: AxisContext): 
   return [keyOf(value)];
 }
 
-const NONE_LABEL: Record<string, string> = { person: 'Sans responsable', priority: 'Sans priorité', label: 'Sans étiquette', due: 'Sans échéance', phase: 'Sans phase' };
+const NONE_LABEL: Record<string, string> = { person: 'Sans responsable', priority: 'Sans priorité', label: 'Sans étiquette', due: 'Sans échéance', phase: 'Sans étape' };
 
 /**
  * Groupes de l'axe, dans l'ordre d'affichage : tous ceux de la méthode ou du projet, même vides (on peut y déposer une carte), et le groupe

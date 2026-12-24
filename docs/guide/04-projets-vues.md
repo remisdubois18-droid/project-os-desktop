@@ -463,7 +463,7 @@ Kanban.
 
 Le bouton **Affichage**, au-dessus du tableau, change ce que vous voyez, jamais les cartes.
 
-- **Lignes** : une ligne par responsable, priorité, échéance, étiquette, type, phase ou champ à choix de la méthode. Un clic
+- **Lignes** : une ligne par responsable, priorité, échéance, étiquette, type, étape ou champ à choix de la méthode. Un clic
   sur le nom d’une ligne la referme.
 - **Colonnes** : remplacer les colonnes du tableau par un autre regroupement, par exemple l’échéance.
 - **Sur les cartes** : cochez ce que vous voulez lire. Le titre et le blocage restent toujours.

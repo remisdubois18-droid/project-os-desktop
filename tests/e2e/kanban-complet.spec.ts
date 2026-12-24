@@ -152,6 +152,18 @@ test('menu d’une carte : modifier, déplacer, couverture ; colonne colorée ; 
   await expect(carte(page, 'Dessiner les pages')).toBeVisible();
   expect((await relire(2)).fields.priorite).toBe('haute');
 
+  // Une modification faite pendant la saisie est refusée, jamais effacée.
+  await menuDe(page, 'Dessiner les pages', 'edit');
+  fenetre = page.getByRole('dialog');
+  await fenetre.getByLabel('Titre').fill('Autre titre');
+  const avant = await relire(2);
+  await appelPont(page, 'items.update', { id: avant.id, rev: avant.rev, fields: { echeance: jour(12) } });
+  await expect(carte(page, 'Dessiner les pages')).toContainText(String(Number(jour(12).slice(8))));
+  await fenetre.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(fenetre.getByRole('alert')).toBeVisible();
+  expect((await relire(2)).fields.echeance).toBe(jour(12));
+  await page.keyboard.press('Escape');
+
   await menuDe(page, 'Dessiner les pages', 'move');
   fenetre = page.getByRole('dialog');
   await fenetre.getByLabel('Colonne').selectOption({ label: 'En cours' });
@@ -207,5 +219,32 @@ test('menu d’une carte : modifier, déplacer, couverture ; colonne colorée ; 
   await expect(page.getByTestId('kanban-flow')).toBeVisible();
   await image(page, '15-mesures');
   await verifierAccessibilite(page, 'Mesures du tableau');
+  await app.close();
+});
+
+test('lignes par étiquette, au clavier : chaque geste part de l’exemplaire qui a le focus', async () => {
+  const s = sandbox();
+  const { app, page, cartes, projectId } = await tableau(s);
+  const ids: string[] = [];
+  for (const name of ['Atelier', 'Budget', 'Contenu']) {
+    const etat = await appelPont<{ labels: { id: string; name: string }[] }>(page, 'label.create', { projectId, name, color: 'bleu' });
+    ids.push(etat.labels.find((l) => l.name === name)!.id);
+  }
+  for (const labelId of [ids[0], ids[1]]) await appelPont(page, 'label.attach', { itemId: cartes[2]!.id, labelId });
+  const fenetre = await affichage(page);
+  await fenetre.getByTestId('kanban-display-lanes').selectOption({ label: 'Étiquette' });
+  await fenetre.getByRole('button', { name: 'Fermer' }).last().click();
+  await expect(carte(page, 'Dessiner les maquettes')).toHaveCount(2);
+  const dans = (nom: string) => ligne(page, nom).locator('.kanban-card', { hasText: 'Dessiner les maquettes' });
+  await dans('Budget').locator('.kanban-card-open').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(ligne(page, 'Budget').locator('.kanban-cell').nth(1).locator('.kanban-card')).toHaveCount(1);
+  await expect(dans('Budget').locator('.kanban-card-open')).toBeFocused();
+  await page.waitForTimeout(2200); // la touche est ignorée tant que le geste précédent n'est pas revenu
+  await page.keyboard.press('Alt+Shift+ArrowDown');
+  await expect(dans('Contenu')).toHaveCount(1);
+  await expect(dans('Budget')).toHaveCount(0);
+  await expect(dans('Atelier')).toHaveCount(1);
+  await expect(dans('Contenu').locator('.kanban-card-open')).toBeFocused();
   await app.close();
 });

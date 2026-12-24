@@ -59,6 +59,16 @@ describe('cartes terminées et délais', () => {
   });
 });
 
+describe('changement de version de la méthode', () => {
+  it('un statut renommé n’est pas un passage : la carte garde sa vraie date de fin', () => {
+    const steps = [{ at: at('2026-12-15'), from: 'todo', to: 'fini' }, { at: at('2026-12-21'), from: 'fini', to: 'done', renamed: true }];
+    const r = report([{ itemId: 'a', createdAt: at('2026-12-14'), state: 'done', steps }]);
+    expect([r.finished, r.lead?.median]).toEqual([1, 1]);
+    expect(band(r, 'done')).toEqual([0, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+    expect(sinceOf({ itemId: 'a', createdAt: at('2026-12-14'), state: 'done', steps })).toBe(at('2026-12-15'));
+  });
+});
+
 describe('cartes qui n’avancent plus', () => {
   it('les plus anciennes d’abord, sans les terminées', () => {
     const cards = [card('a', '2026-12-20'), card('b', '2026-11-01', ['2026-12-13', 'doing']), card('c', '2026-01-01', ['2026-01-02', 'done'])];

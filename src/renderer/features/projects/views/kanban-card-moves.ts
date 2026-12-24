@@ -19,8 +19,11 @@ export const ARROWS: Readonly<Record<string, KeyDirection | undefined>> = { Arro
 /** kanban-focus (CH-363) : annonce d'une touche Alt + flèche ignorée tant que le geste précédent n'est pas revenu dans la liste. */
 const KEY_BUSY = 'Déplacement en cours : réessayez dans un instant.';
 
-/** Écriture faite dans le même lot que le déplacement (valeurs du groupe d'arrivée, D-550). */
-export type SideWrite = (call: CallFn, item: Item) => Promise<void>;
+/** Valeurs du groupe d'arrivée (D-550) : `write` dans le même lot que le déplacement, `written` une fois le lot validé. */
+export interface SideWrite {
+  write: (call: CallFn, item: Item) => Promise<void>;
+  written: () => void;
+}
 
 export interface CardMove {
   item: Item;
@@ -71,9 +74,10 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       if (!also) await call('items.reorder', { id: item.id, rank: rank! });
       else {
         await withBatch(async (inBatch) => {
-          await also(inBatch, item);
+          await also.write(inBatch, item);
           if (rank) await inBatch('items.reorder', { id: item.id, rank });
         });
+        also.written();
         toast.success(`${item.ref} → ${label}`);
         if (byKeyboard.current) claimFocus(item.id);
       }
@@ -100,9 +104,10 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       if (!also) await call('board.placeCard', placement);
       else
         await withBatch(async (inBatch) => {
-          await also(inBatch, item);
+          await also.write(inBatch, item);
           await inBatch('board.placeCard', placement);
         });
+      also?.written();
       publishCardMoved(projectId, item.id); // T12a : réveille les règles de la personne (jamais celles d'un geste groupé, d'une copie ni d'un tri)
       statusDrop.dismiss(); // l3-6 : un panneau de refus d'une autre carte n'a plus lieu d'être
       toast.success(`${item.ref} → ${label}`);

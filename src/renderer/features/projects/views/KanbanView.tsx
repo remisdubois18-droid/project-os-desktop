@@ -390,7 +390,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const drag: CardDrag = { dragging, setDragging, setOver, setDrop, pointerY };
   const moves = cardMoves(scope, { drag, focus, guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say });
   const { onDragOverColumn, onDrop, onCardKey } = moves;
-  const inGrid = grid && gridMoves(scope, { grid, ctx: axisCtx, moves, drag, source: dragSource, closedLanes: lanesFold.ids });
+  const inGrid = grid && gridMoves(scope, { grid, ctx: axisCtx, moves, drag, source: dragSource, closedLanes: lanesFold.ids, cardCell: focus.cardCell });
   const { arrangeColumns, moveNow } = arrangeGestures(scope, { busy: work.arranging, setBusy: (arranging) => setWork({ arranging }), focusUi });
   const gestures = columnGestures(scope, { open, show, work, setWork, sort, menus, focus, limitNote });
   showCard.current = (id) => {

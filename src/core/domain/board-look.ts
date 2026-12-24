@@ -11,6 +11,7 @@ export const VIEW_NAME_MAX = 40;
 export const VIEWS_PER_BOARD_MAX = 20;
 /** Taille d'une image de couverture lue pour l'écran. */
 export const COVER_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const COVER_TOO_BIG = 'Cette image dépasse 5 Mo : elle ne peut pas servir de couverture.';
 
 export const COVER_IMAGE_TYPES = ['.png', '.jpg', '.jpeg', '.webp', '.gif'] as const;
 export const isCoverImage = (fileName: string): boolean => COVER_IMAGE_TYPES.some((ext) => fileName.toLowerCase().endsWith(ext));
@@ -25,6 +26,7 @@ export const NO_LOOK: ColumnLook = { color: null, note: '', minCards: null };
 
 export const MIN_PROBLEM = `Le minimum est un nombre entier de ${BOARD_LIMIT_MIN} à ${BOARD_LIMIT_MAX}.`;
 export const minOverLimit = (limit: number): string => `Le minimum ne peut pas dépasser la limite de la colonne (${limit}).`;
+export const limitUnderMin = (min: number): string => `La limite ne peut pas être sous le minimum de la colonne (${min}).`;
 export const NOTE_PROBLEM = 'La consigne contient un caractère invisible ou de contrôle : retapez-la.';
 
 /** Colonne sous son minimum : un signal, jamais un refus. `counted` : cartes non terminées, comme pour la limite. */
