@@ -31,13 +31,19 @@ export function sawOp(a: OpRef & { seen: TeamSeen }, b: OpRef): boolean {
   return a.deviceId === b.deviceId ? a.seq > b.seq : (a.seen[b.deviceId] ?? 0) >= b.seq;
 }
 
+/**
+ * De même, pour juger `a` ou réunir les saisies : un lot daté d'après lui n'a pas servi à l'écrire. C'est l'autre version d'un lot cité, ou l'auteur a antidaté le sien. Un verdict ne dépend ainsi que de
+ * lots plus anciens, et tous les calculent dans le même ordre.
+ */
+export const knewOp = (a: OpRef & { seen: TeamSeen; stamp: string }, b: OpRef & { stamp: string }): boolean => b.stamp < a.stamp && sawOp(a, b);
+
 const sameOp = (a: OpRef, b: OpRef): boolean => a.deviceId === b.deviceId && a.seq === b.seq;
 const byStampDown = (a: { stamp: string }, b: { stamp: string }): number => (a.stamp < b.stamp ? 1 : a.stamp > b.stamp ? -1 : 0);
 
 /** Ajoute une écriture. Rend la case d'origine si l'écriture est déjà là ou déjà dépassée. */
 export function writeCell<V>(cell: Cell<V>, write: CellWrite<V>): Cell<V> {
-  if (cell.some((w) => sameOp(w, write) || sawOp(w, write))) return cell;
-  return [...cell.filter((w) => !sawOp(write, w)), write].sort(byStampDown);
+  if (cell.some((w) => sameOp(w, write) || knewOp(w, write))) return cell;
+  return [...cell.filter((w) => !knewOp(write, w)), write].sort(byStampDown);
 }
 
 /** Case recalculée depuis toutes les écritures acceptées, dans n'importe quel ordre. */
@@ -108,10 +114,10 @@ export function extendHeads(before: TeamHeads, news: TeamHeads): TeamHeads | nul
 export const seqsOf = (heads: TeamHeads): TeamSeen => Object.fromEntries(Object.entries(heads).map(([deviceId, { seq }]) => [deviceId, seq]));
 
 /**
- * La date d'un lot dépasse celle du lot d'avant du même ordinateur et de tous ceux que son en-tête cite. Sinon le lot est refusé : il a été antidaté.
- * `cited` : dates des lots cités par `seen` et `teamSeen`.
+ * La date d'un lot dépasse celle du lot d'avant du même ordinateur. Sinon le lot est refusé : il a été antidaté. La date des lots qu'il cite ne compte pas : deux
+ * ordinateurs peuvent en tenir deux versions, et diraient l'un oui, l'autre non. Qui antidate un lot ne connaît, pour le juger, que des lots plus anciens (`knewOp`).
  */
-export const isWellDated = (stamp: string, previous: string | null, cited: Iterable<string>): boolean => [...cited, ...(previous === null ? [] : [previous])].every((s) => s < stamp);
+export const isWellDated = (stamp: string, previous: string | null): boolean => previous === null || previous < stamp;
 
 /**
  * Ordinateurs dont l'auteur du lot a reçu un **autre** contenu que ce poste, sous le même numéro. Le lot attend, sauf si le double est déjà

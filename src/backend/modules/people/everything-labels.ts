@@ -206,6 +206,8 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'team_sent',
   'team_looked',
   'team_links',
+  'team_kept',
+  'team_given',
   'team_unsent',
   'team_files_sent',
   'team_files_known',

@@ -651,8 +651,6 @@ describe('clés, versions et remises sans fin', () => {
   it('des milliers de fausses preuves dans un lot qui attend se contrôlent une fois, et n’alertent personne', async () => {
     const { bo, cy } = await trois();
     const vieille = cleEnService(bo)!;
-    await ana.call('team.removeMember', { memberId: moi(bo).self()!.member_id });
-    await tour(ana, cy);
     const { header } = readEnvelope(Buffer.from(dernier(ana, 'team').envelope))!.seal;
     const faux = (i: number) => ({ header: { ...header, seq: 1 }, iv: Buffer.alloc(12, i).toString('base64'), tag: Buffer.alloc(16, i >> 8).toString('base64'), data: 'a'.repeat(64), signature: Buffer.alloc(64, i).toString('base64') });
     const acts = Array.from({ length: 1_000 }, (_, i) => ({ kind: 'device-forked', first: faux(i), second: faux(i + 1) }) as TeamAct);
@@ -661,6 +659,10 @@ describe('clés, versions et remises sans fin', () => {
     const precedent = bo.s.db.get<{ seq: number; sha256: string }>("SELECT seq, sha256 FROM team_ops WHERE scope = 'team' AND device_id = ? ORDER BY seq DESC LIMIT 1", suite.device_id);
     const attente = sealOp(moi(bo).identity(), { format: 'project-os/team-op', version: 1, teamId: suite.team_id, scope: TEAM, deviceId: suite.device_id, seq: (precedent?.seq ?? 0) + 1, previous: precedent?.sha256 ?? null, stamp: formatHlc({ wall: Date.now(), counter: 0, node: suite.device_id }), seen: { [soi(cy).device_id]: { seq: 9_999, sha256: '0'.repeat(64) } }, teamSeen: {}, keyId: vieille.keyId }, corps, vieille.key);
     await depot(bo, suite.device_id).append('team', (precedent?.seq ?? 0) + 1, [attente.bytes], signal);
+    await tour(cy);
+    // Le lot est déjà chez Cy quand son auteur est retiré ; déposé après, il ne se lirait plus.
+    await ana.call('team.removeMember', { memberId: moi(bo).self()!.member_id });
+    await tour(ana);
     EXCHANGE_TIMES.stalledMs = 0;
     await tour(cy, cy);
     expect(cy.s.db.get("SELECT count(*) AS n FROM team_ops WHERE state = 'waiting'")).toEqual({ n: 1 });

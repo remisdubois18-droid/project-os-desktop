@@ -34,7 +34,7 @@ const loi = (cle: string, auteur: string): TeamLaw => {
   return {
     judge: (lot) => (actif && lot.deviceId === auteur && lot.scope.kind === 'project' ? 'coupure' : null),
     guards: () => false,
-    isOut: () => false,
+    isOut: () => false, between: () => [], mayBear: () => true,
     reopened: (lot) => {
       if (lot.acts.length > 0) actif = !actif;
       return [{ scope: cle, deviceId: auteur, from: 1 }];
