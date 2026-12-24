@@ -262,12 +262,12 @@ it('les temps d’un projet effacé : même avis après le ménage, sans quantit
   envoyer(c, deCleo, '2026-10-01');
   for (const [i, rows] of lots.entries()) envoyer(b, rows, `2026-10-${String(i + 2).padStart(2, '0')}`);
   const avant = avisDe(a, b, temps, cle);
-  console.log(avant);
   expect(avant.filter((x) => x.endsWith('ACCEPTE')).length).toBeGreaterThan(3);
   expect(avant.filter((x) => !x.endsWith('ACCEPTE')).length).toBeGreaterThan(5);
   await a.app.call('projects.delete', { id: projet, rev: a.s.projects.get(projet).rev });
   await a.app.call('trash.purgeProject', { projectId: projet, confirmName: 'Site public' });
-  for (const p of [b, c]) p.recevoir(a.envoyer());
+  const envois = a.envoyer();
+  for (const p of [b, c]) p.recevoir(envois);
   expect(ranger(a, [b, c], teamScopeKey(scope))).toBe(true);
   expect(ranger(a, [b, c], cle)).toBe(true);
   expect(avisDe(a, b, temps, cle)).toEqual(avant);

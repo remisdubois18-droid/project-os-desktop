@@ -27,7 +27,7 @@ export function UnreadableItemsNotice({ items, onOpen }: { items: readonly Unrea
 export function UnreadableItemsList({ items }: { items: readonly UnreadableItem[] }) {
   return (
     <>
-      <p>Rien n’a été effacé : ce qui est enregistré reste dans l’Espace de travail. Une fiche de cette liste ne peut plus être modifiée.</p>
+      <p>Rien n’a été effacé : ce qui est enregistré reste dans l’Espace de travail. Le contenu d’une fiche de cette liste ne peut plus être modifié.</p>
       <div className="table-wrap">
         <table className="table" aria-label="Fiches qui ne peuvent pas être lues" data-testid="unreadable-items-list">
           <thead>
@@ -52,7 +52,7 @@ export function UnreadableItemsList({ items }: { items: readonly UnreadableItem[
         <strong>Que faire ?</strong> Faites d’abord une sauvegarde, dans <strong>Paramètres</strong>, rubrique <strong>Sauvegarde et restauration</strong>. Restaurez ensuite une sauvegarde plus
         ancienne dans un autre Espace de travail, pour y retrouver la fiche. Dans ce projet-ci, elle ne peut pas être réparée ni supprimée.
       </p>
-      <p>Tant qu’une fiche ne se lit pas, l’export des vues, des registres et du budget est refusé, les rapports aussi, pour ne rien oublier sans le dire. La sauvegarde reste possible.</p>
+      <p>Tant qu’une fiche ne se lit pas, l’export des vues, des registres et du budget est refusé, et la création d’un point d’avancement aussi, pour ne rien oublier sans le dire. La sauvegarde reste possible.</p>
     </>
   );
 }

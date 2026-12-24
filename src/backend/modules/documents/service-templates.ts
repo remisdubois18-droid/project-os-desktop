@@ -769,7 +769,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
 
   /** Le fichier de cette version est dans le magasin, et rien n'est resté en clair à son ancienne place. */
   private onlyKept(v: TemplateVersionRow): boolean {
-    return keptDocument(this.s.db, { rel: v.relative_path, sha256: v.sha256 }) !== null && lstatSync(this.abs(v.relative_path), { throwIfNoEntry: false }) === undefined;
+    return keptDocument(this.s.db, { rel: v.relative_path, sha256: v.sha256, by: { source: 'document_template_versions', owner: v.id } }) !== null && lstatSync(this.abs(v.relative_path), { throwIfNoEntry: false }) === undefined;
   }
 
   /**
