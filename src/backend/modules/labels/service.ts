@@ -22,6 +22,7 @@ import {
   validateLabelName,
   validateNewLabelCount,
 } from '../../../core/domain/labels';
+import { labelHoldsBoard } from '../../../core/domain/project-boards';
 import { validateSelection } from '../../../core/domain/board-selection';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -135,6 +136,8 @@ export class LabelService {
       const project = this.project(p.projectId, true);
       const existing = this.s.db.get<LabelRow>('SELECT id, project_id, name, color FROM labels WHERE id = ? AND project_id = ?', p.id, project.id);
       if (!existing) throw new PosError('NOT_FOUND', UNKNOWN_LABEL, { id: p.id });
+      const held = this.s.projects.boards(project.id).find((b) => b.retiredAt === null && b.labelId === existing.id);
+      if (held) throw new PosError('VALIDATION', labelHoldsBoard(existing.name, held.name));
       const poses = this.s.db.all<AssignmentRow>('SELECT item_id, label_id FROM label_assignments WHERE label_id = ? AND project_id = ?', p.id, project.id);
       this.s.db.run('DELETE FROM label_assignments WHERE label_id = ? AND project_id = ?', p.id, project.id);
       this.s.db.run('DELETE FROM labels WHERE id = ?', existing.id);

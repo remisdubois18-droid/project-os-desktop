@@ -11,6 +11,8 @@ interface PublicTimer {
   enMarche: boolean;
   secondesDeBase: number;
   horodatage: number;
+  /** Temps prévu du point, en secondes (D-565) ; absent : le temps écoulé est montré. */
+  prevu?: number;
 }
 interface PublicState {
   titre: string;
@@ -80,8 +82,12 @@ function render(): void {
     if (change.etat) collecte.dataset.etat = change.etat;
     else delete collecte.dataset.etat;
   }
-  const { enMarche, secondesDeBase, horodatage } = state.minuteur;
-  temps.textContent = clock(secondesDeBase + (enMarche ? (Date.now() - horodatage) / 1000 : 0));
+  const { enMarche, secondesDeBase, horodatage, prevu } = state.minuteur;
+  const elapsed = Math.floor(secondesDeBase + (enMarche ? (Date.now() - horodatage) / 1000 : 0));
+  // Temps restant ; dépassé, le temps en trop avec un « + » (et une couleur, posée par la page).
+  const late = prevu !== undefined && elapsed > prevu;
+  temps.textContent = prevu === undefined ? clock(elapsed) : late ? `+${clock(elapsed - prevu)}` : clock(prevu - elapsed);
+  temps.toggleAttribute('data-depasse', late);
 }
 
 window.publicScreen?.onState((s) => {

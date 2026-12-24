@@ -26,6 +26,7 @@ export const BOARD_MENU_NAME = 'Menu du tableau';
 
 export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   columns: 'Colonnes…',
+  boards: 'Tableaux du projet…',
   flow: 'Mesures du tableau…',
   foldAll: FOLD_ALL_ENTRY,
   unfoldAll: UNFOLD_ALL_ENTRY,

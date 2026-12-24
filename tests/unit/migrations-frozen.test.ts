@@ -311,6 +311,8 @@ const INTEGRATED: Record<string, string> = {
   'boards.0009_status_choice': 'efa59f021fe2a780e2b13f943110f3264c5f68d4a30bf37c25a1b495e83e0aec',
   // D-551, D-552 : présentation du tableau, couvertures et affichages gardés.
   'boards.0010_look': '86eeb01ad1040cf6b54c6ab0aadd525573f512d49e138b094e2bd34c8e5514a4',
+  // D-606 : tableaux ajoutés à un projet, une table créée vide.
+  'boards.0011_extra_boards': 'd608671d1dadb3af0cdfe7cb8834f344f727ab766986f736c0a09d37b6fc202e',
   // D2B (2026-10-28) : commentaires libres d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
@@ -452,6 +454,8 @@ const INTEGRATED: Record<string, string> = {
   'core.0023_stored_contents': 'b3679478007da1e215d28736835caec973a789ac6dad37f286d8eeecc1570568',
   'cardfiles.0002_contents': '064e7a1ed8fde2535b90ec86f59b3ab7df3be5babfaf1753f1e83ce13f0189de',
   'meetings.0013_contents': 'efb50cdb15f95e3179fd043ff419628d7f563ee5fb3555b8d4637d92649abc80',
+  // D-565 et D-566 : plan des points de l'ordre du jour et séries ; colonnes facultatives ajoutées, aucune lecture.
+  'meetings.0014_agenda_plan': '3387c345396e4d1310d9e09b535aa37786f18f93afcdc54a2a2838b5840f4eb0',
   // D-500 : déclencheurs des versions, des modèles et des fichiers d'origine des documents.
   'documents.0008_contents': '42546dd7a64336c0c7f32cf8568d59d298eba44d6b99222c7423d13fedcbbd3f',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.

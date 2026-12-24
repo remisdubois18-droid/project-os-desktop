@@ -18,6 +18,7 @@ interface Item {
   ref: string;
   rev: number;
   state: string;
+  rank?: string;
   fields: Record<string, unknown>;
 }
 
@@ -249,5 +250,102 @@ test('lignes par étiquette, au clavier : chaque geste part de l’exemplaire qu
   await expect(dans('Budget')).toHaveCount(0);
   await expect(dans('Atelier')).toHaveCount(1);
   await expect(dans('Contenu').locator('.kanban-card-open')).toBeFocused();
+  await app.close();
+});
+
+test('annuler un déplacement : bouton de l’annonce, puis Ctrl + Z ; une carte changée depuis reste où elle est', async () => {
+  const s = sandbox();
+  const { app, page, relire } = await tableau(s);
+  const colonne = (nom: string): Locator => page.locator('.kanban-col', { has: page.getByTestId('kanban-col-title').getByText(nom, { exact: true }) });
+  const titre = 'Dessiner les maquettes';
+  const dansColonne = (nom: string): Locator => colonne(nom).locator('.kanban-card', { hasText: titre });
+  const rang = 2;
+  const avant = await relire(rang);
+
+  await carte(page, titre).dragTo(colonne('Terminée'));
+  await expect(dansColonne('Terminée')).toBeVisible();
+  await image(page, '20-annuler');
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(dansColonne('À faire')).toBeVisible();
+  expect(await relire(rang)).toMatchObject({ state: avant.state, rank: avant.rank });
+
+  // Deux gestes, deux annulations, au clavier.
+  await carte(page, titre).dragTo(colonne('En cours'));
+  await expect(dansColonne('En cours')).toBeVisible();
+  await carte(page, titre).dragTo(colonne('Bloquée'));
+  await expect(dansColonne('Bloquée')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(dansColonne('En cours')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(dansColonne('À faire')).toBeVisible();
+  await expect.poll(async () => (await relire(rang)).state).toBe(avant.state);
+
+  // Le statut changé ailleurs entre-temps n'est jamais écrasé.
+  await carte(page, titre).dragTo(colonne('En cours'));
+  await expect(dansColonne('En cours')).toBeVisible();
+  const maintenant = await relire(rang);
+  await appelPont(page, 'items.transition', { id: maintenant.id, rev: maintenant.rev, to: 'terminee' });
+  await expect(dansColonne('Terminée')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('.toast', { hasText: 'rien n’est annulé' })).toBeVisible();
+  await expect(dansColonne('Terminée')).toBeVisible();
+  await app.close();
+});
+
+test('plusieurs tableaux : en ajouter un, y créer et y faire entrer des cartes, le renommer, le retirer et le remettre', async () => {
+  const s = sandbox();
+  const { app, page, projectId, cartes } = await tableau(s);
+  const fenetre = page.getByRole('dialog');
+  await chooseBoardEntry(page, 'Tableaux du projet…');
+  await expect(fenetre).toContainText('Tableau de la méthode');
+  await page.getByTestId('boards-new').click();
+  await page.getByTestId('boards-name').fill('Site public');
+  await verifierAccessibilite(page, 'Nouveau tableau');
+  await image(page, '21-nouveau-tableau');
+  await page.getByRole('button', { name: 'Créer le tableau' }).click();
+
+  // Le tableau s'ouvre, vide, avec les colonnes de statut ; une carte créée ici y reste.
+  const titreRubrique = page.getByTestId('project-tab-title');
+  await expect(titreRubrique).toHaveText('Site public');
+  await expect(page.getByTestId('kanban-col-title').first()).toHaveText('À faire');
+  await expect(page.locator('.kanban-card')).toHaveCount(0);
+  await page.getByRole('button', { name: '+ Ajouter une carte' }).first().click();
+  await page.locator('.kanban-quick-add input[type="text"]').fill('Choisir le nom de domaine');
+  await page.keyboard.press('Enter');
+  await expect(carte(page, 'Choisir le nom de domaine')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Une carte existante y entre avec l'étiquette du tableau, et se déplace dans ses colonnes.
+  const etiquette = (await appelPont<{ labels: { id: string; name: string }[] }>(page, 'label.get', { projectId })).labels.find((l) => l.name === 'Site public')!;
+  await appelPont(page, 'label.attach', { itemId: cartes[2]!.id, labelId: etiquette.id });
+  await expect(page.locator('.kanban-card')).toHaveCount(2);
+  const colonne = (nom: string): Locator => page.locator('.kanban-col', { has: page.getByTestId('kanban-col-title').getByText(nom, { exact: true }) });
+  await carte(page, 'Dessiner les maquettes').dragTo(colonne('En cours'));
+  await expect(colonne('En cours').locator('.kanban-card')).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(colonne('À faire').locator('.kanban-card')).toHaveCount(2);
+  await image(page, '22-tableau-ajoute');
+
+  // Le tableau de la méthode les montre toujours toutes.
+  await ongletProjet(page, 'Kanban', { exact: true });
+  await expect(page.locator('.kanban-card')).toHaveCount(6);
+
+  await chooseBoardEntry(page, 'Tableaux du projet…');
+  await image(page, '23-tableaux-du-projet');
+  await verifierAccessibilite(page, 'Tableaux du projet');
+  await page.getByRole('button', { name: 'Modifier « Site public »' }).click();
+  await page.getByTestId('boards-name').fill('Site');
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await page.getByRole('button', { name: 'Retirer du menu « Site »' }).click();
+  await page.getByRole('button', { name: 'Remettre « Site » dans le menu' }).click();
+  await page.getByRole('button', { name: 'Ouvrir « Site »' }).click();
+  await expect(titreRubrique).toHaveText('Site');
+  await expect(page.locator('.kanban-card')).toHaveCount(2);
+
+  // Retirer le tableau affiché : on passe à un autre, ses cartes restent.
+  await chooseBoardEntry(page, 'Tableaux du projet…');
+  await page.getByRole('button', { name: 'Retirer du menu « Site »' }).click();
+  await expect(titreRubrique).toHaveText('Kanban');
+  await expect(page.locator('.kanban-card')).toHaveCount(6);
   await app.close();
 });

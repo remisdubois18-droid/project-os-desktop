@@ -639,6 +639,11 @@ export const coreParams = {
     /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
     rank: rankSchema.optional(),
   }),
+  /**
+   * Annule le dernier changement de statut d'un élément (D-605) : la personne qui l'a fait, sur ce poste, dans les dix minutes. Le statut
+   * d'avant revient sans repasser par les conditions de la méthode ; le Journal garde les deux passages.
+   */
+  'items.undoTransition': z.strictObject({ id: idSchema, rev: revSchema }),
   /** Change la place d'une carte sans toucher à son contenu (D1A) : ni `rev`, ni dates, ni auteur ; rang identique : rien d'écrit. */
   'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
   /** Change le parent d'un élément (BAO-2) : ni `rev`, ni dates, ni auteur, comme `items.reorder` ; `null` : à la racine. */
@@ -827,6 +832,7 @@ export interface CoreResults {
   'items.update': Item;
   'items.availableTransitions': TransitionOption[];
   'items.transition': Item;
+  'items.undoTransition': Item;
   'items.reorder': Item;
   'items.setParent': Item;
   'items.setProgress': Item;

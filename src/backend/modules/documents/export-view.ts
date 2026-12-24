@@ -20,6 +20,7 @@ import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { printedBy, printHtml, viewPrintDocument } from '../../../core/documents/print-html';
 import { cutAt, sheetNameOf } from '../../../core/documents/print-workbook';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { withProjectBoards } from '../../../core/domain/project-boards';
 import type { ModuleContext } from '../types';
 import { ODF_WRITE } from './odt';
 import { packageBytes } from './package';
@@ -64,11 +65,12 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le fichier de la vue exportée', example: `C:\\Users\\vous\\Documents\\vue.${p.format}` });
 
   const detail = await ctx.app.call('projects.get', { id: p.projectId });
-  const def = detail.method.definition;
+  const def = withProjectBoards(detail.method.definition, detail.boards);
   const view = def.views.find((v) => v.key === p.viewKey);
   if (!view) throw new PosError('NOT_FOUND', `La vue « ${p.viewKey} » n’existe pas dans la méthode du projet.`, { viewKey: p.viewKey });
   const options = p.options ?? DEFAULT_VIEW_TABLE_OPTIONS;
-  const listed = await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: view.typeKeys });
+  const holds = session.projects.boardHolds(p.projectId, view);
+  const listed = (await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: view.typeKeys })).filter(holds);
   // Éléments affichés (TL3B) : croisement en mémoire avec ce que le compte lit ; un identifiant inconnu, d'un autre projet, supprimé ou
   // illisible n'est pas dans `listed` et disparaît sans le dire. Avant `viewTable` : le tri stable garde l'ordre relatif de l'écran.
   const shown = p.itemIds ? new Set<string>(p.itemIds) : null;

@@ -4,8 +4,11 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { WorkflowDef } from '../../../../core/contracts/method';
 import type { AxisChoice } from '../../../../core/domain/board-axes';
 import { extraFieldChoices, sumChoices, type BoardDisplay } from '../../../../core/domain/board-display';
+import type { LabelRecord } from '../../../../core/domain/labels';
 import { NO_LOOK } from '../../../../core/domain/board-look';
 import { useToast } from '../../../components/toast';
+import type { ProjectContext } from '../../types';
+import { KanbanBoardsDialog } from './KanbanBoardsDialog';
 import { KanbanCoverDialog, KanbanMoveDialog, KanbanQuickEdit } from './KanbanCardDialogs';
 import { KanbanColumnLookDialog } from './KanbanColumnLookDialog';
 import { KanbanDisplayDialog } from './KanbanDisplayDialog';
@@ -14,6 +17,8 @@ import type { BoardScope } from './kanban-scope';
 import type { BoardWindows, ShowWindow } from './use-board-windows';
 
 export interface KanbanLookDialogsProps {
+  ctx: ProjectContext;
+  labels: readonly LabelRecord[];
   scope: BoardScope;
   open: BoardWindows;
   show: ShowWindow;
@@ -31,7 +36,7 @@ export interface KanbanLookDialogsProps {
   onMove: (item: Item, columnKey: string, at: 'top' | 'bottom') => void;
 }
 
-export function KanbanLookDialogs({ scope, open, show, look, display, start, setDisplay, axes, config, onApplyView, flow, workflow, today, onOpenItem, onMove }: KanbanLookDialogsProps) {
+export function KanbanLookDialogs({ ctx, labels, scope, open, show, look, display, start, setDisplay, axes, config, onApplyView, flow, workflow, today, onOpenItem, onMove }: KanbanLookDialogsProps) {
   const toast = useToast();
   const { projectId, view, def, items, columns, moveLocked } = scope;
   const column = columns.find((c) => c.key === open.lookFor);
@@ -57,6 +62,7 @@ export function KanbanLookDialogs({ scope, open, show, look, display, start, set
           onClose={() => show({ display: false })}
         />
       )}
+      {open.boards && !moveLocked && <KanbanBoardsDialog ctx={ctx} viewKey={view.key} labels={labels} onClose={() => show({ boards: false })} />}
       {open.flow && workflow && <KanbanFlowDialog cards={flow.state?.cards ?? null} failed={flow.failed} states={workflow.states} items={items} today={today} onOpen={(id) => (show({ flow: false }), onOpenItem(id))} onClose={() => show({ flow: false })} />}
       {column && !moveLocked && <KanbanColumnLookDialog projectId={projectId} viewKey={view.key} column={column} look={look?.columns.find((c) => c.columnId === column.key) ?? NO_LOOK} onClose={() => show({ lookFor: null })} />}
       {card && !moveLocked && open.card!.kind === 'edit' && (

@@ -62,7 +62,7 @@ export class BoardLookService {
   private board(projectId: string, viewKey: string, write: boolean): { project: Project; def: MethodDefinition; view: ViewDef } {
     const project = this.s.projects.get(projectId);
     if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : son tableau ne se règle pas.');
-    const def = this.s.projects.methodOf(project);
+    const def = this.s.projects.boardMethodOf(project);
     const view = def.views.find((v) => v.key === viewKey && v.kind === 'kanban');
     if (!view) throw new PosError('NOT_FOUND', 'Ce tableau n’existe pas dans la méthode du projet.', { viewKey });
     if (write) this.s.projects.assertWritable(project);
@@ -230,9 +230,10 @@ export class BoardLookService {
   /** Changements de statut des cartes du tableau, archivées comprises, sans les cartes supprimées. */
   getFlow(projectId: string, viewKey: string): BoardFlowState {
     const { project, view } = this.board(projectId, viewKey, false);
+    const holds = this.s.projects.boardHolds(project.id, view);
     const items = this.s.db
       .all<{ id: string; type_key: string; state: string | null; created_at: string }>('SELECT id, type_key, state, created_at FROM items WHERE project_id = ? AND deleted_at IS NULL ORDER BY id', project.id)
-      .filter((i) => view.typeKeys.includes(i.type_key) && !Number.isNaN(Date.parse(i.created_at)));
+      .filter((i) => holds({ id: i.id, typeKey: i.type_key }) && !Number.isNaN(Date.parse(i.created_at)));
     const steps = new Map<string, FlowStep[]>(items.map((i) => [i.id, []]));
     const events = this.s.db.all<{ entity_id: string; action: string; at: string; changes: string }>(
       `SELECT entity_id, action, at, changes FROM events WHERE project_id = ? AND entity_kind = 'item' AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,

@@ -418,7 +418,9 @@ export function ItemEditor({
 
   // Archiver (T4a) : la carte du tableau Kanban du projet, s'il y en a un.
   const kanbanView = method.definition.views.find((v) => v.kind === 'kanban');
-  const itemLabels = useItemLabels(projectId, !!item && kanbanView?.typeKeys.includes(item.typeKey) === true);
+  // D-606 : l'étiquette fait entrer un élément dans un tableau ajouté, même si le premier tableau n'a pas ce type.
+  const labelled = !!item && method.definition.views.some((v) => v.kind === 'kanban' && v.typeKeys.includes(item.typeKey));
+  const itemLabels = useItemLabels(projectId, labelled);
   // NOV-11 (audit du 21/12) : une seule erreur, sous le champ à corriger ; le cadre du haut ne sert plus qu'à ce qui n'a pas de champ.
   const issues = !type ? new Map<string, string>() : engine ? heldMessages(type, auto.held, ruleErrors) : messagesByPlace(type, error?.issues ?? [], ruleErrors);
   const looseRules = type ? ruleErrors.filter((e) => issuePlace(type, e.path) === null) : [];
@@ -897,7 +899,7 @@ export function ItemEditor({
                 </FormField>
               </div>
             )}
-            {item && kanbanView?.typeKeys.includes(item.typeKey) && <ItemLabels item={item} state={itemLabels.state} onEdit={writable ? () => itemLabels.setOpen(true) : undefined} />}
+            {item && labelled && <ItemLabels item={item} state={itemLabels.state} onEdit={writable ? () => itemLabels.setOpen(true) : undefined} />}
           </div>
           {/* F1 (UX-R01) : la règle du jalon est dépliée à la demande. */}
           {method.definition.phases.length > 0 && (
@@ -998,7 +1000,8 @@ export function ItemEditor({
                 <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
               </fieldset>
               <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-                <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+                <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} assignments={itemLabels.state?.assignments ?? []} />
+                <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
               </fieldset>
             </details>
           </aside>

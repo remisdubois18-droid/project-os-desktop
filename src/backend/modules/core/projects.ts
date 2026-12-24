@@ -1,7 +1,7 @@
 /** Projets : création rattachée à une version de méthode publiée (UC-04, UC-05). */
 import { PosError, type Issue } from '../../../core/contracts/errors';
-import type { FieldValues, ModuleColumnValues, Project, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
-import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
+import type { FieldValues, ModuleColumnValues, Project, ProjectBoard, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
+import type { FieldDef, MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
@@ -9,6 +9,7 @@ import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateProjectRules } from '../../../core/domain/rules';
 import { stateCategory } from '../../../core/domain/method-model';
 import { progressTypeFilter } from '../../../core/domain/cockpit';
+import { boardHolds, boardLabelOf, withProjectBoards } from '../../../core/domain/project-boards';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -74,7 +75,7 @@ export class ProjectService {
   detail(id: string): ProjectDetail {
     const project = this.get(id);
     const moduleData = Object.fromEntries([...this.s.projectDataProbes].map(([moduleId, probe]) => [moduleId, probe(this.s, project.id)]));
-    return { project, method: this.s.methods.get(project.methodKey, project.methodVersion), moduleData };
+    return { project, method: this.s.methods.get(project.methodKey, project.methodVersion), moduleData, boards: project.copy ? [] : this.boards(project.id) };
   }
 
   /**
@@ -94,6 +95,31 @@ export class ProjectService {
 
   methodOf(project: Project): MethodDefinition {
     return this.s.methods.definition(project.methodKey, project.methodVersion);
+  }
+
+  /** Tableaux ajoutés au projet (D-606), retirés compris, dans l'ordre de leur création. Une liste de types illisible vaut une liste vide. */
+  boards(projectId: string): ProjectBoard[] {
+    return this.s.db
+      .all<{ id: string; view_key: string; name: string; type_keys: string; label_id: string | null; retired_at: string | null }>(
+        'SELECT id, view_key, name, type_keys, label_id, retired_at FROM board_extra WHERE project_id = ? ORDER BY created_at, id',
+        projectId,
+      )
+      .map((r) => {
+        const keys = parseJson<unknown>(r.type_keys, []);
+        return { id: r.id, viewKey: r.view_key, name: r.name, typeKeys: Array.isArray(keys) ? keys.filter((k): k is string => typeof k === 'string') : [], labelId: r.label_id, retiredAt: r.retired_at };
+      });
+  }
+
+  /** La méthode du projet avec ses tableaux ajoutés : pour ce qui cherche un tableau, jamais pour exporter ou changer la méthode. */
+  boardMethodOf(project: Project): MethodDefinition {
+    return withProjectBoards(this.methodOf(project), this.boards(project.id));
+  }
+
+  /** Cartes d'un tableau : ses types, et son étiquette s'il en a une (D-606). */
+  boardHolds(projectId: string, view: ViewDef): (card: { id: string; typeKey: string }) => boolean {
+    const label = boardLabelOf(view);
+    const labelled = label === null ? [] : this.s.db.all<{ item_id: string }>('SELECT item_id FROM label_assignments WHERE project_id = ? AND label_id = ?', projectId, label);
+    return boardHolds(view, new Set(labelled.map((r) => r.item_id)));
   }
 
   /** Refuse l'écriture dans un projet supprimé, clôturé ou archivé (règle unique : `project-trash`). */
