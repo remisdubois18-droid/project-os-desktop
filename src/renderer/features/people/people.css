@@ -1,7 +1,5 @@
 @layer ecrans {
 /* Module « Liste des personnes » (RES-PERS) — classes préfixées « people- » ; variables de jetons.css seulement, aucune couleur en dur. */
-.people-page section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
-.people-page section h3 { margin-top: 0; }
 .people-note { border-left: 3px solid var(--info); padding-left: 10px; }
 .people-aliases { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .people-aliases li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
@@ -16,4 +14,20 @@
 .people-everything { max-height: 45vh; overflow: auto; margin: 10px 0; }
 .people-everything ul { margin: 6px 0 12px; padding-left: 1.2rem; display: grid; gap: 6px; }
 .people-everything li { overflow-wrap: anywhere; }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+/* Des sections simples : le tableau est le seul cadre de la page. */
+.people-page[data-people] section { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.people-page[data-people] > section { margin-top: 24px; }
+.people-page[data-people] > section + section { padding-top: 16px; border-top: 1px solid var(--line); }
+.people-page[data-people] > section > h3 { margin: 0 0 10px; font-size: var(--size-lead); }
+.people-page .people-form { margin-bottom: 14px; }
+.people-page .table :is(th, td) { padding: 8px 14px; vertical-align: middle; }
+.people-page .table tbody th { color: var(--text); font-size: var(--size-body); font-weight: var(--weight-medium); background: inherit; }
+.people-page tbody .people-form { margin: 0; }
+.people-who { display: flex; align-items: center; gap: 10px; }
+.people-who > .avatar + span { font-weight: var(--weight-strong); }
+.people-gestures { width: 1%; white-space: nowrap; }
+.people-actions { flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 4px; }
 }

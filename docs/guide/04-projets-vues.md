@@ -1561,7 +1561,9 @@ l’Historique, la rubrique « Éléments supprimés » ou un lien direct, comme
 
 La page « Projets » garde pour vous trois raccourcis. Ils ne changent rien aux projets.
 
-**Favoris.** Sous chaque projet, le bouton « Mettre en favori » (devenu « Retirer des favoris » une fois le projet gardé) l'ajoute au bloc « Favoris », tout en haut de la page. Vous pouvez garder 30 projets au plus. Un projet clôturé ou archivé reste dans vos favoris et s'y montre avec son statut, même quand le choix « Actifs » est pris.
+**Favoris.** L'étoile, dans le coin de chaque carte, est le bouton « Mettre en favori » (devenu « Retirer des favoris », étoile pleine, une fois le projet gardé). Elle ajoute le projet au bloc « Favoris », tout en haut de la page. Vous pouvez garder 30 projets au plus. Un projet clôturé ou archivé reste dans vos favoris et s'y montre avec son statut, même quand le choix « Actifs » est pris.
+
+**Ce qui demande une action.** Une carte dit combien d'éléments sont bloqués (en rouge, avec une main), puis combien sont en retard (en jaune). Rien ne s'affiche quand il n'y en a pas.
 
 **Récents.** Le bloc « Récents » montre les 8 derniers projets que vous avez ouverts, le dernier en tête. Un projet compte quand vous entrez dans sa page ; le rouvrir quand il est déjà en tête ne change rien. Le bouton « Vider les récents » vide la liste.
 
