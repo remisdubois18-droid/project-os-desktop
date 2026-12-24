@@ -57,6 +57,8 @@ describe('V-18 — le bloc ouvert suit son élément', () => {
     expect(followOpen([b, c], [a, b, c], [1])).toEqual([2]); // retrait annulé : toujours « c »
     expect(followOpen([a, b, c], [a, c, b], [2])).toEqual([1]);
     expect(followOpen([a, b, c], [a, { n: 'b2' }, c], [1])).toEqual([1]);
+    expect(followOpen([a, b], [a, b, c], [2])).toEqual([2]); // ajouté et ouvert du même geste
+    expect(followOpen([a, b], [a, b], [2])).toEqual([]);
     expect(followOpen([a, b, c], [a, c], [1])).toEqual([]); // l'élément ouvert est retiré : le voisin reste replié
   });
 });
