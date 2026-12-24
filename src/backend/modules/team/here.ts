@@ -189,9 +189,9 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
       forgetting = true;
       setImmediate(() => align());
     },
-    read: () => {
+    announced: () => {
       align();
-      return exchange().readNow();
+      return exchange().announced();
     },
     soon: () => {
       align();
