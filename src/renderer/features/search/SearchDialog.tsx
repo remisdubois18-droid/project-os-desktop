@@ -18,7 +18,7 @@ import { currentProjectNav, subscribeProjectNav } from '../projects/current-proj
 import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { useQuery } from '../../api/hooks';
-import { neverChanges } from '../../api/refresh';
+import type { ChangeNotice } from '../../../core/contracts/entities';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { SaveSearch, SearchShelf, type SearchToRun } from './SavedSearches';
 import { SearchCriteriaBar } from './SearchCriteria';
@@ -70,6 +70,9 @@ export function SearchButton({ onOpen }: { onOpen(): void }) {
   );
 }
 
+/** Un projet ou une méthode a changé ; le contenu d'un projet ne change ni les noms ni les types proposés. */
+const projectsChanged = (notices: readonly ChangeNotice[]): boolean => notices.some((n) => ['project', 'method', 'workspace'].includes(n.entityKind));
+
 /** Types des méthodes des projets, pour chercher par type avant toute réponse */
 async function readTypes(): Promise<string[]> {
   const used = new Map((await call('projects.list', {})).map((p) => [`${p.methodKey}@${p.methodVersion}`, { key: p.methodKey, version: p.methodVersion }]));
@@ -85,8 +88,8 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   });
   const saved = useSavedSearches();
   const toast = useToast();
-  const projects = useQuery(() => call('projects.list', {}), [], neverChanges);
-  const allTypes = useQuery(readTypes, [], neverChanges);
+  const projects = useQuery(() => call('projects.list', {}), [], projectsChanged);
+  const allTypes = useQuery(readTypes, [], projectsChanged);
   // Personnes arrivées après le clic sur une recherche : elle est refaite avec leurs noms.
   const peopleKey = people.map((p) => [p.name, p.self, ...(p.aliases ?? [])].join('|')).join('\n');
   useEffect(() => controller.peopleRead(), [controller, peopleKey]);
