@@ -181,4 +181,92 @@ export const portfolioMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'portfolio.0006_choix_budget',
+    description: 'D-576 : essais de choix des projets selon un budget et des jours disponibles',
+    up(db) {
+      db.exec(`
+        CREATE TABLE portfolio_selections (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          budget REAL CHECK (budget IS NULL OR budget >= 0),
+          currency TEXT NOT NULL,
+          load_days REAL CHECK (load_days IS NULL OR load_days >= 0),
+          note TEXT NOT NULL DEFAULT '',
+          entries TEXT NOT NULL DEFAULT '[]',
+          archived_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+      `);
+    },
+  },
+  {
+    id: 'portfolio.0007_rapports',
+    description: 'D-577 : rapports composés sur tous les projets',
+    up(db) {
+      db.exec(`
+        CREATE TABLE portfolio_reports (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          definition TEXT NOT NULL,
+          archived_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+      `);
+    },
+  },
+  {
+    id: 'portfolio.0008_programmes_objectifs',
+    description: 'D-578 : fiche d’un programme (commanditaire, dates, enveloppe) et objectifs mesurés',
+    up(db) {
+      db.exec(`
+        ALTER TABLE portfolio_programs ADD COLUMN sponsor TEXT NOT NULL DEFAULT '';
+        ALTER TABLE portfolio_programs ADD COLUMN owner TEXT NOT NULL DEFAULT '';
+        ALTER TABLE portfolio_programs ADD COLUMN starts_on TEXT;
+        ALTER TABLE portfolio_programs ADD COLUMN ends_on TEXT;
+        ALTER TABLE portfolio_programs ADD COLUMN envelope REAL CHECK (envelope IS NULL OR envelope >= 0);
+        ALTER TABLE portfolio_programs ADD COLUMN currency TEXT NOT NULL DEFAULT '€';
+        ALTER TABLE portfolio_programs ADD COLUMN rev INTEGER NOT NULL DEFAULT 1;
+        CREATE TABLE portfolio_goals (
+          id TEXT PRIMARY KEY,
+          program_id TEXT REFERENCES portfolio_programs (id),
+          title TEXT NOT NULL,
+          owner TEXT NOT NULL DEFAULT '',
+          kind TEXT NOT NULL CHECK (kind IN ('number', 'fact')),
+          unit TEXT NOT NULL DEFAULT '',
+          start_value REAL NOT NULL,
+          target_value REAL NOT NULL CHECK (target_value <> start_value),
+          starts_on TEXT,
+          due_on TEXT,
+          archived_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE portfolio_goal_projects (
+          goal_id TEXT NOT NULL REFERENCES portfolio_goals (id),
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          PRIMARY KEY (goal_id, project_id)
+        );
+        CREATE INDEX portfolio_goal_projects_project ON portfolio_goal_projects (project_id);
+        CREATE TABLE portfolio_goal_measures (
+          goal_id TEXT NOT NULL REFERENCES portfolio_goals (id),
+          measured_on TEXT NOT NULL,
+          value REAL NOT NULL,
+          note TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY (goal_id, measured_on)
+        );
+      `);
+    },
+  },
 ];

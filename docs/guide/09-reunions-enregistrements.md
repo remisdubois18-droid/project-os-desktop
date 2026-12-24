@@ -57,8 +57,9 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    reprise (l’invitation de la série, pas celle d’une séance déplacée). Project OS n’écrit rien chez le partenaire.
 3. L’application propose des éléments réels du projet : actions ouvertes, en retard ou à échéance proche, décisions à
    instruire, suites de la réunion précédente. Le bouton **Ajouter à l’ordre du jour**, en face d’un élément (par exemple A-1), le reprend.
-4. Ajoutez vos propres points avec **Nouveau point** puis **Ajouter le point** ; réordonnez-les avec les boutons
-   **↑** et **↓**.
+4. Ajoutez vos propres points avec **Nouveau point** puis **Ajouter le point** ; réordonnez-les en les faisant glisser ou
+   avec les boutons **↑** et **↓**. **Minutes** donne le temps prévu. **Modifier** ouvre le point : intitulé, durée, but
+   (Informer, Discuter, Décider) et intervenant. Voir « Un ordre du jour qui tient dans le temps ».
 5. **Dossier de séance** : choisissez un **point d’avancement** pour ajouter ses décisions attendues à l’ordre du jour et
    **Joindre le diaporama du point** ; **Reprendre les participants et leurs rôles** de la réunion précédente ; joignez une
    **version** choisie d’un document du projet (**Joindre cette version** : le fichier « v2-… » tel quel, l’original reste
@@ -79,6 +80,33 @@ de l’élément (« Saisi pendant « v2-… », diapositive n. ») ; le nom d�
 (« v2-… »), celui du diaporama du point n’en porte pas ; comme toute note de point, cette
 phrase est reprise par le compte rendu, et vous pouvez la modifier ou l’effacer dans la Tenue. Rien n’est noté pendant la
 projection d’un document ou d’un schéma du projet : seules les pièces de la réunion le sont.
+
+### Un ordre du jour qui tient dans le temps
+
+Quand la réunion a une heure de début, chaque point montre l’heure à laquelle il commence, tant que les points d’avant ont
+une durée. Sous la liste, **Durée prévue** compare le total à la durée de la réunion et dit combien de minutes il y a en
+trop. **Copier l’ordre du jour** le met dans le presse-papiers, prêt à coller dans un message.
+
+**Points non traités de la dernière fois.** Si la réunion précédente a laissé des points de côté, un cadre les nomme en
+tête de l’ordre du jour : **Reprendre ces points** les ajoute, une seule fois. Rien n’est proposé si aucun point de la réunion
+précédente n’a été marqué. Un compte rendu en préparation, ou une réunion tenue, n’est pas modifié par cette reprise.
+
+### Une réunion qui se répète
+
+Dans **Planifier une réunion**, choisissez une **Répétition** : chaque semaine, toutes les deux semaines, chaque mois à la
+même date, chaque mois le même jour (« le deuxième mardi »), tous les trois mois ou chaque jour. Donnez un nombre de
+réunions, ou une dernière date. L’écran dit combien de réunions seront créées et de quand à quand. Une série compte 60 réunions au plus.
+
+Chaque réunion de la série est une vraie réunion, avec son ordre du jour, ses notes et son compte rendu. Dans l’onglet
+**Préparation**, le bloc **Répétition** permet de passer de l’une à l’autre, et de :
+
+- **Répéter cette réunion…** ou **Prolonger la série…** ;
+- **Reprendre dans les suivantes…** : l’ordre du jour, les participants, l’horaire, le lien ou le titre de cette réunion.
+  Les points et les personnes qui manquent sont ajoutés, aucun n’est retiré. Vous pouvez aussi décaler les dates ;
+- **Arrêter la série…** : les réunions suivantes vont à la corbeille. Celles où l’on a déjà écrit, ou qui ont un
+  enregistrement, sont gardées.
+
+Un jour férié n’est pas évité : déplacez la réunion concernée comme n’importe quelle autre.
 
 ### Préparation : horaire, lieu et enregistrement
 
@@ -114,6 +142,12 @@ lien d’accès et plateforme). Le reste est replié et se déplie d’un clic s
 - **Répéter** et le choix de l’écran de projection restent dans le Dossier de séance.
 
 ![Ordre du jour préparé](images/c01-preparation.webp)
+
+## Retrouver les suites de toutes les réunions
+
+Au-dessus de la liste des réunions, **Suites des réunions** réunit les actions, les décisions et les autres éléments nés en
+réunion : responsable, échéance, statut et réunion d’origine. Les échéances les plus proches viennent en premier. **Montrer
+aussi les suites terminées** ajoute le reste.
 
 ## Tenir la réunion
 
@@ -155,8 +189,12 @@ En tête de la console, la modalité de la réunion (« À distance », « Non p
 Dans **Notes par point**, un bandeau indique « Point 2 sur 5 », le point courant et « Suivant : … » (ou « Dernier point
 de l’ordre du jour »). **Précédent** et **Suivant** changent de point ; seul le point courant est affiché, mais une
 note non enregistrée d’un autre point n’est pas perdue. Le **minuteur** (**Démarrer**, **Pause**, **Reprendre**,
-**Remettre à zéro**) mesure la durée du point ; il repart de zéro quand vous changez de point. Le minuteur ne sert qu’à
-l’écran.
+**Remettre à zéro**) mesure la durée du point. Si le point a une durée prévue, il montre le temps **restant**, puis le temps
+en trop, précédé d’un « + ». Chaque point garde son propre temps : revenir à un point reprend où il en était. Le jour de la
+réunion, le bandeau dit aussi dans combien de minutes elle doit finir. Le minuteur ne sert qu’à l’écran.
+
+Sous le bandeau, **Traité** et **Reporté** disent ce qu’il advient du point ; un second clic retire la marque. La ligne des
+points montre où l’on en est et mène à un point d’un clic. Un point reporté est signalé dans le compte rendu, et proposé à la réunion suivante.
 
 **Journal de séance.** Pendant la Tenue, Project OS note sur ce poste, avec l’heure, chaque passage à un point (et le point
 en cours à l’ouverture de la Tenue), chaque diapositive affichée et la fermeture des diapositives ; pour une pièce de la
@@ -169,7 +207,7 @@ rendu »). Si le journal ne peut pas être écrit (projet clôturé, par exemple
 
 **Projeter** (dans le bandeau de la console) ouvre une seconde fenêtre « Écran public » : sur un écran secondaire,
 en plein écran, s’il y en a un ; sinon dans une fenêtre ordinaire. Elle montre **seulement le titre du point courant
-et le chronomètre**, sur fond noir, et l’état de la collecte pendant un enregistrement de la réunion : jamais vos notes, ni le point suivant, ni une donnée du projet, et on n’y saisit
+et le chronomètre** (le temps restant si le point a une durée), sur fond noir, et l’état de la collecte pendant un enregistrement de la réunion : jamais vos notes, ni le point suivant, ni une donnée du projet, et on n’y saisit
 rien. **Suivant** et **Précédent** y changent le titre. **Écran noir** (ou la touche **Espace** ou **Échap** dans la
 fenêtre publique) masque tout ; la même commande rétablit l’affichage. **Arrêter la projection** ferme la fenêtre ;
 elle se ferme aussi quand vous quittez l’étape « Tenue », changez de réunion, changez ou fermez l’Espace de travail, ou fermez la

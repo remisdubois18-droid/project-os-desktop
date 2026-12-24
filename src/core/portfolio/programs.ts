@@ -36,7 +36,10 @@ export function groupOf(row: PortfolioProjectRow, by: PortfolioGrouping): { key:
   return d ? { key: foldText(d), label: d } : { key: NO_GROUP, label: 'Sans direction' };
 }
 
-/** Totaux par groupe : groupes nommés dans l'ordre alphabétique, puis les projets non classés. */
+/**
+ * Un projet clôturé ou archivé garde son avancement, mais ce qui y reste ouvert n'alerte plus personne.
+ * Totaux par groupe : groupes nommés dans l'ordre alphabétique, puis les projets non classés.
+ */
 export function groupTotals(rows: readonly PortfolioProjectRow[], by: PortfolioGrouping): PortfolioGroupTotal[] {
   const groups = new Map<string, PortfolioGroupTotal>();
   for (const row of rows) {
@@ -47,10 +50,12 @@ export function groupTotals(rows: readonly PortfolioProjectRow[], by: PortfolioG
       g.done += row.progress.value.done;
       g.counted += row.progress.value.counted;
     }
-    g.overdue += countOf(row.overdue);
-    g.blocked += countOf(row.blocked);
-    g.pendingDecisions += countOf(row.pendingDecisions);
-    g.dependencyConflicts += row.dependencyConflicts;
+    if (row.status === 'active') {
+      g.overdue += countOf(row.overdue);
+      g.blocked += countOf(row.blocked);
+      g.pendingDecisions += countOf(row.pendingDecisions);
+      g.dependencyConflicts += row.dependencyConflicts;
+    }
     groups.set(key, g);
   }
   const out = [...groups.values()].map((g) => ({ ...g, ratio: g.counted > 0 ? g.done / g.counted : null }));

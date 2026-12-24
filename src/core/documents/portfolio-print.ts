@@ -25,7 +25,7 @@ import type { PrintDocument, PrintTable } from './print-html';
 /** Écrit pour un indicateur sans objet pour la méthode du projet. */
 export const NOT_APPLICABLE = 'Sans objet';
 
-const STATUS_LABELS: Record<ProjectStatus, string> = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' };
+export const STATUS_LABELS: Record<ProjectStatus, string> = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' };
 
 /** Raison écrite telle que le noyau la donne ; préfixée de « Sans objet » si elle ne commence pas déjà ainsi. */
 const notApplicable = (reason: string) => (reason.startsWith(NOT_APPLICABLE) ? reason : `${NOT_APPLICABLE} (${reason})`);

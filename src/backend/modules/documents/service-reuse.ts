@@ -1,7 +1,7 @@
 /**
  * Documents — reprise de valeurs d'un autre document et divergences avec la donnée de référence (US-053).
  */
-import type { Binding, Divergence, DivergenceReport, TemplateSlot } from '../../../core/contracts/api/documents';
+import type { Binding, Divergence, DivergenceReport, GenerationReport, TemplateSlot } from '../../../core/contracts/api/documents';
 import type { FieldValue, FieldValues, Item, Project } from '../../../core/contracts/entities';
 import { type Issue, PosError } from '../../../core/contracts/errors';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -294,7 +294,8 @@ export abstract class DocumentReuse extends DocumentNative {
     // Même restriction que la génération de la version de base (BAO-14) : aucun élément hors restriction n'est une ligne « ajoutée ».
     const ctx = this.dataContext(c.project, c.def, c.type, c.item, Number(target.version), restrictionMap(storedRestriction(base.report)));
     const current = buildRenderModel(bindings, ctx);
-    const divergences = this.compare(c, bindings, generated, current, controls);
+    const hidden = new Set(parseJson<GenerationReport | null>(base.report, null)?.hidden ?? []);
+    const divergences = this.compare(c, bindings, generated, current, controls, hidden);
     return { report: { ...head, baseVersion: Number(base.version), divergences, unavailable: null }, fileRefusal: null };
   }
 
@@ -304,6 +305,8 @@ export abstract class DocumentReuse extends DocumentNative {
     generated: ReferenceValues,
     current: BuiltModel,
     controls: ReadControl[],
+    /** Emplacements qu'une condition du modèle a laissés hors du document (D-599) : comparés à la donnée seulement. */
+    hidden: ReadonlySet<string>,
   ): Divergence[] {
     const docValues = new Map<string, (string | null)[]>();
     const docRows = new Map<string, Set<string>>();
@@ -328,7 +331,7 @@ export abstract class DocumentReuse extends DocumentNative {
         const gen = generated[b.slot];
         if (!gen) continue;
         const cur = current.values[b.slot];
-        const docs = docValues.get(b.slot);
+        const docs = docValues.get(b.slot) ?? (hidden.has(b.slot) ? [gen.text] : undefined);
         const base = { key: b.slot, slot: b.slot, rowKey: null, column: null, label: b.label || b.slot, source: b.source };
         if (!docs) {
           push({ ...base, kind: 'removed_from_document', provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? null, documentValue: null, referenceValue: cur?.text ?? null, generatedValue: gen.text });
@@ -368,7 +371,7 @@ export abstract class DocumentReuse extends DocumentNative {
           const gen = generated[key];
           if (!gen) continue;
           const cur = current.values[key];
-          const docs = docValues.get(key);
+          const docs = docValues.get(key) ?? (hidden.has(`${b.slot}.${col.column}`) ? [gen.text] : undefined);
           const base = { key, slot: b.slot, rowKey: ref, column: col.column, label: cur?.label ?? gen.label, source: col.source };
           if (!docs) {
             push({ ...base, kind: 'removed_from_document', provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? gen.itemId, documentValue: null, referenceValue: cur?.text ?? null, generatedValue: gen.text });

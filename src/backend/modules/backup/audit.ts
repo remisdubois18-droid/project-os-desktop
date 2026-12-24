@@ -19,7 +19,7 @@ import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from 
 import { plural } from '../../../core/domain/text';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1 ; commentaires, étiquettes, pièces jointes et tableaux : CORR-AUDIT-47, point 5). */
-const SUMMARY_SUBJECT = /^(access_|provider|communication$|recording|comment$|label$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|profile$)/;
+const SUMMARY_SUBJECT = /^(access_|provider|communication$|recording|comment$|label$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|team$|profile$)/;
 
 export interface AuditFilters {
   projectId?: string | null | undefined;
@@ -61,6 +61,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   project_file_out: 'Fichier du projet déposé',
   project_relay_out: 'Don ou prêt de projet',
   project_signer_out: 'Personne reconnue',
+  team: 'Équipe',
   project_relay: 'Reprise de projet',
   profile: 'Nom de session',
   project: 'Projet',
@@ -81,6 +82,9 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   portfolio_request: 'Demande',
   portfolio_program: 'Programme',
   portfolio_arbitration: 'Arbitrage de portefeuille',
+  portfolio_selection: 'Essai de choix des projets',
+  portfolio_report: 'Rapport sur les projets',
+  portfolio_goal: 'Objectif',
   portfolio_priority: 'Note de priorité',
   import: 'Import',
   extension: 'Extension',

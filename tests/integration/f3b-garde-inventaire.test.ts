@@ -65,7 +65,7 @@ const MODULE_DIR: Record<string, string> = {
 };
 const BY_SERVICE: Record<string, string[]> = {
   core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'phases.decide', 'phases.plan', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
-  meetings: ['meetings.schedule', 'meetings.setAccess', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant', 'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.createProposal', 'meetings.acceptProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes'],
+  meetings: ['meetings.schedule', 'meetings.setAccess', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.reorderAgenda', 'meetings.carryOver', 'meetings.repeat', 'meetings.updateFollowing', 'meetings.removeFollowing', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant', 'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.createProposal', 'meetings.acceptProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes'],
   documents: ['documents.generate', 'documents.generateMerged', 'documents.importFile', 'documents.importVersion', 'documents.setArchived', 'documents.applyDivergence', 'documents.addFromLibrary', 'documents.copyTemplate', 'documents.associateTemplate', 'documents.dissociateTemplate', 'documents.setDeliverableTemplate'],
   imports: ['imports.execute', 'imports.revert', 'imports.recordDocuments', 'imports.mappings.save', 'imports.mappings.delete'],
   connectors: ['connectors.apply', 'connectors.run', 'connectors.mailPropose', 'connectors.mailSend'],
@@ -166,6 +166,9 @@ BY_SERVICE.portfolio = ['portfolio.setScore'];
 BY_SERVICE.portfolio.push('portfolio.convertRequest', 'portfolio.classifyProject', 'portfolio.recordArbitration');
 for (const m of ['portfolio.createRequest', 'portfolio.updateRequest', 'portfolio.setRequestScore', 'portfolio.decideRequest', 'portfolio.reopenRequest', 'portfolio.startQualification'])
   EXCEPTIONS[m] = 'demande reçue avant tout projet (ressource de l’espace), pas une ligne de projet';
+for (const m of ['portfolio.saveSelection', 'portfolio.archiveSelection']) EXCEPTIONS[m] = 'essai de choix selon le budget (ressource de l’Espace de travail), aucun projet écrit';
+for (const m of ['portfolio.saveReport', 'portfolio.archiveReport']) EXCEPTIONS[m] = 'rapport sur tous les projets (ressource de l’Espace de travail), aucun projet écrit';
+for (const m of ['portfolio.saveGoal', 'portfolio.measureGoal', 'portfolio.archiveGoal']) EXCEPTIONS[m] = 'objectif du portefeuille (ressource de l’Espace de travail), aucun projet écrit';
 for (const m of ['portfolio.saveProgram', 'portfolio.archiveProgram']) EXCEPTIONS[m] = 'programme du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.saveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';

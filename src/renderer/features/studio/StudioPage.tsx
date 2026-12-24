@@ -26,6 +26,9 @@ import { buildGallery, GALLERY, versionRows, type CardAction, type GalleryCard, 
 import { cardToken, MethodGallery, useCardContents } from './MethodGallery';
 import { ChangesAgainstPrevious } from './ChangesView';
 import { MethodVersions } from './MethodVersions';
+import { MethodProjects } from './MethodProjects';
+import { FromProjectDialog } from './FromProjectDialog';
+import { ScreenExportDialog } from '../../components/print/ScreenExportDialog';
 import { ArchivedDraftsSection, ArchiveVersionDialog } from './ArchiveDialogs';
 import { ABANDON_CATALOG_LABEL, abandonCatalogName, abandonConfirm } from './mots-methodes';
 import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
@@ -73,6 +76,7 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, onBack, onOp
   const record = useQuery(() => call('methods.get', { key: methodKey, version }), [methodKey, version], (n) => n.some((x) => x.entityKind === 'method' || x.entityKind === 'project'));
   const summary = methods.find((m) => m.key === methodKey && m.version === version);
   const [archiving, setArchiving] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   /** Restaure la version affichée (bouton d'en-tête) ou une autre version archivée de la méthode (liste « Versions »). */
   const restore = async (target = version) => {
@@ -123,6 +127,7 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, onBack, onOp
           <Button onClick={() => onCreate({ kind: 'copy', from: summary })}>Copier</Button>
           {summary.origin !== 'builtin' && !isLibraryKey(summary.key) && <Button onClick={() => onCreate({ kind: 'version', from: summary })}>Nouvelle version</Button>}
           {summary.status !== 'draft' && <Button onClick={() => onExport(summary)}>Exporter…</Button>}
+          <Button onClick={() => setSheet(true)}>Fiche à imprimer…</Button>
           {summary.status === 'published' && (
             <Button aria-label={`Archiver la version ${version} de « ${summary.name} »`} onClick={() => setArchiving(true)}>
               {`Archiver la version ${version}…`}
@@ -138,11 +143,22 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, onBack, onOp
       {summary?.status === 'deprecated' && <p className="muted small" id={`restore-version-note-${summary.key}-${version}`}>La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
       <ErrorBanner error={record.error ?? error} />
       <MethodVersions rows={rows} headerNoteId={headerNote && summary ? `restore-version-note-${summary.key}-${version}` : null} onAction={onRow} />
+      {summary && <MethodProjects methodKey={methodKey} methodName={summary.name} methods={methods} />}
       {record.data && <ChangesAgainstPrevious methodKey={methodKey} version={version} definition={record.data.definition} versions={ofKey} level={2} />}
       {record.loading && !record.data && <Spinner />}
       {record.data && <MethodViewer record={record.data} />}
       <ArchivedDraftsSection drafts={archivedDrafts.filter((d) => d.key === methodKey)} methods={methods} />
       {archiving && summary && <ArchiveVersionDialog summary={summary} onClose={() => setArchiving(false)} />}
+      {sheet && summary && (
+        <ScreenExportDialog
+          testId="method"
+          title="Fiche de la méthode"
+          intro="Étapes, documents et réunions attendus, règles, statuts, champs et vues : tout le contenu de cette version, à lire sans Project OS."
+          fileStem={`Méthode ${summary.name} ${summary.version}`}
+          onExport={(format, target) => call('documents.exportMethod', { key: summary.key, version: summary.version, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
+          onClose={() => setSheet(false)}
+        />
+      )}
     </div>
   );
 }
@@ -169,10 +185,12 @@ export function StudioPage() {
   const [importing, setImporting] = useState(false);
   const [library, setLibrary] = useState(false);
   const [wizard, setWizard] = useState(false);
+  const [fromProject, setFromProject] = useState(false);
   const [archiving, setArchiving] = useState<MethodVersionSummary | null>(null);
   /** « Utiliser » d'une carte : la création d'un projet s'ouvre avec cette méthode et cette version déjà choisies (E13). */
   const [using, setUsing] = useState<{ key: string; version: string } | null>(null);
   const contents = useCardContents(methods.data);
+  const [query, setQuery] = useState('');
   const archived = useQuery(() => call('methods.archivedDrafts', {}), [], (n) => n.some((x) => x.entityKind === 'method'));
   const archivedDrafts = archived.data ?? [];
 
@@ -254,6 +272,7 @@ export function StudioPage() {
   const onPath = (id: PathId) => {
     remember();
     if (id === 'adapt') setCreate({ kind: 'copy' });
+    else if (id === 'project') setFromProject(true);
     else if (id === 'assistant') setWizard(true);
     else if (id === 'import') setImporting(true);
     else setCreate({ kind: 'blank' });
@@ -346,6 +365,7 @@ export function StudioPage() {
         />
       )}
       {wizard && <CreateMethodWizard onClose={() => setWizard(false)} onCreated={openWizardResult} />}
+      {fromProject && <FromProjectDialog methods={methods.data ?? []} archivedKeys={archivedDrafts.map((d) => d.key)} onClose={() => setFromProject(false)} onCreated={(r) => { setFromProject(false); openCreated(r); }} />}
       {create && <CreateDialog request={create} methods={methods.data ?? []} archivedKeys={archivedDrafts.map((d) => d.key)} onClose={() => setCreate(null)} onCreated={openCreated} />}
       {exporting && (
         <ExportDialog
@@ -439,6 +459,9 @@ export function StudioPage() {
       {methods.data && (
         <MethodGallery
           gallery={gallery}
+          contents={contents}
+          query={query}
+          onQuery={setQuery}
           onPath={onPath}
           onAction={onCardAction}
           onLibrary={() => {
