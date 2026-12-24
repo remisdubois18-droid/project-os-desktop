@@ -23,27 +23,40 @@ const line = (props: Parameters<typeof LastBackupLine>[0]) => renderToStaticMark
 
 describe('dernière sauvegarde, en tête de la page', () => {
   it('jamais sauvegardé : dit et signalé', () => {
-    const html = line({ lastSuccessAt: null, stale: false, configured: false });
+    const html = line({ lastSuccessAt: null, stale: false, schedule: 'off' });
     expect(html).toContain('Aucune sauvegarde pour le moment');
     expect(html).toContain('Aucune sauvegarde programmée');
     expect(html).toContain('is-due');
   });
 
   it('récente et programmée : son âge, sans alerte', () => {
-    const html = line({ lastSuccessAt: new Date().toISOString(), stale: false, configured: true });
+    const html = line({ lastSuccessAt: new Date().toISOString(), stale: false, schedule: 'ready' });
     expect(html).toContain('Dernière sauvegarde il y a moins d’un jour');
     expect(html).toContain('Sauvegarde programmée active');
     expect(html).not.toContain('is-due');
   });
 
   it('trop ancienne : signalée même si elle est programmée', () => {
-    expect(line({ lastSuccessAt: '2026-01-01T00:00:00.000Z', stale: true, configured: true })).toContain('is-due');
+    expect(line({ lastSuccessAt: '2026-01-01T00:00:00.000Z', stale: true, schedule: 'ready' })).toContain('is-due');
+  });
+
+  it.each(['vault-locked', 'vault-unusable', 'other-host', 'moved', 'unreadable', 'newer'] as const)('programmée mais arrêtée (%s) : jamais dite active, et signalée', (schedule) => {
+    const html = line({ lastSuccessAt: new Date().toISOString(), stale: false, schedule });
+    expect(html).toContain('La sauvegarde programmée ne se fait pas');
+    expect(html).not.toContain('active');
+    expect(html).toContain('is-due');
+  });
+
+  it('réglage pas encore lu : seule la date est donnée', () => {
+    const html = line({ lastSuccessAt: new Date().toISOString(), stale: false, schedule: null });
+    expect(html).toContain('Dernière sauvegarde il y a moins d’un jour');
+    expect(html).not.toContain('programmée');
   });
 });
 
 describe('frise des étapes sur les cartes de méthode', () => {
   const gallery = buildGallery({ methods: [] });
-  const html = renderToStaticMarkup(createElement(MethodGallery, { gallery, onPath: () => undefined, onAction: () => undefined, onLibrary: () => undefined }));
+  const html = renderToStaticMarkup(createElement(MethodGallery, { gallery, query: '', onQuery: () => undefined, onPath: () => undefined, onAction: () => undefined, onLibrary: () => undefined }));
 
   it('autant de barres que d’étapes, cachées aux lecteurs d’écran : les étapes sont écrites dessous', () => {
     const card = html.slice(html.indexOf('<h3>Cycle en V</h3>'));

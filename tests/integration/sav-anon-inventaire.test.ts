@@ -63,7 +63,8 @@ const TABLES_FIGEES = [
   'trash_purges',
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, classement des projets, arbitrages.
   'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions',
-  'portfolio_request_scores', 'portfolio_requests',
+  'portfolio_request_scores', 'portfolio_requests', 'portfolio_selections', 'portfolio_reports',
+  'portfolio_goals', 'portfolio_goal_projects', 'portfolio_goal_measures',
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
   'timesheets_review_settings', 'timesheets_visas',
   // Ma journée (D-562, D-563), propre au poste.
@@ -77,6 +78,8 @@ const TABLES_FIGEES = [
   // D-500 : à qui sert chaque contenu gardé par l'application.
   'stored_contents',
   'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
+  // D-533 : l'équipe, vue de cet ordinateur.
+  'team_self', 'team_acts', 'team_invitations',
 ];
 
 /**
@@ -84,6 +87,9 @@ const TABLES_FIGEES = [
  * la sauvegarde complète les garde. Elles n'ont donc aucune colonne à classer ici.
  */
 const HORS_EXPORT: Record<string, string> = {
+  team_self: 'place de cet ordinateur dans l’équipe, et sa demande d’entrée (D-533)',
+  team_acts: 'actes signés de l’équipe reçus ici : ils se reçoivent de nouveau, jamais d’un export (D-533)',
+  team_invitations: 'invitations faites sur ce poste, avec leur code (D-533)',
   project_signers: 'personnes que ce poste a reconnues (F1B, D-88)',
   survey_ballot_answers: 'réponses brutes d’un sondage anonyme encore ouvert (SONDAGES D2 ; réponse du propriétaire D-260 : « Garder et prévenir »)',
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
@@ -362,7 +368,46 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   portfolio_request_scores: { request_id: ID, criterion_id: ID, score: NOMBRE, updated_at: DATE },
   portfolio_request_decisions: { id: ID, request_id: ID, outcome: ETAT, note: libre('justification de la décision, saisie'), decided_at: DATE },
-  portfolio_programs: { id: ID, name: libre('nom du programme, saisi'), description: libre('description du programme, saisie'), archived_at: DATE, created_at: DATE, updated_at: DATE },
+  portfolio_programs: { id: ID, name: libre('nom du programme, saisi'), description: libre('but du programme, saisi'), starts_on: DATE, ends_on: DATE, envelope: NOMBRE, currency: technique('devise de l’enveloppe'), rev: REV, archived_at: DATE, created_at: DATE, updated_at: DATE },
+  portfolio_goals: {
+    id: ID,
+    program_id: ID,
+    title: libre('objectif, saisi'),
+    kind: ETAT,
+    unit: libre('unité de la mesure, saisie'),
+    start_value: NOMBRE,
+    target_value: NOMBRE,
+    starts_on: DATE,
+    due_on: DATE,
+    archived_at: DATE,
+    created_at: DATE,
+    updated_at: DATE,
+    rev: REV,
+  },
+  portfolio_goal_projects: { goal_id: ID, project_id: ID },
+  portfolio_goal_measures: { goal_id: ID, measured_on: DATE, value: NOMBRE, note: libre('remarque sur la mesure, saisie') },
+  portfolio_selections: {
+    id: ID,
+    name: libre('nom de l’essai, saisi'),
+    budget: NOMBRE,
+    currency: technique('devise du budget'),
+    load_days: NOMBRE,
+    note: libre('note de l’essai, saisie'),
+    entries: technique('choix imposés : identifiants, modes et nombres (JSON)'),
+    archived_at: DATE,
+    created_at: DATE,
+    updated_at: DATE,
+    rev: REV,
+  },
+  portfolio_reports: {
+    id: ID,
+    name: libre('nom du rapport, saisi'),
+    definition: libre('titres des cadres, saisis ; filtres sans aucun nom de personne (JSON)'),
+    archived_at: DATE,
+    created_at: DATE,
+    updated_at: DATE,
+    rev: REV,
+  },
   portfolio_project_class: { project_id: ID, program_id: ID, direction: libre('direction ou service du projet, saisi'), updated_at: DATE },
   portfolio_arbitrations: {
     id: ID,
@@ -442,6 +487,10 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     general_notes: libre('notes générales de la réunion, saisies'),
     updated_at: DATE,
     modality: technique('modalité de la réunion : en salle, à distance ou hybride'),
+    series_id: ID,
+    series_unit: technique('rythme de la série (D-566) : jour, semaine, mois'),
+    series_interval: technique('pas du rythme de la série, un nombre'),
+    series_origin: DATE,
     start_time: technique('heure de début de la réunion (hh:mm ; MANDAT-AUTONOMIE heures, CH-385)'),
     end_time: technique('heure de fin de la réunion (hh:mm ; MANDAT-AUTONOMIE heures, CH-385)'),
     time_zone: technique('fuseau horaire des heures de la réunion (MANDAT-AUTONOMIE heures, CH-385), nom IANA'),

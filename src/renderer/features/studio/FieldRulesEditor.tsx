@@ -4,7 +4,7 @@
  */
 import type { Condition, FieldDef, FieldFormat, WorkflowStateDef } from '../../../core/contracts/method';
 import { DEFAULT_CURRENCY, FORMAT_LABELS, formatNumber, formatsFor, RATING_LIMIT, RATING_MAX } from '../../../core/domain/number-format';
-import { describeCondition, defaultRowFor, fromBuilder } from '../../../core/studio/condition-builder';
+import { defaultRowFor, fromBuilder } from '../../../core/studio/condition-builder';
 import { ConditionsEditor } from './ConditionsEditor';
 import { fid } from './paths';
 
@@ -199,18 +199,4 @@ export function DependentListEditor({ field, siblings, idBase, onChange }: { fie
       )}
     </div>
   );
-}
-
-/** Ce que D-595 ajoute à un champ, en quelques mots : ligne repliée de l'éditeur et lecture d'une méthode. */
-export function fieldRuleParts(f: FieldDef, siblings: FieldDef[], stateLabels: Record<string, string> = {}): string[] {
-  const ctx = { fields: siblings, stateLabels };
-  const parent = siblings.find((x) => x.key === f.optionsFrom);
-  return [
-    ...(f.format ? [`présentation : ${FORMAT_LABELS[f.format].toLocaleLowerCase('fr-FR')}`] : []),
-    ...(f.unit ? [`unité : ${f.unit}`] : []),
-    ...(f.decimals !== undefined ? [`décimales montrées : ${f.decimals}`] : []),
-    ...(f.visibleWhen ? [`affiché si ${describeCondition(f.visibleWhen, ctx)}`] : []),
-    ...(f.requiredWhen ? [`obligatoire si ${describeCondition(f.requiredWhen, ctx)}`] : []),
-    ...(f.optionsFrom ? [`choix selon « ${parent?.label ?? f.optionsFrom} »`] : []),
-  ];
 }
