@@ -35,9 +35,13 @@
 .timeline-radio { padding: 2px 8px; }
 .timeline-radio:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .timeline-radio:has(input[aria-disabled='true']) { cursor: default; color: var(--muted); }
-.timeline-controls { gap: 8px 20px; margin-bottom: 8px; }
+/* Un seul bouton « Affichage » sur la ligne des outils ; ses réglages se posent sur la frise au lieu de la repousser. */
+.timeline-controls { position: relative; }
+.timeline-panel:not([hidden]) { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; display: grid; justify-items: start; gap: 12px; width: max-content; max-width: min(620px, 80vw); padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
+.timeline-panel .timeline-radios { padding: 0; background: transparent; }
+.timeline-panel .timeline-radios-title { flex-basis: 100%; margin: 2px 8px 4px; }
 .timeline-radios { padding: 2px; border-radius: 9px; background: var(--surface-2); }
-.timeline-radios > .timeline-radios-title { margin: 0 4px 0 10px; color: var(--muted); font-weight: var(--weight-normal); }
+.timeline-radios > .timeline-radios-title { color: var(--muted); font-weight: var(--weight-normal); }
 @media (forced-colors: active) {
   .wbs-switch-option.is-checked, .gantt-switch-option.is-checked, .timeline-radio:has(input:checked) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
@@ -49,6 +53,10 @@
 .view-list .table tbody td { vertical-align: middle; }
 .list-person { display: inline-flex; align-items: center; gap: 8px; }
 .timeline-label-col .link-button { color: var(--text); }
+/* La frise prend toute la largeur sous « Frise / Gantt / Équipe » ; le mois reste écrit quand ses premiers jours ont défilé. */
+.timeline-scroll { clear: both; }
+.timeline-month { overflow: clip; }
+.timeline-month > span { position: sticky; left: calc(var(--timeline-names) + 6px); }
 
 /* ---------- Planning et Calendrier (D-520) : un blocage en rouge avec la main, un retard en jaune, de l'échéance à aujourd'hui ---------- */
 .blocked-tag { flex: none; gap: 5px; }
@@ -121,3 +129,54 @@
 .list-columns-move { display: inline-flex; gap: 4px; }
 .list-saved { display: flex; align-items: center; gap: 8px; }
 .list-saved > :first-child { flex: 1 1 auto; }
+
+/* ---------- Kanban : les cartes sous une seule ligne d'outils ; ce qui explique le tableau se lit sous les colonnes ---------- */
+.kanban-foot { display: grid; gap: 4px; margin-top: 12px; }
+.kanban-foot .kanban-mode { margin: 0; }
+
+/* ---------- Pages de réglage d'un projet (Étapes et jalons, Dépendances, Fiche projet) : des parties séparées par un trait, plus de cadres empilés ---------- */
+:is(.phases-tab, .sheet-layout) > :is(.card, .sheet), .portfolio-tab > .portfolio-block { margin: 0; padding: 24px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+:is(.phases-tab, .sheet-layout) > :is(.card, .sheet):first-child { padding-top: 8px; border-top: 0; }
+:is(.phases-tab, .sheet-layout) { gap: 0; }
+:is(.phases-tab, .sheet-layout) > .card > h2, :is(.phases-tab, .sheet-layout) > .card > .title-with-help > h2, .portfolio-tab > .portfolio-block > h3 { font-size: var(--size-lead); }
+:is(.phases-tab, .portfolio-tab) .table-wrap { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+:is(.phases-tab, .portfolio-tab) .table :is(th, td):first-child { padding-left: 0; }
+:is(.phases-tab, .portfolio-tab) :is(.cockpit-list, .check-failing, .table) .link-button { color: var(--text); font-weight: var(--weight-medium); }
+:is(.phases-tab, .portfolio-tab) :is(.cockpit-list, .check-failing, .table) .link-button:hover { color: var(--primary); }
+.portfolio-tab .portfolio-conflict-row { background: transparent; }
+.sheet > .form-section { margin: 20px 0 0; padding: 0; border: 0; }
+.sheet > fieldset.form-section > legend { padding: 0; margin-bottom: 10px; font-size: var(--size-lead); }
+.sheet > details.form-section { padding: 12px 0; border-top: 1px solid var(--border); }
+.sheet > details.form-section + details.form-section { margin-top: 0; }
+.phases-tab > .card > .cockpit-list { margin-bottom: 12px; }
+.phases-tab > .card > .btn + .muted, .phases-tab > .card > p > .btn + .muted { margin-left: 8px; }
+.phases-tab > .card > .muted + .title-with-help { margin-top: 18px; }
+.phases-tab .title-with-help, .sheet-layout .title-with-help { margin-bottom: 8px; }
+:is(.phases-tab, .sheet-layout) .title-with-help > :is(h2, h3) { margin: 0; }
+.sheet > .btn { margin: 0 8px; }
+.milestone-planning input[type='date'] { max-width: 190px; }
+
+/* ---------- Autres rubriques d'un projet (D-522) : les parties se suivent, séparées par un trait ; un seul titre, celui de la page ---------- */
+:is(.baselines-tab, .changes-tab) > .card, .quality-block, .stk-block, .comm-plan { margin: 0; padding: 22px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+:is(.baselines-tab, .changes-tab) > .card:first-child, .quality-block:first-child, .stk-block:first-child, .comm-plan { padding-top: 8px; border-top: 0; }
+.changes-tab, .quality, .stk { gap: 0; }
+:is(.baselines-tab, .changes-tab) > .card > h2, .quality-block > h2, .stk-block > h2, .comm h2 { margin: 0 0 10px; font-size: var(--size-lead); }
+.stk > .stk-toolbar { margin-bottom: 16px; }
+:is(.baselines-tab, .changes-tab, .quality, .stk, .comm-plan) .table-wrap { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+:is(.comm-side, .comm-main) { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.comm-main { padding-left: 20px; border-left: 1px solid var(--border); }
+.comm-item[aria-current='true'] { border-color: transparent; background: var(--primary-soft); }
+.quality-tests { padding: 0; border: 0; }
+.doc-visas-reviewer { padding: 8px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.doc-visas-form { padding: 12px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+/* Titre lu seulement : le geste principal se place au début de la ligne. */
+:is(.section-header, .reports-toolbar):has(> h2.sr-only) { justify-content: flex-start; margin-bottom: 10px; }
+/* Dans un tableau, un titre se lit en noir ; il devient bleu quand on le vise. */
+.table td .link-button { color: var(--text); font-weight: var(--weight-medium); }
+.table td .link-button:hover { color: var(--primary); }
+@media (max-width: 900px) { .comm-main { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--border); } }
+
+/* Avancement du tableau de bord, sous la frise : une partie de la page, sans cadre. */
+.cockpit-frise + .cockpit-card { margin: 24px 0; padding: 20px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+.cockpit-frise + .cockpit-card h2 { font-size: var(--size-lead); }
+.demand-arbitrations > .portfolio-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

@@ -114,7 +114,7 @@ export class TeamReview {
   private search(): Found[] {
     const read = new Map(this.s.db.all<{ id: string; mark: string }>('SELECT id, mark FROM team_review_read').map((r) => [r.id, r.mark]));
     const isRead: IsRead = (id, lasting) => [lasting, REDONE].includes(read.get(id) ?? '');
-    const found = [...this.conflicts(), ...this.kept(), ...this.asides(), ...this.refused(isRead), ...this.late(), ...this.milestones()];
+    const found = [...this.conflicts(), ...this.kept(), ...this.lostAdditions(), ...this.asides(), ...this.refused(isRead), ...this.late(), ...this.milestones()];
     // Un projet à la corbeille n'attend plus rien ; tout revient avec lui.
     return found.filter(({ entry, lasting, project }) => !isRead(entry.id, lasting) && !(project && isProjectTrashed(project)));
   }
@@ -193,7 +193,7 @@ export class TeamReview {
   }
 
   private together(shown: TeamReviewValue, others: readonly TeamReviewValue[]): string {
-    const people = [...new Set([shown, ...others].map((v) => this.who(v)))];
+    const people = [...new Set([shown, ...others].map((v) => this.who(v)))].sort((a, b) => Number(b === 'vous') - Number(a === 'vous'));
     return people.length === 1 ? `Saisie en même temps sur deux ordinateurs par ${people[0]}.` : `Saisie en même temps par ${people.slice(0, -1).join(', ')} et ${people.at(-1)}.`;
   }
 
@@ -210,7 +210,13 @@ export class TeamReview {
       const id = idOf(['cell', c.scope, c.tbl, c.key, this.groupOf(this.table(c.tbl), c.cell)[0]!]);
       groups.set(id, [...(groups.get(id) ?? []), c]);
     }
-    return [...groups.values()].flatMap((lines) => {
+    const settling = new Set<string>();
+    const all = [...groups.values()];
+    for (const [first] of all as [ConflictLine][]) {
+      const row = this.rowOf(first.tbl, first.key);
+      if (row && !this.texts.isComputed(first.tbl, this.project(scopes.get(first.scope)!), row, first.cell)) settling.add(JSON.stringify([first.scope, first.tbl, first.key]));
+    }
+    return all.flatMap((lines) => {
       const [first] = lines as [ConflictLine];
       const { scope, tbl, key } = first;
       const row = this.rowOf(tbl, key);
@@ -225,11 +231,13 @@ export class TeamReview {
         [...new Set(cells.map((c) => this.texts.value(tbl, project, row, c, read(c), against(c))))].filter((x) => x !== '').join(', ');
       const here = (c: string): Value => this.shownValue(row, c);
       const from = (ref: OpRef) => (c: string): Value => this.written(scope, ref, tbl, key, c)?.value ?? null;
-      const shown = this.said(scope, shownRef, text(here, from([...refs.values()][0]!)));
+      const shown = this.said(scope, shownRef, text(here, from([...refs.values()].reduce((a, b) => (this.sameStart(here(first.cell), from(b)(first.cell)) < this.sameStart(here(first.cell), from(a)(first.cell)) ? b : a)))));
       const others = [...refs.values()].map((ref) => this.said(scope, ref, text(from(ref), here))).sort((a, b) => (a.at < b.at ? 1 : -1));
       const label = [...new Set((cells.length > 1 ? group.filter((c) => cells.includes(c)) : cells).map((c) => this.texts.label(tbl, project, row, c)))].join(', ');
       const frozen = cells.some((c) => t.frozen.has(splitCell(c).column));
       const computed = this.texts.isComputed(tbl, project, row, first.cell);
+      // Une valeur calculée suit le choix fait sur ce dont elle dépend ; déjà juste, elle n'a rien à demander.
+      if (computed && (settling.has(JSON.stringify([scope, tbl, key])) || !this.texts.isStale(tbl, project, row, first.cell))) return [];
       const subject = this.texts.subject(tbl, row);
       const barred = frozen ? null : this.refusalToSettle(project, tbl, row, cells);
       const actions: TeamReviewAction[] = frozen ? ['seen'] : barred !== null ? [] : computed ? ['recompute'] : ['shown', 'other'];
@@ -251,6 +259,13 @@ export class TeamReview {
       ];
     });
   }
+  /** Longueur du début commun : un long texte se montre à partir de sa première différence, avec qui que ce soit. */
+  private sameStart(a: Value, b: Value): number {
+    const [x, y] = [String(a ?? ''), String(b ?? '')];
+    let at = 0;
+    while (at < x.length && x[at] === y[at]) at += 1;
+    return at;
+  }
   private shownValue(row: Row, cell: string): Value {
     const { column, key } = splitCell(cell);
     const raw = row[column] ?? null;
@@ -268,7 +283,8 @@ export class TeamReview {
     const scopes = this.openScopes();
     return this.s.db.all<Omit<ConflictLine, 'cell'>>('SELECT scope, tbl, key, shown, others FROM team_review_kept').flatMap((k) => {
       const row = scopes.has(k.scope) ? this.rowOf(k.tbl, k.key) : null;
-      if (!row || this.isTrashed(k.tbl, row)) return [];
+      if (!row) return [];
+      const trashed = this.isTrashed(k.tbl, row);
       const t = this.table(k.tbl);
       const writes = this.changes.register.writes(k.scope, k.tbl, k.key);
       const removals = (JSON.parse(k.others) as OpRef[]).flatMap((r) => writes.filter((w) => w.deviceId === r.deviceId && w.seq === r.seq));
@@ -283,6 +299,7 @@ export class TeamReview {
       if (![...by, ...keepers].some((v) => v.mine)) return [];
       const project = this.project(scopes.get(k.scope)!);
       const names = (all: readonly TeamReviewValue[]): string => [...new Set(all.map((v) => this.who(v)))].join(', ') || 'une personne de l’équipe';
+      if (trashed) return this.goneAnyway(k, writes, keepers, project);
       const message = keepers.length > 0 && keepers.every((v) => v.mine) && by.every((v) => !v.mine)
         ? `Supprimé par ${names(by)} pendant que vous le modifiiez. Votre travail est gardé : l’élément est resté.`
         : names(by) === names(keepers)
@@ -303,6 +320,69 @@ export class TeamReview {
     });
   }
 
+  /** Supprimé après que le travail de la personne l'avait retenu : elle l'apprend, même si elle avait rangé l'avis qui le disait gardé. */
+  private goneAnyway(k: Omit<ConflictLine, 'cell'>, writes: readonly Write[], keepers: readonly TeamReviewValue[], project: Project | null): Found[] {
+    const place: Place = ['gone', k.scope, k.tbl, k.key, 'corbeille'];
+    const { trash } = this.table(k.tbl);
+    const row = this.rowOf(k.tbl, k.key)!;
+    const last = writes.findLast((w) => w.cells.some((c) => c.column === trash && this.valueOf(c) !== null));
+    if (k.tbl !== 'items' || !last || !keepers.some((v) => v.mine)) return [];
+    const by = this.said(k.scope, last, '');
+    if (by.mine) return [];
+    return [
+      this.make(place, markOf('trashed', by.key), project, this.texts.subject(k.tbl, row), {
+        kind: 'removed',
+        message: `${by.memberName ?? 'Une personne de l’équipe'} a supprimé cet élément malgré votre modification. Il est dans la corbeille du projet.`,
+        at: by.at,
+        mine: true,
+        actions: ['seen'],
+      }),
+    ];
+  }
+
+  /** Ce que la personne ajoutait à une fiche pendant qu'une autre la supprimait : la fiche est partie avec. */
+  private lostAdditions(): Found[] {
+    const { register } = this.changes;
+    const mineHere = register.writer()!.memberId;
+    const scopes = this.openScopes();
+    const removals = new Map<string, Write | undefined>();
+    const lost = new Map<string, { scope: string; item: string; projectId: string; words: Set<string>; by: TeamReviewValue }>();
+    for (const [table, word] of ADDITIONS) {
+      const rows = this.s.db.all<{ scope: string; device_id: string; seq: number; id: string; item: string; project_id: string }>(
+        // L'ordre est imposé : partir des fiches de la corbeille, jamais de toutes les lignes échangées.
+        `SELECT r.scope, r.device_id, r.seq, x.id, i.id AS item, i.project_id FROM items i CROSS JOIN ${q(table)} x ON x.item_id = i.id
+         CROSS JOIN team_rows r ON r.tbl = '${table}' AND r.key = json_array(x.id) AND r.kind IN ('insert', 'update')
+         CROSS JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
+         WHERE i.deleted_at IS NOT NULL AND o.member_id = ? AND o.state = 'accepted' AND o.method NOT LIKE 'trash.%'${this.table(table).trash === null ? '' : ` AND x.${q(this.table(table).trash!)} IS NULL`}`,
+        mineHere,
+      );
+      for (const r of rows) {
+        if (!scopes.has(r.scope)) continue;
+        const key = keyText([r.item]);
+        const place = `${r.scope} ${r.item}`;
+        if (!removals.has(place)) removals.set(place, register.writes(r.scope, 'items', key).findLast((w) => w.cells.some((c) => c.column === 'deleted_at' && this.valueOf(c) !== null)));
+        const removal = removals.get(place);
+        const added = register.writes(r.scope, table, keyText([r.id])).find((w) => w.deviceId === r.device_id && w.seq === r.seq);
+        if (!removal || !added || sawOp(removal, added) || sawOp(added, removal)) continue;
+        const by = this.said(r.scope, removal, '');
+        if (by.mine) continue;
+        const at = lost.get(r.item) ?? { scope: r.scope, item: r.item, projectId: r.project_id, words: new Set<string>(), by };
+        at.words.add(word);
+        lost.set(r.item, at);
+      }
+    }
+    return [...lost.values()].map(({ scope, item, projectId, words, by }) => {
+      const what = [...words].join(' et ');
+      return this.make(['gone', scope, 'items', keyText([item]), 'ajouts'], markOf(by.key), this.project(projectId), this.texts.subject('items', { id: item }), {
+        kind: 'removed',
+        message: `${by.memberName ?? 'Une personne de l’équipe'} a supprimé cet élément pendant que vous y travailliez. Il est dans la corbeille du projet, avec ${what}.`,
+        at: by.at,
+        mine: true,
+        actions: ['seen'],
+      });
+    });
+  }
+
   private asides(): Found[] {
     const scopes = this.openScopes();
     const me = this.changes.register.writer()?.memberId;
@@ -316,6 +396,9 @@ export class TeamReview {
         a.key,
       );
       if (!authors.some((x) => x.m === me)) return [];
+      // Un numéro ou un nom déjà pris ne regarde que la personne qui l'a donné, et ne se redit pas tant qu'il ne change plus.
+      const taken = a.reason === 'number' || a.reason === 'text' ? this.giver(a) : null;
+      if (taken !== null && !taken.mine) return [];
       const project = this.project(scopes.get(a.scope)!);
       const row = this.rowOf(a.tbl, a.key);
       if (row && this.isTrashed(a.tbl, row)) return [];
@@ -326,12 +409,19 @@ export class TeamReview {
         this.make(['aside', a.scope, a.tbl, a.key, ''], markOf(a.reason, a.wanted, a.shown), project, this.texts.subject(a.tbl, known), {
           kind: 'moved',
           message: this.asideText(a, known),
-          at: authors.reduce((x, y) => (y.at > x ? y.at : x), ''),
+          at: taken?.at ?? authors.reduce((x, y) => (y.at > x ? y.at : x), ''),
           mine: true,
           actions: ['seen'],
         }),
       ];
     });
+  }
+  /** Qui a donné ce numéro ou ce nom : la dernière saisie qui l'écrit, sinon la création. */
+  private giver(a: AsideLine): TeamReviewValue | null {
+    const writes = this.changes.register.writes(a.scope, a.tbl, a.key);
+    const columns = Object.keys(JSON.parse(a.shown) as Row);
+    const w = (a.reason === 'text' ? writes.findLast((x) => x.cells.some((c) => c.key === undefined && columns.includes(c.column))) : undefined) ?? writes.find((x) => x.kind === 'insert');
+    return w ? this.said(a.scope, w, '') : null;
   }
   private asideText(a: AsideLine, row: Row): string {
     const wanted = JSON.parse(a.wanted) as Row;
@@ -377,7 +467,8 @@ export class TeamReview {
 
   /** Un geste d'ici que l'équipe n'a pas retenu. */
   private refusal({ place, why, at, here, rows: read }: Lost, projectId: string | null): Found[] {
-    const useful = read().filter((r) => r.table !== 'events' && r.table !== 'trash_purges' && this.changes.catalog.byName.has(r.table));
+    // La méthode part avec un projet, sans que personne ne l'ait saisie : déjà là, elle n'est pas perdue.
+    const useful = read().filter((r) => r.table !== 'events' && r.table !== 'trash_purges' && this.changes.catalog.byName.has(r.table) && !(r.table === 'method_versions' && r.kind === 'insert' && this.rowOf(r.table, keyText(r.key)) !== null));
     // Une trace seule du Journal, ou un contenu effacé pour de bon depuis : rien à reprendre.
     if (useful.length === 0) return [];
     const project = this.project(projectId);
@@ -390,17 +481,41 @@ export class TeamReview {
     }
     if (lines.length === 0) return [];
     // Ajoutés entre-temps par qui gère les temps : ils comptent, il n'y a plus rien à dire.
-    if (useful.every((r) => r.table === HOURS && !['delete', 'purge'].includes(r.kind) && this.rowFor(r).quantity === this.rowOf(HOURS, keyText(r.key))?.quantity)) return [];
+    if (useful.every((r) => r.table === HOURS && this.isDecided(place, r))) return [];
     if (lines.length > MAX_LINES) {
       more = true;
       lines.length = MAX_LINES;
     }
-    const barred = !this.changes.register.isOpen(place[1]) || (place[1] !== 'team' && project === null) ? '' : this.barredRedo(place[1], useful, main, project, here);
-    const message = `${why.trim().replace(/[.\s]*$/, '.')} Votre saisie n’est pas dans le projet ; elle est gardée ici.${barred ? ` ${barred}` : ''}${useful.some((r) => r.table === HOURS) && barred !== null && !this.mayGive(project) ? ' Donnez ces temps à la personne responsable du projet : elle peut les ajouter.' : ''}`;
+    const barred = !this.changes.register.isOpen(place[1]) || (place[1] !== 'team' && project === null) ? '' : this.barredRedo(place[1], useful, project, here);
+    // Refusée faute d'accès : l'écran l'empêche d'ordinaire, l'accès a donc changé entre-temps. Ce qui aide est de savoir s'il est revenu.
+    const byAccess = /^(Ce geste demande|Ce projet vous est ouvert|Ce projet partagé ne vous)/.test(why);
+    const open = this.changes.register.isOpen(place[1]);
+    const closed = project && open && useful.every((r) => r.table !== 'projects') ? projectWriteRefusal(project) : null;
+    const back = byAccess && open && project !== null && this.refusalToRedo(project, useful) === null;
+    const said = byAccess && closed !== null
+      ? `Votre accès avait changé avant l’arrivée de cette saisie. ${closed.replace(/[.\s]*$/, '.')}`
+      : back
+      ? `Votre accès avait changé avant l’arrivée de cette saisie. Vous avez de nouveau l’accès${barred === null ? ' : vous pouvez la proposer à nouveau' : ''}.`
+      : byAccess
+        ? 'Votre accès au projet a changé avant l’arrivée de cette saisie. Demandez l’accès à la personne responsable du projet.'
+        : why.trim().replace(/[.\s]*$/, '.');
+    const message = `${said} Votre saisie n’est pas dans le projet ; elle est gardée ici.${barred ? ` ${barred}` : ''}${useful.some((r) => r.table === HOURS) && barred !== null && !this.mayGive(project) ? ' Donnez ces temps à la personne responsable du projet : elle peut les ajouter.' : ''}`;
     const now = useful.map((r) => this.rowOf(r.table, keyText(r.key)));
     return [
-      this.make(place, markOf(why, now, barred), project, this.texts.subject(main.table, this.rowFor(main)), { kind: 'refused', message, lines, more, at, mine: true, actions: barred === null ? ['again', 'seen'] : ['seen'] }, markOf(why)),
+      this.make(place, markOf(why, now, barred), project, useful.every((r) => r.table === HOURS) ? { ...this.texts.subject(main.table, this.rowFor(main)), text: 'Vos temps' } : this.texts.subject(main.table, this.rowFor(main)), { kind: 'refused', message, lines, more, at, mine: true, actions: barred === null ? ['again', 'seen'] : ['seen'] }, markOf(why)),
     ];
+  }
+  /** Ces heures refusées ne demandent plus rien : elles sont dans le projet telles quelles, ou une saisie retenue, faite en les connaissant, en a décidé. */
+  private isDecided([kind, scope, , of]: Place, r: TeamRow): boolean {
+    const key = keyText(r.key);
+    const cells = new Map(r.cells.map((c) => [c.column, this.valueOf(c)]));
+    const removes = r.kind === 'delete' || r.kind === 'purge';
+    // La note seule a changé : elle ne se reprend pas ici.
+    if (!removes && !cells.has('quantity') && !cells.has('unit')) return true;
+    if (kind === 'lot' && this.changes.register.writes(scope, HOURS, key).some((w) => sawOp(w, refOf(of)))) return true;
+    const now = this.rowOf(HOURS, key);
+    if (removes || now === null) return removes && now === null;
+    return ['quantity', 'unit'].every((c) => !cells.has(c) || cells.get(c) === now[c]);
   }
   /** La personne peut-elle encore écrire des temps dans ce projet ? */
   private mayGive(project: Project | null): boolean {
@@ -516,6 +631,10 @@ export class TeamReview {
   private lines(r: TeamRow, row: Row, project: Project | null, named: boolean): TeamReviewEntry['lines'] {
     const t = this.table(r.table);
     const here = this.rowOf(r.table, keyText(r.key));
+    if (r.table === HOURS) {
+      const hours = this.hourLines(r, row, here);
+      if (hours) return hours;
+    }
     const prefix = named ? `${this.texts.subject(r.table, row).text} : ` : '';
     const trashed = r.cells.find((c) => c.column === t.trash);
     if (r.kind === 'delete' || r.kind === 'purge' || (trashed && r.kind === 'update' && this.valueOf(trashed) !== null)) return [{ label: `${prefix}Suppression`, text: 'Supprimer', now: here ? 'Toujours là' : 'Déjà retiré' }];
@@ -523,6 +642,8 @@ export class TeamReview {
       const value = this.valueOf(c);
       if (t.quiet.has(c.column) || t.key.includes(c.column) || c.column === t.trash || (r.kind === 'insert' && (HIDDEN_AT_BIRTH.has(c.column) || value === null))) return [];
       const cell = cellId(c);
+      // Personne n'a saisi une valeur calculée, ni l'empreinte d'un contenu.
+      if (this.texts.isComputed(r.table, project, row, cell) || c.column === 'checksum') return [];
       const now = r.kind === 'insert' || !here ? undefined : this.shownValue(here, cell);
       // Les valeurs se comparent, jamais leurs textes : deux contenus détaillés peuvent se dire de la même façon.
       if (now !== undefined && sameValue(cell, value, now)) return [];
@@ -537,12 +658,38 @@ export class TeamReview {
     return r.kind === 'insert' && lines.length === 0 ? [{ label: `${prefix}Ajout`, text: 'Ajouter', now: null }] : lines;
   }
 
+  /** Un temps se lit comme sur sa feuille : le jour, la fiche, la durée. */
+  private hourLines(r: TeamRow, row: Row, here: Row | null): TeamReviewEntry['lines'] | null {
+    const item = this.texts.itemName(row.item_id);
+    const label = `${formatDateFr(String(row.day))}${item ? `, ${item}` : ''}`;
+    const said = (quantity: Value | undefined, unit: Value | undefined): string | null => (typeof quantity === 'number' ? `${formatAmount(quantity)} ${String(unit ?? '')}`.trim() : null);
+    const now = here && said(here.quantity, here.unit);
+    if (r.kind === 'delete' || r.kind === 'purge') return [{ label, text: 'Supprimer', now: here ? now : 'Déjà retiré' }];
+    const wanted = Object.fromEntries(r.cells.filter((c) => c.key === undefined).map((c) => [c.column, this.valueOf(c)]));
+    const text = said(wanted.quantity, wanted.unit ?? row.unit);
+    return text === null ? null : [{ label, text, now }];
+  }
+
+  /** Le premier refus parmi les lignes d'une saisie, chacune avec ses colonnes et son droit. */
+  private refusalToRedo(project: Project | null, rows: readonly TeamRow[]): string | null {
+    const me = teamHere(this.s)?.state.listMembers().find((m) => m.id === this.changes.register.writer()?.memberId)?.personId ?? null;
+    for (const r of rows) {
+      const { trash } = this.table(r.table);
+      const removes = r.kind === 'delete' || r.kind === 'purge' || r.cells.some((c) => c.column === trash && this.valueOf(c) !== null);
+      const row = this.rowFor(r);
+      // Ses propres temps se notent sans droit sur la rubrique Temps.
+      if (r.table === HOURS && project && row.person_id === me && me !== null && projectWriteRefusal(project) === null && this.mayGive(project)) continue;
+      const refusal = this.refusalToSettle(project, r.table, row, r.kind === 'insert' ? [] : r.cells.map((c) => c.column), removes && r.kind !== 'insert' ? 'delete' : 'edit');
+      if (refusal !== null) return refusal;
+    }
+    return null;
+  }
+
   /** Pourquoi cette saisie ne se propose pas à nouveau (vide : rien à en dire de plus), ou `null` si elle le peut. */
-  private barredRedo(scope: string, useful: readonly TeamRow[], main: TeamRow, project: Project | null, here: boolean): string | null {
+  private barredRedo(scope: string, useful: readonly TeamRow[], project: Project | null, here: boolean): string | null {
     // Deux ordinateurs de la même personne la referaient en double.
     if (!here) return 'Elle se propose à nouveau depuis l’ordinateur où vous l’avez saisie.';
-    const barred = this.refusalToSettle(project, main.table, this.rowFor(main));
-    if (barred !== null) return '';
+    if (this.refusalToRedo(project, useful) !== null) return '';
     const rows = this.moved(scope, useful);
     const born = new Set(rows.flatMap((r) => (r.kind === 'insert' ? [placeOf(r)] : [])));
     const isHere = (table: string, key: string): boolean => {
@@ -621,12 +768,24 @@ export class TeamReview {
       if (apart.length === 0) return [];
       const say = (d: Decision, ref: OpRef): TeamReviewValue => ({ ...this.said(scope, ref, `${MILESTONE_DECISION_LABELS[d.kind]}${d.comment ? ` : ${shorten(d.comment, 500)}` : ''}`), memberName: d.decided_by, at: d.decided_at });
       const place = decisionPlace(this.s.projects.methodOf(project), { phaseKey: last.phase_key, pointKey: last.point_key });
-      const shown = say(last, top);
-      const others = apart.map(({ d, w }) => say(d, w));
+      // Une étape passée l'a été par une décision favorable, même si un refus est plus récent.
+      const passed = last.phase_key !== null && last.point_key === null && this.s.db.get("SELECT 1 AS x FROM project_phases WHERE project_id = ? AND phase_key = ? AND status = 'passed'", last.project_id, last.phase_key) !== undefined;
+      const both = [{ d: last, w: top }, ...apart];
+      const favourable = passed ? both.find(({ d }) => d.kind !== 'rejected') : undefined;
+      const counts = favourable ?? both[0]!;
+      const shown = say(counts.d, counts.w);
+      const others = both.filter((x) => x !== counts).map(({ d, w }) => say(d, w));
+      const outcome = passed && !favourable
+        ? 'L’étape est passée depuis.'
+        : passed
+        ? `L’étape est passée : la décision de ${counts.d.decided_by} s’applique. Si elle ne convient pas, voyez-le ensemble.`
+        : last.phase_key !== null && last.point_key === null
+          ? 'L’étape n’est pas passée : une nouvelle décision peut être prise.'
+          : 'La dernière compte. Si ce n’est pas la bonne, décidez de nouveau.';
       return [
         this.make(['milestone', scope, 'milestone_decisions', keyText([last.id]), ''], markOf(apart.map(({ d }) => d.id)), project, { text: `${place.charAt(0).toUpperCase()}${place.slice(1)}`, itemId: null }, {
           kind: 'decisions',
-          message: 'Deux décisions ont été prises en même temps. La dernière compte, les deux sont au Journal. Si ce n’est pas la bonne, décidez de nouveau.',
+          message: `${both.length === 2 ? 'Deux' : String(both.length)} décisions ont été prises en même temps. ${outcome}`,
           shown,
           others,
           at: last.decided_at,
@@ -674,6 +833,7 @@ export class TeamReview {
         const left = this.cellsOf(scope, table, key, cell);
         if (left.length > 0) this.changes.affirm(table, key, left);
         if (!computed) this.tell(place, entry, `${entry.field} : ${quoted(entry.shown!.text)} gardé, ${entry.others.map((o) => `${quoted(o.text)} (${o.memberName ?? 'autre personne'})`).join(', ')} écarté`);
+        if (!computed) this.recompute(scope, table, key, entry);
         return;
       }
       const other = entry.others.find((o) => o.key === choice.key);
@@ -684,8 +844,28 @@ export class TeamReview {
       this.take(scope, table, key, cells, refOf(other.key));
       // La même une fois rangée (une espace en trop) : rien n'a été écrit, le désaccord se clôt quand même.
       if (jsonEqual(before, shown())) this.changes.affirm(table, key, cells);
+      this.recompute(scope, table, key, entry);
       this.tell(place, entry, `${entry.field} : ${quoted(other.text)} (${other.memberName ?? 'autre personne'}) repris, à la place de ${quoted(entry.shown!.text)}`);
     });
+  }
+
+  /** Un choix fait : les valeurs calculées de la même ligne, elles aussi en désaccord, se recalculent sans rien demander. */
+  private recompute(scope: string, table: string, key: string, { projectId, itemId }: TeamReviewEntry): void {
+    const row = table === 'items' || table === 'projects' ? this.rowOf(table, key) : null;
+    if (!row || projectId === null) return;
+    const project = this.s.projects.get(projectId);
+    const cells = this.s.db.all<{ cell: string }>("SELECT cell FROM team_conflicts WHERE scope = ? AND tbl = ? AND key = ? AND cell <> ''", scope, table, key).map((r) => r.cell).filter((c) => this.texts.isComputed(table, project, row, c));
+    // Une valeur calculée peut devenir fausse sans avoir été en désaccord : chacun n'avait vu que sa saisie.
+    if (cells.length === 0 && !this.texts.isStale(table, project, row, null)) return;
+    try {
+      if (table === 'projects') this.s.projects.update({ id: projectId, rev: project.rev, fields: {} });
+      else if (itemId !== null) this.s.items.update({ id: itemId, rev: this.s.items.get(itemId).rev, fields: {} });
+    } catch (e) {
+      // Fiche à compléter d'abord : le choix tient, la valeur calculée gardera son avis.
+      if (PosError.is(e)) return;
+      throw e;
+    }
+    if (cells.length > 0) this.changes.affirm(table, key, cells);
   }
 
   /** Cases du groupe, celles en désaccord et celles qui les accompagnent. */
@@ -806,6 +986,8 @@ export class TeamReview {
 
 const canEdit = (right: ProjectRight): boolean => right.owner || TEAM_RUBRICS.some((r) => teamProfileRight(right.cells, r) !== 'read');
 const MAX_LINES = 12;
+/** Ce qui s'ajoute à une fiche et part avec elle. */
+const ADDITIONS = [['card_comments', 'votre commentaire'], ['checklist_items', 'votre case à cocher'], ['card_files', 'votre pièce jointe']] as const;
 const REDONE = 'refaite';
 /** À la création, ce qui ne dit rien à la personne. */
 const HIDDEN_AT_BIRTH = new Set(['project_id', 'item_id', 'list_id', 'type_key', 'origin', 'method_element', 'meeting_id', 'document_id']);

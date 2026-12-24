@@ -66,7 +66,7 @@ décision » et le remplit avec :
 
 Choisissez le format, puis **Copier** et collez le message dans votre messagerie. L’aperçu montre ce qui sera copié (la ligne
 « Objet : … » au seul format mail) ; une valeur absente, comme votre nom pour la signature, est signalée « À compléter dans le
-texte copié ». Pour joindre la version, **Ouvrir le document** mène à sa fiche ; la fenêtre cite le bouton exact de la ligne de
+texte copié ». Pour joindre la version, **Ouvrir le document** mène à sa fiche ; la fenêtre cite le geste exact du menu « … » de
 cette version, par exemple **Exporter une copie (.docx)…**, seulement si la version est intacte. Le texte reste affiché et
 sélectionnable, même si la copie échoue (presse-papiers indisponible).
 

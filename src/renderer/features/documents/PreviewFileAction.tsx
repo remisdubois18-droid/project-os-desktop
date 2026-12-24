@@ -3,7 +3,6 @@
  * lecteur en lecture seule (formats importés comme pièce : XML Word 2003, `.eml`, dessin et formule ODF, `.vsdx`).
  * Fidélité F1 (texte seul) ; le fichier s'ouvre dans l'éditeur du poste pour le reste.
  */
-import { useState } from 'react';
 import { PREVIEW_TRUNCATED_PREFIX } from '../../../core/contracts/api/documents';
 import { ONE_LOSS_LABELS } from '../../../core/documents/one';
 import { call } from '../../api/client';
@@ -11,7 +10,7 @@ import { plural } from '../../components/text';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 
-function PreviewModal({ documentId, versionId, version, onClose }: { documentId: string; versionId: string; version: number; onClose: () => void }) {
+export function PreviewDialog({ documentId, versionId, version, onClose }: { documentId: string; versionId: string; version: number; onClose: () => void }) {
   const preview = useQuery(() => call('documents.previewFile', { documentId, versionId }), [documentId, versionId], undefined, { long: true });
   return (
     <Modal title={`Aperçu du texte — version ${version}`} onClose={onClose} wide footer={<Button onClick={onClose}>Fermer</Button>}>
@@ -49,17 +48,5 @@ function PreviewModal({ documentId, versionId, version, onClose }: { documentId:
         </div>
       )}
     </Modal>
-  );
-}
-
-export function PreviewFileAction({ documentId, versionId, version }: { documentId: string; versionId: string; version: number }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button size="sm" onClick={() => setOpen(true)} data-preview-version={version}>
-        Aperçu du texte
-      </Button>
-      {open && <PreviewModal documentId={documentId} versionId={versionId} version={version} onClose={() => setOpen(false)} />}
-    </>
   );
 }

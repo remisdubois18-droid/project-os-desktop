@@ -14,6 +14,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { gesteVersion } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -71,8 +72,7 @@ test('vue et planning exportés en PDF par l’impression intégrée de l’appl
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const planningPdf = join(s.root, 'planning.pdf');
   await stubSaveDialog(app, planningPdf);
-  await expect(page.locator('[data-export-planning-pdf="1"]')).toHaveText('Exporter le planning en PDF…');
-  await page.locator('[data-export-planning-pdf="1"]').click();
+  await gesteVersion(page, 1, 'Exporter le planning en PDF…');
   await expect(page.getByText(/Planning de la version 1 exporté en PDF \(2 tâches, 1 ressource\)/)).toBeVisible({ timeout: 60_000 });
   expect(isPdf(planningPdf)).toBe(true);
   await shot(page, 'l04-export-planning-pdf');

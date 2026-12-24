@@ -60,11 +60,13 @@ export function MeetingSendsList({ meetingId, rows }: { meetingId: string; rows:
     <section className="card meetings-sends" aria-labelledby={`envois-${meetingId}`} data-meeting-sends={meetingId}>
       <h3 id={`envois-${meetingId}`}>Envois ({rows.length})</h3>
       <p className="small muted">Messagerie du projet et Outlook. Les traces gardent les destinataires et l’objet, jamais le texte.</p>
-      <ul className="small">
+      <ul className="small meetings-sends-list">
         {rows.map((send) => (
           <li key={`${send.route}-${send.id}`} data-meeting-send={send.outcome} data-send-route={send.route}>
-            <strong>{formatDateTime(send.at)}</strong> — {send.via}, {send.cancel ? 'annulation d’invitation' : send.kind === 'invitation' ? 'invitation' : 'courriel'} « {send.subject} » par {send.by}{' '}
-            <Badge tone={send.outcome === 'sent' ? 'success' : 'warning'}>{send.outcome === 'sent' ? 'Envoyé' : (send.error ?? '').startsWith(OUTCOME_UNKNOWN) ? 'Issue inconnue' : 'Échec'}</Badge>
+            <p>
+              <strong>{formatDateTime(send.at)}</strong> — {send.via}, {send.cancel ? 'annulation d’invitation' : send.kind === 'invitation' ? 'invitation' : 'courriel'} « {send.subject} » par {send.by}{' '}
+              <Badge tone={send.outcome === 'sent' ? 'success' : 'warning'}>{send.outcome === 'sent' ? 'Envoyé' : (send.error ?? '').startsWith(OUTCOME_UNKNOWN) ? 'Issue inconnue' : 'Échec'}</Badge>
+            </p>
             <div className="small" data-send-recipients>
               {send.recipients.length > 1 ? 'Destinataires' : 'Destinataire'} : {send.recipients.join(', ')}
             </div>

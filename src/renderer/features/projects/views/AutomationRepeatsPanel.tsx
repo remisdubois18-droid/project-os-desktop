@@ -202,7 +202,7 @@ export function RepeatModeChangeDialog({
   );
 }
 
-export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi; editorBoard: () => Promise<ButtonContext> }) {
+export function AutomationRepeatsPanel({ ui, canManage, editorBoard }: { ui: AutomationsUi; canManage: boolean; editorBoard: () => Promise<ButtonContext> }) {
   const [editor, setEditor] = useState<{ board: ButtonContext; initial?: CardRepeatRecord } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -214,7 +214,7 @@ export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi;
   const all = st.cardRepeats;
   const active = all.filter((r) => r.archivedAt === null);
   const aside = all.filter((r) => r.archivedAt !== null);
-  const canEdit = ui.writable;
+  const canEdit = ui.writable && canManage;
   const nameOf = (r: CardRepeatRecord): string => ui.templateTitle(r.templateId);
   const columnLabel = (r: CardRepeatRecord): string => (r.column === '' ? REPEAT_COLUMN_INTAKE : (ui.columnLabel(r.column) ?? '—'));
   const run = async (fn: () => Promise<void>) => {

@@ -611,7 +611,10 @@ nom à jour partout, si bien que **Mon travail** garde toutes ses tâches ; une 
 autre personne dans ces champs, ou fusionnez). « C’est moi » marque votre propre fiche, celle que suivent Mon travail, vos temps passés, vos jours de
 travail et les champs « personne » (par défaut, la fiche qui porte le nom de votre profil).
 
-**Tout ce qui la concerne.** Ce bouton, sur chaque personne de la liste, cherche son nom et ses autres écritures dans tout l’Espace de travail : champs,
+**Les gestes d’une personne.** Sur sa ligne, **Renommer** est toujours visible. Le menu **…**, au bout de la ligne, garde les autres : **C’est moi**, **Tout ce
+qui la concerne** et **Retirer de la liste…**.
+
+**Tout ce qui la concerne.** Ce geste, dans le menu de chaque personne, cherche son nom et ses autres écritures dans tout l’Espace de travail : champs,
 commentaires, notes, comptes rendus, Journal. La fenêtre montre ce qui est trouvé, par famille. **Enregistrer l’export chiffré…** écrit la liste
 complète dans un fichier protégé par le mot de passe que vous choisissez ; **Ouvrir un export déjà enregistré** en refait une page lisible, à relire et à
 imprimer. C’est la réponse à une demande d’accès d’une personne à ses données. **La recherche se fait par le nom** : un surnom, une faute de frappe, un
