@@ -147,7 +147,8 @@ export class GoogleAccountService {
     } catch (e) {
       state = isVaultLockedError(e) ? 'locked' : 'reconnect';
     }
-    if (r.auth_state === 'reconnect' && !r.archived_at) state = 'reconnect';
+    // La marque posée le temps d'un renouvellement n'est pas un état à montrer : seul un échec l'annonce.
+    if (r.auth_state === 'reconnect' && !r.archived_at && !this.refreshing.has(r.id)) state = 'reconnect';
     if (this.pending.has(r.id)) state = 'pending';
     return {
       id: r.id,
@@ -360,6 +361,18 @@ export class GoogleAccountService {
     }
   }
 
+  /**
+   * Reconnexion devenue nécessaire : les listes ouvertes se relisent (avis sans ligne au Journal). `markReconnect` reste muet, car il
+   * marque aussi le compte le temps de chaque renouvellement.
+   */
+  private announceReconnect(id: string): void {
+    try {
+      this.s.tx(() => this.s.notify({ entityKind: GOOGLE_ENTITY, entityId: id, projectId: null, action: 'reconnect' }));
+    } catch {
+      /* espace fermé ou illisible : l'écran relira l'état à sa prochaine ouverture */
+    }
+  }
+
   private clearReconnect(id: string): void {
     this.s.tx(() => this.s.db.run('UPDATE connector_google_accounts SET auth_state = NULL, updated_at = ? WHERE id = ?', this.s.now(), id));
   }
@@ -393,6 +406,7 @@ export class GoogleAccountService {
     const provider = this.providerOf(r);
     if (!current.refreshToken) {
       this.markReconnect(r.id);
+      this.announceReconnect(r.id);
       throw new PosError('VALIDATION', RECONNECT);
     }
     const generation = this.generation.get(r.id) ?? 0;
@@ -405,6 +419,7 @@ export class GoogleAccountService {
       if (superseded()) throw new PosError('VALIDATION', NOT_CONNECTED);
       if (e instanceof OAuthError && e.kind === 'invalid_grant') {
         this.memory.delete(r.id);
+        this.announceReconnect(r.id);
         throw new PosError('VALIDATION', RECONNECT);
       }
       // Demande non aboutie : le jeton en place reste valable.
@@ -412,7 +427,7 @@ export class GoogleAccountService {
         try {
           this.clearReconnect(r.id);
         } catch {
-          /* la marque reste : reconnexion */
+          this.announceReconnect(r.id); // la marque reste : reconnexion
         }
       }
       throw new PosError('CONFLICT', `${scrubSecrets(errorMessages(e).join(' '), this.secretsOf(r.id, [current.accessToken, current.refreshToken]))} Rien n’a été lu ni envoyé.`);
@@ -426,6 +441,7 @@ export class GoogleAccountService {
       this.memory.delete(r.id);
     } catch {
       this.memory.set(r.id, next);
+      this.announceReconnect(r.id);
     }
     return next;
   }
@@ -467,6 +483,7 @@ export class GoogleAccountService {
       if (res.status === 401) {
         this.memory.delete(id);
         this.markReconnect(id);
+        this.announceReconnect(id);
         throw new PosError('VALIDATION', RECONNECT);
       }
     }

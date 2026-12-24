@@ -245,7 +245,8 @@ export class MicrosoftService {
   private stateOf(r: AccountRow): M365State {
     if (this.pending.has(r.id)) return 'pending';
     if (r.archived_at) return 'disconnected';
-    if (r.auth_state === 'reconnect') return 'reconnect';
+    // La marque posée le temps d'un renouvellement n'est pas un état à montrer : seul un échec l'annonce.
+    if (r.auth_state === 'reconnect' && !this.refreshing.has(r.id)) return 'reconnect';
     try {
       const read = readOAuthRecord(this.secrets, secretKey(r.id), this.bindingOf(r));
       return read.state === 'ok' ? 'connected' : read.state === 'absent' ? 'disconnected' : 'reconnect';
@@ -494,6 +495,18 @@ export class MicrosoftService {
     }
   }
 
+  /**
+   * Reconnexion devenue nécessaire : les listes ouvertes se relisent (avis sans ligne au Journal). `markReconnect` reste muet, car il
+   * marque aussi le compte le temps de chaque renouvellement.
+   */
+  private announceReconnect(id: string): void {
+    try {
+      this.s.tx(() => this.s.notify({ entityKind: M365_ENTITY, entityId: id, projectId: null, action: 'reconnect' }));
+    } catch {
+      /* espace fermé ou illisible : l'écran relira l'état à sa prochaine ouverture */
+    }
+  }
+
   private clearReconnect(id: string): void {
     this.s.tx(() => this.s.db.run('UPDATE connector_m365_accounts SET auth_state = NULL, updated_at = ? WHERE id = ?', this.s.now(), id));
   }
@@ -538,6 +551,7 @@ export class MicrosoftService {
   private async renew(r: AccountRow, current: OAuthRecord): Promise<OAuthRecord> {
     if (!current.refreshToken) {
       this.markReconnect(r.id);
+      this.announceReconnect(r.id);
       throw new PosError('VALIDATION', RECONNECT);
     }
     const generation = this.generation.get(r.id) ?? 0;
@@ -550,6 +564,7 @@ export class MicrosoftService {
       if (superseded()) throw new PosError('VALIDATION', NOT_CONNECTED);
       if (e instanceof OAuthError && e.kind === 'invalid_grant') {
         this.memory.delete(r.id);
+        this.announceReconnect(r.id);
         throw new PosError('VALIDATION', RECONNECT);
       }
       // Demande non aboutie (réseau, refus autre que le jeton) : le jeton en place reste celui du coffre ou de la mémoire.
@@ -557,7 +572,7 @@ export class MicrosoftService {
         try {
           this.clearReconnect(r.id);
         } catch {
-          /* la marque reste : reconnexion */
+          this.announceReconnect(r.id); // la marque reste : reconnexion
         }
       }
       throw new PosError('CONFLICT', `${scrubSecrets(errorMessages(e).join(' '), [current.accessToken, current.refreshToken])} Rien n’a été lu ni envoyé.`);
@@ -573,6 +588,7 @@ export class MicrosoftService {
     } catch {
       // Écriture refusée : jetons en mémoire pour la session seulement ; la marque reste dans l'espace.
       this.memory.set(r.id, next);
+      this.announceReconnect(r.id);
     }
     return next;
   }
@@ -621,6 +637,7 @@ export class MicrosoftService {
       if (res.status === 401) {
         this.memory.delete(id);
         this.markReconnect(id);
+        this.announceReconnect(id);
         throw new PosError('VALIDATION', RECONNECT);
       }
     }
