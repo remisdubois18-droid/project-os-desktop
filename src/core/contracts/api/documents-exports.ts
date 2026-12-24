@@ -40,6 +40,13 @@ export const PORTFOLIO_EXPORT_MAX_PROJECTS = 5_000;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 const exportTarget = { targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() };
 
+/** Pages du portefeuille exportées par `documents.exportSheet` (D-575). */
+const exportSheet = z.discriminatedUnion('kind', [
+  /** Demandes affichées, dans l'ordre de l'écran. */
+  z.strictObject({ kind: z.literal('requests'), ids: z.array(idSchema).max(PORTFOLIO_EXPORT_MAX_PROJECTS, `On n’exporte pas plus de ${PORTFOLIO_EXPORT_MAX_PROJECTS.toLocaleString('fr-FR')} demandes à la fois.`) }),
+]);
+export type ExportSheet = z.infer<typeof exportSheet>;
+
 export const documentsExportsParams = {
   /**
    * Tableau de bord du projet (UC-15) en PDF (A4 portrait) ou en `.xlsx`, selon **la disposition choisie** (D-264) : le
@@ -71,6 +78,11 @@ export const documentsExportsParams = {
     format: z.enum(SCREEN_EXPORT_FORMATS),
     ...exportTarget,
   }),
+  /**
+   * Une page du portefeuille en PDF ou en Excel (D-575). `sheet` dit laquelle et porte les choix de l'écran ; les valeurs sont relues
+   * par le noyau, un identifiant inconnu est ignoré.
+   */
+  'documents.exportSheet': z.strictObject({ sheet: exportSheet, today: isoDate, format: z.enum(SCREEN_EXPORT_FORMATS), ...exportTarget }),
 } as const;
 
 /** Résultat d'un export d'écran : fichier écrit, nombre de tableaux, cellules raccourcies (classeur), empreinte. */
@@ -91,4 +103,5 @@ export interface DocumentsExportsResults {
    */
   'documents.exportDashboard': ScreenExportResult & { omitted: { label: string; reason: string }[] };
   'documents.exportPortfolio': ScreenExportResult & { projects: number };
+  'documents.exportSheet': ScreenExportResult & { count: number };
 }

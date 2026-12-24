@@ -118,6 +118,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Restes du mode équipe retirés du moteur, premier lot : fausses décisions de droits, prédicat « espace d'équipe », lecteurs partiels, crochets de cible d'accès et déploiement du point de synchronisation ; protections locales (prêt, copie rendue, projet clôturé, corbeille) inchangées (audit du 16/12, ARCH-N02) | D-428 |
 | — | Restes du mode équipe retirés de l'écran, deuxième lot : gardes d'appel qui disaient toujours oui (`callIfAllowed`, `callFor`, `decisionFor`, `permissionFor`, compte épinglé) remplacées par l'appel direct, champs de contrat à valeur fixe retirés ; protections locales (projet clôturé, copie, prêt, pause) inchangées (ARCH-N02) | D-428 |
 | — | Restes du mode équipe nettoyés, troisième lot : essais d'écran sur `call` seul, commentaires qui citaient les fonctions retirées réécrits, neuf méthodes internes de rejeu retirées de l'API, colonnes de compte jamais lues retirées par migration (essai sur une base à l'ancien schéma) ; aucun changement visible | D-460 |
+| — | Demandes chiffrées et suivies (branche `version-2`) : responsable, réponse promise et son retard, coût, charge, tableau par statut, demandes proches signalées, export PDF et Excel | D-575 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

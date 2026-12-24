@@ -46,6 +46,7 @@ import { listDiagrams, readDiagram } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
 import { exportPortfolio } from './bao16-portfolio';
+import { exportSheet } from './portfolio-sheets';
 import { attachFolderSources, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
@@ -274,6 +275,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, p),
     'documents.exportDashboard': (p) => exportDashboard(ctx, p),
     'documents.exportPortfolio': (p) => exportPortfolio(ctx, p),
+    'documents.exportSheet': (p) => exportSheet(ctx, p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
     'documents.oneStatus': (p) => oneStatus(p?.refresh ?? false),
     'documents.exportOfficeFile': (p) => exportOfficeFile(ctx, d(), p),
