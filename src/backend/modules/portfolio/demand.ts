@@ -42,6 +42,7 @@ export const REQUEST_RULES: readonly string[] = [
   'Une demande se note sur les mêmes critères que les projets (onglet « Priorités » du portefeuille) : le score est une aide, jamais une décision.',
   'Score : somme des poids × valeurs des notes, divisée par la somme des poids, en pour cent ; une note manque sur un critère actif : pas de score.',
   'Chaque décision demande une justification et reste visible, même si la demande est reprise ensuite.',
+  'Une réponse est en retard quand la date promise est passée et que rien n’est décidé ; reporter une demande est une décision.',
   'Une demande acceptée devient un projet : le lien entre la demande et le projet est gardé.',
 ];
 
@@ -60,6 +61,11 @@ interface RequestRow {
   desired_date: string | null;
   urgency: RequestUrgency;
   estimate: string;
+  cost: number | null;
+  currency: string;
+  load_days: number | null;
+  owner: string;
+  answer_due: string | null;
   program_id: string | null;
   status: RequestStatus;
   project_id: string | null;
@@ -97,6 +103,9 @@ interface ArbitrationRow {
 const EDITABLE: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying', 'postponed']);
 const DECIDABLE: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying', 'postponed']);
 const REOPENABLE: ReadonlySet<RequestStatus> = new Set(['accepted', 'simple', 'rejected', 'postponed']);
+
+/** Devise d'une demande où l'on n'en a pas choisi, comme celle du budget d'un projet. */
+const DEFAULT_CURRENCY = '€';
 
 const pad = (n: number) => String(n).padStart(3, '0');
 const nextSeq = (s: WorkspaceSession, table: 'portfolio_requests' | 'portfolio_arbitrations') => (s.db.get<{ n: number | null }>(`SELECT MAX(seq) AS n FROM ${table}`)?.n ?? 0) + 1;
@@ -164,6 +173,11 @@ function toRequests(s: WorkspaceSession, rows: readonly RequestRow[]): Portfolio
       desiredDate: r.desired_date,
       urgency: r.urgency,
       estimate: r.estimate,
+      cost: r.cost,
+      currency: r.currency,
+      loadDays: r.load_days,
+      owner: r.owner,
+      answerBy: r.answer_due,
       programId: r.program_id,
       status: r.status,
       projectId: r.project_id,
@@ -204,6 +218,11 @@ type RequestInput = {
   desiredDate?: string | null | undefined;
   urgency?: RequestUrgency | undefined;
   estimate?: string | undefined;
+  cost?: number | null | undefined;
+  currency?: string | undefined;
+  loadDays?: number | null | undefined;
+  owner?: string | undefined;
+  answerBy?: string | null | undefined;
   programId?: string | null | undefined;
 };
 
@@ -219,6 +238,11 @@ const REQUEST_COLUMNS: Record<Exclude<keyof RequestInput, never>, keyof RequestR
   desiredDate: 'desired_date',
   urgency: 'urgency',
   estimate: 'estimate',
+  cost: 'cost',
+  currency: 'currency',
+  loadDays: 'load_days',
+  owner: 'owner',
+  answerBy: 'answer_due',
   programId: 'program_id',
 };
 
@@ -237,9 +261,9 @@ export function createRequest(s: WorkspaceSession, p: RequestInput & { title: st
     const at = s.now();
     const by = s.actor.name;
     s.db.run(
-      `INSERT INTO portfolio_requests (id, ref, seq, title, requester, direction, sponsor, need, expected_result, constraints, desired_date, urgency, estimate, program_id,
+      `INSERT INTO portfolio_requests (id, ref, seq, title, requester, direction, sponsor, need, expected_result, constraints, desired_date, urgency, estimate, cost, currency, load_days, owner, answer_due, program_id,
          status, project_id, converted_at, created_at, created_by, updated_at, updated_by, rev)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', NULL, NULL, ?, ?, ?, ?, 1)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', NULL, NULL, ?, ?, ?, ?, 1)`,
       id,
       ref,
       seq,
@@ -253,6 +277,11 @@ export function createRequest(s: WorkspaceSession, p: RequestInput & { title: st
       p.desiredDate ?? null,
       p.urgency ?? 'normal',
       p.estimate ?? '',
+      p.cost ?? null,
+      p.currency ?? DEFAULT_CURRENCY,
+      p.loadDays ?? null,
+      p.owner ?? '',
+      p.answerBy ?? null,
       p.programId ?? null,
       at,
       by,
@@ -344,6 +373,24 @@ export function decideRequest(s: WorkspaceSession, p: { id: string; rev: number;
       data: { summary: `Demande ${before.ref} : ${REQUEST_STATUS_LABELS[p.outcome].toLowerCase()}`, decisionId, note: p.note },
     });
     return getRequest(s, p.id);
+  });
+}
+
+export function startQualification(s: WorkspaceSession, id: string, rev: number): PortfolioRequest {
+  return s.tx(() => {
+    const before = requestRow(s, id);
+    requireRev(Number(before.rev), rev);
+    if (before.status !== 'new') throw new PosError('FORBIDDEN', `Seule une demande reçue passe en qualification (celle-ci est ${REQUEST_STATUS_LABELS[before.status].toLowerCase()}).`);
+    s.db.run(`UPDATE portfolio_requests SET status = 'qualifying', updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`, s.now(), s.actor.name, id);
+    s.record({
+      projectId: null,
+      entityKind: 'portfolio_request',
+      entityId: id,
+      action: 'portfolio.request_qualifying',
+      changes: [{ field: 'status', before: before.status, after: 'qualifying' }],
+      data: { summary: `Demande ${before.ref} en qualification` },
+    });
+    return getRequest(s, id);
   });
 }
 
