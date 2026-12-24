@@ -185,6 +185,7 @@ const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['connectors.channelSetAddress', 'connectors.channelArchive', 'connectors.channelSend'].map((m) => [m, 'canal de discussion du poste (D-588) : table propre au poste, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.keepUnsaved', 'ui.claimUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['ui.keepDraft', 'ui.discardDraft'].map((m) => [m, 'brouillon gardé pendant l’écriture, table propre au poste, aucune ligne de projet'])),
 };
 
 // BAO-17 (ajout seul, D-259) : priorités du portefeuille — la note d'un projet passe par `assertWritable` (balayage statique du

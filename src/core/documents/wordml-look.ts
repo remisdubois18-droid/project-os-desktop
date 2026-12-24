@@ -332,7 +332,8 @@ const border = (pPr: XmlElement | undefined): string[] => {
   const b = pPr && firstElement(pPr, 'w:pBdr');
   return b ? elements(b).filter((e) => !isOff(e) && attr(e, 'w:val') !== 'nil').map((e) => e.name.slice(2)) : [];
 };
-const MONOSPACE = /^(courier|consolas|menlo|cascadia|lucida console|liberation mono|dejavu sans mono)/i;
+/** Polices à chasse fixe et fond du code : lus aussi par `page-odt.ts`, pour qu'un fichier Word et un texte OpenDocument se lisent pareil. */
+export const MONOSPACE = /^(courier|consolas|menlo|cascadia|lucida console|liberation mono|dejavu sans mono)/i;
 const QUOTE_STYLES = new Set(['quote', 'intense quote']);
 
 /** Genre d'un paragraphe d'après ses propriétés et son style. */
@@ -365,7 +366,7 @@ function shapeOf(pPr: XmlElement | undefined, parts: NativeParts, rPr: readonly 
 
 /* ------------------------------------------------------------------ Écriture */
 
-const CODE_FILL = 'F3F4F6';
+export const CODE_FILL = 'F3F4F6';
 const CODE_SHADE = `<w:shd w:val="clear" w:color="auto" w:fill="${CODE_FILL}"/>`;
 const HEADING_FORM: Record<NativeLevel, { size: number; before: number; after: number }> = { 1: { size: 28, before: 320, after: 120 }, 2: { size: 24, before: 240, after: 80 }, 3: { size: 22, before: 200, after: 60 } };
 const props = (...xml: [string, string][]): RunProp[] => xml.map(([name, x]) => ({ name: `w:${name}`, xml: x }));

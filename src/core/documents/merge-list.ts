@@ -99,7 +99,7 @@ export function applyMergedValues(built: BuiltModel, slots: readonly Pick<Templa
 
 /** Phrase du compte rendu : d'où viennent les valeurs (jamais leur texte). */
 export function mergeNotice(merge: StoredMerge, slots: readonly string[]): string {
-  return `Valeurs reprises de la ligne ${merge.line} de la liste « ${merge.list} » : ${plural(slots.length, 'emplacement', 'emplacements')} (${slots.join(', ')}).`;
+  return `Valeurs reprises de la ligne ${merge.line} de la liste « ${merge.list} » : ${plural(slots.length, 'champ rempli', 'champs remplis')} (${slots.join(', ')}).`;
 }
 
 /** Valeurs rangées dans un compte rendu (JSON de la colonne `report`), ou `null` (absentes ou mal formées). */

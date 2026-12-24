@@ -5,8 +5,10 @@
 import type { UiApi } from '../../../core/contracts/api';
 import type { Migration } from '../../db/migrations';
 import { stationIdIn } from '../../workspace/lock';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 import type { BackendModule, Handlers } from '../types';
 import { UiService } from './service';
+import { discardDraft, keepDraft, readDraft, waitingDrafts } from './drafts';
 import { claimUnsaved, discardUnsaved, keepUnsaved, readOtherUnsaved, unsavedCopies, unsavedWaiting } from './unsaved';
 
 export const uiMigrations: Migration[] = [
@@ -99,17 +101,44 @@ export const uiMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'ui.0006_drafts',
+    description: 'Relecture de la version 2 : brouillon d’un document ou d’une méthode gardé pendant l’écriture, repris après un arrêt brutal — table propre au poste',
+    up(db) {
+      db.exec(`
+        CREATE TABLE ui_drafts (
+          id TEXT PRIMARY KEY,
+          -- 'document' (subject_id : son élément) ou 'method' (« clé@version », sans projet).
+          kind TEXT NOT NULL,
+          subject_id TEXT NOT NULL,
+          project_id TEXT,
+          kept_by TEXT NOT NULL,
+          kept_by_name TEXT NOT NULL,
+          base_version INTEGER NOT NULL,
+          content TEXT NOT NULL,
+          -- 1 : l'écran d'écriture était ouvert ; 0 : la personne l'a quitté sans enregistrer.
+          open INTEGER NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX ui_drafts_subject ON ui_drafts (subject_id, kept_by);
+      `);
+    },
+  },
 ];
 
 export const uiModule: BackendModule = {
   id: 'ui',
   migrations: uiMigrations,
-  replication: { stationTables: ['ui_unsaved_copies'] },
+  replication: { stationTables: ['ui_unsaved_copies', 'ui_drafts'] },
   // CORR-UI-PORTEE (D-114) : les préférences n'appartiennent à aucun projet et n'entrent dans aucun fichier de projet.
   tableScopes: { ui_preferences: { kind: 'account', column: 'account_key' } },
   /** Effacement définitif d'un projet (D-379) : ses saisies mises à l'abri et l'affichage de ses listes (D-561) partent avec lui. */
   purgeProjectData: (session, projectId) =>
-    session.db.run('DELETE FROM ui_unsaved_copies WHERE project_id = ?', projectId).changes + session.db.run('DELETE FROM ui_preferences WHERE scope = ?', `lists:${projectId}`).changes,
+    session.db.run('DELETE FROM ui_unsaved_copies WHERE project_id = ?', projectId).changes +
+    session.db.run('DELETE FROM ui_drafts WHERE project_id = ?', projectId).changes +
+    session.db.run('DELETE FROM ui_preferences WHERE scope = ?', `lists:${projectId}`).changes,
+  /** Effacement définitif d'un document : ses brouillons partent avec lui. */
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'ui_drafts', 'subject_id', itemIds)),
   createHandlers: (ctx): Handlers<keyof UiApi & string> => {
     const svc = () => new UiService(ctx);
     // Lu une fois : si le poste ne peut pas garder son identifiant, il reste au moins le même jusqu'à la fermeture de l'application.
@@ -125,6 +154,10 @@ export const uiModule: BackendModule = {
       'ui.claimUnsaved': (p) => claimUnsaved(ctx.requireSession(), station(), p.id),
       'ui.readOtherUnsaved': (p) => readOtherUnsaved(ctx.requireSession(), p.id),
       'ui.discardUnsaved': (p) => discardUnsaved(ctx.requireSession(), p.id, p.confirmedOther === true),
+      'ui.keepDraft': (p) => keepDraft(ctx.requireSession(), p),
+      'ui.waitingDrafts': (p) => waitingDrafts(ctx.requireSession(), p.of),
+      'ui.readDraft': (p) => readDraft(ctx.requireSession(), p.id),
+      'ui.discardDraft': (p) => discardDraft(ctx.requireSession(), p.id),
     };
   },
 };

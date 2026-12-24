@@ -110,7 +110,7 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await openForm.getByTestId('visa-open-add').click();
   await openForm.getByTestId('visa-open-submit').click();
   await expect(visas.getByTestId('visa-notice')).toHaveText('Circuit de visa ouvert.');
-  await visas.getByRole('button', { name: 'Inscrire le visa reçu de Maître Durand' }).click();
+  await visas.getByRole('button', { name: 'Inscrire le visa reçu : Maître Durand' }).click();
   const visaForm = visas.getByTestId('visa-form');
   await visaForm.getByTestId('visa-verdict-favorable').check();
   await visaForm.getByLabel('Source du visa reçu').fill('courriel du 10 octobre 2031');

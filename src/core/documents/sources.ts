@@ -16,14 +16,16 @@ import type {
   TemplateSlot,
   NativeBlock,
 } from '../contracts/api/documents';
-import type { FieldValue, Item, PhaseStatus, Project } from '../contracts/entities';
-import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import type { FieldValue, Item, ModuleCell, PhaseStatus, Project } from '../contracts/entities';
+import type { FieldDef, MethodDefinition, ObjectTypeDef, RollupDef } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
 import { plural } from '../domain/text';
 import { xmlLineText } from './xml';
-import { displayValue } from '../domain/fields';
+import { displayValue, normalizeFieldValue } from '../domain/fields';
+import { isFormattedNumber, unitOf, withoutUnit, writtenNumber } from '../domain/number-format';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
+import { isRollupColumn, rollupColumn } from '../domain/rollups';
 // BAO-13 étape 2 : mise en forme des montants du noyau (lue, jamais recopiée ni modifiée).
 import { formatMoney } from '../finance/format';
 import { containsRedactionMarker, isRedactionMarker, REDACTION_LABEL, REDACTION_PREFIX } from './missing-marker';
@@ -231,6 +233,32 @@ export function relatedColumnOptions(def: MethodDefinition, type: ObjectTypeDef)
   return out;
 }
 
+/*
+ * Totaux d'un type (D-611) : `rollup.<clé>`, comme la colonne des listes. Valeur simple : le total du document ; colonne : celui de
+ * chaque ligne. Calculés par le noyau (`rollupCells`), lus seulement : rien ne se reporte vers un total. Entrées à la fin.
+ */
+function rollupOptions(type: ObjectTypeDef, prefix = ''): SourceOption[] {
+  return (type.rollups ?? []).map((r) => ({ source: rollupColumn(r.key), label: `${prefix}${r.label}`, group: type.label }));
+}
+
+const rollupOf = (type: ObjectTypeDef, source: SourcePath): RollupDef | undefined => type.rollups?.find((r) => rollupColumn(r.key) === source);
+
+/** Vrai pour un total de la méthode : jamais modifiable depuis un document. */
+export const isRollupSource = (source: SourcePath): boolean => isRollupColumn(source);
+
+/** Contrôle d'un total : présent dans le type, sinon supprimé (total de même nom proposé). */
+function checkRollup(at: string, slot: string, source: SourcePath, label: string, type: ObjectTypeDef, def: MethodDefinition, column?: string): BindingIssue | null {
+  if (rollupOf(type, source)) return null;
+  const same = type.rollups?.find((r) => norm(r.label) === norm(fieldPartOf(label)));
+  return {
+    slot,
+    severity: 'error',
+    message: `« ${at} » : le total « ${fieldPartOf(label)} » du type « ${type.label} » n’existe plus dans la méthode ${methodWords(def)}.${same ? ` Un total de même nom existe : « ${same.label} ».` : ''}`,
+    detail: source,
+    suggestion: same ? { ...(column ? { column } : {}), source: rollupColumn(same.key), label: same.label } : undefined,
+  };
+}
+
 export function sourceCatalog(def: MethodDefinition, docType: ObjectTypeDef): { scalars: SourceOption[]; lists: ListSourceOption[] } {
   const scalars: SourceOption[] = [
     ...PROJECT_ATTRS.map((a) => ({ source: `project.${a.key}`, label: `Projet — ${a.label}`, group: 'Projet' })),
@@ -246,11 +274,13 @@ export function sourceCatalog(def: MethodDefinition, docType: ObjectTypeDef): { 
     { source: REDACTION_SOURCE, label: REDACTION_LABEL, group: REDACTION_GROUP },
     // D-345 : à la fin, après le catalogue d'avant ; seulement pour un type de document (seul servi par « Générer depuis une liste »).
     ...(docType.traits.includes('document') ? [{ source: LIST_COLUMN_SOURCE, label: LIST_COLUMN_LABEL, group: 'Liste' }] : []),
+    // D-611 : à la fin, après le catalogue d'avant.
+    ...rollupOptions(docType, `${docType.label} — `),
   ];
   // x-e (P-1) : colonnes d'élément relié à la fin des colonnes de chaque liste, après celles d'avant.
   const lists: ListSourceOption[] = def.objectTypes
     .filter((t) => t.key !== docType.key)
-    .map((t) => ({ typeKey: t.key, label: t.pluralLabel, columns: [...itemColumnOptions(t), ...relatedColumnOptions(def, t)] }));
+    .map((t) => ({ typeKey: t.key, label: t.pluralLabel, columns: [...itemColumnOptions(t), ...relatedColumnOptions(def, t), ...rollupOptions(t)] }));
   if (def.phases.length > 0) {
     lists.push({ typeKey: PHASES_LIST, label: PHASES_LIST_LABEL, columns: PHASE_COLUMNS.map((c) => ({ source: c.key, label: c.label, group: PHASES_LIST_LABEL })) });
   }
@@ -350,6 +380,7 @@ export interface ValidationTarget {
 /** Contrôle d'une source simple dans une version de méthode ; `null` si elle est valide. */
 function checkScalarSource(b: { slot: string; source: SourcePath; label: string }, def: MethodDefinition, docType: ObjectTypeDef): BindingIssue | null {
   if (isRedactionSource(b.source) || isListColumnSource(b.source)) return null;
+  if (isRollupSource(b.source)) return checkRollup(b.slot, b.slot, b.source, b.label, docType, def);
   const d = parseDerivedSource(b.source);
   if (d) {
     if (d.scope === 'phases' && def.phases.length === 0) return { slot: b.slot, severity: 'error', message: `« ${b.slot} » : la méthode ${methodWords(def)} n’a aucune étape.`, detail: b.source };
@@ -446,6 +477,11 @@ function checkList(b: ListBinding, slot: TemplateSlot | undefined, def: MethodDe
   for (const c of b.columns) {
     if (c.source.startsWith(`${RELATED_PREFIX}.`)) {
       const issue = checkRelatedColumn(b, c, def);
+      if (issue) issues.push(issue);
+      continue;
+    }
+    if (isRollupSource(c.source)) {
+      const issue = checkRollup(`${b.slot}.${c.column}`, b.slot, c.source, c.label, type, def, c.column);
       if (issue) issues.push(issue);
       continue;
     }
@@ -555,6 +591,8 @@ export interface DataContext {
    * (`relates`, dans les deux sens). Absente : aucun lien fourni (la cellule reliée est vide et le motif dit).
    */
   related?: ((itemId: string, typeKey: string) => Item[]) | undefined;
+  /** Totaux d'une colonne `rollup.<clé>` (D-611), par élément. Absente : aucun total fourni. */
+  totals?: ((column: string) => Record<string, ModuleCell>) | undefined;
 }
 
 export interface PhaseRow {
@@ -604,11 +642,11 @@ function itemRefText(items: Item[], id: string): string | null {
   return it ? `${it.ref} — ${it.title}` : null;
 }
 
-/** Texte d'une valeur de champ (dates au format français, options par libellé, références par titre). */
+/** Texte d'une valeur de champ (dates au format français, nombres selon leur présentation, options par libellé, références par titre). */
 export function fieldText(def: FieldDef, value: FieldValue | undefined, items: Item[]): string | null {
   if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) return null;
   if (def.type === 'reference' && typeof value === 'string') return itemRefText(items, value) ?? value;
-  if (def.type === 'number' && typeof value === 'number') return String(value).replace('.', ',');
+  if (def.type === 'number' && typeof value === 'number') return writtenNumber(def, value);
   return displayValue(def, value);
 }
 
@@ -623,6 +661,17 @@ function absent(reason: string, provenance: string, itemId: string | null = null
 
 function present(text: string | null, raw: FieldValue, provenance: string, itemId: string | null, emptyReason = 'Donnée non renseignée'): ResolvedValue {
   return text === null || text.trim() === '' ? absent(emptyReason, provenance, itemId) : { text, raw, reason: null, provenance, itemId };
+}
+
+/** Total d'un élément (D-611), tel que la fiche et les listes l'écrivent ; aucun élément à compter : absent, avec son motif. */
+function resolveRollup(source: SourcePath, item: Item, type: ObjectTypeDef, ctx: DataContext): ResolvedValue {
+  const where = `${item.ref} « ${item.title} »`;
+  const r = rollupOf(type, source);
+  if (!r) return absent(`Ce total n’existe pas dans le type « ${type.label} »`, `Total introuvable de ${where}`, item.id);
+  const cell = ctx.totals?.(source)[item.id];
+  const prov = `Total « ${r.label} » de ${where}, au ${formatDateFr(ctx.generation.date)}`;
+  // Part terminée : son texte dit plus que son nombre (« 50 % (1 sur 2) »).
+  return present(cell?.text ?? null, r.op === 'done' ? (cell?.text ?? null) : (cell?.sort ?? null), prov, item.id, 'Aucune valeur à compter');
 }
 
 function resolveDerived(d: DerivedSource, ctx: DataContext): ResolvedValue {
@@ -654,6 +703,7 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
   if (isListColumnSource(source)) return absent(LIST_COLUMN_REASON, LIST_COLUMN_LABEL);
   const d = parseDerivedSource(source);
   if (d) return resolveDerived(d, ctx);
+  if (isRollupSource(source)) return ctx.doc ? resolveRollup(source, ctx.doc, ctx.docType, ctx) : absent('Document non encore créé', 'Total du document');
   const p = parseSource(source);
   if (!p) return absent('Donnée inconnue de Project OS', 'Donnée introuvable');
   if (p.scope === 'generation') {
@@ -710,6 +760,7 @@ function resolveRelated(r: RelatedColumn, item: Item, ctx: DataContext): Resolve
 export function resolveColumn(source: SourcePath, item: Item, type: ObjectTypeDef, ctx: DataContext): ResolvedValue {
   const rel = parseRelatedColumn(source);
   if (rel) return resolveRelated(rel, item, ctx);
+  if (isRollupSource(source)) return resolveRollup(source, item, type, ctx);
   const p = parseColumn(source);
   const where = `${item.ref} « ${item.title} »`;
   if (!p) return absent('Donnée inconnue de Project OS', `Colonne introuvable de ${where}`, item.id);
@@ -781,7 +832,8 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
     if (b.kind === 'scalar') {
       const r = resolveScalar(b.source, ctx);
       const label = b.label || b.slot;
-      out.model.scalars[b.slot] = { text: r.text, label };
+      const bare = typeof r.raw === 'number' ? writtenNumber({ type: 'number' }, r.raw) : null;
+      out.model.scalars[b.slot] = { text: r.text, label, ...(bare !== null && bare !== r.text ? { bare } : {}) };
       // Doc-B3 : « à rédiger » est signalée à compléter, jamais une valeur de référence (aucun écart, aucune écriture vers le projet).
       if (isRedactionSource(b.source)) {
         out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? REDACTION_LABEL });
@@ -908,7 +960,7 @@ export function sameText(a: string | null, b: string | null): boolean {
 /**
  * Convertit un texte relu dans un document en valeur de champ, selon le type du champ.
  * Retourne une explication si la conversion n'est pas sûre (jamais de valeur devinée). Nombres, dates et oui/non :
- * règle unique du noyau (`src/core/domain/values.ts`, CH-06), la même qu'à l'import.
+ * règle unique du noyau (`src/core/domain/values.ts`, CH-06), la même qu'à l'import ; un nombre se relit avec l'unité de sa présentation.
  */
 export function parseDocumentValue(def: FieldDef, text: string | null): { value: FieldValue } | { issue: string } {
   const t = normalizeForCompare(text);
@@ -922,7 +974,10 @@ export function parseDocumentValue(def: FieldDef, text: string | null): { value:
     case 'longtext':
       return { value: t };
     case 'number': {
-      const p = parseNumber(t);
+      const bare = withoutUnit(def, t);
+      // « 12 € » dans un champ en « k€ » ou en « % » : jamais lu comme 12 dans l'unité du champ.
+      if (bare.endsWith('€') && isFormattedNumber(def) && unitOf(def)) return { issue: `« ${t} » : la valeur de « ${def.label} » s’écrit avec « ${unitOf(def)} ».` };
+      const p = parseNumber(bare);
       return p.ok ? { value: p.value } : { issue: p.error };
     }
     case 'boolean': {
@@ -951,4 +1006,38 @@ export function parseDocumentValue(def: FieldDef, text: string | null): { value:
     case 'reference':
       return { issue: `« ${def.label} » référence un élément : modifiez-le depuis sa fiche.` };
   }
+}
+
+/** Une écriture d'une donnée : son texte et, pour une donnée du projet, sa valeur exacte (un texte peut l'arrondir). */
+export interface WrittenValue {
+  text: string | null;
+  raw?: FieldValue | undefined;
+}
+
+/** Valeurs que dit une écriture : la valeur exacte, et celle que l'on relit dans le texte, telle qu'elle serait enregistrée. */
+function valuesSaid(def: FieldDef, w: WrittenValue): string[] {
+  const read = parseDocumentValue(def, w.text);
+  const stored = 'value' in read ? normalizeFieldValue(def, read.value) : null;
+  const said = [w.raw, stored && 'value' in read ? (stored.issue ? read.value : stored.value) : null];
+  return said.filter((v) => v !== null && v !== undefined).map((v) => JSON.stringify(v));
+}
+
+/**
+ * Deux écritures disent-elles la même valeur ? Même texte, ou même valeur du champ : « 20 000,50 € » et « 20000,5 », « A ; B » et
+ * « A, B ». Sans définition de champ, ou si un texte ne se relit pas, seuls les textes comptent.
+ */
+export function sameWritten(def: FieldDef | undefined, a: WrittenValue, b: WrittenValue): boolean {
+  if (sameText(a.text, b.text)) return true;
+  if (!def || a.text === null || b.text === null) return false;
+  const others = valuesSaid(def, b);
+  return valuesSaid(def, a).some((v) => others.includes(v));
+}
+
+/**
+ * La donnée est-elle restée celle de la génération ? Une présentation nouvelle (« 1234,5 » devenu « 1 234,50 € ») n'est pas un
+ * changement ; un choix ou un élément se compare par son libellé, qui a pu changer seul.
+ */
+export function sameData(def: FieldDef | undefined, generated: WrittenValue, current: WrittenValue): boolean {
+  const byLabel = def?.type === 'enum' || def?.type === 'multienum' || def?.type === 'reference';
+  return sameWritten(byLabel ? undefined : def, generated, current);
 }

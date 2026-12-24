@@ -119,7 +119,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   const mainOdt = page.locator('.documents-formats-table tr[data-format="odt"][data-module="documents"]');
   await expect(mainOdt.locator('td[data-operation="generate"]')).toHaveText('pris en charge');
   await expect(page.locator('.documents-formats-table tr[data-format="doc"] td[data-operation="import"]')).toHaveText('pris en charge avec convertisseur');
-  const oneLimit = 'Sections textuelles ONE sur Linux x64 avec lecteur préparé et sonde concluante ; Windows et ONEPKG non qualifiés.';
+  const oneLimit = 'Texte des sections .one, si le lecteur OneNote est disponible sur ce poste ; fichiers .onepkg non lus.';
   const oneImport = page.locator('.documents-formats-table tr[data-format="one"][data-module="documents"] td[data-operation="import"]');
   await expect(oneImport.locator('.badge')).toHaveText('partiellement pris en charge');
   await expect(oneImport.locator('.small')).toHaveText(oneLimit);
@@ -129,15 +129,14 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(xlsbExport.locator('.small')).toHaveText(xlsbLimit);
   await expect(page.locator('.documents-formats-table').getByText(/couvert F\d/u)).toHaveCount(0);
   await expect(main).not.toContainText(/\bF[123]\b/u);
-  // Détails techniques : repliés ; module, responsable, lot et fidélité.
+  // Détails techniques : repliés ; partie de l'application et fidélité, sans responsable, lot ni référence (G-documents-17).
   const details = page.locator('.documents-formats-details').first();
   await expect(details.locator('.documents-formats-tech')).toBeHidden();
   await details.locator('summary').click();
-  await expect(details.locator('.documents-formats-tech thead')).toContainText('Module');
-  await expect(details.locator('.documents-formats-tech thead')).toContainText('Lot');
-  // Précision technique seulement dans les détails (MC73-L-2).
+  await expect(details.locator('.documents-formats-tech thead')).toContainText('Partie de l’application');
+  await expect(details.locator('.documents-formats-tech thead')).not.toContainText('Lot');
   await expect(page.locator('.documents-formats-table tr[data-format="docm"]')).not.toContainText('EC-31');
-  await expect(page.locator('.documents-formats-tech tr[data-format="docm"]')).toContainText('EC-31');
+  await expect(page.locator('.documents-formats-tech tr[data-format="docm"]')).not.toContainText('EC-31');
   const odt = page.locator('.documents-formats-tech tr[data-format="odt"][data-module="documents"]');
   for (const op of ['import', 'generate', 'export']) await expect(odt.locator(`td[data-operation="${op}"]`)).toHaveText('couvert F3');
   await expect(odt.locator('td[data-operation="preview"]')).toHaveText('couvert F1');
@@ -150,8 +149,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(page.locator('.documents-formats-tech tr[data-format="doc"] td[data-operation="import"]')).toHaveText('couvert F2 avec convertisseur');
   await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('.documents-formats-tech tr[data-format="accdb"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
-  await expect(page.locator('.documents-formats-tech tr[data-format="odb"][data-module="imports"] td[data-operation="import"]')).toHaveText('partiel F2 — Linux Debian 13 amd64 uniquement ; lecteur facultatif pour tables HSQLDB/Firebird');
-  await expect(page.locator('.documents-formats-table tr[data-format="odb"][data-module="imports"] td[data-operation="import"]')).toContainText('Linux Debian 13 amd64 uniquement');
+  await expect(page.locator('.documents-formats-tech tr[data-format="odb"][data-module="imports"] td[data-operation="import"]')).toHaveText('partiel F2 — Sous Linux seulement, avec un lecteur facultatif ; ailleurs, copier la table dans LibreOffice Calc, l’enregistrer en XLSX ou CSV, puis l’importer');
+  await expect(page.locator('.documents-formats-table tr[data-format="odb"][data-module="imports"] td[data-operation="import"]')).toContainText('Sous Linux seulement');
   await expect(page.locator('.documents-formats-tech tr[data-format="ics"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   // Lot R6 (chantier R), branché par L : planification importée (MPX, XML de projet).

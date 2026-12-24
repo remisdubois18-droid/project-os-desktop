@@ -81,4 +81,10 @@
 .documents-document:has([data-native-mode='edit']) > .documents-header .documents-actions { display: none; }
 .native-save-bar { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; padding: 10px 0; background: var(--surface); border-top: 1px solid var(--border); }
 .native-save-bar .form-field { flex: 1 1 260px; margin: 0; }
+/* Pendant l'écriture, un message se lit dans la barre du bas, sur toute sa largeur : en tête de page, personne ne le verrait. */
+.native-save-bar .native-messages { flex: 1 0 100%; max-height: 40vh; overflow-y: auto; }
+.native-messages:not(:has(*)) { display: none; }
+.native-save-bar [data-draft-not-kept] { flex: 1 0 100%; margin: 0; }
+/* La ligne où l'on écrit reste entre la barre d'outils et celle d'enregistrement, qui la cacheraient (hauteur mesurée par l'éditeur). */
+.content:has(.native-save-bar) { scroll-padding-top: 60px; scroll-padding-bottom: calc(var(--native-bar, 110px) + 12px); }
 }
