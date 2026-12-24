@@ -2,6 +2,7 @@
  * Suppressions définitives acceptées d'une portée (D-532). Un identifiant ne dit pas de quelle table il vient, et un programme modifié peut en reprendre
  * un : ce qui efface une ligne ne vaut que pour cette ligne, et la plus importante garde l'identifiant là où il est cité seul.
  */
+import { isPurgedEventData } from '../../../../core/trash';
 import type { Db } from '../../../db/sqlite';
 
 export interface Purge {
@@ -30,7 +31,7 @@ export class Purged {
     ).join(' OR ');
     for (const r of db.all<{ tbl: string; id: string; purge_id: string; stamp: string; target: number; kept: number }>(
       `SELECT p.tbl, p.id, p.purge_id, p.stamp, p.target, EXISTS (
-         SELECT 1 FROM team_rows b JOIN team_ops o ON o.scope = b.scope AND o.device_id = b.device_id AND o.seq = b.seq
+         SELECT 1 FROM team_rows b INDEXED BY team_rows_key CROSS JOIN team_ops o ON o.scope = b.scope AND o.device_id = b.device_id AND o.seq = b.seq
          WHERE b.scope = p.scope AND b.key = json_array(p.id) AND b.kind = 'insert' AND o.state = 'accepted' AND b.tbl IN (${TRASHED.map((t) => `'${t}'`).join(', ')}) AND (${higher})
        ) AS kept
        FROM team_purged p WHERE p.scope = ?${tidiedOnly ? ' AND p.tidied = 1' : ''} ORDER BY p.stamp DESC, p.device_id DESC, p.seq DESC`,
@@ -49,3 +50,16 @@ export class Purged {
     return this.rows.get(`${table} ${id}`);
   }
 }
+
+export const UUIDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+/** Contenu d'un événement déjà effacé. */
+export function isToken(data: string): boolean {
+  try {
+    return isPurgedEventData(JSON.parse(data));
+  } catch {
+    return false;
+  }
+}
+/** Plusieurs suppressions touchent la même chose : la plus ancienne fait foi, sur chaque ordinateur. */
+export const oldest = (purges: readonly (Purge | undefined)[]): Purge | undefined =>
+  purges.reduce((a, b) => (!a || (b && (b.stamp < a.stamp || (b.stamp === a.stamp && b.purgeId < a.purgeId))) ? b : a), undefined);

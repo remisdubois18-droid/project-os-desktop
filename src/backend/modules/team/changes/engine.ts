@@ -901,7 +901,9 @@ export class TeamChanges {
       const places: Place[] = [];
       for (const r of this.s.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq)) places.push({ scope, table: r.tbl, key: r.key });
       for (const r of this.s.db.all<{ seq: number }>('SELECT DISTINCT seq FROM team_purged WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq)) places.push(...this.forgetPurges(scope, [{ deviceId, seq: r.seq }]));
+      const born = this.s.db.all<{ tbl: string; key: string }>("SELECT tbl, key FROM team_rows WHERE scope = ? AND device_id = ? AND seq > ? AND kind = 'insert'", scope, deviceId, seq).map((r) => ({ table: r.tbl, key: keyValues(r.key), kind: 'insert' as const }));
       this.s.db.run('DELETE FROM team_ops WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq);
+      places.push(...this.claimed(scope, born));
       const last = seq > 0 ? this.register.op(scope, { deviceId, seq }) : null;
       if (last) this.register.setHead(scope, deviceId, { seq, sha256: last.sha256, stamp: this.latestOf(scope, last), ...this.register.seensOf(scope, last)! });
       else this.s.db.run('DELETE FROM team_heads WHERE scope = ? AND device_id = ?', scope, deviceId);
@@ -949,7 +951,7 @@ export class TeamChanges {
   /** Retire du registre ce qui a été effacé pour de bon et que plus personne ne peut encore toucher. Vrai : des contenus sont partis. */
   tidy(scope: string, reports: ScopeReports): boolean {
     this.requireIdle();
-    return this.s.tx(() => tidyScope(this.s.db, this.catalog, this.register, this.capture, scope, reports));
+    return this.s.tx(() => tidyScope(this.s.db, this.catalog, this.register, scope, reports));
   }
 
   /**
@@ -1002,9 +1004,11 @@ export class TeamChanges {
     return [...claimed, ...this.citing(scope, purges.map((r) => ({ id: String(r.key[0]), target: TRASHED.includes(r.table) })))];
   }
   /** Créations dont l'identifiant est aussi celui d'une ligne effacée d'une autre table (`Purged`) : ce qui les cite se relit. */
-  private claimed(scope: string, rows: readonly TeamRow[]): Place[] {
-    const ids = rows.filter((r) => r.kind === 'insert' && TRASHED.includes(r.table)).map((r) => String(r.key[0]));
-    const taken = ids.filter((id) => this.s.db.get('SELECT 1 AS x FROM team_purged WHERE id = ? AND scope = ?', id, scope));
+  private claimed(scope: string, rows: readonly Pick<TeamRow, 'table' | 'key' | 'kind'>[]): Place[] {
+    const taken = rows.flatMap((r) => {
+      const id = String(r.key[0]);
+      return r.kind === 'insert' && TRASHED.includes(r.table) && this.s.db.get('SELECT 1 AS x FROM team_purged WHERE id = ? AND scope = ? AND tbl <> ?', id, scope, r.table) ? [id] : [];
+    });
     return taken.length === 0 ? [] : this.citing(scope, taken.map((id) => ({ id, target: true })));
   }
   private forgetPurges(scope: string, refs: readonly OpRef[]): Place[] {

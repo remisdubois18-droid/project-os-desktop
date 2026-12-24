@@ -19,7 +19,7 @@ import { foldRow, type RowView } from './fold';
 import { homeOf, isForeign } from './ownership';
 import { beforeWriting, CITED, isCardTable } from './people-cards';
 import { keyOf, keyText, keyValues, type Register } from './register';
-import { Purged } from './purged';
+import { isToken, oldest, Purged, UUIDS } from './purged';
 import { erasuresOf } from './time-scope';
 import { keepApart } from './visa-periods';
 import { isReadable, readableKeys, withoutUnreadable } from './sound';
@@ -670,7 +670,6 @@ class Pass {
   /** Un événement perd son contenu s'il porte sur un objet effacé, ou s'il en cite un ; le jeton est celui de la plus ancienne suppression. */
   private withoutErased(scope: string, want: Row): Row {
     const purged = this.purgedIn(scope).named;
-    if (purged.size === 0) return want;
     const text = `${String(want.data ?? '')} ${String(want.changes)}`;
     // Ce que l'événement cite fait foi, jamais ce qu'un lot en dit : effacer une fiche n'efface pas l'histoire d'une autre.
     const found = [purged.get(String(want.entity_id))];
@@ -678,8 +677,10 @@ class Pass {
       const p = purged.get(id);
       if (p?.target) found.push(p);
     }
-    const first = found.reduce((a, b) => (!a || (b && b.stamp < a.stamp) ? b : a), undefined);
-    return first ? { ...want, changes: '[]', data: JSON.stringify({ purged: first.purgeId } satisfies PurgedEventData) } : want;
+    const first = oldest(found);
+    if (first) return { ...want, changes: '[]', data: JSON.stringify({ purged: first.purgeId } satisfies PurgedEventData) };
+    // Rangé, et la suppression ne vaut plus : le contenu est parti, les identifiants gardés ne se montrent pas.
+    return isToken(String(want.data ?? '')) ? { ...want, changes: '[]' } : want;
   }
 
   /** Fiches et sondages effacés pour de bon : chaque module retire d'abord ce qu'il garde pour eux, sur ce poste compris. */
@@ -901,7 +902,6 @@ const DISPUTED: ReadonlySet<string> = new Set(['number', 'text', 'twin']);
 /** La ligne attend un parent, ou a vidé l'une de ces colonnes faute de lui. */
 const citesIn = (a: Aside, columns: readonly string[]): boolean => a.reason === 'parent' || columns.some((c) => a.wanted.includes(`"${c}":`));
 
-const UUIDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 function derived(rule: Extract<UniqueRule, { kind: 'number' | 'text' }>, row: Row, n: number): Row {
   return rule.kind === 'number' ? { ...row, [rule.number]: n, ...rule.also?.(row, n) } : { ...row, [rule.text]: rule.join(String(row[rule.text]), n) };
