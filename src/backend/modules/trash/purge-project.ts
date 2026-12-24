@@ -204,6 +204,7 @@ export function eraseProjectRows(s: WorkspaceSession, modules: readonly BackendM
   return { items: itemIds.length, rows, events };
 }
 
+export const PROJECT_COPY_PURGE_SUMMARY = 'Copie d’un projet partagé retirée de cet ordinateur (nom, éléments, documents et fichiers)';
 export const RECEIVED_PROJECT_PURGE_SUMMARY = 'Projet effacé définitivement par un membre de l’équipe (nom, éléments, documents et fichiers)';
 
 /** Objets effacés définitivement sur un autre ordinateur de l'équipe (D-532) : chaque module retire les siens ici. Mêmes règles de fichiers. */

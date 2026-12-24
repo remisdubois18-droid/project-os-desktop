@@ -25,6 +25,8 @@ export interface TrashPort {
    */
   lift(): () => void;
   eraseReceivedProject(projectId: string, purgeId: string): void;
+  /** Copie d'un projet partagé retirée de cet ordinateur seulement (D-548) : mêmes conditions que `eraseReceivedProject`. */
+  eraseCopy(projectId: string, purgeId: string): void;
   /** Ce que les modules gardent pour ces objets, dont les données propres au poste. Protections levées (`lift`) exigées. */
   dropReceived(kind: 'item' | 'survey', projectId: string, purgeId: string, ids: readonly string[]): void;
   removeNotedFiles(): void;
