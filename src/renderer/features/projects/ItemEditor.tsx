@@ -48,6 +48,8 @@ import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { CardReuse } from './CardReuse';
 import { childrenWarning, WbsSection } from './wbs/WbsSection';
+import { ItemLinksSection } from './tasks/ItemLinksSection';
+import { Sign } from '../../components/icons';
 import { ItemProgressSection } from './ItemProgressSection';
 import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
@@ -172,7 +174,7 @@ export function relatedOf(item: Item, links: readonly Link[], items: readonly It
 }
 
 /** Rendu de la section ; rien quand il n'y a ni élément relié ni décision, la phrase de panne quand la lecture a échoué. */
-export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: RelatedDecision[]; failed: boolean; onOpen?: ((id: string) => void) | undefined; onShowDecisions?: ((closure: boolean) => void) | undefined }) {
+export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: RelatedDecision[]; failed: boolean; onOpen?: ((id: string) => void) | undefined; onShowDecisions?: ((closure: boolean) => void) | undefined; onRemove?: ((item: Item) => void) | undefined }) {
   if (!p.failed && p.entries.length === 0 && p.decisions.length === 0) return null;
   return (
     <section data-testid="related-items" aria-label={RELATED_TITLE}>
@@ -192,6 +194,11 @@ export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: Relate
                 `${e.item.ref} « ${e.item.title} »`
               )}
               {e.stateLabel ? ` (${e.stateLabel})` : ''}
+              {p.onRemove && (
+                <button type="button" className="task-line-remove" aria-label={`Retirer le lien avec ${e.item.ref}`} onClick={() => p.onRemove!(e.item)}>
+                  <Sign kind="no" />
+                </button>
+              )}
             </li>
           ))}
           {p.decisions.map((d) => (
@@ -215,7 +222,7 @@ export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: Relate
 }
 
 /** Section branchée : liens lus sans trace (droit acquis d'abord), décisions lues seulement si une réserve suivie est en jeu. */
-export function RelatedItemsSection({ item, def, projectId, items, onOpenItem, onShowDecisions }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined; onShowDecisions?: ((closure: boolean) => void) | undefined }) {
+export function RelatedItemsSection({ item, def, projectId, items, onOpenItem, onShowDecisions, onUnlink }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined; onShowDecisions?: ((closure: boolean) => void) | undefined; onUnlink?: ((links: Link[], other: Item) => void) | undefined }) {
   // Lien simple et lien livrable → document (D-366) : tous les liens de l'élément, triés par `relatedOf`.
   const links = useQuery(() => call('links.list', { projectId, itemId: item.id }), [projectId, item.id]);
   const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
@@ -226,7 +233,7 @@ export function RelatedItemsSection({ item, def, projectId, items, onOpenItem, o
   const closure = useQuery(() => (involved ? call('projects.closureOverview', { id: projectId }) : Promise.resolve(null)), [projectId, involved]);
   const decisions = [...(overview.data?.decisions ?? []), ...(closure.data?.decisions ?? [])].filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
   const related = relatedOf(item, links.data ?? [], items, def, decisions);
-  return <RelatedItemsView entries={related.entries} decisions={related.decisions} failed={!!links.error} onOpen={onOpenItem} onShowDecisions={onShowDecisions} />;
+  return <RelatedItemsView entries={related.entries} decisions={related.decisions} failed={!!links.error} onOpen={onOpenItem} onShowDecisions={onShowDecisions} onRemove={onUnlink ? (other) => onUnlink((links.data ?? []).filter((l) => (l.kind === CHAIN_LINK_KIND || l.kind === DELIVERABLE_LINK_KIND) && (l.fromId === other.id || l.toId === other.id)), other) : undefined} />;
 }
 
 /** Où la personne écrit dans la fiche : le titre, puis le formulaire. */
@@ -553,6 +560,18 @@ export function ItemEditor({
     const key = await engine?.undo();
     const at = document.activeElement;
     if (key && (!at || at === document.body || !at.closest(ITEM_FIELDS))) focusField(itemControlId(key));
+  };
+
+  /** « Éléments reliés » (D-560) : retire un lien simple ; « Annuler » le remet. */
+  const unlink = async (links: Link[], other: Item) => {
+    try {
+      for (const l of links) await call('links.delete', { id: l.id });
+      const back = () =>
+        void Promise.all(links.map((l) => call('links.create', { projectId: l.projectId, fromId: l.fromId, toId: l.toId, kind: l.kind }))).catch((e: unknown) => toast.error('Rien n’a été annulé', [toApiError(e).message]));
+      toast.success(`Le lien avec ${other.ref} est retiré.`, { actions: [{ label: 'Annuler', run: back }] });
+    } catch (e) {
+      toast.error('Le lien n’a pas été retiré', [toApiError(e).message]);
+    }
   };
 
   const remove = async () => {
@@ -900,7 +919,8 @@ export function ItemEditor({
             )}
             {/* Relecture du 21/12 : parent et sous-éléments restent visibles (une information, pas un geste rare). */}
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
-            <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
+            <ItemLinksSection key={`links:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} writable={writable} onOpenItem={onOpenItem} />
+            <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} onUnlink={writable ? (links, other) => void unlink(links, other) : undefined} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
           </div>
         )}
@@ -910,6 +930,10 @@ export function ItemEditor({
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             <fieldset className="item-read-only-frame" disabled={!!readOnly}>
               <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
+            </fieldset>
+            {/* D-564 : la répétition se voit sans ouvrir « Plus d'options ». */}
+            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+              <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
             </fieldset>
             {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
             {marks(undefined)}
@@ -976,7 +1000,6 @@ export function ItemEditor({
               </fieldset>
               <fieldset className="item-read-only-frame" disabled={!!readOnly}>
                 <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-                <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
               </fieldset>
             </details>
           </aside>

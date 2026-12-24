@@ -45,5 +45,17 @@ export function subscribeStatusReached(listener: StatusReachedListener): () => v
   return () => void listeners.delete(listener);
 }
 
+/** Actions dont la fiche ouverte s'occupe elle-même : elle montre le résultat à sa place (D-564). */
+const inSheet = new Map<string, number>();
+export function claimRepeat(itemId: string): () => void {
+  inSheet.set(itemId, (inSheet.get(itemId) ?? 0) + 1);
+  return () => {
+    const left = (inSheet.get(itemId) ?? 1) - 1;
+    if (left > 0) inSheet.set(itemId, left);
+    else inSheet.delete(itemId);
+  };
+}
+export const isRepeatClaimed = (itemId: string): boolean => inSheet.has(itemId);
+
 /** Nombre d'abonnés (essais). */
 export const statusReachedSubscribers = (): number => listeners.size;

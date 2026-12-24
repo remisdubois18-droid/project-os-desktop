@@ -1,0 +1,102 @@
+/**
+ * Saisie d'une information dans sa case (D-561) : un choix s'enregistre dès qu'il est fait, un texte ou une date à Entrée ou en quittant
+ * la case. Échap laisse la valeur d'avant.
+ */
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import type { FieldValue, Item } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { findState, findWorkflow } from '../../../../core/domain/method-model';
+import { useDirtyGuard } from '../../../components/leave-guard';
+import { FieldInput } from '../../../components/FieldInput';
+import { editableField } from './list-edit';
+
+export interface CellEdit {
+  column: string;
+  /** Libellé du statut, clé de l'étape, ou valeur du champ. */
+  value: FieldValue;
+}
+
+export interface ListCellEditorProps {
+  item: Item;
+  def: MethodDefinition;
+  column: string;
+  onSave: (item: Item, edit: CellEdit) => Promise<boolean>;
+  /** `refocus` : la main revient à la case (clavier) ; sinon la personne est déjà ailleurs. */
+  onDone: (refocus: boolean) => void;
+}
+
+export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEditorProps) {
+  const id = useId();
+  const frame = useRef<HTMLSpanElement>(null);
+  const field = editableField(def, item, column);
+  const flow = findWorkflow(def, item.typeKey);
+  const start: FieldValue = column === 'state' ? (findState(flow, item.state)?.label ?? null) : column === 'phase' ? (item.phase ?? null) : (item.fields[column] ?? null);
+  const [draft, setDraft] = useState<FieldValue>(start);
+  // Une seule écriture : Entrée ferme la case, ce qui la quitte aussi.
+  const over = useRef(false);
+  const dirty = (draft ?? '') !== (start ?? '');
+  const save = async (value: FieldValue, refocus: boolean): Promise<boolean> => {
+    if (over.current) return true;
+    over.current = true;
+    const ok = (value ?? '') === (start ?? '') || (await onSave(item, { column, value }));
+    if (ok) onDone(refocus);
+    else over.current = false;
+    return ok;
+  };
+  const cancel = () => {
+    over.current = true;
+    onDone(true);
+  };
+  useDirtyGuard(() => dirty && !over.current, () => save(draft, false));
+  useEffect(() => {
+    const input = frame.current?.querySelector<HTMLElement>('select, input');
+    input?.focus();
+    if (input instanceof HTMLInputElement && (input.type === 'text' || input.type === 'number' || input.type === 'url')) input.select();
+  }, []);
+
+  const picks = column === 'state' || column === 'phase' || field?.type === 'enum' || field?.type === 'person' || field?.type === 'boolean';
+  const onKeyDown = (e: KeyboardEvent) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      cancel();
+    } else if (e.key === 'Enter' && !picks) {
+      e.preventDefault();
+      void save(draft, true);
+    }
+  };
+  const pick = (value: FieldValue) => {
+    setDraft(value);
+    void save(value, true);
+  };
+  const options = column === 'state' ? (flow?.states ?? []).map((s) => ({ value: s.label, label: s.label })) : [{ value: '', label: '—' }, ...def.phases.map((p) => ({ value: p.key, label: p.label }))];
+  return (
+    <span
+      ref={frame}
+      className="list-cell-editor"
+      onKeyDown={onKeyDown}
+      onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        // Un nom en cours d'ajout ou un choix non fait ne s'enregistre pas en partant.
+        if (picks) {
+          if (!frame.current?.querySelector('[data-person-add]') && !over.current) onDone(false);
+        } else void save(draft, false);
+      }}
+    >
+      <label className="sr-only" htmlFor={id}>
+        {field?.label ?? (column === 'state' ? 'Statut' : 'Étape')} de {item.ref}
+      </label>
+      {field ? (
+        <FieldInput id={id} def={field} value={draft} onChange={picks ? pick : setDraft} />
+      ) : (
+        <select id={id} value={typeof draft === 'string' ? draft : ''} onChange={(e) => pick(e.target.value || null)}>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </span>
+  );
+}

@@ -232,6 +232,8 @@ export const documentsParams = {
         query: z.string().max(500),
         hideClosed: z.boolean(),
         sort: z.strictObject({ key: z.string().min(1).max(200), dir: z.union([z.literal(1), z.literal(-1)]) }),
+        /** Colonnes choisies à l'écran (D-561) ; absent : celles de la méthode. */
+        columns: z.array(z.string().min(1).max(200)).max(200).optional(),
       })
       .optional(),
     itemIds: z
