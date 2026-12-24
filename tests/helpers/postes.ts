@@ -149,4 +149,7 @@ export const effacer = (p: Poste, projectId: string, id: string): Promise<unknow
 export const envoisDe = (p: Poste, scope: string): Envoi[] =>
   p.s.db
     .all<{ sha256: string; envelope: string }>('SELECT o.sha256, o.envelope FROM team_ops o JOIN team_writer w ON w.device_id = o.device_id WHERE o.scope = ? AND o.envelope IS NOT NULL ORDER BY o.seq', scope)
-    .map((e) => ({ ...(JSON.parse(e.envelope) as Envoi), sha256: e.sha256 }));
+    .map((e) => {
+      const { header, data } = JSON.parse(e.envelope) as { header: Envoi['header']; data: Envoi['op'] };
+      return { header, op: data, sha256: e.sha256 };
+    });
