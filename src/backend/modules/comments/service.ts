@@ -88,7 +88,7 @@ export class CommentService {
     const c = this.card(itemId);
     if (c.project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses commentaires ne se modifient pas.');
     if (c.item.deletedAt) throw new PosError('IMMUTABLE', COMMENT_CARD_DELETED_MESSAGE);
-    this.s.projects.assertWritable(c.project);
+    this.s.projects.assertCommentable(c.project);
     return c;
   }
 

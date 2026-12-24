@@ -38,7 +38,7 @@ import {
   editedOn,
 } from './card-notes-text';
 import './card-notes.css';
-import { itemRightNote, teamRightNote } from '../../../core/domain/project-writable';
+import { commentNote, itemRightNote, teamRightNote } from '../../../core/domain/project-writable';
 import type { TeamCellRight } from '../../../core/team/profiles';
 
 /** D-288 (Doc-C) : mention d'un commentaire rattaché à une version (page du document). */
@@ -98,11 +98,11 @@ export interface CommentsModel {
  * Ce qui empêche d'écrire sur un élément : projet qui n'est plus actif, ou droit manquant dans un projet partagé (D-535), avec sa raison. Pas encore
  * lu, ou lecture en échec : rien (la partie locale reste l'autorité).
  */
-export function useProjectWrite(projectId: string, typeKey?: string, right: TeamCellRight = 'edit'): { active: boolean; note: string | null } {
+export function useProjectWrite(projectId: string, typeKey?: string, right: TeamCellRight | 'comment' = 'edit'): { active: boolean; note: string | null } {
   const project = useQuery(() => call('projects.get', { id: projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'project' && x.entityId === projectId));
   if (project.data === undefined) return { active: true, note: null };
   const { project: p, method } = project.data;
-  return { active: p.status === 'active' && p.handedBack === undefined, note: p.teamRights ? (typeKey ? itemRightNote(p, method.definition, typeKey, right) : teamRightNote(p)) : null };
+  return { active: p.status === 'active' && p.handedBack === undefined, note: !p.teamRights ? null : right === 'comment' ? commentNote(p, method.definition, typeKey) : typeKey ? itemRightNote(p, method.definition, typeKey, right) : teamRightNote(p) };
 }
 
 /** Chargement et gestes d'un fil. */
@@ -115,7 +115,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     (n) => n.some((x) => x.entityId === itemId || (x.entityKind === 'comment' && x.projectId === projectId)),
   );
   // Projet clos ou archivé : le serveur refuse l'écriture ; l'écran ne propose pas de commande qu'il sait refusée.
-  const write = useProjectWrite(projectId, options.typeKey);
+  const write = useProjectWrite(projectId, options.typeKey, 'comment');
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
