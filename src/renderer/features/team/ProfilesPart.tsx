@@ -26,7 +26,8 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
   const [name, setName] = useState(profile?.name ?? '');
   const [start] = useState<TeamProfileCells>(profile?.cells ?? {});
   const [cells, setCells] = useState(start);
-  useLockGuard(name !== (profile?.name ?? '') || cells !== start, 'refuse');
+  const changed = name !== (profile?.name ?? '') || cells !== start;
+  useLockGuard(changed, 'refuse');
   const same = team.profiles.some((p) => p.id !== profile?.id && p.name.trim().toLocaleLowerCase('fr') === name.trim().toLocaleLowerCase('fr'));
   const ready = name.trim() !== '' && !same;
   const submit = async (e: FormEvent) => {
@@ -37,6 +38,7 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
     <Modal
       title={profile ? `Modifier le profil « ${profile.name} »` : 'Nouveau profil'}
       onClose={runner.busy ? stay : onClose}
+      unsaved={changed && !runner.busy}
       footer={
         <>
           <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>

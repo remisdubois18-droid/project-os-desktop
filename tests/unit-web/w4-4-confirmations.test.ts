@@ -8,6 +8,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ConfirmDialog } from '../../src/renderer/components/confirm-dialog';
+import { LEAVE_TITLE } from '../../src/renderer/components/window-typing';
 
 // Lecture des sources (le projet web n'a pas les types de Node : import par nom variable, comme les autres essais).
 const nodeFs = 'node:fs';
@@ -50,7 +51,8 @@ const GESTES: { geste: string; fichier: string; titre: string; confirmer: string
 describe('W4-4 — chaque geste confirme dans la fenêtre de l’application', () => {
   for (const g of GESTES) {
     it(`${g.geste} : titre, bouton du geste et bouton « ${g.garder} » en français, dans la fenêtre commune`, () => {
-      const code = src(g.fichier);
+      // Titre commun de la question de sortie : une seule constante, la fenêtre commune la reconnaît (`window-typing.ts`).
+      const code = src(g.fichier).replace('title: LEAVE_TITLE', `title: '${LEAVE_TITLE}'`);
       expect(code, g.fichier).toMatch(/askConfirm\(|<ConfirmDialog /);
       for (const mot of [g.titre, g.confirmer, g.garder]) expect(code, `${g.fichier} : « ${mot} »`).toContain(`'${mot}'`);
     });

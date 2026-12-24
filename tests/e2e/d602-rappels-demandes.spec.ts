@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ouvrirProjet, partie } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
+import { echapSansEnregistrer } from './helpers/quitter';
 import { fenetre } from './helpers/sm29-releves';
 
 const CAPTURES = process.env.D600_CAPTURES;
@@ -55,7 +56,7 @@ test('D-602 : poser, recevoir, reporter et retirer un rappel', async () => {
     await fen.getByRole('button', { name: 'Poser le rappel' }).click();
     await expect(fen).toContainText('Ce moment est passé');
     await capture('rappel-fenetre');
-    await page.keyboard.press('Escape');
+    await echapSansEnregistrer(page);
     await expect(fen).toHaveCount(0);
     await capture('rappel-fiche');
     await page.keyboard.press('Escape');
