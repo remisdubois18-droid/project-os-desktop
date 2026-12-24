@@ -201,7 +201,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
             const cat = stateCategory(def, i.typeKey, i.state);
             const fixed = fixedWhy(i);
             return (
-              <li key={i.id} data-item-ref={i.ref} className={entry && iso !== monday ? 'is-lane-end' : undefined}>
+              <li key={i.id} data-item-ref={i.ref} className={entry ? `is-lane${iso === monday ? '' : ' is-lane-end'}` : undefined}>
                 <button
                   type="button"
                   className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}
