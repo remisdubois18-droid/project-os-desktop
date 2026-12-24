@@ -16,6 +16,7 @@ import { chercherEnClair } from './helpers/en-clair';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { contenusGardes } from './helpers/magasin';
 import { ongletProjet } from './helpers/onglets-projet';
+import { gesteDocuments, gesteVersion } from './helpers/documents';
 
 const PASSWORD = 'essai-originaux-chiffres';
 const TEXT = 'Le site de Zorglub fermera au printemps.\n'.repeat(50);
@@ -141,14 +142,14 @@ test('document : modifié puis comparé, son ancienne version se relit, même do
 
     // Modifier dans l'éditeur, puis comparer.
     writeDocx(workingPath, text('seconde rédaction'));
-    await page.getByRole('button', { name: 'Vérifier les fichiers modifiés' }).click();
+    await gesteDocuments(page, 'Vérifier les fichiers modifiés');
     await expect(doc.locator('tr[data-version="2"]')).toContainText('Modifiée hors application');
-    await doc.getByRole('button', { name: 'Ce qui a changé dans la version 2 depuis la version 1' }).click();
+    await gesteVersion(doc, 2, 'Ce qui a changé depuis la version 1');
     await expect(page.getByTestId('version-changes-table')).toBeVisible();
     await page.keyboard.press('Escape');
 
     // Revenir à l'ancienne version : une copie, hors de l'Espace de travail et du dossier du projet.
-    await doc.getByRole('button', { name: 'Consulter la version 1' }).click();
+    await gesteVersion(doc, 1, 'Ouvrir la version 1 dans l’éditeur du poste');
     await expect.poll(async () => (await opened()).length).toBe(1);
     copy = (await opened())[0]!;
     expect(copy.startsWith(dir) || copy.startsWith(folder)).toBe(false);
@@ -156,7 +157,7 @@ test('document : modifié puis comparé, son ancienne version se relit, même do
 
     // Dossier du projet absent : l'historique se relit encore. Revenu, le document s'ouvre de nouveau.
     renameSync(folder, `${folder}-parti`);
-    await doc.getByRole('button', { name: 'Consulter la version 2' }).click();
+    await gesteVersion(doc, 2, 'Ouvrir la version 2 dans l’éditeur du poste');
     await expect.poll(async () => (await opened()).length).toBe(2);
     expect(readPart((await opened())[1]!)).toContain('seconde rédaction');
     renameSync(`${folder}-parti`, folder);

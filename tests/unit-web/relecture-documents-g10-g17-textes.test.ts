@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { SLIDE_LOSSES } from '../../src/core/presentations/slide-text';
 import { versionOrigin } from '../../src/renderer/features/documents/common';
-import { ExportPdfAction } from '../../src/renderer/features/documents/ExportPdfAction';
+import { pdfEntries } from '../../src/renderer/features/documents/ExportPdfAction';
 import { FormatsPage, personText } from '../../src/renderer/features/documents/FormatsPage';
 
 vi.stubGlobal('window', { projectOS: { invoke: () => new Promise(() => undefined), on: () => () => undefined } });
@@ -30,8 +30,8 @@ describe('G-documents-10 : l’origine d’une version', () => {
 });
 
 it('G-documents-11 : « PDF sans LibreOffice… » n’annonce plus le refus de toute image', () => {
-  const html = renderToStaticMarkup(createElement(ExportPdfAction, { documentId: 'd', versionId: 'v', version: 1, fileName: 'note.docx', title: 'Note', runner: { run: vi.fn(), busy: false } as never }));
-  const tip = /data-export-pdf-internal="1" title="([^"]*)"/.exec(html)![1]!;
+  const entry = pdfEntries({ documentId: 'd', versionId: 'v', version: 1, fileName: 'note.docx', title: 'Note', runner: { run: vi.fn(), busy: false } as never }).find((e) => e.key === 'pdf-internal')!;
+  const tip = /title="([^"]*)"/.exec(renderToStaticMarkup(createElement('div', null, entry.label)))![1]!;
   expect(tip).not.toMatch(/document avec image/);
   expect(tip).toMatch(/images seules sur leur ligne/);
 });
@@ -68,7 +68,7 @@ describe('G-documents-17 : « Types de fichiers lus » sans texte de fabrication
 
 it('G-documents-9 : fenêtre étroite, la liste passe au-dessus et les gestes d’une version restent visibles', () => {
   const css = source('documents-frise.css');
-  const wide = css.indexOf('.documents-layout { grid-template-columns: 280px minmax(0, 1fr)');
+  const wide = css.indexOf('.documents-layout { grid-template-columns: 260px minmax(0, 1fr)');
   const narrow = css.search(/@media \(max-width: 1180px\) \{\s*\.documents-layout \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   // Même couche que la règle large, et après elle : sinon la règle large gagne (défaut d'origine).
   expect(wide).toBeGreaterThan(-1);

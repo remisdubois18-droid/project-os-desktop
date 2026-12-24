@@ -469,17 +469,17 @@ export function ConfirmClose({
       onClose={busy ? () => undefined : onContinue}
       footer={
         <>
+          <Button disabled={busy} onClick={onContinue} data-autofocus>
+            Continuer la saisie
+          </Button>
+          <Button variant="danger" disabled={busy} onClick={onDiscard}>
+            Abandonner les modifications
+          </Button>
           {onSave && (
             <Button variant="primary" disabled={busy} onClick={onSave}>
               {saveLabel}
             </Button>
           )}
-          <Button variant="danger" disabled={busy} onClick={onDiscard}>
-            Abandonner les modifications
-          </Button>
-          <Button disabled={busy} onClick={onContinue} data-autofocus>
-            Continuer la saisie
-          </Button>
         </>
       }
     >

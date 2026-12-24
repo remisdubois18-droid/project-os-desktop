@@ -20,7 +20,10 @@
 :is(.meetings-row-title, .meetings-meeting-header) .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
 .meetings-row-meta { color: var(--muted); }
 .meetings-row-delay { color: var(--text); font-weight: var(--weight-medium); }
-.meetings-to-close { position: relative; gap: 4px; margin: 0 0 10px 64px; }
+.meetings-to-close { position: relative; gap: 6px; margin: 0 0 10px 64px; }
+/* L'état sur sa ligne, les deux gestes dessous. */
+.meetings-to-close-badge { margin-right: 40%; }
+.meetings-to-close .btn { padding-inline: 8px; }
 .meetings-to-close .btn-secondary:not(:disabled) { border-color: transparent; background: var(--surface-2); box-shadow: none; }
 
 @media (max-width: 1100px) { .meetings-schedule-btn, .meetings-followups-btn { width: auto; } }

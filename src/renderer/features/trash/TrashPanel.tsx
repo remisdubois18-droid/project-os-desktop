@@ -323,7 +323,7 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
 
   return (
     <div className="trash-panel">
-      <h2 className="trash-heading" tabIndex={-1} ref={heading}>
+      <h2 className="trash-heading sr-only" tabIndex={-1} ref={heading}>
         Éléments supprimés
       </h2>
       <div className="trash-scope-switch" role="group" aria-label="Portée de la liste">

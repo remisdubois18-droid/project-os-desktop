@@ -98,7 +98,7 @@ export function ReportsPage() {
       <header className="page-header">
         <div>
           <h1>Rapports</h1>
-          <p className="page-subtitle">Tous les projets en une page. Cliquez une barre pour filtrer, un nombre pour voir d’où il vient.</p>
+          <p className="muted">Tous les projets en une page. Cliquez une barre pour filtrer, un nombre pour voir d’où il vient.</p>
         </div>
         {current && !editing && (
           <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>

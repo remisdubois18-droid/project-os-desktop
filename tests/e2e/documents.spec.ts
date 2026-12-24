@@ -15,6 +15,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { fermerFiche } from './helpers/fiche';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { gesteDocuments, gesteVersion } from './helpers/documents';
 
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -151,7 +152,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await doc.getByRole('button', { name: 'Ouvrir pour modifier' }).click();
   await expect.poll(() => openedPaths(app)).toEqual([detail.workingPath]);
   expect(readPart(detail.workingPath)).toContain('À compléter : responsable du projet');
-  await doc.getByRole('button', { name: 'Consulter la version 1' }).click();
+  await gesteVersion(doc, 1, 'Ouvrir la version 1 dans l’éditeur du poste');
   await expect.poll(async () => (await openedPaths(app)).length).toBe(2);
   // Une ancienne version, gardée chiffrée, s'ouvre par une copie hors de l'Espace de travail (D-500).
   const ouverte = (await openedPaths(app))[1]!;
@@ -166,7 +167,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await expect(doc.locator('tr[data-version="1"]')).toContainText('Générée depuis le modèle');
   // Demande explicite (bouton) : chaque copie relue ; sans nouvelle version, le message le dit — seul ce relevé l'affiche
   // (relecture du correctif du 2026-10-16 : le branchement du bouton n'était éprouvé par aucun essai).
-  await page.getByRole('button', { name: 'Vérifier les fichiers modifiés' }).click();
+  await gesteDocuments(page, 'Vérifier les fichiers modifiés');
   await expect(page.getByRole('status').filter({ hasText: 'Vérification faite' })).toContainText('aucune nouvelle version enregistrée');
   await expect(doc.locator('tr[data-version="3"]')).toHaveCount(0);
 

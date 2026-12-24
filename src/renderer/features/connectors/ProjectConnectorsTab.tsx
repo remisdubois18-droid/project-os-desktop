@@ -48,7 +48,7 @@ export function ProjectConnectorsTab({ ctx }: { ctx: ProjectContext }) {
               </span>
               {!c.archivedAt && (
                 <div className="connectors-actions">
-                  <Button size="sm" variant="primary" onClick={() => setOpen((o) => ({ id: c.id, view: 'sync', round: (o?.round ?? 0) + 1 }))}>
+                  <Button size="sm" onClick={() => setOpen((o) => ({ id: c.id, view: 'sync', round: (o?.round ?? 0) + 1 }))}>
                     Synchroniser
                   </Button>
                   <Button size="sm" onClick={() => setOpen(open?.id === c.id && open.view === 'history' ? null : { id: c.id, view: 'history' })}>

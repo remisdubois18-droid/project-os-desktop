@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { NativeSheet, NativeSheetCell, NativeSlide, NativeSlideParagraph } from '../../src/core/contracts/api/documents';
 import documentViewSource from '../../src/renderer/features/documents/DocumentView.tsx?raw';
+import versionGesturesSource from '../../src/renderer/features/documents/VersionGestures.tsx?raw';
 import nativeEditorSource from '../../src/renderer/features/documents/NativeEditor.tsx?raw';
 import { cellEdits, cellKey, SheetCellEditor } from '../../src/renderer/features/documents/SheetCellEditor';
 import { slideEdits, slideKey, SlideTextEditor } from '../../src/renderer/features/documents/SlideTextEditor';
@@ -143,7 +144,7 @@ describe('aiguillage et points d’entrée (sources)', () => {
     expect(losses).toBeLessThan(body.indexOf('data-testid="native-edit"'));
     expect(body).toMatch(/\{!office && \(\s*<Button[\s\S]{0,160}?data-testid="native-merge-open"/);
     expect(body).toContain('{editing && !office && (');
-    expect(body).toContain('{!editing && !office && doc.editable && doc.version > 1 && !previous && (');
+    expect(body).toContain('{!editing && !office && doc.editable && doc.version > 1 && !previous ? (');
     expect(body).toContain('{!editing && !office && doc.editable && (');
     // Un seul enregistrement : `documents.saveNativeVersion`, appelé une fois dans le corps de l'éditeur.
     expect(body.match(/call\('documents\.saveNativeVersion'/g)).toHaveLength(1);
@@ -152,7 +153,8 @@ describe('aiguillage et points d’entrée (sources)', () => {
   it('« Modifier dans Project OS » et « Lire dans Project OS » : aussi pour une version .pptx ou .xlsx intacte', () => {
     expect(documentViewSource).toContain('const NATIVE_EDITABLE = /\\.(docx|pptx|xlsx)$/i;');
     expect(documentViewSource).toContain('const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);');
-    expect(documentViewSource).toContain('{v.intact && NATIVE_EDITABLE.test(v.fileName) && (');
+    expect(documentViewSource).toContain('native={NATIVE_EDITABLE.test(v.fileName)}');
+    expect(versionGesturesSource).toContain('if (v.intact && native) read.push(');
     // Relance 1 : juste après la génération d'un livrable .pptx ou .xlsx, « Modifier dans Project OS » reste offert.
     expect(documentViewSource).toContain("native.documentId === documentId && (!native.auto || /\\.docx$/i.test(latest?.fileName ?? ''))) && (");
     expect(nativeEditorSource).toContain('Avant de modifier dans Project OS : ce qui ne se modifie pas ici ou n’est pas gardé');

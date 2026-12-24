@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { vaultLockedError } from '../../src/backend/app/secrets';
 import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchange';
 import { SERVER_WATCH } from '../../src/backend/modules/team/transport/server/transport';
-import { ana, dossier, equipeAssemblee, ordinateur, passage, projetPartage, renomme, tour, membre, type Ordinateur } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, equipeAssemblee, ordinateur, passage, projetPartage, renomme, soi, tour, membre, type Ordinateur } from '../helpers/equipe-assemblee';
+import type { AccessDevice } from '../../src/core/contracts/team-server';
 import { ServeurEssai } from '../helpers/equipe-serveur';
 
 equipeAssemblee();
@@ -85,4 +86,48 @@ it('coffre verrouillé : changer entre le dossier et le serveur est refusé, la 
   await ana.call('workspace.close');
   await ana.demarre(false);
   expect((await ana.call('team.exchangeNow')).place).toEqual(avant);
+}, 60_000);
+
+it.each([['pendant que l’équipe passe au serveur', true], ['juste avant ce passage, sans échange entre les deux', false]])('personne retirée %s : elle l’apprend en y passant, et ne voit ensuite plus aucun problème', async (_quand, connue) => {
+  const { bo } = await projetPartage();
+  const chloe = await ordinateur('Chloé');
+  await admet(ana, chloe);
+  await tour(ana, chloe, bo, ana);
+  const versServeur = async (o: Ordinateur, code = false) => o.call('team.movePlace', { serverAddress: code ? await serveur.adresseNeuve() : serveur.adresse() });
+  const { id } = await membre(chloe);
+  const retire = async () => ana.call('team.removeMember', { memberId: id });
+  if (!connue) await retire();
+  for (const o of [ana, bo]) await versServeur(o, o === ana);
+  if (connue) await retire();
+  await tour(ana, bo);
+  // Le serveur sait qui elle est, même s'il ne l'a jamais vue dans l'équipe.
+  expect(serveur.access.personOf(soi(chloe).device_id)).toBe(id);
+  // Sortie, elle n'a rien porté : le dire « entier » serait faux.
+  if (!connue) expect((await versServeur(chloe)).carried).toBe('nothing');
+  else await versServeur(chloe);
+  await passage(chloe);
+  expect((await chloe.call('team.overview')).kind).toBe('removed');
+  await serveur.arrete();
+  await passage(chloe);
+  expect((await chloe.call('team.exchange')).problem).toBeNull();
+}, 60_000);
+
+it('déclarée simple membre par un administrateur malveillant : un nouveau code lui rend la main ; l’ancienne adresse recollée ne gêne pas', async () => {
+  const { bo } = await projetPartage();
+  await ana.call('team.movePlace', { serverAddress: await serveur.adresseNeuve() });
+  await bo.call('team.movePlace', { serverAddress: serveur.adresse() });
+  await tour(ana, bo);
+  const { access, store } = serveur;
+  const [idAna, idBo] = [soi(ana).device_id, soi(bo).device_id];
+  // L'ancienne adresse, dont le code a déjà servi : déjà reconnue, elle n'en a pas besoin.
+  expect((await ana.call('team.movePlace', { serverAddress: serveur.adresse('AAAA-AAAA-AAAA-AAAA') })).problem).toBeNull();
+  const { kept } = access as unknown as { kept: { active: AccessDevice[] } };
+  const recus = Object.fromEntries(store.heads().filter((h) => h.scope === 'team').map((h) => [h.deviceId, h.seq]));
+  const inversee = kept.active.map((d) => ({ ...d, admin: d.id === idBo }));
+  await access.replace(idAna, { seen: recus, devices: inversee }, recus);
+  expect([idAna, idBo].map((id) => access.isAdmin(id))).toEqual([false, true]);
+  await ana.call('team.movePlace', { serverAddress: serveur.adresse(await access.drawCode()) });
+  await tour(ana);
+  expect([idAna, idBo].map((id) => access.isAdmin(id))).toEqual([true, false]);
+  expect((await passage(bo)).problem).toBeNull();
 }, 60_000);
