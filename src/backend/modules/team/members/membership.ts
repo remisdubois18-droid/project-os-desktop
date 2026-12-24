@@ -66,6 +66,9 @@ const WRAPS = 10_000;
 const TEAM = { kind: 'team' } as const;
 /** Empreinte provisoire d'un lot essayé à blanc. */
 const DRAFT = 'à venir';
+const SUSPENDED = 'Un autre administrateur et vous, vous vous êtes retirés l’un l’autre. Vos décisions d’administrateur attendent que ce soit réglé. Rien n’a changé.';
+const NO_VOICE = 'Ces personnes ne vous connaissaient pas comme administrateur quand elles se sont retirées. Votre choix ne compterait pas. Rien n’a changé.';
+export const SENIOR_DEVICE = 'Cette personne a été nommée administrateur avant vous : elle ajoute elle-même ses ordinateurs. Si elle n’en a plus, retirez-la, puis invitez-la de nouveau.';
 /** Retraits complétés d'un même lot. */
 const CUTS = 100;
 /** Preuves de double d'un même lot, en octets : chacune peut citer un millier d'ordinateurs. */
@@ -84,12 +87,11 @@ interface Plan {
   refused: readonly number[];
 }
 
-const refusal = (acts: readonly TeamAct[]): PosError => {
-  const act = acts[0];
-  if (act?.kind === 'member-admin' || act?.kind === 'member-remove' || act?.kind === 'device-remove') {
+const refusal = (act: TeamAct): PosError => {
+  if (act.kind === 'member-admin') {
     return new PosError('FORBIDDEN', 'Seul un administrateur nommé avant cette personne peut faire ce changement. Rien n’a changé.', { reason: 'teamRank' });
   }
-  if (act?.kind === 'device-add') {
+  if (act.kind === 'device-add') {
     return new PosError('FORBIDDEN', 'Trop d’ordinateurs ont été ajoutés à partir de celui-ci. Un administrateur de l’équipe peut en ajouter. Sinon, réessayez après son prochain échange. Rien n’a changé.', { reason: 'teamDevices' });
   }
   return new PosError('FORBIDDEN', 'Votre place dans l’équipe ne permet pas ce geste. Rien n’a changé.', { reason: 'teamActs' });
@@ -303,12 +305,45 @@ export class Membership {
     return this.sheets().flatMap(({ id }) => (added.has(id) ? [id] : []));
   }
 
-  /** Date (temps universel) du retrait de cet ordinateur ou de sa personne. */
-  removedAt(): string | null {
+  /** Premier retrait de cet ordinateur ou de sa personne : quand (temps universel), et la personne qui l'a fait. */
+  removal(): { at: string; memberId: string | null } | null {
     const self = this.self();
-    if (!self) return null;
-    const op = this.ops().find((o) => o.acts.some((act, i) => ((act.kind === 'member-remove' && act.memberId === self.member_id) || (act.kind === 'device-remove' && act.deviceId === self.device_id)) && !this.state()?.refusedActs.get(`${o.deviceId} ${o.seq}`)?.includes(i)));
-    return op ? instantOf(op.stamp) : null;
+    const state = this.state();
+    if (!self || !state) return null;
+    const isMine = (act: TeamAct): boolean => (act.kind === 'member-remove' && act.memberId === self.member_id) || (act.kind === 'device-remove' && act.deviceId === self.device_id);
+    const [first] = this.ops()
+      .filter((op) => op.acts.some((act, i) => isMine(act) && !state.refusedActs.get(`${op.deviceId} ${op.seq}`)?.includes(i)))
+      .sort((a, b) => (a.stamp < b.stamp ? -1 : 1));
+    return first ? { at: instantOf(first.stamp), memberId: this.memberOf(first.deviceId) ?? null } : null;
+  }
+
+  /**
+   * Un administrateur vient d'être retiré, et aucun lot d'ici ne dit encore qu'on l'a su. En écrire un, même sans acte, témoigne de l'ordre où cet ordinateur
+   * a reçu les choses : c'est ce qui empêche la personne retirée de prétendre, plus tard, que c'est elle qui avait commencé (D-545). Un seul lot par retrait,
+   * jamais en réponse à un autre témoignage.
+   */
+  private owesReceipt(state: TeamState): boolean {
+    const own = this.self()!.device_id;
+    const ops = this.ops();
+    const said = ops.reduce<TeamActOp | null>((last, op) => (op.deviceId === own && op.seq > (last?.seq ?? 0) ? op : last), null)?.seen ?? {};
+    const devices = new Map(state.listDevices().map(({ device }) => [device.id, device.memberId]));
+    const wasSaid = (op: TeamActOp): boolean => op.deviceId === own || (said[op.deviceId]?.seq ?? 0) >= op.seq;
+    const removalsIn = (op: TeamActOp): { act: TeamAct; what: string; target: string }[] =>
+      op.acts.flatMap((act) => {
+        const target = act.kind === 'member-remove' || (act.kind === 'member-admin' && !act.admin) ? act.memberId : act.kind === 'device-remove' ? devices.get(act.deviceId) : undefined;
+        if (target === undefined) return [];
+        // Démis, nommé de nouveau, puis encore démis : c'est un autre geste.
+        const named = act.kind === 'member-admin' ? ops.filter((o) => (o.deviceId === op.deviceId ? o.seq < op.seq : (op.seen[o.deviceId]?.seq ?? 0) >= o.seq) && o.acts.some((a) => a.kind === 'member-admin' && a.admin && a.memberId === target)).length : 0;
+        return [{ act, target, what: `${op.deviceId} ${act.kind} ${act.kind === 'device-remove' ? act.deviceId : target} ${String(named)}` }];
+      });
+    // Le même ordinateur redit parfois son retrait, pour le compléter : seul le premier compte.
+    const known = new Set(ops.filter(wasSaid).flatMap((op) => removalsIn(op).map((r) => r.what)));
+    return ops.some((op) => {
+      if (wasSaid(op)) return false;
+      const at = `${op.deviceId} ${op.seq}`;
+      const refused = (state.refusedActs.get(at) ?? []).filter((i) => !state.pendingActs.get(at)?.includes(i));
+      return removalsIn(op).some(({ act, target, what }) => !known.has(what) && target !== devices.get(op.deviceId) && state.wasAdmin(target) && !refused.includes(op.acts.indexOf(act)));
+    });
   }
 
   identityState(): IdentityState {
@@ -426,7 +461,17 @@ export class Membership {
   commit(method: string, acts: readonly TeamAct[]): { op: TeamActOp; state: TeamState } {
     if (this.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
     const plan = this.tryOut(acts);
-    if (plan.refused.length > 0) throw refusal(plan.refused.map((i) => acts[i]!));
+    // Un retrait croisé, ou la voix d'un tiers, attend la fin du litige : l'équipe le garde.
+    const waiting = plan.state.pendingActs.get(`${plan.op.deviceId} ${plan.op.seq}`) ?? [];
+    const refused = plan.refused.filter((i) => !waiting.includes(i));
+    const self = this.self()!;
+    if (refused.length > 0) {
+      const act = acts[refused[0]!]!;
+      const isMine = act.kind === 'device-add' && act.device.memberId === self.member_id;
+      if (!isMine && act.kind === 'device-add' && plan.state.isSenior(act.device.memberId, self.member_id)) throw new PosError('FORBIDDEN', SENIOR_DEVICE, { reason: 'teamRank' });
+      throw !isMine && plan.state.isSuspended(self.member_id, self.device_id) ? new PosError('CONFLICT', SUSPENDED, { reason: 'teamDispute' }) : refusal(act);
+    }
+    if (waiting.length > 0 && !plan.state.listDisputes().some((d) => d.voters.includes(self.member_id) || d.removals.some((r) => r.author === self.member_id))) throw new PosError('CONFLICT', NO_VOICE, { reason: 'teamDispute' });
     return { op: this.write(method, plan, this.turnsFor(plan)), state: plan.state };
   }
 
@@ -449,7 +494,7 @@ export class Membership {
       const acts = [...removals, ...returns, ...this.useful(this.missingCuts(this.tryOut(removals).state, 'accesses'), removals), ...this.refills(this.state()!)];
       const plan = this.tryOut(acts);
       const due = this.turnsFor(plan);
-      if (acts.length + due.turns.length === 0) return false;
+      if (acts.length + due.turns.length === 0 && !this.owesReceipt(this.state()!)) return false;
       this.write('team.settle', plan, due);
       return true;
     });
@@ -502,8 +547,8 @@ export class Membership {
    * redite est refusée comme telle, mais rend une part (`admittedDevices`).
    */
   private refills(state: TeamState): TeamAct[] {
-    const me = this.self()!.member_id;
-    if (!state.listMembers().some((m) => m.id === me && m.admin && !m.removed)) return [];
+    const { member_id: me, device_id: here } = this.self()!;
+    if (!state.listMembers().some((m) => m.id === me && m.admin && !m.removed) || state.isSuspended(me, here)) return [];
     const { spent, refills } = this.admitted;
     const given = new Map(refills);
     return state
@@ -666,27 +711,31 @@ export class Membership {
     // Fermé avec la clé d'avant : qui est retiré par ce lot peut encore le lire, et l'apprendre. Le premier lot l'est avec la clé qu'il crée.
     const first = turns.find((t) => t.scope.kind === 'team');
     const drawn = first && ring.get(first.scope, first.keyId);
-    const key = before ? this.keyFor(before, state, op.acts, ring) : first && drawn ? { keyId: first.keyId, key: drawn } : null;
+    const key = before ? this.keyFor(before, state, [...op.acts, ...turns], ring) : first && drawn ? { keyId: first.keyId, key: drawn } : null;
     if (!key) throw new PosError('CONFLICT', 'Les clés de l’équipe ne sont pas encore arrivées sur cet ordinateur. Réessayez après le prochain échange.', { reason: 'teamKeys' });
     const written = teamPort(this.s, 'log').write({ method, acts: [...op.acts, ...turns], memberId: this.self()!.member_id, identity: this.identity(), key });
     this.receive(written);
     return written;
   }
   /**
-   * Clé de l'équipe pour un lot d'actes : la clé en service, sinon la plus récente tenue ici, le temps d'en remettre une neuve. Deux raisons d'en prendre une
-   * plus ancienne, que d'autres tiennent peut-être encore : ils n'y liraient que ces actes, et des clés fermées.
+   * Clé de l'équipe pour un lot d'actes : la clé en service, sinon la plus récente tenue ici, le temps d'en remettre une neuve. Trois raisons d'en prendre
+   * une plus ancienne, que d'autres tiennent peut-être encore : ils n'y liraient que ces actes, et des clés fermées.
    * - Ceux que ce lot écarte ou fait revenir doivent le lire. Un ordinateur qui revient n'a pas les clés tirées en son absence, et les reçoit ici.
+   * - De même pour qui reçoit ici une clé et n'en tient que d'anciennes : admis pendant qu'un autre la changeait, ou quand deux administrateurs qui se sont
+   *   retirés l'un l'autre ont chacun tiré la leur.
    * - Une clé tirée par quelqu'un que ce lot écarte n'est pas sûre : il a pu en remettre de fausses, et ceux qui les ont reçues doivent lire ce lot.
    */
   private keyFor(before: TeamState, after: TeamState, acts: readonly TeamAct[], ring: Keyring): ScopeKey | null {
     const present = new Set(after.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
+    const known = before.keyIdsOf(TEAM);
     const concerned = [
       ...before.listDevices().flatMap(({ device: { id }, removed }) => (removed && present.has(id) ? [id] : [])),
       ...acts.flatMap((act) => (act.kind === 'device-remove' ? [act.deviceId] : [])),
+      ...acts.flatMap((act) => (act.kind === 'key-turn' ? act.for.map((w) => w.deviceId).filter((id) => known.some((keyId) => before.isHeldBy(TEAM, keyId, id))) : [])),
     ];
     const isSafe = (keyId: string): boolean => present.has(before.drawerOf(TEAM, keyId) ?? '');
     const isReadable = (keyId: string): boolean => concerned.every((id) => before.isHeldBy(TEAM, keyId, id));
-    const held = before.keyIdsOf(TEAM).filter((id) => ring.get(TEAM, id) !== null);
+    const held = known.filter((id) => ring.get(TEAM, id) !== null);
     const current = ring.current(before, TEAM)?.keyId;
     // La clé en service d'abord, puis les autres, de la plus récente à la plus ancienne.
     const choice = [...(current === undefined ? [] : [current]), ...held.reverse()];

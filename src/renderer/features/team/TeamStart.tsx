@@ -224,7 +224,8 @@ export function TeamStart({ removed }: { removed: TeamRemovedView | null }) {
           <strong>
             {removed.elsewhere ? 'Cet ordinateur ne fait' : 'Vous ne faites'} plus partie de l’équipe « {removed.teamName} ».
           </strong>{' '}
-          Depuis le {formatDateTime(removed.removedAt)}, plus rien ne s’échange. Les projets déjà reçus restent ici, avec ce que vous y avez écrit.
+          {removed.removedBy === null ? `Depuis le ${formatDateTime(removed.removedAt)}, plus rien ne s’échange.` : `Retrait fait par ${removed.removedBy} le ${formatDateTime(removed.removedAt)}. Plus rien ne s’échange.`}{' '}
+          Les projets déjà reçus restent ici, avec ce que vous y avez écrit.
           {removed.elsewhere && !removed.toSettle && ' Vous y êtes toujours avec un autre ordinateur : lui peut donner un code pour faire revenir celui-ci.'}
           {removed.toSettle && ' Deux de vos ordinateurs se sont retirés l’un l’autre. Dites à un administrateur lequel est perdu, et attendez sa réponse avant de recommencer ici.'}
         </div>

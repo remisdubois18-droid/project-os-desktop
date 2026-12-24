@@ -370,6 +370,7 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
     admin_add: 'Administrateur de l’équipe nommé',
     admin_remove: 'Administrateur de l’équipe démis',
     member_remove: 'Personne retirée de l’équipe',
+    member_dispute: 'Retrait en attente d’un autre administrateur',
     device_remove: 'Ordinateur retiré de l’équipe',
     project_share: 'Projet partagé',
     project_unshare: 'Partage arrêté',

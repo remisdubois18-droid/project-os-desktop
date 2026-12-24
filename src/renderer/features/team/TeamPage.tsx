@@ -9,6 +9,7 @@ import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { AlonePart } from './AlonePart';
 import { ConflictsPart } from './ConflictsPart';
+import { DisputesPart } from './DisputesPart';
 import { ExchangeLine, moveLabel } from './ExchangeLine';
 import { heldNote } from './leave-texts';
 import { MembersPart } from './MembersPart';
@@ -146,6 +147,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
         <>
           <ExchangeLine exchange={exchange} held={heldNote(team)} onMove={team.admin ? move : undefined} />
           <AlonePart team={team} place={place} />
+          <DisputesPart team={team} />
           <ConflictsPart team={team} />
           <RequestsPart team={team} />
           <ReturnsPart team={team} />

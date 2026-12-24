@@ -457,6 +457,17 @@ Si votre ordinateur a appris ce retrait en retard, il demande d’abord si l’a
 Un ordinateur sorti par un autre de la même personne reste visible des administrateurs. **Retirer pour de bon…** l’empêche de revenir, et rend
 à l’équipe ce qu’il avait envoyé avant sa sortie. S’il a été volé, parlez-en d’abord avec la personne.
 
+### Retirer un administrateur
+
+Un administrateur peut en retirer un autre, y compris la personne qui a créé l’équipe. Elle ne peut pas s’y opposer. Son écran lui dit qui l’a
+retirée, et quand. En revanche, on n’enlève le rôle d’administrateur qu’à quelqu’un nommé après soi.
+
+**Nommez au moins trois administrateurs.** Si deux d’entre eux se retirent l’un l’autre au même moment, rien ne dit qui a commencé. La page
+« Équipe » le montre alors à tout le monde, et le troisième choisit qui part avec **Retirer…**. En attendant, tous deux lisent encore les projets, mais leurs
+décisions d’administrateur ne comptent pas.
+
+Sans troisième administrateur, l’un des deux peut quitter l’équipe. Sinon, créez une nouvelle équipe.
+
 ## Fermer l’équipe
 
 Quand il n’y a plus que votre ordinateur dans l’équipe, le menu de votre ligne propose **Fermer cette équipe…** au lieu de **Quitter l’équipe…**.
