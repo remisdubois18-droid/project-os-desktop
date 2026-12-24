@@ -3,7 +3,7 @@
  * Les dates s'écrivent par `formatDateFr` (`core/domain/dates.ts`).
  */
 import { formatDateFr } from '../../../../core/domain/dates';
-import { DEPENDENCY_TYPE_LABELS, isDefaultTiming, lagShort, timingLong, timingShort, type DependencyType } from '../../../../core/domain/link-timing';
+import { DEPENDENCY_TYPE_LABELS, effectiveTiming, isDefaultTiming, lagShort, timingLong, timingShort, type DependencyType } from '../../../../core/domain/link-timing';
 import { plural } from '../../../../core/domain/text';
 import { REPLACEMENT_END_LABEL } from '../../../../core/portfolio/dependencies';
 
@@ -32,7 +32,9 @@ export const CALENDAR_UNREAD =
 export const CALENDAR_SENTENCE =
   'Marges et chemin critique comptés en jours de travail de la personne en charge de chaque élément (sinon de l’équipe), dits dans la colonne « Jours comptés » ; jours non travaillés de l’équipe hachurés.';
 export const RULE_SENTENCE =
-  'Le calcul des marges ne déplace aucune date ; « Recalculer le planning… » place les tâches d’après leurs dépendances, après votre accord. Un geste du Gantt qui bouge un élément, ou un lien ajouté ou changé ici, repousse juste assez ses successeurs non terminés et non annulés (jamais avancés) ; un seul « Annuler » remet tout. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates. Jalons d’étape : en lecture (ils se changent dans la rubrique « Étapes et jalons »).';
+  'Le calcul des marges ne déplace aucune date ; « Recalculer le planning… » place les tâches d’après leurs dépendances, après votre accord. Un geste du Gantt qui bouge un élément, ou un lien ajouté ou changé ici, repousse juste assez ses successeurs non terminés et non annulés (jamais avancés) ; un seul « Annuler » remet tout. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates.';
+/** Seulement si la méthode a des étapes : sans elles, ni jalon d'étape ni rubrique (G-planning-13). */
+export const PHASE_RULE = 'Jalons d’étape : en lecture (ils se changent dans la rubrique « Étapes et jalons »).';
 export const CRITICAL_LEGEND = 'Barre à bord épais et marquée « ! » : élément critique (marge nulle ou négative).';
 
 export const TABLE_CAPTION = 'Éléments du Gantt';
@@ -97,7 +99,14 @@ export const LINK_REPLACED_UNDONE = 'Le lien ajouté ici avait été remplacé p
 
 export const excludedReason = (reason: string): string =>
   reason === 'cycle' ? 'dépendances en boucle' : reason === 'out_of_range' ? 'date hors de 2000 à 2999' : reason === 'no_dates' ? 'sans dates' : reason;
-export const lateLine = (succ: string, pred: string, n: number) => `${succ} commence ${days(n)} de travail avant la fin de ${pred}.`;
+/** Bouts que chaque type de lien relie : ce que fait l'élément, et avant quoi (G-planning-12). */
+const LATE_ENDS: Record<DependencyType, [string, string]> = { fs: ['commence', 'la fin'], ss: ['commence', 'le début'], ff: ['finit', 'la fin'], sf: ['finit', 'le début'] };
+/** Avec un décalage, les jours manquants ne se comptent plus depuis un bout de l'autre élément : la phrase cite le lien. */
+export const lateLine = (succ: string, pred: string, l: { days: number; type?: DependencyType; lag?: number }): string => {
+  const { type, lag } = effectiveTiming(l);
+  const [does, end] = LATE_ENDS[type];
+  return `${succ} ${does} ${days(l.days)} de travail ${lag === 0 ? `avant ${end} de ${pred}` : `trop tôt pour son lien avec ${pred} (${timingLong(type, lag)})`}.`;
+};
 
 export const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const WEEKDAYS_SHORT = ['di', 'lu', 'ma', 'me', 'je', 've', 'sa'];
@@ -255,7 +264,9 @@ export const REF_CAPTURE_TITLE = 'Enregistrer le planning actuel comme référen
 export const REF_CAPTURE_NAME = 'Nom de la référence';
 export const REF_CAPTURE_SUBMIT = 'Enregistrer';
 export const REF_CAPTURE_CLOSE = 'Fermer';
-export const REF_CAPTURE_HINT = 'La référence garde les dates de tous les éléments du projet ; elle ne sera jamais modifiée. Retrouvez-la aussi dans la rubrique « Références ».';
+export const REF_CAPTURE_HINT = 'La référence garde les dates de tous les éléments du projet ; elle ne sera jamais modifiée.';
+/** Seulement si la méthode affiche cette rubrique (G-planning-13). */
+export const REF_CAPTURE_WHERE = 'Retrouvez-la aussi dans la rubrique « Références ».';
 export const refDefaultName = (today: string): string => `Planning du ${formatDateFr(today)}`;
 export const refCaptured = (number: number, label: string): string => `Référence n° ${number} « ${label} » enregistrée ; le Gantt la montre sous les barres.`;
 export const refCaptureFailed = (why: string): string => `La référence n’a pas été enregistrée : ${why}`;
@@ -264,10 +275,10 @@ export const COL_REF_END = 'Fin réf.';
 export const COL_REF_GAP = 'Écart de fin';
 export const REF_ADDED = 'ajouté depuis';
 export const refGapText = (n: number | null): string => (n === null ? '—' : n === 0 ? 'à l’heure' : n > 0 ? `${days(n)} de retard` : `${days(-n)} d’avance`);
-/** `archived` : éléments critiques archivés, comptés mais absents du diagramme. */
-export const planFinishText = (finish: string | null, critical: number, archived = 0): string => {
+/** `archived` : éléments critiques archivés, comptés mais absents du diagramme ; `parents` : parents marqués « oui » dans la liste, jamais comptés (plannv-4). */
+export const planFinishText = (finish: string | null, critical: number, archived = 0, parents = 0): string => {
   const gone = archived === 0 ? '' : `, ${critical > 1 ? `dont ${archived} ` : ''}archivé${archived > 1 ? 's' : ''}`;
-  return finish === null ? '' : `Fin du planning : ${formatDateFr(finish)} ; ${critical} élément${critical > 1 ? 's' : ''} critique${critical > 1 ? 's' : ''}${gone}.`;
+  return finish === null ? '' : `Fin du planning : ${formatDateFr(finish)} ; ${critical} élément${critical > 1 ? 's' : ''} critique${critical > 1 ? 's' : ''}${gone}${parents === 0 ? '' : `, sans compter ${plural(parents, 'élément parent', 'éléments parents')}`}.`;
 };
 export const refFinishText = (number: number, finish: string | null, gap: number | null): string =>
   finish === null ? `Référence n° ${number} : aucune date.` : `Référence n° ${number} : fin le ${formatDateFr(finish)}${gap === null ? '' : ` (${refGapText(gap)})`}.`;
