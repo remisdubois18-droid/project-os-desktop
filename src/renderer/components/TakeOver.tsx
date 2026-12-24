@@ -50,11 +50,11 @@ function TakeOverDialog({ project, work, without, onClose, onDone }: { project: 
       onClose={() => !busy && onClose()}
       footer={
         <>
-          <Button variant="primary" type="submit" form={id} disabled={busy || to === ''}>
-            Donner ce travail
-          </Button>
           <Button disabled={busy} onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" type="submit" form={id} disabled={busy || to === ''}>
+            Donner ce travail
           </Button>
         </>
       }

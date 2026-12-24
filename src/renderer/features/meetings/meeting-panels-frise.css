@@ -1,0 +1,28 @@
+/*
+ * Outils d'une réunion dans l'apparence « Frise » : « Enregistrement, transcription, sondages et envois », puis « Envois ». Une
+ * section par outil, un trait entre deux, plus de cadres empilés. Chaque bouton garde la largeur de son texte.
+ */
+@layer apparence {
+.meetings-panels { display: grid; grid-template-columns: minmax(0, 1fr); }
+.meetings-panels > .card, .meetings-sends.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 20px 0; border: 0; border-top: 1px solid var(--card-border); border-radius: 0; background: transparent; box-shadow: none; }
+.meetings-panels > .card:first-child { padding-top: 8px; border-top: 0; }
+:is(.meetings-panels > .card, .meetings-sends) > :is(h3, p, ul, .more-help) { margin: 0; }
+:is(.meetings-panels > .card, .meetings-sends) > .btn { justify-self: start; }
+
+/* Un seul bouton plein : quand un outil ouvert en montre un, « Planifier une réunion » devient un bouton simple. */
+.meetings-layout:has(.meetings-tools[open] .btn-primary) .meetings-schedule-btn { border-color: var(--btn-border); background: var(--surface); color: var(--text); box-shadow: var(--btn-shadow); }
+
+/* L'envoi : une partie de la section, l'aperçu exact garde son bloc. */
+.meetings-panels .send-mail { padding: 0; border: 0; }
+.meetings-panels .send-mail + .send-mail { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+/* Envois déjà faits, sondages : des lignes. */
+.meetings-sends-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.meetings-sends-list > li { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.meetings-sends-list p { margin: 0; }
+.meetings-panels .survey-meeting-list { gap: 0; }
+.meetings-panels .survey-meeting-item { padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+.meetings-panels .survey-actions { margin: 8px 0 0; }
+.meetings-panels .providers-proposals { gap: 0; }
+.meetings-panels .providers-proposal { padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+}

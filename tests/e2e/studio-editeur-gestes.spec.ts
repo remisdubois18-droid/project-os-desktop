@@ -224,7 +224,10 @@ test('« Annuler » garde un seul sens par endroit : aucune fenêtre de l’édi
   await expect(fenetre).toHaveCount(0);
   // Publication, archivage, essai.
   for (const ouvrir of ['Publier…', 'Archiver ce brouillon…', 'Essayer ma méthode']) {
-    await barre.getByRole('button', { name: ouvrir, exact: true }).click();
+    if (ouvrir === 'Archiver ce brouillon…') {
+      await barre.getByRole('button', { name: 'Autres gestes sur ce brouillon', exact: true }).click();
+      await page.getByRole('menuitem', { name: ouvrir, exact: true }).click();
+    } else await barre.getByRole('button', { name: ouvrir, exact: true }).click();
     await sansAnnulationDeModification();
     await page.keyboard.press('Escape');
     await expect(fenetre).toHaveCount(0);

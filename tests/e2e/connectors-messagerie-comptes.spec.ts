@@ -89,7 +89,10 @@ test('messagerie par compte : connexion, dossier, pièce reprise, réponses des 
     await expect(card.locator('[data-mail-login="connected"]')).toBeVisible();
     for (const t of idp.issued) await expect(page.locator('body')).not.toContainText(t);
 
-    await card.getByRole('button', { name: 'Changer de dossier…' }).click();
+    // Gestes rares du compte : dans son menu « … », avec « Se déconnecter ».
+    await card.getByRole('button', { name: 'Autres gestes pour « Boîte du projet »' }).click();
+    await expect(card.getByRole('menuitem', { name: 'Se déconnecter' })).toBeVisible();
+    await card.getByRole('menuitem', { name: 'Changer de dossier…' }).click();
     await card.getByLabel('Dossier lu').selectOption('Projets');
     await card.getByRole('button', { name: 'Lire ce dossier' }).click();
     await expect(card).toContainText('boîte « Projets » en lecture seule');

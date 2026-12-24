@@ -23,6 +23,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { motsInterdits } from './helpers/w4-3-mots';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
+import { fermerMenu, gesteVersion, menuVersion } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -95,7 +96,8 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
   await expect(editor.getByTestId('native-slides')).toContainText('Lancement du portail');
   await expect(editor.locator('[data-native-slide="3"]')).toContainText('masquée');
   // Gestes du DOCX absents : comparer, exports DOCX et PDF sans convertisseur.
-  await expect(editor.locator('[data-native-export]')).toHaveCount(0);
+  await expect(editor.getByTestId('native-export')).toHaveCount(0);
+  await expect(editor.getByTestId('native-menu')).toHaveCount(0);
   await shot(page, 'doc-g-01-pertes');
   await editor.getByTestId('native-start').click();
   const lossesBox = (await losses.boundingBox())!;
@@ -113,8 +115,10 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
   await editor.getByTestId('native-save').click();
   await expect(editor).toHaveAttribute('data-native-version', '2');
   await expect(editor.getByTestId('native-slides')).toContainText('Ouverture du portail des agents');
-  await expect(docView.getByRole('button', { name: 'Lire la version 1 dans Project OS' })).toBeVisible();
-  await expect(docView.getByRole('button', { name: 'Lire la version 2 dans Project OS' })).toBeVisible();
+  for (const v of [1, 2]) {
+    await expect((await menuVersion(docView, v)).getByRole('menuitem', { name: `Lire la version ${v} dans Project OS` })).toBeVisible();
+    await fermerMenu(page);
+  }
   const afterPptx = await api<Detail>(page, 'documents.get', { documentId: support.item.id });
   expect(afterPptx.versions.map((v) => v.version)).toEqual([1, 2]);
   expect(readZipPart(await versionLue(page, afterPptx.versions[1]!), 'ppt/slides/slide1.xml')).toContain('Ouverture du portail des agents');
@@ -179,7 +183,7 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator(`.documents-row[data-item-ref="${support.item.ref}"]`).click();
   const again = page.locator(`.documents-document[data-document-ref="${support.item.ref}"]`);
-  await again.getByRole('button', { name: 'Lire la version 2 dans Project OS' }).click();
+  await gesteVersion(again, 2, 'Lire la version 2 dans Project OS');
   const reread = page.getByTestId('native-editor');
   await expect(reread).toHaveAttribute('data-native-version', '2');
   await expect(reread.getByTestId('native-slides')).toContainText('Ouverture du portail des agents');

@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { exporterSchema, menuExporter } from './helpers/schemas';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -213,7 +214,7 @@ test('carte d’idées : créer, éditer au clavier seul, enregistrer, rouvrir, 
   // Export SVG : produit par le service depuis la version enregistrée.
   const svgPath = join(s.root, 'carte.svg');
   await saveDialogTo(app, svgPath);
-  await page.getByTestId('diagram-export-svg').click();
+  await exporterSchema(page, 'svg');
   await expect.poll(() => existsSync(svgPath)).toBe(true);
   const svg = readFileSync(svgPath, 'utf8');
   expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
@@ -222,7 +223,10 @@ test('carte d’idées : créer, éditer au clavier seul, enregistrer, rouvrir, 
   // Tant que des changements ne sont pas enregistrés, l'export attend.
   await plan.focus();
   await page.keyboard.press('Alt+ArrowLeft');
-  await expect(page.getByTestId('diagram-export-svg')).toBeDisabled();
+  const bloque = await menuExporter(page);
+  for (const f of ['svg', 'vsdx', 'pdf', 'png']) await expect(bloque.getByTestId(`diagram-export-${f}`)).toBeDisabled();
+  await expect(bloque.getByText('Enregistrez d’abord : l’export part de la version enregistrée.')).toHaveCount(1);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Control+KeyZ');
 
   // Mention de la bibliothèque : un clic n'ouvre rien (ni fenêtre, ni requête, ni erreur).

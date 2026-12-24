@@ -78,7 +78,7 @@ function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
   const d = q.data;
   return (
     <div className="portfolio-panel">
-      <p className="portfolio-summary" data-portfolio="conflits">
+      <p className="portfolio-summary muted" data-portfolio="conflits">
         {plural(d.edges.length, 'dépendance', 'dépendances')}, dont <strong>{d.conflictCount} en conflit</strong>.
       </p>
       {d.edges.length === 0 ? (
@@ -113,7 +113,8 @@ export function PortfolioPage() {
       <header className="page-header">
         <div>
           <h1>Vue d’ensemble du portefeuille</h1>
-          <p className="muted">Les projets qui demandent votre attention. Cliquez une valeur pour ouvrir le projet.</p>
+          {/* Dite pour le tableau des projets : une autre vue a sa propre phrase. */}
+          {panel === 'indicators' && <p className="muted">Les projets qui demandent votre attention. Cliquez une valeur pour ouvrir le projet.</p>}
         </div>
       </header>
       <div className="portfolio-toolbar">

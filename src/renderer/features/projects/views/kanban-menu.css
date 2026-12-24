@@ -6,5 +6,6 @@
 .kanban-col-rename input { font: inherit; width: 100%; min-width: 8ch; }
 .kanban-col-rename-error { color: var(--danger); }
 .kanban-col-header .menu-anchor { margin-left: auto; }
+.kanban-col-header .menu { font-size: var(--size-body); font-weight: var(--weight-normal); }
 .kanban-quick-add[data-position='top'] { margin: 0 0 8px; }
 }

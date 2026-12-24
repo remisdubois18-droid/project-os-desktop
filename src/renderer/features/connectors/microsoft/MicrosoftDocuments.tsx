@@ -34,7 +34,7 @@ function Deposit({ account, folder, onDone }: { account: M365Account; folder: M3
     setConsent(false);
   };
   return (
-    <div className="connectors-fieldset" data-m365-deposit>
+    <div className="connectors-part" data-m365-deposit>
       <h4>Déposer un document du projet dans ce dossier</h4>
       <FormField label="Projet" htmlFor={`${uid}-project`}>
         <select id={`${uid}-project`} value={chosen} onChange={(e) => { setProjectId(e.target.value); setDocumentId(''); reset(); }}>
@@ -59,9 +59,11 @@ function Deposit({ account, folder, onDone }: { account: M365Account; folder: M3
       <FormField label="Nom du fichier dans Microsoft 365" htmlFor={`${uid}-name`} hint="Laisser vide : titre du document et extension de la version.">
         <input id={`${uid}-name`} value={remoteName} maxLength={255} onChange={(e) => { setRemoteName(e.target.value); reset(); }} />
       </FormField>
-      <Button disabled={busy || !chosen || !doc} onClick={() => void run(async () => { reset(); setNotice(null); setPreview(await call('connectors.m365DepositPreview', input)); })}>
-        Voir ce qui sera déposé
-      </Button>
+      <div className="connectors-actions">
+        <Button disabled={busy || !chosen || !doc} onClick={() => void run(async () => { reset(); setNotice(null); setPreview(await call('connectors.m365DepositPreview', input)); })}>
+          Voir ce qui sera déposé
+        </Button>
+      </div>
       {preview && (
         <div aria-label="Dépôt exact" className="connectors-mail-preview">
           <p className="small">
@@ -141,10 +143,10 @@ export function MicrosoftDocuments({ account }: { account: M365Account }) {
           Mon OneDrive
         </Button>
       </div>
-      <FormField label="Chercher un site SharePoint" htmlFor={`${uid}-site`} hint="Au moins deux lettres du nom du site.">
-        <input id={`${uid}-site`} value={search} onChange={(e) => setSearch(e.target.value)} />
-      </FormField>
-      <div className="connectors-actions">
+      <div className="connectors-entry">
+        <FormField label="Chercher un site SharePoint" htmlFor={`${uid}-site`} hint="Au moins deux lettres du nom du site.">
+          <input id={`${uid}-site`} value={search} onChange={(e) => setSearch(e.target.value)} />
+        </FormField>
         <Button disabled={busy || search.trim().length < 2} onClick={() => void look(search.trim())}>
           Chercher
         </Button>
@@ -155,10 +157,10 @@ export function MicrosoftDocuments({ account }: { account: M365Account }) {
         </p>
       ))}
       {places && (
-        <ul aria-label="Bibliothèques" data-m365-places>
+        <ul className="connectors-places" aria-label="Bibliothèques" data-m365-places>
           {places.map((p) => (
             <li key={p.driveId}>
-              <Button disabled={busy} onClick={() => void open(p.driveId)}>
+              <Button size="sm" disabled={busy} onClick={() => void open(p.driveId)}>
                 Ouvrir {p.label}
               </Button>
             </li>
@@ -166,15 +168,15 @@ export function MicrosoftDocuments({ account }: { account: M365Account }) {
         </ul>
       )}
       {folder && (
-        <div aria-label="Dossier ouvert" data-m365-folder={folder.name ?? 'racine'}>
-          <p className="small">
-            <strong>{folder.name ?? 'Racine de la bibliothèque'}</strong>{' '}
+        <div aria-label="Dossier ouvert" className="connectors-form" data-m365-folder={folder.name ?? 'racine'}>
+          <div className="connectors-folder">
+            <strong>{folder.name ?? 'Racine de la bibliothèque'}</strong>
             {folder.parentId && (
-              <Button disabled={busy} onClick={() => void open(folder.driveId, folder.parentId!)}>
+              <Button size="sm" disabled={busy} onClick={() => void open(folder.driveId, folder.parentId!)}>
                 Remonter
               </Button>
             )}
-          </p>
+          </div>
           {folder.problems.map((p) => (
             <p key={p} role="status" className="small">
               {p}
@@ -183,7 +185,7 @@ export function MicrosoftDocuments({ account }: { account: M365Account }) {
           {folder.entries.length === 0 ? (
             <p className="small">Ce dossier est vide.</p>
           ) : (
-            <table className="table" aria-label="Contenu du dossier">
+            <table className="table connectors-files" aria-label="Contenu du dossier">
               <thead>
                 <tr>
                   <th>Nom</th>
@@ -200,11 +202,11 @@ export function MicrosoftDocuments({ account }: { account: M365Account }) {
                     <td>{e.folder ? '' : sizeOf(e.size)}</td>
                     <td>
                       {e.folder ? (
-                        <Button disabled={busy} onClick={() => void open(folder.driveId, e.id)}>
+                        <Button size="sm" disabled={busy} onClick={() => void open(folder.driveId, e.id)}>
                           Ouvrir
                         </Button>
                       ) : (
-                        <Button disabled={busy} onClick={() => void fetchFile(e.id, e.name)}>
+                        <Button size="sm" disabled={busy} onClick={() => void fetchFile(e.id, e.name)}>
                           Reprendre sur ce poste…
                         </Button>
                       )}

@@ -104,7 +104,11 @@
   font-size: var(--size-small);
   line-height: 24px;
 }
-.pos-gantt .wx-bar:has(.pos-gantt-bar.is-critical) {
+.pos-gantt .wx-bar.wx-milestone:has(.pos-gantt-bar.is-critical) .wx-content {
+  outline: 3px solid var(--text);
+  outline-offset: 1px;
+}
+.pos-gantt .wx-bar:not(.wx-milestone):has(.pos-gantt-bar.is-critical) {
   outline: 3px solid var(--text);
   outline-offset: 1px;
   background: var(--primary);
