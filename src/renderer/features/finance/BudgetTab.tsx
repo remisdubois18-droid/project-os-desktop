@@ -48,6 +48,7 @@ import {
   lineMeasures,
   outlookColumns,
 } from './BudgetOutlookSection';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
 import { paidOverrunAlertKind } from '../../../core/finance/budget-outlook';
 import { plural } from '../../components/text';
@@ -197,6 +198,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
         {writable && <BudgetTransferButton ctx={ctx} summary={s} />}
         <BudgetExportButton projectId={ctx.project.id} projectName={ctx.project.name} projectCode={ctx.project.code ?? null} />
       </div>
+      <MethodUpdateNote ctx={ctx} screen="budget" />
 
       {/* Audit du 21/12/2026 (NOV-12) : une phrase en tête (enveloppe, montants, reste disponible), puis les alertes et les lignes ;
           les indicateurs, la prévision, les graphiques et les ventilations sont rangés sous « Détail des calculs », replié. */}

@@ -36,7 +36,7 @@ export const REPORT_LINKS_UNREAD = 'Les éléments concernés ou les traces des 
 export const REPORT_DEPS_UNREAD = 'Les dépendances n’ont pas pu être lues : le report n’est pas offert, les successeurs ne seraient pas repoussés.';
 export const REPORT_NONE = 'Aucune demande approuvée.';
 export const REPORT_ALREADY = (refs: readonly string[]) =>
-  `Déjà reportée (${refs.join(', ')}) : pour recommencer, annulez d’abord ce report.`;
+  `Déjà reportée (${refs.join(', ')}) : un seul report par demande.`;
 export const REPORT_REFUSAL: Record<ReportRefusal | 'no_calendar', string> = {
   not_approved: 'Demande non approuvée : rien à reporter.',
   unset: 'Impact sur le délai non réglé pour ce type : rien à reporter.',

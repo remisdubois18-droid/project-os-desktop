@@ -167,7 +167,7 @@ describe('computeProcurement — cas limites', () => {
   it('non configuré ou invalide : résumé vide expliqué', () => {
     const none = computeProcurement(simpleMethod, resolveProcurementConfig(simpleMethod), [], TODAY);
     expect(none.configured).toBe(false);
-    expect(none.explanations[0]!.text).toContain('bloc « modules.procurement » absent');
+    expect(none.explanations[0]!.text).toContain('ne suit ni marchés ni achats');
     const bad = structuredClone(def);
     bad.modules!.procurement = { contracts: [] };
     const r = computeProcurement(bad, resolveProcurementConfig(bad), [], TODAY);

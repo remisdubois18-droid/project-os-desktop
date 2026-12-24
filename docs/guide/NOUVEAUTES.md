@@ -28,16 +28,22 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
-  opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
+  opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution. Les rapports disent
+  les opportunités à part.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
-  imprévus est comparée aux risques. Une courbe montre les dépenses mois par mois, passées et à venir.
+  imprévus est comparée aux risques. Une courbe montre les dépenses mois par mois, passées et à venir. Les tableaux
+  larges se lisent aussi en PDF.
 - Décisions d’un projet : une date limite, une date de relecture, les options étudiées et les conséquences. Le retard se
-  voit en jours. Une décision peut être remplacée par une nouvelle, et une action se crée depuis la décision.
+  voit en jours. Une décision peut être remplacée par une nouvelle, et une action se crée depuis la décision. Le retard d’une
+  décision se voit aussi dans le tableau de bord, les rappels et le portefeuille. Un projet clôturé ne compte plus.
 - Changements d’un projet : les demandes les plus urgentes et les réponses en retard viennent en premier. L’enveloppe du
   projet est montrée avant et après, si toutes les hausses étaient acceptées.
 - Livrables d’un projet : un nouvel onglet « Suivi des livrables » pour remettre, valider, valider avec réserves ou
-  refuser. Chaque remise et chaque refus restent visibles, et chaque réserve est suivie jusqu’à sa levée.
+  refuser. Chaque remise et chaque refus restent visibles, et chaque réserve est suivie jusqu’à sa levée. Un livrable
+  remis paraît dans « Mon travail » de la personne qui le valide.
 - « Exporter… » écrit les risques, les décisions, les changements ou les livrables d’un projet en PDF ou en Excel.
+- Un projet déjà créé garde la version de sa méthode. Budget, RAID, décisions, changements et livrables disent ce que la
+  version suivante leur ajoute, avec un lien vers « Version de la méthode ».
 - Gantt : un tableau à gauche des barres, à changer d’un clic. Titre, personne, début, fin, durée et avancement sont à la
   hauteur de chaque barre, et une ligne en bas ajoute une tâche. Ce qui est bloqué est en rouge, ce qui est en retard en jaune.
 - Dates imposées : dans la fiche d’une tâche, dites qu’elle ne peut pas commencer avant une date, ou qu’elle doit finir au

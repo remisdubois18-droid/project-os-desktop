@@ -99,7 +99,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
       </h2>
       <p className="small">
         {c.number && <>N° {c.number} · </>}
-        {c.supplier && <>Titulaire : {c.supplier.itemId ? <button type="button" className="link-button" onClick={() => ctx.openItem(c.supplier!.itemId!)}>{c.supplier.label}</button> : c.supplier.label} · </>}
+        {c.supplier && <>Fournisseur : {c.supplier.itemId ? <button type="button" className="link-button" onClick={() => ctx.openItem(c.supplier!.itemId!)}>{c.supplier.label}</button> : c.supplier.label} · </>}
         {c.procedure && <>Procédure : {c.procedure.label}{sampleProcedure(def, c) ? <span className="muted" data-procurement="valeur-exemple"> ({SAMPLE_VALUE_NOTE})</span> : null} · </>}
         {c.start && <>Du {formatDateFr(c.start)} </>}
         {c.end && <>au {formatDateFr(c.end)}</>}

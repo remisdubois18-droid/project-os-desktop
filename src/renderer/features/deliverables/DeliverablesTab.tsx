@@ -20,6 +20,7 @@ import { RegisterExportButton } from '../../components/print/RegisterExportButto
 import { plural } from '../../components/text';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
 
 const STEP_LABELS: Record<DeliverableStep['kind'], string> = { submitted: 'Remis', accepted: 'Validé', refused: 'Refusé' };
@@ -190,6 +191,7 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
       <h2 id="deliverables-title" className="sr-only">
         Suivi des livrables
       </h2>
+      <MethodUpdateNote ctx={ctx} screen="deliverables" />
       {state.issues.length > 0 && (
         <div className="banner banner-error" role="alert">
           <strong>Réglage des livrables à corriger dans la méthode :</strong>

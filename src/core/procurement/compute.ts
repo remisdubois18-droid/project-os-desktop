@@ -106,8 +106,8 @@ function emptySummary(def: MethodDefinition, state: ProcurementConfigState, toda
         label: 'Configuration',
         value: null,
         text: state.issues.length
-          ? 'La configuration des marchés et achats de la méthode est invalide : corrigez le bloc « modules.procurement » dans Méthodes.'
-          : 'La méthode de ce projet ne configure pas de marchés ni d’achats (bloc « modules.procurement » absent).',
+          ? 'La configuration des marchés et achats de la méthode est invalide : corrigez « Marchés et achats » dans Méthodes, onglet « Modules ».'
+          : 'La méthode de ce projet ne suit ni marchés ni achats. Ils se règlent dans Méthodes, onglet « Modules ».',
       },
     ],
     types: { contracts: [], amendments: [], pieces: [], suppliers: [] },
