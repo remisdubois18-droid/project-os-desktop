@@ -58,6 +58,12 @@ interface PassEnd {
   unfinished: boolean;
 }
 type Problem = { kind: TeamProblemKind; message: string };
+/** Même certificat : même serveur, même données. Sans empreinte (`--sans-tls`), rien ne le prouve. */
+function isSameServer(a: PlaceAt, b: PlaceAt): boolean {
+  if (!('server' in a) || !('server' in b)) return false;
+  const { pin } = addressOf(a.server);
+  return pin !== null && pin === addressOf(b.server).pin;
+}
 export type TransportMaker = (session: WorkspaceSession, place: PlaceAt, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId' | 'door'>) => TeamTransport;
 
 const NO_PLACE: Problem = { kind: 'other', message: 'Cet ordinateur ne sait pas où l’équipe échange. Montrez le dossier partagé, ou donnez l’adresse du serveur.' };
@@ -201,6 +207,8 @@ export class TeamExchange {
     if (old !== null && ('server' in place || 'server' in old) && door !== undefined && door.offer() === null) {
       const [before, to] = [this.make(s, old, who), this.make(s, place, who)];
       carried = await awayFromQueue(() => readable(() => carryTeam(who.teamId, before, to, door, signal)));
+      // Le même serveur, à une nouvelle adresse : l'ancienne ne répond plus, et il a déjà tout.
+      if (carried === 'nothing' && isSameServer(old, place)) carried = 'whole';
     }
     if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé entre-temps. Recommencez.');
     storeTeamPlace(this.settings, s.info.id, { ...place, lastOkAt: this.lastOkAt });
