@@ -329,6 +329,10 @@ export function createShellHandlers(
       return null;
     },
     'shell.copySecret': (p) => secretClipboard.copy(p.secret),
+    'shell.copyText': async (p) => {
+      await secretClipboard.copyPlain(p.text);
+      return null;
+    },
     'shell.clearCopiedSecret': async () => ({ cleared: await secretClipboard.clearIfOwned() }),
     'shell.notifyDesktop': (p) => {
       if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');

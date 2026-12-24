@@ -7,6 +7,7 @@
  */
 import type { AskSourceRef } from '../../../core/contracts/api/providers';
 import { Badge } from '../../components/ui';
+import { CopyButton } from './conversation-parts';
 
 export interface AnswerViewProps {
   text: string;
@@ -64,7 +65,12 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
           </details>
         </>
       ) : (
-        body
+        <>
+          {body}
+          <div className="providers-actions">
+            <CopyButton text={text} label="Copier la réponse" />
+          </div>
+        </>
       )}
       {sources.length > 0 && (
         <div>

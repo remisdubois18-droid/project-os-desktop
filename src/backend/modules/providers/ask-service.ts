@@ -19,6 +19,7 @@ import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service-support';
 import { AnswerStore, ANSWER_NOT_KEPT } from './answers';
 import { maskIfOutside, type MaskedForSend } from './anonymize';
+import { REQUEST_STOPPED } from './http';
 import { PreviewMemory } from './preview-memory';
 import { retentionNotice } from '../../../core/providers/retention';
 import { classNouns, DATA_CLASS_KEYS, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
@@ -119,8 +120,8 @@ interface Prepared {
 }
 
 export class AskService {
-  /** Demandes en cours, par connexion (une seule à la fois). */
-  readonly #inFlight = new Set<string>();
+  /** Demandes en cours, par connexion (une seule à la fois), avec de quoi les arrêter (D-582). */
+  readonly #inFlight = new Map<string, AbortController>();
   /** Réponses gardées (T6) : seule l'écriture sert ici ; la lecture est celle de `providers.answers` (index.ts). */
   readonly answers: AnswerStore;
   /** Réglage des données envoyées à l'IA et accords par classe (T15) : lus ici, jamais écrits. */
@@ -188,15 +189,28 @@ export class AskService {
   async ask(p: AskSendInput): Promise<AskResult> {
     // Contrôle et prise sans attente entre les deux : deux envois simultanés ne passent jamais tous les deux (A12).
     if (this.#inFlight.has(p.configId)) throw new PosError('CONFLICT', ASK_IN_FLIGHT);
-    this.#inFlight.add(p.configId);
+    const stop = new AbortController();
+    this.#inFlight.set(p.configId, stop);
     try {
-      return await this.#send(p);
+      return await this.#send(p, stop.signal);
     } finally {
       this.#inFlight.delete(p.configId);
     }
   }
 
-  async #send(p: AskSendInput): Promise<AskResult> {
+  /** Arrêt de la demande en cours sur une connexion (D-582) ; faux s'il n'y en a pas. Rien n'est effacé ni modifié. */
+  cancelAsk(p: { configId: string }): { cancelled: boolean } {
+    const stop = this.#inFlight.get(p.configId);
+    stop?.abort();
+    return { cancelled: stop !== undefined };
+  }
+
+  /** Fermeture de l'espace : aucune demande (ni programme Claude Code) ne lui survit. */
+  dispose(): void {
+    for (const stop of this.#inFlight.values()) stop.abort();
+  }
+
+  async #send(p: AskSendInput, signal: AbortSignal): Promise<AskResult> {
     const token = this.#previews.peek(p.fingerprint);
     // Les refus d'accord passent avant le constat d'un aperçu inconnu : leur message dit quoi faire ; ils ne
     // consomment pas l'aperçu (D-344).
@@ -241,9 +255,12 @@ export class AskService {
       this.dataClasses.check(accordTarget(fresh), sentClasses);
     }
 
+    // Arrêt demandé pendant la préparation : rien ne part, aucune trace d'envoi.
+    if (signal.aborted) throw new PosError('CANCELLED', 'Demande arrêtée : rien n’a été envoyé.');
+
     let reply: Awaited<ReturnType<RunLedger['send']>>;
     try {
-      reply = await this.ledger.send(conn, built.spec);
+      reply = await this.ledger.send(conn, built.spec, signal);
     } catch (e) {
       // Une erreur que le registre ne classe pas : seul un texte fixe est gardé (jamais son message).
       return fail(e instanceof AssistantError ? e : new AssistantError('network', errorMessages(e).join(' '), null, keptFailureText(e)));
@@ -285,6 +302,8 @@ export class AskService {
       }
       if (stopAfter) return fail(new AssistantError('bad_request', RECORDING_CONSENT_LOST), usage);
     }
+    // Arrêt demandé pendant les relectures : la réponse reçue n'est ni rendue ni gardée. Aucune attente ensuite.
+    if (signal.aborted) return fail(new AssistantError('cancelled', REQUEST_STOPPED), usage);
 
     const summary = p.assistant === 'meeting-summary';
     // Réponse retraduite sur le poste avant toute lecture (IA-ANON) : la réponse rendue et la réponse gardée portent les vraies valeurs.

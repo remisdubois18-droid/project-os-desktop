@@ -45,6 +45,11 @@ export interface EndpointSettings {
    * OpenAI (`core/providers/retention.ts` ; effet non vérifié). Absente ou fausse : corps inchangé octet pour octet.
    */
   noRetention?: boolean | undefined;
+  /**
+   * Limite de longueur sous le nom `max_completion_tokens` (D-580) : OpenAI a remplacé `max_tokens`, que ses modèles qui
+   * réfléchissent refusent. Posée par `endpointSettings` ; les autres services compatibles gardent `max_tokens`.
+   */
+  completionTokens?: boolean | undefined;
 }
 
 export interface HttpRequestSpec {
@@ -89,7 +94,7 @@ export interface ModelInfo {
   capabilities: Partial<Record<ModelCapabilityKey, ModelCapability>>;
 }
 
-export const ASSISTANT_ERROR_KINDS = ['auth', 'rate_limit', 'not_found', 'bad_request', 'server', 'invalid_response', 'network', 'timeout', 'too_large', 'redirect'] as const;
+export const ASSISTANT_ERROR_KINDS = ['auth', 'rate_limit', 'not_found', 'bad_request', 'server', 'invalid_response', 'network', 'timeout', 'too_large', 'redirect', 'cancelled'] as const;
 export type AssistantErrorKind = (typeof ASSISTANT_ERROR_KINDS)[number];
 
 /**
@@ -150,7 +155,7 @@ export function chatBody(protocol: AssistantProtocol, settings: EndpointSettings
       return {
         ...(protocol === 'openai' ? { model: settings.model } : {}),
         messages: [{ role: 'system', content: req.system }, ...req.messages.map((m) => ({ role: m.role, content: m.content }))],
-        max_tokens: req.maxTokens,
+        ...(settings.completionTokens === true ? { max_completion_tokens: req.maxTokens } : { max_tokens: req.maxTokens }),
         // OpenAI seulement (effet non vérifié, voir `retention.ts`) ; Azure partage cette branche et ne reçoit rien.
         ...(protocol === 'openai' && settings.noRetention === true ? { store: false } : {}),
       };
@@ -338,6 +343,18 @@ export const ANTHROPIC_REFUSAL = 'Claude a refusé de répondre à cette demande
 /** Limite de jetons atteinte avant le texte de la réponse (`stop_reason: "max_tokens"`). */
 export const ANTHROPIC_MAX_TOKENS = 'La limite de longueur de réponse a été atteinte avant tout texte : augmentez le nombre maximal de jetons de la connexion.';
 
+/** Refus du modèle (OpenAI : champ `refusal` ; Gemini : demande bloquée ou réponse arrêtée par ses règles). */
+export const MODEL_REFUSAL = 'Le modèle a refusé de répondre à cette demande : rien n’a été créé.';
+/** Motifs d'arrêt de Gemini qui disent un refus, pas une panne. */
+const GEMINI_REFUSALS: readonly string[] = ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'RECITATION', 'SPII'];
+
+/** Texte d'un message « chat/completions » : chaîne, ou liste de blocs (Mistral : blocs `thinking` jamais lus). */
+function completionText(content: unknown): string | null {
+  if (typeof content === 'string') return content;
+  const parts = (Array.isArray(content) ? content : []).map(obj).filter((b) => b.type === 'text' && typeof b.text === 'string').map((b) => b.text as string);
+  return parts.length ? parts.join('') : null;
+}
+
 /** Lecture d'une réponse de conversation (statut HTTP 2xx attendu). */
 export function parseChatResponse(protocol: AssistantProtocol, status: number, bodyText: string, requestedModel: string): AssistantResponse {
   if (status < 200 || status >= 300) throw httpError(status, bodyText);
@@ -349,8 +366,15 @@ export function parseChatResponse(protocol: AssistantProtocol, status: number, b
   let model = typeof j.model === 'string' && j.model ? j.model : requestedModel;
   if (protocol === 'openai' || protocol === 'azure-openai') {
     const choices = Array.isArray(j.choices) ? j.choices : [];
-    const content = obj(obj(choices[0]).message).content;
-    text = typeof content === 'string' ? content : null;
+    const choice = obj(choices[0]);
+    const message = obj(choice.message);
+    text = completionText(message.content);
+    // Texte vide (la réflexion a tout consommé) : même suite qu'un texte absent, avec sa vraie cause.
+    if (!text?.trim()) {
+      if (typeof message.refusal === 'string' && message.refusal) throw new AssistantError('invalid_response', MODEL_REFUSAL);
+      if (choice.finish_reason === 'content_filter') throw new AssistantError('invalid_response', MODEL_REFUSAL);
+      if (choice.finish_reason === 'length') throw new AssistantError('too_large', ANTHROPIC_MAX_TOKENS);
+    }
     const u = obj(j.usage);
     usage = { inputTokens: num(u.prompt_tokens), outputTokens: num(u.completion_tokens) };
   } else if (protocol === 'anthropic') {
@@ -366,9 +390,15 @@ export function parseChatResponse(protocol: AssistantProtocol, status: number, b
     usage = { inputTokens: num(u.input_tokens), outputTokens: num(u.output_tokens) };
   } else {
     const candidates = Array.isArray(j.candidates) ? j.candidates : [];
-    const parts = obj(obj(candidates[0]).content).parts;
-    const texts = (Array.isArray(parts) ? parts : []).map(obj).filter((p) => typeof p.text === 'string').map((p) => p.text as string);
+    const candidate = obj(candidates[0]);
+    const parts = obj(candidate.content).parts;
+    // Parties de réflexion (`thought: true`) : jamais lues, seul le texte de la réponse compte.
+    const texts = (Array.isArray(parts) ? parts : []).map(obj).filter((p) => p.thought !== true && typeof p.text === 'string').map((p) => p.text as string);
     text = texts.length ? texts.join('') : null;
+    if (!text?.trim()) {
+      if (obj(j.promptFeedback).blockReason || GEMINI_REFUSALS.includes(String(candidate.finishReason))) throw new AssistantError('invalid_response', MODEL_REFUSAL);
+      if (candidate.finishReason === 'MAX_TOKENS') throw new AssistantError('too_large', ANTHROPIC_MAX_TOKENS);
+    }
     const u = obj(j.usageMetadata);
     usage = { inputTokens: num(u.promptTokenCount), outputTokens: num(u.candidatesTokenCount) };
     if (typeof j.modelVersion === 'string' && j.modelVersion) model = j.modelVersion;
@@ -382,6 +412,8 @@ export function parseModelsResponse(protocol: AssistantProtocol, status: number,
   if (status < 200 || status >= 300) throw httpError(status, bodyText);
   const j = parseJson(bodyText);
   const out: ModelInfo[] = [];
+  // Compte ChatGPT (D-580) : le même point d'accès rend `models[]` (`slug`, `display_name`, `visibility`), pas `data[]`.
+  const accountList = protocol === 'openai-responses' && Array.isArray(j.models);
   if (protocol === 'gemini') {
     for (const m of (Array.isArray(j.models) ? j.models : []).map(obj)) {
       if (typeof m.name !== 'string' || !m.name) continue;
@@ -397,14 +429,15 @@ export function parseModelsResponse(protocol: AssistantProtocol, status: number,
       });
     }
   } else {
-    for (const m of (Array.isArray(j.data) ? j.data : []).map(obj)) {
-      if (typeof m.id !== 'string' || !m.id) continue;
+    for (const m of (accountList ? (j.models as unknown[]) : Array.isArray(j.data) ? j.data : []).map(obj)) {
+      const id = accountList ? m.slug : m.id;
+      if (typeof id !== 'string' || !id) continue;
       // Catalogue d'un compte ChatGPT (D-430) : seules les entrées `visibility: "list"` sont à proposer.
       if (typeof m.visibility === 'string' && m.visibility !== 'list') continue;
-      out.push({ id: m.id, label: typeof m.display_name === 'string' ? m.display_name : null, capabilities: {} });
+      out.push({ id, label: typeof m.display_name === 'string' ? m.display_name : null, capabilities: {} });
     }
   }
-  if (!out.length && !Array.isArray(protocol === 'gemini' ? j.models : j.data)) {
+  if (!out.length && !accountList && !Array.isArray(protocol === 'gemini' ? j.models : j.data)) {
     throw new AssistantError('invalid_response', 'Liste des modèles illisible : saisissez le modèle explicitement.');
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
@@ -417,7 +450,7 @@ function responsesText(response: Record<string, unknown>): string | null {
     if (item.type !== 'message') continue;
     for (const c of (Array.isArray(item.content) ? item.content : []).map(obj)) {
       if (c.type === 'output_text' && typeof c.text === 'string') parts.push(c.text);
-      if (c.type === 'refusal') throw new AssistantError('invalid_response', 'Le modèle a refusé de répondre à cette demande : rien n’a été créé.');
+      if (c.type === 'refusal') throw new AssistantError('invalid_response', MODEL_REFUSAL);
     }
   }
   return parts.length ? parts.join('') : null;
