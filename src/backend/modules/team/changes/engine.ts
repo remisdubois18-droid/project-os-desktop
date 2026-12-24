@@ -762,6 +762,9 @@ export class TeamChanges {
       if (!as.refused) throw new PosError('FORBIDDEN', refusal);
       for (const r of refs) this.register.setVerdict(scope, r, 'refused', `rights:${refusal}`);
       as.refused.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
+      // Ce que l'effacement d'ici avait emporté ou vidé n'est pas nommé dans le geste : cela revient aussi.
+      const gone = rows.filter((r) => (r.kind === 'purge' || r.kind === 'delete') && isOwnId(this.catalog.byName.get(r.table)?.key));
+      if (gone.length > 0) as.refused.push(...this.returning(scope, gone.map((r) => ({ id: String(r.key[0]), target: TRASHED.includes(r.table) }))));
       return [];
     }
     const places = this.notePurges(scope, refs, gestureId, first, rows);
@@ -1333,18 +1336,26 @@ export class TeamChanges {
     const { deviceId, seq } = refs[0]!;
     const gone = this.s.db.all<{ id: string; target: number }>('SELECT id, target FROM team_purged WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
     this.s.db.run('DELETE FROM team_purged WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
-    return [...this.citing(scope, gone.map((r) => ({ id: r.id, target: r.target === 1 }))), ...this.orphans(scope, gone.map((r) => r.id))];
+    return this.returning(scope, gone.map((r) => ({ id: r.id, target: r.target === 1 })));
+  }
+  /** Un effacement refusé : ce qui citait ces objets, et ce qui était parti avec eux. */
+  private returning(scope: string, ids: readonly { id: string; target: boolean }[]): Place[] {
+    return [...this.citing(scope, ids), ...this.orphans(scope, ids.map((r) => r.id))];
   }
   /** Lignes que cet effacement avait emportées sans les connaître : rien ne les a mises de côté, leur parent ne devait pas revenir. */
   private orphans(scope: string, parents: readonly string[]): Place[] {
     const project = this.register.scopes().find((x) => x.key === scope)?.project;
     if (project && parents.includes(project)) return this.s.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ?', scope).map((r) => ({ scope, table: r.tbl, key: r.key }));
     const tables = this.catalog.tables.filter((t) => t.references.some((r) => r.required)).map((t) => t.name);
-    return parents.flatMap((id) =>
-      this.s.db
-        .all<{ tbl: string; key: string }>(`SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ? AND kind = 'insert' AND instr(cells, ?) > 0 AND tbl IN (${tables.map(() => '?').join(', ')})`, scope, id, ...tables)
-        .map((r) => ({ scope, table: r.tbl, key: r.key })),
-    );
+    // Une ligne partie avec son parent avait pu emporter les siennes.
+    const ids = new Set(parents);
+    const out: Place[] = [];
+    for (const id of ids)
+      for (const r of this.s.db.all<{ tbl: string; key: string }>(`SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ? AND kind = 'insert' AND instr(cells, ?) > 0 AND tbl IN (${tables.map(() => '?').join(', ')})`, scope, id, ...tables)) {
+        out.push({ scope, table: r.tbl, key: r.key });
+        if (isOwnId(this.catalog.byName.get(r.tbl)?.key)) ids.add(String(keyValues(r.key)[0]));
+      }
+    return out;
   }
 
   private citing(scope: string, ids: readonly { id: string; target: boolean }[]): Place[] {
