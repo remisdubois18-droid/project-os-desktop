@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import type { TeamAccess } from '../../src/core/contracts/team';
 import type { TeamProjectView } from '../../src/core/contracts/api/team';
 import { launch, sandbox, shot } from './app';
-import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, repondre, SERVEUR, type Reponses } from './helpers/equipe';
+import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, projetVu, repondre, SERVEUR, type Reponses } from './helpers/equipe';
 import { rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
@@ -164,7 +164,7 @@ test('dernier administrateur, refus lisible et panne d’échange', async () => 
 test('partager un projet, changer un accès, et le lire dans la Fiche projet', async () => {
   const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() } });
   const acces = (nadia: TeamAccess): TeamProjectView => ({ projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: nadia }, { memberId: ID.hugo, access: { kind: 'none' } }] });
-  const partage = equipe({ projects: [{ id: projet, name: 'Refonte du portail', here: true, ownerNames: ['Camille Martin'], memberCount: 2 }] });
+  const partage = equipe({ projects: [projetVu({ id: projet })] });
   const modification = acces({ kind: 'profile', profileId: ID.modification });
   await repondre(app, {
     'team.project': { data: { ...modification, shared: false, access: [] } },
@@ -201,7 +201,7 @@ test('partager un projet, changer un accès, et le lire dans la Fiche projet', a
 test('un administrateur règle les accès d’un projet qu’il n’a pas reçu, et s’en nomme responsable (D-548)', async () => {
   const recu = '00000000-0000-4000-8000-0000000000f1'; // aucun projet d'ici
   const acces = (moi: TeamAccess): TeamProjectView => ({ projectId: recu, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: moi }, { memberId: ID.nadia, access: { kind: 'owner' } }, { memberId: ID.hugo, access: { kind: 'none' } }] });
-  const liste = (ownerNames: string[]) => equipe({ projects: [{ id: recu, name: 'Projet pas encore reçu', here: false, ownerNames, memberCount: ownerNames.length }] });
+  const liste = (ownerNames: string[]) => equipe({ projects: [projetVu({ id: recu, name: 'Projet qui ne vous est pas ouvert', here: false, notice: 'closed', ownerNames, ownerIds: ownerNames.map((n) => (n === 'Camille Martin' ? ID.camille : ID.nadia)), memberCount: ownerNames.length })] });
   const { app, page } = await ouvrir({
     'team.overview': { data: liste(['Nadia Leroy']) },
     'team.exchange': { data: echange() },
