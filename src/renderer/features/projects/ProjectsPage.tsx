@@ -79,7 +79,7 @@ export function ProjectsPage() {
   const overview = useQuery(() => call('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
   const signals = useMemo(() => {
     const rows = overview.data?.rows ?? [];
-    return { blocked: new Map(rows.flatMap((r) => (r.blocked.applicable ? [[r.projectId, r.blocked.value.length] as const] : []))), late: lateCounts(rows) };
+    return { blocked: new Map(rows.flatMap((r) => (r.status === 'active' && r.blocked.applicable ? [[r.projectId, r.blocked.value.length] as const] : []))), late: lateCounts(rows) };
   }, [overview.data]);
   // Dernier changement dans chaque projet, le même que « Dernière activité » du portefeuille ; rien tant qu'il n'est pas lu.
   const lastChange = useMemo(() => new Map((overview.data?.rows ?? []).map((r) => [r.projectId, r.lastActivity?.at])), [overview.data]);

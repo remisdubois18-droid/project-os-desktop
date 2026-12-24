@@ -117,6 +117,15 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
     set({ running: null });
   };
 
+  /** Cause exacte d'une capture que l'espace a terminée, dès que son état final est lu. */
+  const settleCut = (captures: readonly Pick<CaptureSummary, 'id' | 'status' | 'note'>[]): void => {
+    const ended = captures.find((x) => x.id === cut?.captureId);
+    if (!cut || !ended || ended.status === 'active' || ended.status === 'paused' || ended.status === 'interrupted') return;
+    // Cause affichée ailleurs entre-temps, ou refermée par la personne : elle n'est pas rouverte.
+    if (ended.note && view.incident?.meeting.meetingId === cut.meeting.meetingId) incident(cut.meeting, new Error(`Capture arrêtée : ${ended.note}.`));
+    cut = null;
+  };
+
   const send = (l: Live, blob: Blob) => {
     l.chain = l.chain.then(async () => {
       const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -144,6 +153,8 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
       // L'espace termine peut-être encore cette capture : la cause exacte arrive alors avec le prochain état (`sync`).
       cut = { captureId: l.captureId, meeting: l.meeting };
       incident(l.meeting, c && c.status !== 'active' && c.status !== 'paused' && c.note ? new Error(`Capture arrêtée : ${c.note}.`) : e);
+      // Fin arrivée pendant ces lectures : l'état annoncé alors n'a servi à personne, il est relu.
+      if (!stillCollecting(c?.status) && !c?.note) await deps.call('recordings.captures', { meetingId: l.meeting.meetingId }).then(settleCut, () => undefined);
       changed();
     });
   };
@@ -363,12 +374,7 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
      * remis à zéro, cause affichée (LM3-2). « interrupted » : fin en cours côté espace (écrivain déjà retiré), l'état final suit.
      */
     sync(captures: readonly Pick<CaptureSummary, 'id' | 'status' | 'note'>[]): void {
-      const ended = captures.find((x) => x.id === cut?.captureId);
-      if (cut && ended && ended.status !== 'active' && ended.status !== 'paused' && ended.status !== 'interrupted') {
-        // Cause affichée ailleurs entre-temps, ou refermée par la personne : elle n'est pas rouverte.
-        if (ended.note && view.incident?.meeting.meetingId === cut.meeting.meetingId) incident(cut.meeting, new Error(`Capture arrêtée : ${ended.note}.`));
-        cut = null;
-      }
+      settleCut(captures);
       const l = live;
       const c = captures.find((x) => x.id === l?.captureId);
       if (!l || l.finishing || !c || c.status === 'active' || c.status === 'paused' || c.status === 'interrupted') return;

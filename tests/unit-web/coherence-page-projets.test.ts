@@ -11,7 +11,7 @@ const project = (id: string, name: string, status: string) => ({
   createdAt: '2026-12-01T08:00:00.000Z', createdBy: '', updatedAt: '2026-12-02T09:00:00.000Z', updatedBy: '', rev: 1, counts: { total: 9, todo: 8, active: 0, done: 1 },
 });
 const PROJECTS = [project('p1', 'Nouveau site', 'active'), project('p2', 'Ancien site', 'archived')];
-const row = (projectId: string, status: string) => ({ projectId, status, overdue: { applicable: true, value: [{}, {}, {}] }, lastActivity: { at: '2026-12-20T14:30:00.000Z' } });
+const row = (projectId: string, status: string) => ({ projectId, status, blocked: { applicable: true, value: [{}] }, overdue: { applicable: true, value: [{}, {}, {}] }, lastActivity: { at: '2026-12-20T14:30:00.000Z' } });
 let overview: unknown;
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => unknown) => {
@@ -40,7 +40,7 @@ describe('carte d’un projet', () => {
     expect(cards('Nouveau site')).toHaveLength(1);
     expect(cards('Nouveau site')[0]).toContain('3 éléments en retard');
     expect(cards('Ancien site')).toHaveLength(2);
-    for (const text of cards('Ancien site')) expect(text).not.toContain('en retard');
+    for (const text of cards('Ancien site')) expect(text).not.toMatch(/en retard|bloqué/);
   });
 
   it('« Modifié le » est la date du dernier changement dans le projet', () => {

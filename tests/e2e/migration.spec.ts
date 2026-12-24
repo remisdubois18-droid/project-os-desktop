@@ -195,7 +195,7 @@ test('ce que la nouvelle version arrête et retire se lit avant d’accepter ; u
   await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('[data-migration="arrets"] li')).toHaveText(['L’automatisme « Signaler un blocage » n’agira plus : un statut choisi n’existe pas pour ce type d’élément.']);
-  await expect(dialog).toContainText(`A-1 — Lot : ${lot.ref} Gros œuvre`);
+  await expect(dialog).toContainText(`A-1 — Lot : ${lot.ref} — Gros œuvre`);
   await expect(dialog).toContainText('A-1 — Cause : Usure normale');
   await dialog.getByRole('checkbox', { name: /J’accepte le retrait/ }).check();
   await dialog.getByRole('button', { name: 'Passer à la version 1.1.0' }).click();

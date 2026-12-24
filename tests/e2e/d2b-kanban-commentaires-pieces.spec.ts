@@ -72,7 +72,7 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   const block = dialog.getByTestId('comments-block');
-  await expect(block).toContainText('Aucun commentaire. Écrivez ici ce qu’il faut savoir : une décision, une question, un point d’attention.');
+  await expect(block).toContainText('Aucun commentaire. Écrivez ici ce qu’il faut savoir sur cet élément : une décision, une question, un point d’attention.');
 
   // Publier : bouton, puis Ctrl + Entrée. Le champ est vidé et garde le focus ; le compteur du tableau suit sans recharger.
   const field = block.getByLabel('Votre commentaire');

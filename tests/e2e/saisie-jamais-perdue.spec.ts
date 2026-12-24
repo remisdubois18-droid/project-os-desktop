@@ -87,15 +87,15 @@ test('fenêtre où l’on a tapé : la question, une seule fois, par tous les ch
     await expect(besoin).toHaveValue('Remplacer les postes');
   });
 
-  await test.step('« Quitter sans enregistrer » ferme ; « Annuler » ne demande rien', async () => {
+  await test.step('« Quitter sans enregistrer » ferme ; « Annuler » le demande aussi, une fois', async () => {
     await page.keyboard.press('Escape');
     await quitter(page);
     await expect(demande).toBeHidden();
     await ouvrir();
     await besoin.fill('Autre essai');
     await demande.getByRole('button', { name: 'Annuler' }).click();
+    await quitter(page);
     await expect(demande).toBeHidden();
-    await expect(question(page)).toBeHidden();
   });
 
   await test.step('texte effacé, ou remis comme au départ : rien à demander', async () => {
