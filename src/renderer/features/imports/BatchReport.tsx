@@ -165,6 +165,7 @@ export function BatchEntry({ batch, writable }: { batch: ImportBatch; writable: 
 export function revertText(batch: ImportBatch): string[] {
   const { created, updated } = batch.counts;
   const documents = batch.kind === 'documents';
+  const kept = batch.revertible.kept ?? [];
   const out: string[] = [];
   if (created > 0) {
     const removed = documents
@@ -172,8 +173,19 @@ export function revertText(batch: ImportBatch): string[] {
       : plural(created, 'élément créé par ce lot sera supprimé', 'éléments créés par ce lot seront supprimés');
     out.push(`${removed}. La rubrique « Éléments supprimés » de la Fiche projet permet de tout restaurer.`);
   }
-  if (!documents && updated > 0) {
-    out.push(`${plural(updated, 'élément mis à jour retrouvera ses valeurs d’avant l’import', 'éléments mis à jour retrouveront leurs valeurs d’avant l’import')}.`);
+  if (!documents) {
+    if (updated > 0) {
+      out.push(
+        kept.length > 0
+          ? `${plural(updated, 'élément mis à jour retrouvera ses autres valeurs d’avant l’import', 'éléments mis à jour retrouveront leurs autres valeurs d’avant l’import')}.`
+          : `${plural(updated, 'élément mis à jour retrouvera ses valeurs d’avant l’import', 'éléments mis à jour retrouveront leurs valeurs d’avant l’import')}, avancement et dates imposées compris.`,
+      );
+    }
+    out.push(
+      'Les liens entre tâches et la référence de planning créés par ce lot, s’il y en a, seront retirés.',
+      'Un avancement, une date imposée ou un lien que quelqu’un a changé depuis l’import reste tel quel.',
+      ...kept,
+    );
   }
   return [...out, 'L’annulation est tracée dans l’historique.'];
 }
