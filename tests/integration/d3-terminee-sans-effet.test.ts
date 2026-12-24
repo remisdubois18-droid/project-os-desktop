@@ -141,6 +141,9 @@ const READERS = [
   // retire par `board.setDone`, comme dans le Kanban du projet ; jamais un calcul du projet.
   'src/renderer/features/all-tasks/data.ts',
   'src/renderer/features/all-tasks/ProjectMover.tsx',
+  // D-563 : « Mon plan du jour » montre faite la carte cochée d'un tableau libre, que la personne y a placée elle-même. Plan privé du poste ; jamais
+  // un calcul du projet.
+  'src/backend/modules/myday/service.ts',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
