@@ -42,7 +42,7 @@ export const REQUEST_RULES: readonly string[] = [
   'Une demande se note sur les mêmes critères que les projets (onglet « Priorités » du portefeuille) : le score est une aide, jamais une décision.',
   'Score : somme des poids × valeurs des notes, divisée par la somme des poids, en pour cent ; une note manque sur un critère actif : pas de score.',
   'Chaque décision demande une justification et reste visible, même si la demande est reprise ensuite.',
-  'Une réponse est en retard quand la date promise est passée et que rien n’est décidé.',
+  'Une réponse est en retard quand la date promise est passée et que rien n’est décidé ; reporter une demande est une décision.',
   'Une demande acceptée devient un projet : le lien entre la demande et le projet est gardé.',
 ];
 

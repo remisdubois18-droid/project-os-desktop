@@ -131,9 +131,9 @@ export function RequestsPage() {
                 Tableau
               </Button>
             </span>
-            {late > 0 && (
+            {(late > 0 || status === 'late') && (
               <button type="button" className="demand-late" aria-pressed={status === 'late'} onClick={() => setStatus(status === 'late' ? 'open' : 'late')} data-demandes-retard="">
-                {plural(late, 'réponse en retard', 'réponses en retard')}
+                {plural(late, 'réponse en retard', 'réponses en retard', 'Aucune réponse en retard')}
               </button>
             )}
             {view === 'list' && (
@@ -178,7 +178,9 @@ export function RequestsPage() {
           <p className="muted small demand-totals" role="status">
             {totalsText(shown, all.length)}
           </p>
-          {view === 'board' ? (
+          {shown.length === 0 ? (
+            <p className="muted">Aucune demande ne correspond à ce choix.</p>
+          ) : view === 'board' ? (
             <RequestBoard requests={shown} today={today} busy={moves.busy} onOpen={(id) => setOpening({ id })} onMove={move} />
           ) : (
             <RequestList requests={shown} today={today} onOpen={(id) => setOpening({ id })} />
@@ -213,7 +215,6 @@ export function RequestsPage() {
 }
 
 function RequestList({ requests, today, onOpen }: { requests: readonly PortfolioRequest[]; today: string; onOpen: (id: string) => void }) {
-  if (requests.length === 0) return <p className="muted">Aucune demande ne correspond à ce choix.</p>;
   return (
     <div className="table-wrap">
       <table className="table demand-table" aria-label="Demandes">
