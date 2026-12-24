@@ -21,10 +21,11 @@ export async function carryTeam(teamId: string, from: TeamTransport, to: TeamTra
     throw e;
   }
   // Le dossier d'un ordinateur qui ne se lit pas ne figure pas dans la liste : l'équipe d'ici sait jusqu'où il est allé.
+  // Les derniers lots de celui-ci peuvent n'être pas encore partis : ils iront à la nouvelle place.
   const [team, me] = [door.access(), door.identity()?.deviceId];
   const isIn = (id: string): boolean => team?.devices.some((d) => d.id === id) ?? false;
   const reached = new Map(heads.filter((h) => h.scope === 'team').map((h) => [h.deviceId, h.seq]));
-  let isWhole = Object.entries(team?.seen ?? {}).every(([id, seq]) => id === me || (reached.get(id) ?? 0) >= seq);
+  let isWhole = Object.entries(team?.seen ?? {}).every(([id, seq]) => (id === me ? reached.has(id) : (reached.get(id) ?? 0) >= seq));
   heads.sort((a, b) => Number(b.scope === 'team') - Number(a.scope === 'team'));
   if (to instanceof ServerTransport && door.isAdmin()) {
     const there = new Map((await to.heads(signal)).map((h) => [`${h.deviceId} ${h.scope}`, h.seq]));
