@@ -32,6 +32,7 @@ des **exemples**, que vous pouvez modifier ou ignorer.
 | 15 | [Communications](15-communications.md) |
 | 16 | [Partage de projet par le dossier partagé](16-partage-de-projet.md) |
 | 17 | [Travailler en équipe](17-equipe.md) (en construction) |
+| 18 | [Schémas et tableau blanc](18-schemas.md) |
 
 Pour la création d’une méthode pas à pas, un guide court est aussi proposé : [le guide du Studio](studio/README.md).
 Les mots employés à l’écran sont expliqués dans le [lexique](LEXIQUE.md).

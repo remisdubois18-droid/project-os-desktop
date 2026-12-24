@@ -755,34 +755,35 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       requestQuit,
       launchInstaller: (path) => (fakeInstallLog ? recordFakeInstall(fakeInstallLog, path) : launchNsisInstaller(path)),
     });
+    // Rappel de bureau au lancement (P3a). Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_FAKE_NOTIFICATION=<fichier>`
+    // remplace la notification du système par une ligne JSON écrite dans ce fichier (`…:unsupported` simule un poste sans notification).
+    const desktopReminders = new DesktopReminders({
+      port: fakeNotificationPort() ?? electronNotificationPort(Notification),
+      read: () => reminderSettingsOf(client().settings.get()),
+      write: (patch) => {
+        const next = client().settings.update((draft) => {
+          if (patch.enabled !== undefined) draft.desktopReminders = patch.enabled;
+          if (patch.frequency !== undefined) draft.reminderFrequency = patch.frequency;
+          if (patch.hour !== undefined) draft.reminderHour = patch.hour;
+          if (patch.background !== undefined) draft.backgroundMode = patch.background;
+        });
+        // Icône et démarrage avec la session suivent le réglage aussitôt (EP-14).
+        if (patch.background !== undefined) background?.apply();
+        return reminderSettingsOf(next);
+      },
+      today: () => toIsoDate(new Date()),
+      workspaceId: () => backend?.currentInfo?.id ?? null,
+      lastDay: (id) => client().settings.get().reminderDays[id] ?? null,
+      setLastDay: (id, day) => void client().settings.update((draft) => void (draft.reminderDays[id] = day)),
+      focusWindow: showMainWindow,
+      title: APP_NAME,
+    });
     const hostHandlers = {
       ...createShellHandlers(
         () => mainWindow,
         () => backend?.currentInfo?.directory ?? null,
         secretClipboard,
-        // Rappel de bureau au lancement (P3a). Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_FAKE_NOTIFICATION=<fichier>`
-        // remplace la notification du système par une ligne JSON écrite dans ce fichier (`…:unsupported` simule un poste sans notification).
-        new DesktopReminders({
-          port: fakeNotificationPort() ?? electronNotificationPort(Notification),
-          read: () => reminderSettingsOf(client().settings.get()),
-          write: (patch) => {
-            const next = client().settings.update((draft) => {
-              if (patch.enabled !== undefined) draft.desktopReminders = patch.enabled;
-              if (patch.frequency !== undefined) draft.reminderFrequency = patch.frequency;
-              if (patch.hour !== undefined) draft.reminderHour = patch.hour;
-              if (patch.background !== undefined) draft.backgroundMode = patch.background;
-            });
-            // Icône et démarrage avec la session suivent le réglage aussitôt (EP-14).
-            if (patch.background !== undefined) background?.apply();
-            return reminderSettingsOf(next);
-          },
-          today: () => toIsoDate(new Date()),
-          workspaceId: () => backend?.currentInfo?.id ?? null,
-          lastDay: (id) => client().settings.get().reminderDays[id] ?? null,
-          setLastDay: (id, day) => void client().settings.update((draft) => void (draft.reminderDays[id] = day)),
-          focusWindow: showMainWindow,
-          title: APP_NAME,
-        }),
+        desktopReminders,
         // Dossier des documents réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace.
         () => backend?.documentsDir ?? null,
         // Rappels des cartes du tableau (TL1B, D-69) : service séparé de celui ci-dessus (ses réglages, sa garde, son texte).
@@ -901,6 +902,8 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       const st = b.settings.get();
       const now = new Date();
       const today = toIsoDate(now);
+      // Rappel posé par la personne (D-602), arrivé pendant que l'Espace de travail est verrouillé.
+      desktopReminders.invitePersonal({ workspaceOpen: b.currentInfo !== null, opening: b.isOpening, now });
       if (lockedReminderSettled({ workspaceOpen: b.currentInfo !== null, nowHour: now.getHours(), hour: st.reminderHour })) lockedDay = today;
       const due = lockedReminderDue({
         background: st.backgroundMode && background?.hidesOnClose(false) === true,

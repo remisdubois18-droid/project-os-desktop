@@ -338,6 +338,14 @@ export function createShellHandlers(
       if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
       return reminders.notify(p);
     },
+    'shell.notifyPersonal': (p) => {
+      if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
+      return reminders.notifyPersonal(p.count);
+    },
+    'shell.expectPersonal': (p) => {
+      if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
+      return reminders.expectPersonal(p.at);
+    },
     'shell.getReminderSettings': () => {
       if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
       return reminders.getSettings();

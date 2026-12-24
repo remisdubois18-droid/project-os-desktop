@@ -83,7 +83,20 @@ est bloqué, en retard, à rendre aujourd’hui. Dessous, les **sept prochains j
 réunions et vos jours non travaillés ; cliquez un jour pour voir ce qui y tombe. Puis, en rouge avec une main, **ce qui est
 bloqué** : le projet, depuis quand, et le motif s’il a été écrit.
 
-**À faire aujourd’hui** vient ensuite : les éléments en retard, du plus ancien au plus récent, avec leur nombre de jours, puis
+**Mon plan du jour** vient ensuite. C’est ce que vous choisissez de faire aujourd’hui, dans votre ordre. Il reste sur ce poste :
+personne d’autre ne le voit.
+
+- **Ajouter une tâche** : écrivez une phrase, puis Entrée. L’application reconnaît une date (« demain », « lundi », « le 12 janvier »,
+  « dans 3 jours », « fin du mois ») et une durée (« 30 min », « 1h30 »). Elle reconnaît aussi un projet (`#` et son nom ou son
+  code), un responsable (`@` et son nom) et `!haute`.
+- Ce qui est compris s’affiche sous la phrase. Un clic dessus laisse le mot dans le titre.
+- Sans projet, c’est une **tâche personnelle**. Avec un projet, la tâche est créée dans le projet, à votre nom.
+- Le bouton « … » d’une ligne la place demain ou un autre jour, la monte, la descend ou la retire du plan. Vous pouvez aussi la
+  faire glisser. La durée s’écrit au bout de la ligne ; le total est en haut.
+- Une tâche pas faite est encore là le lendemain, avec « prévu hier ».
+
+**À faire aujourd’hui** vient après. La case devant un élément le termine. Son bouton « … » le met dans votre plan ou reporte son
+échéance. **Reporter les retards** donne une même échéance à tous les retards ; « Annuler » les remet. On y trouve : les éléments en retard, du plus ancien au plus récent, avec leur nombre de jours, puis
 ceux à rendre le jour même. Un élément bloqué n’y est pas répété. Juste dessous, **Plus tard cette semaine** donne la suite des sept jours, par date. Dans ces listes, le code du projet précède la
 référence (« SIRH · A-3 ») ; sans code, c’est le nom du projet. À droite (en dessous dans une petite fenêtre) ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
 **Décisions à prendre**, **Jalons à surveiller** et **Propositions à valider** (les propositions viennent des réunions,
@@ -214,8 +227,11 @@ s’applique tout de suite et est gardé sur ce poste. Pour agrandir toute la fe
 | Ctrl + N | Créer, dans « Projets » ou dans un projet ouvert |
 | Ctrl + S | Enregistrer la saisie en cours (jamais une décision, un visa ou un vote) |
 | Ctrl + 1 à 5 | Ouvrir une des cinq parties, dans l’ordre du menu |
+| Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir une rubrique de son menu, dans l’ordre |
+| Ctrl + / | Voir tous les raccourcis, sans quitter l’écran |
 
-La liste complète est dans l’**Aide**, onglet **Raccourcis**.
+Sur un clavier français, **Ctrl + /** se fait avec **Ctrl + Maj + :** ou avec la touche **/** du pavé numérique. La liste
+complète est aussi dans l’**Aide**, onglet **Raccourcis**.
 
 ## Chercher partout
 
@@ -246,13 +262,20 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
   description d’un même élément), sans tenir compte des majuscules, des accents ni de l’apostrophe ; un morceau de mot suffit
   (« réuni » trouve « réunion »). Il faut au moins deux lettres : un mot d’une seule lettre est laissé de côté, et si rien
   d’autre n’est tapé la fenêtre dit « Tapez au moins deux lettres. »
+- **Trouver sans rien taper.** Quatre listes sous le champ gardent un type, un statut (**À faire ou en cours**, **Bloqué**,
+  **En retard**, **Terminé**), un responsable ou une date. Elles se combinent entre elles et avec les mots tapés. **Plus de
+  critères** ajoute le projet et les mots à écarter. Chaque ligne montre ce qui bloque, le retard, la date et la personne.
+  Avec un de ces critères ou un mot à écarter, la liste ne montre que des éléments et des réunions.
+- **Enregistrer une recherche.** **Enregistrer cette recherche** la garde sous le nom de votre choix, sur cet Espace de travail.
+  À l’ouverture, la fenêtre montre vos recherches et quatre recherches prêtes, comme **Ce qui est bloqué**. « Moi » désigne
+  toujours la personne qui utilise l’application. 40 recherches au plus.
 - **Archivées et corbeille.** Par défaut on cherche ce qui est en cours. Sous **Plus de critères**, après les résultats, les
   deux cases **Chercher aussi dans les éléments archivés** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
   porte le mot **Archivée** ou **Dans la corbeille**. La première case ajoute aussi les versions d’un document archivé, la seconde
   celles d’un document supprimé. Cliquer un résultat de la corbeille ou des archivées ouvre l’élément sans rien restaurer ni désarchiver : la restauration reste le geste de la rubrique **Éléments supprimés** ou de la liste des projets supprimés. Rien
   n’est jamais effacé pour de bon.
 - **L’ordre.** **Les plus utiles d’abord** (un mot trouvé dans le titre passe avant un mot trouvé dans la description, un mot
-  entier avant un morceau de mot, puis le plus récemment modifié), **Les plus récents**, **Par projet**, **Par titre**.
+  entier avant un morceau de mot, puis le plus récemment modifié), **Les plus récents**, **Par projet**, **Par titre**, **Par échéance**.
 - **Ouvrir un résultat.** Un clic, ou **Entrée** sur la ligne choisie avec les flèches **↑** et **↓**, ouvre la fiche, la
   réunion (rubrique **Réunions** du projet), le projet, ou pour un document la rubrique **Documents** de son projet, et ferme la fenêtre. **Échap** ferme sans rien faire et rend le
   clavier à l’endroit d’où vous veniez. Si un formulaire est commencé et pas enregistré (par exemple une méthode en brouillon dans le
@@ -260,8 +283,8 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
   perdre. **Ctrl + K** n’est pas pris dans un commentaire ou un champ de texte long, ni quand une autre fenêtre est
   ouverte : le bouton **Rechercher ou demander** reste le chemin sûr.
 - **Ce qui ne change pas.** Chercher n’écrit rien : ni l’avancement ni l’étape d’un projet, ni les rappels, ni le tableau de
-  bord, ni le portefeuille, ni la dernière activité, ni le Journal, ni le fichier du projet. **Rien de ce que vous cherchez
-  n’est gardé** : pas de recherches récentes, et la fenêtre se rouvre vide.
+  bord, ni le portefeuille, ni la dernière activité, ni le Journal, ni le fichier du projet. **Seules les recherches que vous
+  enregistrez sont gardées** : pas de recherches récentes, et la fenêtre se rouvre vide.
 - **Les grands Espaces de travail.** Quelques secondes après l’ouverture d’un Espace de travail, Project OS prépare un index de tout le texte cherché,
   gardé en mémoire seulement (rien n’est ajouté à vos fichiers, et il disparaît à la fermeture) : une recherche répond alors en
   quelques centièmes de seconde, même sur des dizaines de milliers d’éléments. Il suit chaque modification aussitôt : la

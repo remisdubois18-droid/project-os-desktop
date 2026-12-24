@@ -102,6 +102,11 @@ export class Register {
   isOpen(scope: string): boolean {
     return this.db.get('SELECT 1 AS x FROM team_scopes WHERE scope = ? AND closed_at IS NULL', scope) !== undefined;
   }
+  /** Portée sous laquelle ce projet s'est échangé ici en dernier, arrêtée ou non. */
+  lastScopeOf(project: string): TeamScope | null {
+    const found = this.db.get<{ descriptor: string }>('SELECT descriptor FROM team_scopes WHERE of_project = ? ORDER BY closed_at IS NULL DESC, closed_at DESC LIMIT 1', project);
+    return found ? (JSON.parse(found.descriptor) as TeamScope) : null;
+  }
   addScope(scope: TeamScope, at: string): void {
     this.db.run('INSERT INTO team_scopes (scope, descriptor, of_project, since) VALUES (?, ?, ?, ?)', teamScopeKey(scope), JSON.stringify(scope), scope.kind === 'project' ? scope.id : null, at);
   }
@@ -338,7 +343,7 @@ export function idMark(deviceId: string): string {
 export const isMadeBy = (id: string, deviceId: string): boolean => id.length === 36 && id.endsWith(idMark(deviceId));
 
 /** Aussi ce que les droits (D-535) lisent d'une ligne effacée : origine d'une proposition, cartes et règle d'une avance automatique. */
-const FACT_NAME = /^(id|type_key|kind|entity_kind|source_kind|target_type_key|card|next_card|series|rule|undone)$|_id$/;
+const FACT_NAME = /^(id|type_key|kind|entity_kind|source_kind|target_type_key|card|next_card|series|rule|flow|item|undone)$|_id$/;
 const isFact = (c: TeamCell): c is Extract<TeamCell, { value: unknown }> =>
   'value' in c && c.key === undefined && FACT_NAME.test(c.column) && (c.value === null || typeof c.value === 'number' || !c.column.endsWith('_id') || UUID_PATTERN.test(c.value));
 

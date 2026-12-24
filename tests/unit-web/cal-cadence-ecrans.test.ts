@@ -227,7 +227,7 @@ const optionValues = (html: string, testid: string): string[] => {
 describe('3.1 — à la création : jours, jours de travail, semaines, mois', () => {
   it('3.1 l’éditeur propose les quatre unités, « jours de travail » comprise [rouge attendu]', () => {
     const out = editor();
-    expect(optionValues(out, 'repeat-editor-unit')).toEqual(['day', 'workday', 'week', 'month']);
+    expect(optionValues(out, 'repeat-editor-unit')).toEqual(['day', 'workday', 'week', 'month', 'year']);
     expect(out).toContain('jours de travail');
     noStraightApostrophe(out);
   });
@@ -243,7 +243,7 @@ describe('3.2 — en modification : les unités du même mode seulement, et la p
   });
   it('3.2 jours du calendrier : jours, semaines, mois, pas « jours de travail » ; la phrase inverse [rouge attendu]', () => {
     const out = editor(repeat({ unit: 'week', every: 1 }));
-    expect(optionValues(out, 'repeat-editor-unit')).toEqual(['day', 'week', 'month']);
+    expect(optionValues(out, 'repeat-editor-unit')).toEqual(['day', 'week', 'month', 'year']);
     expect(out).toContain('Cette répétition compte en jours du calendrier : pour compter en jours de travail, utilisez « Changer la façon de compter ». ');
     noStraightApostrophe(out);
   });
@@ -258,12 +258,12 @@ describe('3.3 — échéance qui se répète : la cadence se choisit avant la ca
     const out = section(ui());
     expect(out).toContain('data-testid="due-repeat-toggle"');
     expect(out).toContain('data-testid="due-repeat-every"');
-    expect(optionValues(out, 'due-repeat-unit')).toEqual(['day', 'workday', 'week', 'month']);
+    expect(optionValues(out, 'due-repeat-unit')).toEqual(['day', 'workday', 'week', 'weekdays', 'month', 'monthday', 'year']);
     noStraightApostrophe(out);
   });
   it('3.3 répétition en service : les unités du même mode seulement [rouge attendu]', () => {
     expect(optionValues(section(ui({}, { dueRepeats: [dueRepeat({ unit: unit('workday') })] })), 'due-repeat-unit')).toEqual(['workday']);
-    expect(optionValues(section(ui({}, { dueRepeats: [dueRepeat({ unit: 'week' })] })), 'due-repeat-unit')).toEqual(['day', 'week', 'month']);
+    expect(optionValues(section(ui({}, { dueRepeats: [dueRepeat({ unit: 'week' })] })), 'due-repeat-unit')).toEqual(['day', 'week', 'weekdays', 'month', 'monthday', 'year']);
   });
 });
 
@@ -488,7 +488,7 @@ describe('3.10 — geste « Changer la façon de compter… » d’une carte qui
   it('3.10 jours de travail → calendrier : jours, semaines, mois proposés ; dates de l’ancienne façon listées avant le geste (1.20) [rouge attendu]', () => {
     const r = repeat({ unit: unit('workday'), every: 2, firstOn: '2026-08-03', lastOn: '2026-08-03', dueOffset: null });
     const out = dialog({ repeat: r, today: '2026-08-10', days: okDays(), initial: { unit: 'week', every: 1 } });
-    expect(optionValues(out, 'repeat-mode-unit')).toEqual(['day', 'week', 'month']);
+    expect(optionValues(out, 'repeat-mode-unit')).toEqual(['day', 'week', 'month', 'year']);
     expect(out).toContain('Les prochaines dates compteront en jours du calendrier, à partir de la dernière carte faite, le 03/08/2026 : prochaine carte le 10/08/2026, puis le 17/08/2026. Les cartes déjà faites ne bougent pas.');
     expect(out).toContain('Ces dates n’ont pas donné de carte et ne seront plus proposées : 5 et 7 août.');
     expect(out).toContain('Pour les créer d’abord, annulez : l’ouverture du tableau les crée ou les propose, une fois par lancement de l’application, si la répétition est en marche.');
@@ -586,7 +586,7 @@ describe('3.12 — échéance qui se répète : bouton et fenêtre', () => {
     expect(out).toContain('Changer à partir d’aujourd’hui');
     noStraightApostrophe(out);
     const back = dialog({ repeat: dueRepeat({ unit: unit('workday'), every: 2 }), dueOn: '2026-08-07', days: okDays(), initial: { unit: 'day', every: 2 } });
-    expect(optionValues(back, 'due-mode-unit')).toEqual(['day', 'week', 'month']);
+    expect(optionValues(back, 'due-mode-unit')).toEqual(['day', 'week', 'month', 'year']);
     expect(back).toContain('La prochaine échéance comptera en jours du calendrier, à partir de l’échéance de cette carte, le 07/08/2026, qui ne bouge pas.');
   });
   it('3.12 jours non lus : le geste reste proposé, la fenêtre dit que l’échéance n’avancera pas tant qu’ils ne se lisent pas [rouge attendu]', () => {

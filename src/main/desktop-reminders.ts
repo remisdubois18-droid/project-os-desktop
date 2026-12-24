@@ -53,7 +53,10 @@ export interface DesktopRemindersDeps {
   title: string;
 }
 
+export const PERSONAL_INVITE = 'Un rappel que vous avez demandé est arrivé. Ouvrez l’Espace de travail pour le voir.';
+
 export class DesktopReminders {
+  private personalAt: string | null = null;
   /** Garde « au lancement » : en mémoire du processus, donc ni rechargement de l'interface ni réouverture d'espace n'en émettent un second. */
   private done = false;
 
@@ -93,6 +96,37 @@ export class DesktopReminders {
     }
     this.done = true;
     if (workspace !== null) this.deps.setLastDay(workspace, day);
+    return { shown: true };
+  }
+
+  /** Rappels posés par la personne et arrivés à l'heure (D-602) : un nombre, jamais leur texte. Sans garde du jour : l'heure est choisie. */
+  notifyPersonal(count: number): { shown: boolean; reason?: DesktopReminderSkip } {
+    return this.show(`${plural(count, 'rappel demandé', 'rappels demandés')} pour maintenant`);
+  }
+
+  /** Heure du prochain rappel posé, donnée par l'écran tant que l'Espace de travail est ouvert (D-602). En mémoire seulement. */
+  expectPersonal(at: string | null): { at: string | null } {
+    this.personalAt = at;
+    return { at };
+  }
+
+  /** L'heure est venue et l'Espace de travail est fermé (verrouillé) : une seule invitation, sans nombre ni titre. L'ouverture montrera le rappel. */
+  invitePersonal(s: { workspaceOpen: boolean; opening: boolean; now: Date }): boolean {
+    if (this.personalAt === null || s.workspaceOpen || s.opening || Date.parse(this.personalAt) > s.now.getTime()) return false;
+    this.personalAt = null;
+    return this.show(PERSONAL_INVITE).shown;
+  }
+
+  private show(body: string): { shown: boolean; reason?: DesktopReminderSkip } {
+    if (!this.deps.read().enabled) return { shown: false, reason: 'disabled' };
+    if (!this.deps.port.isSupported()) return { shown: false, reason: 'unsupported' };
+    try {
+      const n = this.deps.port.create({ title: this.deps.title, body });
+      n.onClick(this.deps.focusWindow);
+      n.show();
+    } catch {
+      return { shown: false, reason: 'unsupported' };
+    }
     return { shown: true };
   }
 }

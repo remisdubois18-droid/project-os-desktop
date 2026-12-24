@@ -24,6 +24,7 @@ import { ProjectService } from '../modules/core/projects';
 import { ProposalService } from '../modules/core/proposals';
 import type {
   MethodBlockValidators,
+  ItemHooks,
   ItemTransitionHooks,
   ProjectCreateHooks,
   ProjectDataProbes,
@@ -110,6 +111,8 @@ export class WorkspaceSession {
   readonly teamRightsOf: TeamRightsOf | null;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
+  /** Crochets après création et modification d'un élément, et gestes prêtés aux automatismes (D-603). */
+  readonly itemHooks: ItemHooks;
   /** Crochets après création d'un projet, fournis par les modules installés (P1a). */
   readonly projectCreateHooks: ProjectCreateHooks;
   private pending: ChangeNotice[] = [];
@@ -142,6 +145,7 @@ export class WorkspaceSession {
     handedBackOf?: HandedBackOf | null;
     teamRightsOf?: TeamRightsOf | null;
     itemTransitionHooks?: ItemTransitionHooks;
+    itemHooks?: ItemHooks;
     projectCreateHooks?: ProjectCreateHooks;
   }) {
     this.db = opts.db;
@@ -157,6 +161,7 @@ export class WorkspaceSession {
     this.handedBackProvider = opts.handedBackOf ?? null;
     this.teamRightsOf = opts.teamRightsOf ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
+    this.itemHooks = opts.itemHooks ?? { created: [], updated: [], gestures: new Map() };
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
   }
 

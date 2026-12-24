@@ -9,6 +9,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
+  ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé. Vous choisissez les projets
+  partagés et ce que chaque personne peut y faire. Les fichiers joints ne sont pas encore envoyés aux collègues.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
@@ -50,6 +53,14 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Kanban, plusieurs tableaux : « Tableaux du projet… », dans le menu du tableau, en ajoute un avec ses colonnes et ses
   cartes. Une carte peut être dans deux tableaux et reste la même.
 - Kanban, « Mesures du tableau » : les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.
+- « Rechercher ou demander » : vous pouvez filtrer par état, personne, échéance ou type, et écarter un mot. Une recherche
+  utile s’enregistre sous un nom et se rouvre d’un clic. Des recherches toutes prêtes sont proposées.
+- Raccourcis clavier : Ctrl + / montre la liste complète sans quitter l’écran. Dans un projet, Ctrl + Maj + 1 à 8
+  ouvre une rubrique de son menu.
+- Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
+  l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
+- Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
+  une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
 - Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle
   récent est proposé et essayé tout seul. Avec votre compte ChatGPT, le modèle est choisi aussi, et un bouton montre votre
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.
@@ -94,6 +105,20 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   « Sauvegarde et restauration » dit d’abord de quand date la dernière sauvegarde.
 - Studio : chaque carte de méthode montre ses étapes en une petite frise. L’éditeur de méthode est plus calme, et ses
   réglages avancés tiennent sur une seule ligne d’onglets dans une grande fenêtre.
+- Listes d’un projet : cochez une tâche pour la terminer, cliquez dans une case pour changer une date ou un responsable.
+  Choisissez plusieurs lignes pour les changer d’un coup, avec « Annuler ». Le bouton « Affichage… » regroupe les lignes,
+  choisit les colonnes et garde vos vues sous un nom.
+- « Mon travail » a un plan du jour. Écrivez une phrase comme « appeler Paul demain 30 min #projet » : l’application en tire la
+  date, la durée et le projet, et vous montre ce qu’elle a compris. Sans projet, la tâche reste personnelle.
+- « Mon travail » : terminez une tâche d’une case, reportez-la ou mettez-la dans votre plan sans ouvrir sa fiche. Tous les
+  retards se reportent en une fois.
+- Temps passé : un minuteur se lance depuis la fiche d’une tâche ou le plan du jour, et se voit sur tous les écrans. Le temps
+  s’ajoute aussi à la main dans la fiche, quand la méthode du projet suit la charge.
+- Une tâche peut revenir chaque année, certains jours de la semaine (le lundi et le jeudi) ou un jour précis du mois (le 2e
+  mardi, le dernier vendredi). La fiche dit tout de suite la date suivante.
+- Fiche d’une tâche : les dépendances se voient et s’ajoutent dans la fiche. Les sous-éléments montrent leur statut, leur
+  personne et leur échéance, et se terminent d’une case. Une tâche qui se répète avance aussi quand on la termine ailleurs
+  que dans sa fiche.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice prend le relais
   s’il est installé sur le poste, au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

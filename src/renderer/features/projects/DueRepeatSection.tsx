@@ -7,23 +7,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { dayOfMonth, dueKeyOf, repeatModeOf, REPEAT_EVERY_MAX, REPEAT_UNITS, RULE_EVERY_MESSAGE, type RepeatUnit } from '../../../core/domain/automation-dates';
+import { dueKeyOf, repeatModeOf, REPEAT_EVERY_MAX, RULE_EVERY_MESSAGE, type RepeatRule, type RepeatUnit } from '../../../core/domain/automation-dates';
 import { templateAssigneeOf } from '../../../core/domain/automation-repeat';
 import type { DueDaysResult } from '../../../core/domain/automation-steps';
 import type { DueRepeatRecord } from '../../../core/contracts/api/automations';
 import { findType } from '../../../core/domain/method-model';
 import { toApiError } from '../../api/client';
 import { Button, Modal } from '../../components/ui';
+import { CadenceFields, useCadence } from './CadenceFields';
 import { DueOccurrencesDialog } from './views/DueOccurrencesDialog';
 import { loadDueDays, type AutomationsUi } from './views/use-automations';
 import { confirmDueModeChange, otherModeUnits, previewDueModeChange, type DueModePreview } from './views/automation-mode-change';
 import { REPEAT_MODE_BUTTON, REPEAT_MODE_CONFIRM, REPEAT_MODE_HELP_CALENDAR, REPEAT_MODE_HELP_WORKDAY, REPEAT_MODE_TITLE, REPEAT_CANCEL } from './views/automation-repeat-messages';
 import {
-  DUE_EVERY, DUE_HELP, DUE_NEEDS_DATE, DUE_ONLY_BOARD, DUE_PAUSE, DUE_PAUSED_NOTE, DUE_PROJECT_PAUSED_NOTE, DUE_REPEAT_LABEL, DUE_RESUME, DUE_SAVE, DUE_SECTION, DUE_UNIT_DAY, DUE_UNIT_MONTH,
-  DUE_UNIT_WEEK, DUE_UNIT_WORKDAY, dueEveryText, previousLinkCount,
+  DUE_EVERY, DUE_HELP, DUE_NEEDS_DATE, DUE_ONLY_BOARD, DUE_PAUSE, DUE_PAUSED_NOTE, DUE_PROJECT_PAUSED_NOTE, DUE_REPEAT_LABEL, DUE_RESUME, DUE_SAVE, DUE_SECTION, DUE_UNIT_LABEL,
+  cadenceText, previousLinkCount,
 } from './views/automation-due-messages';
-
-const DUE_UNIT_LABEL: Record<RepeatUnit, string> = { day: DUE_UNIT_DAY, workday: DUE_UNIT_WORKDAY, week: DUE_UNIT_WEEK, month: DUE_UNIT_MONTH };
 
 /** Fenêtre du geste « Changer la façon de compter… » d'une échéance qui se répète (CAL-l, D-184 QL-3) : rien n'est calculé, l'échéance de la carte ne bouge pas. */
 export function DueModeChangeDialog({
@@ -105,8 +104,7 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
   const due = dueKey && typeof item.fields[dueKey] === 'string' && item.fields[dueKey] !== '' ? (item.fields[dueKey] as string) : null;
   const repeat = ui.state?.dueRepeats.find((r) => r.cardId === item.id && r.archivedAt === null) ?? null;
   const occurrences = repeat ? (ui.state?.dueOccurrences ?? []).filter((o) => o.series === repeat.series && !o.undone) : [];
-  const [unit, setUnit] = useState<RepeatUnit>(repeat?.unit ?? 'month');
-  const [every, setEvery] = useState(String(repeat?.every ?? 1));
+  const cadence = useCadence(repeat, due);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previous, setPrevious] = useState(false);
@@ -114,17 +112,11 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
   const [mode, setMode] = useState<{ days: DueDaysResult | null } | null>(null);
   const [modeError, setModeError] = useState<string | null>(null);
   const section = useRef<HTMLElement>(null);
-  // La cadence affichée suit la répétition réglée (relue du serveur) ; rien ne reste de l'ancienne carte.
-  useEffect(() => {
-    setUnit(repeat?.unit ?? 'month');
-    setEvery(String(repeat?.every ?? 1));
-  }, [repeat?.series, repeat?.unit, repeat?.every]);
 
   const canSet = writable && !item.deletedAt;
-  const everyNumber = Number(every);
-  const everyValid = Number.isInteger(everyNumber) && everyNumber >= 1 && everyNumber <= REPEAT_EVERY_MAX;
+  const { everyValid, rule: ready } = cadence;
 
-  const save = async (rule: { unit: RepeatUnit; every: number; anchorDay: number } | null, paused?: boolean) => {
+  const save = async (rule: RepeatRule | null, paused?: boolean) => {
     setBusy(true);
     setError(null);
     try {
@@ -135,9 +127,6 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
       setBusy(false);
     }
   };
-  const anchor = dayOfMonth(due) ?? 1;
-  // Sans répétition, tout se choisit avant de cocher ; avec une répétition réglée, seules les unités du même mode sont proposées (le geste change la façon de compter).
-  const units = repeat ? REPEAT_UNITS.filter((u) => repeatModeOf(u) === repeatModeOf(repeat.unit)) : [...REPEAT_UNITS];
   const openMode = async () => {
     if (!repeat || due === null) return;
     setBusy(true);
@@ -173,23 +162,10 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
       <h3 id="due-repeat-title">{DUE_SECTION}</h3>
       {canSet && (
         <div className="automation-row" data-testid="due-repeat-cadence">
-          <label>
-            <span>{DUE_EVERY}</span>
-            <input type="number" min={1} max={REPEAT_EVERY_MAX} value={every} onChange={(e) => setEvery(e.target.value)} aria-invalid={!everyValid} data-testid="due-repeat-every" />
-          </label>
-          <label>
-            <span className="sr-only">Période</span>
-            <select value={unit} onChange={(e) => setUnit(e.target.value as RepeatUnit)} data-testid="due-repeat-unit">
-              {units.map((u) => (
-                <option key={u} value={u}>
-                  {DUE_UNIT_LABEL[u]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CadenceFields cadence={cadence} repeat={repeat} due={due} testPrefix="due-repeat" />
           {repeat !== null && (
             <>
-              <Button size="sm" disabled={busy || !everyValid || (unit === repeat.unit && everyNumber === repeat.every)} onClick={() => void save({ unit, every: everyNumber, anchorDay: anchor })} data-testid="due-repeat-save">
+              <Button size="sm" disabled={busy || !ready.ok || !cadence.changed} onClick={() => void (ready.ok && save(ready.value))} data-testid="due-repeat-save">
                 {DUE_SAVE}
               </Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => void save({ unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, !repeat.paused)} data-testid="due-repeat-pause">
@@ -206,12 +182,12 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
         <input
           type="checkbox"
           checked={repeat !== null}
-          disabled={toggle.disabled}
+          disabled={toggle.disabled || (repeat === null && !ready.ok)}
           aria-describedby={toggle.why === null ? undefined : toggle.why === DUE_NEEDS_DATE ? why : everyWhy}
           data-testid="due-repeat-toggle"
           onChange={(e) => {
             if (!e.target.checked) void save(null);
-            else if (everyValid) void save({ unit, every: everyNumber, anchorDay: anchor });
+            else if (ready.ok) void save(ready.value);
           }}
         />
         <span>{DUE_REPEAT_LABEL}</span>
@@ -234,8 +210,7 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
       {repeat !== null && (
         <div className="automation-editor" data-testid="due-repeat-editor">
           <p className="small" data-testid="due-repeat-summary">
-            {dueEveryText(repeat.unit, repeat.every)}
-            {repeat.unit === 'month' ? ` (le ${repeat.anchorDay})` : ''}
+            {cadenceText(repeat)}
           </p>
           {repeat.paused && <p className="small muted">{DUE_PAUSED_NOTE}</p>}
           {ui.state?.paused && <p className="small muted">{DUE_PROJECT_PAUSED_NOTE}</p>}
@@ -245,7 +220,7 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
       {(repeat !== null || occurrences.length > 0) && (
         <p ref={previousRow}>
           <Button size="sm" variant="ghost" onClick={() => setPrevious(true)} data-testid="due-repeat-previous">
-            {previousLinkCount(repeat?.unit ?? unit, occurrences.length)}
+            {previousLinkCount(repeat?.unit ?? cadence.unit, occurrences.length)}
           </Button>
         </p>
       )}
@@ -276,7 +251,7 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
       )}
       {previous && (
         <DueOccurrencesDialog
-          unit={repeat?.unit ?? unit}
+          unit={repeat?.unit ?? cadence.unit}
           occurrences={occurrences}
           onClose={() => {
             setPrevious(false);

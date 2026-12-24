@@ -21,6 +21,7 @@ import c14 from '../../../../docs/guide/14-historique.md?raw';
 import c15 from '../../../../docs/guide/15-communications.md?raw';
 import c16 from '../../../../docs/guide/16-partage-de-projet.md?raw';
 import c17 from '../../../../docs/guide/17-equipe.md?raw';
+import c18 from '../../../../docs/guide/18-schemas.md?raw';
 import lexique from '../../../../docs/guide/LEXIQUE.md?raw';
 import { Markdown } from './markdown';
 
@@ -29,7 +30,7 @@ const titleOf = (text: string): string => /^#\s+(.+)$/m.exec(text)?.[1]?.trim() 
 /** Texte affiché : sans le titre (montré par la liste) ni le lien « Retour au sommaire » (le sommaire est la liste). */
 const bodyOf = (text: string): string => text.replace(/^#\s+.+$/m, '').replace(/\[Retour au sommaire\]\([^)]*\)\.?/g, '');
 
-export const GUIDE_CHAPTERS: readonly { title: string; text: string }[] = [c01, c02, c03, c04, c05, c06, c07, c08, c09, c10, c11, c12, c13, c14, c15, c16, c17, lexique].map((text) => ({
+export const GUIDE_CHAPTERS: readonly { title: string; text: string }[] = [c01, c02, c03, c04, c05, c06, c07, c08, c09, c10, c11, c12, c13, c14, c15, c16, c17, c18, lexique].map((text) => ({
   title: titleOf(text),
   text: bodyOf(text),
 }));
