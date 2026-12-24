@@ -521,7 +521,7 @@ export class TeamChanges {
   }
 
   private requireLaw(): TeamLaw {
-    if (!this.law) throw new PosError('CONFLICT', 'Les règles de l’équipe ne sont pas encore prêtes sur ce poste : réessayez dans un instant.');
+    if (!this.law) throw new PosError('CONFLICT', 'Les règles de l’équipe ne sont pas encore prêtes sur cet ordinateur : réessayez dans un instant.');
     return this.law;
   }
 
@@ -535,7 +535,7 @@ export class TeamChanges {
       this.commit();
       const row = t && this.capture.read(t, key);
       const scope = row ? homeOf(this.s.db, this.register, t, key, row) : null;
-      if (!t || !row || scope === null) throw new PosError('NOT_FOUND', 'Cette ligne n’est plus là.');
+      if (!t || !row || scope === null) throw new PosError('NOT_FOUND', 'Cet élément n’existe plus.');
       const out: TeamCell[] = [];
       const loud = t.columns.find((c) => !t.quiet.has(c) && !t.split.has(c) && c !== t.trash && !t.key.includes(c) && !t.frozen.has(c) && c !== 'project_id' && !this.requireLaw().guards(table, c));
       for (const cell of new Set(cells.flatMap((c) => [c, ...(t.together.get(c === '' ? (loud ?? '') : c) ?? [])]))) {

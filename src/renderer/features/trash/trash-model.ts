@@ -20,14 +20,17 @@ function asideText(aside: AsideCopies | undefined): string {
   return leaves + stays.join('');
 }
 
+/** Projet partagé : l'effacement vaut pour toute l'équipe. */
+const sharedText = (shared: boolean): string => (shared ? ' L’effacement vaut aussi chez toutes les personnes qui ont accès au projet.' : '');
+
 /** Confirmation d'une suppression définitive (une ligne). `aside` : copies du projet mises de côté. */
-export function purgeConfirmMessage(label: string, aside?: AsideCopies): string {
-  return `« ${label} » sera effacé définitivement, avec tout ce qui lui appartient (commentaires, pièces jointes, listes, temps, réponses…), et son contenu sera retiré du journal.${asideText(aside)} Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
+export function purgeConfirmMessage(label: string, aside?: AsideCopies, shared = false): string {
+  return `« ${label} » sera effacé définitivement, avec tout ce qui lui appartient (commentaires, pièces jointes, listes, temps, réponses…), et son contenu sera retiré du journal.${sharedText(shared)}${asideText(aside)} Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
 }
 
 /** Confirmation du vidage de la corbeille d'un projet. */
-export function emptyConfirmMessage(count: number, projectName: string, aside?: AsideCopies): string {
-  return `${plural(count, 'objet', 'objets')} de la corbeille du projet « ${projectName} » ${count > 1 ? 'seront effacés' : 'sera effacé'} définitivement, avec tout ce qui leur appartient, et leur contenu sera retiré du journal.${asideText(aside)} Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
+export function emptyConfirmMessage(count: number, projectName: string, aside?: AsideCopies, shared = false): string {
+  return `${plural(count, 'objet', 'objets')} de la corbeille du projet « ${projectName} » ${count > 1 ? 'seront effacés' : 'sera effacé'} définitivement, avec tout ce qui leur appartient, et leur contenu sera retiré du journal.${sharedText(shared)}${asideText(aside)} Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
 }
 
 export type TrashScope = 'project' | 'all';

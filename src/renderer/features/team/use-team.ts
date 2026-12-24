@@ -23,7 +23,7 @@ export function useReread(reload: () => void, everyMs: number): void {
 
 /** Rythme d'un écran de l'équipe ouvert, et celui du bandeau, présent partout. */
 export const PAGE_EVERY_MS = 5_000;
-export const BANNER_EVERY_MS = 60_000;
+export const BANNER_EVERY_MS = 10_000;
 const never = () => false;
 
 /** `place` : relue aussi quand il change (l'écran affiché, pour le bandeau), pour ne pas contredire la page quittée. */

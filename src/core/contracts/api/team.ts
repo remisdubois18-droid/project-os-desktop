@@ -61,6 +61,8 @@ export const teamParams = {
   'team.unshareProject': z.strictObject({ projectId: idSchema }),
   /** Refusé s'il ne resterait aucun responsable du projet. */
   'team.setAccess': z.strictObject({ projectId: idSchema, memberId: idSchema, access: teamAccessSchema }),
+  /** Accès d'une personne à plusieurs projets, en un seul lot : tous, ou aucun si l'un est refusé. Mêmes règles que `team.setAccess`. */
+  'team.setMemberAccess': z.strictObject({ memberId: idSchema, access: z.array(z.strictObject({ projectId: idSchema, access: teamAccessSchema })).min(1).max(256) }),
 
   /* ---- Échanges : lot « dossier partagé » (D-534), puis « petit serveur » (D-541) */
   /** Cette place peut-elle servir à une équipe, et y en a-t-il déjà une ? Bornée dans le temps. */
@@ -134,7 +136,17 @@ export interface TeamDeviceConflictView {
   devices: { id: string; label: string }[];
 }
 
-export interface TeamSharedProjectView {
+/** Qui a accès à un projet partagé, et ce que la personne de cet ordinateur peut y régler. */
+export interface TeamProjectRules {
+  /** La personne peut partager ce projet, ou changer l'accès des personnes qui n'en sont pas responsables. */
+  canManage: boolean;
+  /** Administrateur, ou celui qui a partagé le projet : nomme et retire aussi un responsable, et peut arrêter le partage. */
+  canNameOwners: boolean;
+  /** Toutes les personnes de l'équipe, celles sans accès comprises (`{ kind: 'none' }`). Vide sans équipe. */
+  access: { memberId: string; access: TeamAccess }[];
+}
+
+export interface TeamSharedProjectView extends TeamProjectRules {
   id: string;
   name: string;
   /** Reçu sur cet ordinateur, et hors de la corbeille. */
@@ -147,8 +159,6 @@ export interface TeamSharedProjectView {
   /** Responsables qui ont encore un ordinateur dans l'équipe. Vide : plus personne ne peut remettre une clé à qui en a besoin. */
   ownerNames: string[];
   ownerIds: string[];
-  /** Comme dans `TeamProjectView`. */
-  canNameOwners: boolean;
   memberCount: number;
 }
 
@@ -185,17 +195,11 @@ export type TeamOverview =
   | TeamActiveView;
 
 /** Partage d'un projet, vu de cet ordinateur. */
-export interface TeamProjectView {
+export interface TeamProjectView extends TeamProjectRules {
   projectId: string;
   shared: boolean;
   /** Droit de la personne de cet ordinateur sur chaque rubrique ; `null` : projet non partagé, rien n'est limité. */
   mine: Record<TeamRubric, TeamRight> | null;
-  /** La personne peut partager ce projet, ou changer l'accès des personnes qui n'en sont pas responsables. */
-  canManage: boolean;
-  /** Administrateur, ou celui qui a partagé le projet : nomme et retire aussi un responsable, et peut arrêter le partage. */
-  canNameOwners: boolean;
-  /** Toutes les personnes de l'équipe, celles sans accès comprises (`{ kind: 'none' }`). Vide sans équipe. */
-  access: { memberId: string; access: TeamAccess }[];
 }
 
 /** `empty` : la place convient, sans équipe ; `team` : une équipe y échange déjà ; `unusable` : la raison est dans `message`. */
@@ -243,6 +247,7 @@ export interface TeamResults {
   'team.shareProject': TeamProjectView;
   'team.unshareProject': TeamProjectView;
   'team.setAccess': TeamProjectView;
+  'team.setMemberAccess': TeamOverview;
   'team.checkPlace': TeamPlaceCheck;
   'team.exchange': TeamExchangeView;
   'team.exchangeNow': TeamExchangeView;

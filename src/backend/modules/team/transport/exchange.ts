@@ -8,10 +8,12 @@
 import type { TeamCarried, TeamExchangeView, TeamMoveView, TeamProblemKind } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import { TeamTransportError, type TeamHead, type TeamTransport } from '../../../../core/contracts/team';
+import type { TeamState } from '../../../../core/team/acts';
 import type { AppSettingsStore } from '../../../app/settings';
 import { awayFromQueue, inBackground } from '../../../shared/call-place';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
+import { teamHere } from '../rights/port';
 import { folderProblem, isOneDevice, TeamFolderAway, teamFolderRefusal } from './folder/causes';
 import { FolderTransport } from './folder/transport';
 import { carryTeam } from './carry';
@@ -503,9 +505,22 @@ class Pass {
       if (reason === 'retired') await this.gap(head);
       else if (reason === 'damaged' || isOneDevice(e)) {
         this.unfinished = true;
-        this.problem ??= problemOf(e);
+        this.problem ??= reason === 'damaged' ? this.spoiled(deviceId) : problemOf(e);
       } else throw e;
     }
+  }
+
+  /** Un envoi abîmé : de qui, et quoi faire. Son auteur le redépose de lui-même. */
+  private spoiled(deviceId: string): Problem {
+    const state = teamHere(this.s)?.state;
+    const device = state?.listDevices().find((d) => d.device.id === deviceId)?.device;
+    const member = state?.listMembers().find((m) => m.id === device?.memberId);
+    if (!device || !member) return { kind: 'damaged', message: 'Un envoi d’un autre ordinateur est abîmé. Les suivants attendent ; le reste arrive. Prévenez un administrateur de l’équipe.' };
+    const said = `Un envoi de l’ordinateur « ${device.label} » (${member.name}) est abîmé. Ses envois suivants attendent.`;
+    return { kind: 'damaged', message: `${said} ${device.memberId === this.meIn(state!) ? 'Ouvrez-y' : `Demandez à ${member.name} d’y ouvrir`} Project OS : il le remettra tout seul.` };
+  }
+  private meIn(state: TeamState): string | undefined {
+    return state.listDevices().find((d) => d.device.id === this.who.deviceId)?.device.memberId;
   }
 
   /** Il manque des lots avant ceux qui sont là : un instantané les remplace ; d'ici là, cet ordinateur attend. */
@@ -598,7 +613,7 @@ class Pass {
 }
 
 function problemOf(e: unknown): Problem {
-  if (e instanceof TeamFolderAway) return folderProblem(e.why);
+  if (e instanceof TeamFolderAway) return folderProblem(e);
   if (e instanceof TeamServerAway) return serverProblem(e.why);
   if (e instanceof TeamTransportError) return { kind: e.reason === 'away' ? 'unreachable' : 'damaged', message: e.message };
   return PosError.is(e) ? { kind: 'other', message: e.message } : BROKEN;

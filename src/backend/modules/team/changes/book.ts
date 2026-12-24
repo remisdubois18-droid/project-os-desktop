@@ -472,7 +472,7 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
   async send(transport: TeamTransport, signal: AbortSignal): Promise<void> {
     await this.flush(transport, signal);
-    if (await this.base(() => this.waiting())) throw new PosError('CONFLICT', 'Des envois à l’équipe attendent encore une clé. Project OS réessaiera.');
+    if (await this.base(() => this.waiting())) throw new PosError('CONFLICT', 'Des envois attendent encore. Project OS réessaiera.');
   }
 
   /* ---------------------------------------------------------------- Recevoir (TeamLedger) */
