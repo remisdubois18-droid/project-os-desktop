@@ -25,7 +25,7 @@ Un **Espace de travail** est un dossier de votre PC qui contient tous vos projet
 fonctionne sans réseau.
 
 - À chaque démarrage, l’application **rouvre le dernier Espace de travail utilisé**.
-- **Changer d’Espace de travail** (pied du menu latéral) affiche les **Espaces de travail récents** et permet d’ouvrir un autre dossier
+- **Changer** (ou **Changer d’Espace de travail** dans une petite fenêtre), en bas de la barre de gauche, affiche les **Espaces de travail récents** et permet d’ouvrir un autre dossier
   (**Chemin d’un Espace de travail existant**, puis **Ouvrir**). Un dossier qui ne contient pas d’Espace de travail est refusé avec un
   message. Avant de quitter l’Espace de travail, l’application consulte la **garde de sortie** : si l’écran ouvert a une saisie
   non enregistrée (par exemple un brouillon de méthode au Studio), une confirmation est demandée, et refuser laisse
