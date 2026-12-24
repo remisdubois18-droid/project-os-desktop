@@ -29,7 +29,7 @@ export const backupFeature: FeatureModule = {
   // reste le premier du tableau (`d235-course-droits-chargements.test.ts` le lit à cette place).
   // Mandat D-288, s36a2 : raccourci « Exporter le dossier du projet… » dans la fiche du projet, et
   // « Ouvrir un dossier exporté… » sur l'accueil sans espace ouvert (poste neuf).
-  projectSheetPanels: [{ key: 'backup-dossier-shortcut', order: 50, render: (ctx) => <ProjectDossierShortcut project={ctx.project.project} /> }],
+  projectSheetPanels: [{ key: 'backup-dossier-shortcut', order: 50, render: (ctx) => <ProjectDossierShortcut project={ctx.project.project} opening={ctx.project.opening} /> }],
   welcomeActions: [{ key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> }],
   moduleBanners: [
     // Rappel « Sauvegarde ancienne » (D-251) et, sans programmation, proposition de copie puis rappel (D-371).

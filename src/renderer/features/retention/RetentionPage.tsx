@@ -17,6 +17,7 @@ import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
+import { PROJECT_ARCHIVE_ANCHOR } from '../../components/anchor-focus';
 import './retention.css';
 
 const contents = (p: RetentionProject) => `${plural(p.items, 'élément', 'éléments')}, ${plural(p.meetings, 'réunion', 'réunions')}, ${plural(p.files, 'fichier', 'fichiers')}`;
@@ -304,7 +305,7 @@ export function RetentionPage() {
                     <td>
                       <div className="input-row">
                         {!p.trashed && (
-                          <Button size="sm" onClick={() => nav?.navigate({ kind: 'project', projectId: p.id })} title="La fiche du projet permet d’exporter son dossier complet">
+                          <Button size="sm" onClick={() => nav?.navigate({ kind: 'project', projectId: p.id, tab: 'sheet', anchor: PROJECT_ARCHIVE_ANCHOR })} title="La Fiche projet permet d’exporter l’archive du projet">
                             Ouvrir pour exporter<span className="sr-only"> : {p.name}</span>
                           </Button>
                         )}
