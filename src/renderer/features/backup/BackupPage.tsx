@@ -205,8 +205,8 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
         sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports.
       </p>
       <p className="muted small" data-testid="backup-schedule-station-data">
-        Chaque sauvegarde programmée est une sauvegarde complète : elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans
-        motif) et les notes privées des réunions ; un export n’en contient pas.
+        Chaque sauvegarde programmée est une sauvegarde complète : elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert et les
+        notes privées des réunions ; un export n’en contient pas.
       </p>
       <ErrorBanner error={view.error} />
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
@@ -510,9 +510,12 @@ export function BackupResult({ result, onRestore }: { result: Result; onRestore:
           <h2 id="backup-result-title">Données exportées</h2>
           <p className="backup-path">{result.path}</p>
           <p>
-            {formatSize(result.size)} · JSON « project-os/export » v1 {result.encrypted ? 'chiffré' : 'en clair (JSON non chiffré)'}
+            {formatSize(result.size)} · {result.encrypted ? 'fichier chiffré' : 'fichier lisible, non chiffré'}
             {result.replaced ? ' · fichier existant remplacé' : ''}
           </p>
+          <MoreHelp label="Détail technique">
+            <p>Contenu au format JSON « project-os/export », version 1.</p>
+          </MoreHelp>
         </>
       )}
     </section>
@@ -611,9 +614,9 @@ export function BackupPage() {
       // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
       const target = await call('shell.chooseSaveTarget', plain
         ? {
-            title: 'Exporter les données de l’Espace de travail (JSON en clair)',
+            title: 'Exporter les données de l’Espace de travail (fichier lisible, non chiffré)',
             defaultPath: defaultBackupName(ws.data?.name ?? 'Espace', 'json', 'export'),
-            filters: [{ name: 'Export JSON en clair', extensions: ['json'] }],
+            filters: [{ name: 'Export lisible, non chiffré', extensions: ['json'] }],
           }
         : {
             title: 'Exporter les données de l’Espace de travail (chiffré)',
@@ -719,10 +722,10 @@ export function BackupPage() {
         )}
         {/* F1 (UX-R01) : précaution de remise dépliée à la demande, après le geste. */}
         <MoreHelp label="Ce qu’elle contient">
-          <p>Comme l’export, la sauvegarde contient toutes les données de l’Espace de travail : à remettre seulement à une personne qui peut tout lire.</p>
+          <p>La sauvegarde contient toutes les données de l’Espace de travail : à remettre seulement à une personne qui peut tout lire.</p>
           <p data-testid="backup-save-station-data">
-            Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes
-            privées des réunions ; un export n’en contient pas.
+            Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert et les notes privées des réunions ; un export n’en
+            contient pas.
           </p>
         </MoreHelp>
       </section>
@@ -750,10 +753,11 @@ export function BackupPage() {
         </section>
         <section className="card backup-card" aria-labelledby="backup-export">
           <h2 id="backup-export">Exporter les données</h2>
-          <p className="muted">Document JSON : méthodes, projets, éléments, liens, propositions et historique.</p>
+          <p className="muted">Un seul fichier : méthodes, projets, éléments, liens, propositions et historique.</p>
           <p className="muted small">
-            L’export contient toutes les données de l’Espace de travail, y compris celles des autres personnes (historique,
-            opérations de synchronisation, transcriptions). À remettre seulement à une personne qui peut tout lire.
+            L’export contient les données de l’Espace de travail, y compris celles des autres personnes (historique, transcriptions). Les notes
+            privées des réunions et les réponses d’un sondage anonyme encore ouvert n’y sont pas. À remettre seulement à une personne qui peut
+            tout lire.
           </p>
           <label className="checkbox">
             <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} disabled={running} /> Anonymiser les
@@ -924,7 +928,7 @@ export function BackupPage() {
         >
           <p>Le fichier sera lisible par quiconque l’obtient : aucun mot de passe ne le protège.</p>
           <p>
-            Il contient toutes les données de l’Espace de travail, y compris celles des autres personnes
+            Il contient les données de l’Espace de travail, y compris celles des autres personnes
             {anonymize ? ' (leurs noms seront remplacés par des pseudonymes)' : ' (cochez l’anonymisation pour remplacer leurs noms)'}, et des
             données propres à ce PC.
           </p>
