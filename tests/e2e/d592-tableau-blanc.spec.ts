@@ -50,7 +50,15 @@ test('atelier : sections, plusieurs notes, choix, votes, tâches', async () => {
 
   // Plusieurs notes d'un coup : toutes choisies ensuite.
   await page.getByTestId('whiteboard-add-many').click();
-  await page.getByLabel('Une idée par ligne').fill('Accès simple\nRecherche rapide\nAide en ligne');
+  // Collé d'un document mis en forme : une liste reste une liste.
+  await page.getByLabel('Une idée par ligne').evaluate((el) => {
+    const w = globalThis as unknown as { DataTransfer: new () => { setData(type: string, value: string): void }; ClipboardEvent: new (type: string, init: object) => Event };
+    const data = new w.DataTransfer();
+    data.setData('text/html', '<ul><li>Accès simple</li></ul>');
+    data.setData('text/plain', 'Accès simple\r\nRecherche rapide\r\nAide en ligne');
+    (el as unknown as { focus(): void }).focus();
+    el.dispatchEvent(new w.ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
   await page.getByRole('button', { name: 'Poser 3 notes' }).click();
   const many = page.getByTestId('whiteboard-many');
   await expect(many).toContainText('3 éléments choisis');
@@ -86,6 +94,14 @@ test('atelier : sections, plusieurs notes, choix, votes, tâches', async () => {
   const box = (await canvas.boundingBox())!;
   await drag({ x: box.x + 4, y: box.y + 4 }, { x: box.x + box.width - 60, y: box.y + box.height - 4 }, 'Shift');
   await expect(many).toContainText('éléments choisis');
+  // Cadre tiré dans une section : ses notes, pas la section ; un texte en cours de saisie est validé, pas perdu.
+  await node('Accès simple').click();
+  await page.locator('#whiteboard-element-text').fill('Accès facile');
+  const z = (await section('Idées').boundingBox())!;
+  await drag({ x: z.x + 4, y: z.y + z.height - 4 }, { x: z.x + z.width - 4, y: z.y + 30 }, 'Shift');
+  await expect(plan.getByRole('option', { selected: true })).toHaveText([/Note : Accès facile/, /Note : Recherche rapide/]);
+  await page.getByTestId('diagram-undo').click();
+  await expect(plan).toContainText('Note : Accès simple');
   await node('Recherche rapide').click();
   await node('Aide en ligne').click({ modifiers: ['Control'] });
   await expect(many).toContainText('2 éléments choisis');

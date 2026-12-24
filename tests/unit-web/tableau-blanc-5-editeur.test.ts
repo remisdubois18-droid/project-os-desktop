@@ -105,7 +105,7 @@ describe('TB-5 — éditeur du tableau blanc : ce que montre l’écran', () => 
     // D-592 : les réglages du crayon et sa note n'apparaissent qu'avec le crayon.
     expect(html).not.toContain('whiteboard-pen-note');
     // Le plan annonce les raccourcis.
-    expect(html).toMatch(/aria-keyshortcuts="Alt\+N Alt\+L F2 Delete Alt\+ArrowLeft Alt\+ArrowRight Alt\+ArrowUp Alt\+ArrowDown Control\+Z Control\+S"/);
+    expect(html).toMatch(/aria-keyshortcuts="Alt\+N Alt\+L F2 Delete Alt\+ArrowLeft Alt\+ArrowRight Alt\+ArrowUp Alt\+ArrowDown Control\+Z Control\+S Control\+Y Control\+D Control\+A Control\+Space"/);
     // Aucun titre ni identifiant de tâche venu du contenu.
     expect(html).not.toContain('tache-secrete-0001');
   });

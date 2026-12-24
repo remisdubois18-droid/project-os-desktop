@@ -1577,7 +1577,8 @@ contre, effort et effet. Elles se changent librement.
 - **Gomme** : un clic sur un tracé le retire entier.
 - **Vote** : un clic sur une note ajoute un vote, Maj + clic en retire un.
 
-À droite, le **plan du tableau blanc** : les textes des éléments de haut en bas, puis de gauche à droite ; les flèches
+À droite, le **plan du tableau blanc** : les textes des éléments de haut en bas, puis de gauche à droite, hors section
+d’abord, puis chaque section avec ce qu’elle contient ; les flèches
 (« A → B ») ; puis le nombre de tracés à main levée, qui n’ont pas d’équivalent en texte. Sous le plan, l’**élément
 choisi** : son texte, sa couleur, la tâche reliée (pour une note), ses flèches.
 
@@ -1586,7 +1587,7 @@ déplace rien, et la supprimer garde son contenu.
 
 **Plusieurs éléments.** Tirez un cadre en tenant **Maj**, ou cliquez en tenant **Ctrl**. À droite, vous pouvez alors :
 
-- **Aligner** ou répartir à distance égale ;
+- **Aligner** ou répartir à distance égale ; un élément verrouillé sert de repère ;
 - **Grouper** : un clic choisit ensuite tout le groupe, un second clic un seul élément ;
 - **Dupliquer**, **Verrouiller** la position, ou supprimer ;
 - **Changer ces notes en tâches** : chaque note libre donne un élément du projet, relié à la note. Le tableau blanc est
@@ -1606,7 +1607,7 @@ titre suit la tâche. Une forme ou un texte reste libre.
 | Geste | Touches |
 |---|---|
 | Choisir un élément | flèches haut et bas |
-| Choisir plusieurs éléments | Maj + flèches haut et bas ; Ctrl + A pour tout |
+| Choisir plusieurs éléments | Maj + flèches haut et bas ; Ctrl + flèches puis Ctrl + Espace pour des éléments séparés ; Ctrl + A pour tout |
 | Ajouter une note, un texte, une forme ou une section | Alt + N, flèches gauche et droite pour choisir, Entrée |
 | Modifier le texte | F2, saisir, Entrée (dans une note : Ctrl + Entrée) |
 | Tirer une flèche vers un autre élément | Alt + L, choisir l’élément, puis « Relier » |

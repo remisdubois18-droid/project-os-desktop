@@ -89,7 +89,7 @@ const ADD_SHAPES = Object.keys(SHAPE_LABELS) as WhiteboardShape[];
 const DEFAULT_TEXT: Readonly<Record<WhiteboardShape, string>> = { note: 'Nouvelle note', text: 'Texte', rect: '', ellipse: '', diamond: '' };
 const WIDTH_LABELS: Readonly<Record<WhiteboardStrokeWidth, string>> = { thin: 'Fin', medium: 'Moyen', thick: 'Épais' };
 export const PEN_NO_KEYBOARD = 'Le crayon n’a pas d’équivalent au clavier : un tracé se dessine à la souris, au stylet ou au doigt. Tout le reste (formes, notes, textes, flèches) se fait aussi au clavier, depuis le plan.';
-const SHORTCUTS = 'Alt+N Alt+L F2 Delete Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Control+Z Control+S';
+const SHORTCUTS = 'Alt+N Alt+L F2 Delete Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Control+Z Control+S Control+Y Control+D Control+A Control+Space';
 /** Écart entre un élément ajouté au clavier et ceux déjà posés. */
 const ADD_GAP = 24;
 
@@ -136,6 +136,8 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   const setSelectedId = (id: string | null) => setSelection(id === null ? [] : [id]);
   /** Changements annulés, à rétablir (Ctrl + Y) ; vidés par le geste suivant. */
   const [redo, setRedo] = useState<WhiteboardModel[]>([]);
+  /** Ligne du plan atteinte par Ctrl + flèches sans être choisie. */
+  const [planAt, setPlanAt] = useState<string | null>(null);
   const [manyNotes, setManyNotes] = useState(false);
   const [tool, setTool] = useState<WhiteboardTool>('select');
   const [inkColor, setInkColor] = useState<DiagramColor>('neutral');
@@ -474,7 +476,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       if (e.code === 'KeyN') {
         e.preventDefault();
         focusAdd();
-        announce('Ajouter : choisissez note, texte, rectangle, ellipse ou losange (flèches gauche et droite, puis Entrée).');
+        announce('Ajouter : choisissez note, texte, rectangle, ellipse, losange, section ou plusieurs notes (flèches gauche et droite, puis Entrée).');
         return;
       }
       if (e.code === 'KeyL' && selected) {
@@ -507,16 +509,28 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   };
 
   const onPlanKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || elementEntries.length === 0) return;
-    const at = elementEntries.findIndex((n) => n.nodeId === selection[selection.length - 1]);
+    if (e.altKey || e.metaKey || elementEntries.length === 0) return;
+    if (e.ctrlKey && e.key === ' ') {
+      const id = planAt ?? selection[selection.length - 1];
+      e.preventDefault();
+      if (id) setSelection(selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id]);
+      return;
+    }
+    const at = elementEntries.findIndex((n) => n.nodeId === (planAt ?? selection[selection.length - 1]));
     const last = elementEntries.length - 1;
     const next = e.key === 'ArrowDown' ? Math.min(last, at + 1) : e.key === 'ArrowUp' ? Math.max(0, at - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
     if (next < 0) return;
     e.preventDefault();
     const entry = elementEntries[next]!;
-    // Maj + flèche étend le choix.
-    if (e.shiftKey) setSelection((ids) => [...ids.filter((id) => id !== entry.nodeId), entry.nodeId!]);
-    else setSelectedId(entry.nodeId!);
+    // Maj + flèche étend le choix, ou le réduit en revenant sur ses pas ; Ctrl + flèche passe sans choisir (Ctrl + Espace choisit).
+    const here = elementEntries[at]?.nodeId;
+    if (e.ctrlKey) setPlanAt(entry.nodeId!);
+    else {
+      setPlanAt(null);
+      if (!e.shiftKey) setSelectedId(entry.nodeId!);
+      else if (here && selection.includes(entry.nodeId!)) setSelection([...selection.filter((id) => id !== here && id !== entry.nodeId), entry.nodeId!]);
+      else setSelection([...selection, entry.nodeId!]);
+    }
     announce(`${entry.text} : élément ${next + 1} sur ${elementEntries.length}.`);
   };
 
@@ -546,18 +560,24 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       model={model}
       ids={selection}
       dirty={dirty || draftPending}
+      saving={busy}
       documentId={documentId}
       baseVersion={loaded.baseVersion}
       current={flushText}
       saved={(r) => {
-        setModel(r.model);
+        // Seuls les liens sont repris : un changement fait pendant l'enregistrement reste, et reste à enregistrer.
+        const now = latest.current;
+        const changed = now !== r.base;
+        const links = new Map(r.model.nodes.flatMap((n) => (n.itemId ? [[n.id, n.itemId] as const] : [])));
+        setModel(changed ? { ...now, nodes: now.nodes.map((n) => (n.shape === 'note' && !n.itemId && links.has(n.id) ? { ...n, itemId: links.get(n.id)! } : n)) } : r.model);
         setLoaded((l) => ({ ...l, baseVersion: r.version }));
         // Annuler rendrait les notes sans leurs liens, alors que les tâches existent.
         setUndo([]);
         setRedo([]);
         setOlder(null);
-        setDirty(false);
+        setDirty(changed);
       }}
+      onBusy={setBusy}
       announce={(m) => { announce(m); setNotice(m); }}
     />
   );
@@ -722,7 +742,10 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
             inkWidth={inkWidth}
             notice={notice}
             onSelect={choose}
-            onSelectMany={(ids) => setSelection(whiteboardWithGroups(model, ids))}
+            onSelectMany={(ids) => {
+              setSelection(whiteboardWithGroups(model, ids));
+              announce(ids.length === 0 ? 'Rien n’est choisi.' : `${ids.length} choisis dans le cadre.`);
+            }}
             onMove={(ids, dx, dy) => { if (Math.round(dx) !== 0 || Math.round(dy) !== 0) apply(moveMany(model, ids, dx, dy)); }}
             onVote={(id, delta) => apply(voteNote(model, id, delta))}
             onPlace={(id, x, y) => apply(model.images?.some((i) => i.id === id) ? placeImage(model, id, x, y) : placeElement(model, id, x, y))}
@@ -742,18 +765,19 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                 Le tableau blanc est vide. {readOnly ? '' : '« Ajouter » (Alt + N) pose une note, un texte ou une forme ; Ctrl + V colle une image PNG ou JPEG.'}
               </p>
             ) : (
-              <ul className="diagrams-plan" role="listbox" tabIndex={0} ref={plan} aria-multiselectable="true" aria-labelledby="whiteboard-plan-title" aria-activedescendant={selection.length > 0 ? `whiteboard-plan-${selection[selection.length - 1]}` : undefined} aria-keyshortcuts={SHORTCUTS} onKeyDown={onPlanKeyDown} data-testid="diagram-plan">
+              <ul className="diagrams-plan" role="listbox" tabIndex={0} ref={plan} aria-multiselectable="true" aria-labelledby="whiteboard-plan-title" aria-activedescendant={planAt || selection.length > 0 ? `whiteboard-plan-${planAt ?? selection[selection.length - 1]}` : undefined} aria-keyshortcuts={SHORTCUTS} onKeyDown={onPlanKeyDown} data-testid="diagram-plan">
                 {elementEntries.map((entry) => {
                   const node = model.nodes.find((n) => n.id === entry.nodeId);
                   const task = node?.itemId !== undefined ? taskLabelOf(node.itemId) : null;
                   return (
-                    <li key={entry.nodeId} id={`whiteboard-plan-${entry.nodeId}`} role="option" aria-selected={selection.includes(entry.nodeId!)} onClick={(e) => (e.ctrlKey || e.metaKey ? choose(entry.nodeId!, true) : setSelectedId(entry.nodeId!))} data-plan-node={entry.nodeId}>
+                    <li key={entry.nodeId} id={`whiteboard-plan-${entry.nodeId}`} role="option" data-plan-at={planAt === entry.nodeId ? true : undefined} aria-selected={selection.includes(entry.nodeId!)} onClick={(e) => (e.ctrlKey || e.metaKey ? choose(entry.nodeId!, true) : setSelectedId(entry.nodeId!))} data-plan-node={entry.nodeId}>
                       {entry.text}
                       {linesOf(entry.nodeId!).map((l, k) => (
                         <span key={k} className="whiteboard-plan__line">
                           {l.text}
                         </span>
                       ))}
+                      {node?.locked || node?.group ? <span className="muted small"> — {[node.group && 'groupé', node.locked && 'verrouillé'].filter(Boolean).join(', ')}</span> : null}
                       {task !== null ? <span className="muted small"> — tâche : {task}</span> : null}
                     </li>
                   );
@@ -779,7 +803,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                   <li>Alt + L : relier à un autre élément</li>
                   <li>Alt + flèches : déplacer (avec Maj : grand pas)</li>
                   <li>Suppr : supprimer ; Ctrl + D : dupliquer</li>
-                  <li>Plusieurs éléments : Maj + flèches ou Ctrl + clic ; dans le dessin, Maj et glisser ; Ctrl + A pour tout</li>
+                  <li>Plusieurs éléments : Maj + flèches, ou Ctrl + flèches puis Ctrl + Espace, ou Ctrl + clic ; dans le dessin, Maj et glisser ; Ctrl + A pour tout</li>
                   <li>Ctrl + Z : annuler ; Ctrl + Y : rétablir ; Ctrl + S : enregistrer</li>
                   <li>Ctrl + V : coller une image PNG ou JPEG (un seul fichier) ; F2 la décrit</li>
                   <li>Crayon : à la souris, au stylet ou au doigt seulement</li>

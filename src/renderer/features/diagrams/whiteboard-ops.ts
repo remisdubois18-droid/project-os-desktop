@@ -85,6 +85,9 @@ export const without = <T extends object, K extends keyof T>(value: T, key: K): 
   return copy;
 };
 
+/** Texte collé dans un champ de plusieurs lignes : lignes gardées, tabulations et autres signes de contrôle changés en espaces. */
+export const plainLines = (text: string): string => text.replace(/\r\n?|[\u2028\u2029]/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, ' ');
+
 /**
  * Texte d'une note tel que l'écran le range : lignes vides (ou faites d'espaces) des deux bouts retirées. Rien d'autre :
  * retour chariot, tabulation, contrôle et bornes restent jugés par le noyau (`noteTextProblem`), qui les refuse en le disant.
