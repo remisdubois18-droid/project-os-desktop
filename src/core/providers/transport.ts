@@ -14,7 +14,7 @@
  * appelée par morceau) — rien n'est jamais accumulé en mémoire sur ces chemins.
  */
 
-export type TransportErrorKind = 'network' | 'timeout' | 'too_large';
+export type TransportErrorKind = 'network' | 'timeout' | 'too_large' | 'cancelled';
 
 export class TransportError extends Error {
   constructor(
@@ -59,6 +59,8 @@ export interface BoundedLimits {
   timeoutMs: number;
   /** Taille maximale du corps de la réponse, en octets. */
   maxBytes: number;
+  /** Arrêt demandé par la personne (D-582) : l'échange est coupé tout de suite, erreur `cancelled`. */
+  signal?: AbortSignal | undefined;
 }
 
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string | Uint8Array | ReadableStream<Uint8Array>; redirect: 'manual'; signal: AbortSignal; duplex?: 'half' }) => Promise<{
@@ -70,7 +72,10 @@ type FetchLike = (url: string, init: { method: string; headers: Record<string, s
 export async function boundedFetch(fetchFn: FetchLike, req: BoundedRequest, limits: BoundedLimits): Promise<BoundedResponse> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), limits.timeoutMs);
-  const timeout = () => new TransportError('timeout', `Aucune réponse complète dans le délai de ${Math.round(limits.timeoutMs / 1000)} s.`);
+  const stop = () => controller.abort();
+  if (limits.signal?.aborted) stop();
+  limits.signal?.addEventListener('abort', stop, { once: true });
+  const timeout = () => limits.signal?.aborted ? new TransportError('cancelled', 'Échange arrêté.') : new TransportError('timeout', `Aucune réponse complète dans le délai de ${Math.round(limits.timeoutMs / 1000)} s.`);
   try {
     let res: Awaited<ReturnType<FetchLike>>;
     try {
@@ -131,6 +136,7 @@ export async function boundedFetch(fetchFn: FetchLike, req: BoundedRequest, limi
     return { status: res.status, headers: res.headers, body };
   } finally {
     clearTimeout(timer);
+    limits.signal?.removeEventListener('abort', stop);
   }
 }
 
