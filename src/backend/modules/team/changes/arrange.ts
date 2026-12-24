@@ -269,7 +269,8 @@ class Pass {
       for (const [key, scope] of this.todo.get(table.name)!) if (!entries.has(key)) entries.set(key, this.entryOf(table, scope, key));
       const before = this.todo.get(table.name)!.size;
       for (const e of entries.values()) this.start(e);
-      if (table.name === 'items') this.breakParentLoops(table, entries);
+      const own = table.references.find((r) => r.table === table.name);
+      if (own) this.breakParentLoops(table, own.from[0]!, entries);
       for (const rule of table.unique) this.settleUnique(table, rule, entries);
       if (table.name === 'links') this.breakDependencyLoops(table, entries);
       // Une ligne de plus en jeu : on recommence avec elle.
@@ -305,7 +306,7 @@ class Pass {
     for (const r of e.table.references) {
       const wanted = r.from.map((c) => e.show![c] ?? null);
       if (wanted.some((v) => v === null)) continue;
-      // Le parent d'une fiche est dans la même table : `breakParentLoops` s'en charge.
+      // Le parent d'une fiche ou d'un dossier est dans la même table : `breakParentLoops` s'en charge.
       if (r.table === e.table.name || this.exists(r.table, r.to, wanted, e.table.scope === 'project' ? this.projects.get(e.scope)! : null)) continue;
       if (r.required) {
         // Effacé pour de bon, le parent ne reviendra pas : rien à attendre.
@@ -403,36 +404,37 @@ class Pass {
 
   /* ---------------------------------------------------------------- Boucles */
 
-  private breakParentLoops(table: ExchangedTable, entries: ReadonlyMap<string, Entry>): void {
+  /** `up` : colonne qui cite une ligne de la même table (fiche dans une fiche, dossier dans un dossier). */
+  private breakParentLoops(table: ExchangedTable, up: string, entries: ReadonlyMap<string, Entry>): void {
     const id = (e: Entry): string => String(keyValues(e.key)[0]);
     const byId = new Map([...entries.values()].map((e) => [id(e), e]));
     const parentOf = (item: string): string | null => {
       const e = byId.get(item);
-      if (e) return e.show ? ((e.show.parent_id as string | null) ?? null) : null;
-      return this.db.get<{ parent_id: string | null }>('SELECT parent_id FROM items WHERE id = ?', item)?.parent_id ?? null;
+      if (e) return e.show ? ((e.show[up] as string | null) ?? null) : null;
+      return this.db.get<{ up: string | null }>(`SELECT ${q(up)} AS up FROM ${q(table.name)} WHERE id = ?`, item)?.up ?? null;
     };
     for (const e of entries.values()) {
-      // Les enfants d'une fiche qui part se règlent avec elle.
-      if (!e.show) for (const c of this.db.all<{ id: string }>('SELECT id FROM items WHERE parent_id = ?', id(e))) this.enlist(table, keyText([c.id]));
-      const parent = e.show?.parent_id;
+      // Les enfants d'une ligne qui part se règlent avec elle.
+      if (!e.show) for (const c of this.db.all<{ id: string }>(`SELECT id FROM ${q(table.name)} WHERE ${q(up)} = ?`, id(e))) this.enlist(table, keyText([c.id]));
+      const parent = e.show?.[up];
       if (typeof parent !== 'string') continue;
       const known = byId.get(parent);
-      const there = known ? known.show !== null && known.scope === e.scope : this.exists('items', ['id'], [parent], this.projects.get(e.scope)!);
+      const there = known ? known.show !== null && known.scope === e.scope : this.exists(table.name, ['id'], [parent], this.projects.get(e.scope)!);
       if (there) continue;
-      e.show!.parent_id = null;
+      e.show![up] = null;
       e.aside = { reason: 'reference', by: null };
     }
     for (const e of entries.values()) {
-      if (!e.show?.parent_id) continue;
+      if (!e.show?.[up]) continue;
       const path = [id(e)];
       for (let at = parentOf(path[0]!); at !== null && at !== path[0] && !path.includes(at); at = parentOf(at)) path.push(at);
       if (parentOf(path[path.length - 1]!) !== path[0]) continue;
       const loop = path.map((item) => byId.get(item) ?? (this.enlist(table, keyText([item])), null));
-      // Une fiche de la boucle manque au calcul : elle vient d'y entrer, on recommence.
+      // Une ligne de la boucle manque au calcul : elle vient d'y entrer, on recommence.
       if (loop.includes(null)) continue;
-      const since = (x: Entry): string => `${x.view.since.get('parent_id') ?? x.view.born} ${x.key}`;
+      const since = (x: Entry): string => `${x.view.since.get(up) ?? x.view.born} ${x.key}`;
       const last = loop.reduce((a, b) => (since(a!) > since(b!) ? a : b))!;
-      last.show!.parent_id = null;
+      last.show![up] = null;
       last.aside = { reason: 'cycle', by: null };
     }
   }
