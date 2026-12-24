@@ -142,7 +142,8 @@ Dans un projet modifiable, la vue **Liste** se remplit et se corrige sans ouvrir
 - **Vue réglée par la méthode** : une ligne sous la barre dit ce que la vue montre et combien d’éléments elle cache.
   **Tout montrer** les affiche jusqu’à la fermeture de l’application ou au changement de projet.
 - **Affichage…** : regroupez les lignes (par statut, échéance, personne, étape, étiquette…), choisissez les colonnes et leur
-  ordre, et gardez cet affichage sous un nom. Ces choix sont les vôtres : ils ne changent ni la méthode ni le projet. L'export
+  ordre, et gardez cet affichage sous un nom. Un nom déjà pris est signalé avant de remplacer la vue. « Annuler » remet une vue
+  remplacée ou supprimée. Ces choix sont les vôtres : ils ne changent ni la méthode ni le projet. L'export
   reprend les colonnes affichées et l'ordre des groupes.
 
 **Cumuls** (calculés à l'affichage, jamais écrits dans les champs) :
