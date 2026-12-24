@@ -73,6 +73,7 @@ import {
   ShieldAlert,
   Sparkles,
   SquareCheck,
+  SquareKanban,
   Star,
   Tag,
   TextAlignStart,
@@ -98,6 +99,7 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   'shell:meetings': CalendarDays,
   'shell:help': CircleHelp,
   portfolio: Briefcase,
+  'all-tasks': SquareKanban,
   // Audit du 2026-12-11 (FUN-02) : rubrique « Demandes ».
   requests: Inbox,
   reports: ChartColumn,
