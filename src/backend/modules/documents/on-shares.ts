@@ -4,7 +4,6 @@
  */
 import { sharedFolders } from '../../shared/folders';
 import { PROTECTED_ZONE_MIN, readZoneId, writeZoneMark, zoneMarkIo } from '../../util/zone-mark';
-import { projectFoldersOf } from '../../workspace/project-folders';
 import { onShares, shareRootOf, shareRootsOf } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
 import { openingZone } from './origin-mark';
@@ -46,17 +45,6 @@ export async function followCopies(s: WorkspaceSession, projectId: string, refre
     if (s.isClosed || s.lockLost) return;
     while (!s.isClosed && s.inBatch) await new Promise((done) => setTimeout(done, 100));
     await Promise.resolve(documents.followCopy(id, refresh)).catch(() => undefined);
-  }
-}
-
-/** Dossier choisi de nouveau après l'arrêt du partage : voir `rebindCopy`. */
-export async function rebindCopies(s: WorkspaceSession, projectId: string): Promise<void> {
-  // Le dossier vient de changer : sans ce contrôle, rien n'y serait lu.
-  await projectFoldersOf(s.db)?.ready(projectId);
-  const documents = documentsOnShares(s);
-  for (const id of await documents.folderCopies(projectId)) {
-    if (s.isClosed || s.lockLost) return;
-    await Promise.resolve(documents.rebindCopy(id)).catch(() => undefined);
   }
 }
 

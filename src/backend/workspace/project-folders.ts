@@ -139,8 +139,6 @@ export interface ProjectFolderSources {
   minutesContent?: (id: string) => Buffer;
   /** Dossier tenu à plusieurs : note de quelle version part chaque copie du dossier ; `refresh` : remet aussi à jour celles qu'un collègue a dépassées. */
   followCopies?: (projectId: string, refresh: boolean) => Promise<void>;
-  /** Dossier choisi de nouveau, laissé entier en ramenant le projet : chaque copie part de la version dont elle a le contenu. */
-  rebindCopies?: (projectId: string) => Promise<void>;
 }
 const sources = new WeakMap<Db, ProjectFolderSources>();
 export const attachFolderSources = (db: Db, more: ProjectFolderSources): void => void sources.set(db, { ...sources.get(db), ...more });

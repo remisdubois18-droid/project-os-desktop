@@ -8,6 +8,7 @@ import { DocumentVersions } from '../../src/backend/modules/documents/service-ve
 import type { ProjectFolderService } from '../../src/backend/modules/projectfolder/service';
 import { TOGETHER_TIMES, type FolderTogether } from '../../src/backend/modules/projectfolder/together';
 import { OPENED_TIMES } from '../../src/backend/modules/documents/opened';
+import { DOCUMENT_TIMES } from '../../src/backend/modules/documents/service-versions';
 import { teamPresenceOf } from '../../src/backend/modules/team/life/presence';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
@@ -19,6 +20,7 @@ import { ana, env, equipeAssemblee, projetPartage, tour, type Ordinateur } from 
 equipeAssemblee();
 const TEMPS = { ...TOGETHER_TIMES };
 const OUVERTS = { ...OPENED_TIMES };
+const RETOUR = { ...DOCUMENT_TIMES };
 const REGLES = { ...SHARED_FOLDER_RULES };
 let commun: string;
 let bo: Ordinateur;
@@ -91,6 +93,7 @@ afterEach(() => {
   TEST_SERVERS.length = 0;
   Object.assign(TOGETHER_TIMES, TEMPS);
   Object.assign(OPENED_TIMES, OUVERTS);
+  Object.assign(DOCUMENT_TIMES, RETOUR);
   Object.assign(SHARED_FOLDER_RULES, REGLES);
 });
 
@@ -575,6 +578,26 @@ describe('Dossier partagé : gestes croisés', () => {
     expect([place.startsWith(commun), readFileSync(place, 'utf8'), dedans().length]).toEqual([true, 'deux', 1]);
   });
 
+  it('même dossier, encore ouvert chez un ancien collègue : son fichier n’est pas remplacé, et sa suite est signalée', async () => {
+    const id = await partage();
+    await ana.call('team.unshareProject', { projectId: projet });
+    await tour(ana, bo);
+    await ana.call('projectfolder.bringBack', { projectId: projet });
+    await enregistre(ana, id, 'deux');
+    await reprend(ana);
+    await releve(ana);
+    const place = join(commun, 'Documents', dedans()[0]!);
+    const lock = verrou(place, 'Bo');
+    expect(await chemin(ana, id)).toBe(place);
+    expect(readFileSync(place, 'utf8')).toBe('un');
+    writeFileSync(place, 'un, suite de Bo');
+    rmSync(lock);
+    await releve(ana);
+    const vu = await detail(ana, id);
+    expect(vu.versions).toHaveLength(3);
+    expect(vu.apart).toBeDefined();
+  });
+
   it('archiver attend que le collègue ait fini d’écrire', async () => {
     const id = await partage();
     const place = await chemin(bo, id);
@@ -594,6 +617,8 @@ describe('Dossier partagé : gestes croisés', () => {
     await enregistre(bo, id, 'écrit par Bo');
     await tour(bo);
     await ana.demarre(false);
+    // L'ouvrir tout de suite n'en fait pas son texte.
+    await chemin(ana, id);
     await releve(ana);
     expect((await detail(ana, id)).versions).toHaveLength(1);
     await tour(ana);
@@ -628,6 +653,7 @@ describe('Dossier partagé : document ouvert, puis rouvert', () => {
   const JOUR = 24 * HEURE;
   /** Du temps passe depuis l'ouverture du document chez cette personne. */
   const plusTard = (o: Ordinateur, ms: number) => {
+    DOCUMENT_TIMES.backMs = 0;
     for (const r of o.s.db.all<{ id: string; at: string }>('SELECT document_id AS id, opened_at AS at FROM document_openings')) {
       o.s.db.run('UPDATE document_openings SET opened_at = ? WHERE document_id = ?', new Date(Date.parse(r.at) - ms).toISOString(), r.id);
     }

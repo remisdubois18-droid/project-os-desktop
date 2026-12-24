@@ -28,6 +28,7 @@ import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
 import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, missingVersion, publicReport, readDigest, versionRead, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
+import { wasShared } from '../../workspace/shared-projects';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { keptDocument, originalContents, originalRel } from '../../workspace/document-contents';
 import { awaitedField, awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
@@ -57,11 +58,15 @@ function copyThere(path: string): boolean {
 const OPENING_KEPT_MS = 7 * 86_400_000;
 /** Tant qu'un logiciel tient le document, ce délai repart, une fois par jour. */
 const OPENING_RENEWED_MS = 86_400_000;
+/** Dossier tenu à plusieurs : après l'ouverture de Project OS, attente de ce que les collègues ont écrit pendant qu'il était fermé. */
+export const DOCUMENT_TIMES = { backMs: 2 * 60_000 };
 const VERSIONS_SEEN = 'versions_seen';
 const lineageOf = (r: VersionRow) => ({ id: r.id, version: Number(r.version), base: r.made_from, sha256: r.sha256 });
 
 /** Couche des versions du service des documents (voir `service.ts`). */
 export abstract class DocumentVersions extends DocumentRendering {
+  private readonly startedAt = Date.parse(this.s.now());
+
   /**
    * État de la copie de travail par rapport à la dernière version. `reuse` : empreinte mémorisée admise (voir
    * `checkFile`) — affichage (fiche, liste, recherche) et relevé automatique au retour (`oneExternalSnapshot` en mode
@@ -934,6 +939,10 @@ export abstract class DocumentVersions extends DocumentRendering {
     const at = r === undefined ? 0 : Date.parse(r.opened_at);
     return r === undefined || !(Date.parse(this.s.now()) - at < OPENING_KEPT_MS) ? null : { at, seen: r.seen, written: r.written, locked: r.locked === 1 };
   }
+  /** Vu ouvert dans un logiciel avant la fermeture de Project OS, qui vient de rouvrir : ce qui a changé depuis peut être d'un collègue. */
+  protected isJustBack(opening: { at: number; locked: boolean }): boolean {
+    return opening.locked && opening.at < this.startedAt && Date.parse(this.s.now()) - this.startedAt < DOCUMENT_TIMES.backMs;
+  }
   private ago(ms: number): string {
     return new Date(Date.parse(this.s.now()) - ms).toISOString();
   }
@@ -979,7 +988,10 @@ export abstract class DocumentVersions extends DocumentRendering {
     // Rouvert avant d'être enregistré : ce texte n'est celui de la personne que si un relevé l'a reconnu, ou si un logiciel a tenu le document depuis
     // qu'elle l'a ouvert ; il part alors toujours de ce qu'elle avait d'abord sous les yeux. Sans rien qui le dise, un collègue a pu l'écrire.
     const before = this.openingOf(documentId);
-    const own = before !== null && before.seen !== now && (before.locked || before.written === now) && !this.versionRows(documentId).some((v) => v.sha256 === now);
+    const fresh = before !== null && before.seen !== now && !this.versionRows(documentId).some((v) => v.sha256 === now);
+    // Au retour, l'ouverture d'avant reste notée : le relevé attend encore la version d'un collègue.
+    if (fresh && this.isJustBack(before)) return;
+    const own = fresh && (before.locked || before.written === now);
     this.noteOpened('INSERT OR REPLACE INTO document_openings (document_id, opened_at, seen, written) VALUES (?, ?, ?, ?)', documentId, this.s.now(), own ? before.seen : now, own ? now : null);
   }
   /** Dossier tenu à plusieurs : ce que la personne a écrit est enregistré ; son logiciel montre ce contenu, ou bien il est refermé. */
@@ -1070,8 +1082,11 @@ export abstract class DocumentVersions extends DocumentRendering {
         this.noteOpening(details.document_id, place.path);
         return place.path;
       }
+      this.followCommonCopy(details, false);
       const base = this.baseOf(details.document_id);
-      if (base && base.versionId !== latest.id && this.checkFile(place.path, base, false) === 'same') {
+      // Partage arrêté : d'anciens collègues ont peut-être encore ce fichier sous les yeux.
+      const held = wasShared(this.s.db, details.project_id) && this.isOpenElsewhere(place.path);
+      if (base && base.versionId !== latest.id && !held && this.checkFile(place.path, base, false) === 'same') {
         this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie de travail n’en est pas rafraîchie');
         this.digests.delete(place.path);
       }
