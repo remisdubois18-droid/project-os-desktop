@@ -162,7 +162,7 @@ test('archiver toutes les cartes de la colonne : la confirmation dit le nombre, 
   await expect(bar(page)).toContainText('3 cartes archivées');
   await expect(bar(page)).toHaveAttribute('role', 'status');
   await expect(colMenu(page, todo)).toBeFocused();
-  await shot(page, 't4-archiver-toutes-message');
+  await shot(page, 't4-archiver-toutes-message', { hideNotifications: false });
   // Une ligne d'archive par carte ; le Journal : une ligne par carte, aucun titre.
   expect((await api<{ cards: unknown[] }>(page, 'board.getArchive', { projectId, viewKey: 'kanban' })).cards).toHaveLength(3);
   const ev = (await api<{ action: string; data: { summary: string } }[]>(page, 'history.list', { projectId, limit: 100 })).filter((e) => e.action === 'board.cardArchived');

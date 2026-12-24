@@ -19,6 +19,8 @@ import type { ReactNode } from 'react';
 import { ShortText } from '../../components/short-text';
 import { Badge, formatDateTime } from '../../components/ui';
 import { useExtensionOrigins } from '../projects/extension-origins';
+import { fieldRuleParts } from './FieldRulesEditor';
+import { describeEffect } from './TransitionFieldsEditor';
 import { FindingsList } from './SimulationPanel';
 import { DeliverableGaps } from './DeliverableGaps';
 import { DEFAULT_VIEW_CARD_LIMIT, dashboardCardLabel, defaultDashboard } from '../../../core/domain/dashboard';
@@ -29,7 +31,9 @@ import { plural } from '../../components/text';
 function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: FieldDef[]): string {
   const parts: string[] = [];
   if (f.formula) parts.push(`calculé : ${describeExpression(f.formula, { fields: siblings })}`);
-  if (f.options) parts.push(`options : ${f.options.map((o) => o.label).join(', ')}`);
+  if (f.options) parts.push(`options : ${f.options.map((o) => (o.retired ? `${o.label} (plus proposée)` : o.label)).join(', ')}`);
+  const states = def.objectTypes.find((t) => t.fields === siblings)?.workflow;
+  parts.push(...fieldRuleParts(f, siblings, Object.fromEntries((def.workflows.find((w) => w.key === states)?.states ?? []).map((s) => [s.key, s.label]))));
   if (f.min !== undefined) parts.push(`minimum ${f.min}`);
   if (f.max !== undefined) parts.push(`maximum ${f.max}`);
   if (f.refType) parts.push(`référence vers ${def.objectTypes.find((t) => t.key === f.refType)?.label ?? f.refType}`);
@@ -166,6 +170,8 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                     <li key={i}>
                       {t.from === '*' ? 'Tout statut' : t.from.map((k) => stateLabels[k] ?? k).join(', ')} → {stateLabels[t.to] ?? t.to}
                       {t.label && <> « {t.label} »</>} : {describeConditions(t.conditions, { fields, stateLabels })}
+                      {t.ask && `, demande ${t.ask.map((a) => `${fields.find((f) => f.key === a.field)?.label ?? a.field}${a.required ? ' (obligatoire)' : ''}`).join(', ')}`}
+                      {t.set && `, met à jour : ${t.set.map((e) => describeEffect(e, fields)).join(', ')}`}
                       {t.commentRequired && ', commentaire obligatoire'}
                       {t.derogable && ', exception justifiée possible'}
                     </li>

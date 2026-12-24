@@ -210,8 +210,10 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
     case 'transitioned': {
       const c = ev.changes[0];
       const data = ev.data as { comment?: string; derogation?: { reason: string } } | null;
-      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — exception justifiée : « ${data.derogation.reason} »`;
-      return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${data?.comment ? ` — « ${data.comment} »` : ''}`;
+      // Champs demandés ou remplis par le passage (D-596), après le statut.
+      const filled = ev.changes.slice(1).map((x) => ` ; ${label(x.field)} : ${value(x.field, x.before)} → ${value(x.field, x.after)}`).join('');
+      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — exception justifiée : « ${data.derogation.reason} »${filled}`;
+      return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${data?.comment ? ` — « ${data.comment} »` : ''}${filled}`;
     }
     case 'updated':
       // BAO-2 : un changement de parent s'écrit avec les références de l'événement, jamais l'identifiant.
@@ -274,6 +276,12 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
   const subject = `${item?.ref ?? data.ref ?? MODULE_KIND_LABELS[ev.entityKind] ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
   const summary = moduleSummary(ev);
   if (summary) return { subject, detail: summary };
+  const changeText = (c: HistoryEvent['changes'][number]) => {
+    const f = [...(type?.fields ?? []), ...(item ? budgetToolFields(def, item.typeKey) : [])].find((x) => `fields.${x.key}` === c.field) ?? (item ? toolFieldOf(c.field) : undefined);
+    const label = c.field === 'title' ? 'Titre' : c.field === 'phase' ? 'Étape' : f?.label ?? c.field;
+    const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : c.field === 'phase' ? phaseLabel(def, v) : referenceText(f, v, itemsById) ?? (displayValue(f, v as FieldValue) || String(v)));
+    return `${label} : ${show(c.before)} → ${show(c.after)}`;
+  };
   if (ev.action === 'transitioned' && item) {
     const wf = findWorkflow(def, item.typeKey);
     const c = ev.changes[0];
@@ -285,19 +293,15 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
           ? ` — EXCEPTION JUSTIFIÉE : « ${data.derogation.reason} »${data.derogation.unmetConditions?.length ? ` (conditions non remplies : ${data.derogation.unmetConditions.join(' ; ')})` : ''}`
           : data.comment
             ? ` — « ${data.comment} »`
-            : ''),
+            : '') +
+        ev.changes.slice(1).map((x) => ` ; ${changeText(x)}`).join(''),
     };
   }
   if (ev.action === 'updated') {
     return {
       subject,
       detail: ev.changes
-        .map((c) => {
-          const f = [...(type?.fields ?? []), ...(item ? budgetToolFields(def, item.typeKey) : [])].find((x) => `fields.${x.key}` === c.field) ?? (item ? toolFieldOf(c.field) : undefined);
-          const label = c.field === 'title' ? 'Titre' : c.field === 'phase' ? 'Étape' : f?.label ?? c.field;
-          const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : c.field === 'phase' ? phaseLabel(def, v) : referenceText(f, v, itemsById) ?? (displayValue(f, v as FieldValue) || String(v)));
-          return `${label} : ${show(c.before)} → ${show(c.after)}`;
-        })
+        .map(changeText)
         .join(' ; '),
     };
   }

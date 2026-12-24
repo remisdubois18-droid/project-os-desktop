@@ -15,7 +15,7 @@ import { plural } from '../domain/text';
 import { addSection, enableForm, placeField, updateSection } from '../studio/form-layout';
 import { workflowFromModel } from '../studio/workflow-models';
 import type { FormElement, WorkflowElement } from './format';
-import { enteredInputs, fieldClosure, planFields, remapTransition, remapWorkflow, workflowFieldKeys, type FieldPlan } from './remap';
+import { citedByTransition, enteredInputs, fieldClosure, planFields, remapTransition, remapWorkflow, workflowFieldKeys, type FieldPlan } from './remap';
 
 export interface InsertResult {
   /** Brouillon modifié et valide ; `null` si l'insertion est refusée. */
@@ -142,7 +142,7 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
       wf = {
         ...wf,
         transitions: wf.transitions.filter((t) => {
-          const cited = (t.conditions ?? []).flatMap(conditionFields).filter((k) => dropped.has(k));
+          const cited = citedByTransition(t).filter((k) => dropped.has(k));
           if (cited.length) notes.push(`Transition ${t.from === '*' ? 'tout statut' : t.from.map(label).join(', ')} → ${label(t.to)} non ajoutée : elle cite un champ non inséré (${cited.join(', ')}).`);
           return cited.length === 0;
         }),
@@ -230,7 +230,7 @@ export function completeWorkflow(
   let def = draft;
   const users = draft.objectTypes.filter((t) => t.workflow === workflowKey);
   const typeKeys = draft.objectTypes.map((x) => x.key);
-  const citedBy = (t: TransitionDef) => new Set((t.conditions ?? []).flatMap(conditionFields).filter((k) => element.fields.some((f) => f.key === k)));
+  const citedBy = (t: TransitionDef) => new Set(citedByTransition(t).filter((k) => element.fields.some((f) => f.key === k)));
   // 1. Transitions choisies dont les états existent.
   const selected = cmp.missingTransitions.filter((x) => chosen.transitions.includes(x.id)).filter((m) => {
     const t = m.transition;
