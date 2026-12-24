@@ -55,7 +55,7 @@ async function openPv(page: Page, ref: string) {
 async function expectPvVise(page: Page, ref: string) {
   const doc = await openPv(page, ref);
   await expect(doc.locator('.documents-header')).toContainText('Version 2');
-  await doc.getByTestId('document-native').click();
+  await doc.getByRole('button', { name: 'Lire la version 2 dans Project OS' }).click();
   const editor = page.getByTestId('native-editor');
   await expect(editor.getByTestId('native-read')).toContainText('Décision : réception prononcée sans réserve');
   await page.keyboard.press('Escape');
