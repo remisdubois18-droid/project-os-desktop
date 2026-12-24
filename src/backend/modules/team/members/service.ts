@@ -143,6 +143,9 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const relink = membership.relink();
   const devices = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
   const admin = members.some((m) => m.id === memberId && m.admin);
+  // Personne n'a la main sur les ordinateurs de qui a créé l'équipe.
+  const founder = founderOf(membership);
+  const cut = admin ? membership.cutByOwn().filter((d) => d.memberId !== memberId && d.memberId !== founder) : [];
   const shared = state.listProjects().map((project) => ({ project, access: new Map(members.map((m) => [m.id, state.accessOf(project, m.id)])) })).filter(({ access }) => admin || access.get(memberId)?.kind !== 'none');
   const names = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects WHERE deleted_at IS NULL').map((p) => [p.id, p.name]));
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'fr');
@@ -163,6 +166,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         admin: m.admin,
         me: m.id === memberId,
         devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: d.label, here: d.id === deviceId && relink === null, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
+        cutDevices: cut.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: d.label })),
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
       }))
       .sort(byName),

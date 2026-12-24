@@ -12,7 +12,7 @@ import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
 import { PresenceSetting } from './Presence';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
-import { agoText, closeQuestion, hasLeft, KEEPS_RECEIVED, lastSeenOf, presentText, sortMembers } from './team-texts';
+import { agoText, closeQuestion, cutQuestion, hasLeft, KEEPS_RECEIVED, lastSeenOf, presentText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -25,9 +25,14 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
     });
     if (ok) await runner.run(() => call('team.removeDevice', { deviceId: d.id }), `« ${d.label} » est retiré`);
   };
+  const removeForGood = async (d: TeamMemberView['cutDevices'][number]) => {
+    if (await askConfirm(cutQuestion(member.name, d.label))) await runner.run(() => call('team.removeDevice', { deviceId: d.id }), `« ${d.label} » est retiré pour de bon`);
+  };
+  const cut = team.admin ? member.cutDevices : [];
+  if (member.devices.length + cut.length === 0) return null;
   return (
     <details className="team-devices">
-      <summary>{plural(member.devices.length, 'ordinateur', 'ordinateurs')}</summary>
+      <summary>{member.devices.length > 0 ? plural(member.devices.length, 'ordinateur', 'ordinateurs') : 'Ordinateurs sortis'}</summary>
       <ul>
         {member.devices.map((d) => (
           <li key={d.id}>
@@ -42,6 +47,15 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
                 Retirer…
               </Button>
             )}
+          </li>
+        ))}
+        {cut.map((d) => (
+          <li key={d.id}>
+            <span>{d.label}</span>
+            <span className="muted small">Sorti par un autre ordinateur de {member.name}</span>
+            <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void removeForGood(d)} aria-label={`Retirer pour de bon l’ordinateur ${d.label}`}>
+              Retirer pour de bon…
+            </Button>
           </li>
         ))}
       </ul>
@@ -114,7 +128,7 @@ function MemberRow({ team, member, present, runner, onAddDevice, onClose }: { te
           {!member.me && !gone && !conflict && !present && ` · ${seen === null ? 'aucun signe pour le moment' : `vu ${agoText(seen)}`}`}
         </span>
       </div>
-      {member.devices.length > 0 && !conflict && <Devices team={team} member={member} runner={runner} />}
+      {!conflict && <Devices team={team} member={member} runner={runner} />}
       {entries.length > 0 ? <MenuButton floating bare label={<Sign kind="more" />} ariaLabel={`Gestes pour ${member.name}`} entries={entries} /> : <span className="team-row-end" />}
     </li>
   );
