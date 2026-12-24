@@ -145,11 +145,15 @@ export function flowReport(cards: readonly FlowCard[], states: readonly FlowStat
   };
 }
 
-/** Cartes ouvertes qui n'ont pas changé de statut depuis le plus longtemps, d'abord les plus anciennes. */
+/** En dessous, une carte n'est pas dite arrêtée : elle vient de bouger. */
+export const STILL_DAYS = 7;
+
+/** Cartes ouvertes qui n'ont pas changé de statut depuis au moins `STILL_DAYS` jours, d'abord les plus anciennes. */
 export function stillCards(cards: readonly FlowCard[], states: readonly FlowState[], today: string, max = 10): { itemId: string; state: string; days: number }[] {
   const open = new Set(states.filter((s) => s.category === 'todo' || s.category === 'active').map((s) => s.key));
   return cards
     .flatMap((c) => (c.state !== null && open.has(c.state) ? [{ itemId: c.itemId, state: c.state, days: daysSince(sinceOf(c), today) }] : []))
+    .filter((c) => c.days >= STILL_DAYS)
     .sort((a, b) => b.days - a.days || (a.itemId < b.itemId ? -1 : 1))
     .slice(0, max);
 }
