@@ -10,7 +10,7 @@ export function ProjectsPart({ team }: { team: TeamActiveView }) {
   const nav = useNavigation();
   const [sharing, setSharing] = useState(false);
   const [managing, setManaging] = useState<string | null>(null);
-  const share = (
+  const share = team.relink === null && (
     <Button variant="primary" onClick={() => setSharing(true)}>
       Partager un projet…
     </Button>

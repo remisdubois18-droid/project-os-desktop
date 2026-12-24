@@ -20,7 +20,7 @@ import {
 } from './entry-blobs';
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
 import { isOneDevice } from '../transport/folder/causes';
-import type { Membership } from './membership';
+import { placeSchema, type Membership } from './membership';
 import { teamCards, teamPort } from './ports';
 import { forgetOnceKept, quietTx } from './quiet';
 
@@ -48,8 +48,8 @@ interface InvitationRow {
   expires_at: string;
 }
 
-/** Demande d'entrée faite par cet ordinateur. */
-const entrySchema = z.strictObject({ code: z.string(), offer: offerSchema, request: requestSchema, placed: z.boolean(), words: z.string().nullable(), refused: z.string().nullable() });
+/** Demande d'entrée faite par cet ordinateur. `before` : la place qu'il avait, si elle était encore lisible. */
+const entrySchema = z.strictObject({ code: z.string(), offer: offerSchema, request: requestSchema, placed: z.boolean(), words: z.string().nullable(), refused: z.string().nullable(), before: placeSchema.nullable() });
 type Entry = z.infer<typeof entrySchema>;
 
 /** Tirages déjà dévoilés, et pour quelle demande : dans le coffre, voir `mayReveal`. */
@@ -213,10 +213,12 @@ export class Entrance {
     const gone = this.goneDevice();
     try {
       await awayFromQueue(() => places.open(folderPath, 'team', { teamId: offer.teamId, deviceId: identity.deviceId }));
-      const entry: Entry = { code, offer, request: { v: 1, device: deviceCard(identity, offer.memberId, deviceLabel), nonce: drawNonce(), askedAt: now }, placed: false, words: null, refused: null };
+      const request: EntryRequest = { v: 1, device: deviceCard(identity, offer.memberId, deviceLabel), nonce: drawNonce(), askedAt: now };
       this.s.tx(() => {
         // Relu dans la transaction : une autre fenêtre a pu créer une équipe pendant la lecture du dossier.
         this.requireFree();
+        const before = this.s.db.get('SELECT team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome FROM team_self') ?? null;
+        const entry: Entry = { code, offer, request, placed: false, words: null, refused: null, before: placeSchema.nullable().parse(before) };
         this.leaveBehind();
         this.s.db.run(
           `INSERT INTO team_self (id, status, team_id, name, root, member_id, device_id, device_label, since, entry) VALUES (1, 'joining', ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -278,13 +280,25 @@ export class Entrance {
     return text ? entrySchema.parse(JSON.parse(text)) : null;
   }
 
-  /** Renonce à la demande, ou à une entrée acceptée que l'équipe n'a jamais confirmée ici (invitation retirée entre-temps, fausse équipe). */
+  /**
+   * Renonce à la demande, ou à une entrée acceptée que l'équipe n'a jamais confirmée ici (invitation retirée entre-temps, fausse équipe). La place d'avant
+   * revient. Entrée déjà acceptée : le registre a changé de main ; ce que l'équipe partageait ici redevient un travail ordinaire.
+   */
   cancelJoin(): void {
     const self = this.team.self();
     const standing = this.team.standing();
     if (!self || (standing !== 'joining' && standing !== 'waiting')) return;
+    const before = this.readEntry()?.before;
     this.s.tx(() => {
+      if (standing === 'waiting') teamPort(this.s, 'log').end();
       this.leaveBehind();
+      if (before) {
+        const { team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome } = before;
+        this.s.db.run(
+          `INSERT INTO team_self (id, status, team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome) VALUES (1, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome,
+        );
+      }
       teamPort(this.s, 'places').forget();
       this.tell('join_cancel', { name: self.name });
     });

@@ -80,6 +80,20 @@ export const hasLeft = (team: TeamActiveView, m: TeamMemberView): boolean => m.d
 export const sortMembers = (members: readonly TeamMemberView[]): TeamMemberView[] =>
   [...members].sort((a, b) => Number(b.me) - Number(a.me) || a.name.localeCompare(b.name, 'fr'));
 
+/** Ce que lit la personne dont l'ordinateur reste à relier. Les phrases suivantes disent qui peut donner un code. */
+export function relinkText(team: Pick<TeamActiveView, 'relink' | 'members'>): { title: string; lines: string[] } {
+  const others = team.members.some((m) => !m.me && m.admin && m.devices.length > 0);
+  return {
+    title: team.relink === 'damaged' ? 'Cet ordinateur n’est plus relié à l’équipe' : 'Cet ordinateur n’est pas relié à l’équipe',
+    lines: [
+      'Plus rien ne s’échange avec l’équipe. Vous pouvez continuer à travailler : vos modifications partiront une fois l’ordinateur relié.',
+      others
+        ? 'Demandez un code à un administrateur. Il ouvre les gestes de votre ligne et choisit « Ajouter un ordinateur… ». Un autre de vos ordinateurs peut aussi donner ce code.'
+        : 'Un autre de vos ordinateurs peut donner un code : ouvrez-y les gestes de votre ligne et choisissez « Ajouter un ordinateur… ».',
+    ],
+  };
+}
+
 const listed = (rubrics: readonly TeamRubric[]): string => rubrics.map((r) => TEAM_RUBRIC_LABELS[r]).join(', ');
 
 /** Ce que des droits permettent, le plus fort d'abord ; une ligne par droit. */

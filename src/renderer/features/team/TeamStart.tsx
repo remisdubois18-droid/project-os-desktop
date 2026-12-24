@@ -71,7 +71,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function JoinDialog({ onClose }: { onClose: () => void }) {
+export function JoinDialog({ onClose }: { onClose: () => void }) {
   const id = useId();
   const me = useMyself();
   const runner = useTeamRunner();

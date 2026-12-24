@@ -12,6 +12,7 @@ import { PlaceField, type PlaceChoice } from './PlaceField';
 import { PlaceLine } from './PlaceLine';
 import { ProfilesPart } from './ProfilesPart';
 import { ProjectsPart } from './ProjectsPart';
+import { RelinkPart } from './RelinkPart';
 import { RequestsPart } from './RequestsPart';
 import { REVIEW_ANCHOR, reviewTabLabel } from './review/review-texts';
 import { ReviewPart } from './review/ReviewPart';
@@ -115,18 +116,27 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
   const review = useReview();
   const exchange = useExchange(team);
   const place = exchange.data?.place ?? null;
+  const linked = team.relink === null;
+  // Tant que cet ordinateur n'est pas relié, aucun geste d'équipe ne passerait : la page montre, sans rien proposer d'autre que de le relier.
+  const shown = linked ? team : { ...team, admin: false };
   return (
     <>
-      <ExchangeLine exchange={exchange} />
-      <ConflictsPart team={team} />
-      <RequestsPart team={team} />
+      {linked ? (
+        <>
+          <ExchangeLine exchange={exchange} />
+          <ConflictsPart team={team} />
+          <RequestsPart team={team} />
+        </>
+      ) : (
+        <RelinkPart team={team} />
+      )}
       <Tabs tabs={[...PARTS, { key: 'review', label: reviewTabLabel(review.data) }]} active={part} onChange={setPart} label="Équipe" panelClassName="tab-panel team-part">
-        {part === 'members' && <MembersPart team={team} place={place} />}
-        {part === 'projects' && <ProjectsPart team={team} />}
-        {part === 'profiles' && <ProfilesPart team={team} />}
+        {part === 'members' && <MembersPart team={shown} place={place} />}
+        {part === 'projects' && <ProjectsPart team={shown} />}
+        {part === 'profiles' && <ProfilesPart team={shown} />}
         {part === 'review' && <ReviewPart review={review} />}
       </Tabs>
-      {exchange.data && <PlacePart place={place} />}
+      {linked && exchange.data && <PlacePart place={place} />}
     </>
   );
 }

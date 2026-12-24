@@ -20,7 +20,7 @@ import { teamMembersOf } from './members/service';
 import { teamLawOf } from './rights/law';
 import { provideTeam, type TeamHere } from './rights/port';
 import { startTeamExchange, stopTeamExchange, teamExchangeOf } from './transport/exchange';
-import { storeTeamPlace } from './transport/place';
+import { storeTeamPlace, teamPlaceOf } from './transport/place';
 import { openTeamPlace, unfinishedTeam, type OpenedPlace } from './transport/places';
 
 /** Avant l'arrivée du coffre : calculer l'équipe n'en demande aucun secret. */
@@ -51,7 +51,7 @@ const wired = new WeakMap<WorkspaceSession, Wired>();
 export function openTeam(session: WorkspaceSession, modules: readonly BackendModule[]): void {
   openTeamChanges(session, modules);
   const changes = teamChangesOf(session);
-  const early = new Membership(session, NO_VAULT);
+  const early = new Membership(session, NO_VAULT, true);
   changes.useLaw(teamLawOf(session));
   changes.whenAway(() => early.standing() === 'out');
   provideTeam(session, teamReader(session, early));
@@ -130,8 +130,8 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     if (session.inBatch || session.db.inTransaction) return void (timer = setTimeout(() => align(again), 100)).unref();
     const self = membership.self();
     const { state } = membership.identityState();
-    // Équipe quittée : le poste oublie la place.
-    if (!self && forgetting) stopTeamExchange(ctx, session);
+    // Équipe quittée, ou demande abandonnée pour une autre équipe : le poste oublie la place.
+    if (forgetting && (!self || teamPlaceOf(ctx.app.settings, session.info.id, self.team_id) === null)) stopTeamExchange(ctx, session);
     forgetting = false;
     // La création a abouti.
     if (self && ctx.app.settings.get().teamStarting[session.info.id]?.teamId === self.team_id) ctx.app.settings.update((draft) => void delete draft.teamStarting[session.info.id]);

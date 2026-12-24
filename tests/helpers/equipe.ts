@@ -93,6 +93,9 @@ class TestLog implements TeamLog {
     this.db.run('DELETE FROM essai_moi');
     this.db.run('INSERT INTO essai_moi VALUES (?, ?)', teamId, deviceId);
   }
+  end(): void {
+    this.db.exec('DELETE FROM essai_lots; DELETE FROM essai_moi');
+  }
   lastSeq(deviceId: string): number {
     return this.db.get<{ n: number | null }>(`SELECT max(seq) AS n FROM essai_lots WHERE scope = 'team' AND device_id = ?`, deviceId)?.n ?? 0;
   }
