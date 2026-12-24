@@ -1,8 +1,8 @@
 /**
  * Pré-câblage P3-6 (D-08, D2-8) — onglet « Propositions » d'un projet, dans l'application assemblée : une proposition
  * de modification (avant et après) et une proposition de transition (état de départ et état visé) faites au nom d'une
- * extension sont validées par une personne ; une proposition périmée (objet changé depuis) ne s'accepte pas et se
- * rejette ; une transition à commentaire obligatoire exige une note (revue P3-6, P36-3) ; une proposition de création
+ * extension sont validées par une personne ; une proposition périmée (ce qu'elle change a changé depuis, D-584) ne s'accepte
+ * pas et se rejette ; un changement de statut bloqué se débloque dès que la fiche est remplie ; une transition à commentaire obligatoire exige une note (revue P3-6, P36-3) ; une proposition de création
  * d'une réunion renvoie à l'écran de la réunion.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -95,19 +95,35 @@ test('propositions de modification et de transition validées dans l’onglet «
     await expect(page.getByRole('heading', { name: 'Propositions à valider (2)' })).toBeVisible();
     expect((await api<ItemLike>(page, 'items.get', { id: a.id })).title).toBe('Recenser et prioriser les besoins');
 
-    // Transition devenue périmée : l'objet change avant la validation.
+    // Un autre changement de l'élément (son titre) ne périme pas la transition (D-584) ; un changement de statut, si.
     const current = await api<ItemLike>(page, 'items.get', { id: b.id });
-    await api(page, 'items.update', { id: b.id, rev: current.rev, title: 'Rédiger le cahier des charges (v2)' });
+    const renamed = await api<ItemLike>(page, 'items.update', { id: b.id, rev: current.rev, title: 'Rédiger le cahier des charges (v2)' });
+    const waiting = page.locator('[data-testid="proposal"][data-kind="transition"]', { hasText: 'Rédiger le cahier des charges (v2)' });
+    await expect(waiting.getByRole('button', { name: /Accepter/ })).toBeEnabled();
+    await expect(waiting.getByText('Périmée')).toHaveCount(0);
+    const other = (await api<{ to: string; allowed: boolean; commentRequired?: boolean }[]>(page, 'items.availableTransitions', { id: b.id })).find((t) => t.allowed && t.to !== to)!;
+    const moved = await api<ItemLike>(page, 'items.transition', { id: b.id, rev: renamed.rev, to: other.to, ...(other.commentRequired ? { comment: 'Décidé hors proposition' } : {}) });
     const transition = page.locator('[data-testid="proposal"][data-kind="transition"]', { hasText: 'Rédiger le cahier des charges' });
     await expect(transition.getByTestId('proposal-transition')).toContainText('→');
     await expect(transition.getByText('Périmée')).toBeVisible();
     await expect(transition.getByRole('button', { name: /Accepter/ })).toHaveCount(0);
-    await expect(transition.getByText(/L’élément a changé depuis la proposition/)).toBeVisible();
+    await expect(transition.getByText(/Ce que la proposition change a été modifié depuis/)).toBeVisible();
     await transition.getByLabel(/Note de décision/).fill('Objet modifié depuis');
     await transition.getByRole('button', { name: /Rejeter/ }).click();
     await expect(page.getByRole('heading', { name: 'Propositions à valider (1)' })).toBeVisible();
     await expect(page.getByText(/Rejetée par Camille Test .* — « Objet modifié depuis »/)).toBeVisible();
-    expect((await api<ItemLike>(page, 'items.get', { id: b.id })).state).toBe(b.state);
+    expect((await api<ItemLike>(page, 'items.get', { id: b.id })).state).toBe(moved.state);
+
+    // Changement de statut bloqué : la raison est dite ; la fiche remplie, la même proposition s'accepte sans quitter l'écran.
+    const risk = await api<ItemLike>(page, 'items.create', { projectId: project.id, typeKey: 'risque', title: 'Livraison en retard' });
+    await api(page, 'proposals.create', { ...src, kind: 'transition', itemId: risk.id, baseRev: risk.rev, to: 'en_traitement' });
+    const blocked = page.locator('[data-testid="proposal"][data-kind="transition"]', { hasText: 'Livraison en retard' });
+    await expect(blocked.getByTestId('proposal-blocked')).toContainText('Changement de statut actuellement bloqué : Choisissez une stratégie de traitement. La proposition');
+    await expect(blocked.getByRole('button', { name: /Accepter/ })).toBeDisabled();
+    await api(page, 'items.update', { id: risk.id, rev: risk.rev, fields: { strategie: 'reduire' } });
+    await expect(blocked.getByTestId('proposal-blocked')).toHaveCount(0);
+    await blocked.getByRole('button', { name: /Accepter/ }).click();
+    await expect.poll(async () => (await api<ItemLike>(page, 'items.get', { id: risk.id })).state).toBe('en_traitement');
   } finally {
     await app.close();
   }

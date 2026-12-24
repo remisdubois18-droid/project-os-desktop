@@ -143,7 +143,7 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     await expect(doublon).toContainText('Doublon possible');
     await doublon.scrollIntoViewIfNeeded();
     await shot(page, 'ap-t4-04-alerte-doublon');
-    await doublon.getByRole('button', { name: 'Valider' }).click();
+    await doublon.getByRole('button', { name: 'Accepter' }).click();
     // Pas encore accepté : la confirmation est demandée.
     await expect(doublon.getByRole('button', { name: 'J’ai vérifié : accepter' })).toBeVisible();
     const sansConfirmer = await api<{ title: string }[]>(page, 'items.list', { projectId: project.id });
@@ -155,7 +155,7 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     // Sans doublon : un clic.
     const budget = page.locator('[data-proposal="Préparer le budget révisé"]');
     await expect(budget).not.toContainText('Doublon possible');
-    await budget.getByRole('button', { name: 'Valider' }).click();
+    await budget.getByRole('button', { name: 'Accepter' }).click();
     await expect(budget).toHaveCount(0);
   } finally {
     await app.close();

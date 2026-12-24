@@ -150,6 +150,9 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await sendBtn.click();
     await expect(panel.locator('[data-turn]')).toHaveCount(2);
     await expect(panel.locator('[data-pending-preview]')).toHaveCount(0);
+    // Les deux questions sont dans « Envois », sans recharger l'écran (UC-41).
+    await expect(page.getByRole('region', { name: 'Envois', exact: true }).locator('tbody tr')).toHaveCount(2);
+    await expect(page.getByRole('region', { name: 'Envois', exact: true })).toContainText('Question sur le projet · Ollama (local) (modele-simule-a)');
     const bare = panel.locator('[data-answer-current]');
     await expect(bare.locator('[data-unsourced-refusal]')).toBeVisible();
     await expect(bare.locator('[data-no-verified-source="oui"]')).toHaveCount(1);
