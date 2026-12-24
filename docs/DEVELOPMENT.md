@@ -92,6 +92,8 @@ ne voit que les étiquettes du clone : lancer `git fetch --tags` avant de constr
   par une espace, dans `vitest_files`.
   Parcours d'écran : `e2e_parts` (4 machines par défaut), ou `e2e_files` pour n'en rejouer que quelques-uns, sur une seule machine. Une recette
   ciblée n'attend pas la fin d'une recette complète.
+  Avec l'installateur, une machine de plus joue la recette de l'équipe (`tests/e2e/equipe-partage-reseau.spec.ts`) : trois applications installées, sur un
+  vrai partage réseau que l'on coupe. `e2e_parts: equipe` la joue seule.
 - Essai sur un vrai dossier partagé (à la main seulement) : `.github/workflows/essai-dossier-partage.yml` et `tests/reseau/` ; constats et règles dans `docs/conception/DOSSIER_RESEAU_ESSAIS.md`.
 - **Navigation dans les e2e** (D-260, D-261, mise à jour pour les cinq parties D-348) : un essai (e2e, aide de
   `tests/fixtures/` ou essai de `tests/qualite/` : la règle vaut aussi pour ces deux dossiers) n'ouvre, n'attend ni ne
