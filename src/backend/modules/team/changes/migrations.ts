@@ -177,7 +177,7 @@ export const changesMigrations: Migration[] = [
     },
   },
   {
-    id: 'team.0204_purged_rows',
+    id: 'team.0206_purged_rows',
     description: 'Mode équipe : un effacement définitif dit aussi de quelle table vient la ligne effacée',
     up(db) {
       db.exec(`
