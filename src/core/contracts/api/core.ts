@@ -101,6 +101,7 @@ export const HISTORY_KINDS = [
   'connector',
   'connector_sync',
   'document',
+  'document_folder',
   // Mandat D-288, tranche j2 : preuve gardée avec une décision de jalon (ligne à part, masquée hors du module Documents).
   'document_proof',
   'document_review',

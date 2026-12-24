@@ -4,7 +4,8 @@
  */
 import { newId } from '../../../core/domain/ids';
 import { PosError } from '../../../core/contracts/errors';
-import { FOLDER_DEPTH_MAX, type DocumentFolder, type DocumentShelves, type DocumentsFoldersApi } from '../../../core/contracts/api/documents-folders';
+import { FOLDER_DEPTH_MAX, FOLDER_NAME_MAX, type DocumentFolder, type DocumentShelves, type DocumentsFoldersApi } from '../../../core/contracts/api/documents-folders';
+import { findType } from '../../../core/domain/method-model';
 import { findFolder, folderTree, heightOf, withInside } from '../../../core/documents/shelves';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { Handlers } from '../types';
@@ -12,6 +13,14 @@ import type { Handlers } from '../types';
 interface FolderRow { id: string; project_id: string; parent_id: string | null; name: string }
 const toFolder = (r: FolderRow): DocumentFolder => ({ id: r.id, projectId: r.project_id, parentId: r.parent_id, name: r.name });
 const sameName = (a: string, b: string) => a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
+
+const freeName = (name: string, taken: readonly string[]): string => {
+  for (let n = 1; ; n++) {
+    const end = n === 1 ? '' : ` (${n})`;
+    const tried = name.slice(0, FOLDER_NAME_MAX - end.length) + end;
+    if (!taken.some((x) => sameName(x, tried))) return tried;
+  }
+};
 
 export class DocumentShelving {
   constructor(private readonly s: WorkspaceSession) {}
@@ -59,13 +68,21 @@ export class DocumentShelving {
       this.s.projects.assertWritable(this.s.projects.get(f.projectId));
       // Le dossier du dessus, tel que l'écran le montre (jamais lui-même).
       const parentId = findFolder(folderTree(this.folders(f.projectId)), f.id)!.parentId;
-      const inside = this.s.db.run('UPDATE document_folders SET parent_id = ? WHERE parent_id = ? AND id <> ?', parentId, f.id, f.id).changes;
+      // Un dossier remonté à côté d'un homonyme prend un numéro : deux « Plans » côte à côte ne se distingueraient pas.
+      const all = this.folders(f.projectId).filter((x) => x.id !== f.id);
+      const beside = all.filter((x) => x.parentId === parentId).map((x) => x.name);
+      const children = all.filter((x) => x.parentId === f.id);
+      for (const child of children) {
+        const name = freeName(child.name, beside);
+        beside.push(name);
+        this.s.db.run('UPDATE document_folders SET parent_id = ?, name = ?, updated_at = ?, updated_by = ? WHERE id = ?', parentId, name, this.s.now(), this.s.actor.name, child.id);
+      }
       const documents = parentId === null
         ? this.s.db.run('DELETE FROM document_shelves WHERE folder_id = ?', f.id).changes
         : this.s.db.run('UPDATE document_shelves SET folder_id = ?, placed_at = ?, placed_by = ? WHERE folder_id = ?', parentId, this.s.now(), this.s.actor.name, f.id).changes;
       this.s.db.run('DELETE FROM document_folders WHERE id = ?', f.id);
       this.record(f.projectId, f.id, 'removed', `Dossier « ${f.name} » supprimé, son contenu est remonté`);
-      return { moved: Number(inside) + Number(documents) };
+      return { moved: children.length + Number(documents) };
     });
   }
 
@@ -74,6 +91,8 @@ export class DocumentShelving {
       const item = this.s.items.get(documentId);
       const project = this.s.projects.get(item.projectId);
       this.s.projects.assertWritable(project);
+      const type = findType(this.s.projects.methodOf(project), item.typeKey);
+      if (!type?.traits.includes('document') && !this.s.db.get('SELECT 1 FROM document_details WHERE document_id = ?', documentId)) throw new PosError('VALIDATION', 'Seul un document se range dans un dossier.');
       if (item.deletedAt) throw new PosError('VALIDATION', 'Ce document est à la corbeille : restaurez-le avant de le ranger.');
       const folder = folderId === null ? null : this.folder(folderId);
       if (folder && folder.projectId !== item.projectId) throw new PosError('VALIDATION', 'Ce dossier appartient à un autre projet.');

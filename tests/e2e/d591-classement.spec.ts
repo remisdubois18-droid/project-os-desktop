@@ -62,7 +62,9 @@ test('ranger, retrouver et lier des documents', async () => {
   await expect(lot.locator('.documents-row-title')).toHaveText([/Étude de prix/]);
   await shot(page, 'd591-dossiers');
   await page.locator('.documents-row', { hasText: 'Cahier des charges' }).click();
-  await page.getByLabel('Dossier du document').selectOption({ label: 'Marchés' });
+  await page.getByRole('button', { name: 'Ranger dans un dossier…' }).click();
+  await page.getByRole('dialog').getByLabel('Dossier').selectOption({ label: 'Marchés' });
+  await page.getByRole('button', { name: 'Ranger', exact: true }).click();
   await expect(marches.locator('.documents-row-title')).toHaveText([/Étude de prix/, /Cahier des charges/]);
 
   // Lien et retour.
@@ -79,6 +81,8 @@ test('ranger, retrouver et lier des documents', async () => {
 
   // La recherche dit où est le document ; écrire dans un dossier y range la page.
   await page.getByLabel(/^Rechercher/).fill('etude');
+  // Première recherche : l'index se construit, plus lentement sur un poste chargé.
+  await expect(page.locator('.documents-row')).toHaveCount(1, { timeout: 20_000 });
   await expect(page.locator('.documents-row')).toContainText('Marchés › Lot 2');
   await page.getByLabel(/^Rechercher/).fill('');
   await lot.getByRole('button', { name: 'Gestes du dossier Lot 2' }).click();
@@ -89,9 +93,19 @@ test('ranger, retrouver et lier des documents', async () => {
   await page.getByTestId('native-editor').getByRole('button', { name: 'Fermer', exact: true }).click();
   await expect(lot.locator('.documents-row-title')).toHaveCount(2);
 
+  // Sortir un document de son dossier, à la souris.
+  const cahier = page.locator('.documents-row', { hasText: 'Cahier des charges' });
+  await cahier.hover();
+  await page.mouse.down();
+  await lot.hover();
+  await page.locator('.documents-folder-out').hover();
+  await page.mouse.up();
+  await expect(marches.locator('.documents-row', { hasText: 'Cahier des charges' })).toHaveCount(0);
+
   // Supprimer un dossier garde tout.
   await marches.getByRole('button', { name: 'Gestes du dossier Marchés' }).click();
   await page.getByRole('menuitem', { name: 'Supprimer le dossier' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Supprimer le dossier' }).click();
   await expect(marches).toHaveCount(0);
   await expect(page.locator('.documents-row')).toHaveCount(4);
   await app.close();

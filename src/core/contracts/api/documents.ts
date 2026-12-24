@@ -338,6 +338,8 @@ export const documentsParams = {
     title: text(500).min(1),
     fields: fieldValuesSchema.optional(),
     blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks).optional(),
+    /** D-591 : dossier où ranger la page, dans la même transaction. */
+    folderId: idSchema.optional(),
   }),
   /**
    * SCHEMAS — **enregistre une nouvelle version** d'un schéma existant. `baseVersion` (numéro de la version que l'écran a ouverte) est

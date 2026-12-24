@@ -471,7 +471,8 @@ dans Project OS ou un fichier renvoyé par un partenaire, que les styles, en-tê
 
 - **Créer un dossier.** Dans **Autres gestes**, choisissez **Nouveau dossier…**. Le bouton « … » d’un dossier permet d’en créer
   un dedans, de le renommer, de le déplacer ou d’y écrire une page.
-- **Ranger un document.** Glissez-le sur un dossier, ou ouvrez-le et choisissez son **Dossier** sous le titre.
+- **Ranger un document.** Glissez-le sur un dossier, ou ouvrez-le et cliquez **Ranger dans un dossier…** sous
+  le titre. Pour l’en sortir, glissez-le sur la zone qui apparaît sous la liste.
 - **Supprimer un dossier.** Son contenu remonte d’un niveau. Aucun document n’est supprimé.
 - **Trier.** La liste se trie avec **Trier par**. Le choix **Statut** ne montre que les documents dans ce statut.
 - **Chercher.** Le résultat est une seule liste ; chaque ligne dit dans quel dossier est le document.
