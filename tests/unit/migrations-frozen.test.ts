@@ -510,7 +510,7 @@ const INTEGRATED: Record<string, string> = {
   'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',
   // D-544 : taux d'un projet partagé, notes et taux fermés ; tables neuves. Les notes d'un projet déjà partagé y sont inscrites, à fermer.
   'resources.0003_project_rates': 'ba3162847a8e2686944fbe6b41c96ee4944e97fae71286ccae4ff24288e2ce79',
-  'team.0901_sealed': 'a00ee55d82b4994c0003aab2731abf278c5d2ea2ee58a083f8c1be8365649d9e',
+  'team.0901_sealed': '6c635ace8d9494a8afd2886902e8720ca69cb651be417e9ccfb7c3f946e858a8',
 };
 
 /**

@@ -165,7 +165,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   /* Temps, dans leur propre portée */
   timesheets_entries: { scope: 'time', key: ['item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
   // Valeurs fermées (D-544). Une note suit la règle de son temps ; un taux est au responsable. Une clé remise l'est au nom de son auteur (`judge.ts`).
-  sealed_notes: { scope: 'time', key: ['item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
+  sealed_notes: { scope: 'time', key: ['project_id', 'item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
   sealed_rates: { scope: 'time', key: ['project_id', 'person_id'], place: at.owner, remove: 'delete' },
   sealed_keys: { scope: 'time', key: ['project_id', 'person_id', 'key_id', 'device_id', 'giver_id'], place: at.temps, remove: 'edit', person: 'person_id' },
   timesheets_remaining: { scope: 'time', key: ['item_id'], place: at.some, remove: 'edit' },

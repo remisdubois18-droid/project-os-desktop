@@ -98,6 +98,10 @@ export interface Sealer {
   sealNotes(touched: readonly { table: ExchangedTable; key: string }[]): void;
   /** Le projet se partage ou se suit de nouveau. `fresh` : rien n'en a encore été échangé sous cette portée. */
   share(projectId: string, fresh: boolean): void;
+  /** Le projet se suit maintenant sous une autre portée : rien de fermé sous l'ancienne n'y vaut. */
+  moved(projectId: string): void;
+  /** Cet ordinateur quitte l'équipe. */
+  leave(): void;
 }
 
 export class TeamChanges {
@@ -206,6 +210,7 @@ export class TeamChanges {
   leave(): void {
     this.s.tx(() => {
       this.commit();
+      this.sealer?.leave();
       for (const t of ['team_scopes', 'team_seens', 'team_texts', 'team_writer', 'resources_project_rates', 'team_shown_notes', 'team_drawn_keys', ...SEALED_TABLES]) this.s.db.run(`DELETE FROM ${t}`);
       this.unsettled = [];
     });
@@ -305,6 +310,7 @@ export class TeamChanges {
       const whole = this.capture.whole(scope, this.arranger.shown(key));
       if (whole.some((w) => hasHugeNumber(w.rows))) throw new PosError('VALIDATION', 'Un élément de ce projet porte un numéro démesuré : les autres ne pourraient pas recevoir le projet. Supprimez cet élément définitivement, puis partagez.');
       this.writeAll(whole);
+      this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, projectId, true));
       this.sealer?.share(projectId, !this.s.db.get('SELECT 1 AS x FROM team_ops WHERE scope = ? LIMIT 1', teamScopeKey(time)));
       this.sealer?.sealRates();
       this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, projectId, true));
@@ -348,7 +354,9 @@ export class TeamChanges {
         // Une portée ne se montre qu'ouverte.
         this.openScope(before);
         this.openScope(oldTimes);
+        this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, scope.id));
         this.sealer?.share(scope.id, false);
+        this.sealer?.sealRates();
         this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, scope.id));
         this.sealer?.sealNotes([]);
         this.capture.drain();
@@ -359,6 +367,8 @@ export class TeamChanges {
           if (changed.length > 0) return false;
           this.openScope(scope);
           this.openScope(times);
+          this.sealer?.moved(scope.id);
+          this.capture.drain();
         }
         return true;
       });

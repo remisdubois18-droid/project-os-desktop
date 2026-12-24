@@ -3,7 +3,7 @@
  * Méthodes d'API : `team.*` (contrat : src/core/contracts/api/team.ts, D-536).
  */
 import { TEAM_PLACES_SERVICE, type TeamPlacesOf } from '../../../core/team/places';
-import { deleteRowsWhere, owned } from '../../util/purge-rows';
+import { owned } from '../../util/purge-rows';
 import type { BackendModule } from '../types';
 import { changesMigrations, CHANGES_STATION_TABLES } from './changes/migrations';
 import { connectTeam, openTeam } from './here';
@@ -31,8 +31,11 @@ export const teamModule: BackendModule = {
     startPresence(session, ctx);
   },
   teamRightsOf: myRights,
-  purgeItemData: (session, { itemIds }) => owned(...['sealed_notes', 'team_shown_notes'].map((table) => deleteRowsWhere(session.db, table, 'item_id', itemIds))),
-  purgeProjectData: (session, projectId) => ['sealed_keys', 'sealed_notes', 'sealed_rates', 'team_drawn_keys'].reduce((n, table) => n + Number(session.db.run(`DELETE FROM ${table} WHERE project_id = ?`, projectId).changes), 0),
+  purgeItemData: (session, { projectId, itemIds }) => {
+    for (const table of ['sealed_notes', 'team_shown_notes']) for (const id of itemIds) session.db.run(`DELETE FROM ${table} WHERE project_id = ? AND item_id = ?`, projectId, id);
+    return owned();
+  },
+  purgeProjectData: (session, projectId) => ['sealed_keys', 'sealed_notes', 'sealed_rates', 'team_drawn_keys', 'team_shown_notes'].reduce((n, table) => n + Number(session.db.run(`DELETE FROM ${table} WHERE project_id = ?`, projectId).changes), 0),
   beforeClose: async (session, hurry) => void (await Promise.all([leavePresence(session), settleTeamExchange(session, hurry)])),
   createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx), ...createLifeHandlers(ctx), ...createReviewHandlers(ctx) }),
   replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations', ...REVIEW_STATION_TABLES, ...SEALED_STATION_TABLES], stationEventKinds: ['team'] },
