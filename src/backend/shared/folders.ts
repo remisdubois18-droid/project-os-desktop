@@ -191,16 +191,22 @@ export class SharedFolders {
       }
       clearTimeout(at.idle);
       const id = ++this.ids;
-      const p: Pending = { limit, sign: Date.now(), deaf: 0, timer: undefined, onMoved, done, fail };
-      at.pending.set(id, p);
-      this.watch(at, id, p);
-      at.runner.send({ id, do: name, args });
-      signal?.addEventListener('abort', () => {
+      const leave = () => {
         if (!at.pending.has(id)) return;
         at.runner?.send({ id, drop: true });
         this.forget(at, id, p);
-        done({ silent: 'notChecked' });
-      }, { once: true });
+        p.done({ silent: 'notChecked' });
+      };
+      // Un même signal sert parfois toute une séance : le geste réglé ne doit plus y tenir.
+      const settled = <T>(fn: (v: T) => void) => (v: T) => {
+        signal?.removeEventListener('abort', leave);
+        fn(v);
+      };
+      const p: Pending = { limit, sign: Date.now(), deaf: 0, timer: undefined, onMoved, done: settled(done), fail: settled(fail) };
+      at.pending.set(id, p);
+      this.watch(at, id, p);
+      at.runner.send({ id, do: name, args });
+      if (at.pending.has(id)) signal?.addEventListener('abort', leave, { once: true });
     });
   }
 

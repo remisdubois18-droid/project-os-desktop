@@ -12,6 +12,9 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { AgendaPoint } from '../../../core/contracts/api/meetings';
 import type { FieldValue, FieldValues, Item } from '../../../core/contracts/entities';
+import { changeField } from '../../../core/domain/field-rules';
+import { findWorkflow } from '../../../core/domain/method-model';
+import { useShownFields } from '../../components/use-shown-fields';
 import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -82,7 +85,8 @@ export function QuickObjectDialog({
   const { run, error, busy } = useRunner();
   const type = types.find((t) => t.key === typeKey);
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
-  const fields = type?.fields.filter((f) => !f.formula) ?? [];
+  const states = findWorkflow(ctx.method.definition, typeKey);
+  const fields = useShownFields(type?.fields ?? [], values, { title, state: states?.initial ?? null }, typeKey).filter((f) => !f.formula);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -153,7 +157,8 @@ export function QuickObjectDialog({
                     id={`meetings-quick-f-${f.key}`}
                     value={values[f.key]}
                     disabled={!!created}
-                    onChange={(v) => setValues({ ...values, [f.key]: v })}
+                    siblings={values}
+                    onChange={(v) => setValues(changeField(type.fields, values, f.key, v))}
                     referenceOptions={ctx.items.filter((i) => i.typeKey === f.refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }))}
                   />
                 </FormField>

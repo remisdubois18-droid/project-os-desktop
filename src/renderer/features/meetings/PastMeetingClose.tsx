@@ -9,6 +9,7 @@
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { StateCategory } from '../../../core/contracts/method';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
+import { isDirectTransition } from '../../../core/domain/workflow';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
@@ -30,13 +31,13 @@ export function PastMeetingClose({ m, ctx, writable }: { m: MeetingSummary; ctx:
   const gesture = (category: StateCategory, label: string, done: string) => {
     const targets = (options.data ?? []).filter((o) => workflow && findState(workflow, o.to)?.category === category);
     if (targets.length === 0) return null;
-    const direct = targets.length === 1 && targets[0]!.allowed && !targets[0]!.commentRequired ? targets[0]! : null;
+    const direct = targets.length === 1 && isDirectTransition(targets[0]!) ? targets[0]! : null;
     return (
       <Button
         size="sm"
         variant={category === 'done' ? 'secondary' : 'ghost'}
         disabled={busy}
-        title={direct ? undefined : 'Ce changement demande un commentaire ou une vérification : il se fait dans « Fiche et statut ».'}
+        title={direct ? undefined : 'Ce changement demande une information ou une vérification : il se fait dans « Fiche et statut ».'}
         onClick={() =>
           direct ? void run(() => call('items.transition', { id: item.id, rev: item.rev, to: direct.to }), `${item.ref} : ${done}`) : ctx.openItem(item.id)
         }
