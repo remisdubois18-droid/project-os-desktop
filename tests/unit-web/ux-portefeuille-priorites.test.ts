@@ -91,7 +91,8 @@ describe('synthèse « Priorités par projet » en premier', () => {
     const table = html.slice(html.indexOf('data-portfolio="priorites"'));
     for (const h of ['Projet', 'Avancement', 'En retard', 'Blocages', 'Prochain jalon']) expect(table).toMatch(new RegExp(`<th scope="col"[^>]*>${h}</th>`));
     // Le tableau détaillé reste, replié à la demande (« ou » du cahier : second niveau dans un repli ouvert).
-    expect(html).toContain('<summary>Détails par projet — météo et date du dernier point, méthode, étape, décisions, risques, budget, dépendances, activité</summary>');
+    const titres = [...html.matchAll(/<summary>(.*?)<\/summary>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
+    expect(titres).toContain('Détails par projet — météo et date du dernier point, méthode, étape, décisions, risques, budget, dépendances, activité');
     expect(html).toContain('data-portfolio="projets"');
     for (const h of ['Méthode', 'Étape', 'Décisions attendues', 'Risques', 'Budget', 'Dernière activité']) expect(html).toContain(`<th scope="col">${h}</th>`);
     // La synthèse précède les détails dans le rendu.

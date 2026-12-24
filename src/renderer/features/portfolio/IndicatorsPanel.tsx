@@ -7,7 +7,7 @@
  * affiché (« N projets affichés sur M ») et le périmètre des synthèses sont explicites. Chaque valeur ouvre le
  * projet source sur l'onglet pertinent ; « Non applicable » n'est jamais présenté comme 0.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { Indicator, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow } from '../../../core/contracts/api/portfolio';
 import { formatDateFr } from '../../../core/domain/dates';
 import { searchFold } from '../../../core/domain/search-text';
@@ -15,7 +15,7 @@ import { paidOverrunAlertLabel } from '../../../core/finance/budget-export';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { formatMoney } from '../../../core/finance/format';
 import { Button, formatDateTime } from '../../components/ui';
-import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
+import { NotApplicable, ProjectName, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
 import { FoldAlerts } from '../../components/fold-alerts';
 import { anyProgress, ProgressChart } from './ProgressChart';
@@ -101,8 +101,7 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
     <tr data-synthese={row.name}>
       <th scope="row">
         <button type="button" className="link-button" onClick={() => open(row.projectId, 'cockpit')}>
-          {row.code ? `${row.code} — ` : ''}
-          {row.name}
+          <ProjectName code={row.code} name={row.name} />
         </button>
         {row.phase.applicable && <span className="portfolio-code">Étape : {row.phase.value.label}</span>}
         {row.status !== 'active' && <span className="portfolio-flag">{row.status === 'closed' ? 'Clôturé' : 'Archivé'}</span>}
@@ -179,13 +178,12 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
     <tr data-project={row.name}>
       <th scope="row">
         <button type="button" className="link-button" onClick={() => open(row.projectId, 'cockpit')}>
-          {row.code ? `${row.code} — ` : ''}
-          {row.name}
+          <ProjectName code={row.code} name={row.name} />
         </button>
         {row.status !== 'active' && <span className="portfolio-flag">{row.status === 'closed' ? 'Clôturé' : 'Archivé'}</span>}
       </th>
       <PortfolioWeatherCell projectId={row.projectId} projectName={row.name} data={weather} />
-      <td className="small">
+      <td className="small portfolio-method">
         {row.methodName} <span className="muted">v{row.methodVersion}</span>
       </td>
       <td>
@@ -297,7 +295,7 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
           {row.dependencyConflicts ? <span className="portfolio-alert"><Sign kind="warning" /> {row.dependencyConflicts}</span> : '0'}
         </SourceLink>
       </td>
-      <td className="small">
+      <td className="small portfolio-activity">
         {row.lastActivity ? (
           <SourceLink projectId={row.projectId} tab={row.tabs.lastActivity} label={`Dernière activité : ${formatDateTime(row.lastActivity.at)} · ${row.lastActivity.summary} — ouvrir l’historique du projet ${row.name}`} testId="activity">
             {formatDateTime(row.lastActivity.at)}
@@ -467,13 +465,13 @@ export function IndicatorsPanel({
       {shown.length > 0 && (
         <details className="portfolio-details-panel">
           <summary>
-            Détails par projet — météo et date du dernier point, méthode, étape, décisions, risques, budget, dépendances, activité
+            Détails par projet<span className="portfolio-details-what"> — météo et date du dernier point, méthode, étape, décisions, risques, budget, dépendances, activité</span>
             {/* V-19 (NOV-13) : la météo n'est que dans ce tableau ; les projets concernés se comptent sans l'ouvrir. */}
             <FoldAlerts count={weatherAlerts.count} danger={weatherAlerts.danger} one="projet à surveiller ou en difficulté" many="projets à surveiller ou en difficulté" />
           </summary>
           <p className="muted small">Les mêmes projets que la synthèse ci-dessus : la recherche et les filtres s’y appliquent aussi.</p>
           <div className="table-wrap">
-            <table className="table portfolio-table" data-portfolio="projets">
+            <table className="table portfolio-table portfolio-detail" data-portfolio="projets">
               <caption className="sr-only">Indicateurs détaillés par projet</caption>
               <thead>
                 <tr>
@@ -513,7 +511,15 @@ export function IndicatorsPanel({
           {data.totals.map((t) => (
             <div key={t.key} className="portfolio-total" data-total={t.key}>
               <h3>{t.label}</h3>
-              <p className="portfolio-total-value">{t.value}</p>
+              <p className={`portfolio-total-value${t.value.includes(' · ') ? ' is-several' : ''}`}>
+                {/* Un montant et son symbole restent sur la même ligne. */}
+                {t.value.split(' · ').map((part, i) => (
+                  <Fragment key={part}>
+                    {i > 0 && ' · '}
+                    <span className="portfolio-total-part">{part}</span>
+                  </Fragment>
+                ))}
+              </p>
               {/* Projets exclus de la synthèse : toujours visibles, hors du repli (MC69-U-5, contrat `exclusion`). */}
               {t.exclusion && <p className="small portfolio-exclusion">{t.exclusion}</p>}
               {/* R6 (chantier U, constat 24) : la règle de calcul reste lisible, repliée sous la valeur. */}
@@ -526,10 +532,10 @@ export function IndicatorsPanel({
                   Projets :{' '}
                   {t.projectIds.map((id, i) => (
                     <span key={id}>
-                      {i > 0 && ', '}
                       <button type="button" className="link-button" onClick={() => open(id, 'cockpit')}>
                         {nameOf(id)}
                       </button>
+                      {i < t.projectIds.length - 1 && <span className="sr-only">, </span>}
                     </span>
                   ))}
                 </p>

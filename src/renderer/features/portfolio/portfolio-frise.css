@@ -27,4 +27,34 @@
 .portfolio-name-code { margin-right: 6px; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
 .portfolio-table:not(.portfolio-synthese) :is(th, td) .link-button, .priorities-table .link-button, .portfolio-deps .link-button { color: var(--text); }
 .portfolio-table:not(.portfolio-synthese) :is(th, td) .link-button:hover, .priorities-table .link-button:hover, .portfolio-deps .link-button:hover { color: var(--primary); }
+
+/* Une page faite de sections : un filet au-dessus, jamais un cadre autour d'un tableau déjà encadré. */
+.portfolio-panel > .portfolio-details-panel { margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+.portfolio-details-what { color: var(--muted); font-weight: var(--weight-normal); }
+.portfolio-panel > .portfolio-block { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.portfolio-panel > .portfolio-block > h3 { margin: 0 0 8px; font-size: var(--size-lead); }
+.portfolio-panel > .portfolio-summary { max-width: 90ch; margin: 0; text-wrap: pretty; }
+.portfolio-panel > .portfolio-toolbar { margin: 0; }
+.portfolio-total { padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
+.portfolio-total h3 { color: var(--muted); font-weight: var(--weight-normal); }
+
+/* Détails par projet : des lignes compactes, le projet reste en vue quand le tableau défile, un montant n'est jamais coupé. */
+.portfolio-detail :is(th, td) { padding: 8px 12px; vertical-align: middle; }
+.portfolio-detail thead th { vertical-align: bottom; }
+.portfolio-detail tbody th { min-width: 190px; font-size: var(--size-body); }
+.portfolio-detail tbody tr > th:first-child { background: inherit; }
+.portfolio-detail tbody th .link-button { font-weight: var(--weight-strong); }
+.portfolio-detail tbody td .link-button { font-weight: var(--weight-normal); }
+.portfolio-detail thead th:is(:nth-child(9), :nth-child(12)) { text-align: right; }
+.portfolio-detail .portfolio-method { min-width: 190px; }
+.portfolio-detail td:nth-child(5) { min-width: 210px; }
+.portfolio-detail .portfolio-activity { min-width: 300px; }
+.portfolio-detail .portfolio-activity .link-button { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.portfolio-detail :is(.portfolio-level, .portfolio-flag, [data-portfolio-link='budget'], [data-portfolio-link='risks']) { white-space: nowrap; }
+.portfolio-detail .portfolio-alert { color: var(--warning); }
+.portfolio-budget { display: inline-grid; grid-template-columns: repeat(3, auto); column-gap: 14px; vertical-align: middle; }
+.portfolio-budget > span, .portfolio-total-part { white-space: nowrap; }
+.portfolio-sources { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.portfolio-sources .link-button { text-align: left; }
+.portfolio-total-value.is-several { font-size: var(--size-body); }
 }
