@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { BackupInspection, RestoreResult } from '../../../core/contracts/api/backup';
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
 import type { RecoverySheet } from '../../../core/domain/recovery-key';
+import { maySpaceExit } from '../../components/before-close';
 import { MoreHelp } from '../../components/MoreHelp';
 import { emptyRecoveryWords, recoveryWordsComplete, RecoveryWordsInput, unknownWordsOf } from '../../components/recovery/RecoveryWordsInput';
 import { BACKUP_SHEET_LIMITS, sheetDay } from '../../components/recovery/texts';
@@ -311,7 +312,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
   const [openPassword, setOpenPassword] = useState<string | null>(null);
   const openRestored = () =>
     run('Ouverture de l’Espace de travail restauré…', async () => {
-      if (!done) return;
+      if (!done || !(await maySpaceExit())) return;
       try {
         // Mot de passe oublié : la même feuille ouvre l'espace restauré, et un nouveau mot de passe y est aussitôt demandé.
         if (words) await call('workspace.openWithRecovery', { directory: done.directory, passphrase: words.join(' ') });
@@ -326,7 +327,7 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
     });
   const openProtected = (password: string, remember: boolean) =>
     run('Protection et ouverture de l’Espace de travail restauré…', async () => {
-      if (!done) return;
+      if (!done || !(await maySpaceExit())) return;
       await call('workspace.open', { directory: done.directory, protectWithPassword: password, ...(remember ? { rememberOnStation: true } : {}) });
       onClose();
     });

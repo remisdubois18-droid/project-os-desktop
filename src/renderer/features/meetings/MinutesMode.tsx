@@ -42,7 +42,6 @@ export function MinutesMode({ detail, onChanged }: { detail: MeetingDetail; onCh
   const { run, error, busy } = useRunner();
   const ai = useSummaryConnections();
   const aiReady = ai.connections.length > 0;
-  const [asDefault, setAsDefault] = useState(false);
   const [open, setOpen] = useState<boolean | null>(null);
   const s = src.data;
   if (!s) return null;
@@ -50,8 +49,9 @@ export function MinutesMode({ detail, onChanged }: { detail: MeetingDetail; onCh
   const expanded = open ?? (s.effectiveMode !== 'notes' || s.chosenMode !== null && s.chosenMode !== 'notes' || hasSpoken);
   const current = s.chosenMode ?? s.effectiveMode;
   const editable = detail.editable.content;
-  const change = async (mode: Mode) => {
-    const r = await run(() => call('meetings.setMinutesMode', { meetingId, mode, ...(s.selectedRecordingId ? { recordingId: s.selectedRecordingId } : {}), ...(asDefault && mode !== 'ia' ? { asDefault: true } : {}) }));
+  /** Enregistre le choix de cette réunion ; `habit` : il vaut aussi pour les prochaines (jamais un résumé par une IA). */
+  const change = async (mode: Mode, habit: boolean) => {
+    const r = await run(() => call('meetings.setMinutesMode', { meetingId, mode, ...(s.selectedRecordingId ? { recordingId: s.selectedRecordingId } : {}), asDefault: habit && mode !== 'ia' }));
     if (r) {
       src.reload();
       onChanged();
@@ -75,7 +75,7 @@ export function MinutesMode({ detail, onChanged }: { detail: MeetingDetail; onCh
           const id = `meetings-mode-${mode}`;
           return (
             <div key={mode} className="meetings-mode-choice">
-              <input type="radio" name="meetings-mode" id={id} aria-describedby={`${id}-d`} checked={current === mode} disabled={why !== null} onChange={() => void change(mode)} />
+              <input type="radio" name="meetings-mode" id={id} aria-describedby={`${id}-d`} checked={current === mode} disabled={why !== null} onChange={() => void change(mode, s.isDefault)} />
               <label htmlFor={id}>{MODE_LABELS[mode]}</label>
               <div id={`${id}-d`} className="small muted">
                 {MODE_HINTS[mode]}
@@ -86,7 +86,7 @@ export function MinutesMode({ detail, onChanged }: { detail: MeetingDetail; onCh
           );
         })}
         <label className="small">
-          <input type="checkbox" checked={asDefault || s.isDefault} disabled={current === 'ia'} onChange={(e) => setAsDefault(e.target.checked)} /> Utiliser ce choix pour mes prochaines réunions
+          <input type="checkbox" checked={s.isDefault} disabled={current === 'ia'} onChange={(e) => void change(current, e.target.checked)} /> Utiliser ce choix pour mes prochaines réunions
         </label>
       </fieldset>
       {s.fallbackReason && (

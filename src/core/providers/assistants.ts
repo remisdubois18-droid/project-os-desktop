@@ -4,9 +4,11 @@
  * le mécanisme du noyau (`proposals.accept`, `proposals.reject`). Le produit reste complet sans assistant.
  *
  * Premier assistant : « Réunion — actions » : propositions d'actions à partir d'un compte rendu **saisi ou collé** par
- * l'utilisateur. Les données envoyées sont exactement ce texte et les consignes ci-dessous, montrés avant l'envoi.
+ * l'utilisateur. Les données envoyées sont exactement ce texte, une date (celle de la réunion choisie, sinon celle du jour) et les
+ * consignes ci-dessous, montrés avant l'envoi.
  */
 import { isIsoDate } from '../domain/dates';
+import { dueKey as dueKeyOf } from '../domain/work-due';
 import type { FieldValues, Proposal } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { resolveQualityConfig } from '../quality/config';
@@ -25,6 +27,9 @@ export interface AssistantDefinition {
   targetTrait: 'action';
 }
 
+/** Date jointe au compte rendu, telle que l'accord l'annonce ; l'aperçu nomme à sa place celle qui part (`meetingReference`). */
+export const MEETING_DATE_SENT = 'la date de la réunion choisie, sinon la date du jour';
+
 export const ASSISTANTS: readonly AssistantDefinition[] = [
   {
     kind: 'meeting-actions',
@@ -33,6 +38,7 @@ export const ASSISTANTS: readonly AssistantDefinition[] = [
       'Propose, point par point, des actions, décisions, réserves et questions à partir d’un compte rendu : chacune est une proposition à valider, corriger ou écarter ; ce qui n’a pas été décidé arrive « à confirmer » ; rien n’est créé sans vous.',
     dataSent: [
       'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez',
+      MEETING_DATE_SENT,
       'des consignes fixes (ci-dessous), sans aucune autre donnée du projet',
     ],
     targetTrait: 'action',
@@ -307,7 +313,10 @@ export function replacedDateKept(text: string): string | null {
 }
 
 /** Type de la méthode pour chaque nature (`null` : aucune, la proposition n'est pas créée). */
-export type NatureTypes = Record<AssistantNature, ObjectTypeDef | null>;
+export type NatureTypes = Record<AssistantNature, ObjectTypeDef | null> & {
+  /** Méthode de ces types : elle dit où chacun range son échéance (une carte de Tableau libre n'a pas de rôle « échéance »). */
+  method: MethodDefinition;
+};
 
 /**
  * Types de la méthode par nature : action et question → type choisi pour les actions (`actionTypeKey`) ; décision → premier
@@ -318,6 +327,7 @@ export function natureTypes(def: MethodDefinition, actionTypeKey: string): Natur
   const action = def.objectTypes.find((t) => t.key === actionTypeKey) ?? null;
   const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
   return {
+    method: def,
     action,
     decision: def.objectTypes.find((t) => t.traits.includes('decision')) ?? null,
     reserve: (reserveKey ? def.objectTypes.find((t) => t.key === reserveKey && !t.traits.includes('meeting')) : undefined) ?? null,
@@ -331,11 +341,28 @@ export const MEETING_ACTIONS_SYSTEM = [
   'Réponds uniquement par un objet JSON de la forme :',
   '{"points":[{"point":"intitulé du point tel qu’il figure dans le texte, ou null","propositions":[{"nature":"action|decision|reserve|question","title":"…","assignee":"… ou null","due":"AAAA-MM-JJ ou null","excerpt":"passage exact du texte qui la justifie","a_confirmer":false}]}]}',
   'Mets "a_confirmer": true pour tout ce qui n’a pas été arrêté : une négation (« non validé »), une hypothèse (« si le budget suit »), une date remplacée (« mardi, finalement jeudi » : retiens la dernière date).',
+  'Une date relative (« vendredi », « dans quinze jours ») se compte à partir de la date donnée avant le compte rendu.',
   'N’invente ni responsable ni échéance absents du texte : mets null. Si rien n’apparaît, réponds {"points":[]}.',
 ].join('\n');
 
-export function meetingActionsRequest(text: string, maxTokens: number): AssistantRequest {
-  return { system: MEETING_ACTIONS_SYSTEM, messages: [{ role: 'user', content: `Compte rendu :\n\n${text}` }], maxTokens };
+/** `reference` : ligne de date placée avant le texte (`meetingReference`) ; hors du texte, elle ne déplace aucune citation. */
+export function meetingActionsRequest(text: string, maxTokens: number, reference?: string): AssistantRequest {
+  return { system: MEETING_ACTIONS_SYSTEM, messages: [{ role: 'user', content: `${reference ? `${reference}\n\n` : ''}Compte rendu :\n\n${text}` }], maxTokens };
+}
+
+/**
+ * Date qui accompagne le compte rendu, pour que « vendredi » devienne une date juste : celle de la réunion choisie si l'accord de la
+ * connexion la nomme (`covered`), sinon celle du jour. `sent` : ce que l'aperçu en dit.
+ */
+export function meetingReference(o: { today: string; meetingDate: string | null; covered: boolean }): { line: string; sent: string[] } {
+  if (o.meetingDate && o.covered) return { line: `Date de la réunion : ${o.meetingDate}`, sent: [`la date de la réunion choisie : ${o.meetingDate}`] };
+  return {
+    line: `Date du jour : ${o.today}`,
+    sent: [
+      `la date du jour : ${o.today}`,
+      ...(o.meetingDate ? ['La date de la réunion ne part pas : l’accord de cette connexion ne la nomme pas. Renouvelez-le dans « Services d’IA » pour la joindre.'] : []),
+    ],
+  };
 }
 
 export interface ProposedAction {
@@ -427,7 +454,7 @@ function rawFromPoints(points: unknown): RawProposal[] | null {
 /**
  * Propositions tirées de la réponse : format par points (`{"points":[…]}`, RD-3b), ou ancien format `{"actions":[…]}` (toutes
  * des actions, sans point). Pour chaque élément : type de la méthode selon sa nature (`types`, ou un seul type pour toutes les
- * natures) ; échéance (rôle `due`, champ date) et responsable (rôle `assignee`, champ texte ou personne) seulement si ce type
+ * natures) ; échéance (champ date que désigne `work-due.ts`) et responsable (rôle `assignee`, champ texte ou personne) seulement si ce type
  * les déclare et si la valeur est valide ; « à confirmer » par les règles locales (`undecidedReason`, sur la citation et le
  * titre), par la nature question ou par l'assistant. `null` si la réponse n'est pas exploitable (rien n'est lu).
  */
@@ -468,7 +495,8 @@ export function parseMeetingActions(text: string, types: ObjectTypeDef | NatureT
       warn(`Élément ${i + 1} ignoré : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi.`, { code: 'plafond-propositions', part, item: i + 1 });
       return;
     }
-    const dueField = type.roles?.due ? type.fields.find((f) => f.key === type.roles!.due && f.type === 'date') : undefined;
+    const dueKey = 'fields' in types ? type.roles?.due : dueKeyOf(types.method, type.key);
+    const dueField = dueKey ? type.fields.find((f) => f.key === dueKey && f.type === 'date') : undefined;
     const assigneeField = type.roles?.assignee ? type.fields.find((f) => f.key === type.roles!.assignee && (f.type === 'text' || f.type === 'person')) : undefined;
     const fields: FieldValues = {};
     const due = str(e.due, 10);

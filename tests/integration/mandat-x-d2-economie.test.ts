@@ -293,7 +293,7 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
     // Un second effet est refusé tant que la trace existe.
     const offer = await offerOf(app, def, projectId, economie.id);
     expect(offer.kind).toBe('done');
-    expect(offer.text).toBe('Effet déjà posé (économie libérée : B-1) : un second effet est refusé tant que cette trace existe. Limite : deux postes peuvent poser le même effet avant synchronisation.');
+    expect(offer.text).toBe('Effet déjà posé (économie libérée : B-1) : un seul effet par demande.');
 
     const u = await undo(out);
     expect(u).toEqual({
@@ -311,6 +311,32 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
     expect(await savingLinksOf(app, projectId)).toEqual([]);
     expect((await decisionsOf(app, def, projectId))[1]!.effect).toEqual({ kind: 'saving' });
     expect((await offerOf(app, def, projectId, economie.id)).kind).toBe('offered');
+  });
+});
+
+/* Relecture d'ensemble, registres-12. */
+describe('ligne qui porte une trace, supprimée ensuite', () => {
+  const remove = async (app: BackendApp, projectId: string, id: string, forever: boolean) => {
+    const now = await app.call('items.get', { id });
+    await app.call('items.delete', { id, rev: now.rev });
+    if (forever) await app.call('trash.purge', { projectId, targets: [{ kind: 'item', id }] });
+  };
+
+  it('ligne du report à la corbeille : prévu 2 000 → 2 000, aucune décision comptée, aucun reste', async () => {
+    const { app, projectId, def, b2 } = await scenario();
+    await remove(app, projectId, b2.id, false);
+    expect((await variancesOf(app, def, projectId))[0]).toEqual(['planned', 2000, 2000, 0, 0, 0]);
+  });
+
+  it('économie libérée, ligne supprimée définitivement : l’effet est offert de nouveau, l’aperçu prévient que l’enveloppe a déjà baissé', async () => {
+    const { app, projectId, def, b2, economie } = await scenario();
+    const already = () => (L.loadEnvelopeAlready as AnyFn)(projectId as never, 'enveloppe_budgetaire' as never, economie.id as never, -500 as never);
+    expect(await already()).toBe('no');
+    await apply(writeOf(projectId, await savingPreview(app, def, projectId, economie.id), 'release', b2.id));
+    await remove(app, projectId, b2.id, true);
+    expect((await offerOf(app, def, projectId, economie.id)).kind).toBe('offered');
+    expect(await envelopeOf(app, projectId)).toBe(10500);
+    expect(await already()).toBe('yes');
   });
 });
 

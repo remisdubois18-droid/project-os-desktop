@@ -103,7 +103,7 @@ async function decisionsOf(app: BackendApp, def: MethodDefinition, projectId: st
   const s = (B.budgetReportSetup as (d: MethodDefinition) => Setup)(def);
   const items = (await app.call('items.list', { projectId })) as Item[];
   const links = (await (L.loadReportedLinks as (p: string) => Promise<Link[] | null>)(projectId)) ?? [];
-  const refOf = (id: string) => items.find((i) => i.id === id)?.ref ?? '(élément non lu)';
+  const refOf = (id: string) => items.find((i) => i.id === id)?.ref ?? 'ligne introuvable';
   const tracesOf = (changeId: string): BudgetTrace[] =>
     ((B.budgetTraces as AnyFn)(links as never, changeId as never, items as never, s.lineTypeKeys as never) as string[]).map((id) => ({
       ref: refOf(id),

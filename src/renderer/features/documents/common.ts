@@ -1,6 +1,7 @@
 /** Aides communes du module d'interface Documents. */
-import type { DivergenceKind, ListFilter, VersionSource } from '../../../core/contracts/api/documents';
+import type { DivergenceKind, DocumentVersion, ListFilter, VersionSource } from '../../../core/contracts/api/documents';
 import type { ChangeNotice } from '../../../core/contracts/entities';
+import { isDiagramFileName } from '../../../core/diagrams';
 import type { Runner } from '../../components/use-runner';
 import { convertedTemplateExtensions, templateExtensions } from '../../../core/formats/matrix';
 
@@ -29,11 +30,22 @@ export const SOURCE_LABELS: Record<VersionSource, string> = {
   imported: 'Ajoutée',
 };
 
+/** Début des notes que Project OS écrit lui-même sur une version saisie ici (page créée, saisie, fusion d'un brouillon). */
+const WRITTEN_HERE = ['Page créée dans Project OS', 'Modifiée dans Project OS'];
+
+/** Origine montrée d'une version : une saisie dans Project OS ou une fusion n'est pas un fichier ajouté (G-documents-10). */
+export function versionOrigin(v: Pick<DocumentVersion, 'source' | 'note' | 'merged' | 'fileName'>): string {
+  if (v.source !== 'imported') return SOURCE_LABELS[v.source];
+  if (v.merged) return 'Fusionnée';
+  if (isDiagramFileName(v.fileName) || WRITTEN_HERE.some((start) => v.note?.startsWith(start))) return 'Écrite dans Project OS';
+  return SOURCE_LABELS.imported;
+}
+
 export const DIVERGENCE_LABELS: Record<DivergenceKind, string> = {
   document_changed: 'Modifiée dans le document',
   data_changed: 'Donnée de référence modifiée',
   both_changed: 'Modifiées des deux côtés',
-  removed_from_document: 'Emplacement retiré du document',
+  removed_from_document: 'Champ retiré du document',
   row_removed: 'Ligne sortie de la liste',
   row_added: 'Ligne à ajouter',
 };

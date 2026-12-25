@@ -49,7 +49,7 @@ const TABLES_FIGEES = [
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
-  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies',
+  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies', 'ui_drafts',
   'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
   // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
@@ -63,6 +63,8 @@ const TABLES_FIGEES = [
   'mailsend_phrases',
   // D-589 : réglages et trace du renvoi vers un outil, propres au poste.
   'connector_writeback', 'connector_writeback_sends',
+  // D-586 : clés du coffre de ce poste encore à retirer après un effacement.
+  'connector_secrets_to_forget',
   // ATQ-02 (audit du 21/12/2026) : marque « venu d'Internet » d'une version de modèle, propre au poste.
   'template_origin_marks',
   // Corbeille commune (D-326) : trace minimale des suppressions définitives.
@@ -118,6 +120,7 @@ const HORS_EXPORT: Record<string, string> = {
   myday_plan: 'plan du jour, propre au poste (D-563) ; la sauvegarde complète le garde',
   myday_timer: 'minuteur en cours, propre au poste (D-562) ; la sauvegarde complète le garde',
   ui_unsaved_copies: 'saisies mises à l’abri avant le verrouillage de l’espace, propres au poste (FDP-04, audit du 21/12/2026) ; la sauvegarde complète les garde',
+  ui_drafts: 'brouillons de documents et de méthodes gardés pendant l’écriture, propres au poste (relecture de la version 2) ; la sauvegarde complète les garde',
   stored_contents: 'empreintes des contenus gardés par l’application (D-500) : refaites par les lignes qui les citent',
   event_chain: 'empreintes chaînées du Journal propres au poste (D-397) : recalculées sur le poste qui reçoit',
   document_origin_marks: 'marque « venu d’Internet » relevée à l’import sur ce poste (SEC-N17, D-377) : un autre poste juge lui-même un document reçu',
@@ -143,6 +146,7 @@ const HORS_EXPORT: Record<string, string> = {
   project_files_aside: 'fichiers de cette suite restés sur ce poste (D-485)',
   project_takes_begun: 'reprises de dossier commencées sur ce poste et pas finies (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
+  connector_secrets_to_forget: 'noms techniques de clés du coffre de ce poste, à retirer après un effacement, sans aucun secret (D-586)',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
   team_scopes: 'projets que ce poste échange avec l’équipe (D-532)',
   team_writer: 'identité sous laquelle ce poste écrit dans l’équipe (D-532)',
@@ -444,7 +448,6 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     project_id: ID,
     view_key: technique('clé de la vue de la méthode'),
     name: libre('nom de l’affichage, saisi par une personne'),
-    config: libre('JSON de l’affichage : le filtre gardé peut citer des responsables et un texte cherché'),
     is_default: ETAT,
     created_at: DATE,
     updated_at: DATE,
@@ -630,7 +633,6 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     decided_on: DATE,
     decision: libre('texte de la décision, saisi'),
     rationale: libre('motifs, saisis'),
-    inputs: libre('données d’entrée figées (JSON : noms de projets, de programmes, de directions, de critères, personnes de la simulation de charge) : noms connus et adresses remplacés ; un nom inconnu de l’espace reste'),
     created_at: DATE,
   },
   portfolio_arbitration_projects: { arbitration_id: ID, project_id: ID, position: technique('rang du projet dans l’arbitrage'), note: libre('effet sur le projet, saisi') },
@@ -993,6 +995,20 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
       doc_review_reviewers: { given_as: ['delegations[].holder'] },
       flows: { spec: ['only[].name', 'then[].name'] },
+      automation_buttons: { steps: ['steps[].name'] },
+      board_views: { config: ['filter.people[]'] },
+      portfolio_arbitrations: {
+        inputs: [
+          'workload.result.resource',
+          'workload.result.persons[].resource',
+          'workload.result.options[].projects[].moves[].resourceBefore',
+          'workload.result.options[].projects[].moves[].resourceAfter',
+          'workload.result.options[].writes[].fields.*',
+          'workload.result.options[].writes[].before.*',
+          'workload.result.options[].writes[].parts.before[].resource',
+          'workload.result.options[].writes[].parts.after[].resource',
+        ],
+      },
       ui_preferences: { data: ['searches[].person.name'] },
     });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);

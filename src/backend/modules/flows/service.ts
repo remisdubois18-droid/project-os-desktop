@@ -3,27 +3,33 @@
  *
  * - Un automatisme agit dans la transaction du geste, dans un sous-`tx` : s'il échoue, tout ce qu'il a commencé est annulé, le geste de la
  *   personne reste, et l'échec est écrit dans l'historique des exécutions et au Journal.
- * - Ce que fait un automatisme n'en réveille aucun autre (`running`) : pas de boucle possible.
+ * - Ce que fait un automatisme n'en réveille aucun autre (`running`) : pas de boucle possible. Celui qui crée n'agit pas non plus sur ce qui vient de
+ *   lui (`comesFrom`) : la vérification qu'il a créée n'en demande pas une autre quand la personne la termine.
+ * - Annuler un geste défait ce qu'il avait réveillé (`undo.ts`) ; l'annulation n'en réveille aucun.
  * - Projet partagé : un geste réveille les automatismes sur l'ordinateur où il est fait, jamais à l'arrivée d'un lot ; les échéances sont traitées par
  *   un seul ordinateur (`device`). Un automatisme n'écrit que ce que la personne peut écrire : sinon l'équipe refuserait tout son geste.
  * - Plafond de `FLOW_CAP` exécutions par heure et par projet ; pause du projet commune aux autres automatisations (`automation_settings`).
  */
 import type { ApiParsedParams } from '../../../core/contracts/api';
 import { FLOWS_PER_PROJECT_MAX, FlowSpecSchema, type FlowAction, type FlowDuty, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState, type FlowTrigger } from '../../../core/contracts/api/flows';
-import type { Item, Project } from '../../../core/contracts/entities';
+import type { FieldValues, Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { COMMENT_TEXT_MAX } from '../../../core/domain/card-notes';
 import { addDays } from '../../../core/domain/dates';
-import { conditionHolds, dueOf, dueReached, fillText, FLOW_CAP, flowProblem, isClosed } from '../../../core/domain/flows';
+import { conditionHolds, dueOf, dueReached, fillText, FLOW_CAP, flowProblem, flowSentence, subItemsDone, type StoppedFlows, type SubItem } from '../../../core/domain/flows';
 import { newId } from '../../../core/domain/ids';
-import { findType, roleField } from '../../../core/domain/method-model';
+import { findType, findWorkflow, roleField, stateCategory } from '../../../core/domain/method-model';
 import { hasItemRight, itemRightNote, writesSomething } from '../../../core/domain/project-writable';
+import { dueField, isClosedItem, isSetAside } from '../../../core/domain/work-due';
 import { sameName } from '../../../core/domain/workcal-resolve';
-import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
 import { NO_TEAM_PLACES, placeInCharge, TEAM_PLACES_SERVICE, type TeamPlace, type TeamPlaces, type TeamPlacesOf } from '../../../core/team/places';
 import { localDay } from '../../../core/reminders/personal';
+import { boardMarks, isMarkedDone } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
+import type { UndoTarget } from '../types';
+import { changedKeys, FlowMemory, pickFields, revert, STATE_KEY, type Effect, type Fired } from './undo';
 
 interface FlowRow {
   id: string;
@@ -59,10 +65,15 @@ const UNKNOWN = 'Cet automatisme n’existe plus dans ce projet.';
 const UNEXPECTED = 'Une erreur inattendue l’a arrêté.';
 
 export class FlowService {
-  constructor(private readonly s: WorkspaceSession) {}
+  readonly memory: FlowMemory;
+  constructor(private readonly s: WorkspaceSession) {
+    this.memory = new FlowMemory(s);
+  }
 
-  /** Vrai pendant qu'un automatisme agit : ses propres écritures n'en réveillent aucun. */
+  /** Vrai pendant qu'un automatisme agit, ou est défait : ses propres écritures n'en réveillent aucun. */
   private running = false;
+  /** Geste d'une personne en cours : l'élément, si elle change son statut, et ce que cela a réveillé. `null` : une échéance. */
+  private cause: { item: string; state: boolean; fired: Fired[] } | null = null;
 
   /* ------------------------------------------------------------------ Réglage */
 
@@ -173,32 +184,115 @@ export class FlowService {
   /* ------------------------------------------------------------------ Ce qui les réveille */
 
   created(item: Item): void {
-    this.wake(item, (w) => w.kind === 'created');
+    this.because(item, {}, () => this.wake(item, (w) => w.kind === 'created'));
   }
 
   updated(item: Item, before: Item): void {
-    const changed = new Set([...Object.keys(item.fields), ...Object.keys(before.fields)].filter((k) => JSON.stringify(item.fields[k]) !== JSON.stringify(before.fields[k])));
-    if (changed.size > 0) this.wake(item, (w) => w.kind === 'field' && changed.has(w.field));
+    const changed = changedKeys(item.fields, before.fields);
+    if (changed.length > 0) this.because(item, pickFields(before, changed), () => this.wake(item, (w) => w.kind === 'field' && changed.includes(w.field)));
   }
 
-  moved(item: Item, to: string): void {
-    this.wake(item, (w) => w.kind === 'state' && (w.to === null || w.to === to));
+  moved(item: Item, before: Item, to: string): void {
+    this.because(item, { [STATE_KEY]: before.state, ...pickFields(before, changedKeys(item.fields, before.fields)) }, () => {
+      this.wake(item, (w) => w.kind === 'state' && (w.to === null || w.to === to));
+      this.childChanged(item, { state: before.state });
+    });
+  }
+
+  /** Case « Terminé » d'une carte sans statuts, cochée ou décochée. */
+  marked(item: Item, done: boolean): void {
+    this.because(item, {}, () => this.childChanged(item, { marked: !done }));
+  }
+
+  /** `from` : ce que le geste a changé, tel que c'était avant. */
+  private because(item: Item, from: FieldValues, run: () => void): void {
+    if (this.running) return;
+    const cause = { item: item.id, state: STATE_KEY in from, fired: [] as Fired[] };
+    this.cause = cause;
+    try {
+      run();
+    } finally {
+      this.cause = null;
+    }
+    this.memory.keep(item.id, from, cause.fired);
+  }
+
+  /** `was` : ce que le geste a changé sur ce sous-élément, tel que c'était avant. */
+  private childChanged(item: Item, was: Partial<SubItem>): void {
     if (!item.parentId || !this.awake(item.projectId, (f) => f.spec.when.kind === 'children')) return;
     try {
-      this.lastChildDone(item, item.parentId);
+      this.lastChildDone(item, item.parentId, was);
     } catch (e) {
       // Élément parent illisible : dit dans l'historique, le geste de la personne reste.
       this.trace(this.ready(item.projectId).find((f) => f.spec.when.kind === 'children')!, item, 'failed', reasonOf(e));
     }
   }
 
-  private lastChildDone(item: Item, parentId: string): void {
+  private lastChildDone(item: Item, parentId: string, was: Partial<SubItem>): void {
     const def = this.s.projects.methodOf(this.s.projects.get(item.projectId));
-    if (!isClosed(def, item)) return;
     const parent = this.s.items.get(parentId);
-    if (parent.deletedAt || isClosed(def, parent)) return;
-    const children = this.s.db.all<{ type_key: string; state: string | null }>('SELECT type_key, state FROM items WHERE parent_id = ? AND deleted_at IS NULL', parent.id);
-    if (children.every((c) => isClosed(def, { typeKey: c.type_key, state: c.state }))) this.wake(parent, (w) => w.kind === 'children');
+    // La case « Terminé » ne compte que pour un type sans statuts : ailleurs, elle peut rester d'une ancienne méthode.
+    const boxed = (typeKey: string) => !findWorkflow(def, typeKey);
+    if (parent.deletedAt || isClosedItem(def, parent, isMarkedDone(this.s, parent.id))) return;
+    const children = this.s.db
+      .all<{ id: string; type_key: string; state: string | null; marked: number }>('SELECT i.id, i.type_key, i.state, d.item_id IS NOT NULL AS marked FROM items i LEFT JOIN board_done d ON d.item_id = i.id WHERE i.parent_id = ? AND i.deleted_at IS NULL', parent.id)
+      .map((c) => ({ id: c.id, typeKey: c.type_key, state: c.state, marked: c.marked === 1 && boxed(c.type_key) }));
+    // Au geste qui les termine, une seule fois : ils l'étaient déjà tous avant lui, rien ne vient de se terminer.
+    if (subItemsDone(def, children) && !subItemsDone(def, children.map((c) => (c.id === item.id ? { ...c, ...was } : c)))) this.wake(parent, (w) => w.kind === 'children', item);
+  }
+
+  /**
+   * Avant l'annulation d'un geste (`items.update`, `items.transition` ou `items.undoTransition`) : ce qu'il avait réveillé est défait, à rebours.
+   */
+  undo(item: Item, to: UndoTarget): void {
+    if (this.running) return;
+    const fired = this.memory.take(item.id, to);
+    this.running = true;
+    try {
+      for (const f of fired.reverse()) this.undoOne(f);
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private undoOne(f: Fired): void {
+    const total = f.effects.length;
+    const kept = f.effects.reverse().filter((e) => {
+      const before = e.kind === 'state' ? this.isDone(e.item) : false;
+      if (!revert(this.s, e, f.flow)) return true;
+      // La répétition qu'il avait fait avancer revient avec lui : c'est l'écran qui la tient.
+      if (e.kind === 'state' && before && !this.isDone(e.item)) this.tell(e.item, 'flows.reopened');
+      return false;
+    }).length;
+    if (kept === 0) this.s.db.run('DELETE FROM flow_runs WHERE id = ?', f.run);
+    else this.tell(f.item, 'flows.kept');
+    if (kept === total || !this.exists(f.item)) return; // rien n'est revenu : rien à écrire
+    const item = this.s.items.get(f.item);
+    this.s.record({
+      projectId: item.projectId,
+      entityKind: 'item',
+      entityId: item.id,
+      action: 'flows.undone',
+      data: { summary: kept === 0 ? 'Ce qu’un automatisme avait fait est annulé' : 'Ce qu’un automatisme avait fait est annulé en partie', ref: item.ref, Automatisme: f.name },
+      correlationId: f.flow,
+    });
+  }
+
+  /** Faux une fois l'élément effacé de la corbeille : l'annulation du geste ne doit pas échouer pour lui. */
+  private exists(id: string): boolean {
+    return !!this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', id);
+  }
+
+  private isDone(id: string): boolean {
+    if (!this.exists(id)) return false;
+    const item = this.s.items.get(id);
+    return stateCategory(this.s.projects.methodOf(this.s.projects.get(item.projectId)), item.typeKey, item.state) === 'done';
+  }
+
+  /** Avis à l'écran de cet ordinateur, sans rien écrire au Journal. */
+  private tell(itemId: string, what: 'flows.finished' | 'flows.reopened' | 'flows.capped' | 'flows.kept'): void {
+    if (!this.exists(itemId)) return;
+    this.s.notify({ entityKind: 'item', entityId: itemId, projectId: this.s.items.get(itemId).projectId, action: what });
   }
 
   /** Automatismes que ce geste peut réveiller, sinon `null` : rien d'autre n'est lu. */
@@ -208,8 +302,9 @@ export class FlowService {
     return ready.length === 0 || this.paused(projectId) ? null : ready;
   }
 
-  private wake(item: Item, on: (w: FlowTrigger) => boolean): void {
-    const ready = this.awake(item.projectId, (f) => f.spec.typeKey === item.typeKey && on(f.spec.when));
+  /** `source` : l'élément du geste, quand c'est son parent qui réveille. */
+  private wake(item: Item, on: (w: FlowTrigger) => boolean, source?: Item): void {
+    const ready = this.awake(item.projectId, (f) => f.spec.typeKey === item.typeKey && on(f.spec.when) && !(source && creates(f.spec) && this.comesFrom(source, f.row.id)));
     if (!ready) return;
     const def = this.s.projects.methodOf(this.s.projects.get(item.projectId));
     for (const f of ready) this.act(f, item, def);
@@ -235,7 +330,10 @@ export class FlowService {
   private runDueOf(projectId: string, today: string, count: { done: number; failed: number; waiting: boolean }): void {
     const due = this.ready(projectId).filter((f) => f.spec.when.kind === 'due');
     if (due.length === 0 || this.paused(projectId) || !this.canWrite(projectId)) return;
-    const def = this.s.projects.methodOf(this.s.projects.get(projectId));
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    // Une carte sans statuts, cochée « Terminé » ou archivée, n'attend plus rien.
+    const marks = boardMarks(this.s, project);
     const places = this.places(projectId);
     const flows = places ? due.filter((f) => inCharge(places, f.spec, f.row.device, def)?.deviceId === places.here) : due;
     if (places && !places.upToDate) {
@@ -249,10 +347,13 @@ export class FlowService {
       const type = findType(def, typeKey);
       const seen = new Set(this.s.db.all<{ k: string }>("SELECT item || ' ' || due_on AS k FROM flow_due WHERE flow = ?", f.row.id).map((r) => r.k));
       // Lecture légère : seuls les éléments dont le jour est venu sont relus en entier.
-      const rows = this.s.db.all<{ id: string; ref: string; state: string | null; fields: string; created_at: string }>('SELECT id, ref, state, fields, created_at FROM items WHERE project_id = ? AND type_key = ? AND deleted_at IS NULL ORDER BY seq', projectId, typeKey);
+      const rows = this.s.db.all<{ id: string; ref: string; state: string | null; fields: string; created_at: string }>(
+        `SELECT id, ref, state, fields, created_at FROM items WHERE project_id = ? AND type_key = ? AND deleted_at IS NULL ORDER BY seq`,
+        projectId, typeKey,
+      );
       for (const row of rows) {
         const due = dueOf(type, { fields: readFields(row.fields) });
-        if (due === null || !isDate(due) || isClosed(def, { typeKey, state: row.state }) || seen.has(`${row.id} ${due}`)) continue;
+        if (due === null || !isDate(due) || isClosedItem(def, { typeKey, state: row.state }, false) || isSetAside(def, { id: row.id, typeKey }, marks) || seen.has(`${row.id} ${due}`)) continue;
         // Ce qui était déjà passé au réglage, ou à l'arrivée de l'élément (import compris), n'est pas rattrapé.
         const created = localDay(new Date(row.created_at));
         if (!dueReached(when.days, due, today, created > f.row.since ? created : f.row.since) || this.failedToday(f.row.id, row.id, today)) continue;
@@ -291,15 +392,19 @@ export class FlowService {
       return 'failed';
     }
     if (item.deletedAt || flowProblem(f.spec, def) !== null || !f.spec.only.every((c) => conditionHolds(c, item))) return 'skipped';
+    if (creates(f.spec) && this.comesFrom(item, f.row.id)) return 'skipped';
     if (this.used(item.projectId) >= FLOW_CAP) {
+      // Une échéance sera traitée plus tard ; un geste ne se refait pas : l'écran le dit aussitôt.
+      if (this.cause) this.tell(item.id, 'flows.capped');
       // Une seule ligne par heure : la suite est tue, la première le dit.
       const told = this.s.db.get("SELECT 1 AS x FROM flow_runs WHERE project_id = ? AND status = 'capped' AND at > ?", item.projectId, this.hourAgo());
       if (!told) this.trace(f, item, 'capped', `Limite de ${FLOW_CAP} par heure atteinte : les suivants n’ont pas agi.`);
       return 'capped';
     }
+    let effects: Effect[];
     this.running = true;
     try {
-      this.s.tx(() => f.spec.then.forEach((a) => this.gesture(a, f, item.id, def)));
+      effects = this.s.tx(() => f.spec.then.flatMap((a) => this.gesture(a, f, item.id, def)));
     } catch (e) {
       // Seuls les écrits de l'automatisme sont annulés ; le geste de la personne reste.
       this.trace(f, item, 'failed', reasonOf(e));
@@ -307,20 +412,45 @@ export class FlowService {
     } finally {
       this.running = false;
     }
-    this.trace(f, item, 'done', '');
+    const run = this.trace(f, item, 'done', '');
+    this.cause?.fired.push({ run, flow: f.row.id, name: labelOf(f.row), item: item.id, effects });
+    // Terminé sans que l'écran l'ait demandé : une tâche qui se répète doit avancer quand même (D-564). Après un changement de statut, l'écran lit le statut rendu.
+    const byHand = this.cause?.item === item.id && this.cause.state;
+    if (!byHand && stateCategory(def, item.typeKey, item.state) !== 'done' && this.isDone(item.id)) this.tell(item.id, 'flows.finished');
     return 'done';
   }
 
-  private gesture(a: FlowAction, f: Ready, itemId: string, def: MethodDefinition): void {
+  /** Vrai si l'élément vient de cet automatisme, même à travers d'autres : agir encore créerait sans fin. */
+  private comesFrom(item: Item, flow: string): boolean {
+    let id: string | undefined = item.id;
+    for (let i = 0; id !== undefined && i < FLOWS_PER_PROJECT_MAX; i += 1) {
+      const born: { seq: number; by: string } | undefined = this.s.db.get(
+        "SELECT e.seq, f.id AS by FROM events e JOIN flows f ON f.id = e.correlation_id WHERE e.entity_id = ? AND e.entity_kind = 'item' AND e.action = 'created' ORDER BY e.seq LIMIT 1",
+        id,
+      );
+      if (!born || born.by === flow) return born !== undefined;
+      // L'élément qui l'a fait créer : la trace de l'automatisme suit la création.
+      id = this.s.db.get<{ entity_id: string }>("SELECT entity_id FROM events WHERE project_id = ? AND seq > ? AND correlation_id = ? AND action = 'flows.fired' ORDER BY seq LIMIT 1", item.projectId, born.seq, born.by)?.entity_id;
+    }
+    return false;
+  }
+
+  /** Fait un geste, et rend ce qu'il a écrit. */
+  private gesture(a: FlowAction, f: Ready, itemId: string, def: MethodDefinition): Effect[] {
     const item = this.s.items.get(itemId);
     const teamRights = a.kind === 'remind' ? undefined : this.s.teamRightsOf?.(this.s, item.projectId); // un rappel reste sur cet ordinateur
     const refusal = teamRights ? itemRightNote({ teamRights }, def, a.kind === 'create' ? a.typeKey : item.typeKey) : null;
     if (refusal) throw new PosError('FORBIDDEN', refusal);
-    const set = (field: string, value: unknown) => void this.s.items.update({ id: item.id, rev: item.rev, fields: { [field]: value } as Item['fields'], correlationId: f.row.id });
+    const set = (field: string, value: unknown): Effect[] => {
+      const next = this.s.items.update({ id: item.id, rev: item.rev, fields: { [field]: value } as Item['fields'], correlationId: f.row.id });
+      const keys = changedKeys(item.fields, next.fields);
+      return keys.length > 0 ? [{ kind: 'fields', item: item.id, before: pickFields(item, keys), after: pickFields(next, keys) }] : [];
+    };
     switch (a.kind) {
       case 'state':
-        if (item.state !== a.to) this.s.items.transition({ id: item.id, rev: item.rev, to: a.to, comment: `Par l’automatisme « ${labelOf(f.row)} »`, correlationId: f.row.id });
-        return;
+        if (item.state === a.to) return [];
+        this.s.items.transition({ id: item.id, rev: item.rev, to: a.to, comment: `Par l’automatisme « ${labelOf(f.row)} »`, correlationId: f.row.id });
+        return [{ kind: 'state', item: item.id, to: a.to }];
       case 'value':
         return set(a.field, a.value);
       case 'person':
@@ -329,33 +459,37 @@ export class FlowService {
         return set(a.field, addDays(this.s.today(), a.days));
       case 'comment':
       case 'remind': {
-        const run = this.s.itemHooks.gestures.get(a.kind);
-        if (!run) throw new PosError('UNSUPPORTED', 'Ce geste n’est pas disponible ici.');
-        return run(this.s, { itemId: item.id, text: cut(fillText(a.text, item), a.kind === 'remind' ? TITLE_MAX : COMMENT_TEXT_MAX) });
+        const gesture = this.s.itemHooks.gestures.get(a.kind);
+        if (!gesture) throw new PosError('UNSUPPORTED', 'Ce geste n’est pas disponible ici.');
+        const id = gesture.run(this.s, { itemId: item.id, text: cut(fillText(a.text, item, dueOf(findType(def, item.typeKey), item)), a.kind === 'remind' ? TITLE_MAX : COMMENT_TEXT_MAX) });
+        return [{ kind: 'made', gesture: a.kind, id }];
       }
       case 'create': {
         const type = findType(def, a.typeKey);
         const from = roleField(findType(def, item.typeKey), 'assignee');
         const to = roleField(type, 'assignee');
-        const due = roleField(type, 'due');
+        const due = dueField(def, a.typeKey);
         const person = from ? item.fields[from.key] : undefined;
-        this.s.items.create({
+        const made = this.s.items.create({
           projectId: item.projectId,
           typeKey: a.typeKey,
-          title: cut(fillText(a.title, item), TITLE_MAX),
+          title: cut(fillText(a.title, item, dueOf(findType(def, item.typeKey), item)), TITLE_MAX),
           fields: { ...(a.samePerson && to && typeof person === 'string' ? { [to.key]: person } : {}), ...(a.days !== null && due ? { [due.key]: addDays(this.s.today(), a.days) } : {}) },
           ...(a.child ? { parentId: item.id } : {}),
           correlationId: f.row.id,
         });
+        return [{ kind: 'create', item: made.id, rev: made.rev }];
       }
     }
   }
 
-  private trace(f: Ready, item: Target, status: FlowRun['status'], detail: string): void {
+  /** Rend l'identifiant de la ligne écrite. */
+  private trace(f: Ready, item: Target, status: FlowRun['status'], detail: string): string {
     const name = labelOf(f.row);
-    this.s.db.run('INSERT INTO flow_runs (id, project_id, flow, flow_name, item, status, detail, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', newId(), item.projectId, f.row.id, name, item.id, status, detail.slice(0, 500), this.s.now());
+    const id = newId();
+    this.s.db.run('INSERT INTO flow_runs (id, project_id, flow, flow_name, item, status, detail, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, item.projectId, f.row.id, name, item.id, status, detail.slice(0, 500), this.s.now());
     this.s.db.run('DELETE FROM flow_runs WHERE project_id = ? AND id NOT IN (SELECT id FROM flow_runs WHERE project_id = ? ORDER BY at DESC, id DESC LIMIT ?)', item.projectId, item.projectId, RUNS_KEPT);
-    if (status === 'capped') return;
+    if (status === 'capped') return id;
     this.s.record({
       projectId: item.projectId,
       entityKind: 'item',
@@ -364,6 +498,7 @@ export class FlowService {
       data: { summary: status === 'done' ? 'Un automatisme a agi sur cet élément' : 'Un automatisme n’a pas pu agir sur cet élément', ref: item.ref, Automatisme: name },
       correlationId: f.row.id,
     });
+    return id;
   }
 
   /* ------------------------------------------------------------------ Lectures */
@@ -378,6 +513,13 @@ export class FlowService {
       return spec ? [{ row, spec }] : [];
     });
   }
+
+  /** Voir `STOPPED_FLOWS_SERVICE`. */
+  readonly stopped: StoppedFlows = (projectId, from, to) =>
+    this.ready(projectId).flatMap(({ row, spec }) => {
+      const why = flowProblem(spec, from) === null ? flowProblem(spec, to) : null;
+      return why === null ? [] : [{ name: row.name || flowSentence(spec, from).when, why }];
+    });
 
   private places(projectId: string): TeamPlaces | null {
     return this.s.service<TeamPlacesOf>(TEAM_PLACES_SERVICE, () => NO_TEAM_PLACES)(projectId);
@@ -434,6 +576,7 @@ export class FlowService {
   }
 }
 
+const creates = (spec: FlowSpec): boolean => spec.then.some((a) => a.kind === 'create');
 /** Types d'éléments qu'il change ou crée. */
 const typesWritten = (spec: FlowSpec): string[] => spec.then.flatMap((a) => (a.kind === 'remind' ? [] : [a.kind === 'create' ? a.typeKey : spec.typeKey]));
 
@@ -507,10 +650,10 @@ export class FlowPersonNames implements PersonNameHolder {
     return this.citing(name).filter(({ row }) => row.removed_at === null).length;
   }
 
-  replace(from: string, to: string, correlationId: string): number {
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
     let n = 0;
     for (const { row, spec } of this.citing(from)) {
-      if (this.s.handedBack(row.project_id)) continue; // copie rendue : elle garde le nom de l'époque
+      if (this.s.handedBack(row.project_id) || within?.(row.project_id) === false) continue; // copie rendue : elle garde le nom de l'époque
       const next = JSON.stringify(withNames(spec, (name) => (sameName(name, from) ? to : name)));
       if (next === row.spec) continue;
       this.s.projects.assertLentConfirmed({ id: row.project_id });

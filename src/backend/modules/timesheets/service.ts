@@ -45,6 +45,7 @@ import {
   remainingByItem,
   summarize,
   TIMESHEET_EVENT_KIND,
+  cellChangedText,
   TIMESHEET_REMAINING_EVENT_KIND,
   UNKNOWN_ITEM,
   UNKNOWN_PROJECT,
@@ -99,11 +100,12 @@ interface RemainingRow {
   updated_by: string;
 }
 
-/** Une case à écrire : `null` ou 0 retire le temps (et sa note). `note` (R-b) : absente, inchangée ; `null`, retirée. */
+/** Une case à écrire : `null` ou 0 retire le temps (et sa note). `expected` : voir le contrat. `note` (R-b) : absente, inchangée ; `null`, retirée. */
 export interface CellInput {
   itemId: string;
   day: string;
   quantity: number | null;
+  expected?: number | null | undefined;
   note?: string | null | undefined;
 }
 
@@ -495,8 +497,13 @@ export class TimesheetsService {
         // R-b (m10) : note absente = inchangée ; sinon rognée, vide = retirée. Retirer le temps retire sa note (la ligne disparaît).
         const note = c.note === undefined ? (before?.note ?? null) : cleanNote(c.note);
         const action = quantity <= 0 ? (before ? ('remove' as const) : ('none' as const)) : !before || before.quantity !== quantity || before.unit !== workload.unit || before.note !== note ? ('write' as const) : ('none' as const);
-        return { c, quantity, note, action, holder, others: rows.filter((r) => r.person_id !== holder).map((r) => r.person_id) };
+        // Ce que la grille montrait : un temps d'une autre unité n'y paraît pas. La valeur voulue déjà enregistrée n'écrase rien (double envoi).
+        const shown = before?.unit === workload.unit ? before.quantity : null;
+        const changed = c.expected !== undefined && roundAmount(c.expected ?? 0) !== (shown ?? 0) && quantity !== (shown ?? 0);
+        return { c, quantity, note, action, holder, shown, changed, others: rows.filter((r) => r.person_id !== holder).map((r) => r.person_id) };
       });
+      const lost = plan.filter((x) => x.changed).map((x) => cellChangedText(targets.get(x.c.itemId)!.ref, x.c.day, x.shown, workload.unit));
+      if (lost.length > 0) throw new PosError('CONFLICT', `${lost.join(' ')} Rien n’a été enregistré.`);
       // 6. R-c (m13, m15) : en mode visa, un jour couvert par un visa posé de la personne est verrouillé — saisie tardive sur un élément
       //    terminé ou annulé comprise ; la réestimation du reste ne l'est pas. Repasser en « Pas de validation » lève le verrou.
       const changedDays = [...new Set(plan.filter((x) => x.action !== 'none').map((x) => x.c.day))];

@@ -23,6 +23,7 @@ import { findType } from '../../../../core/domain/method-model';
 import { isRollupColumn } from '../../../../core/domain/rollups';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
+import { refusal } from '../../../api/refusal';
 import { useSlices } from '../../../components/slices';
 import { useStableCallbacks } from '../../../components/stable-callbacks';
 import { Button, Spinner } from '../../../components/ui';
@@ -66,6 +67,7 @@ import { cardIdOf, useBoardFocus } from './use-board-focus';
 import { useBoardWindows } from './use-board-windows';
 import { useBoardWork } from './use-board-work';
 import { useMoveUndo } from './use-move-undo';
+import { useProjectWorkday } from './use-project-calendars';
 import { UNDO_HINT } from './kanban-undo-messages';
 import { followMode, layoutFromBoard, useStatusChoice, useStatusDrop } from './use-status-follow';
 import { KanbanFilterBar } from './KanbanFilterBar';
@@ -166,7 +168,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Une étiquette retirée (ici ou depuis un autre poste) sort du filtre : `filter` n'est jamais recalé que sur les étiquettes qui existent.
   const known = labels.state?.labels ?? null;
   const { accountKey } = useCurrentPerson();
-  const { filter, setFilter, removedLabelIds, me } = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
+  const { filter, setFilter, removedLabelIds, me, currentName } = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
   // D-550 à D-553 : présentation du tableau, affichage en cours, statuts passés des cartes.
   const { look, ready: lookReady } = useBoardLook(ctx.project.id, view.key, copy || info.mode === 'mixed');
   const start = startDisplay(def, view);
@@ -193,6 +195,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const rulesUi = useRulesState({ projectId: ctx.project.id, viewKey: view.key, skip: copy, writable: canPilot });
   useRulesEngine({ projectId: ctx.project.id, viewKey: view.key, def, active: !moveLocked && !copy, onSay: (text) => toast.info(text) });
   useDueRules({ projectId: ctx.project.id, viewKey: view.key, def, active: !copy, writable: !moveLocked && !copy, onSay: (text) => toast.info(text) });
+  const workdayOf = useProjectWorkday(ctx.project.id, toIsoDate(new Date()));
   useEffect(() => {
     if (!arrangeable) show({ panel: false });
   }, [arrangeable, show]);
@@ -324,7 +327,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // dépassée d'une carte sans étapes (TL1, D-66 : indication du tableau, jamais un retard du projet ; sans lecture de la marque, ni
   // mention ni retenue par le filtre « En retard »).
   const today = toIsoDate(new Date());
-  const { late, datePassed, doneIds, boxCards, env: filterEnv } = computeFilterContext({ def, items, allItems: ctx.items, assignments: labels.state?.assignments ?? [], today, me, doneRows: done.rows, doneReady: done.ready });
+  const { late, datePassed, doneIds, boxCards, env: filterEnv } = computeFilterContext({ def, items, allItems: ctx.items, assignments: labels.state?.assignments ?? [], today, me, doneRows: done.rows, doneReady: done.ready, currentName });
   if (condition.onlyIf) filterEnv.onlyIf = condition.onlyIf;
   // Colonne qui reçoit les cartes nouvelles (T4b) : la colonne choisie si elle est visible, sinon la première colonne visible (comme avant).
   const intakeKey = intakeColumnId(visibleBoard?.columns ?? [], new Set(), archive.intakeId);
@@ -373,7 +376,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // L'étiquette d'un tableau ajouté n'est pas un groupe : quitter ce groupe ferait sortir la carte du tableau (D-606).
   const boardLabel = boardLabelOf(view);
   const axisCtx: AxisContext = {
-    def, typeKeys: view.typeKeys, cards: shownColumns.flatMap((c) => c.cards), late, today,
+    def, typeKeys: view.typeKeys, cards: shownColumns.flatMap((c) => c.cards), late, today, isWorkday: workdayOf,
     labels: (known ?? []).filter((l) => l.id !== boardLabel),
     labelIdsOf: (id) => filterEnv.labelIdsOf(id).filter((l) => l !== boardLabel),
   };
@@ -430,7 +433,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const { onDragOverColumn, onDrop, onCardKey } = moves;
   const inGrid = grid && gridMoves(scope, { grid, ctx: axisCtx, moves, drag, source: dragSource, closedLanes: lanesFold.ids, cardCell: focus.cardCell });
   const { arrangeColumns, moveNow } = arrangeGestures(scope, { busy: work.arranging, setBusy: (arranging) => setWork({ arranging }), focusUi });
-  const gestures = columnGestures(scope, { open, show, work, setWork, sort, menus, focus, limitNote });
+  const gestures = columnGestures(scope, { open, show, work, setWork, sort, menus, focus, limitNote, moveUndo });
   showCard.current = (id) => {
     if (grid) {
       const cells = openCells.filter((c) => c.shown.some((i) => i.id === id));
@@ -684,8 +687,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       setLive(text);
       if (result.item) setPinned(result.item.id);
     } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
+      const { title, lines } = refusal(toApiError(e));
+      toast.error(title, lines);
     }
   };
   const onCardMenu = (item: Item, key: CardMenuKey) => {
@@ -764,8 +767,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           focus.focusFilter();
         },
         (failure: unknown) => {
-          const err = toApiError(failure);
-          toast.error(err.message, err.reasons);
+          const { title, lines } = refusal(toApiError(failure));
+          toast.error(title, lines);
         },
       );
     },
@@ -854,6 +857,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           selected={selected}
           columns={columns}
           placement={placement}
+          statusLayout={statusLayout}
+          undo={moveUndo}
           labels={labels}
           canArchive={archive.canWrite}
           guard={guard}

@@ -321,4 +321,38 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0012_accord_montants_precise',
+    description:
+      'Données envoyées à l’IA : les textes de la classe « Montants » et de l’assistant « Tous les projets » sont précisés ; l’accord de chaque connexion pour eux est à redonner, le reste de l’accord est gardé',
+    up(db) {
+      // Une donnée annoncée autrement demande un nouvel accord (D6). Le réglage garde la case cochée : l'envoi est refusé, avec le
+      // moyen de redonner l'accord, jusqu'à ce que la personne l'accepte. Une liste illisible ne couvrait déjà rien : laissée telle quelle.
+      for (const row of db.all<{ config_id: string; classes: string }>('SELECT config_id, classes FROM provider_data_consents')) {
+        let classes: unknown;
+        try {
+          classes = JSON.parse(row.classes);
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(classes) || !classes.includes('project.amounts')) continue;
+        const kept = classes.filter((k) => k !== 'project.amounts');
+        if (kept.length) db.run('UPDATE provider_data_consents SET classes = ? WHERE config_id = ?', JSON.stringify(kept), row.config_id);
+        else db.run('DELETE FROM provider_data_consents WHERE config_id = ?', row.config_id);
+      }
+      // « Tous les projets » : la rubrique « Assistant IA » propose alors d'étendre l'accord. La date de l'accord général ne bouge pas :
+      // les accords par classe en dépendent.
+      for (const row of db.all<{ id: string; consent: string }>('SELECT id, consent FROM provider_configs WHERE consent IS NOT NULL')) {
+        let consent: { assistants?: unknown; kinds?: unknown } | null;
+        try {
+          consent = JSON.parse(row.consent);
+        } catch {
+          continue;
+        }
+        if (!consent || !Array.isArray(consent.assistants) || !consent.assistants.includes('portfolio')) continue;
+        const kinds = Array.isArray(consent.kinds) ? { kinds: consent.kinds.filter((k) => k !== 'portfolio.projects' && k !== 'portfolio.found') } : {};
+        db.run('UPDATE provider_configs SET consent = ? WHERE id = ?', JSON.stringify({ ...consent, assistants: consent.assistants.filter((a) => a !== 'portfolio'), ...kinds }), row.id);
+      }
+    },
+  },
 ];

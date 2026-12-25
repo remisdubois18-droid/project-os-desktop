@@ -105,15 +105,15 @@ describe('CAL-f — les mots (jours de travail) et la phrase de transition', () 
   it('les écrans des jours de travail ajoutent les boutons d’échéance', () => {
     // CAL-l (D-183 (1), D-184 QL-3) : les répétitions « tous les N jours de travail » comptent ces jours ; les autres (dont les existantes, tant qu'on ne change pas leur façon de compter) restent en jours du calendrier.
     expect(TEAM_PHRASE).toBe(
-      'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.',
+      'Ces jours comptent pour les règles et les boutons d’échéance, les rappels, les messages, le planning et les répétitions « tous les N jours de travail ». Ils comptent aussi pour la charge, les écarts des références, la revue des risques, le préavis des marchés, les jalons à surveiller et les prêts. Les autres répétitions restent en jours du calendrier : tous les N jours, semaines, mois ou années, jours de la semaine choisis, rang dans le mois.',
     );
-    expect(ONLY_RECORDED_NOTE).toContain('seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages, les boutons d’échéance et les répétitions « tous les N jours de travail » (pour les cartes et les éléments dont vous êtes le responsable)');
-    // CAL-h, à l'intégration : le planning compte ces jours (les barres dont la personne est responsable).
-    expect(ONLY_RECORDED_NOTE).toContain('la charge (dont vous êtes la ressource) et le planning (les barres dont vous êtes le responsable)');
+    expect(ONLY_RECORDED_NOTE).toContain('Ces jours comptent pour ce dont vous êtes responsable : règles et boutons d’échéance, rappels, messages, planning, répétitions « tous les N jours de travail ».');
+    // Revue des risques, préavis des marchés et jalons à surveiller comptent aussi ces jours.
+    expect(ONLY_RECORDED_NOTE).toContain('Ils comptent aussi pour votre charge, la revue de vos risques, le préavis de vos marchés et vos jalons à surveiller.');
     expect(ONLY_RECORDED_NOTE).not.toContain('le planning et les autres alertes ne les utilisent pas encore');
     // CAL-j, Demande J2 : plus aucun lot prévu (seule F2 reste ouverte) ; l'échéance d'un prêt ne compte jamais les jours d'une personne (Q1 (1)) : elle n'est pas citée.
     expect(ONLY_RECORDED_NOTE).not.toContain('Les prochaines livraisons');
-    expect(ONLY_RECORDED_NOTE).toContain('les autres alertes ne les utilisent pas, et les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois » restent comptées en jours du calendrier.');
+    expect(ONLY_RECORDED_NOTE).toContain('Les autres répétitions restent en jours du calendrier');
     expect(ONLY_RECORDED_NOTE).not.toContain('en attendant une décision');
     expect(ONLY_RECORDED_NOTE).not.toMatch(/prêt/);
   });

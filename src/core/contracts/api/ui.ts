@@ -11,6 +11,8 @@ import { idSchema, noParams, type ModuleApi } from './common';
 export const UNSAVED_LABEL_MAX = 300;
 export const UNSAVED_VALUE_MAX = 2_000_000;
 export const UNSAVED_FIELDS_MAX = 1000;
+/** Taille d'un brouillon gardé pendant l'écriture (signes) ; au-delà il est refusé, et l'écran le dit. */
+export const DRAFT_CONTENT_MAX = 30_000_000;
 /** Écran d'où vient la saisie, tel que l'interface le nomme (`Route` de `shell/navigation.ts`) : mots courts seulement. */
 const unsavedRouteSchema = z.record(z.string().max(32), z.string().max(200)).refine((r) => Object.keys(r).length <= 8, 'Écran inconnu.');
 
@@ -59,6 +61,28 @@ export interface UnsavedWaiting {
   at: string;
 }
 
+/** Ce qui s'écrit : un document (`subjectId` : son élément) ou un brouillon de méthode du Studio (« clé@version »). */
+export type DraftKind = 'document' | 'method';
+
+/** Brouillon qui attend sa reprise ; son contenu se lit par `ui.readDraft`. */
+export interface WaitingDraft {
+  id: string;
+  kind: DraftKind;
+  subjectId: string;
+  /** `null` : méthode. */
+  projectId: string | null;
+  /** Référence du document, ou version de la méthode. */
+  ref: string;
+  title: string;
+  /** Dernière version du document, ou révision de la méthode, connue pendant l'écriture. */
+  baseVersion: number;
+  /** Vrai : l'écran d'écriture était ouvert (arrêt brutal, fenêtre fermée) ; faux : quitté sans enregistrer. */
+  interrupted: boolean;
+  at: string;
+}
+
+const draftSubject = { kind: z.enum(['document', 'method']), subjectId: z.string().min(1).max(200) };
+
 export const uiParams = {
   /** Préférences, toutes portées ; rien d'enregistré : liste vide (le modèle par défaut s'applique). */
   'ui.getPreferences': noParams,
@@ -93,6 +117,16 @@ export const uiParams = {
    * sauf `confirmedOther` (confirmée à l'écran) ; la suppression est alors inscrite au Journal, sans le texte.
    */
   'ui.discardUnsaved': z.strictObject({ id: idSchema, confirmedOther: z.literal(true).optional() }),
+  /**
+   * Garde le brouillon d'un document (page, présentation, classeur, tableau blanc, schéma) ou d'une méthode pendant l'écriture, dans la base chiffrée de ce poste ; mêmes
+   * exclusions que `ui.keepUnsaved`. `id` absent : nouvelle copie. `content` : propre à l'éditeur, rendu tel quel. Projet clos : `FORBIDDEN`.
+   */
+  'ui.keepDraft': z.strictObject({ id: idSchema.optional(), ...draftSubject, baseVersion: z.number().int().min(0), content: z.string().min(1).max(DRAFT_CONTENT_MAX), open: z.boolean() }),
+  /** Brouillons de la personne pour un document ou une méthode ; sans `of` : ceux qu'un arrêt a coupés, dans tout l'Espace de travail. */
+  'ui.waitingDrafts': z.strictObject({ of: z.strictObject(draftSubject).optional() }),
+  /** Contenu d'un brouillon ; `NOT_FOUND` s'il n'existe plus ou s'il est à une autre personne. */
+  'ui.readDraft': z.strictObject({ id: idSchema }),
+  'ui.discardDraft': z.strictObject({ id: idSchema }),
 } as const;
 
 export type UiPreferenceEntry =
@@ -116,6 +150,10 @@ export interface UiResults {
   'ui.claimUnsaved': null;
   'ui.readOtherUnsaved': UnsavedCopy;
   'ui.discardUnsaved': null;
+  'ui.keepDraft': { id: string; at: string };
+  'ui.waitingDrafts': WaitingDraft[];
+  'ui.readDraft': { id: string; kind: DraftKind; subjectId: string; baseVersion: number; content: string };
+  'ui.discardDraft': null;
 }
 
 export type UiApi = ModuleApi<typeof uiParams, UiResults>;

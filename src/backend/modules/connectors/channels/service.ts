@@ -7,22 +7,28 @@
  *   du projet : s'il a changé depuis l'aperçu, rien ne part.
  * - Un canal n'envoie que ce qui vient de **son** projet.
  */
-import { itemMessage, minutesMessage, progressMessage, textMessage, type ChannelMessage } from '../../../../core/connectors/channels/content';
+import { phaseMilestoneLabel } from '../../../../core/domain/phases';
+import { itemMessage, minutesMessage, progressMessage, textMessage, type ChannelMessage, type MeetingWords } from '../../../../core/connectors/channels/content';
 import { renderChannelMessage, tooLongMessage } from '../../../../core/connectors/channels/render';
 import { CHANNEL_TOOL_LABELS, checkChannelAddress, type ChannelTool } from '../../../../core/connectors/channels/tools';
 import type { ChannelContent, ChannelContentKind, ChannelPreview, ChannelSend, ChannelSummary } from '../../../../core/contracts/api/connectors-canaux';
-import type { MeetingDetail } from '../../../../core/contracts/api/meetings';
+import { meetingHoursLabel, meetingHoursOfRow, type MeetingDetail, type MeetingHoursColumns } from '../../../../core/contracts/api/meetings';
 import { chosenMinutes } from '../../../../core/meetings/chosen-minutes';
 import type { Item } from '../../../../core/contracts/entities';
 import { PosError } from '../../../../core/contracts/errors';
+import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
+import { findType } from '../../../../core/domain/method-model';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
 import type { SecretStore } from '../../../app/secrets';
 import { checksumOf } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
+import { LIVE_PROJECT, assertCanSend } from '../trashed';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, type AccordWords } from '../accord';
+import { stationZone } from '../agenda/ports';
+import { meetingPlaceField } from '../../../../core/meetings/place';
 import { postToChannel } from './post';
 
 export const CHANNEL_ENTITY = 'connector_channel';
@@ -110,7 +116,7 @@ export class ChannelService {
 
   list(p: { projectId?: string | undefined; includeArchived?: boolean | undefined } = {}): ChannelSummary[] {
     return this.s.db
-      .all<Row>('SELECT * FROM connector_channels WHERE (? IS NULL OR project_id = ?) AND (? = 1 OR archived_at IS NULL) ORDER BY created_at, id', p.projectId ?? null, p.projectId ?? null, p.includeArchived ? 1 : 0)
+      .all<Row>(`SELECT * FROM connector_channels WHERE ${LIVE_PROJECT} AND (? IS NULL OR project_id = ?) AND (? = 1 OR archived_at IS NULL) ORDER BY created_at, id`, p.projectId ?? null, p.projectId ?? null, p.includeArchived ? 1 : 0)
       .map((r) => this.toSummary(r));
   }
 
@@ -175,17 +181,33 @@ export class ChannelService {
     return item;
   }
 
+  /** Heures et lieu d'une réunion, comme dans l'agenda relié ; le fuseau n'est nommé que s'il n'est pas celui du poste. */
+  private meetingWords(def: MethodDefinition, item: Item): MeetingWords | undefined {
+    const type = findType(def, item.typeKey);
+    if (!type?.traits.includes('meeting')) return undefined;
+    const hours = meetingHoursOfRow(this.s.db.get<MeetingHoursColumns>('SELECT start_time, end_time, time_zone FROM meeting_details WHERE meeting_id = ?', item.id));
+    return { hours: hours && meetingHoursLabel(hours, stationZone()), placeKey: meetingPlaceField(type) };
+  }
+
   private async message(r: Row, content: ChannelContent): Promise<ChannelMessage> {
     const project = this.s.projects.get(r.project_id);
     const def = this.s.projects.methodOf(project);
     switch (content.kind) {
       case 'text':
         return textMessage({ projectName: project.name, text: content.text });
-      case 'item':
-        return itemMessage({ projectName: project.name, def, item: this.ownItem(r, content.itemId, 'Cet élément') });
+      case 'item': {
+        const item = this.ownItem(r, content.itemId, 'Cet élément');
+        return itemMessage({ projectName: project.name, def, item, meeting: this.meetingWords(def, item) });
+      }
       case 'progress': {
         const today = toIsoDate(new Date(this.s.now()));
-        return progressMessage({ projectName: project.name, def, items: this.s.items.list({ projectId: project.id }), today, calendarOf: await this.ports.calendarOf(project.id, today) });
+        const steps = (def.phases.length ? this.s.phases.overview(project.id).phases : []).map((x) => ({
+          label: x.label,
+          milestoneLabel: phaseMilestoneLabel(x.label, def.phases.find((d) => d.key === x.key)?.exit?.label),
+          plannedEnd: x.plannedEnd,
+          passed: x.status === 'passed',
+        }));
+        return progressMessage({ projectName: project.name, def, steps, items: this.s.items.list({ projectId: project.id }), today, calendarOf: await this.ports.calendarOf(project.id, today) });
       }
       case 'minutes': {
         this.ownItem(r, content.meetingId, 'Cette réunion');
@@ -197,10 +219,16 @@ export class ChannelService {
     }
   }
 
+  private sendable(id: string): Row {
+    const r = this.active(id);
+    assertCanSend(this.s, r.project_id);
+    return r;
+  }
+
   private async prepared(p: { id: string; content: ChannelContent }, minute: string): Promise<{ r: Row; url: string; preview: ChannelPreview; content: string }> {
-    const message = await this.message(this.active(p.id), p.content);
-    // Relu après l'attente : un canal retiré entre-temps n'envoie rien.
-    const r = this.active(p.id);
+    const message = await this.message(this.sendable(p.id), p.content);
+    // Relu après l'attente : un canal retiré, ou un projet supprimé entre-temps, n'envoie rien.
+    const r = this.sendable(p.id);
     const to = this.address(r);
     if (!to) throw new PosError('VALIDATION', NO_ADDRESS);
     const rendered = renderChannelMessage(r.tool, message);

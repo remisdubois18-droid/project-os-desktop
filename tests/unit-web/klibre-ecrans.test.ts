@@ -296,13 +296,14 @@ describe('textes : aucun mot interne, aucune promesse devenue fausse', () => {
     for (const gone of ['NO_STEPS_MESSAGE', 'notAllowedTitle', 'notAllowedLines', 'addedInFirstColumn', 'DEROGATE_BUTTON', 'derogationHint']) expect(CARD_TEXTS, gone).not.toHaveProperty(gone);
     for (const gone of ['modeFixedLine', 'MODE_FIXED_WHY', 'LIMITED_FIXED', 'COLUMN_HIDE', 'COLUMN_SHOW', 'COLUMN_MERGE', 'COLUMNS_RESET', 'resetAsk', 'hideAsk', 'hiddenLine', 'mergeAsk', 'shownName', 'startColumnCannotHide']) expect(COLUMN_TEXTS, gone).not.toHaveProperty(gone);
   });
-  it('aide du sujet « Kanban » : colonnes à soi, outil facultatif, l’étape se change en ouvrant la carte', () => {
+  it('aide du sujet « Kanban » : colonnes à soi, outil facultatif, ce que fait un déplacement', () => {
     const kanban = FUNCTION_TOPICS.find((t) => t.id === 'kanban')!;
-    // NOV-02 (audit du 21/12/2026) : paragraphe raccourci ; le sens est gardé (colonnes à soi, statut qui ne suit la colonne que sur choix).
+    // NOV-02 (audit du 21/12/2026) : paragraphe raccourci ; le sens est gardé (colonnes à soi, ce que fait un déplacement).
     expect(kanban.text).toContain('Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez et déplacez comme vous voulez.');
     // l3-6 (D-293 Q28) : le choix du chef de projet, par projet, est dit.
-    expect(kanban.text).toContain('Déplacer une carte ne change pas son statut, sauf si vous avez choisi, pour ce projet, que le statut suit la colonne');
-    expect(kanban.text).toContain('pour changer le statut d’une carte, ouvrez-la');
+    // Le réglage de départ a changé depuis : le statut suit la colonne, et « Changer… » l'arrête.
+    expect(kanban.text).toContain('Déplacer une carte vers la colonne d’un statut de la méthode lui donne ce statut ; une colonne que vous avez ajoutée ne fait que ranger.');
+    expect(kanban.text).toContain('Pour que le tableau ne fasse que ranger, cliquez « Changer… »');
     expect(kanban.text).not.toMatch(/tableau libre|celles de la méthode|quand la méthode n’en fixe pas/);
   });
 });

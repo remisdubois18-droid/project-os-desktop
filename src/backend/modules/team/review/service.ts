@@ -31,6 +31,7 @@ import { dbStamp, quoteIdent as q } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { ADMINS } from '../changes/admin-scope';
+import { daysLaidAside } from '../changes/arrival';
 import type { ExchangedTable, Row, Value } from '../changes/catalog';
 import type { AsideOp, TeamChanges } from '../changes/engine';
 import { cellId, foldRow, type Write } from '../changes/fold';
@@ -39,12 +40,13 @@ import { teamChangesOf } from '../changes/service';
 import { projectOf } from '../changes/time-scope';
 import { teamPort } from '../members/ports';
 import { portfolioSharing } from '../portfolio-sharing';
+import { doublesOf } from '../rights/doubles';
 import { myRights } from '../rights/gate';
 import { teamHere } from '../rights/port';
 import { ReviewTexts, shorten, splitCell, together } from './texts';
 
 /** Où est une entrée. `of` : table échangée, ou la sorte de saisie refusée ; `cell` : première case du groupe. */
-type Place = readonly [kind: 'cell' | 'gone' | 'aside' | 'lot' | 'unsent' | 'milestone' | 'late', scope: string, of: string, key: string, cell: string];
+type Place = readonly [kind: 'cell' | 'gone' | 'aside' | 'lot' | 'unsent' | 'milestone' | 'late' | 'arrival' | 'double', scope: string, of: string, key: string, cell: string];
 const idOf = (p: Place): string => JSON.stringify(p);
 const markOf = (...parts: unknown[]): string => sha256(JSON.stringify(parts)).slice(0, 32);
 
@@ -93,6 +95,7 @@ const HOURS = 'timesheets_entries';
 type IsRead = (id: string, lasting: string) => boolean;
 const CHANGED = 'Cette saisie a changé depuis : relisez la liste avant de choisir.';
 const SUMMARY_MAX = 120;
+const DAYS_MAX = 300;
 const quoted = (text: string): string => (text === '' ? 'vide' : `« ${shorten(text.replace(/\s+/g, ' '), SUMMARY_MAX)} »`);
 
 export class TeamReview {
@@ -122,7 +125,7 @@ export class TeamReview {
   private search(): Found[] {
     const read = new Map(this.s.db.all<{ id: string; mark: string }>('SELECT id, mark FROM team_review_read').map((r) => [r.id, r.mark]));
     const isRead: IsRead = (id, lasting) => [lasting, REDONE].includes(read.get(id) ?? '');
-    const found = [...this.conflicts(), ...this.kept(), ...this.lostAdditions(), ...this.asides(), ...this.refused(isRead), ...this.late(), ...this.milestones()];
+    const found = [...this.conflicts(), ...this.kept(), ...this.lostAdditions(), ...this.asides(), ...this.refused(isRead), ...this.late(), ...this.milestones(), ...this.arrival()];
     // Un projet à la corbeille n'attend plus rien ; tout revient avec lui.
     return found.filter(({ entry, lasting, project }) => !isRead(entry.id, lasting) && !(project && isProjectTrashed(project)));
   }
@@ -856,6 +859,43 @@ export class TeamReview {
           others,
           at: last.decided_at,
           mine: shown.mine || others.some((o) => o.mine),
+          actions: ['seen'],
+        }),
+      ];
+    });
+  }
+
+  /** D-619 : ce que cet Espace de travail avait avant l'équipe, et qui ne s'est pas réuni avec elle. */
+  private arrival(): Found[] {
+    const days = daysLaidAside(this.s.db);
+    return [
+      ...(days
+        ? [this.make(['arrival', 'team', 'events', days.id, ''], days.id, null, { text: 'Jours de travail', itemId: null }, {
+            kind: 'moved',
+            message: `Les jours de travail de l’équipe remplacent ceux réglés ici avant votre entrée. Avant : ${shorten(days.before.join(' ; '), DAYS_MAX)}. Le Journal garde la liste entière. Un administrateur de l’équipe peut les ajouter.`,
+            at: days.at,
+            mine: true,
+            actions: ['seen'],
+          })]
+        : []),
+      ...this.doubles(),
+    ];
+  }
+  /** Les deux copies ne se mélangent pas : la personne choisit. Rangé avec l'équipe : la portée du projet n'est pas suivie ici. */
+  private doubles(): Found[] {
+    return doublesOf(this.s).flatMap(({ projectId, scope, by, sharer }) => {
+      const project = this.project(projectId);
+      if (!project) return [];
+      const trashed = isProjectTrashed(project);
+      // Rendue, la copie d'ici ne se duplique pas.
+      const keep = this.s.handedBack(projectId) ? '' : 'dupliquez la vôtre si vous voulez la garder, puis ';
+      const next = trashed ? 'La vôtre est à la corbeille : pour recevoir celle de l’équipe, effacez-la définitivement.' : `Vous voyez la vôtre, pas celle de l’équipe. Pour recevoir celle de l’équipe, ${keep}supprimez la vôtre définitivement.`;
+      return [
+        this.make(['double', 'team', 'projects', projectId, scope], `${by}${trashed ? ' corbeille' : ''}`, trashed ? null : project, { text: project.name, itemId: null }, {
+          kind: 'moved',
+          message: `Ce projet est partagé par ${sharer ?? 'une personne de l’équipe'}, mais une autre copie était déjà ici. ${next}`,
+          at: '',
+          mine: true,
           actions: ['seen'],
         }),
       ];

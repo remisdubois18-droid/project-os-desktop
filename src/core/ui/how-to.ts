@@ -1,5 +1,5 @@
 /**
- * Aide › « Comment faire… » (audit du 21/12/2026, NOV-02) : douze fiches courtes sur les tâches de base, dans les mots de
+ * Aide › « Comment faire… » (audit du 21/12/2026, NOV-02) : quinze fiches courtes sur les tâches de base, dans les mots de
  * la personne. Une seule source pour l'Aide (onglet « Comment faire… ») et pour « Rechercher ou demander » (Ctrl + K), où
  * chaque fiche est proposée « Aide : … ». Données seules : aucun appel, aucune règle métier.
  *
@@ -83,7 +83,7 @@ export const HOW_TO: readonly HowTo[] = [
       'Ouvrez le projet, volet « Documents », rubrique « Documents ».',
       'Cliquez « Créer un livrable (note de cadrage…) » : les documents proposés s’affichent, « Note de cadrage » en fait partie.',
       'Cliquez « Créer ce livrable » : le document est préparé avec les informations déjà saisies dans le projet ; une information absente est signalée, jamais inventée.',
-      'Complétez le document, puis rangez-le dans le projet.',
+      'Cliquez « Modifier dans Project OS » pour compléter le document, puis « Enregistrer comme version ».',
       'Si la rubrique « Documents » n’existe pas, la méthode du projet ne prévoit pas de documents.',
     ],
   },
@@ -123,7 +123,7 @@ export const HOW_TO: readonly HowTo[] = [
       'Saisissez le mot de passe de l’Espace de travail. Cochez « Se souvenir sur ce poste » pour ne plus le saisir sur ce PC (seulement sur un poste qui n’est qu’à vous).',
       'Un Espace de travail qui n’est pas dans la liste s’ouvre par « Ouvrir un autre Espace de travail ou en créer un », puis « Choisir le dossier d’un Espace de travail… ».',
       'Sur un nouveau poste, avec votre fichier de sauvegarde : « Restaurer une sauvegarde… ».',
-      'Pour passer d’un Espace de travail à un autre, « Changer d’Espace de travail » est en bas du menu de gauche.',
+      'Pour passer d’un Espace de travail à un autre : tout en bas du menu de gauche, cliquez « Changer », à côté du nom de l’Espace de travail.',
     ],
   },
   {
@@ -156,7 +156,7 @@ export const HOW_TO: readonly HowTo[] = [
     title: 'Changer son nom',
     words: 'nom changer modifier prenom auteur profil moi identite',
     steps: [
-      'En bas du menu de gauche, cliquez « Modifier mon nom ».',
+      'Tout en bas du menu de gauche, cliquez « Modifier », à côté de votre nom.',
       'Écrivez votre prénom et votre nom, puis « Enregistrer ».',
       'Le nouveau nom vaut pour les prochaines modifications ; l’historique déjà écrit n’est pas changé.',
       'Après votre premier partage de projet par fichier, le nom est confirmé : il ne se change plus qu’une fois, dans la rubrique « Partage de projets ».',
@@ -171,6 +171,41 @@ export const HOW_TO: readonly HowTo[] = [
       'Tableau de bord d’un projet ou Portefeuille : « Imprimer » ouvre la boîte d’impression de Windows.',
       'Pour un fichier à joindre ou à imprimer plus tard, « Exporter… » enregistre le tableau de bord en PDF ou en Excel.',
       'Un tableau Kanban s’imprime en colonnes avec « Imprimer en colonnes… ».',
+    ],
+  },
+  {
+    id: 'me-rappeler',
+    title: 'Me faire rappeler quelque chose',
+    words: 'rappel rappeler rappelle alerte alarme prevenir notification oublier echeance memo',
+    steps: [
+      'Sur un élément : ouvrez sa fiche, puis « Me le rappeler ». Choisissez un moment proposé, ou « Choisir la date et l’heure… ».',
+      'Sans élément : cliquez « Rappels », en haut de l’écran, puis « Nouveau rappel ».',
+      'Le moment venu, le rappel s’affiche si l’Espace de travail est ouvert. Sinon, il attend dans « Rappels ».',
+      'Il disparaît avec « Fait », ou revient au moment choisi avec « Plus tard ».',
+    ],
+  },
+  {
+    id: 'automatiser',
+    title: 'Automatiser un geste répété',
+    words: 'automatisme automatiser automatique automatisation regle declencher modele repeter',
+    entry: 'shell:projects',
+    steps: [
+      'Ouvrez le projet, volet « Fiche projet », rubrique « Automatismes ».',
+      'Choisissez une phrase sous « Modèles prêts », ou cliquez « Nouvel automatisme ».',
+      'Dites quand il agit et ce qu’il fait, puis enregistrez.',
+      'Chaque passage est écrit dans la rubrique et dans l’historique de l’élément. Annuler votre geste défait aussi ce que l’automatisme avait fait.',
+      '« Mettre les automatismes en pause » les arrête tous dans ce projet.',
+    ],
+  },
+  {
+    id: 'raccourcis-clavier',
+    title: 'Aller plus vite avec le clavier',
+    words: 'raccourci clavier touche ctrl vite',
+    steps: [
+      'Ctrl + / montre tous les raccourcis, depuis n’importe quel écran. Sur un clavier français : Ctrl + Maj + : ou la touche / du pavé numérique.',
+      'Ctrl + K cherche partout et mène à un écran ou à un geste.',
+      'Ctrl + N crée avec le bouton de l’écran ; Ctrl + S enregistre la saisie en cours.',
+      'La même liste est dans l’Aide, onglet « Raccourcis ».',
     ],
   },
 ];

@@ -233,11 +233,11 @@ describe('mandat-l4-2 — refus et panne : la simulation dit pourquoi, sans rien
     expect(r.options[0]!.refused[0]!.text).toContain('jour du serveur inconnu');
   });
 
-  it('élément déjà commencé dont le report pousse une suivante : simulé, avec le rappel de la réponse 7 (D-274)', () => {
+  it('élément déjà commencé dont le report pousse une suivante : simulé, avec le rappel de ce que le report repousse (D-274)', () => {
     const { base, baies } = situation08();
     const started = { ...base, projects: base.projects.map((p) => ({ ...p, items: p.items.map((i) => (i.id === baies.id ? { ...i, state: 'en_cours' } : i)) })) };
     const r = simulateWorkloadScenario(started, ask([{ kind: 'postpone', itemId: baies.id, workdays: 5 }]));
-    expect(r.options[0]!.applied[0]!.warning).toContain('D-274');
+    expect(r.options[0]!.applied[0]!.warning).toBe('Élément déjà commencé : ce report repousse d’autres tâches ou la fin du projet.');
   });
 
   it('jours du calendrier (jours de travail non lus) : aucun report en jours de travail', () => {

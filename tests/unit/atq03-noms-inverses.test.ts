@@ -29,7 +29,7 @@ describe('ATQ-03 — types refusés à l’ajout sur une carte (décision du pro
     expect(isRefusedCardFileType(name)).toBe(false);
   });
   it('le message dit pourquoi en mots simples, sans nom technique seul', () => {
-    expect(CARD_FILE_TYPE_REFUSAL).toMatch(/ne peut pas être joint à une carte/);
+    expect(CARD_FILE_TYPE_REFUSAL).toMatch(/ne peut pas être joint à un élément/);
     expect(CARD_FILE_TYPE_REFUSAL).toMatch(/lancer un programme ou se connecter à un autre ordinateur/);
     expect(CARD_FILE_TYPE_REFUSAL).toMatch(/Rien n’a été ajouté\.$/);
     expect(CARD_FILE_TYPE_REFUSAL).not.toMatch(/\.(chm|iso|xll|rdp)\b/);

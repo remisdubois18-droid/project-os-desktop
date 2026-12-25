@@ -12,14 +12,16 @@
  * ni aucune exécution.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { STATION_ID_FILE } from '../../src/backend/workspace/lock';
 import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv } from '../helpers/backend';
-import { launch, sandbox, shot, autoriserExtensionsNonSignees } from './app';
+import { autoriserExtensionsNonSignees, launch, reglagesDuPoste, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
 
 /** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
@@ -69,6 +71,9 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
     await backend.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [{ fingerprint: prepared.signature.fingerprint!, name: 'Éditeur de démonstration' }] });
     await backend.call('extensions.install', { path: ext, checksum: prepared.checksum, grants: [{ permission: 'ui.panel', scope: { kind: 'workspace' } }] });
     env.cleanup();
+    // Un accord ne vaut que sur le poste où il a été donné : le poste de la préparation est celui qui ouvre ensuite l'espace.
+    mkdirSync(reglagesDuPoste(s), { recursive: true });
+    copyFileSync(join(s.root, 'preparation', STATION_ID_FILE), join(reglagesDuPoste(s), STATION_ID_FILE));
   }
   const { app, page } = await launch(s);
   if (codeRefusal === null) {

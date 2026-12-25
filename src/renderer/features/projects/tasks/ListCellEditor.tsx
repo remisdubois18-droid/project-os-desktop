@@ -6,6 +6,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { displayValue } from '../../../../core/domain/fields';
 import { findState, findWorkflow } from '../../../../core/domain/method-model';
 import { useDirtyGuard } from '../../../components/leave-guard';
 import { FieldInput } from '../../../components/FieldInput';
@@ -35,13 +36,17 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
   const field = editableField(def, item, column);
   const flow = findWorkflow(def, item.typeKey);
   // Figée à l'ouverture : une valeur changée ailleurs entre-temps n'est pas écrasée par une case qu'on quitte.
-  const [start] = useState<FieldValue>(() => (column === 'state' ? (findState(flow, item.state)?.label ?? null) : column === 'phase' ? (item.phase ?? null) : (item.fields[column] ?? null)));
+  const now: FieldValue = column === 'state' ? (findState(flow, item.state)?.label ?? null) : column === 'phase' ? (item.phase ?? null) : (item.fields[column] ?? null);
+  const [start] = useState<FieldValue>(now);
   const [draft, setDraft] = useState<FieldValue>(start);
   // Une seule écriture : Entrée ferme la case, ce qui la quitte aussi.
   const over = useRef(false);
   const byKeyboard = useRef(false);
   const refused = useRef<FieldValue | undefined>(undefined);
   const [unreadable, setUnreadable] = useState(false);
+  // Refusée parce que la valeur a changé ailleurs : la nouvelle est montrée, et seule Entrée la remplace.
+  const [wasRefused, setWasRefused] = useState(false);
+  const changed = wasRefused && field !== null && (now ?? '') !== (start ?? '');
   const people = usePeople();
   const picks = column === 'state' || column === 'phase' || field?.type === 'enum' || (field?.type === 'person' && people !== null) || field?.type === 'boolean';
   const dirty = (draft ?? '') !== (start ?? '');
@@ -53,12 +58,13 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
       return false;
     }
     over.current = true;
-    const ok = (value ?? '') === (start ?? '') || (await onSave(item, { column, value, from: start }));
+    const ok = (value ?? '') === ((changed ? now : start) ?? '') || (await onSave(item, { column, value, from: changed ? now : start }));
     // Un choix refusé ne reste pas dans la case : il serait redemandé à chaque sortie. Un texte, lui, reste à corriger.
     if (ok || picks) onDone(refocus);
     else {
       over.current = false;
       refused.current = value;
+      setWasRefused(true);
     }
     return ok;
   };
@@ -99,7 +105,7 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
       onBlur={(e) => {
         if (e.currentTarget.contains(e.relatedTarget)) return;
         // Un nom en cours d'ajout ne s'enregistre pas en partant.
-        if (!frame.current?.querySelector('[data-person-add]') && (refused.current === undefined || refused.current !== draft)) void save(draft, false);
+        if (!changed && !frame.current?.querySelector('[data-person-add]') && (refused.current === undefined || refused.current !== draft)) void save(draft, false);
       }}
     >
       <label className="sr-only" htmlFor={id}>
@@ -115,6 +121,11 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
             </option>
           ))}
         </select>
+      )}
+      {changed && (
+        <span className="small error" role="alert" data-testid="cell-changed">
+          Vaut maintenant {(now ?? '') === '' ? '(vide)' : `« ${displayValue(field, now)} »`}. Entrée la remplace, Échap la garde.
+        </span>
       )}
       {unreadable && (
         <span className="small error" role="alert">

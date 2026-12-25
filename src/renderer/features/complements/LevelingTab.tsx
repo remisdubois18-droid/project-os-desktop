@@ -4,7 +4,7 @@
  *
  * Lectures (aucune méthode nouvelle, CH-12) : la charge telle que l'onglet « Charge » la lit (`finance.workload`) ; les liens de dépendance
  * (`links.list`, par `call`) ; les jours de travail (`loadCalendarsFor`, comme `loadTeamCalendar`), d'où le calendrier de l'équipe et le résolveur de la charge (`workloadDaysResolver`). Le calcul est l'aide pure
- * `core/leveling/leveling.ts` ; les écritures sont celles du Gantt (`planMove`, `writeShift`, `undoChange` : `items.update` avec `rev`, l'annulation
+ * `core/leveling/leveling.ts` ; les écritures sont celles du Gantt (`shiftPlan`, `writeShift`, `undoChange` : `items.update` avec `rev`, l'annulation
  * relit chaque élément et ne remet que ce qui porte encore la valeur écrite).
  *
  * Copie ou projet non modifiable : **aucune proposition n'est calculée ni montrée** (ni cases, ni bouton), seule la phrase qui dit

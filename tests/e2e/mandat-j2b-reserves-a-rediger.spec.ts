@@ -113,7 +113,7 @@ test('visa avec réserves exclu par la méthode, sections « à rédiger » mont
   await ouvrir.getByTestId('visa-open-submit').click();
   await expect(visas.getByTestId('visa-notice')).toHaveText('Circuit de visa ouvert.');
   await expect(visas.getByTestId('visa-sections')).toHaveText('13 sections à rédiger dans la version 1 — le visa reste possible');
-  await visas.getByRole('button', { name: 'Inscrire le visa reçu de Marie Martin' }).click();
+  await visas.getByRole('button', { name: 'Inscrire le visa reçu : Marie Martin' }).click();
   let form = visas.getByTestId('visa-form');
   await form.getByTestId('visa-verdict-favorable_with_reserves').check();
   await form.getByLabel('Motif').fill('Deux anomalies mineures à corriger');
@@ -133,7 +133,7 @@ test('visa avec réserves exclu par la méthode, sections « à rédiger » mont
 
   // 3. Elle fait changer le visa en « Favorable », dans l'encart : la preuve est faite sur la version 1.
   await ligne.getByRole('button', { name: /PV-1 PV de recette/ }).click();
-  await visas.getByRole('button', { name: 'Changer le visa reçu de Marie Martin' }).click();
+  await visas.getByRole('button', { name: 'Changer le visa reçu : Marie Martin' }).click();
   form = visas.getByTestId('visa-form');
   await form.getByTestId('visa-verdict-favorable').check();
   await form.getByLabel('Cause du changement').fill('Anomalies corrigées, confirmé par Marie Martin');

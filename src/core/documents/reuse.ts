@@ -106,21 +106,35 @@ export interface BindingLite {
 
 export type SlotsAvailability = { available: true } | { available: false; reason: string };
 
+/** Une version vue par la disponibilité. `startedFrom` : version dont son fichier est la suite (0 : aucune, page écrite ici) ; absent : la précédente. */
+export interface ReadableVersion {
+  version: number;
+  source: string;
+  startedFrom?: number | undefined;
+}
+
 const NOT_READ_BACK = 'Le format de ce document ne permet pas de relire les valeurs saisies dans le fichier : seuls les champs du document sont repris.';
 const IMPORTED = 'Cette version vient d’un fichier importé, sans les repères de l’application : ses valeurs ne sont pas relues, seuls les champs du document sont repris.';
 const NOT_FROM_MODEL = 'Ce document ne vient pas d’un modèle : les valeurs saisies dans le fichier ne sont pas relues, seuls les champs du document sont repris.';
+const OLDER_GENERATION = 'Cette version repart d’une version d’avant la dernière génération : ses valeurs ne sont pas relues, seuls les champs du document sont repris.';
 
 /**
- * Les valeurs du fichier sont-elles relisibles ? Décidé d'après la **lignée** de la version cible : parmi les versions
- * `generated` ou `imported` de numéro au plus égal à la cible, la plus récente doit être `generated` (une copie relevée
- * d'une version importée n'a pas de repères). Jamais d'après le résultat des écarts, qui dirait « manque » partout.
+ * Les valeurs du fichier sont-elles relisibles ? Décidé d'après la **lignée** de la version cible : on remonte de version de départ en
+ * version de départ. Une saisie faite dans Project OS (`startedFrom`) ou dans l'éditeur du poste (`external`) garde les repères du
+ * modèle ; un fichier importé d'ailleurs n'en a pas. Le départ doit être la dernière génération, celle que relit la section des écarts.
+ * Jamais d'après le résultat des écarts, qui dirait « manque » partout.
  */
-export function slotsAvailability(versions: readonly { version: number; source: string }[], targetVersion: number, readsBack: boolean): SlotsAvailability {
+export function slotsAvailability(versions: readonly ReadableVersion[], targetVersion: number, readsBack: boolean): SlotsAvailability {
   if (!readsBack) return { available: false, reason: NOT_READ_BACK };
-  const lineage = versions.filter((v) => v.version <= targetVersion && (v.source === 'generated' || v.source === 'imported')).sort((a, b) => a.version - b.version);
-  const last = lineage[lineage.length - 1];
-  if (!last) return { available: false, reason: NOT_FROM_MODEL };
-  if (last.source !== 'generated') return { available: false, reason: IMPORTED };
+  const known = versions.filter((v) => v.version <= targetVersion).sort((a, b) => a.version - b.version);
+  let at = known[known.length - 1];
+  while (at && at.source !== 'generated') {
+    if (at.source === 'imported' && at.startedFrom === undefined) return { available: false, reason: IMPORTED };
+    const { version, startedFrom = version - 1 } = at;
+    at = known.filter((v) => v.version < version && v.version <= startedFrom).pop();
+  }
+  if (!at) return { available: false, reason: NOT_FROM_MODEL };
+  if (at !== known.filter((v) => v.source === 'generated').pop()) return { available: false, reason: OLDER_GENERATION };
   return { available: true };
 }
 
@@ -156,7 +170,7 @@ export function planSlots(p: {
     targetSources.add(t.source);
     const siblings = sourceScalars.filter((b) => b.source === t.source);
     if (siblings.length === 0) {
-      lines.push(make('slot', t.slot, t.label, 'missing', 'Cette donnée n’est reliée à aucun emplacement du document d’origine.'));
+      lines.push(make('slot', t.slot, t.label, 'missing', 'Cette donnée n’est reliée à aucun champ à remplir du document d’origine.'));
       continue;
     }
     const divs = siblings.map((s) => scalarDivs.find((d) => d.slot === s.slot && d.source === t.source) ?? null);
@@ -192,7 +206,7 @@ export function planSlots(p: {
   // Valeurs saisies sur une donnée du projet que le nouveau modèle ne relie pas : dites, jamais perdues sans ligne.
   for (const d of scalarDivs) {
     if (isProject(d.source) && typed(d) && !targetSources.has(d.source)) {
-      lines.push(make('slot', `source:${d.slot}`, d.label, 'cannot', 'Le modèle choisi n’a pas d’emplacement pour cette donnée.'));
+      lines.push(make('slot', `source:${d.slot}`, d.label, 'cannot', 'Le modèle choisi n’a pas de champ à remplir pour cette donnée.'));
     }
   }
   // Emplacements liés à un champ du document : le champ de l'élément fait foi.
@@ -219,7 +233,7 @@ export function applyCarriedValues(built: BuiltModel, carried: Record<string, st
   for (const [slot, text] of Object.entries(carried)) {
     const cur = scalars[slot];
     if (!cur) continue;
-    scalars[slot] = { ...cur, text };
+    scalars[slot] = { label: cur.label, text };
     done.add(slot);
   }
   return {

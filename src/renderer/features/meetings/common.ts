@@ -1,9 +1,13 @@
 /** Aides communes du module d'interface Réunions. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { call } from '../../api/client';
+import { mergeMinutesSections } from '../../../core/meetings/merge';
+import { missingParticipants } from '../../../core/meetings/participant-names';
+import { directoryOf } from '../../../core/people';
+import { atomicWhy, call, withBatch } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { allSettled, inOrder, readAndAdopt, type LocalCopy } from '../../components/old-meeting-notes';
 
 export type { LocalCopy };
@@ -28,6 +32,82 @@ export function meetingProposeOffered(input: { editable: boolean; def: MethodDef
 }
 
 export const concernsProject = (projectId: string) => (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
+
+/** Participant repris d'une autre source ; la présence n'est jamais reprise, elle se constate à la réunion. */
+export interface ParticipantToTake {
+  name: string;
+  role?: string;
+  email?: string;
+}
+
+/**
+ * Inscrit ces personnes à la réunion, en un seul lot (DATA-01, D-351) : toutes ou aucune. Une personne déjà inscrite, ou citée deux fois sous
+ * deux écritures de sa fiche, est passée. Rend le nombre de personnes ajoutées.
+ */
+export async function takeParticipants(meetingId: string, people: readonly ParticipantToTake[], current: readonly { name: string }[]): Promise<number> {
+  if (people.length === 0) return 0;
+  const missing = missingParticipants(directoryOf(await call('people.list')), people, current);
+  if (missing.length > 0)
+    await withBatch(async (c) => {
+      for (const p of missing) await c('meetings.addParticipant', { meetingId, ...p });
+    }).catch((e: unknown) => {
+      throw new Error(`${atomicWhy(e).replace(/[.\s]+$/, '')}. Aucun participant n’a été repris.`);
+    });
+  return missing.length;
+}
+
+/**
+ * Ajouts faits à la suite (« taper, Entrée, taper, Entrée ») : ils partent l'un après l'autre, dans l'ordre, sans attendre la réponse pour
+ * continuer à taper. Le champ se vide dès l'envoi ; un texte refusé y revient s'il est libre, sinon il est rendu dans `refused`.
+ */
+export function useAddQueue<T extends { text: string }>(send: (sent: T) => Promise<boolean>, giveBack: (sent: T) => boolean): { add: (sent: T) => Promise<void>; refused: string[] } {
+  const tail = useRef<Promise<void>>(Promise.resolve());
+  const [refused, setRefused] = useState<string[]>([]);
+  const [waiting, setWaiting] = useState(0);
+  // Quitter l'étape pendant l'envoi, ou avec un texte refusé, ferait perdre un ajout sans le dire ; la fermeture attend la file.
+  useStepGuard(waiting > 0 || refused.length > 0);
+  useEffect(() => registerBeforeClose(() => tail.current), []);
+  const latest = useRef({ send, giveBack });
+  latest.current = { send, giveBack };
+  const add = (sent: T) => {
+    setRefused((r) => r.filter((t) => t !== sent.text));
+    setWaiting((n) => n + 1);
+    tail.current = tail.current.then(async () => {
+      try {
+        if (!(await latest.current.send(sent)) && !latest.current.giveBack(sent)) setRefused((r) => [...r, sent.text]);
+      } finally {
+        setWaiting((n) => n - 1);
+      }
+    });
+    return tail.current;
+  };
+  return { add, refused };
+}
+
+export const refusedWords = (refused: readonly string[]): string => `Pas ajouté : ${refused.map((t) => `« ${t} »`).join(', ')}. Saisissez de nouveau ce qui manque.`;
+
+/* ------------------------------------------------------------------ Formulaires d'une étape */
+
+/** Formulaires ouverts dans l'étape affichée : changer d'étape les referme, alors que les outils de la réunion restent ouverts. */
+const stepForms = new Set<() => boolean>();
+
+/** Garde de sortie d'un formulaire sans copie de secours : la question ordinaire (`useDirtyGuard`), posée aussi au changement d'étape. */
+export function useStepGuard(dirty: boolean): void {
+  useDirtyGuard(dirty);
+  const now = useRef(dirty);
+  now.current = dirty;
+  useEffect(() => {
+    const form = () => now.current;
+    stepForms.add(form);
+    return () => void stepForms.delete(form);
+  }, []);
+}
+
+/** Change d'étape ; la question n'est posée que si l'étape a une saisie à perdre (un enregistrement en cours, lui, continue). */
+export function leaveStep(go: () => void): void {
+  if ([...stepForms].some((dirty) => dirty())) afterLeaveGuards(go);
+  else go();
+}
 
 /* ------------------------------------------------------------------ Saisies non enregistrées */
 
@@ -113,45 +193,90 @@ export function dropStoredCopy(key: string): void {
   void save(key, null);
 }
 
-/** Texte modifiable adossé à une valeur enregistrée, avec copie de secours (base chiffrée de l'espace) et reprise. */
+/**
+ * Réunit une saisie retrouvée et ce qui a été tapé depuis sans répondre au bandeau, à partir du même texte enregistré. Changements faits
+ * à des endroits différents : fusionnés (règle du compte rendu, `mergeMinutesSections`). Sinon la seconde suit la première, sans répéter
+ * ni le texte enregistré, ni une saisie que l'autre ne fait que continuer. Dans le doute les deux restent : rien n'est jamais retiré.
+ */
+export function joinTyping(saved: string, first: string, next: string): string {
+  const merged = mergeMinutesSections([{ key: '', body: saved }], [{ key: '', body: first }], [{ key: '', body: next }]);
+  if ('text' in merged) return merged.text[0]!.body;
+  const continues = (long: string, short: string) => long.startsWith(short.trimEnd()) && /^\s/u.test(long.slice(short.trimEnd().length));
+  if (!next.trim() || continues(first, next)) return first;
+  if (!first.trim() || continues(next, first)) return next;
+  const repeats = first.includes(saved) && (saved === '' || /\s$/u.test(saved) ? next.startsWith(saved) : continues(next, saved));
+  const added = repeats ? next.slice(saved.length).trim() : next;
+  return added ? `${first.trimEnd()}\n${added}` : first;
+}
+
+/**
+ * Texte modifiable adossé à une valeur enregistrée, avec copie de secours (base chiffrée de l'espace) et reprise. Tant que la personne n'a
+ * pas répondu au bandeau, la copie garde la saisie retrouvée **et** ce qui est tapé depuis (`joinTyping`).
+ */
 export function useRecoverableText(key: string, saved: string) {
   const [value, setValueState] = useState(saved);
-  const [recovered, setRecovered] = useState<LocalCopy | null>(null);
-  // Valeur enregistrée au montage : une copie identique est retirée sans bandeau (même règle qu'avant SAP-01).
-  const savedAtMount = useRef(saved);
+  const [recovered, setRecoveredState] = useState<LocalCopy | null>(null);
+  // Derniers textes connus, pour ce qui répond après coup : lecture de la copie, enregistrement.
+  const now = useRef({ saved, value, recovered, touched: false });
+  now.current.saved = saved;
+  const setRecovered = (copy: LocalCopy | null) => {
+    now.current.recovered = copy;
+    setRecoveredState(copy);
+  };
+  /** Écrit la copie de ce qui n'est pas enregistré ; plus rien à garder : elle est retirée. */
+  const keep = () => {
+    const at = now.current;
+    at.touched = true;
+    const text = at.recovered ? joinTyping(at.saved, at.recovered.value, at.value) : at.value;
+    if (text === at.saved) void clearRecoveryCopy(key);
+    else writeRecoveryCopy(key, text);
+  };
   useEffect(() => {
-    let live = true;
     void readRecoveryCopy(key).then((copy) => {
-      if (!live || !copy) return;
-      if (copy.value === savedAtMount.current) dropStoredCopy(key);
-      else setRecovered(copy);
+      if (!copy) return;
+      const at = now.current;
+      // Une copie identique au texte enregistré est retirée sans bandeau.
+      if (copy.value !== at.saved) setRecovered(copy);
+      else if (!at.touched) dropStoredCopy(key);
+      // Frappe commencée pendant la lecture : sa copie, partie seule, est refaite avec la saisie retrouvée, même si l'écran est déjà quitté.
+      if (at.touched) {
+        keep();
+        flushRecoveryCopy(key);
+      }
     });
-    return () => {
-      live = false;
-      flushRecoveryCopy(key);
-    };
+    return () => flushRecoveryCopy(key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- la copie est lue une fois par texte ; `keep` ne lit que la référence
   }, [key]);
-  const setValue = useCallback(
-    (v: string) => {
-      setValueState(v);
-      if (v === saved) void clearRecoveryCopy(key);
-      else writeRecoveryCopy(key, v);
-    },
-    [key, saved],
-  );
   return {
     value,
-    setValue,
+    setValue: (v: string) => {
+      now.current.value = v;
+      setValueState(v);
+      keep();
+    },
     dirty: value !== saved,
     recovered,
+    /** Reprend la saisie retrouvée ; ce qui a été tapé depuis reste, à sa suite. */
     restore: () => {
-      if (recovered) setValueState(recovered.value);
+      if (!recovered) return;
+      const text = joinTyping(saved, recovered.value, now.current.value);
+      now.current.value = text;
+      setValueState(text);
       setRecovered(null);
     },
     discard: () => {
-      void clearRecoveryCopy(key);
       setRecovered(null);
+      keep();
     },
-    markSaved: () => void clearRecoveryCopy(key),
+    /** `value`, le texte envoyé, est enregistré : une saisie retrouvée sans réponse et ce qui a été tapé pendant l'envoi gardent leur copie. */
+    markSaved: () => {
+      const left = now.current.recovered;
+      if (left) {
+        const text = joinTyping(saved, left.value, value);
+        setRecovered(text === value ? null : { ...left, value: text });
+      }
+      now.current.saved = value;
+      keep();
+    },
   };
 }

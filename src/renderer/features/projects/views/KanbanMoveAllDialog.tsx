@@ -24,6 +24,7 @@ import {
   moveAllTitle,
   moveAllTooMany,
 } from './kanban-archive-messages';
+import { groupedWillKeep } from './kanban-status-messages';
 
 /** Plafond d'une opération (celui du contrat : 500 cartes). */
 export const BULK_MAX = 500;
@@ -80,17 +81,20 @@ export function DestinationField({ destinations, value, onChange, field = MOVE_A
 export function MoveAllDialog({
   label,
   count,
-  counted,
+  addedTo,
   destinations,
+  keptBy,
   busy,
   onConfirm,
   onClose,
 }: {
   label: string;
   count: number;
-  /** Cartes qui comptent dans la limite de la colonne d'arrivée (les cartes terminées ne comptent pas). */
-  counted: number;
+  /** Nombre de cartes qui comptent dans la limite de la colonne `id` une fois arrivées (les cartes terminées ne comptent pas). */
+  addedTo: (columnId: string) => number;
   destinations: readonly MoveAllDestination[];
+  /** Nombre de cartes qui seront dans la colonne de leur statut, pas dans celle-ci. */
+  keptBy: (columnId: string) => number;
   busy: boolean;
   onConfirm: (destinationId: string) => void;
   onClose: () => void;
@@ -98,7 +102,8 @@ export function MoveAllDialog({
   const [to, setTo] = useState(destinations[0]?.id ?? '');
   const tooMany = count > BULK_MAX;
   const target = destinations.find((d) => d.id === to);
-  const after = target ? target.counted + counted : 0;
+  const kept = target ? keptBy(target.id) : 0;
+  const after = target ? target.counted + addedTo(target.id) : 0;
   const state = target?.limit !== undefined ? limitState(after, target.limit) : 'none';
   const note = target && target.limit !== undefined && (state === 'reached' || state === 'exceeded') ? moveAllLimit(target.label, after, target.limit, state) : null;
   const blocked = tooMany ? moveAllTooMany(count) : destinations.length === 0 ? MOVE_ALL_NONE : null;
@@ -130,6 +135,11 @@ export function MoveAllDialog({
         <>
           <DestinationField destinations={destinations} value={to} onChange={setTo} />
           <p className="small muted">{MOVE_ALL_HELP}</p>
+          {target && kept > 0 && (
+            <p role="status" className="kanban-archive-mention small" data-testid="move-all-kept">
+              {groupedWillKeep(kept, target.label)}
+            </p>
+          )}
           {note && (
             <p role="status" className="kanban-archive-mention small" data-testid="move-all-limit">
               {note}

@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocReviewPending } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
+import type { Project } from '../../../core/contracts/entities';
+import { objectionsText } from '../../../core/doc-reviews';
 import type { OpenedDocument } from '../../../core/contracts/api/documents-open';
 import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverables';
 import { DOCUMENT_SORTS, folderPaths, folderTree, sortDocuments, type DocumentSort } from '../../../core/documents/shelves';
@@ -41,7 +43,7 @@ import { projectWritable, teamRightNote } from '../../../core/domain/project-wri
  * (« documents » n'importe pas « docreviews », frontière des modules) et comparés par l'essai `mandat-x-e-remise`.
  */
 export const HANDOVER_HINT =
-  `Une fois le dossier complété, remettez-le au support, puis inscrivez son accusé comme visa reçu daté : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » sur la version remise avec la personne du support comme relecteur, puis « Inscrire le visa reçu de … » avec la date du visa reçu et sa source.`;
+  `Une fois le dossier complété, remettez-le au support, puis inscrivez son accusé comme visa reçu daté : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » sur la version remise avec la personne du support comme relecteur, puis « Inscrire le visa reçu : … » avec la date du visa reçu et sa source.`;
 
 /** Le livrable créé est-il le dossier d'exploitation ? Reconnu par sa clé (relance 1, passage P-2), jamais par son libellé. */
 export const isHandover = (key: string | undefined): boolean => key === HANDOVER_DELIVERABLE;
@@ -53,12 +55,24 @@ const EMPTY_TEXT =
 /** Choix « Visas attendus » du filtre par statut (D-594) : aucun statut de méthode ne porte ce signe. */
 const AWAITING = '*visas';
 
-/** Visas encore attendus : « Visas : 1 sur 3 », en jaune une fois la date souhaitée passée. */
-function VisasBadge({ visas }: { visas: DocReviewPending }) {
-  const late = visas.dueOn !== null && visas.dueOn < toIsoDate(new Date());
+/**
+ * Visas encore attendus : « Visas : 1 sur 3, 1 défavorable, en retard (21/12/2026) ». En jaune (`alert`) : un avis défavorable, ou la date
+ * souhaitée passée. Un projet qui n'est plus actif ou un document archivé garde le compte, sans date : il n'y a plus de retard à rattraper.
+ */
+export function visasLabel(visas: DocReviewPending, project: Pick<Project, 'status' | 'copy' | 'handedBack'>, archived: boolean, today: string): { text: string; alert: boolean } {
+  // Le droit d'équipe de la personne n'y change rien : un retard se dit aussi à qui ne fait que lire.
+  const live = !archived && projectWritable({ status: project.status, copy: project.copy, handedBack: project.handedBack });
+  const dueOn = live ? visas.dueOn : null;
+  const late = dueOn !== null && dueOn < today;
+  const due = dueOn === null ? '' : late ? `, en retard (${formatDate(dueOn)})` : `, pour le ${formatDate(dueOn)}`;
+  return { text: `Visas : ${visas.given} sur ${visas.total}${objectionsText(visas)}${due}`, alert: late || visas.unfavorable > 0 };
+}
+
+function VisasBadge({ visas, project, archived }: { visas: DocReviewPending; project: Project; archived: boolean }) {
+  const { text, alert } = visasLabel(visas, project, archived, toIsoDate(new Date()));
   return (
-    <Badge {...(late ? { tone: 'warning' } : {})} title={`Attendus : ${visas.waiting.join(', ')}`}>
-      Visas : {visas.given} sur {visas.total}{visas.dueOn ? (late ? `, en retard (${formatDate(visas.dueOn)})` : `, pour le ${formatDate(visas.dueOn)}`) : ''}
+    <Badge {...(alert ? { tone: 'warning' } : {})} title={`Attendus : ${visas.waiting.join(', ')}`}>
+      {text}
     </Badge>
   );
 }
@@ -82,7 +96,7 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas, opene
         {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
         {d.apart && <Badge tone="warning">Versions faites en même temps</Badge>}
         {opened && <Badge tone="info">{openedLabel(opened)}</Badge>}
-        {visas && <VisasBadge visas={visas} />}
+        {visas && <VisasBadge visas={visas} project={ctx.project} archived={d.archived} />}
         {d.archived && <Badge tone="muted">Archivé</Badge>}
       </span>
       {excerpt && <span className="documents-excerpt small">{excerpt}</span>}
@@ -221,12 +235,12 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="documents-bar">
         <div className="documents-bar-create">
           {noTemplate && (
-            <Button variant={current ? 'secondary' : 'primary'} onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
+            <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
               {MOTS.creerLivrable}
             </Button>
           )}
           {writable && (
-            <Button variant={noTemplate || current ? 'secondary' : 'primary'} onClick={() => setGenerating(true)}>
+            <Button variant={noTemplate || current ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
               Générer un document
             </Button>
           )}

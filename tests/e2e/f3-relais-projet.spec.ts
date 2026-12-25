@@ -12,7 +12,7 @@
  * fichier précédent.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
@@ -208,6 +208,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
 
     /* ------------------------------------------------------------------ Marie rend */
     await rubrique(m, 'Partage de projets');
+    const given = readdirSync(reserved);
     const handBack = m.getByRole('button', { name: 'Rendre le projet Déménagement' });
     await expect(handBack).toBeVisible();
     await tabUntilFocused(m, handBack);
@@ -215,6 +216,15 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     await expect(m.locator('#relay-result')).toContainText('Le projet « Déménagement » est rendu à Paul');
     await expect.poll(() => activeId(m)).toBe('relay-result');
     await expect(m.getByRole('list', { name: 'Prêts et dons de ce poste' })).toContainText('Rendu');
+    expect(readdirSync(reserved).filter((f) => f.endsWith('.posprojet'))).toHaveLength(2);
+
+    /* ------------------------------------------------------------------ Le fichier de retour a disparu : Marie le refait */
+    rmSync(join(reserved, readdirSync(reserved).find((f) => f.endsWith('.posprojet') && !given.includes(f))!));
+    const redo = m.getByRole('button', { name: 'Refaire le retour du projet Déménagement' });
+    await tabUntilFocused(m, redo);
+    await m.keyboard.press('Enter');
+    await expect(m.locator('#relay-result')).toContainText('Le retour du projet « Déménagement » est refait');
+    await expect.poll(() => activeId(m)).toBe('relay-result');
     expect(readdirSync(reserved).filter((f) => f.endsWith('.posprojet'))).toHaveLength(2);
 
     /* ------------------------------------------------------------------ Paul reprend la mise à jour */

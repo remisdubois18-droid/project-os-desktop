@@ -23,7 +23,7 @@ describe('RichText : éléments de texte seulement', () => {
   it('une balise écrite s’affiche telle quelle (échappée), sans lien ni image', () => {
     const html = renderToStaticMarkup(createElement(RichText, { text: '<b>x</b> <script>alert(1)</script> <img src=x onerror=y> [a](javascript:z) https://exemple.fr' }));
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
-    expect(html).not.toMatch(/<(b|script|img|a)[\s>]/);
+    expect(html).not.toMatch(/<(b|script|img|a)[\s>]/i);
     expect(html).toContain('https://exemple.fr');
   });
 });
@@ -63,6 +63,11 @@ describe('gestes de la barre', () => {
   it('gras et italique autour de la sélection, ou curseur entre les marques', () => {
     expect(applyGesture('un mot ici', 3, 6, 'bold')).toEqual({ value: 'un **mot** ici', start: 5, end: 8 });
     expect(applyGesture('ab', 1, 1, 'italic')).toEqual({ value: 'a**b', start: 2, end: 2 });
+    // Lien : l'adresse est choisie pour être remplacée ; sans texte choisi, le curseur va d'abord au texte.
+    const link = applyGesture('un mot ici', 3, 6, 'link');
+    expect(link.value).toBe('un [mot](https://) ici');
+    expect(link.value.slice(link.start, link.end)).toBe('https://');
+    expect(applyGesture('ab', 1, 1, 'link')).toEqual({ value: 'a[](https://)b', start: 2, end: 2 });
   });
   it('titre et puces en début de chaque ligne touchée', () => {
     expect(applyGesture('a\nb\nc', 2, 2, 'heading').value).toBe('a\n## b\nc');

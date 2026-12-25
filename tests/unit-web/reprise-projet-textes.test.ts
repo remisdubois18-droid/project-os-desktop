@@ -9,7 +9,7 @@ const date = (iso: string) => iso;
 const holder = { account: 'c.martin', sameAccount: false, at: 'HIER' };
 const project: FolderProject = { folder: '/d', projectId: 'p', projectName: 'École', mine: false, begun: false, holder, here: 'absent', opens: false, opensFromBefore: false, keyChanged: false, proofs: { password: true, recovery: true }, keyProblem: null };
 const copy: FolderContinuation = { fileId: 'f', bodySha256: '', at: 'HIER', by: 'Bruno', relation: 'new', setAside: false, brings: null, lacks: null, problems: [], warnings: [], notCarried: [], staysHere: [] };
-const opened = (o: Partial<FolderOpened>): FolderOpened => ({ project, strangers: [], continuations: [], unreadable: 0, otherKey: 0, more: false, hereAt: null, settled: false, motiveRequired: true, ...o });
+const opened = (o: Partial<FolderOpened>): FolderOpened => ({ project, strangers: [], continuations: [], unreadable: 0, newer: 0, otherKey: 0, more: false, hereAt: null, settled: false, motiveRequired: true, ...o });
 const stranger = { fingerprint: 'e', short: '20BC AC24 484A', name: 'Bruno', at: 'HIER' };
 const taken = (mode: FolderTaken['mode']): FolderTaken => ({ projectId: 'p', projectName: 'École', mode, missing: ['Plan'], versionsLeft: 2, versionsComing: 3, versionsUnseen: 1, keptApart: true, unsettled: null, notCarried: [], staysHere: [] });
 const states = {
@@ -52,6 +52,8 @@ const all = [
   T.TAKE_HERE,
   T.TAKE_COPY,
   ...Object.values(states).flatMap(T.openedLines),
+  T.newerLine(1),
+  T.newerLine(3),
   T.unreadableLine(1),
   T.unreadableLine(3),
   ...T.otherKeyLines(1, true),

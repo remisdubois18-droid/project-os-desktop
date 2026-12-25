@@ -13,16 +13,20 @@ import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, typesWithTrait } from '../../../core/domain/method-model';
+import { DECIDED_IN } from '../../../core/raid';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { AGENDA_OUTCOME_LABELS, unhandledPoints } from '../../../core/meetings/agenda-plan';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
+import { alreadyListed, participantName } from '../../../core/meetings/participant-names';
 import { acceptedAlertsSuffix, proposalAlerts } from '../../../core/meetings/similarity';
 import { proposalNatures } from '../../../core/meetings/proposable';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../core/people/fields';
 import { assertPathId, copyFailureReason, ioCode } from '../../util/managed-file';
 import { removeQuietly } from '../../util/files';
 import { readRefusal } from '../../util/temp-files';
 import { placeNow } from '../../workspace/integrity';
 import { withRealFile } from '../../workspace/kept-contents';
+import { meetingHoursOf } from '../../workspace/meeting-hours';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, toAgenda, toParticipant } from './service-support';
 import { hasTeamRight } from '../../../core/domain/project-writable';
@@ -48,7 +52,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       participants: this.participants(meetingId),
       attachments: this.attachments(meetingId),
       proposals: this.meetingProposals(c),
-      produced: this.produced(c),
+      produced: this.outcomes(c),
       minutesDraft: this.draftWithFreshness(c, meetingId),
       minutesVersions: this.versions(meetingId),
       modality: details?.modality ?? null,
@@ -58,6 +62,12 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     };
   }
 
+  /** Éléments nés en réunion, puis décisions qui y ont été prises sans y être nées (`decided_in`) ; jamais deux fois le même. */
+  private outcomes(c: MeetingContext): Item[] {
+    const born = this.produced(c);
+    return [...born, ...this.decidedHereOf(c, new Map(born.map((i) => [i.id, i])))];
+  }
+
   preparation(meetingId: string): Preparation {
     const c = this.context(meetingId);
     const prep = buildPreparation({
@@ -65,11 +75,12 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       meeting: c.meeting,
       items: this.s.items.listReadable({ projectId: c.project.id }),
       pendingProposals: this.s.proposals.list({ projectId: c.project.id, status: ['pending'] }),
-      links: this.s.links.list({ projectId: c.project.id, kind: 'produced_by' }),
+      links: ['produced_by', DECIDED_IN].flatMap((kind) => this.s.links.list({ projectId: c.project.id, kind })),
       agendaItemIds: this.agenda(meetingId)
         .map((p) => p.itemId)
         .filter((x): x is string => !!x),
       today: toIsoDate(new Date(this.s.now())),
+      meetingHours: meetingHoursOf(this.s.db, c.project.id),
     });
     return { ...prep, carry: this.pointsToCarry(c, prep) };
   }
@@ -293,19 +304,19 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   }
 
   /**
-   * Constat SAP-01 (audit du 21/12/2026) : réunion d'une clé de copie de secours (`general:` et `minutes:` portent la réunion,
-   * `notes:` le point de l'ordre du jour). `null` : point inconnu de cet espace.
+   * Constat SAP-01 (audit du 21/12/2026) : réunion d'une clé de copie de secours (`general:`, `minutes:` et `private-general:`
+   * portent la réunion, `notes:` et `private:` le point de l'ordre du jour). `null` : point inconnu de cet espace.
    */
   private recoveryMeeting(key: string): string | null {
     const m = RECOVERY_KEY_PATTERN.exec(key);
     if (!m) throw new PosError('VALIDATION', 'Clé de copie de secours invalide : rien n’a été écrit.');
-    if (m[1] !== 'notes') return m[2]!;
+    if (m[1] !== 'notes' && m[1] !== 'private') return m[2]!;
     return this.s.db.get<{ meeting_id: string }>('SELECT meeting_id FROM meeting_agenda WHERE id = ?', m[2]!)?.meeting_id ?? null;
   }
 
   /**
-   * Constat SAP-01 : copie de secours d'une saisie pas encore enregistrée (notes générales, notes d'un point, corrections du
-   * brouillon du compte rendu), gardée dans la base chiffrée de l'espace, **propre au poste** (`meeting_unsaved_copies`,
+   * Constat SAP-01 : copie de secours d'une saisie pas encore enregistrée (notes générales, notes d'un point, notes privées,
+   * corrections du brouillon du compte rendu), gardée dans la base chiffrée de l'espace, **propre au poste** (`meeting_unsaved_copies`,
    * `stationTables`) : ni Journal, ni `get`, ni recherche, ni demande à l'IA. `value` nul : la copie est retirée (toujours permis).
    * Écriture refusée comme une note privée : projet clôturé, archivé ou supprimé (`FORBIDDEN`), réunion annulée (`IMMUTABLE`).
    */
@@ -501,6 +512,9 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       this.assertAgendaWritable(c);
       this.s.db.run('UPDATE meeting_proposals SET agenda_id = NULL WHERE agenda_id = ?', id);
       this.s.db.run('DELETE FROM meeting_agenda WHERE id = ?', id);
+      // Sur ce poste, sa note privée et sa saisie pas encore enregistrée partent avec lui : l'écran l'a dit avant.
+      this.s.db.run('DELETE FROM meeting_private_notes WHERE meeting_id = ? AND agenda_id = ?', c.meeting.id, id);
+      this.s.db.run('DELETE FROM meeting_unsaved_copies WHERE copy_key IN (?, ?)', `notes:${id}`, `private:${id}`);
       if (row.item_id && !this.s.db.get('SELECT 1 FROM meeting_agenda WHERE meeting_id = ? AND item_id = ?', c.meeting.id, row.item_id)) {
         const link = this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind: AGENDA_LINK_KIND }).find((l) => l.fromId === c.meeting.id && l.toId === row.item_id);
         if (link) this.s.links.delete(link.id);
@@ -516,6 +530,23 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   protected assertUniqueName(meetingId: string, name: string, selfId?: string): void {
     const clash = this.participants(meetingId).find((p) => p.id !== selfId && p.name.toLocaleLowerCase('fr') === name.toLocaleLowerCase('fr'));
     if (clash) throw new PosError('CONFLICT', `« ${name} » figure déjà parmi les participants.`);
+  }
+
+  /**
+   * Nom d'inscription d'un participant saisi (reuniv-4) : celui de sa fiche dans la liste des personnes, sinon le nom tapé, sans créer de fiche
+   * (invité extérieur). Une personne déjà inscrite sous une autre écriture est refusée, comme le même nom.
+   */
+  private enteredName(meetingId: string, typed: string, selfId?: string): string {
+    const list = this.s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY).directory();
+    const name = participantName(list, typed);
+    const same = alreadyListed(list, name, this.participants(meetingId).filter((p) => p.id !== selfId));
+    if (same) throw new PosError('CONFLICT', `« ${typed.trim()} » figure déjà parmi les participants${same.name === typed.trim() ? '' : `, sous le nom « ${same.name} »`}.`);
+    return name;
+  }
+
+  /** Participant inscrit depuis l'écran ; la copie d'une réunion à l'autre garde, elle, les noms déjà inscrits (`addParticipant`). */
+  enterParticipant(params: Parameters<MeetingContent['addParticipant']>[0]): Participant {
+    return this.s.tx(() => this.addParticipant({ ...params, name: this.enteredName(params.meetingId, params.name) }));
   }
 
   addParticipant(params: {
@@ -562,7 +593,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       const row = this.participantRow(params.id);
       const c = this.context(row.meeting_id);
       this.assertContentWritable(c);
-      const name = params.name?.trim() || row.name;
+      const typed = params.name?.trim() || row.name;
+      const name = typed === row.name ? typed : this.enteredName(c.meeting.id, typed, row.id);
       if (name !== row.name) this.assertUniqueName(c.meeting.id, name, row.id);
       const role = params.role === undefined ? row.role : params.role?.trim() || null;
       const attendance = params.attendance ?? row.attendance;

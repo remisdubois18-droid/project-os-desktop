@@ -1,7 +1,12 @@
 /** Répétition d'une réunion (D-566) : quand, jusqu'à quand, et ce que cela donne en mots avant de créer quoi que ce soit. */
+import { useMemo } from 'react';
 import type { MeetingRepeat, RepeatUnit } from '../../../core/contracts/api/meetings';
 import { addDays, isIsoDate } from '../../../core/domain/dates';
-import { patternDate, repeatWords, SERIES_MAX, seriesDates, seriesWords } from '../../../core/meetings/recurrence';
+import { calendarFor } from '../../../core/domain/workcal-resolve';
+import type { WorkCalendar } from '../../../core/domain/workdays';
+import { nonWorkedDates, patternDate, repeatWords, SERIES_MAX, seriesDates, seriesWords } from '../../../core/meetings/recurrence';
+import { formatDate } from '../../components/dates';
+import { useProjectCalendars } from '../projects/views/use-project-calendars';
 
 /** Rythmes proposés, du plus courant au plus rare. */
 const RHYTHMS: { key: string; unit: RepeatUnit; interval: number }[] = [
@@ -25,8 +30,30 @@ export interface RepeatChoice {
 }
 export const NO_REPEAT: RepeatChoice = { rhythm: '', end: 'count', count: '6', until: '' };
 
-/** Répétition à envoyer : `null` sans répétition, `undefined` si la saisie n'est pas complète. */
-export function repeatToSend(c: RepeatChoice, date: string, origin?: string | null): MeetingRepeat | null | undefined {
+/** Jours de travail du projet ; `calendar` nul tant qu'ils ne sont pas lus, `failed` si la lecture a échoué. */
+export interface Workdays {
+  calendar: WorkCalendar | null;
+  failed: boolean;
+}
+export function useWorkdays(projectId: string): Workdays {
+  const { calendars, failed } = useProjectCalendars(projectId);
+  const calendar = useMemo(() => (calendars ? calendarFor(null, calendars).calendar : null), [calendars]);
+  return { calendar, failed };
+}
+
+/** « Un jour non travaillé : 10/02/2027. », ou vide. La personne le sait avant de créer ; rien n'est déplacé à sa place. */
+function nonWorkedWords(dates: readonly string[], calendar: WorkCalendar | null): string {
+  const off = calendar ? nonWorkedDates(dates, calendar) : [];
+  if (off.length === 0) return '';
+  if (off.length > 3) return ` ${off.length} jours non travaillés, le premier le ${formatDate(off[0]!)}.`;
+  return ` ${off.length === 1 ? 'Un jour non travaillé' : `${off.length} jours non travaillés`} : ${off.map((d) => formatDate(d)).join(', ')}.`;
+}
+
+/**
+ * Répétition à envoyer : `null` sans répétition, `undefined` si la saisie n'est pas complète, ou si « chaque jour de travail » est choisi
+ * sans que les jours de travail (`calendar`) soient lus.
+ */
+export function repeatToSend(c: RepeatChoice, date: string, origin?: string | null, calendar?: WorkCalendar | null): MeetingRepeat | null | undefined {
   // Sans date, rien ne se répète encore : la réunion se planifie seule, ou la date manquante bloque déjà la fenêtre.
   if (!c.rhythm || !isIsoDate(date)) return null;
   const r = RHYTHMS.find((x) => x.key === c.rhythm);
@@ -35,13 +62,27 @@ export function repeatToSend(c: RepeatChoice, date: string, origin?: string | nu
   const count = Number(c.count);
   const repeat: MeetingRepeat | null =
     c.end === 'count' ? (Number.isInteger(count) && count >= 2 && count <= SERIES_MAX ? { ...base, count } : null) : isIsoDate(c.until) && c.until > date ? { ...base, until: c.until } : null;
-  return repeat && seriesDates(date, repeat, origin).length > 1 ? repeat : undefined;
+  return repeat && seriesDates(date, repeat, origin, calendar).length > 1 ? repeat : undefined;
 }
 
-export function RepeatFields({ idPrefix, date, origin, choice, onChange, optional = true }: { idPrefix: string; date: string; /** Première date de la série que l'on prolonge. */ origin?: string | null; choice: RepeatChoice; onChange: (c: RepeatChoice) => void; optional?: boolean }) {
+interface RepeatFieldsProps {
+  idPrefix: string;
+  date: string;
+  /** Première date de la série que l'on prolonge. */
+  origin?: string | null;
+  choice: RepeatChoice;
+  onChange: (c: RepeatChoice) => void;
+  optional?: boolean;
+  workdays: Workdays;
+}
+export function RepeatFields({ idPrefix, date, origin, choice, onChange, optional = true, workdays }: RepeatFieldsProps) {
   const dated = isIsoDate(date);
   const chosen = dated ? choice.rhythm : '';
-  const repeat = repeatToSend(choice, date, origin);
+  const { calendar, failed } = workdays;
+  const repeat = repeatToSend(choice, date, origin, calendar);
+  const dates = repeat ? seriesDates(date, repeat, origin, calendar) : [];
+  // « Chaque jour de travail » attend la lecture des jours de travail : ce n'est pas une saisie fautive.
+  const waiting = !calendar && RHYTHMS.find((r) => r.key === chosen)?.unit === 'day';
   const set = (patch: Partial<RepeatChoice>) => onChange({ ...choice, ...patch });
   return (
     <div className="form-field" data-repeat-fields>
@@ -64,8 +105,8 @@ export function RepeatFields({ idPrefix, date, origin, choice, onChange, optiona
         {chosen && (
           <>
             <div>
-              <label htmlFor={`${idPrefix}-end`}>Fin de la série</label>
-              <select id={`${idPrefix}-end`} value={choice.end} onChange={(e) => set({ end: e.target.value as RepeatChoice['end'] })}>
+              <label htmlFor={`${idPrefix}-repeat-end`}>Fin de la série</label>
+              <select id={`${idPrefix}-repeat-end`} value={choice.end} onChange={(e) => set({ end: e.target.value as RepeatChoice['end'] })}>
                 <option value="count">Après un nombre de réunions</option>
                 <option value="until">À une date</option>
               </select>
@@ -73,20 +114,26 @@ export function RepeatFields({ idPrefix, date, origin, choice, onChange, optiona
             {choice.end === 'count' ? (
               <div>
                 <label htmlFor={`${idPrefix}-count`}>Nombre de réunions</label>
-                <input id={`${idPrefix}-count`} type="number" min={2} max={SERIES_MAX} value={choice.count} onChange={(e) => set({ count: e.target.value })} aria-invalid={repeat === undefined ? true : undefined} />
+                <input id={`${idPrefix}-count`} type="number" min={2} max={SERIES_MAX} value={choice.count} onChange={(e) => set({ count: e.target.value })} aria-invalid={repeat === undefined && !waiting ? true : undefined} />
               </div>
             ) : (
               <div>
                 <label htmlFor={`${idPrefix}-until`}>Dernière date possible</label>
-                <input id={`${idPrefix}-until`} type="date" min={date} value={choice.until} onChange={(e) => set({ until: e.target.value })} aria-invalid={repeat === undefined ? true : undefined} />
+                <input id={`${idPrefix}-until`} type="date" min={date} value={choice.until} onChange={(e) => set({ until: e.target.value })} aria-invalid={repeat === undefined && !waiting ? true : undefined} />
               </div>
             )}
           </>
         )}
       </div>
       {chosen && (
-        <p className={repeat ? 'small muted repeat-summary' : 'small before-session-problem'} role={repeat ? undefined : 'alert'} data-repeat-summary>
-          {repeat ? `${seriesWords(seriesDates(date, repeat, origin))}.` : `Donnez de 2 à ${SERIES_MAX} réunions, ou une date assez éloignée.`}
+        <p className={repeat || (waiting && !failed) ? 'small muted repeat-summary' : 'small before-session-problem'} role={repeat || (waiting && !failed) ? undefined : 'alert'} data-repeat-summary>
+          {repeat
+            ? `${seriesWords(dates)}.${nonWorkedWords(dates, calendar)}`
+            : !waiting
+              ? `Donnez de 2 à ${SERIES_MAX} réunions, ou une date assez éloignée.`
+              : failed
+                ? 'Jours de travail non lus : choisissez un autre rythme, ou réessayez plus tard.'
+                : 'Lecture des jours de travail…'}
         </p>
       )}
     </div>

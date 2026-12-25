@@ -69,13 +69,13 @@ describe('BAO-5 S1-D1 : lecteur interne des taux', () => {
     expect(v.resolvePerson('inconnu')).toBeNull();
   }, 120_000);
 
-  it('personne retirée de la liste : aucun taux rendu (la ligne reste en base), `resolvePerson` rend `null`', async () => {
+  it('personne retirée de la liste : son taux part avec elle, `resolvePerson` rend `null`', async () => {
     const w = await solo();
     const hugo = w.person('Hugo');
     await w.setRate('Hugo', 300);
     await w.setRate('Paul', 500);
     await w.a.call('people.remove', { id: hugo });
-    expect(w.db().all<{ person_id: string }>('SELECT person_id FROM resources_rates ORDER BY person_id').map((r) => r.person_id)).toEqual([hugo, w.person('Paul')].sort());
+    expect(w.db().all<{ person_id: string }>('SELECT person_id FROM resources_rates ORDER BY person_id').map((r) => r.person_id)).toEqual([w.person('Paul')]);
     const v = w.reader().stored(w.alpha)!;
     expect(w.rates(v)).toEqual([[w.person('Paul'), 500, '€', 'j']]);
     expect(v.resolvePerson(hugo)).toBeNull();

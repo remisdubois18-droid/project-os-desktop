@@ -96,7 +96,7 @@ test('projet en pause : rien n’est créé, le bandeau dit pourquoi', async () 
   test.setTimeout(420_000);
   const { s, app, projectId } = await prepare('Pause', async (page, pid) => void (await api(page, 'automation.setPaused', { projectId: pid, paused: true })));
   let run = await reopen(s, 'Pause', app);
-  await expect(banner(run.page)).toContainText('Les automatisations du projet sont en pause : 1 carte devait être créée, elle ne l’a pas été.');
+  await expect(banner(run.page)).toContainText('Les automatismes du projet sont en pause : 1 carte devait être créée, elle ne l’a pas été.');
   expect(await shown(run.page, projectId, 'Point hebdo')).toHaveLength(0);
   expect((await api<{ runs: unknown[] }>(run.page, 'automation.list', { projectId })).runs).toEqual([]);
   // Reprise : un nouveau projet affiché dans une session neuve crée la carte.
@@ -106,13 +106,13 @@ test('projet en pause : rien n’est créé, le bandeau dit pourquoi', async () 
   await run.app.close();
 });
 
-test('fenêtre « Automatisations » : créer une répétition (clic puis attendre l’état), la mettre en pause, la mettre de côté, la remettre ; focus rendu ; Échap', async () => {
+test('fenêtre « Boutons et cartes qui se répètent » : créer une répétition (clic puis attendre l’état), la mettre en pause, la mettre de côté, la remettre ; focus rendu ; Échap', async () => {
   test.setTimeout(420_000);
   const s = sandbox();
   const { app, page, projectId } = await setupFree(s, 'Panneau', 1);
   await api(page, 'board.saveTemplate', { projectId, typeKey: 'carte', title: 'Rapport du mois', fields: {}, labelNames: [], entries: [] });
   await page.getByTestId('kanban-board-menu').click();
-  await page.getByRole('menuitem', { name: 'Automatisations…' }).click();
+  await page.getByRole('menuitem', { name: 'Boutons et cartes qui se répètent…' }).click();
   const dialog = page.getByTestId('automations-dialog');
   await expect(dialog).toBeVisible();
   const panel = dialog.getByTestId('repeats-panel');

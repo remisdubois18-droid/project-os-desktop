@@ -74,7 +74,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .cockpit-frise .cockpit-card[data-cockpit='blocages'] { background: var(--danger-soft); border-radius: var(--radius-lg); padding: 14px 18px; }
 .cockpit-frise .cockpit-card[data-cockpit='blocages'] h2 { color: var(--danger); font-size: var(--size-body); margin-bottom: 4px; }
 .cockpit-frise [data-cockpit='blocages'] .cockpit-count { background: transparent; padding: 0; }
-.cockpit-frise .cockpit-card[data-testid='frise-a-venir'] { margin-top: 18px; }
+.cockpit-frise .cockpit-card[data-cockpit='a-venir'] { margin-top: 18px; }
 .cockpit-frise .cockpit-next .cockpit-card h2 { font-size: var(--size-body); font-weight: var(--weight-normal); color: var(--muted); margin-bottom: 4px; }
 .progress { height: 8px; border-color: transparent; }
 .progress-bar { background: var(--primary); border-radius: 999px; }

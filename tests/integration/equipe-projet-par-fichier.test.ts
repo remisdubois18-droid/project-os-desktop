@@ -26,7 +26,7 @@ it('un projet partagé ne se donne pas par un fichier ; le partage arrêté, il 
 
   await ana.call('team.unshareProject', { projectId: projet });
   await donne();
-  await expect(ana.call('team.shareProject', { projectId: projet, access: [] })).rejects.toThrow(/prêté ou donné par un fichier/);
+  await expect(ana.call('team.shareProject', { projectId: projet, access: [] })).rejects.toThrow(/Ce projet (est prêté|a été donné) à|vous est prêté par/);
   await ana.call('projectfile.reclaim', { projectId: projet, motive: 'Partagé avec l’équipe' });
   await ana.call('team.shareProject', { projectId: projet, access: [] });
 }, 60_000);

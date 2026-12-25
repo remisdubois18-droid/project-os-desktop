@@ -4,6 +4,7 @@
  * Indicateurs, dépendances et charge partagée sont recalculés à la lecture ; la capacité est celle de la fiche de chaque personne (D-328).
  */
 import type { PortfolioApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReportApi, PortfolioSelectionApi } from '../../../core/contracts/api';
+import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { NOT_SHARED, PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import {
@@ -26,11 +27,12 @@ import { portfolioDecisions } from './decisions';
 import { exportDependenciesVsdx } from './export-vsdx';
 import { archiveGoal, listGoals, measureGoal, saveGoal } from './goals';
 import { portfolioMigrations } from './migrations';
+import { addPortfolioNames } from './person-names';
 import { archiveCriterion, portfolioPriorities, saveCriterion, setScore } from './priorities';
 import { purgePortfolioProject } from './purge-project';
 import { archiveReport, computeReport, computeReportRows, listReports, saveReport } from './reports';
 import { portfolioRoadmap } from './roadmap';
-import { archiveSelection, frozenSelection, listSelections, saveSelection } from './selections';
+import { archiveSelection, followRequest, frozenSelection, listSelections, saveSelection } from './selections';
 import { PortfolioService } from './service';
 
 function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioDemandApi | keyof PortfolioGoalApi | keyof PortfolioReportApi | keyof PortfolioSelectionApi) & string> {
@@ -57,7 +59,14 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
     'portfolio.decideRequest': (p) => decideRequest(ctx.requireSession(), p),
     'portfolio.startQualification': (p) => startQualification(ctx.requireSession(), p.id, p.rev),
     'portfolio.reopenRequest': (p) => reopenRequest(ctx.requireSession(), p.id, p.rev),
-    'portfolio.convertRequest': (p) => convertRequest(ctx.requireSession(), p),
+    'portfolio.convertRequest': (p) => {
+      const s = ctx.requireSession();
+      return s.tx(() => {
+        const r = convertRequest(s, p);
+        followRequest(s, r, p.projectId);
+        return r;
+      });
+    },
     'portfolio.programs': () => listPrograms(ctx.requireSession()),
     'portfolio.saveProgram': (p) => saveProgram(ctx.requireSession(), p),
     'portfolio.archiveProgram': (p) => archiveProgram(ctx.requireSession(), p.id, p.archived),
@@ -88,6 +97,7 @@ export const portfolioModule: BackendModule = {
   /** Registre unique des décisions (D-317) : arbitrages enregistrés et suites données aux demandes (D-320). */
   readDecisions: (session, scope) => portfolioDecisions(session, scope),
   createHandlers: createPortfolioHandlers,
+  onSessionOpen: (session) => addPortfolioNames(session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()), session),
   purgeProjectData: (session, projectId) => purgePortfolioProject(session, projectId),
   /**
    * Réplication (tranche T6 de la fiche `sync-documents` §2.15) : `portfolio.exportDependenciesVsdx` n'écrit rien dans l'espace et porte

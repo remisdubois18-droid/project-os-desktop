@@ -5,6 +5,7 @@
 import { computeForYou } from '../../../../core/activity';
 import type { TeamHandedOver } from '../../../../core/contracts/api/team-life';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { peopleNames } from '../../core/person-names';
 import { idMark } from '../changes/register';
 import { sharedScope } from '../rights/gate';
 import { teamHere } from '../rights/port';
@@ -26,5 +27,5 @@ export function handedOver(s: WorkspaceSession, name: string, itemIds: readonly 
     const events = ids.flatMap((entityId) => s.history.list({ projectId: id, entityId, kinds: ['item'], limit: EVENTS_PER_ITEM }));
     return { id, name: project.name, definition: s.projects.methodOf(project), events };
   });
-  return computeForYou(inputs, { actorId: s.actor.id, name, ownMarks }, null).lines.map(({ itemId, by, at }) => ({ itemId, by, at }));
+  return computeForYou(inputs, { actorId: s.actor.id, name, otherNames: peopleNames(s).namesOf(name), ownMarks }, null).lines.map(({ itemId, by, at }) => ({ itemId, by, at }));
 }

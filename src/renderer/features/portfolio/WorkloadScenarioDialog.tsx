@@ -15,6 +15,7 @@
  */
 import { plural } from '../../components/text';
 import { ArbitrationForm } from './arbitrations/ArbitrationsPanel';
+import { closeForm } from './programs/close-form';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { codedRef, lineRef } from '../../../core/domain/qualified-ref';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
@@ -26,7 +27,7 @@ import { SCENARIO_NOTHING_WRITTEN, scenarioFiguresText } from '../../../core/por
 import { atomicWhy, call, toApiError, undoNotSavedSentence, withBatch, type ApiError, type Atomic } from '../../api/client';
 import { PersonInput } from '../../components/PersonInput';
 import { closeChoice, type PersonChoice } from '../../components/people-context';
-import { useLockGuard } from '../../components/leave-guard';
+import { useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { ItemEditor, type EditorTarget } from '../projects/ItemEditor';
 import {
@@ -83,8 +84,12 @@ export function WorkloadScenarioDialog({
   onClose: () => void;
 }) {
   const [options, setOptions] = useState<WorkloadScenarioChange[][]>([[], []]);
-  // Verrouillage de l'espace (FDP-04) : scénarios composés changement par changement, qu'une copie ne rendrait pas.
-  useLockGuard(options.some((o) => o.length > 0), 'refuse');
+  // Reprise composée d'emblée par l'application, ou simulation déjà gardée avec un arbitrage : rien n'est à perdre.
+  const [given, setGiven] = useState('');
+  const dirty = options.some((o) => o.length > 0) && JSON.stringify(options) !== given;
+  // Scénarios composés changement par changement : ni Échap ni un raccourci ne les jette, et une copie au verrouillage ne les rendrait pas (FDP-04).
+  useDirtyGuard(dirty, undefined, 'refuse');
+  const close = () => closeForm(dirty, onClose);
   const seeded = useRef(!catchUpLate);
   const [result, setResult] = useState<WorkloadScenarioResult | null>(null);
   // Tranche l4-3 : la demande qui a produit la simulation montrée (rejouée telle quelle avant d'appliquer).
@@ -179,7 +184,10 @@ export function WorkloadScenarioDialog({
     if (seeded.current || !result) return;
     seeded.current = true;
     const late = result.candidates.filter((c) => c.late);
-    if (late.length > 0) setOptions((all) => [[...all[0]!, ...late.map((c): WorkloadScenarioChange => ({ kind: 'catchUp', itemId: c.itemId, periods: 1 }))], all[1]!]);
+    if (late.length === 0) return;
+    const catchUp = late.map((c): WorkloadScenarioChange => ({ kind: 'catchUp', itemId: c.itemId, periods: 1 }));
+    setGiven(JSON.stringify([catchUp, []]));
+    setOptions((all) => [[...all[0]!, ...catchUp], all[1]!]);
   }, [result]);
 
   const nameOf = (itemId: string) => {
@@ -192,7 +200,7 @@ export function WorkloadScenarioDialog({
   const columns = ['État actuel', ...LETTERS.slice(0, shown).map((l) => `Scénario ${l}`)];
 
   return (
-    <Modal title={`Simuler un arbitrage — ${resource}`} onClose={onClose} wide footer={<Button onClick={onClose}>Fermer</Button>}>
+    <Modal title={`Simuler un arbitrage — ${resource}`} onClose={close} wide footer={<Button onClick={close}>Fermer</Button>}>
       <div data-scenario="dialogue">
         <p role="note" className="portfolio-applied" data-scenario="rien-ecrit">
           <strong>{SCENARIO_NOTHING_WRITTEN}</strong>
@@ -270,7 +278,8 @@ export function WorkloadScenarioDialog({
                 onClose={() => setArbitrating(false)}
                 onSaved={(a) => {
                   setArbitrating(false);
-                  setMessage(`Arbitrage ${a.ref} enregistré avec la simulation (onglet « Arbitrages »).`);
+                  if (a.inputs.workload) setGiven(JSON.stringify(options));
+                  setMessage(`Arbitrage ${a.ref} enregistré ${a.inputs.workload ? 'avec' : 'sans'} la simulation (« Autres vues », « Arbitrages »).`);
                 }}
               />
             )}
@@ -343,7 +352,7 @@ function ChangeForm({
   const choices = reassignChoices(people, result.resource);
   const outside = personOutsideUnit(to, result.resource, choices);
   return (
-    <form className="portfolio-new-capacity" onSubmit={submit} data-scenario="ajout">
+    <form className="portfolio-new-capacity" onSubmit={submit} data-scenario="ajout" data-typing-ignored>
       <div>
         <label htmlFor="scenario-option">Scénario</label>
         <select id="scenario-option" value={option} onChange={(e) => setOption(Number(e.target.value))}>

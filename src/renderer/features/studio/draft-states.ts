@@ -24,6 +24,8 @@ export interface DraftWork {
   impact: TemplateImpact[] | null;
   impactError: ApiError | null;
   error: ApiError | null;
+  /** Geste que `error` a arrêté : le titre du message le nomme. */
+  failed: 'save' | 'publish' | 'archive';
   busy: boolean;
 }
 
@@ -37,6 +39,7 @@ export const INITIAL_WORK: DraftWork = {
   impact: null,
   impactError: null,
   error: null,
+  failed: 'save',
   busy: false,
 };
 

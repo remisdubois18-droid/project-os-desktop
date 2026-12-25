@@ -1,7 +1,7 @@
 /**
  * T8c — section « Répartition des cartes du tableau » sous le tableau de bord (UC-15 partiel, UC-08). Souris réelle. Dans cet essai qui
- * lit le tableau de bord, on attend toujours deux lectures identiques de suite avant de comparer. Les nombres existants (encarts de la
- * méthode) sont comparés avant et après archiver, restaurer, déplacer, supprimer : ils ne bougent pas ; la section, elle, suit.
+ * lit le tableau de bord, on attend toujours deux lectures identiques de suite avant de comparer. Les encarts de la méthode sont comparés
+ * avant et après archiver, restaurer, déplacer, supprimer : seul l'encart « Cartes », qui liste une vue, suit l'archive, comme la section.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -114,14 +114,16 @@ test('la section dit les bons nombres, suit archiver, restaurer, déplacer, supp
   await expect(block.locator('tbody tr').first().locator('td').first()).toHaveText(/\d+ cartes?/);
   await expect(block.locator('.board-spread-bar').first()).toHaveAttribute('aria-hidden', 'true');
 
+  await expect(page.locator('[data-cockpit="vue-1-kanban"]')).toContainText('Delta');
   const cockpit = await stableCockpit(page);
   const eventsBefore = await history(page);
 
-  // Archiver puis restaurer une carte : la section suit, pas un seul nombre des encarts.
+  // Archiver puis restaurer une carte : la section suit, et l'encart « Cartes », qui liste ce que le tableau montre.
+  expect(cockpit).not.toContain('Echo archivée');
   await api(page, 'board.archiveCards', { projectId, viewKey: 'kanban', itemIds: [c4] });
   await expect.poll(() => lines(page, 'Par colonne')).toEqual(['À faire→1', 'En cours→2', 'Fini→0']);
   expect(await lines(page, 'Par responsable')).toEqual(['Marie→1', 'Zoé→1', 'Sans responsable→1']);
-  expect(await stableCockpit(page)).toBe(cockpit);
+  expect(await stableCockpit(page)).not.toContain('Delta');
   await api(page, 'board.restoreCards', { projectId, viewKey: 'kanban', cards: [{ itemId: c4, columnId: null }] });
   await expect.poll(() => lines(page, 'Par colonne')).toEqual(['À faire→1', 'En cours→2', 'Fini→1']);
   expect(await stableCockpit(page)).toBe(cockpit);

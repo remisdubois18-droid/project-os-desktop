@@ -147,7 +147,7 @@ describe('T12c : garde-fous du tour', () => {
     await w.app.call('automation.setPaused', { projectId: w.projectId, paused: true });
     const s = spy(w.app);
     const paused = await tour(w, { call: s.call });
-    expect(paused).toEqual({ lines: ['Règles d’échéance non appliquées sur 2 cartes : les automatisations sont en pause.'], wrote: false });
+    expect(paused).toEqual({ lines: ['Règles d’échéance non appliquées sur 2 cartes : les automatismes sont en pause.'], wrote: false });
     for (const m of ['rule.claimFired', 'rule.begin', 'label.attach']) expect(s.count(m), m).toBe(0);
     expect(firedOf(w.app)).toEqual([]);
     await w.app.call('automation.setPaused', { projectId: w.projectId, paused: false });

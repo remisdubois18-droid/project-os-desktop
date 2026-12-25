@@ -105,13 +105,16 @@ export function ApprovalNote({ approval, what }: { approval: MilestoneApprovalVi
   );
 }
 
-export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
+/** `phases` : étapes de la méthode, pour la couleur que l'auteur leur a donnée ; le nom et l'état se lisent toujours en mots. */
+export function PhaseStepper({ overview, phases = [] }: { overview: PhaseOverview; phases?: MethodDefinition['phases'] }) {
+  const colors = new Map(phases.map((p) => [p.key, p.color]));
   return (
     <ol className="phase-stepper" aria-label="Étapes du projet">
       {overview.phases.map((p, i) => (
         <li key={p.key} className={`phase-step phase-${p.status}`} aria-current={p.status === 'active' ? 'step' : undefined}>
           <span className="phase-index">{p.status === 'passed' ? <Sign kind="yes" /> : i + 1}</span>
           <span className="phase-label">
+            {colors.get(p.key) && <span className="step-dot" aria-hidden={true} style={{ background: colors.get(p.key) }} />}
             {p.label}
             {p.plannedEnd && p.status !== 'passed' && <span className="phase-date"> · jalon le {formatDateFr(p.plannedEnd)}</span>}
           </span>
@@ -195,6 +198,7 @@ export function DecisionDialog({
   commentAlwaysRequired,
   why,
   remaining,
+  notice,
 }: {
   title: string;
   kinds: MilestoneDecisionKind[];
@@ -209,6 +213,8 @@ export function DecisionDialog({
   why?: readonly string[];
   /** Audit du 2026-12-16, FUN-N29 : ce qui reste ouvert (`closureRemainingLines`), dit pour information avant la décision ; vide : rien. */
   remaining?: readonly string[];
+  /** Encart propre à cette décision (clôture : le minuteur qui tourne dans le projet). */
+  notice?: ReactNode;
 }) {
   const [kind, setKind] = useState<MilestoneDecisionKind>(kinds[0]!);
   const [comment, setComment] = useState('');
@@ -255,6 +261,7 @@ export function DecisionDialog({
       }
     >
       <ErrorBanner error={error} />
+      {notice}
       {remaining && remaining.length > 0 && (
         <div className="banner banner-warning small" role="note" data-decision="remaining">
           {remaining.map((line, i) => (

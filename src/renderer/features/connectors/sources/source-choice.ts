@@ -1,12 +1,12 @@
 /**
- * Choix « Depuis un outil » et requête de création d'une source (fiche `connecteurs-familles` §3.2, CF1a, point 11) :
+ * Choix d'un outil et requête de création d'une source (fiche `connecteurs-familles` §3.2, CF1a, point 11) :
  * **fonctions pures**, sans React ni appel, qui n'importent que `src/core/**` (jamais `registry.ts`, qui charge les
  * composants), pour être essayées sans document simulé.
  *
  * - `restDescriptorsOffered` : descripteurs fournis dont une entrée **activable** du catalogue porte l'identifiant **et**
  *   la version ;
  * - `offeredSourceKinds` : genres de source proposés : `rest` s'il y a un descripteur offert, un genre standard si son
- *   entrée est activable. **Vide en CF1a** (aucune entrée activable) : le choix est caché ;
+ *   entrée est activable ;
  * - `sourceCreateRequest` : paramètres exacts de `connectors.create` pour une source : tableur, genre choisi avec
  *   `source`, colonne des identifiants distants, sens entrant, tous les maîtres « la source ».
  */

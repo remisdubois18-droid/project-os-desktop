@@ -16,7 +16,7 @@ import type { FieldValue, Item } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { conditionFields } from '../../../core/domain/conditions';
 import { applyFormulas } from '../../../core/domain/expressions';
-import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
+import { applyFieldPatch, missingRequired, type ItemNames } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
 import { ApiError, toApiError } from '../../api/client';
@@ -168,6 +168,8 @@ export interface AutosaveDeps {
   read(): Promise<Item>;
   typeOf(item: Item): ObjectTypeDef | undefined;
   phaseLabel(key: string | null): string;
+  /** Éléments du projet : un champ de lien en conflit dit l'élément, pas « élément lié » des deux côtés. */
+  names(): ItemNames;
   onSaved?(item: Item): void;
   /** Saisie valide partie après la fermeture de la fiche et refusée : à dire, avec la valeur perdue. */
   onLost?(item: Item, lost: { key: ItemKey; label: string; value: FieldValue }[], error: ApiError | null): void;
@@ -418,6 +420,11 @@ export class ItemAutosave {
     return { value, base: value, ready: false, settled: false, refused: null, visit: this.visit, timer: null, with: null };
   }
 
+  /** Éléments du projet relus : un conflit déjà affiché se redit avec leurs noms. */
+  namesChanged(): void {
+    if (this.snapshot().conflicts.length > 0) this.emit();
+  }
+
   private emit(): void {
     this.cached = null;
     for (const l of this.listeners) l();
@@ -473,7 +480,7 @@ export class ItemAutosave {
     const values = new Map<ItemKey, FieldValue>();
     for (const [key, d] of this.drafts) {
       if (d.settled) continue;
-      if (inConflict(type, item, key, d.base, d.value)) conflicts.push(conflictOf(type, item, key, d.value, this.deps.phaseLabel));
+      if (inConflict(type, item, key, d.base, d.value)) conflicts.push(conflictOf(type, item, key, d.value, this.deps.phaseLabel, this.deps.names()));
       else if (!d.ready && !all) continue;
       else if (this.unreadable.has(key)) held.set(key, [{ path: key, message: UNREADABLE_MESSAGE }]);
       else if (d.refused) held.set(key, d.refused.issues);
@@ -519,7 +526,7 @@ export class ItemAutosave {
     const visits = new Set(keys.map((k) => this.drafts.get(k)!.visit));
     this.flying = new Set(keys);
     try {
-      const saved = await this.deps.update({ id: item.id, rev: item.rev, ...patchOf(type, sent) });
+      const saved = await this.deps.update({ id: item.id, rev: item.rev, ...patchOf(type, sent), ...([...visits].every((v) => v === UNDO_VISIT) ? { undo: true as const } : {}) });
       this.rereads = 0;
       this.savedAt = this.deps.now?.() ?? new Date();
       this.remember(type, visits, new Map(keys.map((k) => [k, { before: savedValue(item, k), after: savedValue(saved, k) }])));

@@ -28,7 +28,7 @@ describe('F1B — « mis à jour automatiquement et signés »', () => {
     expect(await stateOf(kit.paul, path)).toBe('mine');
     const after = split(readFileSync(path));
     expect(after.bodyText).toBe(body);
-    expect(after.header.formatVersion).toBe(2);
+    expect(after.header.formatVersion).toBe(3);
     expect(kit.files()).toEqual([dep.fileName]); // aucun fichier de plus, aucun temporaire
     // Marie, qui reconnaît Paul, peut maintenant le reprendre.
     await call(kit.marie.app, 'projectfile.recognize', { filePath: path, name: 'Paul' });

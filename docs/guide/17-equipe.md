@@ -54,6 +54,11 @@ Si un code fait sur cet ordinateur attend déjà cette personne, Project OS dema
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
 compare alors les mots entre ses deux ordinateurs.
 
+**Si la personne se servait déjà de Project OS**, elle garde ses projets. À son entrée :
+
+- les **jours de travail** de l’équipe remplacent ceux réglés sur son ordinateur. **À vérifier** montre les anciens, le Journal en garde la liste ;
+- la **capacité** qu’elle avait réglée pour elle-même reste, et part à l’équipe.
+
 ## Changer un nom
 
 - **L’équipe** : bouton **Renommer l’équipe…**, en haut de la page. Réservé aux administrateurs.
@@ -114,6 +119,10 @@ retirer un accès ou ce rôle.
 
 **Un partage arrêté puis repris** relie de nouveau les copies. Ce que chacun a écrit entre-temps part si ses droits le permettent. Le reste va dans
 **À vérifier**.
+
+**Un projet déjà échangé par fichier** : un projet que vous avez prêté ou donné ne se partage pas, ni un projet qu’on vous a prêté. Reprenez-le
+d’abord, ou demandez à qui le tient de le partager. Si l’équipe partage un projet dont vous aviez déjà une copie, les deux ne se mélangent pas :
+**À vérifier** le dit. Supprimez votre copie définitivement pour recevoir celle de l’équipe.
 
 **À savoir :** une personne retirée garde ce qu’elle a déjà reçu sur ses ordinateurs. Plus rien ne lui est envoyé ensuite.
 
@@ -462,9 +471,6 @@ de l’équipe, vos projets s’y consultent seulement aussi : vous les modifiez
 Une personne a retiré trop tôt son autre ordinateur, et son travail a disparu chez les autres ? Un administrateur ouvre le menu de cette personne, puis
 **Rendre le travail de…**. La question nomme les projets concernés. L’ordinateur retiré, lui, ne revient pas.
 Si votre ordinateur a appris ce retrait en retard, il demande d’abord si l’autre a été perdu ou volé. Dans le doute, laissez un autre administrateur le faire.
-
-Un ordinateur sorti par un autre de la même personne reste visible des administrateurs. **Retirer pour de bon…** l’empêche de revenir, et rend
-à l’équipe ce qu’il avait envoyé avant sa sortie. S’il a été volé, parlez-en d’abord avec la personne.
 
 ### Retirer un administrateur
 

@@ -51,6 +51,8 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
     <Modal
       title={profile ? `Modifier le profil « ${profile.name} »` : 'Nouveau profil'}
       onClose={runner.busy ? stay : leave}
+      // `leave` pose la question ; à la fermeture de l'application, un texte tapé est toujours signalé.
+      ownQuestion={() => true}
       footer={
         <>
           <Button disabled={runner.busy} onClick={leave}>
@@ -108,7 +110,7 @@ export function ProfilesPart({ team }: { team: TeamActiveView }) {
       <div className="team-part-head">
         <h2>{plural(team.profiles.length, 'profil', 'profils')}</h2>
         {team.admin && (
-          <Button variant="primary" onClick={() => setEditing({ profile: null })}>
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setEditing({ profile: null })}>
             Nouveau profil…
           </Button>
         )}

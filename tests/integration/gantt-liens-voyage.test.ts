@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { newId } from '../../src/core/domain/ids';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { poste, recognizes, signerOf } from './f1a-montage';
 
@@ -49,7 +50,8 @@ describe('fichier du projet (.posprojet)', () => {
     const a = await ancien.call('items.create', { projectId: pr.id, typeKey: 'action', title: 'A' });
     const b = await ancien.call('items.create', { projectId: pr.id, typeKey: 'action', title: 'B' });
     // Lien écrit comme par une version d'avant (colonnes d'avant).
-    ancien.requireSession().db.run('INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)', 'lien-avant', pr.id, b.id, a.id, 'depends_on', '2026-11-01T08:00:00.000Z', 'Ancien');
+    const link = newId();
+    ancien.requireSession().db.run('INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)', link, pr.id, b.id, a.id, 'depends_on', '2026-11-01T08:00:00.000Z', 'Ancien');
     mkdirSync(join(env.root, 'echanges'), { recursive: true });
     const file = join(env.root, 'echanges', 'avant.posprojet');
     await ancien.call('projectfile.build', { projectId: pr.id, filePath: file, plain: true });
@@ -65,7 +67,7 @@ describe('fichier du projet (.posprojet)', () => {
     const neuf = env.makeApp({ settingsDir: join(env.root, 'reglages-neuf'), secrets: new MemorySecretStore() });
     await neuf.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.root, 'espaces', 'Ancien') });
     expect(await neuf.call('links.list', { projectId: pr.id })).toEqual([
-      { id: 'lien-avant', projectId: pr.id, fromId: b.id, toId: a.id, kind: 'depends_on', createdAt: '2026-11-01T08:00:00.000Z', createdBy: 'Ancien' },
+      { id: link, projectId: pr.id, fromId: b.id, toId: a.id, kind: 'depends_on', createdAt: '2026-11-01T08:00:00.000Z', createdBy: 'Ancien' },
     ]);
   }, 180_000);
 });

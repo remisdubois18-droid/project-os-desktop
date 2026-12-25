@@ -213,7 +213,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     // Intégration g41 (SM-25 D1, fait par SM-29) : l'essai s'ouvre à la création ; on le ferme pour compléter la méthode.
     const essaiOuvert = page.getByRole('dialog', { name: 'Essayer ma méthode' });
     await expect(essaiOuvert).toBeVisible();
-    await essaiOuvert.locator('button.btn', { hasText: /^Fermer$/ }).click();
+    await essaiOuvert.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(essaiOuvert).toBeHidden();
     // L'éditeur : « Champs du projet » ; deux questions Oui / Non, puis deux règles composées par listes.
     await ouvrirReglagesSiEditeur(page);
@@ -307,10 +307,10 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await deux.getByLabel('Le projet contient des données personnelles').selectOption({ label: 'Non' });
     await deux.getByLabel('Fournisseur externe').selectOption({ label: 'Oui' });
     await expect(essai).toContainText('Document « Analyse des données personnelles » : obligatoire seulement dans Scénario 1 (facultatif dans Scénario 2).');
-    await expect(essai).toContainText('Réunion « Réunion de lancement » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).');
-    await expect(essai).toContainText('Réunion « Réunion de bilan » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).');
+    await expect(essai).toContainText('Réunion « Réunion de lancement » : obligatoire seulement dans Scénario 2 (facultative dans Scénario 1).');
+    await expect(essai).toContainText('Réunion « Réunion de bilan » : obligatoire seulement dans Scénario 2 (facultative dans Scénario 1).');
     await sansDefilementHorizontal(page);
-    await essai.locator('button.btn', { hasText: /^Fermer$/ }).click();
+    await essai.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(essai).toBeHidden();
     // Rien n'est sorti de la fenêtre : aucun appel qui écrit, aucun projet, aucun événement au Journal.
     // Intégration g41 : une lecture de fond de l'application (`workcal.get`, `projects.list`, et `backup.progress` que la barre du haut

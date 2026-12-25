@@ -43,7 +43,7 @@ describe('BAO-8 étape 3 — section « Coût des ressources »', () => {
     expect(out).toContain('5 400,00 €');
     expect(out).toContain('3 600,00 €');
     expect(out).toContain('7 400,00 €');
-    expect(out).toContain('Réalisé valorisé non relié dans cette version.');
+    expect(out).toContain('Les temps passés ne sont pas comptés ici. Leur coût se lit dans « Valeur acquise », si la méthode la suit.');
     expect(out).not.toMatch(/Durand|450|reste à faire/i);
   });
 

@@ -144,6 +144,8 @@ export interface MailInvitation {
   invited: string[];
   /** Encore invitées, mais absentes de la dernière invitation : à prévenir par une annulation. */
   dropped: string[];
+  /** Encore dans `invited`, mais leur annulation a une issue inconnue : elle a pu être remise, et se renvoie. */
+  uncertain: string[];
   /** Dossier où lire les réponses ; `null` : messagerie sans boîte à lire. */
   mailbox: string | null;
   subject: string | null;

@@ -17,6 +17,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { isProjectTrashed, projectWriteRefusal } from '../../../core/domain/project-trash';
+import { NO_TEAM_DOUBLE, TEAM_DOUBLE_SERVICE, type TeamDouble } from '../../../core/domain/team-double';
 import { settlePersonFields } from './person-names';
 
 interface ProjectRow {
@@ -159,13 +160,22 @@ export class ProjectService {
     this.s.lentWriteGate?.(this.s, project.id);
   }
 
+  /**
+   * Supprimer, effacer ou restaurer : comme une écriture, sauf pour une copie rendue dont l'équipe partage le projet (D-619), que rien d'autre ne retirerait
+   * d'ici. À la corbeille, elle en sort toujours, même si le partage s'est arrêté ; restaurée, elle ne se modifie pas plus qu'avant.
+   */
+  assertRemovable(project: Pick<Project, 'id' | 'deletedAt'>): void {
+    if (this.s.handedBack(project.id) && (isProjectTrashed(project) || this.s.service<TeamDouble>(TEAM_DOUBLE_SERVICE, () => NO_TEAM_DOUBLE)(project.id))) return;
+    this.assertLentConfirmed(project);
+  }
+
   /** Supprime un projet (A5) : pose `deleted_at` seulement ; statut et contenu inchangés, aucun effacement. Idempotent à la même révision. */
   trash(params: { id: string; rev: number }): Project {
     return this.s.tx(() => {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
       if (isProjectTrashed(current)) return current;
-      this.assertLentConfirmed(current);
+      this.assertRemovable(current);
       const now = this.s.now();
       this.s.db.run('UPDATE projects SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', now, now, this.s.actor.name, current.id);
       this.s.record({ projectId: current.id, entityKind: 'project', entityId: current.id, action: 'deleted', data: { summary: 'Projet supprimé' } });
@@ -179,7 +189,7 @@ export class ProjectService {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
       if (!isProjectTrashed(current)) return current;
-      this.assertLentConfirmed(current);
+      this.assertRemovable(current);
       this.s.db.run('UPDATE projects SET deleted_at = NULL, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, current.id);
       this.s.record({ projectId: current.id, entityKind: 'project', entityId: current.id, action: 'restored', data: { summary: 'Projet restauré' } });
       return this.get(current.id);

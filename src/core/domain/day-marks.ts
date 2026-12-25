@@ -28,8 +28,8 @@ export function dayMark(iso: string, team: ResolvedCalendar, calendars: WorkcalC
     off === 'full'
       ? []
       : known.flatMap((p) => {
-          const name = normalizeName(p.name);
-          if (!people.has(name) || !covering(p.off, iso)) return [];
+          const name = [p.name, ...(p.otherNames ?? [])].map(normalizeName).find((n) => people.has(n));
+          if (name === undefined || !covering(p.off, iso)) return [];
           // Un jour rendu travaillé par exception l'emporte sur la période d'absence : le calendrier de la personne décide.
           const day = workParts(calendarFor(name, calendars).calendar, iso);
           return day.am && day.pm ? [] : [{ name, part: day.am || day.pm }];

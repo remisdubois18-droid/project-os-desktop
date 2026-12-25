@@ -16,6 +16,7 @@ import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { exceptProjectContent } from '../../../api/refresh';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
+import { AccountRemoval } from '../AccountRemoval';
 import { AccountHead, TestResult } from '../AccountSection';
 import { AgendaReading } from '../AgendaReading';
 import { MicrosoftDocuments } from './MicrosoftDocuments';
@@ -134,8 +135,17 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   );
 }
 
+/** Usages d'un compte, tels que nommés quand on le retire. */
+const USES = [
+  ['invitation', 'les invitations par Outlook'],
+  ['mail', 'les courriels envoyés depuis votre compte'],
+  ['files', 'les documents OneDrive et SharePoint'],
+  ['planner', 'les tâches Planner'],
+] as const;
+
 function AccountCard({ account, onChange }: { account: M365Account; onChange: () => void }) {
   const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
+  const [removing, setRemoving] = useState(false);
   const { busy, error, run } = useRunner();
   const pending = account.pending;
   // Connexion en cours : l'état est relu jusqu'au retour du navigateur (ou l'échéance).
@@ -147,7 +157,7 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
   const disconnect = () => void run(async () => { await call('connectors.m365Disconnect', { id: account.id }); setTest(null); onChange(); });
   const rare = [
     ...(account.state !== 'disconnected' && account.state !== 'pending' ? [{ label: 'Déconnecter', onSelect: disconnect }] : []),
-    { label: 'Retirer le compte', onSelect: () => void run(async () => { await call('connectors.m365Archive', { id: account.id, rev: account.rev }); onChange(); }) },
+    { label: 'Retirer le compte…', onSelect: () => setRemoving(true) },
   ];
   return (
     <li className="connectors-account" data-m365-account={account.label}>
@@ -195,6 +205,18 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
         </div>
       )}
       {!account.mine && <p role="status">Ce compte a été relié sous un autre profil ({account.createdBy}). Pour vous en servir, retirez-le, puis reliez-le à nouveau.</p>}
+      {removing && (
+        <AccountRemoval
+          account={account}
+          also={['le relevé de votre agenda', ...USES.filter(([key]) => account.uses[key]).map(([, label]) => label)]}
+          remove={() => call('connectors.m365Archive', { id: account.id, rev: account.rev })}
+          onClose={() => setRemoving(false)}
+          onDone={() => {
+            setRemoving(false);
+            onChange();
+          }}
+        />
+      )}
       {test && <TestResult test={test} mark="m365" />}
       <ErrorBanner error={error} />
       {account.mine && account.state === 'connected' && <AgendaReading service="Outlook" mark="m365" accountId={account.id} read={(p) => call('connectors.m365Agenda', { id: account.id, ...p })} />}

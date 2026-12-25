@@ -153,9 +153,9 @@ describe('F1B — versions et signatures absentes', () => {
     }, null);
     await refused(kit.marie, p, 'unsigned');
   });
-  it('version 3 : « too_new » (mettez le logiciel à jour), avant la signature', async () => {
+  it('version 4 : « too_new » (mettez le logiciel à jour), avant la signature', async () => {
     const p = copyOf(good);
-    rewriteHeader(p, (h) => ({ ...h, formatVersion: 3 }), null);
+    rewriteHeader(p, (h) => ({ ...h, formatVersion: 4 }), null);
     await refused(kit.marie, p, 'too_new');
   });
 });

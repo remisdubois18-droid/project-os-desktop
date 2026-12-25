@@ -6,11 +6,12 @@
 import { buildCommunicationContext, frenchDate, type ContextInput } from '../../communications/context';
 import type { MinutesSection, MinutesVersion } from '../../contracts/api/meetings';
 import type { Item } from '../../contracts/entities';
-import type { MethodDefinition } from '../../contracts/method';
+import type { MethodDefinition, RoleKey } from '../../contracts/method';
 import { computeCockpit } from '../../domain/cockpit';
-import { findState, findType, findWorkflow, roleDate } from '../../domain/method-model';
+import { findState, findType, findWorkflow, roleDate, roleField } from '../../domain/method-model';
 import { EMPTY_SECTION } from '../../meetings/minutes';
 import { AI_SUMMARY_SECTION_KEY } from '../../meetings/spoken';
+import { resolveRaidConfig } from '../../raid/config';
 import { oneLine } from './text';
 
 export interface ChannelSection {
@@ -32,7 +33,15 @@ export interface ChannelMessage {
 const MILESTONES_MAX = 5;
 const TITLE_MAX = 140;
 
-export function progressMessage(p: { projectName: string; def: MethodDefinition; items: Item[]; today: string; calendarOf?: ContextInput['calendarOf'] }): ChannelMessage {
+/** Fin prévue d'une étape du projet : un jalon aussi, comme au tableau de bord. */
+export interface StepEnd {
+  label: string;
+  milestoneLabel: string;
+  plannedEnd: string | null;
+  passed: boolean;
+}
+
+export function progressMessage(p: { projectName: string; def: MethodDefinition; items: Item[]; today: string; calendarOf?: ContextInput['calendarOf']; steps?: readonly StepEnd[] }): ChannelMessage {
   const cockpit = computeCockpit(p.def, p.items, p.today);
   const c = buildCommunicationContext({ projectName: p.projectName, today: p.today, cockpit, calendarOf: p.calendarOf });
   const lines = (key: 'retards' | 'blocages'): ChannelSection => {
@@ -41,7 +50,7 @@ export function progressMessage(p: { projectName: string; def: MethodDefinition;
     const name = key === 'retards' ? 'En retard' : 'Bloqué';
     return { title: items.length ? `${name} (${items.length})` : name, lines: items.length ? items : [v?.kind === 'list' ? v.empty : ''], bullets: items.length > 0 };
   };
-  const milestones = p.items
+  const dated = p.items
     .filter((i) => {
       const category = findState(findWorkflow(p.def, i.typeKey), i.state)?.category ?? null;
       return !i.deletedAt && findType(p.def, i.typeKey)?.traits.includes('milestone') && category !== 'done' && category !== 'cancelled';
@@ -49,8 +58,17 @@ export function progressMessage(p: { projectName: string; def: MethodDefinition;
     .map((i) => ({ item: i, date: roleDate(findType(p.def, i.typeKey), i.fields, 'date', 'due', 'start') }))
     .filter((x): x is { item: Item; date: string } => x.date !== null && x.date >= p.today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.item.ref.localeCompare(b.item.ref, 'fr', { numeric: true }))
+    .map((x) => ({ date: x.date, line: `${x.item.ref} — ${oneLine(x.item.title)} (le ${frenchDate(x.date)})` }));
+  // Une étape non franchie à temps n'est comptée dans aucun retard : elle reste ici, avec sa date dépassée.
+  const steps = (p.steps ?? []).flatMap((x) => {
+    if (x.passed || !x.plannedEnd) return [];
+    const named = x.milestoneLabel.includes(x.label) ? '' : `, fin de l’étape « ${oneLine(x.label)} »`;
+    return [{ date: x.plannedEnd, line: `${oneLine(x.milestoneLabel)}${named} (le ${frenchDate(x.plannedEnd)}${x.plannedEnd < p.today ? ', date dépassée' : ''})` }];
+  });
+  const milestones = [...steps, ...dated]
+    .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, MILESTONES_MAX)
-    .map((x) => `${x.item.ref} — ${oneLine(x.item.title)} (le ${frenchDate(x.date)})`);
+    .map((x) => x.line);
   return {
     title: oneLine(`Point d’avancement — ${p.projectName}`, TITLE_MAX),
     subtitle: `Au ${frenchDate(p.today)}`,
@@ -91,12 +109,37 @@ export function minutesMessage(p: { projectName: string; meetingTitle: string; m
   };
 }
 
-export function itemMessage(p: { projectName: string; def: MethodDefinition; item: Item }): ChannelMessage {
+/** Ce qu'une réunion a de plus qu'un autre élément : ses heures déjà écrites (`null` : journée entière) et la clé de son champ « Lieu ». */
+export interface MeetingWords {
+  hours: string | null;
+  placeKey: string | null;
+}
+
+/** La date porte le libellé de son champ dans la méthode : une date de décision ou de réunion n'est pas une échéance. */
+export function itemMessage(p: { projectName: string; def: MethodDefinition; item: Item; meeting?: MeetingWords | undefined }): ChannelMessage {
   const type = findType(p.def, p.item.typeKey);
   const state = findState(findWorkflow(p.def, p.item.typeKey), p.item.state)?.label;
-  const due = roleDate(type, p.item.fields, 'due', 'date');
-  const who = type?.roles?.assignee ? p.item.fields[type.roles.assignee] : null;
-  const lines = [state ? `Statut : ${state}` : '', due ? `Échéance : ${frenchDate(due)}` : '', typeof who === 'string' && who.trim() ? `Responsable : ${oneLine(who)}` : ''].filter(Boolean);
+  // Réunion : la même date que l'agenda, celle à laquelle ses heures se rapportent.
+  // Décision : une fois prise, sa date ; avant, celle avant laquelle décider (son échéance, ou le champ que la méthode désigne).
+  const decision = resolveRaidConfig(p.def).config?.decisions?.find((d) => d.typeKey === p.item.typeKey);
+  const roles: RoleKey[] = p.meeting ? ['date', 'start', 'due'] : decision ? ['date', 'due'] : ['due', 'date'];
+  const role = roles.find((r) => roleDate(type, p.item.fields, r) !== null);
+  const limitField = role ? undefined : type?.fields.find((f) => f.key === decision?.dueField && f.type === 'date');
+  const limit = limitField ? p.item.fields[limitField.key] : null;
+  const date = role
+    ? `${oneLine(roleField(type, role)?.label ?? 'Date')} : ${[frenchDate(roleDate(type, p.item.fields, role)!), p.meeting?.hours].filter(Boolean).join(', ')}`
+    : limitField && typeof limit === 'string' && limit
+      ? `${oneLine(limitField.label)} : ${frenchDate(limit)}`
+      : '';
+  const placeField = p.meeting?.placeKey ? type?.fields.find((f) => f.key === p.meeting!.placeKey) : undefined;
+  const place = placeField ? p.item.fields[placeField.key] : null;
+  const who = type?.roles?.assignee ? [p.item.fields[type.roles.assignee]].flat().filter((x): x is string => typeof x === 'string' && x.trim() !== '') : [];
+  const lines = [
+    state ? `Statut : ${state}` : '',
+    date,
+    placeField && typeof place === 'string' && place.trim() ? `${oneLine(placeField.label)} : ${oneLine(place)}` : '',
+    who.length ? `${oneLine(roleField(type, 'assignee')?.label ?? 'Responsable')} : ${oneLine(who.join(', '))}` : '',
+  ].filter(Boolean);
   return {
     title: oneLine(`${p.item.ref} — ${p.item.title}`, TITLE_MAX),
     subtitle: `${type?.label ?? 'Élément'}, projet ${oneLine(p.projectName, 120)}`,

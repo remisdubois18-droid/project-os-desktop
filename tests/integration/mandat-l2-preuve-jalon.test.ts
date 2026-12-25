@@ -163,9 +163,9 @@ describe('L2.4-c — pièce obligatoire', () => {
   it('un fichier sans l’état « fait » ne suffit pas non plus : les deux manques sont dits', async () => {
     const { id, templateId } = await projet({ level: 'file' });
     const pv = await porteur(id);
-    expect((await docCheck(id)).detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (aucun fichier déposé ; pas encore à un état « fait »).');
+    expect((await docCheck(id)).detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (aucun fichier déposé ; pas encore à un statut « fait »).');
     await generer(id, templateId, pv.id);
-    expect((await docCheck(id)).detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (pas encore à un état « fait »).');
+    expect((await docCheck(id)).detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (pas encore à un statut « fait »).');
   });
 });
 

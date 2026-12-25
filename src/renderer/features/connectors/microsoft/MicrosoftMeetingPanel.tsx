@@ -6,9 +6,10 @@
  *
  * Le panneau ne rend rien tant qu'aucun compte Microsoft 365 n'est connecté sur ce poste (aucun bruit dans l'écran).
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { M365_MINUTES_FORMATS, type M365Account, type M365InvitePreview, type M365MailPreview } from '../../../../core/contracts/api/connectors';
-import { invitationDefaults, invitationSpan } from '../../../../core/connectors/microsoft/invitation';
+import { invitationText, meetingWhen, requestFacts } from '../../../../core/connectors/invitation-when';
+import { invitationSpan } from '../../../../core/connectors/microsoft/invitation';
 import { mimeForDisplay } from '../../../../core/connectors/microsoft/mime';
 import { minutesReadState, previewBlocked } from '../../../../core/connectors/microsoft/minutes-read';
 import { minutesMailBody, publicationDay, recipientsOf } from '../../../../core/connectors/send-choice';
@@ -17,6 +18,7 @@ import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { exceptProjectContent } from '../../../api/refresh';
+import { InvitationFactsLine, InvitationGap, postZone, useInvitationTimes, useMeetingForInvitation } from '../../../components/send-by-mail/invitation-when';
 import { PhraseRestore, usePhraseBody } from '../../../components/send-by-mail/phrase';
 import { useRecipientsTarget } from '../../../components/send-by-mail/recipients-reuse';
 import { useMinutesPhrases } from '../../../components/send-by-mail/PhraseSettings';
@@ -30,25 +32,26 @@ type M365MinutesFormat = (typeof M365_MINUTES_FORMATS)[number];
 function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account }) {
   const uid = useId();
   const meeting = ctx.project.items.find((i) => i.id === ctx.meetingId);
-  const roles = meeting ? findType(ctx.project.method.definition, meeting.typeKey)?.roles : undefined;
-  // Jour et heures repris de la réunion ; sans heure dans la réunion, aucune n'est inventée : elle est à saisir.
-  const defaults = invitationDefaults(roles?.date ? meeting?.fields[roles.date] : undefined);
+  // Jour, heures, fuseau et lieu repris de la réunion ; sans heure dans la réunion, aucune n'est inventée : elle est à saisir.
+  const own = useMeetingForInvitation({ meetingId: ctx.meetingId, type: meeting ? findType(ctx.project.method.definition, meeting.typeKey) : undefined, fields: meeting?.fields });
+  const stationZone = postZone();
+  const times = useInvitationTimes(meetingWhen({ ...own, stationZone }), stationZone);
+  const { date, start, end, timeZone } = times.when;
   const [subject, setSubject] = useState(meeting?.title ?? '');
-  const [date, setDate] = useState(defaults.date);
-  const [start, setStart] = useState(defaults.start);
-  const [end, setEnd] = useState(defaults.end);
-  const [location, setLocation] = useState('');
+  const [typedPlace, setTypedPlace] = useState<string | null>(null);
+  const location = typedPlace ?? own.place;
   const [attendees, setAttendees] = useState('');
-  const [body, setBody] = useState('');
+  // `null` : texte proposé, qui suit l'horaire et le lieu tant que la personne n'y touche pas.
+  const [typedBody, setTypedBody] = useState<string | null>(null);
   // D-358 : réunion Teams créée avec l'événement (lien pour rejoindre ajouté par Microsoft à l'invitation).
   const [teams, setTeams] = useState(false);
   const [joinUrl, setJoinUrl] = useState<string | null>(null);
-  const [preview, setPreview] = useState<M365InvitePreview | null>(null);
+  const [shown, setShown] = useState<{ key: string; data: M365InvitePreview } | null>(null);
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const { busy, error, run } = useRunner();
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const span = invitationSpan(date, start, end);
+  const body = typedBody ?? invitationText({ subject, span, timeZone, location, accessLink: own.accessLink });
   const input = {
     id: account.id,
     projectId: ctx.project.project.id,
@@ -62,51 +65,57 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
     attendees: recipientsOf(attendees),
     ...(teams ? { teams: true } : {}),
   };
-  const edit = <T,>(set: (v: T) => void) => (v: T) => {
-    set(v);
-    setPreview(null);
+  // Un aperçu et un accord ne valent que pour ce qui a été montré : une saisie, ou un changement de la réunion, les vide.
+  const key = JSON.stringify(input);
+  const preview = shown?.key === key ? shown.data : null;
+  const clear = () => {
+    setShown(null);
     setConsent(false);
   };
+  useEffect(clear, [key]);
+  const facts = preview ? requestFacts(preview.request) : null;
   // Mandat D-288, tranche envois (L2bis-E5) : « Reprendre ces destinataires » remplit aussi les invités.
-  useRecipientsTarget(ctx.meetingId, 'Outlook (invitation)', (r) => edit(setAttendees)(r.join(', ')));
+  useRecipientsTarget(ctx.meetingId, 'Outlook (invitation)', (r) => setAttendees(r.join(', ')));
   return (
     <fieldset className="connectors-fieldset" data-m365-invite>
       <legend>Inviter par Outlook</legend>
       <FormField label="Objet" htmlFor={`${uid}-subject`}>
-        <input id={`${uid}-subject`} value={subject} onChange={(e) => edit(setSubject)(e.target.value)} />
+        <input id={`${uid}-subject`} value={subject} onChange={(e) => setSubject(e.target.value)} />
       </FormField>
       <FormField label="Date" htmlFor={`${uid}-date`}>
-        <input id={`${uid}-date`} type="date" value={date} onChange={(e) => edit(setDate)(e.target.value)} />
+        <input id={`${uid}-date`} type="date" value={date} onChange={(e) => times.set({ date: e.target.value })} />
       </FormField>
       <div className="connectors-line">
-        <FormField label="Début" htmlFor={`${uid}-start`} hint={`Heures de ce poste (${timeZone}).${defaults.start ? '' : ' La réunion n’a pas d’heure dans Project OS : saisissez-la.'}`}>
-          <input id={`${uid}-start`} type="time" value={start} onChange={(e) => edit(setStart)(e.target.value)} />
+        <FormField label="Début" htmlFor={`${uid}-start`} hint={times.hint}>
+          <input id={`${uid}-start`} type="time" value={start} onChange={(e) => times.set({ start: e.target.value })} />
         </FormField>
         <FormField label="Fin" htmlFor={`${uid}-end`} hint={span.nextDay ? 'La réunion finit le lendemain.' : undefined}>
-          <input id={`${uid}-end`} type="time" value={end} onChange={(e) => edit(setEnd)(e.target.value)} />
+          <input id={`${uid}-end`} type="time" value={end} onChange={(e) => times.set({ end: e.target.value })} />
         </FormField>
       </div>
+      <InvitationGap times={times} disabled={busy} />
       <FormField label="Lieu" htmlFor={`${uid}-location`}>
-        <input id={`${uid}-location`} value={location} onChange={(e) => edit(setLocation)(e.target.value)} />
+        <input id={`${uid}-location`} value={location} onChange={(e) => setTypedPlace(e.target.value)} />
       </FormField>
       <FormField label="Invités" htmlFor={`${uid}-attendees`} hint="Adresses séparées par des virgules.">
-        <input id={`${uid}-attendees`} value={attendees} onChange={(e) => edit(setAttendees)(e.target.value)} />
+        <input id={`${uid}-attendees`} value={attendees} onChange={(e) => setAttendees(e.target.value)} />
       </FormField>
       <FormField label="Texte de l’invitation" htmlFor={`${uid}-body`}>
-        <textarea id={`${uid}-body`} rows={4} value={body} onChange={(e) => edit(setBody)(e.target.value)} />
+        <textarea id={`${uid}-body`} rows={4} value={body} onChange={(e) => setTypedBody(e.target.value)} />
       </FormField>
       <label className="connectors-check">
-        <input type="checkbox" checked={teams} onChange={(e) => edit(setTeams)(e.target.checked)} /> Réunion Teams (Microsoft ajoute le lien pour rejoindre à l’invitation de chaque invité)
+        <input type="checkbox" checked={teams} onChange={(e) => setTeams(e.target.checked)} /> Réunion Teams (Microsoft ajoute le lien pour rejoindre à l’invitation de chaque invité)
       </label>
-      <Button disabled={busy || !subject.trim() || !date || !start || !end || !attendees.trim()} onClick={() => void run(async () => { setConsent(false); setNotice(null); setPreview(await call('connectors.m365InvitePreview', input)); })}>
+      <Button disabled={busy || !subject.trim() || !date || !start || !end || !attendees.trim()} onClick={() => void run(async () => { setConsent(false); setNotice(null); setShown({ key, data: await call('connectors.m365InvitePreview', input) }); })}>
         Voir l’invitation exacte
       </Button>
       {preview && (
         <div aria-label="Invitation exacte" className="connectors-mail-preview">
           <p className="small">
-            Envoyée depuis {preview.from} par {preview.destination} — {plural(preview.attendees.length, 'invité', 'invités')} : {preview.attendees.join(', ')} — le {preview.start.replace('T', ' de ')} à {preview.end.slice(11)} ({preview.timeZone}) — {preview.size} octets. Outlook crée l’événement dans votre agenda et envoie l’invitation.
+            Envoyée depuis {preview.from} par {preview.destination} — {plural(preview.attendees.length, 'invité', 'invités')} : {preview.attendees.join(', ')} — {preview.size} octets. Outlook crée l’événement dans votre agenda et envoie l’invitation.
             {preview.teams ? ' Avec une réunion Teams : le lien pour la rejoindre sera créé par Microsoft à l’envoi.' : ''}
           </p>
+          {facts && <InvitationFactsLine facts={facts} />}
           <pre className="small">{preview.request}</pre>
           <label className="connectors-check">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> J’accepte que cette invitation soit envoyée à ces personnes depuis mon compte.
@@ -117,8 +126,7 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
             onClick={() =>
               void run(async () => {
                 const trace = await call('connectors.m365InviteSend', { ...input, fingerprint: preview.fingerprint, consent: true });
-                setPreview(null);
-                setConsent(false);
+                clear();
                 setJoinUrl(trace.joinUrl);
                 setNotice(`Invitation « ${preview.subject} » envoyée.${preview.teams && !trace.joinUrl ? ' Microsoft n’a pas rendu de lien Teams : vérifiez l’événement dans Outlook.' : ''}`);
               })
@@ -312,7 +320,7 @@ export function MicrosoftMeetingPanel({ ctx }: { ctx: MeetingPanelContext }) {
         </FormField>
       )}
       <p className="small">Depuis le compte {account.username}. Rien n’est envoyé sans l’aperçu exact et votre accord.</p>
-      {!ctx.editable && <p className="small">Cette réunion est annulée : aucun envoi n’est proposé.</p>}
+      {!ctx.editable && <p className="small">Cette réunion est annulée : ni nouvelle invitation ni courriel ici. Pour prévenir les personnes déjà invitées, annulez l’événement dans Outlook.</p>}
       {ctx.editable && account.uses.invitation && <Invite key={`i-${account.id}`} ctx={ctx} account={account} />}
       {ctx.editable && account.uses.mail && <Mail key={`m-${account.id}`} ctx={ctx} account={account} />}
     </section>

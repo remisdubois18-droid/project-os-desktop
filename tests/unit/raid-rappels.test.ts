@@ -34,7 +34,7 @@ function items(): Item[] {
 const project = (over: Partial<ReminderProject> = {}): ReminderProject => ({ id: 'p1', name: 'Chantier école', definition: raidMethod({ riskReviews: [REVIEW] }), items: items(), ...over });
 const refs = (r: ReturnType<typeof computeReminders>, key: string) => r.groups.find((g) => g.key === key)!.lines.map((l) => l.ref);
 
-describe('groupe « Échéances des modules »', () => {
+describe('groupe « Risques, marchés et décisions à revoir »', () => {
   it('est placé après les groupes existants', () => {
     expect(REMINDER_GROUP_ORDER).toEqual(['overdue', 'milestones', 'meetings', 'soon', 'decisions', 'modules']);
     expect(computeReminders([project()], TODAY).groups.map((g) => g.key)).toEqual(['overdue', 'milestones', 'meetings', 'soon', 'decisions', 'modules']);

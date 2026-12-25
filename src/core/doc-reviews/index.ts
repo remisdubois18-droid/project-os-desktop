@@ -5,7 +5,7 @@
  */
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { absencePeriodText, shortDay } from '../domain/role-absence';
-import { plural } from '../domain/text';
+import { ofName, plural } from '../domain/text';
 import { sameName } from '../domain/workcal-resolve';
 import { memberNameKey } from '../team/names';
 import { refusalMessage } from '../team/rights/judge';
@@ -138,19 +138,22 @@ const mayInscribe = (circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: st
 export function guardGive(circuit: CircuitFacts, reviewer: ReviewerFacts, waitsFor: string | null, team: TeamStanding | null): ReviewCheck<null> {
   if (team === null) return refuse('FORBIDDEN', 'Ce projet n’est pas partagé : inscrivez le visa reçu, avec sa source.');
   if (!isOwnVisa(reviewer, team)) return refuse('FORBIDDEN', refusalMessage({ code: 'notReviewer' }));
-  return awaited(circuit, reviewer, waitsFor);
+  return awaited(circuit, reviewer, waitsFor, true);
 }
 
 /** Inscrire un visa reçu. `waitsFor` (D-610) : nom du relecteur dont le visa doit venir d'abord ; `null` : aucun. `team` : `null` hors d'un projet partagé. */
 export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, waitsFor: string | null = null, team: TeamStanding | null = null): ReviewCheck<null> {
-  return mayInscribe(circuit, reviewer, actorId, team) ?? awaited(circuit, reviewer, waitsFor);
+  return mayInscribe(circuit, reviewer, actorId, team) ?? awaited(circuit, reviewer, waitsFor, isOwnVisa(reviewer, team));
 }
 
-function awaited(circuit: CircuitFacts, reviewer: ReviewerFacts, waitsFor: string | null): ReviewCheck<null> {
+/** Bouton qui change un visa en place, écrit de même dans l'encart et dans le refus qui y renvoie. `own` : la personne de cet ordinateur est le relecteur. */
+export const changeVisaLabel = (name: string, own: boolean): string => (own ? 'Changer mon visa' : `Changer le visa reçu : ${name}`);
+
+function awaited(circuit: CircuitFacts, reviewer: ReviewerFacts, waitsFor: string | null, own: boolean): ReviewCheck<null> {
   const over = ended(circuit);
   if (over) return over;
-  if (reviewer.verdict !== null) return refuse('IMMUTABLE', `Le visa de ${reviewer.name} est déjà inscrit : pour le changer, utilisez « Changer ce visa » et dites la cause du changement.`);
-  if (waitsFor !== null) return refuse('VALIDATION', `Les relecteurs donnent leur visa l’un après l’autre : celui de ${waitsFor} vient d’abord.`);
+  if (reviewer.verdict !== null) return refuse('IMMUTABLE', `Le visa ${ofName(reviewer.name)} est déjà inscrit : pour le changer, utilisez « ${changeVisaLabel(reviewer.name, own)} » et dites la cause du changement.`);
+  if (waitsFor !== null) return refuse('VALIDATION', `Les relecteurs donnent leur visa l’un après l’autre : celui ${ofName(waitsFor)} vient d’abord.`);
   return PASS;
 }
 
@@ -159,7 +162,7 @@ export function guardChange(circuit: CircuitFacts, reviewer: ReviewerFacts, acto
   const own = isOwnVisa(reviewer, team);
   if (!own && !team?.owner && team?.others.has(memberNameKey(reviewer.name))) return refuse('FORBIDDEN', refusalMessage({ code: 'notReviewer' }));
   if (!own && (mayInscribe(circuit, reviewer, actorId, team) || reviewer.givenByActorId !== actorId)) {
-    return refuse('FORBIDDEN', `Le visa reçu de ${reviewer.name} ne se change que par la personne qui a ouvert le circuit et qui l’avait inscrit.`);
+    return refuse('FORBIDDEN', `Le visa reçu ${ofName(reviewer.name)} ne se change que par la personne qui a ouvert le circuit et qui l’avait inscrit.`);
   }
   const over = ended(circuit);
   if (over) return over;
@@ -182,6 +185,11 @@ export interface CircuitSummary {
   text: string;
 }
 
+/** « , 1 réserve, 2 défavorables », à la suite d'un décompte ; vide sans avis de ce genre. */
+export function objectionsText({ reserves, unfavorable }: Pick<CircuitSummary, 'reserves' | 'unfavorable'>): string {
+  return `${reserves > 0 ? `, ${plural(reserves, 'réserve', 'réserves')}` : ''}${unfavorable > 0 ? `, ${plural(unfavorable, 'défavorable', 'défavorables')}` : ''}`;
+}
+
 /** État d'un circuit : un décompte, **jamais une décision** (rien n'est « validé » par le logiciel). */
 export function circuitSummary(state: CircuitState, reviewers: readonly { verdict: VisaVerdict | null }[]): CircuitSummary {
   const total = reviewers.length;
@@ -190,9 +198,7 @@ export function circuitSummary(state: CircuitState, reviewers: readonly { verdic
   const reserves = of('favorable_with_reserves');
   const unfavorable = of('unfavorable');
   const given = favorable + reserves + unfavorable;
-  let text = `${given === 0 ? 'Aucun visa' : plural(given, 'visa', 'visas')} sur ${total}`;
-  if (reserves > 0) text += `, ${plural(reserves, 'réserve', 'réserves')}`;
-  if (unfavorable > 0) text += `, ${plural(unfavorable, 'défavorable', 'défavorables')}`;
+  let text = `${given === 0 ? 'Aucun visa' : plural(given, 'visa', 'visas')} sur ${total}${objectionsText({ reserves, unfavorable })}`;
   if (state !== 'open') text = `${CIRCUIT_STATE_LABELS[state]} : ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   return { total, given, favorable, reserves, unfavorable, text };
 }
@@ -219,7 +225,7 @@ export interface VisaLineInput {
 
 /** Phrase d'un visa. Un visa inscrit n'est **jamais** présenté comme posé par le relecteur ; `inscribed` faux : donné par le relecteur lui-même (D-535), ou ligne ancienne. */
 export function visaLine(v: VisaLineInput): string {
-  const head = `Visa de ${v.name} : ${VISA_LABELS[v.verdict]}`;
+  const head = `Visa ${ofName(v.name)} : ${VISA_LABELS[v.verdict]}`;
   if (!v.inscribed) return `${head}, posé par ${v.byName} le ${v.date}`;
   if (v.shared) return `${head}, reçu et inscrit par ${v.byName} le ${v.date}, source : ${v.source ?? 'non dite'}`;
   return `${head}, inscrit sur ce poste par ${v.byName} (nom du profil) le ${v.date}, source : ${v.source ?? 'non dite'}`;
@@ -246,17 +252,21 @@ export function reviewEventSummary(e: ReviewEventFacts): string {
     case 'opened':
       return `Circuit de visa ouvert sur la version ${e.version} : ${plural(e.reviewers, 'relecteur', 'relecteurs')}${e.dueOn ? `, visas souhaités pour le ${e.dueOn.split('-').reverse().join('/')}` : ''}`;
     case 'visaInscribed':
-      return `Visa reçu de ${e.name} inscrit ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}${e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
+      return `Visa reçu ${ofName(e.name)} inscrit ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}${e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
     case 'visaGiven':
       return `Visa donné par ${e.name} ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}`;
     case 'visaChanged':
-      return `${e.own ? 'Visa' : 'Visa reçu'} de ${e.name} changé ${on} : ${e.before ? VISA_LABELS[e.before] : 'aucun'} → ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''} — cause : ${e.cause}${e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
+      return `${e.own ? 'Visa' : 'Visa reçu'} ${ofName(e.name)} changé ${on} : ${e.before ? VISA_LABELS[e.before] : 'aucun'} → ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''} — cause : ${e.cause}${e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
     case 'closed':
       return `Circuit de visa clos ${on}`;
     case 'withdrawn':
       return `Circuit de visa retiré ${on}`;
   }
 }
+
+/** Pourquoi l'encart n'offre aucun geste, dans les mots du fil de commentaires de la même fiche. */
+export const VISAS_PROJECT_CLOSED = 'Ce projet n’est plus actif : ses visas sont en lecture seule.';
+export const VISAS_DOCUMENT_DELETED = 'Document supprimé : ses visas sont en lecture seule.';
 
 /** Limite dite à l'écran. */
 export const VISA_LIMIT_MESSAGE =
@@ -286,7 +296,7 @@ export const roleWord = (n: number): string => plural(n, 'rôle', 'rôles').repl
 const quoted = (labels: readonly string[]): string => labels.map((l) => `« ${l} »`).join(', ');
 
 /** « par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au 20/12 » (textes neutres, sans genre). */
-export const delegationText = (d: VisaStanding['delegations'][number]): string => `par délégation de ${d.holder} (« ${d.label} »), absence ${absencePeriodText(d)}`;
+export const delegationText = (d: VisaStanding['delegations'][number]): string => `par délégation ${ofName(d.holder)} (« ${d.label} »), absence ${absencePeriodText(d)}`;
 
 
 /** « visa du 19/12, inscrit le 21/12 » : les deux dates d'un visa reçu daté (D-301) ; `inscribedOn` : jour local de l'inscription. */

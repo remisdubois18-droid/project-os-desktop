@@ -225,3 +225,11 @@ export const DEPENDENCY_RULES = [
   'Lien début → début, fin → fin, début → fin ou avec décalage : dates contrôlées dans le Gantt du projet.',
   'Un élément non consultable ici (absent de la copie détenue) est montré par sa référence, son titre et son état — jamais son projet ; il n’est pas ouvrable et les conflits sont calculés sur ces seules données.',
 ];
+
+/**
+ * Dépendances qui seront signalées en conflit si `removed` part à la corbeille (avertissement avant le geste) : règle de `dependencyConflicts`,
+ * un aval terminé, annulé, supprimé ou retiré en même temps n'attend plus rien.
+ */
+export function conflictsAfterRemoval(edges: readonly DependencyEdge[], removed: ReadonlySet<string>): number {
+  return edges.filter((e) => removed.has(e.upstream.itemId) && !removed.has(e.downstream.itemId) && dependencyConflicts(e.downstream, { ...e.upstream, deleted: true }, '').length > 0).length;
+}

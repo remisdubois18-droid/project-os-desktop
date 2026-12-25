@@ -28,6 +28,7 @@ import { sharedFolders } from '../../shared/folders';
 import { locationOf } from '../../shared/location';
 import { NotRegularFile, readHeaderOf, type Listing, type ListSeams } from '../../shared/project-list';
 import { down, inspectReserved, silentText } from './shared';
+import { isOpenableHere } from './older-file';
 import { relayInspection } from './relay';
 import { makeJudge, signatureView } from './judge';
 import type { SecretStore } from '../../app/secrets';
@@ -89,7 +90,7 @@ export async function listProjectFiles(session: WorkspaceSession, internals: Lis
       ...base,
       status: listEntryState(f.headerBytes, h, f.size),
       signature: signatureView(judge(h), h),
-      compat: migrationSides(mine, h.schema.migrations),
+      compat: isOpenableHere(mine, h.schema.migrations) ? 'same' : migrationSides(mine, h.schema.migrations),
       alreadyHere: !!session.db.get('SELECT 1 AS x FROM projects WHERE id = ?', h.project.id),
       summary: {
         projectId: displayText(h.project.id),

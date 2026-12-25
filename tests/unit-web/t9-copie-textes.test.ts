@@ -19,7 +19,9 @@ describe('phrases exactes', () => {
     expect(copy.BOARD_COPY_PROMISES).toEqual([
       'Les cartes archivées ne sont pas copiées.',
       'Les commentaires, les pièces jointes et la marque « Terminé » ne sont pas copiés.',
-      'Les dates sont reprises : changez-les si besoin.',
+      'Les dates sont reprises : changez-les si besoin. Les contraintes de date et les dates limites aussi.',
+      'Les cases à cocher sont décochées, sans responsable ni échéance.',
+      'Les couvertures, les affichages gardés, les couleurs, les consignes et les minimums des colonnes ne sont pas copiés.',
       'Les boutons et les répétitions ne sont pas copiés.',
       'Le tableau d’origine n’est pas modifié.',
     ]);

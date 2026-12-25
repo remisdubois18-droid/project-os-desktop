@@ -20,7 +20,7 @@ import { mountLabelOf, mountPermitted } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { onShares } from '../../workspace/share-run';
-import { adapterFor } from './adapters';
+import { adapterFor, adapterOf } from './adapters';
 import { assertFolderWritable, missingRefusal, noteUnread, resolveDocumentPath } from './folder';
 import { READ_TOOL_MAX_BYTES } from './package';
 import { readerFor } from './readers';
@@ -343,11 +343,34 @@ export abstract class DocumentServiceBase {
   protected versionRow(id: string): TemplateVersionRow {
     const row = this.s.db.get<TemplateVersionRow>('SELECT * FROM document_template_versions WHERE id = ?', id);
     if (!row) throw new PosError('NOT_FOUND', 'Version de modèle introuvable.', { id });
-    return row;
+    return this.draftReread(row);
   }
 
   protected templateVersions(templateId: string): TemplateVersionRow[] {
-    return this.s.db.all<TemplateVersionRow>('SELECT * FROM document_template_versions WHERE template_id = ? ORDER BY version', templateId);
+    return this.s.db.all<TemplateVersionRow>('SELECT * FROM document_template_versions WHERE template_id = ? ORDER BY version', templateId).map((v) => this.draftReread(v));
+  }
+
+  /** Brouillons déjà relus, par contenu du fichier. */
+  private readonly rereadDrafts = new Map<string, Pick<TemplateVersionRow, 'slots' | 'problems'>>();
+
+  /**
+   * D-619 : brouillon importé par une version plus ancienne, qui y voyait des repères inconnus (« {{si …}} »). Son fichier est relu avec les
+   * repères d'aujourd'hui ; rien n'est écrit ici, la publication enregistre cette lecture. Une version publiée ne change jamais. Fichier absent
+   * ou modifié : la lecture d'avant reste, et l'usage du fichier dira pourquoi.
+   */
+  private draftReread(v: TemplateVersionRow): TemplateVersionRow {
+    if (v.status !== 'draft' || parseJson<string[]>(v.problems, []).length === 0) return v;
+    let read = this.rereadDrafts.get(v.sha256);
+    if (!read) {
+      try {
+        const i = adapterOf(this.templateRow(v.template_id).format).inspect(this.templateFile(v));
+        read = { slots: JSON.stringify(i.slots), problems: JSON.stringify(i.problems.map((p) => p.slice(0, 2000))) };
+      } catch {
+        return v;
+      }
+      this.rereadDrafts.set(v.sha256, read);
+    }
+    return { ...v, ...read };
   }
 
   /**

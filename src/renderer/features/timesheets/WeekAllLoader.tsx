@@ -1,8 +1,8 @@
 /**
  * Chargement et gestes de la feuille de la semaine tous projets (BAO-4 étape 3, D-274) : monté **seulement** sur « Mon travail » par
- * `WeekAllProjectsPanel`. Semaine du jour local du poste ; la saisie en cours n'est gardée qu'ici, en mémoire de l'écran — elle est
- * perdue en changeant de semaine, en quittant « Mon travail » ou en fermant
- * l'application (aucun stockage local d'une donnée personnelle). État replié ou déplié non mémorisé.
+ * `WeekAllProjectsPanel`. Semaine du jour local du poste ; la saisie en cours n'est gardée qu'ici, en mémoire de l'écran (aucun stockage
+ * local d'une donnée personnelle) : changer de semaine, quitter « Mon travail » ou fermer l'application pose la question avant de la
+ * perdre, comme la rubrique « Temps » d'un projet. État replié ou déplié non mémorisé.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -10,10 +10,9 @@ import { useQuery } from '../../api/hooks';
 import { loadGenerations } from '../../api/load-generations';
 import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
-import { useLockGuard } from '../../components/leave-guard';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { ErrorBanner } from '../../components/ui';
 import type { ModulePanelContext } from '../types';
-import { cellKey } from './model';
 import { draftsAfterSave, loadWeekAll, saveWeekAll, type Drafts, type SaveResult } from './week-all';
 import { WeekAllView } from './WeekAllView';
 
@@ -25,8 +24,8 @@ export function WeekAllLoader({ openItem }: { openItem: ModulePanelContext['open
   // La personne a déplié ou changé de semaine : le panneau reste affiché même si la semaine montrée n'a « rien à dire ».
   const [touched, setTouched] = useState(false);
   const [drafts, setDrafts] = useState<Drafts>(new Map());
-  // Verrouillage de l'espace (FDP-04) : temps tapés et pas encore enregistrés, panneau replié compris.
-  useLockGuard(drafts.size > 0, 'copy');
+  // Temps tapés et pas encore enregistrés, panneau replié compris : quitter, changer de semaine ou verrouiller l'espace demande.
+  useDirtyGuard(drafts.size > 0);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<SaveResult[] | null>(null);
   // Un chargement dépassé (autre semaine, relecture) ou un écran quitté n'appelle plus rien.
@@ -69,19 +68,20 @@ export function WeekAllLoader({ openItem }: { openItem: ModulePanelContext['open
         setOpen((v) => !v);
         setTouched(true);
       }}
-      onWeek={(day) => {
-        // Changer de semaine abandonne la saisie non enregistrée (dit à l'écran) : elle vaut pour les jours affichés.
-        setDrafts(new Map());
-        setReport(null);
-        setTouched(true);
-        setWeekOf(day);
-      }}
-      onType={(projectId, itemId, day, text) =>
+      onWeek={(day) =>
+        // La saisie vaut pour les jours affichés : changer de semaine l'abandonne, après confirmation.
+        afterLeaveGuards(() => {
+          setDrafts(new Map());
+          setReport(null);
+          setTouched(true);
+          setWeekOf(day);
+        })
+      }
+      onDraft={(projectId, draft) =>
         setDrafts((prev) => {
           const next = new Map(prev);
-          const draft = new Map(prev.get(projectId) ?? []);
-          draft.set(cellKey(itemId, day), text);
-          next.set(projectId, draft);
+          if (draft.size > 0) next.set(projectId, draft);
+          else next.delete(projectId);
           return next;
         })
       }

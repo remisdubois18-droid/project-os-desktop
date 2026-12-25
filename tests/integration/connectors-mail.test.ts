@@ -91,7 +91,7 @@ function filesUnder(dir: string): string[] {
 describe('messagerie IMAP/SMTP', () => {
   it('catalogue : IMAP/SMTP testé sur serveur simulé ; création contrôlée ; test sans lecture ni envoi', async () => {
     const cat = await app.call('connectors.catalog');
-    expect(cat.find((c) => c.id === 'imap-smtp')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true });
+    expect(cat.find((c) => c.id === 'imap-smtp')).toMatchObject({ statusLabel: 'à essayer avec votre compte', activatable: true });
     await expect(
       app.call('connectors.mailCreate', { projectId, label: 'X', imap: { host: 'mail.exemple.test', port: 143, security: 'none', username: 'a', mailbox: 'INBOX' } }),
     ).rejects.toMatchObject({ code: 'VALIDATION', details: expect.arrayContaining([expect.objectContaining({ message: expect.stringMatching(/liaison en clair vers un autre poste/) })]) });
@@ -146,7 +146,7 @@ describe('messagerie IMAP/SMTP', () => {
     const pending = await app.call('proposals.list', { projectId, status: ['pending'] });
     const p = pending.find((x) => x.id === r.proposalId)!;
     expect(p).toMatchObject({ sourceKind: 'mail', targetTypeKey: 'action', payload: { title: 'Relance du prestataire' } });
-    expect(p.sourceExcerpt).toMatch(/Message de Alice <alice@exemple\.test> du 2026-09-28, objet « Relance du prestataire » — « Merci de relancer le prestataire avant vendredi\. »/);
+    expect(p.sourceExcerpt).toMatch(/Message de Alice <alice@exemple\.test> du 28\/09\/2026, objet « Relance du prestataire » — « Merci de relancer le prestataire avant vendredi\. »/);
     expect((await app.call('items.list', { projectId })).length).toBe(0); // aucun objet sans validation
     await expect(app.call('connectors.mailPropose', { id: a.id, key: '7/11', targetTypeKey: 'action' })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect((await app.call('connectors.mailMessages', { id: a.id })).messages.find((m) => m.key === '7/11')!.proposalId).toBe(r.proposalId);

@@ -4,7 +4,7 @@
  * La fenêtre « Clôturer le projet » le rappelle avant la décision : éléments encore ouverts par type (statut « à faire » ou « en
  * cours », éléments supprimés exclus), dont ceux en retard (règle unique du tableau de bord, `computeCockpit`). La décision reste
  * humaine : rien n'est bloqué, rien n'est fermé à la place de la personne. Une fois le projet clôturé, ces éléments ne sont plus suivis
- * par « Mon travail » ni par les rappels : c'est pourquoi ils sont nommés ici.
+ * par « Mon travail » ni signalés à leur échéance : c'est pourquoi ils sont nommés ici. Un rappel à date fixe, lui, sonne toujours (D-602).
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -14,7 +14,7 @@ import { plural } from './text';
 
 export interface ClosureRemainingType {
   typeKey: string;
-  /** « 5 actions », « 1 mise en production »… */
+  /** « Actions (5) », « Carnet de produit (3) » : le nom d'une liste ne s'écrit pas toujours après un nombre. */
   label: string;
   open: number;
 }
@@ -40,7 +40,7 @@ export function closureRemaining(def: MethodDefinition, items: readonly Item[], 
       const c = findState(workflow, i.state)?.category ?? null;
       return c === 'todo' || c === 'active' || c === null;
     }).length;
-    if (open > 0) byType.push({ typeKey: t.key, label: plural(open, t.label.toLowerCase(), t.pluralLabel.toLowerCase()), open });
+    if (open > 0) byType.push({ typeKey: t.key, label: `${t.pluralLabel} (${open})`, open });
   }
   const overdue = computeCockpit(def, [...live], today).overdue;
   return { byType, open: byType.reduce((n, t) => n + t.open, 0), overdue: overdue.length, overdueRefs: overdue.slice(0, 10).map((e) => e.ref) };
@@ -51,6 +51,12 @@ export function closureRemainingLines(r: ClosureRemaining): string[] {
   if (r.open === 0) return [];
   const lines = [`Encore ouverts : ${r.byType.map((t) => t.label).join(', ')}.`];
   if (r.overdue > 0) lines.push(`Dont ${plural(r.overdue, 'élément en retard', 'éléments en retard')} : ${r.overdueRefs.join(', ')}${r.overdue > r.overdueRefs.length ? '…' : ''}.`);
-  lines.push('Après la clôture, ils ne figurent plus dans « Mon travail » ni dans les rappels. Vous pouvez clôturer quand même : la décision vous appartient.');
+  lines.push('Après la clôture, ils ne figurent plus dans « Mon travail » ni parmi les retards et les échéances de « Rappels ». Vous pouvez clôturer quand même : la décision vous appartient.');
   return lines;
+}
+
+/** Vos rappels à date fixe dans ce projet, posés par vous ou par un automatisme : la clôture ne les retire pas (D-602) ; vide sans rappel. */
+export function closureReminderLines(count: number): string[] {
+  if (count === 0) return [];
+  return [count === 1 ? 'Votre rappel à date fixe dans ce projet reste dans « Rappels » jusqu’à « Fait ».' : `Vos ${count} rappels à date fixe dans ce projet restent dans « Rappels » jusqu’à « Fait ».`];
 }

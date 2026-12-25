@@ -63,7 +63,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   const createRisk = async (title: string, probability?: string, impact?: string) => {
     await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
     await dialog.getByLabel('Titre').fill(title);
-    if (probability) await dialog.getByLabel('Probabilité').selectOption({ label: probability });
+    if (probability) await dialog.getByLabel('Probabilité', { exact: true }).selectOption({ label: probability });
     if (impact) await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: impact });
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
@@ -182,7 +182,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   // D-373 : le focus entre dans le titre, comme pour une action, malgré le lien d'aide des champs placé avant lui.
   await expect(dialog.getByLabel('Titre')).toBeFocused();
   await dialog.getByLabel('Titre').fill('Indisponibilité du prestataire');
-  await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
+  await dialog.getByLabel('Probabilité', { exact: true }).selectOption({ label: 'Probable' });
   await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Critique' });
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();

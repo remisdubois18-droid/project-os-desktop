@@ -183,7 +183,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await ongletProjet(page, 'RAID', { exact: true });
   await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
   await dialog.getByLabel('Titre').fill('Indisponibilité du prestataire');
-  await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
+  await dialog.getByLabel('Probabilité', { exact: true }).selectOption({ label: 'Probable' });
   await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Critique' });
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -229,7 +229,7 @@ test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservé
   await finance.getByRole('button', { name: 'Partir de l’exemple recommandé' }).click();
   await expect(finance.getByRole('note')).toContainText('Valeurs d’exemple non validées');
   await expect(finance.getByLabel('Montant prévu')).toHaveValue('montant_prevu');
-  await finance.getByLabel('Seuil d’alerte (% de l’enveloppe ou du prévu)').fill('80');
+  await finance.getByLabel('Seuil d’alerte (% du prévu)').fill('80');
   await expect(finance.getByLabel('Devise affichée')).toHaveValue('€');
   // Méthode vierge sans type « action » : la charge n'est pas suivie par l'exemple.
   await expect(finance).toContainText('Charge non suivie.');
@@ -263,7 +263,7 @@ test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservé
   await page.getByRole('button', { name: /^Modifier .*Méthode modules/ }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Modules' }).click();
-  await expect(page.getByRole('region', { name: 'Module Budget et charge' }).getByLabel('Seuil d’alerte (% de l’enveloppe ou du prévu)')).toHaveValue('80');
+  await expect(page.getByRole('region', { name: 'Module Budget et charge' }).getByLabel('Seuil d’alerte (% du prévu)')).toHaveValue('80');
   const again = page.getByRole('region', { name: 'Module Réunions' }).getByRole('group', { name: 'Type de réunion Comité de pilotage' });
   await expect(again.getByLabel('Titre de la section 1 (Comité de pilotage)')).toHaveValue('Présents');
   await expect(again.getByLabel('Ordre du jour type (un point par ligne, facultatif)')).toHaveValue('Avancement\nArbitrages');

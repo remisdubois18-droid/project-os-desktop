@@ -13,13 +13,16 @@
  * (le nom et les nombres vont dans des clés lisibles de `data`).
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { AutomationState, ButtonRecord, CardRepeatRecord, DueOccurrenceRecord, DueRepeatRecord, RunRecord } from '../../../core/contracts/api/automations';
+import type { AutomationState, ButtonRecord, CardRepeatRecord, DueOccurrenceRecord, DueRepeatRecord, RunRecord, StartedRun } from '../../../core/contracts/api/automations';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { BUTTONS_PER_BOARD_MAX, CARD_REPEATS_PER_BOARD_MAX, DUE_OCCURRENCES_LISTED_MAX, RUNS_LISTED_MAX, RUNS_WITH_EFFECTS_MAX, TODAY_SKEW_DAYS } from '../../../core/domain/automation-limits';
 import {
   canTransitionRun,
   effectsFit,
+  holdsDue,
   isNearDay,
+  occurrenceKey,
+  occurrenceOf,
   parseEffects,
   readSpec,
   runIdFor,
@@ -113,8 +116,8 @@ const SUMMARY = {
   saved: (scope: ButtonScope) => (scope === 'card' ? 'Bouton de carte modifié' : 'Bouton de tableau modifié'),
   archived: 'Bouton mis de côté',
   restored: 'Bouton remis en service',
-  projectPaused: 'Automatisations du projet mises en pause',
-  projectResumed: 'Automatisations du projet reprises',
+  projectPaused: 'Automatismes du projet mis en pause',
+  projectResumed: 'Automatismes du projet repris',
   buttonPaused: 'Bouton mis en pause',
   buttonResumed: 'Bouton remis en marche',
   dueSet: 'Échéance qui se répète réglée',
@@ -182,7 +185,7 @@ export class AutomationService {
       sourceId: r.source_id,
       buttonTitle: titles.get(r.source_id) ?? '',
       cardId: r.target_card === '' ? null : r.target_card,
-      occurrenceOn: r.occurrence_on,
+      occurrenceOn: r.source_kind === 'due' ? occurrenceOf(r.occurrence_on).dueOn : r.occurrence_on,
       status: r.status,
       effects: withEffects && r.effects !== '' ? parseEffects(r.effects) : null,
       startedAt: r.started_at,
@@ -210,7 +213,7 @@ export class AutomationService {
       runs: runs.map((r) => this.toRun(r, titles, keep.has(r.id))),
       dueRepeats: repeats.flatMap((r) => this.toRepeat(r)),
       cardRepeats: this.s.db.all<CardRepeatRow>('SELECT * FROM automation_card_repeats WHERE project_id = ? ORDER BY id', projectId).map((r) => this.toCardRepeat(r)),
-      dueOccurrences: occurrences.map((o): DueOccurrenceRecord => ({ id: o.id, series: o.series, cardId: o.card, nextCardId: o.next_card, dueOn: o.due_on, undone: o.undone === 1, doneAt: o.created_at })),
+      dueOccurrences: occurrences.map((o): DueOccurrenceRecord => ({ id: o.id, series: o.series, cardId: o.card, nextCardId: o.next_card, dueOn: occurrenceOf(o.due_on).dueOn, undone: o.undone === 1, doneAt: o.created_at })),
     };
   }
 
@@ -335,7 +338,7 @@ export class AutomationService {
     });
   }
 
-  beginRun(p: { projectId: string; sourceKind: 'button' | 'due' | 'repeat'; sourceId: string; cardId?: string | undefined; occurrenceOn: string; today: string; station: string }): RunRecord {
+  beginRun(p: { projectId: string; sourceKind: 'button' | 'due' | 'repeat'; sourceId: string; cardId?: string | undefined; occurrenceOn: string; today: string; station: string }): StartedRun {
     return this.s.tx(() => {
       const project = this.project(p.projectId, true);
       if (p.sourceKind === 'due') return this.beginDueRun(project, p);
@@ -424,7 +427,7 @@ export class AutomationService {
     const id = runIdFor('repeat', repeat.id, p.occurrenceOn);
     const existing = this.s.db.get<RunRow>('SELECT * FROM automation_runs WHERE id = ?', id);
     if (!isIsoDate(p.today) || !isNearDay(p.today, this.s.now().slice(0, 10), TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', 'La date du poste est invalide ou trop éloignée de l’horloge : vérifiez la date de l’ordinateur.');
-    if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune carte n’est créée.');
+    if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatismes du projet sont en pause : aucune carte n’est créée.');
     if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : aucune carte n’est créée.');
     if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : aucune carte n’est créée.');
     const rule = readRepeat(repeat.unit, repeat.every, repeat.first_on, repeat.due_offset);
@@ -532,17 +535,19 @@ export class AutomationService {
     );
   }
 
-  /** T11b : la carte d'une échéance qui se répète vient d'être cochée « Terminé ». La clé est la série + l'ancienne échéance : cocher deux fois la même échéance n'avance qu'une fois. */
-  private beginDueRun(project: Project, p: { sourceId: string; cardId?: string | undefined; occurrenceOn: string; today: string; station: string }): RunRecord {
+  /**
+   * T11b : la carte d'une échéance qui se répète vient d'être cochée « Terminé ». La clé est la série + l'ancienne échéance : cocher deux fois la même
+   * échéance n'avance qu'une fois. Une avance annulée laisse la place à la suivante, sous sa propre clé (D-564) : ses lignes ne se réécrivent pas,
+   * les autres ordinateurs d'une équipe le refuseraient.
+   */
+  private beginDueRun(project: Project, p: { sourceId: string; cardId?: string | undefined; occurrenceOn: string; today: string; station: string }): StartedRun {
     const repeat = this.s.db.get<DueRepeatRow>('SELECT * FROM automation_due_repeats WHERE series = ? AND project_id = ?', p.sourceId, project.id);
     if (!repeat) throw new PosError('NOT_FOUND', UNKNOWN_REPEAT, { id: p.sourceId });
     if (p.cardId === undefined) throw new PosError('VALIDATION', 'Une échéance qui se répète avance à partir d’une carte : indiquez la carte cochée « Terminé ».');
     const card = this.card(project.id, p.cardId);
     if (!isIsoDate(p.occurrenceOn)) throw new PosError('VALIDATION', 'L’échéance de la carte est invalide : rien n’a avancé.');
-    const id = runIdFor('due', repeat.series, p.occurrenceOn);
-    const existing = this.s.db.get<RunRow>('SELECT * FROM automation_runs WHERE id = ?', id);
     if (!isIsoDate(p.today)) throw new PosError('VALIDATION', 'La date du poste est invalide.');
-    if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : l’échéance n’avance pas.');
+    if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatismes du projet sont en pause : l’échéance n’avance pas.');
     if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : l’échéance n’avance pas.');
     if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : l’échéance n’avance pas.');
     // BAO-18 : pour une action à statuts, les refus disent « action » ; une carte sans statuts garde les phrases de T11b.
@@ -553,10 +558,34 @@ export class AutomationService {
     const key = dueKeyOf(type);
     if (!type || !key || card.fields[key] !== p.occurrenceOn) throw new PosError('CONFLICT', action ? ACTION_DUE_CHANGED : 'L’échéance de la carte a changé : rien n’a avancé.');
     if (type.workflow ? stateCategory(this.s.projects.methodOf(project), card.typeKey, card.state) !== 'done' : !this.s.db.get('SELECT item_id FROM board_done WHERE item_id = ?', card.id)) throw new PosError('IMMUTABLE', type.workflow ? NOT_AT_DONE_STATE : 'La carte n’est pas cochée « Terminé » : l’échéance n’avance pas.');
-    if (existing) throw new PosError('CONFLICT', 'Cette échéance a déjà avancé.');
-    this.claim(project.id, id, { kind: 'due', sourceId: repeat.series, card: card.id, occurrenceOn: p.occurrenceOn, station: p.station });
+    const earlier = this.s.db.all<RunRow & { has_next: number }>(
+      `SELECT r.*, EXISTS (SELECT 1 FROM automation_due_occurrences o WHERE o.id = r.id) AS has_next FROM automation_runs r
+       WHERE r.source_kind = 'due' AND r.source_id = ? AND substr(r.occurrence_on, 1, 10) = ?`,
+      repeat.series, p.occurrenceOn,
+    );
+    if (earlier.some((r) => holdsDue({ cardId: r.target_card, status: r.status }, card.id, r.has_next === 1))) throw new PosError('CONFLICT', 'Cette échéance a déjà avancé.');
+    const occurrence = occurrenceKey(p.occurrenceOn, 1 + Math.max(0, ...earlier.map((r) => occurrenceOf(r.occurrence_on).nth)));
+    const id = runIdFor('due', repeat.series, occurrence);
+    this.claim(project.id, id, { kind: 'due', sourceId: repeat.series, card: card.id, occurrenceOn: occurrence, station: p.station });
     this.record(project.id, card.id, 'automation.due_started', `Échéance qui se répète : avance sur ${card.ref}`, { ref: card.ref });
-    return this.toRun(this.run(project.id, id), new Map(), true);
+    const back = this.returnedNext(project, repeat.series, card.id, p.occurrenceOn);
+    return { ...this.toRun(this.run(project.id, id), new Map(), true), ...(back ? { returned: back } : {}) };
+  }
+
+  /** Carte suivante d'une avance annulée, sortie depuis de la corbeille ou des archives : en créer une autre la doublerait. Sauf si elle porte déjà sa propre répétition, ou si elle est déjà faite ou annulée : plus rien d'ouvert ne suivrait. */
+  private returnedNext(project: Project, series: string, cardId: string, dueOn: string): string | null {
+    const row = this.s.db.get<{ id: string; type_key: string; state: string | null }>(
+      `SELECT i.id, i.type_key, i.state FROM automation_due_occurrences o JOIN items i ON i.id = o.next_card
+       WHERE o.series = ? AND o.card = ? AND substr(o.due_on, 1, 10) = ? AND o.undone = 1 AND i.deleted_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM board_archived_cards a WHERE a.item_id = i.id)
+         AND NOT EXISTS (SELECT 1 FROM automation_due_repeats r WHERE r.target_card = i.id AND r.archived_at IS NULL)
+         AND NOT EXISTS (SELECT 1 FROM board_done d WHERE d.item_id = i.id)
+       ORDER BY o.created_at DESC, o.id DESC LIMIT 1`,
+      series, cardId, dueOn,
+    );
+    if (!row) return null;
+    const at = stateCategory(this.s.projects.methodOf(project), row.type_key, row.state);
+    return at === 'done' || at === 'cancelled' ? null : row.id;
   }
 
   finishRun(p: { projectId: string; runId: string; status: 'done' | 'partial'; effects: string; nextCard?: string | undefined }): RunRecord {

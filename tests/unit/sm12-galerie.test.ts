@@ -347,7 +347,7 @@ describe('méthodes de référence : six cartes, quatre états (point 7)', () =>
     const c = card(g, 'Cycle en V');
     expect(c.reference).toBe('absent');
     expect(c.badge).toBe('Pas encore dans l’Espace de travail');
-    expect(c.lines).toEqual([`version ${recente.definition.version}`, recente.idea, '7 étapes : Exigences → Conception générale → Conception détaillée → Réalisation et tests unitaires → Intégration → Validation (recette) → Mise en service', '7 points de validation']);
+    expect(c.lines).toEqual([`version ${recente.definition.version}`, recente.idea, '7 étapes : Exigences → Conception générale → Conception détaillée → Réalisation et tests unitaires → Intégration → Validation (recette) → Mise en service', '8 points de validation']);
     expect(c.actions.map((a) => [a.kind, a.label, a.name])).toEqual([['add', 'Ajouter à l’Espace de travail', 'Ajouter à l’Espace de travail la méthode « Cycle en V »']]);
     expect(section(g, 'provided').addNote).toBe(true);
     expect(GALLERY.addNote).toBe('L’ajout est définitif (une version ajoutée peut ensuite être archivée).');

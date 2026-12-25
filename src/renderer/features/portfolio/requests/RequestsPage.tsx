@@ -112,7 +112,7 @@ export function RequestsPage() {
           <p className="muted">Les besoins reçus, avant qu’ils deviennent des projets.</p>
           <SharingNote />
         </div>
-        <Button variant="primary" onClick={() => setCreating(true)}>
+        <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
           Nouvelle demande
         </Button>
       </header>

@@ -18,6 +18,7 @@ import { intakeColumnId } from './board-archive';
 import { boardContentProblem, type BoardContent, type ContentCard, type ContentColumn, type ContentLabel, type ContentTemplate } from './board-model';
 import { copyRecipe, type CopyList } from './card-copy';
 import { compareItemsByRank, rankFromIndex } from './rank';
+import { hasScheduling, type TaskScheduling } from './task-constraint';
 
 /** Borne [H] : cartes copiées d'un tableau vivant. */
 export const BOARD_COPY_CARDS_MAX = 200;
@@ -58,7 +59,7 @@ export function isFreeBoardProject(input: { methodKey: string; phases: number; t
 
 export interface SourceInput {
   /** Cartes des types du tableau, **toutes** (supprimées comprises : elles sont écartées ici). */
-  items: readonly { id: string; typeKey: string; title: string; fields: FieldValues; rank?: string | undefined; ref: string; deletedAt: string | null }[];
+  items: readonly { id: string; typeKey: string; title: string; fields: FieldValues; rank?: string | undefined; ref: string; deletedAt: string | null; scheduling?: TaskScheduling | undefined }[];
   types: readonly ObjectTypeDef[];
   columns: readonly { id: string; label: string; rank: string }[];
   placements: readonly { itemId: string; columnId: string }[];
@@ -134,7 +135,7 @@ export function boardContentFromSource(input: SourceInput): ContentResult {
       const recipe = copyRecipe(item, type, names, [], input.listsOf.get(item.id));
       const refs = referenceKeys(type);
       if (Object.keys(recipe.fields).some((k) => refs.has(k))) return { ok: false, message: REFERENCE_REFUSED };
-      cards.push({ column: columnOf(item.id), typeKey: recipe.typeKey, title: recipe.title, fields: recipe.fields as ContentCard['fields'], labelNames: recipe.labelNames, lists: recipe.lists.map((l) => ({ title: l.title, entries: [...l.entries] })) });
+      cards.push({ column: columnOf(item.id), typeKey: recipe.typeKey, title: recipe.title, fields: recipe.fields as ContentCard['fields'], labelNames: recipe.labelNames, lists: recipe.lists.map((l) => ({ title: l.title, entries: [...l.entries] })), ...(item.scheduling && hasScheduling(item.scheduling) ? { scheduling: item.scheduling } : {}) });
     }
   }
   const content: BoardContent = { columns, intake, labels, templates, cards };

@@ -34,7 +34,7 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import { computeProgressMeasures, type ProgressMeasures } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { PosError } from '../../../core/contracts/errors';
-import { REPORT_STANDARD_KEY, reportStandardCopy, standardCommunication, type CommunicationTemplate } from '../../../core/communications';
+import { contextRisk, REPORT_STANDARD_KEY, reportStandardCopy, standardCommunication, type CommunicationTemplate } from '../../../core/communications';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { documentXmlOf, minimalPackageParts } from '../../../core/documents/wordml-build';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -73,6 +73,7 @@ import type { BackendApp } from '../../app/backend-app';
 import type { PrintPort } from '../../app/print-gate';
 import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
+import { meetingHoursOf } from '../../workspace/meeting-hours';
 import type { WorkspaceSession } from '../../workspace/session';
 import { scrubPurgedJson, type TrashEntry } from '../../../core/trash';
 import type { PurgeOwned } from '../types';
@@ -434,7 +435,7 @@ export class ReportService {
     try {
       const reg = await this.app.call('risks.register', { projectId, scope: 'open' });
       if (!reg.configured) return null;
-      return reg.rows.map((x) => ({ id: x.id, ref: x.ref, title: x.title, level: x.level?.label ?? null, score: x.score }));
+      return reg.rows.map((x) => ({ id: x.id, ...contextRisk(x) }));
     } catch {
       return null;
     }
@@ -586,6 +587,7 @@ export class ReportService {
       measures: await this.measuresAtCreation(project, items, progressExcluded),
       ...(pieces.length > 0 ? { pieces } : {}),
       progressExcluded,
+      meetings: { hours: meetingHoursOf(this.s.db, project.id), now: new Date(this.s.now()) },
     });
     const params = reportRecordSchema.parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: null, baselineId, budget, frozen });
     const id = this.apply(params);

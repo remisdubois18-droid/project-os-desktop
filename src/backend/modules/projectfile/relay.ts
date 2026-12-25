@@ -311,6 +311,8 @@ export interface HandBackInput {
   profile: Actor;
   projectId: string;
   plain?: boolean | undefined;
+  /** Refaire un retour dont le fichier a pourtant été écrit : l'autre personne n'a pas pu le lire, ou il a disparu du dossier partagé. */
+  redo?: true | undefined;
   /** Coffre du poste (vue du module) : le retour est signé avec le sceau de ce poste. */
   secrets: SecretStore;
 }
@@ -320,6 +322,7 @@ export interface HandBackInput {
  * du prêt), ferme la ligne `handed_back` et y met l'état commun, qui permettra de recevoir plus tard une mise à jour de l'autre.
  * Même ordre que le don : ligne, fichier, trace. Un projet déjà rendu (fichier écrit) donne `not_lent` et n'écrit rien. F3D (C7) : une
  * ligne rendue dont le fichier n'a pas été écrit peut être refaite : même état (la copie ne peut pas avoir changé), nouveau fichier de retour.
+ * `redo` le demande aussi pour un fichier écrit : le même retour, à la même offre ; chez celui qui l'a déjà repris, il est refusé et rien ne change.
  */
 export async function handBackProject(input: HandBackInput, internals: DepositInternals = {}): Promise<ProjectFileHandedBack> {
   const { session } = input;
@@ -329,11 +332,11 @@ export async function handBackProject(input: HandBackInput, internals: DepositIn
   if (project.deleted_at) throw refusal('VALIDATION', 'in_trash', PROJECT_FILE_PHRASES.in_trash);
   refuseTeamProject(session, input.projectId);
   let open = openRelayOf(session, input.projectId);
-  // C7 : sans ligne ouverte, la ligne la plus récente rendue sans fichier peut être refaite.
+  // C7 : sans ligne ouverte, la ligne la plus récente rendue sans fichier, ou à refaire (`redo`), peut être refaite.
   let redo = false;
   if (open === null) {
     const latest = session.db.get<RelayRow>(`SELECT * FROM ${RELAY_TABLE} WHERE project_id = ? ORDER BY (state = 'open') DESC, opened_at DESC, rowid DESC LIMIT 1`, input.projectId) ?? null;
-    if (latest && canRedoReturn({ role: latest.role, kind: latest.kind, state: latest.state, closedReason: latest.closed_reason, fileWritten: latest.file_name !== null })) {
+    if (latest && canRedoReturn({ role: latest.role, kind: latest.kind, state: latest.state, closedReason: latest.closed_reason, fileWritten: latest.file_name !== null && input.redo !== true })) {
       open = latest;
       redo = true;
     }

@@ -19,7 +19,8 @@ import { serializeEffects, type EffectCard } from '../../../../core/domain/autom
 import { findType } from '../../../../core/domain/method-model';
 import { isWorkday } from '../../../../core/domain/workdays';
 import { LENT_REASON, assigneeOf, boardLabelIn, type ButtonContext } from './automation-run';
-import { runTemplateCard, type CopyCall } from './card-copy-run';
+import { refusalOf, runTemplateCard, type CopyCall } from './card-copy-run';
+import { leftFieldNames } from './kanban-template-messages';
 import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, cardNotMade, REPEAT_NA_CHANGED, REPEAT_NA_COLUMN, REPEAT_NA_MODEL, unreadDaysCard } from './automation-repeat-messages';
 
 export type OpenCall = CopyCall;
@@ -68,8 +69,8 @@ export interface OpenResult {
 }
 
 const errOf = (e: unknown): { message: string; reason: string | null; code: string | null } => {
-  const err = e as { message?: unknown; code?: unknown; details?: { reason?: unknown } | null };
-  return { message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
+  const err = e as { code?: unknown; details?: { reason?: unknown } | null };
+  return { message: refusalOf(e), reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
 };
 
 const emptyResult = (): OpenResult => ({ created: [], missed: [], notApplicable: [], over: 0, failures: [], stopped: false });
@@ -178,12 +179,13 @@ async function createOccurrence(
   const r = await runTemplateCard(
     call,
     ctx.projectId,
-    { typeKey: template.typeKey, fields: template.fields, labelNames: template.labelNames, entries: template.entries },
+    { typeKey: template.typeKey, fields: template.fields, labelNames: template.labelNames, entries: template.entries, leftFields: template.leftFields },
     template.title,
     { viewKey: ctx.viewKey, columnId: p.repeat.column === '' ? null : p.repeat.column, labelId: boardLabelIn(ctx) },
   );
   const card: EffectCard | null = r.item ? { id: r.item.id, created: true, changes: [] } : null;
   const problems: string[] = r.failures.map((f) => f.message);
+  if (r.item && r.missingFields.length > 0) problems.push(`${r.missingFields.length > 1 ? 'champs non repris' : 'champ non repris'}, car la méthode a changé : ${leftFieldNames(r.missingFields)}`);
   if (r.missingLabels.length > 0) problems.push(`étiquette introuvable : ${r.missingLabels.join(', ')}`);
   let due: string | null = null;
   let dueDays: { origin: string; nonWorkday: boolean } | undefined;

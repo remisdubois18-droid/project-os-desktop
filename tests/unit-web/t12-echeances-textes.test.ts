@@ -15,7 +15,7 @@ describe('T12c : phrases', () => {
     expect(due.dueActed(3)).toBe('Des règles d’échéance ont agi sur 3 cartes.');
     expect(due.duePartial(1)).toBe('1 règle d’échéance n’a agi qu’en partie.');
     expect(due.duePartial(2)).toBe('2 règles d’échéance n’ont agi qu’en partie.');
-    expect(due.dueBlocked(1, due.DUE_PAUSED)).toBe('Règles d’échéance non appliquées sur 1 carte : les automatisations sont en pause.');
+    expect(due.dueBlocked(1, due.DUE_PAUSED)).toBe('Règles d’échéance non appliquées sur 1 carte : les automatismes sont en pause.');
     expect(due.dueBlocked(4, due.DUE_LENT)).toBe('Règles d’échéance non appliquées sur 4 cartes : le projet est prêté depuis ce poste, les règles d’échéance reprendront quand il sera rendu.');
     expect(due.dueDenied(2)).toBe('Règles d’échéance sans effet sur 2 cartes : la modification a été refusée.');
     expect(due.DUE_CAP).toBe('Plafond de règles atteint : les cartes restantes seront traitées à une prochaine ouverture de l’application.');

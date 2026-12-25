@@ -22,7 +22,7 @@ const refus = (r: unknown): string => {
   return (r as { refused: string }).refused;
 };
 /** « règle » seul est interdit à l’écran ; « règle de la méthode » est le mot (§3.6). */
-const regleSeule = (t: string) => /(?<![A-Za-zé])[rR]ègles?(?! de la méthode)(?![a-zé])/.test(t.replace(/Règles automatiques/g, ''));
+const regleSeule = (t: string) => /(?<![A-Za-zé])[rR]ègles?(?! de la méthode)(?![a-zé])/.test(t.replace(/Règles des cartes sans statut/g, ''));
 const regle = (def: MethodDefinition, id: string) => rulesOf(def).find((r) => r.id === id)!;
 
 describe('SM-22 (1) — une règle se lit en phrase, sans syntaxe', () => {
@@ -228,7 +228,9 @@ describe('SM-22 — la condition à plat (sans syntaxe) et ses limites', () => {
       expect(fromFlat(flat)).toEqual(when);
     }
     expect(toFlat(regle(DEF, 'regle_dp').when)!.combinator).toBe('all');
-    expect(toFlat({ op: 'any', conditions: [{ op: 'filled', field: 'fournisseur' }] } as Souple)).toBeNull(); // valeur libre : condition avancée, lisible, non modifiable ici
+    for (const when of [{ op: 'filled', field: 'fournisseur' }, { op: 'not', condition: { op: 'filled', field: 'fournisseur' } }] as Souple[]) {
+      expect(fromFlat(toFlat(when)!)).toEqual(when);
+    }
     expect(toFlat({ op: 'not', condition: { op: 'eq', field: 'fournisseur', value: 'oui' } } as Souple)).toBeNull();
   });
   it('« Ajouter une condition » : la première question à liste égale à son premier choix', () => {

@@ -7,6 +7,7 @@ import type { FieldValues } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { blankMethod } from '../../src/core/methods/builtin/blank';
 import { doneStatesOf, hasDoneState, isDoneStatus, nextActionFields, NO_DONE_STATE, offerNextAction, planNextAction, STATUS_NO_DATE, STATUS_NOT_ON_BOARD, statusRepeatApplies } from '../../src/core/domain/status-repeat';
+import { occurrenceKey, occurrenceOf, type RunStatus } from '../../src/core/domain/automation-steps';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
 
 const def = structuredClone(blankMethod) as MethodDefinition;
@@ -62,20 +63,41 @@ describe('dates de l’action suivante', () => {
 
 describe('« Créer l’action suivante » proposé', () => {
   it('action terminée, série en service sur elle, échéance jamais avancée : oui', () => {
-    expect(offerNextAction({ def, item: item('fait'), repeat: repeat(), occurrences: [] })).toBe(true);
+    expect(offerNextAction({ def, item: item('fait'), repeat: repeat(), occurrences: [], runs: [] })).toBe(true);
   });
   it('non : pas terminée, série en pause ou mise de côté, série sur une autre action, sans échéance, supprimée', () => {
-    expect(offerNextAction({ def, item: item('a_faire'), repeat: repeat(), occurrences: [] })).toBe(false);
-    expect(offerNextAction({ def, item: item('fait'), repeat: repeat({ paused: true }), occurrences: [] })).toBe(false);
-    expect(offerNextAction({ def, item: item('fait'), repeat: repeat({ archivedAt: '2026-03-01T00:00:00Z' }), occurrences: [] })).toBe(false);
-    expect(offerNextAction({ def, item: item('fait'), repeat: repeat({ cardId: 'autre' }), occurrences: [] })).toBe(false);
-    expect(offerNextAction({ def, item: item('fait', {}), repeat: repeat(), occurrences: [] })).toBe(false);
-    expect(offerNextAction({ def, item: { ...item('fait'), deletedAt: '2026-03-01T00:00:00Z' }, repeat: repeat(), occurrences: [] })).toBe(false);
-    expect(offerNextAction({ def, item: item('fait'), repeat: null, occurrences: [] })).toBe(false);
+    expect(offerNextAction({ def, item: item('a_faire'), repeat: repeat(), occurrences: [], runs: [] })).toBe(false);
+    expect(offerNextAction({ def, item: item('fait'), repeat: repeat({ paused: true }), occurrences: [], runs: [] })).toBe(false);
+    expect(offerNextAction({ def, item: item('fait'), repeat: repeat({ archivedAt: '2026-03-01T00:00:00Z' }), occurrences: [], runs: [] })).toBe(false);
+    expect(offerNextAction({ def, item: item('fait'), repeat: repeat({ cardId: 'autre' }), occurrences: [], runs: [] })).toBe(false);
+    expect(offerNextAction({ def, item: item('fait', {}), repeat: repeat(), occurrences: [], runs: [] })).toBe(false);
+    expect(offerNextAction({ def, item: { ...item('fait'), deletedAt: '2026-03-01T00:00:00Z' }, repeat: repeat(), occurrences: [], runs: [] })).toBe(false);
+    expect(offerNextAction({ def, item: item('fait'), repeat: null, occurrences: [], runs: [] })).toBe(false);
   });
-  it('non : cette échéance a déjà avancé (même annulée) ; oui pour une autre échéance ou une autre série', () => {
-    expect(offerNextAction({ def, item: item('fait'), repeat: repeat(), occurrences: [{ series: 's1', cardId: 'a1', dueOn: '2026-03-10' }] })).toBe(false);
-    expect(offerNextAction({ def, item: item('fait'), repeat: repeat(), occurrences: [{ series: 's1', cardId: 'a1', dueOn: '2026-02-10' }] })).toBe(true);
-    expect(offerNextAction({ def, item: item('fait'), repeat: repeat(), occurrences: [{ series: 's2', cardId: 'a1', dueOn: '2026-03-10' }] })).toBe(true);
+  const offer = (o: { series?: string; dueOn?: string; undone?: boolean } | null, run: { status: RunStatus; cardId?: string } | null) =>
+    offerNextAction({
+      def,
+      item: item('fait'),
+      repeat: repeat(),
+      occurrences: o ? [{ id: 'r1', series: 's1', cardId: 'a1', dueOn: '2026-03-10', undone: false, ...o }] : [],
+      runs: run ? [{ id: 'r1', sourceKind: 'due', sourceId: 's1', cardId: 'a1', occurrenceOn: '2026-03-10', ...run }] : [],
+    });
+  it('non : cette échéance a déjà avancé, ou avance en ce moment ; oui pour une autre échéance ou une autre série', () => {
+    expect(offer({}, { status: 'done' })).toBe(false);
+    expect(offer({}, { status: 'partial' })).toBe(false);
+    expect(offer({}, null)).toBe(false);
+    expect(offer(null, { status: 'started' })).toBe(false);
+    expect(offer({ dueOn: '2026-02-10' }, null)).toBe(true);
+    expect(offer({ series: 's2' }, null)).toBe(true);
+  });
+  it('oui : l’avance a été annulée, s’est arrêtée sans action suivante, ou partait d’une autre action de la série (D-564)', () => {
+    expect(offer({ undone: true }, { status: 'undone' })).toBe(true);
+    expect(offer({ undone: true }, null)).toBe(true);
+    expect(offer(null, { status: 'partial' })).toBe(true);
+    expect(offer(null, { status: 'done', cardId: 'a0' })).toBe(true);
+  });
+  it('clé d’une avance : la date, puis un numéro quand elle recommence', () => {
+    expect([1, 2, 12].map((n) => occurrenceKey('2026-03-10', n))).toEqual(['2026-03-10', '2026-03-10#2', '2026-03-10#12']);
+    for (const n of [1, 2, 12]) expect(occurrenceOf(occurrenceKey('2026-03-10', n))).toEqual({ dueOn: '2026-03-10', nth: n });
   });
 });

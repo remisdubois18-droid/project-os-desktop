@@ -12,7 +12,7 @@ import { programPrintDocument } from '../../../core/documents/program-print';
 import { reportPrintDocument } from '../../../core/documents/report-print';
 import { requestsPrintDocument } from '../../../core/documents/requests-print';
 import { selectionPrintDocument } from '../../../core/documents/selection-print';
-import { monthLabel } from '../../../core/portfolio/reporting';
+import { filterLabel } from '../../../core/portfolio/reporting';
 import { solveSelection, uncountedProjects } from '../../../core/portfolio/selection';
 import type { ModuleContext } from '../types';
 import { portfolioSharingOf, screenExportTarget, writeScreenExport } from './bao16-common';
@@ -74,7 +74,7 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const run = await ctx.app.call('portfolio.runReport', { today, definition, reading: sheet.reading });
       if (run.widgets.length === 0) throw new PosError('VALIDATION', 'Ce rapport est vide : ajoutez-y un cadre avant de l’exporter.');
       // Les filtres sont dits avec le nom de leurs valeurs : un document sans eux ferait croire à l'ensemble des projets.
-      const filters = [...definition.filters, ...sheet.reading].map((f) => `${REPORT_DIM_LABELS[f.dim]} : ${f.keys.map((k) => run.options[f.dim]?.find((o) => o.key === k)?.label ?? (/^\d{4}(-\d{2})?$/.test(k) ? monthLabel(k) : 'Valeur absente')).join(', ')}`);
+      const filters = [...definition.filters, ...sheet.reading].map((f) => `${REPORT_DIM_LABELS[f.dim]} : ${f.keys.map((k) => filterLabel(run, f.dim, k)).join(', ')}`);
       return { doc: withUncounted(reportPrintDocument({ name, definition, run, filters, today, footer: printedBy(new Date()) }), run.unreadable), count: run.widgets.length };
     },
   },

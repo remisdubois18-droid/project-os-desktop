@@ -5,9 +5,10 @@
  *
  * Pré-câblage P3-6 (D2-8 ; besoins de N, ADR-N9) : une proposition peut aussi **modifier** un objet existant (titre,
  * champs) ou le faire **changer d'état**. Elle porte la révision lue par son auteur et les valeurs attendues avant (lues
- * par le noyau) ; à l'acceptation, l'écriture passe par les services ordinaires (règles, workflow, champs obligatoires,
- * projet en écriture) avec la révision de base : si l'objet a changé depuis, la proposition est **périmée** et refusée
- * (aucune fusion, aucun écrasement).
+ * par le noyau). Elle est **périmée** et refusée si une valeur qu'elle remplace a changé depuis, ou si l'objet est supprimé
+ * (D-584) : aucune fusion, aucun écrasement. Un changement étranger à la proposition ne la périme pas. À l'acceptation,
+ * l'écriture passe par les services ordinaires (règles, workflow, champs obligatoires, projet en écriture) avec la révision
+ * relue dans la même transaction.
  *
  * Revue du pré-câblage P3-6 (`docs/chantiers/controle/revues/2026-09-29-precablage-P3-6.md`) : aucune justification par
  * défaut (une transition qui exige un commentaire exige une note) ; **application par politique** (`applyByPolicy`,
@@ -16,11 +17,11 @@
  */
 import { sensitiveOperationLabel } from '../../../core/contracts/sensitive-operations';
 import { PosError } from '../../../core/contracts/errors';
-import type { FieldValues, Item, Proposal, ProposalDecisionMode, ProposalExpected, ProposalKind, ProposalStatus, Provenance } from '../../../core/contracts/entities';
+import type { FieldValue, FieldValues, Item, Proposal, ProposalDecisionMode, ProposalExpected, ProposalKind, ProposalStatus, Provenance } from '../../../core/contracts/entities';
 import { jsonEqual } from '../../../core/domain/canonical';
-import { applyFieldPatch, initialFieldValues } from '../../../core/domain/fields';
+import { applyFieldPatch, initialFieldValues, isEmpty } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
-import { parseJson } from '../../util/json';
+import { parseJson, readJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
 
@@ -75,9 +76,37 @@ export type ProposalCreateParams =
 /** Genre du lien posé de l'élément créé vers la source de la proposition (réunion, document…). */
 export const PRODUCED_BY_LINK_KIND = 'produced_by';
 
-const STALE_MESSAGE = 'Proposition périmée : l’élément a changé depuis la proposition. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.';
+const STALE_MESSAGE = 'Proposition périmée : ce qu’elle change a été modifié depuis, ou l’élément a été supprimé. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.';
 
-const toProposal = (r: ProposalRow, stale = false): Proposal => ({
+/** Ce que la péremption lit de l'objet visé. */
+interface TargetRow {
+  title: string;
+  state: string | null;
+  fields: string;
+  deleted_at: string | null;
+}
+
+const sameValue = (a: FieldValue | undefined, b: FieldValue | undefined): boolean => (isEmpty(a) && isEmpty(b)) || jsonEqual(a ?? null, b ?? null);
+
+/**
+ * Péremption d'une proposition de modification ou de transition (D-584) : une des valeurs qu'elle remplace n'est plus celle lue à la
+ * proposition, ou l'objet est supprimé. Valeurs d'avant illisibles ou incomplètes : périmée, faute de pouvoir le vérifier.
+ */
+function isStale(p: Proposal, target: TargetRow | undefined): boolean {
+  if (!target || target.deleted_at !== null) return true;
+  const { expected } = p;
+  if (typeof expected !== 'object' || expected === null || Array.isArray(expected)) return true;
+  if (p.kind === 'transition') return expected.state === undefined || expected.state !== target.state;
+  const before = expected.fields;
+  if (typeof before !== 'object' || before === null || Array.isArray(before)) return true;
+  if (expected.title !== undefined && expected.title !== target.title) return true;
+  const keys = Object.keys(p.payload.fields);
+  if (expected.title === undefined && keys.length === 0) return true;
+  const now = (readJson(target.fields) ?? {}) as FieldValues;
+  return keys.some((k) => !(k in before) || !sameValue(before[k], now[k]));
+}
+
+const toProposal = (r: ProposalRow): Proposal => ({
   id: r.id,
   projectId: r.project_id,
   sourceKind: r.source_kind,
@@ -97,7 +126,7 @@ const toProposal = (r: ProposalRow, stale = false): Proposal => ({
   baseRev: r.base_rev === null || r.base_rev === undefined ? null : Number(r.base_rev),
   expected: r.expected ? parseJson<ProposalExpected | null>(r.expected, null) : null,
   toState: r.to_state ?? null,
-  stale,
+  stale: false,
   decisionMode: r.decision_mode ?? 'human',
   decisionRef: r.decision_ref ?? null,
   decisionOperationId: r.decision_operation ?? null,
@@ -113,11 +142,12 @@ export class ProposalService {
     return this.read(row);
   }
 
-  /** Ligne → proposition, avec le calcul de péremption (objet visé changé ou supprimé depuis la proposition). */
+  /** Ligne → proposition, avec le calcul de péremption (`isStale`). */
   private read(row: ProposalRow): Proposal {
-    if (row.kind === 'create' || row.kind === undefined || row.status !== 'pending' || !row.target_item_id) return toProposal(row);
-    const target = this.s.db.get<{ rev: number; deleted_at: string | null }>('SELECT rev, deleted_at FROM items WHERE id = ?', row.target_item_id);
-    return toProposal(row, !target || target.deleted_at !== null || Number(target.rev) !== Number(row.base_rev));
+    const p = toProposal(row);
+    if (row.kind === 'create' || row.kind === undefined || row.status !== 'pending' || !row.target_item_id) return p;
+    const target = this.s.db.get<TargetRow>('SELECT title, state, fields, deleted_at FROM items WHERE id = ?', row.target_item_id);
+    return { ...p, stale: isStale(p, target) };
   }
 
   list(params: { projectId: string; status?: ProposalStatus[] | undefined; sourceKind?: string | undefined; sourceId?: string | undefined }): Proposal[] {
@@ -297,7 +327,7 @@ export class ProposalService {
         // Une transition dont le workflow exige un commentaire est confirmée par une personne : la justification n'est
         // jamais écrite par le module (choix réversible de la coordination, revue de levée LP36-2).
         if (p.targetItemId && this.s.items.availableTransitions(p.targetItemId).find((t) => t.to === p.toState)?.commentRequired) {
-          throw new PosError('CONFLICT', 'Confirmation d’une personne requise : ce changement d’état exige un commentaire.', { proposalId: p.id, reason: 'comment_required' });
+          throw new PosError('CONFLICT', 'Confirmation d’une personne requise : ce changement de statut exige un commentaire.', { proposalId: p.id, reason: 'comment_required' });
         }
       }
       return this.decide(p, {
@@ -343,9 +373,14 @@ export class ProposalService {
       // Lien « produit par » vers la source, posé par le service.
       if (p.sourceId) this.s.links.create({ projectId: p.projectId, fromId: item.id, toId: p.sourceId, kind: PRODUCED_BY_LINK_KIND });
     } else {
-      // Périmée (objet changé ou supprimé depuis la proposition) : refus, rien n'est écrasé. La lecture et l'écriture sont
-      // dans la même transaction synchrone : aucune course possible entre les deux.
+      // Périmée (`isStale`) : refus, rien n'est écrasé. La lecture de la proposition, celle de la révision du moment et l'écriture
+      // sont dans la même transaction synchrone : aucune course possible entre elles.
       if (p.stale || p.targetItemId === null || p.baseRev === null) throw new PosError('CONFLICT', STALE_MESSAGE, { proposalId: p.id });
+      const { rev } = this.s.items.get(p.targetItemId);
+      // Une politique n'a personne pour relire l'élément : elle n'applique que sur la révision que l'opération a lue.
+      if (d.policy && rev !== p.baseRev) {
+        throw new PosError('CONFLICT', 'L’élément a changé depuis la proposition : validation par une personne.', { proposalId: p.id });
+      }
       if (p.kind === 'update') {
         const titleProposed = p.expected?.title !== undefined;
         const overrideTitle = d.overrides?.title?.trim();
@@ -357,7 +392,7 @@ export class ProposalService {
         modified = (!!overrideTitle && overrideTitle !== p.payload.title) || !jsonEqual(fields, p.payload.fields);
         item = this.s.items.update({
           id: p.targetItemId,
-          rev: p.baseRev,
+          rev,
           ...(title !== undefined ? { title } : {}),
           ...(Object.keys(fields).length ? { fields } : {}),
           correlationId: p.id,
@@ -365,7 +400,7 @@ export class ProposalService {
       } else {
         if (d.overrides) throw new PosError('VALIDATION', 'Une proposition de transition s’accepte sans modification.');
         // Aucune justification par défaut (P36-3) : une transition qui exige un commentaire exige une note.
-        item = this.s.items.transition({ id: p.targetItemId, rev: p.baseRev, to: p.toState!, ...(d.note ? { comment: d.note } : {}), correlationId: p.id });
+        item = this.s.items.transition({ id: p.targetItemId, rev, to: p.toState!, ...(d.note ? { comment: d.note } : {}), correlationId: p.id });
       }
     }
     this.s.db.run(

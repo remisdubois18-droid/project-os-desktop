@@ -89,8 +89,11 @@ personne d’autre ne le voit.
 - **Ajouter une tâche** : écrivez une phrase, puis Entrée. L’application reconnaît une date (« demain », « lundi », « le 12 janvier »,
   « dans 3 jours », « fin du mois ») et une durée (« 30 min », « 1h30 »). Elle reconnaît aussi un projet (`#` et son nom ou son
   code), un responsable (`@` et son nom) et `!haute`.
-- Ce qui est compris s’affiche sous la phrase. Un clic dessus laisse le mot dans le titre.
-- Sans projet, c’est une **tâche personnelle**. Avec un projet, la tâche est créée dans le projet, à votre nom.
+- Ce qui est compris s’affiche sous la phrase. Un clic dessus laisse le mot dans le titre. Dans le doute (« lundi et mardi »,
+  « la réunion du 12 »), rien n’est deviné : les mots restent dans le titre.
+- Sans projet, c’est une **tâche personnelle**, sans responsable. Avec un projet, la tâche est créée dans le projet, à votre nom.
+- Tapez plusieurs tâches à la suite sans attendre. Si l’une est refusée, son texte vous est rendu.
+- Une carte qui se répète, cochée ici, avance à sa date suivante. « Annuler » défait les deux.
 - Le bouton « … » d’une ligne la place demain ou un autre jour, la monte, la descend ou la retire du plan. Vous pouvez aussi la
   faire glisser. La durée s’écrit au bout de la ligne ; le total est en haut.
 - Une tâche pas faite est encore là le lendemain, avec « prévu hier ».
@@ -105,9 +108,10 @@ actif, les éléments terminés, une barre, les blocages et les retards. Quand r
 une seule phrase le dit.
 Chaque ligne citée ouvre l’élément dans son projet. Un projet qui n’a pas pu
 être lu en entier est signalé en bas de page.
-« Mon travail » s’ouvre sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les réunions
-dont vous êtes participant, et les propositions de ces réunions. Le bouton **Tous mes projets** montre tout ce que
-vos projets contiennent. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
+« Mon travail » s’ouvre sur **Ce qui me concerne** : les éléments dont vous êtes responsable (action, document, risque,
+décision…), les actions où votre nom figure, les réunions dont vous êtes participant et les propositions de ces réunions.
+Le bouton **Tous mes projets** montre tout ce que
+vos projets contiennent ; ce choix reste tant que l’application est ouverte. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
 Plus bas, le bloc **Mes temps de la semaine, tous projets** montre et saisit vos temps de la semaine sur tous vos
 projets : voir « Temps passés », [chapitre 6](06-risques-budget.md).
 
@@ -224,7 +228,7 @@ s’applique tout de suite et est gardé sur ce poste. Pour agrandir toute la fe
 | Touches | Effet |
 | --- | --- |
 | Ctrl + K | Rechercher, aller à un écran ou demander à l’assistant |
-| Ctrl + N | Créer, dans « Projets » ou dans un projet ouvert |
+| Ctrl + N | Créer avec le bouton de l’écran : un projet, un élément, une réunion, un document… |
 | Ctrl + S | Enregistrer la saisie en cours (jamais une décision, un visa ou un vote) |
 | Ctrl + 1 à 5 | Ouvrir une des cinq parties, dans l’ordre du menu |
 | Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir une rubrique de son menu, dans l’ordre |
@@ -243,7 +247,8 @@ Le bouton **Rechercher ou demander**, en haut de la barre de gauche, ouvre une p
   Chaque ligne dit où elle mène (« Projet « … » › Risques et décisions › RAID ») ; un clic ou **Entrée** y va. Dans un projet
   ouvert, les gestes du projet viennent d’abord ; ailleurs, les pages de l’application.
 - **Aide.** Les fiches « Comment faire… » de l’Aide qui répondent sont proposées aussi, sous la forme « Aide : Ajouter
-  une tâche (une action) » : un clic ouvre l’Aide sur cette fiche. Écrire « aide » mène à l’Aide.
+  une tâche (une action) » : un clic ouvre l’Aide sur cette fiche. Écrire « aide » mène à l’Aide, « rappel », « automatisme » ou
+  « raccourcis » à leur fiche.
 - **Demander à l’assistant.** Quand l’assistant IA est branché, le bouton **Demander à l’assistant : « … »** recopie ce
   que vous avez écrit dans la rubrique **Assistant IA** : vous relisez la question et voyez ce qui part avant de l’envoyer.
   Rien n’est envoyé tout seul.
@@ -261,16 +266,24 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
 - **Comment les mots sont compris.** Tous les mots tapés doivent se trouver (ils peuvent être dans le titre et dans la
   description d’un même élément), sans tenir compte des majuscules, des accents ni de l’apostrophe ; un morceau de mot suffit
   (« réuni » trouve « réunion »). Il faut au moins deux lettres : un mot d’une seule lettre est laissé de côté, et si rien
-  d’autre n’est tapé la fenêtre dit « Tapez au moins deux lettres. »
+  d’autre n’est tapé la fenêtre dit « Tapez au moins deux lettres. » La ponctuation, les guillemets et les parenthèses autour
+  d’un mot ne comptent pas, et une virgule sépare deux mots (« 3,5 » reste un nombre). Les mots à écarter suivent les mêmes règles.
 - **Trouver sans rien taper.** Quatre listes sous le champ gardent un type, un statut (**À faire ou en cours**, **Bloqué**,
   **En retard**, **Terminé**), un responsable ou une date. Elles se combinent entre elles et avec les mots tapés. **Plus de
   critères** ajoute le projet et les mots à écarter. Chaque ligne montre ce qui bloque, le retard, la date et la personne.
-  Avec un de ces critères ou un mot à écarter, la liste ne montre que des éléments et des réunions.
+  Avec un de ces critères ou un mot à écarter, la liste ne montre que des éléments et des réunions. Un élément bloqué et en retard
+  montre les deux, le blocage en premier.
+- **Projets clôturés ou archivés.** Avec un statut ou une date, la recherche lit seulement les projets actifs. Pour lire aussi les autres,
+  cochez **Chercher aussi dans les éléments archivés et les projets clôturés** ou choisissez le projet. Par les mots, leurs éléments restent trouvés, avec la mention
+  « Projet clôturé » ou « Projet archivé ».
+- **Une référence avec son projet.** « SITE · A-2 » ou « SITE A-2 » ouvre l’élément A-2 du projet de code SITE.
+- **Ce qui se cherche ailleurs.** Les demandes, les rapports, les programmes et les objectifs ne se cherchent pas ici : la fenêtre dit où les
+  ouvrir.
 - **Enregistrer une recherche.** **Enregistrer cette recherche** la garde sous le nom de votre choix, sur cet Espace de travail.
   À l’ouverture, la fenêtre montre vos recherches et quatre recherches prêtes, comme **Ce qui est bloqué**. « Moi » désigne
   toujours la personne qui utilise l’application. 40 recherches au plus.
 - **Archivées et corbeille.** Par défaut on cherche ce qui est en cours. Sous **Plus de critères**, après les résultats, les
-  deux cases **Chercher aussi dans les éléments archivés** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
+  deux cases **Chercher aussi dans les éléments archivés et les projets clôturés** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
   porte le mot **Archivée** ou **Dans la corbeille**. La première case ajoute aussi les versions d’un document archivé, la seconde
   celles d’un document supprimé. Cliquer un résultat de la corbeille ou des archivées ouvre l’élément sans rien restaurer ni désarchiver : la restauration reste le geste de la rubrique **Éléments supprimés** ou de la liste des projets supprimés. Rien
   n’est jamais effacé pour de bon.

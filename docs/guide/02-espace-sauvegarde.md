@@ -136,7 +136,10 @@ fonctionne sans réseau.
 
 - Quand une nouvelle version de l’application doit **mettre à jour** un Espace de travail ancien, elle crée d’abord une
   **sauvegarde de sécurité** en affichant la progression (fenêtre « Mise à jour de l’Espace de travail »). Vous pouvez **Annuler
-  l’ouverture** : rien n’est modifié. Ces sauvegardes de sécurité sont rangées dans le dossier `files/backup/auto` de
+  l’ouverture** : rien n’est modifié. S’il **manque un fichier** gardé, ou s’il a changé, l’écran le nomme. Remettez-le à sa place
+  si vous le pouvez ; sinon **Mettre à jour sans ce fichier** continue quand même, et « Fichiers à vérifier » le montre ensuite.
+- **Après la mise à jour**, un bandeau dit une fois que l’Espace de travail a été mis à jour, avec la date de la copie d’avant.
+  **Voir les sauvegardes** mène à cette copie. Ces sauvegardes de sécurité sont rangées dans le dossier `files/backup/auto` de
   l’Espace de travail et listées dans **Sauvegarde et restauration**, sous **Autres gestes**, carte **Sauvegardes automatiques**.
   Les **3 plus récentes** sont gardées : les plus anciennes sont effacées après une mise à jour réussie (jamais une copie
   mise en lecture seule). **Supprimer…** en retire une, après confirmation. Elles ne s’ouvrent que sur ce PC : elles ne
@@ -144,7 +147,8 @@ fonctionne sans réseau.
 - **Revenir à la version précédente** : un Espace de travail mis à jour ne se rouvre plus avec une version plus ancienne. Pour revenir
   en arrière, réinstallez la version précédente, puis, avec elle et sur ce même PC, **Restaurer une sauvegarde** dans un
   dossier vide en choisissant la sauvegarde de sécurité « avant-migration-… » ou votre dernière sauvegarde faite avant la
-  mise à jour. Ce qui a été saisi depuis la mise à jour n’y est pas.
+  mise à jour. Ce qui a été saisi depuis la mise à jour n’y est pas. Un projet rangé dans son propre dossier garde ses fichiers
+  dans ce dossier : la sauvegarde de sécurité ne les contient pas.
 
 ![Mise à jour d’un Espace de travail ancien](images/ec25-mise-a-jour-espace.webp)
 
@@ -236,7 +240,7 @@ clair (versions antérieures) restent vérifiables et restaurables sans mot de p
 > jamais : ils restent dans le coffre chiffré du poste, hors de l’Espace de travail.
 >
 > **Données propres à ce poste** : la sauvegarde complète (manuelle ou programmée) contient aussi les réponses brutes
-> d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes privées des réunions ; un export n’en contient pas. L’écran le
+> d’un sondage anonyme encore ouvert, les notes privées des réunions, vos tâches personnelles et votre plan du jour. Un export n’en contient pas. L’écran le
 > rappelle sous **Sauvegarder cet Espace de travail** et sous **Sauvegarde programmée**. Pour qu’aucune réponse brute ne parte avec une sauvegarde, clôturez le sondage
 > avant de la créer : à la clôture, seuls les résultats figés restent.
 >
@@ -438,21 +442,22 @@ rejouez le diagnostic.
 
 ## Exporter
 
-Rubrique **Sauvegarde et restauration** (partie **Paramètres**), carte **Exporter les données** : fichier JSON reprenant tout l’Espace de travail (méthodes,
+Rubrique **Sauvegarde et restauration** (partie **Paramètres**), carte **Exporter les données** : fichier JSON reprenant l’Espace de travail (méthodes,
 projets, éléments, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste**
 (tests et exécutions des assistants, envois des connecteurs, appels d’extensions —
 aucun secret de coffre n’y figure jamais). Un export, complet ou anonymisé, ne contient ni les réponses brutes d’un
-sondage anonyme encore ouvert, ni les demandes de congé, ni les notes privées des réunions : ces données propres au poste ne sont que dans la sauvegarde
+sondage anonyme encore ouvert, ni les notes privées des réunions, ni vos tâches personnelles, ni votre plan du jour : ces données propres au poste ne sont que dans la sauvegarde
 complète. À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et
 toujours chiffrée, qui sert à restaurer l’Espace de travail. Deux formes au choix (**Forme de l’export**) :
 
 - **Chiffré par un mot de passe (recommandé, choisi au départ)** : choisissez un **mot de passe de l’export**
   (12 caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés, confirmé), puis **Exporter les données (chiffré)…**. Le fichier `.posexport`
-  est illisible sans son mot de passe : aucune récupération possible.
+  est illisible sans son mot de passe : aucune récupération possible. Il se rouvre avec Project OS : voir
+  [Ouvrir un export chiffré](#ouvrir-un-export-chiffré).
 - **En clair, lisible par un autre logiciel** : **Exporter les données en clair…**, puis confirmez l’avertissement
   « Exporter en clair ? » avec **Exporter en clair**. Le fichier `.json` est lisible par quiconque l’obtient : aucun
   mot de passe ne le protège. Il contient les données de tous les comptes (cochez l’anonymisation pour remplacer leurs
-  noms) et des données propres à ce PC. Un nom en `.posexport` ou `.posbackup` est refusé pour un export en clair :
+  noms) et les journaux de ce PC. Un nom en `.posexport` ou `.posbackup` est refusé pour un export en clair :
   il paraîtrait protégé. Si l’application s’arrête pendant l’écriture, supprimez le fichier temporaire dont le nom
   finit par « .project-os-tmp », resté dans le dossier choisi. Le Journal note l’export sans dire où il a été rangé.
 
@@ -605,6 +610,21 @@ Les deux formes suivent la même règle sur les autres comptes :
 
 L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).
 
+### Ouvrir un export chiffré
+
+Pour relire un export chiffré de Project OS : les données de l’Espace de travail, le Journal, ou « Tout ce qui la concerne ». Rubrique
+**Sauvegarde et restauration**, carte **Ouvrir un export chiffré**. Le **Journal** y conduit, sous **Exporter en CSV…**. Sans Espace de
+travail ouvert, le même bouton est à l’accueil, sous « Autres façons de commencer ».
+
+1. **Choisir le fichier…**, puis saisissez le **mot de passe de l’export** et choisissez **Ouvrir**. La fenêtre dit ce que le fichier
+   contient ; rien n’est écrit.
+2. **Enregistrer en clair…** écrit une copie là où vous le choisissez : `.json` pour les données, `.csv` pour le Journal, `.html` pour une
+   personne. Toute personne qui obtient cette copie peut la lire.
+
+La copie est refusée dans le dossier d’un Espace de travail, sur l’export lui-même et sous un nom de fichier chiffré. Un export du Journal
+enregistré sous `.csv` par une version antérieure s’ouvre de la même façon. Une sauvegarde (`.posbackup`) ou une archive de projet
+(`.posdossier`) est refusée : le message dit quel bouton l’ouvre.
+
 ### Exporter une archive du projet (à lire)
 
 Pour remettre à un auditeur ou à un tiers tout ce que contient **un** projet : ses documents et **toutes leurs
@@ -633,8 +653,9 @@ L’archive est **nominative** : elle nomme les personnes du projet et contient 
 dans l’historique du projet.
 
 **Lecture par un tiers.** Sous Windows, clic droit sur l’archive en clair, « Extraire tout », puis ouvrez
-`index.html` dans un navigateur, sans connexion : projet, documents, versions avec leur empreinte, état de
-chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
+`index.html` dans un navigateur, sans connexion : projet, éléments par type (actions, risques, décisions…) avec leurs
+champs, réunions avec leur ordre du jour, leurs notes et leur compte rendu publié, documents avec leur dossier, versions avec leur
+auteur et leur empreinte, état de chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
 vérifier une pièce, comparez son empreinte avec celle de l’index. Une archive
 chiffrée se lit dans Project OS, sur n’importe quel poste : voir « Ouvrir et vérifier une archive de projet » ci-dessous ; à une
 personne qui n’a pas Project OS, remettez la forme en clair. Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un
@@ -643,7 +664,9 @@ fichier ordinaire, hors de l’index, avec le logiciel du poste du tiers.
 **Ce qui n’est pas dans l’archive** (l’index le compte, section « Ce qui n’est pas dans cette archive ») : le son des
 réunions, les transcriptions, les brouillons de compte rendu qui reprennent du texte parlé, la messagerie du projet, les
 modèles de documents (seul leur nom est cité), les liens vers d’autres projets, le **lien d’accès d’une réunion** (il
-peut porter un code) et toutes les données propres à ce PC. La liste des intervenants du texte parlé, gardée avec le
+peut porter un code) et toutes les données propres à ce PC (par exemple vos rappels, les canaux de discussion ou vos notes privées),
+chacune nommée avec son nombre. Un schéma est copié, mais il s’ouvre seulement avec Project OS. Les commentaires, les cases à cocher et
+les liens entre éléments sont dans `dossier.json`, pas dans l’index. La liste des intervenants du texte parlé, gardée avec le
 compte rendu pour l’export anonymisé et jamais affichée, n’y est pas non plus (elle n’est pas comptée). Les pièces jointes des cartes et des réunions sont
 copiées, rangées dans `cartes/` et `reunions/`, avec leur empreinte et leur état, comme les versions.
 
@@ -704,7 +727,7 @@ dépassé est alors annoncé par un bandeau **30 jours** à l’avance, puis rap
 
 **Devant un effacement annoncé**, trois gestes dans le tableau **Vos projets clos** :
 
-- **Ouvrir pour exporter** : la fiche du projet permet d’enregistrer son dossier complet
+- **Ouvrir pour exporter** : la fiche du projet permet d’en exporter une archive
   ([voir plus haut](#exporter-une-archive-du-projet-à-lire)) ;
 - **Geler…** : un motif est obligatoire (contentieux, versement aux archives) ; le projet n’est plus ni annoncé ni effacé tant
   que vous ne choisissez pas **Dégeler**, et ne s’efface pas non plus à la main. Le gel ne vaut que sur cet ordinateur : un projet

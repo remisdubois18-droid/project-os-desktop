@@ -141,7 +141,7 @@ describe('T12c : le tour de l’écran', () => {
     let lentAsked = 0;
     const lent = async () => (lentAsked++, true);
     const paused = server({ rules: [rule(R1, 1, { kind: 'dueToday' })], items: [item('a', DAY)], paused: true });
-    expect((await runDueTour(deps(paused, { isLent: lent }))).lines).toEqual(['Règles d’échéance non appliquées sur 1 carte : les automatisations sont en pause.']);
+    expect((await runDueTour(deps(paused, { isLent: lent }))).lines).toEqual(['Règles d’échéance non appliquées sur 1 carte : les automatismes sont en pause.']);
     expect(lentAsked).toBe(0);
     const ro = mk();
     expect((await runDueTour(deps(ro, { writable: false, isLent: lent }))).lines[0]).toMatch(/2 cartes : ce projet ne se modifie pas/);

@@ -44,7 +44,7 @@ beforeEach(() => {
 
 describe('Copier l’ordre du jour', () => {
   it('un clic donne le texte de l’ordre du jour au programme principal, sans les notes', async () => {
-    renderToStaticMarkup(createElement(ToastProvider, null, createElement(AgendaEditor, { detail, ctx: { items: [] } as never, carry: null })));
+    renderToStaticMarkup(createElement(ToastProvider, null, createElement(AgendaEditor, { detail, ctx: { items: [], method: { definition: { objectTypes: [] } } } as never, carry: null })));
     const copy = shown.buttons.find((b) => b['data-agenda-copy']);
     expect(copy?.children).toBe('Copier l’ordre du jour');
     copy!.onClick!({} as never);

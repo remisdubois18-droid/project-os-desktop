@@ -50,7 +50,7 @@ describe('Quatre éléments de plusieurs jours la même semaine', () => {
     onOpen: () => {}, onMore: () => {},
   };
   const html = renderToStaticMarkup(createElement(CalendarGrid, props));
-  const chip = (id: string) => new RegExp(`<li data-item-ref="[^"]*" data-item-id="${id}"( class="is-lane-end")?>`).exec(html);
+  const chip = (id: string) => new RegExp(`<li data-item-ref="[^"]*" data-item-id="${id}"( class="is-lane is-lane-end")?>`).exec(html);
 
   it('les trois premiers ont une barre ; le quatrième, sans barre, garde son titre sur sa pastille', () => {
     for (const id of ['i1', 'i2', 'i3']) expect(chip(id)?.[1], id).toBeDefined();

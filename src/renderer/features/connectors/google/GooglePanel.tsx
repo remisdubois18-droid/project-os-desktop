@@ -11,6 +11,7 @@ import { useQuery } from '../../../api/hooks';
 import { exceptProjectContent } from '../../../api/refresh';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { AccountRemoval } from '../AccountRemoval';
 import { AccountHead, TestResult } from '../AccountSection';
 import { AgendaReading } from '../AgendaReading';
 import { M365_STATE_LABELS, M365_STATE_TONES } from '../microsoft/shared';
@@ -168,6 +169,7 @@ function ClientSecret({ account, onChange }: { account: GoogleAccount; onChange:
 
 function AccountCard({ account, onChange, onNotice }: { account: GoogleAccount; onChange: () => void; onNotice: (text: string | null) => void }) {
   const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
+  const [removing, setRemoving] = useState(false);
   const { busy, error, run } = useRunner();
   const { pending } = account;
   const connected = account.mine && account.state === 'connected';
@@ -186,7 +188,7 @@ function AccountCard({ account, onChange, onNotice }: { account: GoogleAccount; 
     });
   const rare = [
     ...(account.state !== 'disconnected' && account.state !== 'pending' ? [{ label: 'Déconnecter', onSelect: () => void disconnect() }] : []),
-    { label: 'Retirer le compte', onSelect: () => void run(async () => { await call('connectors.googleArchive', { id: account.id, rev: account.rev }); onChange(); }) },
+    { label: 'Retirer le compte…', onSelect: () => setRemoving(true) },
   ];
   return (
     <li className="connectors-account" data-google-account={account.label}>
@@ -226,6 +228,18 @@ function AccountCard({ account, onChange, onNotice }: { account: GoogleAccount; 
         </div>
       )}
       {!account.mine && <p role="status">Ce compte a été relié sous un autre profil ({account.createdBy}). Retirez-le, puis reliez-le à nouveau.</p>}
+      {removing && (
+        <AccountRemoval
+          account={account}
+          also={[...(account.uses.agenda === 'none' ? [] : ['le relevé de vos agendas']), ...(account.uses.drive === 'none' ? [] : ['les documents Google Drive'])]}
+          remove={() => call('connectors.googleArchive', { id: account.id, rev: account.rev })}
+          onClose={() => setRemoving(false)}
+          onDone={() => {
+            setRemoving(false);
+            onChange();
+          }}
+        />
+      )}
       {account.mine && <ClientSecret account={account} onChange={onChange} />}
       {test && <TestResult test={test} />}
       <ErrorBanner error={error} />

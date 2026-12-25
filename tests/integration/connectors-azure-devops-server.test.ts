@@ -55,7 +55,7 @@ describe('descripteur et catalogue fournis', () => {
     const entry = CONNECTOR_CATALOG.find((e) => e.descriptor?.id === 'azure-devops-server-work-items')!;
     expect(entry).toMatchObject({ id: 'azure-devops-server', status: 'simulated', descriptor: { id: 'azure-devops-server-work-items', version: 1 } });
     expect(connectorActivatable('azure-devops-server')).toBe(true);
-    expect(connectorStatusLabel(entry)).toBe('testé sur serveur simulé');
+    expect(connectorStatusLabel(entry)).toBe('à essayer avec votre compte');
     expect(availableDescriptors(null).map((a) => [a.descriptor.id, a.entryId, a.activatable])).toContainEqual(['azure-devops-server-work-items', 'azure-devops-server', true]);
   });
 

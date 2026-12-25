@@ -84,7 +84,7 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   await expect(section).toHaveAttribute('data-finance-resources', 'no_rate');
   await expect(section).toContainText('Coût des ressources non calculé (aucun taux).');
   await expect(section).not.toContainText('€');
-  await expect(section.locator('[data-finance="realise-valorise"]')).toHaveText('Réalisé valorisé non relié dans cette version.');
+  await expect(section.locator('[data-finance="realise-valorise"]')).toHaveText('Les temps passés ne sont pas comptés ici. Leur coût se lit dans « Valeur acquise », si la méthode la suit.');
   await expect(alerts).toHaveCount(0);
 
   // Avec les taux : totaux seulement.

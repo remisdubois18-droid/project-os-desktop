@@ -1,14 +1,13 @@
 /**
  * Service de la liste des personnes (RES-PERS ; UC-18, UC-16). Toute écriture : une transaction ; **aucun événement** au Journal (la
  * liste vit hors des projets : ses noms n'entrent pas dans l'historique, qui part avec un projet exporté) ; la trace
- * d'une fusion est sur l'alias lui-même (qui a confirmé, quand). Les éléments, les capacités et les jours de travail ne sont jamais
- * réécrits (`src/backend/modules/core/**` reste intact) : une fusion pose un alias, que les lectures regroupées lisent.
+ * d'une fusion est sur l'alias lui-même (qui a confirmé, quand). Le nom est réécrit partout où la personne est choisie, par le noyau et par les
+ * porteurs inscrits (D-319, D-328) ; les capacités et les jours de travail ne le sont pas : leurs lectures suivent l'alias.
  * Les temps passés suivent par le port du module des temps (BAO-4, demande D4, D-274).
  *
  * **Aucun alias sans confirmation** (relance 1, B2) : un alias n'est posé que par `merge`, confirmé, ou — D-319 — par `rename`, qui garde
  * l'ancien nom comme autre écriture de la fiche (le renommage en est la confirmation) ; `add` n'en pose jamais (`rename` vers une écriture
- * déjà fusionnée échange seulement les deux écritures, en gardant la confirmation d'origine). **Une fusion ne déplace que l'écriture confirmée** (B3, `planMerge`).
- *
+ * déjà fusionnée échange seulement les deux écritures, en gardant la confirmation d'origine). **Une fusion ne déplace que ce que la fenêtre cite** (B3, `planMerge`).
  *
  * RES-PERS2 — **refus mémorisé** (`markDistinct`, `unmarkDistinct`) : une ligne de `people_distinct` par paire de noms, signée (qui, quand).
  * Ni alias ni personne écrits : un refus n'est jamais une fusion, sa levée non plus ; `merge` ne lit pas les refus (une fusion volontaire
@@ -25,6 +24,7 @@ import { isPersonName } from '../../../core/team/rights/values';
 import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type PeopleFollow, type PeopleFollowing, type TeamPeople } from '../../../core/people/team';
 import { everyRubricWritable } from '../../../core/domain/project-writable';
 import type { WorkspaceSession } from '../../workspace/session';
+import { removeCard } from './fiches';
 import { readPeople } from './read';
 
 const UNKNOWN_PERSON = 'Cette personne n’est plus dans la liste : rouvrez la liste et recommencez.';
@@ -48,7 +48,7 @@ export class PeopleService implements PeopleFollow {
     return this.s.service<PersonNamesPort>(PERSON_NAMES_SERVICE, () => NO_PERSON_NAMES);
   }
 
-  /** D-328 : autres endroits où un module garde un nom de personne (rôles de projet, cases de liste, boutons), inscrits à l'ouverture. */
+  /** D-328 : autres endroits où un module garde un nom de personne (rôles, cases, réunions, portefeuille…), inscrits à l'ouverture. */
   private holders() {
     return this.s.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).all();
   }
@@ -128,6 +128,12 @@ export class PeopleService implements PeopleFollow {
     this.s.db.run('INSERT INTO people_aliases (alias, person_id, position, confirmed_at, confirmed_by, absorbed_id) VALUES (?, ?, ?, ?, ?, (SELECT person_id FROM people_cited WHERE person_id = ? LIMIT 1))', alias, personId, position, this.s.now(), this.s.actor.name, absorbed);
   }
 
+  /** Les autres écritures d'une fiche absorbée suivent la fiche gardée ; chacune garde qui l'a confirmée, et quand. */
+  private moveAliases(from: string, to: string): void {
+    const { n } = this.s.db.get<{ n: number }>('SELECT coalesce(max(position), 0) AS n FROM people_aliases WHERE person_id = ?', to)!;
+    this.s.db.run('UPDATE people_aliases SET person_id = ?, position = position + ? WHERE person_id = ?', to, n, from);
+  }
+
   /**
    * Inscrit une personne ; aucun alias. D-319 : une fiche du même nom exact (`sameName`) existe déjà — par exemple inscrite en la choisissant
    * dans un champ « personne » — : rien ne change, la liste est rendue telle quelle.
@@ -187,10 +193,11 @@ export class PeopleService implements PeopleFollow {
     return this.s.tx(() => {
       const person = this.person(this.list(), id);
       if (this.team().isMember(id)) throw new PosError('VALIDATION', `« ${person.name} » est la fiche d’un membre de l’équipe : elle reste dans la liste.`);
-      // D-319 : une fiche citée par un champ « personne » reste dans la liste.
-      const used = this.names().usage(person.name);
-      // D-328 : rôles de projet, cases de liste de contrôle et boutons comptent aussi.
-      const elsewhere = this.holders().map((h) => ({ what: h.what, n: h.usage(person.name) })).filter((x) => x.n > 0);
+      // D-319 : une fiche citée par un champ « personne » reste dans la liste ; un projet qui n'a pas suivi la cite sous une autre écriture.
+      const names = [person.name, ...person.aliases.map((a) => a.name)];
+      const used = names.map((n) => this.names().usage(n)).reduce((a, b) => ({ items: a.items + b.items, projects: a.projects + b.projects }));
+      // D-328 : rôles de projet, cases de liste de contrôle, boutons… comptent aussi.
+      const elsewhere = this.holders().map((h) => ({ what: h.what, n: names.reduce((n, name) => n + h.usage(name), 0) })).filter((x) => x.n > 0);
       if (used.items + used.projects > 0 || elsewhere.length > 0) {
         const parts = [
           used.items ? `${used.items} élément${used.items > 1 ? 's' : ''}` : '',
@@ -200,16 +207,14 @@ export class PeopleService implements PeopleFollow {
         const where = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}` : parts[0]!;
         throw new PosError('VALIDATION', `« ${person.name} » est citée dans ${where} : choisissez d’abord une autre personne à ces endroits, ou fusionnez cette fiche avec une autre.`, used);
       }
-      this.s.db.run('DELETE FROM people_aliases WHERE person_id = ?', id);
-      this.s.db.run('DELETE FROM people WHERE id = ?', id);
+      removeCard(this.s, id);
       return this.list();
     });
   }
 
   /**
-   * Fusion confirmée (le contrat exige `confirmed: true`). Règles pures : `planMerge` — **une seule écriture est déplacée**, celle que la
-   * fenêtre a citée (ni alias gardé ou absorbé, ni personne absorbée avec ses propres alias). Les alias déjà posés de la personne gardée
-   * ne sont pas touchés (confirmation d'origine intacte).
+   * Fusion confirmée (le contrat exige `confirmed: true`). Règles pures : `planMerge` — l'écriture que la fenêtre a citée, et les autres
+   * écritures de la personne absorbée, qu'elle cite aussi. Les alias déjà posés gardent leur confirmation d'origine.
    */
   merge(keep: string, absorb: string): PeopleState {
     return this.s.tx(() => {
@@ -225,7 +230,10 @@ export class PeopleService implements PeopleFollow {
         throw new PosError('VALIDATION', `« ${plan.alias} » est la fiche d’un membre de l’équipe : gardez ce nom, et fusionnez l’autre avec lui.`);
       }
       const absorbedMe = plan.removePersonId !== null && state.people.some((p) => p.id === plan.removePersonId && p.me);
-      if (plan.removePersonId !== null) this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
+      if (plan.removePersonId !== null) {
+        this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
+        this.moveAliases(plan.removePersonId, keepId!);
+      }
       this.addAlias(keepId!, plan.alias, plan.removePersonId);
       // D-319 : l'écriture absorbée (fiche ou nom hors liste) est remplacée par le nom de la fiche gardée dans tous les champs
       // « personne » ; la marque « moi » d'une fiche absorbée la suit.
@@ -280,8 +288,7 @@ export class PeopleService implements PeopleFollow {
     team.locally(() => {
       if (absorbs) {
         this.s.db.run('DELETE FROM people WHERE id = ?', before.id);
-        const { n } = this.s.db.get<{ n: number }>('SELECT coalesce(max(position), 0) AS n FROM people_aliases WHERE person_id = ?', card.id)!;
-        this.s.db.run('UPDATE people_aliases SET person_id = ?, position = position + ? WHERE person_id = ?', card.id, n, before.id);
+        this.moveAliases(before.id, card.id);
         this.addAlias(card.id, before.name, before.id);
         this.times().personMerged(before.id, card.id);
       }
@@ -297,8 +304,8 @@ export class PeopleService implements PeopleFollow {
   }
 
   /**
-   * Défait une fusion : l'écriture cesse d'être un alias et redevient un nom à part, **hors liste** ; rien d'autre ne change. Une fusion
-   * ne déplaçant qu'une écriture, c'est tout ce qu'elle avait déplacé ; ce qui n'est pas rendu : l'inscription dans la liste d'une
+   * Défait une fusion : l'écriture cesse d'être un alias et redevient un nom à part, **hors liste** ; rien d'autre ne change. Les écritures
+   * qui l'avaient suivie restent, chacune se défait à son tour ; ce qui n'est pas rendu : l'inscription dans la liste d'une
    * personne absorbée (à réinscrire), dit dans la fenêtre de confirmation et dans le guide.
    */
   unmerge(id: string, rawAlias: string): PeopleState {

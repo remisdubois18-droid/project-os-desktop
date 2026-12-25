@@ -15,11 +15,13 @@ import type { ProjectSummary } from '../../../core/contracts/entities';
 import { DOSSIER_EXTENSION, DOSSIER_PLAIN_EXTENSION, DOSSIER_PLAIN_WARNING, dossierFileName } from '../../../core/backup/dossier';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { PROJECT_ARCHIVE_ANCHOR, useAnchorFocus } from '../../components/anchor-focus';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { OperationProgress, cancelledMessage, isCancelled, useBackupProgress } from './common';
 import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
+import type { TabOpening } from '../types';
 
 export const DOSSIER_METHOD = 'backup.exportProjectDossier' as const;
 
@@ -252,11 +254,12 @@ export const dossierShortcutShown = (project: { copy?: unknown; deletedAt?: stri
  * Raccourci de la fiche du projet : **Exporter le dossier du projet…**, près de « Clôturer ». Ouvre la même fenêtre que la
  * carte de « Sauvegarde et restauration », projet déjà choisi.
  */
-export function ProjectDossierShortcut({ project }: { project: { id: string; name: string; copy?: unknown; deletedAt?: string | null } }) {
+export function ProjectDossierShortcut({ project, opening }: { project: { id: string; name: string; copy?: unknown; deletedAt?: string | null }; opening?: TabOpening | undefined }) {
   const [open, setOpen] = useState(false);
+  useAnchorFocus(opening?.anchor === PROJECT_ARCHIVE_ANCHOR ? PROJECT_ARCHIVE_ANCHOR : null, true, opening ?? null);
   if (!dossierShortcutShown(project)) return null;
   return (
-    <section className="card" aria-labelledby="project-dossier-shortcut" data-testid="project-dossier-shortcut">
+    <section className="card" aria-labelledby="project-dossier-shortcut" data-testid="project-dossier-shortcut" data-anchor={PROJECT_ARCHIVE_ANCHOR}>
       <h3 id="project-dossier-shortcut">Archive du projet</h3>
       <p className="muted small">Archive à remettre à un auditeur : documents et toutes leurs versions, pièces jointes, visas, journal, index lisible sans Project OS.</p>
       <Button onClick={() => setOpen(true)}>Exporter une archive du projet (à lire)…</Button>

@@ -98,7 +98,7 @@ test('(a) dossier d’exploitation : créé, complété, V2 remise ; accusé du 
   await ouvrir.getByTestId('visa-open-add').click();
   await ouvrir.getByTestId('visa-open-submit').click();
   await expect(panel.getByTestId('visa-notice')).toHaveText('Circuit de visa ouvert.');
-  await panel.getByRole('button', { name: 'Inscrire le visa reçu de Support applicatif' }).click();
+  await panel.getByRole('button', { name: 'Inscrire le visa reçu : Support applicatif' }).click();
   const form = panel.getByTestId('visa-form');
   await form.getByTestId('visa-verdict-favorable').check();
   await form.getByLabel('Source du visa reçu').fill('courriel du support');

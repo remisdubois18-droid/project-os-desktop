@@ -642,7 +642,7 @@ export function mergeSavedVersions(common: NativeSavedSide, first: NativeSavedSi
   if (touchesLocked(a) && touchesLocked(b)) {
     const [x, y] = [first.version, second.version].sort((m, n) => m - n);
     return {
-      refusal: `Les versions ${x} et ${y} ajoutent, changent ou retirent chacune un passage que Project OS ne sait pas recopier d’un fichier à l’autre (image, mise en forme particulière, révision) : aucune fusion n’est proposée ici, pour que rien ne soit perdu en silence. Fusionnez ces deux versions dans l’éditeur du poste.`,
+      refusal: `Les versions ${x} et ${y} ajoutent, changent ou retirent chacune un passage que Project OS ne sait pas recopier d’un fichier à l’autre. C’est une révision, une mise en forme particulière, ou une image placée dans le texte, rognée ou tournée. Aucune fusion n’est proposée ici, pour ne rien perdre. Fusionnez ces deux versions dans l’éditeur du poste.`,
     };
   }
   const kept = touchesLocked(sides[older]) ? older : newer;

@@ -8,7 +8,7 @@
  * dossier de séance par les règles de B-4 (`prefillFromReport`) et l'ouvre, son Dossier de séance positionné sur ce point. La personne
  * choisit la réunion et confirme : rien n'est créé sans son clic.
  */
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { MeetingModality, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
@@ -17,11 +17,13 @@ import { dayInWords, shortDay } from '../../components/dates';
 import { isEmpty } from '../../../core/domain/fields';
 import { foldText } from '../../../core/domain/text';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { compareMeetingStart, meetingIsOver } from '../../../core/meetings/order';
 import { findStarterMeeting, isStarterMeeting, plannedStarterMeetings, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -30,13 +32,13 @@ import { MeetingView } from './MeetingView';
 import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { AccessFields, accessLinkProblem, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine } from './BeforeSession';
+import { AccessFields, accessLinkProblem, BEFORE_SESSION_TEXTS, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine } from './BeforeSession';
 import { INVITATION_MAX_BYTES, INVITATION_REFUSALS, invitationTimeSentence, MEETING_PLATFORM_LABELS, readInvitation, type MeetingInvitation } from '../../../core/meetings/invitation';
 import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
 import { FollowUps } from './FollowUps';
-import { NO_REPEAT, RepeatFields, repeatToSend, type RepeatChoice } from './RepeatFields';
+import { NO_REPEAT, RepeatFields, repeatToSend, useWorkdays, type RepeatChoice } from './RepeatFields';
 import { useRunner } from '../../components/use-runner';
 import './meetings-frise.css';
 
@@ -53,10 +55,14 @@ export function committeeMeetingType(types: ReadonlyArray<{ key: string; label: 
 /** Réunion qui peut encore être préparée : ni terminée ni annulée (catégorie de son état de workflow). */
 export const stillOpen = (m: Pick<MeetingSummary, 'category'>): boolean => m.category !== 'done' && m.category !== 'cancelled';
 
-/** Réunions ouvertes à venir (aujourd'hui compris), les datées d'abord par date, puis celles sans date (ordre de la liste). */
-export function openUpcoming(meetings: readonly MeetingSummary[], today: string): MeetingSummary[] {
-  const open = meetings.filter((m) => stillOpen(m) && (m.date === null || m.date >= today));
-  const dated = open.filter((m) => m.date !== null).sort((a, b) => a.date!.localeCompare(b.date!));
+/**
+ * Réunions ouvertes à venir (aujourd'hui compris), les datées d'abord par date et heure, puis celles sans date (ordre de la liste). Une
+ * réunion du jour déjà finie n'est plus à venir, comme au tableau de bord.
+ */
+export function openUpcoming(meetings: readonly MeetingSummary[], today: string, now = new Date()): MeetingSummary[] {
+  const over = (m: MeetingSummary) => m.date === today && today === toIsoDate(now) && meetingIsOver(m.date, m.hours, now);
+  const open = meetings.filter((m) => stillOpen(m) && (m.date === null || m.date >= today) && !over(m));
+  const dated = open.filter((m) => m.date !== null).sort(compareMeetingStart);
   return [...dated, ...open.filter((m) => m.date === null)];
 }
 
@@ -256,7 +262,7 @@ function plannedPhaseLabel(def: MethodDefinition, item: StarterItemDef): string 
 
 export const INVITATION_TEXTS = {
   button: 'Importer une invitation (.ics)…',
-  hint: 'Invitation reçue d’un partenaire (Teams, Zoom, Meet ou autre) : titre, date, heure et lien sont repris ci-dessous, à vérifier avant de planifier. Rien n’est écrit chez le partenaire.',
+  hint: 'Invitation reçue d’un partenaire (Teams, Zoom, Meet ou autre) : titre, date, heures et lien qu’elle donne sont repris ci-dessous, à vérifier avant de planifier. Rien n’est écrit chez le partenaire.',
 } as const;
 
 /** Résumé d'une invitation lue, dit dans le dialogue. */
@@ -264,6 +270,11 @@ export function invitationSummary(inv: MeetingInvitation): string {
   const when = [formatDateFr(inv.date), inv.time ? `à ${inv.time}${inv.fromUtc ? ' (heure du poste)' : inv.timeZone ? ` (fuseau ${inv.timeZone})` : ''}` : 'journée entière'].join(' ');
   const where = inv.platform ? `plateforme : ${MEETING_PLATFORM_LABELS[inv.platform]}` : 'aucun lien d’accès';
   return `Invitation lue : « ${inv.title || 'sans titre'} », le ${when} ; ${where}. Vérifiez puis cliquez sur « Planifier ».`;
+}
+
+/** Les heures reprises dans les deux champs, ou ce qui manque ; `null` pour une journée entière. */
+export function invitationHoursSentence(inv: MeetingInvitation): string | null {
+  return inv.hours?.end ? `Horaire repris, à l’heure de ce poste : le ${formatDateFr(inv.hours.date)}, de ${inv.hours.start} à ${inv.hours.end}.` : inv.hoursNote;
 }
 
 /**
@@ -310,6 +321,11 @@ function InvitationImport({ onRead, invitation, refusal }: { onRead: (file: File
       {invitation && (
         <div role="status" data-invitation-summary>
           <p className="small">{invitationSummary(invitation)}</p>
+          {invitationHoursSentence(invitation) && (
+            <p className="small" data-invitation-hours>
+              {invitationHoursSentence(invitation)}
+            </p>
+          )}
           {invitation.problems.map((p) => (
             <p key={p} className="small muted">
               {p}
@@ -320,6 +336,10 @@ function InvitationImport({ onRead, invitation, refusal }: { onRead: (file: File
     </div>
   );
 }
+
+/** Réunion prévue déjà créée ailleurs ; `access` : une modalité ou un lien étaient donnés, que cette réunion n'a pas reçus. */
+export const starterExistsWords = (title: string, ref: string, access: boolean): string =>
+  `« ${title} » existe déjà (${ref}) : rien n’a été recréé.${access ? ` Modalité et lien non posés : changez-les dans son bloc « ${BEFORE_SESSION_TEXTS.title} ».` : ''}`;
 
 function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectContext; meetings: readonly MeetingSummary[]; onClose: () => void; onScheduled: (id: string) => void }) {
   const def = ctx.method.definition;
@@ -344,7 +364,8 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const hours = hoursToSend(startTime, endTime);
   /** D-566 : répétition, facultative ; toute la série est créée d'un coup. */
   const [repetition, setRepetition] = useState<RepeatChoice>(NO_REPEAT);
-  const repeat = repeatToSend(repetition, date);
+  const workdays = useWorkdays(ctx.project.id);
+  const repeat = repeatToSend(repetition, date, null, workdays.calendar);
   /** Mandat D-288, ti-invitation (TI-0) : invitation lue (titre, date, heure, lien, plateforme), ou refus dit. */
   const [invitation, setInvitation] = useState<MeetingInvitation | null>(null);
   const [invitationRefusal, setInvitationRefusal] = useState<string | null>(null);
@@ -378,30 +399,38 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
     setTypeKey(item.typeKey);
     setTitle(item.title);
     setMeetingType(item.meetingType ?? '');
+    // Une réunion prévue n'a pas de champs d'heure : une heure restée dans un champ caché bloquerait « Planifier » sans le dire.
+    setStartTime('');
+    setEndTime('');
   };
 
   const importInvitation = async (file: File) => {
     const r = await readInvitationFile(file);
     if (!r.ok) {
-      // Rien n'est repris ; l'invitation lue avant (résumé, heure) est oubliée pour ne pas partir avec cette réunion.
+      // Rien n'est repris ni changé dans les champs ; le résumé de l'invitation lue avant, et l'heure qu'il garderait dans la
+      // description, sont oubliés.
       setInvitationRefusal(r.refusal);
       setInvitation(null);
       return;
     }
-    const inv = r.invitation;
+    // Un type sans date n'a pas de champs d'heure à l'écran : l'heure reste alors dans la description.
+    const dated = !!(starter ? objectTypes[0] : objectType)?.roles?.date;
+    const inv = dated ? r.invitation : { ...r.invitation, hours: null, hoursNote: null };
     setInvitationRefusal(null);
     setInvitation(inv);
     // Une invitation crée une réunion libre : la réunion prévue éventuellement choisie est quittée.
     chooseStarter('');
     setTitle(inv.title);
-    setDate(inv.date);
+    setDate(inv.hours?.date ?? inv.date);
+    setStartTime(inv.hours?.start ?? '');
+    setEndTime(inv.hours?.end ?? '');
     // Sans lien permis, ni lien ni modalité d'une invitation précédente ne restent.
     setModality(inv.accessLink ? 'remote' : '');
     setAccessLink(inv.accessLink ?? '');
   };
-  // Heure de l'invitation reprise dans la description de la réunion (aucun champ d'heure dans la fiche), si le type en a une.
+  // Heure de l'invitation gardée dans la description, si le type en a une, seulement quand les deux champs d'heure ne la portent pas.
   const descriptionKey = objectType?.roles?.description;
-  const timeSentence = invitation ? invitationTimeSentence(invitation) : null;
+  const timeSentence = invitation && !hours ? invitationTimeSentence(invitation) : null;
   const invitationFields = !starter && descriptionKey && timeSentence ? { fields: { [descriptionKey]: timeSentence } } : {};
 
   const submit = async (e: FormEvent) => {
@@ -437,7 +466,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
       () => scheduleStarterMeeting({ def, starter, projectId: ctx.project.id, asked: { ...asked, ...(dateKey && date ? { [dateKey]: date } : {}) }, access }),
       (d) =>
         d.existed
-          ? `« ${starter.title} » existe déjà (${d.ref}) : rien n’a été recréé${Object.keys(access).length ? ' ; modalité et lien non posés : changez-les dans « Avant la séance »' : ''}.`
+          ? starterExistsWords(starter.title, d.ref, Object.keys(access).length > 0)
           : `Réunion planifiée : ${d.ref}`,
     );
     sending.current = false;
@@ -506,7 +535,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         )}
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
-        {!starter && objectType?.roles?.date && <RepeatFields idPrefix="meetings-schedule" date={date} choice={repetition} onChange={setRepetition} />}
+        {!starter && objectType?.roles?.date && <RepeatFields idPrefix="meetings-schedule" date={date} choice={repetition} onChange={setRepetition} workdays={workdays} />}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
           <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
             {types.map((t, i) => (
@@ -566,7 +595,8 @@ function NextMeeting({ m, today, onOpen }: { m: MeetingSummary; today: string; o
   );
 }
 
-function MeetingRow({ m, ctx, selected, onSelect, today, toClose }: { m: MeetingSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; today: string; toClose?: { writable: boolean } }) {
+export function MeetingRow({ m, ctx, selected, onSelect, today, toClose }: { m: MeetingSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; today: string; toClose?: { writable: boolean } }) {
+  const delay = m.date ? meetingDelay(m.date, today) : null;
   return (
     <li>
       <button type="button" className={`meetings-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={m.item.ref}>
@@ -576,9 +606,15 @@ function MeetingRow({ m, ctx, selected, onSelect, today, toClose }: { m: Meeting
         </span>
         <span className="meetings-row-meta small">
           {m.date ? <span className="sr-only">{formatDateFr(m.date)}</span> : 'Sans date'}
-          {m.date && meetingDelay(m.date, today) && <strong className="meetings-row-delay">{meetingDelay(m.date, today)}</strong>}
-          {m.hours && <span data-meeting-hours>{`, ${hoursText(m.hours)}`}</span>}
-          <span className={m.date && !m.hours && !meetingDelay(m.date, today) ? 'sr-only' : undefined}> · </span>
+          {delay && <strong className="meetings-row-delay">{delay}</strong>}
+          {m.hours && (
+            <span data-meeting-hours>
+              {/* Réunion passée : rien ne se voit avant l'heure, la virgule ne sert qu'à la lecture à voix haute (la date y est dite). */}
+              <span className={m.date && !delay ? 'sr-only' : undefined}>, </span>
+              {hoursText(m.hours)}
+            </span>
+          )}
+          <span className={m.date && !m.hours && !delay ? 'sr-only' : undefined}> · </span>
           {m.meetingTypeLabel}
           {m.pendingProposals > 0 && ` · ${plural(m.pendingProposals, 'proposition en attente', 'propositions en attente')}`}
           {m.seriesId && ' · se répète'}
@@ -600,6 +636,13 @@ export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
   );
 }
 
+/** Une seule colonne (fenêtre étroite) : amène le détail à l'écran et y met la main. Côte à côte, rien ne bouge. */
+export function showBelow(list: Pick<HTMLElement, 'getBoundingClientRect'> | null, detail: Pick<HTMLElement, 'getBoundingClientRect' | 'focus' | 'scrollIntoView'> | null): void {
+  if (!list || !detail || detail.getBoundingClientRect().top < list.getBoundingClientRect().bottom) return;
+  detail.focus({ preventScroll: true });
+  detail.scrollIntoView({ block: 'start' });
+}
+
 function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const list = useQuery(() => call('meetings.list', { projectId: ctx.project.id }), [ctx.project.id], concernsProject(ctx.project.id));
   // Réunion demandée par la rubrique « Réunions » (lot U5), une seule fois.
@@ -618,13 +661,30 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const next = openUpcoming(meetings, today).find((m) => m.date !== null) ?? null;
   const current = meetings.find((m) => m.item.id === selected) ? selected : null;
   const writable = projectWritable(ctx.project, 'reunions');
+  const listZone = useRef<HTMLElement>(null);
+  const detailZone = useRef<HTMLElement>(null);
+  /** La zone de droite vient de changer par un geste : fenêtre étroite, elle est sous toute la liste et l'écran y mène. */
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (shown) showBelow(listZone.current, detailZone.current);
+  }, [shown]);
+  /** Ouvre une autre réunion, ou aucune : une saisie en cours dans celle qui est ouverte ne part pas sans question. */
+  const show = (id: string | null, after?: () => void): void => {
+    // Déjà ouverte : rien à montrer de plus.
+    if (id !== null && id === current) return after?.();
+    afterLeaveGuards(() => {
+      setSelected(id);
+      setShown((n) => n + 1);
+      after?.();
+    });
+  };
 
   return (
     <div className="meetings">
       <div className="meetings-layout">
-        <nav className="meetings-list" aria-label="Réunions du projet">
+        <nav ref={listZone} className="meetings-list" aria-label="Réunions du projet">
           {writable && (
-            <Button variant="primary" onClick={() => setScheduling(true)} className="meetings-schedule-btn">
+            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setScheduling(true)} className="meetings-schedule-btn">
               Planifier une réunion
             </Button>
           )}
@@ -632,10 +692,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
             <Button
               className="meetings-followups-btn"
               aria-pressed={followUps && !current}
-              onClick={() => {
-                setSelected(null);
-                setFollowUps(!followUps || !!current);
-              }}
+              onClick={() => show(null, () => setFollowUps(!followUps || !!current))}
             >
               Suites des réunions
             </Button>
@@ -648,7 +705,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <ul className="meetings-rows">
               {upcoming.map((m) => (
-                <MeetingRow key={m.item.id} m={m} ctx={ctx} today={today} selected={m.item.id === current} onSelect={() => setSelected(m.item.id)} />
+                <MeetingRow key={m.item.id} m={m} ctx={ctx} today={today} selected={m.item.id === current} onSelect={() => show(m.item.id)} />
               ))}
             </ul>
           )}
@@ -664,20 +721,20 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
                   ctx={ctx}
                   today={today}
                   selected={m.item.id === current}
-                  onSelect={() => setSelected(m.item.id)}
+                  onSelect={() => show(m.item.id)}
                   {...(writable && meetingToClose(m, today) ? { toClose: { writable } } : {})}
                 />
               ))}
             </ul>
           )}
         </nav>
-        <section className="meetings-detail" aria-label="Réunion sélectionnée">
+        <section ref={detailZone} tabIndex={-1} className="meetings-detail" aria-label="Réunion sélectionnée">
           {current ? (
-            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} onOpenMeeting={setSelected} />
+            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} onOpenMeeting={show} />
           ) : followUps ? (
-            <FollowUps ctx={ctx} today={today} onOpenMeeting={setSelected} />
+            <FollowUps ctx={ctx} today={today} onOpenMeeting={show} />
           ) : next ? (
-            <NextMeeting m={next} today={today} onOpen={() => setSelected(next.item.id)} />
+            <NextMeeting m={next} today={today} onOpen={() => show(next.item.id)} />
           ) : (
             <EmptyState title={meetings.length || !list.data ? 'Sélectionnez une réunion' : 'Aucune réunion pour l’instant'}>
               Planifiez une réunion pour préparer son ordre du jour à partir des actions et décisions du projet, prendre des notes et
@@ -709,7 +766,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           onClose={() => setScheduling(false)}
           onScheduled={(id) => {
             setScheduling(false);
-            setSelected(id);
+            show(id);
           }}
         />
       )}

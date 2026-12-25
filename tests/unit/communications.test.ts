@@ -94,6 +94,20 @@ describe('contexte', () => {
     expect(lines).toHaveLength(11);
     expect(lines[10]).toContain('2 autres risques ouverts');
   });
+
+  it('opportunités : à part, après les risques ; ni triées ni comptées avec eux', () => {
+    const risks = [
+      { ref: 'K-1', title: 'Subvention possible', level: null, score: 16, opportunity: true as const },
+      { ref: 'K-2', title: 'Retard de livraison', level: 'Fort', score: 9 },
+    ];
+    expect(buildCommunicationContext({ ...base, risks }).risques).toMatchObject({ items: ['K-2 — Retard de livraison (niveau : Fort)', 'Opportunité : K-1 — Subvention possible'] });
+    // Sans menace, l'absence de risque est dite ; l'opportunité ne se perd pas.
+    expect(buildCommunicationContext({ ...base, risks: risks.slice(0, 1) }).risques).toMatchObject({ items: ['Aucun risque ouvert.', 'Opportunité : K-1 — Subvention possible'] });
+    const beaucoup = [...Array.from({ length: 11 }, (_, i) => ({ ref: `M-${i + 1}`, title: 'Menace', level: null, score: 1 })), ...Array.from({ length: 12 }, (_, i) => ({ ref: `O-${i + 1}`, title: 'Chance', level: null, score: 1, opportunity: true as const }))];
+    const { items: lines } = buildCommunicationContext({ ...base, risks: beaucoup }).risques as { items: string[] };
+    expect(lines[10]).toBe('… et 1 autre risque ouvert');
+    expect(lines.at(-1)).toBe('… et 2 autres opportunités');
+  });
 });
 
 describe('rendus', () => {

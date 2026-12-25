@@ -69,7 +69,7 @@ test('dupliquer un projet par phases : types choisis, dates décalées, parent e
   // 3. Le projet par phases : nom proposé, ce qui n'est jamais copié dit avant le clic ; décocher les décisions, décaler de 7 jours.
   await dialog.getByTestId('project-copy-source').selectOption({ label: 'Refonte' });
   await expect(dialog.getByTestId('project-copy-name')).toHaveValue('Copie de Refonte');
-  await expect(dialog.getByTestId('project-copy-never')).toContainText('Les statuts : chaque élément part au statut de départ.');
+  await expect(dialog.getByTestId('project-copy-never')).toContainText('Les statuts et l’avancement réel : chaque élément part au statut de départ.');
   await expect(dialog.getByTestId('project-copy-type-reunion')).toHaveCount(0);
   const decisions = dialog.getByTestId('project-copy-type-decision');
   await expect(decisions).toBeChecked();

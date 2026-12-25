@@ -101,9 +101,18 @@ const askPerimeter = z.strictObject({
  * Échanges précédents d'une conversation avec l'assistant Projet (chantier ASSISTANT-IA-CLAUDE) : du plus ancien au plus
  * récent, tels que l'écran les a reçus. Ils partent dans la même demande, neutralisés et bornés par le serveur
  * (`context-pack.ts`), et entrent dans l'empreinte de l'aperçu comme le reste du corps envoyé.
+ *
+ * `sources` (assistant « Tous les projets ») : sources vérifiées de cette réponse, `ref` et `label` d'`AskSourceRef`. Un repère
+ * (« T-1 ») vaut pour sa seule demande : dans l'échange rappelé, le serveur le remplace par ce qu'il désignait alors.
  */
 const askHistory = z
-  .array(z.strictObject({ question: z.string().trim().min(1).max(ASK_QUESTION_MAX), answer: z.string().max(ASK_HISTORY_ANSWER_MAX) }))
+  .array(
+    z.strictObject({
+      question: z.string().trim().min(1).max(ASK_QUESTION_MAX),
+      answer: z.string().max(ASK_HISTORY_ANSWER_MAX),
+      sources: z.array(z.strictObject({ ref: z.string().min(1).max(200), label: z.string().max(2000) })).max(200).optional(),
+    }),
+  )
   .max(ASK_HISTORY_MAX);
 /** Demande à l'assistant Projet : un seul projet. */
 const askProjectInput = {
@@ -526,6 +535,11 @@ export interface AskPreview {
   projectId: string | null;
   /** Genres de données envoyés par cette demande. */
   dataKinds: AskDataKindEntry[];
+  /**
+   * Classes de données du réglage jointes à cette demande (clés seulement) ; `[]` : le minimum seul, ou assistant que le réglage ne
+   * concerne pas. Un changement redemande l'accord sur l'aperçu dans une conversation.
+   */
+  classes: DataClassKey[];
   /** Éléments envoyés, par type (ou par méthode pour l'Administration), avec leur nombre. */
   sent: { label: string; count: number }[];
   /**
@@ -546,7 +560,7 @@ export interface AskPreview {
 /**
  * Trace d'une demande de `providers.ask` : **aucun contenu** (ni
  * question, ni réponse, ni référence, ni identifiant de proposition, ni avertissement libre, ni message du fournisseur) ;
- * seulement assistant, tâche, date, issue et compteurs.
+ * seulement assistant, tâche, date, auteur, destination, modèle, issue et compteurs.
  */
 export interface AskRun {
   id: string;
@@ -557,6 +571,11 @@ export interface AskRun {
   assistant: AskAssistantKind;
   task: AskTaskKey;
   at: string;
+  /** Nom de la personne qui a envoyé la demande. */
+  by: string;
+  /** Destination et modèle au moment de l'envoi (la connexion a pu changer depuis). */
+  destination: string;
+  model: string;
   outcome: 'answered' | 'failed';
   errorKind: AssistantErrorKind | null;
   counts: { sentChars: number; warnings: number; proposals: number };
@@ -628,6 +647,8 @@ export interface ProviderAnswer {
   question: string | null;
   answer: AskAnswer | null;
   warnings: string[];
+  /** Changements proposés avec cette réponse (D-324), à relire par `proposals.list` ; vide si la réponse est masquée. */
+  proposalIds: string[];
 }
 
 export interface TranscribeResult {

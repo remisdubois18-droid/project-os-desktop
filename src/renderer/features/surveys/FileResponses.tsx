@@ -15,9 +15,10 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { displayText } from '../../../core/domain/project-file';
 import { SURVEY_FORM_EXTENSION, SURVEY_RESPONSE_EXTENSION, checkAnswers, invitationText, type SurveyFormFile } from '../../../core/surveys';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
-import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
+import { AnswerForm, hasAnswers, issuesByPath, type Answers } from './AnswerForm';
 import { askDuplicateChoice, sendWithDuplicateChoice } from './duplicate';
 import { FILE_NOTE, SEND_CANCELLED, SHARED_FILE_NOTE } from './messages';
 
@@ -117,6 +118,8 @@ export function AnswerFileDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [written, setWritten] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const typing = form !== null && written === null && (name.trim() !== '' || hasAnswers(values));
+  useDirtyGuard(typing);
 
   const guard = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -161,7 +164,7 @@ export function AnswerFileDialog({ onClose }: { onClose: () => void }) {
     });
 
   return (
-    <Modal title="Répondre à un questionnaire reçu" onClose={onClose} wide>
+    <Modal title="Répondre à un questionnaire reçu" onClose={() => (typing ? afterLeaveGuards(onClose) : onClose())} wide>
       <div data-survey="repondre-fichier">
         {!form ? (
           <>

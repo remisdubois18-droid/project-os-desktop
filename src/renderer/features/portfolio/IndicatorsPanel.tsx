@@ -292,7 +292,7 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
       </td>
       <td className="portfolio-num">
         <SourceLink projectId={row.projectId} tab={row.tabs.dependencies} label={`${plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')} — ouvrir les dépendances du projet ${row.name}`} testId="dependencies">
-          {row.dependencyConflicts ? <span className="portfolio-alert"><Sign kind="warning" /> {row.dependencyConflicts}</span> : '0'}
+          {row.dependencyConflicts ? <span className="portfolio-alert"><Sign kind="warning" /> {row.dependencyConflicts}</span> : row.status === 'active' ? '0' : 'Sans objet'}
         </SourceLink>
       </td>
       <td className="small portfolio-activity">

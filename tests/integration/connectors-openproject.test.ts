@@ -53,7 +53,7 @@ describe('descripteur et catalogue fournis', () => {
     const entry = CONNECTOR_CATALOG.find((e) => e.descriptor?.id === 'openproject-work-packages')!;
     expect(entry).toMatchObject({ id: 'openproject', status: 'simulated', descriptor: { id: 'openproject-work-packages', version: 1 } });
     expect(connectorActivatable('openproject')).toBe(true);
-    expect(connectorStatusLabel(entry)).toBe('testé sur serveur simulé');
+    expect(connectorStatusLabel(entry)).toBe('à essayer avec votre compte');
     expect(availableDescriptors(null).map((a) => [a.descriptor.id, a.entryId, a.activatable])).toContainEqual(['openproject-work-packages', 'openproject', true]);
   });
 

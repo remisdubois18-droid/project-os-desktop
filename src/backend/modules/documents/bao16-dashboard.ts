@@ -4,6 +4,7 @@
  * Une lecture facultative n’est faite que si elle est demandée dans `sections` et que son encart est affiché.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
+import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { computeCockpit, computeProgressMeasures } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { committeeIndicators } from '../../../core/reports/report-values';
@@ -12,6 +13,7 @@ import { DASHBOARD_ACTIVITY_LIMIT, dashboardExportPlan, dashboardPrintDocument, 
 import { printedBy } from '../../../core/documents/print-html';
 import { isPortfolioEvent } from '../../../core/journal/station-events';
 import type { DashboardOverlay } from '../../../core/ui/layout';
+import { boardMarks } from '../../workspace/board-marks';
 import type { ModuleContext } from '../types';
 import { screenExportTarget, writeScreenExport } from './bao16-common';
 
@@ -55,7 +57,10 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
       })
     : [];
   const excluded = editionsOutOfProgress(def, items, editionIdsOf(editions));
-  const cockpit = computeCockpit(def, items, p.today, excluded);
+  // « Prochaine réunion » : heures lues si l'encart est repris, pour écrire la même réunion que l'écran.
+  const nextMeetingShown = plan.cards.some((c) => c.kind === 'builtin' && c.key === 'prochaine-reunion');
+  const hours = nextMeetingShown ? await ctx.app.call('meetings.hours', { projectId: p.projectId }) : {};
+  const cockpit = computeCockpit(def, items, p.today, excluded, { hours: new Map(Object.entries(hours)), now: new Date() });
   // Tranche l3-4b : quatre mesures en indicateurs de comité, arrêtées à la date de situation ; tableau « Temps » lu seulement si l'encart
   // « Avancement » est repris et la méthode suit la charge. Lecture en échec : réalisé et reste dits non lus (jamais 0).
   const tracksLoad = !!resolveFinanceConfig(def).config?.workload;
@@ -86,6 +91,10 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   // Étape E4 : marchés et achats (même lecture que l'encart).
   const procurement = sections.has('procurement') ? await ctx.app.call('procurement.summary', { projectId: p.projectId }) : undefined;
 
+  // Encart d'une vue à cartes sans statuts : leur case « Terminé » et leur archive, lues seulement pour lui, comme à l'écran.
+  const cards = !detail.project.copy && plan.cards.some((c) => c.kind === 'view' && c.typeKeys.some((k) => cardHasDoneBox(def, k)));
+  const marks = cards ? boardMarks(ctx.requireSession(), detail.project) : undefined;
+
   const doc = dashboardPrintDocument({
     projectName: detail.project.name,
     projectCode: detail.project.code ?? null,
@@ -94,6 +103,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     def,
     cockpit,
     items,
+    ...(marks ? { marks } : {}),
     cards: plan.cards,
     omitted: plan.omitted,
     ...(phase ? { phase } : {}),

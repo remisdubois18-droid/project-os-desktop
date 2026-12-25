@@ -43,7 +43,7 @@ function priorityRow(r: PortfolioProjectRow): string[] {
     count(r.overdue),
     count(r.blocked),
     count(r.pendingDecisions),
-    String(r.dependencyConflicts),
+    r.status === 'active' ? String(r.dependencyConflicts) : NOT_APPLICABLE,
     cell(r.nextMilestone, (m) => (m ? `${m.label}${m.date ? ` (${formatDateFr(m.date)})` : ' (non planifié)'}${m.late ? ' — date dépassée' : ''}` : 'Aucun')),
   ];
 }

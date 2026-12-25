@@ -122,7 +122,7 @@ describe('SONDAGES-REUNIONS — bouton « Ajouter la synthèse au compte rendu �
   it('avertissement de l’aperçu (relance 1, point 8) : rien aux invités avant la publication ; Word, page web, courriel, textes des commentaires ; nom de l’auteur pour un nominatif', () => {
     for (const mode of ['named', 'anonymous'] as const) {
       const text = panel.minutesWarning(mode);
-      expect(text.startsWith('Ce texte entrera dans le compte rendu de la réunion. Tant que la section « Sondages » est dans le brouillon, les invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié, qui sort aussi en Word, en page web et par courriel.'), mode).toBe(true);
+      expect(text.startsWith('Ce texte entrera dans le compte rendu de la réunion. Rien n’est remis tout seul aux invités. Une fois publié, le compte rendu s’exporte en Word ou en page web, ou s’envoie par courriel, par un geste.'), mode).toBe(true);
       for (const needle of ['commentaires', 'corriger']) expect(text, `${mode} ${needle}`).toContain(needle);
       // L'ancienne règle (« remis tel quel aux invités dès le brouillon ») n'est plus dite.
       expect(text, mode).not.toContain('dès le brouillon');

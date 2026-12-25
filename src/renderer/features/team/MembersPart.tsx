@@ -20,7 +20,7 @@ import { RenameDialog, type Renamed } from './RenameDialog';
 import { RestoreDialog } from './RestoreDialog';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
 import { CancelSheetDialog, MySheet } from './SheetPart';
-import { ADMIN_CAN, agoText, closeQuestion, cutQuestion, hasLeft, lastSeenOf, ofPerson, presentText, projectsText, restoreText, sortMembers } from './team-texts';
+import { ADMIN_CAN, agoText, closeQuestion, hasLeft, lastSeenOf, ofPerson, presentText, projectsText, restoreText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner, onRename }: { team: TeamActiveView; member: TeamMemberView; runner: Runner; onRename: (target: Renamed) => void }) {
@@ -33,14 +33,10 @@ function Devices({ team, member, runner, onRename }: { team: TeamActiveView; mem
     });
     if (ok) await runner.run(() => call('team.removeDevice', { deviceId: d.id }), `« ${d.label} » est retiré`);
   };
-  const removeForGood = async (d: TeamMemberView['cutDevices'][number]) => {
-    if (await askConfirm(cutQuestion(member.name, d.label))) await runner.run(() => call('team.removeDevice', { deviceId: d.id }), `« ${d.label} » est retiré pour de bon`);
-  };
-  const cut = team.admin ? member.cutDevices : [];
-  if (member.devices.length + cut.length === 0) return null;
+  if (member.devices.length === 0) return null;
   return (
     <details className="team-devices">
-      <summary>{member.devices.length > 0 ? plural(member.devices.length, 'ordinateur', 'ordinateurs') : 'Ordinateurs sortis'}</summary>
+      <summary>{plural(member.devices.length, 'ordinateur', 'ordinateurs')}</summary>
       <ul>
         {member.devices.map((d) => (
           <li key={d.id}>
@@ -60,15 +56,6 @@ function Devices({ team, member, runner, onRename }: { team: TeamActiveView; mem
                 Retirer…
               </Button>
             )}
-          </li>
-        ))}
-        {cut.map((d) => (
-          <li key={d.id}>
-            <span>{d.label}</span>
-            <span className="muted small">Sorti par un autre ordinateur {ofPerson(member.name)}</span>
-            <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void removeForGood(d)} aria-label={`Retirer pour de bon l’ordinateur ${d.label}`}>
-              Retirer pour de bon…
-            </Button>
           </li>
         ))}
       </ul>

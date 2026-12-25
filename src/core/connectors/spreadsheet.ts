@@ -48,10 +48,11 @@ import { dependentIssues } from '../domain/field-rules';
 import { findState, findWorkflow } from '../domain/method-model';
 import { evaluateRules } from '../domain/rules';
 import { linkedResolver, type LinkedLink, type LinkedResolver } from '../domain/conditions';
+import { ERASED_NOTE, firstExchangeNote, projectReplacedNote } from './master-notes';
 import { walkStates } from './state-walk';
 import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
 import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
-import { connectorTargets, fieldOf, itemValue, readTarget, sameValue, showTarget, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
+import { connectorTargets, fieldOf, itemValue, readTarget, sameValue, showTarget, spellings, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
 
 /** Nombre lisible dans un message (« 5 000 », « 99 999 ») : l'aide commune de la lecture (`formatCount`, MC17-EC58-6, MC18-M-2, MC19-M-10). */
 export const countText = formatCount;
@@ -117,7 +118,7 @@ export function sheetText(parts: SheetPart[], delimiter: string): string {
  */
 export const REKEYED_BASE = 'rekeyed';
 
-export interface SheetInput {
+export interface SheetInput extends Pick<ValueContext, 'people'> {
   /**
    * Tableau entrant (rien n'est jamais écrit dans le fichier ni la source ; identifiant exact, aucun rapprochement par
    * référence ; tous les maîtres valent la source) : `calendar-incoming`, agenda local entrant (clé `UID`, annulations,
@@ -152,6 +153,8 @@ export interface SheetInput {
    */
   followedElsewhere?: ReadonlyMap<string, string>;
   links: SheetLink[];
+  /** Enregistrements dont l'objet a été effacé définitivement (clés de ligne) : jamais recréés d'office. */
+  erasedKeys?: readonly string[];
   /**
    * Liens du projet (table des liens), pour les conditions de transition `linked` par genre de lien. Absents : une
    * telle condition échoue avec un message clair (jamais un passage silencieux) ; la voie par champ `reference`
@@ -211,8 +214,6 @@ export interface SheetPlan {
    */
   fixedKeys: Map<string, number>;
 }
-
-const MASTER_LABEL = { project: 'Project OS', file: 'le fichier' } as const;
 
 /** Codes d'avertissement de `buildPlan` montrés tels quels à la première synchronisation. */
 const KEPT_PLAN_WARNINGS = new Set<ImportWarningCode>(['other_type_ref', 'same_title_other_ref', 'ambiguous_title']);
@@ -333,7 +334,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   const incoming = calendarIncoming || input.mode === 'incoming';
   const what = calendarIncoming ? 'Agenda entrant' : 'Source entrante';
   const keyOf = (key: string) => incoming ? key : key.toUpperCase();
-  const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings, today: input.today };
+  const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings, today: input.today, people: input.people };
   PROJECT_LINKS.set(ctx, input.projectLinks);
   const problems = [...configProblems(def, type, config)];
   if (calendarIncoming && (config.idColumn !== 'UID' || config.fields.some((f) => f.master !== 'file'))) problems.push('Agenda entrant : UID est la clé et le fichier est maître des champs associés.');
@@ -414,7 +415,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         existing: items.filter((i) => !i.deletedAt),
         currentPhase: input.currentPhase,
         settings: { mapping, ...(config.valueMappings ? { valueMappings: config.valueMappings } : {}) },
-        fileName: input.fileName,
+        fileName: input.fileName, people: input.people,
       });
       for (const row of plan.rows) {
         const n = note(row.index);
@@ -470,6 +471,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
       // `first_synchronisation`) ; le lien posé garde ensuite le numéro du nouvel outil (`incomingUids`).
       const sourceTitles = input.mode === 'incoming' && first && (colIdx.get('title') ?? -1) >= 0;
       const unlinkedSource: number[] = [];
+      const erased = new Set((input.erasedKeys ?? []).map(keyOf));
       const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
       for (const [k, lines] of linesByKey) {
         const live = liveByKey.get(k) ?? [];
@@ -510,7 +512,8 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           continue;
         }
         if (incoming) {
-          if (sourceTitles) unlinkedSource.push(i);
+          if (erased.has(k)) Object.assign(note(i), { proposeSkip: true }).warnings.push(ERASED_NOTE);
+          else if (sourceTitles) unlinkedSource.push(i);
           continue;
         }
         // CF-E1a (R3 d) : une référence de la forme des références Project OS de ce type, qu'aucun objet disponible
@@ -1053,7 +1056,7 @@ function compareRow(
     if (idx < 0) {
       fileV = null; // colonne ajoutée au fichier (Project OS maître, voir les avertissements)
     } else {
-      const read = readTarget(ctx, f.target, cells[idx]!);
+      const read = readTarget(ctx, f.target, cells[idx]!, f.master === 'project');
       if (!read.ok) {
         errors.push(`${targetLabel(ctx.type, f.target)} : ${read.error.replace(`« ${targetLabel(ctx.type, f.target)} » : `, '')}`);
         changes.push(fieldChange(ctx, f, null, showTarget(ctx, f.target, posV), cells[idx]!.trim(), '', 'error', null, null, read.error));
@@ -1064,7 +1067,7 @@ function compareRow(
     const baseV = link && Object.prototype.hasOwnProperty.call(link.base, f.target) ? link.base[f.target] : undefined;
     const fp = input.fingerprint;
     // Avec des empreintes, la base n'est jamais montrée et chaque côté se compare par l'empreinte de sa valeur.
-    const changedSince = (v: TargetValue, b: TargetValue | undefined) => (fp ? fp(f.target, v) !== b : !sameValue(v, b));
+    const changedSince = (v: TargetValue, b: TargetValue | undefined) => !spellings(ctx, f.target, v).some((x) => (fp ? fp(f.target, x) === b : sameValue(x, b)));
     const shown = { base: baseV === undefined || fp ? null : showTarget(ctx, f.target, baseV), project: showTarget(ctx, f.target, posV), file: idx < 0 ? '' : showTarget(ctx, f.target, fileV) };
     let final: TargetValue | undefined;
     let direction: ConnectorFieldChange['direction'] = 'none';
@@ -1087,11 +1090,7 @@ function compareRow(
     } else if (baseV === undefined) {
       final = f.master === 'project' ? posV : fileV;
       direction = f.master === 'project' ? 'to_file' : 'to_project';
-      noteText = link
-        ? `Champ encore jamais synchronisé : ${MASTER_LABEL[f.master]} est maître.`
-        : input.first
-          ? `Première synchronisation : ${MASTER_LABEL[f.master]} est maître de ce champ.`
-          : `Ligne encore jamais synchronisée par cette connexion : ${MASTER_LABEL[f.master]} est maître de ce champ.`;
+      noteText = firstExchangeNote(f.master, input.mode, link ? 'field' : input.first ? 'connection' : 'line');
     } else {
       const posChanged = changedSince(posV, baseV);
       const fileChanged = changedSince(fileV, baseV);
@@ -1106,11 +1105,11 @@ function compareRow(
       } else if (posChanged) {
         final = f.master === 'project' ? posV : fileV;
         direction = f.master === 'project' ? 'to_file' : 'to_project';
-        if (f.master === 'file') noteText = 'Modification faite dans Project OS remplacée par la valeur du fichier : le fichier est maître de ce champ.';
+        if (f.master === 'file') noteText = projectReplacedNote(input.mode);
       } else {
         final = f.master === 'file' ? fileV : posV;
         direction = f.master === 'file' ? 'to_project' : 'to_file';
-        if (f.master === 'project') noteText = 'Modification du fichier remplacée par la valeur de Project OS : Project OS est maître de ce champ.';
+        if (f.master === 'project' && fileChanged) noteText = 'Modification du fichier remplacée par la valeur de Project OS : Project OS est maître de ce champ.';
       }
     }
     if (final !== undefined) {
@@ -1351,7 +1350,7 @@ export function fillEntries(
   const out: { idx: number; column: string; value: string | number; isRef: boolean }[] = [];
   for (const f of config.fields) {
     const idx = colIdx.get(f.target)!;
-    const read = readTarget(ctx, f.target, idx >= 0 ? current[idx] ?? '' : '');
+    const read = readTarget(ctx, f.target, idx >= 0 ? current[idx] ?? '' : '', f.master === 'project');
     const value = itemValue(item, f.target);
     if (!(read.ok && sameValue(read.value, value))) out.push({ idx, column: f.column, value: writeTarget(ctx, f.target, value), isRef: false });
   }

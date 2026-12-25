@@ -30,7 +30,11 @@ export function purgeConfirmMessage(label: string, aside?: AsideCopies, shared =
 
 /** Confirmation du vidage de la corbeille d'un projet. */
 export function emptyConfirmMessage(count: number, projectName: string, aside?: AsideCopies, shared = false): string {
-  return `${plural(count, 'objet', 'objets')} de la corbeille du projet « ${projectName} » ${count > 1 ? 'seront effacés' : 'sera effacé'} définitivement, avec tout ce qui leur appartient, et leur contenu sera retiré du journal.${sharedText(shared)}${asideText(aside)} Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
+  const what =
+    count > 1
+      ? `${count} objets de la corbeille du projet « ${projectName} » seront effacés définitivement, avec tout ce qui leur appartient. Leur contenu sera retiré du journal.`
+      : `1 objet de la corbeille du projet « ${projectName} » sera effacé définitivement, avec tout ce qui lui appartient. Son contenu sera retiré du journal.`;
+  return `${what}${sharedText(shared)}${asideText(aside)} Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
 }
 
 export type TrashScope = 'project' | 'all';

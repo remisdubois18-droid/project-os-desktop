@@ -29,15 +29,17 @@ import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 import { plural } from '../../components/text';
 
-type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'new-agenda' } | { kind: 'new-google' } | { kind: 'new-storage' } | { kind: 'new-channel' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
+/** `round` : numéro de l'analyse demandée ; un nouveau « Synchroniser » sur la même connexion la refait. */
+type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-tool' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'new-agenda' } | { kind: 'new-google' } | { kind: 'new-storage' } | { kind: 'new-channel' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string; round: number } | { kind: 'detail'; id: string };
 
 /**
  * Audit de simplicité (S4, D-450) : un seul bouton « Nouvelle connexion », qui demande d'abord ce que l'on relie. Le
- * fichier ou l'outil (tableur, agenda, GitHub, Jira…) reste le choix proposé ; messagerie et Microsoft 365 ouvrent le
- * formulaire de leur région. Chaque choix est une carte : le nom, puis des exemples dessous.
+ * fichier reste le choix proposé ; un outil ouvre le même formulaire, sans question de fichier ; messagerie, comptes,
+ * dossiers et canaux ouvrent celui de leur région. Chaque choix est une carte : le nom, puis des exemples dessous.
  */
 export const NEW_CONNECTION_GENRES = [
-  { mode: 'new', label: 'Un fichier ou un outil', hint: 'tableur, agenda, GitHub, Jira…' },
+  { mode: 'new', label: 'Un fichier', hint: 'tableur ou agenda' },
+  { mode: 'new-tool', label: 'Un outil', hint: 'GLPI, Jira…' },
   { mode: 'new-agenda', label: 'Un agenda, dans les deux sens', hint: 'Nextcloud, Outlook…' },
   { mode: 'new-mail', label: 'Un compte de messagerie', hint: 'lire des messages, en envoyer' },
   { mode: 'new-m365', label: 'Un compte Microsoft 365', hint: 'Outlook, Teams, OneDrive, Planner' },
@@ -111,6 +113,7 @@ export function ConnectorsPage() {
   const uid = useId();
   const [mode, setModeState] = useState<Mode>({ kind: 'none' });
   const setMode = (next: Mode) => { afterLeaveGuards(() => setModeState(next)); };
+  const synchronise = (id: string) => { afterLeaveGuards(() => setModeState((m) => ({ kind: 'sync', id, round: m.kind === 'sync' ? m.round + 1 : 1 }))); };
   const [archiving, setArchiving] = useState<ConnectorSummary | null>(null);
   const list = useQuery(() => call('connectors.list'), [], (n) => n.some((x) => x.entityKind === 'connector' || x.entityKind === 'connector_sync' || x.entityKind === 'project'));
   const selected = 'id' in mode ? list.data?.find((c) => c.id === mode.id) ?? null : null;
@@ -131,7 +134,7 @@ export function ConnectorsPage() {
       {list.data && list.data.length === 0 && mode.kind === 'none' && (
         // Audit de simplicité : « Nouvelle connexion », en tête, est le seul bouton de création (plus de doublon ici).
         <EmptyState title="Aucune connexion à un fichier ou à un outil">
-          Une connexion relie un projet à un tableur, à un agenda exporté ou à un outil de gestion. Les comptes et agendas reliés sont plus bas.
+          Une connexion relie un projet à un tableur, à un agenda exporté ou à un outil de gestion. Les comptes, agendas, canaux et dossiers reliés sont plus bas.
         </EmptyState>
       )}
       {list.data && list.data.length > 0 && (
@@ -165,7 +168,7 @@ export function ConnectorsPage() {
                   </td>
                   <td>
                     <div className="connectors-actions">
-                      <Button size="sm" aria-label={`Synchroniser « ${c.label} »`} onClick={() => setMode({ kind: 'sync', id: c.id })}>
+                      <Button size="sm" aria-label={`Synchroniser « ${c.label} »`} onClick={() => synchronise(c.id)}>
                         Synchroniser
                       </Button>
                       <Button size="sm" aria-label={`Détail de « ${c.label} »`} onClick={() => setMode({ kind: 'detail', id: c.id })}>
@@ -180,7 +183,7 @@ export function ConnectorsPage() {
         </div>
       )}
 
-      {selected && mode.kind === 'sync' && <SyncPanel key={selected.id} connection={selected} onClose={() => setMode({ kind: 'detail', id: selected.id })} />}
+      {selected && mode.kind === 'sync' && <SyncPanel key={selected.id} connection={selected} round={mode.round} onClose={() => setMode({ kind: 'detail', id: selected.id })} />}
       {selected && mode.kind === 'edit' && (
         <ConnectionForm existing={selected} onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'detail', id: selected.id })} />
       )}
@@ -190,7 +193,7 @@ export function ConnectorsPage() {
             <h2 id={`${uid}-detail`}>Connexion « {selected.label} »</h2>
             <div className="connectors-actions">
               {mode.kind === 'detail' && (
-                <Button variant="primary" onClick={() => setMode({ kind: 'sync', id: selected.id })}>
+                <Button variant="primary" onClick={() => synchronise(selected.id)}>
                   Analyser la synchronisation
                 </Button>
               )}
@@ -260,7 +263,7 @@ export function ConnectorsPage() {
           {selected.calendar?.direction === 'incoming' && <p>Agenda entrant local : confirmation manuelle, fichier conservé à l’identique. Récurrences refusées ; annulations et disparitions signalées sans supprimer les objets.</p>}
           {!selected.archivedAt && selected.calendar?.direction !== 'incoming' && <ConnectionAccess key={`${selected.id}-${selected.rev}`} connection={selected} onChanged={() => list.reload()} />}
           <h3>Historique des synchronisations</h3>
-          <SyncHistory connectionId={selected.id} />
+          <SyncHistory connectionId={selected.id} fromTool={facts.isSource} />
         </section>
       )}
     </>
@@ -275,20 +278,24 @@ export function ConnectorsPage() {
       <header className="page-header">
         <div>
           <h1>Connecteurs</h1>
-          <MoreHelp lead="Échangez avec d’autres outils par des fichiers que vous choisissez.">
+          <MoreHelp lead="Reliez vos projets à des fichiers, des outils, des comptes, des canaux et des dossiers.">
             <p>
-              Sur ce poste ou sur un serveur WebDAV : un tableur d’échange synchronisé dans les deux sens, un agenda exporté. Chaque synchronisation est
-              analysée, puis appliquée après votre confirmation — ou selon une politique que vous définissez, les opérations sensibles restant confirmées.
+              Un tableur ou un agenda, sur ce poste ou sur un serveur ; un outil de gestion ; un compte de messagerie, Microsoft 365 ou Google ; un canal de
+              discussion ; un dossier Nextcloud ou WebDAV. « Nouvelle connexion » demande ce que vous reliez.
+            </p>
+            <p>
+              Chaque synchronisation est analysée, puis appliquée après votre confirmation. Pour un fichier, vous pouvez définir une politique : les opérations
+              sensibles restent confirmées.
             </p>
           </MoreHelp>
         </div>
-        <Button variant="primary" onClick={() => setMode({ kind: 'new' })}>
+        <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setMode({ kind: 'new' })}>
           Nouvelle connexion
         </Button>
       </header>
 
       {isNewMode(mode.kind) && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
-      {mode.kind === 'new' && <ConnectionForm onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'none' })} />}
+      {(mode.kind === 'new' || mode.kind === 'new-tool') && <ConnectionForm key={mode.kind} tool={mode.kind === 'new-tool'} onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'none' })} />}
 
       {[...REGIONS.filter((r) => r.mode === mode.kind).map(region), <Fragment key="connections">{connections}</Fragment>, ...REGIONS.filter((r) => r.mode !== mode.kind).map(region)]}
       {/* Réglage rare (S4) : la phrase d'envoi du compte rendu, repliée. */}

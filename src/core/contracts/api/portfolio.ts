@@ -67,7 +67,7 @@ export interface PortfolioMilestone {
   late: boolean;
   /** Objet jalon d'origine ; null pour le jalon de sortie d'une phase. */
   item: PortfolioItemRef | null;
-  /** `phase` : jalon de sortie de la phase courante ; `item` : prochain objet de trait `milestone`. */
+  /** `phase` : jalon de sortie de la phase courante ; `item` : objet de trait `milestone`, le plus ancien dépassé, sinon le prochain. */
   source: 'phase' | 'item';
 }
 

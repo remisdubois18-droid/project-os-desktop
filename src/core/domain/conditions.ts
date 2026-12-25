@@ -6,6 +6,7 @@ import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { Condition, FieldDef, LinkedCondition, MethodDefinition, Scalar } from '../contracts/method';
 import { isEmpty } from './empty';
 import { findState, findType, findWorkflow } from './method-model';
+import { joinReasons } from './text';
 
 export interface ConditionSubject {
   title: string;
@@ -184,7 +185,7 @@ export function evaluateCondition(cond: Condition, subject: ConditionSubject, ct
       if (results.some((r) => r.ok)) return { ok: true, reasons: [] };
       return {
         ok: false,
-        reasons: cond.message ? [cond.message] : [`Une des conditions suivantes doit être remplie : ${results.flatMap((r) => r.reasons).join(' ; ')}`],
+        reasons: cond.message ? [cond.message] : [`Une des conditions suivantes doit être remplie : ${joinReasons(results.flatMap((r) => r.reasons))}`],
       };
     }
     case 'not': {

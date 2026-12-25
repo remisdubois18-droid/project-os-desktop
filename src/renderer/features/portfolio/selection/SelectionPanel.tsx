@@ -5,13 +5,15 @@
  */
 import { useMemo, useState } from 'react';
 import type { PortfolioSelection, SelectionCandidate, SelectionEntry, SelectionMode } from '../../../../core/contracts/api/portfolio-selection';
-import { parseNumber } from '../../../../core/domain/values';
+import { nameTaken } from '../../../../core/portfolio/names';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
-import { budgetCurve, displayOrder, scoreShare, SELECTION_MODE_LABELS, SELECTION_REASON_LABELS, selectionKey, solveSelection, uncountedProjects, uncountedText, type SelectionOutcome, type SelectionRow } from '../../../../core/portfolio/selection';
+import { budgetCurve, decisionText, displayOrder, scoreShare, SELECTION_MODE_LABELS, SELECTION_REASON_LABELS, selectionKey, solveSelection, uncountedProjects, uncountedText, type SelectionOutcome, type SelectionRow } from '../../../../core/portfolio/selection';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Chart } from '../../../components/chart/Chart';
+import { useCommitField } from '../../../components/commit-field';
 import { Sign } from '../../../components/icons';
+import { afterLeaveGuards } from '../../../components/leave-guard';
 import { OtherActions } from '../../../components/OtherActions';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
 import { ProgressBar } from '../../../components/progress-bar';
@@ -21,6 +23,7 @@ import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../../co
 import { useRunner } from '../../../components/use-runner';
 import { useNavigation } from '../../../shell/navigation';
 import { ArbitrationForm, type ArbitrationDraft } from '../arbitrations/ArbitrationsPanel';
+import { optionalNumber } from '../requests/RequestForm';
 import { Rules, useOpenProject } from '../shared';
 import { SharingNote, usePortfolioSharing } from '../SharingNote';
 import { CompareSelections } from './CompareSelections';
@@ -31,15 +34,15 @@ function NumberField({ id, label, hint, value, onCommit, compact = false }: { id
   const shown = value === null ? '' : formatAmount(value);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | undefined>();
+  const typed = optionalNumber(text ?? '');
   const commit = () => {
     if (text === null) return;
-    const parsed = text.trim() === '' ? { ok: true as const, value: null } : parseNumber(text);
-    if (!parsed.ok) return setError(parsed.error);
-    if (parsed.value !== null && parsed.value < 0) return setError('Un nombre positif est attendu.');
-    setError(undefined);
+    setError(typed.error);
+    if (typed.error) return;
     setText(null);
-    if (parsed.value !== value) onCommit(parsed.value);
+    if (typed.value !== value) onCommit(typed.value);
   };
+  const leave = useCommitField({ pending: text !== null && text !== shown, valid: !typed.error, commit });
   const input = (
     <input
       id={id}
@@ -50,9 +53,9 @@ function NumberField({ id, label, hint, value, onCommit, compact = false }: { id
       aria-invalid={error ? true : undefined}
       aria-describedby={compact && error ? `${id}-error` : undefined}
       onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
+      onBlur={leave}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') commit();
+        if (e.key === 'Enter') leave();
       }}
     />
   );
@@ -74,16 +77,21 @@ function NumberField({ id, label, hint, value, onCommit, compact = false }: { id
   );
 }
 
-function TextField({ id, label, value, onCommit }: { id: string; label: string; value: string; onCommit: (v: string) => void }) {
+function TextField({ id, label, value, refuse, onCommit }: { id: string; label: string; value: string; refuse?: (v: string) => string | undefined; onCommit: (v: string) => void }) {
   const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | undefined>();
+  const next = text?.trim() || value;
+  const problem = next === value ? undefined : refuse?.(next);
   const commit = () => {
-    const next = text?.trim();
+    setError(problem);
+    if (problem) return;
     setText(null);
-    if (next && next !== value) onCommit(next);
+    if (next !== value) onCommit(next);
   };
+  const leave = useCommitField({ pending: next !== value, valid: !problem, commit });
   return (
-    <FormField label={label} htmlFor={id}>
-      <input id={id} value={text ?? value} maxLength={id.endsWith('currency') ? 16 : 120} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
+    <FormField label={label} htmlFor={id} error={error}>
+      <input id={id} value={text ?? value} maxLength={id.endsWith('currency') ? 16 : 120} aria-invalid={error ? true : undefined} onChange={(e) => setText(e.target.value)} onBlur={leave} onKeyDown={(e) => e.key === 'Enter' && leave()} />
     </FormField>
   );
 }
@@ -157,7 +165,10 @@ function CandidateRow({ row: r, candidate, currency, showLoad, onEntry, onOpen }
             {r.foreign && <span className="muted small">{`${formatMoney(r.foreign.cost)} ${r.foreign.currency}`}</span>}
           </>
         ) : (
-          `${formatMoney(cost)} ${currency}`
+          <>
+            {`${formatMoney(cost)} ${currency}`}
+            {r.costFrom && <span className="muted small">{` d’après ${r.costFrom}`}</span>}
+          </>
         )}
       </td>
       {showLoad && (
@@ -188,8 +199,7 @@ function arbitrationDraft(s: PortfolioSelection, o: SelectionOutcome): Arbitrati
   const projects = all.length <= ARBITRATION_PROJECTS_MAX ? all : all.filter((r) => r.kept).slice(0, ARBITRATION_PROJECTS_MAX);
   return {
     title: s.name,
-    // Aucun nom dans le texte : ils sont dans les lignes, d'où un projet effacé peut être retiré.
-    decision: `${plural(o.kept, 'élément retenu', 'éléments retenus')} sur ${o.rows.length}, pour ${formatMoney(o.cost)} ${s.currency}${s.budget !== null ? ` sur un budget de ${formatMoney(s.budget)} ${s.currency}` : ''}.`,
+    decision: decisionText(s, o),
     projectIds: projects.map((r) => r.id),
     notes: Object.fromEntries(projects.map((r) => [r.id, r.kept ? 'Retenu' : 'Non retenu'])),
     selection: { id: s.id, label: s.name },
@@ -223,9 +233,8 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
   const create = (from: PortfolioSelection | null) =>
     actions.run(async () => {
       await edits.settled();
-      const taken = new Set(q.data!.selections.map((s) => s.name));
       let n = active.length + 1;
-      while (taken.has(`Essai ${n}`)) n += 1;
+      while (nameTaken('Un essai', `Essai ${n}`, q.data!.selections, null)) n += 1;
       const s = await call('portfolio.saveSelection', {
         name: `Essai ${n}`,
         budget: from?.budget ?? null,
@@ -281,21 +290,24 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
               key={s.id}
               size="sm"
               aria-pressed={!comparing && s.id === saved.id}
-              onClick={() => {
-                setChosenId(s.id);
-                setComparing(false);
-              }}
+              onClick={() =>
+                // Un nombre illisible n'est pas enregistré : changer d'essai ne l'efface pas sans question.
+                afterLeaveGuards(() => {
+                  setChosenId(s.id);
+                  setComparing(false);
+                })
+              }
             >
               {edits.shown(s).name}
             </Button>
           ))}
           {active.length > 1 && (
-            <Button size="sm" aria-pressed={comparing} onClick={() => setComparing(!comparing)}>
+            <Button size="sm" aria-pressed={comparing} onClick={() => afterLeaveGuards(() => setComparing(!comparing))}>
               Comparer les essais
             </Button>
           )}
         </span>
-        <Button size="sm" variant="ghost" disabled={actions.busy} onClick={() => void create(current)}>
+        <Button size="sm" variant="ghost" disabled={actions.busy} onClick={() => afterLeaveGuards(() => void create(current))}>
           Copier dans un nouvel essai
         </Button>
         {!comparing && (
@@ -334,7 +346,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
       ) : (
         <div key={saved.id}>
           <div className="selection-limits">
-            <TextField id="sel-name" label="Nom de l’essai" value={current.name} onCommit={(name) => edits.change(saved, { name })} />
+            <TextField id="sel-name" label="Nom de l’essai" value={current.name} refuse={(name) => nameTaken('Un essai', name, active.map(edits.shown), saved.id)} onCommit={(name) => edits.change(saved, { name })} />
             <NumberField id="sel-budget" label="Budget" value={current.budget} onCommit={(budget) => edits.change(saved, { budget })} />
             <TextField id="sel-currency" label="Devise" value={current.currency} onCommit={(currency) => edits.change(saved, { currency })} />
             <NumberField id="sel-load" label="Jours disponibles" value={current.loadDays} onCommit={(loadDays) => edits.change(saved, { loadDays })} />
@@ -401,7 +413,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
             </section>
           )}
           <OtherActions testId="essai-gestes">
-            <Button size="sm" disabled={actions.busy} onClick={() => void archive(saved.id, true)}>
+            <Button size="sm" disabled={actions.busy} onClick={() => afterLeaveGuards(() => void archive(saved.id, true))}>
               Mettre cet essai de côté
             </Button>
           </OtherActions>

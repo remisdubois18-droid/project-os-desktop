@@ -73,6 +73,11 @@ describe('onglet Changements', () => {
     expect(html).toContain('Les impacts sur le délai sont comptés en jours de travail.');
   });
 
+  it('statut : le classement est dit après le nom, sauf s’il le répète', () => {
+    const cell = (ref: string) => new RegExp(`data-change-ref="${ref}"[^]*?</td><td>([^]*?)</td>`).exec(render(withBlock(BLOCK)))![1]!.split(/<[^>]+>/).join('').trim();
+    expect(['C1', 'C3', 'C4'].map(cell)).toEqual(['Approuvée', 'Demandée (en attente)', 'Rejetée (non comptée)']);
+  });
+
   it('gestes de lien : présents sur un projet modifiable, absents sinon', () => {
     links = [{ id: 'l1', projectId: 'p1', fromId: 'c1', toId: 'a1', kind: 'changes.affects', createdAt: '', createdBy: '' }];
     const yes = render(withBlock(BLOCK));
