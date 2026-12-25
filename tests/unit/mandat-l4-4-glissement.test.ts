@@ -190,7 +190,7 @@ describe('mandat-l4-4 — situation 10 : la Fibre du Réseau glisse de 3 jours d
     const input: SlipInput = { ...s.input, projects: [s.input.projects[0]!, projectInput(FERRY, [s.recette, s.point, s.releve]), s.input.projects[2]!] };
     const r = ok(simulateDependencySlip(input));
     const unread = r.links.find((l) => l.outcome === 'unread')!;
-    expect(unread).toMatchObject({ succ: null, text: SLIP_UNREAD, source: 'lien posé par le projet de l’élément aval (fin → début, 0 j)' });
+    expect(unread).toMatchObject({ succ: null, text: SLIP_UNREAD, source: 'lien posé par le projet de l’élément qui attend (fin → début, 0 j)' });
     expect(SLIP_UNREAD).toBe(`${REPLACEMENT_END_LABEL}, à vérifier`);
     expect(r.notes).toContain(`Un lien mène à un élément ${REPLACEMENT_END_LABEL} : il n’est ni nommé ni simulé, à vérifier.`);
     expect(moves(r, 'École Ferry')).toEqual([]);

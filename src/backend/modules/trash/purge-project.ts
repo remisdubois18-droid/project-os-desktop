@@ -215,13 +215,18 @@ export function dropReceived(s: WorkspaceSession, modules: readonly BackendModul
     eraseEvents(s.db, purgeId, projectId, [...itemIds, ...gone.flatMap((o) => o.entityIds ?? [])], itemIds);
     return;
   }
+  // Le Journal de ce poste aussi, y compris ce qui n'y vient pas de l'équipe.
+  eraseEvents(s.db, purgeId, projectId, [...itemIds, ...dropItemData(s, modules, projectId, purgeId, itemIds)], itemIds);
+}
+
+/** Ce que chaque module garde d'éléments supprimés pour de bon ailleurs ; fichiers notés, à retirer après la transaction. Rend les objets partis avec eux. */
+export function dropItemData(s: WorkspaceSession, modules: readonly BackendModule[], projectId: string, purgeId: string, itemIds: readonly string[]): string[] {
   const owned: PurgeOwned[] = [];
   for (const m of modules) if (m.purgeItemData) owned.push(m.purgeItemData(s, { projectId, itemIds }));
   for (const m of modules) m.onTrashPurged?.(s, projectId);
-  // Le Journal de ce poste aussi, y compris ce qui n'y vient pas de l'équipe.
-  eraseEvents(s.db, purgeId, projectId, [...itemIds, ...owned.flatMap((o) => o.entityIds ?? [])], itemIds);
   const items = new Set(itemIds);
   const paths = new Set(owned.flatMap((o) => o.files ?? []).flatMap((rel) => purgeableFile(rel, items)?.join('/') ?? []));
   const contents = new Set(owned.flatMap((o) => o.contents ?? []).filter((sha) => /^[0-9a-f]{64}$/.test(sha)));
   notePendingFiles(s, purgeId, purgeId, [...[...paths].map((path) => ({ kind: 'file' as const, path })), ...[...contents].map((path) => ({ kind: 'content' as const, path }))]);
+  return owned.flatMap((o) => o.entityIds ?? []);
 }

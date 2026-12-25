@@ -22,6 +22,15 @@ export const NOT_A_ROW: Readonly<Record<string, string>> = {
   template_version_id: 'version de modèle, vidée à la reprise si elle manque (`outgoingRefs`)',
 };
 
+/**
+ * Colonnes qui rattachent une ligne à ce qui la possède : supprimé pour de bon, il l'emporte (`purgeItemData`, `TrashSource.purge`). Toute
+ * autre ligne qui le cite reste, sans lui : une référence du planning ne part jamais.
+ */
+const OWNER_COLUMNS: ReadonlySet<string> = new Set(['item_id', 'document_id', 'meeting_id', 'survey_id', 'circuit_id', 'proposal_id', 'from_id', 'to_id', 'target_item_id', 'result_item_id', 'source_id', 'item', 'card', 'next_card', 'target_card']);
+/** Mêmes noms, mais la ligne ne fait que citer : elle reste. */
+const ONLY_CITES: ReadonlySet<string> = new Set(['meeting_agenda.item_id', 'survey_defs.meeting_id', 'automation_runs.source_id']);
+export const ownerColumns = (table: string, columns: readonly string[]): string[] => columns.filter((c) => OWNER_COLUMNS.has(c) && !ONLY_CITES.has(`${table}.${c}`));
+
 export interface LooseReference {
   /** Table de la ligne désignée. */
   target: string;

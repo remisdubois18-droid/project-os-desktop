@@ -33,6 +33,12 @@ describe('mise à la corbeille : dépendances qui seront signalées en conflit',
     expect(conflictsAfterRemoval(edges, new Set(['A-1', 'A-4']))).toBe(1);
   });
 
+  it('un élément d’un projet clôturé ou archivé n’attend plus rien (même règle que le portefeuille)', () => {
+    const inProject = (projectStatus: DependencyEnd['projectStatus']) => edge({ ...end('B-1', 'todo'), projectId: 'q', projectStatus }, a1);
+    expect(conflictsAfterRemoval([inProject('closed'), inProject('archived')], new Set(['A-1']))).toBe(0);
+    expect(conflictsAfterRemoval([inProject('active')], new Set(['A-1']))).toBe(1);
+  });
+
   it('même nombre que les conflits montrés après le geste', () => {
     const after = edges.filter((e) => e.upstream.itemId === 'A-1').filter((e) => dependencyConflicts(e.downstream, { ...e.upstream, deleted: true }, '2026-12-23').length > 0);
     expect(conflictsAfterRemoval(edges, new Set(['A-1']))).toBe(after.length);
@@ -45,7 +51,7 @@ describe('clôture', () => {
     const backlog = def.objectTypes.find((t) => t.pluralLabel === 'Carnet de produit')!;
     const open = def.workflows.find((w) => w.key === backlog.workflow)!.initial;
     const [line] = closureRemainingLines(closureRemaining(def, ['h-1', 'h-2', 'h-3'].map((id) => item(id, backlog.key, open)), '2026-12-23'));
-    expect(line).toBe('Encore ouverts : Carnet de produit (3).');
+    expect(line).toBe('Éléments encore ouverts : Carnet de produit (3).');
   });
 
   it('dit quels rappels s’arrêtent, et combien des vôtres restent', () => {

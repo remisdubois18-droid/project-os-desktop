@@ -124,7 +124,7 @@ export function RequestDialog({
         <dl className="demand-details">
           <Detail label="Demandeur" value={r.requester} />
           <Detail label="Direction ou service" value={r.direction} />
-          <Detail label="Sponsor pressenti" value={r.sponsor} />
+          <Detail label="Commanditaire pressenti" value={r.sponsor} />
           <Detail label="Programme" value={program?.name ?? ''} />
           {r.status === 'converted' && !r.projectHere && <Detail label="Projet" value={`${r.convertedAt ? `Créé le ${formatDateTime(r.convertedAt)}, absent` : 'Absent'} de cet ordinateur`} />}
           <Detail label="Responsable" value={r.owner} />

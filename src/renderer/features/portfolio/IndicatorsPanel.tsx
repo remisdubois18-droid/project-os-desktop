@@ -66,7 +66,7 @@ export const PRIORITY_FILTERS: readonly PriorityFilterDef[] = [
   // Un blocage passe avant un retard (D-513).
   { key: 'blocked', label: 'Éléments bloqués', active: (r) => signalCount(r.blocked) > 0 },
   { key: 'overdue', label: 'En retard', active: (r) => signalCount(r.overdue) > 0 },
-  { key: 'pendingDecisions', label: 'Décisions en attente', active: (r) => signalCount(r.pendingDecisions) > 0 },
+  { key: 'pendingDecisions', label: 'Décisions à prendre', active: (r) => signalCount(r.pendingDecisions) > 0 },
   { key: 'lateMilestone', label: 'Jalon dépassé', active: (r) => r.nextMilestone.applicable && r.nextMilestone.value?.late === true },
   { key: 'budgetOverrun', label: 'Dépassement de budget', active: (r) => r.budget.applicable && r.budget.value.overrun },
   { key: 'dependencyConflicts', label: 'Dépendances en conflit', active: (r) => r.dependencyConflicts > 0 },
@@ -132,11 +132,11 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
             <SourceLink
               projectId={row.projectId}
               tab={row.tabs.pendingDecisions}
-              label={`${plural(decisions.length, 'décision en attente', 'décisions en attente')} — ouvrir le projet ${row.name}`}
+              label={`${plural(decisions.length, 'décision à prendre', 'décisions à prendre')} — ouvrir le projet ${row.name}`}
               title={refsTitle(row, decisions)}
               testId="decisions"
             >
-              {plural(decisions.length, 'décision en attente', 'décisions en attente')}
+              {plural(decisions.length, 'décision à prendre', 'décisions à prendre')}
             </SourceLink>
           )}
           {row.dependencyConflicts > 0 && (
@@ -237,7 +237,7 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
         <CountLink row={row} k="blocked" one="élément bloqué" many="éléments bloqués" />
       </td>
       <td className="portfolio-num">
-        <CountLink row={row} k="pendingDecisions" one="décision attendue" many="décisions attendues" />
+        <CountLink row={row} k="pendingDecisions" one="décision à prendre" many="décisions à prendre" />
       </td>
       <td>
         <Cell
@@ -430,7 +430,7 @@ export function IndicatorsPanel({
       <section aria-labelledby="portfolio-priorites-title">
         <h2 id="portfolio-priorites-title" className="sr-only">Priorités par projet</h2>
         {data.rows.length === 0 ? (
-          <p className="muted">Aucun projet retenu par le filtre.</p>
+          <p className="muted">Aucun projet pour l’instant. Créez-en un dans la rubrique « Projets ».</p>
         ) : shown.length === 0 ? (
           <p className="muted">Aucun projet ne correspond à la recherche ou aux filtres.</p>
         ) : (
@@ -483,7 +483,7 @@ export function IndicatorsPanel({
                   <th scope="col">Avancement</th>
                   <th scope="col" className="portfolio-num">En retard</th>
                   <th scope="col" className="portfolio-num">Bloqués</th>
-                  <th scope="col">Décisions attendues</th>
+                  <th scope="col">Décisions à prendre</th>
                   <th scope="col">Risques</th>
                   <th scope="col">Budget</th>
                   <th scope="col">Dépendances en conflit</th>

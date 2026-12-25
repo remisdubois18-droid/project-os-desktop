@@ -201,6 +201,7 @@ trackFocus();
 
 /** Élément qui a le focus, sinon (page, bouton désactivé) le dernier qui l'a eu : le vrai déclencheur d'une fenêtre qui s'ouvre. */
 export function focusOrigin(): HTMLElement | null {
+  if (typeof document === 'undefined') return null; // rendu sans écran (essais, impression)
   trackFocus();
   const active = document.activeElement;
   return ((active === null || active === document.body ? lastFocused : active) as HTMLElement | null) ?? null;
@@ -255,7 +256,7 @@ export function modalOpen(): boolean {
 
 /** Contrôles visibles et disponibles du dialogue : ni désactivés (fieldset compris), ni masqués, ni inertes. */
 function focusablesOf(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]')].filter((el) => {
+  return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], summary, [tabindex]')].filter((el) => {
     if (el.tabIndex < 0 || el.matches(':disabled') || el.closest('[inert]')) return false;
     // `checkVisibility` exclut display:none, visibility:hidden et content-visibility (repli : boîte non nulle).
     const visible = (el as HTMLElement & { checkVisibility?: () => boolean }).checkVisibility;
@@ -281,7 +282,8 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
-  /** `onClose` pose lui-même la question avant de perdre la saisie, ou rien n'y est à garder : la fenêtre ne demande pas. */
+  /** `onClose` pose lui-même la question avant de perdre la saisie, ou rien n'y est à garder : la fenêtre ne demande pas. Une fonction ne vaut
+   * que pour la fermeture de la fenêtre : à celle de l'application, un texte tapé est toujours signalé. */
   ownQuestion?: boolean | (() => boolean);
   /** Saisie faite par des boutons ou des listes, qu'aucune frappe ne montre : à demander aussi. */
   unsaved?: boolean;
@@ -293,11 +295,11 @@ export function Modal({
   latest.current = { onClose, ownQuestion, unsaved };
   const asking = useRef(false);
   /** La fermeture perdrait-elle une saisie que personne d'autre ne garde ? */
-  const lost = useCallback((): boolean => {
+  const lost = useCallback((closingApp?: boolean): boolean => {
     const { ownQuestion: own, unsaved: chosen } = latest.current;
     const frame = ref.current;
     const watch = typingWatch.get();
-    if (!frame || !watch || (typeof own === 'function' ? own() : own)) return false;
+    if (!frame || !watch || (typeof own === 'function' ? !closingApp && own() : own)) return false;
     return chosen || watch.typedIn(frame);
   }, []);
   const leave = useCallback(
@@ -317,6 +319,8 @@ export function Modal({
   );
   const dismiss = useCallback(() => leave(() => latest.current.onClose()), [leave]);
   const previous = useRef<Element | null>(null);
+  // Avant qu'un champ de la fenêtre ne prenne le focus tout seul (`autoFocus`).
+  const [before] = useState(focusOrigin);
   const [me] = useState(() => ++modalSeq);
   // Niveau d'empilement : une fenêtre ouverte alors que d'autres le sont passe au-dessus d'elles, même si elle est montée plus haut dans
   // le document (la fenêtre du mot de passe du coffre, montée à la racine, s'ouvrait derrière celle qui l'avait demandée).
@@ -334,9 +338,10 @@ export function Modal({
 
   useEffect(() => {
     // Focus sur la page : le déclencheur réel est le dernier élément actif (bouton désactivé pendant l'attente, par exemple).
-    previous.current = focusOrigin();
-    focusToReturn++;
     const el = ref.current!;
+    const origin = focusOrigin();
+    previous.current = el.contains(origin) ? before : origin;
+    focusToReturn++;
     const entry = modalStack.find((m) => m.id === me);
     if (entry) entry.placed = true;
     // Focus initial dans le dialogue : `data-autofocus` visible si l'appelant désigne un contrôle, sinon le premier champ à
@@ -363,7 +368,7 @@ export function Modal({
       // Seulement si une fenêtre reste ouverte : sinon la page rend elle-même le focus (résultat affiché, etc.).
       if (!atteignable && fallback && prev?.isConnected && prev.matches(':disabled')) restoreFocus(prev, 3000, cible);
     };
-  }, [me]);
+  }, [me, before]);
 
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -402,7 +407,7 @@ export function Modal({
     return () => document.removeEventListener('keydown', onKey);
   }, [me, dismiss]);
 
-  useLayoutEffect(() => watchWindow(lost), [lost]);
+  useLayoutEffect(() => watchWindow(() => lost(true)), [lost]);
   /** « Fermer » du pied de la fenêtre : même question que la croix, puis le geste du bouton. */
   const onFooterClick = (e: ReactMouseEvent) => {
     const button = (e.target as Element).closest('button');

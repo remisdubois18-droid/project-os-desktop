@@ -31,7 +31,7 @@ describe('NOV-12 — phrase de tête du budget', () => {
     ]);
     const text = strip(renderToStaticMarkup(createElement(BudgetHeadlineLine, { summary: s })));
     expect(text).toContain(`Reste disponible ${eur(30000)}`);
-    expect(text).not.toContain('Saisir l’enveloppe');
+    expect(text).not.toContain('Le saisir');
   });
 
   it('reste disponible : enveloppe moins le plus grand du commandé et du payé', () => {
@@ -50,10 +50,10 @@ describe('NOV-12 — phrase de tête du budget', () => {
     expect(budgetHeadline(s).parts.map((p) => p.key)).toEqual(['planned', 'committed', 'actual']);
     const html = renderToStaticMarkup(createElement(BudgetHeadlineLine, { summary: s, onEnterEnvelope: () => undefined }));
     expect(strip(html)).toContain('« Enveloppe budgétaire » est vide.');
-    expect(html).toMatch(/<button[^>]*>Saisir l’enveloppe \(Fiche projet\)<\/button>/);
+    expect(html).toMatch(/<button[^>]*>Le saisir \(Fiche projet\)<\/button>/);
     const where = renderToStaticMarkup(createElement(BudgetHeadlineLine, { summary: s, onEnterEnvelope: () => undefined, where: 'Fiche projet › Cadrage' }));
-    expect(where).toMatch(/<button[^>]*>Saisir l’enveloppe \(Fiche projet › Cadrage\)<\/button>/);
-    expect(renderToStaticMarkup(createElement(BudgetHeadlineLine, { summary: s }))).not.toContain('Saisir l’enveloppe');
+    expect(where).toMatch(/<button[^>]*>Le saisir \(Fiche projet › Cadrage\)<\/button>/);
+    expect(renderToStaticMarkup(createElement(BudgetHeadlineLine, { summary: s }))).not.toContain('Le saisir');
   });
 
   it('aucune ligne datée : pas de graphique « Sans année », le tableau par année reste', () => {

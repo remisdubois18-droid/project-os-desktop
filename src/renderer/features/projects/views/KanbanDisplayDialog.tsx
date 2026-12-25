@@ -170,8 +170,8 @@ function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, on
   const start = views.find((v) => v.isDefault)?.id ?? '';
   return (
     <section className="kanban-views-edit" aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>Affichages gardés</h3>
-      <p className="small muted">Un affichage gardé retient aussi le filtre en cours.</p>
+      <h3 id={`${id}-title`}>Vues enregistrées</h3>
+      <p className="small muted">Une vue enregistrée retient aussi le filtre en cours.</p>
       {views.length > 0 && (
         <ul>
           {views.map((v) => (
@@ -193,7 +193,7 @@ function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, on
                   </>
                 ) : removing === v.id ? (
                   <>
-                    <span className="small">Supprimer cet affichage ?</span>
+                    <span className="small">Supprimer cette vue ?</span>
                     <Button size="sm" variant="danger" disabled={busy} data-testid="kanban-view-remove-confirm" onClick={() => void run(() => call('board.removeView', { projectId, viewKey, id: v.id }), () => setRemoving(null))}>
                       Supprimer
                     </Button>
@@ -234,11 +234,11 @@ function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, on
             save(name);
           }}
         >
-          <FormField label="Garder l’affichage en cours sous le nom" htmlFor={`${id}-name`}>
+          <FormField label="Enregistrer cette vue sous le nom" htmlFor={`${id}-name`}>
             <input id={`${id}-name`} data-testid="kanban-view-name" type="text" value={name} maxLength={VIEW_NAME_MAX} autoComplete="off" onChange={(e) => setName(e.target.value)} />
           </FormField>
           <Button type="submit" disabled={busy || name.trim() === ''} data-testid="kanban-view-save">
-            Garder
+            Enregistrer la vue
           </Button>
         </form>
       )}
@@ -267,7 +267,7 @@ function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, on
 export function KanbanViewsRow({ views, current, onApply }: { views: readonly BoardSavedView[]; current: string | null; onApply: (view: BoardSavedView) => void }) {
   if (views.length === 0) return null;
   return (
-    <div className="kanban-views" role="group" aria-label="Affichages gardés" data-testid="kanban-views">
+    <div className="kanban-views" role="group" aria-label="Vues enregistrées" data-testid="kanban-views">
       {views.map((v) => (
         <button key={v.id} type="button" aria-pressed={v.id === current} onClick={() => onApply(v)}>
           {v.name}

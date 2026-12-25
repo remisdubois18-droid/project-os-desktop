@@ -87,12 +87,23 @@ export function skippedSentences(s: PlanSkipped): string[] {
   return out;
 }
 
+/** Noms laissés vides, avec l'endroit où les choisir (trois endroits cités au plus ; un même endroit n'est cité qu'une fois). */
+export function leftOutSentences(people: ProjectCopyResult['peopleLeftOut']): string[] {
+  if (people.length === 0) return [];
+  const where = [...new Set(people.map((p) => `« ${cutName(p.name, 60)} » (${p.on === null ? 'fiche du projet' : `« ${cutName(p.on, 60)} »`})`))];
+  const more = where.length > 3 ? `, et ${plural(where.length - 3, 'autre endroit', 'autres endroits')}` : '';
+  return [
+    `${plural(people.length, 'nom de personne n’est pas repris : il ressemble', 'noms de personnes ne sont pas repris : ils ressemblent')} à un autre nom de votre liste des personnes.`,
+    `À choisir vous-même : ${where.slice(0, 3).join(', ')}${more}.`,
+  ];
+}
+
 /** Phrase finale : dit exactement ce qui est fait et ce qui ne l'est pas. */
 export function projectCopyOutcome(r: ProjectCopyResult, name: string): string {
   const shown = cutName(r.project?.name ?? name, 60);
   if (r.project === null && r.rolledBack && r.stopped) return 'La duplication est arrêtée : rien n’a été créé. Le projet d’origine n’a pas changé.';
   if (r.project === null) return `Le projet n’a pas été créé${r.failure ? ` : ${r.failure.message}` : '.'} Rien n’a été écrit.`;
-  const skipped = skippedSentences(r.skipped);
+  const skipped = [...leftOutSentences(r.peopleLeftOut), ...skippedSentences(r.skipped)];
   const tail = skipped.length > 0 ? ` ${skipped.join(' ')}` : '';
   if (r.complete) {
     const imposed = r.schedulingDone > 0 ? ` (dont ${r.schedulingDone} avec une contrainte de date ou une date limite)` : '';

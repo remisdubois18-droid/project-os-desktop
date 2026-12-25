@@ -25,7 +25,9 @@ import * as journal from '../../src/renderer/features/history/journal-labels';
 import { PEOPLE_INTRO } from '../../src/renderer/features/people/people-messages';
 import { OpenFolderDialog } from '../../src/renderer/features/projectfolder/OpenFolderDialog';
 import * as closure from '../../src/renderer/features/projects/ClosurePanel';
+import { HistoryEventsTable } from '../../src/renderer/features/projects/history-events-table';
 import { describeProjectEvent } from '../../src/renderer/features/projects/history-text';
+import { noDerogation } from '../../src/renderer/features/projects/views/kanban-menu-messages';
 import * as raci from '../../src/renderer/features/stakeholders/RaciMatrix';
 import { displayedTexts } from './textes-affiches';
 
@@ -129,6 +131,20 @@ describe('historique', () => {
     const raw = HISTORY_KINDS.filter((k) => k !== 'item' && k !== 'link' && describeProjectEvent(event({ entityKind: k }), method, new Map()).subject === k);
     expect(raw).toEqual([]);
   });
+  it('un jalon ou une clôture par exception est montré comme une exception ; une décision ordinaire, non', () => {
+    const method = { name: 'Simple', version: '1', definition: simpleMethod } as unknown as MethodVersionRecord;
+    const row = (action: string, kind: string) =>
+      renderToStaticMarkup(createElement(HistoryEventsTable, { events: [event({ entityKind: 'project', action, data: { kind, summary: 'Ce qui a été décidé' } })], method, byId: new Map(), projectName: new Map(), projectId: 'p' }));
+    for (const action of ['milestone_decided', 'closed']) {
+      expect(row(action, 'derogation')).toMatch(/row-derogation.*<td>exception justifiée<\/td><td>Ce qui a été décidé/);
+      expect(row(action, 'approved')).not.toMatch(/row-derogation|exception justifiée/);
+    }
+  });
+  it('aucune exception : une copie partielle ne parle que de votre périmètre', () => {
+    expect(noDerogation(false)).toBe('Aucune exception justifiée dans ce projet.');
+    expect(noDerogation(true)).toBe('Aucune exception justifiée visible dans votre périmètre.');
+    expect(source('features/projects/ProjectHistory.tsx')).toMatch(/noDerogation\(copy\)/);
+  });
   it('un champ écrit avec la même valeur avant et après n’est pas montré comme un changement', () => {
     const ev = { entityKind: 'workcal_team', changes: [{ field: 'rhythm', before: null, after: null }, { field: 'alsaceMoselle', before: false, after: true }] } as unknown as AuditEvent;
     expect(journal.shownChanges(ev).map((c) => journal.changeLabel(ev, c.field, null))).toEqual(['Jours fériés d’Alsace-Moselle']);
@@ -144,6 +160,9 @@ describe('annonce « Annuler » après un effacement définitif', () => {
   it('elle part quand tous ses éléments sont effacés ; les autres restent', () => {
     const left = toast.withoutErased([one(1, ['a']), one(2, ['a', 'b']), one(3)], new Set(['a']));
     expect(left.map((t) => t.id)).toEqual([2, 3]);
+  });
+  it('supprimer depuis la fiche nomme l’élément que « Annuler » rendrait', () => {
+    expect(source('features/projects/ItemEditor.tsx')).toMatch(/est dans la corbeille \(\$\{deleted\.ref\}\)`, \{\s*about: \[item\.id\],/);
   });
   it('vider la corbeille retire ces annonces', () => {
     expect(source('features/trash/TrashPanel.tsx')).toMatch(/call\('trash\.purge'[\s\S]{0,160}dropToastsAbout/);

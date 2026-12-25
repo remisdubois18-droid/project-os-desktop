@@ -524,12 +524,12 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           )}
           {d.currentVersion !== null && (
             <Button variant={isDiagram || nativeShown ? 'secondary' : 'primary'} disabled={busy || openRefusal !== null} onClick={() => void open()} title={openRefusal ?? (writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined)}>
-              {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Consulter'}
+              {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Ouvrir dans l’éditeur du poste'}
             </Button>
           )}
           {latest?.intact && !isDiagram && (
-            <Button disabled={busy} onClick={() => setViewing({ documentId, versionId: latest.id })} aria-label="Voir dans l’application">
-              Voir
+            <Button disabled={busy} onClick={() => setViewing({ documentId, versionId: latest.id })} aria-label="Voir ici">
+              Voir ici
             </Button>
           )}
           {/* L'éditeur ouvert sur la dernière version porte son propre « Modifier dans Project OS » : jamais deux boutons du même
@@ -578,7 +578,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
               </Button>
             ) : isDiagramFileName(other?.fileName ?? '') ? null : (
               <Button key={a.versionId} size="sm" disabled={busy || !other?.intact} onClick={() => void open(a.versionId)}>
-                Consulter la version {a.version}
+                Ouvrir la version {a.version} dans l’éditeur du poste
               </Button>
             );
           })}

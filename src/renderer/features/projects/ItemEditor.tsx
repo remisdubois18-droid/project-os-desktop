@@ -25,9 +25,9 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { typingRecord } from '../../components/typing-record';
+import { leaveAnswered, typingWatch } from '../../components/window-typing';
 import { Badge, Button, ConfirmClose, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { dirtyGuards, fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
-import { leaveAnswered } from '../../components/window-typing';
 import { nextRank } from '../../components/typing-ledger';
 import { ReadFailed } from '../../components/query-state';
 import { CHANGED_ELSEWHERE_TITLE, CONFLICT_INTRO, KEEP_MINE, TAKE_THEIRS, conflictLine, type ItemKey } from './item-merge';
@@ -42,7 +42,6 @@ import './item-read-only.css';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
-import { plural } from '../../components/text';
 import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
 import { ChecklistPanel } from './ChecklistPanel';
 import { checklistTemplateOf } from '../../../core/domain/checklist-templates';
@@ -55,7 +54,7 @@ import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { CardReuse } from './CardReuse';
 import { childrenWarning, WbsSection } from './wbs/WbsSection';
-import { conflictsAfterDeletion } from './removal-conflicts';
+import { removalWarning } from './removal-conflicts';
 import { ItemSchedulingSection } from './ItemSchedulingSection';
 import { ItemRollups } from './ItemRollups';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
@@ -268,7 +267,7 @@ export function ItemEditor({
   projectId,
   onClose,
   onSaved,
-  onOpenItem,
+  onOpenItem: openItem,
   onShowDecisions,
   readOnly = null,
   deleteNote = null,
@@ -396,10 +395,31 @@ export function ItemEditor({
   const stateNow = useRef<HTMLParagraphElement>(null);
   const [confirmExit, setConfirmExit] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  /** Cadre de la fiche. Un commentaire, une case, un réglage : ces saisies attendent leur propre bouton, la fiche ne les enregistre pas. */
+  const sheet = useRef<HTMLDivElement>(null);
+  const otherTyping = () => !!engine && !!sheet.current && typingWatch.get()?.typedIn(sheet.current) === true;
+  /** La personne vient d'accepter de perdre ces autres saisies : la même fermeture ne le redemande pas. */
+  const othersGivenUp = useRef(false);
+  /** Fait `go`, qui ferme la fiche, seulement si aucune autre saisie n'est perdue ou si la personne l'accepte. */
+  const leaveOthers = (go: () => void) => {
+    if (othersGivenUp.current || !otherTyping()) return go();
+    void typingWatch.get()!.leave(otherTyping, go);
+  };
+  // Ouvrir un autre élément remplace cette fiche.
+  const onOpenItem = openItem && ((id: string) => leaveOthers(() => openItem(id)));
+  /** Ce qui empêche de fermer, puis les autres saisies que la fermeture perdrait aussi. */
+  const exitMessage = () =>
+    [
+      type ? saveState(auto, type).text.replace(/([^.!?…])$/, '$1.') : '',
+      !othersGivenUp.current && (otherTyping() || sectionDrafts().length > 0) ? 'Un autre texte commencé dans cette fiche n’est pas enregistré non plus.' : '',
+      readOnly || item?.deletedAt ? 'Votre saisie ne peut plus être enregistrée ici : copiez-la avant de fermer si vous voulez la garder.' : 'Que souhaitez-vous faire ?',
+    ]
+      .filter(Boolean)
+      .join(' ');
   // « Comprendre les champs » (UI-05) : dialogue ouvert par-dessus la fiche — la saisie n'est ni perdue ni modifiée.
   const [fieldsHelpOpen, setFieldsHelpOpen] = useState(false);
   /** « Enregistrer et fermer » : création valide, ou enregistrement en échec à réessayer. */
-  const canSave = engine ? auto.failure !== null : type !== undefined && currentTitle.trim() !== '';
+  const canSave = engine ? auto.failure !== null && !readOnly && !item?.deletedAt : type !== undefined && currentTitle.trim() !== '';
   /** Enregistre puis ferme ; l'appelant garde la fiche ouverte en cas d'échec. */
   const saveAndClose = async () => (engine ? engine.flush() : (await create()) !== null);
   // Fiche existante : seule une saisie que quelque chose empêche d'enregistrer est « à perdre » ; le reste part tout seul. Au verrouillage
@@ -410,10 +430,11 @@ export function ItemEditor({
   const openedAt = useRef(0);
   openedAt.current ||= nextRank();
   const sectionDrafts = () => dirtyGuards().filter((g) => (g.since ?? 0) > openedAt.current);
-  /** « Enregistrer et fermer » : la fiche, puis chaque section ; la première qui refuse garde la fiche ouverte et dit pourquoi. */
+  /** « Enregistrer et fermer » : la fiche, puis chaque section ; la première qui refuse garde la fiche ouverte et dit pourquoi. Une saisie
+   * qui ne s'enregistre que par son propre bouton (commentaire) est demandée ensuite (`leaveSheet`). */
   const saveAll = async () => {
     if (!(await saveAndClose())) return false;
-    for (const g of sectionDrafts()) if (!(await g.save?.())) return false;
+    for (const g of sectionDrafts()) if (g.save && !(await g.save())) return false;
     return true;
   };
   /** Champ à corriger ou à trancher en premier. */
@@ -423,6 +444,8 @@ export function ItemEditor({
     if (key) focusField(itemControlId(key));
   };
   const closing = useRef(false);
+  /** Ferme la fiche. Une seule question : celle des textes commencés ou, à défaut, celle des sections remplies par des boutons. */
+  const leaveSheet = (left = () => sectionDrafts().length > 0) => leaveOthers(() => (!othersGivenUp.current && !leaveAnswered() && left() ? setConfirmExit(true) : onClose()));
   /** Fermeture demandée : la saisie du moment est d'abord enregistrée ; ce qui ne peut pas l'être (ou une création) ouvre le dialogue de sortie. */
   const requestClose = () => {
     if (!engine) {
@@ -430,22 +453,20 @@ export function ItemEditor({
       else setConfirmExit(true);
       return;
     }
+    if (leaveAnswered()) othersGivenUp.current = true;
     // Échap depuis un champ : on le quitte comme à la souris (une date à moitié tapée n'est lue qu'à ce moment).
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.closest(ITEM_FIELDS)) active.blur();
-    // La fenêtre vient de poser la question et la personne a accepté de quitter : elle n'est pas posée deux fois.
-    const accepted = leaveAnswered();
-    const leave = () => (!accepted && sectionDrafts().length > 0 ? setConfirmExit(true) : onClose());
     const now = engine.snapshot();
     if (!now.dirty && !now.failure) {
-      leave();
+      leaveSheet();
       return;
     }
     if (closing.current) return;
     closing.current = true;
     void engine.flush().then((ok) => {
       closing.current = false;
-      if (ok) leave();
+      if (ok) leaveSheet();
       else setConfirmExit(true);
     });
   };
@@ -626,8 +647,7 @@ export function ItemEditor({
     // La saisie du titre vient peut-être de partir : la question nomme ce qui est enregistré, pas la version affichée au clic.
     const current = engine.snapshot().item ?? item;
     // Dépendances entrantes (UC-21) : d'autres éléments, éventuellement d'autres projets, attendent celui-ci.
-    const incoming = await conflictsAfterDeletion(projectId, [item.id]).catch(() => 0);
-    const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'dépendance sera signalée', 'dépendances seront signalées')} en conflit, car un autre élément attend celui-ci.` : '') + childrenWarning(items, item.id);
+    const warning = (await removalWarning(projectId, item.id)) + childrenWarning(items, item.id) + (otherTyping() || engine.blocked() ? '\n\nUn texte commencé dans cette fiche n’est pas enregistré : il sera perdu.' : '');
     setRemoving(`Supprimer ${current.ref} « ${current.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`);
   };
   const remove = async () => {
@@ -638,6 +658,7 @@ export function ItemEditor({
       // NOV-19, ERG-05 (audit du 21/12) : le titre, « Annuler » pendant au moins 10 secondes (restauration ordinaire, mêmes contrôles
       // que depuis la corbeille), et le chemin vers les éléments supprimés.
       toast.success(`« ${deleted.title} » est dans la corbeille (${deleted.ref})`, {
+        about: [item.id],
         actions: [
           {
             label: 'Annuler',
@@ -731,14 +752,14 @@ export function ItemEditor({
   // Champs et gestes d'écriture inactifs : projet en lecture, ou élément supprimé (rien ne s'y enregistre).
   const writable = !readOnly && !item?.deletedAt;
 
-  /** Sections à demander avant de sortir ; « Enregistrer et fermer » seulement si tout ce qui attend sait s'enregistrer. */
+  /** Sections à demander avant de sortir ; « Enregistrer et fermer » s'il y a quelque chose que ce bouton enregistre. */
   const waiting = confirmExit ? sectionDrafts() : [];
-  const canSaveAll = (canSave || (waiting.length > 0 && !engine?.blocked())) && waiting.every((g) => g.save);
+  const canSaveAll = canSave || (!engine?.blocked() && waiting.some((g) => g.save));
 
   // Sortie (UI-02, D-478) : croix, Échap, fond, « Fermer » et « Annuler » passent par `requestClose`.
   return (
     // V-13 : fiche où l'on écrit ; aucune en création (la fiche peut s'ouvrir par-dessus une réunion ou un document). Sans effet sur la mise en page.
-    <div style={{ display: 'contents' }} {...typingRecord('item', target.mode === 'edit' ? target.itemId : null)}>
+    <div style={{ display: 'contents' }} {...typingRecord('item', target.mode === 'edit' ? target.itemId : null)} ref={sheet}>
     <Modal
       title={heading}
       onClose={requestClose}
@@ -770,7 +791,7 @@ export function ItemEditor({
               {/* NOV-10 point 4 (audit du 21/12) : la raison d'un « Créer » grisé est écrite. */}
               {!busy && !currentTitle.trim() && (
                 <span className="small muted" id="item-submit-why" data-testid="item-submit-why">
-                  Donnez un titre
+                  Remplissez « {type.titleLabel ?? 'Titre'} »
                 </span>
               )}
               <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim()} aria-describedby={!busy && !currentTitle.trim() ? 'item-submit-why' : undefined}>
@@ -995,7 +1016,10 @@ export function ItemEditor({
               inKanban={kanbanView?.typeKeys.includes(item.typeKey) === true}
               projectId={projectId}
               copy={false}
+              // Archiver ferme la fiche : la question vient avant le geste.
+              beforeArchive={leaveOthers}
               onArchived={() => {
+                othersGivenUp.current = true;
                 requestClose();
                 focusBoardFallback();
               }}
@@ -1061,10 +1085,11 @@ export function ItemEditor({
     )}
     {confirmExit && (
       <ConfirmClose
-        // L'état de la fiche ne parle que de ses champs (« Le reste est enregistré ») : avec une section en attente, la phrase générale.
-        message={engine && waiting.length === 0 ? `${saveState(auto, type).text} Que souhaitez-vous faire ?` : undefined}
+        // Seule une section attend : la phrase générale. L'état de la fiche ne parle que de ses champs (« Le reste est enregistré »).
+        message={engine && (engine.blocked() || waiting.length === 0) ? exitMessage() : undefined}
         onContinue={() => {
           setConfirmExit(false);
+          othersGivenUp.current = false;
           // Une fois la fenêtre de sortie retirée : elle rend d'abord le curseur au bouton.
           if (engine) window.setTimeout(focusBlocked, 0);
         }}
@@ -1078,8 +1103,11 @@ export function ItemEditor({
             ? () =>
                 void saveAll().then((ok) => {
                   // Échec : la fenêtre de sortie se ferme, la fiche montre l'erreur.
-                  if (ok) onClose();
-                  else setConfirmExit(false);
+                  if (!engine && ok) return onClose();
+                  setConfirmExit(false);
+                  // Ce qui sait s'enregistrer vient de l'être.
+                  if (ok) leaveSheet(() => sectionDrafts().some((g) => !g.save));
+                  else othersGivenUp.current = false;
                 })
             : undefined
         }

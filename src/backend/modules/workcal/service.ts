@@ -193,8 +193,9 @@ export class WorkcalService {
     // L'espace n'a pas de comptes (D-313) : une personne s'écrit par son nom.
     if (input.account !== null) return refuse('Cet Espace de travail n’a pas de comptes : indiquez le nom de la personne.', 'account');
     const db = this.s.db;
-    // Une autre écriture d'une personne désigne la personne, sauf si des jours sont déjà notés sous cette écriture.
-    const noted = db.get('SELECT 1 AS x FROM workcal_people WHERE id = ? AND removed_at IS NULL', nameKey(name!)) !== undefined;
+    // Une autre écriture d'une personne désigne la personne, sauf si des jours se montrent encore sous cette écriture.
+    const known = readPersonRows(db);
+    const noted = known.people.some((p) => p.id === nameKey(name!) && p.removed_at === null && !known.outdated.has(p.id));
     const shown = noted ? name! : personResolver(this.directory()).canonical(name!);
     const personId = nameKey(shown);
     const periods = this.validatePeriods(input).map((r) => ({ ...r, id: `${personId}|r:${r.from}` }));
@@ -208,7 +209,8 @@ export class WorkcalService {
       const rows = readPersonRows(db);
       const person = rows.people.find((p) => p.id === personId);
       // Renommée ou fusionnée : ses jours lus sous une autre écriture (jours retirés compris) deviennent d'abord les siens. L'autre ligne reste.
-      const from = person ? undefined : rows.people.find((p) => p.removed_at === null && rows.others.has(p.id) && sameName(rows.names.get(p.id), shown));
+      const counted = rows.people.find((p) => p.id !== personId && p.removed_at === null && rows.others.has(p.id) && sameName(rows.names.get(p.id), shown));
+      const from = person ? undefined : counted;
       const source = from?.id ?? personId;
       const own = <T extends { id: string; person: string }>(list: readonly T[]): Map<string, T> =>
         new Map(list.filter((x) => x.person === source).map((x) => ({ ...x, id: `${personId}${x.id.slice(source.length)}` })).map((x) => [x.id, x]));
@@ -224,7 +226,8 @@ export class WorkcalService {
       const rhChanged = periods.filter((r) => rhythmById.get(r.id)?.removed_at === null && rhythmById.get(r.id)!.rhythm !== r.text);
       const rhRemoved = [...rhythmById.values()].filter((r) => r.removed_at === null && !wantedRhythmIds.has(r.id));
       const created = !person;
-      if ((from || !created) && !person?.removed_at && dayAdded.length + dayRestored.length + dayRemoved.length + rhAdded.length + rhRestored.length + rhChanged.length + rhRemoved.length === 0) return this.get();
+      // Sa ligne, dépassée par une saisie sous un autre nom, compte de nouveau même si elle disait déjà ces jours.
+      if ((from || (!created && !counted)) && !person?.removed_at && dayAdded.length + dayRestored.length + dayRemoved.length + rhAdded.length + rhRestored.length + rhChanged.length + rhRemoved.length === 0) return this.get();
 
       if (created) db.run('INSERT INTO workcal_people (id, name, account, rhythm, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, NULL, NULL, NULL, ?, ?)', personId, shown, null, now, who);
       else db.run('UPDATE workcal_people SET removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, personId);

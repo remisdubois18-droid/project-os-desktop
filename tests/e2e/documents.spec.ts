@@ -152,7 +152,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await doc.getByRole('button', { name: 'Ouvrir pour modifier' }).click();
   await expect.poll(() => openedPaths(app)).toEqual([detail.workingPath]);
   expect(readPart(detail.workingPath)).toContain('À compléter : responsable du projet');
-  await gesteVersion(doc, 1, 'Consulter la version 1');
+  await gesteVersion(doc, 1, 'Ouvrir la version 1 dans l’éditeur du poste');
   await expect.poll(async () => (await openedPaths(app)).length).toBe(2);
   // Une ancienne version, gardée chiffrée, s'ouvre par une copie hors de l'Espace de travail (D-500).
   const ouverte = (await openedPaths(app))[1]!;

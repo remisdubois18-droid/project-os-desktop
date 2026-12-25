@@ -121,7 +121,7 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   await expect(row(page, 'Plan de projet')).toHaveAttribute('aria-current', 'true');
 
   // « Voir » affiche la première page du PDF dans la visionneuse de B1.
-  await page.getByRole('button', { name: 'Voir la version 1 dans l’application' }).click();
+  await page.getByRole('button', { name: 'Voir ici la version 1' }).click();
   await expect(viewer(page).locator('[data-viewer-number]')).toHaveText('Page 1 sur 3', { timeout: 30_000 });
   const image = viewer(page).locator('[data-viewer-page-image]');
   await expect(image).toHaveAttribute('data-page', '1', { timeout: 30_000 });
@@ -138,7 +138,7 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.documents-row')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Voir la version 1 dans l’application' }).click();
+  await page.getByRole('button', { name: 'Voir ici la version 1' }).click();
   await expect(viewer(page).locator('[data-viewer-image]')).toBeVisible({ timeout: 30_000 });
   await viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
 
@@ -168,7 +168,7 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.locator('.documents-row')).toHaveCount(2);
   await row(page, 'Plan de projet').click();
-  await page.getByRole('button', { name: 'Voir la version 1 dans l’application' }).click();
+  await page.getByRole('button', { name: 'Voir ici la version 1' }).click();
   await expect(viewer(page).locator('[data-viewer-number]')).toHaveText('Page 1 sur 3', { timeout: 30_000 });
   expect(problems).toEqual([]);
   await app.close();
@@ -211,7 +211,7 @@ test('modèle d’exemple : carte, ajout en un geste, génération, « Voir », 
   await shot(page, 'a2-05-document-genere');
 
   // « Voir » : page lisible avec LibreOffice réel ; sans lui, l'aide de B1 (constatée par l'essai « sans LibreOffice »).
-  await page.getByRole('button', { name: 'Voir la version 1 dans l’application' }).click();
+  await page.getByRole('button', { name: 'Voir ici la version 1' }).click();
   if (await voirWordGenere(page)) {
     await expect(viewer(page).locator('[data-viewer-page-image]')).toHaveAttribute('data-page', '1', { timeout: 30_000 });
     await shot(page, 'a2-06-visionneuse-word-genere');
@@ -278,7 +278,7 @@ async function voirWordGenere(page: Page): Promise<boolean> {
 }
 
 const closeViewer = async (page: Page) => viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
-const voirV1 = (page: Page) => page.getByRole('button', { name: 'Voir la version 1 dans l’application' });
+const voirV1 = (page: Page) => page.getByRole('button', { name: 'Voir ici la version 1' });
 
 test('parcours complet d’une personne seule : espace → projet → PDF → « Voir » → modèle d’exemple → document → « Voir » → relance', async () => {
   test.setTimeout(300_000);

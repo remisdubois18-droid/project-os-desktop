@@ -7,6 +7,7 @@
  * comptent les textes encore à l'écran, tous les champs d'une fenêtre ouverte (étapes précédentes comprises), et les choix d'une page
  * qu'aucune écriture n'a suivis.
  */
+import { readDuration } from '../../core/domain/quick-add';
 import type { UnsavedAboutRef } from '../../core/contracts/api/ui';
 
 export type FieldKind = 'text' | 'rich' | 'choice' | 'secret';
@@ -59,6 +60,8 @@ interface Entry {
   kept: 'copy' | 'write' | null;
   /** Une écriture a réussi après la dernière frappe : un choix enregistré tout seul (son texte n'est pas celui envoyé). */
   followed: boolean;
+  /** Une écriture faite depuis le même formulaire a réussi après la dernière frappe : un texte repris puis vidé est parti avec elle. */
+  answered: boolean;
   /** Dernière frappe partie dans un envoi réussi, même sans rien écrire dans l'espace (export, message envoyé). */
   sent: boolean;
 }
@@ -70,15 +73,43 @@ export interface Snapshot {
   fields: KeptField[];
 }
 
+/** D'où part un envoi. Une valeur égale tapée ailleurs n'est pas partie avec lui. */
+export interface SentFrom {
+  /** Écran qui enregistre chaque champ seul : l'envoi ne porte que ces champs-là. */
+  own?: boolean | undefined;
+  /** Parmi les champs dont la valeur est dans l'envoi, ceux du formulaire où le geste a été fait. */
+  near?: ((keys: readonly object[]) => readonly object[]) | undefined;
+}
+
+/** Envoi en route, ou écrit dans un lot pas encore validé. */
+export interface Sending extends SentFrom {
+  params: unknown;
+  /** Rang du départ : une frappe faite ensuite n'y est pas. */
+  at: number;
+}
+
+const selfSaved = new WeakSet<object>();
+/** Marque l'envoi d'un écran qui enregistre chaque champ seul (`SentFrom.own`) ; rend l'envoi tel quel. */
+export function selfSaving<T extends object>(params: T): T {
+  selfSaved.add(params);
+  return params;
+}
+export const isSelfSaving = (params: unknown): boolean => typeof params === 'object' && params !== null && selfSaved.has(params);
+
 let clock = 0;
 /** Rang croissant commun aux frappes et aux formulaires : une frappe d'avant l'ouverture d'un formulaire n'est pas à lui. */
 export const nextRank = (): number => ++clock;
 
-/** Textes d'un objet envoyé à la partie locale, à toute profondeur. */
+/** Repères techniques, jamais tapés : identifiants, numéros de version et de rang. */
+const ID_KEY = /^id$|[a-z](Ids?|Keys?)$/;
+const COUNTER_KEY = /^(rev|version|position|index|rank|seq|offset)$|[a-z](Rev|Version)$/;
+const technical = (key: string, value: unknown): boolean => ID_KEY.test(key) || (typeof value === 'number' && COUNTER_KEY.test(key));
+
+/** Textes et nombres d'un objet envoyé à la partie locale, à toute profondeur, sans les repères techniques. */
 function textsOf(value: unknown, out: string[], depth = 0): string[] {
   if (typeof value === 'string') out.push(value);
   else if (typeof value === 'number') out.push(String(value));
-  else if (value !== null && typeof value === 'object' && depth < 12) for (const v of Object.values(value)) textsOf(v, out, depth + 1);
+  else if (value !== null && typeof value === 'object' && depth < 12) for (const [k, v] of Object.entries(value)) if (!technical(k, v)) textsOf(v, out, depth + 1);
   return out;
 }
 
@@ -104,6 +135,12 @@ function sameNumber(value: string, texts: readonly string[]): boolean {
   return /^[+-]?\d+(\.\d+)?$/.test(n) && texts.some((t) => t !== '' && Number(t) === Number(n));
 }
 
+/** « 35 min » tapé, 35 envoyé ; un entier nu et court, trop banal, ne prouve rien. */
+function sameAmount(value: string, texts: readonly string[]): boolean {
+  const minutes = /\p{L}/u.test(value) ? readDuration(value) : null;
+  return minutes === null ? !/^\s*\d{1,2}\s*$/.test(value) && sameNumber(value, texts) : texts.includes(String(minutes));
+}
+
 /** Texte parti tel quel dans l'envoi, ou nombre écrit autrement. */
 const given = (value: string, texts: readonly string[], within: boolean): boolean => contained(value, texts, within) || sameNumber(value, texts);
 
@@ -116,7 +153,7 @@ export class TypingLedger {
     if (known) return this.settleCleared(known);
     const field = make();
     const value = field.read();
-    this.entries.set(key, { field, label: field.label(), initial: value, last: value, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false, sent: false });
+    this.entries.set(key, { field, label: field.label(), initial: value, last: value, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false, answered: false, sent: false });
   }
 
   /** Après une frappe ou un choix. */
@@ -124,7 +161,7 @@ export class TypingLedger {
     let e = this.entries.get(key);
     if (!e) {
       const field = make();
-      e = { field, label: field.label(), initial: undefined, last: null, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false, sent: false };
+      e = { field, label: field.label(), initial: undefined, last: null, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false, answered: false, sent: false };
       this.entries.set(key, e);
     }
     e.last = e.field.read();
@@ -132,6 +169,7 @@ export class TypingLedger {
     e.touched = nextRank();
     e.kept = null;
     e.followed = false;
+    e.answered = false;
     e.sent = false;
   }
 
@@ -158,42 +196,63 @@ export class TypingLedger {
 
   /**
    * Envoi réussi : les saisies qu'il contient sont gardées (`copy` : copie de secours ; `write` : vraie écriture). `sentAt` : rang du
-   * départ de l'envoi, une frappe faite ensuite n'y est pas.
+   * départ de l'envoi, une frappe faite ensuite n'y est pas ; `from` : d'où il part.
    */
-  saved(params: unknown, how: 'copy' | 'write', sentAt = Infinity): void {
+  saved(params: unknown, how: 'copy' | 'write', sentAt = Infinity, from: SentFrom = {}): void {
     const texts = textsOf(params, []).map(squash);
-    for (const e of this.entries.values()) {
-      if (e.touched === 0 || e.touched > sentAt || e.last === null || e.field.kind === 'secret') continue;
-      if (how === 'write') e.followed = true;
-      const within = how === 'copy' || e.field.kind === 'rich';
-      e.pieces = e.pieces.filter((p) => !contained(p, texts, within));
-      if (e.last !== '' && e.pieces.length === 0 && contained(e.last, texts, within)) e.kept = how;
+    const holds = (e: Entry, text: string): boolean => contained(text, texts, how === 'copy' || e.field.kind === 'rich') || (how === 'write' && sameAmount(text, texts));
+    if (how === 'write') {
+      for (const e of this.reached({ own: from.own }, sentAt, () => true)) e.followed = true;
+      for (const e of this.reached(from, sentAt, () => true)) e.answered = true;
+    }
+    for (const e of this.reached(from, sentAt, holds)) {
+      e.pieces = e.pieces.filter((p) => !holds(e, p));
+      if (e.last !== '' && e.pieces.length === 0 && holds(e, e.last!)) e.kept = how;
     }
   }
 
+  /** Saisies faites avant l'envoi, dont il porte une valeur (`holds`) et qui sont de l'endroit d'où il part. */
+  private reached(from: SentFrom, sentAt: number, holds: (e: Entry, text: string) => boolean): Entry[] {
+    const hits = [...this.entries].filter(([, e]) => {
+      if (e.touched === 0 || e.touched > sentAt || e.last === null || e.field.kind === 'secret') return false;
+      if (from.own && e.field.saving() === null) return false;
+      return [...e.pieces, e.last].some((text) => holds(e, text));
+    });
+    // Un texte seul est départagé : un choix de même valeur, dans une fenêtre de confirmation, reprend souvent un texte tapé en dessous.
+    const typed = (entry: Entry): boolean => entry.field.kind !== 'choice';
+    const near = from.near && new Set(from.near(hits.filter(([, entry]) => typed(entry)).map(([key]) => key)));
+    return hits.filter(([key, entry]) => !near || !typed(entry) || near.has(key)).map(([, e]) => e);
+  }
+
   /** Envoi réussi, quel qu'il soit : pour la question posée à la fermeture d'une fenêtre (`typedIn`), pas pour la mise à l'abri. */
-  passed(params: unknown, sentAt: number): void {
-    const texts = textsOf(params, []).map(squash);
-    for (const e of this.entries.values()) {
-      if (e.touched === 0 || e.touched > sentAt || e.last === null || e.field.kind === 'secret') continue;
-      e.pieces = e.pieces.filter((p) => !given(p, texts, e.field.kind === 'rich'));
-      if (e.last !== '' && given(e.last, texts, e.field.kind === 'rich')) e.sent = true;
+  passed(sending: Sending): void {
+    const { holds, entries } = this.carried(sending);
+    for (const e of entries) {
+      e.pieces = e.pieces.filter((p) => !holds(e, p));
+      if (e.last !== '' && holds(e, e.last!)) e.sent = true;
     }
+  }
+
+  /** Saisies parties dans cet envoi. */
+  private carried(sending: Sending): { holds: (e: Entry, text: string) => boolean; entries: Entry[] } {
+    const texts = textsOf(sending.params, []).map(squash);
+    const holds = (e: Entry, text: string): boolean => given(text, texts, e.field.kind === 'rich');
+    return { holds, entries: this.reached(sending, sending.at, holds) };
   }
 
   /**
    * Un texte tapé dans ces champs, encore à l'écran, serait-il perdu avec leur fenêtre ? Ni enregistré ni envoyé, ni en route (`flying` :
    * envois en cours). Une case, une liste ou un mot de passe se refont d'un geste ; un champ que l'écran enregistre seul répond pour lui-même.
    */
-  typedIn(here: (key: object) => boolean, flying: readonly unknown[]): boolean {
-    const texts = flying.flatMap((p) => textsOf(p, [])).map(squash);
+  typedIn(here: (key: object) => boolean, flying: readonly Sending[]): boolean {
+    const moving = flying.map((s) => this.carried(s));
     for (const [key, e] of this.entries) {
       const { kind } = e.field;
       if (e.touched === 0 || (kind !== 'text' && kind !== 'rich') || !e.field.connected() || !here(key) || e.field.saving() !== null) continue;
       this.settleCleared(e);
-      const lost = (text: string): boolean => text.trim() !== '' && !given(text, texts, kind === 'rich');
-      // Champ vidé par l'écran sans envoi ensuite : le texte est dans le formulaire, qui attend encore.
-      if (!e.followed && !e.sent && e.pieces.some(lost)) return true;
+      const lost = (text: string): boolean => text.trim() !== '' && !moving.some((m) => m.entries.includes(e) && m.holds(e, text));
+      // Champ vidé par l'écran sans envoi de ce formulaire ensuite : le texte est dans le formulaire, qui attend encore.
+      if (!e.answered && !e.sent && e.pieces.some(lost)) return true;
       if (e.last !== null && e.last !== e.initial && !e.kept && !e.sent && lost(e.last)) return true;
     }
     return false;

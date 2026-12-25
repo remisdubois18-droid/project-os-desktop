@@ -56,7 +56,7 @@ import { useRunner } from '../../components/use-runner';
 
 export const BEFORE_SESSION_TEXTS = {
   title: 'Horaire et lieu',
-  recordingTitle: 'Enregistrer la réunion (facultatif)',
+  recordingTitle: 'Enregistrer le son de la réunion (facultatif)',
   intro: 'Seulement si vous enregistrez la séance ou la faites transcrire : micro, son, transcription, information des participants. Ouvrir ce bloc n’enregistre rien.',
   remote: 'La séance se tient dans l’outil du lien ; Project OS capte le micro de ce poste, et aussi le son du poste si vous choisissez « Micro et son du poste ».',
   linkPrivate: 'Le lien n’est jamais repris au compte rendu ni montré à l’écran public.',

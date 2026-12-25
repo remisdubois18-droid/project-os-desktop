@@ -95,7 +95,7 @@ describe('synthèse « Priorités par projet » en premier', () => {
     const titres = [...html.matchAll(/<summary>(.*?)<\/summary>/g)].map((m) => withoutTags(m[1]!));
     expect(titres).toContain('Détails par projet — météo et date du dernier point, méthode, étape, décisions, risques, budget, dépendances, activité');
     expect(html).toContain('data-portfolio="projets"');
-    for (const h of ['Méthode', 'Étape', 'Décisions attendues', 'Risques', 'Budget', 'Dernière activité']) expect(html).toContain(`<th scope="col">${h}</th>`);
+    for (const h of ['Méthode', 'Étape', 'Décisions à prendre', 'Risques', 'Budget', 'Dernière activité']) expect(html).toContain(`<th scope="col">${h}</th>`);
     // La synthèse précède les détails dans le rendu.
     expect(html.indexOf('data-portfolio="priorites"')).toBeLessThan(html.indexOf('data-portfolio="projets"'));
   });
@@ -113,7 +113,7 @@ describe('synthèse « Priorités par projet » en premier', () => {
     const line = syntheseRow(html, 'Alpha');
     expect(line).toContain('data-portfolio-link="blocked"');
     expect(line).toContain('1 élément bloqué — ouvrir le projet Alpha');
-    expect(line).toContain('2 décisions en attente');
+    expect(line).toContain('2 décisions à prendre');
     expect(line).toMatch(/<\/svg> 2 dépendances en conflit/);
     // Zéro signal : aucun sous-compteur, la valeur 0 reste affichée (jamais masquée par « Sans objet »).
     const quiet = render(overview([row('Calme')]));

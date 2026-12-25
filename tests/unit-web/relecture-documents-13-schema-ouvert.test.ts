@@ -39,14 +39,14 @@ describe('schéma ouvert dans « Documents »', () => {
     const html = await page('carte.posschema', { apart: [{ versionId: 'v1', version: 1, createdBy: 'Sam', common: null }] as never });
     expect(primary(html)).toEqual(['Ouvrir dans Schémas']);
     const texts = buttons(html).map((b) => b.text);
-    for (const absent of ['Voir dans l’application', 'Voir', 'Consulter', 'Consulter la version 1', 'Aperçu du texte', 'Aperçu fidèle (PDF)', 'Exporter en PDF…']) expect(texts).not.toContain(absent);
+    for (const absent of ['Voir dans l’application', 'Voir', 'Consulter', 'Ouvrir la version 1 dans l’éditeur du poste', 'Aperçu du texte', 'Aperçu fidèle (PDF)', 'Exporter en PDF…']) expect(texts).not.toContain(absent);
     expect(html).not.toContain('pas pris en charge');
     expect(html).toContain('dans la rubrique « Schémas »');
     // Les gestes qui marchent restent.
     expect(texts).toEqual(expect.arrayContaining(['Afficher dans le dossier', 'Fiche et statut', 'Garder la version 2']));
     const menu = await gestures('carte.posschema');
     expect(menu).toContain('Exporter une copie');
-    expect(menu).not.toMatch(/Consulter|Aperçu|PDF|Voir la version/);
+    expect(menu).not.toMatch(/éditeur du poste|Aperçu|PDF|Voir la version/);
   });
 
   it('schéma trouvé par la recherche générale : la visionneuse, qui échouerait, ne s’ouvre pas', async () => {
@@ -57,8 +57,8 @@ describe('schéma ouvert dans « Documents »', () => {
   it('un autre document garde ses gestes', async () => {
     const html = await page('note.docx');
     expect(primary(html)).toEqual(['Ouvrir pour modifier']);
-    expect(buttons(html).map((b) => b.text)).toEqual(expect.arrayContaining(['Voir']));
-    expect(await gestures('note.docx')).toMatch(/Consulter la version 2.*Aperçu du texte.*Exporter en PDF…/);
+    expect(buttons(html).map((b) => b.text)).toEqual(expect.arrayContaining(['Voir ici']));
+    expect(await gestures('note.docx')).toMatch(/Ouvrir la version 2 dans l’éditeur du poste.*Aperçu du texte.*Exporter en PDF…/);
     expect(html).not.toContain('Ouvrir dans Schémas');
   });
 });

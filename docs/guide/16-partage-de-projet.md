@@ -74,7 +74,7 @@ prêt : elle n’a pas le bouton **Rendre le projet**.
 | Les éléments du projet : actions, cartes, risques, décisions, réunions | Les documents et les pièces jointes |
 | L’historique et les commentaires | Les sons, les transcriptions et les notes privées |
 | Les éléments supprimés et les anciens textes | Les temps passés, les affectations et les restes à faire en heures |
-| Avec un prêt seulement : les jours de travail | Les messageries, les connexions et les liens vers d’autres projets |
+| Avec un prêt seulement : les jours de travail | Le programme du projet, les messageries, les connexions et les liens vers d’autres projets |
 
 **À savoir :**
 
@@ -193,7 +193,8 @@ Votre copie reste chez vous, en lecture seule. Vous pouvez encore la lire, y che
 1. Cliquez sur **Voir** pour aller dans **Partage de projets**. **Fermer** retire le message pour de bon.
 2. Cliquez sur **Voir ce que contient ce fichier**.
 3. Lisez **Pendant votre absence** : le nombre d’ajouts, de modifications et de décisions, par jour et par personne.
-4. Cliquez sur **Reprendre**. Votre projet est mis à jour, et le prêt est fini.
+4. Si le retour efface un élément pour de bon, lisez ce qui disparaîtra aussi chez vous : temps passés, notes privées, enregistrements.
+5. Cliquez sur **Reprendre**. Votre projet est mis à jour, et le prêt est fini.
 
 **À savoir :**
 

@@ -57,6 +57,16 @@ describe('registre des champs touchés', () => {
     expect(kept(l)).toEqual([{ label: 'Note', value: 'Rappeler la banque demain' }]);
   });
 
+  it('coupures-12 : « 35 min » tapé, 35 envoyé : parti ; une quantité absente de l’envoi reste gardée', () => {
+    const l = new TypingLedger();
+    type(l, new FakeField('Durée'), '35 min');
+    l.saved({ itemId: 'x', minutes: 35 }, 'write');
+    expect(kept(l)).toEqual([]);
+    type(l, new FakeField('Quantité'), ' 3');
+    l.saved({ note: 30 }, 'write');
+    expect(kept(l).map((f) => f.label)).toEqual(['Quantité']);
+  });
+
   it('l’envoi d’un autre texte ne fait pas passer la saisie pour enregistrée', () => {
     const l = new TypingLedger();
     type(l, new FakeField('Durée'), '1');
@@ -348,9 +358,9 @@ describe('fenêtre qui se ferme : un texte tapé serait-il perdu ?', () => {
   it('non dès que le texte est parti dans un envoi réussi, même en route ; une frappe ensuite compte de nouveau', () => {
     const l = new TypingLedger();
     const f = field(l, '1 234,50', 'Montant');
-    expect(l.typedIn(() => true, [{ id: 'b1', amount: 1234.5 }])).toBe(false);
-    expect(l.typedIn(() => true, [{ id: 'b1', amount: 12 }])).toBe(true);
-    l.passed({ id: 'b1', amount: 1234.5 }, nextRank());
+    expect(l.typedIn(() => true, [{ params: { id: 'b1', amount: 1234.5 }, at: nextRank() }])).toBe(false);
+    expect(l.typedIn(() => true, [{ params: { id: 'b1', amount: 12 }, at: nextRank() }])).toBe(true);
+    l.passed({ params: { id: 'b1', amount: 1234.5 }, at: nextRank() });
     expect(l.typedIn(() => true, [])).toBe(false);
     type(l, f, '1 300');
     expect(l.typedIn(() => true, [])).toBe(true);
@@ -361,14 +371,14 @@ describe('fenêtre qui se ferme : un texte tapé serait-il perdu ?', () => {
     const f = field(l, 'Refaire');
     const sentAt = nextRank();
     type(l, f, 'Refaire l’accueil');
-    l.passed({ title: 'Refaire l’accueil' }, sentAt);
+    l.passed({ params: { title: 'Refaire l’accueil' }, at: sentAt });
     expect(l.typedIn(() => true, [])).toBe(true);
   });
 
   it('un envoi sans écriture ne compte que pour la fermeture : la mise à l’abri garde sa copie', () => {
     const l = new TypingLedger();
     field(l, 'Bonjour à tous, voici le point', 'Message');
-    l.passed({ text: 'Bonjour à tous, voici le point' }, nextRank());
+    l.passed({ params: { text: 'Bonjour à tous, voici le point' }, at: nextRank() });
     expect(l.typedIn(() => true, [])).toBe(false);
     expect(kept(l)).toEqual([{ label: 'Message', value: 'Bonjour à tous, voici le point' }]);
   });
@@ -378,13 +388,76 @@ describe('fenêtre qui se ferme : un texte tapé serait-il perdu ?', () => {
     const f = field(l, 'Alice', 'Participants');
     f.value = '';
     expect(l.typedIn(() => true, [])).toBe(true);
-    l.passed({ people: ['Alice'] }, nextRank());
+    l.passed({ params: { people: ['Alice'] }, at: nextRank() });
     expect(l.typedIn(() => true, [])).toBe(false);
   });
 
   it('champ que l’écran enregistre seul : il répond pour lui-même', () => {
     const l = new TypingLedger();
     field(l, 'Nouveau titre').state = 'waiting';
+    expect(l.typedIn(() => true, [])).toBe(false);
+  });
+});
+
+describe('même valeur tapée à deux endroits : seule celle qui est partie est gardée', () => {
+  const pair = () => {
+    const l = new TypingLedger();
+    const auto = new FakeField('Échéance', '', 'text', true);
+    auto.state = 'waiting';
+    type(l, auto, '2027-01-20');
+    const limit = type(l, new FakeField('Date limite', '', 'text', true), '2027-01-20');
+    return { l, auto, limit };
+  };
+  const params = { id: 'i1', rev: 3, fields: { echeance: '2027-01-20' } };
+
+  it('champ que la fiche enregistre seul : la date limite reste à demander, en route comme après, et à mettre à l’abri', () => {
+    const { l } = pair();
+    const sending = { params, at: nextRank(), own: true };
+    expect(l.typedIn(() => true, [sending])).toBe(true);
+    l.passed(sending);
+    l.saved(params, 'write', sending.at, sending);
+    expect(l.typedIn(() => true, [])).toBe(true);
+    expect(kept(l).map((f) => f.label)).toContain('Date limite');
+  });
+
+  it('autre formulaire : ne comptent que les champs proches du geste', () => {
+    const { l, auto, limit } = pair();
+    auto.state = null;
+    const sending = { params, at: nextRank(), near: (keys: readonly object[]) => keys.filter((k) => k === auto) };
+    l.passed(sending);
+    l.saved(params, 'write', sending.at, sending);
+    expect(l.typedIn((k) => k === auto, [])).toBe(false);
+    expect(l.typedIn((k) => k === limit, [])).toBe(true);
+  });
+
+  it('choix fait dans une fenêtre de confirmation : il ne retient pas pour lui seul les textes de la fenêtre d’en dessous', () => {
+    const l = new TypingLedger();
+    type(l, new FakeField('Première écriture', '', 'text', true), 'Paul');
+    type(l, new FakeField('Seconde écriture', '', 'text', true), 'Claire');
+    const radio = type(l, new FakeField('Écriture gardée', '', 'choice', true), 'Paul');
+    const near = (keys: readonly object[]) => (keys.includes(radio) ? [radio] : keys);
+    l.passed({ params: { keep: 'Paul', absorb: 'Claire' }, at: nextRank(), near });
+    expect(l.typedIn(() => true, [])).toBe(false);
+  });
+
+  it('identifiants, révision et rang ne sont pas des valeurs tapées ; une quantité, si', () => {
+    const l = new TypingLedger();
+    const f = type(l, new FakeField('Répéter tous les', '1', 'text', true), '3');
+    const at = nextRank();
+    l.passed({ params: { id: '3', projectId: '3', rev: 3, fromVersion: 3, position: 3 }, at });
+    expect(l.typedIn((k) => k === f, [])).toBe(true);
+    l.passed({ params: { rev: 3, every: 3 }, at });
+    expect(l.typedIn((k) => k === f, [])).toBe(false);
+  });
+
+  it('texte repris puis vidé par l’écran : une écriture d’un autre formulaire ne le garde pas', () => {
+    const l = new TypingLedger();
+    const f = type(l, new FakeField('Participants', '', 'text', true), 'Alice');
+    f.value = '';
+    l.visit(f, () => f);
+    l.saved({ title: 'Autre' }, 'write', nextRank(), { own: true });
+    expect(l.typedIn(() => true, [])).toBe(true);
+    l.saved({ people: 'transformé' }, 'write', nextRank());
     expect(l.typedIn(() => true, [])).toBe(false);
   });
 });

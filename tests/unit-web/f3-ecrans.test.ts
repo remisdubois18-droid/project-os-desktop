@@ -165,7 +165,8 @@ describe('F3 — « Reprendre » : offre, motif, mode', () => {
 
 describe('F3 — donner : ce qui voyage', () => {
   it('les avertissements de F2 et la mention qu’un prêt ne verrouille rien', () => {
-    const v = givePreviewView({ projectId: 'p', projectName: 'Déménagement', size: 1, counts: { items: 4 }, events: 3, head: null, warnings: ['2 documents sont seulement sur ce poste.'], notCarried: {}, closesHolding: true });
+    const v = givePreviewView({ projectId: 'p', projectName: 'Déménagement', size: 1, counts: { items: 4 }, events: 3, head: null, warnings: ['2 documents sont seulement sur ce poste.'], notCarried: { 'station:meeting_private_notes': 1, 'workspace:portfolio_project_class': 1 }, closesHolding: true });
+    expect(v.stays).toEqual(['1 note privée de réunion n’est pas reprise.', 'Le programme et la direction du projet, choisis dans votre portefeuille, ne sont pas repris.']);
     expect(v.warnings).toEqual(['2 documents sont seulement sur ce poste.']);
     expect(v.notes.join(' ')).toContain('confirmation vous sera demandée'); // F3B : la phrase ne dit plus « n’empêche rien »
     expect(v.notes.join(' ')).toContain('vous ne le tenez plus');

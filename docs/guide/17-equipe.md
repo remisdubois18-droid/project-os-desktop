@@ -404,7 +404,7 @@ Deux personnes ont modifié le même document en même temps ? **Les deux versio
 L’autre porte la mention **à part**. La page du document propose, par exemple pour les versions 4 et 5 :
 
 - « Comparer et fusionner la version 4 », pour un document Word ;
-- « Consulter la version 4 », pour les autres fichiers ;
+- « Ouvrir la version 4 dans l’éditeur du poste », pour les autres fichiers ;
 - « Garder la version 5 » : la question est réglée pour toute l’équipe. La version 4 reste dans la liste.
 
 Ce dernier choix attend que les deux fichiers soient arrivés chez vous.

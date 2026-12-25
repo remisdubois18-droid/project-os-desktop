@@ -51,8 +51,8 @@ test('modèle, détail d’un nombre, filtre, cadre ajouté ; relance', async ()
 
   // Composer : un tableau des actions par projet, détaillé par situation.
   await page.getByRole('button', { name: 'Modifier', exact: true }).click();
-  await page.getByRole('button', { name: 'Ajouter un cadre' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ajouter un cadre' });
+  await page.getByRole('button', { name: 'Ajouter un encart' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ajouter un encart' });
   await dialog.getByLabel('Présentation').selectOption({ label: 'Un tableau' });
   await dialog.getByLabel('Détailler par').selectOption({ label: 'Situation' });
   await expect(dialog.getByRole('columnheader', { name: 'En retard' })).toBeVisible();

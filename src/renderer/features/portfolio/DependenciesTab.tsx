@@ -57,7 +57,7 @@ function AddDependency({ ctx }: { ctx: ProjectContext }) {
       <ErrorBanner error={error} title="Dépendance non ajoutée." />
       <div className="portfolio-add-grid">
         <div>
-          <label htmlFor="portfolio-dep-from">Élément du projet (aval)</label>
+          <label htmlFor="portfolio-dep-from">Élément du projet qui attend</label>
           <select id="portfolio-dep-from" value={fromId} onChange={(e) => setFromId(e.target.value)}>
             <option value="">— Choisir —</option>
             {sources.map((i) => (
@@ -72,7 +72,7 @@ function AddDependency({ ctx }: { ctx: ProjectContext }) {
           <input id="portfolio-dep-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div>
-          <label htmlFor="portfolio-dep-to">Dépend de (amont)</label>
+          <label htmlFor="portfolio-dep-to">Élément attendu</label>
           <select id="portfolio-dep-to" value={selected} onChange={(e) => setToId(e.target.value)}>
             <option value="">{list.length || !targets.data ? '— Choisir —' : 'Aucun élément trouvé'}</option>
             {list.map((t) => (
@@ -136,8 +136,8 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
       <ExportDependenciesAction today={today} projectId={pid} fileName={`Dépendances ${ctx.project.name}`} disabled={q.data.edges.length === 0} />
       {declaresDates(ctx) ? null : (
         <p className="muted small" data-portfolio="sans-dates">
-          La méthode de ce projet ne déclare pas de dates (début, échéance) : seuls les conflits d’état (amont supprimé ou
-          annulé) sont détectés. Une nouvelle version de la méthode peut ajouter ces dates dans le Studio.
+          La méthode de ce projet ne déclare pas de dates (début, échéance) : seuls les conflits d’état (élément attendu
+          supprimé ou annulé) sont détectés. Une nouvelle version de la méthode peut ajouter ces dates dans le Studio.
         </p>
       )}
       <section className="portfolio-block" aria-labelledby="portfolio-out-title">
@@ -177,7 +177,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </section>
       <section className="portfolio-block" aria-labelledby="portfolio-in-title">
-        <h3 id="portfolio-in-title">Nécessaire à (autres projets)</h3>
+        <h3 id="portfolio-in-title">Bloque (autres projets)</h3>
         {incoming.length === 0 ? (
           <p className="muted small">Aucun élément d’un autre projet ne dépend de ce projet.</p>
         ) : (
@@ -196,7 +196,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
                 ) : null
               }
             />
-            <p className="muted small">Ces dépendances appartiennent au projet de l’élément aval : elles se retirent depuis ce projet.</p>
+            <p className="muted small">Ces dépendances appartiennent au projet de l’élément qui attend : elles se retirent depuis ce projet.</p>
           </>
         )}
       </section>

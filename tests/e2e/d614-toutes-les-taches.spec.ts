@@ -59,7 +59,7 @@ test('le Kanban de tous les projets suit les règles de chaque projet et reste l
   await expect(carte('Rédiger les pages').locator('.project-code')).toHaveText('SITE');
   await expect(carte('Réserver le camion').locator('.project-code')).toHaveText('Déménagement');
   await expect(colonne('Sans statut')).toContainText('Visiter un salon');
-  await expect(carte('Reprendre les contrats')).toContainText('2 j de retard');
+  await expect(carte('Reprendre les contrats')).toContainText('2 jours de retard');
   await photo(page, 'kanban');
 
   // Glisser : le vrai statut change, puis « Annuler ».

@@ -149,7 +149,7 @@ test('document : modifié puis comparé, son ancienne version se relit, même do
     await page.keyboard.press('Escape');
 
     // Revenir à l'ancienne version : une copie, hors de l'Espace de travail et du dossier du projet.
-    await gesteVersion(doc, 1, 'Consulter la version 1');
+    await gesteVersion(doc, 1, 'Ouvrir la version 1 dans l’éditeur du poste');
     await expect.poll(async () => (await opened()).length).toBe(1);
     copy = (await opened())[0]!;
     expect(copy.startsWith(dir) || copy.startsWith(folder)).toBe(false);
@@ -157,7 +157,7 @@ test('document : modifié puis comparé, son ancienne version se relit, même do
 
     // Dossier du projet absent : l'historique se relit encore. Revenu, le document s'ouvre de nouveau.
     renameSync(folder, `${folder}-parti`);
-    await gesteVersion(doc, 2, 'Consulter la version 2');
+    await gesteVersion(doc, 2, 'Ouvrir la version 2 dans l’éditeur du poste');
     await expect.poll(async () => (await opened()).length).toBe(2);
     expect(readPart((await opened())[1]!)).toContain('seconde rédaction');
     renameSync(`${folder}-parti`, folder);

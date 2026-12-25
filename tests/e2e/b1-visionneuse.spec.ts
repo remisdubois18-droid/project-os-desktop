@@ -116,7 +116,7 @@ async function openDocumentsTab(page: Page): Promise<void> {
 const row = (page: Page, title: string): Locator => page.locator('.documents-row').filter({ hasText: title }).first();
 const documentArticle = (page: Page): Locator => page.locator('.documents-document').first();
 const viewer = (page: Page): Locator => page.locator('[data-viewer]');
-const voir = (page: Page, version = 1): Locator => documentArticle(page).locator(`tr[data-version="${version}"]`).getByRole('button', { name: `Voir la version ${version} dans l’application` });
+const voir = (page: Page, version = 1): Locator => documentArticle(page).locator(`tr[data-version="${version}"]`).getByRole('button', { name: `Voir ici la version ${version}` });
 
 // Le projet de types des essais n'a pas la bibliothèque DOM : formes minimales de ce que les fonctions évaluées dans la page touchent.
 interface PageImage {
@@ -454,7 +454,7 @@ test('PDF abîmé, versions et copie de travail : message clair, aucune page de 
   await row(page, 'altere').click();
   await expect(documentArticle(page).locator('tr[data-version="1"]')).toContainText('fichier altéré');
   await expect(voir(page)).toBeDisabled();
-  await expect(documentArticle(page).getByRole('button', { name: 'Voir dans l’application' })).toHaveCount(0);
+  await expect(documentArticle(page).getByRole('button', { name: 'Voir ici', exact: true })).toHaveCount(0);
   await shot(page, 'b1-version-alteree');
   await app.close();
 });

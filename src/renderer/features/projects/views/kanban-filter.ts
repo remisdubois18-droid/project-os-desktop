@@ -11,6 +11,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { addDays } from '../../../../core/domain/dates';
 import { renderPlain } from '../../../../core/domain/rich-text';
+import { searchFold } from '../../../../core/domain/search-text';
 import { foldText } from '../../../../core/domain/text';
 import { periodOf } from '../../../../core/finance/workload';
 import { dateOf, roleOf } from './common';
@@ -190,7 +191,7 @@ function haystack(card: FilterCard, env: FilterEnv): string {
   const key = `${card.title}\u0000${card.ref}\u0000${description}`;
   const hit = haystacks.get(card);
   if (hit && hit.key === key) return hit.folded;
-  const folded = foldText(key.replace(/\u0000/g, ' '));
+  const folded = searchFold(key.replace(/\u0000/g, ' '));
   haystacks.set(card, { key, folded });
   return folded;
 }
@@ -200,7 +201,7 @@ export function matchesFilter(card: FilterCard, f: KanbanFilter, env: FilterEnv)
   const words = wordsOf(f.text);
   if (words.length > 0) {
     const text = haystack(card, env);
-    if (!words.every((w) => text.includes(foldText(w)))) return false;
+    if (!words.every((w) => text.includes(searchFold(w)))) return false;
   }
   if (f.labelIds.length > 0 || f.noLabel) {
     const own = env.labelIdsOf(card.id);

@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { availableColumns, groupList, weekEndOf, type ListGroup } from '../../../../core/domain/list-display';
+import { availableColumns, groupList, type ListGroup } from '../../../../core/domain/list-display';
 import { itemWritable, typesWritable } from '../../../../core/domain/project-writable';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
@@ -146,7 +146,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const today = toIsoDate(new Date());
   const labelList = labels.state?.labels;
   const groups = useMemo(
-    () => (copy ? null : groupList({ def, view, items: rows, by: display.groupBy, today, weekEnd: weekEndOf(today), labels: labelList ?? [], labelsOf: labels.labelsOf })),
+    () => (copy ? null : groupList({ def, view, items: rows, by: display.groupBy, today, labels: labelList ?? [], labelsOf: labels.labelsOf })),
     // `labels.state` suit chaque étiquette posée ; `labelsOf` change à chaque rendu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [copy, def, view, rows, display.groupBy, today, labels.state],

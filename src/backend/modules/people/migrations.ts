@@ -121,4 +121,14 @@ export const peopleMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'people.0008_came_with',
+    description: 'Liste des personnes : avec quelle fiche fusionnée une autre écriture est arrivée, pour la rendre avec elle',
+    up(db) {
+      db.exec(`
+        -- '' : ancien nom de la personne ; sinon le nom de la fiche fusionnée (cette écriture même, ou celle qu'elle a suivie). Vide : inconnu.
+        ALTER TABLE people_aliases ADD COLUMN came_with TEXT;
+      `);
+    },
+  },
 ];

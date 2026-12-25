@@ -45,7 +45,7 @@ describe('validation du bloc modules.raid', () => {
 
   it('revue d’un type absent de modules.risks ; décision d’un type sans trait decision', () => {
     expect(issuesOf({ riskReviews: [{ typeKey: 'action', nextReviewField: 'echeance' }], decisions: [{ typeKey: 'action', reasonField: 'description' }] })).toEqual([
-      { path: 'modules.raid.riskReviews.0.typeKey', message: 'Le type « Action » n’est pas configuré dans le module Risques (bloc « modules.risks » valide) : sa revue ne peut pas être réglée.' },
+      { path: 'modules.raid.riskReviews.0.typeKey', message: 'Le type « Action » n’est pas configuré dans le registre des risques : sa revue ne peut pas être réglée.' },
       { path: 'modules.raid.decisions.0.typeKey', message: 'Le type « Action » doit porter l’usage « Décision ».' },
     ]);
   });

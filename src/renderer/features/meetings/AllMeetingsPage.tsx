@@ -8,6 +8,7 @@ import type { GuestMeetingSummary, MeetingSummary } from '../../../core/contract
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import type { StateCategory } from '../../../core/contracts/method';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { searchFold } from '../../../core/domain/search-text';
 import { compareSummaries } from '../../../core/meetings/order';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -74,7 +75,7 @@ function guestStateLabel(g: Pick<GuestMeetingSummary, 'date' | 'category'>, toda
 export function meetingRows(all: readonly Row[], p: { period: Period; query: string; today: string }): Row[] {
   const { period, today } = p;
   const weekEnd = addDays(today, 6);
-  const q = p.query.trim().toLocaleLowerCase('fr');
+  const q = searchFold(p.query).trim();
   const back = period === 'past' ? -1 : 1;
   return all
     .filter(({ meeting: m }) => {
@@ -83,7 +84,7 @@ export function meetingRows(all: readonly Row[], p: { period: Period; query: str
       if (period === 'past') return !!m.date && m.date < today;
       return true;
     })
-    .filter(({ project, meeting: m }) => !q || `${m.item.ref} ${m.item.title} ${project.name}`.toLocaleLowerCase('fr').includes(q))
+    .filter(({ project, meeting: m }) => !q || searchFold(`${m.item.ref} ${m.item.title} ${project.name}`).includes(q))
     .sort((a, b) => back * compareSummaries(a.meeting, b.meeting) || a.project.name.localeCompare(b.project.name, 'fr'));
 }
 
@@ -154,7 +155,7 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
                 <th scope="col">Date</th>
                 <th scope="col">Réunion</th>
                 <th scope="col">Projet</th>
-                <th scope="col">État</th>
+                <th scope="col">Statut</th>
                 <th scope="col">Compte rendu</th>
               </tr>
             </thead>
@@ -194,7 +195,7 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
                     <th scope="col">Date</th>
                     <th scope="col">Réunion</th>
                     <th scope="col">Projet</th>
-                    <th scope="col">État</th>
+                    <th scope="col">Statut</th>
                     <th scope="col">Compte rendu</th>
                   </tr>
                 </thead>

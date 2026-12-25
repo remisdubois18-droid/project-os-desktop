@@ -526,7 +526,8 @@ export function meetingStartLabel(h: MeetingHours, stationZone?: string): string
   return `${clockLabel(h.start)}${zoneLabel(h, stationZone)}`;
 }
 
-const clockLabel = (t: string) => t.replace(':', ' h ');
+/** « 09:20 » → « 09 h 20 ». */
+export const clockLabel = (t: string) => t.replace(':', ' h ');
 const zoneLabel = (h: MeetingHours, stationZone?: string) => (stationZone !== undefined && stationZone !== h.timeZone ? ` (fuseau ${h.timeZone})` : '');
 
 /* ------------------------------------------------------------------ Notes privées (mandat D-288, r3-avant, RD-2g, D-299) */

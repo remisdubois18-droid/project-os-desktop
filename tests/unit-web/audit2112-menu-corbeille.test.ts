@@ -1,5 +1,5 @@
 /**
- * Audit du 21/12/2026 (NOV-19) : « Corbeille du projet » sous le menu du projet, seulement quand la rubrique « Éléments
+ * Audit du 21/12/2026 (NOV-19) : « Éléments supprimés » sous le menu du projet, seulement quand la rubrique « Éléments
  * supprimés » existe (pas sur une copie de projet), marquée quand elle est ouverte.
  */
 import { createElement } from 'react';
@@ -13,14 +13,14 @@ const groups = (withTrash: boolean) => [
 ];
 const render = (withTrash: boolean, active = 'cockpit') => renderToStaticMarkup(createElement(ProjectMenu<string>, { groups: groups(withTrash), active, onChange: () => undefined, onSpace: () => undefined }));
 
-describe('lien « Corbeille du projet »', () => {
+describe('lien « Éléments supprimés »', () => {
   it('présent quand la rubrique existe, après les espaces', () => {
     const html = render(true);
-    expect(html).toMatch(/<button[^>]*data-testid="project-menu-trash"[^>]*>Corbeille du projet<\/button>/);
+    expect(html).toMatch(/<button[^>]*data-testid="project-menu-trash"[^>]*>Éléments supprimés<\/button>/);
     expect(html.indexOf('project-menu-trash')).toBeGreaterThan(html.indexOf('project-spaces-list'));
   });
   it('absent sans la rubrique (copie de projet)', () => {
-    expect(render(false)).not.toContain('Corbeille du projet');
+    expect(render(false)).not.toContain('Éléments supprimés');
   });
   it('marqué quand la corbeille est ouverte', () => {
     expect(render(true, 'tab:trash')).toMatch(/aria-current="page"[^>]*data-testid="project-menu-trash"|data-testid="project-menu-trash"[^>]*aria-current="page"/);

@@ -4,6 +4,7 @@
  * applique la contrainte, après accord. Une tâche qui a des sous-éléments ne reçoit qu'une date limite.
  */
 import { useRef, useState } from 'react';
+import { useFocusKept } from '../../components/focus-kept';
 import type { Item, Link } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { dateDrivers, type DateDrivers, type DriverLink, type LatestPlace } from '../../../core/domain/date-drivers';
@@ -30,7 +31,7 @@ export const SCHEDULING_TITLE = 'Dates imposées';
 export const SCHEDULING_NONE = 'Aucune contrainte, aucune date limite.';
 export const SCHEDULING_EDIT = 'Imposer une date…';
 export const SCHEDULING_WHY = 'Pourquoi cette date ?';
-const SCHEDULING_HINT = 'Enregistrer ne déplace pas la tâche. « Recalculer le planning… » applique ensuite la contrainte, après votre accord.';
+const SCHEDULING_HINT = 'Enregistrer ne déplace pas l’élément. « Recalculer le planning… » applique ensuite la contrainte, après votre accord.';
 const SCHEDULING_IDLE = 'Cette contrainte n’agit plus : les dates suivent les sous-éléments.';
 const SCHEDULING_PARENT = 'Ses dates suivent ses sous-éléments : seule une date limite se pose ici.';
 
@@ -175,6 +176,8 @@ export function ItemSchedulingSection({ item, def, items }: { item: Item; def: M
   const [error, setError] = useState('');
   const [why, setWhy] = useState<string[] | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const section = useRef<HTMLElement>(null);
+  useFocusKept(section, '[data-testid="item-scheduling-open"]');
   /** Fait `work`, l'erreur dite dans la section ; vrai si tout s'est bien passé. */
   const act = async (work: () => Promise<void>): Promise<boolean> => {
     setBusy(true);
@@ -213,7 +216,7 @@ export function ItemSchedulingSection({ item, def, items }: { item: Item; def: M
   if (!showsScheduling(def, item)) return null;
   const parent = items.some((i) => i.parentId === item.id && !i.deletedAt);
   return (
-    <section data-testid="item-scheduling" aria-label={SCHEDULING_TITLE}>
+    <section ref={section} data-testid="item-scheduling" aria-label={SCHEDULING_TITLE}>
       <h3>{SCHEDULING_TITLE}</h3>
       <p className="small" data-testid="item-scheduling-value">
         {schedulingSummary(now)}
@@ -283,13 +286,15 @@ export function ItemSchedulingSection({ item, def, items }: { item: Item; def: M
           </button>
         </form>
       )}
-      {why !== null && (
-        <ul className="small" data-testid="item-scheduling-reasons">
-          {why.map((line, n) => (
-            <li key={n}>{line}</li>
-          ))}
-        </ul>
-      )}
+      <div role="status">
+        {why !== null && (
+          <ul className="small" data-testid="item-scheduling-reasons">
+            {why.map((line, n) => (
+              <li key={n}>{line}</li>
+            ))}
+          </ul>
+        )}
+      </div>
       {error && (
         <p className="small" role="alert">
           {error}

@@ -433,7 +433,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
   const byState = [...byStateMap.values()].filter((g) => g.count > 0).map((g) => ({ ...g, overrun: overrun(g.totals, has) }));
   explanations.push({
     key: 'by_state',
-    label: 'Ventilation par état',
+    label: 'Ventilation par statut',
     value: null,
     text: 'Sommes par statut du type (cycle d’achat configuré dans la méthode), dans l’ordre des statuts ; les statuts « annulé » sont affichés pour information et exclus des totaux.',
   });

@@ -63,7 +63,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Si la méthode le prévoit, une fiche cite plusieurs personnes. Chacune la retrouve dans « Mon travail », et le responsable reste unique.
 - Une liste, un Kanban et la frise du Planning se regroupent par ce champ.
 - Si une fiche change ailleurs pendant votre saisie, vos changements sont gardés. Pour un même champ, vous choisissez la valeur.
-- Après une suppression, le message propose « Annuler ». Plus tard, « Corbeille du projet », sous le menu, retrouve l’élément.
+- Après une suppression, le message propose « Annuler ». Plus tard, « Éléments supprimés », sous le menu, retrouve l’élément.
+- Un tri suit l’ordre de la méthode, ou l’alphabet français. Une case vide reste en dernier. La recherche ne tient plus compte des accents.
 
 ### Kanban
 
@@ -215,15 +216,22 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Le rouge et une main signalent un blocage. Le jaune signale un retard, écrit en jours.
 - Paramètres › Apparence règle le thème et la taille du texte : normale, grande ou très grande.
 - Chaque page a un seul bouton bleu, pour son action principale. Le reste est sous « Autres gestes », et les explications sous « En savoir plus ».
+- Les mots sont plus simples et partout les mêmes : « Statut », « Décisions à prendre », « 3 jours de retard ».
+- Une dépendance se lit « élément qui attend » et « élément attendu ». Un rapport se compose d’encarts.
 
 ### Corrections
 
 - Une lecture qui échoue est dite à l’écran, avec « Réessayer ». Une liste non lue ne passe jamais pour une liste vide.
 - Un disque plein, un fichier ouvert ailleurs ou un serveur muet sont expliqués, avec quoi faire.
 - Un projet prêté ou enregistré avec la version 0.9.1 se reprend et se rend après la mise à jour.
-- Un retour de projet perdu ou refusé se refait, avec « Refaire le retour ».
+- Un retour de projet perdu ou refusé se refait, avec « Refaire le retour ». Avant de reprendre, l’écran compte ce qui s’effacera chez vous.
+- Défaire une fusion de deux personnes rend à chacune ses anciens noms.
+- Un projet dupliqué laisse vide un nom presque pareil à celui d’une personne de votre liste. Le bilan dit où le choisir.
 - Un écran en panne ou une fiche illisible laisse le reste utilisable. « Réessayer cet écran » relance l’écran.
 - Quitter une page non enregistrée demande confirmation. Une note de réunion tapée juste avant la fermeture est gardée.
+- Archiver ou supprimer une fiche prévient si un commentaire commencé n’est pas publié. Si un collègue la supprime, vous pouvez copier votre texte.
+- Un long texte s’enregistre au moins toutes les vingt secondes. Si la Fiche projet change ailleurs, votre saisie reste à l’écran.
+- Au clavier, après un geste dans une fiche ou une fenêtre, vous restez où vous étiez.
 - Un total du budget est toujours la somme des montants affichés. L’avancement compte les actions, les livrables, les jalons et les documents.
 - Un Gantt qui commence dans le futur s’ouvre toujours avec ses dates et ses flèches.
 - Quand un antivirus ou une sauvegarde tient un fichier de l’équipe, l’écran le dit, et l’échange reprend tout seul.

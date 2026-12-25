@@ -2,10 +2,13 @@
  * Suppression définitive et fichiers du projet : ce que l'emprunteur a supprimé pour de bon disparaît aussi chez le prêteur, qui le lit avant ;
  * un projet supprimé pour de bon ici est dit tel, sans accuser son fichier.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { call, relayKit, type RelayKit, type Station } from './f3-montage';
+import { newId } from '../../src/core/domain/ids';
+import { fromTemplate } from '../../src/core/surveys';
+import { sha } from './f1a-montage';
 import { forgedCopy, inspectAt, pathIn, projected, setDay, sql, tableOf, takeAt, without } from './f3-retour-montage';
 
 let kit: RelayKit;
@@ -23,6 +26,31 @@ async function lend(from: Station, to: Station, day: string): Promise<void> {
   await takeAt(pathIn(kit, gift), to);
 }
 const intact = (s: Station) => expect(sql(s, 'PRAGMA foreign_key_check')).toEqual([]);
+/** Toute cellule qui cite encore l'un de ces objets ou de ces textes, hors l'objet d'un événement effacé. */
+function residue(s: Station, patterns: readonly string[]): string[] {
+  return sql<{ t: string; c: string }>(s, "SELECT m.name AS t, c.name AS c FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'")
+    .filter(({ t, c }) => !(t === 'events' && c === 'entity_id'))
+    .flatMap(({ t, c }) => patterns.filter((p) => sql(s, `SELECT 1 FROM "${t}" WHERE instr(CAST("${c}" AS TEXT), ?) > 0 LIMIT 1`, p).length > 0).map((p) => `${t}.${c} : ${p}`));
+}
+/** Ce que seul le poste du prêteur garde d'une tâche et d'une réunion ; rend le chemin du son. */
+async function stationData({ app, directory }: Station, task: string, meeting: string): Promise<string> {
+  const { db } = app.requireSession();
+  const at = '2026-10-20T10:00:00.000Z';
+  await call(app, 'people.add', { name: 'Marie' });
+  const person = (await call(app, 'people.list', {})).people[0].id;
+  await call(app, 'resources.assign', { projectId: P(), itemId: task, parts: [{ personId: person, percent: 40 }] });
+  db.run("INSERT INTO timesheets_entries (project_id, item_id, person_id, day, quantity, unit, updated_at, updated_by) VALUES (?, ?, ?, '2026-10-20', 2, 'h', ?, 'Paul')", P(), task, person, at);
+  db.run("INSERT INTO timesheets_remaining (item_id, project_id, remaining, unit, updated_at, updated_by) VALUES (?, ?, 3, 'h', ?, 'Paul')", task, P(), at);
+  await call(app, 'meetings.savePrivateNotes', { meetingId: meeting, agendaId: null, text: 'Note que Paul garde pour lui' });
+  const [consent, recording] = [newId(), newId()];
+  const sound = `files/recordings/${meeting}/${recording}.webm`;
+  mkdirSync(join(directory, 'files', 'recordings', meeting), { recursive: true });
+  writeFileSync(join(directory, sound), 'voix');
+  db.run("INSERT INTO recording_consents (id, meeting_id, project_id, kind, decision, participants_informed, data_sent, at, by_name) VALUES (?, ?, ?, 'recording', 'granted', 1, '[]', ?, 'Paul')", consent, meeting, P(), at);
+  db.run("INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by) VALUES (?, ?, ?, ?, ?, 'son.webm', 'audio/webm', 4, ?, ?, 'Paul')", recording, meeting, P(), consent, sound, sha('voix'), at);
+  db.run("INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by) VALUES (?, ?, ?, ?, 1, 'Paroles de la réunion', '[]', 'P', 'm', 'local', ?, ?, 21, ?, 'Paul')", newId(), recording, meeting, P(), consent, sha('Paroles de la réunion'), at);
+  return join(directory, sound);
+}
 const handBack = async (s: Station): Promise<string> => pathIn(kit, await call(s.app, 'projectfile.handBack', { projectId: P(), plain: true }));
 
 describe('prêt', () => {
@@ -56,6 +84,81 @@ describe('prêt', () => {
     await lend(paul, marie, '2026-11-05');
     expect(sql(marie, 'SELECT 1 FROM items WHERE id = ?', seed.items.a1)).toEqual([]);
     intact(marie);
+  });
+
+  it('ce que seul le poste du prêteur garde de ces éléments part aussi, voix comprise, et c’est dit avant', async () => {
+    kit = await relayKit();
+    const { paul, marie, seed } = kit;
+    const { a1, meeting } = seed.items;
+    const sound = await stationData(paul, a1, meeting);
+    const survey = await call(paul.app, 'survey.create', { projectId: P(), mode: 'anonymous', questionnaire: { ...fromTemplate('satisfaction'), title: 'Avis' } });
+    const { db } = paul.app.requireSession();
+    db.run("INSERT INTO survey_ballot_answers (survey_id, question, value) VALUES (?, 'note', '4')", survey.id);
+    db.run('INSERT INTO survey_ballot_counts (survey_id, count) VALUES (?, 1)', survey.id);
+    await lend(paul, marie, '2026-11-02');
+    for (const id of [a1, meeting]) await erase(marie, id);
+    await call(marie.app, 'survey.remove', { id: survey.id, rev: sql(marie, 'SELECT rev FROM survey_defs WHERE id = ?', survey.id)[0].rev });
+    await call(marie.app, 'trash.purge', { projectId: P(), targets: [{ kind: 'survey', id: survey.id }] });
+    const back = await handBack(marie);
+    setDay(kit, '2026-11-03');
+
+    const { warnings } = await inspectAt(back, paul);
+    expect(warnings).toContain('Reprendre efface aussi de ce poste : 1 temps passé, 1 reste à faire en heures, 1 affectation de personne.');
+    expect(warnings).toContain('Reprendre efface aussi de ce poste : 1 note privée, 1 enregistrement sonore, 1 transcription.');
+    await takeAt(back, paul);
+    expect(residue(paul, [a1, meeting, survey.id, 'Réserver le camion', 'Note que Paul', 'Paroles de la réunion'])).toEqual([]);
+    expect(existsSync(sound)).toBe(false);
+    expect(sql(paul, 'SELECT 1 FROM trash_pending_files')).toEqual([]);
+    intact(paul);
+
+    // Le Journal des deux postes est resté le même : le projet se prête encore, dans les deux sens.
+    await call(paul.app, 'items.create', { projectId: P(), typeKey: 'action', title: 'La suite' });
+    await lend(paul, marie, '2026-11-05');
+    await call(marie.app, 'items.create', { projectId: P(), typeKey: 'action', title: 'La fin' });
+    expect((await takeAt(await handBack(marie), paul)).mode).toBe('updated');
+  });
+
+  it('proposition acceptée puis son élément supprimé pour de bon, chez l’emprunteur : le retour se reprend', async () => {
+    kit = await relayKit();
+    const { paul, marie } = kit;
+    await lend(paul, marie, '2026-11-02');
+    const [proposal] = sql<{ id: string }>(marie, "SELECT id FROM proposals WHERE status = 'pending'");
+    const { item } = await call(marie.app, 'proposals.accept', { id: proposal!.id });
+    await erase(marie, item.id);
+    expect((await takeAt(await handBack(marie), paul)).mode).toBe('updated');
+    expect(sql(paul, 'SELECT 1 FROM proposals WHERE id = ?', proposal!.id)).toEqual([]);
+  });
+
+  it('une vraie suppression n’en couvre pas une autre : référence du planning ou proposition sans rapport', async () => {
+    kit = await relayKit();
+    const { paul, marie, seed } = kit;
+    const [proposal] = sql<{ id: string }>(paul, 'SELECT id FROM proposals');
+    await call(paul.app, 'proposals.reject', { id: proposal!.id });
+    const baseline = newId();
+    paul.app.requireSession().db.run("INSERT INTO project_baselines (id, project_id, number, label, change_id, captured_at, captured_by, snapshot) VALUES (?, ?, 1, 'Référence signée', ?, '2026-10-22T10:00:00.000Z', 'essai', ?)", baseline, P(), seed.items.a2, JSON.stringify({ items: [{ id: seed.items.a2, title: 'Emballer la cuisine' }, { id: seed.items.a1, title: 'Réserver le camion' }] }));
+    await lend(paul, marie, '2026-11-02');
+    await erase(marie, seed.items.a2);
+    const back = await handBack(marie);
+    const drop = (body: any, name: string, id: string) => {
+      const t = tableOf(body, name);
+      expect(t.rows.some((r) => r[t.columns.indexOf('id')] === id)).toBe(true);
+      t.rows = t.rows.filter((r) => r[t.columns.indexOf('id')] !== id);
+    };
+    const noBaseline = forgedCopy(kit, back, (body) => drop(body, 'project_baselines', baseline));
+    const noProposal = forgedCopy(kit, back, (body) => {
+      drop(body, 'proposals', proposal!.id);
+      const t = tableOf(body, 'events');
+      const [entity, changes, data] = ['entity_id', 'changes', 'data'].map((c) => t.columns.indexOf(c)) as [number, number, number];
+      const token = t.rows.find((r) => r[entity] === seed.items.a2)![data];
+      for (const r of t.rows) if (r[entity] === proposal!.id) [r[changes], r[data]] = ['[]', token];
+    });
+    const before = kit.state(paul);
+    for (const file of [noBaseline, noProposal]) await expect(inspectAt(file, paul)).rejects.toMatchObject({ details: { reason: 'hostile' } });
+    expect(kit.state(paul)).toBe(before);
+    await takeAt(back, paul);
+    // La référence reste, sans la demande supprimée ni sa trace.
+    expect(sql(paul, 'SELECT change_id AS change, snapshot FROM project_baselines')).toEqual([{ change: null, snapshot: JSON.stringify({ items: [{ id: seed.items.a1, title: 'Réserver le camion' }] }) }]);
+    expect(sql(paul, 'SELECT status FROM proposals')).toEqual([{ status: 'rejected' }]);
   });
 
   it('un contenu effacé que le Journal du fichier n’explique pas est refusé', async () => {

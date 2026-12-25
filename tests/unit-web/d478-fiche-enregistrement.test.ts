@@ -131,6 +131,16 @@ describe('quand un champ part', () => {
     expect(s.sent).toHaveLength(1);
   });
 
+  it('texte tapé d’une traite, sans pause : il part quand même au bout de vingt secondes (coupuv-9)', async () => {
+    const s = setup();
+    for (let i = 1; i <= 21; i++) {
+      s.engine.edit('fields.note', 'x'.repeat(i), { pauseMs: LONG_TEXT_PAUSE_MS });
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(s.sent).toHaveLength(1);
+    expect(s.stored().fields.note).toBe('x'.repeat(20));
+  });
+
   it('valeur inchangée, ou revenue à celle d’avant : rien ne part', async () => {
     const s = setup();
     s.engine.edit('title', 'Autre', 'leave');

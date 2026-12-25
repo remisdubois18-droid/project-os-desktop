@@ -15,9 +15,9 @@ import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { viewCellText } from '../../../../core/domain/view-table';
 import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
-import { shortDay } from '../../../components/dates';
+import { nearDay } from '../../../components/dates';
 import { Sign } from '../../../components/icons';
-import { OverdueTag } from '../../../components/overdue';
+import { lateDaysText, OverdueTag } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import { dateOf, roleOf } from './common';
 import { KanbanArchiveButton } from './KanbanArchivePanel';
@@ -188,7 +188,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
         {due && show('due') ? (
           <span className={`kanban-card-due${overdue && !blocked ? ' is-late' : ''}`} title={`Échéance ${formatDateFr(due)}`}>
             <Sign kind="late" />
-            <span aria-hidden="true">{overdue && !blocked ? `${dayNumber(today) - dayNumber(due)} j de retard` : due.slice(0, 4) === today.slice(0, 4) ? shortDay(due) : formatDateFr(due)}</span>
+            <span aria-hidden="true">{overdue && !blocked ? lateDaysText(dayNumber(today) - dayNumber(due)) : nearDay(due, today)}</span>
             <span className="sr-only">Échéance {formatDateFr(due)}</span>
           </span>
         ) : null}

@@ -340,6 +340,7 @@ describe('tranche l3-2 (L3.5-c) — indicateurs calculables : la règle du porte
   const tous: Souple = [
     { kind: 'builtin', key: 'avancement' },
     { kind: 'builtin', key: 'retards' },
+    { kind: 'builtin', key: 'a-venir' },
     { kind: 'builtin', key: 'blocages' },
     { kind: 'builtin', key: 'decisions' },
     { kind: 'builtin', key: 'prochain-jalon' },
@@ -354,6 +355,7 @@ describe('tranche l3-2 (L3.5-c) — indicateurs calculables : la règle du porte
     expect(ind.dashboard.map((c) => [c.label, c.indicator, c.calculable])).toEqual([
       ['Avancement', 'progress', true],
       ['En retard', 'overdue', true],
+      ['À venir', 'overdue', true],
       ['Blocages', 'blocked', true],
       ['Décisions attendues', 'pendingDecisions', true],
       ['Prochain jalon', 'nextMilestone', true],

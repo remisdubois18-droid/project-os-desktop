@@ -376,13 +376,13 @@ Pour passer d’un rapport à l’autre, cliquez son nom en haut de la page. Le 
 
 ### Composer un rapport
 
-1. Cliquez **Modifier**, puis **Ajouter un cadre**.
+1. Cliquez **Modifier**, puis **Ajouter un encart**.
 2. Dans **Présentation**, choisissez **Un nombre**, **Des barres**, **Une courbe** ou **Un tableau**.
 3. Dans **Sur quoi**, choisissez les tâches, les projets ou les demandes.
 4. Choisissez **Ce que l’on compte**, puis **Ranger par**. L’aperçu suit chaque réglage.
 5. Cliquez **Ajouter**, puis **Terminer** pour revenir à la lecture.
 
-**Régler** change un cadre, les flèches le déplacent, **Retirer** l’enlève. Un rapport a 20 cadres au plus. Il s’enregistre tout seul.
+**Régler** change un encart, les flèches le déplacent, **Retirer** l’enlève. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
 
 Après **Modifier**, d’autres réglages paraissent :
 
@@ -394,8 +394,8 @@ Après **Modifier**, d’autres réglages paraissent :
 
 **À savoir :**
 
-- « Non filtré par : … » : ce cadre ne tient pas compte du filtre cité.
-- Un montant dans une autre devise n’est pas converti. Le cadre dit combien de lignes manquent.
+- « Non filtré par : … » : cet encart ne tient pas compte du filtre cité.
+- Un montant dans une autre devise n’est pas converti. L’encart dit combien de lignes manquent.
 
 ## Feuille de route
 
@@ -413,13 +413,13 @@ Un clic sur un projet l’ouvre. « 2 dépendances en conflit » mène à la vue
 
 ## Dépendances entre projets
 
-Une dépendance dit qu’un élément en attend un autre, dans le même projet ou ailleurs. L’**amont** est l’élément attendu. L’**aval** est
-celui qui attend.
+Une dépendance dit qu’un élément en attend un autre, dans le même projet ou ailleurs. L’écran nomme toujours
+l’**élément qui attend** et l’**élément attendu**.
 
 1. Ouvrez le projet qui attend, volet **Planning**, rubrique **Dépendances**.
-2. Choisissez l’**Élément du projet (aval)**.
+2. Choisissez l’**Élément du projet qui attend**.
 3. Recherchez l’élément attendu par sa référence, son titre ou son projet.
-4. Choisissez-le dans **Dépend de (amont)**, puis cliquez **Ajouter la dépendance**.
+4. Choisissez-le dans **Élément attendu**, puis cliquez **Ajouter la dépendance**.
 
 La rubrique liste ce dont le projet dépend et ce qui est nécessaire à d’autres projets. La vue **Dépendances** du portefeuille montre celles
 de tous les projets.
@@ -428,14 +428,14 @@ de tous les projets.
 
 **À savoir :**
 
-- « Conflit » s’affiche avec sa raison : l’amont finit trop tard, il est en retard, ou il est annulé ou supprimé.
-- L’aval commence au plus tôt le jour de travail qui suit la fin de l’amont. Le même jour, l’écran compte « 1 jour de travail de retard ».
-- Les jours comptés sont ceux du responsable de l’amont, sinon ceux de l’équipe. Un projet que l’on vous a prêté compte avec les jours
+- « Conflit » s’affiche avec sa raison : l’élément attendu finit trop tard, il est en retard, ou il est annulé ou supprimé.
+- L’élément qui attend commence au plus tôt le jour de travail après la fin de l’autre. Le même jour, l’écran compte « 1 jour de travail de retard ».
+- Les jours comptés sont ceux du responsable de l’élément attendu, sinon ceux de l’équipe. Un projet que l’on vous a prêté compte avec les jours
   portés par le prêt.
 - Un lien d’un autre type, ou avec un décalage, se vérifie dans le Gantt du projet ([chapitre 20](20-planning-calendrier.md)).
 - Une dépendance qui tourne en rond est refusée.
 - **Retirer** enlève une dépendance, depuis le projet qui attend.
-- Si la méthode n’a pas de dates, l’écran le dit. Il signale alors seulement un amont supprimé ou annulé.
+- Si la méthode n’a pas de dates, l’écran le dit. Il signale alors seulement un élément attendu supprimé ou annulé.
 
 ### Simuler un glissement
 
@@ -451,7 +451,7 @@ charge de chaque personne, avant et après. Les fins prévues des étapes ne bou
 ### Exporter le graphe des dépendances
 
 **Exporter le graphe (.vsdx)…** enregistre un dessin pour Visio, depuis la rubrique d’un projet ou la vue du portefeuille. Chaque élément
-est une forme ; une flèche va de l’amont vers l’aval. Rangez le fichier hors du dossier de l’Espace de travail.
+est une forme ; une flèche va de l’élément attendu vers celui qui attend. Rangez le fichier hors du dossier de l’Espace de travail.
 
 ## Charge partagée
 

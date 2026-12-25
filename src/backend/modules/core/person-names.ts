@@ -150,6 +150,7 @@ export class PersonNames implements PersonNamesPort {
   usage(name: string): PersonUsage {
     const out: PersonUsage = { items: 0, projects: 0 };
     for (const { project, projectDefs, items } of this.rows()) {
+      if (this.s.handedBack(project.id)) continue;
       if (usesPerson(projectDefs, parseJson<FieldValues>(project.fields, {}), name)) out.projects += 1;
       for (const { row, defs } of items) if (row.deleted_at === null && usesPerson(defs, parseJson<FieldValues>(row.fields, {}), name)) out.items += 1;
     }
@@ -237,6 +238,7 @@ export class RoleNames implements PersonNameHolder {
     let n = 0;
     const cites = (v: unknown) => typeof v === 'string' && sameName(v, name);
     for (const p of this.projects()) {
+      if (this.s.handedBack(p.id)) continue;
       for (const entry of Object.values(p.roles)) {
         // Le titulaire, et les titulaires et délégataires relevés dans les absences : `replace` les réécrit tous, `people.remove` les compte tous.
         if (cites(entry.person) || (entry.absences ?? []).some((a) => cites(a.holder?.person) || (a.delegates ?? []).some((d) => cites(d.person)))) n += 1;

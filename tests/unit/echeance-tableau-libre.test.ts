@@ -43,8 +43,8 @@ describe('liste', () => {
   const items = [carte('c1', { echeance: '2026-12-21' }), carte('c2', { echeance: TODAY }), carte('c3')];
   it('se regroupe par échéance, et une carte ajoutée dans « Aujourd’hui » la reçoit', () => {
     expect(groupChoices(board, vue(board, 'liste'), false).map((c) => c.key)).toContain('due');
-    const groups = groupList({ def: board, view: vue(board, 'liste'), items, by: 'due', today: TODAY, weekEnd: '2026-12-27' })!;
-    expect(groups.map((g) => [g.label, g.items.map((i) => i.id)])).toEqual([['Échéance passée', ['c1']], ['Aujourd’hui', ['c2']], ['Sans échéance', ['c3']]]);
+    const groups = groupList({ def: board, view: vue(board, 'liste'), items, by: 'due', today: TODAY })!;
+    expect(groups.map((g) => [g.label, g.items.map((i) => i.id)])).toEqual([['Date passée', ['c1']], ['Aujourd’hui', ['c2']], ['Sans échéance', ['c3']]]);
     expect(groups[1]!.preset).toEqual({ fields: { echeance: TODAY } });
   });
   it('l’échéance de plusieurs lignes se change et se décale', () => {

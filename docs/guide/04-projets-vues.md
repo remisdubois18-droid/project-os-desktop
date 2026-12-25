@@ -24,7 +24,7 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 - Le lien **Changer**, à côté du nom du projet, ouvre un autre projet.
 - Le bouton **+ Action**, en haut à droite, crée un élément. Son nom suit la rubrique, par exemple **+ Livrable** ou **+ Risque**.
 - Certaines rubriques ont leur propre bouton, comme **Nouvelle décision** ou **Planifier une réunion**. D’autres n’en ont pas.
-- **Corbeille du projet**, sous le menu, montre les éléments supprimés.
+- **Éléments supprimés**, sous le menu, montre les éléments supprimés.
 
 Au clavier, **Ctrl + Maj + 1 à 8** ouvre un volet, dans l’ordre du menu. **Ctrl + N** fait comme le bouton **+ Action**.
 
@@ -47,7 +47,8 @@ Une action est un travail à faire, avec une personne et une échéance.
 
 Le bouton **Autre…**, juste à côté, crée une décision, une réunion, un livrable ou un autre type d’élément.
 
-**À savoir :** rien n’est enregistré avant **Créer**. Si ce bouton est grisé, la raison est écrite à côté.
+**À savoir :** rien n’est enregistré avant **Créer**. Si ce bouton est grisé, la raison est écrite à côté, par exemple
+« Remplissez « Titre » ».
 Si le responsable ou la date manque, le message de création propose **Compléter**.
 
 ![La liste des actions : statut, retard, responsable, priorité et échéance](images/img-liste-actions.webp)
@@ -94,7 +95,8 @@ En bas, une phrase vous le confirme : « Enregistré à 14 h 32 ». **Fermer** s
 - **Espace de travail verrouillé pendant la saisie** : une valeur à corriger est mise de côté.
   À la réouverture, le cadre « Saisie retrouvée » vous la montre.
 - **Supprimer** : l’application demande confirmation, puis propose **Annuler** pendant au moins 10 secondes.
-  Ensuite, passez par **Corbeille du projet**.
+  Ensuite, passez par **Éléments supprimés**, sous le menu du projet.
+- **Commentaire commencé mais pas publié** : fermer ou archiver la fiche pose d’abord une question. **Supprimer** le signale aussi.
 
 ### Changer le statut
 
@@ -216,7 +218,7 @@ Une vue montre les mêmes éléments d’une autre façon. Une action garde part
 
 **À savoir :**
 
-- Un élément dont l’échéance est passée est **En retard**. Chaque vue écrit le nombre de jours en jaune, par exemple « 5 j de retard ».
+- Un élément dont l’échéance est passée est **En retard**. Chaque vue écrit le nombre de jours en jaune, par exemple « 5 jours de retard ».
 - Un élément bloqué porte une main et le mot de son statut, en rouge.
 - La Liste montre d’abord 200 lignes et le Kanban 200 cartes par colonne. La suite s’affiche quand vous descendez,
   ou avec le bouton placé à la fin. Les comptes, le tri, le filtre et l’export portent sur tout.
@@ -406,7 +408,8 @@ Le bouton **Revenir à la méthode** annule vos choix.
 
 - Vos choix valent pour tous vos projets de la même méthode. La méthode, elle, ne change pas.
 - Un tableau de bord personnalisé, ou composé par la méthode, montre tous ses encarts côte à côte. **À venir** et le repli
-  **Voir le détail** du bas n’y sont pas.
+  **Voir le détail** du bas n’y sont pas. C’est le cas de la plupart des méthodes prêtes à l’emploi.
+- Pour avoir **À venir** malgré tout, ajoutez cet encart dans une méthode à vous, onglet **Tableau de bord** de « Méthodes ».
 - Si la méthode change de version, un message vous invite à vérifier votre tableau de bord. Cliquez sur **Compris** pour le fermer.
 - Un encart ajouté par la méthode porte la mention **Nouveau dans la méthode** dans la liste des encarts.
 
@@ -463,7 +466,7 @@ La météo est votre avis : Project OS ne la calcule pas. Celle du dernier point
 Vous pouvez corriger ou retirer un point :
 
 - **Modifier la météo** corrige la météo et le commentaire d’un point, rien d’autre.
-- **Mettre à la corbeille** retire le point. Vous le restaurez depuis **Corbeille du projet**, sous le menu du projet.
+- **Mettre à la corbeille** retire le point. Vous le restaurez depuis **Éléments supprimés**, sous le menu du projet.
 
 **À savoir :**
 
@@ -754,6 +757,7 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 ### Relire le projet neuf
 
 - **Les responsables.** Chaque élément garde la personne inscrite dans le projet d’origine.
+  Un nom presque pareil à celui d’une personne de votre liste, à un accent ou une majuscule près, reste vide. Le bilan dit où le choisir.
 - **Les montants.** Les lignes budgétaires, les commandes et les factures sont des types comme les autres. Pour partir d’un budget vide, décochez-les.
 - **Les informations de la fiche projet.** Dates et montants restent ceux du projet d’origine. Votre choix sous **Dates** ne vaut que pour les
   éléments et les étapes.
@@ -801,7 +805,7 @@ Un message paraît en bas à droite, pendant au moins 10 secondes. Son bouton **
 
 ### Restaurer un élément
 
-1. Cliquez sur **Corbeille du projet**, sous le menu du projet. C’est aussi la rubrique **Éléments supprimés** du volet **Fiche projet**.
+1. Cliquez sur **Éléments supprimés**, sous le menu du projet. C’est aussi une rubrique du volet **Fiche projet**.
 2. Pour voir les éléments supprimés de tous vos projets, cliquez sur **Tous les projets**.
 3. Pour relire la fiche d’abord, cliquez sur **Ouvrir**. Elle se lit sans se modifier.
 4. Cliquez sur **Restaurer**, sur la ligne ou dans la fiche.
