@@ -66,6 +66,19 @@ export function schedulingOf(item: { constraintType?: ConstraintType | undefined
   return { constraint: item.constraintType ? { type: item.constraintType, date: item.constraintDate ?? null } : null, deadline: item.deadline ?? null };
 }
 
+/** Une contrainte ou une date limite est posée. */
+export const hasScheduling = (s: TaskScheduling): boolean => s.constraint !== null || s.deadline !== null;
+
+/**
+ * Contrainte et date limite d'un élément recopié : chaque date passe par `dateOf`, comme les autres dates de l'élément (`null` : effacée, et la
+ * contrainte avec elle). « Le plus tard possible » n'a pas de date : elle est gardée.
+ */
+export function redateScheduling(s: TaskScheduling, dateOf: (iso: string) => string | null): TaskScheduling {
+  const c = s.constraint;
+  const date = c !== null && c.date !== null ? dateOf(c.date) : null;
+  return { constraint: c === null || (needsDate(c.type) && date === null) ? null : { type: c.type, date }, deadline: s.deadline === null ? null : dateOf(s.deadline) };
+}
+
 /**
  * Date qu'une contrainte « exactement » demande vraiment : un jour non travaillé est remplacé par le jour de travail suivant (début) ou précédent (fin),
  * comme le recalcul la place. Les autres contraintes gardent leur date, qui est une borne.

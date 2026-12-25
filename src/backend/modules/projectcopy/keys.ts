@@ -6,7 +6,7 @@
  * personne. Ce qui reste à poser se lit dans la base seule (`pending`).
  */
 import { randomUUID } from 'node:crypto';
-import { PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, PROJECT_KEY_MAX_PREVIOUS, PROJECT_KEY_REFUSALS, projectKeyFileName, setAsideKeyName, type FolderProof, type PendingProjectKey, type ProjectCopyState, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
+import { PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, PROJECT_KEY_MAX_PREVIOUS, PROJECT_KEY_REFUSALS, PROJECT_KEY_VERSION, projectKeyFileName, setAsideKeyName, type FolderProof, type PendingProjectKey, type ProjectCopyState, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { recoveryReference } from '../../workspace/recovery-file';
@@ -15,7 +15,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import { copyError, sha256Hex } from './crypto';
-import { drawProjectKey, keyFileWithPassword, onlyLacksEnvelopes, openWithKnown, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
+import { drawProjectKey, formerKeyFile, keyFileWithPassword, onlyLacksEnvelopes, openWithKnown, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, raisedKeyFile, renewProjectKey, serializeKeyFile, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
 import { ensureProjectsKey, identityOf, keyRow, keyRows, openedRow, projectsKeyDue, readProjectsKeys, refuseFull, renewRow, replaceProjectsKey, storeKeyFile, wantedKeyId, type KeyRow, type ProjectsKeys } from './projects-key';
 import { ProjectStore, type AppDir } from './store';
 
@@ -117,7 +117,7 @@ export class ProjectKeys {
 
   /** Trousseau du projet, d'après la base ; `null` : il n'a pas de dossier à lui, ou pas encore de clé. */
   ring(projectId: string): ProjectKeyring | null {
-    const folder = this.access.row(projectId);
+    const folder = this.access.kept(projectId);
     const row = folder && this.row(folder.folder_id);
     return row && this.opened(row).ring;
   }
@@ -227,7 +227,7 @@ export class ProjectKeys {
 
   /** Après une attente : le projet n'a été ni effacé, ni ramené, ni rattaché à un autre dossier. */
   private stillThere(folder: FolderRow): boolean {
-    return this.access.row(folder.project_id)?.folder_id === folder.folder_id;
+    return this.access.kept(folder.project_id)?.folder_id === folder.folder_id;
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
@@ -244,6 +244,12 @@ export class ProjectKeys {
     return 'value' in answer ? answer.value : { state: 'waiting', cause: answer.waiting };
   }
 
+  /** Le fichier tenu par la base, et sa forme d'avant la version 2 (D-619) : le dossier peut encore porter celle-ci, incomplète. */
+  private wantedForms(row: KeyRow, identity: ProjectIdentity): ProjectKeyFile[] {
+    const wanted = parseKeyFile(row.key_file, identity);
+    return wanted.kind === 'ok' ? [wanted.file, formerKeyFile(wanted.file, this.opened(row).ring)] : [];
+  }
+
   /**
    * Que faire du fichier trouvé ? `wanted` : c'est celui que la base veut. `ours` : l'application l'avait posé, il peut être remplacé. Une
    * clé que la base a déjà remplacée est dans le même cas, même posée par un autre état de la base, comme le fichier voulu à qui il ne
@@ -258,10 +264,10 @@ export class ProjectKeys {
     if (row && sha === sha256Hex(row.key_file)) return 'wanted';
     if (row && Buffer.from(row.key_file).subarray(0, found.length).equals(found)) return 'ours';
     if (row && (JSON.parse(row.known_sha256) as string[]).includes(sha)) return 'ours';
+    if (row && this.wantedForms(row, identity).some((f) => Buffer.from(serializeKeyFile(f)).subarray(0, found.length).equals(found))) return 'ours';
     const reading = parseKeyFile(found, identity);
     if (reading.kind !== 'ok') return reading.kind === 'otherFolder' ? 'foreign' : reading.kind;
-    const wanted = row && parseKeyFile(row.key_file, identity);
-    if (wanted?.kind === 'ok' && onlyLacksEnvelopes(reading.file, wanted.file)) return 'ours';
+    if (row && this.wantedForms(row, identity).some((wanted) => onlyLacksEnvelopes(reading.file, wanted))) return 'ours';
     const known = row && this.opened(row).ring;
     const held = known?.has(reading.file.keyId) ?? false;
     try {
@@ -280,7 +286,7 @@ export class ProjectKeys {
 
   /** Pose la clé voulue par la base. Sans effet si elle est déjà en place, relue à l'identique. */
   private async place(projectId: string): Promise<KeyPlacement> {
-    const folder = this.access.row(projectId);
+    const folder = this.access.kept(projectId);
     let row = folder && this.row(folder.folder_id);
     if (!folder || !row) return { state: 'none' };
     const { folder_id: folderId } = folder;
@@ -317,9 +323,12 @@ export class ProjectKeys {
   }
 
   private async drawnAndPlaced(projectId: string): Promise<KeyPlacement> {
-    const folder = this.access.row(projectId);
+    const folder = this.access.kept(projectId);
     if (!folder) return { state: 'none' };
-    if (this.row(folder.folder_id)) return this.place(projectId);
+    if (this.row(folder.folder_id)) {
+      await this.raise(folder);
+      return this.place(projectId);
+    }
     const looked = await this.inFolder(folder, async (dir, name) => {
       const found = await dir.small(name, PROJECT_KEY_MAX_BYTES);
       const judged = found === null ? null : this.judge(found, identityOf(folder), null);
@@ -335,6 +344,22 @@ export class ProjectKeys {
       if (this.stillThere(folder) && !this.row(folder.folder_id)) this.store(drawProjectKey(identityOf(folder), this.ensureProjectsKey(), recoveryReference(this.s.db)));
     });
     return this.place(projectId);
+  }
+
+  /** Fichier de clé fait avant la version 2 : la base garde le nouveau, posé avant la première copie faite avec cette version. */
+  private async raise(folder: FolderRow): Promise<void> {
+    const raised = () => {
+      const row = this.stillThere(folder) ? this.row(folder.folder_id) : null;
+      const reading = row && parseKeyFile(row.key_file, identityOf(row));
+      if (!row || reading?.kind !== 'ok' || reading.file.formatVersion === PROJECT_KEY_VERSION) return null;
+      const { file, ring } = this.opened(row);
+      return raisedKeyFile(file, ring);
+    };
+    if (raised() === null) return;
+    await this.access.write(() => {
+      const file = raised();
+      if (file) this.store(file);
+    });
   }
 
   /* ------------------------------------------------------------------ Mot de passe du projet */
@@ -365,7 +390,7 @@ export class ProjectKeys {
       const now = await this.drawnAndPlaced(projectId);
       // Base sortie d'une sauvegarde : sa clé des projets change d'abord, en une fois avec celles qu'elle enferme.
       if (projectsKeyDue(this.s.db)) await this.access.write(() => void this.ensureProjectsKey());
-      const folder = this.access.row(projectId);
+      const folder = this.access.kept(projectId);
       const row = folder && this.row(folder.folder_id);
       if (now.state === 'waiting') throw new PosError('CONFLICT', `${PROJECT_FOLDER_CAUSES[now.cause].message} ${UNCHANGED}`, { reason: 'waiting', cause: now.cause });
       if (now.state === 'refused') throw new PosError('CONFLICT', `${PROJECT_KEY_REFUSALS[now.refusal]} ${UNCHANGED}`, { reason: 'keyRefused' });
@@ -409,7 +434,7 @@ export class ProjectKeys {
    */
   adopt(projectId: string, sheet?: RecoverySecret): Promise<KeyPlacement> {
     return this.exclusive(async () => {
-      const folder = this.access.row(projectId);
+      const folder = this.access.kept(projectId);
       if (!folder) return { state: 'none' };
       let taken: { file: ProjectKeyFile; ring: ProjectKeyring; bytes: Buffer } | null = null;
       const looked = await this.inFolder(folder, async (dir, name) => {
@@ -450,7 +475,7 @@ export class ProjectKeys {
    */
   async restore(projectId: string): Promise<KeyPlacement> {
     const cleared = await this.exclusive(async () => {
-      const folder = this.access.row(projectId);
+      const folder = this.access.kept(projectId);
       if (!folder) return { state: 'none' } as const;
       const { folder_id: folderId } = folder;
       return this.inFolder(folder, async (dir, name) => {
@@ -493,7 +518,7 @@ export class ProjectKeys {
    * feuille de secours. Rien n'est écrit, ni dans le dossier ni dans la base.
    */
   async former(projectId: string, sheet?: RecoverySecret): Promise<FormerKeys> {
-    const folder = this.access.row(projectId);
+    const folder = this.access.kept(projectId);
     const rings: ProjectKeyring[] = [];
     let closed = 0;
     let more = false;
@@ -553,7 +578,7 @@ export class ProjectKeys {
   pending(): PendingProjectKey[] {
     const sheet = recoveryReference(this.s.db);
     return this.s.db
-      .all<Omit<KeyRow, 'key_file'> & { key_file: string | null; name: string }>('SELECT k.*, p.name FROM project_copy_keys k JOIN project_folders f ON f.folder_id = k.folder_id JOIN projects p ON p.id = k.project_id ORDER BY p.name, p.id')
+      .all<Omit<KeyRow, 'key_file'> & { key_file: string | null; name: string }>('SELECT k.*, p.name FROM project_copy_keys k JOIN project_folders f ON f.folder_id = k.folder_id AND f.kept = 1 JOIN projects p ON p.id = k.project_id ORDER BY p.name, p.id')
       .filter(({ key_file, ...row }) => key_file === null || row.refusal !== null || row.placed_sha256 !== sha256Hex(key_file) || this.behind({ ...row, key_file }, sheet))
       .map((row) => ({ projectId: row.project_id, projectName: row.name, refusal: row.refusal }));
   }

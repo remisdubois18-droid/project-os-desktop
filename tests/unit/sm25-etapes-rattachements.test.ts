@@ -77,8 +77,8 @@ describe('SM-25 relance 1 — page 2 : rattachements stables', () => {
     expect(b.documents[1]!.step).toBe(1);
     expect(b.stepNotice).toBe('');
   });
-  it('retirer un document à la main : les règles qui visaient des documents sont à rechoisir (removeItem inchangé)', () => {
+  it('retirer un document à la main : la règle qui visait un autre document le suit (G-studio-39)', () => {
     const b = removeItem(full(), 'documents', 0);
-    expect(b.rules.map((r) => r.target)).toEqual(['', 'meeting:0']);
+    expect(b.rules.map((r) => r.target)).toEqual(['deliverable:1', 'meeting:0']);
   });
 });

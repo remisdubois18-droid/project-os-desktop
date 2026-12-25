@@ -21,7 +21,8 @@ export const offDay = (date: string, origin: string): string =>
 export const OUT_OF_VIEW = 'La nouvelle date est hors de la période affichée.';
 
 export const PUSH = 'Repousser les suivantes';
-export const ONLY_BY_BUTTON = 'Dans le calendrier, les suivantes ne bougent que par le bouton.';
+/** Dite aussi par l'Équipe du Planning (D-558) : elle ne nomme aucune vue. */
+export const ONLY_BY_BUTTON = 'Ici, les suivantes ne bougent que par le bouton.';
 /** « 2 suivantes ne respectent plus leur lien : A-2, A-3. » */
 export const successorsLate = (refs: readonly string[]): string =>
   refs.length === 1 ? `1 suivante ne respecte plus son lien : ${refs[0]}.` : `${refs.length} suivantes ne respectent plus leur lien : ${refs.join(', ')}.`;

@@ -266,7 +266,7 @@ export const M365_ATTACHMENT_MAX_BYTES = 2 * 1024 * 1024;
  */
 const mailMinutesInput = {
   meetingId: idSchema.optional(),
-  minutes: z.strictObject({ version: z.number().int().min(1), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
+  minutes: z.strictObject({ version: z.number().int().min(1), minutesId: idSchema.optional(), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
   /**
    * US-021 (D-353) : le message porte une **invitation** iCalendar (`text/calendar; method=REQUEST`) ; `to` sont les
    * invités, `subject` le titre de la réunion, `body` son texte. Heures civiles `AAAA-MM-JJTHH:MM` dans `timeZone`. Jamais
@@ -292,7 +292,7 @@ const m365MailInput = {
    * CONN-M365-2 : joint au courriel une version **publiée** du compte rendu de la réunion `meetingId` (obligatoire dans
    * ce cas), au format choisi. Le fichier est celui de `meetings.exportMinutes`. Même valeur à l'aperçu et à l'envoi.
    */
-  minutes: z.strictObject({ version: z.number().int().min(1), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
+  minutes: z.strictObject({ version: z.number().int().min(1), minutesId: idSchema.optional(), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
 };
 const m365InviteInput = {
   id: idSchema,
@@ -707,6 +707,8 @@ export interface ConnectorSyncRow {
   itemId: string | null;
   ref: string | null;
   title: string;
+  /** Identifiant de l'élément dans l'outil, pour une source lue afin de le retrouver (`LOOKUP_DESCRIPTORS`) ; absent sinon. */
+  remoteId?: string;
   status: ConnectorRowStatus;
   changes: ConnectorFieldChange[];
   /** Statut visé dans Project OS et étapes du workflow parcourues. */
@@ -1029,6 +1031,15 @@ export interface MailSendTrace {
 export const M365_STATES = ['disconnected', 'pending', 'connected', 'reconnect', 'locked'] as const;
 export type M365State = (typeof M365_STATES)[number];
 
+/** Ce qui s'arrête ou se reconnecte quand on retire un compte de ce poste : à nommer avant le retrait. */
+export interface AccountUse {
+  /** `agenda` : relié par ce compte. `mail`, `account` : même accès chez Google, qui l'annule pour toute l'application. */
+  kind: 'agenda' | 'mail' | 'account';
+  label: string;
+  /** Projet de la liaison, même supprimé : elle reviendrait avec lui. `null` pour un compte. */
+  project: { name: string; trashed: boolean } | null;
+}
+
 export interface M365Account {
   id: string;
   label: string;
@@ -1049,6 +1060,8 @@ export interface M365Account {
   /** Compte connecté (adresse et nom lus dans le profil) ; `null` avant la première connexion. */
   username: string | null;
   displayName: string | null;
+  /** Liaisons qui se servent de ce compte. */
+  usedBy: AccountUse[];
   /**
    * Connexion ouverte : adresse d'autorisation à ouvrir dans le navigateur (jamais un jeton), adresse de retour locale,
    * échéance, et si le navigateur du système a été ouvert par le produit (`false` : adresse à ouvrir ou à copier).

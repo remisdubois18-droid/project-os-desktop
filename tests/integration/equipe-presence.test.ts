@@ -227,4 +227,13 @@ describe('confié et mentionné', () => {
     expect(lignes({ ownMarks })).toEqual([fiche]);
     expect(lignes({}).sort()).toEqual([...itemIds].sort());
   });
+
+  it('confié sous une autre écriture de la personne, fusionnée depuis : toujours dit avec le nom du collègue', async () => {
+    const { bo, projet, fiche } = await projetPartage();
+    const champ = (await ana.call('projects.get', { id: projet })).method.definition.objectTypes.find((t) => t.key === 'action')!.roles!.assignee!;
+    await ana.call('items.update', { id: fiche, rev: (await ana.call('items.get', { id: fiche })).rev, fields: { [champ]: 'B. Persan' } });
+    await tour(ana, bo);
+    await bo.call('people.merge', { keep: 'Bo', absorb: 'B. Persan', confirmed: true });
+    expect(await bo.call('team.handedOver', { name: 'Bo', itemIds: [fiche] })).toMatchObject([{ itemId: fiche, by: 'Ana' }]);
+  });
 });

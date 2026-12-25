@@ -4,10 +4,11 @@
  * Toutes les vues lisent et écrivent ces mêmes objets : il n'existe aucune copie par vue.
  */
 import { PosError, type Issue } from '../../../core/contracts/errors';
-import type { FieldValues, Item, Project, Provenance, TransitionOption } from '../../../core/contracts/entities';
+import type { FieldValues, Item, Project, Provenance, TransitionOption, UnreadableItem } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
+import { outOfLimits, settleComputed, valuesForRules, withoutFields } from '../../../core/domain/computed-limits';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
@@ -20,12 +21,15 @@ import { parseJson } from '../../util/json';
 import { logTech } from '../../app/tech-log';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
+import type { UndoTarget } from '../types';
 import { notFound, requireRev } from './errors';
 import { instantOfId, isValidRank, rankForNewItem } from '../../../core/domain/rank';
 import { decideCreation, decideTransition, rejectComputedFields } from '../../../core/domain/item-decisions';
 import { judgeParentMove, WBS_MAX_DEPTH } from '../../../core/domain/wbs-tree';
 import { checkProgress, progressOf } from '../../../core/domain/actual-progress';
 import { toIsoDate } from '../../../core/domain/dates';
+import { withoutUndoneMoves } from '../../../core/domain/undone-moves';
+import { unreadableNames } from '../../../core/domain/unreadable-items';
 import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint } from '../../../core/domain/task-constraint';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
@@ -38,7 +42,12 @@ const UNDO_CHANGED = 'Le statut ou une valeur a changé depuis : rien n’est an
 const UNDO_NOT_HERE = 'Ce changement de statut a eu d’autres effets : changez le statut dans la fiche.';
 const UNDO_TOO_LATE = 'Un changement de statut s’annule dans les dix minutes, par la personne qui l’a fait. Changez le statut dans la fiche.';
 
+type Change = { field: string; before: unknown; after: unknown };
+const changesOf = (e: Pick<StateEvent, 'changes'> | undefined): Change[] => (e ? parseJson<Change[]>(e.changes, []) : []);
+const stateChange = (e: Pick<StateEvent, 'changes'> | undefined): Change | undefined => changesOf(e).find((c) => c.field === 'state');
+
 interface StateEvent {
+  seq: number;
   action: string;
   at: string;
   actor_id: string | null;
@@ -171,12 +180,50 @@ export class ItemService {
     return this.rowsOf(params, (row, definition) => this.readListed(row, definition));
   }
 
-  /** Avant de figer ou d'écrire dans un fichier ce que l'API a rendu (`items.list`, qui montre) : refuse si une fiche abîmée y manquerait. */
-  requireWhole(projectId: string): void {
-    this.list({ projectId });
+  /** Fiches abîmées, hors corbeille sauf demande : absentes de `listReadable`, ou montrées sans ce qui ne se lit pas. `get` les refuse toutes. */
+  unreadable(params: ListParams): UnreadableItem[] {
+    return this.rowsOf(params, (row, definition) => {
+      try {
+        this.readItem(row, definition);
+        return [];
+      } catch (e) {
+        if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') throw e;
+        return [
+          {
+            id: row.id,
+            ref: row.ref,
+            title: row.title,
+            reason: findType(definition, row.type_key) ? 'values' : 'type',
+            shown: this.readListed(row, definition).length > 0,
+            ...(row.deleted_at ? { deleted: true as const } : {}),
+          },
+        ];
+      }
+    });
   }
 
-  private rowsOf(params: ListParams, read: (row: ItemRow, definition: MethodDefinition) => Item[]): Item[] {
+  /** `list`, dont le refus nomme les fiches abîmées : pour ce qui fige ou écrit dans un fichier. */
+  whole(params: ListParams): Item[] {
+    try {
+      return this.list(params);
+    } catch (e) {
+      const damaged = PosError.is(e) && e.code === 'WORKSPACE_INVALID' ? this.unreadable(params) : [];
+      if (damaged.length === 0) throw e;
+      const [who, forget] = damaged.length > 1 ? ['ces fiches ne se lisent pas', 'les oublier'] : ['cette fiche ne se lit pas', 'l’oublier'];
+      throw new PosError(
+        'WORKSPACE_INVALID',
+        `Projet « ${this.s.projects.get(params.projectId).name} », ${who} : ${unreadableNames(damaged)}. Rien n’a été écrit, pour ne pas ${forget} sans le dire.`,
+        { entityIds: damaged.map((i) => i.id) },
+      );
+    }
+  }
+
+  /** Avant de figer ou d'écrire dans un fichier ce que l'API a rendu (`items.list`, qui montre) : refuse si une fiche abîmée y manquerait. */
+  requireWhole(projectId: string): void {
+    this.whole({ projectId });
+  }
+
+  private rowsOf<T>(params: ListParams, read: (row: ItemRow, definition: MethodDefinition) => T[]): T[] {
     const project = this.s.projects.get(params.projectId);
     const definition = this.s.projects.methodOf(project);
     const rows = this.s.db.all<ItemRow>(
@@ -212,7 +259,13 @@ export class ItemService {
 
   private readItem(row: ItemRow, definition?: MethodDefinition): Item {
     const item = toItem(row);
-    const issues = fieldIssues(definition ?? this.context(item.projectId, item.typeKey).def, item.typeKey, item.fields);
+    const def = definition ?? this.context(item.projectId, item.typeKey).def;
+    let issues = fieldIssues(def, item.typeKey, item.fields);
+    if (issues?.length) {
+      // D-619 : un calcul enregistré hors des limites de son champ est laissé vide ; une valeur saisie qui ne se lit pas ferme la fiche.
+      item.fields = withoutFields(item.fields, outOfLimits(findType(def, item.typeKey)!.fields, item.fields).map((i) => i.field));
+      issues = fieldIssues(def, item.typeKey, item.fields);
+    }
     if (!issues) throw new PosError('WORKSPACE_INVALID', 'Le type enregistré de cet élément est absent de sa méthode. Rien n’a été modifié.', { entityId: item.id });
     if (issues.length) throw new PosError('WORKSPACE_INVALID', 'Les valeurs enregistrées ne correspondent plus à la méthode de cet élément. Rien n’a été modifié : conservez une copie de l’Espace de travail pour sa récupération.', { entityId: item.id, issues });
     return item;
@@ -368,11 +421,11 @@ export class ItemService {
     title?: string | undefined;
     fields?: FieldValues | undefined;
     phase?: string | null | undefined;
+    undo?: boolean | undefined;
     correlationId?: string | undefined;
   }): Item {
     return this.s.tx(() => {
-      const current = this.get(params.id);
-      requireRev(current.rev, params.rev);
+      const current = this.target(params, { fields: params.fields ?? {} });
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de le modifier.');
       const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
@@ -381,19 +434,21 @@ export class ItemService {
       const defs = [...type.fields, ...budgetToolFields(def, type.key)];
       const patched = params.fields ? applyFieldPatch(defs, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
-      const computed = applyFormulas(defs, patched.values, title);
+      const { values: computed, issues: overLimits } = settleComputed(defs, current, applyFormulas(defs, patched.values, title));
+      issues.push(...overLimits);
       // BAO-8, relances 2 et 3 de 4a (CH-233) : marque « dépassement disparu » posée ou retirée par l'outil dans la même opération.
       const marked = params.fields ? paidOverrunGoneMark(def, type.key, current.fields, computed, params.fields) : computed;
       // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
       const values = params.fields && !patched.issues.length ? settlePersonFields(this.s, type.fields, current.fields, marked) : marked;
       if (!title || isBlankText(title)) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
+      const judged = valuesForRules(type.fields, values, title);
       issues.push(
-        ...missingRequired(type.fields, values, { title, state: current.state }),
+        ...missingRequired(type.fields, judged, { title, state: current.state }),
         ...dependentIssues(type.fields, values, Object.keys(params.fields ?? {})),
         ...this.checkReferences(type, project.id, values, current.id),
         ...resolved.issues,
       );
-      if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);
+      if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: judged }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
       const changes = [
         ...diffRecords({ title: current.title }, { title }),
@@ -420,7 +475,7 @@ export class ItemService {
         correlationId: params.correlationId ?? null,
       });
       const updated = this.get(current.id);
-      for (const hook of this.s.itemHooks.updated) hook(this.s, { item: updated, before: current });
+      for (const hook of this.s.itemHooks.updated) hook(this.s, { item: updated, before: current, undo: params.undo === true });
       return this.get(current.id);
     });
   }
@@ -431,6 +486,15 @@ export class ItemService {
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
     return transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item));
+  }
+
+  /** L'élément à écrire, sa révision vérifiée. Pour une annulation, les modules ont d'abord défait ce qu'ils avaient fait à cause du geste. */
+  private target(p: { id: string; rev: number; undo?: boolean | undefined }, to: UndoTarget): Item {
+    const item = this.get(p.id);
+    requireRev(item.rev, p.rev);
+    if (!p.undo || item.deletedAt) return item;
+    for (const hook of this.s.itemHooks.undoing) hook(this.s, { item, to });
+    return this.get(p.id);
   }
 
   /** `correlationId` : option de service, hors API publique (voir `update`). */
@@ -444,11 +508,11 @@ export class ItemService {
     fields?: FieldValues | undefined;
     /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
     rank?: string | undefined;
+    undo?: boolean | undefined;
     correlationId?: string | undefined;
   }): Item {
     return this.s.tx(() => {
-      const current = this.get(params.id);
-      requireRev(current.rev, params.rev);
+      const current = this.target(params, { state: params.to });
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
       if (params.rank !== undefined) this.assertRank(params.rank);
       const { project, def, type } = this.context(current.projectId, current.typeKey);
@@ -481,6 +545,9 @@ export class ItemService {
         params.rank ?? null,
         current.id,
       );
+      // Le retour au statut d'avant annule le passage qui tenait encore : le suivant annulé retrouve celui d'avant (`lastTransition`).
+      const back = params.undo ? stateChange(this.lastTransition(project.id, current.id)) : undefined;
+      const undo = back?.after === current.state && back.before === params.to;
       this.s.record({
         projectId: project.id,
         entityKind: 'item',
@@ -488,11 +555,11 @@ export class ItemService {
         action: 'transitioned',
         // Le statut d'abord : les lectures du Journal prennent la première ligne.
         changes: [{ field: 'state', before: current.state, after: params.to }, ...diffRecords(current.fields, values, 'fields.')],
-        data: { ref: current.ref, comment, ...(derogation ? { derogation } : {}), ...Object.assign({}, ...this.s.itemTransitionFacts.map((facts) => facts(this.s, current) ?? {})) },
+        data: { ref: current.ref, comment, ...(undo ? { undo } : {}), ...(derogation ? { derogation } : {}), ...Object.assign({}, ...this.s.itemTransitionFacts.map((facts) => facts(this.s, current) ?? {})) },
         correlationId: params.correlationId ?? null,
       });
       const updated = this.get(current.id);
-      for (const hook of this.s.itemTransitionHooks.values()) hook(this.s, { item: updated, from: current.state, to: params.to });
+      for (const hook of this.s.itemTransitionHooks.values()) hook(this.s, { item: updated, before: current, from: current.state, to: params.to, undo: params.undo === true });
       return this.get(current.id);
     });
   }
@@ -501,24 +568,25 @@ export class ItemService {
    * Annule le dernier changement de statut (D-605) : un geste de trop sur le tableau, défait par la même personne. Le statut d'avant était
    * permis : ses conditions ne sont pas rejugées, et la méthode n'a pas à prévoir le chemin du retour. Refusé pour un document ou une
    * réunion, dont le passage a pu valider un livrable ou écrire un compte rendu, et pour un passage qui vient d'un import ou d'une proposition.
+   * `correlationId` (hors API publique) : l'opération d'ensemble qui avait fait ce passage défait le sien, sans
+   * limite de temps : elle suit le geste qu'on annule.
    */
-  undoTransition(params: { id: string; rev: number }): Item {
+  undoTransition(params: { id: string; rev: number; to?: string | undefined; correlationId?: string }): Item {
     return this.s.tx(() => {
-      const current = this.get(params.id);
-      requireRev(current.rev, params.rev);
+      const current = this.target({ ...params, undo: params.correlationId === undefined }, null);
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
       const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
       const last = this.lastTransition(project.id, current.id);
-      const changes = last ? parseJson<{ field: string; before: unknown; after: unknown }[]>(last.changes, []) : [];
-      const change = changes.find((c) => c.field === 'state');
+      const changes = changesOf(last);
+      const change = stateChange(last);
       const known = typeof change?.before === 'string' && findWorkflow(def, type.key)?.states.some((st) => st.key === change.before);
-      if (!last || !known || last.action !== 'transitioned' || change.after !== current.state) {
+      if (!last || !known || last.action !== 'transitioned' || change.after !== current.state || (params.to !== undefined && change.before !== params.to)) {
         throw new PosError('CONFLICT', UNDO_CHANGED);
       }
-      if (type.traits.includes('document') || type.traits.includes('meeting') || last.correlation_id !== null) throw new PosError('FORBIDDEN', UNDO_NOT_HERE);
+      if (type.traits.includes('document') || type.traits.includes('meeting') || last.correlation_id !== (params.correlationId ?? null)) throw new PosError('FORBIDDEN', UNDO_NOT_HERE);
       const age = Date.parse(this.s.now()) - Date.parse(last.at);
-      if (last.actor_id !== this.s.actor.id || last.actor_name !== this.s.actor.name || !(age >= 0 && age <= UNDO_TRANSITION_MS)) throw new PosError('FORBIDDEN', UNDO_TOO_LATE);
+      if (last.actor_id !== this.s.actor.id || last.actor_name !== this.s.actor.name || (params.correlationId === undefined && !(age >= 0 && age <= UNDO_TRANSITION_MS))) throw new PosError('FORBIDDEN', UNDO_TOO_LATE);
       const before = change.before as string;
       // Champs demandés ou mis à jour par le passage (D-596) : ils reviennent avec le statut, sauf si l'un d'eux a changé depuis.
       const fields = { ...current.fields };
@@ -529,6 +597,11 @@ export class ItemService {
         if (c.before === null || c.before === undefined) delete fields[key];
         else fields[key] = c.before as FieldValues[string];
       }
+      // Un autre champ changé depuis peut rendre obligatoire celui que l'annulation viderait : rien n'est annulé à moitié.
+      const missing = (values: FieldValues) => missingRequired(type.fields, values, { title: current.title, state: before }).length;
+      if (missing(fields) > missing(current.fields) && this.s.db.get("SELECT 1 AS x FROM events WHERE project_id = ? AND entity_id = ? AND action = 'updated' AND seq > ?", project.id, current.id, last.seq)) {
+        throw new PosError('CONFLICT', UNDO_CHANGED);
+      }
       this.s.db.run('UPDATE items SET state = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', before, JSON.stringify(fields), this.s.now(), this.s.actor.name, current.id);
       this.s.record({
         projectId: project.id,
@@ -537,26 +610,21 @@ export class ItemService {
         action: 'transitioned',
         changes: [{ field: 'state', before: current.state, after: before }, ...diffRecords(current.fields, fields, 'fields.')],
         data: { ref: current.ref, comment: 'Déplacement annulé', undo: true },
+        correlationId: params.correlationId ?? null,
       });
       return this.get(current.id);
     });
   }
 
   /** Dernier changement de statut qui tient encore : un passage déjà annulé est sauté avec son annulation. */
-  private lastTransition(projectId: string, itemId: string): StateEvent | undefined {
+  private lastTransition(projectId: string, itemId: string): Omit<StateEvent, 'data'> | undefined {
     const events = this.s.db.all<StateEvent>(
-      `SELECT action, at, actor_id, actor_name, changes, data, correlation_id FROM events
+      `SELECT seq, action, at, actor_id, actor_name, changes, data, correlation_id FROM events
        WHERE project_id = ? AND entity_kind = 'item' AND entity_id = ? AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 100`,
       projectId,
       itemId,
     );
-    let undone = 0;
-    for (const e of events) {
-      if (parseJson<{ undo?: boolean } | null>(e.data ?? 'null', null)?.undo === true) undone += 1;
-      else if (undone > 0) undone -= 1;
-      else return e;
-    }
-    return undefined;
+    return withoutUndoneMoves(events.map((e) => ({ ...e, entityId: itemId, data: parseJson<unknown>(e.data ?? 'null', null) })))[0];
   }
 
   private assertRank(rank: string): void {

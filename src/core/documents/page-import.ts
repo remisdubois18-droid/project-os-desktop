@@ -21,7 +21,7 @@ export interface ImportedPage {
   losses: string[];
 }
 
-export type Loss = 'image' | 'link' | 'head' | 'comment' | 'plain' | 'cells' | 'quote' | 'number' | 'media' | 'around' | 'hidden' | 'merged' | 'color' | 'toc' | 'note' | 'changes' | 'field' | 'running';
+export type Loss = 'image' | 'link' | 'head' | 'comment' | 'plain' | 'cells' | 'quote' | 'number' | 'media' | 'around' | 'hidden' | 'merged' | 'color' | 'toc' | 'note' | 'changes' | 'field' | 'running' | 'follow' | 'font' | 'rule';
 export type Lost = Set<Loss>;
 const LOST: Record<Loss, string> = {
   image: 'les images sont remplacées par leur description',
@@ -32,6 +32,9 @@ const LOST: Record<Loss, string> = {
   cells: 'les cellules en trop d’un tableau ne sont pas reprises',
   quote: 'une liste, un titre ou du code placé dans une citation devient du texte',
   number: 'une liste numérotée interrompue recommence à 1',
+  follow: 'certains numéros de liste changent : la page numérote à la suite les éléments qui se suivent',
+  font: 'la taille et la police des caractères ne sont pas reprises',
+  rule: 'les traits placés autour d’un paragraphe ne sont pas repris',
   media: 'les vidéos et les contenus intégrés ne sont pas repris',
   around: 'le menu, l’en-tête et le pied de la page web ne sont pas repris',
   hidden: 'les passages masqués ne sont pas repris',
@@ -43,6 +46,26 @@ const LOST: Record<Loss, string> = {
   field: 'les cases et champs de formulaire ne sont pas repris',
   running: 'l’en-tête et le pied de page ne sont pas repris',
 };
+
+/**
+ * À appeler après chaque élément numéroté posé dans `blocks`, avec le numéro qu'il avait dans le fichier : s'il n'est pas celui que la page
+ * lui donne (même règle que `listNumbers`), la perte est notée.
+ */
+export function numberCheck(blocks: readonly NativeEditBlock[], lost: Lost): (wanted: number) => void {
+  let seen = 0;
+  const counts: number[] = [];
+  return (wanted) => {
+    let shown = 0;
+    for (; seen < blocks.length; seen++) {
+      const b = blocks[seen]!;
+      const { role, depth = 0 } = b.kind === 'text' ? b : {};
+      const listed = role === 'bullet' || role === 'number' || role === 'todo' || role === 'done';
+      counts.length = listed ? Math.min(counts.length, depth + 1) : 0;
+      if (role === 'number') shown = counts[depth] = (counts[depth] ?? 0) + 1;
+    }
+    if (shown !== wanted) lost.add(shown === 1 ? 'number' : 'follow');
+  };
+}
 
 const DELIMITERS: readonly [string, NativeFormat][] = [['**', 'strong'], ['__', 'strong'], ['~~', 's'], ['*', 'em'], ['_', 'em']];
 const TAGS: Record<string, NativeFormat> = { b: 'strong', strong: 'strong', i: 'em', em: 'em', u: 'u', ins: 'u', s: 's', del: 's', strike: 's' };
@@ -263,6 +286,9 @@ export function pageFromMarkdown(source: string): ImportedPage {
   };
   /** Retraits des listes ouvertes, du premier niveau au plus profond. */
   let indents: number[] = [];
+  /** Signe et dernier numéro de chacune : un autre signe commence une autre liste. */
+  let marks: { sign: string; n: number }[] = [];
+  const check = numberCheck(blocks, lost);
   /** Dernière ligne qui ferme un commentaire : au-delà, `<!--` est du texte. */
   const lastClose = lines.reduce((last, l, k) => (l.includes('-->') ? k : last), -1);
   for (let i = 0; i < lines.length; ) {
@@ -273,7 +299,10 @@ export function pageFromMarkdown(source: string): ImportedPage {
     }
     const indent = width(/^[ \t]*/.exec(line)![0]);
     const item = LIST.exec(line);
-    if (!item && indent === 0) indents = [];
+    if (!item && indent === 0) {
+      indents = [];
+      marks = [];
+    }
     const fence = FENCE.exec(line.trimStart());
     if (fence) {
       const code: string[] = [];
@@ -286,6 +315,8 @@ export function pageFromMarkdown(source: string): ImportedPage {
     }
     if (line.trimStart().startsWith('<!--') && (indent < 4 || indents.length > 0) && i <= lastClose && (line.includes('-->') || i < lastClose)) {
       const from = i;
+      // Un commentaire entre deux listes les sépare.
+      marks = marks.filter((_, k) => indents[k]! < indent);
       while (!lines[i]!.includes('-->')) i++;
       const end = lines[i]!.indexOf('-->');
       if (from !== i || line.trimStart().slice(4, end - indent).trim()) lost.add('comment');
@@ -306,16 +337,17 @@ export function pageFromMarkdown(source: string): ImportedPage {
     }
     if (item && (indents.length > 0 || indent < 4)) {
       while (indents.length > 0 && indent < indents[indents.length - 1]!) indents.pop();
-      const nested = indents.length;
       if (indents.length === 0 || indent >= indents[indents.length - 1]! + 2) indents.push(indent);
       const started = /^\d+/.exec(item[2]!)?.[0];
-      const previous = blocks[blocks.length - 1];
-      // Un premier numéro autre que 1 : la page ne sait que recommencer à 1.
-      if (started !== undefined && Number(started) !== 1 && indents.length > nested && !(previous?.kind === 'text' && previous.role === 'number' && (previous.depth ?? 0) === indents.length - 1)) lost.add('number');
+      const sign = item[2]!.at(-1)!;
+      const list = marks[indents.length - 1];
+      const n = list?.sign === sign ? list.n + 1 : Number(started ?? 0);
+      marks = [...marks.slice(0, indents.length - 1), { sign, n }];
       const box = /^\[([ xX])\](?:\s+|$)/.exec(item[3] ?? '');
       const body = [(item[3] ?? '').slice(box?.[0].length ?? 0)];
       for (i++; i < lines.length && lines[i]!.trim() && !starts(lines, i); i++) body.push(lines[i]!.trimStart());
-      text(body, box ? (box[1] === ' ' ? 'todo' : 'done') : /\d/.test(item[2]!) ? 'number' : 'bullet', Math.min(indents.length - 1, NATIVE_DEPTH_MAX));
+      text(body, box ? (box[1] === ' ' ? 'todo' : 'done') : started !== undefined ? 'number' : 'bullet', Math.min(indents.length - 1, NATIVE_DEPTH_MAX));
+      if (!box && started !== undefined) check(n);
       continue;
     }
     if (/^ {0,3}>/.test(line)) {
@@ -406,14 +438,18 @@ export function pageFromText(source: string): ImportedPage {
   return { title: null, blocks, losses: [] };
 }
 
-/** Pourquoi ces blocs ne tiennent pas dans une page ; `null` : ils tiennent. */
-export function pageTooLong(blocks: readonly NativeEditBlock[]): string | null {
+/** Pourquoi ces blocs ne tiennent pas dans une page ; `null` : ils tiennent. Un fichier repris reçoit en plus son titre. */
+export function pageTooLong(blocks: readonly NativeEditBlock[], from: 'file' | 'page' = 'file'): string | null {
   const n = (x: number) => x.toLocaleString('fr-FR');
-  if (blocks.length > NATIVE_LIMITS.blocks - 1) return `Ce fichier compte ${n(blocks.length)} paragraphes ; une page en contient ${n(NATIVE_LIMITS.blocks - 1)} au plus. Partagez-le en plusieurs fichiers.`;
+  const file = from === 'file';
+  const most = file ? NATIVE_LIMITS.blocks - 1 : NATIVE_LIMITS.blocks;
+  const of = file ? 'de ce fichier' : 'de cette page';
+  const then = file ? 'Partagez-le, puis recommencez.' : 'Partagez-le en deux.';
+  if (blocks.length > most) return file ? `Ce fichier compte ${n(blocks.length)} paragraphes ; une page en contient ${n(most)} au plus. Partagez-le en plusieurs fichiers.` : `Cette page compte ${n(blocks.length)} paragraphes ; ${n(most)} au plus. Mettez la suite dans une autre page.`;
   const cells = blocks.reduce((sum, b) => sum + (b.kind === 'table' ? (b.rows.length + 1) * b.columns.length : 0), 0);
-  if (cells > NATIVE_LIMITS.cells || blocks.some((b) => b.kind === 'table' && (b.columns.length > NATIVE_LIMITS.columns || b.rows.length > NATIVE_LIMITS.rows))) return `Un tableau de ce fichier est trop grand pour une page (${NATIVE_LIMITS.columns} colonnes et ${n(NATIVE_LIMITS.rows)} lignes au plus).`;
+  if (cells > NATIVE_LIMITS.cells || blocks.some((b) => b.kind === 'table' && (b.columns.length > NATIVE_LIMITS.columns || b.rows.length > NATIVE_LIMITS.rows))) return `Un tableau ${of} est trop grand${file ? ' pour une page' : ''} (${NATIVE_LIMITS.columns} colonnes et ${n(NATIVE_LIMITS.rows)} lignes au plus).`;
   const long = (t: string) => t.length > NATIVE_LIMITS.text;
-  if (blocks.some((b) => (b.kind === 'table' ? [...b.columns, ...b.rows.flatMap((r) => r.cells)].some(long) : 'text' in b && long(b.text)))) return `Un paragraphe de ce fichier dépasse ${n(NATIVE_LIMITS.text)} caractères. Partagez-le, puis recommencez.`;
-  if (blocks.some((b) => b.kind === 'text' && (b.spans?.length ?? 0) > NATIVE_LIMITS.paragraphs)) return `Un paragraphe de ce fichier change de mise en forme plus de ${n(NATIVE_LIMITS.paragraphs)} fois. Partagez-le, puis recommencez.`;
+  if (blocks.some((b) => (b.kind === 'table' ? [...b.columns, ...b.rows.flatMap((r) => r.cells)].some(long) : 'text' in b && long(b.text)))) return `Un paragraphe ${of} dépasse ${n(NATIVE_LIMITS.text)} caractères. ${then}`;
+  if (blocks.some((b) => b.kind === 'text' && (b.spans?.length ?? 0) > NATIVE_LIMITS.paragraphs)) return `Un paragraphe ${of} change de mise en forme plus de ${n(NATIVE_LIMITS.paragraphs)} fois. ${then}`;
   return null;
 }

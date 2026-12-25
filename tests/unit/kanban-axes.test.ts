@@ -1,7 +1,7 @@
 /** Axes et affichage du tableau Kanban (D-550, D-551) : règles pures. */
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { NO_VALUE, axisChoices, axisGroups, groupKeysOf, knownAxis, manyGroups, mergeChanges, planAxisChange, type AxisCard, type AxisContext } from '../../src/core/domain/board-axes';
+import { NO_VALUE, axisChoices, axisGroups, dueWritten, groupKeysOf, knownAxis, manyGroups, mergeChanges, planAxisChange, type AxisCard, type AxisContext } from '../../src/core/domain/board-axes';
 import { DEFAULT_DISPLAY, extraFieldChoices, normalizeDisplay, sameDisplay, sumChoices, sumOf } from '../../src/core/domain/board-display';
 
 const def = {
@@ -36,6 +36,22 @@ describe('axes proposés', () => {
   it('les axes courants, puis les champs à choix de la méthode, sans doublon', () => {
     expect(axisChoices(ctxOf([])).map((c) => c.label)).toEqual(['Responsable', 'Priorité', 'Échéance', 'Étiquette', 'Type', 'Étape', 'Urgent', 'Domaine', 'Coût']);
     expect(axisChoices(ctxOf([], { typeKeys: ['note'], labels: [] })).map((c) => c.key)).toEqual(['phase']);
+  });
+  it('les mots de la méthode, quand tous les types du tableau ont le même ; sinon le mot général (relevé kanban-10)', () => {
+    const [action, note] = def.objectTypes as [MethodDefinition['objectTypes'][number], MethodDefinition['objectTypes'][number]];
+    const named = (label: string) => action.fields.map((f) => (f.key === 'prio' ? { ...f, label } : f));
+    const other = { ...def, objectTypes: [{ ...action, fields: named('Classe de service') }, note] } as MethodDefinition;
+    const priority = (d: MethodDefinition) => axisChoices(ctxOf([], { def: d, typeKeys: d.objectTypes.map((t) => t.key) })).find((c) => c.key === 'priority')!.label;
+    expect(priority(other)).toBe('Classe de service');
+    expect(labelsOf('priority', ctxOf([], { def: other })).at(-1)).toBe('Non renseigné');
+    expect(labelsOf('priority', ctxOf([])).at(-1)).toBe('Sans priorité');
+    expect(priority({ ...other, objectTypes: [...other.objectTypes, { ...action, key: 'essai' }] } as MethodDefinition)).toBe('Priorité'); // deux noms différents
+  });
+  it('la date écrite par un groupe d’échéance se lit dans les changements', () => {
+    const ctx = ctxOf([]);
+    expect(dueWritten(card('a'), [{ attach: 'l1' }, { fields: { fin: '2026-12-25' } }], ctx)).toBe('2026-12-25');
+    expect(dueWritten(card('a'), [{ fields: { fin: null, prio: 'haute' } }], ctx)).toBeNull();
+    expect(dueWritten(card('n', {}, { typeKey: 'note' }), [{ phase: 'etude' }], ctx)).toBeNull();
   });
   it('un axe disparu de la méthode est ignoré', () => {
     const choices = axisChoices(ctxOf([]));
@@ -133,7 +149,12 @@ describe('changer de groupe', () => {
   it('échéance : une date précise, jamais inventée pour « En retard » ou « Plus tard »', () => {
     expect(plan('due', card('a'), NO_VALUE, '=week')).toEqual({ ok: true, change: { fields: { fin: '2026-12-25' } } });
     expect(plan('due', card('a'), NO_VALUE, '=nextWeek')).toEqual({ ok: true, change: { fields: { fin: '2027-01-01' } } });
-    expect(plan('due', card('a'), NO_VALUE, '=week', { today: '2026-12-24' })).toEqual({ ok: true, change: { fields: { fin: '2026-12-27' } } });
+    // Jeudi : il ne reste que le week-end, aucun jour travaillé.
+    expect(plan('due', card('a'), NO_VALUE, '=week', { today: '2026-12-24' })).toEqual({ ok: false, reason: 'Aucun jour travaillé dans ce groupe : changez l’échéance dans la carte.' });
+    // Jours du projet : le vendredi férié est passé, la dernière date travaillée est prise (relevé kanban-9).
+    const isWorkday = (iso: string) => iso !== '2027-01-01' && iso !== '2027-01-02' && iso !== '2027-01-03';
+    expect(plan('due', card('a'), NO_VALUE, '=nextWeek', { isWorkday })).toEqual({ ok: true, change: { fields: { fin: '2026-12-31' } } });
+    expect(plan('due', card('a'), NO_VALUE, '=nextWeek', { isWorkday: () => false }).ok).toBe(false);
     for (const to of ['=late', '=later', '=past']) expect(plan('due', card('a'), NO_VALUE, to).ok).toBe(false);
     expect(plan('due', card('a', { fin: TODAY }), '=today', NO_VALUE)).toEqual({ ok: true, change: { fields: { fin: null } } });
   });

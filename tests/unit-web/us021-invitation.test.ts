@@ -73,10 +73,21 @@ describe('panneau « Inviter par la messagerie du projet »', () => {
     expect(html).not.toMatch(/>Envoyer<\/button>/);
   });
 
+  it('réunion fixée dans un autre fuseau, en salle : heures, fuseau et lieu repris, jamais « n’a pas d’heure » (connecteurs-13)', () => {
+    const html = form({ meetingDate: '2026-12-29', meetingHours: { start: '18:00', end: '19:30', timeZone: 'America/New_York' }, meetingPlace: 'Salle 3' });
+    expect(html).toMatch(/-start" type="time"[^>]*value="18:00"/);
+    expect(html).toMatch(/-end" type="time"[^>]*value="19:30"/);
+    expect(html).toMatch(/-location"[^>]*value="Salle 3"/);
+    expect(html).toContain('Heures dans le fuseau de la réunion (America/New_York), pas celui de ce poste (Europe/Paris).');
+    expect(html).not.toContain('n’a pas d’heure');
+    // Horaire pas encore lu, ou illisible : jamais dit absent.
+    for (const meetingReading of ['reading', 'unreadable'] as const) expect(form({ meetingDate: '2026-12-29', meetingReading })).not.toContain('n’a pas d’heure');
+  });
+
   it('réunion sans heure : heures vides, à saisir ; réunion annulée : rien n’est proposé', () => {
     expect(form({ meetingDate: '2026-11-17' })).toContain('La réunion n’a pas d’heure dans Project OS : saisissez-la.');
     const cancelled = form({ editable: false });
-    expect(cancelled).toContain('Cette réunion est annulée : aucun envoi n’est proposé.');
+    expect(cancelled).toContain('Cette réunion est annulée : aucune nouvelle invitation.');
     expect(cancelled).not.toContain('Voir l’invitation exacte');
   });
 });

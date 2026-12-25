@@ -204,7 +204,7 @@ N’accordez la lecture que si vous faites confiance à ces adresses.
 2. Cliquez sur **Exécuter**. Si l’extension a besoin d’un fichier, une fenêtre s’ouvre pour le choisir.
 3. Lisez le résultat, affiché en dessous. Pendant l’exécution, **Arrêter** interrompt le programme.
 
-Le tableau **Activité sur ce poste** montre les vingt dernières exécutions. Si des changements ont été appliqués sans confirmation, il
+Le tableau **Activité** montre les vingt dernières exécutions. Si des changements ont été appliqués sans confirmation, il
 liste les éléments touchés. Le bouton **Voir l’historique du projet** mène au détail.
 
 **À savoir :**

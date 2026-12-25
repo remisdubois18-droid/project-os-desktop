@@ -62,7 +62,7 @@ export function GenerateDialog({
   const [chosen, setChosen] = useState(templateId ?? '');
   /** Titre saisi ; `null` tant que la personne n'y a pas touché : le titre proposé par le modèle est alors montré. */
   const [typedTitle, setTitle] = useState<string | null>(null);
-  /** Version publiée choisie (projet historique) ; vide = la dernière publiée. */
+  /** Version publiée choisie (projet historique), par son identifiant ; vide = la dernière publiée. */
   const [version, setVersion] = useState('');
   const { run, error, busy } = useRunner();
   /** Valeurs des champs du document saisies ici (nouveau document seulement) ; l'état reste à cette fenêtre. */
@@ -85,7 +85,7 @@ export function GenerateDialog({
   const published = (detail.data?.versions ?? []).filter((v) => v.status === 'published').reverse();
 
   const docType = ctx.method.definition.objectTypes.find((t) => t.key === template?.typeKey);
-  const shownVersion = published.find((v) => String(v.version) === version) ?? published[0];
+  const shownVersion = published.find((v) => v.id === version) ?? published[0];
   const mepWarning = template?.typeKey && shownVersion && (template.originRef ?? '').startsWith('generique.pv_mep ') ? signatairesWarning(ctx.method.definition, template.typeKey, shownVersion.bindings) : null;
   // NOV-01, point 4 : rubriques vides de la fiche projet que ce modèle reprend, dites avant de générer. Un livrable préparé par
   // « Créer un livrable » (`initialTitle`) l'a déjà demandé juste avant : la question n'est pas reposée.
@@ -116,7 +116,7 @@ export function GenerateDialog({
       setFromDocumentId(null);
     } else if (fromDocumentId && !project?.documents.some((d) => d.id === fromDocumentId)) setFromDocumentId(null);
   }, [otherSources.data, otherSources.loading, reuseMode, fromProjectId, fromDocumentId]);
-  const planQuery = useReusePlan({ projectId: ctx.project.id, templateId: template?.id, templateVersion: version ? Number(version) : undefined, documentId: reuseMode === 'previous' ? documentId : undefined, fromDocumentId: sourceId });
+  const planQuery = useReusePlan({ projectId: ctx.project.id, templateId: template?.id, templateVersionId: version || undefined, documentId: reuseMode === 'previous' ? documentId : undefined, fromDocumentId: sourceId });
   const activePlan: ReusePlan | null = reuseMode === 'none' || planQuery.error || planQuery.loading ? null : (planQuery.data ?? null);
   const startValues = useMemo(() => generationStartValues(docType?.fields ?? []), [docType]);
   const lineKey = (l: ReuseLine) => `${l.kind}:${l.key}`;
@@ -205,7 +205,7 @@ export function GenerateDialog({
             projectId: ctx.project.id,
             templateId: template.id,
             ...(documentId ? { documentId } : { title, ...(fields && Object.keys(fields).length ? { fields } : {}) }),
-            ...(version ? { templateVersion: Number(version) } : {}),
+            ...(version ? { templateVersionId: version } : {}),
             ...(carryOver ? { carryOver } : {}),
             ...(restriction ? { restrictLists: restriction } : {}),
           }),
@@ -302,7 +302,7 @@ export function GenerateDialog({
             <select id="documents-generate-version" value={version} onChange={(e) => setVersion(e.target.value)}>
               <option value="">Dernière publiée (v{published[0]!.version})</option>
               {published.slice(1).map((v) => (
-                <option key={v.id} value={v.version}>
+                <option key={v.id} value={v.id}>
                   Version {v.version} (publiée pour la méthode {v.validatedMethodVersion})
                 </option>
               ))}

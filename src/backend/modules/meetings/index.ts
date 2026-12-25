@@ -8,7 +8,8 @@ import { validateMeetingsConfig } from '../../../core/meetings/config';
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { meetingsMigrations } from './migrations';
-import { exportMinutes, minutesFile } from './minutes-export';
+import { exportMinutes, minutesFile, olderMinutesFile } from './minutes-export';
+import { awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
 import { attachmentPlace, attachmentSource } from '../../workspace/integrity';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { onShares, shareRootOf, withShareScope } from '../../workspace/share-run';
@@ -16,6 +17,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { attachFolderSources, folderFileName, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
 import { type MinutesRow, toVersion } from './service-support';
+import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
+import { MeetingPersonNames } from './person-names';
 import { MeetingService } from './service';
 import { deriveSlideDeckPdf, PreviewStore } from '../documents/conversions';
 import { slideEffects } from '../documents/pptx';
@@ -78,6 +81,8 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResul
 const isPlain = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 
 async function deckOf(session: WorkspaceSession, row: { id: string; file_name: string; sha256: string }, path: string, there = isPlain(path)): Promise<SlideDeckResult> {
+  const awaited = there ? null : awaitedState(session.db, row.sha256, { source: 'meeting_attachments', owner: row.id });
+  if (awaited) throw awaitedRefusal(`Le fichier de « ${row.file_name} »`, awaited);
   if (!there) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id: row.id });
   const kind = viewKindOf(row.file_name);
   if (kind === 'pdf' || kind === 'image') return pdfOrImageDeck(row, path, kind);
@@ -102,6 +107,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.validateConfig': (p) => ({ issues: validateMeetingsConfig(p.block).issues }),
     'meetings.examples': () => exampleMeetingsConfig(),
     'meetings.list': (p) => m().list(p.projectId),
+    'meetings.hours': (p) => m().hours(p.projectId),
     'meetings.get': (p) => onShares(ctx.requireSession(), () => m().get(p.meetingId)),
     'meetings.schedule': (p) => m().schedule(p),
     'meetings.setMeetingType': (p) => m().setMeetingType(p.meetingId, p.meetingType),
@@ -121,8 +127,9 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.updateFollowing': (p) => m().updateFollowing(p),
     'meetings.removeFollowing': (p) => m().removeFollowing(p.meetingId),
     'meetings.followUps': (p) => m().followUps(p.projectId),
+    'meetings.names': (p) => m().names(p.projectId),
     'meetings.removeAgendaPoint': (p) => m().removeAgendaPoint(p.id),
-    'meetings.addParticipant': (p) => m().addParticipant(p),
+    'meetings.addParticipant': (p) => m().enterParticipant(p),
     'meetings.updateParticipant': (p) => m().updateParticipant(p),
     'meetings.removeParticipant': (p) => m().removeParticipant(p.id),
     'meetings.addAttachment': (p) => m().addAttachment(p),
@@ -194,7 +201,9 @@ export const meetingsModule: BackendModule = {
   migrations: meetingsMigrations,
   createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, createMeetingsHandlers(ctx), WAIT_FOR_FOLDER),
   /** Comptes rendus validés, pour le dossier du projet (D-485) : versions publiées seulement, jamais une réunion supprimée. */
-  onSessionOpen: ({ db }) =>
+  onSessionOpen: (session) => {
+    const { db } = session;
+    session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('meetings', new MeetingPersonNames(session));
     attachFolderSources(db, {
       minutes: (projectId) =>
         db
@@ -203,11 +212,10 @@ export const meetingsModule: BackendModule = {
             projectId,
           )
           .map((m) => ({ id: m.id, meetingId: m.meetingId, wanted: folderFileName(m, `Compte rendu v${m.version}.docx`) })),
-      minutesContent: (id) => {
-        const row = db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!;
-        return minutesFile(db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ?', row.meeting_id)!, toVersion(row));
-      },
-    }),
+      minutesContent: (id) => minutesFile(session, toVersion(db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!)),
+      minutesOlderContent: (id) => olderMinutesFile(session, toVersion(db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!)),
+    });
+  },
   /** Clôture (UC-30, SCR-A2b) : brouillon du compte rendu généré dans la transaction de la transition. */
   afterItemTransition: (session, e) => session.service('meetings', (s) => new MeetingService(s)).generateMinutesOnClosure(e.item.id, e.to),
   /**

@@ -194,7 +194,10 @@ Sinon :
 ### Mise à jour de l’Espace de travail
 
 Une nouvelle version de l’application peut devoir mettre à jour votre Espace de travail. Elle fait d’abord une sauvegarde de sécurité. Pendant ce
-temps, **Annuler l’ouverture** arrête tout, et rien n’est modifié.
+temps, **Annuler l’ouverture** arrête tout, et rien n’est modifié. Ensuite, un bandeau donne la date de cette sauvegarde. **Voir les sauvegardes** y
+mène.
+
+S’il manque un fichier, l’écran le nomme. Remettez-le à sa place si vous le pouvez. Sinon, cliquez sur **Mettre à jour sans ce fichier**.
 
 Ces sauvegardes sont dans **Sauvegarde et restauration**, sous **Autres gestes**, carte **Sauvegardes automatiques**. Vous pouvez les vérifier, les
 restaurer ou les supprimer.
@@ -338,8 +341,8 @@ changement d’ordinateur.
 | Mots de passe et clés d’accès du coffre de ce PC | Non |
 | Réglage de la sauvegarde programmée, sauvegardes automatiques | Non |
 
-Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes privées des
-réunions ; un export n’en contient pas. Pour ne pas emporter ces réponses, clôturez d’abord le sondage : seuls ses résultats restent.
+Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les notes privées des réunions, vos tâches
+personnelles et votre plan du jour. Un export n’en contient pas. Pour ne pas emporter ces réponses, clôturez d’abord le sondage : seuls ses résultats restent.
 
 **Un fichier à protéger.** Avec le fichier et son mot de passe, on peut tout lire. Transmettez-les séparément, et seulement à une personne de
 confiance.
@@ -537,7 +540,7 @@ Rien n’est effacé chez vos collègues. Chez vous, le résultat dépend du mod
 |---|---|
 | **À l’identique**, sur le même ordinateur | Les échanges reprennent. Les projets partagés reviennent à l’état actuel de l’équipe. |
 | **Comme copie**, sur le même ordinateur | La copie n’échange rien. Vous pouvez y relire l’ancien état d’un projet partagé. |
-| Sur un autre ordinateur | Vous retrouvez tout le contenu, mais cet Espace de travail n’échange pas avec l’équipe. |
+| Sur un autre ordinateur | Vous retrouvez tout le contenu. Il faut un code pour échanger de nouveau avec l’équipe. |
 
 Dans une copie, l’écran **Équipe** propose **Indiquer l’endroit…**. Laissez ce bouton de côté pour garder l’ancien état.
 
@@ -551,12 +554,11 @@ Dans une copie, l’écran **Équipe** propose **Indiquer l’endroit…**. Lais
 
 **Sur un autre ordinateur,** pour travailler de nouveau avec l’équipe :
 
-1. Obtenez un code avec **Ajouter un ordinateur…**, depuis un autre de vos ordinateurs. Sinon, demandez-le à un administrateur de l’équipe.
-2. Créez un nouvel Espace de travail, ouvrez **Équipe**, puis cliquez sur **J’ai reçu un code…**. Les projets partagés y arrivent.
-3. Gardez l’Espace de travail restauré pour ce qui n’est jamais partagé : vos autres projets, les enregistrements, les transcriptions et vos notes
-   privées.
+1. Ouvrez **Équipe**. La page dit **Cet ordinateur n’est pas relié à l’équipe**. Vos modifications attendent.
+2. Obtenez un code avec **Ajouter un ordinateur…**, depuis un autre de vos ordinateurs. Sinon, demandez-le à un administrateur de l’équipe.
+3. Cliquez sur **J’ai reçu un code…** et comparez les trois mots. Les échanges reprennent.
 
-Ne modifiez plus les projets partagés dans l’Espace de travail restauré : vos collègues ne recevraient rien.
+Les détails sont au [chapitre 17](17-equipe.md#changer-dordinateur).
 
 Si l’ancien ordinateur est perdu ou volé, faites-le retirer de l’équipe : voir le [chapitre 17](17-equipe.md).
 
@@ -614,6 +616,7 @@ Le Journal a son propre export, toujours chiffré ([chapitre 14](14-historique.m
 | **En clair, lisible par un autre logiciel** : fichier `.json` | Cliquez sur **Exporter les données en clair…**, puis sur **Exporter en clair** | Toute personne qui obtient le fichier |
 
 Le mot de passe compte 12 caractères au moins, et les mots de passe courants sont refusés. Notez-le : sans lui, le fichier est perdu.
+Pour relire ce fichier, voyez [Ouvrir un export chiffré](#ouvrir-un-export-chiffré).
 
 **Ce que l’export contient :**
 
@@ -760,6 +763,15 @@ Il rappelle aussi les pièces déjà absentes au moment de l’export. Un fichie
 - Notez le nom des pièces altérées avant de fermer la fenêtre : seul ce résultat les nomme.
 - La vérification porte sur les pièces : documents, versions et pièces jointes. Elle ne remplace pas une signature.
 - Une archive se lit seulement. Elle ne sert ni à restaurer un Espace de travail, ni à continuer le projet.
+
+## Ouvrir un export chiffré
+
+Relisez un export `.posexport` : les données, le Journal ou « Tout ce qui la concerne ». Aucun Espace de travail n’est modifié.
+
+1. Dans **Sauvegarde et restauration**, sous **Autres gestes**, ouvrez **Ouvrir un export chiffré**. L’accueil le propose aussi.
+2. Cliquez sur **Choisir le fichier…**, puis saisissez le mot de passe de l’export.
+3. Cliquez sur **Ouvrir**. L’écran dit ce que le fichier contient.
+4. Pour en garder une copie lisible, cliquez sur **Enregistrer en clair…**. Toute personne qui obtient cette copie peut la lire.
 
 ## Durées de conservation des projets clos
 

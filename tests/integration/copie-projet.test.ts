@@ -244,7 +244,7 @@ describe('fichier de clé modifié hors de l’application : refusé, dit, jamai
     expect(await keys().ensure(projectId)).toEqual({ state: 'placed' });
     await refusedWith(serializeKeyFile(original).slice(1, 200), 'damaged');
     await refusedWith('x'.repeat(100_000), 'damaged');
-    await refusedWith(JSON.stringify({ format: 'project-os/project-key', formatVersion: 2 }), 'tooNew');
+    await refusedWith(JSON.stringify({ format: 'project-os/project-key', formatVersion: 3 }), 'tooNew');
   });
 
   it('enveloppe de secours effacée du fichier : remise', async () => {

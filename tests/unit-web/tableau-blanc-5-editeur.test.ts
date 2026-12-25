@@ -36,7 +36,7 @@ const { ExportActions } = await import('../../src/renderer/features/diagrams/Exp
 const { default: WhiteboardEditor } = await import('../../src/renderer/features/diagrams/WhiteboardEditor');
 
 const ctx = (status = 'active') => ({ project: { id: 'p1', name: 'Projet', status }, items: [], method: { definition: { objectTypes: [], views: [] } } }) as never;
-const reading = (content: WhiteboardModel) => ({ documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, title: 'Tableau de l’atelier', content, outline: whiteboardOutline(content) });
+const reading = (content: WhiteboardModel) => ({ documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, latestVersionId: 'v3', title: 'Tableau de l’atelier', content, outline: whiteboardOutline(content) });
 
 /** Monte l'éditeur ; `step()` rend de nouveau après un geste et rend l'arbre à jour. */
 function mount(opts: { model?: WhiteboardModel; mayWrite?: boolean; status?: string } = {}) {
@@ -290,11 +290,29 @@ describe('TB-5 — gestes du canevas', () => {
     expect(strokes[2]).toEqual({ id: 's1', color: 'green', width: 'thick', points: [0, 0, 50, 50, 100, 0] });
     expect(canvas(ed.tree).notice).toBeNull();
     // Gomme : le tracé est retiré entier ; Ctrl + Z le ramène.
-    (canvas(ed.tree).onErase as (id: string) => void)('s1');
+    (canvas(ed.tree).onErase as (ids: string[], more: boolean) => void)(['s1'], false);
     ed.step();
     expect(shown(ed.tree).strokes).toHaveLength(2);
     press(ed, 'z', { ctrl: true });
     expect(shown(ed.tree).strokes).toHaveLength(3);
+  });
+
+  it('gomme : le texte en cours de saisie entre d’abord dans le tableau (relecture d’ensemble, documents-22)', () => {
+    const ed = mount();
+    (canvas(ed.tree).onSelect as (id: string) => void)('e1');
+    ed.step();
+    (find(ed.tree, 'id', 'whiteboard-element-text').props.onChange as (e: unknown) => void)({ target: { value: 'Accueil rénové' } });
+    ed.step();
+    (canvas(ed.tree).onErase as (ids: string[], more: boolean) => void)(['t1'], false);
+    ed.step();
+    expect(shown(ed.tree).nodes.find((n) => n.id === 'e1')!.label).toBe('Accueil rénové');
+    expect(shown(ed.tree).strokes.map((s) => s.id)).toEqual(['t2']);
+    // Suite du même geste : un seul « Annuler » rend les deux tracés, le texte reste.
+    (canvas(ed.tree).onErase as (ids: string[], more: boolean) => void)(['t2'], true);
+    ed.step();
+    press(ed, 'z', { ctrl: true });
+    expect(shown(ed.tree).strokes).toHaveLength(2);
+    expect(shown(ed.tree).nodes.find((n) => n.id === 'e1')!.label).toBe('Accueil rénové');
   });
 
   it('les tracés non touchés restent les mêmes objets d’un geste à l’autre (annulation sans copie, TB-4)', () => {

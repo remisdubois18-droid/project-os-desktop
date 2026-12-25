@@ -76,7 +76,7 @@ const insertNetworkGrant = (id = 'net-force') => {
   const db = app.currentSession!.db;
   const w = db.get<{ id: string }>("SELECT id FROM extension_grants WHERE extension_id = ? AND permission = 'data.write' AND revoked_at IS NULL", ID)!.id;
   db.run(
-    "INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts) SELECT ?, extension_id, 'network.hosts', scope, version, ?, granted_by, ? FROM extension_grants WHERE id = ?",
+    "INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts, node) SELECT ?, extension_id, 'network.hosts', scope, version, ?, granted_by, ?, node FROM extension_grants WHERE id = ?",
     id,
     app.requireSession().now(),
     JSON.stringify([{ origin: 'https://api.exemple.org', local: false }]),
@@ -491,7 +491,7 @@ describe('EC-53 à la mise à jour (LN3-2, essai L6a)', () => {
     const db = app.currentSession!.db;
     const w = r0.extension.grants.find((g) => g.permission === 'data.write')!.id;
     db.run(
-      "INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by) SELECT 'apply-force', extension_id, 'data.apply', scope, version, granted_at, granted_by FROM extension_grants WHERE id = ?",
+      "INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, node) SELECT 'apply-force', extension_id, 'data.apply', scope, version, granted_at, granted_by, node FROM extension_grants WHERE id = ?",
       w,
     );
     const r = await run(async (ctx) => {

@@ -24,7 +24,7 @@ Un projet suit les étapes dans l’ordre.
 - **Dupliquer l’étape** copie une étape avec ses points de validation, pas ses documents ni ses réunions.
 - La **Couleur de l’étape** aide à se repérer dans l’éditeur. Elle ne paraît pas dans vos projets.
 - **Retirer l’étape…** montre ce qui en dépend, puis demande une confirmation.
-  Retirez d’abord les documents et les réunions qu’elle attend. **Annuler le retrait** la remet à sa place.
+  Ses documents et ses réunions attendus passent à l’étape voisine. **Annuler le retrait** la remet à sa place.
 - **Annuler** (Ctrl + Z) et **Rétablir** (Ctrl + Y), en haut, valent pour toutes les modifications du brouillon.
 
 ## Demander une décision dans une étape

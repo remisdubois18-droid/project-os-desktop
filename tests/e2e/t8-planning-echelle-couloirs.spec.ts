@@ -281,7 +281,7 @@ test('Planning : méthode à plusieurs tableaux et projet sans tableau commun : 
   await ouvrirAffichage(page);
   const column = groupRadio(page, 'Colonne');
   await expect(column).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.getByRole('radiogroup', { name: 'Regrouper par' })).toContainText('Ce projet a plusieurs tableaux : choisissez le regroupement dans le tableau.');
+  await expect(page.getByRole('radiogroup', { name: 'Regrouper par' })).toContainText('Possible avec un seul tableau Kanban ; ce projet en a plusieurs.');
   await column.click({ force: true });
   await expect(column).not.toBeChecked();
   await app.close();

@@ -30,7 +30,7 @@
  */
 import { parseGrantScope } from './grant-scope';
 import { randomBytes } from 'node:crypto';
-import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ExtensionContributionDecl, ExtensionCallRecord, ExtensionAppliedWrites, ExtensionPanelPlacement, ExtensionPanelView, ExtensionManifest, ExtensionRunOutcome, ExtensionRunRecord, IsolationReport } from '../../../core/contracts/api/extensions';
 import { PosError } from '../../../core/contracts/errors';
@@ -45,6 +45,7 @@ import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_FORMAT_VERS
 import { METHOD_WRITE_LIMITS } from '../../../core/domain/method-validation';
 import { jsonByteLength } from '../../../core/contracts/api/common';
 import { copyExportFile, prepareExportTarget, type ExportWritten } from '../../util/export-target';
+import { removeWorkDirectory } from '../../util/files';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { ZipReader, ZipWriter } from '../../util/zip';
@@ -54,7 +55,8 @@ import { parseGrantHosts } from './grant-hosts';
 import { codeRuleFor } from './code-rule';
 import { type CallRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantRow, type PanelEntry, type RunRow, addMinutes, message, safeRunMessage, storedSignature, technicalDetail } from './service-support';
 import { ExtensionInstall } from './service-install';
-import { temporaryFolder } from '../../util/private-dir';
+import { placeOf } from './station';
+import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
 
 
 export class ExtensionService extends ExtensionInstall {
@@ -89,7 +91,8 @@ export class ExtensionService extends ExtensionInstall {
         zip.close();
       }
     } finally {
-      rmSync(tmp, { recursive: true, force: true });
+      // Sans attente : entre le contrôle « déjà en cours » et l'inscription de l'exécution, rien d'autre ne doit passer.
+      removeWhatCan(tmp);
     }
   }
 
@@ -97,7 +100,7 @@ export class ExtensionService extends ExtensionInstall {
    * Échéances des exécutions planifiées (mission 3, ADR-N7), vérifiées pendant que l'application est ouverte (appelé par
    * le planificateur, `scheduler.ts`). Pour chaque accord `schedule` en vigueur et échu : prochaine échéance fixée à
    * maintenant + intervalle (aucun rattrapage) ; exécution lancée par l'API si la planification a été accordée
-   * sous le profil de ce poste, que l'extension est active et qu'aucune de ses exécutions n'est en cours ; sinon, report tracé dans l'historique. Rend les exécutions lancées et les reports.
+   * sur ce poste et sous son profil, que l'extension est active et qu'aucune de ses exécutions n'est en cours ; sinon, report tracé dans l'historique. Rend les exécutions lancées et les reports.
    */
   async scheduleTick(now: string = this.s.now()): Promise<{ started: string[]; skipped: { extensionId: string; reason: string }[] }> {
     const out = { started: [] as string[], skipped: [] as { extensionId: string; reason: string }[] };
@@ -114,11 +117,15 @@ export class ExtensionService extends ExtensionInstall {
       const ceiling = this.policy().ceiling;
       const launches: Promise<void>[] = [];
       for (const g of rows) {
-        if (g.node !== null) continue;
         const sched = this.grantSchedule(g);
         if (!sched) continue;
         const due = g.next_due_at ?? addMinutes(g.granted_at, sched.everyMinutes);
         if (now < due) continue;
+        // Accordée ailleurs : son échéance n'est pas consommée ici ; une seule trace par accord, pour qui chercherait pourquoi rien ne part.
+        if (g.node !== this.station) {
+          if (this.row(g.extension_id)?.state === 'active') this.skipForGood(g, out.skipped, 'planification non accordée sur ce poste : redonnez-la pour qu’elle s’exécute ici', 'elsewhere');
+          continue;
+        }
         // Échéance consommée d'abord : un échec ou un report ne relance rien avant l'intervalle suivant.
         this.s.tx(() =>
           this.s.db.run(
@@ -144,18 +151,7 @@ export class ExtensionService extends ExtensionInstall {
         // REV-IA-5 (a) : plateforme où le code est désactivé — report sans créer d'exécution ; une seule trace par accord.
         const codeRefusal = this.codePlatformRefusal();
         if (codeRefusal) {
-          out.skipped.push({ extensionId: g.extension_id, reason: codeRefusal });
-          if (!this.s.isClosed && !this.platformSkipTraced(g.id)) {
-            this.s.tx(() =>
-              this.s.record({
-                projectId: null,
-                entityKind: EXTENSION_ENTITY,
-                entityId: g.extension_id,
-                action: 'extensions.schedule_skipped',
-                data: { summary: `Exécutions planifiées de l’extension ${g.extension_id} non lancées sur ce poste : ${codeRefusal}`, grantId: g.id, reason: codeRefusal, platformDisabled: true },
-              }),
-            );
-          }
+          this.skipForGood(g, out.skipped, codeRefusal, 'platformDisabled');
           continue;
         }
         if (!withinCeiling(this.s, ceiling, 'schedule', { kind: 'workspace' })) {
@@ -191,13 +187,23 @@ export class ExtensionService extends ExtensionInstall {
     }
   }
 
-  /** Report d'un accord de planification pour la règle de plateforme déjà tracé (une trace au plus par accord). */
-  private platformSkipTraced(grantId: string): boolean {
-    return (
-      this.s.db.get<{ one: number }>(
-        "SELECT 1 AS one FROM events WHERE action = 'extensions.schedule_skipped' AND entity_kind = ? AND json_extract(data, '$.grantId') = ? AND json_extract(data, '$.platformDisabled') = 1 LIMIT 1",
-        EXTENSION_ENTITY, grantId,
-      ) !== undefined
+  /** Report qui durera tant que la personne n'agit pas (`why` : règle de plateforme, accord d'un autre poste) : une trace au plus par accord. */
+  private skipForGood(g: GrantRow, skipped: { extensionId: string; reason: string }[], reason: string, why: 'platformDisabled' | 'elsewhere'): void {
+    skipped.push({ extensionId: g.extension_id, reason });
+    if (this.s.isClosed) return;
+    const traced = this.s.db.get(
+      `SELECT 1 AS one FROM events WHERE action = 'extensions.schedule_skipped' AND entity_kind = ? AND json_extract(data, '$.grantId') = ? AND json_extract(data, '$.${why}') = 1 LIMIT 1`,
+      EXTENSION_ENTITY, g.id,
+    );
+    if (traced !== undefined) return;
+    this.s.tx(() =>
+      this.s.record({
+        projectId: null,
+        entityKind: EXTENSION_ENTITY,
+        entityId: g.extension_id,
+        action: 'extensions.schedule_skipped',
+        data: { summary: `Exécutions planifiées de l’extension ${g.extension_id} non lancées sur ce poste : ${reason}`, grantId: g.id, reason, [why]: true },
+      }),
     );
   }
 
@@ -233,7 +239,7 @@ export class ExtensionService extends ExtensionInstall {
     this.s.tx(() =>
       this.s.db.run(
         "INSERT INTO extension_runs (id, extension_id, version, started_at, started_by, outcome, trigger, node) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
-        runId, id, r.current_version, this.s.now(), who, trigger, null,
+        runId, id, r.current_version, this.s.now(), who, trigger, this.station,
       ),
     );
     // Politique de signature réappliquée à chaque exécution (elle a pu changer depuis l'installation).
@@ -477,7 +483,7 @@ export class ExtensionService extends ExtensionInstall {
       limit: 'arrêtée à une limite',
       isolation_unavailable: 'refusée faute d’environnement isolé vérifié',
     };
-    if (this.s.isClosed) return this.runRecord({ id: runId, extension_id: r.id, version: r.current_version, started_at: '', started_by: '', ended_at: null, outcome: o.outcome, message: o.message, calls: counts.calls, refused: counts.refused, isolation: o.isolation ? JSON.stringify(o.isolation) : null, trigger: 'manual' });
+    if (this.s.isClosed) return this.runRecord({ id: runId, extension_id: r.id, version: r.current_version, started_at: '', started_by: '', ended_at: null, outcome: o.outcome, message: o.message, calls: counts.calls, refused: counts.refused, isolation: o.isolation ? JSON.stringify(o.isolation) : null, trigger: 'manual', node: this.station });
     this.s.tx(() => {
       this.s.db.run(
         'UPDATE extension_runs SET ended_at = ?, outcome = ?, message = ?, calls = ?, refused = ?, isolation = ? WHERE id = ?',
@@ -522,7 +528,7 @@ export class ExtensionService extends ExtensionInstall {
     if (rows.length === 0) return null;
     const end = r.ended_at ?? this.s.now();
     const origins = this.grantRows(r.extension_id)
-      // Accords du poste de l'exécution (son nœud enregistré), pas du poste courant (MC10-N-2).
+      // Accords du poste de l'exécution (enregistré avec elle), pas du poste courant (MC10-N-2).
       .filter((g) => g.permission === 'network.hosts' && (g.node ?? null) === (r.node ?? null) && g.granted_at <= end && (g.revoked_at === null || g.revoked_at >= r.started_at))
       .flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
     const items = new Map<string, ExtensionAppliedWrites['items'][number]>();
@@ -544,6 +550,7 @@ export class ExtensionService extends ExtensionInstall {
       version: r.version,
       startedAt: r.started_at,
       startedBy: r.started_by,
+      station: placeOf(r.node, this.station),
       trigger: r.trigger === 'schedule' || r.trigger === 'panel' ? r.trigger : 'manual',
       endedAt: r.ended_at,
       outcome: r.outcome,
@@ -794,7 +801,7 @@ export class ExtensionService extends ExtensionInstall {
       );
       return { path: written.path, sha256: checksum, bytes: written.size, manifest, removed, replaced: written.replaced };
     } finally {
-      rmSync(tmp, { recursive: true, force: true });
+      await removeWorkDirectory(tmp);
     }
   }
 }

@@ -1,5 +1,5 @@
 /** Textes de la carte « Dossier du projet » : une idée par phrase, 25 mots au plus. */
-import type { ProjectFolderCheck, ProjectFolderFileIssue, ProjectFolderFormer, ProjectFolderMove, ProjectFolderStatus } from '../../../core/contracts/project-folder';
+import type { ProjectFolderCheck, ProjectFolderFileIssue, ProjectFolderFormer, ProjectFolderMove, ProjectFolderState, ProjectFolderStatus } from '../../../core/contracts/project-folder';
 import { plural } from '../../../core/domain/text';
 
 export const CARD_TITLE = 'Dossier du projet';
@@ -14,11 +14,41 @@ export const BRING_BACK_LINES = [
   'Les comptes rendus y seront retirés aussi : ils restent dans Project OS.',
   'Vos autres fichiers resteront dans le dossier.',
 ];
+/** Dossier tenu à plusieurs (D-538). */
+export const TEAM_HINT = 'Ce projet est partagé. Si un collègue lui a déjà donné un dossier commun, choisissez « Retrouver le dossier… » et montrez-le.';
+export const TEAM_FOLDER = 'Vos collègues peuvent se servir du même dossier. Chacun y retrouve les mêmes fichiers.';
+export const TEAM_COPY_ELSEWHERE = 'L’ordinateur d’un collègue y garde la copie chiffrée du projet. Prenez le relais seulement s’il ne sert plus.';
+export const TAKE_COPY_LINES = [
+  'Cet ordinateur gardera à jour la copie chiffrée du projet, à la place de celui de votre collègue.',
+  'Votre collègue continue de se servir du dossier. Ses fichiers ne changent pas.',
+];
+export const TEAM_BRING_BACK_LINES = [
+  'Les documents et les pièces jointes seront copiés dans votre Espace de travail, puis contrôlés.',
+  'Rien n’est retiré du dossier : vos collègues continuent de s’en servir.',
+  'Vos prochaines modifications n’iront plus dans le dossier. Elles arriveront à vos collègues par l’équipe.',
+];
+export const TEAM_BRING_BACK_KEEPER = 'Cet ordinateur gardait la copie chiffrée du projet dans ce dossier. Prévenez vos collègues : l’un d’eux doit prendre le relais.';
+/** Le partage s'est arrêté, mais d'autres se sont servis de ce dossier. */
+export const FORMER_TEAM_BRING_BACK_LINES = [
+  'Les documents et les pièces jointes seront copiés dans l’Espace de travail, puis contrôlés.',
+  'Rien n’est retiré du dossier : d’anciens collègues s’en servent peut-être encore.',
+  'Les fichiers y restent lisibles par toute personne qui a accès au dossier.',
+  'Si plus personne ne s’en sert, vous pourrez les effacer vous-même.',
+];
+/** Ce que « Ramener » fera du dossier : décidé sur la même valeur que le déplacement (`FolderMoves.tidy`). */
+export function bringBackLines(s: Pick<ProjectFolderState, 'shared' | 'teamFolder' | 'keeper'>): string[] {
+  if (!s.teamFolder) return BRING_BACK_LINES;
+  if (!s.shared) return FORMER_TEAM_BRING_BACK_LINES;
+  return s.keeper ? [...TEAM_BRING_BACK_LINES, TEAM_BRING_BACK_KEEPER] : TEAM_BRING_BACK_LINES;
+}
 export const REMOVALS_PENDING = 'Des fichiers effacés restent dans ce dossier. Project OS les retirera à la prochaine ouverture de l’Espace de travail.';
 
 export const ACCEPT_LINES = ['Project OS va contacter cet emplacement avec votre compte. S’il est sur un serveur que vous ne connaissez pas, choisissez « Annuler ».'];
 
 export const OWN_FOLDER = 'Ce dossier est déjà celui de ce projet. Ses fichiers seront repris sans être recopiés. Aucun ne sera remplacé.';
+/** Les deux boutons qui gardent le projet quand son dossier d'avant ne peut pas être repris. */
+export const CHOOSE_OTHER = 'Choisir un autre dossier…';
+export const RECOVER_WITHOUT = 'Reprendre sans le dossier…';
 export const RECOVER_LINES = [
   'À faire seulement si le dossier est perdu. Chaque document repartira de sa dernière version enregistrée dans Project OS.',
   'Les pièces jointes et les comptes rendus sont gardés dans Project OS.',

@@ -87,7 +87,10 @@ export interface WorkcalTeam {
  * compte auquel les jours sont rattachés (le nom suit alors le nom affiché du compte) ; `null` : personne sans compte, rattachée à son nom.
  */
 export interface WorkcalPerson {
+  /** Nom d'aujourd'hui de la personne : des jours notés sous un ancien nom la suivent, tant qu'elle n'en a pas sous le sien. */
   name: string;
+  /** Ses autres écritures (anciens noms, fusions) : elles désignent les mêmes jours. Absent : aucune, ou ligne non comptée. */
+  otherNames?: string[];
   account: string | null;
   /** Dernier rythme saisi (le dernier de `rhythms`, même s'il commence plus tard ; compatibilité d'affichage) ; `null` : celui de l'équipe. Ne sert plus à compter dès qu'une période existe : le calcul lit `rhythms` (CAL-r). */
   rhythm: WorkcalRhythm | null;
@@ -141,7 +144,7 @@ export interface WorkcalWithdrawn {
 export interface WorkcalSelf {
   /** Nom de sa fiche « moi », sinon celui du profil du poste. */
   name: string;
-  /** Ses autres écritures (profil, anciens noms) : des jours notés sous l'une d'elles y restent. Absent : aucune. */
+  /** Ses autres écritures (profil, anciens noms). Des jours restés sous l'une d'elles, en plus des siens, ne sont pas comptés. Absent : aucune. */
   otherNames?: string[];
 }
 

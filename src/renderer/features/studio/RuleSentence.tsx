@@ -11,8 +11,10 @@ import {
   POINT_STATE_LABELS,
   comparisonChoices,
   comparisonLabel,
+  firstValue,
   fromFlat,
   numberRefusal,
+  needsValue,
   newFlatCondition,
   pointStateChoices,
   questionChoices,
@@ -23,7 +25,6 @@ import {
   targetChoices,
   toFlat,
   updateRule,
-  type AnswerOp,
   type FlatCondition,
   type FlatRule,
   type TargetChoice,
@@ -85,7 +86,7 @@ export function RuleSentence({ def, rule, onChange, onDuplicate, onRemove }: Rul
 
   const answerRow = (c: Extract<FlatCondition, { kind: 'answer' }>, i: number) => {
     const field = questions.find((f) => f.key === c.field);
-    const options = field?.type === 'enum' ? (field.options ?? []) : null;
+    const options = field?.type === 'enum' ? (field.options ?? []) : field?.type === 'boolean' ? [{ key: 'true', label: 'Oui' }, { key: 'false', label: 'Non' }] : null;
     const offeredOps = comparisonChoices(field);
     // Une comparaison déjà enregistrée qui ne vaut plus pour ce type de question reste affichée ; `ruleProblems` le dit sous la règle.
     const ops = offeredOps.some((o) => o.value === c.op) ? offeredOps : [...offeredOps, { value: c.op, label: comparisonLabel(field, c.op) }];
@@ -101,7 +102,7 @@ export function RuleSentence({ def, rule, onChange, onDuplicate, onRemove }: Rul
           value={c.op}
           onChange={(e) => {
             const next = ops.find((o) => o.value === e.target.value);
-            if (next) setRow(i, { ...c, op: next.value as AnswerOp });
+            if (next) setRow(i, { ...c, op: next.value, value: !needsValue(next.value) ? '' : needsValue(c.op) ? c.value : firstValue(field) });
           }}
         >
           {ops.map((o) => (
@@ -110,8 +111,9 @@ export function RuleSentence({ def, rule, onChange, onDuplicate, onRemove }: Rul
             </option>
           ))}
         </select>
-        {options ? (
+        {!needsValue(c.op) ? null : options ? (
           <select aria-label={valueLabel} value={c.value} onChange={(e) => setValue(e.target.value)}>
+            {!options.some((o) => o.key === c.value) && <option value={c.value}>{c.value === '' ? 'Choisir…' : `« ${c.value} » (n’existe plus)`}</option>}
             {options.map((o) => (
               <option key={o.key} value={o.key}>
                 {o.label}
@@ -138,7 +140,7 @@ export function RuleSentence({ def, rule, onChange, onDuplicate, onRemove }: Rul
         ) : (
           <input aria-label={valueLabel} value={c.value} maxLength={200} onChange={(e) => setValue(e.target.value)} />
         )}
-        {numberText !== null && numberRefusal(numberText) && (
+        {needsValue(c.op) && numberText !== null && numberRefusal(numberText) && (
           <span className="muted small" data-number-refusal>
             {' '}
             {numberRefusal(numberText)}
@@ -172,9 +174,11 @@ export function RuleSentence({ def, rule, onChange, onDuplicate, onRemove }: Rul
                   const v = e.target.value;
                   if (v.startsWith('p:')) return setRow(i, { kind: 'point', point: v.slice(2), is: 'refused' });
                   const f = questions.find((x) => x.key === v.slice(2));
-                  setRow(i, { kind: 'answer', field: v.slice(2), op: 'eq', value: f?.type === 'enum' ? (f.options?.[0]?.key ?? '') : '' });
+                  setRow(i, { kind: 'answer', field: v.slice(2), op: 'eq', value: firstValue(f) });
                 }}
               >
+                {/* « Titre », ou une question retirée : la liste montre ce que la règle lit, jamais la première question. */}
+                {c.kind === 'answer' && !questions.some((f) => f.key === c.field) && <option value={`q:${c.field}`}>{c.field === 'title' ? 'Titre' : `« ${c.field} » (n’existe plus)`}</option>}
                 {questions.map((f) => (
                   <option key={f.key} value={`q:${f.key}`}>
                     {f.label}

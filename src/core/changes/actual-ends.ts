@@ -3,7 +3,7 @@
  * Fonction pure : pour chaque élément **actuellement** dans un état de catégorie `done`, la date (jour civil local) de la
  * dernière **transition** (`action: 'transitioned'`, geste de la personne) qui a fait passer son état d'un état non
  * terminé à un état terminé. Un passage d'état écrit par une migration de méthode (`migrated`) ou par son retour arrière
- * (`migration_reverted`) n'est pas une fin réelle : il est ignoré. « Dernière » : l'instant de l'événement (`at`) le plus
+ * (`migration_reverted`) n'est pas une fin réelle : il est ignoré, comme un passage annulé (D-605). « Dernière » : l'instant de l'événement (`at`) le plus
  * tardif, puis, à instant égal, le numéro d'ordre (`seq`) le plus grand ; le numéro d'ordre est local au poste (une
  * opération rejouée depuis un autre poste garde l'heure de son origine sous un numéro plus tardif). Limite : l'instant est
  * l'horloge du poste qui a fait la transition. Élément rouvert et non terminé :
@@ -15,11 +15,13 @@ import type { Change, HistoryEvent, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { isIsoDate, toIsoDate } from '../domain/dates';
 import { isStrictIsoInstant } from '../domain/board-done';
+import { transferTypeKey } from '../finance/budget-transfers';
 import { findType, roleDate, stateCategory } from '../domain/method-model';
+import { withoutUndoneMoves } from '../domain/undone-moves';
 
 export type ActualEnd = { kind: 'date'; date: string } | { kind: 'unknown' };
 
-export type ActualEndEvent = Pick<HistoryEvent, 'seq' | 'at' | 'action' | 'entityKind' | 'entityId' | 'changes'>;
+export type ActualEndEvent = Pick<HistoryEvent, 'seq' | 'at' | 'action' | 'entityKind' | 'entityId' | 'changes'> & Partial<Pick<HistoryEvent, 'data'>>;
 
 /** Seule action de l'historique qui marque une fin réelle : la transition d'état faite par une personne. */
 export const TRANSITION_ACTION = 'transitioned';
@@ -46,7 +48,7 @@ export function actualEnds(def: MethodDefinition, items: readonly Pick<Item, 'id
   const done = new Map<string, Pick<Item, 'id' | 'typeKey' | 'state'>>();
   for (const i of items) if (stateCategory(def, i.typeKey, i.state) === 'done') done.set(i.id, i);
   const last = new Map<string, { seq: number; at: string }>();
-  for (const e of events) {
+  for (const e of withoutUndoneMoves(events)) {
     if (e.entityKind !== 'item' || e.action !== TRANSITION_ACTION) continue;
     const item = done.get(e.entityId);
     if (!item) continue;
@@ -103,11 +105,13 @@ export function actualEndRows(
   comparison: ComparisonView | null,
   gap: ((from: string, to: string) => number | undefined) | null,
 ): ActualEndRow[] {
-  const changeTypes = new Set(def.objectTypes.filter((t) => t.traits.includes('change')).map((t) => t.key));
+  // Ni les demandes de changement, ni les virements de budget : ce ne sont pas des travaux.
+  const transferType = transferTypeKey(def);
+  const skipped = new Set(def.objectTypes.filter((t) => t.traits.includes('change') || t.key === transferType).map((t) => t.key));
   const added = new Set(comparison?.added.map((a) => a.id) ?? []);
   const rows: ActualEndRow[] = [];
   for (const i of items) {
-    if (changeTypes.has(i.typeKey) || stateCategory(def, i.typeKey, i.state) !== 'done') continue;
+    if (skipped.has(i.typeKey) || stateCategory(def, i.typeKey, i.state) !== 'done') continue;
     const currentDue = roleDate(findType(def, i.typeKey), i.fields, 'due', 'date');
     let baselineDue: string | null = null;
     const isAdded = added.has(i.id);

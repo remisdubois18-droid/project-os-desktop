@@ -1,17 +1,21 @@
 /**
  * Repoussement des successeurs dans la vue Gantt (GANTT-LIENS, D-258), sans React : table des types de lien de SVAR, lecture d'un décalage saisi,
- * période relue pour la souris, plan d'écriture des successeurs (`planSuccessorShift` du noyau, puis `planMove` sur les clés réelles des rôles), et les
+ * période relue pour la souris, plan d'écriture des successeurs (`planSuccessorShift` du noyau, puis `planSpan` sur les clés réelles des rôles), et les
  * suites de la relecture de BAO-3 (relectures, phrases). Aucune écriture ici : `gantt-write.ts` écrit.
  */
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { effectiveTiming, isValidLag, shiftWorkdays, type DependencyType } from '../../../../core/domain/link-timing';
+import { effectiveTiming, isMilestoneType, isValidLag, shifted, spanFrom, spanUntil, type DependencyType } from '../../../../core/domain/link-timing';
 import { planSuccessorShift, type ShiftLink } from '../../../../core/domain/successor-shift';
+import { schedulingOf } from '../../../../core/domain/task-constraint';
+import { shiftTree } from '../../../../core/domain/parent-links';
 import { planningSpan } from '../../../../core/domain/workday-spans';
-import type { WorkCalendar } from '../../../../core/domain/workdays';
+import { countWorkdays, type WorkCalendar } from '../../../../core/domain/workdays';
+import { limitWarnings } from '../scheduling-text';
 import { planRefresh } from '../views/use-plan-days';
 import * as M from './gantt-messages';
-import { planMove, type GanttModel } from './gantt-model';
+import { dropDay, shiftDays } from './gantt-dates';
+import { planSpan, type DatePlan, type GanttModel } from './gantt-model';
 import type { RowDays } from './gantt-row-days';
 import type { ShiftWrite } from './gantt-write';
 
@@ -48,6 +52,36 @@ export function mouseSpan(def: MethodDefinition, item: Item, milestone: boolean)
   return { start: milestone ? span.end : span.start, end: span.end };
 }
 
+const both = (span: { start: string; end: string }, move: (iso: string) => string): { start: string; end: string } => ({ start: move(span.start), end: move(span.end) });
+
+/**
+ * Période à écrire quand l'élément est placé à `to`. Un jalon se place par sa fin, un seul jour ; s'il porte aussi un début, celui-ci est recompté à
+ * rebours pour garder le même nombre de jours de travail (comme dans le Calendrier).
+ */
+export function writtenSpan(def: MethodDefinition, item: Item, cal: WorkCalendar, to: { start: string; end: string } | null): { start: string; end: string } | null {
+  const span = planningSpan(def, item);
+  if (to === null || !span || span.start === span.end || !isMilestoneType(def, item.typeKey)) return to;
+  const back = spanUntil(cal, to.end, countWorkdays(cal, span.start, span.end), false);
+  return back && { start: back.start, end: to.end };
+}
+
+/** Déplacer un élément de `n` jours de travail, durée gardée (`shifted`) ; jours non lus : jours du calendrier (la vue le dit). */
+export function shiftPlan(def: MethodDefinition, item: Item, cal: WorkCalendar | null, n: number): DatePlan {
+  const span = planningSpan(def, item);
+  if (!span) return planSpan(def, item, null);
+  return planSpan(def, item, cal ? writtenSpan(def, item, cal, shifted(cal, { ...span, milestone: isMilestoneType(def, item.typeKey) }, n)) : both(span, (d) => shiftDays(d, n)));
+}
+
+/** Déposer la barre `diff` cases plus loin : elle commence au jour de travail visé (`dropDay`), durée gardée. */
+export function dropPlan(def: MethodDefinition, item: Item, cal: WorkCalendar | null, diff: number): DatePlan {
+  const milestone = isMilestoneType(def, item.typeKey);
+  const span = mouseSpan(def, item, milestone);
+  if (!span) return planSpan(def, item, null);
+  if (!cal || diff === 0) return planSpan(def, item, both(planningSpan(def, item) ?? span, (d) => shiftDays(d, diff)));
+  const day = dropDay(cal, span.start, diff);
+  return planSpan(def, item, day === null ? null : writtenSpan(def, item, cal, spanFrom(cal, day, countWorkdays(cal, span.start, span.end), milestone)));
+}
+
 export interface ShiftContext {
   def: MethodDefinition;
   model: Pick<GanttModel, 'planTasks' | 'cpmLinks'>;
@@ -73,8 +107,8 @@ export function withLink(links: readonly ShiftLink[], pred: string, succ: string
 
 /**
  * Écritures des successeurs à repousser quand `moved` prend ses nouvelles dates (geste) ou quand un lien est ajouté ou changé (`via`). Les clés
- * réelles des rôles sont lues par `planMove` sur l'élément le plus récent, décalé de `days` jours de travail **de son calendrier**. Dépendances en
- * boucle ou trop d'éléments : refus, rien à écrire.
+ * réelles des rôles sont lues par `planSpan` sur l'élément le plus récent, décalé de `days` jours de travail **de son calendrier**. Dépendances en
+ * boucle ou trop d'éléments : refus, rien à écrire. Un lien posé sur un parent vaut pour ses sous-éléments (`shiftTree`), comme au recalcul.
  */
 export function successorWrites(
   ctx: ShiftContext,
@@ -86,22 +120,29 @@ export function successorWrites(
   const tasks = ctx.model.planTasks.map((t) => {
     const fresh = ctx.currentItem(t.id);
     const span = fresh ? planningSpan(ctx.def, fresh) : null;
-    return { ...t, ...(span ? { start: span.start, end: span.end } : {}), calendar: ctx.rowDays.get(t.id)?.calendar ?? null, mention: ctx.rowDays.get(t.id)?.mention ?? null };
+    return { ...t, ...(span ? { start: span.start, end: span.end } : {}), started: !!fresh?.actualStart, calendar: ctx.rowDays.get(t.id)?.calendar ?? null, mention: ctx.rowDays.get(t.id)?.mention ?? null };
   });
-  const plan = planSuccessorShift({ moved, tasks, links, calendar: ctx.team, projectItemIds: ctx.projectItemIds, ...(via ? { via } : {}) });
+  const parentOf = new Map(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)?.parentId ?? null]));
+  const tree = shiftTree(parentOf, links, new Set(ctx.model.planTasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
+  const plan = planSuccessorShift({ moved, tasks, links: tree.links, bars: tree.bars, calendar: ctx.team, projectItemIds: ctx.projectItemIds, ...(via ? { via: { succs: tree.withBelow(via.succ) } } : {}) });
   if (plan.status === 'cycle') return { ok: false, why: M.SHIFT_CYCLE };
   if (plan.status === 'too_many') return { ok: false, why: M.SHIFT_TOO_MANY(plan.max) };
   if (plan.status === 'no_calendar') return { ok: true, writes: [], kept: [], note: M.SHIFT_NO_CALENDAR };
   const w = shiftWritesOf(ctx.def, plan.shifts, ctx.currentItem, ctx.rowDays, ctx.team!);
   const writes = w.writes.map((x) => ({ item: x.item, fields: x.fields, before: x.before, ref: ctx.refOf(x.step.id), days: x.step.days }));
   const kept: { ref: string; why: M.KeptWhy | { text: string } }[] = [...plan.kept.map((k) => ({ ref: ctx.refOf(k.id), why: k.reason })), ...w.kept.map((k) => ({ ref: ctx.refOf(k.step.id), why: { text: k.why } }))];
-  return { ok: true, writes, kept, note: daysNote(plan.shifts) };
+  // Une suivante repoussée peut dépasser sa date limite, qui prévient sans retenir : c'est dit avec le repoussement.
+  const limits = plan.shifts.flatMap((s) => {
+    const item = ctx.currentItem(s.id);
+    return item ? limitWarnings(item.ref, schedulingOf(item), s, ctx.rowDays.get(s.id)?.calendar ?? ctx.team) : [];
+  });
+  return { ok: true, writes, kept, note: [...limits, daysNote(plan.shifts)].filter(Boolean).join(' ') || null };
 }
 
 /**
  * Aide commune (CH-12, BAO-15 demande 5) : écritures des pas d'un plan de décalage — chaque élément relu (`itemOf`), ses clés réelles de dates lues par
- * `planMove`, décalées de `days` jours de travail **de son calendrier** (`rowDays`, sinon l'équipe) par `shiftWorkdays`. Un élément introuvable
- * (`M.ITEM_GONE`) ou que `planMove` refuse (sa raison) est gardé, dans l'ordre des pas. Appelée par le Gantt (`successorWrites`) et par le report d'une
+ * `planSpan`, déplacées de `days` jours de travail **de son calendrier** (`rowDays`, sinon l'équipe) par `shiftPlan`. Un élément introuvable
+ * (`M.ITEM_GONE`) ou que `planSpan` refuse (sa raison) est gardé, dans l'ordre des pas. Appelée par le Gantt (`successorWrites`) et par le report d'une
  * demande de changement (`reportWrites`), qui mettent chacun leurs références.
  */
 export function shiftWritesOf<S extends { id: string; days: number }>(
@@ -119,8 +160,7 @@ export function shiftWritesOf<S extends { id: string; days: number }>(
       kept.push({ step, item, why: M.ITEM_GONE });
       continue;
     }
-    const cal = rowDays.get(step.id)?.calendar ?? team;
-    const p = planMove(def, item, (iso) => shiftWorkdays(cal, iso, step.days));
+    const p = shiftPlan(def, item, rowDays.get(step.id)?.calendar ?? team, step.days);
     if (!p.ok) {
       kept.push({ step, item, why: p.why });
       continue;

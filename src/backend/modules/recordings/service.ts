@@ -67,7 +67,10 @@ export class RecordingService extends RecordingCapture {
     const config = await this.call('providers.get', { id: p.configId });
     if (config.capability !== 'transcription') throw new PosError('VALIDATION', `« ${config.label} » n’est pas un moteur de transcription.`);
     if (!config.enabled) throw new PosError('VALIDATION', `La connexion « ${config.label} » n’est pas activée : activez-la dans « Services d’IA » avant tout envoi.`);
-    if (Number(r.size) > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : il ne peut pas être envoyé.`);
+    // Limite d'envoi : le moteur du poste n'envoie rien, seule la durée du son le borne (`LOCAL_STT_MAX_SECONDS`, G-reunions-5).
+    if (!config.embedded && Number(r.size) > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
+      throw new PosError('VALIDATION', `Cet enregistrement est trop gros pour un service en ligne (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo au plus) : rien n’est envoyé. Transcrivez-le sur ce poste, ou découpez-le.`);
+    }
     const dataSent = config.embedded
       ? [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), préparé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur de transcription est inclus dans l’application']
       : [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko)`, `son type (${r.mime_type})${p.language ? ` et la langue demandée (${p.language})` : ''}`];
@@ -78,7 +81,7 @@ export class RecordingService extends RecordingCapture {
       language: p.language ?? null,
       dataSent,
       url: config.embedded ? 'aucune adresse — moteur de transcription sur ce poste' : `${(config.baseUrl ?? '').replace(/\/+$/, '')}/audio/transcriptions`,
-      maxUploadBytes: TRANSCRIPTION_MAX_UPLOAD_BYTES,
+      maxUploadBytes: config.embedded ? RECORDING_MAX_BYTES : TRANSCRIPTION_MAX_UPLOAD_BYTES,
       fingerprint: checksumOf({ recording: [r.id, r.sha256], config: [config.id, config.rev, config.baseUrl, config.model], language: p.language ?? null }),
     };
     return { r, config, preview };
@@ -449,8 +452,8 @@ export class RecordingService extends RecordingCapture {
     const audioPath = soundPath(this.s.db, this.s.info.directory, { path: join(this.s.info.directory, r.file_path), sha256: r.sha256 });
     if (audioPath === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’Espace de travail : rien n’est envoyé.', { cause: 'fichier audio introuvable' });
     // Fichier remis contrôlé ici, avant de consommer le jeton (M2R6-M-3) : dans le dossier des enregistrements (`soundPath`), taille
-    // d'envoi, contenu inchangé depuis l'import. `providers.transcribe` refait ces contrôles (défense en profondeur).
-    if (statSync(audioPath).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
+    // d'envoi (service en ligne seulement), contenu inchangé depuis l'import. `providers.transcribe` refait ces contrôles (défense en profondeur).
+    if (statSync(audioPath).size > TRANSCRIPTION_MAX_UPLOAD_BYTES && !(await this.call('providers.get', { id: p.configId })).embedded) {
       throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`, { cause: 'audio trop grand' });
     }
     if (!(await isSameSound(audioPath, r.sha256))) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.', { cause: 'fichier audio modifié' });

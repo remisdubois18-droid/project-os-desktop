@@ -4,7 +4,8 @@
  *    conflits, lignes nouvelles, disparues ou supprimées, erreurs expliquées ; chaque choix relance l'analyse ;
  * 2) application confirmée (`connectors.apply`) de l'analyse montrée (même empreinte), avec confirmation distincte
  *    des décisions qui arrivent dans un état terminé. En cas d'échec, rien n'est modifié : la cause est affichée et
- *    « Relancer l'analyse » permet de reprendre.
+ *    « Relancer l'analyse » permet de reprendre ; « Synchroniser » cliqué de nouveau fait de même (`round`), et les choix
+ *    des lignes inchangées sont gardés (`keepSyncChoices`).
  *
  * Quand rien n'est à écrire, les lignes signalées sont citées au lieu de « Rien à synchroniser … à jour ».
  *
@@ -13,7 +14,7 @@
  * connexion… » ; le premier geste relit la connexion et demande la confirmation, seule la confirmation appelle
  * `connectors.rekeyLinks` (révision lue au premier geste) ; puis nouvelle analyse, où les champs qui diffèrent sont à arbitrer.
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type {
   ConnectorValueChoice,
   ConnectorAnalysis,
@@ -26,15 +27,19 @@ import type {
 } from '../../../core/contracts/api/connectors';
 import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { loadGenerations } from '../../api/load-generations';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { SOURCE_MASTER_LABEL, SOURCE_RESOLUTION_LABELS, SYNC_DECISION_LABELS, SYNC_DIRECTION_LABELS, SYNC_MASTER_LABELS, SOURCE_ROW_KIND_LABELS, SYNC_RESOLUTION_LABELS, SYNC_ROW_KIND_LABELS, SYNC_STATUS_LABELS, SYNC_STATUS_TONES } from './labels';
 import { nothingToDoMessage } from './pending-rows';
+import { countChoices, keepSyncChoices } from './sync-choices';
 import { CountsList } from './SyncHistory';
 import { failureCause, failureCauseText } from '../../../core/connectors/failure-cause';
 import { plural } from '../../components/text';
+import { CopyButton } from '../../components/CopyButton';
 import { WritebackEntry, WritebackPanel } from './WritebackPanel';
 
-export function SyncPanel({ connection, onClose }: { connection: ConnectorSummary; onClose: () => void }) {
+/** `round` : augmente à chaque « Synchroniser » demandé alors que le panneau est déjà ouvert ; l'analyse est alors refaite. */
+export function SyncPanel({ connection, round, onClose }: { connection: ConnectorSummary; round: number; onClose: () => void }) {
   const uid = useId();
   const peer = syncPeer(connection);
   const [choices, setChoices] = useState<SyncChoices>({});
@@ -53,23 +58,42 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
   const refusal = linkKeyRefusal(error);
   // Renvoi vers l'outil (D-589) : ouvert à la place de l'analyse, qui est refaite au retour.
   const [writeback, setWriteback] = useState(false);
+  /** Vrai pendant un envoi vers l'outil : le panneau de renvoi reste alors ouvert. */
+  const sending = useRef(false);
+  /** Choix revenus à la proposition parce que leur ligne a changé. */
+  const [redo, setRedo] = useState(0);
+  const [reads] = useState(loadGenerations);
+  /** Dernière analyse lue et ses choix : ce qui est comparé quand l'analyse est refaite. */
+  const seen = useRef<{ analysis: ConnectorAnalysis; choices: SyncChoices } | null>(null);
 
-  const run = async (next: SyncChoices) => {
+  const run = async (next: SyncChoices, before: typeof seen.current = null) => {
+    // Deux choix rapprochés : seule la dernière analyse demandée s'affiche.
+    const isLatest = reads.start();
+    const analyse = (c: SyncChoices) => call('connectors.analyse', { id: connection.id, choices: c });
     setLoading(true);
     setError(null);
+    setRedo(0);
     try {
-      setAnalysis(await call('connectors.analyse', { id: connection.id, choices: next }));
+      let result = await analyse(next);
+      let kept = { choices: next, redo: 0 };
+      if (before && isLatest()) {
+        kept = keepSyncChoices(before.analysis, result, next);
+        if (countChoices(kept.choices) < countChoices(next)) result = await analyse(kept.choices);
+      }
+      if (!isLatest()) return;
+      // Lecture empêchée : la comparaison se fera avec la dernière analyse qui montrait les lignes.
+      if (result.rows.length > 0 || result.problems.length === 0) seen.current = { analysis: result, choices: kept.choices };
+      setChoices(kept.choices);
+      setRedo(kept.redo);
+      setAnalysis(result);
     } catch (e) {
+      if (!isLatest()) return;
       setError(toApiError(e));
       setAnalysis(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
-  useEffect(() => {
-    void run({});
-    // Nouvelle analyse à chaque connexion choisie.
-  }, [connection.id]);
 
   const update = (next: SyncChoices) => {
     setChoices(next);
@@ -129,21 +153,36 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
   };
   const cancelReset = () => setResetStep((s) => resetTransition(s, 'cancel').step);
 
-  const restart = () => {
+  const again = (next: SyncChoices, before: typeof seen.current) => {
     // Une confirmation en attente ne survit pas à une nouvelle analyse : elle porterait sur un état relu avant.
     setResetStep('offer');
     setResetRev(null);
     setDone(null);
     setApplyError(null);
-    setChoices({});
+    setChoices(next);
     setConfirmDecisions(false);
-    void run({});
+    void run(next, before);
   };
+  const restart = () => again({}, null);
+  /** Analyse refaite en cours de choix ; sans effet pendant une lecture, une application ou un envoi. */
+  const refresh = () => {
+    if (loading || sending.current || resetStep === 'running') return;
+    if (done || writeback) {
+      setWriteback(false);
+      restart();
+      return;
+    }
+    setAnalysis(null);
+    again(choices, seen.current);
+  };
+  // Première analyse à l'ouverture, puis une nouvelle à chaque « Synchroniser » ; le panneau est remonté pour une autre connexion.
+  useEffect(() => refresh(), [round]);
 
   if (writeback)
     return (
       <WritebackPanel
         connectionId={connection.id}
+        sending={sending}
         onClose={() => {
           setWriteback(false);
           restart();
@@ -158,7 +197,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
         <p className="connectors-done" role="status">
           Synchronisation de « {connection.label} » appliquée : {plural(done.counts.toProject, 'ligne reportée', 'lignes reportées')} dans le projet{peer === 'source' ? '.' : `, ${done.counts.toFile} dans le fichier.`}
         </p>
-        <CountsList counts={done.counts} />
+        <CountsList counts={done.counts} fromTool={peer === 'source'} />
         {done.previousCopy && <p className="muted">Version précédente du fichier conservée dans l’Espace de travail : {done.previousCopy}</p>}
         <div className="connectors-actions">
           <Button onClick={restart}>Nouvelle analyse</Button>
@@ -216,7 +255,12 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
               ))}
             </ul>
           )}
-          <CountsList counts={analysis.counts} />
+          {redo > 0 && (
+            <p className="connectors-warning" data-sync-redo>
+              {redo} choix à refaire : {redo > 1 ? 'ces lignes ont' : 'la ligne a'} changé depuis l’analyse précédente. Les autres choix sont gardés.
+            </p>
+          )}
+          <CountsList counts={analysis.counts} fromTool={peer === 'source'} />
           {analysis.valueChoices.length > 0 && (
             <ValueMappingsEditor
               analysis={analysis}
@@ -224,7 +268,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
               onError={(e) => setError(e)}
             />
           )}
-          {analysis.nothingToDo && <NothingToDoNotice rows={rows} />}
+          {analysis.nothingToDo && <NothingToDoNotice rows={rows} fromTool={peer === 'source'} />}
           {rows.length > 0 && (
             <label className="connectors-check">
               <input type="checkbox" checked={showUnchanged} onChange={(e) => setShowUnchanged(e.target.checked)} /> Afficher aussi les lignes inchangées
@@ -243,7 +287,9 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
             <Button variant="primary" disabled={blocked || loading} onClick={() => void apply()}>
               Appliquer la synchronisation
             </Button>
-            <Button onClick={restart}>Relancer l’analyse</Button>
+            <Button disabled={loading} onClick={refresh}>
+              Relancer l’analyse
+            </Button>
             <Button variant="ghost" onClick={onClose}>
               Fermer
             </Button>
@@ -252,7 +298,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
       )}
       {!analysis && error && (
         <div className="connectors-actions">
-          <Button onClick={restart}>Relancer l’analyse</Button>
+          <Button onClick={refresh}>Relancer l’analyse</Button>
         </div>
       )}
     </section>
@@ -346,10 +392,10 @@ export function ComparisonResetOffer({
  * Message de l'analyse sans écriture (tranche CF-E0) : « Rien à synchroniser … à jour » seulement si aucune ligne
  * n'est signalée ; sinon « Rien à écrire » et les lignes signalées, calculées à partir des lignes rendues.
  */
-export function NothingToDoNotice({ rows }: { rows: readonly ConnectorSyncRow[] }) {
+export function NothingToDoNotice({ rows, fromTool = false }: { rows: readonly ConnectorSyncRow[]; fromTool?: boolean }) {
   return (
     <p className="connectors-done" data-nothing-to-do>
-      {nothingToDoMessage(rows)}
+      {nothingToDoMessage(rows, fromTool)}
     </p>
   );
 }
@@ -441,6 +487,11 @@ export function SyncRowView({
       <td>
         <div>{row.ref ?? ''}</div>
         <div>{row.title}</div>
+        {row.remoteId && (
+          <div className="muted" data-remote-id>
+            Identifiant : <code>{row.remoteId}</code> <CopyButton text={row.remoteId} label="Copier" name={`Copier l’identifiant de « ${row.title} »`} />
+          </div>
+        )}
         <div className="muted">{(source && SOURCE_ROW_KIND_LABELS[row.kind]) || SYNC_ROW_KIND_LABELS[row.kind]}</div>
       </td>
       <td>

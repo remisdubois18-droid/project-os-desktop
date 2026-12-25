@@ -228,7 +228,7 @@ La liste se remplit et se corrige sans ouvrir de fiche.
 - **Terminer** : cochez la case ronde devant le titre. **Annuler** rend le statut précédent.
 - **Modifier** : cliquez dans une case et changez la valeur, puis **Entrée** ou un clic ailleurs. **Échap** garde l’ancienne valeur.
 - **Ajouter** : cliquez **Ajouter une ligne** sous la liste, tapez un titre, puis **Entrée**.
-  Collez plusieurs lignes pour créer plusieurs éléments, 50 au plus.
+  Collez plusieurs lignes pour créer plusieurs éléments, 200 au plus. **Annuler** les retire.
 - **Trier** : cliquez un en-tête de colonne. Un second clic inverse l’ordre.
 - **Chercher** : tapez un titre ou une référence. La case **Masquer les éléments terminés ou annulés** allège la liste.
 - **Filtrer** : le bouton **Filtrer** est le même dans toutes les vues (voir le [chapitre 19](19-kanban.md)).
@@ -596,8 +596,8 @@ Les modèles prêts couvrent les besoins courants :
 ### Suivre et arrêter les automatismes
 
 - L’interrupteur de chaque ligne arrête l’automatisme ou le relance. Relancé, il ne rattrape pas les échéances passées entre-temps.
-- **Tout mettre en pause** arrête tous les automatismes du projet, y compris ceux du Kanban. **Reprendre** les relance et traite les
-  échéances passées pendant la pause.
+- **Mettre les automatismes en pause** arrête tous les automatismes du projet, y compris ceux du Kanban. **Reprendre les automatismes** les relance
+  et traite les échéances passées pendant la pause.
 - **Modifier** rouvre la fenêtre. Après **Supprimer**, le message propose **Annuler**.
 - **Ce qui s’est passé** montre les dernières fois où ils ont agi. Si rien n’a pu être fait, la raison est écrite.
 - « N’agit plus » signale un automatisme à corriger, par exemple si la méthode n’a plus le statut choisi.
@@ -734,8 +734,9 @@ Pendant la duplication, une barre montre l’avancement. À la fin, un bilan dit
 ### Ce qui est repris
 
 - **Du projet** : sa description, les informations de sa fiche et les fins prévues des étapes.
-- **Des éléments cochés** : leur titre, leurs informations et leur étape. Actions, livrables, risques, décisions et parties prenantes en font partie.
-- **Des listes à cocher** : toutes les cases, décochées.
+- **Des éléments cochés** : leur titre, leurs informations, leur étape et leur couleur. Actions, livrables, risques, décisions et parties prenantes en font partie.
+- **De leurs dates** : aussi la contrainte de date et la date limite.
+- **Des listes à cocher** : toutes les cases, décochées, avec leur responsable et leur échéance.
 - **Des étiquettes** : celles qui sont **posées sur un élément dupliqué**.
 - **Des liens** : le rangement des éléments sous leur parent, et les dépendances entre eux, avec leur type et leur décalage.
 
@@ -744,8 +745,7 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 ### Ce qui n’est pas repris
 
 - **Du projet** : code, historique, personnes des rôles, décisions de jalon, références de planning, points d’avancement, sondages et automatismes.
-- **Des éléments** : les commentaires, les pièces jointes, les temps passés et les répétitions.
-- **Des cases à cocher** : leur responsable et leur échéance.
+- **Des éléments** : les commentaires, les pièces jointes, les temps passés, les affectations de personnes et les répétitions.
 - **Des documents** : le fichier et ses versions. Seule leur fiche est reprise.
 - **Du tableau** : les colonnes que vous avez créées, les tableaux ajoutés et les cartes archivées du tableau.
 - **Des liens** : ceux qui mènent à un autre projet, et les liens simples, comme « Reliée à ».

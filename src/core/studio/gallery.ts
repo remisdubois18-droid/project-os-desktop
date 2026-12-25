@@ -269,7 +269,7 @@ function stepLines(definition: MethodDefinition): string[] {
   const phases = definition.phases;
   // Audit de simplicité (S4, D-448) : une ligne par carte, la première phrase de la description ; le reste est sur la page de la version.
   if (phases.length === 0) return [firstSentence(definition.description?.trim() ?? '') || GALLERY.noSteps];
-  const exits = phases.filter((p) => p.exit !== undefined).length;
+  const exits = phases.reduce((n, p) => n + (p.exit ? 1 : 0) + (p.points?.length ?? 0), 0);
   return [`${plural(phases.length, 'étape', 'étapes')} : ${phases.map((p) => p.label).join(' → ')}`, plural(exits, 'point de validation', 'points de validation', 'Aucun point de validation')];
 }
 

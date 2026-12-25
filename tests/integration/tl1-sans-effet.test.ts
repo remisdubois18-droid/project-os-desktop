@@ -46,13 +46,13 @@ async function readings(app: BackendApp, projectId: string) {
   const { lastActivity: _a, projectId: _i, name: _n, ...portfolio } = row as unknown as Record<string, unknown>;
   const { id: _id, name: _nm, rev: _r, createdAt: _c, updatedAt: _u, updatedBy: _ub, createdBy: _cb, ...list } = listed as unknown as Record<string, unknown>;
   // ERG-11 (audit du 21/12) : `nextActionOnTime` porte aussi le nom du responsable ; seul son choix (identifiant) est comparé.
-  // D-513 : `openActions`, liste montrée « À venir » : son nombre est comparé, pas les dates qu'elle affiche.
-  const { overdue, blocked, openActions, nextAction: next, nextActionOnTime: onTime, alerts, ...rest } = cockpit as unknown as Record<string, unknown>;
+  // D-513 : `openActions` et `upcoming` (« À venir ») : leur nombre est comparé, pas les dates affichées.
+  const { overdue, upcoming, blocked, openActions, nextAction: next, nextActionOnTime: onTime, alerts, ...rest } = cockpit as unknown as Record<string, unknown>;
   // Constat TL1 : l'encart « Prochaine action » écrit le nom du responsable de la carte (affichage seul). Le choix de la
   // carte, sa date et son état sont comparés ; le nom du responsable est relevé à part.
   const { assignee: nextAssignee, ...nextAction } = (next ?? {}) as Record<string, unknown>;
   return {
-    cockpit: JSON.parse(JSON.stringify({ overdue: (overdue as unknown[]).length, open: (openActions as unknown[]).length, blocked, nextAction, onTimeId: (onTime as { id?: string } | null)?.id ?? null, alerts, rest }).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'ID')),
+    cockpit: JSON.parse(JSON.stringify({ overdue: (overdue as unknown[]).length, upcoming: (upcoming as unknown[]).length, open: (openActions as unknown[]).length, blocked, nextAction, onTimeId: (onTime as { id?: string } | null)?.id ?? null, alerts, rest }).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'ID')),
     nextAssignee,
     lateIds: computeCockpit(def, items, TODAY).overdue.length, // même règle que `overdueIds` du renderer (qui n'en retient que les identifiants) ; pas d'import d'un fichier .tsx dans le projet node
     cardsListed: { total: cards.total, count: cards.entries.length },

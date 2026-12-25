@@ -179,15 +179,18 @@ describe('droits entre plusieurs ordinateurs', () => {
     expect(a.changes.register.op(teamScopeKey(scope), triche.header)!.state).toBe('refused');
   }, 60_000);
 
-  it('après un lot antidaté, le suivant doit encore dépasser ce que son auteur avait cité', async () => {
-    const { a, b, c, fiche: id } = await equipe({ taches: 'edit' });
+  it('un lot daté avant ce qu’il cite se juge et se montre pareil partout', async () => {
+    const { a, b, c, scope, fiche: id } = await equipe({ taches: 'edit' });
     await modifier(b, id, { title: 'Premier' });
     await modifier(b, id, { title: 'Second' });
     const [un, deux] = b.envoyer() as [Envoi, Envoi];
     await modifier(c, id, { title: 'De Cleo' });
     const [deCleo] = c.envoyer() as [Envoi];
-    a.recevoir([deCleo, { ...un, header: { ...un.header, seen: { ...un.header.seen, [c.deviceId]: { seq: deCleo.header.seq, sha256: deCleo.sha256 } } } }, deux]);
-    expect(refus(a)).toEqual(['dated', 'dated']);
+    const cite = { ...un, header: { ...un.header, seen: { ...un.header.seen, [c.deviceId]: { seq: deCleo.header.seq, sha256: deCleo.sha256 } } } };
+    a.recevoir([deCleo, cite, deux]);
+    c.recevoir([cite, deux]);
+    expect([refus(a), refus(c)]).toEqual([[], []]);
+    memeEtat([a, c], scope);
   }, 60_000);
 
   it('qui a partagé le projet puis n’en est plus responsable ne recrée pas la fiche d’un autre', async () => {

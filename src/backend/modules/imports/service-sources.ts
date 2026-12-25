@@ -25,6 +25,7 @@ import { mppResourceTable, mppTaskTable, type MppResult } from '../../../core/im
 import { readMpp } from './mpp';
 import { type Analysis, CSV_MAX_RECORDS, type PreparedDatabase, RollbackSignal, fr, isLeftover, referenceRowsOf, withLeftoverNotice } from './service-support';
 import { ImportServiceBase } from './service-base';
+import { peopleNames } from '../core/person-names';
 
 /** Couche de la lecture et de l'analyse du service des imports (voir `service.ts`). */
 export abstract class ImportSources extends ImportServiceBase {
@@ -347,6 +348,7 @@ export abstract class ImportSources extends ImportServiceBase {
       settings,
       fileName,
       retainedKeys: project ? this.retainedKeys(project.id) : [],
+      people: peopleNames(this.s),
       // D-337 : jour local du poste, auquel l'avancement repris est contrôlé (comme `items.setProgress`).
       ...(settings.keepProgress === true ? { today: toIsoDate(new Date(this.s.now())) } : {}),
     };
@@ -374,7 +376,7 @@ export abstract class ImportSources extends ImportServiceBase {
           if (cell.target.startsWith('field:')) row.patch[cell.target.slice('field:'.length)] = null;
           else if (cell.target === 'phase') row.phaseValue = null;
           else if (cell.target === 'state') {
-            row.errors.push({ column: plan.columns[ci]!.header, message: 'Le statut NULL ne peut pas être conservé à la création : les statuts du type exigent un statut. Excluez cette colonne pour accepter son état initial.' });
+            row.errors.push({ column: plan.columns[ci]!.header, message: 'La case du statut est sans valeur, et un élément créé doit avoir un statut. Choisissez « Ne pas importer » pour cette colonne : l’élément prendra le statut de départ.' });
             row.status = 'error';
             row.proposed = null;
             row.decision = null;

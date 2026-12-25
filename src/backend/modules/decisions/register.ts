@@ -13,10 +13,12 @@ export function buildRegister(s: WorkspaceSession, modules: readonly BackendModu
   const scope = projectId === null ? live : live.filter((p) => p.id === projectId);
   const projectIds = scope.map((p) => p.id);
   const known = new Set(projectIds);
+  const active = new Set(scope.filter((p) => p.status === 'active').map((p) => p.id));
   const entries: DecisionEntry[] = [];
   const seen = new Set<string>();
   for (const m of modules) {
-    if (!m.readDecisions || projectIds.length === 0) continue;
+    // Sans aucun projet ici, l'espace garde les décisions du portefeuille (demande refusée, arbitrage reçu d'un autre administrateur).
+    if (!m.readDecisions || (projectId !== null && projectIds.length === 0)) continue;
     for (const e of m.readDecisions(s, { projectIds, wholeWorkspace: projectId === null })) {
       if (seen.has(e.key)) continue;
       // Une décision entre dans le registre d'un projet si elle le cite ; dans celui de l'espace, toujours. Les projets hors périmètre
@@ -25,12 +27,12 @@ export function buildRegister(s: WorkspaceSession, modules: readonly BackendModu
       if (projectId !== null && ids.length === 0) continue;
       if (projectId === null && ids.length === 0 && e.projectIds.length > 0) continue;
       seen.add(e.key);
-      entries.push({ ...e, projectIds: ids });
+      entries.push({ ...e, projectIds: ids, ...(ids.length > 0 && !ids.some((id) => active.has(id)) ? { closed: true as const } : {}) });
     }
   }
   return {
     projectId,
-    projects: scope.map((p) => ({ id: p.id, name: p.name, ...(p.code ? { code: p.code } : {}) })),
+    projects: scope.map((p) => ({ id: p.id, name: p.name, ...(p.code ? { code: p.code } : {}), ...(p.status === 'active' ? {} : { status: p.status }) })),
     entries: sortDecisions(entries),
   };
 }

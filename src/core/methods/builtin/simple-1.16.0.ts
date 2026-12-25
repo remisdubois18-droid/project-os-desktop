@@ -144,7 +144,7 @@ export const simpleMethod_1_16_0: MethodDefinition = {
           { key: 'etude', label: 'Options, conséquences et suite', fields: ['options_etudiees', 'consequences', 'personnes_consultees', 'date_revue'], collapsed: true },
         ],
       },
-      roles: { date: 'date_decision', assignee: 'decideur', description: 'description' },
+      roles: { date: 'date_decision', due: 'date_limite', assignee: 'decideur', description: 'description' },
     },
     {
       key: 'reunion',
@@ -884,7 +884,6 @@ export const simpleMethod_1_16_0: MethodDefinition = {
         {
           typeKey: 'decision',
           reasonField: 'motif',
-          dueField: 'date_limite',
           reviewField: 'date_revue',
           optionsField: 'options_etudiees',
           consequencesField: 'consequences',

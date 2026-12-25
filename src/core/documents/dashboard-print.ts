@@ -7,6 +7,8 @@ import { riskLevelText } from '../risks/register';
 import type { DocumentSummary } from '../contracts/api/documents';
 import type { DashboardExportSection } from '../contracts/api/documents-exports';
 import type { BudgetSummary } from '../contracts/api/finance';
+import { meetingHoursLabel } from '../contracts/api/meetings';
+import { stationZone } from '../meetings/order';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { RiskRegister } from '../contracts/api/risks';
 import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
@@ -15,8 +17,10 @@ import type { CommitteeIndicators } from '../contracts/api/reports';
 import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry, shownNextAction } from '../domain/cockpit';
 import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
+import { joinReasons } from '../domain/text';
 import type { ViewScope } from '../domain/view-start';
-import { journalActionText } from '../journal/action-labels';
+import type { BoardMarks } from '../domain/work-due';
+import { journalEventText } from '../journal/action-labels';
 import { PROPOSAL_SOURCE_LABELS } from '../journal/proposal-sources';
 import { documentReviewCell } from './columns';
 import { applyOverlay, composedCardIds } from '../ui/dashboard';
@@ -127,6 +131,8 @@ export interface DashboardPrintInput {
   cockpit: Cockpit;
   /** Éléments du projet (listes de vues, objet des dernières modifications). */
   items: Item[];
+  /** Repères du tableau sur les cartes sans statuts, comme à l'écran (`viewCardEntries`) ; absents : toutes les cartes sont listées. */
+  marks?: BoardMarks;
   /** Encarts du plan (`dashboardExportPlan`), dans l'ordre. */
   cards: DashboardPlanCard[];
   /** Encarts affichés non repris (`dashboardExportPlan`). */
@@ -165,7 +171,7 @@ export interface DashboardPrintInput {
 const or = (v: string | null | undefined) => (v === null || v === undefined || v === '' ? NO_VALUE : v);
 const date = (v: string | null) => (v ? formatDateFr(v) : NO_VALUE);
 const ENTRY_COLUMNS = (dateLabel: string) => ['Réf.', 'Titre', 'Type', 'État', 'Responsable', dateLabel];
-const entryRow = (e: CockpitEntry) => [e.ref, e.title, e.typeLabel, or(e.stateLabel), or(e.assignee), date(e.date)];
+const entryRow = (e: CockpitEntry) => [e.ref, e.title, e.typeLabel, or(e.stateLabel), or(e.assignee), `${date(e.date)}${e.hours ? `, ${meetingHoursLabel(e.hours, stationZone())}` : ''}`];
 const entries = (heading: string, list: CockpitEntry[], dateLabel: string): PrintTable => ({ heading, columns: ENTRY_COLUMNS(dateLabel), rows: list.map(entryRow) });
 const counted = (label: string, n: number) => `${label} (${n})`;
 /** Tableau d'une seule phrase (encart sans objet pour la méthode, ou sans valeur). */
@@ -214,7 +220,7 @@ function risksTable(r: RiskRegister): PrintTable {
 
 /** Nombre de dernières modifications écrites (comme l'écran, `CockpitView.tsx` : `limit: 8`). */
 export const DASHBOARD_ACTIVITY_LIMIT = 8;
-const PROPOSAL_KIND_PREFIX: Record<string, string> = { update: 'Modification de ', transition: 'Changement d’état de ' };
+const PROPOSAL_KIND_PREFIX: Record<string, string> = { update: 'Modification de ', transition: 'Changement de statut de ' };
 /** Date et heure d'un horodatage, à l'heure du poste (comme l'écran). */
 const dateTime = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -222,7 +228,7 @@ function warningsTable(c: Cockpit): PrintTable {
   return {
     heading: counted('À vérifier', c.warnings.length),
     columns: [...ENTRY_COLUMNS('Échéance'), 'Contrôles'],
-    rows: c.warnings.map((w) => [...entryRow(w), w.messages.join(' ; ')]),
+    rows: c.warnings.map((w) => [...entryRow(w), joinReasons(w.messages)]),
   };
 }
 
@@ -237,7 +243,7 @@ function proposalsTable(list: Proposal[] | undefined): PrintTable {
 }
 
 /**
- * « Dernières modifications » : date, auteur, action en clair (`journalActionText`) et objet.
+ * « Dernières modifications » : date, auteur, action en clair (`journalEventText`) et objet.
  * La phrase détaillée de l’écran (`describeProjectEvent`) n’est pas reprise.
  */
 function activityTable(list: HistoryEvent[] | undefined, items: Item[]): PrintTable {
@@ -255,7 +261,7 @@ function activityTable(list: HistoryEvent[] | undefined, items: Item[]): PrintTa
   return {
     heading: 'Dernières modifications',
     columns: ['Date', 'Auteur', 'Action', 'Objet'],
-    rows: list.slice(0, DASHBOARD_ACTIVITY_LIMIT).map((ev) => [dateTime(ev.at), or(ev.actorName), journalActionText(ev.action, ev.entityKind, ev.changes), subject(ev)]),
+    rows: list.slice(0, DASHBOARD_ACTIVITY_LIMIT).map((ev) => [dateTime(ev.at), or(ev.actorName), journalEventText(ev), subject(ev)]),
   };
 }
 
@@ -301,10 +307,15 @@ function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): P
     }
     case 'prochaine-reunion':
       return [c.noMeetingType ? note('Prochaine réunion', 'La méthode du projet ne prévoit pas de réunions.') : entries('Prochaine réunion', c.nextMeeting ? [c.nextMeeting] : [], 'Date')];
-    case 'prochain-jalon':
-      return [milestoneTable(input)];
+    case 'prochain-jalon': {
+      // Règle de l'écran : un jalon dont la date est passée est dit pour un projet actif, avant le prochain.
+      const late = input.projectActive ? c.lateMilestones : [];
+      return [...(late.length > 0 ? [entries(counted('Jalons dépassés', late.length), late, 'Date')] : []), milestoneTable(input)];
+    }
     case 'retards':
       return [entries(counted('En retard', c.overdue.length), c.overdue, 'Échéance')];
+    case 'a-venir':
+      return [entries(counted('À venir', c.upcoming.length), c.upcoming, 'Échéance')];
     case 'blocages':
       return [entries(counted('Blocages', c.blocked.length), c.blocked, 'Échéance')];
     case 'decisions':
@@ -402,7 +413,7 @@ export function dashboardPrintDocument(input: DashboardPrintInput): PrintDocumen
     if (card.kind === 'builtin') tables.push(...builtinTables(card.key, input));
     else if (card.kind === 'module') tables.push(...moduleTables(card.key, input));
     else {
-      const list = viewCardEntries(input.def, card.typeKeys, input.items, { categories: card.categories, scope: card.scope && { ...card.scope, today: input.today }, limit: Number.MAX_SAFE_INTEGER });
+      const list = viewCardEntries(input.def, card.typeKeys, input.items, { categories: card.categories, scope: card.scope && { ...card.scope, today: input.today }, marks: input.marks, limit: Number.MAX_SAFE_INTEGER });
       tables.push(entries(counted(card.label, list.total), list.entries, 'Date'));
     }
   }

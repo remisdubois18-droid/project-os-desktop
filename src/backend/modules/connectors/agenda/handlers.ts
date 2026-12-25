@@ -27,6 +27,8 @@ export function agendaHandlers(ctx: ModuleContext): Handlers<keyof ConnectorsAge
     'connectors.agendaArchive': (p) => svc().archive(p),
     'connectors.agendaAnalyse': (p) => svc().analyse(p.id),
     'connectors.agendaApply': (p) => svc().apply(p),
+    'connectors.agendaProgress': (p) => svc().progress(p.id),
+    'connectors.agendaStop': (p) => svc().stop(p.id),
     'connectors.agendaRuns': (p) => svc().runs(p.id),
   };
 }

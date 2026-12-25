@@ -39,6 +39,7 @@ import type { Attachment } from '../../../core/contracts/api/meetings';
 import type { ConverterFamily, DocumentSummary } from '../../../core/contracts/api/documents';
 import { diagramSvg } from '../../../core/diagrams';
 import { viewKindOf } from '../../../core/documents/view-formats';
+import { awaitedSentence, REFUSED_SENTENCES } from '../../../core/domain/team-files';
 import type { ApiResult } from '../../../core/contracts/api';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -135,7 +136,9 @@ export interface Rehearsal {
 export async function rehearseAttachment(attachment: Attachment, ask: typeof call = call, makeSession: () => DeckSession = () => new DeckSession()): Promise<Rehearsal> {
   const base = { attachmentId: attachment.id, fileName: attachment.fileName, pages: 0, withNotes: null, effects: [] as SlideEffects, converter: '', firstSlide: null };
   if (attachment.file.state !== 'available' && attachment.file.state !== 'modified') {
-    return { ...base, ok: false, message: 'le fichier de la pièce n’est pas disponible sur ce poste ; rétablissez-le dans l’étape « Tenue ».' };
+    const { awaited, refused } = attachment.file;
+    const why = awaited ? awaitedSentence('le fichier de la pièce', awaited) : refused ? REFUSED_SENTENCES[refused] : 'le fichier de la pièce n’est pas disponible sur ce poste ; rétablissez-le dans l’étape « Tenue ».';
+    return { ...base, ok: false, message: why };
   }
   const deck = makeSession();
   try {

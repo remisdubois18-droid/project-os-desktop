@@ -182,6 +182,28 @@ export function questionConcepts(question: string): QuestionConcept[] {
   return out;
 }
 
+/** Poids d'une idée tirée de la question précédente, puis de celle d'avant (la question posée vaut 1). */
+const PREVIOUS_WEIGHTS = [0.5, 0.25] as const;
+
+/**
+ * Idées d'une question dans une conversation : celles de la question posée d'abord, puis, dans les mêmes bornes, celles des deux
+ * questions précédentes (`previous`, de la plus ancienne à la plus récente) avec un poids plus faible — « Et à quelle date se
+ * tient-il ? » cherche encore le comité dont on parlait.
+ */
+export function conversationConcepts(question: string, previous: readonly string[]): (QuestionConcept & { weight: number })[] {
+  const out = questionConcepts(question).map((c) => ({ ...c, weight: 1 }));
+  let budget = QUESTION_TERMS_MAX - out.reduce((n, c) => n + c.terms.length, 0);
+  PREVIOUS_WEIGHTS.forEach((weight, i) => {
+    for (const c of questionConcepts(previous[previous.length - 1 - i] ?? '')) {
+      if (out.length >= QUESTION_CONCEPTS_MAX || budget <= 0 || out.some((x) => x.key === c.key)) continue;
+      const terms = c.terms.slice(0, budget);
+      budget -= terms.length;
+      out.push({ ...c, terms, weight });
+    }
+  });
+  return out;
+}
+
 /** Élément trouvé par la recherche pour un mot cherché (forme réduite d'une ligne de `search.run`). */
 export interface FoundHit {
   /** Clé unique de l'élément trouvé (`famille:identifiant`). */
@@ -203,9 +225,10 @@ export interface RankedHit {
  * Classement des éléments trouvés. Pour chaque idée, un poids de rareté `ln(1 + N / n)` (N : éléments trouvés en tout,
  * n : éléments trouvés pour cette idée) ; un élément cumule les poids des idées qu'il porte, plus un petit bonus pour
  * son rang dans la recherche ; ses points sont multipliés par 1,5 s'il appartient à un projet nommé dans la question.
+ * `weight` : poids d'une idée d'une question précédente (`conversationConcepts`), 1 par défaut.
  * Ordre stable : score, puis nombre d'idées, puis clé.
  */
-export function rankFound(found: readonly { concept: string; hits: readonly FoundHit[] }[], namedProjects: ReadonlySet<string> = new Set()): RankedHit[] {
+export function rankFound(found: readonly { concept: string; hits: readonly FoundHit[]; weight?: number }[], namedProjects: ReadonlySet<string> = new Set()): RankedHit[] {
   const perConcept = new Map<string, Map<string, FoundHit>>();
   const all = new Map<string, string>();
   for (const f of found) {
@@ -221,10 +244,11 @@ export function rankFound(found: readonly { concept: string; hits: readonly Foun
   const scores = new Map<string, RankedHit>();
   for (const [concept, hits] of perConcept) {
     if (!hits.size) continue;
-    const weight = Math.log(1 + n / hits.size);
+    const lowered = found.find((f) => f.concept === concept)?.weight ?? 1;
+    const weight = lowered * Math.log(1 + n / hits.size);
     for (const h of hits.values()) {
       const r = scores.get(h.key) ?? { key: h.key, projectId: h.projectId, score: 0, concepts: [] };
-      r.score += weight + 0.2 / (1 + h.rank);
+      r.score += weight + (lowered * 0.2) / (1 + h.rank);
       r.concepts.push(concept);
       scores.set(h.key, r);
     }

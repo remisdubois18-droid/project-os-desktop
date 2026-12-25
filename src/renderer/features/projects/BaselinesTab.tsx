@@ -53,7 +53,7 @@ function gapOf(cal: ResolvedCalendar | null, baseline: unknown, current: unknown
 
 /**
  * Coût prévu (EC-55) : totaux du budget à la référence et aujourd'hui ; aucun montant supposé (mesure absente d'un
- * côté affichée « non configuré »), devises différentes montrées sans écart calculé.
+ * côté affichée « non configuré », montant vide « non renseigné »), devises différentes montrées sans écart calculé.
  */
 function BudgetComparison({ budgetCaptured, budget, hasBudget }: { budgetCaptured: boolean; budget: BaselineBudgetComparison | null; hasBudget: boolean }) {
   if (!budgetCaptured) {
@@ -65,7 +65,7 @@ function BudgetComparison({ budgetCaptured, budget, hasBudget }: { budgetCapture
     );
   }
   if (!budget) return null;
-  const money = (v: number | null, currency: string | undefined) => (v === null || currency === undefined ? 'non configuré' : `${formatMoney(v)} ${currency}`);
+  const money = (v: number | null, currency: string | undefined) => (currency === undefined ? 'non configuré' : v === null ? 'non renseigné' : `${formatMoney(v)} ${currency}`);
   const delta = (d: number | undefined, currency: string | undefined) => (d === undefined || d === 0 || !currency ? '' : `${d > 0 ? '+' : '−'}${formatMoney(Math.abs(d))} ${currency}`);
   const rows = (['planned', 'committed', 'actual'] as const).map((m) => ({ key: m, label: m === 'planned' ? 'Total prévu' : m === 'committed' ? 'Total commandé' : 'Total payé' }));
   const envelopeLabel = budget.current?.envelope?.label ?? budget.baseline?.envelope?.label ?? null;
@@ -324,7 +324,7 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
         <div className="section-header">
           <h2 id="baselines-title" className="sr-only">Références du projet</h2>
           {projectWritable(ctx.project, 'pilotage') && (
-            <Button variant="primary" onClick={() => setCapturing(true)}>
+            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCapturing(true)}>
               Créer une référence…
             </Button>
           )}

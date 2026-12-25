@@ -83,7 +83,7 @@ function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof Projectco
 /** Effacement définitif : les fichiers de ces versions quitteront le dossier du projet. */
 function leaveFolder(session: WorkspaceSession, projectId: string, itemIds: readonly string[]): void {
   const { access } = projectFolderService(session);
-  eraseVersions(session.db, projectId, itemIds, projectKeysOf(session).otherRings(projectId, ''), access.row(projectId)?.folder_id ?? null);
+  eraseVersions(session.db, projectId, itemIds, projectKeysOf(session).otherRings(projectId, ''), access.kept(projectId)?.folder_id ?? null);
 }
 
 export const projectcopyModule: BackendModule = {

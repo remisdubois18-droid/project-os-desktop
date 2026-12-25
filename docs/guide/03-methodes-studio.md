@@ -402,7 +402,7 @@ Au clavier, **Entrée** ouvre le panneau et **Échap** ramène à la frise.
 
 **À savoir :**
 
-- Avant de retirer une étape, retirez les documents et les réunions qu’elle attend.
+- Les documents et les réunions attendus par une étape retirée passent à l’étape voisine. La fenêtre le dit d’abord.
 - La copie d’une étape reprend ses points de validation, pas ses documents ni ses réunions.
 - La **Couleur de l’étape** se choisit parmi huit couleurs, ou « Aucune ». Elle ne paraît pas dans vos projets.
 - Deux étapes de même nom sont signalées : donnez-leur des noms différents.
@@ -673,6 +673,7 @@ Dans **Réglages avancés**, ouvrez l’onglet **Règles de la méthode** :
 | Date | « est », « est avant le », « est au plus tard le », « est après le », « est au plus tôt le » |
 | Liste | « est », « au moins » |
 | Autre question | « est » |
+| Toutes les questions | « est renseigné », « n’est pas renseigné » |
 | Décision d’un point, d’un jalon de sortie ou de la clôture | « est accordé », « est refusé », « est passé par exception », « n’est pas encore décidé » |
 
 **À savoir :**

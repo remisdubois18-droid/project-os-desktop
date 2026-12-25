@@ -111,9 +111,14 @@ describe.each(LIEUX)('par un %s', (lieu) => {
   it('pendant un enregistrement', async () => {
     const total = await surCopie(modele, async (_e, [, bo]) => {
       await bo.demarre({ etapes: true });
-      await bo.armer(null);
-      await bo.cree(projet, 'Au moment de la panne');
-      return bo.etapes();
+      // Sur une machine lente, un travail de fond de l'ouverture se mêle au premier compte : le plus petit est celui de l'enregistrement seul.
+      const comptes: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        await bo.armer(null);
+        await bo.cree(projet, 'Au moment de la panne');
+        comptes.push(await bo.etapes());
+      }
+      return Math.min(...comptes);
     });
     expect(total).toBeGreaterThan(0);
     await chaque(total, (etape) => surCopie(modele, async (_e, [ana, bo, cleo]) => {
@@ -176,9 +181,11 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       await ana.armer(etape);
       const coupe = await arrete(retrait(ana, id));
       await ana.tue();
-      await Promise.all([ana, bo, cleo].map((p) => p.demarre()));
+      await Promise.all([ana, cleo].map((p) => p.demarre()));
       // Coupé avant d'être enregistré : la personne le voit et le refait.
       if (await idDe(ana)) await ana.call('team.removeMember', { memberId: id });
+      // Bo rouvre après : encore membre, il enverrait à bon droit ce qu'il gardait, dès son ouverture.
+      await bo.demarre();
       await tour(ana, cleo, ana, cleo);
       await cleo.cree(projet, 'Sans Bo');
       await tour(cleo, ana);

@@ -21,7 +21,7 @@ const REPLIES: Record<GuestReply['status'], { label: string; tone: string }> = {
   none: { label: 'Pas de réponse trouvée', tone: 'neutral' },
 };
 
-export function InvitationGuests({ accountId, meetingId }: { accountId: string; meetingId: string }) {
+export function InvitationGuests({ accountId, meetingId, onCancelling }: { accountId: string; meetingId: string; /** Une annulation commence : l'avis de l'envoi d'avant n'a plus cours. */ onCancelling?: () => void }) {
   const uid = useId();
   const state = useQuery(() => loadInvitation(accountId, meetingId), [accountId, meetingId], routesNotice);
   const [replies, setReplies] = useState<MailReplies | null>(null);
@@ -35,7 +35,8 @@ export function InvitationGuests({ accountId, meetingId }: { accountId: string; 
   const data = state.data;
   const invited = data?.invited ?? [];
   const dropped = data?.dropped ?? [];
-  const to = who === 'all' ? invited : who === 'dropped' ? dropped : invited.filter((a) => a === who);
+  const uncertain = data?.uncertain ?? [];
+  const to = who === 'all' ? invited : who === 'dropped' ? dropped : who === 'uncertain' ? uncertain : invited.filter((a) => a === who);
   const subject = `Annulé : ${data?.subject ?? ''}`.slice(0, 200);
   const what: SendInput = { kind: 'smtp', input: { id: accountId, to: [...to], subject, body: body.trim() ? body : subject, meetingId, cancelInvitation: true } };
   const key = inputKeyOf(what);
@@ -45,17 +46,23 @@ export function InvitationGuests({ accountId, meetingId }: { accountId: string; 
   const preview = previewOf(send, key);
 
   if (state.error) return <ErrorBanner error={state.error} />;
-  if (!data || (invited.length === 0 && !notice)) return null;
+  // Un refus ou une issue inconnue se dit toujours, même sans invité à montrer.
+  if (!data || (invited.length === 0 && !notice && !error)) return null;
   const open = (target: string) => {
     setWho(target);
     setNotice(null);
     setCancelling(true);
+    onCancelling?.();
   };
   const submit = () =>
     run(async () => {
       const attempt = await attemptSend(send, key, what);
       setSend(attempt.state);
-      if (attempt.error) throw attempt.error;
+      if (attempt.error) {
+        // Issue inconnue : la trace le dit, la liste est relue pour montrer qui est à vérifier.
+        state.reload();
+        throw attempt.error;
+      }
       if (!attempt.sent) return;
       setNotice(`Annulation envoyée à ${attempt.sent.data.to.join(', ')}.`);
       setCancelling(false);
@@ -72,7 +79,7 @@ export function InvitationGuests({ accountId, meetingId }: { accountId: string; 
               const r = replies?.replies.find((x) => x.address === a);
               return (
                 <li key={a} data-mail-guest={a}>
-                  {a} {r && <Badge tone={REPLIES[r.status].tone}>{REPLIES[r.status].label}</Badge>}
+                  {a} {uncertain.includes(a) && <Badge tone="warning">Annulation : issue inconnue</Badge>} {r && <Badge tone={REPLIES[r.status].tone}>{REPLIES[r.status].label}</Badge>}
                   {r?.outdated && ' — réponse à une invitation plus ancienne'}
                   {r?.otherSender && ' — envoyée depuis une autre adresse, à vérifier'}
                 </li>
@@ -93,13 +100,23 @@ export function InvitationGuests({ accountId, meetingId }: { accountId: string; 
               </Button>
             </p>
           )}
+          {uncertain.length > 0 && (
+            <p className="small" role="status" data-mail-uncertain>
+              On ne sait pas si l’annulation est arrivée : {uncertain.join(', ')}. Vérifiez auprès de ces personnes, ou renvoyez l’annulation : la recevoir deux fois ne change rien.{' '}
+              {!cancelling && (
+                <Button size="sm" disabled={busy} onClick={() => open('uncertain')}>
+                  Renvoyer l’annulation…
+                </Button>
+              )}
+            </p>
+          )}
           <div className="send-mail-actions">
             {data.mailbox !== null && (
               <Button disabled={busy} onClick={() => void run(async () => setReplies(await loadReplies(accountId, meetingId)))}>
                 Lire les réponses
               </Button>
             )}
-            {!cancelling && (
+            {!cancelling && uncertain.length < invited.length && (
               <Button disabled={busy} onClick={() => open('all')}>
                 Annuler l’invitation…
               </Button>
@@ -112,6 +129,7 @@ export function InvitationGuests({ accountId, meetingId }: { accountId: string; 
           <FormField label="Personnes à prévenir" htmlFor={`${uid}-who`} hint="La réunion est retirée de leur agenda. Elle reste dans Project OS.">
             <select id={`${uid}-who`} value={who} onChange={(e) => setWho(e.target.value)}>
               <option value="all">Tous les invités ({invited.length})</option>
+              {uncertain.length > 0 && <option value="uncertain">Annulation d’issue inconnue ({uncertain.length})</option>}
               {dropped.length > 0 && <option value="dropped">Absents de la dernière invitation ({dropped.length})</option>}
               {invited.map((a) => (
                 <option key={a} value={a}>

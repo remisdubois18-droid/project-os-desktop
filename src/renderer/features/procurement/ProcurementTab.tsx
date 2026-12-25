@@ -99,7 +99,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
       </h2>
       <p className="small">
         {c.number && <>N° {c.number} · </>}
-        {c.supplier && <>Titulaire : {c.supplier.itemId ? <button type="button" className="link-button" onClick={() => ctx.openItem(c.supplier!.itemId!)}>{c.supplier.label}</button> : c.supplier.label} · </>}
+        {c.supplier && <>Fournisseur : {c.supplier.itemId ? <button type="button" className="link-button" onClick={() => ctx.openItem(c.supplier!.itemId!)}>{c.supplier.label}</button> : c.supplier.label} · </>}
         {c.procedure && <>Procédure : {c.procedure.label}{sampleProcedure(def, c) ? <span className="muted" data-procurement="valeur-exemple"> ({SAMPLE_VALUE_NOTE})</span> : null} · </>}
         {c.start && <>Du {formatDateFr(c.start)} </>}
         {c.end && <>au {formatDateFr(c.end)}</>}
@@ -212,7 +212,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   if (!s.configured) {
     return (
       <div data-procurement="non-configure">
-        <EmptyState title="Marchés et achats : module non configuré pour cette méthode">
+        <EmptyState title="La méthode de ce projet ne suit pas les marchés et achats">
           <p>{s.explanations[0]?.text}</p>
           {s.issues.length > 0 && (
             <ul>
@@ -237,7 +237,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
         {writable &&
           // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
           [...s.types.contracts, ...s.types.suppliers].map((t, i) => (
-            <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.typeKey)}>
+            <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.typeKey)}>
               Nouvel élément : {t.label}
             </Button>
           ))}
@@ -251,7 +251,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
             ))}
       </div>
       <p className="small muted">
-        Le registre des marchés (liste, impression, export) est l’onglet voisin quand la méthode le prévoit. Montants additionnés tels que saisis (aucune
+        Le registre des marchés (liste, impression, export) est la rubrique voisine quand la méthode le prévoit. Montants additionnés tels que saisis (aucune
         conversion HT ou TTC). Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».
         {!s.budgetLinked && ' Les montants ne sont pas comparés au budget : la méthode de ce projet ne relie pas les commandes et les factures à une ligne budgétaire.'}
       </p>

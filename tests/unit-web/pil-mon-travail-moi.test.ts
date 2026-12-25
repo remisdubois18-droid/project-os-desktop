@@ -85,6 +85,16 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     expect(mine.proposals.map((p) => p.id)).toEqual(['x3']); // m3 : « Bruno »
   });
 
+  it('fiche renommée ou fusionnée : ce qui porte encore une autre écriture de sa fiche la concerne toujours', async () => {
+    setup({ profile: 'Bruno' });
+    handlers['people.list'] = () => ({ people: [{ id: 'b', name: 'Bruno Duval', me: true, aliases: [{ name: 'Bruno' }] }], distinct: [] });
+    const w = await loadMyWork(currentPerson);
+    expect(w.me).toEqual({ name: 'Bruno Duval', otherNames: ['Bruno'] });
+    const mine = scopeWork(w, 'mine').projects[0]!;
+    expect(mine.overdue.map((e) => e.id)).toEqual(['a1']);
+    expect(mine.proposals.map((p) => p.id)).toEqual(['x3']);
+  });
+
   it('rien ne concerne la personne, ou profil sans nom : `hasMine` faux (l’écran montre tous ses projets)', async () => {
     setup({ profile: 'Zoé' });
     expect(hasMine(await loadMyWork(currentPerson))).toBe(false);
@@ -119,7 +129,8 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     setup({ profile: 'Bruno' });
     const w = await loadMyWork(currentPerson);
     expect(hasMine(w, ['overdue'])).toBe(true);
-    expect(hasMine(w, ['decisions'])).toBe(false); // seule la décision (non désignée) serait affichée
+    expect(hasMine(w, ['decisions'])).toBe(true); // décision à son nom (rôle « responsable », tout type)
+    expect(hasMine(w, ['meetings-week'])).toBe(false); // m1 : « Bruno D. » ≠ « Bruno »
   });
 
   it('réunion source à la corbeille : aucune phrase d’incomplétude ; une vraie lecture en échec est dite', async () => {

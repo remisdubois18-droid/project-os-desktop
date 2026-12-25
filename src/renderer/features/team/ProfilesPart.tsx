@@ -9,7 +9,7 @@ import { OtherActions } from '../../components/OtherActions';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { profileLines } from './team-texts';
-import { stay, useTeamRunner } from './use-team';
+import { closeAsking, stay, useTeamRunner } from './use-team';
 
 /** Deux noms que l'équipe confond : majuscules et accents ne comptent pas (même règle que `rights/service.ts`). */
 export const sameProfileName = (a: string, b: string): boolean => a.trim().localeCompare(b.trim(), 'fr', { sensitivity: 'base' }) === 0;
@@ -38,7 +38,9 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
   const [name, setName] = useState(profile?.name ?? '');
   const [start] = useState<TeamProfileCells>(profile?.cells ?? {});
   const [cells, setCells] = useState(start);
-  useLockGuard(name !== (profile?.name ?? '') || cells !== start, 'refuse');
+  const changed = name !== (profile?.name ?? '') || cells !== start;
+  useLockGuard(changed, 'refuse');
+  const leave = closeAsking(changed, onClose);
   const same = team.profiles.some((p) => p.id !== profile?.id && sameProfileName(p.name, name));
   const ready = name.trim() !== '' && !same;
   const submit = async (e: FormEvent) => {
@@ -48,10 +50,12 @@ function ProfileDialog({ team, profile, onClose }: { team: TeamActiveView; profi
   return (
     <Modal
       title={profile ? `Modifier le profil « ${profile.name} »` : 'Nouveau profil'}
-      onClose={runner.busy ? stay : onClose}
+      onClose={runner.busy ? stay : leave}
+      // `leave` pose la question ; à la fermeture de l'application, un texte tapé est toujours signalé.
+      ownQuestion={() => true}
       footer={
         <>
-          <Button disabled={runner.busy} onClick={onClose}>
+          <Button disabled={runner.busy} onClick={leave}>
             Annuler
           </Button>
           <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
@@ -106,7 +110,7 @@ export function ProfilesPart({ team }: { team: TeamActiveView }) {
       <div className="team-part-head">
         <h2>{plural(team.profiles.length, 'profil', 'profils')}</h2>
         {team.admin && (
-          <Button variant="primary" onClick={() => setEditing({ profile: null })}>
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setEditing({ profile: null })}>
             Nouveau profil…
           </Button>
         )}

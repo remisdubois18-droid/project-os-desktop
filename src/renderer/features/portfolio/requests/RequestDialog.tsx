@@ -10,9 +10,13 @@ import { formatAmount } from '../../../../core/finance/format';
 import { answerLateDays, OPEN_TO_DECISION } from '../../../../core/portfolio/request-follow';
 import { requestProjectFields } from '../../../../core/portfolio/request-to-project';
 import { call } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
 import { lazyScreen } from '../../../components/lazy-screen';
+import { useFormDraft } from '../../../components/leave-guard';
+import { Sign } from '../../../components/icons';
 import { Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { closeForm } from '../programs/close-form';
 import { todayIso, useOpenProject } from '../shared';
 import { AnswerTag, costLabel, scoreLabel } from './request-text';
 import { RequestFormDialog } from './RequestForm';
@@ -51,8 +55,9 @@ export function RequestDialog({
   const r = fresh && fresh.id === request.id && fresh.rev > request.rev ? fresh : request;
   const [editing, setEditing] = useState(false);
   const [converting, setConverting] = useState(false);
-  const [outcome, setOutcome] = useState<RequestOutcome | ''>(typeof deciding === 'string' ? deciding : '');
-  const [note, setNote] = useState('');
+  const { value: decided, set: setDecided, dirty, reset } = useFormDraft<{ outcome: RequestOutcome | ''; note: string }>({ outcome: typeof deciding === 'string' ? deciding : '', note: '' });
+  const { outcome, note } = decided;
+  const close = () => closeForm(editable ? dirty : note.trim() !== '', onClose);
   const { run, error, busy } = useRunner({ once: true });
   const decision = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -68,8 +73,7 @@ export function RequestDialog({
     if (!outcome) return;
     void run(async () => {
       setFresh(await call('portfolio.decideRequest', { id: r.id, rev: r.rev, outcome, note }));
-      setOutcome('');
-      setNote('');
+      reset({ outcome: '', note: '' });
     });
   };
 
@@ -77,7 +81,7 @@ export function RequestDialog({
     <>
       <Modal
         title={`Demande ${r.ref} — ${r.title}`}
-        onClose={onClose}
+        onClose={close}
         wide
         footer={
           <>
@@ -97,12 +101,12 @@ export function RequestDialog({
                 Créer le projet
               </Button>
             )}
-            {r.status === 'converted' && r.projectId && (
+            {r.status === 'converted' && r.projectId && r.projectHere && (
               <Button variant="primary" onClick={() => openProject(r.projectId!, 'cockpit')}>
                 Ouvrir le projet
               </Button>
             )}
-            <Button onClick={onClose}>Fermer</Button>
+            <Button onClick={close}>Fermer</Button>
           </>
         }
       >
@@ -122,6 +126,7 @@ export function RequestDialog({
           <Detail label="Direction ou service" value={r.direction} />
           <Detail label="Sponsor pressenti" value={r.sponsor} />
           <Detail label="Programme" value={program?.name ?? ''} />
+          {r.status === 'converted' && !r.projectHere && <Detail label="Projet" value={`${r.convertedAt ? `Créé le ${formatDateTime(r.convertedAt)}, absent` : 'Absent'} de cet ordinateur`} />}
           <Detail label="Responsable" value={r.owner} />
           <Detail label="Réponse promise pour le" value={formatDateFr(r.answerBy)} />
           <Detail label="Coût prévu" value={costLabel(r) ?? ''} />
@@ -135,7 +140,7 @@ export function RequestDialog({
         <section className="portfolio-block" aria-label="Qualification">
           <h2>Qualification</h2>
           {active.length === 0 ? (
-            <p className="muted">Aucun critère de priorité : ajoutez-en dans le Portefeuille, onglet « Priorités ». Les demandes se notent sur les mêmes critères que les projets.</p>
+            <p className="muted">Aucun critère de priorité : ajoutez-en dans le Portefeuille, sous « Autres vues », « Priorités ». Les demandes se notent sur les mêmes critères que les projets.</p>
           ) : (
             <table className="table demand-scores" aria-label="Notes de la demande">
               <thead>
@@ -190,6 +195,12 @@ export function RequestDialog({
                 ))}
               </ol>
             )}
+            {!editable && note.trim() !== '' && (
+              <p role="alert" className="demand-similar" data-justification-gardee="">
+                <Sign kind="warning" />
+                <span>La demande a été décidée ailleurs pendant votre saisie. Votre justification n’est pas enregistrée : « {note.trim()} »</span>
+              </p>
+            )}
             {editable && (
               <form className="demand-decide" onSubmit={decide}>
                 <fieldset>
@@ -198,12 +209,12 @@ export function RequestDialog({
                     .filter((o) => o !== r.status)
                     .map((o) => (
                       <label key={o} className="demand-choice">
-                        <input type="radio" name="demand-outcome" value={o} checked={outcome === o} onChange={() => setOutcome(o)} /> {REQUEST_OUTCOME_LABELS[o]}
+                        <input type="radio" name="demand-outcome" value={o} checked={outcome === o} onChange={() => setDecided((d) => ({ ...d, outcome: o }))} /> {REQUEST_OUTCOME_LABELS[o]}
                       </label>
                     ))}
                 </fieldset>
                 <FormField label="Justification" htmlFor="dm-note" required>
-                  <textarea id="dm-note" rows={2} data-autofocus={deciding ? '' : undefined} value={note} onChange={(e) => setNote(e.target.value)} />
+                  <textarea id="dm-note" rows={2} data-autofocus={deciding ? '' : undefined} value={note} onChange={(e) => setDecided((d) => ({ ...d, note: e.target.value }))} />
                 </FormField>
                 <Button variant="primary" type="submit" disabled={busy || !outcome || !note.trim()}>
                   Enregistrer la décision
@@ -215,16 +226,8 @@ export function RequestDialog({
       </Modal>
       {editing && <RequestFormDialog request={r} others={others} programs={programs} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       {converting && (
-        <NewProjectWizard
-          fromRequest={{
-            ref: r.ref,
-            name: r.title,
-            description: [r.need, r.expectedResult && `Résultat attendu : ${r.expectedResult}`].filter(Boolean).join('\n\n'),
-            fields: (projectFields) => requestProjectFields(r, projectFields),
-            link: async (inBatch, projectId) => {
-              await inBatch('portfolio.convertRequest', { id: r.id, rev: r.rev, projectId });
-            },
-          }}
+        <RequestProjectWizard
+          request={r}
           onClose={() => setConverting(false)}
           onCreated={(id) => {
             setConverting(false);
@@ -233,5 +236,29 @@ export function RequestDialog({
         />
       )}
     </>
+  );
+}
+
+/**
+ * Projet créé depuis une demande acceptée. Il pourra être partagé : dans une équipe, sa fiche ne dit pas qu'il vient d'une demande, que seuls des
+ * administrateurs voient (D-543). Équipe non lue : elle ne le dit pas non plus.
+ */
+export function RequestProjectWizard({ request: r, onClose, onCreated }: { request: PortfolioRequest; onClose: () => void; onCreated: (projectId: string) => void }) {
+  const team = useQuery(() => call('team.overview'), [], () => false);
+  if (!team.data && !team.failed) return null;
+  return (
+    <NewProjectWizard
+      fromRequest={{
+        ref: r.ref,
+        name: r.title,
+        description: [r.need, r.expectedResult && `Résultat attendu : ${r.expectedResult}`].filter(Boolean).join('\n\n'),
+        fields: (projectFields) => requestProjectFields(r, projectFields, { withOrigin: team.data?.kind === 'none' }),
+        link: async (inBatch, projectId) => {
+          await inBatch('portfolio.convertRequest', { id: r.id, rev: r.rev, projectId });
+        },
+      }}
+      onClose={onClose}
+      onCreated={onCreated}
+    />
   );
 }

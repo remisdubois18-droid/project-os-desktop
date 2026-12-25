@@ -40,7 +40,9 @@ Pour reprendre la page un autre jour :
 
 - La page est un vrai fichier Word (`.docx`) : elle s’ouvre aussi sans Project OS.
 - Les versions précédentes ne changent pas. La **Note de version** est facultative.
+- Après Ctrl + S, vous continuez d’écrire. **Terminer** revient à la lecture.
 - **Fermer sans enregistrer** demande confirmation, puis abandonne ce que vous venez d’écrire.
+- L’application s’est arrêtée pendant que vous écriviez ? À la réouverture, cliquez sur **Reprendre ce texte**.
 - Selon le projet, la fenêtre demande aussi le **Type de document** et le dossier (**Rangée dans**).
 
 ### Ajouter un bloc
@@ -117,7 +119,7 @@ Dans un tableau, écrivez dans les cases. Entrée passe à la case du dessous et
 
 ### Coller un texte
 
-Un texte copié ailleurs arrive sans sa mise en forme. Ses listes et ses tableaux sont reconnus.
+Un texte copié ailleurs arrive sans sa mise en forme. Ses listes, ses cases et ses tableaux sont reconnus.
 Un passage copié d’une page Project OS garde sa mise en forme.
 
 ### Partir d’un fichier
@@ -721,7 +723,7 @@ Les boutons sont sur la ligne de chaque version. Une copie exportée ne crée ja
 
 **À savoir :**
 
-- Pour un document Word, **Lire dans Project OS** a aussi **Exporter en DOCX…** et **Exporter en PDF…**, sans autre logiciel.
+- Pour un document Word, **Lire dans Project OS** a aussi un bouton **Exporter**, en Word ou en PDF, sans autre logiciel.
 - Project OS seul ne fait pas de PDF si un passage est verrouillé ou porte une mise en forme propre à Word. L’écran le dit.
 - Un petit classeur sans formule s’exporte en `.xlsb` sans autre logiciel. L’écran donne ses limites.
 
@@ -803,7 +805,7 @@ Vous vérifiez ainsi qu’un partenaire n’a pas touché aux styles, aux en-tê
 Une page ou un document Word s’enregistre aussi dans un format qui se lit partout.
 
 1. Sur la ligne de la version, cliquez sur **Lire dans Project OS**.
-2. Dans **Autre format**, choisissez OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
+2. Cliquez sur **Exporter**, puis choisissez OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
 3. Lisez le message final : il dit ce que le format ne reprend pas.
 
 Dans l’autre sens, une page de Notion, de Confluence ou d’un autre outil devient une page du projet.
@@ -908,6 +910,7 @@ souhaitée non plus.
 ### Suivre les visas attendus
 
 - Dans la liste des documents, une mention dit par exemple « Visas : 1 sur 3, pour le 12/01/2027 ». Passez la souris dessus pour lire les noms.
+- Un avis défavorable s’y lit aussi, en jaune.
 - Une fois la date passée, cette mention devient jaune et dit « en retard ».
 - Le choix **Visas attendus**, dans **Statut**, ne montre que ces documents.
 - Quand une autre personne donne ou change un visa sur votre circuit, **Pour vous** le dit. Ouvrez-le avec le bouton **Rappels**.

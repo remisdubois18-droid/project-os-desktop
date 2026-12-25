@@ -6,6 +6,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { type AgendaPoint, type Attachment, type MeetingDetail } from '../../../core/contracts/api/meetings';
 import { call, hasBridge } from '../../api/client';
+import { askConfirm } from '../../components/confirm-dialog';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
@@ -22,6 +23,7 @@ import type { MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
 import { keptInFolder, openReceivedFile, receivedOpenNotice } from '../../components/open-received';
 import { DecideInSession } from './DecideInSession';
 import { useRunner } from '../../components/use-runner';
+import { AWAITED_LABELS, awaitedSentence, REFUSED_LABEL, REFUSED_SENTENCES } from '../../../core/domain/team-files';
 import { formatSize } from '../../../core/domain/text';
 
 /** Notes privées de la réunion, lues une fois pour toute la Tenue. */
@@ -121,14 +123,20 @@ function GeneralNotes({ detail, onPropose, words, onCreate, priv }: { detail: Me
  * une pièce manquante peut être reposée depuis le magasin de l'espace (`meetings.restoreAttachmentFile`).
  */
 
+/** Fichier absent : en chemin, il n'y a rien à faire ; dans les autres cas, il ne viendra pas de lui-même. */
+function absentBadge({ awaited, refused }: Pick<Attachment['file'], 'awaited' | 'refused'>) {
+  if (refused) return <Badge tone="warning">{REFUSED_LABEL}</Badge>;
+  return awaited ? <Badge tone={awaited === 'coming' ? 'info' : 'warning'}>{AWAITED_LABELS[awaited]}</Badge> : <Badge tone="danger">Fichier indisponible</Badge>;
+}
+
 /** Message de l'état, tel qu'arrêté par la décision (un seul par ligne). */
 function attachmentFileMessage(a: Attachment): string | null {
   switch (a.file.state) {
     case 'modified':
       return 'Le fichier a été modifié depuis son ajout ; Project OS garde la version jointe.';
     case 'missing':
-      if (a.file.awaited === 'coming') return 'Le fichier n’est pas encore arrivé sur cet ordinateur : il viendra de l’équipe lors d’un prochain échange.';
-      if (a.file.awaited === 'stopped') return 'Le partage du projet s’est arrêté avant l’arrivée de ce fichier. Demandez-le à un collègue.';
+      if (a.file.refused) return REFUSED_SENTENCES[a.file.refused];
+      if (a.file.awaited) return awaitedSentence('Le fichier', a.file.awaited);
       if (a.file.restorable) return 'Fichier supprimé du dossier de l’Espace de travail ; son contenu est conservé par Project OS.';
       return 'Fichier introuvable : il a été supprimé du dossier de l’Espace de travail et son contenu n’est plus sur ce poste.';
     case 'inaccessible':
@@ -153,6 +161,16 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
   const restore = async (a: Attachment) => {
     if (await run(() => call('meetings.restoreAttachmentFile', { id: a.id }), `Fichier rétabli : ${a.fileName}`)) onRefresh?.();
   };
+  const remove = async (a: Attachment) => {
+    const kept = keptInFolder(a, a.file.state);
+    const ok = await askConfirm({
+      title: 'Retirer cette pièce jointe ?',
+      message: `« ${a.fileName} » ne sera plus joint à la réunion.${kept || ' La copie faite pour la réunion est supprimée ; le fichier d’origine n’est pas touché.'}`,
+      confirmLabel: 'Retirer la pièce jointe',
+      cancelLabel: 'Garder la pièce jointe',
+    });
+    if (ok) await run(() => call('meetings.removeAttachment', { id: a.id }), `Pièce jointe retirée.${kept}`);
+  };
   const missingCount = detail.attachments.filter((a) => (a.file.state === 'missing' && a.file.awaited !== 'coming') || a.file.state === 'inaccessible').length;
   return (
     <section className="meetings-block" aria-labelledby="meetings-att-h">
@@ -175,7 +193,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
                     {a.fileName} <span className="muted small">({formatSize(a.size)}, ajoutée par {a.addedBy} le {formatDateTime(a.addedAt)})</span>
                   </span>
                   {a.file.state === 'modified' && <Badge tone="warning">Modifié sur ce poste</Badge>}
-                  {a.file.state === 'missing' && (a.file.awaited === 'coming' ? <Badge tone="info">Fichier en chemin</Badge> : <Badge tone="danger">Fichier indisponible</Badge>)}
+                  {a.file.state === 'missing' && absentBadge(a.file)}
                   {a.file.state === 'inaccessible' && <Badge tone="danger">Fichier inaccessible</Badge>}
                   {message && <span className="small meetings-attachment-detail">{message}</span>}
                 </span>
@@ -200,7 +218,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
                     </Button>
                   )}
                   {editable && (
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeAttachment', { id: a.id }), `Pièce jointe retirée.${keptInFolder(a, a.file.state)}`)} aria-label={`Retirer ${a.fileName}`}>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(a)} aria-label={`Retirer ${a.fileName}`}>
                       Retirer
                     </Button>
                   )}
@@ -250,7 +268,7 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
           <strong>À faire avant de tenir la réunion.</strong> {blocking}
         </div>
       )}
-      <Participants detail={detail} />
+      <Participants detail={detail} ctx={ctx} inSession />
       <section className="meetings-block" aria-labelledby="meetings-points-h">
         <h3 id="meetings-points-h">Notes par point</h3>
         <SessionConsole points={detail.agenda} meetingId={detail.meeting.id} projectId={detail.meeting.projectId} editable={editable} access={{ modality: detail.modality ?? null, accessLink: detail.accessLink ?? null }} schedule={{ date: detail.date, hours: detail.hours ?? null }}>

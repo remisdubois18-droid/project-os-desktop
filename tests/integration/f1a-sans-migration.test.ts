@@ -35,7 +35,7 @@ describe('F1A — aucun schéma nouveau', () => {
 });
 
 describe('F1A — UC-02 : une personne seule ne voit aucun écran ni mot nouveau', () => {
-  it('seuls le libellé du Journal et celui de l’historique d’un projet nomment le genre ; aucun contrôle ajouté', () => {
+  it('le libellé du genre est dans la table commune du Journal ; aucun écran ne le nomme ; aucun contrôle ajouté', () => {
     const files: string[] = [];
     const walk = (d: string): void => {
       for (const e of readdirSync(d)) {
@@ -47,7 +47,7 @@ describe('F1A — UC-02 : une personne seule ne voit aucun écran ni mot nouveau
     walk('src/renderer');
     const hits = files.filter((f) => /project_file|projectfile/.test(readFileSync(f, 'utf8'))).map((f) => f.replaceAll('\\', '/')).sort();
     // F2 : la rubrique « Partage de projets » (rangée sous « Plus ») appelle `projectfile.*` ; aucun autre écran ne le fait.
-    expect(hits.filter((f) => !f.startsWith('src/renderer/features/sharing/'))).toEqual(['src/renderer/api/client.ts', 'src/renderer/components/ExportProjectPanel.tsx', 'src/renderer/features/history/JournalPage.tsx', 'src/renderer/features/projects/history-text.ts', 'src/renderer/features/projects/project-copy/project-copy-run.ts', 'src/renderer/features/projects/project-copy/use-project-copy.ts', 'src/renderer/features/projects/views/use-due-rules.ts', 'src/renderer/features/projects/views/use-open-repeats.ts']); // BAO-18 étape B (D-262) : la duplication lit les relais du poste (`projectfile.relays`), hors espace d'équipe ; // T12c : use-due-rules lit les relais du poste comme use-open-repeats (règles d'échéance non appliquées sur un projet prêté) ; T11c : lit les relais du poste (`projectfile.relays`) pour ne rien écrire sur un projet prêté ; hors espace d'équipe seulement ; T9c : le panneau d'export (`components/`) appelle `projectfile.build` et `projectfile.relays`
+    expect(hits.filter((f) => !f.startsWith('src/renderer/features/sharing/'))).toEqual(['src/renderer/api/client.ts', 'src/renderer/components/ExportProjectPanel.tsx', 'src/renderer/features/projects/project-copy/project-copy-run.ts', 'src/renderer/features/projects/project-copy/use-project-copy.ts', 'src/renderer/features/projects/views/use-due-rules.ts', 'src/renderer/features/projects/views/use-open-repeats.ts']); // BAO-18 étape B (D-262) : la duplication lit les relais du poste (`projectfile.relays`), hors espace d'équipe ; // T12c : use-due-rules lit les relais du poste comme use-open-repeats (règles d'échéance non appliquées sur un projet prêté) ; T11c : lit les relais du poste (`projectfile.relays`) pour ne rien écrire sur un projet prêté ; hors espace d'équipe seulement ; T9c : le panneau d'export (`components/`) appelle `projectfile.build` et `projectfile.relays`
     // F3B : le client central (`api/client.ts`) cite `projectfile.confirmLentWrite` (rejeu une fois d'une écriture confirmée) ; aucun écran ne l'appelle.
   });
 });

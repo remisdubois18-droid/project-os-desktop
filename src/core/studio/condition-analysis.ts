@@ -8,6 +8,7 @@
  */
 import type { Condition, FieldDef, Scalar, WorkflowStateDef } from '../contracts/method';
 import { isListField } from '../domain/fields';
+import { joinReasons } from '../domain/text';
 
 export interface ConditionScope {
   /** Libellé du type analysé (messages). */
@@ -86,7 +87,7 @@ function valueProblem(field: string, value: Scalar, scope: ConditionScope, order
     return null;
   }
   if (kind === 'number' && typeof value !== 'number') return `« ${label} » est un nombre : il ne peut jamais valoir « ${String(value)} ».`;
-  if (kind === 'boolean' && typeof value !== 'boolean') return `« ${label} » est un booléen : il ne peut jamais valoir « ${String(value)} ».`;
+  if (kind === 'boolean' && typeof value !== 'boolean') return `« ${label} » est une réponse Oui ou Non : elle ne peut jamais valoir « ${String(value)} ».`;
   if ((kind === 'text' || kind === 'list' || kind === 'state') && typeof value !== 'string') {
     return `« ${label} » ne peut jamais valoir ${String(value)}.`;
   }
@@ -97,6 +98,37 @@ function valueProblem(field: string, value: Scalar, scope: ConditionScope, order
       : `« ${label} » ne propose pas l’option « ${value} ».`;
   }
   return null;
+}
+
+/** Conditions simples d'une condition, dans l'ordre d'écriture. */
+function leaves(c: Condition): Condition[] {
+  if (c.op === 'all' || c.op === 'any') return c.conditions.flatMap(leaves);
+  return c.op === 'not' ? leaves(c.condition) : [c];
+}
+
+/** Statut ou choix cité et absent de la méthode ; `words` : « le statut « bloquee » », « le choix « rouge » de « Couleur » ». */
+export interface GoneValue {
+  field: string;
+  value: string;
+  words: string;
+}
+export function goneValues(condition: Condition, scope: Pick<ConditionScope, 'fields' | 'states'>): GoneValue[] {
+  return leaves(condition).flatMap((c) => {
+    if (c.op === 'filled' || c.op === 'linked' || !('field' in c) || 'otherField' in c) return [];
+    const s: ConditionScope = { ...scope, typeLabel: '', fromState: null };
+    const domain = domainOf(c.field, s);
+    if (!domain) return [];
+    return (c.op === 'in' ? c.values : 'value' in c ? [c.value] : [])
+      // Une valeur vide n'est pas une valeur retirée : rien n'est encore choisi.
+      .filter((v): v is string => typeof v === 'string' && v !== '' && !domain.includes(v))
+      .map((value) => ({ field: c.field, value, words: c.field === 'state' ? `le statut « ${value} »` : `le choix « ${value} » de « ${fieldLabel(c.field, s)} »` }));
+  });
+}
+
+/** Champs cités et absents de la liste donnée. */
+export function unknownFields(condition: Condition, fields: readonly FieldDef[]): string[] {
+  const known = (key: string) => key === 'title' || key === 'state' || fields.some((f) => f.key === key);
+  return leaves(condition).flatMap((c) => (c.op === 'linked' || !('field' in c) ? [] : [c.field, ...('otherField' in c ? [c.otherField] : [])])).filter((k) => !known(k));
 }
 
 function cmp(a: number | string, b: number | string): number {
@@ -208,7 +240,7 @@ export function impossibleReasons(conditions: Condition[] | undefined, scope: Co
       case 'any': {
         const branches = cond.conditions.map((c) => impossibleReasons([c], scope));
         if (branches.every((b) => b.length > 0)) {
-          reasons.push(`Aucune des alternatives (« ou ») ne peut être remplie : ${branches.map((b) => b[0]).join(' ; ')}`);
+          reasons.push(`Aucune des alternatives (« ou ») ne peut être remplie : ${joinReasons(branches.map((b) => b[0]!))}`);
         }
         return;
       }

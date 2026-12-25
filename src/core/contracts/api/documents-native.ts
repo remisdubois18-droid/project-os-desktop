@@ -10,9 +10,9 @@ import type { VersionOriginal } from './documents-versions';
 /**
  * Bornes de l'édition dans Project OS (choix réversibles). `fileBytes` : un DOCX plus gros n'est pas proposé à l'édition (il reste
  * consultable et modifiable dans l'éditeur du poste) ; `blocks`, `rows`, `columns`, `text` : bornes d'une demande d'enregistrement,
- * contrôlées avant toute lecture du fichier.
+ * contrôlées avant toute lecture du fichier. `lockedText` : texte d'un passage verrouillé donné pour la copie.
  */
-export const NATIVE_LIMITS = { fileBytes: 16 * 1024 * 1024, blocks: 2000, rows: 2000, columns: 30, text: 20_000, paragraphs: 5000, cells: 10_000 } as const;
+export const NATIVE_LIMITS = { fileBytes: 16 * 1024 * 1024, blocks: 2000, rows: 2000, columns: 30, text: 20_000, paragraphs: 5000, cells: 10_000, lockedText: 200_000 } as const;
 
 /**
  * Formats d'export d'une version, écrits sans programme tiers (`documents.exportNative`). D-288 (Doc-C, ajout) : `original`,
@@ -90,8 +90,12 @@ export type NativeBlock =
   | { kind: 'table'; columns: string[]; rows: { cells: string[]; links: NativeLink[][] }[]; styled?: true }
   | { kind: 'divider'; page?: true }
   | { kind: 'image'; picture: string; alt: string; width: number; height: number; align?: NativeAlign; styled?: true }
-  /** `tied` : repères partagés avec un autre passage verrouillé (sommaire, signet) ; deux passages du même repère gardent leur ordre. */
-  | { kind: 'locked'; reason: string; preview: string; tied?: string[] };
+  /**
+   * `tied` : repères partagés avec un autre passage verrouillé (sommaire, signet) ; deux passages du même repère gardent leur ordre.
+   * `full` : texte entier, présent s'il diffère de `preview` (une ligne par paragraphe ou par ligne de tableau, une tabulation entre deux
+   * cellules). Il ne sert qu'à la copie : jamais comparé, jamais renvoyé à l'enregistrement.
+   */
+  | { kind: 'locked'; reason: string; preview: string; tied?: string[]; full?: string };
 
 /** D-608 — image d'une page : type jugé par ses octets, contenu en base64. */
 export interface NativePicture {
@@ -105,8 +109,9 @@ export interface NativeDocument {
   documentId: string;
   versionId: string;
   version: number;
-  /** Dernière version du document : à rendre comme `baseVersion` à l'enregistrement. */
+  /** Dernière version du document : à rendre comme `baseVersion` et `baseVersionId` à l'enregistrement. */
   latestVersion: number;
+  latestVersionId: string;
   fileName: string;
   title: string;
   /** Vrai si la version peut être modifiée dans Project OS ; sinon `refusal` dit pourquoi, et `blocks` est vide. */

@@ -23,8 +23,9 @@ export function lockedDays(review: TimesheetWeek['review']): ReadonlyMap<string,
   return new Map((review?.locks ?? []).map((l) => [l.day, lockMessage(l.approvedAt, l.approvedBy)]));
 }
 
-/** Phrase d'une période refusée, lue dans la feuille de la personne : le motif, et ce qu'il faut faire. */
-export function refusalText(r: { start: string; end: string; reason: string }): string {
-  if (r.reason === '') return `Les temps ${periodText(r)} ont été refusés.`;
-  return `Vos temps ${periodText(r)} ont été refusés : « ${r.reason} ». Corrigez-les : la période repassera « à viser ».`;
+/** Phrase d'une période refusée : le motif, et ce qu'il faut faire. `other` : nom de la personne quand la feuille n'est pas la sienne. */
+export function refusalText(r: { start: string; end: string; reason: string }, other: string | null): string {
+  const whose = other === null ? 'Vos temps' : `Les temps de ${other}`;
+  if (r.reason === '') return `${whose} ${periodText(r)} ont été refusés.`;
+  return `${whose} ${periodText(r)} ont été refusés : « ${r.reason} ». Corrigez-les : la période repassera « à viser ».`;
 }

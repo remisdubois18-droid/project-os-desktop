@@ -118,8 +118,8 @@ export function UpdatesPanel() {
       )}
       {!state.enabled ? (
         <p className="banner banner-info" role="status" data-updates-disabled>
-          Les mises à jour ne sont pas encore activées pour cette version. Installez la prochaine version à la main : elle saura ensuite se mettre à
-          jour toute seule.
+          Les mises à jour ne sont pas encore activées pour cette version. Pour en installer une nouvelle, fermez Project OS, puis lancez son
+          installateur. Vos Espaces de travail et vos réglages restent en place.
         </p>
       ) : (
         <>

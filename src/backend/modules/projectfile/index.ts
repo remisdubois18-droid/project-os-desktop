@@ -57,7 +57,7 @@ export const projectfileModule: BackendModule = {
     },
     'projectfile.givePreview': (p) => givePreview({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId }),
     'projectfile.give': (p) => giveProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, to: p.to, until: p.until, secrets: ctx.secrets }),
-    'projectfile.handBack': (p) => handBackProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, secrets: ctx.secrets }),
+    'projectfile.handBack': (p) => handBackProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, redo: p.redo, secrets: ctx.secrets }),
     'projectfile.reclaim': (p) => reclaimRelay({ session: ctx.requireSession(), projectId: p.projectId, motive: p.motive }),
     'projectfile.confirmLentWrite': (p) => confirmLentWrite(ctx.requireSession(), p),
     'projectfile.endNotices': () => endNotices({ session: ctx.requireSession(), settings: ctx.app.settings, profile: ctx.app.profile(), secrets: ctx.secrets }),

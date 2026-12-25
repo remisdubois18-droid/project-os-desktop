@@ -375,6 +375,8 @@ const INTEGRATED: Record<string, string> = {
   'ui.0004_unsaved_about': '9eaa877fc5643d50ce00eb1b105fe704586df377384657d68b0a1601418efe73',
   // RCD-11 (même audit) : trois tables du mode équipe et la colonne de compte des personnes, que plus rien ne lisait.
   'ui.0005_drop_team_tables': 'a2eb5890fdc1e45334dca0ad0ef206ff0bf57604dfb0e4ee2628c489757270bf',
+  // Relecture d'ensemble de la version 2 : brouillon d'un document ou d'une méthode gardé pendant l'écriture, table propre au poste.
+  'ui.0006_drafts': '6ab3f0c08d9ee555b582c522bcdf3f326b0417e399febde41d4af24cdc2d34fa',
   'people.0006_drop_account': '3e82d6c6fd186e0552fd2ee55c6b70f60f4b327e51232b446491af73df413a7e',
   // Mandat D-288, vague 9 (CH-370, rd-4g) : colonne `partial_until_ms` (ajout seul), recalée par la coordination à l'intégration.
   'recordings.0012_partial': 'd8251dea73394acba4c64580c4890c19c7c57ce6076b2e0ed599cfd9d51eccab',
@@ -432,6 +434,8 @@ const INTEGRATED: Record<string, string> = {
   'portfolio.0006_choix_budget': 'b03227ecb927d952c73bf8d6628f092e881273588f56dcbb0b5f50689c0e0ad3',
   'portfolio.0007_rapports': 'e344b3f6f2e54295bad370f5474fee08a7153d7e4fd47c330175e5989f7e9c35',
   'portfolio.0008_programmes_objectifs': '6356cedc474a3aff39dd38ede4c1a3f4f8ed4f6235391fd5f2b77ba412da5a17',
+  // Portefeuille partagé entre administrateurs (D-543) : quatre tables refaites sans clé étrangère vers `projects`.
+  'portfolio.0009_projets_absents': 'f691ce3108d32da22ba3950321aab6fa251196b2e336e141610122668df60707',
   // Audit du 2026-12-11, INT-04 (US-021, D-353) : nature d'un envoi par la messagerie du projet (`kind`, valeur par défaut 'mail'), DDL seul.
   'connectors.0012_mail_invitation': '5fa22f1b4d1cfe9c175496f513dd463cafca7003502d56285e3b5c7a6737d432',
   // D-358 (US-039) : lien de la réunion Teams gardé dans la trace d'une invitation Microsoft 365.
@@ -451,6 +455,7 @@ const INTEGRATED: Record<string, string> = {
   // D-485 : fichiers suivis, déplacements, retraits et trace d'une sauvegarde ; tables créées vides, aucune lecture.
   'projectfolder.0002_files': 'f11f5e52b7be4cc510752ebe6f9782a3bfabf86b80d91fa4072eb5369d44c9d8',
   'projectfolder.0003_minutes': '9aa18eb2317aedfee56542f173783d3a8dd9cff68c3225c290c1ddfd8be1e2fd',
+  'projectfolder.0004_together': 'af2bee49b354546a50054237dbe69002a328e4bd78e8f0732ea8d220929fe078',
   // D-485 : clé du dossier de chaque projet et empreintes de signature de l'espace ; tables créées vides, aucune lecture.
   'projectcopy.0001_keys': '14ee963e0c91e51524009a971ffc0d51b03f0dedbb5703ea3c583dac73021d05',
   // D-485 : copies posées dans les dossiers de projet et état du dernier passage ; tables créées vides, aucune lecture.
@@ -466,6 +471,8 @@ const INTEGRATED: Record<string, string> = {
   // D-591 : dossiers de documents et place de chaque document, tables neuves.
   'documents.0009_dossiers': '92294d7dc85f03429bc3d354ce69802bc2fb753307482dd9bc300282cb5296d1',
   'documents.0010_depart': 'c39af49317ad60064b9f8b579fdda13ed35c586e8b0abfb9661007bbab069366',
+  'documents.0011_ouvertures': 'c780cd2deb3f9c5f97e57e429b9383bebfa23949e27ac5439788619e6f3220a5',
+  'documents.0012_ouvertures_reconnues': '21c72cab5daa7f04cb6468728ed096e789bcafeadc51307589596f723b1c87c6',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
   'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',
   // D-555 : contrainte de date et date limite des éléments ; colonnes nulles, aucune ligne réécrite.
@@ -478,6 +485,8 @@ const INTEGRATED: Record<string, string> = {
   'projectcopy.0005_renewal': 'cf7cbb244b2c8d22a225cfa5a8bce82ef82c7f79eec3eb911534138e48679c68',
   // D-500, magasin-chiffre, troisième demande : anciennes versions des documents déposées dans le dossier.
   'projectcopy.0006_versions': '8570cd3cd9bd8a4c05d9f6461cbc99768bb90169a24fc8f19efef9c1f9bb0f39',
+  // D-619 : structure de la base qui a fait chaque copie ; colonne nulle, aucune lecture.
+  'projectcopy.0007_structure': '533cce1428352e0f68698d1abb05e6c22aa3656386d3f366de0fa4270aaec5f6',
   // D-500, magasin-chiffre, quatrième demande : son des réunions et fichiers importés dans le magasin.
   'recordings.0015_contents': '096906a78dc52caefbc92b6fbfb4495da7034b7c9079ef4906cbfb3c38707cd7',
   'imports.0005_contents': 'a0c176868c9b091d4b22c21ab079737aa817383a7afe4d71b4a8bac628d8063c',
@@ -492,6 +501,8 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0018_messagerie_comptes': '502028971f0ac7df156569f9ac770614b8421f177506e3b888cf09bc4af8954e',
   // D-589 : réglages et trace du renvoi vers un outil ; tables créées vides, aucune lecture.
   'connectors.0019_renvoi_outils': '5cd257fcb6667dcb9338f85ff2b6eaa6c02b27b5bd4478b271f38e6bdb4d76ad',
+  // Clés du coffre à retirer après un effacement : table créée vide, aucune lecture.
+  'connectors.0020_secrets_a_oublier': '98c65c67f95cf98efb880b1c2279997381a8d0650d02db9b31df399d87bd72d7',
   // Équipe : registre des changements échangés (D-532).
   'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
   // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.
@@ -502,14 +513,30 @@ const INTEGRATED: Record<string, string> = {
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
   'team.0203_waiting': '1c97a233af2fa7931b4ad93c0ee6ee4307de32e8c6ddf30ac13d19606526e48b',
+  // Équipe : enveloppes gardées pour les redonner (D-533) : table nouvelle, aucune lecture.
+  'team.0204_kept': '6e7fc7b73f0557b4fbb4b3f4df79d151505aeb5915c1a577b0c5512cbfb6808c',
+  'team.0206_purged_rows': 'd30eaf44a92199e010d404d655b109e18e01ade43de919e61a6867a7fd3e4676',
+  // Équipe : deux index pour qu'un échange ne relise plus tout l'historique (D-532).
+  'team.0205_pace': 'fe54032c9ea122231c7eb215cfc98adb1d0c413a8528e634d55d4d4127d50e86',
+  // D-619 : ce que l’entrée dans l’équipe a remplacé ici ; colonne nulle.
+  'team.0207_arrival': '1413c0dfe69bb6263ab9c7be9d68f08446a0381961e4f665e0abd97fdd72be6f',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
+  // Équipe : ce qui était tenu d'un ordinateur en apprenant son retrait (D-533) ; colonne vide, aucune lecture.
+  'team.0301_held': '3fb7e1184c1c488ec635619255e0112bfa5fbb1351a3d6b2ff8de03d5ca7e91c',
   'team.0801_files': '88edce9c24c777da22e805bf983cf608dd3a4310bd43f2f0a7906af7a210f06b',
   // D-539 : fiche fusionnée, dernier nom suivi, personnes citées dans un projet partagé, empreinte d'un visa ; ajouts vides, aucune lecture.
   'people.0007_team': 'e85dcc32224885ca715cd9be146c364c6f100c041920e3411e69d78d4abcc8c3',
   'timesheets.0006_visa_covered': '83f974ebc2b43d66be84d547207dae30d84132102cf5fed0c20119c8d4ebd664',
   // Équipe : avis à lire et déjà lus de « À vérifier » (D-537).
   'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',
+  // Équipe : contenus fermés des feuilles de secours, et retour d'un ordinateur avec la sienne (D-547) ; table et colonne vides, aucune lecture.
+  'team.0310_rescue': '25254da15de133d586b8f729cf8e1364067d8da5cd4d8d0ccf428ff58463d273',
+  // Équipe : ce que la personne de ce poste a déjà vu des avis (D-618).
+  'team.1001_notices': 'ee1ecb49a0d55bd5b915e4cbc992f02f462982884205496dfd2ff4591f91f9f3',
+  // D-544 : taux d'un projet partagé, notes et taux fermés ; tables neuves. Les notes d'un projet déjà partagé y sont inscrites, à fermer.
+  'resources.0003_project_rates': 'ce9c6e098bb24e89d79123cd46922ba1e587615a9a55cf6bbcc8b25c99b66082',
+  'team.0901_sealed': '39c1a7e8781834661f2fc44567557b8586f6754be333edeb8b0368d180803c85',
 };
 
 /**
@@ -533,6 +560,10 @@ const INTEGRATED_READS: Record<string, string> = {
   'checklists.0002_lists': '2e4b26fd0f4df462e0c3cbdf5ffe1631ee6a84da766ce6fd633f0ab0b893dc9d',
   // D-506 : colonnes du renouvellement de la clé des projets ; lit les dossiers laissés par une sauvegarde avant de poser la marque.
   'projectcopy.0005_renewal': 'b0314abbe0bc991ca2eab2cd4d15ddcc4a8aab32c0ae1ace1d0aa9b8ecb3f971',
+  // Points déjà gardés : lit les clichés, les éléments et le Journal avant de retirer une prochaine action ou réunion effacée.
+  'reports.0005_purged_next': '3b96b0b05081fba7477acd81141075951f6ef7c20e947ab7ab834807c19d89b9',
+  // Accord de la classe « Montants » à redonner : lit les accords de chaque connexion avant de les réécrire.
+  'providers.0012_accord_montants_precise': '7518df83863fd84eb2446d160d775b7d200f6d93560b18c2b62895fe56cdd6cf',
 };
 
 /**
@@ -563,6 +594,10 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'checklists.0002_lists': '90e0d9cf748f3cbbf335f15fef718679bf1330c28ab6581c612ff07e2b96f621',
   // D-506 : colonnes du renouvellement de la clé des projets ; lit les dossiers laissés par une sauvegarde avant de poser la marque.
   'projectcopy.0005_renewal': '4a88b4952abafa5062420b8daa8594e5d05f571b3da21214b044ed093a20a1f9',
+  // Points déjà gardés : boucle sur les clichés lus.
+  'reports.0005_purged_next': '9e6c680e81fb78be5ced423ca15c563cccc5a1d3eac9397fc93c0cb472298680',
+  // Accord de la classe « Montants » à redonner : boucle sur les accords lus.
+  'providers.0012_accord_montants_precise': '94e76036f23e81bae3a3fcf27932ea8ba740aac63d43184619e3ac1c9c62b568',
 };
 
 /**

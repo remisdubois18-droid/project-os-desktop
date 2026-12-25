@@ -5,12 +5,12 @@
  * Jamais de clé ni de JSON à l'écran : les clés ne servent qu'à relier le rendu à la définition.
  */
 import { useEffect, useRef, useState } from 'react';
-import type { PhaseDef } from '../../../core/contracts/method';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { Button } from '../../components/ui';
 import { FRISE } from './mots-methodes';
 
 export interface PhaseTimelineProps {
-  phases: readonly PhaseDef[];
+  phases: MethodDefinition['phases'];
   selectedKey: string | null;
   /** Texte annoncé aux lecteurs d'écran (région `status`). */
   announcement: string;
@@ -120,6 +120,7 @@ export function PhaseTimeline(props: PhaseTimelineProps) {
               onClick={() => onSelect(p.key)}
               onKeyDown={(e) => onKeyDown(e, p.key)}
             >
+              {p.color && <span className="studio-swatch step-swatch" aria-hidden={true} style={{ background: p.color }} />}
               {i + 1}. {p.label}
             </button>
           </li>

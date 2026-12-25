@@ -54,12 +54,15 @@ import {
   type DossierPieceState,
   type DossierVersion,
 } from '../../../core/backup/dossier';
+import { dossierElements } from '../../../core/backup/dossier-elements';
+import { folderPaths, folderTree } from '../../../core/documents/shelves';
 import { CIRCUIT_STATES, type CircuitState } from '../../../core/doc-reviews';
 import { lstatOrNull } from '../../util/ancestry';
 import { prepareExportTarget, streamExportFile, type ExportTarget } from '../../util/export-target';
 import { TEMP_SUFFIX } from '../../util/files';
 import { isWithinDirectory, realPathOf, requireAbsolute } from '../../util/paths';
 import { isSafeArchivePath } from '../../../core/domain/archive-paths';
+import { UUID_PATTERN } from '../../../core/domain/ids';
 import { isUnproven } from '../../workspace/awaited-contents';
 import { MANIFEST_FILE } from '../../workspace/layout';
 import { parseJson } from '../../util/json';
@@ -259,7 +262,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       let onServer = false;
       if (kept) before = null;
       // Son fichier n'est pas arrivé de l'équipe : le chemin que porte la ligne peut être celui d'un autre fichier, jamais lu (D-538).
-      else if (isUnproven(s.db, content)) before = 'missing';
+      else if (isUnproven(s.db, content)) before = 'awaited';
       else try {
         absolutePath = documentPath(s.db, workspaceDir, content);
         // Espace de travail restauré : le fichier est revenu dans l'Espace de travail, pas dans le dossier commun.
@@ -335,8 +338,10 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
             throw new PosError('WORKSPACE_INVALID', 'chemin hors du dossier des pièces jointes de l’élément');
           }
           // Pièce rangée dans le dossier de son projet (D-485) : lue dans le contenu gardé par l'Espace de travail.
-          const source = attachmentSource(s.db, workspaceDir, { rel: relativePath, sha256: String(r.sha256), by: { source: src.table, owner: String(r.id) } });
-          if (source.kept !== undefined) {
+          const content = { rel: relativePath, sha256: String(r.sha256), by: { source: src.table, owner: String(r.id) } } as const;
+          const source = attachmentSource(s.db, workspaceDir, content);
+          if (isUnproven(s.db, content)) before = 'awaited';
+          else if (source.kept !== undefined) {
             kept = source.kept;
             before = null;
           } else {
@@ -409,6 +414,9 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   const accessLinks = withholdColumns(collected.tables, { meeting_details: ['access_link'] }).withheld;
   if (accessLinks > 0) notCarried[WITHHELD_NOT_CARRIED_KEY] = accessLinks;
   if (templateIds.size > 0) notCarried.document_templates = templateIds.size;
+  // Notes privées de l'animateur (table du poste sans colonne de projet : la collecte ne les compte pas).
+  const privateNotes = s.db.get<{ n: number }>('SELECT count(*) AS n FROM meeting_private_notes n JOIN items i ON i.id = n.meeting_id WHERE i.project_id = ?', projectId)!.n;
+  if (privateNotes > 0) notCarried['station:meeting_private_notes'] = privateNotes;
 
   // 3. Archive en flux : pièces, journal, données, index, LISEZMOI.
   const now = new Date(s.now());
@@ -500,6 +508,9 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
 
       progress(DOSSIER_PHASES.index, 0, 0, DOSSIER_ENTRIES.index);
       const pieceOf = new Map(pieces.map((p) => [p.versionId, p]));
+      const shelves = rowsOf(tables, 'document_folders').map((f) => ({ id: String(f.id), projectId, parentId: str(f.parent_id), name: String(f.name) }));
+      const shelfPaths = new Map(folderPaths(folderTree(shelves)).map((f) => [f.id, f.path]));
+      const shelfOf = new Map(rowsOf(tables, 'document_shelves').map((r) => [String(r.document_id), String(r.folder_id)]));
       const dossierDocs: DossierDocument[] = docs.map((d) => {
         const summary = summaries.get(d.id);
         const versions: DossierVersion[] = versionRows
@@ -510,7 +521,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
             return {
               version: p.version,
               createdAt: String(v.created_at),
-              createdBy: actorNames.get(String(v.created_by)) ?? 'personne inconnue',
+              // La version garde le nom de son auteur ; une ligne ancienne peut porter un identifiant, traduit par l'historique, jamais montré.
+              createdBy: actorNames.get(String(v.created_by)) ?? (UUID_PATTERN.test(String(v.created_by)) ? null : str(v.created_by)) ?? 'personne inconnue',
               source: String(v.source),
               note: str(v.note),
               fileName: p.fileName,
@@ -527,6 +539,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           stateLabel: summary?.stateLabel ?? null,
           archived: d.archived,
           deleted: d.deleted,
+          folder: shelfPaths.get(shelfOf.get(d.id) ?? '') ?? null,
           templateName: d.templateId ? (templateNames.get(d.templateId) ?? null) : null,
           versions,
           circuits: circuitsByDoc.get(d.id) ?? [],
@@ -547,6 +560,15 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           createdAt: project.createdAt,
           relay,
         },
+        elements: dossierElements({
+          def: detail.method.definition,
+          items: [...items.values()],
+          elsewhere: new Set(docs.map((d) => d.id)),
+          meetings: rowsOf(tables, 'meeting_details'),
+          agenda: rowsOf(tables, 'meeting_agenda'),
+          participants: rowsOf(tables, 'meeting_participants'),
+          minutes: rowsOf(tables, 'meeting_minutes'),
+        }),
         documents: dossierDocs,
         attachments: attachmentPieces.map((p) => ({
           kind: p.attachment!.kind,
@@ -624,6 +646,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       versions: pieces.length,
       pieces: pieces.filter((p) => pieceCopied(p.state)).length,
       missing: count('missing'),
+      ...(count('awaited') > 0 ? { awaited: count('awaited') } : {}),
       altered: count('altered') + count('altered-copied'),
       unverified: count('unverified'),
       circuits: circuitRows.length,
@@ -680,7 +703,7 @@ export const OVER_READ_DOSSIER = 'La copie déchiffrée ne peut pas remplacer l�
  * Refuse une destination située dans le dossier d'un espace Project OS, **ouvert ou non** : un dossier qui porte le manifeste
  * d'un espace (`MANIFEST_FILE`), sur le chemin réel de la destination ou de l'un de ses dossiers parents existants.
  */
-function refuseInsideAnyWorkspace(target: string): void {
+export function refuseInsideAnyWorkspace(target: string): void {
   let dir = realPathOf(target);
   for (;;) {
     const st = lstatOrNull(dir);

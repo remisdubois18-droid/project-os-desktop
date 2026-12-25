@@ -15,6 +15,7 @@ import { PersonInput } from '../../../components/PersonInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { closeForm } from './close-form';
+import { useEditElsewhere } from './edit-elsewhere';
 import { GoalTag } from './GoalList';
 import { typedNumber } from './program-text';
 
@@ -31,20 +32,50 @@ function requiredNumber(text: string): { value: number; error?: string } {
   return p.ok ? { value: p.value } : { value: 0, error: p.error };
 }
 
+const valuesOf = (goal: PortfolioGoal | undefined, programId: string | null, today: string) => ({
+  cited: goal?.projectIds ?? [],
+  title: goal?.title ?? '',
+  programId: (goal ? goal.programId : programId) ?? '',
+  owner: goal?.owner ?? '',
+  kind: goal?.kind ?? ('number' as PortfolioGoal['kind']),
+  unit: goal?.unit ?? '',
+  start: typedNumber(goal?.start ?? 0),
+  target: typedNumber(goal?.target),
+  startsOn: goal ? (goal.startsOn ?? '') : today,
+  dueOn: goal?.dueOn ?? '',
+});
+
+/** Valeurs telles qu'elles s'enregistrent ; les nombres sont lisibles à ce stade. */
+const bodyOf = ({ cited, ...v }: ReturnType<typeof valuesOf>) => ({
+  ...v,
+  programId: v.programId || null,
+  start: v.kind === 'fact' ? 0 : requiredNumber(v.start).value,
+  target: v.kind === 'fact' ? 1 : requiredNumber(v.target).value,
+  startsOn: v.startsOn || null,
+  dueOn: v.dueOn || null,
+  projectIds: cited,
+});
+
+const GOAL_LABELS: Record<keyof ReturnType<typeof bodyOf>, string> = {
+  title: 'Objectif',
+  programId: 'Programme',
+  owner: 'Responsable',
+  kind: 'Comment le mesurer',
+  unit: 'Unité',
+  start: 'Valeur de départ',
+  target: 'Valeur à atteindre',
+  startsOn: 'Début',
+  dueOn: 'Échéance',
+  projectIds: 'Projets qui y contribuent',
+};
+/** Une valeur ne se lit qu'avec sa sorte de mesure et son unité. */
+const TOGETHER = ['kind', 'unit', 'start', 'target'] as const;
+
 export function GoalFormDialog({ goal, programId, programs, projects, today, onClose, onSaved }: { goal?: PortfolioGoal; programId: string | null; programs: readonly PortfolioProgram[]; projects: readonly ProjectChoice[]; today: string; onClose: () => void; onSaved: (g: PortfolioGoal) => void }) {
-  const { value: v, set: setV, dirty } = useFormDraft({
-    cited: goal?.projectIds ?? [],
-    title: goal?.title ?? '',
-    programId: (goal ? goal.programId : programId) ?? '',
-    owner: goal?.owner ?? '',
-    kind: goal?.kind ?? ('number' as PortfolioGoal['kind']),
-    unit: goal?.unit ?? '',
-    start: typedNumber(goal?.start ?? 0),
-    target: typedNumber(goal?.target),
-    startsOn: goal ? (goal.startsOn ?? '') : today,
-    dueOn: goal?.dueOn ?? '',
-  });
-  const [rev] = useState(goal?.rev);
+  const { value: v, set: setV, dirty } = useFormDraft(valuesOf(goal, programId, today));
+  // Objectif lu à l'ouverture : ce qui a changé ailleurs depuis ne s'écrase pas sans être nommé.
+  const [opened] = useState(goal);
+  const elsewhere = useEditElsewhere(GOAL_LABELS, TOGETHER);
   const { run, error, busy } = useRunner({ once: true });
   const people = usePeople();
   const set = <K extends keyof typeof v>(k: K, value: (typeof v)[K]) => setV((x) => ({ ...x, [k]: value }));
@@ -62,27 +93,20 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!valid) return;
-    const saved = await run(() =>
-      call('portfolio.saveGoal', {
-        ...(goal ? { id: goal.id, rev } : {}),
-        title: v.title,
-        programId: v.programId || null,
-        owner: v.owner,
-        kind: v.kind,
-        unit: v.unit,
-        start: fact ? 0 : start.value,
-        target: fact ? 1 : target.value,
-        startsOn: v.startsOn || null,
-        dueOn: v.dueOn || null,
-        projectIds: cited,
-      }),
-    );
+    const saved = await run(async () => {
+      if (!opened) return call('portfolio.saveGoal', bodyOf(v));
+      const current = (await call('portfolio.goals', undefined)).find((g) => g.id === opened.id) ?? opened;
+      const now = bodyOf(valuesOf(current, null, today));
+      const patch = elsewhere.patchFor(bodyOf(valuesOf(opened, null, today)), bodyOf(v), now);
+      return patch && call('portfolio.saveGoal', { id: opened.id, rev: current.rev, ...now, ...patch });
+    });
     if (saved) onSaved(saved);
   };
   return (
     <Modal
       title={goal ? 'Modifier l’objectif' : 'Nouvel objectif'}
       onClose={close}
+      ownQuestion
       wide
       footer={
         <>
@@ -95,8 +119,9 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
     >
       <form id="goal-form" className="demand-form" onSubmit={submit}>
         <ErrorBanner error={error} />
+        {elsewhere.notice}
         <FormField label="Objectif" htmlFor="gl-title" required hint="Le résultat attendu, par exemple « Dossiers déposés en ligne ».">
-          <input id="gl-title" value={v.title} maxLength={200} onChange={(e) => set('title', e.target.value)} autoFocus />
+          <input id="gl-title" value={v.title} maxLength={200} onChange={(e) => set('title', e.target.value)} data-autofocus="" />
         </FormField>
         <fieldset className="demand-part goal-kind" aria-describedby={measured ? 'gl-kind-why' : undefined}>
           <legend>Comment le mesurer ?</legend>
@@ -217,6 +242,7 @@ export function GoalDialog({ goal: g, today, projects, onEdit, onClose }: { goal
     <Modal
       title={g.title}
       onClose={() => leave(onClose)}
+      ownQuestion
       wide
       footer={
         <>
@@ -243,7 +269,7 @@ export function GoalDialog({ goal: g, today, projects, onEdit, onClose }: { goal
           </FormField>
           {!fact && (
             <FormField label={g.unit ? `Mesure (${g.unit})` : 'Mesure'} htmlFor="gm-value" error={text.trim() ? value.error : undefined}>
-              <input id="gm-value" inputMode="decimal" value={text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} autoFocus />
+              <input id="gm-value" inputMode="decimal" value={text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} data-autofocus="" />
             </FormField>
           )}
           <FormField label="Remarque" htmlFor="gm-note">

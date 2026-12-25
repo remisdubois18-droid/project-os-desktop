@@ -3,8 +3,7 @@
  * libellé de l'adresse, et sous-formulaire de source. Les sous-formulaires des sources (CardDAV, Git, LDAP, flux) sont
  * **vides** : ils ne rendent rien et ne protègent rien (la règle d'usage du service refuse ces genres) ; chacun est
  * rempli par sa tranche (CF3, CF7, CF3b, CF-F). Le sous-formulaire REST est rempli par CF1a, piloté par le descripteur
- * offert par le catalogue chargé (`catalog`, transmis par `ConnectionForm`). Le choix « Depuis un outil » n'est proposé
- * que si `offeredSourceKinds(catalogue)` n'est pas vide (`source-choice.ts`) : jamais en CF1a.
+ * offert par le catalogue chargé (`catalog`, transmis par `ConnectionForm`).
  */
 import type { ReactNode } from 'react';
 import type { ConnectorCatalogEntry, RemoteConfig, RemoteKind } from '../../../../core/contracts/api/connectors';

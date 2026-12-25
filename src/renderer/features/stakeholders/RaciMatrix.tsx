@@ -12,7 +12,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeNotice, Link } from '../../../core/contracts/entities';
-import { itemWritable, typesWritable } from '../../../core/domain/project-writable';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { itemReadOnlyReason, itemWritable, typesWritable } from '../../../core/domain/project-writable';
 import { RACI_LABELS, RACI_LETTERS, computeRaciMatrix, isRaciKind, type RaciCell, type RaciLetter, type RaciScope, type StakeholdersConfig } from '../../../core/stakeholders';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -20,6 +21,12 @@ import { plural } from '../../components/text';
 import { ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { applyRaciChange } from './raci-write';
+
+/** Pourquoi la matrice ne se modifie pas ; `null` : elle se modifie. Une lettre demande d'écrire l'activité et la partie prenante. */
+export function raciReadOnlyReason(project: ProjectContext['project'], def: MethodDefinition, config: Pick<StakeholdersConfig, 'raci' | 'types'>): string | null {
+  const refused = [config.raci?.activityTypes ?? [], config.types.map((t) => t.typeKey)].find((keys) => !typesWritable(project, def, keys));
+  return refused ? itemReadOnlyReason(project, def, refused[0] ?? '') : null;
+}
 
 interface Loaded {
   links: Link[];
@@ -173,8 +180,8 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   const activityLabels = (config.raci?.activityTypes ?? []).map((k) => def.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k).join(', ');
 
   const matrix = computeRaciMatrix(def, config, ctx.items, links.filter((l) => isRaciKind(l.kind)), { scope });
-  // Une lettre relie une activité à une partie prenante : il faut pouvoir écrire l'une et l'autre.
-  const writable = typesWritable(ctx.project, def, config.raci?.activityTypes ?? []) && typesWritable(ctx.project, def, config.types.map((t) => t.typeKey));
+  const readOnly = raciReadOnlyReason(ctx.project, def, config);
+  const writable = readOnly === null;
   const typeOf = new Map(ctx.items.map((i) => [i.id, i.typeKey]));
   const mayWrite = (id: string): boolean => itemWritable(ctx.project, def, typeOf.get(id) ?? '');
 
@@ -194,7 +201,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
       </p>
       {!writable && (
         <p className="small muted" role="status" data-stk="raci-lecture">
-          Projet en lecture seule : la matrice ne peut pas être modifiée.
+          La matrice ne peut pas être modifiée. {readOnly}
         </p>
       )}
       {failure && (
@@ -211,7 +218,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
       {matrix.duplicates > 0 && (
         <p className="banner banner-warning" role="status" data-stk="raci-doublons">
           <strong>À corriger : {plural(matrix.duplicates, 'case porte', 'cases portent')} deux fois la même lettre.</strong> Cela arrive quand deux postes ont posé la
-          même lettre avant de se synchroniser. {writable ? 'Dans la case « en double », choisissez « Retirer le doublon ».' : ''}
+          même lettre chacun de leur côté. {writable ? 'Dans la case « en double », choisissez « Retirer le doublon ».' : ''}
         </p>
       )}
       {matrix.columns.length === 0 ? (

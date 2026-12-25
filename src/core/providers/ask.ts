@@ -65,17 +65,20 @@ export interface AskTaskDefinition {
   label: string;
   /** Genres de données toujours envoyés par la tâche. */
   kinds: readonly DataKind[];
+  /** Genres joints seulement si l'accord les nomme ; sans eux, la demande part quand même et l'aperçu le dit. */
+  optional?: readonly DataKind[];
   /** Sources possibles et genres qu'elles ajoutent ; la demande en nomme exactement une. */
   sources?: Readonly<Record<string, readonly DataKind[]>>;
 }
 
 export const ASK_TASKS: readonly AskTaskDefinition[] = [
-  // « Réunion — actions » (`providers.run`) : consignes fixes, et le texte saisi ou la transcription choisie.
+  // « Réunion — actions » (`providers.run`) : consignes fixes, le texte saisi ou la transcription choisie, et la date de la réunion.
   {
     key: 'meeting.actions',
     assistant: 'meeting-actions',
     label: 'Actions d’une réunion',
     kinds: ['instructions.fixed'],
+    optional: ['meeting.date'],
     sources: { text: ['meeting.text'], transcription: ['meeting.transcription'] },
   },
   { key: 'project.question', assistant: 'project', label: 'Question sur le projet', kinds: ['instructions.fixed', 'project.summary', 'project.items'] },

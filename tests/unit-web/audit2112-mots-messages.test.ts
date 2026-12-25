@@ -28,7 +28,7 @@ const EXCEPTIONS: { file: RegExp; text: RegExp; reason: string }[] = [
   { file: /^(components\/diagram|features\/diagrams)\//, text: /nœud/i, reason: 'le nœud d’un schéma, mot du dessin et non de l’informatique' },
   { file: /./, text: /files\/backup\/auto/, reason: 'nom réel d’un dossier du disque' },
   { file: /^features\/search\/gestures\.ts$/, text: /^[a-z0-9 ]+$/, reason: 'mots que la personne peut taper dans la recherche, jamais affichés' },
-  { file: /^(components\/recovery\/RecoveryWordsInput|features\/projects\/views\/kanban-select-messages)\.tsx?$/, text: /(La touche Espace|: Espace choisit)/, reason: 'la touche Espace du clavier' },
+  { file: /^(components\/recovery\/RecoveryWordsInput|features\/projects\/views\/kanban-select-messages|features\/help\/shortcuts-help)\.tsx?$/, text: /(La touche Espace|: Espace choisit|Ctrl \+ Espace$)/, reason: 'la touche Espace du clavier' },
   { file: /^features\/imports\/ImportWizard\.tsx$/, text: /Espaces \(|Texte vide et espaces/, reason: 'les blancs d’un texte importé' },
   { file: /^features\/backup\/(BackupPage|common)\.tsx$/, text: /^Espace$/, reason: 'début du nom de fichier proposé : un nom de fichier ne change pas' },
 ];

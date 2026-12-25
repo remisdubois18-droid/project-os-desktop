@@ -6,7 +6,7 @@
  * Une personne se choisit à la lecture et ne s'enregistre pas dans un rapport : la composition ne porte aucun nom de personne.
  */
 import { z } from 'zod';
-import type { Id, Timestamp } from '../entities';
+import type { Id, Timestamp, UnreadableCount } from '../entities';
 import { idSchema, type ModuleApi } from './common';
 
 export const REPORT_SOURCES = ['items', 'projects', 'requests'] as const;
@@ -180,12 +180,25 @@ export interface ReportWidgetResult {
   ignored: ReportDim[];
 }
 
+/**
+ * Valeur d'un filtre qu'aucune ligne comptée ne porte. `why` : projet clôturé ou archivé (`closed`), à la corbeille (`trash`), valeur
+ * disparue (`gone`) ; null : la valeur existe, elle n'a seulement aucune ligne. Le nom dit déjà pourquoi.
+ */
+export interface ReportFilterName extends ReportKey {
+  dim: ReportDim;
+  why: 'closed' | 'trash' | 'gone' | null;
+}
+
 export interface ReportRun {
   widgets: ReportWidgetResult[];
   /** Valeurs présentes pour chaque filtre de page. */
   options: Partial<Record<ReportDim, ReportKey[]>>;
+  /** Valeurs des filtres qui n'ont aucune ligne comptée. */
+  filterNames: ReportFilterName[];
   /** Devises présentes, la plus fréquente d'abord. */
   currencies: string[];
+  /** Fiches qui ne se lisent pas (D-532), par projet : aucun cadre ne les compte ; absent s'il n'y en a pas, ou sans cadre sur les projets. */
+  unreadable?: UnreadableCount[];
 }
 
 /** Ligne d'origine d'une valeur. */

@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { CardFile, CardFileList } from '../../../core/contracts/api/cardfiles';
+import { AWAITED_LABELS, awaitedSentence, REFUSED_LABEL, REFUSED_SENTENCES } from '../../../core/domain/team-files';
 import { formatSize } from '../../../core/domain/text';
 import { canOpenDirectly, NOT_OPENABLE_SHOWN, PROGRAM_OPEN_REFUSAL } from '../../../core/documents/program-files';
 import { ApiError, call, hasBridge, toApiError } from '../../api/client';
@@ -21,13 +22,13 @@ import {
   CARD_FILES_EMPTY,
   CARD_FILES_PROJECT_CLOSED,
   CARD_FILES_TITLE,
+  FILE_ABSENT_HELP,
   FILE_ADDED,
   FILE_INACCESSIBLE,
   FILE_INACCESSIBLE_HELP,
   FILE_MISSING,
   FILE_MISSING_HELP,
   FILE_MODIFIED,
-  FILE_NOT_YET,
   FILE_OPEN,
   FILE_REMOVE,
   FILE_REMOVE_CONFIRM,
@@ -154,9 +155,11 @@ export function CardFiles({ itemId, projectId, typeKey, deleted }: { itemId: str
 
 /** Phrase d'état d'une pièce : tirée de l'état, jamais du détail technique de l'état du fichier. */
 function stateLine(f: CardFile): { label: string | null; help: string | null } {
+  if (f.refused) return { label: REFUSED_LABEL, help: REFUSED_SENTENCES[f.refused] };
+  if (f.awaited) return { label: AWAITED_LABELS[f.awaited], help: awaitedSentence('Le fichier', f.awaited) };
   if (f.program) return { label: null, help: PROGRAM_OPEN_REFUSAL };
   if (f.state === 'modified') return { label: null, help: FILE_MODIFIED };
-  if (f.state === 'missing') return f.contentHere ? { label: FILE_MISSING, help: FILE_MISSING_HELP } : { label: null, help: FILE_NOT_YET };
+  if (f.state === 'missing') return { label: FILE_MISSING, help: f.contentHere ? FILE_MISSING_HELP : FILE_ABSENT_HELP };
   if (f.state === 'inaccessible') return { label: FILE_INACCESSIBLE, help: FILE_INACCESSIBLE_HELP };
   return { label: null, help: null };
 }

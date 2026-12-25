@@ -101,7 +101,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
       ) : (
       <div className="decision-register-toolbar" role="search" aria-label="Filtrer les décisions">
         <FormField label="Rechercher" htmlFor="decisions-text">
-          <input id="decisions-text" type="search" value={text} placeholder="Titre, pourquoi, décideur, réunion…" onChange={(e) => setText(e.target.value)} />
+          <input id="decisions-text" type="search" value={text} placeholder="Titre, décideur…" onChange={(e) => setText(e.target.value)} />
         </FormField>
         <details className="decision-register-more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
           <summary>Filtrer</summary>
@@ -194,7 +194,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
             <tbody>
               {shown.map((e) => (
                 <tr key={e.key} data-decision={e.key} data-decision-source={e.source} data-item-ref={e.ref ?? undefined}>
-                  <td>{e.date ? formatDateFr(e.date) : <span className="muted">Non datée</span>}</td>
+                  <td>{e.date ? formatDateFr(e.date) : <span className="muted">{e.outcome === 'pending' && e.followUp?.due ? `À décider avant le ${formatDateFr(e.followUp.due)}` : 'Non datée'}</span>}</td>
                   {workspace && (
                     <td>
                       {e.projectIds.length === 0 ? (
@@ -210,6 +210,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                             ) : (
                               (names.get(id) ?? 'Projet')
                             )}
+                            {codes.get(id)?.status && <span className="muted small"> {codes.get(id)!.status === 'archived' ? '(archivé)' : '(clôturé)'}</span>}
                           </span>
                         ))
                       )}

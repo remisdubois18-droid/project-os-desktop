@@ -69,16 +69,27 @@ export const tour = async (...qui: Ordinateur[]): Promise<void> => {
 };
 export const ordinateur = (nom: string) => new Ordinateur(env, nom).demarre();
 
-export async function admet(par: Ordinateur, qui: Ordinateur, admin = false, deja: string | null = null): Promise<void> {
+export async function admet(par: Ordinateur, qui: Ordinateur, admin = false, deja: string | null = null, folderPath = dossier): Promise<void> {
   const { code } = await par.call('team.invite', { who: deja ? { kind: 'member', memberId: deja } : { kind: 'new', name: qui.nom, personId: null, admin } });
   await par.echange();
-  await qui.call('team.join', { code, deviceLabel: `Poste ${qui.nom}`, folderPath: dossier });
+  await qui.call('team.join', { code, deviceLabel: `Poste ${qui.nom}`, folderPath });
   await tour(qui, par, qui);
   const vue = await qui.call('team.overview');
   const [demande] = (await par.equipe()).requests;
   expect(vue).toMatchObject({ kind: 'joining', controlWord: demande?.controlWord });
   await par.call('team.answerRequest', { requestId: demande!.id, accept: true });
   await tour(par, qui, qui);
+}
+const MOT_DE_PASSE = 'Un-mot-de-passe-solide-2026!';
+/** Un ordinateur neuf, coffre vide, où une vraie sauvegarde de l'autre est remise. */
+export async function remise(de: Ordinateur, nom: string): Promise<Ordinateur> {
+  const path = join(env.root, `${nom}.posbackup`);
+  await de.call('backup.create', { destination: path, password: MOT_DE_PASSE });
+  const neuf = new Ordinateur(env, nom);
+  neuf.app = env.makeApp({ secrets: neuf.coffre, settingsDir: join(env.root, nom), defaultUserName: de.nom });
+  await neuf.app.call('backup.restore', { path, directory: neuf.espace, password: MOT_DE_PASSE });
+  if (!neuf.app.currentSession) await neuf.app.call('workspace.open', { directory: neuf.espace });
+  return neuf;
 }
 export const membre = async (o: Ordinateur) => (await o.equipe()).members.find((m) => m.me)!;
 
@@ -105,6 +116,16 @@ export async function passage(o: Ordinateur) {
   await new Promise((fait) => setImmediate(fait));
   return vue;
 }
+/** Le projet passe d'un ordinateur à l'autre par un fichier, hors de l'équipe : mêmes identifiants des deux côtés. */
+export async function parFichier(de: Ordinateur, vers: Ordinateur, projectId: string): Promise<void> {
+  const filePath = join(env.root, `${de.nom}-${vers.nom}.posprojet`);
+  await de.call('projectfile.createSigner', {}).catch(() => undefined); // déjà faite
+  await de.call('projectfile.build', { projectId, filePath, plain: true });
+  await vers.call('projectfile.recognize', { filePath, name: de.nom });
+  const vu = await vers.call('projectfile.inspect', { filePath });
+  const expected = { bodySha256: vu.bodySha256, offerId: vu.relay.offer?.relayId ?? null, motiveRequired: vu.relay.motiveRequired, signerFingerprint: vu.signature.fingerprint! };
+  await vers.call('projectfile.take', { filePath, expected, ...(vu.relay.motiveRequired && { motive: 'Copie de travail' }) });
+}
 export const soi = (o: Ordinateur) => o.s.db.get<{ device_id: string; team_id: string }>('SELECT device_id, team_id FROM team_self')!;
 export const profil = async (nom: string) => (await ana.equipe()).profiles.find((p) => p.name === nom)!;
 export const portee = (o: Ordinateur): string => o.s.db.get<{ scope: string }>("SELECT scope FROM team_scopes WHERE scope LIKE 'project%'")!.scope;
@@ -112,7 +133,7 @@ export const portee = (o: Ordinateur): string => o.s.db.get<{ scope: string }>("
 /** À appeler en tête du fichier d'essais : Ana ouvre l'équipe avant chacun. Rien ne part de lui-même, chaque passage est demandé par l'essai. */
 export function equipeAssemblee(): void {
   beforeEach(async () => {
-    Object.assign(EXCHANGE_TIMES, { soonMs: 3_600_000, openMs: 3_600_000, retryMs: 3_600_000, retryAtMostMs: 3_600_000, answerMs: 60_000, closeMs: 60_000 });
+    Object.assign(EXCHANGE_TIMES, { soonMs: 3_600_000, againMs: 3_600_000, openMs: 3_600_000, retryMs: 3_600_000, retryAtMostMs: 3_600_000, answerMs: 60_000, closeMs: 60_000 });
     TEAM_WATCH.everyMs = 3_600_000;
     env = testEnv();
     dossier = join(env.root, 'partage');

@@ -69,6 +69,18 @@ export function budgetLineDate(type: ObjectTypeDef | undefined, cfg: BudgetTypeC
   return roleDate(type, fields, 'date', 'due');
 }
 
+/** « Paiement prévu le » d'une ligne (`plannedDateField`, D-571) ; `null` si le champ est vide, invalide ou non désigné. */
+export function enteredPlannedDate(cfg: BudgetTypeConfig, fields: FieldValues): string | null {
+  const v = cfg.plannedDateField ? fields[cfg.plannedDateField] : undefined;
+  return isIsoDate(v) ? v : null;
+}
+
+/**
+ * Date qui place le prévu et le coût final estimé d'une ligne (D-571) : le paiement prévu, sinon la date de la ligne. Règle unique de la
+ * courbe, des rangées « Par année » et de la colonne « Année » ; le commandé et le payé gardent la date de la ligne ou de leurs pièces.
+ */
+export const budgetPlannedDate = (l: Pick<BudgetLine, 'plannedDate' | 'date'>): string | null => l.plannedDate ?? l.date ?? null;
+
 /** Année civile d'une date AAAA-MM-JJ, lue sur ses quatre premiers caractères (jamais par `Date` : pas de fuseau). */
 export const yearOf = (date: string | null): number | null => (date === null ? null : Number(date.slice(0, 4)));
 
@@ -361,7 +373,7 @@ export function lineOutlook(p: LineOutlookInput): BudgetLineOutlook {
   const both = (a: string | undefined, b: string | undefined) => !!a && !!b;
   return {
     date,
-    year: yearOf(date),
+    year: yearOf(budgetPlannedDate({ plannedDate: enteredPlannedDate(cfg, p.fields), date })),
     nature,
     natureLabel: nature === null ? null : natureDef?.options?.find((o) => o.key === nature)?.label ?? nature,
     forecast,
@@ -398,14 +410,18 @@ const UNKNOWN_YEAR = '__unknown_year__';
 
 /**
  * Rangée « Par année » qui porte une ligne entière (B1.1, choix de la coordination, D-273) : son compte, son coût final estimé,
- * ses restes, son écart, son commandé et son payé non datés et le reste de son prévu. Son année si elle n'en a qu'une ;
- * « Année non connue » si elle en a plusieurs, ou si elle est sans date avec une répartition lisible ; « Sans année » sinon.
+ * ses restes, son écart et le reste de son prévu. L'année de son paiement prévu s'il est donné (D-571) ; sinon son année si elle n'en
+ * a qu'une ; « Année non connue » si elle en a plusieurs, ou si elle est sans date avec une répartition lisible ; « Sans année » sinon.
  */
-export function budgetLineYearRow(l: Pick<BudgetLine, 'year' | 'endYear' | 'plannedByYear'>): { key: string; label: string; kind?: 'year' | 'unknown_year' } {
+export function budgetLineYearRow(l: Pick<BudgetLine, 'year' | 'endYear' | 'plannedByYear' | 'plannedDate'>): { key: string; label: string; kind?: 'year' | 'unknown_year' } {
   const year = l.year ?? null;
+  if (year !== null && l.plannedDate) return { key: String(year), label: String(year), kind: 'year' };
   if (year !== null) return l.endYear != null && l.endYear > year ? { key: UNKNOWN_YEAR, label: 'Année non connue', kind: 'unknown_year' } : { key: String(year), label: String(year), kind: 'year' };
   return (l.plannedByYear?.length ?? 0) > 0 ? { key: UNKNOWN_YEAR, label: 'Année non connue', kind: 'unknown_year' } : { key: NONE, label: 'Sans année' };
 }
+
+/** Rangée de son commandé et de son payé non datés : même règle, par la seule date de la ligne (jamais par son paiement prévu). */
+const spentYearRow = (l: BudgetLine) => budgetLineYearRow({ year: yearOf(l.date ?? null), endYear: l.endYear ?? null, plannedByYear: l.plannedByYear ?? [] });
 
 /** Écart d'une répartition supérieure au prévu (somme de la répartition − prévu, vide = 0) ; 0 sinon. */
 export function plannedSplitExcessOf(l: Pick<BudgetLine, 'planned' | 'plannedByYear' | 'plannedSplitIssue'>): number {
@@ -422,11 +438,11 @@ export function plannedSplitSignal(l: Pick<BudgetLine, 'planned' | 'plannedByYea
   return null;
 }
 
-/** Années d'une ligne, telles qu'écrites à l'écran : « 2026 », « 2026–2027 », ou `null` sans date. */
-export function budgetLineYearsText(l: Pick<BudgetLine, 'year' | 'endYear'>): string | null {
+/** Années d'une ligne, telles qu'écrites à l'écran : celle de son paiement prévu, sinon « 2026 », « 2026–2027 », ou `null` sans date. */
+export function budgetLineYearsText(l: Pick<BudgetLine, 'year' | 'endYear' | 'plannedDate'>): string | null {
   const year = l.year ?? null;
   if (year === null) return null;
-  return l.endYear != null && l.endYear > year ? `${year}–${l.endYear}` : String(year);
+  return !l.plannedDate && l.endYear != null && l.endYear > year ? `${year}–${l.endYear}` : String(year);
 }
 
 function sumOf(lines: BudgetLine[], key: 'forecast' | 'toCommit' | 'toPay' | 'forecastVariance', measurable: boolean): number | null {
@@ -464,7 +480,7 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
    * coût final estimé, restes, écart) est dans la rangée qui la porte (`budgetLineYearRow`) ; son prévu va aux années de sa
    * répartition, en « Non réparti » pour le reste, et ce qui en reste (prévu sans répartition, prévu négatif, écart d'une
    * répartition dépassée) dans la rangée qui la porte ; son commandé et son payé à leurs années (`committedByYear`,
-   * `actualByYear`), la part non datée dans la rangée qui la porte. Pour chaque colonne, la somme des rangées égale les totaux.
+   * `actualByYear`), la part non datée dans la rangée de sa date (`spentYearRow`). Pour chaque colonne, la somme des rangées égale les totaux.
    */
   type YearRow = { key: string; label: string; kind?: BudgetOutlookGroup['kind']; lines: BudgetLine[]; t: BudgetAmounts };
   const rows = new Map<string, YearRow>();
@@ -478,6 +494,12 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
     const carrier = budgetLineYearRow(l);
     const home = rowOf(carrier);
     home.lines.push(l);
+    /* Créée seulement si elle reçoit un montant : pas de rangée vide née d'une date de commande. */
+    const addSpent = (m: 'committed' | 'actual', amount: number) => {
+      if (amount === 0) return;
+      const r = rowOf(spentYearRow(l));
+      r.t[m] = roundAmount(r.t[m] + amount);
+    };
     const own: BudgetAmounts = { planned: 0, committed: 0, actual: 0 };
     p.addAmounts(own, l);
     let placed = 0;
@@ -495,17 +517,21 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
     for (const m of ['committed', 'actual'] as const) {
       const parts = m === 'committed' ? l.committedByYear : l.actualByYear;
       if (!parts) {
-        home.t[m] = roundAmount(home.t[m] + own[m]);
+        addSpent(m, own[m]);
         continue;
       }
       for (const e of parts) {
-        const r = e.year === null ? home : yearRow(e.year);
+        if (e.year === null) {
+          addSpent(m, e.amount);
+          continue;
+        }
+        const r = yearRow(e.year);
         r.t[m] = roundAmount(r.t[m] + e.amount);
       }
-      /* Pièces datées supérieures à la ligne (`datedOverLine`) : montrées à leurs années, l'écart retiré de la rangée qui la porte. */
+      /* Pièces datées supérieures à la ligne (`datedOverLine`) : montrées à leurs années, l'écart retiré de la rangée de sa date. */
       let shown = 0;
       for (const e of parts) shown = roundAmount(shown + e.amount);
-      if (shown !== own[m]) home.t[m] = roundAmount(home.t[m] + roundAmount(own[m] - shown));
+      addSpent(m, roundAmount(own[m] - shown));
     }
   }
   const rank = (r: YearRow) => (r.kind === 'year' ? 0 : r.kind === 'unallocated' ? 1 : r.kind === 'unknown_year' ? 2 : 3);
@@ -592,12 +618,17 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
   });
   const splitUnreadable = counted.filter((l) => l.plannedSplitIssue === 'unreadable').length;
   const splitOver = counted.filter((l) => l.plannedSplitIssue === 'over_planned').length;
+  /* D-571 : dit avec le nom du champ de la méthode ; une méthode sans ce champ garde sa phrase. */
+  const payDates = [...new Set(p.cfgs.flatMap((c) => (c.plannedDateField && findType(p.def, c.typeKey)?.fields.find((f) => f.key === c.plannedDateField)?.label) || []))];
+  const payRule = payDates.length
+    ? `${payDates.map((x) => `« ${x} »`).join(' ou ')} donne l’année du prévu et du coût final estimé. Le commandé et le payé gardent la date de la ligne. Quand ce champ est vide, la date de la ligne sert pour tout. `
+    : '';
   explanations.push({
     key: 'by_year',
     label: 'Ventilation par année',
     value: null,
-    text: [
-      'Chaque ligne compte pour l’année civile de sa date (champ désigné par la méthode, sinon date ou échéance du type) ; une ligne qui a une « Fin de la ligne » couvre les années de sa date à sa fin',
+    text: payRule + [
+      `Chaque ligne compte${payRule ? ' alors' : ''} pour l’année civile de sa date (champ désigné par la méthode, sinon date ou échéance du type) ; une ligne qui a une « Fin de la ligne » couvre les années de sa date à sa fin`,
       'son prévu va aux années de sa « Répartition prévue » (liste « année : montant »), le reste en « Non réparti », jamais partagé à parts égales ; sans répartition, le prévu d’une ligne d’une seule année reste dans son année et celui d’une ligne sur plusieurs années va en « Non réparti »',
       'son commandé et son payé restent dans son année si elle n’en a qu’une, sinon en « Année non connue » ; les pièces d’achat liées et datées vont à leur année : une commande à l’année de sa date, une facture au payé de l’année de sa date de paiement, une facture sans date de paiement dans aucune année',
       'sans date : « Sans année », ou les années de sa répartition si elle est lisible (commandé et payé en « Année non connue »)',
@@ -639,7 +670,7 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
  * Ce que le budget prend du coût des ressources de BAO-5 (`ResourceCost`, rendu par `resources.project`) : les deux totaux
  * et l'unité, **rien d'autre** — ni `people`, ni `items`, ni `notApplied`, ni les explications (elles citent des taux).
  */
-export type ResourceCostTotals = Pick<ResourceCost, 'configured' | 'unit' | 'total' | 'remaining'>;
+export type ResourceCostTotals = Pick<ResourceCost, 'configured' | 'unit' | 'total' | 'remaining'> & { hidden?: true };
 
 export interface ResourcesOutlookInput {
   /** Coût pris de `resources.project` (`resourceCostForBudget`) ; `null` : sa lecture a échoué. */
@@ -652,14 +683,15 @@ export interface ResourcesOutlookInput {
   envelope?: { label: string; value: number | null } | null;
 }
 
-/** Phrase du réalisé valorisé tant qu'aucune source ne le rend (demande BAO-8-D8 à BAO-4). */
-export const VALUED_ACTUAL_UNLINKED = 'Réalisé valorisé non relié dans cette version.';
+/** Ce coût ne compte que les charges saisies ; le temps passé valorisé se lit dans la section « Valeur acquise ». */
+export const VALUED_ACTUAL_ELSEWHERE = 'Les temps passés ne sont pas comptés ici. Leur coût se lit dans « Valeur acquise », si la méthode la suit.';
 
 /** Ce que le budget prend de `resources.project` : les deux totaux et l’unité ; méthode sans charge : « non configuré ». */
-export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCostTotals | null }): ResourceCostTotals {
+export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCostTotals | null; ratesHidden?: true }): ResourceCostTotals {
   const zero = (): BudgetResourceAmounts => ({ cost: 0, load: 0, unratedLoad: 0 });
   const c = r.cost;
   if (!r.configured || !c) return { configured: false, unit: '', total: zero(), remaining: zero() };
+  if (r.ratesHidden) return { configured: c.configured, unit: '', total: zero(), remaining: zero(), hidden: true };
   return { configured: c.configured, unit: c.unit, total: { ...zero(), cost: c.total.cost, load: c.total.load, unratedLoad: c.total.unratedLoad }, remaining: { ...zero(), cost: c.remaining.cost, load: c.remaining.load, unratedLoad: c.remaining.unratedLoad } };
 }
 
@@ -670,12 +702,12 @@ export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCo
  */
 export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResources {
   const money = (n: number) => `${formatMoney(n)} ${p.currency}`;
-  const valuedActual = { value: null, message: VALUED_ACTUAL_UNLINKED };
+  const valuedActual = { value: null, message: VALUED_ACTUAL_ELSEWHERE };
   const valuedExplanation: BudgetExplanation = {
     key: 'valued_actual',
-    label: 'Réalisé valorisé',
+    label: 'Coût des temps passés',
     value: null,
-    text: `${VALUED_ACTUAL_UNLINKED} Les temps passés ne sont pas encore valorisés au budget : aucun montant n’est montré.`,
+    text: VALUED_ACTUAL_ELSEWHERE,
   };
   const none = (status: BudgetOutlookResources['status'], message: string, text: string): BudgetOutlookResources => ({
     status,
@@ -697,6 +729,13 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
   }
   if (!c.configured) {
     return none('not_configured', 'Coût des ressources non calculé : la méthode de ce projet ne configure pas la charge.', 'La méthode de ce projet ne configure pas la charge : aucun coût des ressources n’est calculé.');
+  }
+  if (c.hidden) {
+    return none(
+      'restricted',
+      'Coût des ressources non montré : les taux de ce projet se voient par ses responsables.',
+      'Ce projet est partagé et vous n’en êtes pas responsable : ses taux ne sont pas ouverts sur cet ordinateur. Aucun montant n’est montré (ce n’est pas un coût de 0).',
+    );
   }
   if (c.total.load <= 0) {
     return none('no_load', 'Coût des ressources non calculé (aucune charge saisie).', 'Aucun élément ne porte de charge : aucun coût des ressources n’est calculé (ce n’est pas un coût de 0).');

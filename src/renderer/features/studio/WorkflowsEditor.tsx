@@ -7,6 +7,8 @@ import { useState, type FormEvent } from 'react';
 import { STATE_CATEGORIES, type LinkedCondition, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef } from '../../../core/contracts/method';
 import { declareAllTransitions, makeFree, move, removeState, removeWorkflow, uniqueKey } from '../../../core/studio/editing';
 import { BLANK_WORKFLOW_MODEL_ID, LINKED_REQUIRE_LABELS, WORKFLOW_MODELS, joinLinked, newLinkedCondition, splitLinked, withLinkedRequire, workflowFromModel, workflowModel } from '../../../core/studio/workflow-models';
+import { linkChoices } from '../../../core/studio/link-choices';
+import { openPassage } from '../../../core/domain/workflow';
 import { Button } from '../../components/ui';
 import { plural } from '../../components/text';
 import { ConditionsEditor } from './ConditionsEditor';
@@ -57,7 +59,7 @@ export function LinkedConditionsEditor({
               <div className="studio-label">
                 <label htmlFor={id('via')}>Relié par</label>
                 <select id={id('via')} value={'link' in c.via ? 'link' : 'reference'} onChange={(e) => setAt(i, { ...c, via: e.target.value === 'link' ? { link: 'produced_by' } : { reference: refFields[0]?.key ?? '' } })}>
-                  <option value="link">Un lien (table des liens)</option>
+                  <option value="link">Un lien entre les deux éléments</option>
                   <option value="reference" disabled={refFields.length === 0}>
                     Un champ « référence » de l’élément lié
                   </option>
@@ -66,7 +68,13 @@ export function LinkedConditionsEditor({
               {'link' in c.via ? (
                 <div className="studio-label">
                   <label htmlFor={id('kind')}>Genre de lien</label>
-                  <input id={id('kind')} value={c.via.link} onChange={(e) => setAt(i, { ...c, via: { link: e.target.value } })} />
+                  <select id={id('kind')} value={c.via.link} onChange={(e) => setAt(i, { ...c, via: { link: e.target.value } })}>
+                    {linkChoices(c.via.link).map((k) => (
+                      <option key={k.kind} value={k.kind}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               ) : (
                 <div className="studio-label">
@@ -185,6 +193,7 @@ function TransitionCard({
   const uniqueFields = fields.filter((f, i) => fields.findIndex((x) => x.key === f.key) === i);
   const from = t.from === '*' ? null : t.from;
   const typeKeys = t.typeKeys;
+  const open = openPassage(workflow, t);
   const setConditions = (conditions: TransitionDef['conditions']) => {
     const { conditions: _c, ...rest } = t;
     onChange(conditions ? { ...rest, conditions } : rest);
@@ -307,6 +316,12 @@ function TransitionCard({
           </div>
         )}
       </div>
+      {open && (
+        <p className="banner banner-warning" data-open-passage>
+          Ces conditions n’ont pas d’effet : la ligne « {transitionLine(open, workflow).title} » laisse déjà passer sans condition. Retirez cette ligne, ou limitez-la aux autres
+          statuts.
+        </p>
+      )}
       <ConditionsEditor
         conditions={splitLinked(t.conditions).others}
         fields={uniqueFields}
@@ -333,6 +348,7 @@ export function transitionLine(t: TransitionDef, workflow: WorkflowDef): { title
     ...(t.commentRequired ? ['commentaire obligatoire'] : []),
     ...(t.derogable ? ['exception possible'] : []),
   ];
+  if (openPassage(workflow, t)) parts.push('condition sans effet');
   return { title: `${from} → ${label(t.to)}`, detail: parts.length > 0 ? parts.join(', ') : undefined };
 }
 
@@ -504,7 +520,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
         </Button>
       </form>
       <p className="muted small">
-        La catégorie est la seule signification connue du logiciel : « Terminé » et « Annulé » closent l’élément dans les vues et le cockpit.
+        La catégorie est la seule signification connue du logiciel : « Terminé » et « Annulé » closent l’élément dans les vues et le tableau de bord.
       </p>
 
       <h3>Transitions</h3>

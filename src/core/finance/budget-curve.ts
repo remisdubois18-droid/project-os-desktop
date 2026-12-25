@@ -4,6 +4,7 @@
  * sans date n'est placé nulle part ; il est donné à part. Fonction pure.
  */
 import type { BudgetLine, BudgetSummary } from '../contracts/api/finance';
+import { budgetPlannedDate } from './budget-outlook';
 
 export interface BudgetCurve {
   /** Mois AAAA-MM, sans trou. */
@@ -48,7 +49,7 @@ function dated(l: BudgetLine, measure: 'committed' | 'actual'): Dated[] {
 export function computeBudgetCurve(summary: BudgetSummary, today: string): BudgetCurve | null {
   const now = monthOf(today)!;
   const lines = summary.lines.filter((l) => !l.excluded);
-  const planned: Dated[] = lines.filter((l) => l.planned).map((l) => ({ month: monthOf(l.plannedDate ?? l.date), amount: cents(l.planned) }));
+  const planned: Dated[] = lines.filter((l) => l.planned).map((l) => ({ month: monthOf(budgetPlannedDate(l)), amount: cents(l.planned) }));
   const committed = lines.flatMap((l) => dated(l, 'committed'));
   const actual = lines.flatMap((l) => dated(l, 'actual'));
   const all = [...planned, ...committed, ...actual].flatMap((d) => (d.month ? [d.month] : []));
@@ -67,7 +68,7 @@ export function computeBudgetCurve(summary: BudgetSummary, today: string): Budge
   const after = (list: Dated[]) => list.reduce((n, d) => (d.month !== null && d.month > now ? n + d.amount : n), 0) / 100;
   // Reste à payer d'une ligne : au mois prévu s'il est à venir, sinon au mois en cours.
   const toCome: Dated[] = lines
-    .map((l) => ({ month: monthOf(l.plannedDate ?? l.date) ?? now, amount: Math.max(0, cents(l.forecast) - cents(l.actual)) }))
+    .map((l) => ({ month: monthOf(budgetPlannedDate(l)) ?? now, amount: Math.max(0, cents(l.forecast) - cents(l.actual)) }))
     .map((d) => ({ ...d, month: d.month < now ? now : d.month }));
   const paidTotal = actual.reduce((n, d) => n + d.amount, 0) / 100;
   return {

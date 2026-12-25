@@ -5,6 +5,7 @@
  */
 import { withProjectCode } from '../domain/qualified-ref';
 import type { DependencyConflictKind, DependencyEdge } from '../contracts/api/portfolio';
+import type { MeetingHours } from '../contracts/api/meetings';
 import type { Item, Link, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { computeCockpit } from '../domain/cockpit';
@@ -12,9 +13,11 @@ import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
 import { dayNumber } from '../domain/dates';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
 import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
+import { compareMeetingStart } from '../meetings/order';
 import type { WorkCalendar } from '../domain/workdays';
 import { riskReviewDeadlines } from '../raid/review';
 import { decisionReviewDeadlines } from '../decisions/follow-up';
+import { deliverableAcceptDeadlines } from '../deliverables/to-accept';
 import { procurementNoticeDeadlines } from '../procurement/reminders';
 import type { ModuleDeadlineHelper } from './module-deadlines';
 import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ReminderWork } from './work';
@@ -67,6 +70,8 @@ export interface ReminderProject {
   phases?: ReminderPhases | null;
   /** Liens de remplacement des décisions (D-572) ; absents : aucune décision n'est tenue pour remplacée. */
   links?: readonly Link[];
+  /** Heures des réunions, par identifiant ; absentes : les réunions d'un même jour se suivent par la référence. */
+  meetingHours?: ReadonlyMap<string, MeetingHours>;
   /** Copie partielle reçue (lecture seule) : jamais de rappel. */
   copy?: boolean;
   /**
@@ -96,6 +101,8 @@ export interface ReminderLine {
   blocked?: true;
   /** Compte en jours de travail (CAL-e) ; absent : les jours du calendrier, seuls, sont connus. */
   work?: ReminderWork;
+  /** Heures d'une réunion ; absentes : journée entière, non lues, ou autre élément. */
+  hours?: MeetingHours;
 }
 
 export interface Reminders {
@@ -105,7 +112,7 @@ export interface Reminders {
 }
 
 /** Aides « échéances des modules », dans l'ordre d'appel. Un module ajoute ici une ligne, rien d'autre. */
-export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [riskReviewDeadlines, procurementNoticeDeadlines, decisionReviewDeadlines];
+export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [riskReviewDeadlines, procurementNoticeDeadlines, decisionReviewDeadlines, deliverableAcceptDeadlines];
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
@@ -118,7 +125,7 @@ export function hasItemTrait(def: MethodDefinition, i: Pick<Item, 'typeKey'>, tr
 }
 
 /** Date d'un jalon ou d'une réunion : rôle « date », sinon « échéance », sinon « début » (une seule lecture, rappels et jalons à surveiller). */
-function plannedDateOf(def: MethodDefinition, i: Item): string | null {
+export function plannedDateOf(def: MethodDefinition, i: Item): string | null {
   return roleDate(findType(def, i.typeKey), i.fields, 'date', 'due', 'start');
 }
 
@@ -183,7 +190,11 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
       // 3. Réunions : aujourd'hui et demain.
       if (hasTrait(i, 'meeting')) {
         const date = plannedDateOf(def, i);
-        if (date !== null && dayNumber(date) >= base && afterOf(i, date) <= MEETING_DAYS) add('meetings', i, date);
+        if (date !== null && dayNumber(date) >= base && afterOf(i, date) <= MEETING_DAYS) {
+          add('meetings', i, date);
+          const hours = p.meetingHours?.get(i.id);
+          if (hours) lines.meetings.at(-1)!.hours = hours;
+        }
         continue;
       }
     }
@@ -222,7 +233,13 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     // 6. Échéances des modules : les aides de `MODULE_DEADLINES`, après tous les autres groupes.
     for (const helper of MODULE_DEADLINES) {
       for (const d of helper(def, items, today, calOf, p.links)) {
-        if (placed.has(d.item.id) || !byId.has(d.item.id)) continue;
+        if (!byId.has(d.item.id)) continue;
+        if (placed.has(d.item.id)) {
+          // Livrable remis, déjà en retard ou proche : sa ligne dit qu'une réponse est attendue, et de qui.
+          const line = helper === deliverableAcceptDeadlines ? REMINDER_GROUP_ORDER.flatMap((k) => lines[k]).find((l) => l.itemId === d.item.id && l.projectId === p.id) : undefined;
+          if (line) line.title = d.title;
+          continue;
+        }
         add('modules', d.item, d.date);
         lines.modules[lines.modules.length - 1]!.title = d.title;
       }
@@ -230,6 +247,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
   }
 
   for (const key of REMINDER_GROUP_ORDER) lines[key].sort(byDateThenRef);
+  lines.meetings.sort(compareMeetingStart);
   const counts = Object.fromEntries(REMINDER_GROUP_ORDER.map((k) => [k, lines[k].length])) as Record<ReminderGroupKey, number>;
   return { groups: REMINDER_GROUP_ORDER.map((key) => ({ key, lines: lines[key] })), counts, total: REMINDER_GROUP_ORDER.reduce((n, k) => n + counts[k], 0) };
 }

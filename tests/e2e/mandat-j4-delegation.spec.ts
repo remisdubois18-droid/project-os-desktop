@@ -111,7 +111,7 @@ test('visa par délégation : pannes dites, relance, absence corrigée, visa cha
   await expect(visas.getByTestId('visa-notice')).toHaveText('Circuit de visa ouvert.');
 
   // Visa reçu de Paul (délégataire non prévu).
-  await visas.getByRole('button', { name: 'Inscrire le visa reçu de Paul Durand' }).click();
+  await visas.getByRole('button', { name: 'Inscrire le visa reçu : Paul Durand' }).click();
   let form = visas.getByTestId('visa-form');
   await form.getByTestId('visa-verdict-favorable').check();
   await form.getByLabel('Source du visa reçu').fill('courriel de Paul');
@@ -119,7 +119,7 @@ test('visa par délégation : pannes dites, relance, absence corrigée, visa cha
   await expect(visas.getByTestId('visa-notice')).toHaveText('Le visa reçu est inscrit.');
 
   // Visa reçu de Luc. Date proposée : aujourd'hui. Pannes : date future, puis avant l'ouverture du circuit — refus dit, formulaire ouvert.
-  await visas.getByRole('button', { name: 'Inscrire le visa reçu de Luc Petit' }).click();
+  await visas.getByRole('button', { name: 'Inscrire le visa reçu : Luc Petit' }).click();
   form = visas.getByTestId('visa-form');
   await expect(form.getByLabel('Date du visa reçu')).toHaveValue(day(0));
   await form.getByTestId('visa-verdict-favorable').check();
@@ -166,7 +166,7 @@ test('visa par délégation : pannes dites, relance, absence corrigée, visa cha
 
   // Claire change le visa reçu de Luc (nouvelle source) : nouveau relevé, pris pendant l'absence.
   ({ fiche, visas } = await ouvrirFiche(page));
-  await visas.getByRole('button', { name: 'Changer le visa reçu de Luc Petit' }).click();
+  await visas.getByRole('button', { name: 'Changer le visa reçu : Luc Petit' }).click();
   form = visas.getByTestId('visa-form');
   await form.getByLabel('Cause du changement').fill('Visa redonné par courriel après la correction de l’absence');
   await form.getByLabel('Source du visa reçu').fill(`second courriel du ${fr(day(0)).slice(0, 5)}`);

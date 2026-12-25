@@ -1,6 +1,7 @@
 /** Remise d'un livrable et réponse (D-574) : elle passe par la transition ordinaire, avec son commentaire dans l'historique. */
 import type { ApiParams, ApiResult } from '../contracts/api';
 import type { Item } from '../contracts/entities';
+import { PosError } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
 import type { DeliverableTypeConfig } from './config';
 import { RESERVE_LINK_KIND, reserveDrafts } from './follow-up';
@@ -19,13 +20,13 @@ export const answerComment = (answer: DeliverableAnswer, text: string): string |
 
 /**
  * Réponse à un livrable remis. Avec réserves : le changement de statut, chaque réserve et son lien forment un seul lot, l'appelant passe
- * l'appel de ce lot ; un refus n'écrit rien.
+ * l'appel de ce lot ; un refus n'écrit rien. Un texte sans aucune réserve (une puce seule) est refusé avant toute écriture.
  */
 export async function answerDeliverable(call: AnswerCall, def: MethodDefinition, item: Pick<Item, 'id' | 'ref' | 'rev' | 'title' | 'projectId'>, cfg: DeliverableTypeConfig, answer: DeliverableAnswer, text: string): Promise<{ reserves: number }> {
+  const drafts = answer === 'reserves' ? reserveDrafts(def, item, text) : [];
+  if (answer === 'reserves' && drafts.length === 0) throw new PosError('VALIDATION', 'Écrivez au moins une réserve.');
   const comment = answerComment(answer, text);
   await call('items.transition', { id: item.id, rev: item.rev, to: answerState(cfg, answer), ...(comment ? { comment } : {}) });
-  if (answer !== 'reserves') return { reserves: 0 };
-  const drafts = reserveDrafts(def, item, text);
   for (const draft of drafts) {
     const created = await call('items.create', { projectId: item.projectId, ...draft });
     await call('links.create', { projectId: item.projectId, fromId: created.id, toId: item.id, kind: RESERVE_LINK_KIND });

@@ -1,4 +1,4 @@
-/** Module d'interface « team » (D-536) : rubrique « Équipe », bandeau, et partage d'un projet dans sa Fiche. */
+/** Module d'interface « team » (D-536) : rubrique « Équipe », bandeau, avis, et partage d'un projet dans sa Fiche. */
 import type { FeatureModule } from '../types';
 import { lazyScreen } from '../../components/lazy-screen';
 import { ItemPresence } from './Presence';
@@ -6,6 +6,7 @@ import { PresenceBeat } from './presence-store';
 import { ProjectTeamCard } from './ProjectTeamCard';
 import { ItemReview } from './review/ItemReview';
 import { TeamBanner } from './TeamBanner';
+import { TeamNotice } from './TeamNotice';
 import { TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
 import './team.css';
 
@@ -16,6 +17,7 @@ export const teamFeature: FeatureModule = {
   sections: [{ key: TEAM_SECTION_KEY, label: TEAM_SECTION_LABEL, order: 5.7, render: () => <TeamPage /> }],
   moduleBanners: [
     { key: 'team', order: 5, render: () => <TeamBanner /> },
+    { key: 'team-notice', order: 5.5, render: () => <TeamNotice /> },
     { key: 'team-presence', order: 6, render: () => <PresenceBeat /> },
   ],
   itemFieldMarks: [

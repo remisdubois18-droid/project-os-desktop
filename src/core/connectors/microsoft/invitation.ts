@@ -3,6 +3,7 @@
  * Microsoft Graph (`POST /me/events`) — Outlook envoie lui-même les invitations aux invités. Fonctions pures : le même
  * corps sert à l'aperçu montré avant l'accord et à l'envoi (aucune reconstruction entre les deux).
  */
+
 export interface InvitationInput {
   subject: string;
   /** Texte de l'invitation (texte brut). */

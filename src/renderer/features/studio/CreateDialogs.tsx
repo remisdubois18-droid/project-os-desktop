@@ -135,6 +135,7 @@ export function CreateDialog({
     <Modal
       title={title}
       onClose={close}
+      ownQuestion
       footer={
         <>
           <Button disabled={busy} onClick={close}>Annuler</Button>

@@ -114,7 +114,7 @@ describe('manifeste additif et inspection', () => {
 
   it('refuse : permission inconnue, permission prévue non disponible, code non déclaré, code altéré, autre fichier exécutable', async () => {
     const codes = async (path: string) => (await app.call('extensions.inspect', { path })).findings.filter((f) => f.severity === 'blocking').map((f) => f.code);
-    expect(await codes(buildCodeExtension(file('a.posext'), CODE, { permissions: ['tout.faire'] }))).toEqual(['permission']);
+    expect(await codes(buildCodeExtension(file('a.posext'), CODE, { permissions: ['tout.faire'] }))).toEqual(['permission_unknown']);
     // Mission 3 : `ui.panel` et `schedule` sont disponibles ; plus aucune permission du catalogue n'est « prévue, non
     // disponible » (le refus `permission_unavailable` reste pour une permission ajoutée au catalogue avant son lot).
     expect(await codes(buildCodeExtension(file('b.posext'), CODE, { permissions: ['ui.panel'] }))).toEqual([]);
@@ -216,7 +216,7 @@ describe('accord explicite des permissions', () => {
     const r = await installCode(path, { grants: [{ permission: 'data.read', scope }, { permission: 'data.read', scope: { projectId: p1, typeKey: 'action', kind: 'type' } }] });
     // Deux accords identiques (ordre des clés près) : un seul enregistré, dans le modèle de K.
     expect(r.extension.grants).toEqual([expect.objectContaining({ permission: 'data.read', scope, revokedAt: null })]);
-    expect(r.extension.grants[0]!.scopeText).toBe('les objets de type « action » du projet « Projet accordé »');
+    expect(r.extension.grants[0]!.scopeText).toBe('les éléments de type « Action » du projet « Projet accordé »');
     const history = await app.call('history.list', { limit: 100 });
     expect(history.some((h) => h.action === 'extensions.permission_granted')).toBe(true);
   });

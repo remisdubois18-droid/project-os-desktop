@@ -40,9 +40,10 @@ import { PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { COVER_IMAGE_MAX_BYTES, COVER_TOO_BIG, isCoverImage } from '../../../core/domain/board-look';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
+import { cardFileFollowers } from '../../util/card-file-removed';
 import { removeQuietly } from '../../util/files';
 import { rethrowSilence } from '../../util/temp-files';
-import { isUnproven } from '../../workspace/awaited-contents';
+import { absentAttachment, isUnproven } from '../../workspace/awaited-contents';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
 import type { FilesPort } from '../types';
@@ -70,7 +71,7 @@ export interface CardFileRefCall {
 }
 
 /** Refus du contenu absent du magasin de ce poste — le seul message d'un refus par empreinte (présent ou non : même texte). */
-const CARD_FILE_CONTENT_ABSENT_MESSAGE = 'Le contenu de la pièce jointe n’est pas sur ce poste : ajoutez le fichier depuis la carte.';
+const CARD_FILE_CONTENT_ABSENT_MESSAGE = 'Le contenu de la pièce jointe n’est pas sur ce poste : ajoutez le fichier depuis la fiche.';
 
 export class CardFileService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -129,6 +130,10 @@ export class CardFileService {
     const place = inside === null ? null : (folders?.placeOf(r.relative_path) ?? null);
     const path = place === null ? inside : folders!.unreachable(place.projectId) ? null : place.path;
     const program = !isAttachable(r.file_name);
+    // `detail` de l'état est technique : jamais transporté.
+    const state = path ? fileStateOf(Number(r.size), path).state : 'inaccessible';
+    const contentHere = this.contentHere(r);
+    const absent = state === 'missing' || inside === null ? absentAttachment(this.s.db, 'cards', { id: r.id, owner: r.item_id, project: r.project_id, name: r.file_name, rel: r.relative_path, sha256: r.sha256 }, contentHere) : {};
     return {
       id: r.id,
       itemId: r.item_id,
@@ -136,9 +141,9 @@ export class CardFileService {
       size: Number(r.size),
       addedAt: r.added_at,
       addedBy: r.added_by,
-      // `detail` de l'état est technique : jamais transporté.
-      state: path ? fileStateOf(Number(r.size), path).state : 'inaccessible',
-      contentHere: this.contentHere(r),
+      state,
+      ...absent,
+      contentHere,
       program,
       absolutePath: path && !program ? path : null,
     };
@@ -227,7 +232,7 @@ export class CardFileService {
   }
 
   private async addFromRef(c: { item: Item; project: Project }, ref: FileRef, projectId: string | undefined): Promise<CardFileList> {
-    if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la carte : pièce refusée.');
+    if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de l’élément : pièce refusée.');
     const fileName = cardFileName(ref.fileName);
     if (!isAttachable(ref.fileName) || !isAttachable(fileName)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
     if (isRefusedCardFileType(ref.fileName) || isRefusedCardFileType(fileName)) throw new PosError('VALIDATION', CARD_FILE_TYPE_REFUSAL); // ATQ-03 (décision du 21/12)
@@ -250,7 +255,7 @@ export class CardFileService {
           placed = true;
         } catch (e) {
           // Rien n'est posé, rien n'est enregistré.
-          throw new PosError('INTERNAL', `La copie du fichier dans l’Espace de travail a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la carte.`, { cause: ioCode(e) });
+          throw new PosError('INTERNAL', `La copie du fichier dans l’Espace de travail a échoué (${copyFailureReason(e)}) ; rien n’a été joint.`, { cause: ioCode(e) });
         }
       } else {
         throw new PosError('NOT_FOUND', CARD_FILE_CONTENT_ABSENT_MESSAGE);
@@ -285,6 +290,7 @@ export class CardFileService {
       const c = this.writable(row.item_id);
       projectFoldersOf(this.s.db)?.discard(row.relative_path, row.sha256);
       this.s.db.run('DELETE FROM card_files WHERE id = ?', id);
+      for (const follow of cardFileFollowers(this.s).values()) follow(id);
       this.record(c, 'removed', `Pièce jointe retirée de ${c.item.ref} : ${row.file_name}`, id, row.file_name);
     });
     // Un fichier verrouillé par une autre application est toléré : la ligne est retirée, le fichier reste sur le disque.

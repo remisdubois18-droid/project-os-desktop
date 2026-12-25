@@ -65,6 +65,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     const resources = await ctx.app.call('resources.project', { projectId: p.projectId });
     const cost = resources.cost;
     if (!cost || !cost.configured) return earnedValueHidden('unavailable', asOf);
+    if (resources.ratesHidden) return earnedValueHidden('restricted', asOf);
     const times = await ctx.app.call('timesheets.summary', { projectId: p.projectId });
     const valued = session.service<TimesheetsValuedSource>(TIMESHEETS_VALUED_SERVICE, () => NO_VALUED_SOURCE).forProject(p.projectId, { until: asOf });
     // Source absente ou illisible : jamais un coût réel à 0 à sa place.

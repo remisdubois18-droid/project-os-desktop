@@ -38,6 +38,17 @@ const autoDir = (directory: string) => join(directory, ...AUTO_BACKUP_DIR.split(
  */
 const insideWorkspace = (directory: string) => isWithinDirectory(directory, autoDir(directory), { strict: true });
 
+/** Taille d'une copie du dossier, nommée par `fileName` ; `null` : absente, vide, un lien, ou hors de l'espace. */
+export function beforeUpdateCopySize(directory: string, fileName: string): number | null {
+  if (basename(fileName) !== fileName) return null;
+  try {
+    const st = lstatSync(join(autoDir(directory), fileName));
+    return st.isFile() && st.size > 0 && insideWorkspace(directory) ? st.size : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Fichier ordinaire, inscriptible : une copie que la conservation peut effacer. Lien, dossier, lecture seule : jamais. */
 function erasable(path: string): { size: number } | null {
   const st = lstatSync(path);

@@ -72,7 +72,7 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   const block = dialog.getByTestId('comments-block');
-  await expect(block).toContainText('Aucun commentaire. Écrivez ici ce qu’il faut savoir sur cette carte : une décision, une question, un point d’attention.');
+  await expect(block).toContainText('Aucun commentaire. Écrivez ici ce qu’il faut savoir sur cet élément : une décision, une question, un point d’attention.');
 
   // Publier : bouton, puis Ctrl + Entrée. Le champ est vidé et garde le focus ; le compteur du tableau suit sans recharger.
   const field = block.getByLabel('Votre commentaire');
@@ -107,7 +107,7 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
   // Supprimer : confirmation sur place ; « Annuler » garde le commentaire ; pas de boîte du système.
   await block.getByRole('button', { name: /Supprimer le commentaire/ }).nth(2).click();
   const confirm = dialog.getByTestId('comment-delete-confirm');
-  await expect(confirm).toContainText('Supprimer ce commentaire ? Il disparaîtra de la carte, mais son texte reste lisible dans le Journal, dans les sauvegardes déjà faites et dans l’historique d’échange entre les postes.');
+  await expect(confirm).toContainText('Supprimer ce commentaire ? Il disparaîtra de l’élément, mais son texte reste lisible dans le Journal, dans les sauvegardes déjà faites et dans l’historique d’échange entre les postes.');
   await shot(page, 'd2b-02-confirmation-suppression');
   await confirm.getByRole('button', { name: 'Annuler' }).click();
   await expect(block.getByTestId('comments-counter')).toHaveText('3 commentaires');
@@ -209,8 +209,8 @@ test('pièces jointes : ajouter, ouvrir, retirer sur place, refus d’un program
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   const block = dialog.getByTestId('files-block');
-  await expect(block).toContainText('Aucune pièce jointe. Ajoutez un fichier (PDF, image, document…) pour le garder avec la carte.');
-  await expect(block).toContainText('128 Mo au plus par fichier, 20 fichiers au plus par carte.');
+  await expect(block).toContainText('Aucune pièce jointe. Ajoutez un fichier (PDF, image, document…) pour le garder avec l’élément.');
+  await expect(block).toContainText('128 Mo au plus par fichier, 20 fichiers au plus par élément.');
   await expect(filesCounter(page, 'A-1')).toHaveCount(0);
 
   const plan = join(s.root, 'plan.pdf');
@@ -249,7 +249,7 @@ test('pièces jointes : ajouter, ouvrir, retirer sur place, refus d’un program
   // Retirer : confirmation sur place, « Annuler » garde, confirmer retire ; l'original n'est pas touché.
   await block.getByRole('button', { name: 'Retirer plan.pdf' }).click();
   const confirm = dialog.getByTestId('file-remove-confirm');
-  await expect(confirm).toContainText('Retirer « plan.pdf » de la carte ? Le fichier est retiré de la carte ; une trace reste dans l’historique. L’original n’est pas touché.');
+  await expect(confirm).toContainText('Retirer « plan.pdf » de l’élément ? Une trace reste dans l’historique. L’original n’est pas touché.');
   await shot(page, 'd2b-06-retrait-pieces');
   await confirm.getByRole('button', { name: 'Annuler' }).click();
   await expect(block.getByTestId('files-counter')).toHaveText('1 pièce jointe');
@@ -305,7 +305,7 @@ test('pièces jointes : la vingt et unième est refusée en français ; carte à
   writeFileSync(extra, 'de trop');
   await stubChooser(app, extra);
   await block.getByRole('button', { name: 'Ajouter un fichier…' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('Une carte porte au plus 20 pièces jointes.');
+  await expect(dialog.getByRole('alert')).toContainText('Un élément porte au plus 20 pièces jointes.');
   await expect(block.getByTestId('files-counter')).toHaveText('20 pièces jointes');
   // Projet clos : les pièces se lisent, aucune commande d'écriture.
   const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });

@@ -5,18 +5,22 @@
  * Rien n'est retenu ici d'un passage à l'autre, hors ce que l'écran montre : la base (`TeamLedger`) et le transport font foi, et un passage coupé
  * se rejoue. Le lot abîmé d'un ordinateur n'arrête pas les échanges des autres.
  */
-import type { TeamCarried, TeamExchangeView, TeamMoveView, TeamProblemKind } from '../../../../core/contracts/api/team';
+import type { TeamCarried, TeamExchangeView, TeamMoveView, TeamPlaceCheck, TeamProblemKind } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import { TeamTransportError, type TeamHead, type TeamTransport } from '../../../../core/contracts/team';
+import type { TeamState } from '../../../../core/team/acts';
 import type { AppSettingsStore } from '../../../app/settings';
 import { awayFromQueue, inBackground } from '../../../shared/call-place';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
-import { folderProblem, isOneDevice, TeamFolderAway, teamFolderRefusal } from './folder/causes';
+import { teamHere } from '../rights/port';
+import { folderProblem, isOneDevice, TEAM_FOLDER_CAUSES, TeamFolderAway, teamFolderRefusal } from './folder/causes';
 import { FolderTransport } from './folder/transport';
-import { carryTeam } from './carry';
+import { bringBack, carryTeam } from './carry';
+import { deviceNamed, heldProblem } from './held';
+import { Incoming, receiveInParts } from './incoming';
 import type { InBase, TeamLedger } from './ledger';
-import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type TeamPlaceSetting } from './place';
+import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type LookedPlace, type TeamPlaceSetting } from './place';
 import { addressOf, isServerPlace, lookAtServer, readable, serverSetting, transportTo, type PlaceAt } from './places';
 import { serverProblem, TeamServerAway, teamServerRefusal } from './server/causes';
 import { teamDoor, type TeamDoor } from './server/door';
@@ -26,6 +30,8 @@ import { ServerTransport } from './server/transport';
 export const EXCHANGE_TIMES = {
   /** Après un geste, le temps que les suivants le rejoignent. */
   soonMs: 2_000,
+  /** Après un passage pendant lequel une nouveauté est arrivée. */
+  againMs: 2_000,
   /** Après l'ouverture. */
   openMs: 3_000,
   /** Après une panne : ce délai, doublé à chaque nouvel échec. */
@@ -50,6 +56,8 @@ export const EXCHANGE_TIMES = {
 export interface ExchangeIdentity {
   teamId: string;
   deviceId: string;
+  /** Feuille de secours au nom de laquelle cet ordinateur lit, tant qu'il n'est pas de l'équipe (D-547) : la place ne connaît qu'elle. */
+  as?: string | null;
   ledger: TeamLedger;
   /** De quoi se présenter à un petit serveur ; mis par `startTeamExchange`. */
   door?: TeamDoor;
@@ -76,8 +84,11 @@ function isSameServer(a: PlaceAt, b: PlaceAt): boolean {
   const { pin } = addressOf(a.server);
   return pin !== null && pin === addressOf(b.server).pin;
 }
+const isSamePlace = (a: PlaceAt, b: PlaceAt): boolean => isSameServer(a, b) || ('server' in a ? 'server' in b && a.server === b.server : 'real' in b && a.real === b.real);
 export type TransportMaker = (session: WorkspaceSession, place: PlaceAt, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId' | 'door'>) => TeamTransport;
 
+const ONLY_ADMIN = 'L’équipe n’est pas dans ce dossier. Si le sien est perdu, seul un administrateur peut la faire repartir. Demandez-lui, puis choisissez le même dossier que lui.';
+const NOT_BARE = 'L’équipe n’est pas dans ce dossier, qui contient autre chose. Déplacez-y d’abord le dossier de l’équipe en entier. S’il est perdu, choisissez un dossier vide.';
 const NO_PLACE: Problem = { kind: 'other', message: 'Cet ordinateur ne sait pas où l’équipe échange. Montrez le dossier partagé, ou donnez l’adresse du serveur.' };
 const FOREIGN: Problem = {
   kind: 'damaged',
@@ -91,7 +102,6 @@ const WAITING: Problem = {
   kind: 'other',
   message: 'Des changements reçus attendent depuis un moment un envoi qui n’arrive pas. Si cela dure, prévenez un administrateur de l’équipe.',
 };
-const OUTDATED: Problem = { kind: 'other', message: 'Des envois de l’équipe viennent d’une version plus récente de Project OS. Mettez Project OS à jour sur cet ordinateur. Si cela continue, prévenez un administrateur de l’équipe.' };
 const LOST: Problem = {
   kind: 'damaged',
   message: 'Ce que cet ordinateur envoie disparaît de l’endroit où l’équipe échange. Demandez à la personne qui le gère de vérifier qui peut y écrire.',
@@ -100,6 +110,10 @@ const LOST: Problem = {
 const STALLED_PASSES = 3;
 /** Autant de pertes en `lostMs` se disent ; une seule, comme après une sauvegarde remise, jamais. */
 const LOST_LIMIT = 3;
+const elsewhere = (name: string | null): Problem | null =>
+  name === null ? null : { kind: 'other', message: `${name} échange maintenant à un autre endroit. Demandez-lui lequel, puis choisissez « Changer d’endroit… » en bas de cette page.` };
+/** Un mot laissé à l'ancienne place ne retient pas le changement plus longtemps. */
+const LEAVE_MS = 4_000;
 const BROKEN: Problem = { kind: 'other', message: 'Les échanges de l’équipe se sont arrêtés sur une erreur. Project OS réessaiera.' };
 
 const anyTransport: TransportMaker = (session, place, who) => transportTo(session, place, who, who.door);
@@ -127,6 +141,7 @@ export class TeamExchange {
   private signs = new Map<string, string>();
   private signsAt = 0;
   private pass: Promise<void> | null = null;
+  private incoming: TeamExchangeView['incoming'];
   private problem: TeamExchangeView['problem'] = null;
   private failures = 0;
   private lastOkAt: string | null = null;
@@ -159,6 +174,7 @@ export class TeamExchange {
     this.held = held;
     this.place = teamPlaceOf(this.settings, this.s.info.id, who.teamId);
     this.lastOkAt = this.place?.lastOkAt ?? null;
+    this.signs = new Map(Object.entries(this.place?.seen ?? {}));
     if (held !== null) {
       this.fail({ kind: 'other', message: held });
       return;
@@ -167,7 +183,7 @@ export class TeamExchange {
       this.fail(NO_PLACE);
       return;
     }
-    this.transport = this.make(this.s, this.place, who);
+    this.transport = this.make(this.s, this.place, { ...who, deviceId: who.as ?? who.deviceId });
     this.unwatch = this.transport.watch(() => this.wake('any', 0));
     this.wake('any', EXCHANGE_TIMES.openMs);
   }
@@ -195,15 +211,20 @@ export class TeamExchange {
   /** Dernier passage connu : rien n'est demandé au réseau. */
   view(): TeamExchangeView {
     if (this.who === null) return { place: null, running: false, lastOkAt: null, toSend: 0, waiting: 0, problem: null };
-    const { toSend, waiting } = this.who.ledger.counts();
+    const { toSend, waiting, filesLeft = false, files } = this.who.ledger.counts();
+    const bytes = this.transport instanceof FolderTransport ? this.transport.weight() : null;
     return {
       place: this.place === null ? null : 'server' in this.place ? { kind: 'server', address: this.place.server } : { kind: 'folder', folderPath: this.place.folder },
       running: this.pass !== null,
       lastOkAt: this.lastOkAt,
       toSend,
       waiting,
+      ...(filesLeft && { filesLeft }),
       // Sorti de l'équipe, et il le sait : ce qui arrive aux échanges ne le regarde plus.
       problem: this.who.door?.isOut() === true ? null : this.problem,
+      ...(files ? { files } : {}),
+      ...(this.pass !== null && this.incoming !== undefined && { incoming: this.incoming }),
+      ...(bytes !== null && { placeBytes: bytes }),
     };
   }
 
@@ -218,6 +239,26 @@ export class TeamExchange {
     return this.view();
   }
 
+  /** Premier lot d'équipe de chacun de ces ordinateurs, si la place en annonce un : `null`, annoncé mais illisible pour le moment. Rien si la place ne répond pas. */
+  async firstLots(of: readonly string[]): Promise<ReadonlyMap<string, Uint8Array | null> | null> {
+    const { transport } = this;
+    if (transport === null) return null;
+    try {
+      return await awayFromQueue(async () => {
+        const signal = AbortSignal.any([this.stopped.signal, AbortSignal.timeout(EXCHANGE_TIMES.answerMs)]);
+        const said = (await transport.heads(signal)).flatMap((head) => (head.scope === 'team' && of.includes(head.deviceId) ? [head.deviceId] : []));
+        const lots = new Map<string, Uint8Array | null>();
+        for (const deviceId of said) {
+          const [lot] = await transport.read({ scope: 'team', deviceId, from: 1, to: 1 }, signal).catch((): Uint8Array[] => []);
+          lots.set(deviceId, lot ?? null);
+        }
+        return lots;
+      });
+    } catch {
+      return null;
+    }
+  }
+
   /** Avant la fermeture : un dernier dépôt, s'il reste quelque chose à envoyer et que rien ne dit que la place est en panne. */
   async settle(ms: number): Promise<void> {
     if (this.who === null) return;
@@ -230,33 +271,59 @@ export class TeamExchange {
 
   /**
    * Adopte la place donnée par la personne, si elle est bien celle de cette équipe. Un dossier déplacé porte tout avec lui ; entre un dossier et un
-   * serveur, ce que l'ancienne place a de plus est porté d'abord, et l'ancienne n'est pas touchée.
+   * serveur, ce que l'ancienne place a de plus est porté d'abord, et l'ancienne n'est pas touchée. `restart` : voir `restartAt`.
    */
-  async move(chosen: string): Promise<TeamMoveView> {
+  async move(chosen: string, restart = false): Promise<TeamMoveView> {
     const { who, held, s, place: old } = this;
     if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
+    // Retour avec une feuille de secours : il se poursuit dans le dossier où l'équipe échange maintenant. Le reste attend qu'il soit fini.
+    if (who.as != null && (restart || isServerPlace(chosen) || (old !== null && 'server' in old))) throw new PosError('CONFLICT', 'Cet ordinateur n’est pas encore dans l’équipe. Terminez d’abord son retour, ou renoncez-y.', { reason: 'teamSheet' });
     const { signal } = this.stopped;
     // Un serveur ne parle qu'à qui signe : sans les clés, rien ne serait porté.
     if (held !== null && (isServerPlace(chosen) || (old !== null && 'server' in old))) throw new PosError('CONFLICT', held, { reason: 'teamHeld' });
-    const { place, isOut } = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : { place: await this.checkFolder(chosen, who), isOut: false };
+    const { place, isOut } = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : { place: await this.checkFolder(chosen, who, restart), isOut: false };
     const { door } = who;
     // Retiré de l'équipe, il ne porte rien : ne pas dire que tout a suivi.
     let carried: TeamCarried = isOut ? 'nothing' : 'whole';
     if (old !== null && ('server' in place || 'server' in old) && door !== undefined && door.offer() === null && !isOut) {
-      const [before, to] = [this.make(s, old, who), this.make(s, place, who)];
-      carried = await awayFromQueue(() => readable(() => carryTeam(who.teamId, before, to, door, signal)));
+      const [before, to, stays] = [this.make(s, old, who), this.make(s, place, who), who.ledger.localNames?.()];
+      carried = await awayFromQueue(() => readable(() => carryTeam(who.teamId, before, to, door, signal, stays)));
       // Le même serveur, à une nouvelle adresse : l'ancienne ne répond plus, et il a déjà tout.
       if (carried === 'nothing' && isSameServer(old, place)) carried = 'whole';
     }
     if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé entre-temps. Recommencez.');
-    storeTeamPlace(this.settings, s.info.id, { ...place, lastOkAt: this.lastOkAt });
+    const { transport: left } = this;
+    storeTeamPlace(this.settings, s.info.id, { ...place, lastOkAt: this.lastOkAt, seen: Object.fromEntries(this.signs) });
+    // Qui reste à l'ancienne place y lit que cet ordinateur n'y passe plus. Déplacée ou en panne, il n'y a personne à prévenir.
+    if (left !== null && old !== null && !isSamePlace(old, place)) await within(LEAVE_MS, () => who.ledger.leave?.(left, AbortSignal.timeout(LEAVE_MS)).catch(() => undefined) ?? Promise.resolve());
+    if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé entre-temps. Recommencez.');
     this.start(who, held);
     return { ...(await this.now()), carried };
   }
-  private async checkFolder(chosen: string, who: ExchangeIdentity): Promise<TeamPlaceSetting> {
-    const seen = await lookAtTeamPlace(chosen, this.s.info.directory);
+  private async checkFolder(chosen: string, who: ExchangeIdentity, restart: boolean): Promise<TeamPlaceSetting> {
+    let seen = await lookAtTeamPlace(chosen, this.s.info.directory);
+    if (seen.teamId === null && restart) {
+      const { canRestart, message } = this.restartAt(seen);
+      if (canRestart !== true) throw new PosError('CONFLICT', message ?? TEAM_FOLDER_CAUSES.noTeam, { reason: 'teamRestart' });
+      seen = await lookAtTeamPlace(chosen, this.s.info.directory, who.teamId);
+    }
     if (seen.teamId !== who.teamId) throw teamFolderRefusal(seen.teamId === null ? 'noTeam' : 'otherTeam');
     return { teamId: who.teamId, folder: seen.folder, real: seen.real, lastOkAt: null };
+  }
+  /**
+   * Dossier de l'équipe perdu ou vidé (D-546) : peut-elle repartir dans celui-ci, qui n'en a aucune ? Un administrateur en décide, et le dossier est vide,
+   * ou c'est celui d'avant, où d'autres fichiers ont pu rester. Chaque ordinateur y redépose ensuite ses lots, comme vers une place neuve.
+   */
+  restartAt({ folder, real, isBare }: LookedPlace): Pick<TeamPlaceCheck, 'message' | 'canRestart'> {
+    const { who, place } = this;
+    if (who?.door === undefined) return { message: null };
+    if (!who.door.isAdmin()) return { canRestart: false, message: ONLY_ADMIN };
+    const isSame = place !== null && 'folder' in place && (place.folder === folder || place.real === real);
+    return isBare || isSame ? { canRestart: true, message: null } : { canRestart: false, message: NOT_BARE };
+  }
+  /** Vrai si cette équipe n'est pas celle d'ici : y changer d'endroit serait refusé. */
+  strange(teamId: string): Pick<TeamPlaceCheck, 'isOther'> {
+    return this.who !== null && this.who.teamId !== teamId ? { isOther: true } : {};
   }
   /**
    * Un serveur neuf s'ouvre avec son code d'installation, par un administrateur ; sur un autre, cet ordinateur doit déjà être connu, ou avoir ce code.
@@ -303,6 +370,10 @@ export class TeamExchange {
   lastSeenAt(deviceId: string): string | null {
     return this.signs.get(deviceId) ?? null;
   }
+  /** Un signe venu à côté des passages (`life/presence.ts`) : qui ne fait que lire n'envoie rien d'autre. */
+  heardFrom(deviceId: string, at: string): void {
+    if (at > (this.signs.get(deviceId) ?? '')) this.signs.set(deviceId, at);
+  }
 
   /**
    * Un échange à côté des passages (D-540) : ne les retarde pas, ne change rien à ce que l'écran en dit. `null` : rien à joindre, place en panne, ou
@@ -310,7 +381,7 @@ export class TeamExchange {
    */
   async beside<T>(work: (transport: TeamTransport, signal: AbortSignal, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId'>) => Promise<T>): Promise<T | null> {
     const { transport, who, failures } = this;
-    if (transport === null || who === null || failures > 0) return null;
+    if (transport === null || who === null || who.as != null || failures > 0) return null;
     try {
       return await inBackground(() => work(transport, this.stopped.signal, who));
     } catch {
@@ -355,8 +426,12 @@ export class TeamExchange {
       let done: PassEnd = { problem: null, unfinished: true, lost: false, missing: false, notice: null };
       let whole = true;
       this.again = false;
+      this.incoming = undefined;
+      const incoming = new Incoming((id) => !who.door || who.door.signKeyOf(id) !== null, (view) => {
+        if (!signal.aborted) this.incoming = view;
+      });
       try {
-        done = await new Pass(this.s, transport, who, signal, this.said, (said) => (this.said = said)).run();
+        done = await new Pass(this.s, transport, who, signal, this.said, (said) => (this.said = said), incoming).run();
         await this.readSigns(transport, signal);
       } catch (e) {
         whole = false;
@@ -374,8 +449,8 @@ export class TeamExchange {
         // Des lots manquent, attendent ou ne sont pas tous lus : cet ordinateur ne sait pas tout ce que les autres ont fait.
         this.heard = done.missing || done.notice !== null || who.ledger.counts().waiting > 0 ? null : this.lastOkAt;
         this.note(false);
-        const slow = this.stalled(who, done) ?? done.notice;
-        if (slow === null) this.problem = null;
+        const slow = this.stalled(who, done) ?? done.notice ?? elsewhere(who.ledger.gone?.() ?? null);
+        if (slow === null) this.recover();
         else this.fail(slow);
       } else this.fail(done.problem);
       this.planNext(whole);
@@ -386,11 +461,14 @@ export class TeamExchange {
   /** Tout s'est échangé, et pourtant rien n'avance : le dire, sans arrêter les échanges. */
   private stalled({ ledger }: ExchangeIdentity, { lost, missing }: PassEnd): Problem | null {
     const now = Date.now();
-    const { waiting, outdated } = ledger.counts();
+    const { waiting } = ledger.counts();
     this.losses = [...this.losses, ...(lost ? [now] : [])].filter((at) => now - at < EXCHANGE_TIMES.lostMs).slice(-LOST_LIMIT);
     this.waited = waiting === 0 && !missing ? { passes: 0, since: 0 } : { passes: this.waited.passes + 1, since: this.waited.since || now };
     if (this.losses.length >= LOST_LIMIT && (lost || now - this.losses.at(-1)! < EXCHANGE_TIMES.lostSaidMs)) return LOST;
-    return this.waited.passes >= STALLED_PASSES && now - this.waited.since >= EXCHANGE_TIMES.stalledMs ? (outdated ? OUTDATED : WAITING) : null;
+    const held = ledger.held?.() ?? null;
+    const sure = held && heldProblem(held, teamHere(this.s)?.state);
+    if (sure) return sure;
+    return this.waited.passes >= STALLED_PASSES && now - this.waited.since >= EXCHANGE_TIMES.stalledMs ? WAITING : null;
   }
 
   /** Panne : de plus en plus tard. Lecture ou portée restée en suspens : de même, mais plus tôt. Sinon, un passage de temps en temps, quoi qu'il arrive. */
@@ -398,12 +476,12 @@ export class TeamExchange {
     const T = EXCHANGE_TIMES;
     const later = (first: number, times: number) => Math.min(T.retryAtMostMs, first * 2 ** Math.min(times - 1, 10));
     if (!whole) this.wake('any', later(T.retryMs, this.failures));
-    else if (this.again) this.wake('any', T.soonMs);
+    else if (this.again) this.wake('any', T.againMs);
     else this.wake('any', this.unfinished > 0 ? later(T.soonMs, this.unfinished) : T.retryAtMostMs);
   }
 
   private async readSigns(transport: TeamTransport, signal: AbortSignal): Promise<void> {
-    if (this.signs.size > 0 && Date.now() - this.signsAt < EXCHANGE_TIMES.noteMs) return;
+    if (this.signsAt > 0 && Date.now() - this.signsAt < EXCHANGE_TIMES.noteMs) return;
     let signs;
     try {
       signs = await transport.signs(signal);
@@ -412,22 +490,34 @@ export class TeamExchange {
       return;
     }
     this.signsAt = Date.now();
-    this.signs = new Map(signs.map((s) => [s.deviceId, s.at]));
+    for (const { deviceId, at } of signs) this.heardFrom(deviceId, at);
+    // Place vidée (D-546) : le prochain passage redira ce qui est reçu ici, même sans rien de neuf.
+    if (this.who !== null && !signs.some((s) => s.deviceId === this.who?.deviceId)) this.said = null;
   }
 
+  private recover(): void {
+    this.problem = null;
+    if (this.place?.failing !== undefined) this.keep({ failing: undefined });
+  }
   private fail({ kind, message }: Problem): void {
-    this.problem = { kind, message, since: this.problem?.kind === kind ? this.problem.since : this.s.now() };
+    const known = this.problem ?? this.place?.failing;
+    this.problem = { kind, message, since: known?.kind === kind ? known.since : this.s.now() };
+    if (this.place !== null && this.place.failing?.since !== this.problem.since) this.keep({ failing: { kind, since: this.problem.since } });
+  }
+  private keep(change: Pick<TeamPlaceSetting, 'lastOkAt' | 'seen'> | { failing: TeamPlaceSetting['failing'] }): void {
+    this.place = { ...this.place!, ...change };
+    try {
+      storeTeamPlace(this.settings, this.s.info.id, this.place);
+    } catch {
+      /* réglages impossibles à écrire pour l'instant : au prochain passage */
+    }
   }
 
   private note(force: boolean): void {
     if (this.place === null || this.lastOkAt === null || this.place.lastOkAt === this.lastOkAt || (!force && Date.now() - this.noted < EXCHANGE_TIMES.noteMs)) return;
     this.noted = Date.now();
-    this.place = { ...this.place, lastOkAt: this.lastOkAt };
-    try {
-      storeTeamPlace(this.settings, this.s.info.id, this.place);
-    } catch {
-      /* réglages impossibles à écrire pour l'instant : la date sera notée au prochain passage */
-    }
+    const known = new Set(this.who?.door?.access()?.devices.map((d) => d.id));
+    this.keep({ lastOkAt: this.lastOkAt, seen: Object.fromEntries([...this.signs].filter(([id]) => known.has(id))) });
   }
 }
 
@@ -448,6 +538,7 @@ class Pass {
     private readonly signal: AbortSignal,
     private readonly said: { text: string; at: number } | null,
     private readonly say: (said: { text: string; at: number }) => void,
+    private readonly incoming: Incoming,
   ) {
     this.ledger = who.ledger;
   }
@@ -456,10 +547,17 @@ class Pass {
     const { transport, ledger, signal, local, said, say } = this;
     const heads = (await transport.heads(signal)).sort((a, b) => rank(a.scope) - rank(b.scope));
     const stuck = await this.settleOwn(heads.filter((h) => h.deviceId === this.who.deviceId));
-    for (const head of heads) if (head.deviceId !== this.who.deviceId) await this.take(head);
+    const others = heads.filter((h) => h.deviceId !== this.who.deviceId);
+    // La portée « équipe » dit lesquelles des autres se lisent ici : le compte se fait en deux fois.
+    for (const wave of [others.filter((h) => rank(h.scope) === 0), others.filter((h) => rank(h.scope) > 0)]) {
+      await this.incoming.count(ledger, local, wave);
+      for (const head of wave) await this.take(head);
+    }
+    this.incoming.end();
     // Le contenu d'un seul lot ne se dépose pas : ce lot attend, les autres portées passent.
-    await this.unlessOneFile(async () => ledger.prepare?.(transport, signal, local));
+    await this.unlessOneFile(async () => ledger.prepare?.(transport, signal, local, this.incoming));
     await this.deposit(stuck);
+    await bringBack(ledger, transport, heads, this.who.door, signal, local);
     const received = await local(() => ledger.received());
     const text = JSON.stringify(received);
     if (received !== null && (said?.text !== text || Date.now() - said.at >= EXCHANGE_TIMES.signMs)) {
@@ -495,33 +593,57 @@ class Pass {
   /** Lots d'un ordinateur, tranche par tranche. */
   private async take(head: TeamHead): Promise<void> {
     const { scope, deviceId, seq } = head;
+    const isPast = (): Promise<boolean> => this.local(() => this.ledger.isPast?.(head) ?? false);
+    /** Abîmé là où il est déposé ; sinon, c'est la base qui n'en veut pas, et elle dit pourquoi. */
+    let reading = true;
     try {
       for (let before = 0; ; ) {
         const from = await this.local(() => this.ledger.next(head));
         if (from === null || from > seq) return;
         if (from <= before) {
-          this.stall(deviceId);
+          if (!(await isPast())) this.stall(deviceId);
           return;
         }
+        if (from < head.first && (await isPast())) return;
         if (from < head.first) return await this.gap(head);
         const envelopes = await this.transport.read({ scope, deviceId, from, to: seq }, this.signal);
         // Annoncés mais pas encore visibles : au passage suivant.
         if (envelopes.length === 0) {
+          if (await isPast()) return;
           this.unfinished = true;
           this.stall(deviceId);
           return;
         }
-        await this.local(() => this.ledger.receive(scope, deviceId, from, envelopes));
+        reading = false;
+        await receiveInParts(this.ledger, this.local, head, from, envelopes, this.incoming);
+        reading = true;
         before = from;
       }
     } catch (e) {
       const reason = e instanceof TeamTransportError ? e.reason : null;
+      const isOne = reason === 'retired' || reason === 'damaged' || isOneDevice(e);
+      if (isOne && (await isPast())) return;
       if (reason === 'retired') await this.gap(head);
-      else if (reason === 'damaged' || isOneDevice(e)) {
+      else if (isOne) {
         this.unfinished = true;
-        this.problem ??= problemOf(e);
+        this.problem ??= reason === 'damaged' && reading ? this.spoiled(deviceId) : problemOf(e);
       } else throw e;
     }
+  }
+
+  /** Un envoi abîmé : de qui, et quoi faire. */
+  private spoiled(deviceId: string): Problem {
+    const state = teamHere(this.s)?.state;
+    const device = state?.listDevices().find((d) => d.device.id === deviceId)?.device;
+    const member = state?.listMembers().find((m) => m.id === device?.memberId);
+    if (!device || !member) return { kind: 'damaged', message: 'Un envoi d’un autre ordinateur est abîmé. Les suivants attendent ; le reste arrive. Prévenez un administrateur de l’équipe.' };
+    const said = `Un envoi de ${deviceNamed(state, deviceId)!} est abîmé. Ses envois suivants attendent.`;
+    // Dans un dossier, l'auteur contrôle ses fichiers et les redépose ; un serveur garde ce qu'il a reçu.
+    if (!(this.transport instanceof FolderTransport)) return { kind: 'damaged', message: `${said} Prévenez la personne qui gère le serveur de l’équipe.` };
+    return { kind: 'damaged', message: `${said} ${device.memberId === this.meIn(state!) ? 'Ouvrez-y' : `Demandez à ${member.name} d’y ouvrir`} Project OS : il le remettra tout seul.` };
+  }
+  private meIn(state: TeamState): string | undefined {
+    return state.listDevices().find((d) => d.device.id === this.who.deviceId)?.device.memberId;
   }
 
   /** Il manque des lots avant ceux qui sont là : un instantané les remplace ; d'ici là, cet ordinateur attend. */
@@ -575,14 +697,14 @@ class Pass {
     for (;;) {
       const batch = (await this.local(() => this.ledger.outgoing())).filter((o) => o.envelopes.length > 0 && !stuck.has(o.scope));
       if (batch.length === 0) return;
-      for (const { scope, from, envelopes } of batch) {
+      for (const { scope, from, envelopes, afterErased = false } of batch) {
         if ((tried.get(scope) ?? 0) >= from) {
           stuck.add(scope);
           continue;
         }
         tried.set(scope, from);
         try {
-          await this.transport.append(scope, from, envelopes, this.signal);
+          await (this.transport instanceof FolderTransport ? this.transport.append(scope, from, envelopes, this.signal, afterErased) : this.transport.append(scope, from, envelopes, this.signal));
         } catch (e) {
           if (isOneDevice(e)) {
             stuck.add(scope);
@@ -591,7 +713,7 @@ class Pass {
           }
           if (!(e instanceof TeamTransportError) || e.reason === 'away') throw e;
           // `retired` : il manque des lots avant ceux qu'on propose, ou l'on repart de trop loin ; `last` dit d'où reprendre.
-          if ((e.reason === 'gap' || e.reason === 'retired') && !rewound.has(scope)) {
+          if (((e.reason === 'gap' && !afterErased) || e.reason === 'retired') && !rewound.has(scope)) {
             rewound.add(scope);
             tried.delete(scope);
             const last = e.last ?? 0;
@@ -614,7 +736,7 @@ class Pass {
 }
 
 function problemOf(e: unknown): Problem {
-  if (e instanceof TeamFolderAway) return folderProblem(e.why);
+  if (e instanceof TeamFolderAway) return folderProblem(e);
   if (e instanceof TeamServerAway) return serverProblem(e.why);
   if (e instanceof TeamTransportError) return { kind: e.reason === 'away' ? 'unreachable' : 'damaged', message: e.message };
   return PosError.is(e) ? { kind: 'other', message: e.message } : BROKEN;
@@ -648,7 +770,7 @@ export function teamExchangeOf(session: WorkspaceSession, settings: AppSettingsS
 export const lastExchangeAt = (session: WorkspaceSession): string | null => live.get(session)?.heardAt() ?? null;
 
 /** À appeler quand l'Espace de travail a une équipe active : à l'ouverture, après une création et après une entrée. */
-export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity, held: string | null = null): void => teamExchangeOf(session, ctx.app.settings).start({ ...who, door: who.door ?? teamDoor(session, ctx, who) }, held);
+export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity, held: string | null = null): void => teamExchangeOf(session, ctx.app.settings).start({ ...who, door: who.door ?? teamDoor(session, ctx, { teamId: who.teamId, deviceId: who.as ?? who.deviceId }) }, held);
 /** Équipe quittée : plus rien ne s'échange, et le poste oublie la place. */
 export function stopTeamExchange(ctx: ModuleContext, session: WorkspaceSession): void {
   teamExchangeOf(session, ctx.app.settings).stop();

@@ -9,13 +9,17 @@ import { join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { printHtml } from '../../../core/documents/print-html';
+import { chosenMinutes } from '../../../core/meetings/chosen-minutes';
 import { minutesDocxParts } from '../../../core/meetings/minutes-docx';
-import { minutesPrintDocument } from '../../../core/meetings/minutes-print';
+import { minutesPrintDocument, type MinutesHead } from '../../../core/meetings/minutes-print';
+import { meetingDate } from '../../../core/meetings/preparation';
 import { MINUTES_RENDER_SERVICE, type MinutesOutputFormat, type MinutesRenderService, type MinutesRendering } from '../../../core/documents/minutes-sources';
-import { MINUTES_TEMPLATE_NAME_MAX, type MinutesVersion } from '../../../core/contracts/api/meetings';
+import { meetingHoursLabel, meetingHoursOfRow, MINUTES_TEMPLATE_NAME_MAX, type MeetingHoursColumns, type MinutesVersion } from '../../../core/contracts/api/meetings';
 import { awayFromQueue } from '../../shared/call-place';
+import { sha256 } from '../../util/hash';
 import { ZipWriter } from '../../util/zip';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
 import { safeFileName } from './service-support';
 import { removeWorkDirectory } from '../../util/files';
@@ -40,8 +44,27 @@ function docxBytes(parts: { name: string; text: string }[]): Buffer {
  * Compte rendu validé écrit dans le dossier de son projet (D-485) : l'export Word simple, sans modèle. Il se fait sans convertisseur ni
  * réglage, s'ouvre partout, et deux rendus de la même version sont égaux à l'octet.
  */
-export function minutesFile(meeting: { ref: string; title: string }, version: MinutesVersion): Buffer {
-  return docxBytes(minutesDocxParts(`${meeting.ref} — ${meeting.title}`, version, version.sections));
+export function minutesFile(session: WorkspaceSession, version: MinutesVersion): Buffer {
+  return docxBytes(minutesDocxParts(headOf(session, version.meetingId), version, version.sections));
+}
+
+/** Même version avec la tête d'avant (sans projet, jour ni heures) : un fichier déjà écrit ainsi se reconnaît, il n'est pas écrit deux fois. */
+export function olderMinutesFile(session: WorkspaceSession, version: MinutesVersion): Buffer {
+  return docxBytes(minutesDocxParts({ ...headOf(session, version.meetingId), project: null }, version, version.sections));
+}
+
+/** Réunion telle qu'elle est au moment de l'export ; un fuseau autre que celui du poste est nommé, comme à l'écran. */
+function headOf(session: WorkspaceSession, meetingId: string): MinutesHead {
+  const meeting = session.items.get(meetingId);
+  const project = session.projects.get(meeting.projectId);
+  const hours = meetingHoursOfRow(session.db.get<MeetingHoursColumns>('SELECT start_time, end_time, time_zone FROM meeting_details WHERE meeting_id = ?', meetingId));
+  return {
+    title: `${meeting.ref} — ${meeting.title}`,
+    project: project.name,
+    date: meetingDate(session.projects.methodOf(project), meeting),
+    // Sans heures saisies, rien n'est dit : « Journée entière » serait une affirmation que personne n'a faite.
+    hours: hours && meetingHoursLabel(hours, Intl.DateTimeFormat().resolvedOptions().timeZone),
+  };
 }
 
 /** Rangements en cours, par clé : chaque nouvelle demande attend la précédente (réussie ou non) avant de s'exécuter. */
@@ -92,7 +115,7 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
   // Lecture de la réunion par l'API : son refus (réunion supprimée, illisible) est propagé tel quel, avec ou sans modèle.
   const readMeeting = (meetingId: string) => ctx.app.call('meetings.get', { meetingId });
   const detail = await readMeeting(p.meetingId);
-  const version = detail.minutesVersions.find((v) => v.version === p.version);
+  const version = chosenMinutes(detail.minutesVersions, p);
   if (!version) {
     throw new PosError('NOT_FOUND', `La version ${p.version} du compte rendu n’est pas publiée : publiez le compte rendu avant de l’exporter.`, { version: p.version });
   }
@@ -104,8 +127,7 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
     content = Buffer.from(rendering.bytes);
     fileName = minutesPieceName(detail.meeting.ref, version.version, rendering);
   } else {
-    const title = `${detail.meeting.ref} — ${detail.meeting.title}`;
-    content = ext === 'docx' ? minutesFile(detail.meeting, version) : printHtml(minutesPrintDocument(title, version, version.sections));
+    content = ext === 'docx' ? minutesFile(session, version) : printHtml(minutesPrintDocument(headOf(session, version.meetingId), version, version.sections));
     fileName = safeFileName(`CR-${detail.meeting.ref}-v${version.version}.${ext}`);
   }
 
@@ -123,8 +145,12 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
     if (session.isClosed || ctx.app.currentSession !== session) {
       throw new PosError('CONFLICT', 'Compte rendu : l’Espace de travail n’est plus ouvert. Rien n’a été rangé ; rouvrez l’Espace de travail puis recommencez.');
     }
-    const existing = current.attachments.find((a) => a.fileName === fileName);
-    if (existing) return { fileName, attachment: existing, written: null };
+    // Sans modèle, le nom ne dit que le numéro, qui a pu être celui d'un autre compte rendu (D-538) : le contenu décide.
+    const digest = p.templateId === undefined ? sha256(Buffer.from(content)) : null;
+    const existing = current.attachments.find((a) => (digest === null ? a.fileName === fileName : a.sha256 === digest));
+    if (existing) return { fileName: existing.fileName, attachment: existing, written: null };
+    // Ce nom est pris par un autre contenu (réunion renommée, autre compte rendu) : la pièce neuve s'en distingue, l'ancienne reste.
+    if (digest !== null && current.attachments.some((a) => a.fileName === fileName)) fileName = safeFileName(`CR-${detail.meeting.ref}-v${version.version}-${digest.slice(0, 8)}.${ext}`);
     // Le magasin lit un fichier : temporaire hors de l'espace, retiré ensuite (le nom du fichier devient le nom de la pièce).
     const dir = temporaryFolder('pos-cr-');
     try {

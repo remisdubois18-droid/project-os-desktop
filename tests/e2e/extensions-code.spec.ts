@@ -81,7 +81,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   const report = dialog.getByLabel('Rapport d’inspection');
   await expect(report).toContainText('éditeur non reconnu (nom déclaré par le paquet, non prouvé : « Éditeur de démonstration »)'); // SEC-N16, D-378
   await expect(report).toContainText('Code : un fichier (code/main.js)');
-  await expect(report).toContainText('data.read');
+  await expect(report).toContainText('Permissions demandées : Lire des données');
   if (codeRefusal !== null) {
     // Poste où la règle désactive le code : refus dès l'inspection, rien n'est installable, aucun accord n'est proposé.
     const refused = dialog.getByRole('alert').filter({ hasText: 'Installation refusée : cette extension exécute du code.' });
@@ -89,7 +89,8 @@ test('extension à code : signature affichée, accord explicite, échec explicit
     await expect(refused).toContainText(codeRefusal);
     await expect(dialog.getByLabel('Accord des permissions')).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
-    await expect(dialog).toContainText('L’extension ne peut pas être installée tant que les points bloquants ne sont pas corrigés par son auteur.');
+    await expect(dialog).toContainText('Cette extension ne peut pas être installée sur ce poste.');
+    await expect(dialog).not.toContainText('corrigés par son auteur');
     await shot(page, 'extensions-code-01-refus-plateforme');
     await dialog.getByRole('button', { name: 'Annuler' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -113,9 +114,9 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   await consent.getByLabel(/Accorder « Lire des données »/).check();
   // Aucune portée par défaut : l'installation attend un choix explicite (modèle de portée de K).
   await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
-  await consent.getByLabel('Portée').selectOption({ label: 'Un type d’objet' });
+  await consent.getByLabel('Portée').selectOption({ label: 'Un type d’élément' });
   await consent.getByLabel('Projet').selectOption({ label: 'Projet de démonstration' });
-  await consent.getByLabel('Type d’objet').fill('action');
+  await consent.getByLabel('Type d’élément').selectOption({ label: 'Action' });
   await shot(page, 'extensions-code-01-accord');
   await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -124,7 +125,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   const detail = page.getByRole('region', { name: 'Extension Lecture d’un projet (exemple)' });
   await expect(detail).toContainText('éditeur non reconnu (nom déclaré par le paquet, non prouvé : « Éditeur de démonstration »)'); // SEC-N16, D-378
   const code = detail.getByRole('region', { name: 'Exécution isolée' });
-  await expect(code).toContainText('les objets de type « action » du projet « Projet de démonstration »');
+  await expect(code).toContainText('les éléments de type « Action » du projet « Projet de démonstration »');
   const isolation = await api<{ available: boolean }>(page, 'extensions.isolation', {});
   expect(isolation.available).toBe(false);
   await expect(code.getByLabel('Environnement isolé')).toContainText('Aucun environnement isolé vérifié sur ce poste');
@@ -165,7 +166,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
   const reconfirm = dialog.getByLabel('Accords à reconduire');
   await expect(reconfirm).toContainText('aucune identité commune avec la version installée');
-  await reconfirm.getByLabel(/Reconduire « data\.read » — le projet « Projet de démonstration »/).check();
+  await reconfirm.getByLabel(/Reconduire « Lire des données » — le projet « Projet de démonstration »/).check();
   await dialog.getByLabel(/J’accepte d’installer cette extension non signée/).check();
   await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

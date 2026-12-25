@@ -17,11 +17,12 @@ import { MeasurePanel } from './MeasurePanel';
 import { MeetingRecordingPanel } from './MeetingRecordingPanel';
 import { MIC_TEST_BLOCKS_CAPTURE, MicrophoneTest, useMicrophoneTestActive } from './MicrophoneTest';
 import { NoticeStepView } from './NoticeStep';
-import { NoticeForm, RecordingCard } from './RecordingsPage';
+import { captureSecondsOf, NoticeForm, RecordingCard } from './RecordingsPage';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
 import { TranscriptImportDialog } from './TranscriptImportDialog';
 import type { Access } from './TranscribeStep';
 import { engineView } from './transcription-model';
+import { ONLINE_LIMIT_NOTE } from './transcription-text';
 import { projectWritable } from '../../../core/domain/project-writable';
 
 const EXTENSIONS = Object.keys(RECORDING_AUDIO_TYPES);
@@ -103,7 +104,6 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
       await ensureConsent();
       await call('recordings.importAudio', { meetingId, sourcePath: path });
     });
-  const captureSeconds = (recId: string) => s.captures.find((c) => c.recordingId === recId)?.seconds ?? null;
   /** Partie du son que le disque ne rend plus, après une capture interrompue puis gardée. */
   const lost = (recId: string) => s.captures.find((c) => c.recordingId === recId && c.status === 'recovered')?.note ?? null;
   const canImport = ready && ctx.editable && !projectClosed && !busy;
@@ -152,6 +152,9 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
             {Math.round(RECORDING_MAX_BYTES / 1024 / 1024)} Mo au plus ({EXTENSIONS.join(', ')}). Le fichier reste sur ce poste.
           </span>
         </div>
+        <p className="small muted" data-online-limit>
+          {ONLINE_LIMIT_NOTE}
+        </p>
         <div className="recordings-actions">
           <Button disabled={!canImport} onClick={() => setImporting(true)}>
             Importer une transcription…
@@ -167,7 +170,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
         ) : (
           <ul className="recordings-list">
             {s.recordings.map((r) => (
-              <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} compact access={access} captureSeconds={captureSeconds(r.id)} lost={lost(r.id)} />
+              <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} compact access={access} captureSeconds={captureSecondsOf(s.captures, r.id)} lost={lost(r.id)} />
             ))}
           </ul>
         )}

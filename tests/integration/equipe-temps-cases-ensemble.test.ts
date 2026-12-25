@@ -48,6 +48,12 @@ async function monter() {
   return { cleo, ana, un, deux, trois, f };
 }
 
+/** Un lot gardé, tel qu'il a été envoyé. */
+function deLigne({ envelope, sha256 }: { envelope: string; sha256: string }): Envoi {
+  const { header, data: op } = JSON.parse(envelope) as { header: Envoi['header']; data: Envoi['op'] };
+  return { header, op, sha256 };
+}
+
 describe('une case prise ailleurs n’efface pas la vraie', () => {
   it('qui arrive après et reçoit tout d’un coup ne voit pas les mêmes heures', async () => {
     const { cleo, ana, un, deux, trois, f } = await monter();
@@ -57,14 +63,14 @@ describe('une case prise ailleurs n’efface pas la vraie', () => {
     const dan = await poste('Dan');
     for (const p of [ana, dan]) for (const x of [deux, trois]) p.changes.follow(x.scope);
     dan.changes.follow(un.scope);
-    const tout: Envoi[] = [...ana.s.db.all<{ envelope: string; sha256: string }>("SELECT envelope, sha256 FROM team_ops WHERE envelope IS NOT NULL AND scope <> 'x'").map((r) => ({ ...(JSON.parse(r.envelope) as Envoi), sha256: r.sha256 })), ...cleo.envoyer()];
+    const tout: Envoi[] = [...ana.s.db.all<{ envelope: string; sha256: string }>("SELECT envelope, sha256 FROM team_ops WHERE envelope IS NOT NULL AND scope <> 'x'").map((r) => deLigne(r)), ...cleo.envoyer()];
     ana.recevoir(tout);
     dan.recevoir(tout);
     expect(heures(ana, un.id)).toEqual([`${LUN} 2`, `${MAR} 3`]);
     expect({ heures: heures(dan, un.id), deCote: deCote(dan, un) }).toEqual({ heures: [`${LUN} 2`, `${MAR} 3`], deCote: [] });
   });
 
-  const lots = (p: Poste): Envoi[] => p.s.db.all<{ envelope: string; sha256: string }>('SELECT envelope, sha256 FROM team_ops WHERE envelope IS NOT NULL').map((r) => ({ ...(JSON.parse(r.envelope) as Envoi), sha256: r.sha256 }));
+  const lots = (p: Poste): Envoi[] => p.s.db.all<{ envelope: string; sha256: string }>('SELECT envelope, sha256 FROM team_ops WHERE envelope IS NOT NULL').map((r) => deLigne(r));
 
   it('suites : une relecture ne la rend pas ; arrêt puis reprise du partage : Dan envoie son effacement à toute l’équipe', async () => {
     const { cleo, ana, un, deux, trois, f } = await monter();
@@ -83,7 +89,7 @@ describe('une case prise ailleurs n’efface pas la vraie', () => {
     // Ana arrête le partage, puis le reprend ; Dan suit.
     for (const p of [ana, dan]) p.changes.unfollow(teamScopeKey(un.scope));
     ana.changes.shareProject(un.id);
-    const reprise = dan.changes.resume(un.scope, un.scope);
+    const reprise = dan.changes.resume(un.scope, un.scope, '');
     echanger([ana, dan]);
     expect({ relue, reprise, ana: heures(ana, un.id), dan: heures(dan, un.id) }).toEqual({ relue: [`${LUN} 2`, `${MAR} 3`], reprise: true, ana: [`${LUN} 2`, `${MAR} 3`], dan: [`${LUN} 2`, `${MAR} 3`] });
   });

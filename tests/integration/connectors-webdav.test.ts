@@ -93,8 +93,8 @@ function filesUnder(dir: string): string[] {
 describe('connexion WebDAV', () => {
   it('catalogue : WebDAV testé sur serveur simulé ; toute entrée non activable est « conçue » et jamais choisie', async () => {
     const cat = await app.call('connectors.catalog');
-    expect(cat.find((c) => c.id === 'webdav')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true, transport: 'network' });
-    expect(cat.find((c) => c.id === 'file-spreadsheet')).toMatchObject({ statusLabel: 'testé (tests automatisés du dépôt)' });
+    expect(cat.find((c) => c.id === 'webdav')).toMatchObject({ statusLabel: 'à essayer avec votre compte', activatable: true, transport: 'network' });
+    expect(cat.find((c) => c.id === 'file-spreadsheet')).toMatchObject({ statusLabel: 'à essayer sur ce poste' });
     // Témoin sans entrée nommée (tranche CF0) : il reste vrai quand une tranche rend une entrée activable.
     const designed = cat.filter((c) => !c.activatable);
     expect(designed.length).toBeGreaterThan(0);

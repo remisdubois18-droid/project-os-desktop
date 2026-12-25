@@ -53,7 +53,7 @@ export interface BudgetTypeConfig {
   /** D-571 : champs `number` quantité et prix unitaire ; leur produit est le prévu d'une ligne dont le montant prévu est vide. */
   quantityField?: string | undefined;
   unitPriceField?: string | undefined;
-  /** D-571 : champ `date` du paiement prévu, qui place le prévu sur la courbe des dépenses ; vide : date de la ligne. */
+  /** D-571 : champ `date` du paiement prévu, qui place le prévu et le coût final estimé (courbe et années) ; vide : date de la ligne. */
   plannedDateField?: string | undefined;
 }
 
@@ -169,7 +169,7 @@ export interface BudgetLine {
   /** Montants qui dépassent le prévu de la ligne. */
   overruns: ('committed' | 'actual')[];
   /* BAO-8 — prévision (toujours remplis par `computeBudget` ; facultatifs pour les lecteurs plus anciens). */
-  /** Date de la ligne (AAAA-MM-JJ) et son année civile ; `null` sans date. */
+  /** Date de la ligne (AAAA-MM-JJ), `null` sans date ; année civile de son prévu : celle de `plannedDate`, sinon de `date`. */
   date?: string | null;
   year?: number | null;
   /** Clé et libellé de la nature (champ `natureField`) ; `null` sans valeur. */
@@ -345,9 +345,10 @@ export interface BudgetResourceAmounts {
 
 /**
  * `shown`, totaux rendus ; `no_rate`, aucun taux appliqué ; `no_load`, aucune charge saisie ;
- * `not_configured`, la méthode ne configure pas la charge ; `unavailable`, la lecture du coût a échoué. Jamais un coût de 0.
+ * `not_configured`, la méthode ne configure pas la charge ; `unavailable`, la lecture du coût a échoué ; `restricted`, projet partagé dont
+ * la personne n'est pas responsable (D-544). Jamais un coût de 0.
  */
-export type BudgetResourcesStatus = 'shown' | 'no_rate' | 'no_load' | 'not_configured' | 'unavailable';
+export type BudgetResourcesStatus = 'shown' | 'no_rate' | 'no_load' | 'not_configured' | 'unavailable' | 'restricted';
 
 /**
  * BAO-8, étape 3 : coût des ressources au budget, **en totaux seulement** — aucune personne, aucun taux, aucun coût par
@@ -567,8 +568,11 @@ export interface WorkloadSummary {
 
 /* ------------------------------------------------------------------ Valeur acquise (BAO-24, étape 2 ; agrégats seuls ; D-274) */
 
-/** `shown` : chiffres calculés ; `not_configured` : budget ou charge non configurés ; `unavailable` : une lecture a échoué, aucun chiffre. */
-export type EarnedValueStatus = 'shown' | 'not_configured' | 'unavailable';
+/**
+ * `shown` : chiffres calculés ; `not_configured` : budget ou charge non configurés ; `unavailable` : une lecture a échoué ; `restricted` : les
+ * taux de ce projet partagé sont réservés à ses responsables (D-544). Aucun chiffre hors de `shown`.
+ */
+export type EarnedValueStatus = 'shown' | 'not_configured' | 'unavailable' | 'restricted';
 
 /**
  * Coût des personnes à l’état `shown` : `counted`, taux et temps comptés ; `no_rate`, aucun taux appliqué ; `no_load`, aucune charge.

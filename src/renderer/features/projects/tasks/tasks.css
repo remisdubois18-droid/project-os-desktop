@@ -26,6 +26,13 @@
 .task-lines-head > span { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
 .task-lines-head .progress-line { width: 96px; }
 
+/* Liste à la largeur par défaut : la case de l'en-tête reste devant « Réf. », une étiquette n'est jamais coupée dans un mot, « x j de retard »
+   s'aligne sous le statut. */
+.view-list .table thead th { vertical-align: middle; }
+.view-list .table thead th:first-child { white-space: nowrap; }
+.view-list .table .kanban-label { overflow-wrap: normal; word-break: normal; }
+.view-list .table .overdue-tag { margin: 2px 0; }
+
 .item-links-add { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
 .item-links-add > select { flex: none; width: auto; }
 .item-links-search { position: relative; flex: 1 1 auto; min-width: 0; }

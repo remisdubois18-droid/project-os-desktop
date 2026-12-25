@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { entryRef } from '../../src/backend/modules/team/members/entry-blobs';
 import { Membership } from '../../src/backend/modules/team/members/membership';
 import { EXCHANGE_TIMES, lastExchangeAt, teamExchangeOf } from '../../src/backend/modules/team/transport/exchange';
-import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
+import { FolderTransport, TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { FOLDER_LIMITS, HEAD_FILE, headText, openContainer, packContainer, parseHead, receivedText, runName } from '../../src/backend/modules/team/transport/folder/layout';
 import { SharedFolders } from '../../src/backend/shared/folders';
@@ -111,7 +112,7 @@ describe('dossier seul', () => {
     const a = equipe.poste();
     await a.transport.append('team', 1, lots(1, 1), jamais);
     mkdirSync(equipe.dossier(a.deviceId, 'team', runName(2, 2)));
-    await expect(a.transport.append('team', 2, lots(2, 2), jamais)).rejects.toMatchObject({ why: 'notAFolder' });
+    await expect(a.transport.append('team', 2, lots(2, 2), jamais)).rejects.toMatchObject({ why: 'notAFolder', message: expect.stringContaining(runName(2, 2)) });
   });
 
   it('des suites illisibles ne sont rapportées qu’une fois', async () => {
@@ -284,6 +285,8 @@ describe('équipe assemblée', () => {
 
   it('une entrée dans l’équipe avance d’elle-même : l’écoute suffit, sans attendre le passage ordinaire', async () => {
     TEAM_WATCH.everyMs = 50;
+    // Une nouveauté vue pendant un passage en demande un autre, juste après.
+    EXCHANGE_TIMES.soonMs = 50;
     const carl = await ordinateur('Carl');
     // L'écoute d'Ana a commencé avant : elle reprend au bon rythme.
     await redemarre(ana);
@@ -291,12 +294,36 @@ describe('équipe assemblée', () => {
     await passage(ana);
     await carl.call('team.join', { code, deviceLabel: 'Poste Carl', folderPath: dossier });
     await passage(carl);
+    // Ici seulement, les passages demandés sont finis : une nouveauté vue pendant un passage en demande un autre.
+    EXCHANGE_TIMES.againMs = 50;
     await vi.waitFor(async () => {
       const vue = await carl.call('team.overview');
       const [demande] = (await ana.equipe()).requests;
       expect(demande?.controlWord).toBeTruthy();
       expect(vue).toMatchObject({ kind: 'joining', controlWord: demande!.controlWord });
     }, { timeout: 15_000, interval: 100 });
+  }, 60_000);
+
+  it('la réponse à une demande d’entrée arrive entre deux lectures : elle reste celle de cette demande', async () => {
+    const carl = await ordinateur('Carl');
+    const { code } = await ana.call('team.invite', { who: { kind: 'new', name: 'Carl', personId: null, admin: false } });
+    await passage(ana);
+    await carl.call('team.join', { code, deviceLabel: 'Poste Carl', folderPath: dossier });
+    await passage(carl);
+    await passage(ana);
+    const { name } = entryRef(code, 'reveal');
+    const lit = FolderTransport.prototype.getBlob;
+    let lectures = 0;
+    vi.spyOn(FolderTransport.prototype, 'getBlob').mockImplementation(function (this: FolderTransport, ref, ...reste) {
+      return ref.name === name && ++lectures === 1 ? Promise.resolve(null) : lit.call(this, ref, ...reste);
+    });
+    await passage(carl);
+    vi.restoreAllMocks();
+    expect(lectures).toBeGreaterThan(0);
+    expect(await carl.call('team.overview')).toMatchObject({ kind: 'joining', refused: null });
+    // Vue au passage suivant.
+    await passage(carl);
+    expect(await carl.call('team.overview')).toMatchObject({ kind: 'joining', refused: null, controlWord: (await ana.equipe()).requests[0]!.controlWord });
   }, 60_000);
 
   it('création d’équipe arrêtée en route : le même dossier, montré de nouveau, est libre pour la reprendre', async () => {
@@ -314,7 +341,7 @@ describe('équipe assemblée', () => {
     expect(await montre(bo, neuf)).toEqual({ state: 'empty', message: null });
     // Le dossier d'une équipe qui vit, ou marqué depuis un autre ordinateur, reste pris.
     expect(await montre(bo, dossier)).toEqual({ state: 'team', message: null });
-    expect(await montre(ana, neuf)).toEqual({ state: 'team', message: null });
+    expect(await montre(ana, neuf)).toEqual({ state: 'team', message: null, isOther: true });
     await cree();
     expect(await montre(bo, neuf)).toEqual({ state: 'team', message: null });
   }, 60_000);

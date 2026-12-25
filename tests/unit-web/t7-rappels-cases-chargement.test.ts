@@ -47,7 +47,7 @@ function world(w: W): Fn {
       case 'projects.get':
         return { project: { id: 'a' }, method: { definition: simpleMethod } };
       case 'items.list':
-        return [item('1'), item('2'), item('3'), item('4', { deletedAt: 't' })];
+        return [...['1', '2', '3'].map((id) => item(id)), item('4', { deletedAt: 't' })];
       case 'checklist.counts':
         if (w.countsFail) throw new Error('boom');
         return { projectId: 'a', counts: w.counts ?? {} };
@@ -75,6 +75,13 @@ describe('lecture des cases en retard', () => {
 
   it('cartes terminées ou archivées exclues', async () => {
     impl = world({ counts: { '1': c([PAST]), '2': c([PAST]), '3': c([PAST]) }, done: ['1'], archived: ['2'] });
+    const r = await load();
+    expect(r.caseProjects[0]!.cards.map((x) => x.id)).toEqual(['3']);
+  });
+
+  it('une case d’une action terminée ou annulée n’attend plus rien : exclue comme une carte cochée', async () => {
+    const base = world({ counts: { '1': c([PAST]), '2': c([PAST]), '3': c([PAST]) } });
+    impl = (method, params) => (method === 'items.list' ? [item('1', { state: 'terminee' }), item('2', { state: 'annulee' }), item('3', { state: 'en_cours' })] : base(method, params));
     const r = await load();
     expect(r.caseProjects[0]!.cards.map((x) => x.id)).toEqual(['3']);
   });

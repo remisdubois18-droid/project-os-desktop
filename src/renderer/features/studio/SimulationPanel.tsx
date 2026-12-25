@@ -28,6 +28,7 @@ const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
   impossible_rule: 'Contrôle jamais satisfait',
   formula_problem: 'Formule incohérente',
   field_condition: 'Champ jamais affiché ou exigé',
+  gone_value: 'Valeur disparue',
   form_section: 'Mise en page du formulaire',
   project_role: 'Rôle de projet',
 };

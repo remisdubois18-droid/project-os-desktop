@@ -74,7 +74,7 @@ test('profils d’outils : Jira puis Asana, second export, mises à jour sans do
   await expect(page.getByLabel('Destination de la colonne « Due date »')).toHaveValue('field:echeance');
   await expect(page.getByLabel('Destination de la colonne « Issue key »')).toHaveValue('externalKey');
   await expect(page.locator('[data-imports="profil-outil"] [role="alert"]')).toContainText('« Issue Type »');
-  await expect(page.locator('[data-imports="profil-outil"]')).toContainText('Essayé sur fichier fabriqué');
+  await expect(page.locator('[data-imports="profil-outil"]')).toContainText('Vérifiez les noms de colonnes avant d’importer.');
   await shot(page, 'conn-s1a-01-profil-jira');
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   await expect(counts(page).locator('[data-count="create"]')).toHaveText('4 à créer');

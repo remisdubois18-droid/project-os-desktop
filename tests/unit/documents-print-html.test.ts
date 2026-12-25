@@ -84,6 +84,32 @@ describe('document imprimable autonome', () => {
   });
 });
 
+/* registres-4 : le rendu lui-même est mesuré par Chromium (`tests/integration/documents-print-pdf-chromium.test.ts`). */
+describe('tableaux à la largeur de la page', () => {
+  const html = (columns: string[], rows: string[][], skip?: number[]) => printHtml({ title: 'T', footer: '', tables: [{ columns, rows, ...(skip ? { skip } : {}) }] });
+
+  it('un montant, une date et une référence sont insécables ; seul un très long mot reçoit des points de coupure, sans perdre un caractère', () => {
+    const out = html(['Réf.', 'Montant', 'Objet'], [['RQ-1', '12\u00a0000,00 €', `Prestation ${'é'.repeat(60)}${'\u{1F600}'.repeat(20)}`]]);
+    expect(out).not.toMatch(/t[hd] \{[^}]*anywhere/);
+    expect(out).toContain('<td class="n">RQ-1</td><td class="n">12\u00a0000,00 €</td><td>Prestation é');
+    expect(out).toContain('<wbr>');
+    expect(out.replaceAll('<wbr>', '')).toContain(`<td>Prestation ${'é'.repeat(60)}${'\u{1F600}'.repeat(20)}</td>`);
+    expect(html(['Objet'], [['Responsabilités partagées']])).toContain('<table><thead><tr><th>Objet</th></tr></thead><tbody><tr><td>Responsabilités partagées</td></tr>');
+  });
+
+  it('un tableau de seize colonnes est réduit avant que ses mots ne soient coupés ; les tableaux voisins gardent leur taille', () => {
+    const columns = Array.from({ length: 16 }, () => 'Montant');
+    const out = printHtml({ title: 'T', footer: '', tables: [{ columns, rows: [columns.map(() => '12\u00a0000,00 €')] }, { columns: ['A'], rows: [['1']] }] });
+    expect(out).toMatch(/<table class="fit" style="font-size: [6-9](\.5)?pt;">/);
+    expect(out).toContain('<table><thead><tr><th>A</th>');
+    expect(out).not.toContain('<wbr>');
+  });
+
+  it('colonnes à passer : absentes de l’impression', () => {
+    expect(html(['A', 'B', 'C'], [['1', '—', '3']], [1])).toContain('<tr><th>A</th><th>C</th></tr></thead><tbody><tr><td>1</td><td>3</td></tr>');
+  });
+});
+
 describe('exports préparés', () => {
   it('vue : titre de la vue, projet en sous-titre, en-têtes et cellules de la table', () => {
     const html = printHtml(viewPrintDocument('Refonte intranet', 'Actions', ['Titre', 'État'], [['Recenser les besoins', 'À faire']], 'Produit par Project OS'));

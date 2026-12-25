@@ -200,7 +200,7 @@ describe('registre et matrice', () => {
   it('non configuré : registre vide et explication claire', () => {
     const r = computeRiskRegister(simpleMethod, resolveRisksConfig(simpleMethod), items);
     expect(r).toMatchObject({ configured: false, rows: [], matrix: null });
-    expect(r.explanations[0]).toContain('ne configure pas le module Risques');
+    expect(r.explanations[0]).toContain('ne cote pas les risques');
   });
 });
 

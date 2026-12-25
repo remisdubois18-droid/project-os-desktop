@@ -77,6 +77,15 @@ describe('BAO-17 — période d’un projet', () => {
     expect(row.datedItems).toBe(1);
   });
 
+  it('élément annulé : ni dans la période, ni parmi les jalons, comme au tableau de bord', () => {
+    const cancelled = def.workflows.find((w) => w.key === 'action')!.states.find((x) => x.category === 'cancelled')!.key;
+    const row = computeRoadmapRow(
+      input({ items: [item('action', { debut: '2026-03-10', echeance: '2026-04-01' }), item('action', { debut: '2025-01-01', echeance: '2027-12-31' }, { state: cancelled }), item('jalon', { date_jalon: '2027-06-01' }, { state: cancelled })] }),
+      TODAY,
+    );
+    expect([row.span, row.datedItems, row.milestones]).toEqual([{ start: '2026-03-10', end: '2026-04-01' }, 1, []]);
+  });
+
   it('aucun élément daté : « Aucune date » (span nul), aucun jalon', () => {
     const row = computeRoadmapRow(input({ items: [item('action', {}), item('jalon', {})] }), TODAY);
     expect(row.span).toBeNull();

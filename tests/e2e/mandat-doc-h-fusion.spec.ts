@@ -16,6 +16,7 @@ import { editDocx, readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { gesteVersion } from './helpers/documents';
 import { versionLue } from './helpers/magasin';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -88,7 +89,6 @@ test('mandat-doc-h — deux brouillons concurrents : refus, « Comparer et fusio
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);
   await docView.getByTestId('document-native').click();
   const editor = page.getByTestId('native-editor');
-  await editor.getByTestId('native-start').click();
   await editor.getByLabel('Décision', { exact: true }).fill('prononcée avec deux réserves');
   await editor.getByLabel('Signataires', { exact: true }).fill('Camille Martin, cheffe de projet');
   const reservesTable = editor.locator('[data-native-table]').nth(1);
@@ -195,7 +195,6 @@ test('mandat-doc-h — panne : version arrivée pendant la fusion, refus sans é
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);
   await docView.getByTestId('document-native').click();
   const editor = page.getByTestId('native-editor');
-  await editor.getByTestId('native-start').click();
   await editor.getByLabel('Signataires', { exact: true }).fill('Camille Martin, cheffe de projet');
   await editor.getByLabel('Décision', { exact: true }).fill('prononcée sans réserve');
 
@@ -284,7 +283,7 @@ test('mandat-doc-h — version reçue : « Comparer avec la version 1 » en lect
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);
-  await docView.getByTestId('document-native').click();
+  await gesteVersion(docView, 2, 'Lire la version 2 dans Project OS');
   const editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-version', '2');
   await editor.getByTestId('native-menu').click();

@@ -8,10 +8,11 @@
  */
 import type { UnsavedAboutRef } from '../../core/contracts/api/ui';
 import { call, onAppEvent, watchCalls } from '../api/client';
-import { runBeforeClose } from './before-close';
-import { guardsForLock, presenterRefusesLock, type DirtyGuard } from './leave-guard';
+import { registerBeforeClose, runBeforeClose } from './before-close';
+import { askLeaveForm, guardsForLock, presenterRefusesLock, type DirtyGuard } from './leave-guard';
 import { fieldAt, fieldsAround, trackedField } from './typing-fields';
 import { nextRank, TypingLedger, type KeptField, type Snapshot } from './typing-ledger';
+import { afterLeaveAnswer, leaveField, typingWatch } from './window-typing';
 
 export type ShelterAnswer = 'ok' | 'busy' | 'failed';
 
@@ -136,8 +137,14 @@ export function onCopyLeft(listener: () => void): () => void {
   return () => void copyListeners.delete(listener);
 }
 
+/** Attente au plus des écritures lancées en quittant un champ, avant de demander ou de fermer. */
+const LEAVE_WAIT_MS = 1500;
+
 /** Lectures qui portent le texte saisi sans rien garder (doublons, aperçu, recherche) : elles ne comptent pas comme une écriture. */
 const READS = /\.(get|list|search|find|preview|check|similar|suggest|inspect|validate|estimate|compare|read)[A-Z]?/;
+/** Appels qui ne valent pas un envoi non plus : essai d'une connexion, copie faite pour un verrouillage qui peut être refusé. */
+const TRIES = /\.(test|verify|keepUnsaved)/;
+const sends = (method: string): boolean => !READS.test(method) && !TRIES.test(method);
 
 /** Voile posé pendant la mise à l'abri : plus aucune frappe ne peut arriver après le relevé. */
 function veil(): () => void {
@@ -215,18 +222,19 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
 
   off.push(onAppEvent('data.changed', () => void writes++));
   // Une fenêtre du système laissée ouverte (`shell.*`) n'est pas un appel à attendre.
-  const pending = new Map<string, { writes: number; at: number }[]>();
+  const pending = new Map<string, { writes: number; at: number; params: unknown }[]>();
   watchCalls({
-    started(method) {
+    started(method, params) {
       if (!method.startsWith('shell.')) running++;
-      pending.set(method, [...(pending.get(method) ?? []), { writes, at: nextRank() }]);
+      pending.set(method, [...(pending.get(method) ?? []), { writes, at: nextRank(), params }]);
     },
     ended(method, params, ok) {
       if (!method.startsWith('shell.')) running--;
       if (running === 0) for (const r of idle.splice(0)) r();
-      const from = pending.get(method)?.shift() ?? { writes, at: 0 };
+      const from = pending.get(method)?.shift() ?? { writes, at: 0, params };
       if (!pending.get(method)?.length) pending.delete(method);
       if (!ok) return;
+      if (sends(method)) ledger.passed(params, from.at);
       if (method === 'meetings.saveRecovery') ledger.saved(params, 'copy', from.at);
       else if (writes > from.writes && !READS.test(method)) ledger.saved(params, 'write', from.at);
     },
@@ -248,6 +256,30 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     };
     return (await Promise.race([settled().catch(() => 'late' as const), late])) === 'calm';
   };
+  /** Écritures et envois en route (jamais une lecture : elle ne garde rien). */
+  const flying = (): unknown[] => [...pending].filter(([method]) => sends(method)).flatMap(([, calls]) => calls.map((c) => c.params));
+  const landed = async (): Promise<void> => {
+    // Au tour suivant : une file d'enregistrement n'envoie pas à l'instant même.
+    await pause(0);
+    if (flying().length > 0) await Promise.race([quiet(), pause(LEAVE_WAIT_MS)]);
+  };
+  typingWatch.set({
+    typedIn: (frame) => ledger.typedIn((el) => frame.contains(el as Node), flying()),
+    leave: async (stillLost, close) => {
+      // Champ quitté à l'instant : rien n'est demandé si son écriture suffit.
+      await landed();
+      if (!stillLost() || (await askLeaveForm())) afterLeaveAnswer(close);
+    },
+  });
+  off.push(() => typingWatch.set(null));
+  // Application qui se ferme : le champ où est le curseur est quitté comme par un clic, et l'on attend la fin des écritures.
+  off.push(
+    registerBeforeClose(async () => {
+      leaveField();
+      await landed();
+    }),
+  );
+
   /** L'espace reste ouvert : les copies faites ne servent plus, sauf si une partie de la saisie n'est plus à l'écran. */
   const release = (d: Sheltered): void => {
     if (d.copyIds.length === 0) return;

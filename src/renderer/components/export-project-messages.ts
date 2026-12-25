@@ -3,7 +3,7 @@
  * (`PLAIN_WARNING` et `PLAIN_MORE` de la page Partage parlent du « dossier partagé » et ne sont pas réutilisées). Mots simples, aucun jargon.
  */
 import { PROJECT_FILES_DIR } from '../../core/contracts/project-file';
-import { notCarriedText } from '../../core/domain/sharing-text';
+import { notCarriedLines } from '../../core/domain/sharing-text';
 import { plural } from './text';
 
 export const EXPORT_ENTRY = 'Exporter le projet…';
@@ -45,9 +45,7 @@ export function exportResultView(r: { path: string; counts: Record<string, numbe
       `${plural(rows, 'ligne', 'lignes')} et ${plural(r.events, 'événement', 'événements')} de l’historique.`,
       `${EXPORT_PLAIN_WARNING} ${EXPORT_SIGNED}`,
       EXPORT_NOT_INCLUDED,
-      ...Object.entries(r.notCarried)
-        .filter(([, n]) => n > 0)
-        .map(([k, n]) => notCarriedText(k, n)),
+      ...notCarriedLines(r.notCarried),
       ...r.warnings,
       EXPORT_REOPEN,
     ],

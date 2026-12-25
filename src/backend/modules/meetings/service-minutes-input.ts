@@ -3,12 +3,15 @@
  */
 import { liveEvent } from '../../workspace/aside-events';
 import type { MeetingTypeConfig, MinutesDayState, MinutesDraft, MinutesMode, MinutesSection, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
-import type { Item, Project } from '../../../core/contracts/entities';
+import type { Item, Project, UnreadableItem } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow, roleField, stateCategory } from '../../../core/domain/method-model';
+import { withoutUndoneMoves } from '../../../core/domain/undone-moves';
 import { jsonEqual } from '../../../core/domain/canonical';
+import { unreadableNames } from '../../../core/domain/unreadable-items';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { dayStateChanges, type AgendaLift, type MinutesInput } from '../../../core/meetings/minutes';
+import { notedParticipants } from '../../../core/meetings/noted-participants';
 import { effectiveMinutesMode, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { sha256 } from '../../util/hash';
@@ -51,8 +54,8 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
   }
 
   /**
-   * Objets reliés à la réunion pour chaque section `items` (lien réunion → objet, genre configuré ou
-   * `AGENDA_LINK_KIND`).
+   * Objets reliés à la réunion pour chaque section `items` (genre configuré ou `AGENDA_LINK_KIND`). L'ordre du jour
+   * part de la réunion ; les autres genres se lisent dans les deux sens : « issu de la réunion » et « décision prise en réunion » partent de l'élément.
    */
   protected linkedItemsBySection(c: { project: Project; meeting: Item }, meetingType: MeetingTypeConfig, includeDeleted = false): Map<string, Item[]> {
     const out = new Map<string, Item[]>();
@@ -61,13 +64,29 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
       if (sec.kind !== 'items' || !sec.items) continue;
       const kind = sec.items.linkKind ?? AGENDA_LINK_KIND;
       if (!links.has(kind)) {
-        const ids = this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind }).filter((l) => l.fromId === c.meeting.id).map((l) => l.toId);
+        const ids = this.s.links
+          .list({ projectId: c.project.id, itemId: c.meeting.id, kind })
+          .filter((l) => kind !== AGENDA_LINK_KIND || l.fromId === c.meeting.id)
+          .map((l) => (l.fromId === c.meeting.id ? l.toId : l.fromId));
         links.set(kind, new Set(ids));
       }
       const ids = [...links.get(kind)!];
       out.set(sec.key, ids.length ? this.s.items.listReadable({ projectId: c.project.id, ids, typeKeys: [sec.items.typeKey], includeDeleted }) : []);
     }
     return out;
+  }
+
+  /**
+   * Fiches citées par la réunion qui ne se lisent pas (D-532) : liées, à l'ordre du jour, créées par ses propositions, ou décisions prises en
+   * séance. Le compte rendu ne les reprendrait pas, ou pas en entier. Celles de la corbeille comptent si le texte se tire du jour de la réunion.
+   */
+  protected unreadableCited(c: MeetingContext): UnreadableItem[] {
+    const kinds = new Set(this.meetingTypeFor(c).sections.flatMap((x) => (x.kind === 'items' && x.items ? [x.items.linkKind ?? AGENDA_LINK_KIND] : [])));
+    const linked = this.s.links
+      .list({ projectId: c.project.id, itemId: c.meeting.id })
+      .flatMap((l) => (l.fromId === c.meeting.id && kinds.has(l.kind) ? [l.toId] : l.toId === c.meeting.id && l.kind === 'decided_in' ? [l.fromId] : []));
+    const ids = [...linked, ...[...this.agenda(c.meeting.id).map((p) => p.itemId), ...this.minutesProposals(c).map((p) => p.resultItemId)].filter((id): id is string => !!id)];
+    return ids.length ? this.s.items.unreadable({ projectId: c.project.id, ids, includeDeleted: this.meetingDayEnd(c) !== null }) : [];
   }
 
   /**
@@ -85,9 +104,9 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     );
     if (!points.length) return [];
     const transitions = (entityId: string) =>
-      this.s.db.all<{ seq: number; at: string; changes: string }>(`SELECT seq, at, changes FROM events WHERE entity_id = ? AND action = 'transitioned' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`, entityId).map((e) => {
+      withoutUndoneMoves(this.s.db.all<{ seq: number; at: string; changes: string; data: string | null }>(`SELECT seq, at, changes, data FROM events WHERE entity_id = ? AND action = 'transitioned' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`, entityId).map((e) => ({ ...e, seq: Number(e.seq), entityId, action: 'transitioned', data: parseJson<unknown>(e.data ?? 'null', null) }))).map((e) => {
         const to = parseJson<{ field: string; after?: unknown }[]>(e.changes, []).find((ch) => ch.field === 'state')?.after;
-        return { seq: Number(e.seq), at: e.at, to: typeof to === 'string' ? to : null };
+        return { seq: e.seq, at: e.at, to: typeof to === 'string' ? to : null };
       });
     type Move = ReturnType<typeof transitions>[number];
     const before = (a: Move, b: Move) => a.at < b.at || (a.at === b.at && a.seq < b.seq);
@@ -326,6 +345,8 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     const resultItems = this.resultItemsOf(proposals);
     const lifts = this.agendaLifts(c);
     const decidedHere = this.decidedHereOf(c, resultItems);
+    const participants = this.participants(meetingId);
+    const noted = notedParticipants(findType(c.def, c.meeting.typeKey), c.meeting.fields, participants);
     const dayItems = this.dayItems(meetingId)?.sections ?? null;
     // Mandat D-288, suites-cr (relances 2 et 3, D-311) : avant la version 1, les sections « éléments » lisent les éléments tels
     // qu'au jour de la réunion (titre, état, champs ; supprimés depuis compris), jamais tels qu'au moment de la publication ;
@@ -338,7 +359,8 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
       meetingType,
       meeting: c.meeting,
       agenda: this.agenda(meetingId),
-      participants: this.participants(meetingId),
+      participants,
+      ...(noted ? { notedParticipants: noted } : {}),
       generalNotes,
       proposals,
       resultItems: rebuilt?.resultItems ?? resultItems,
@@ -453,7 +475,8 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     const draft = this.draft(meetingId);
     if (!draft) return null;
     const dayState = this.dayState(c, meetingId);
-    const dayGaps = this.dayGaps(c, meetingId, dayState);
+    const lost = this.unreadableCited(c).map((i) => `${unreadableNames([i])} : cette fiche ne se lit pas, ce brouillon ne la reprend pas ou pas en entier.`);
+    const dayGaps = [...lost, ...this.dayGaps(c, meetingId, dayState)];
     return { ...draft, sourceChanged: this.draftSourceChanged(c, draft), ...(dayState ? { dayState } : {}), ...(dayGaps.length ? { dayGaps } : {}) };
   }
 
@@ -512,6 +535,20 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     if (!this.draft(meetingId)?.sourceFingerprint) return;
     const input = this.minutesInput(c, this.meetingTypeFor(c), this.details(meetingId)?.general_notes ?? '');
     this.s.db.run('UPDATE meeting_minutes_drafts SET source_fingerprint = ? WHERE meeting_id = ?', fingerprintMinutesSource(input, sha256), meetingId);
+  }
+
+  /**
+   * `write` change un nom de personne dans la réunion. Compte rendu déjà validé : il garde le nom du jour, et son brouillon, à jour avant, le reste.
+   * Pas encore validé : le brouillon écrit toujours l'ancien nom, il est à régénérer.
+   */
+  keepingPublished(meeting: { id: string; deleted_at: string | null }, write: () => void): void {
+    const draft = meeting.deleted_at === null && this.s.db.get('SELECT 1 AS x FROM meeting_minutes WHERE meeting_id = ?', meeting.id) ? this.draft(meeting.id) : null;
+    const c = draft?.sourceFingerprint ? this.context(meeting.id) : null;
+    const fresh = c !== null && draft !== null && !this.draftSourceChanged(c, draft);
+    write();
+    if (!fresh) return;
+    const input = this.minutesInput(c, this.meetingTypeFor(c), this.details(meeting.id)?.general_notes ?? '');
+    this.s.db.run('UPDATE meeting_minutes_drafts SET source_fingerprint = ? WHERE meeting_id = ?', fingerprintMinutesSource(input, sha256), meeting.id);
   }
 
   /**

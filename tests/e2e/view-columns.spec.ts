@@ -70,7 +70,7 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
     await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
     await page.getByRole('menuitem', { name: 'Risque', exact: true }).click();
     await dialog.getByLabel('Titre').fill(title);
-    if (probability) await dialog.getByLabel('Probabilité').selectOption({ label: probability });
+    if (probability) await dialog.getByLabel('Probabilité', { exact: true }).selectOption({ label: probability });
     if (impact) await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: impact });
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();

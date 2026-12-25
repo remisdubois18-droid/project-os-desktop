@@ -89,7 +89,7 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
     const closed = visible(renderToStaticMarkup(createElement(NativeReviewSection, { documentId: 'd', versionId: 'v', version: 2, projectId: 'p' })));
     expect(closed).toContain('Commentaires et révisions (version 2)');
     expect(closed).toContain('Lire les commentaires et révisions de la version 2');
-    const base: NativeDocument = { documentId: 'd', versionId: 'v', version: 2, latestVersion: 2, fileName: 'cr.docx', title: 'CR', editable: true, refusal: null, blocks: [] };
+    const base: NativeDocument = { documentId: 'd', versionId: 'v', version: 2, latestVersion: 2, latestVersionId: 'v', fileName: 'cr.docx', title: 'CR', editable: true, refusal: null, blocks: [] };
     expect(visible(renderToStaticMarkup(createElement(NativeReviewResult, { doc: { ...base, ...annotated } })))).toContain('2 commentaires');
     expect(visible(renderToStaticMarkup(createElement(NativeReviewResult, { doc: base })))).toBe('Aucun commentaire ni aucune révision dans ce fichier, ni en-tête ou pied de page.');
     const refused = visible(renderToStaticMarkup(createElement(NativeReviewResult, { doc: { ...base, editable: false, refusal: 'Ce fichier ne peut pas être lu en blocs : partie des commentaires (word/comments.xml) illisible : …' } })));
@@ -103,7 +103,7 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
     const header = { part: 'word/header1.xml', lines: [[{ kind: 'text' as const, text: 'Portail agents' }]] };
     const editor = visible(renderToStaticMarkup(createElement(NativeReviewNotes, { doc: { header } })));
     expect(editor).toContain('Imprimés sur chaque page par l’export PDF de Project OS (« Exporter », puis « PDF » dans cet éditeur, ou « PDF sans LibreOffice… » dans le menu d’une version).');
-    const base: NativeDocument = { documentId: 'd', versionId: 'v', version: 2, latestVersion: 2, fileName: 'n.docx', title: 'N', editable: true, refusal: null, blocks: [], header };
+    const base: NativeDocument = { documentId: 'd', versionId: 'v', version: 2, latestVersion: 2, latestVersionId: 'v', fileName: 'n.docx', title: 'N', editable: true, refusal: null, blocks: [], header };
     const pageText = visible(renderToStaticMarkup(createElement(NativeReviewResult, { doc: base })));
     expect(pageText).toContain('Imprimés sur chaque page par l’export PDF de Project OS (« PDF sans LibreOffice… » dans le menu de la version).');
     expect(pageText).not.toContain('dans cet éditeur');

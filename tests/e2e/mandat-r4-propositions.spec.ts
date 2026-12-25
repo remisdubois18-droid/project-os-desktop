@@ -117,10 +117,10 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     // Onglet « Assistants » : une « à confirmer » ne se valide pas en un clic (second geste), annulé ici.
     const carte = page.locator('[data-proposal="Budget complémentaire validé"]');
     await expect(carte).toContainText('À confirmer : négation');
-    await carte.getByRole('button', { name: 'Valider' }).click();
+    await carte.getByRole('button', { name: 'Accepter' }).click();
     await expect(carte.getByRole('button', { name: 'Je confirme : accepter' })).toBeVisible();
     await carte.getByRole('button', { name: 'Annuler' }).click();
-    await expect(carte.getByRole('button', { name: 'Valider' })).toBeVisible();
+    await expect(carte.getByRole('button', { name: 'Accepter' })).toBeVisible();
 
     // Revue de la réunion : rangées point par point, nature et « à confirmer » visibles.
     await ongletProjet(page, 'Réunions', { exact: true });
@@ -164,13 +164,13 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await dlg.getByRole('button', { name: 'Accepter avec ces modifications' }).click();
     await expect(dlg).toBeHidden();
     await expect(question).toContainText('Acceptée');
-    // Réserve : écartée avec un motif.
+    // Réserve : rejetée avec un motif.
     const reserve = section.locator('[data-assistant-proposal="Salle de formation non prête"]');
     await expect(reserve).toContainText('Réserve');
-    await reserve.getByRole('button', { name: 'Écarter' }).click();
+    await reserve.getByRole('button', { name: 'Rejeter' }).click();
     await reserve.getByLabel('Motif (facultatif)').fill('Salle prête depuis lundi');
-    await reserve.getByRole('button', { name: 'Confirmer l’écart' }).click();
-    await expect(reserve).toContainText('Écartée');
+    await reserve.getByRole('button', { name: 'Confirmer le rejet' }).click();
+    await expect(reserve).toContainText('Rejetée');
     await shot(page, 'r4-03-revue-gestes');
     const proposals = await api<{ payload: { title: string }; status: string; targetTypeKey: string }[]>(page, 'proposals.list', { projectId: project.id });
     expect(proposals.map((p) => [p.payload.title, p.status, p.targetTypeKey]).sort()).toEqual(

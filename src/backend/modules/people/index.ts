@@ -71,7 +71,7 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
     'people.openEverything': async (p) => {
       const s = ctx.requireSession();
       const page = await port(s).readEncryptedExport(p.path, p.password);
-      if (!isPersonTracesHtml(page)) throw new PosError('VALIDATION', 'Ce fichier chiffré n’a pas été écrit par « Tout ce qui la concerne » : rien n’a été écrit.');
+      if (!isPersonTracesHtml(page)) throw new PosError('VALIDATION', 'Ce fichier chiffré n’a pas été écrit par « Tout ce qui la concerne » : rien n’a été écrit. Un autre export s’ouvre dans « Sauvegarde et restauration », « Ouvrir un export chiffré ».');
       const target = prepareExportTarget(p.destination, { workspaceDir: s.info.directory, overwrite: p.overwrite, what: 'La page lisible', example: 'C:\\Users\\vous\\Documents\\demande-d-acces.html' });
       const written = writeExportFile(target, page, 'Impossible d’écrire la page à l’emplacement choisi.');
       return { path: written.path, replaced: written.replaced };
@@ -90,6 +90,7 @@ export const peopleModule: BackendModule = {
     session.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, (s) => ({
       directory: () => readPeopleDirectory(s.db),
       register: (names) => s.service('people', (x) => new PeopleService(x)).register(names),
+      rename: (id, name) => void s.service('people', (x) => new PeopleService(x)).rename(id, name),
     }));
     // D-539 : ce que l'équipe a changé dans la liste se suit dans les projets d'ici.
     session.service<PeopleFollow>(PEOPLE_FOLLOW_SERVICE, (s) => s.service('people', (x) => new PeopleService(x)));

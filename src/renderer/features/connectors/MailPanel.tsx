@@ -14,8 +14,12 @@
  */
 import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { MailAccount, MailListing, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
-import { mailNeedsSecret } from '../../../core/connectors/send-choice';
+import type { MailAccount, MailListing, MailSendTrace, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
+import { openInvitations } from '../../../core/connectors/mail/invited';
+import { mailNeedsSecret, sendOutcomeLabel } from '../../../core/connectors/send-choice';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { toIsoDate } from '../../../core/domain/dates';
+import { findType, roleDate } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterInput, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
@@ -26,10 +30,12 @@ import { FolderChoice } from './mail/FolderChoice';
 import { LoginBadge, LoginFields, LoginPanel, loginReady, NO_LOGIN, usePendingRefresh, type LoginChoice } from './mail/MailLogin';
 import { MessageFiles } from './mail/MessageFiles';
 import '../../components/send-by-mail/send-by-mail.css';
+import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 
 type Security = 'tls' | 'starttls' | 'none';
+const SECURITY_WORDS: Record<Security, string> = { tls: 'TLS', starttls: 'STARTTLS', none: 'liaison non chiffrée' };
 
 function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const uid = useId();
@@ -164,12 +170,66 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   );
 }
 
+/** Réunions citées par leur titre ; au-delà, leur nombre. */
+const NAMED = 3;
+
+/**
+ * Retrait d'un compte (connecteurs-11), avec la confirmation employée pour un canal. Ce qui s'en sert encore est dit avant : les
+ * réunions à venir, ou sans date, dont des invités ont une invitation partie par ce compte. `sends` : `undefined` tant que les
+ * envois ne sont pas lus, `null` s'ils n'ont pas pu l'être.
+ */
+function RemoveAccount({ a, method, sends, onRemoved, onKeep }: { a: MailAccount; method: MethodDefinition | undefined; sends: readonly MailSendTrace[] | null | undefined; onRemoved: () => void; onKeep: () => void }) {
+  const { busy, error, run } = useRunner();
+  const ids = openInvitations(sends ?? []).map((x) => x.meetingId);
+  const read = useQuery(() => (ids.length ? call('items.list', { projectId: a.projectId, ids }) : Promise.resolve([])), [a.projectId, ids.join()]);
+  const today = toIsoDate(new Date());
+  const used = (read.data ?? []).filter((m) => ids.includes(m.id) && (roleDate(method && findType(method, m.typeKey), m.fields, 'date') ?? today) >= today).map((m) => m.title);
+  const unread = sends === null || read.failed;
+  const more = used.length - NAMED;
+  return (
+    <div role="group" aria-label={`Retirer « ${a.label} »`} data-mail-remove>
+      <p className="small">
+        {a.login ? 'La connexion au compte sera effacée de ce poste.' : a.hasSecret ? 'Son mot de passe sera effacé du coffre de ce poste.' : 'Ce poste n’a pas de mot de passe utilisable pour ce compte.'}{' '}
+        {a.smtp ? 'Le projet ne pourra plus envoyer par ce compte.' : 'Ses messages ne pourront plus être lus ici.'}
+        {sends?.length ? ` La trace de ses envois (${sends.length}) reste.` : ''}
+      </p>
+      {used.length > 0 && (
+        <p className="small" data-mail-remove-used>
+          <strong>Des réunions s’en servent</strong> : {used.slice(0, NAMED).map((t) => `« ${t} »`).join(', ')}
+          {more > 0 ? ` et ${plural(more, 'autre', 'autres')}` : ''}. Après le retrait, vous ne pourrez plus annuler leurs invitations ni lire les réponses.
+        </p>
+      )}
+      {unread && <p className="small">Les réunions qui s’en servent n’ont pas pu être lues.</p>}
+      <ErrorBanner error={error} />
+      <div className="connectors-actions">
+        <Button
+          variant="danger"
+          size="sm"
+          disabled={busy || (!unread && (sends === undefined || read.data === undefined))}
+          onClick={() =>
+            void run(async () => {
+              await call('connectors.mailArchive', { id: a.id, rev: a.rev });
+              onRemoved();
+            })
+          }
+        >
+          Retirer le compte
+        </Button>
+        <Button size="sm" disabled={busy} onClick={onKeep}>
+          Garder
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }) {
   const uid = useId();
   const project = useQuery(() => call('projects.get', { id: a.projectId }), [a.projectId]);
   const actionTypes = (project.data?.method.definition.objectTypes ?? []).filter((t) => t.traits.includes('action'));
   const documentTypes = (project.data?.method.definition.objectTypes ?? []).filter((t) => t.traits.includes('document')).map((t) => ({ key: t.key, label: t.label }));
   const sends = useQuery(() => call('connectors.mailSends', { id: a.id }), [a.id], (n) => n.some((x) => x.entityKind === 'mail_account'));
+  const [removing, setRemoving] = useState(false);
   const [secret, setSecret] = useState('');
   // Connexion par un compte Google ou Microsoft (D-588) : secret d'application facultatif, puis les deux gestes de l'en-tête.
   const [appSecret, setAppSecret] = useState('');
@@ -274,8 +334,8 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
       <p className="muted small" data-mail-kind={a.imap ? 'boite' : 'envoi-seul'}>
         {project.data?.project.name ?? '…'} —{' '}
         {a.imap
-          ? `IMAP ${a.imap.host}:${a.imap.port} (${a.imap.security}), boîte « ${a.imap.mailbox} » en lecture seule${a.smtp ? ` ; envoi par ${a.smtp.host}:${a.smtp.port} (${a.smtp.security}) depuis ${a.smtp.from}` : ' ; pas d’envoi'}`
-          : `envoi seul par ${a.smtp?.host ?? ''}:${a.smtp?.port ?? ''} (${a.smtp?.security ?? ''}) depuis ${a.smtp?.from ?? ''} ; aucune boîte lue`}
+          ? `IMAP ${a.imap.host}:${a.imap.port} (${SECURITY_WORDS[a.imap.security]}), boîte « ${a.imap.mailbox} » en lecture seule${a.smtp ? ` ; envoi par ${a.smtp.host}:${a.smtp.port} (${SECURITY_WORDS[a.smtp.security]}) depuis ${a.smtp.from}` : ' ; pas d’envoi'}`
+          : `envoi seul par ${a.smtp?.host ?? ''}:${a.smtp?.port ?? ''} (${SECURITY_WORDS[a.smtp?.security ?? 'tls']}) depuis ${a.smtp?.from ?? ''} ; aucune boîte lue`}
       </p>
       {!a.archivedAt && (
         <>
@@ -338,7 +398,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
                           onClick={() =>
                             void run(async () => {
                               await call('connectors.mailPropose', { id: a.id, key: m.key, targetTypeKey: actionTypes[0]!.key });
-                              setNotice(`« ${m.subject} » proposé comme ${actionTypes[0]!.label.toLowerCase()} : à valider dans la rubrique « Propositions » du projet.`);
+                              setNotice(`« ${m.subject || '(sans objet)'} » proposé comme ${actionTypes[0]!.label.toLowerCase()} : à valider dans la rubrique « Propositions » du projet.`);
                               setListing(await call('connectors.mailMessages', { id: a.id }));
                             })
                           }
@@ -373,6 +433,15 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
             </fieldset>
           )}
           <ErrorBanner error={error} />
+          {removing ? (
+            <RemoveAccount a={a} method={project.data?.method.definition} sends={sends.failed ? null : sends.data} onRemoved={onChanged} onKeep={() => setRemoving(false)} />
+          ) : (
+            <div className="connectors-actions">
+              <Button size="sm" onClick={() => setRemoving(true)}>
+                Retirer…
+              </Button>
+            </div>
+          )}
         </>
       )}
       {(sends.data ?? []).length > 0 && (
@@ -381,7 +450,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
           <ul className="connectors-lines small">
             {sends.data!.map((s) => (
               <li key={s.id}>
-                {formatDateTime(s.at)} par {s.by} — {s.cancel ? 'annulation ' : ''}« {s.subject} » à {s.recipients.join(', ')}{s.attachment ? `, pièce jointe ${s.attachment.fileName}` : ''} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
+                {formatDateTime(s.at)} par {s.by} — {s.cancel ? 'annulation ' : ''}« {s.subject} » à {s.recipients.join(', ')}{s.attachment ? `, pièce jointe ${s.attachment.fileName}` : ''} — {sendOutcomeLabel(s)}
               </li>
             ))}
           </ul>
@@ -397,16 +466,24 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
  */
 export function MailPanel({ creating, onCreatingChange }: { creating: boolean; onCreatingChange: (creating: boolean) => void }) {
   const uid = useId();
-  const accounts = useQuery(() => call('connectors.mailAccounts'), [], (n) => n.some((x) => x.entityKind === 'mail_account'));
+  const accounts = useQuery(() => call('connectors.mailAccounts'), [], (n) => n.some((x) => x.entityKind === 'mail_account' || x.entityKind === 'project'));
   if (!creating && !accounts.error && (accounts.data ?? []).length === 0) return null;
+  const active = (accounts.data ?? []).filter((a) => !a.archivedAt);
+  const removed = (accounts.data ?? []).filter((a) => a.archivedAt);
+  const cards = (list: readonly MailAccount[]) => (
+    <ul className="connectors-accounts">
+      {list.map((a) => (
+        <AccountCard key={`${a.id}-${a.rev}-${a.hasSecret}`} a={a} onChanged={() => accounts.reload()} />
+      ))}
+    </ul>
+  );
   const setCreating = onCreatingChange;
   return (
     <section className="connectors-region" aria-labelledby={`${uid}-title`}>
       <h2 id={`${uid}-title`}>Messagerie</h2>
       <MoreHelp lead="Un message reçu devient une proposition à valider ; chaque envoi est montré puis confirmé.">
         <p>
-          IMAP en lecture seule et SMTP (testés sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test). Aucun texte de message n’est
-          conservé, hors d’une proposition.
+          La boîte est ouverte en lecture seule. Utilisez « Tester » avant le premier envoi. Aucun texte de message n’est conservé, hors d’une proposition.
         </p>
       </MoreHelp>
       {creating && (
@@ -419,11 +496,14 @@ export function MailPanel({ creating, onCreatingChange }: { creating: boolean; o
         />
       )}
       <ErrorBanner error={accounts.error} />
-      <ul className="connectors-accounts">
-        {(accounts.data ?? []).map((a) => (
-          <AccountCard key={`${a.id}-${a.rev}-${a.hasSecret}`} a={a} onChanged={() => accounts.reload()} />
-        ))}
-      </ul>
+      {cards(active)}
+      {/* Un compte retiré ne sert plus ; la trace de ses envois se lit encore. */}
+      {removed.length > 0 && (
+        <details>
+          <summary>Comptes retirés ({removed.length})</summary>
+          {cards(removed)}
+        </details>
+      )}
     </section>
   );
 }

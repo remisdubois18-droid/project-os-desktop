@@ -62,6 +62,9 @@ interface AskRunRow {
   assistant: string;
   task: string;
   at: string;
+  by_name: string;
+  destination: string;
+  model: string;
   outcome: 'answered' | 'failed';
   error_kind: string | null;
   sent_chars: number;
@@ -156,7 +159,7 @@ export class AskService {
     // **et la question libre de la personne** : seule la question est masquée (relance 2 ; le paquet de méthode est de la
     // structure, comme pour la formule et le remplissage), sans projet (noms de la liste des personnes et des comptes,
     // courriels, téléphones, adresses, IBAN, montants avec devise).
-    const masked = await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: context.projectIds ?? projectIdOf(p) }, context.text, context.entries.map((e) => `[${e.ref}]`), { questionOnly: p.assistant === 'administration' });
+    const masked = await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: context.projectIds ?? projectIdOf(p) }, context.text, [...context.entries.map((e) => `[${e.ref}]`), ...(context.protect ?? [])], { questionOnly: p.assistant === 'administration' });
     const built = this.ledger.chatRequest(conn, { system: SYSTEMS[p.assistant], messages: [{ role: 'user', content: masked ? masked.text : context.text }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
     const definition = ASK_ASSISTANTS.find((a) => a.kind === p.assistant)!;
@@ -168,6 +171,7 @@ export class AskService {
       task: { key: p.task, label: askTask(p.task)!.label },
       projectId: projectIdOf(p),
       dataKinds: taskKinds.map((key) => ({ key, label: DATA_KIND_LABELS[key] })),
+      classes: DATA_CLASS_KEYS.filter((k) => context.classes?.includes(k)),
       sent: context.sent,
       notSent: context.notSent,
       // Mentions d'IA-ANON : étiquettes posées (étape 1), puis ce que le corps porte sur la conservation (« store: false », effet non vérifié ; étape 2).
@@ -431,7 +435,7 @@ export class AskService {
       args.push(p.projectId);
     }
     const rows = this.session.db.all<AskRunRow>(
-      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes, r.proposal_ids
+      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.by_name, r.destination, r.model, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes, r.proposal_ids
        FROM provider_runs r LEFT JOIN provider_configs c ON c.id = r.config_id
        WHERE ${where.join(' AND ')} ORDER BY r.at DESC, r.rowid DESC`,
       ...args,
@@ -462,7 +466,7 @@ export class AskService {
 
   #runById(id: string): AskRun {
     const row = this.session.db.get<AskRunRow>(
-      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes, r.proposal_ids
+      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.by_name, r.destination, r.model, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes, r.proposal_ids
        FROM provider_runs r LEFT JOIN provider_configs c ON c.id = r.config_id WHERE r.id = ?`,
       id,
     );
@@ -486,6 +490,9 @@ export class AskService {
       assistant: row.assistant as AskAssistantKind,
       task: row.task as AskRun['task'],
       at: row.at,
+      by: row.by_name,
+      destination: row.destination,
+      model: row.model,
       outcome: row.outcome,
       errorKind: row.error_kind as AskRun['errorKind'],
       counts: { sentChars: row.sent_chars, warnings, proposals: countIds(row.proposal_ids) },

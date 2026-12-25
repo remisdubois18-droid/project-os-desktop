@@ -20,7 +20,7 @@ export const INTERDITS = /en équipe|autres postes|autre poste|point de synchron
 const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
   { fichier: 'components/export-project-messages.ts', ligne: 'Pour le reprendre sur un autre poste', raison: 'échange d’un projet par fichier entre postes' },
   { fichier: 'features/sharing/sharing-messages.ts', ligne: 'seulement sur un autre poste', raison: 'documents restés chez la personne qui a passé le projet par fichier' },
-  { fichier: 'features/surveys/FileResponses.tsx', ligne: 'répond depuis un autre poste', raison: 'réponse à un questionnaire par fichier' },
+  { fichier: 'features/surveys/messages.ts', ligne: 'répond depuis un autre poste', raison: 'réponse à un questionnaire par fichier' },
   { fichier: 'features/surveys/messages.ts', ligne: 'Répondre depuis un autre poste', raison: 'réponse à un questionnaire par fichier' },
   { fichier: 'features/vault/EncryptionPanel.tsx', ligne: 'rouvert sur un autre poste', raison: 'rouvrir l’espace sur un nouveau PC (mot de passe)' },
   { fichier: 'features/vault/VaultPanel.tsx', ligne: 'd’un autre poste ou d’une copie', raison: 'reprendre le coffre d’un ancien PC' },
@@ -32,13 +32,13 @@ const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
   { fichier: 'shell/Welcome.tsx', ligne: 'rouvrir l’Espace de travail sur un autre poste', raison: 'rouvrir l’espace sur un nouveau PC (mot de passe)' },
   { fichier: 'features/providers/AdminAssistantPanel.tsx', ligne: 'sur un autre poste', raison: 'réglages d’assistant propres au PC' },
   { fichier: 'features/providers/AssistantConsentChoices.tsx', ligne: 'sur un autre poste, elles sont à régler', raison: 'réglages d’assistant propres au PC' },
+  { fichier: 'features/extensions/CodePanel.tsx', ligne: 'Donné sur un autre poste : sans effet ici.', raison: 'accord d’extension propre au PC (D-584)' },
+  { fichier: 'features/extensions/CodePanel.tsx', ligne: "? 'sur un autre poste' : 'poste non noté'", raison: 'exécution d’extension faite sur un autre PC (D-584)' },
   { fichier: 'features/providers/ProviderDialog.tsx', ligne: 'vers un autre poste', raison: 'service d’IA installé sur un autre ordinateur du réseau' },
   { fichier: 'features/connectors/ConnectionForm.tsx', ligne: 'vers un autre poste', raison: 'service installé sur un autre ordinateur du réseau' },
   { fichier: 'features/connectors/SyncPanel.tsx', ligne: 'autre session ou autre poste', raison: 'clé d’une connexion chiffrée pour un autre PC' },
   { fichier: 'features/projects/views/automation-messages.ts', ligne: 'En cours chez un autre poste', raison: 'suite de gestes commencée avant que l’espace soit rouvert sur un autre PC' },
-  { fichier: 'features/history/JournalPage.tsx', ligne: "sync_point: 'Point de synchronisation'", raison: 'libellé d’entrées anciennes du Journal (mode équipe retiré)' },
   { fichier: 'features/projects/history-text.ts', ligne: "sync: 'point de synchronisation'", raison: 'libellé d’entrées anciennes de l’historique' },
-  { fichier: 'features/projects/history-text.ts', ligne: "sync_point: 'Point de synchronisation'", raison: 'libellé d’entrées anciennes de l’historique' },
   { fichier: 'features/search/gestures.ts', ligne: 'Travailler en équipe : créer ou rejoindre', raison: 'geste du mode équipe, facultatif (D-536)' },
 ];
 

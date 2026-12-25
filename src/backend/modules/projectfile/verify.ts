@@ -10,10 +10,8 @@ import type { ProjectFileBlocker, ProjectFileInspection, ProjectFileInspectedFil
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader, type ProjectFileReason } from '../../../core/contracts/project-file';
-import { isSafeArchivePath, windowsReservedSegment } from '../../../core/domain/archive-paths';
-import { UUID_PATTERN } from '../../../core/domain/ids';
 import { validateMethodDefinition } from '../../../core/domain/method-validation';
-import { displayText, historyRelation, migrationSides, parseProjectFileBody } from '../../../core/domain/project-file';
+import { displayText, erasedLines, historyRelation, migrationSides, parseProjectFileBody } from '../../../core/domain/project-file';
 import { plural } from '../../../core/domain/text';
 import { isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
 import { SqliteDb, type Db } from '../../db/sqlite';
@@ -21,15 +19,16 @@ import { checksumOf } from '../../util/hash';
 import { documentsFolderOf, requireDataIntegrity, requiredFiles } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { asideEvents } from '../../workspace/aside-events';
-import { isStationHistory, stationDataOf } from './station-data';
+import { isStationHistory, stationDataOf, withoutPortfolioEvents } from './station-data';
 import { rowVerdict, scopedTables, type ScopeReader } from './scopes';
 import type { BackendModule } from '../types';
 import { fileError, type ReadFile } from './read';
 import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
+import { RowRules } from './row-rules';
 import { readSchema, type Schema } from './schema-info';
+import { completeOlderBody } from './older-file';
 import { relayInspection } from './relay';
-import { hasManagedPath, hasMisleadingPath, PATH_COLUMNS } from '../../util/managed-paths';
-import { isErased, planUpdate, type UpdatePlan } from './update';
+import { erasuresOf, planUpdate, UUID_IN_TEXT, type UpdatePlan } from './update';
 import { fileStatesOf } from './file-states';
 import { signatureView } from './judge';
 import { join } from 'node:path';
@@ -66,11 +65,7 @@ export interface Verified {
 }
 
 const hostile = (): PosError => fileError('hostile');
-// D-274 (réponse 9 du propriétaire, demande D6 de BAO-21) : les colonnes d'acteur (visas) désignent un ancien compte ou un profil,
-// pas une ligne du fichier ; les visas partent avec le fichier du projet.
-const ID_NOT_A_ROW = new Set(['actor_id', 'author_id', 'account_id', 'source_id', 'correlation_id', 'entity_id', 'decision_ref', 'template_id', 'template_version_id', 'decided_by_account_id', 'created_by_actor_id', 'ended_by_actor_id', 'given_by_actor_id', 'reviewer_account_id']);
 const DAY_MS = 86_400_000;
-const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -107,8 +102,8 @@ function crossCheck(header: ProjectFileHeader, body: ProjectFileBody): void {
  */
 const FILE_NEWER_TEXT = 'Ce fichier a été fabriqué avec une version plus récente de Project OS que la vôtre : mettez le logiciel à jour ici, puis recommencez. Rien n’a été modifié.';
 
-function checkCompatibility(session: WorkspaceSession, header: ProjectFileHeader, body: ProjectFileBody, schema: Schema, classes: ReadonlyMap<string, TableClass>): void {
-  const side = migrationSides(
+function checkCompatibility(session: WorkspaceSession, header: ProjectFileHeader, body: ProjectFileBody, schema: Schema, classes: ReadonlyMap<string, TableClass>, completed: boolean): void {
+  const side = completed ? 'same' : migrationSides(
     session.db.all<{ id: string }>('SELECT id FROM _migrations').map((m) => m.id),
     header.schema.migrations,
   );
@@ -171,24 +166,22 @@ function buildControl(session: WorkspaceSession, schema: Schema, header: Project
 
 /* ------------------------------------------------------------------ Règles de ligne ---------------------- */
 
-function pathIsSafe(p: string): boolean {
-  return isSafeArchivePath(p, 1024) && windowsReservedSegment(p) === null && !p.split('/').includes('.contents');
+interface Found {
+  /** Tout identifiant cité par une ligne, dans une colonne ou dans un texte. */
+  uuids: Set<string>;
+  /** Lignes du fichier, et son projet. */
+  owned: ReadonlySet<string>;
+  /** Lignes désignées qui ne sont pas dans le fichier, sans que ce soit une faute (`references.ts`). */
+  gone: { target: string; id: string }[];
+  authors: Map<string, { name: string; events: number }>;
 }
 
-/**
- * Paires enfant → parent dont les deux lignes portent chacune `card` et doivent désigner la MÊME carte. Un fichier signé falsifié
- * ne peut pas ranger les cases d'une carte dans la liste d'une autre. Les autres paires relevées (modèles de carte, boutons, séries et
- * occurrences d'automatisation) n'ont pas de colonne carte des deux côtés : voir le journal de CORR-PROJETFILE-LISTES.
- */
-const SAME_CARD_PAIRS: readonly { child: string; ref: string; parent: string; card: string }[] = [{ child: 'checklist_items', ref: 'list_id', parent: 'checklist_lists', card: 'item_id' }];
-
-function judgeRows(control: SqliteDb, modules: readonly BackendModule[], header: ProjectFileHeader, body: ProjectFileBody, now: number, classes: ReadonlyMap<string, TableClass>): { uuids: Set<string>; owned: Set<string>; authors: Map<string, { name: string; events: number }> } {
+function judgeRows(control: SqliteDb, modules: readonly BackendModule[], header: ProjectFileHeader, body: ProjectFileBody, now: number, classes: ReadonlyMap<string, TableClass>): Found {
   const P = header.project.id;
   const scoped = scopedTables(modules);
   const eventKinds = new Set(stationDataOf(modules).eventKinds);
   const uuids = new Set<string>();
-  const owned = new Set<string>([P]);
-  const refs: string[] = [];
+  const rules = new RowRules(P);
   const authors = new Map<string, { name: string; events: number }>();
   const reader: ScopeReader = { get: (sql, ...params) => control.get(sql, ...params) };
   const inProject = { readableProjects: new Set([P]) };
@@ -206,54 +199,24 @@ function judgeRows(control: SqliteDb, modules: readonly BackendModule[], header:
     for (const r of rows) {
       // Portée : le projet du fichier est la seule vue ; une ligne de portée espace ou d'origine seule n'est pas du projet.
       if (rowVerdict(reader, scope, r, inProject, cacheIn) !== 'delivered' || rowVerdict(reader, scope, r, nowhere, cacheOut) !== 'out-of-scope') throw hostile();
-      for (const [c, v] of Object.entries(r)) {
-        if (typeof v !== 'string') continue;
-        if ((c === 'id' || c.endsWith('_id')) && !ID_NOT_A_ROW.has(c) && !UUID_PATTERN.test(v)) throw hostile();
-        if (c === 'id' && table.name !== 'events') owned.add(v);
-        else if (c.endsWith('_id') && !ID_NOT_A_ROW.has(c)) refs.push(v);
-        if (PATH_COLUMNS.has(c) && !pathIsSafe(v)) throw hostile();
-        if (table.name !== 'events') for (const m of v.matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
-      }
-      if (!hasManagedPath(table.name, r) || hasMisleadingPath(r)) throw hostile();
-      if (table.name === 'events') eventRule(r, P, eventKinds, now, uuids, authors);
+      if (!rules.accepts(table.name, r)) throw hostile();
+      if (table.name === 'events') eventRule(r, eventKinds, now, uuids, authors);
+      else for (const v of Object.values(r)) if (typeof v === 'string') for (const m of v.matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
     }
     void colIndex;
   }
-  // Toute référence d'une ligne désigne une ligne du fichier (ou le projet) : jamais un objet absent ou d'un autre projet.
-  for (const ref of refs) if (!owned.has(ref)) throw hostile();
-  // Cohérence parent-enfant : un enfant porte la même carte que le parent qu'il désigne (CORR-PROJETFILE-LISTES).
-  for (const pair of SAME_CARD_PAIRS) {
-    if (!classes.has(pair.child) || !classes.has(pair.parent)) continue;
-    if (control.get(`SELECT 1 AS x FROM "${pair.child}" c JOIN "${pair.parent}" p ON p.id = c."${pair.ref}" WHERE c."${pair.card}" IS NOT p."${pair.card}" LIMIT 1`)) throw hostile();
-  }
-  return { uuids, owned, authors };
+  // Toute référence d'une ligne désigne une ligne du fichier (ou le projet) : jamais un objet absent ou d'un autre projet. Et un enfant porte la
+  // même carte que le parent qu'il désigne (CORR-PROJETFILE-LISTES).
+  if (rules.broken() !== null) throw hostile();
+  return { uuids, owned: rules.owned, gone: rules.gone(), authors };
 }
 
-function eventRule(r: Record<string, unknown>, P: string, eventKinds: ReadonlySet<string>, now: number, uuids: Set<string>, authors: Map<string, { name: string; events: number }>): void {
-  if (r.project_id !== P) throw hostile();
+/** Règles d'un événement propres au lecteur ; sa forme est déjà jugée (`RowRules`). */
+function eventRule(r: Record<string, unknown>, eventKinds: ReadonlySet<string>, now: number, uuids: Set<string>, authors: Map<string, { name: string; events: number }>): void {
   if (isStationHistory({ action: String(r.action), entity_kind: String(r.entity_kind) }, eventKinds)) throw hostile();
-  const entity = String(r.entity_id);
-  if (!UUID_PATTERN.test(entity)) throw hostile();
-  if (r.correlation_id !== null && !UUID_PATTERN.test(String(r.correlation_id))) throw hostile();
-  const at = Date.parse(String(r.at));
-  if (!Number.isFinite(at)) throw hostile();
   // Un événement daté au-delà de l'horloge d'ici + 1 jour : l'horloge de l'autre poste avance, ce n'est pas un fichier hostile.
-  if (at > now + DAY_MS) throw fileError('clock_ahead');
-  for (const m of entity.matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
-  for (const c of ['changes', 'data'] as const) {
-    const text = r[c];
-    if (typeof text !== 'string') continue;
-    for (const m of text.matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
-    if (c === 'data') {
-      let d: unknown;
-      try {
-        d = JSON.parse(text);
-      } catch {
-        throw hostile();
-      }
-      if (d && typeof d === 'object' && !Array.isArray(d) && 'toProjectId' in d && (d as { toProjectId: unknown }).toProjectId !== P) throw hostile();
-    }
-  }
+  if (Date.parse(String(r.at)) > now + DAY_MS) throw fileError('clock_ahead');
+  for (const c of ['entity_id', 'changes', 'data'] as const) if (typeof r[c] === 'string') for (const m of r[c].matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
   const who = String(r.actor_id ?? '');
   const entry = authors.get(who) ?? { name: String(r.actor_name ?? ''), events: 0 };
   entry.name = String(r.actor_name ?? entry.name);
@@ -328,11 +291,13 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const header = read.header;
   const judged = parseProjectFileBody(read.bodyValue, read.limits);
   if (!judged.ok) throw hostile();
-  const body = judged.body;
-  crossCheck(header, body);
+  // Recoupé tel que le fichier le porte ; rien de ce qui suit ne voit les événements du portefeuille d'un fichier plus ancien (D-543).
+  crossCheck(header, judged.body);
   const schema = readSchema(session.db);
+  const older = completeOlderBody(session.db, judged.body, header.schema.migrations, schema);
+  const body = withoutPortfolioEvents(older ?? judged.body);
   const { classes } = classifyTables(modules, schema);
-  checkCompatibility(session, header, body, schema, classes);
+  checkCompatibility(session, header, body, schema, classes, older !== null);
   const checked = validateMethodDefinition(body.method);
   // Méthode d'un format inconnu de ce poste (SM-13, marqueur du lecteur) : le fichier vient d'un logiciel plus récent, il n'est pas
   // « hostile ». Une méthode seulement mal formée le reste.
@@ -343,7 +308,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const now = Date.parse(session.now());
 
   const control = buildControl(session, schema, header, body, definition, checksum, outgoingRefs(schema, classes).clearable);
-  let found: ReturnType<typeof judgeRows>;
+  let found: Found;
   try {
     try {
       requireDataIntegrity(control, { fullJson: true });
@@ -362,7 +327,11 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
 
   const P = header.project.id;
   const blockers: ProjectFileBlocker[] = [];
+  // Projet que l'équipe apporte déjà, reçu ou en chemin : un fichier en ferait une seconde suite. La copie du dossier du projet n'est pas un passage.
+  if (!input.folder && session.teamRightsOf?.(session, P)) blockers.push({ reason: 'team_received', message: PROJECT_FILE_PHRASES.team_received });
   const present = !!session.db.get('SELECT 1 AS x FROM projects WHERE id = ?', P);
+  // Une ligne disparue du projet n'est jamais celle d'un autre projet d'ici.
+  for (const { target, id } of found.gone) if (session.db.get(`SELECT 1 AS x FROM "${target}" WHERE id = ? AND project_id <> ?`, id, P)) throw hostile();
   const eventTable = body.tables.find((t) => t.name === 'events')!;
   const fileEvents = eventTable.rows.map((r) => String(r[eventTable.columns.indexOf('id')]));
   let relation: ProjectFileInspection['relation'] = 'absent';
@@ -384,12 +353,14 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
       if (planned.blockers.some((b) => b.reason === 'update_unknown')) blockers.push({ reason: 'already_present', message: PROJECT_FILE_PHRASES.already_present });
       const foreign = [...found.uuids].filter((u) => !found.owned.has(u));
       // Un élément supprimé pour de bon dans l'autre suite y est encore cité, alors qu'il est toujours ici, dans ce même projet : le Journal
-      // de la copie du dossier le dit.
-      const [entityAt, dataAt] = [eventTable.columns.indexOf('entity_id'), eventTable.columns.indexOf('data')];
-      const purged = new Set(input.folder ? eventTable.rows.filter((r) => isErased(r[dataAt])).map((r) => String(r[entityAt])) : []);
+      // du fichier le dit.
+      const purged = erasuresOf(eventTable, input.folder !== undefined).ids;
       const ownItem = (id: string) => purged.has(id) && session.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ?', id, P) !== undefined;
       if (existingIn(session, 'items', 'id', foreign).some((id) => !ownItem(id)) || existingIn(session, 'projects', 'id', foreign).length > 0) throw hostile();
     }
+  } else if (session.db.get('SELECT 1 AS x FROM events WHERE project_id = ? LIMIT 1', P)) {
+    // Supprimé pour de bon ici : son Journal effacé garde les identifiants du fichier, qui n'est pas en faute.
+    blockers.push({ reason: 'erased_here', message: PROJECT_FILE_PHRASES.erased_here });
   } else {
     // Collisions : une clé du fichier déjà prise chez le receveur autrement que par ce projet (jamais l'écraser ni le toucher).
     for (const table of body.tables) {
@@ -451,6 +422,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
       `La méthode de ce projet est à vérifier : elle a été publiée avant les contrôles actuels et ${plural(methodProblems.length, 'point doit', 'points doivent')} être corrigé${methodProblems.length > 1 ? 's' : ''} (par exemple : ${displayText(methodProblems[0]!.message)}). Le projet est repris tel quel ; pour corriger, publiez une nouvelle version de la méthode, puis faites-y passer le projet.`,
     );
   }
+  if (!input.folder) warnings.push(...erasedLines(plan?.erasedTitles ?? []));
   if (deletedItems > 0) warnings.push(`${plural(deletedItems, 'élément supprimé voyage', 'éléments supprimés voyagent')} avec le projet, avec leur contenu.`);
   const missing = files.filter((f) => f.state === 'missing' || f.state === 'size-differs' || f.state === 'unreachable').length;
   if (missing > 0) warnings.push(`${plural(missing, 'fichier', 'fichiers')} du projet ${missing > 1 ? 'ne sont pas retrouvés' : 'n’est pas retrouvé'} sur ce poste : ${missing > 1 ? 'ils apparaîtront' : 'il apparaîtra'} comme manquant${missing > 1 ? 's' : ''} jusqu’à ce que ${missing > 1 ? 'les fichiers soient rangés' : 'le fichier soit rangé'} dans le Dossier des documents.`);

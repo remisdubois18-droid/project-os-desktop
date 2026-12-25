@@ -86,7 +86,7 @@ test('copier depuis la fiche : la copie est sous l’original, mêmes étiquette
   await deplierPlusOptions(page.getByRole('dialog')); // NOV-17 (audit du 21/12) : copier sous « Plus d’options »
   const section = page.getByTestId('card-reuse');
   await expect(section).toBeVisible();
-  await expect(section).toContainText('Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance).');
+  await expect(section).toContainText('Copier l’élément reprend le titre, les champs saisis, les étiquettes, la contrainte de date et la date limite. Les listes à cocher suivent avec leur titre, cases décochées, sans responsable ni échéance.');
   await expect(section).toContainText('Les dates sont reprises : changez-les si besoin.');
   await shot(page, 't5-reutiliser-cette-carte');
   await section.getByTestId('card-reuse-copy').click();

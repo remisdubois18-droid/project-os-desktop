@@ -17,6 +17,7 @@ import { simulateMethod, type SimulationReport } from '../../../core/studio/simu
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Sign } from '../../components/icons';
+import { DraftNotKept, useDraftCopy, useWaitingDrafts, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { MenuButton } from '../../components/Menu';
 import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, Modal, Spinner, TabGroups, Tabs } from '../../components/ui';
@@ -25,7 +26,7 @@ import { useGroupedState } from '../../components/use-grouped-state';
 import { reconcileCriticality, setCriticality } from '../../../core/studio/criticality';
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
-import { addStep, citedStepKeys, collectOtherStepKeys, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStepKeyed, stepCitations, type RemovedStep } from '../../../core/studio/editing';
+import { addStep, citedStepKeys, collectOtherStepKeys, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStepKeyed, stepCitations, stepHeir, type RemovedStep } from '../../../core/studio/editing';
 import { ABANDON_LABEL, FRISE, needsTrialReminder, TRY_LABEL, triedMark } from './mots-methodes';
 import { SIMULATION_TRIAL_LINK } from './trial-view';
 import { TrialPanel } from './TrialPanel';
@@ -44,7 +45,7 @@ import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
 import { ADD_STEP_FOCUS, PhaseTimeline } from './PhaseTimeline';
 import { ProjectFieldsRules, RulesEditor } from './RulesEditor';
 import { StepPanel, type PanelFocusRequest } from './StepPanel';
-import { citationsSentence, defaultStepName, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage, stepRestoredRenamedMessage } from './step-messages';
+import { citationsSentence, defaultStepName, heirSentence, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage, stepRestoredRenamedMessage } from './step-messages';
 import { WorkflowsEditor } from './WorkflowsEditor';
 import { studioInserts } from '../registry';
 import type { StudioInsertTarget } from '../types';
@@ -74,6 +75,14 @@ const inFrench = (e: ApiError): ApiError => new ApiError(e.code, e.message, tran
 
 /** Enregistrement refusé avant un archivage : la fenêtre d'archivage dit que rien n'est archivé, puis la raison (problèmes gardés). */
 const notArchived = (e: ApiError): ApiError => new ApiError(e.code, `Le brouillon n’a pas pu être enregistré : il n’est pas archivé. ${e.message}`, e.details);
+
+const FAILED_TITLES = { save: 'Enregistrement impossible', publish: 'Publication impossible', archive: 'Archivage impossible' };
+
+/** Contenu de la copie gardée pendant l'écriture. */
+interface KeptMethod {
+  definition: MethodDefinition;
+  baseChecksum: string | null;
+}
 
 function safeSimulate(def: MethodDefinition): SimulationReport | null {
   try {
@@ -113,7 +122,7 @@ export function DraftEditor({
   const typingStep = useRef<string | null>(null);
   const [historyNote, setHistoryNote] = useState('');
   const [work, setWork] = useGroupedState(INITIAL_WORK);
-  const { saved, baseChecksum, conflict, conflictError, issues, validating, impact, impactError, error, busy } = work;
+  const { failed, saved, baseChecksum, conflict, conflictError, issues, validating, impact, impactError, error, busy } = work;
   const [windows, setWindows] = useGroupedState(NO_WINDOW);
   const { publishing, trying, tried, archiving, archiveError, closeAsk, removing } = windows;
   const [view, setView] = useGroupedState(INITIAL_VIEW);
@@ -143,6 +152,12 @@ export function DraftEditor({
   // sortie, pour « Retour aux méthodes » comme pour la garde de sortie.
   const dirty = def !== null && canonicalJson(def) !== saved;
   dirtyRef.current = dirty;
+
+  // Coupure (coupures-5) : le brouillon modifié est gardé pendant la frappe et proposé à la réouverture. L'empreinte d'où il part l'accompagne :
+  // si le brouillon a été enregistré ailleurs depuis, l'enregistrement ouvre le choix habituel au lieu de l'écraser.
+  const keptStamp = useMemo(() => ({ def, baseChecksum }), [def, baseChecksum]);
+  const waiting = useWaitingDrafts({ kind: 'method', subjectId: `${methodKey}@${version}` }).drafts.length > 0;
+  const copy = useDraftCopy({ kind: 'method', subjectId: `${methodKey}@${version}`, baseVersion: 0, dirty, stamp: keptStamp, read: () => JSON.stringify({ definition: def!, baseChecksum } satisfies KeptMethod) });
 
   // Garde de fermeture : tant que cet éditeur est affiché, une fermeture de la fenêtre avec un brouillon modifié ouvre le
   // dialogue ; sans modification, la fenêtre se ferme directement (leave-guard.ts répond sans rien demander).
@@ -311,6 +326,14 @@ export function DraftEditor({
     setHistoryNote('');
     setDefState(next);
   };
+  /** Reprend le brouillon gardé avant une coupure. */
+  const resumeKept = (kept: DraftCopy) => {
+    const { definition, baseChecksum: from } = JSON.parse(kept.content) as KeptMethod;
+    copy.adopt(kept.id);
+    setDef(definition);
+    // Même contenu que l'écran (coupure juste après un enregistrement) : l'empreinte lue ici reste la bonne.
+    if (canonicalJson(definition) !== saved) setWork({ baseChecksum: from });
+  };
   const stepBack = (direction: 'undo' | 'redo') => {
     const r = direction === 'undo' ? undoChange(history.current, def) : redoChange(history.current, def);
     if (!r) return;
@@ -400,7 +423,7 @@ export function DraftEditor({
    * d'ouvrir le choix « Brouillon modifié ailleurs » : jamais deux fenêtres l'une sous l'autre.
    */
   const save = async (base: string | null = baseChecksum, report: (e: ApiError) => void = (e) => setWork({ error: e })): Promise<boolean> => {
-    setWork({ busy: true, error: null, conflictError: null });
+    setWork({ busy: true, error: null, conflictError: null, failed: 'save' });
     try {
       const sent = def;
       const r = await call('methods.updateDraft', { key: methodKey, version, definition: sent, ...(base ? { baseChecksum: base } : {}) });
@@ -480,6 +503,7 @@ export function DraftEditor({
       // La note n'est envoyée que si elle est remplie (une installation plus ancienne refuserait le paramètre neuf).
       // L'empreinte publiée est celle du brouillon enregistré ou relu ici : un poste resté en arrière ne fige jamais un autre contenu.
       const published = dirty ? savedChecksumRef.current : baseChecksum;
+      setWork({ failed: 'publish' });
       const r = await call('methods.publish', { key: methodKey, version, ...(releaseNote ? { releaseNote } : {}), ...(published ? { checksum: published } : {}) });
       toast.success(`Version ${r.version} publiée`);
       setWindows({ publishing: false });
@@ -499,10 +523,12 @@ export function DraftEditor({
       try {
         if (!(await unchangedElsewhere())) return;
       } catch (e) {
-        setWork({ error: toApiError(e) });
+        setWork({ error: toApiError(e), failed: 'publish' });
         return;
       }
     }
+    // Une version publiée ne se modifie plus : le texte gardé ne serait plus jamais proposé.
+    if (waiting) return setWork({ error: new ApiError('CONFLICT', 'Un texte non enregistré vous attend en haut de la page. Reprenez-le ou supprimez-le, puis publiez.'), failed: 'publish' });
     setWork({ impact: null, impactError: null });
     setWindows({ publishing: true });
     call('documents.checkMethodVersion', { methodKey, version }).then(
@@ -533,7 +559,9 @@ export function DraftEditor({
       // Enregistrement refusé : la fenêtre le dit et rien n'est archivé ; conflit : elle se ferme et le choix s'ouvre (voir `save`).
       if (afterSave && !(await save(baseChecksum, (e) => setWindows({ archiveError: notArchived(e) })))) return;
       const checksum = (afterSave ? savedChecksumRef.current : null) ?? baseChecksum ?? (await call('methods.get', { key: methodKey, version })).checksum;
+      setWork({ failed: 'archive' });
       await call('methods.archiveDraft', { key: methodKey, version, checksum, ...(methodUid ? { methodUid } : {}), ...(reason ? { reason } : {}) });
+      copy.drop();
       toast.success('Brouillon archivé');
       setWindows({ trying: false, archiving: false });
       onBack();
@@ -547,7 +575,10 @@ export function DraftEditor({
 
   const back = () => {
     if (!dirty) return onBack();
-    afterLeaveGuards(onBack);
+    afterLeaveGuards(() => {
+      copy.drop();
+      onBack();
+    });
   };
 
   // Frise des étapes (SM-09). Chaque geste modifie le brouillon local comme toute autre saisie ; rien n'est enregistré seul.
@@ -606,7 +637,7 @@ export function DraftEditor({
     if (!removed) return;
     const neighbour = def.phases[at + 1]?.key ?? def.phases[at - 1]?.key ?? null;
     setDef(next);
-    setView({ selectedStep: neighbour, timelineFocus: neighbour ?? ADD_STEP_FOCUS });
+    setView({ selectedStep: neighbour, place: { ...place, phasesItem: neighbour ? { step: neighbour } : null }, ...(mode === 'simple' ? { timelineFocus: neighbour ?? ADD_STEP_FOCUS } : {}) });
     setUndo({ removed, label: removed.step.label });
     setAnnouncement(stepRemovedMessage(removed.step.label));
   };
@@ -679,6 +710,7 @@ export function DraftEditor({
             bare
             label={<Sign kind="more" />}
             ariaLabel="Autres gestes sur ce brouillon"
+            testId="draft-more"
             entries={[
               {
                 key: 'archiver',
@@ -694,7 +726,9 @@ export function DraftEditor({
         </div>
       </header>
 
-      <ErrorBanner error={error} title={error ? 'Enregistrement impossible' : undefined} />
+      {!dirty && <WaitingDrafts kind="method" subjectId={`${methodKey}@${version}`} resumeLabel="Reprendre ce brouillon" onResume={resumeKept} />}
+      <DraftNotKept copy={copy} />
+      <ErrorBanner error={error} title={error ? FAILED_TITLES[failed] : undefined} />
 
       <section className={`studio-validation ${blockingCount > 0 ? 'has-errors' : ''}`} aria-label="Validation de la méthode" aria-live="polite">
         {validating && issues.length === 0 ? (
@@ -725,6 +759,14 @@ export function DraftEditor({
 
       {otherKeysError && <p className="muted small">Les noms courts des autres versions de la méthode n’ont pas pu être relus : une étape neuve ne peut pas être garantie différente de celles-ci.</p>}
       <RevealContext.Provider value={reveal}>
+      {undo && (
+        <div className="banner banner-info studio-undo">
+          Étape « {undo.label} » retirée.{' '}
+          <Button size="sm" onClick={undoRemove}>
+            {FRISE.undoRemove}
+          </Button>
+        </div>
+      )}
       {mode === 'simple' && (
         <>
           <PhaseTimeline
@@ -741,14 +783,6 @@ export function DraftEditor({
             focusKey={timelineFocus}
             onFocused={() => setView({ timelineFocus: null })}
           />
-          {undo && (
-            <div className="banner banner-info studio-undo">
-              Étape « {undo.label} » retirée.{' '}
-              <Button size="sm" onClick={undoRemove}>
-                {FRISE.undoRemove}
-              </Button>
-            </div>
-          )}
           {stepKey && (
             <StepPanel
               def={def}
@@ -834,7 +868,7 @@ export function DraftEditor({
             {tab === 'workflows' && <StudioInserts target="workflows" def={def} setDef={setDef} alerts={0} />}
             {tab === 'views' && <ViewsEditor def={def} onChange={setDef} selected={place.viewIndex} onSelect={(viewIndex) => setView({ place: { ...place, viewIndex } })} />}
             {tab === 'dashboard' && <DashboardEditor def={def} onChange={setDef} />}
-            {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} avoidKeys={avoidKeys} selected={place.phasesItem} onSelect={(phasesItem) => setView({ place: { ...place, phasesItem } })} />}
+            {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} avoidKeys={avoidKeys} selected={place.phasesItem} onSelect={(phasesItem) => setView({ place: { ...place, phasesItem } })} onRemove={(key) => setWindows({ removing: key })} />}
             {tab === 'rules' && (
               <div className="studio-panel">
                 <RulesEditor def={def} onChange={setDef} />
@@ -894,6 +928,7 @@ export function DraftEditor({
               ))}
             </ul>
           )}
+          {heirSentence(removingCitations, stepHeir(def, removingStep.key)?.label ?? null) && <p>{heirSentence(removingCitations, stepHeir(def, removingStep.key)?.label ?? null)}</p>}
           <p>{REMOVE_REASSURANCE}</p>
         </Modal>
       )}
@@ -972,6 +1007,7 @@ export function DraftEditor({
             onCancel={() => setWindows({ closeAsk: false })}
             onQuit={() => {
               setWindows({ closeAsk: false });
+              copy.drop();
               answerClose(true);
             }}
             onSave={() => {

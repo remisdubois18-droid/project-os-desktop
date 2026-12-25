@@ -256,4 +256,28 @@ export const documentsMigrations: Migration[] = [
       db.exec('ALTER TABLE document_versions ADD COLUMN made_from TEXT');
     },
   },
+  {
+    id: 'documents.0011_ouvertures',
+    description: 'Documents ouverts depuis ce poste, dans un dossier de projet tenu à plusieurs (D-538)',
+    up(db) {
+      // Propre au poste, sans clé étrangère comme `document_working_copies`. seen : empreinte du fichier à son ouverture. locked : un logiciel a posé son
+      // fichier de verrou depuis ; quand il n'y est plus, le document est refermé.
+      db.exec(`
+        CREATE TABLE document_openings (
+          document_id TEXT PRIMARY KEY,
+          opened_at TEXT NOT NULL,
+          seen TEXT NOT NULL,
+          locked INTEGER NOT NULL DEFAULT 0 CHECK (locked IN (0, 1))
+        );
+      `);
+    },
+  },
+  {
+    id: 'documents.0012_ouvertures_reconnues',
+    description: 'Documents ouverts depuis ce poste : texte reconnu comme celui de la personne, pas encore enregistré (D-538)',
+    up(db) {
+      // written : empreinte de ce texte. Rouvrir le document ne le fait pas passer pour celui d'un collègue, ni l'inverse.
+      db.exec('ALTER TABLE document_openings ADD COLUMN written TEXT');
+    },
+  },
 ];

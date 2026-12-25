@@ -238,10 +238,10 @@ function checkStages(kind: KindId, plan: StagePlan, a: GuidedAnswers, out: Issue
     seen.add(sameName(name));
   }
   if (!stages.some((s) => s.kind === 'done' || s.kind === 'cancelled')) {
-    out.push({ path, message: 'Un statut doit être « terminé » ou « abandonné » : sans lui, rien ne peut être clos.' });
+    out.push({ path, message: 'Un statut doit être de la sorte « Terminée » ou « Abandonnée » : sans lui, rien ne peut être clos.' });
   }
   if (!stages.some((s) => s.kind === 'todo' || s.kind === 'active' || s.kind === 'blocked')) {
-    out.push({ path, message: 'Un statut doit être « pas commencé », « en cours » ou « bloqué » : une carte doit pouvoir démarrer.' });
+    out.push({ path, message: 'Un statut doit être de la sorte « Pas commencée », « En cours » ou « Bloquée » : une carte doit pouvoir démarrer.' });
   }
 }
 

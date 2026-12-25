@@ -107,7 +107,7 @@ const valueOf = (b: Block, name: string): string | null => {
 export const isRecurring = (text: string): boolean => blocksOf(text).blocks.some((b) => b.own.some((l) => ['RRULE', 'RDATE', 'RECURRENCE-ID'].includes(nameOf(l.text))));
 
 /** Durée iCalendar (`P1D`, `PT1H30M`, `P2W`) en jours et minutes ; `null` : illisible. */
-function duration(v: string): { days: number; minutes: number } | null {
+export function duration(v: string): { days: number; minutes: number } | null {
   const m = /^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?$/.exec(v.trim());
   if (!m) return null;
   return { days: Number(m[1] ?? 0) * 7 + Number(m[2] ?? 0), minutes: Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0) };

@@ -99,7 +99,7 @@ describe('accord par assistant : les cases (ap-T4)', () => {
 });
 
 describe('« Renouveler l’accord » (ap-T4)', () => {
-  it('absent quand l’accord couvre tous les genres de ses assistants (aussi pour un accord ancien)', () => {
+  it('absent quand l’accord couvre tous les genres de ses assistants ; présent pour un accord ancien, qui ne nomme pas la date de la réunion', () => {
     expect(needsRenewal(config())).toBe(false);
     const legacy = config({
       consent: {
@@ -109,7 +109,8 @@ describe('« Renouveler l’accord » (ap-T4)', () => {
         dataSent: ['le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez', 'des consignes fixes (ci-dessous), sans aucune autre donnée du projet'],
       },
     });
-    expect(needsRenewal(legacy)).toBe(false);
+    // Genre ajouté depuis (`meeting.date`) : la demande part toujours sans lui, et l'accord se renouvelle pour le joindre.
+    expect(needsRenewal(legacy)).toBe(true);
     expect(renderToStaticMarkup(createElement(AssistantConsentRenewal, { config: config(), onDone: () => undefined }))).toBe('');
   });
 

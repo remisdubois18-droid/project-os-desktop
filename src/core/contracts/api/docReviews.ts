@@ -15,6 +15,8 @@ export interface DocReviewReviewer {
   /** Colonne gardée telle quelle : `null` pour tout relecteur nommé dans cette version. */
   accountId: string | null;
   name: string;
+  /** Autres noms de la même personne, renommée depuis (D-549) : ses rôles les portent peut-être. Absent : aucun. */
+  otherNames?: string[];
   verdict: VisaVerdict | null;
   reason: string | null;
   /** Vrai : visa reçu, inscrit avec sa source ; faux avec un visa : donné par le relecteur lui-même (D-535), ou ligne ancienne. */
@@ -70,6 +72,8 @@ export interface DocReviewList {
   circuits: DocReviewCircuit[];
   /** D-535 : projet partagé, noms des membres qui peuvent y donner leur visa. Absent sinon. */
   members?: string[];
+  /** Pourquoi aucun geste de visa n'est offert : projet qui n'est plus actif, document supprimé, droit qui manque. Absent : ils le sont. */
+  readOnly?: string;
 }
 
 /** D-594 : visas encore attendus d'un document, circuit ouvert. */
@@ -79,6 +83,9 @@ export interface DocReviewPending {
   version: number;
   given: number;
   total: number;
+  /** Parmi les visas donnés : « Favorable avec réserves », « Défavorable ». */
+  reserves: number;
+  unfavorable: number;
   /** Relecteurs dont le visa est attendu maintenant, dans l'ordre du circuit ; l'un après l'autre (D-610) : le premier seul. */
   waiting: string[];
   dueOn: string | null;
@@ -101,6 +108,7 @@ const givenAs = z.strictObject({
 
 export const docReviewParams = {
   'docReview.list': z.strictObject({ documentId: idSchema }),
+  /** `versionId` décide de la version visée ; `version` est le numéro lu à l'écran, qui a pu changer depuis (D-538). */
   'docReview.open': z.strictObject({
     documentId: idSchema,
     versionId: idSchema,

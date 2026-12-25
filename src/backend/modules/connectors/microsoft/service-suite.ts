@@ -20,10 +20,11 @@ import type { M365Deposit, M365DepositPreview, M365Fetched, M365Folder, M365Plac
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
 import type { DocumentVersion } from '../../../../core/contracts/api/documents';
 import type { FieldValues } from '../../../../core/contracts/entities';
-import type { ObjectTypeDef } from '../../../../core/contracts/method';
+import type { MethodDefinition, ObjectTypeDef } from '../../../../core/contracts/method';
 import { M365_FILE_MAX_BYTES, M365_FOLDER_MAX_ENTRIES, M365_SITES_MAX, childrenTarget, depositFileName, driveFileNameProblems, readDrive, readDriveEntry, readSite, safeWebUrl, sortDriveEntries, uploadTarget } from '../../../../core/connectors/microsoft/files';
 import { PLANNER_MAX_PLANS, PLANNER_MAX_TASKS, PLANNER_SOURCE, PLANNER_TOOL, plannerDescription, plannerProgress, readPlan, readTask, type PlannerTask } from '../../../../core/connectors/microsoft/planner';
 import { findType, typesWithTrait } from '../../../../core/domain/method-model';
+import { dueKey } from '../../../../core/domain/work-due';
 import { newId } from '../../../../core/domain/ids';
 import { plural } from '../../../../core/domain/text';
 import { scrubSecrets } from '../../../../core/providers/transport';
@@ -32,6 +33,7 @@ import { writeFileAtomic } from '../../../util/files';
 import { INTERNET_ZONE, writeZoneMark } from '../../../util/zone-mark';
 import { checksumOf, sha256 } from '../../../util/hash';
 import { isWithinDirectory } from '../../../util/paths';
+import { awaitedRefusal } from '../../../workspace/awaited-contents';
 import { documentsFolderOf } from '../../../workspace/integrity';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, type AccordWords } from '../accord';
 import { OUTCOME_UNKNOWN } from '../mail-wire';
@@ -71,16 +73,19 @@ interface FolderMeta {
   webUrl: string | null;
 }
 
+interface PlannerFields {
+  due: string | null;
+  start: string | null;
+  description: string | null;
+  labels: string[];
+}
+
 /** Champs de l'action remplis depuis une tâche Planner, selon les rôles du type (date pour l'échéance et le début). */
-function plannerFields(type: ObjectTypeDef): { due: string | null; start: string | null; description: string | null; labels: string[] } {
-  const field = (role: 'due' | 'start' | 'description', kinds: readonly string[]) => {
-    const key = type.roles?.[role];
-    const def = key ? type.fields.find((f) => f.key === key) : undefined;
-    return def && kinds.includes(def.type) ? def : null;
-  };
-  const due = field('due', ['date']);
-  const start = field('start', ['date']);
-  const description = field('description', ['longtext', 'text']);
+function plannerFields(def: MethodDefinition, type: ObjectTypeDef): PlannerFields {
+  const field = (key: string | undefined, kinds: readonly string[]) => type.fields.find((f) => f.key === key && kinds.includes(f.type)) ?? null;
+  const due = field(dueKey(def, type.key), ['date']);
+  const start = field(type.roles?.start, ['date']);
+  const description = field(type.roles?.description, ['longtext', 'text']);
   return {
     due: due?.key ?? null,
     start: start?.key ?? null,
@@ -198,6 +203,7 @@ export class MicrosoftSuiteService extends MicrosoftService {
     const latest = Math.max(...doc.versions.map((v) => v.version));
     const version = p.versionId ? doc.versions.find((v) => v.id === p.versionId) : doc.versions.find((v) => v.version === latest);
     if (!version) throw new PosError('NOT_FOUND', 'Version du document introuvable. Rien n’a été envoyé.');
+    if (version.awaited) throw awaitedRefusal(`Le fichier de la version ${version.version}`, version.awaited);
     if (!version.intact || !existsSync(version.absolutePath)) throw new PosError('CONFLICT', `Le fichier de la version ${version.version} a disparu ou a été modifié sur le disque : il n’est pas déposé.`);
     const size = statSync(version.absolutePath).size;
     if (size > M365_FILE_MAX_BYTES) throw new PosError('VALIDATION', `Fichier trop gros pour un dépôt (${Math.ceil(size / 1024 / 1024)} Mo ; ${M365_FILE_MAX_BYTES / 1024 / 1024} Mo au plus). Rien n’a été envoyé.`);
@@ -340,7 +346,7 @@ export class MicrosoftSuiteService extends MicrosoftService {
   }
 
   /** Tâches d'un plan et ce qu'elles deviendraient dans le projet : même calcul pour l'aperçu et la reprise. */
-  private async plannerProposal(p: PlannerInput): Promise<{ preview: M365PlannerPreview; tasks: Map<string, PlannerTask>; type: ObjectTypeDef; buckets: Map<string, string> }> {
+  private async plannerProposal(p: PlannerInput): Promise<{ preview: M365PlannerPreview; tasks: Map<string, PlannerTask>; type: ObjectTypeDef; keys: PlannerFields; buckets: Map<string, string> }> {
     const r = await this.using(p.id, 'planner');
     const project = this.s.projects.get(p.projectId);
     this.s.projects.assertWritable(project);
@@ -386,12 +392,13 @@ export class MicrosoftSuiteService extends MicrosoftService {
       tasks.set(t.id, t);
       proposals.push({ taskId: t.id, title: t.title, bucket: t.bucketId ? (buckets.get(t.bucketId) ?? null) : null, due: t.due, start: t.start, progress: plannerProgress(t.percentComplete) as M365PlannerTaskProposal['progress'], already: known });
     }
-    const filled = plannerFields(type);
+    const filled = plannerFields(def, type);
     const fingerprint = checksumOf({ kind: 'planner', account: [r.id, r.client_id, r.graph, r.username], project: project.id, plan, type: type.key, filled, proposals });
     return {
       preview: { planId: plan.id, planTitle: plan.title, typeKey: type.key, typeLabel: type.label, filled: filled.labels, tasks: proposals, doneWithheld, problems, fingerprint },
       tasks,
       type,
+      keys: filled,
       buckets,
     };
   }
@@ -401,7 +408,7 @@ export class MicrosoftSuiteService extends MicrosoftService {
   }
 
   async plannerImport(p: PlannerInput & { taskIds: string[]; fingerprint: string }): Promise<M365PlannerImport> {
-    const { preview, tasks, type, buckets } = await this.plannerProposal(p);
+    const { preview, tasks, type, keys, buckets } = await this.plannerProposal(p);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le plan a changé dans Planner (ou dans le projet) depuis l’aperçu : revoyez l’aperçu. Rien n’a été ajouté.');
     const chosen = [...new Set(p.taskIds)];
     const byId = new Map(preview.tasks.map((t) => [t.taskId, t]));
@@ -410,7 +417,6 @@ export class MicrosoftSuiteService extends MicrosoftService {
       if (!t) throw new PosError('VALIDATION', 'Une tâche retenue ne figure pas dans l’aperçu : revoyez l’aperçu. Rien n’a été ajouté.');
       if (t.already) throw new PosError('CONFLICT', `La tâche « ${t.title} » est déjà reprise dans ce projet (${t.already.ref}${t.already.inTrash ? ', à la corbeille' : ''}) : elle n’est pas recréée. Rien n’a été ajouté.`);
     }
-    const keys = plannerFields(type);
     const importId = newId();
     const created: M365PlannerImport['created'] = [];
     // Tout ou rien : une action refusée (règle de la méthode, projet fermé) annule les autres.

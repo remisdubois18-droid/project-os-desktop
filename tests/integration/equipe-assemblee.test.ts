@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { vaultLockedError } from '../../src/backend/app/secrets';
+import { TeamBook } from '../../src/backend/modules/team/changes/book';
 import { VAULT_LOOK } from '../../src/backend/modules/team/here';
-import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchange';
+import { EXCHANGE_TIMES, teamExchangeOf } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
-import { Ordinateur, admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, projetPartage, renomme, tour } from '../helpers/equipe-assemblee';
+import { Ordinateur, admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, profil, projetPartage, renomme, tour } from '../helpers/equipe-assemblee';
 import { lotOf } from '../helpers/lot-ecran';
 
 equipeAssemblee();
@@ -121,7 +122,7 @@ describe('une équipe par un dossier partagé', () => {
     const modification = (await ana.equipe()).profiles.find((p) => p.name === 'Modification')!;
     const memberId = (await membre(bo)).id;
     await tour(ana, bo, ana);
-    EXCHANGE_TIMES.soonMs = 20;
+    Object.assign(EXCHANGE_TIMES, { soonMs: 20, againMs: 20 });
     const part = async (quoi: string, geste: () => Promise<unknown>): Promise<void> => {
       await geste();
       await vi.waitFor(async () => expect([quoi, await ana.call('team.exchange')]).toMatchObject([quoi, { toSend: 0, running: false, problem: null }]), 5_000);
@@ -150,6 +151,34 @@ describe('une équipe par un dossier partagé', () => {
     expect(await ana.fiches(projet)).toContain('Du portable');
     expect(await bo.fiches(projet)).toContain('Du portable');
   }, 60_000);
+
+  it('un nouveau venu reçoit un long projet par parts, et son écran dit où il en est', async () => {
+    const { projet, fiche } = await projetPartage();
+    for (let i = 0; i < 450; i++) await renomme(ana, fiche, `Titre ${i}`);
+    await tour(ana);
+    const cy = await ordinateur('Cy');
+    await admet(ana, cy);
+    await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(cy)).id, access: { kind: 'profile', profileId: (await profil('Modification')).id } });
+    await tour(ana);
+    const parts: number[] = [];
+    const vues: string[] = [];
+    const recevoir = TeamBook.prototype.receive;
+    const espion = vi.spyOn(TeamBook.prototype, 'receive').mockImplementation(function (this: TeamBook, scope, de, from, envois) {
+      parts.push(envois.length);
+      const { incoming } = teamExchangeOf(cy.s, cy.app.settings).view();
+      if (incoming) vues.push(`${incoming.done} sur ${incoming.total > 450}`);
+      recevoir.call(this, scope, de, from, envois);
+    });
+    try {
+      await tour(cy, cy);
+    } finally {
+      espion.mockRestore();
+    }
+    expect(Math.max(...parts)).toBe(200);
+    expect(vues.length).toBeGreaterThan(1);
+    expect((await cy.call('items.get', { id: fiche })).title).toBe('Titre 449');
+    expect((await cy.call('team.exchange')).incoming).toBeUndefined();
+  }, 120_000);
 
   it.each(['avant', 'après'])('base restaurée : ce qui était parti revient, ce qui ne l’était pas part (saisie %s le retour en ligne)', async (quand) => {
     const { bo, projet, fiche } = await projetPartage();

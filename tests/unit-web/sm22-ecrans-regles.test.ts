@@ -11,6 +11,9 @@ import editeurSource from '../../src/renderer/features/studio/DraftEditor.tsx?ra
 import sourcePhrase from '../../src/renderer/features/studio/RuleSentence.tsx?raw';
 import { atelier } from '../helpers/sm22-atelier';
 
+/** Comparaisons proposées pour toute question (G-studio-7). */
+const RENSEIGNE = ['est renseigné', 'n’est pas renseigné'];
+
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined, confirm: () => false };
 
@@ -197,7 +200,7 @@ describe('SM-22 (1) — une règle de la méthode en phrase : SI … ALORS …, 
     const arbre = phrase({}, 'regle_crit');
     const question = champ(arbre, 'select', `Question de la condition 1 de la règle de la méthode « Criticité élevée »`);
     expect(lister(question)).toEqual(expect.arrayContaining(['Criticité du projet', 'Fournisseur externe', 'Décision : Validation de l’étude']));
-    expect(lister(champ(arbre, 'select', `Comparaison de la condition 1 de la règle de la méthode « Criticité élevée »`))).toEqual(['est', 'au moins']);
+    expect(lister(champ(arbre, 'select', `Comparaison de la condition 1 de la règle de la méthode « Criticité élevée »`))).toEqual(['est', 'au moins', ...RENSEIGNE]);
     expect(lister(champ(arbre, 'select', `Valeur de la condition 1 de la règle de la méthode « Criticité élevée »`))).toEqual(['Standard', 'Élevée', 'Critique']);
   });
   it('changer la valeur, l’effet, l’élément visé : un seul changement à la fois, la règle reste valide', () => {
@@ -222,6 +225,32 @@ describe('SM-22 (1) — une règle de la méthode en phrase : SI … ALORS …, 
     expect(lister(champ(deux, 'select', `Lier les conditions ${nom}`))).toEqual(['et', 'ou']);
     change(champ(deux, 'select', `Lier les conditions ${nom}`), 'any');
     expect((regle(recu.at(-1)!, 'regle_dp').when as Souple).op).toBe('any');
+  });
+  it('une case à cocher se compare à Oui ou Non, et « est renseigné » ne demande aucune valeur (G-studio-6 et 7)', () => {
+    const def: Souple = structuredClone(DEF);
+    def.projectFields.push({ key: 'urgent', label: 'Urgent', type: 'boolean' });
+    def.conditionalRules[0].when = { op: 'eq', field: 'urgent', value: true };
+    const recu: MethodDefinition[] = [];
+    const arbre = phrase({ onChange: (d) => recu.push(d) }, 'regle_dp', def);
+    const valeur = champ(arbre, 'select', `Valeur de la condition 1 ${nom}`);
+    expect(valeur!.props.value).toBe('true');
+    expect(lister(valeur)).toEqual(['Oui', 'Non']);
+    change(valeur, 'false');
+    expect(regle(recu.at(-1)!, 'regle_dp').when).toEqual({ op: 'eq', field: 'urgent', value: false });
+    change(champ(arbre, 'select', `Comparaison de la condition 1 ${nom}`), 'not_filled');
+    expect(regle(recu.at(-1)!, 'regle_dp').when).toEqual({ op: 'not', condition: { op: 'filled', field: 'urgent' } });
+    fake.unmount();
+    const apres = phrase({}, 'regle_dp', recu.at(-1)!);
+    expect(champ(apres, 'select', `Valeur de la condition 1 ${nom}`)).toBeUndefined();
+    expect(champ(apres, 'input', `Valeur de la condition 1 ${nom}`)).toBeUndefined();
+    expect(texte(apres)).toContain('« Urgent » n’est pas renseigné');
+  });
+  it('une condition sur le titre se lit « Titre » dans la liste, jamais la première question', () => {
+    const def: Souple = structuredClone(DEF);
+    def.conditionalRules[0].when = { op: 'filled', field: 'title' };
+    const question = champ(phrase({}, 'regle_dp', def), 'select', `Question de la condition 1 ${nom}`);
+    expect(question!.props.value).toBe('q:title');
+    expect(lister(question)[0]).toBe('Titre');
   });
   it('une décision de point : les quatre états en toutes lettres', () => {
     const def: Souple = structuredClone(DEF);

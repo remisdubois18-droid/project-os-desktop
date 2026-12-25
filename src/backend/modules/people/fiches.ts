@@ -2,18 +2,23 @@
 import { nameMatcher } from '../../../core/people/everything';
 import type { PeopleFichesPort } from '../../../core/people/port';
 import type { PurgedEventData } from '../../../core/trash';
+import { NO_RESOURCES_PEOPLE, RESOURCES_PEOPLE_SERVICE, type ResourcesPeoplePort } from '../../../core/resources';
 import { readDocument } from '../../../core/ui/layout';
-import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople } from './read';
 import { cellTexts, scanPages, scanTables } from './scan';
 
-/** Tables qui décrivent la fiche elle-même : y figurer n'est pas être cité. Effacées avec elle. */
-const OWN_BY_ID = ['people_aliases', 'resources_capacities', 'resources_rates', 'resources_known_people'] as const;
+/** Taux propres à un projet et note montrée : ils décrivent la fiche, et partent avec elle quand elle est effacée. */
+const OWN_BY_ID = ['resources_project_rates', 'team_shown_notes'] as const;
+/** Taux et notes fermés d'un projet partagé (D-544) : les temps eux-mêmes citent la personne. Effacés avec elle là où l'on est responsable. */
+const SEALED_BY_ID = ['sealed_rates', 'sealed_notes', 'sealed_keys'] as const;
 /** Lignes du Journal qui règlent la fiche (capacité, taux) : elles la décrivent, et perdent leur contenu avec elle. */
 const OWN_EVENT_KINDS: ReadonlySet<unknown> = new Set(['resource_capacity', 'resource_rate']);
-/** `ui_preferences` : une recherche enregistrée au nom d'une personne (D-600) est un raccourci, pas une citation ; elle part avec la fiche. */
-const OWN: ReadonlySet<string> = new Set(['people', 'people_distinct', 'actors', 'ui_preferences', ...OWN_BY_ID]);
+/**
+ * Tables qui décrivent la fiche elle-même : y figurer n'est pas être cité. Effacées avec elle (`removeCard`).
+ * `ui_preferences` : une recherche enregistrée au nom d'une personne (D-600) est un raccourci, pas une citation ; elle part avec la fiche.
+ */
+const OWN: ReadonlySet<string> = new Set(['people', 'people_distinct', 'actors', 'ui_preferences', 'people_aliases', 'resources_capacities', 'resources_rates', 'resources_known_people', ...OWN_BY_ID, ...SEALED_BY_ID]);
 
 /** Retire les recherches enregistrées qui portent un de ces noms (nom, mots, responsable) ; un document illisible reste comme il est. */
 function forgetSearches(s: WorkspaceSession, names: readonly string[]): void {
@@ -25,6 +30,14 @@ function forgetSearches(s: WorkspaceSession, names: readonly string[]): void {
     if (searches.length === doc.searches.length) continue;
     s.db.run("UPDATE ui_preferences SET data = ?, rev = rev + 1, updated_at = ? WHERE account_key = ? AND scope = 'searches'", JSON.stringify({ ...doc, searches }), s.now(), row.account_key);
   }
+}
+
+/** Retire une fiche, ses autres écritures et ce que l'Espace de travail gardait d'elle seule (taux, capacité). */
+export function removeCard(s: WorkspaceSession, id: string): number {
+  const cited = s.db.get('SELECT 1 AS x FROM people_cited WHERE person_id = ?', id) !== undefined;
+  s.service<ResourcesPeoplePort>(RESOURCES_PEOPLE_SERVICE, () => NO_RESOURCES_PEOPLE).personRemoved(id, cited);
+  s.db.run('DELETE FROM people_aliases WHERE person_id = ?', id);
+  return s.db.run('DELETE FROM people WHERE id = ?', id).changes;
 }
 
 export function peopleFiches(s: WorkspaceSession): PeopleFichesPort {
@@ -73,9 +86,14 @@ export function peopleFiches(s: WorkspaceSession): PeopleFichesPort {
           // Par le nom aussi : une fiche fusionnée avait un autre identifiant.
           if (e.entity_id === p.id || cellTexts(e.data).some((x) => matcher.test(x.text))) s.db.run("UPDATE events SET changes = '[]', data = ? WHERE seq = ?", token, e.seq);
         }
-        for (const table of OWN_BY_ID) s.db.run(`DELETE FROM ${quoteIdent(table)} WHERE person_id = ?`, p.id);
+        for (const table of SEALED_BY_ID) {
+          for (const { id } of s.db.all<{ id: string }>(`SELECT DISTINCT project_id AS id FROM ${table} WHERE person_id = ?`, p.id)) {
+            if (s.teamRightsOf?.(s, id)?.owner !== false) s.db.run(`DELETE FROM ${table} WHERE project_id = ? AND person_id = ?`, id, p.id);
+          }
+        }
+        for (const table of OWN_BY_ID) s.db.run(`DELETE FROM ${table} WHERE person_id = ?`, p.id);
         for (const name of [p.name, ...p.aliases.map((a) => a.name)]) s.db.run('DELETE FROM people_distinct WHERE name_a = ? OR name_b = ?', name, name);
-        n += s.db.run('DELETE FROM people WHERE id = ?', p.id).changes;
+        n += removeCard(s, p.id);
       }
       if (erased.length > 0) forgetSearches(s, erased);
       return n;

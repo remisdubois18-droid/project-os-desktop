@@ -11,6 +11,7 @@ import { compareFreeColumns, freeBoardColumns, validateColumnLabel, type FreeCol
 import { rankBeside } from '../../../../core/domain/board-arrange';
 import { COLUMN_INTAKE_MESSAGE, COLUMN_LAST_MESSAGE, intakeColumnId } from '../../../../core/domain/board-archive';
 import { call, toApiError } from '../../../api/client';
+import { refusal } from '../../../api/refusal';
 import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
 import { INTAKE_BADGE, archiveColumnName, columnArchivedAnnouncement } from './kanban-archive-messages';
@@ -95,8 +96,8 @@ function ColumnsPanel({ projectId, columns, allColumns, onMove, placements = [],
       await action();
       return true;
     } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
+      const { title, lines } = refusal(toApiError(e));
+      toast.error(title, lines);
       return false;
     } finally {
       busy.current = false;

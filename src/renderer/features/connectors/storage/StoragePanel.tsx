@@ -5,7 +5,7 @@ import type { StorageAccount } from '../../../../core/contracts/api/connectors-g
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { exceptProjectContent } from '../../../api/refresh';
-import { Badge, Button, ErrorBanner, FormField } from '../../../components/ui';
+import { Badge, Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { AccountHead, TestResult } from '../AccountSection';
 import { StorageDocuments } from './StorageDocuments';
@@ -57,6 +57,7 @@ function FolderCard({ account, onChange }: { account: StorageAccount; onChange: 
   const [password, setPassword] = useState('');
   const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
   const { busy, error, run } = useRunner();
+  const [removing, setRemoving] = useState(false);
   const toEnter = account.secret === 'absent' || account.secret === 'reenter' || test?.ok === false;
   return (
     <li className="connectors-account" data-storage-account={account.label}>
@@ -64,7 +65,7 @@ function FolderCard({ account, onChange }: { account: StorageAccount; onChange: 
         name={account.label}
         state={<Badge tone={account.secret === 'ok' ? 'success' : 'warning'}>{SECRET_LABELS[account.secret]}</Badge>}
         busy={busy}
-        rare={[{ label: 'Retirer le dossier', onSelect: () => void run(async () => { await call('connectors.storageArchive', { id: account.id, rev: account.rev }); onChange(); }) }]}
+        rare={[{ label: 'Retirer le dossier…', onSelect: () => setRemoving(true) }]}
       >
         {account.mine && account.secret === 'ok' && (
           <Button size="sm" disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.storageTest', { id: account.id })))}>
@@ -86,6 +87,26 @@ function FolderCard({ account, onChange }: { account: StorageAccount; onChange: 
             Enregistrer le mot de passe
           </Button>
         </div>
+      )}
+      {removing && (
+        <Modal
+          title={`Retirer le dossier « ${account.label} »`}
+          onClose={() => setRemoving(false)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setRemoving(false)}>
+                Annuler
+              </Button>
+              <Button variant="danger" disabled={busy} onClick={() => void run(async () => { await call('connectors.storageArchive', { id: account.id, rev: account.rev }); setRemoving(false); onChange(); })}>
+                Retirer
+              </Button>
+            </>
+          }
+        >
+          <p>Le mot de passe est effacé de ce poste. Les fichiers restent sur le serveur.</p>
+          <p>Pour vous en servir de nouveau, il faudra ressaisir l’adresse et le mot de passe.</p>
+          <ErrorBanner error={error} />
+        </Modal>
       )}
       <p className="small muted">Retirer efface le mot de passe de ce poste. Les fichiers restent sur le serveur.</p>
       {test && <TestResult test={test} />}

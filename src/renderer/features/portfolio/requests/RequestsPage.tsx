@@ -15,6 +15,7 @@ import { plural } from '../../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { sectionAnchorOf, useNavigation } from '../../../shell/navigation';
+import { SharingNote } from '../SharingNote';
 import { Rules, todayIso } from '../shared';
 import { AnswerTag, costLabel, scoreLabel, StatusTag } from './request-text';
 import { RequestBoard } from './RequestBoard';
@@ -109,8 +110,9 @@ export function RequestsPage() {
         <div>
           <h1>Demandes</h1>
           <p className="muted">Les besoins reçus, avant qu’ils deviennent des projets.</p>
+          <SharingNote />
         </div>
-        <Button variant="primary" onClick={() => setCreating(true)}>
+        <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
           Nouvelle demande
         </Button>
       </header>

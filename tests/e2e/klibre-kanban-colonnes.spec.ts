@@ -283,7 +283,7 @@ test('« Commencer avec les statuts de la méthode » : un tableau à étapes sa
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet sans colonne');
-  // Une vue Kanban ajoutée à la méthode après la création du projet n'a pas de colonne de départ : le projet y est migré.
+  // Une vue Kanban ajoutée à la méthode après la création du projet : le projet y passe, et le tableau s'ouvre avec ses colonnes (studio-1).
   const project = (await api<{ project: { rev: number; methodKey: string; methodVersion: string } }>(page, 'projects.get', { id: projectId })).project;
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: project.methodKey, version: project.methodVersion }, key: 'essai.deux_tableaux', name: 'Deux tableaux d’essai' });
   const def = structuredClone(draft.definition);
@@ -292,8 +292,13 @@ test('« Commencer avec les statuts de la méthode » : un tableau à étapes sa
   const published = await api<{ version: string }>(page, 'methods.publish', { key: draft.key, version: draft.version });
   await api(page, 'projects.migrate', { id: projectId, rev: project.rev, toVersion: published.version, toKey: draft.key, acceptDataLoss: true });
   for (const t of ['Une', 'Deux']) await api(page, 'items.create', { projectId, typeKey: 'action', title: t });
+  // Un tableau ajouté au projet sans ses colonnes, lui, s'ouvre vide.
+  await api(page, 'board.addBoard', { projectId, name: 'Tableau vide', typeKeys: ['action'], labelId: null, statusColumns: false });
   await ouvrirProjet(page, 'Projet sans colonne');
   await ongletProjet(page, 'Second tableau', { exact: true });
+  await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['A-1', 'A-2']);
+  await ongletProjet(page, 'Tableau vide', { exact: true });
   await expect(page.getByTestId('kanban-add-column')).toContainText('Ce tableau n’a pas encore de colonnes.');
   await expect(page.locator('.kanban-col')).toHaveCount(1);
   await expect(page.locator('.kanban-col[data-column-id=""] .kanban-card')).toHaveCount(2);
@@ -307,6 +312,8 @@ test('« Commencer avec les statuts de la méthode » : un tableau à étapes sa
   for (const ref of ['A-1', 'A-2']) await expect(step(page, ref)).toHaveText('Statut « À faire »');
   const history = await api<{ action: string }[]>(page, 'history.list', { projectId, limit: 200 });
   expect(history.filter((e) => e.action === 'board.columnsAdded')).toHaveLength(1);
+  // Ces colonnes suivent les statuts : la ligne du choix du chef de projet est là.
+  await expect(page.getByTestId('kanban-status-line')).toBeVisible();
   await app.close();
 });
 

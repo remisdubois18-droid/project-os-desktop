@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PROJECT_COPY_ITEMS_MAX, PROJECT_COPY_SHIFT_MAX } from '../../src/core/domain/project-copy';
-import { PROJECT_COPY_ENTRY } from '../../src/renderer/features/projects/project-copy/project-copy-messages';
+import { PROJECT_COPY_COPIED, PROJECT_COPY_ENTRY, PROJECT_COPY_NEVER, PROJECT_COPY_ALL_OR_NOTHING } from '../../src/renderer/features/projects/project-copy/project-copy-messages';
 
 const guide = readFileSync('docs/guide/04-projets-vues.md', 'utf8');
 const section = guide.slice(guide.indexOf('## Dupliquer un projet'));
@@ -25,5 +25,22 @@ describe('guide : « Dupliquer un projet »', () => {
   it('les cartes archivées ne sont pas dupliquées ; seules les étiquettes posées sur un élément dupliqué sont recréées', () => {
     expect(section).toContain('les cartes archivées du tableau');
     expect(section).toContain('**posées sur un élément dupliqué**');
+  });
+  it('fenêtre et guide : une fiche de document ou de budget se duplique, rien ne reste en partie créé, contraintes et dates limites suivent', () => {
+    const never = PROJECT_COPY_NEVER.join(' ');
+    expect(never).not.toMatch(/\ble budget\b|automatisations|pièces jointes, les documents/i);
+    expect(never).toContain('Les fichiers des documents, leurs versions');
+    expect(PROJECT_COPY_COPIED.join(' ')).toMatch(/lignes de budget et les documents.*contraintes de date et les dates limites/s);
+    expect(PROJECT_COPY_ALL_OR_NOTHING).toMatch(/rien n’est créé/);
+    const text = section.slice(0, section.indexOf('\n## ', 4)).replace(/\s+/g, ' ');
+    expect(text).not.toMatch(/en partie créé|les documents et leurs versions|le budget, les temps passés|automatisations/);
+    for (const word of ['rien n’est créé', 'date limite', 'contrainte de date', 'automatismes', 'affectations de personnes']) expect(text).toContain(word);
+  });
+  // D-314, D-351 : carte, tableau et modèle de carte passent par le lot de l'écran, comme la duplication d'un projet.
+  it('copie d’un élément, d’une colonne, d’un tableau et carte tirée d’un modèle : tout ou rien, jamais une copie partielle', () => {
+    const kanban = readFileSync('docs/guide/19-kanban.md', 'utf8').replace(/\s+/g, ' ');
+    expect(kanban).not.toMatch(/n’est pas atomique|existe, partiel|les cartes déjà copiées restent/);
+    expect(kanban).toContain('Si une carte est refusée, rien n’est créé.');
+    expect(kanban).toContain('**Arrêter** annule toute la copie : rien n’est créé.');
   });
 });

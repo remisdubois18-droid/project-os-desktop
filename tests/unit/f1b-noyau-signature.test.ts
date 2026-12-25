@@ -166,13 +166,13 @@ describe('F1B — versions du fichier', () => {
     const r = parseProjectFileHeader(line(h));
     expect(r.ok).toBe(true);
   });
-  it('v3 : too_new, avant tout', () => {
+  it('v4 : too_new, avant tout', () => {
     const h = baseHeader();
     h.formatVersion = PROJECT_FILE_FORMAT_VERSION + 1;
     expect(parseProjectFileHeader(line(h))).toMatchObject({ ok: false, reason: 'too_new' });
   });
-  it('la version du contrat est 2', () => {
-    expect(PROJECT_FILE_FORMAT_VERSION).toBe(2);
+  it('la version du contrat est 3', () => {
+    expect(PROJECT_FILE_FORMAT_VERSION).toBe(3);
   });
   it('la place d’un membre signature fictif tient dans la borne de l’en-tête avec la marge de relay maximale', () => {
     const h = baseHeader();

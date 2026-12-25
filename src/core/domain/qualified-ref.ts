@@ -16,10 +16,13 @@ export function qualifiedRef(project: { code?: string | null; name?: string | nu
   return prefix ? `${prefix}${QUALIFIED_REF_SEPARATOR}${ref}` : ref;
 }
 
-/** Saisie « SIRH · A-3 », recopiée d'un écran : préfixe du projet et reste ; `null` sans séparateur. */
-export function splitQualified(text: string): { prefix: string; rest: string } | null {
+/** Saisie « SIRH · A-3 », recopiée d'un écran, ou « SIRH A-3 », tapée au clavier : préfixe du projet et reste ; `null` si ce n'est ni l'une ni l'autre.
+ * `loose` : sans le point, « Budget COVID-19 » a la même forme ; à l'appelant de vérifier que l'élément existe. */
+export function splitQualified(text: string): { prefix: string; rest: string; loose?: true } | null {
   const m = /^\s*(\S.*?)\s+·\s+(\S.*?)\s*$/s.exec(text);
-  return m ? { prefix: m[1]!, rest: m[2]! } : null;
+  if (m) return { prefix: m[1]!, rest: m[2]! };
+  const typed = /^\s*(\S.*?)\s+(\p{L}+-\d+)\s*$/su.exec(text);
+  return typed ? { prefix: typed[1]!, rest: typed[2]!, loose: true } : null;
 }
 
 /** Préfixe écrit devant les références d'un projet (code, sinon nom coupé). */

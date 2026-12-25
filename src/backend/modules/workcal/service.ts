@@ -6,14 +6,17 @@
  *
  * Droit : V1 sans équipe (D-313), la seule personne du poste lit et écrit tout. Rien d'écrit si une valeur est refusée.
  */
+import { formatDateFr } from '../../../core/domain/dates';
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { canonicalSpans, normalizeName, normalizeRhythm, sameName } from '../../../core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../../core/domain/workdays';
-import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, selfEntryOf, type PeopleDirectorySource } from '../../../core/people';
+import { PART_TEXT, rhythmSummary } from '../../../core/journal/rhythm-text';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, selfEntryOf, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
+import type { Db } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
-import { readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
+import { parseRhythm, readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
 import { sha256 } from '../../util/hash';
 
 export interface SetTeamInput {
@@ -36,7 +39,6 @@ interface Wanted {
   key: string;
 }
 
-const PART_TEXT: Record<WorkcalPart, string> = { day: '', am: ' (matin)', pm: ' (après-midi)' };
 const spanText = (s: { from: string; to: string; part: WorkcalPart }): string => `${s.from === s.to ? s.from : `du ${s.from} au ${s.to}`}${PART_TEXT[s.part]}`;
 const rowText = (r: Wanted | TeamDayRow, from = 'from' in r ? r.from : (r as TeamDayRow).from_day, to = 'to' in r ? r.to : (r as TeamDayRow).to_day): string => (r.kind === 'holiday_off' ? `${r.key} ${from.slice(0, 4)}` : spanText({ from, to, part: r.part }));
 const idOf = (kind: string, from: string, to: string, part: string, key: string): string => `${kind}:${from}:${to}:${part}:${key}`;
@@ -63,10 +65,14 @@ export class WorkcalService {
     return { seeAll: true, self: this.self() };
   }
 
+  private directory(): PeopleDirectory {
+    return this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
+  }
+
   /** « Moi » est la fiche de la liste des personnes (`selfEntryOf`), comme dans les temps passés : c'est son nom que portent les éléments. */
   private self(): WorkcalSelf {
     const profile = this.s.actor.name;
-    const { people } = this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
+    const { people } = this.directory();
     const entry = selfEntryOf(people, profile);
     if (!entry) return { name: profile };
     // Un nom porté par une fiche (la sienne ou celle de quelqu'un d'autre) n'est pas une autre écriture de « moi ».
@@ -138,8 +144,8 @@ export class WorkcalService {
       for (const r of rhRemoved) db.run('UPDATE workcal_team_rhythms SET removed_at = ?, removed_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, r.id);
 
       const changes: { field: string; before: unknown; after: unknown }[] = [];
-      const rhythmWords = (t: string | null) => (t === null ? 'lundi à vendredi' : t);
-      if (!team || beforeRhythm !== rhythmText) changes.push({ field: 'rhythm', before: rhythmWords(beforeRhythm), after: rhythmWords(rhythmText) });
+      const rhythmWords = (t: string | null) => (t === null ? 'lundi à vendredi' : rhythmSummary(JSON.parse(t) as WorkcalRhythm));
+      if (beforeRhythm !== rhythmText) changes.push({ field: 'rhythm', before: rhythmWords(beforeRhythm), after: rhythmWords(rhythmText) });
       if ((!team && input.alsaceMoselle) || (team && beforeAlsace !== input.alsaceMoselle)) changes.push({ field: 'alsaceMoselle', before: beforeAlsace, after: input.alsaceMoselle });
       for (const [kind, field] of [['closed', 'closed'], ['worked', 'worked'], ['holiday_off', 'holidaysOff']] as const) {
         const before = days.filter((d) => d.kind === kind && d.removed_at === null).map((d) => rowText(d));
@@ -187,7 +193,9 @@ export class WorkcalService {
     // L'espace n'a pas de comptes (D-313) : une personne s'écrit par son nom.
     if (input.account !== null) return refuse('Cet Espace de travail n’a pas de comptes : indiquez le nom de la personne.', 'account');
     const db = this.s.db;
-    const shown = name!;
+    // Une autre écriture d'une personne désigne la personne, sauf si des jours sont déjà notés sous cette écriture.
+    const noted = db.get('SELECT 1 AS x FROM workcal_people WHERE id = ? AND removed_at IS NULL', nameKey(name!)) !== undefined;
+    const shown = noted ? name! : personResolver(this.directory()).canonical(name!);
     const personId = nameKey(shown);
     const periods = this.validatePeriods(input).map((r) => ({ ...r, id: `${personId}|r:${r.from}` }));
     const wantedDays = [
@@ -199,8 +207,13 @@ export class WorkcalService {
       const who = this.s.actor.name;
       const rows = readPersonRows(db);
       const person = rows.people.find((p) => p.id === personId);
-      const dayById = new Map(rows.days.filter((d) => d.person === personId).map((d) => [d.id, d]));
-      const rhythmById = new Map(rows.rhythms.filter((r) => r.person === personId).map((r) => [r.id, r]));
+      // Renommée ou fusionnée : ses jours lus sous une autre écriture (jours retirés compris) deviennent d'abord les siens. L'autre ligne reste.
+      const from = person ? undefined : rows.people.find((p) => p.removed_at === null && rows.others.has(p.id) && sameName(rows.names.get(p.id), shown));
+      const source = from?.id ?? personId;
+      const own = <T extends { id: string; person: string }>(list: readonly T[]): Map<string, T> =>
+        new Map(list.filter((x) => x.person === source).map((x) => ({ ...x, id: `${personId}${x.id.slice(source.length)}` })).map((x) => [x.id, x]));
+      const dayById = own(rows.days);
+      const rhythmById = own(rows.rhythms);
       const wantedDayIds = new Set(wantedDays.map((d) => d.id));
       const wantedRhythmIds = new Set(periods.map((r) => r.id));
       const dayAdded = wantedDays.filter((d) => !dayById.has(d.id));
@@ -211,10 +224,14 @@ export class WorkcalService {
       const rhChanged = periods.filter((r) => rhythmById.get(r.id)?.removed_at === null && rhythmById.get(r.id)!.rhythm !== r.text);
       const rhRemoved = [...rhythmById.values()].filter((r) => r.removed_at === null && !wantedRhythmIds.has(r.id));
       const created = !person;
-      if (!created && !person.removed_at && dayAdded.length + dayRestored.length + dayRemoved.length + rhAdded.length + rhRestored.length + rhChanged.length + rhRemoved.length === 0) return this.get();
+      if ((from || !created) && !person?.removed_at && dayAdded.length + dayRestored.length + dayRemoved.length + rhAdded.length + rhRestored.length + rhChanged.length + rhRemoved.length === 0) return this.get();
 
       if (created) db.run('INSERT INTO workcal_people (id, name, account, rhythm, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, NULL, NULL, NULL, ?, ?)', personId, shown, null, now, who);
       else db.run('UPDATE workcal_people SET removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, personId);
+      if (from) {
+        for (const d of dayById.values()) db.run('INSERT INTO workcal_person_days (id, person, kind, from_day, to_day, part, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', d.id, personId, d.kind, d.from_day, d.to_day, d.part, d.removed_at, d.removed_by, now, who);
+        for (const r of rhythmById.values()) db.run('INSERT INTO workcal_person_rhythms (id, person, from_day, rhythm, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', r.id, personId, r.from_day, r.rhythm, r.removed_at, r.removed_by, now, who);
+      }
       for (const d of dayAdded) db.run('INSERT INTO workcal_person_days (id, person, kind, from_day, to_day, part, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)', d.id, personId, d.kind, d.from, d.to, d.part, now, who);
       for (const d of dayRestored) db.run('UPDATE workcal_person_days SET removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, d.id);
       for (const d of dayRemoved) db.run('UPDATE workcal_person_days SET removed_at = ?, removed_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, d.id);
@@ -309,8 +326,23 @@ export class WorkcalService {
   }
 }
 
-const WEEKDAY_WORDS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-function rhythmSummary(r: WorkcalRhythm): string {
-  const week = (w: WorkcalRhythm['weeks'][number]) => (w.length === 0 ? 'aucun jour' : w.map((d) => `${WEEKDAY_WORDS[d.day - 1]!}${PART_TEXT[d.part]}`).join(', '));
-  return r.weeks.length === 2 ? `semaine du ${r.anchor ?? ''} : ${week(r.weeks[0]!)} ; semaine suivante : ${week(r.weeks[1]!)}` : week(r.weeks[0]!);
+/** Les jours de travail communs d'ici, une ligne par réglage ; vide : le départ (lundi à vendredi, fériés de métropole). */
+export function teamDayLines(db: Db): string[] {
+  const { team, days, rhythms } = readTeamRows(db);
+  const words = (text: string | null): string => {
+    const rhythm = parseRhythm(text);
+    return rhythm === null ? 'lundi à vendredi' : rhythmSummary(rhythm);
+  };
+  const label = { closed: 'fermeture', worked: 'jour travaillé', holiday_off: 'férié retiré' } as const;
+  return [
+    ...(team && team.rhythm !== null ? [`rythme : ${words(team.rhythm)}`] : []),
+    ...rhythms.filter((r) => r.removed_at === null).map((r) => `rythme à partir du ${formatDateFr(r.from_day)} : ${words(r.rhythm)}`),
+    ...(team?.alsace_moselle === 1 ? ['jours fériés d’Alsace-Moselle'] : []),
+    ...days.filter((d) => d.removed_at === null).map((d) => `${label[d.kind]} ${rowText(d)}`.replace(/\d{4}-\d{2}-\d{2}/g, formatDateFr)),
+  ];
+}
+
+/** À l'entrée dans une équipe, ils laissent la place aux siens (D-619). L'appelant les écrit d'abord au Journal. */
+export function dropTeamDays(db: Db): void {
+  for (const table of ['workcal_team', 'workcal_team_days', 'workcal_team_rhythms']) db.run(`DELETE FROM ${table}`);
 }

@@ -9,7 +9,7 @@
  *
  * Mandat D-288, tranche r4-propositions (RD-3b, RD-3d) : les propositions de l'assistant rattachées à la réunion sont rangées
  * point par point, avec leur nature (action, décision, réserve, question) et la mention « à confirmer » ; Claire accepte, corrige
- * puis accepte, ou écarte chacune (`proposals.accept`, `proposals.reject`). Une proposition « à confirmer » ne s'accepte qu'après
+ * puis accepte, ou rejette chacune (`proposals.accept`, `proposals.reject`). Une proposition « à confirmer » ne s'accepte qu'après
  * un second geste qui le confirme. Rien n'entre au registre sans ce geste.
  */
 import { useState, type FormEvent } from 'react';
@@ -19,7 +19,7 @@ import { durationClock, gapSentence, localClock } from '../../../core/recordings
 import { useQuery } from '../../api/hooks';
 import type { FieldValue, Item, Proposal } from '../../../core/contracts/entities';
 import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
-import { displayValue, isWideField } from '../../../core/domain/fields';
+import { displayValue, isWideField, itemNames } from '../../../core/domain/fields';
 import { changeField } from '../../../core/domain/field-rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { useShownFields } from '../../components/use-shown-fields';
@@ -30,6 +30,7 @@ import type { ProposalAlert } from '../../../core/contracts/api/meetings';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AlertList } from '../projects/AlertList';
+import { AssistantExcerpt } from '../projects/proposal-parts';
 import { proposalAlerts } from '../../../core/meetings/similarity';
 import { plural } from '../../components/text';
 import { itemRightNote, itemWritable, projectWritable } from '../../../core/domain/project-writable';
@@ -275,7 +276,7 @@ function PendingCard({ mp, detail, ctx, source, onReadPassage }: { mp: MeetingPr
           {fields.map((f) => (
             <div key={f.key}>
               <dt>{f.label}</dt>
-              <dd>{displayValue(f, p.payload.fields[f.key])}</dd>
+              <dd>{displayValue(f, p.payload.fields[f.key], itemNames(ctx.items))}</dd>
             </div>
           ))}
         </dl>
@@ -405,7 +406,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
         <Badge tone="info">{nature}</Badge>
         {reason && p.status === 'pending' && <Badge tone="warning">À confirmer : {reason}</Badge>}
         {p.status === 'accepted' && <Badge tone="success">Acceptée</Badge>}
-        {p.status === 'rejected' && <Badge tone="warning">Écartée</Badge>}
+        {p.status === 'rejected' && <Badge tone="warning">Rejetée</Badge>}
         <strong>{p.payload.title}</strong>
         {result && (
           <button type="button" className="link-button" onClick={() => ctx.openItem(result.id)}>
@@ -418,7 +419,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
           {fields.map((f) => (
             <div key={f.key}>
               <dt>{f.label}</dt>
-              <dd>{displayValue(f, p.payload.fields[f.key])}</dd>
+              <dd>{displayValue(f, p.payload.fields[f.key], itemNames(ctx.items))}</dd>
             </div>
           ))}
         </dl>
@@ -427,12 +428,12 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
       {(h ? h.rest : p.sourceExcerpt) && (
         <blockquote className="meetings-excerpt">
           <span className="sr-only">Extrait source : </span>
-          {h ? h.rest : p.sourceExcerpt}
+          <AssistantExcerpt p={p} point={false} />
         </blockquote>
       )}
       {p.status !== 'pending' && (
         <div className="small muted">
-          {p.status === 'accepted' ? 'Acceptée' : 'Écartée'} par {p.decidedBy ?? '?'}
+          {p.status === 'accepted' ? 'Acceptée' : 'Rejetée'} par {p.decidedBy ?? '?'}
           {p.decidedAt ? ` le ${formatDateTime(p.decidedAt)}` : ''}
           {p.decisionNote ? ` — ${p.decisionNote}` : ''}
         </div>
@@ -448,7 +449,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
             Corriger puis accepter
           </Button>
           <Button size="sm" variant="danger" disabled={busy} onClick={() => setRejecting(true)}>
-            Écarter
+            Rejeter
           </Button>
         </div>
       )}
@@ -482,14 +483,14 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
           className="comment-box"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => call('proposals.reject', { id: p.id, ...(motif.trim() ? { note: motif } : {}) }), 'Proposition écartée').then((r) => r && setRejecting(false));
+            void run(() => call('proposals.reject', { id: p.id, ...(motif.trim() ? { note: motif } : {}) }), 'Proposition rejetée').then((r) => r && setRejecting(false));
           }}
         >
           <FormField label="Motif (facultatif)" htmlFor={`meetings-ecart-${p.id}`}>
             <textarea id={`meetings-ecart-${p.id}`} rows={2} value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={2000} />
           </FormField>
           <Button size="sm" variant="danger" type="submit" disabled={busy}>
-            Confirmer l’écart
+            Confirmer le rejet
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>
             Annuler
@@ -510,14 +511,18 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
   );
 }
 
-/** Propositions de l'assistant rattachées à la réunion (source « assistant »). */
-function AssistantProposals({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
-  const q = useQuery(() => call('proposals.list', { projectId: ctx.project.id, sourceKind: 'ai', sourceId: detail.meeting.id }), [detail.meeting.id, ctx.project.id]);
+/** Propositions de l'assistant rattachées à la réunion (source « assistant »), que `detail.proposals` ne porte pas. */
+export function useAssistantProposals(meetingId: string, projectId: string): Proposal[] {
+  return useQuery(() => call('proposals.list', { projectId, sourceKind: 'ai', sourceId: meetingId }), [meetingId, projectId]).data ?? [];
+}
+
+export const pendingCount = (proposals: readonly Pick<Proposal, 'status'>[]): number => proposals.filter((p) => p.status === 'pending').length;
+
+function AssistantProposals({ all, detail, ctx }: { all: Proposal[]; detail: MeetingDetail; ctx: ProjectContext }) {
   // Toutes les propositions en attente du projet (doublons de toute origine, comme l'onglet « Assistants »).
   const pendingAll = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id]);
-  const all = q.data ?? [];
   if (!all.length) return null;
-  const pending = all.filter((p) => p.status === 'pending').length;
+  const pending = pendingCount(all);
   const confirm = all.filter((p) => p.status === 'pending' && readAssistantHeader(p)?.confirm).length;
   return (
     <section className="meetings-block" aria-labelledby="meetings-assistant-h" data-assistant-proposals>
@@ -546,11 +551,14 @@ export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDet
   const source = useSourceData(detail, ctx.project.id);
   const pending = detail.proposals.filter((p) => p.proposal.status === 'pending');
   const processed = detail.proposals.filter((p) => p.proposal.status !== 'pending');
+  const assistant = useAssistantProposals(detail.meeting.id, ctx.project.id);
+  const fromAssistant = pendingCount(assistant);
   return (
     <div className="meetings-review">
       <section className="meetings-block" aria-labelledby="meetings-pending-h">
-        <h3 id="meetings-pending-h">Propositions en attente ({pending.length})</h3>
-        {pending.length === 0 ? (
+        <h3 id="meetings-pending-h">Propositions en attente ({pending.length + fromAssistant})</h3>
+        {fromAssistant > 0 && <p className="small muted">{plural(fromAssistant, 'proposition vient', 'propositions viennent')} de l’assistant : voir plus bas, point par point.</p>}
+        {pending.length + fromAssistant === 0 ? (
           <EmptyState title="Aucune proposition en attente">Les propositions se font depuis les notes, dans l’étape « Tenue ».</EmptyState>
         ) : (
           <ul className="meetings-proposals">
@@ -561,7 +569,7 @@ export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDet
         )}
       </section>
 
-      <AssistantProposals detail={detail} ctx={ctx} />
+      <AssistantProposals all={assistant} detail={detail} ctx={ctx} />
 
       {processed.length > 0 && (
         <section className="meetings-block" aria-labelledby="meetings-processed-h">
@@ -613,10 +621,10 @@ export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDet
         <h3 id="meetings-produced-h">Éléments produits par cette réunion ({detail.produced.length})</h3>
         {/* UI-13 : les suites se retrouvent aussi dans « Travail » — même objet, même référence. */}
         <p className="small muted">
-          Chaque proposition acceptée devient un élément du projet : on le retrouve dans les vues de la famille « Travail » (actions, décisions…).
+          Propositions acceptées, éléments saisis et décisions prises pendant la réunion. On les retrouve dans les vues de la famille « Travail » (actions, décisions…).
         </p>
         {detail.produced.length === 0 ? (
-          <p className="muted">Aucun élément accepté pour l’instant.</p>
+          <p className="muted">Aucun élément pour l’instant.</p>
         ) : (
           <ul className="meetings-produced">
             {detail.produced.map((i) => (

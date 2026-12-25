@@ -51,13 +51,13 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Services d’IA');
     await expect(page.getByRole('heading', { name: 'Services d’IA', exact: true })).toBeVisible();
-    // Badges courts (guide du ton, règle 6 ; demande U-4). Moteur local (R-34) : implémenté, « Testé (tests
-    // automatisés du dépôt) », configurable — son parcours complet est dans `local-stt.spec.ts` (moteur factice).
-    await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Testé (tests automatisés du dépôt)');
+    // Badges courts (guide du ton, règle 6 ; demande U-4). Moteur local (R-34) : implémenté, « À essayer
+    // sur ce poste », configurable — son parcours complet est dans `local-stt.spec.ts` (moteur factice).
+    await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('À essayer sur ce poste');
     await expect(page.locator('[data-provider="transcription-local"]').getByRole('button', { name: 'Configurer…' })).toBeVisible();
-    await expect(page.locator('tr[data-provider="openai"] .badge')).toHaveText('Testé sur serveur simulé');
-    await expect(page.locator('tr[data-connector-catalog="webdav"] .badge')).toHaveText('Testé sur serveur simulé');
-    await expect(page.locator('tr[data-connector-catalog="caldav"] .badge')).toHaveText('Testé sur serveur simulé');
+    await expect(page.locator('tr[data-provider="openai"] .badge')).toHaveText('À essayer avec votre compte');
+    await expect(page.locator('tr[data-connector-catalog="webdav"] .badge')).toHaveText('À essayer avec votre compte');
+    await expect(page.locator('tr[data-connector-catalog="caldav"] .badge')).toHaveText('À essayer avec votre compte');
     // Témoin sans entrée nommée (tranche CF0) : toute entrée non activable du catalogue a le badge « Conçu » ; il reste
     // vrai quand une tranche rend une entrée activable. Connecteurs regroupés par famille principale (un groupe chacune).
     const catalog = await api<{ id: string; family: string; activatable: boolean }[]>(page, 'connectors.catalog', {});
@@ -66,7 +66,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     for (const c of designed) await expect(page.locator(`tr[data-connector-catalog="${c.id}"] .badge`), c.id).toHaveText('Conçu');
     for (const c of catalog) await expect(page.locator(`tbody[data-connector-family="${c.family}"] tr[data-connector-catalog="${c.id}"]`), c.id).toHaveCount(1);
     await expect(page.locator('section[aria-labelledby="providers-connectors"] tbody[data-connector-family]')).toHaveCount(new Set(catalog.map((c) => c.family)).size);
-    // Protocole et références de décision (« R-31 ») seulement dans « Détails techniques », replié.
+    // Protocole seulement dans « Détails techniques », replié ; les références de décision (« R-31 ») ne sont nulle part à l'écran.
     await expect(page.locator('[data-technical-details] th', { hasText: 'Protocole' })).toHaveCount(1); // assistants seulement : ni la transcription ni les connecteurs n'ont de protocole déclaré
     await expect(page.locator('[data-technical-details] th', { hasText: 'Protocole' }).first()).toBeHidden();
     await expect(page.getByRole('columnheader', { name: 'Protocole' })).toHaveCount(0);
@@ -74,11 +74,11 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect(page.locator('tr[data-connector-catalog="carddav"]')).not.toContainText('R-21');
     const details = page.locator('section[aria-labelledby="providers-transcription"] [data-technical-details]');
     await details.locator('summary').click();
-    await expect(details).toContainText('R-31');
+    await expect(details).toContainText('Moteur de transcription inclus dans l’application');
+    await expect(page.locator('[data-technical-details] th', { hasText: 'Références' })).toHaveCount(0);
+    await expect(details).not.toContainText('R-31');
     await autresGestes(page, 'Connecteurs d’outils disponibles');
-    const connectorDetails = page.locator('section[aria-labelledby="providers-connectors"] [data-technical-details]');
-    await connectorDetails.locator('summary').click();
-    await expect(connectorDetails).toContainText('R-21');
+    await expect(page.locator('section[aria-labelledby="providers-connectors"]')).not.toContainText('R-21');
     await shot(page, 'm01-fournisseurs');
 
     // 2. Réglage d'Ollama (local) vers le serveur simulé ; test sans modèle : liste lue, modèle à choisir.
@@ -134,7 +134,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const first = page.locator('[data-proposal="Envoyer le compte rendu aux participants"]');
     await expect(first).toContainText('Responsable : Alice');
     await shot(page, 'm03-propositions');
-    await first.getByRole('button', { name: 'Valider' }).click();
+    await first.getByRole('button', { name: 'Accepter' }).click();
     await page.locator('[data-proposal="Préparer le budget révisé"]').getByRole('button', { name: 'Rejeter' }).click();
     await expect(page.getByText('Aucune proposition en attente.')).toBeVisible();
     const after = await api<{ title: string; origin: { kind: string; sourceKind?: string; validatedBy?: string } }[]>(page, 'items.list', { projectId: project.id });

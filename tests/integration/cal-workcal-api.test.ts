@@ -148,7 +148,8 @@ describe('CAL-b : lecteur serveur unique', () => {
     // jamais en tirer un calendrier (même cas que l'anonymisation).
     // D-532 : `team/changes/catalog.ts` range chaque table échangée entre ordinateurs ; ses lignes passent telles quelles, aucun calendrier n'en est tiré.
     // D-537 : `team/review/words.ts` donne seulement le mot montré pour chacune.
-    const naming = [join('team', 'changes', 'catalog.ts'), join('team', 'review', 'words.ts'), join('people', 'everything-labels.ts'), join('backup', 'audit.ts'), join('backup', 'anonymize.ts'), join('backup', 'anonymize-columns.ts'), join('projectfile', 'select.ts')];
+    // D-619 : `team/changes/arrival.ts` nomme le genre de l'événement ; il lit et efface par `workcal/service.ts`.
+    const naming = [join('team', 'changes', 'catalog.ts'), join('team', 'changes', 'arrival.ts'), join('team', 'review', 'words.ts'), join('people', 'everything-labels.ts'), join('backup', 'audit.ts'), join('backup', 'anonymize.ts'), join('backup', 'anonymize-columns.ts'), join('projectfile', 'select.ts')];
     const offenders = files('src/backend').filter((f) => !f.includes(join('modules', 'workcal')) && !naming.some((n) => f.endsWith(n)) && /\bworkcal_(team|team_days|people|person_days|person_rhythms|project_copies)\b/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
   });

@@ -4,8 +4,9 @@
  * impose. Ce qui manque (score, coût, charge) n'est jamais inventé : l'élément reste dehors et l'écran dit pourquoi. Deux devises ne
  * s'additionnent pas. Le résultat est une proposition, jamais une décision.
  */
-import type { PortfolioSelection, SelectionCandidate, SelectionKind, SelectionMode } from '../contracts/api/portfolio-selection';
-import { roundAmount, sumAmounts } from '../finance/format';
+import type { PortfolioSelection, SelectionCandidate, SelectionEntry, SelectionKind, SelectionMode } from '../contracts/api/portfolio-selection';
+import { plural } from '../domain/text';
+import { formatAmount, formatMoney, roundAmount, sumAmounts } from '../finance/format';
 
 export type SelectionLimits = Pick<PortfolioSelection, 'budget' | 'currency' | 'loadDays' | 'entries'>;
 
@@ -26,6 +27,8 @@ export const SELECTION_REASON_LABELS: Record<SelectionReason, string> = {
   better_mix: 'Un autre ensemble rapporte plus',
 };
 
+export const SELECTION_MODE_LABELS: Record<SelectionMode, string> = { auto: 'Automatique', in: 'Toujours retenir', out: 'Toujours écarter' };
+
 export interface SelectionRow {
   kind: SelectionKind;
   id: string;
@@ -40,6 +43,8 @@ export interface SelectionRow {
   /** Coût et devise d'origine quand la devise n'est pas celle de l'essai. */
   foreign: { cost: number; currency: string } | null;
   costTyped: boolean;
+  /** Demande d'origine qui donne le coût, tant que le budget du projet est vide. */
+  costFrom?: string;
   loadDays: number | null;
   loadTyped: boolean;
 }
@@ -138,6 +143,14 @@ function bestSubset(options: readonly Option[], budget: number, load: number, ma
 
 export const selectionKey = (x: { kind: SelectionKind; id: string }): string => `${x.kind}:${x.id}`;
 
+/** Projets d'un essai que cet ordinateur ne compte pas, clos ou absents : reçu d'un autre administrateur (D-543), l'essai n'a pas ici le même résultat. */
+export function uncountedProjects(entries: readonly SelectionEntry[], candidates: readonly SelectionCandidate[]): number {
+  const here = new Set(candidates.map(selectionKey));
+  return entries.filter((e) => e.kind === 'project' && !here.has(selectionKey(e))).length;
+}
+export const uncountedText = (n: number): string =>
+  `${plural(n, 'projet de cet essai ne compte pas : il est clos, ou absent de cet ordinateur', 'projets de cet essai ne comptent pas : ils sont clos, ou absents de cet ordinateur')}.`;
+
 export function solveSelection(limits: SelectionLimits, candidates: readonly SelectionCandidate[], maxSteps = MAX_STEPS): SelectionOutcome {
   const entries = new Map(limits.entries.map((e) => [selectionKey(e), e]));
   const rows = candidates.map((c): SelectionRow => {
@@ -156,6 +169,7 @@ export function solveSelection(limits: SelectionLimits, candidates: readonly Sel
       cost: typed ?? (same ? c.cost : null),
       foreign: typed === null && !same && c.cost !== null ? { cost: c.cost, currency: c.currency } : null,
       costTyped: typed !== null,
+      ...(typed === null && c.costFrom !== undefined ? { costFrom: c.costFrom } : {}),
       loadDays: e?.loadDays ?? c.loadDays,
       loadTyped: (e?.loadDays ?? null) !== null,
     };
@@ -211,6 +225,7 @@ export function outcomeOf(limits: Pick<SelectionLimits, 'budget' | 'loadDays'>, 
 
 export interface CurvePoint {
   budget: number;
+  /** Part du score total en pour cent, sans arrondi : l'écran arrondit une seule fois, comme le résumé. */
   score: number;
   kept: number;
 }
@@ -237,12 +252,23 @@ export function budgetCurve(limits: SelectionLimits, candidates: readonly Select
     .sort((a, b) => a - b)
     .map((budget) => {
       const o = solveSelection({ ...limits, budget }, candidates, 20_000);
-      return { budget, score: Math.round((o.scoreAll > 0 ? o.score / o.scoreAll : 0) * 1000) / 10, kept: o.kept };
+      return { budget, score: (scoreShare(o) ?? 0) * 100, kept: o.kept };
     });
 }
 
 /** Part du score retenu sur le score de tout ce qui est noté, de 0 à 1 ; `null` : rien n'est noté. */
 export const scoreShare = (o: Pick<SelectionOutcome, 'score' | 'scoreAll'>): number | null => (o.scoreAll > 0 ? o.score / o.scoreAll : null);
+
+/** Un total auquel il manque un chiffre est un minimum : « (1 sans coût) », vide sinon. */
+export const lacking = (n: number, what: 'coût' | 'charge'): string => (n > 0 ? ` (${n} sans ${what})` : '');
+
+/** Texte proposé pour l'arbitrage. Aucun nom : ils sont dans les lignes, d'où un projet effacé peut être retiré. */
+export function decisionText(s: Pick<PortfolioSelection, 'budget' | 'currency' | 'loadDays'>, o: SelectionOutcome): string {
+  const money = (n: number) => `${formatMoney(n)} ${s.currency}`;
+  // Les jours ne se disent que s'ils limitent l'essai, comme à l'écran.
+  const days = s.loadDays === null ? '' : `, ${formatAmount(o.loadDays)} j${lacking(o.keptWithoutLoad, 'charge')} sur ${formatAmount(s.loadDays)}`;
+  return `${plural(o.kept, 'élément retenu', 'éléments retenus')} sur ${o.rows.length}, pour ${money(o.cost)}${lacking(o.keptWithoutCost, 'coût')}${s.budget !== null ? ` sur un budget de ${money(s.budget)}` : ''}${days}.`;
+}
 
 /** Ordre d'affichage : retenus d'abord, puis le meilleur score ; sans score à la fin. */
 export function displayOrder(rows: readonly SelectionRow[]): SelectionRow[] {

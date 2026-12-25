@@ -73,12 +73,14 @@ describe('section « Échéance qui se répète » d’une action à statuts', (
     expect(project).toContain(M.STATUS_PROJECT_PAUSED_NOTE);
     expect(project).not.toContain('status-repeat-create');
   });
-  it('action terminée ailleurs, échéance pas encore avancée : « Créer l’action suivante » proposé ; déjà avancée : non', () => {
+  it('action terminée ailleurs, sans action suivante : « Créer l’action suivante » proposé ; déjà avancée : non, sauf si c’est annulé', () => {
     const offered = render({ item: item('fait'), ui: ui({ dueRepeats: [repeat()] }) });
     expect(offered).toContain(M.STATUS_OFFER);
     expect(offered).toContain('>Créer l’action suivante<');
-    const done = render({ item: item('fait'), ui: ui({ dueRepeats: [repeat()], dueOccurrences: [{ id: 'r', series: S, cardId: I, nextCardId: 'n', dueOn: '2026-03-10', undone: true, doneAt: '2026-03-10T10:00:00.000Z' }] }) });
-    expect(done).not.toContain('status-repeat-create');
+    const advanced = (undone: boolean) => render({ item: item('fait'), ui: ui({ dueRepeats: [repeat()], dueOccurrences: [{ id: 'r', series: S, cardId: I, nextCardId: 'n', dueOn: '2026-03-10', undone, doneAt: '2026-03-10T10:00:00.000Z' }] }) });
+    expect(advanced(false)).not.toContain('status-repeat-create');
+    // Annulée : la personne peut la recréer d'ici (D-564).
+    expect(advanced(true)).toContain('status-repeat-create');
     expect(render({ item: item('a_faire'), ui: ui({ dueRepeats: [repeat()] }) })).not.toContain('status-repeat-create');
   });
   it('lecture seule (projet clos, copie) : on lit, rien ne se règle ni ne se crée, la phrase le dit', () => {
@@ -90,7 +92,7 @@ describe('section « Échéance qui se répète » d’une action à statuts', (
     expect(out).toMatch(/data-testid="status-repeat-toggle"[^>]*disabled|disabled[^>]*data-testid="status-repeat-toggle"/);
   });
   it('message annoncé (role="status") avec « Annuler » quand l’action suivante peut se retirer', () => {
-    const out = render({ note: { text: M.statusCreated('A-5', '2026-04-10', 0), undo: { run: { id: 'r' } as never, nextId: 'n', nextRev: 3 } } });
+    const out = render({ note: { text: M.statusCreated('A-5', '2026-04-10', 0), undo: { run: { id: 'r' } as never, nextId: 'n', nextRef: 'A-5', nextRev: 3 } } });
     expect(out).toContain('role="status"');
     expect(out).toContain('Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. L’action terminée reste telle quelle.');
     expect(out).toContain('>Annuler<');
@@ -139,6 +141,11 @@ describe('phrases', () => {
     expect(M.STATUS_HELP).toContain('Rien n’est créé sans votre geste');
     expect(M.STATUS_UNDONE).toContain('corbeille');
     expect(M.STATUS_UNDONE).toContain('restaurer');
+    // Le geste d'une liste ou du Kanban dit déjà « C'est annulé » : sa suite ne le répète pas, et ne dit pas que l'action terminée est intacte.
+    expect(M.nextTrashed([])).toBe('');
+    expect(M.nextTrashed(['A-5'])).toBe('L’action suivante A-5 est dans la corbeille.');
+    expect(M.nextTrashed(['A-5', 'A-6', 'A-7', 'A-8'])).toBe('Les 4 actions suivantes sont dans la corbeille : A-5, A-6, A-7…');
+    for (const said of [M.STATUS_UNDO_NEWER, M.STATUS_UNDO_CHANGED, M.STATUS_UNDO_KEPT('refusé.')]) expect(said).not.toMatch(/(?:^C’est annulé)|action terminée/);
     expect(M.statusCreated('A-5', '2026-06-10', 2)).toContain('2 périodes passées ont été sautées (l’action était en retard)');
     expect(M.statusPartial(null, 'Refusé.')).toBe('L’action suivante n’a pas été créée (Refusé). L’action terminée reste telle quelle.');
   });

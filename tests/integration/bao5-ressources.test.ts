@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 const METHOD = pilotageSimpleMethod();
-const TABLES = ['resources_rates', 'resources_assignments', 'resources_known_people', 'resources_capacities'];
+const TABLES = ['resources_rates', 'resources_project_rates', 'resources_assignments', 'resources_known_people', 'resources_capacities'];
 
 async function world() {
   env = testEnv();
@@ -40,11 +40,11 @@ const loads = (w: { resources: { resource: string | null; total: number }[] }) =
 
 /* ============================================================================================ 1. Déclarations */
 describe('BAO-5 — module propre au poste et catalogue', () => {
-  it('quatre tables propres au poste, aucune méthode captée, événements du poste', () => {
+  it('cinq tables propres au poste, aucune méthode captée, événements du poste', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'resources')!;
     expect(m.replication).toEqual({ stationTables: TABLES, stationEventKinds: ['resource_rate', 'resource_assignment', 'resource_capacity'] });
     expect(m.tableScopes).toBeUndefined();
-    expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init', 'resources.0002_capacities']);
+    expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init', 'resources.0002_capacities', 'resources.0003_project_rates']);
   });
 
   it('aucune colonne de nom dans les tables : des identifiants, des nombres, une empreinte, des colonnes « *_at » et « *_by »', async () => {
@@ -304,7 +304,7 @@ describe('BAO-5 — fusion et retrait d’une personne de la liste', () => {
 
   /** Le nombre 300 rendu dans du JSON (valeur seule), pas « 300 » au milieu d'un identifiant ou d'une heure. */
   const RATE_300 = /[:\[,]300(?:\.0+)?[,}\]]/;
-  it('personne retirée de la liste : sa part est dite « personne retirée », comptée sans ressource et sans coût ; son taux n’est plus rendu ni appliqué, et n’est pas effacé', async () => {
+  it('personne retirée de la liste : sa part est dite « personne retirée », comptée sans ressource et sans coût ; son taux est effacé avec elle', async () => {
     const { a, alpha, jean, j, assign } = await two();
     await rate(a, jean, 450);
     await rate(a, j, 300);
@@ -320,9 +320,9 @@ describe('BAO-5 — fusion et retrait d’une personne de la liste', () => {
     const again = (await a.call('people.add', { name: 'J. Martin' })).people.find((p) => p.name === 'J. Martin')!.id;
     expect(again).not.toBe(j);
     expect((await a.call('resources.project', { projectId: alpha.id })).items[0]!.parts[1]).toEqual({ personId: null, name: null, percent: 30 });
-    // L'affectation et le taux sont gardés tels quels : une écriture du module n'efface rien en silence (relance 1, question 5).
+    // Son taux est parti avec elle ; l'affectation reste : la part de la charge ne disparaît pas.
     await rate(a, jean, 460);
-    expect(table(a, 'resources_rates').map((x) => x.person_id).sort()).toEqual([jean, j].sort());
+    expect(table(a, 'resources_rates').map((x) => x.person_id)).toEqual([jean]);
     expect(JSON.stringify(await a.call('resources.project', { projectId: alpha.id }))).not.toMatch(RATE_300);
     expect(table(a, 'resources_assignments').map((x) => x.person_id).sort()).toEqual([jean, j].sort());
   });

@@ -71,6 +71,8 @@ describe('phrases', () => {
     expect(emptyConfirmMessage(1, 'Alpha')).toMatch(/^1 objet de la corbeille du projet « Alpha » sera effacé définitivement/);
     expect(emptyConfirmMessage(3, 'Alpha')).toMatch(/^3 objets .* seront effacés définitivement/);
     for (const message of [m, emptyConfirmMessage(1, 'Alpha', { leaves: false, stays: [] })]) expect(message).not.toContain('de côté');
+    expect(m).not.toContain('chez toutes');
+    for (const message of [purgeConfirmMessage('A-1 Relancer', undefined, true), emptyConfirmMessage(2, 'Alpha', undefined, true)]) expect(message).toContain('L’effacement vaut aussi chez toutes les personnes qui ont accès au projet.');
     for (const message of [purgeConfirmMessage('A-1 Relancer', { leaves: true, stays: [] }), emptyConfirmMessage(1, 'Alpha', { leaves: true, stays: [] })]) expect(message).toMatch(/mises de côté dans son dossier partiront aussi.*Vous ne pourrez plus les reprendre\./);
     expect(purgeConfirmMessage('A-1 Relancer', { leaves: false, stays: ['/ancien'] })).toMatch(/restera dans « \/ancien », que cet Espace de travail ne tient plus/);
   });
@@ -89,9 +91,19 @@ describe('nettoyage des instantanés', () => {
     const v = { items: [{ id: 'a', title: 'Secret' }, { id: 'b' }], frozen: { pieces: [{ documentId: 'a' }, { documentId: 'c' }] } };
     expect(scrubPurged(v, ids)).toEqual({ value: { items: [{ id: 'b' }], frozen: { pieces: [{ documentId: 'c' }] } }, removed: 2 });
     expect(scrubPurgedJson(JSON.stringify({ items: [{ id: 'b' }] }), ids)).toBeNull();
+    // Un objet effacé rangé sous une clé (prochaine action, prochaine réunion d'un point) : `null`.
+    expect(scrubPurged({ frozen: { nextAction: { id: 'a', title: 'Secret' }, nextMeeting: { id: 'c' } } }, ids)).toEqual({ value: { frozen: { nextAction: null, nextMeeting: { id: 'c' } } }, removed: 1 });
     // Une entrée vivante qui cite seulement l'objet effacé reste (aucun contenu de l'objet effacé n'y figure).
     const live = { items: [{ id: 'b', parentId: 'a', title: 'Vivant' }], pieces: [{ title: 'x', note: 'a' }] };
     expect(scrubPurged(live, ids)).toEqual({ value: live, removed: 0 });
     expect(scrubPurgedJson('pas du JSON', ids)).toBeNull();
+  });
+
+  it('un objet seul qui est l’objet effacé devient `null` ; un objet qui ne fait que le citer reste', () => {
+    const ids = new Set(['a', 'r']);
+    const frozen = { nextAction: { id: 'a', title: 'Secret' }, nextMeeting: { id: 'r', title: 'Secret aussi' }, progress: { id: 'b', done: 1 }, note: { itemId: 'a', text: 'Vivante' }, risks: null };
+    expect(scrubPurged({ frozen }, ids)).toEqual({ value: { frozen: { ...frozen, nextAction: null, nextMeeting: null } }, removed: 2 });
+    // L'objet lui-même n'est la valeur d'aucune propriété : rien ne le retire d'ici.
+    expect(scrubPurged({ id: 'a' }, ids)).toEqual({ value: { id: 'a' }, removed: 0 });
   });
 });

@@ -11,7 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { buildGuidedDraft, emptyAnswers, type GuidedAnswers } from '../../src/core/studio/guided';
 import { launch, sandbox, shot } from './app';
-import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { archiverBrouillon, ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -89,7 +89,7 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
   const dialog = page.getByRole('dialog', { name: 'Essayer ma méthode' });
   await expect(dialog).toContainText('Ceci est un projet d’essai : il n’existe qu’à l’écran. Rien n’est enregistré et aucun projet n’est créé.');
   await expect(dialog).toContainText('Le tableau de l’essai n’est pas le vrai tableau : pas de glisser, pas d’ordre manuel.');
-  await expect(dialog).toContainText('Pour les alertes de la méthode, voyez l’onglet « Simulation ».');
+  await expect(dialog).toContainText('Pour les alertes de la méthode, voyez « Simulation », dans les réglages avancés.');
   await expect(dialog).toContainText('Ce que cet essai ne montre pas');
   await shot(page, 'e-methode-13-essai-vide');
 
@@ -104,7 +104,7 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
   await dialog.getByRole('button', { name: 'A-1 : En cours' }).click();
   await expect(dialog.locator('[data-column="en_cours"] [data-card="A-1"]')).toBeVisible();
   // Une décision : passage refusé, la raison est celle du moteur (l'essai ne fige aucun de ses mots).
-  await dialog.getByLabel('Sorte d’élément').selectOption({ label: 'Décision' });
+  await dialog.getByLabel('Type d’élément').selectOption({ label: 'Décision' });
   await dialog.getByLabel('Titre', { exact: true }).fill('Choisir l’entreprise');
   await dialog.getByRole('button', { name: 'Ajouter la carte' }).click();
   await expect(dialog.locator('[data-card="D-1"]')).toContainText('À instruire');
@@ -126,7 +126,7 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
   await expect(counters).toContainText('Kanban — À faire : 1 carte');
   await expect(counters).toContainText('Kanban — En cours : 1 carte');
   await shot(page, 'e-methode-14-essai-cartes');
-  await dialog.locator('button.btn', { hasText: /^Fermer$/ }).click();
+  await dialog.getByRole('button', { name: 'Continuer à modifier' }).click();
   await expect(dialog).toBeHidden();
 
   // Rien n'est sorti de la fenêtre : aucun appel hors lectures de l'éditeur, aucun projet, aucun événement, brouillon intact.
@@ -205,15 +205,13 @@ test('archivage : seulement après la confirmation (le catalogue, l’essai) ou 
 
   // Éditeur : la fenêtre d'archivage (motif facultatif) ; « Annuler » n'archive rien.
   await page.getByRole('button', { name: 'Modifier « À jeter 2 » v1.0.0' }).click();
-  await page.getByRole('button', { name: 'Autres gestes sur ce brouillon' }).click();
-  await page.getByRole('menuitem', { name: 'Archiver ce brouillon…' }).click();
+  await archiverBrouillon(page);
   const archive = page.getByRole('dialog', { name: /Archiver le brouillon « À jeter 2 » v1\.0\.0/ });
   await expect(archive).toContainText('rien n’est effacé');
   await archive.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByRole('heading', { name: /À jeter 2 v1\.0\.0/ })).toBeVisible();
   expect(await drafts()).toHaveLength(2);
-  await page.getByRole('button', { name: 'Autres gestes sur ce brouillon' }).click();
-  await page.getByRole('menuitem', { name: 'Archiver ce brouillon…' }).click();
+  await archiverBrouillon(page);
   await archive.getByLabel('Motif (facultatif)').fill('Essai abandonné');
   await archive.getByRole('button', { name: 'Archiver le brouillon', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
@@ -273,7 +271,7 @@ test('tableau libre : colonnes créées, carte placée, aucune étape changée, 
   await dialog.getByRole('button', { name: 'Ajouter les colonnes' }).click();
   await expect(dialog.locator('[data-notice="true"]')).toHaveText('Le nom de la colonne est obligatoire.');
   await shot(page, 'e-methode-16-essai-tableau-libre');
-  await dialog.locator('button.btn', { hasText: /^Fermer$/ }).click();
+  await dialog.getByRole('button', { name: 'Continuer à modifier' }).click();
   expect(await api(page, 'projects.list', {})).toEqual([]);
   await app.close();
 });

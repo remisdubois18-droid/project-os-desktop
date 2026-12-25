@@ -22,7 +22,7 @@ export const SCREEN_EXPORT_EXISTS = 'Un fichier porte déjà ce nom : il n’a p
 
 export function screenExportDone(r: ScreenExportResult): string {
   const cut = r.truncated > 0 ? ` ${r.truncated === 1 ? 'Une cellule trop longue a été raccourcie' : `${r.truncated} cellules trop longues ont été raccourcies`} (32 767 caractères au plus).` : '';
-  return `Fichier ${SCREEN_EXPORT_FORMATS_LABELS[r.format].label} écrit : ${r.path}.${cut}`;
+  return `Fichier ${SCREEN_EXPORT_FORMATS_LABELS[r.format].label} écrit : ${r.path}.${cut}${r.leftOut ? ` ${r.leftOut}` : ''}`;
 }
 
 export interface ScreenExportProps {

@@ -11,7 +11,7 @@
  *
  * Calcul pur : aucune horloge, aucun accès disque.
  */
-import type { Item, Link, MilestoneDecision, MilestoneDecisionKind, Timestamp } from '../contracts/entities';
+import type { Item, Link, MilestoneDecision, MilestoneDecisionKind, ProjectStatus, Timestamp } from '../contracts/entities';
 import type { MethodDefinition, StateCategory, ViewDef } from '../contracts/method';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleDate, roleField, roleValue } from '../domain/method-model';
@@ -46,6 +46,9 @@ export const DECISION_SOURCE_MILESTONE = 'milestone';
 export const DECISION_SOURCE_VISA = 'visa';
 /** Réouverture d'un projet clôturé (audit du 2026-12-16, FUN-N30) : motif et auteur, lus dans l'historique du projet. */
 export const DECISION_SOURCE_REOPENING = 'reopening';
+/** Portefeuille (D-320) : arbitrage enregistré, suite donnée à une demande. */
+export const DECISION_SOURCE_ARBITRATION = 'arbitrage';
+export const DECISION_SOURCE_REQUEST = 'demande';
 
 /**
  * Où ouvrir une décision depuis le registre : la fiche d'un élément, un onglet de son projet (le premier de `projectIds`) —
@@ -104,6 +107,8 @@ export interface DecisionEntry {
   target: DecisionTarget | null;
   /** D-572 : échéance, relecture, options, remplacement, actions ; absent quand il n'y a rien à en dire. */
   followUp?: DecisionFollowUp;
+  /** Tous les projets cités sont clôturés ou archivés : ni comptée, ni en retard. */
+  closed?: true;
 }
 
 /** Projet nommé dans le registre (vue de l'espace : colonne et filtre « Projet »). */
@@ -112,6 +117,8 @@ export interface DecisionProject {
   name: string;
   /** Code du projet, écrit devant les références dans le registre de tous les projets (RCD-19). */
   code?: string | null;
+  /** Clôturé ou archivé ; absent : projet en cours. */
+  status?: Exclude<ProjectStatus, 'active'>;
 }
 
 /** Réponse de `decisions.register`. */
@@ -298,8 +305,8 @@ export function visaDecisionEntry(v: VisaFact): DecisionEntry {
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
-/** Rang de tri : 0 décision à prendre sans date ou avec une date limite, 1 décision datée, 2 décision prise (ou close) sans date. */
-const rank = (e: DecisionEntry): number => (e.outcome === 'pending' && e.followUp?.due ? 0 : e.date !== null ? 1 : e.outcome === 'pending' ? 0 : 2);
+/** Rang de tri : 0 décision à prendre sans date ou avec une date limite, 1 décision datée, 2 décision prise (ou close, ou d'un projet clos) sans date. */
+const rank = (e: DecisionEntry): number => (e.outcome === 'pending' && !e.closed && e.followUp?.due ? 0 : e.date !== null ? 1 : e.outcome === 'pending' && !e.closed ? 0 : 2);
 
 /**
  * Ordre du registre : d'abord les décisions à prendre sans date, puis les décisions datées de la plus récente à la plus ancienne

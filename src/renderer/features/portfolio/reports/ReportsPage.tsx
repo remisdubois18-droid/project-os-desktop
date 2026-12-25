@@ -14,12 +14,18 @@ import {
   type ReportWidget,
   type ReportWidgetResult,
 } from '../../../../core/contracts/api/portfolio-reports';
+import { nameTaken } from '../../../../core/portfolio/names';
+import { filterLabel } from '../../../../core/portfolio/reporting';
 import { emptyReport, REPORT_TEMPLATES } from '../../../../core/portfolio/report-templates';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { useCommitField } from '../../../components/commit-field';
+import { afterLeaveGuards } from '../../../components/leave-guard';
+import { askConfirm } from '../../../components/confirm-dialog';
 import { OtherActions } from '../../../components/OtherActions';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../../components/ui';
+import { UncountedNotice } from '../../../components/UncountedNotice';
 import { useRunner } from '../../../components/use-runner';
 import { useSaveQueue } from '../../../components/use-save-queue';
 import { todayIso } from '../shared';
@@ -72,10 +78,9 @@ export function ReportsPage() {
   const create = (name: string, definition: ReportDefinition, edit: boolean) =>
     actions.run(async () => {
       await edits.settled();
-      const names = new Set(all.map((r) => r.name));
       const stem = name.slice(0, 114);
       let free = stem;
-      for (let n = 2; names.has(free); n += 1) free = `${stem} ${n}`;
+      for (let n = 2; nameTaken('Un rapport', free, all, null); n += 1) free = `${stem} ${n}`;
       const r = await call('portfolio.saveReport', { name: free, definition });
       choose(r.id);
       setCreating(false);
@@ -97,7 +102,7 @@ export function ReportsPage() {
           <p className="muted">Tous les projets en une page. Cliquez une barre pour filtrer, un nombre pour voir d’où il vient.</p>
         </div>
         {current && !editing && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
             Nouveau rapport
           </Button>
         )}
@@ -114,7 +119,7 @@ export function ReportsPage() {
           {active.length > 1 && (
             <div role="group" aria-label="Choisir un rapport" className="report-tabs">
               {active.map((r) => (
-                <Button key={r.id} size="sm" aria-pressed={r.id === current.id} onClick={() => choose(r.id)}>
+                <Button key={r.id} size="sm" aria-pressed={r.id === current.id} onClick={() => afterLeaveGuards(() => choose(r.id))}>
                   {r.name}
                 </Button>
               ))}
@@ -128,6 +133,7 @@ export function ReportsPage() {
             onEditing={setEditing}
             onChange={(patch) => edits.change(q.data!.find((r) => r.id === current.id)!, patch)}
             settled={edits.settled}
+            refuseName={(name) => nameTaken('Un rapport', name, active, current.id)}
             onArchive={() => void archive(current.id, true)}
             onCopy={() => void create(`${current.name.slice(0, 106)} (copie)`, current.definition, true)}
           />
@@ -180,6 +186,7 @@ function ReportView({
   onEditing,
   onChange,
   settled,
+  refuseName,
   onArchive,
   onCopy,
 }: {
@@ -189,6 +196,8 @@ function ReportView({
   onEditing: (on: boolean) => void;
   onChange: (patch: Partial<PortfolioReport>) => void;
   settled: (id: string) => Promise<{ refused: unknown }>;
+  /** Phrase de refus si un autre rapport porte déjà ce nom. */
+  refuseName: (name: string) => string | undefined;
   onArchive: () => void;
   onCopy: () => void;
 }) {
@@ -199,7 +208,7 @@ function ReportView({
   const run = useQuery(async () => ({ ...(await call('portfolio.runReport', { today, definition: def, reading })), of: def }), [today, JSON.stringify([def, reading])]);
   // Chaque résultat garde le cadre qui l'a donné : pendant un nouveau calcul, l'ancien dessin garde ses propres réglages.
   const results = new Map((run.data?.widgets ?? []).map((r, i) => [r.id, { r, of: run.data!.of.widgets[i]! }]));
-  const labelOf = (dim: ReportDim, keys: readonly string[]) => keys.map((k) => picked[`${dim}:${k}`] ?? run.data?.options[dim]?.find((o) => o.key === k)?.label ?? 'Valeur absente').join(', ');
+  const labelOf = (dim: ReportDim, keys: readonly string[]) => keys.map((k) => picked[`${dim}:${k}`] ?? (run.data ? filterLabel(run.data, dim, k) : '…')).join(', ');
   const [picked, setPicked] = useState<Record<string, string>>({});
 
   const setDef = (patch: Partial<ReportDefinition>) => onChange({ definition: { ...def, ...patch } });
@@ -226,6 +235,11 @@ function ReportView({
     setDef({ widgets: next });
   };
   const keepable = reading.filter((f) => isShared(f.dim) && f.dim !== 'person');
+  const closedOnly = !def.includeClosed && def.filters.some((f) => run.data?.filterNames.some((n) => n.dim === f.dim && n.why === 'closed' && f.keys.includes(n.key)));
+  const remove = async (w: ReportWidget, title: string) => {
+    const ok = await askConfirm({ title: 'Retirer ce cadre ?', message: `Le cadre « ${title} » et ses réglages quittent ce rapport. Vos projets ne changent pas.`, confirmLabel: 'Retirer', cancelLabel: 'Garder le cadre' });
+    if (ok) setDef({ widgets: def.widgets.filter((x) => x.id !== w.id) });
+  };
   const usesAmounts = def.widgets.some((w) => w.measures.some((m) => ['planned', 'committed', 'actual', 'cost'].includes(m)));
   const currencies = [...new Set([def.currency, ...(run.data?.currencies ?? [])])];
 
@@ -233,8 +247,10 @@ function ReportView({
     <div data-rapport={report.name}>
       <div className="report-toolbar">
         {REPORT_SHARED_DIMS.map((d) => {
-          const options = run.data?.options[d] ?? [];
+          const present = run.data?.options[d] ?? [];
           const value = reading.find((f) => f.dim === d)?.keys[0];
+          // Un choix qui ne compte plus rien (projet clôturé entre-temps) reste nommé dans la liste.
+          const options = value === undefined || !run.data || present.some((o) => o.key === value) ? present : [...present, { key: value, label: labelOf(d, [value]) }];
           if (options.length < 2 && value === undefined) return null;
           return (
             <select key={d} aria-label={REPORT_DIM_LABELS[d]} value={value === undefined ? 'tous' : `=${value}`} onChange={(e) => setFilter(d, e.target.value === 'tous' ? null : e.target.value.slice(1))}>
@@ -262,7 +278,7 @@ function ReportView({
         <span className="report-end">
           {editing ? (
             <>
-              <Button size="sm" onClick={() => onEditing(false)}>
+              <Button size="sm" onClick={() => afterLeaveGuards(() => onEditing(false))}>
                 Terminer
               </Button>
               {def.widgets.length < REPORT_WIDGETS_MAX && (
@@ -293,9 +309,14 @@ function ReportView({
           )}
         </span>
       </div>
-      {def.filters.length > 0 && (
+      {def.filters.length > 0 && run.data && (
         <p className="report-kept">
-          Ce rapport ne montre que : {def.filters.map((f) => labelOf(f.dim, f.keys)).join(' ; ')}.{' '}
+          Ce rapport ne montre que : {def.filters.map((f) => f.keys.map((k) => filterLabel(run.data!, f.dim, k)).join(', ')).join(' ; ')}.{' '}
+          {closedOnly && (
+            <button type="button" className="link-button" onClick={() => setDef({ includeClosed: true })}>
+              Compter aussi les projets clôturés
+            </button>
+          )}{' '}
           {editing && (
             <button type="button" className="link-button" onClick={() => setDef({ filters: [] })}>
               Tout reprendre
@@ -305,7 +326,7 @@ function ReportView({
       )}
       {editing && (
         <div className="report-edit">
-          <NameField key={report.name} value={report.name} onCommit={(name) => onChange({ name })} />
+          <NameField key={report.name} value={report.name} refuse={refuseName} onCommit={(name) => onChange({ name })} />
           {usesAmounts && currencies.length > 1 && (
             <FormField label="Devise des montants" htmlFor="rep-currency">
               <select id="rep-currency" value={def.currency} onChange={(e) => setDef({ currency: e.target.value })}>
@@ -333,6 +354,7 @@ function ReportView({
         </div>
       )}
       <ErrorBanner error={run.error} />
+      <UncountedNotice counts={run.data?.unreadable} />
       {def.widgets.length === 0 ? (
         <EmptyState title="Ce rapport est vide">{editing ? 'Ajoutez un premier cadre : un nombre, des barres, une courbe ou un tableau.' : 'Choisissez « Modifier » pour y ajouter des cadres.'}</EmptyState>
       ) : !run.data ? (
@@ -352,7 +374,7 @@ function ReportView({
                 currency={run.data!.of.currency}
                 onPick={(index) => pick(of, r, index)}
                 onRows={(group, split) => setRows({ widgetId: w.id, ...(group === undefined ? {} : { group }), ...(split === undefined ? {} : { split }) })}
-                edit={editing ? { first: i === 0, last: i === def.widgets.length - 1, onSettings: () => setSetting({ widget: w, isNew: false }), onMove: (step) => move(i, step), onRemove: () => setDef({ widgets: def.widgets.filter((x) => x.id !== w.id) }) } : undefined}
+                edit={editing ? { first: i === 0, last: i === def.widgets.length - 1, onSettings: () => setSetting({ widget: w, isNew: false }), onMove: (step) => move(i, step), onRemove: () => void remove(w, r.title) } : undefined}
               />
             );
           })}
@@ -360,10 +382,10 @@ function ReportView({
       )}
       {editing && (
         <OtherActions testId="rapport-gestes">
-          <Button size="sm" onClick={onCopy}>
+          <Button size="sm" onClick={() => afterLeaveGuards(onCopy)}>
             Copier ce rapport
           </Button>{' '}
-          <Button size="sm" onClick={onArchive}>
+          <Button size="sm" onClick={() => afterLeaveGuards(onArchive)}>
             Mettre ce rapport de côté
           </Button>
         </OtherActions>
@@ -374,16 +396,21 @@ function ReportView({
   );
 }
 
-function NameField({ value, onCommit }: { value: string; onCommit: (name: string) => void }) {
+function NameField({ value, refuse, onCommit }: { value: string; refuse: (name: string) => string | undefined; onCommit: (name: string) => void }) {
   const [text, setText] = useState(value);
+  const [error, setError] = useState<string | undefined>();
+  const next = text.trim() || value;
+  const problem = next === value ? undefined : refuse(next);
   const commit = () => {
-    const next = text.trim();
-    if (!next) setText(value);
-    else if (next !== value) onCommit(next);
+    setError(problem);
+    if (problem) return;
+    setText(next);
+    if (next !== value) onCommit(next);
   };
+  const leave = useCommitField({ pending: next !== value, valid: !problem, commit });
   return (
-    <FormField label="Nom du rapport" htmlFor="rep-name">
-      <input id="rep-name" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
+    <FormField label="Nom du rapport" htmlFor="rep-name" error={error}>
+      <input id="rep-name" value={text} maxLength={120} aria-invalid={error ? true : undefined} onChange={(e) => setText(e.target.value)} onBlur={leave} onKeyDown={(e) => e.key === 'Enter' && leave()} />
     </FormField>
   );
 }

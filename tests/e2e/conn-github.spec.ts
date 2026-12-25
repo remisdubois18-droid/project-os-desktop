@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { GITHUB_OWNER, GITHUB_REPO, GITHUB_REPO_ID, GITHUB_TOKEN, githubIssues, startSimulatedGithub } from '../helpers/simulated/rest-profiles/github';
 import { ensureTestVault, launch, sandbox } from './app';
 import { rubrique } from './helpers/espaces';
+import { nouvelleConnexion } from './helpers/connecteurs';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -42,9 +43,8 @@ test('parcours GitHub Enterprise Server de bout en bout (UC-39)', async () => {
     await ensureTestVault(page);
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Intranet', methodKey: 'builtin.simple' });
     await rubrique(page, 'Connecteurs');
-    await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
+    await nouvelleConnexion(page, 'outil');
     await page.getByLabel('Nom de la connexion').fill('Tickets GitHub');
-    await page.getByLabel('Depuis un outil').click();
     await page.getByLabel('Connecteur', { exact: true }).selectOption({ label: 'GitHub : tickets d’un dépôt' });
     await expect(page.getByText('Depuis un outil : GitHub : tickets d’un dépôt')).toBeVisible();
     await expect(page.getByText('La lecture n’écrit jamais rien dans l’outil.')).toBeVisible();

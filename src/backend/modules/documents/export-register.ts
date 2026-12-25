@@ -7,31 +7,46 @@ import { PosError } from '../../../core/contracts/errors';
 import { resolveChangesConfig } from '../../../core/changes/config';
 import { changeEffect, changeFollowUps, envelopeOutlook, REPORTED_LINK_KIND, sortChanges } from '../../../core/changes/follow-up';
 import { computeChangeImpacts } from '../../../core/changes/impacts';
+import { DECISION_SOURCE_ARBITRATION, DECISION_SOURCE_REQUEST } from '../../../core/decisions';
 import { resolveDeliverablesConfig } from '../../../core/deliverables/config';
 import { deliverableRows, RESERVE_LINK_KIND } from '../../../core/deliverables/follow-up';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { printedBy, type PrintTable } from '../../../core/documents/print-html';
 import { changesTables, decisionsTables, deliverablesSummary, deliverablesTables, plainRisksTable, REGISTER_TITLES, registerDocument, risksTables } from '../../../core/documents/register-print';
-import { findState, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { typesWithTrait } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import type { ModuleContext } from '../types';
-import { screenExportTarget, writeScreenExport } from './bao16-common';
+import { portfolioSharingOf, screenExportTarget, writeScreenExport } from './bao16-common';
 
 type Params = ApiParams<'documents.exportRegister'>;
 interface Content {
   rows: number;
   summary: string;
   tables: PrintTable[];
+  /** Décisions du portefeuille laissées de côté. */
+  portfolio?: true;
 }
+
+/**
+ * D-543 : dans une équipe, les demandes et les arbitrages restent entre administrateurs ; ce fichier peut aller à tout membre du projet. Il
+ * n'en dit rien, et l'écran le dit à qui l'écrit.
+ */
+const FROM_PORTFOLIO: ReadonlySet<string> = new Set([DECISION_SOURCE_ARBITRATION, DECISION_SOURCE_REQUEST]);
+/** Qui n'a jamais administré l'équipe n'apprend pas ici que les administrateurs ont leurs décisions : il s'agit des siennes. */
+const stays = (ctx: ModuleContext): string => (portfolioSharingOf(ctx) === 'none' ? 'elles restent sur cet ordinateur' : 'elles restent entre administrateurs de l’équipe');
+const portfolioLeftOut = (ctx: ModuleContext): string => `Vos décisions du portefeuille n’y sont pas, et le fichier n’en dit rien : ${stays(ctx)}.`;
+const onlyPortfolio = (ctx: ModuleContext): string => `Ce registre n’a que vos décisions du portefeuille : ${stays(ctx)}. Rien à exporter.`;
 
 async function read(ctx: ModuleContext, p: Params): Promise<Content> {
   const session = ctx.requireSession();
   const { projectId, today } = p;
   if (p.register === 'decisions') {
-    const { entries } = await ctx.app.call('decisions.register', { projectId });
-    return { rows: entries.length, summary: `${plural(entries.length, 'décision', 'décisions')}.`, tables: decisionsTables(entries, today) };
+    const { entries: all } = await ctx.app.call('decisions.register', { projectId });
+    const shared = (session.teamRightsOf?.(session, projectId) ?? null) !== null;
+    const entries = shared ? all.filter((e) => !FROM_PORTFOLIO.has(e.source)) : all;
+    return { rows: entries.length, summary: `${plural(entries.length, 'décision', 'décisions')}.`, tables: decisionsTables(entries, today), ...(entries.length < all.length ? { portfolio: true } : {}) };
   }
   const project = session.projects.get(projectId);
   const def = session.methods.get(project.methodKey, project.methodVersion).definition;
@@ -58,12 +73,15 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
     const follow = changeFollowUps(def, config, impacts.rows, items, links(CHAIN_LINK_KIND), today);
     const envelope = budget?.envelopeField ? project.fields[budget.envelopeField] : null;
     const effect = changeEffect(impacts, follow);
+    // Cible à la corbeille comprise : son type dit si la trace est celle d'une ligne du budget, comme à l'écran.
+    const reported = links(REPORTED_LINK_KIND);
+    const targets = reported.length > 0 ? session.items.list({ projectId, ids: reported.map((l) => l.toId), includeDeleted: true }) : [];
     const tables = changesTables({
+      def,
       rows: sortChanges(impacts.rows, follow),
       follow,
       effect,
-      stateLabel: (r) => findState(findWorkflow(def, r.typeKey), r.state)?.label ?? r.state ?? '(sans état)',
-      envelope: typeof envelope === 'number' ? envelopeOutlook(impacts, envelope, links(REPORTED_LINK_KIND), items, new Set((budget?.types ?? []).map((t) => t.typeKey))) : null,
+      envelope: typeof envelope === 'number' ? envelopeOutlook(impacts, envelope, reported, targets, new Set((budget?.types ?? []).map((t) => t.typeKey))) : null,
       currency,
     });
     return { rows: impacts.rows.length, summary: `${plural(impacts.rows.length, 'demande', 'demandes')}, ${effect.pending} à décider.`, tables: config ? tables : tables.slice(-1) };
@@ -76,13 +94,14 @@ export async function exportRegister(ctx: ModuleContext, p: Params): Promise<Api
   const title = REGISTER_TITLES[p.register];
   const target = screenExportTarget(ctx, p, 'Le fichier du registre', 'registre');
   const project = ctx.requireSession().projects.get(p.projectId);
+  ctx.requireSession().items.requireWhole(p.projectId);
   const content = await read(ctx, p);
-  if (content.rows === 0) throw new PosError('VALIDATION', 'Ce registre est vide : rien à exporter.');
+  if (content.rows === 0) throw new PosError('VALIDATION', content.portfolio ? onlyPortfolio(ctx) : 'Ce registre est vide : rien à exporter.');
   const doc = registerDocument({ register: p.register, project: project.code ? `${project.code} — ${project.name}` : project.name, today: p.today, summary: content.summary, tables: content.tables, footer: printedBy(new Date()) });
   const written = await writeScreenExport(ctx, target, doc, p.format, {
     sheetName: title,
     failure: 'Le fichier du registre n’a pas pu être écrit à cet emplacement.',
     notPdf: 'L’impression du registre n’a pas produit un PDF ; rien n’a été écrit.',
   });
-  return { ...written, rows: content.rows };
+  return { ...written, rows: content.rows, ...(content.portfolio ? { leftOut: portfolioLeftOut(ctx) } : {}) };
 }

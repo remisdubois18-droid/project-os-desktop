@@ -8,7 +8,7 @@ import { sharedReach, type SharedReach } from '../../../core/team/reach';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
-import { REACH_UNKNOWN, STOP_SHARING_BUTTON, sharedWarning, sharingStopped, stopSharingAdvice } from './project-trash-model';
+import { ERASE_KEEPS_LOTS, REACH_UNKNOWN, STOP_SHARING_BUTTON, sharedWarning, sharingStopped, stopSharingAdvice } from './project-trash-model';
 
 export interface SharedProjectState {
   /** `null` : le geste ne concerne que cet ordinateur. */
@@ -62,6 +62,7 @@ export function SharedProjectWarning({ shared, gesture, disabled }: { shared: Sh
           <p>
             <strong>{warning.who}</strong> {warning.what}
           </p>
+          {gesture === 'erase' && <p>{ERASE_KEEPS_LOTS}</p>}
           {advice && <p>{advice}</p>}
           {reach.canStop && (
             <Button disabled={disabled || shared.stopping} onClick={shared.stop}>

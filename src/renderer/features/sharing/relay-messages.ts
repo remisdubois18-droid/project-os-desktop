@@ -5,13 +5,14 @@
  * (`displayText`) ; l'écran n'insère jamais de HTML et ne construit jamais de chemin. Mots à relire par le propriétaire (P-9).
  */
 import type { ProjectFileGivePreview, ProjectFileInspection, ProjectFileTaken, ProjectRelayView } from '../../../core/contracts/api/projectfile';
+import { MOTIVE_LENGTH } from '../../../core/contracts/project-relay';
 import { handedBackVerdict } from '../../../core/domain/relay-guard';
 import { canRedoReturn } from '../../../core/domain/project-relay';
 import type { WorkcalProjectCalendar, WorkcalRhythm, WorkcalSpan } from '../../../core/contracts/api/workcal';
 import { lentCopySummary, type LentCopySummary } from '../../../core/domain/workcal-lent';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { displayText } from '../../../core/domain/project-file';
-import { RELAY_FILE_PENDING_TEXT, RETURN_NOT_WRITTEN_TEXT, bannerText, formatRelayDay, handedBackBannerText } from '../../../core/domain/relay-text';
+import { RELAY_FILE_PENDING_TEXT, RETURN_NOT_WRITTEN_TEXT, RETURN_REDO_TEXT, bannerText, formatRelayDay, handedBackBannerText } from '../../../core/domain/relay-text';
 import { absenceLines } from '../../components/absence-lines';
 import { plural } from '../../components/text';
 import { FOCUS_IDS, countsLine } from './sharing-messages';
@@ -23,23 +24,26 @@ export const GIVE_NO_LOCK = 'Un prêt n’interdit pas d’ouvrir le projet ici 
 export const RECLAIM_NOTE = 'Le fichier donné reste dans le dossier partagé : supprimez-le à la main si vous ne voulez plus qu’on puisse l’ouvrir.';
 /** Main reprise avant que le dossier ait répondu. */
 export const RECLAIM_PENDING_NOTE = 'Son fichier attendait le retour du dossier partagé : il ne sera pas déposé, ou sera retiré.';
+/** Après « Refaire le retour » : Project OS n'efface aucun fichier du dossier partagé. */
+export const OLD_RETURN_NOTE = 'L’ancien fichier de retour ne sert plus : s’il est encore dans le dossier partagé, supprimez-le à la main.';
 export const NO_RELAYS = 'Aucun prêt ni don en cours sur ce poste.';
 
 /* ------------------------------------------------------------------ Prêts en cours ---------------------------- */
 
-export type RelayAction = 'handBack' | 'extend' | 'reclaim';
+export type RelayAction = 'handBack' | 'redoReturn' | 'extend' | 'reclaim';
 
-/** La ligne rendue dont le fichier de retour n'a pas été écrit (F3D, C7) : seule ligne fermée qui garde un geste. */
-const redoable = (r: ProjectRelayView): boolean => canRedoReturn({ role: r.role, kind: r.kind, state: r.state, closedReason: r.closedReason, fileWritten: r.fileWritten });
+/** Ligne d'un prêt rendu (F3D, C7) : seule ligne fermée qui garde un geste. */
+const redoable = (r: ProjectRelayView): boolean => canRedoReturn({ role: r.role, kind: r.kind, state: r.state, closedReason: r.closedReason, fileWritten: false });
 
-/** Note du fichier de retour non écrit (C7) ; `null` pour toute autre ligne. */
+/** Note du fichier de retour : pas écrit (C7), en attente, ou à refaire s'il n'arrive pas ; `null` pour toute autre ligne. */
 export function relayRedoNote(r: ProjectRelayView, latest: boolean): string | null {
-  return latest && redoable(r) ? (r.filePending ? RELAY_FILE_PENDING_TEXT : RETURN_NOT_WRITTEN_TEXT) : null;
+  if (!latest || !redoable(r)) return null;
+  return r.filePending ? RELAY_FILE_PENDING_TEXT : r.fileWritten ? RETURN_REDO_TEXT : RETURN_NOT_WRITTEN_TEXT;
 }
 
-/** Les gestes possibles sur une ligne ; une ligne fermée n'en a aucun, sauf (F3D, C7) la plus récente d'un projet rendu sans fichier : `latest` le dit. */
+/** Les gestes possibles sur une ligne ; une ligne fermée n'en a aucun, sauf (F3D, C7) la plus récente d'un projet rendu : `latest` le dit. */
 export function relayActions(r: ProjectRelayView, latest = false): RelayAction[] {
-  if (r.state !== 'open') return latest && redoable(r) && !r.filePending ? ['handBack'] : [];
+  if (r.state !== 'open') return latest && redoable(r) && !r.filePending ? [r.fileWritten ? 'redoReturn' : 'handBack'] : [];
   const out: RelayAction[] = [];
   if (r.role === 'holds' && r.kind === 'lend') out.push('handBack');
   if (r.kind === 'lend' && r.until !== null) out.push('extend');
@@ -81,13 +85,15 @@ export function actionButtonName(action: RelayAction, projectName: string): stri
   switch (action) {
     case 'handBack':
       return `Rendre le projet ${projectName}`;
+    case 'redoReturn':
+      return `Refaire le retour du projet ${projectName}`;
     case 'extend':
       return `Prolonger le prêt du projet ${projectName}`;
     case 'reclaim':
       return `Reprendre la main sur le projet ${projectName}`;
   }
 }
-export const ACTION_LABEL: Record<RelayAction, string> = { handBack: 'Rendre le projet', extend: 'Prolonger', reclaim: 'Reprendre la main' };
+export const ACTION_LABEL: Record<RelayAction, string> = { handBack: 'Rendre le projet', redoReturn: 'Refaire le retour', extend: 'Prolonger', reclaim: 'Reprendre la main' };
 
 /** Phrase du bandeau de la fiche du projet ; `null` : aucun relais ouvert, rien à montrer (une personne seule ne voit rien). */
 export function relayBannerText(relays: readonly ProjectRelayView[], projectId: string): string | null {
@@ -118,6 +124,8 @@ export function actionResultView(action: RelayAction, projectName: string, extra
   switch (action) {
     case 'handBack':
       return { headline: `Le projet « ${projectName} » est rendu${extra.returnedTo ? ` à ${extra.returnedTo}` : ''}${extra.filePending ? '.' : ' : un fichier de retour est rangé dans le dossier partagé.'}`, lines };
+    case 'redoReturn':
+      return { headline: `Le retour du projet « ${projectName} » est refait${extra.filePending ? '.' : ' : un nouveau fichier est rangé dans le dossier partagé.'}`, lines: [...lines, OLD_RETURN_NOTE] };
     case 'extend':
       return { headline: `Le prêt du projet « ${projectName} » est prolongé jusqu’au ${formatRelayDay(extra.until ?? '')} sur ce poste. L’autre personne garde la date qu’elle a lue.`, lines };
     case 'reclaim':
@@ -275,7 +283,7 @@ export interface TakeView {
 }
 
 export const TAKE_BUTTON = 'Reprendre';
-const MOTIVE_LABEL = 'Pourquoi reprenez-vous ce projet ? (2 à 500 caractères)';
+const MOTIVE_LABEL = `Pourquoi reprenez-vous ce projet ? (${MOTIVE_LENGTH})`;
 const MOTIVE_HINT = 'Ce fichier ne vous est pas adressé, ou ne répond pas à un prêt de ce poste : la personne qui tenait ce projet pourra lire votre motif dans l’historique.';
 
 /** Ce que le détail d'un fichier ajoute pour le relais : l'offre, le motif, la mise à jour et « pendant votre absence ». */

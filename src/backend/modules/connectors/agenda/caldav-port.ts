@@ -12,11 +12,11 @@ import { PosError } from '../../../../core/contracts/errors';
 import type { RemoteConfig } from '../../../../core/contracts/api/connectors';
 import { IcsUnreadable, editResource, isRecurring, newResource, occurrenceOf, readResource } from '../../../../core/connectors/agenda/ics-resource';
 import { isDay, touches } from '../../../../core/connectors/agenda/moments';
-import { AgendaConflictError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
 import { addDays } from '../../../../core/domain/dates';
 import { hostOf } from '../../../../core/providers/endpoint';
 import { resourceName } from '../caldav';
-import { certificateCause } from '../certificate';
+import { certificateCause } from '../../../util/certificate';
 import { exchange, exchangeTyped, type TypedExchange } from '../remote';
 
 export interface CaldavServer {
@@ -247,7 +247,12 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
     async create({ calendarId, draft }): Promise<AgendaWritten> {
       const url = new URL(resourceName(draft.ownKey), absolute(calendarId)).toString();
       const r = await exchangeTyped(remote, p.secret, 'PUT', { 'content-type': 'text/calendar; charset=utf-8', 'if-none-match': '*' }, newResource(draft, p.now()), url);
-      if (r.ok && r.response.status === 412) throw new AgendaConflictError('Cet événement existe déjà dans l’agenda. Rien n’a été écrit : relancez l’analyse.');
+      if (r.ok && r.response.status === 412) {
+        const there = await load(new URL(url).pathname);
+        const event = there && read(there.text, new URL(url).pathname, there.etag)[0];
+        if (event && !event.cancelled) throw new AgendaExistsError(event);
+        throw new AgendaConflictError('Cet événement existe déjà dans l’agenda. Rien n’a été écrit : cliquez sur « Comparer ».');
+      }
       const res = settled(r, 'Création de l’événement');
       return { id: new URL(url).pathname, uid: draft.ownKey, etag: etagOf(res.headers) };
     },

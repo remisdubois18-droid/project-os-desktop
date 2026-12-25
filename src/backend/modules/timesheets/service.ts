@@ -45,6 +45,7 @@ import {
   remainingByItem,
   summarize,
   TIMESHEET_EVENT_KIND,
+  cellChangedText,
   TIMESHEET_REMAINING_EVENT_KIND,
   UNKNOWN_ITEM,
   UNKNOWN_PROJECT,
@@ -99,11 +100,12 @@ interface RemainingRow {
   updated_by: string;
 }
 
-/** Une case à écrire : `null` ou 0 retire le temps (et sa note). `note` (R-b) : absente, inchangée ; `null`, retirée. */
+/** Une case à écrire : `null` ou 0 retire le temps (et sa note). `expected` : voir le contrat. `note` (R-b) : absente, inchangée ; `null`, retirée. */
 export interface CellInput {
   itemId: string;
   day: string;
   quantity: number | null;
+  expected?: number | null | undefined;
   note?: string | null | undefined;
 }
 
@@ -236,7 +238,7 @@ export class TimesheetsService {
       if (!row || row.deleted_at) return null;
       const context = rateContextOf(resolveFinanceConfig(this.s.projects.methodOf(this.s.projects.get(projectId))));
       if (!context) return null;
-      const view = this.s.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, () => NO_RATES_SOURCE).stored();
+      const view = this.s.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, () => NO_RATES_SOURCE).stored(projectId);
       if (!view) return null;
       const input: ValuedInput = { rates: view.rates, context, resolvePerson: view.resolvePerson };
       const counted = new Set(
@@ -495,8 +497,13 @@ export class TimesheetsService {
         // R-b (m10) : note absente = inchangée ; sinon rognée, vide = retirée. Retirer le temps retire sa note (la ligne disparaît).
         const note = c.note === undefined ? (before?.note ?? null) : cleanNote(c.note);
         const action = quantity <= 0 ? (before ? ('remove' as const) : ('none' as const)) : !before || before.quantity !== quantity || before.unit !== workload.unit || before.note !== note ? ('write' as const) : ('none' as const);
-        return { c, quantity, note, action, holder, others: rows.filter((r) => r.person_id !== holder).map((r) => r.person_id) };
+        // Ce que la grille montrait : un temps d'une autre unité n'y paraît pas. La valeur voulue déjà enregistrée n'écrase rien (double envoi).
+        const shown = before?.unit === workload.unit ? before.quantity : null;
+        const changed = c.expected !== undefined && roundAmount(c.expected ?? 0) !== (shown ?? 0) && quantity !== (shown ?? 0);
+        return { c, quantity, note, action, holder, shown, changed, others: rows.filter((r) => r.person_id !== holder).map((r) => r.person_id) };
       });
+      const lost = plan.filter((x) => x.changed).map((x) => cellChangedText(targets.get(x.c.itemId)!.ref, x.c.day, x.shown, workload.unit));
+      if (lost.length > 0) throw new PosError('CONFLICT', `${lost.join(' ')} Rien n’a été enregistré.`);
       // 6. R-c (m13, m15) : en mode visa, un jour couvert par un visa posé de la personne est verrouillé — saisie tardive sur un élément
       //    terminé ou annulé comprise ; la réestimation du reste ne l'est pas. Repasser en « Pas de validation » lève le verrou.
       const changedDays = [...new Set(plan.filter((x) => x.action !== 'none').map((x) => x.c.day))];
@@ -616,7 +623,9 @@ export class TimesheetsService {
         throw new PosError('VALIDATION', 'Cette personne est dans la liste des personnes : ses temps se corrigent dans la grille, ils ne s’effacent pas en bloc.');
       }
       const n = this.s.db.run('DELETE FROM timesheets_entries WHERE project_id = ? AND person_id = ?', projectId, personId).changes;
-      if (n === 0) throw new PosError('NOT_FOUND', 'Aucun temps de cette personne dans ce projet.');
+      // Projet partagé (D-544) : ses notes, fermées ou gardées ici, même quand ses heures ont été retirées, et les clés remises pour les lire.
+      const kept = ['sealed_notes', 'team_shown_notes', 'sealed_keys'].reduce((sum, table) => sum + Number(this.s.db.run(`DELETE FROM ${table} WHERE project_id = ? AND person_id = ?`, projectId, personId).changes), 0);
+      if (n === 0 && kept === 0) throw new PosError('NOT_FOUND', 'Aucun temps de cette personne dans ce projet.');
       // R-c (B3) : ses visas et refus dans ce projet partent avec ses temps.
       this.s.db.run('DELETE FROM timesheets_visas WHERE project_id = ? AND person_id = ?', projectId, personId);
       this.s.record({

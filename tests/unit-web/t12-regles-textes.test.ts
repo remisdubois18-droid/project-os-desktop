@@ -1,6 +1,6 @@
 /**
- * T12a/T12b (leçon 8) — chaque promesse de la fenêtre « Règles automatiques » est vraie : comparée au comportement par un essai. Mots simples (pas de « déclencheur »,
- * « événement », « workflow ») ; « Règles automatiques », jamais « règles » seul à l'écran ; phrases exactes.
+ * T12a/T12b (leçon 8) — chaque promesse de la fenêtre « Règles des cartes sans statut » est vraie : comparée au comportement par un essai. Mots simples (pas de « déclencheur »,
+ * « événement », « workflow ») ; phrases exactes.
  */
 import { describe, expect, it } from 'vitest';
 import { RULE_CAP_MAX, RULE_CAP_MIN } from '../../src/core/domain/automation-rules';
@@ -8,11 +8,11 @@ import * as m from '../../src/renderer/features/projects/views/kanban-rules-mess
 
 describe('T12a : phrases de la fenêtre', () => {
   it('le titre, l’entrée et les états, exacts', () => {
-    expect(m.RULES_TITLE).toBe('Règles automatiques');
-    expect(m.RULES_ENTRY).toBe('Règles automatiques…');
-    expect(m.RULE_STATE).toEqual({ active: 'Active', disabled: 'Désactivée', fix: 'À corriger', aside: 'Mise de côté' });
-    expect(m.PAUSE_ON).toBe('Mettre en pause les automatisations');
-    expect(m.PAUSE_OFF).toBe('Reprendre les automatisations');
+    expect(m.RULES_TITLE).toBe('Règles des cartes sans statut');
+    expect(m.RULES_ENTRY).toBe('Règles des cartes sans statut…');
+    expect(m.RULE_STATE).toEqual({ active: 'Active', disabled: 'Désactivée', fix: 'À corriger', aside: 'Archivée', idle: 'Sans effet ici' });
+    expect(m.PAUSE_ON).toBe('Mettre les automatismes en pause');
+    expect(m.PAUSE_OFF).toBe('Reprendre les automatismes');
   });
   it('aucun jargon dans aucun texte de l’écran', () => {
     const all = JSON.stringify(m);
@@ -20,13 +20,14 @@ describe('T12a : phrases de la fenêtre', () => {
   });
   it('les promesses de l’aide sont exactement celles que le code tient', () => {
     expect(m.RULES_HELP).toContain('Ce que fait une règle ne réveille pas une autre règle.');
-    expect(m.RULES_HELP).toContain('Rien ne tourne quand l’application est fermée, et rien ne part de cet ordinateur.');
+    expect(m.RULES_HELP).toContain('Rien ne tourne quand l’application est fermée.');
+    expect(m.RULES_HELP).toContain('Dans un projet partagé, une règle agit aussi quand un collègue fait le geste, sur son ordinateur.');
     expect(m.RULES_HELP.join(' ')).toContain('Elle ne change jamais l’échéance, le responsable ni le statut.');
     expect(m.RULES_HELP.join(' ')).toContain('Copier, coller, restaurer, trier, choisir plusieurs cartes à la fois, ou appuyer sur un bouton ne réveille aucune règle.');
   });
-  it('la pause : même pause que les automatisations, les boutons restent utilisables', () => {
-    expect(m.PAUSE_NOTE).toBe('En pause, aucune règle n’agit. C’est la même pause que dans la fenêtre « Automatisations » : elle arrête aussi les cartes qui se répètent. Les boutons restent utilisables.');
-    expect(m.PAUSED_NOW).toBe('Les automatisations sont en pause : aucune règle n’agit.');
+  it('la pause : même pause que les automatismes, les boutons restent utilisables', () => {
+    expect(m.PAUSE_NOTE).toBe('En pause, aucune règle n’agit. C’est la même pause que dans la fenêtre « Boutons et cartes qui se répètent » et la rubrique « Automatismes ». Elle arrête aussi les cartes qui se répètent. Les boutons restent utilisables.');
+    expect(m.PAUSED_NOW).toBe('Les automatismes sont en pause : aucune règle n’agit.');
   });
   it('le plafond : phrase, bornes dites', () => {
     expect(m.capHelp(100)).toBe('Au plus 100 actions de règles par heure et par projet.');

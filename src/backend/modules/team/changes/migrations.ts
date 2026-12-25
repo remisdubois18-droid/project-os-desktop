@@ -176,5 +176,66 @@ export const changesMigrations: Migration[] = [
       db.exec("CREATE INDEX team_ops_waiting ON team_ops (scope, device_id, seq) WHERE state = 'waiting'");
     },
   },
+  {
+    id: 'team.0204_kept',
+    description: 'Mode équipe : enveloppes des lots reçus et lus, à redonner à un ordinateur qui ne les a pas',
+    up(db) {
+      db.exec(`
+        CREATE TABLE team_kept (
+          scope TEXT NOT NULL,
+          device_id TEXT NOT NULL,
+          seq INTEGER NOT NULL,
+          sha256 TEXT NOT NULL,
+          envelope TEXT NOT NULL,
+          PRIMARY KEY (scope, device_id, seq)
+        );
+        -- Lots redonnés par ce poste, encore dans le dossier.
+        CREATE TABLE team_given (
+          name TEXT PRIMARY KEY,
+          scope TEXT NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    id: 'team.0205_pace',
+    description: 'Mode équipe : un échange ne relit plus tout l’historique',
+    up(db) {
+      db.exec(`
+        CREATE INDEX team_ops_open ON team_ops (scope, device_id, seq) WHERE sha256 IS NULL;
+        CREATE INDEX team_links_keys ON team_links (scope, json_extract(seal, '$.header.keyId'));
+      `);
+    },
+  },
+  {
+    id: 'team.0206_purged_rows',
+    description: 'Mode équipe : un effacement définitif dit aussi de quelle table vient la ligne effacée',
+    up(db) {
+      db.exec(`
+        CREATE TABLE team_purged_rows (
+          tbl TEXT NOT NULL,
+          id TEXT NOT NULL,
+          scope TEXT NOT NULL REFERENCES team_scopes (scope) ON DELETE CASCADE,
+          device_id TEXT NOT NULL,
+          seq INTEGER NOT NULL,
+          purge_id TEXT NOT NULL,
+          stamp TEXT NOT NULL,
+          target INTEGER NOT NULL CHECK (target IN (0, 1)),
+          -- 1 : son contenu a aussi quitté le registre.
+          tidied INTEGER NOT NULL DEFAULT 0 CHECK (tidied IN (0, 1)),
+          PRIMARY KEY (tbl, id, scope, device_id, seq)
+        );
+        -- seq : premier morceau du geste ; la ligne peut être dans un autre.
+        INSERT INTO team_purged_rows (tbl, id, scope, device_id, seq, purge_id, stamp, target, tidied)
+          SELECT DISTINCT r.tbl, p.id, p.scope, p.device_id, p.seq, p.purge_id, p.stamp, CASE WHEN r.tbl IN ('projects', 'items', 'survey_defs', 'progress_reports') THEN 1 ELSE 0 END, p.tidied
+          FROM team_purged p
+          JOIN team_ops o ON o.scope = p.scope AND o.device_id = p.device_id AND o.seq = p.seq
+          JOIN team_rows r ON r.scope = p.scope AND r.device_id = p.device_id AND r.seq >= p.seq AND r.seq < p.seq + o.part_of AND r.kind = 'purge' AND r.key = json_array(p.id);
+        DROP TABLE team_purged;
+        ALTER TABLE team_purged_rows RENAME TO team_purged;
+        CREATE INDEX team_purged_id ON team_purged (id, scope);
+      `);
+    },
+  },
 ];
-export const CHANGES_STATION_TABLES = ['team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_unsent'] as const;
+export const CHANGES_STATION_TABLES = ['team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_kept', 'team_given', 'team_unsent'] as const;

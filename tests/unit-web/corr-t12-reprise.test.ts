@@ -12,6 +12,8 @@ const S = vi.hoisted(() => ({
   paused: false,
   lent: false,
   used: 0,
+  /** Tableau auquel la règle appartient. */
+  board: 'kanban',
   fired: [] as { ruleId: string; itemId: string; fireKey: string }[],
 }));
 
@@ -22,7 +24,7 @@ vi.mock('../../src/renderer/api/client', () => {
   const answer = (m: string, p: Record<string, unknown>): unknown => {
     switch (m) {
       case 'projectfile.relays': return S.lent ? [{ projectId: 'p', role: 'gave', state: 'open' }] : [];
-      case 'rule.list': return { projectId: 'p', paused: S.paused, capPerHour: 100, usedInHour: S.used, skippedInHour: 0, asOf: '', runs: [], rules: [{ id: R1, viewKey: 'kanban', name: 'R', spec: { when: { kind: 'overdue' }, only: [], then: [{ kind: 'comment', text: 'x' }] }, enabled: true, position: 1, archivedAt: null, problem: null }] };
+      case 'rule.list': return { projectId: 'p', paused: S.paused, capPerHour: 100, usedInHour: S.used, skippedInHour: 0, asOf: '', runs: [], rules: [{ id: R1, viewKey: S.board, name: 'R', spec: { when: { kind: 'overdue' }, only: [], then: [{ kind: 'comment', text: 'x' }] }, enabled: true, position: 1, archivedAt: null, problem: null }] };
       case 'rule.listFired': return { projectId: 'p', fired: S.fired };
       case 'rule.claimFired': S.fired.push({ ruleId: String(p.ruleId), itemId: String(p.itemId), fireKey: String(p.fireKey) }); return {};
       case 'board.get': return { columns: [{ id: '00000000-0000-4000-8000-000000000001', label: 'À faire', rank: 'a' }], placements: [] };
@@ -43,15 +45,15 @@ vi.mock('../../src/renderer/api/client', () => {
 const { startDueRules, resetDueToursForTests } = await import('../../src/renderer/features/projects/views/use-due-rules');
 const { wakeAfterPause } = await import('../../src/renderer/features/projects/views/rules-due');
 
-const def = { objectTypes: [{ key: 'action', fields: [], roles: { due: 'echeance' } }], views: [{ key: 'kanban', label: 'Kanban', kind: 'kanban', typeKeys: ['action'] }] } as unknown as MethodDefinition;
+const def = { objectTypes: [{ key: 'action', fields: [], roles: { due: 'echeance' } }], views: ['kanban', 'autre'].map((key) => ({ key, label: key, kind: 'kanban', typeKeys: ['action'] })) } as unknown as MethodDefinition;
 const count = (m: string): number => S.calls.filter((c) => c.m === m).length;
 const writes = (): number => count('rule.claimFired') + count('comment.add');
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-function open(said: string[], day = DAY) {
-  return startDueRules(() => ({ projectId: 'p', viewKey: 'kanban', def, active: true, writable: true, onSay: (t: string) => said.push(t), today: () => day }), { every: () => () => undefined });
+function open(said: string[], day = DAY, viewKey = 'kanban') {
+  return startDueRules(() => ({ projectId: 'p', viewKey, def, active: true, writable: true, onSay: (t: string) => said.push(t), today: () => day }), { every: () => () => undefined });
 }
 
 beforeEach(() => {
@@ -59,6 +61,7 @@ beforeEach(() => {
   S.paused = false;
   S.lent = false;
   S.used = 0;
+  S.board = 'kanban';
   S.fired.length = 0;
   resetDueToursForTests();
 });
@@ -128,7 +131,7 @@ describe('CORR-T12-REPRISE', () => {
       await settle();
     }
     expect(said).toHaveLength(1);
-    expect(said[0]).toMatch(/non appliquées sur 1 carte : les automatisations sont en pause/);
+    expect(said[0]).toMatch(/non appliquées sur 1 carte : les automatismes sont en pause/);
     expect(writes()).toBe(0);
     expect(count('rule.skip') + count('rule.begin')).toBe(0);
     open(said, '2026-03-12')(); // le lendemain : elle peut être dite de nouveau
@@ -150,4 +153,16 @@ describe('CORR-T12-REPRISE', () => {
     stop();
   });
 
+  it('(g) plusieurs tableaux (D-606) : la règle d’un tableau ajouté fait son tour, même après celui du premier tableau ouvert', async () => {
+    S.board = 'autre';
+    open([])();
+    await settle();
+    expect(writes()).toBe(0); // la règle n'est pas de ce tableau
+    open([], DAY, 'autre')();
+    await settle();
+    expect([count('rule.claimFired'), count('comment.add')]).toEqual([1, 1]);
+    open([], DAY, 'autre')(); // rouvert le même jour : rien de plus
+    await settle();
+    expect(count('rule.claimFired')).toBe(1);
+  });
 });

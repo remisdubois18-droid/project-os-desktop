@@ -5,7 +5,9 @@
  * commun ; c'est ce qui rend le fichier identique à celui d'avant quand aucun filtre n'est actif.
  */
 import { EXPORT_IDS_MAX } from '../../../core/contracts/api/documents';
-import type { ViewKind } from '../../../core/contracts/method';
+import type { MethodDefinition, ViewDef, ViewKind } from '../../../core/contracts/method';
+import { rollsDates } from '../../../core/domain/view-role-columns';
+import { viewColumn, viewColumnKeys } from '../../../core/domain/view-table';
 import { plural } from '../../components/text';
 import type { ViewExportScope } from '../types';
 
@@ -19,11 +21,16 @@ export interface ListRestriction {
 
 /** Une vue qui n'a rien publié (Kanban en mode mixte, tableau pas prêt) : aucun choix, et aucune promesse sur le filtre (TL3C, P6). */
 export const EXPORT_NO_CHOICE = 'Toutes les lignes de la vue seront exportées.';
-/** Ce que le fichier contient, dit de la même façon pour les quatre vues (TL3C, P4) : la table de la vue, rangée par référence. */
-export const EXPORT_FILE_ORDER = 'Le fichier est la table de la vue (références, titres, statuts…), rangée par référence.';
 export const EXPORT_CHOICE_LEGEND = 'Que voulez-vous exporter ?';
 export const EXPORT_SHOWN_EMPTY = 'Aucune ligne n’est affichée : rien à exporter dans ce cas.';
 export const EXPORT_SHOWN_TOO_MANY = 'Trop de lignes affichées pour cet export ; filtrez davantage ou exportez tout.';
+
+/** Ce que le fichier d'un Planning, d'un Calendrier ou d'un Kanban contient (TL3C, P4) : l'écran n'est pas un tableau, ses colonnes sont donc nommées. */
+export function exportFileText(def: MethodDefinition, view: ViewDef): string {
+  const keys = viewColumnKeys(def, view);
+  const rolled = rollsDates(view, keys) ? ' Un élément qui a des sous-éléments y prend leurs dates, comme à l’écran.' : '';
+  return `Le fichier est un tableau rangé par référence, une ligne par élément. Colonnes : ${keys.map((k) => viewColumn(def, view, k).label).join(', ')}.${rolled}`;
+}
 
 const lines = (n: number) => plural(n, 'ligne', 'lignes', 'Aucune ligne');
 

@@ -38,14 +38,18 @@ import { MailInbox } from '../../src/backend/modules/connectors/mail/inbox';
 import { minutesPiece } from '../../src/backend/modules/connectors/minutes-piece';
 import { writeExchange } from '../../src/backend/modules/connectors/files';
 import { CONVERTER_ENV, resetConverterCache } from '../../src/backend/modules/documents/converter';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { sha256 } from '../../src/backend/util/hash';
 import { removeTreeSync } from '../../src/backend/util/files';
 import type { ApiParsedParams } from '../../src/core/contracts/api';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { typesWithTrait } from '../../src/core/domain/method-model';
+import { buildCodeExtension, buildExtension, EXT_ID, EXT_METHOD_KEY, neutralDocx } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { EXTENSION_ILLISIBLE } from '../helpers/w4-6-textes';
 
 const hold = (folder: RegExp, refusals = Infinity): void => void Object.assign(held, { folder, refusals });
 const left = (prefix: string): string[] => readdirSync(tmpdir()).filter((n) => n.startsWith(`${prefix}p${process.pid}-`));
@@ -56,7 +60,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   Object.assign(held, { folder: null, refusals: 0 });
-  const pos = ['pos-mail-piece-', 'pos-m365-cr-', 'pos-natif-', 'pos-cr-'];
+  const pos = ['pos-mail-piece-', 'pos-m365-cr-', 'pos-natif-', 'pos-cr-', 'pos-extension-', 'pos-extension-run-', 'pos-extension-new-'];
   const projectOs = ['project-os-converti-', 'project-os-piece-', 'project-os-publication-', 'project-os-export-dessin-'];
   for (const prefix of [...pos, ...projectOs]) for (const n of left(prefix)) removeTreeSync(join(tmpdir(), n));
   removeTreeSync(root);
@@ -131,9 +135,9 @@ describe('autres dossiers provisoires tenus', () => {
   });
 
   it('les fichiers concernés n’emploient plus de retrait nu', () => {
-    const connectors = readdirSync('src/backend/modules/connectors', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => join('src/backend/modules/connectors', f));
+    const whole = ['connectors', 'extensions'].map((m) => join('src/backend/modules', m)).flatMap((dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f)));
     const documents = ['index.ts', 'service-native.ts', 'service-rendering.ts', 'conversions.ts', 'office-export.ts', 'one.ts'].map((f) => join('src/backend/modules/documents', f));
-    expect([...connectors, ...documents, 'src/backend/modules/meetings/minutes-export.ts'].filter((f) => /\brmSync\(/.test(readFileSync(f, 'utf8')))).toEqual([]);
+    expect([...whole, ...documents, 'src/backend/modules/meetings/minutes-export.ts'].filter((f) => /\brmSync\(/.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });
 
@@ -207,6 +211,64 @@ describe('ancien format, publication, dessin et compte rendu : dossier provisoir
     const { attachment } = await app.call('meetings.exportMinutes', { meetingId, version: 1 });
     expect(left('pos-cr-')).not.toEqual([]);
     expect((await app.call('meetings.get', { meetingId })).attachments.map((a) => a.id)).toEqual([attachment!.id]);
+  }, 30_000);
+});
+
+describe('extensions : dossier provisoire tenu, vraie application', () => {
+  let env: TestEnv;
+  let app: ReturnType<TestEnv['makeApp']>;
+  const file = (name: string): string => join(root, name);
+  beforeEach(async () => {
+    env = testEnv();
+    app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] });
+  });
+  afterEach(() => env.cleanup());
+
+  it('inspectée puis installée, avec sa méthode et son modèle ; désinstallée ensuite', async () => {
+    const path = buildExtension(file('ext.posext'), { templates: [{ name: 'Fiche de synthèse', docx: neutralDocx(root) }] });
+    hold(/pos-extension-p/);
+    const { checksum, installable } = await app.call('extensions.inspect', { path });
+    expect(installable).toBe(true);
+    expect(await app.call('extensions.install', { path, checksum })).toMatchObject({ added: 2, extension: { id: EXT_ID, state: 'active', incomplete: false } });
+    expect(left('pos-extension-')).toHaveLength(2);
+    expect(await app.call('extensions.uninstall', { id: EXT_ID })).toMatchObject({ state: 'uninstalled' });
+  }, 30_000);
+
+  it('tenu un instant : le dossier est retiré', async () => {
+    hold(/pos-extension-p/, 2);
+    await app.call('extensions.inspect', { path: buildExtension(file('ext.posext')) });
+    expect(held.refusals).toBe(0);
+    expect(left('pos-extension-')).toEqual([]);
+  });
+
+  it('refusée : la vraie cause reste dite', async () => {
+    writeFileSync(file('abime.posext'), 'bonjour');
+    hold(/pos-extension-p/);
+    await expect(app.call('extensions.inspect', { path: file('abime.posext') })).rejects.toThrow(EXTENSION_ILLISIBLE);
+  });
+
+  it('créée : le fichier est écrit et lisible', async () => {
+    const source = buildExtension(file('ext.posext'));
+    await app.call('extensions.install', { path: source, checksum: (await app.call('extensions.inspect', { path: source })).checksum });
+    hold(/pos-extension-new-/);
+    const targetPath = file('partage.posext');
+    const created = await app.call('extensions.create', { targetPath, id: 'partage.suivi', name: 'Suivi', version: '1.0.0', methods: [{ key: EXT_METHOD_KEY, version: '1.0.0' }], templates: [] });
+    expect(created).toMatchObject({ path: targetPath, sha256: sha256(readFileSync(targetPath)) });
+    expect(left('pos-extension-new-')).not.toEqual([]);
+    expect(await app.call('extensions.inspect', { path: targetPath })).toMatchObject({ manifest: { id: 'partage.suivi' } });
+  }, 30_000);
+
+  it('à code : l’exécution a lieu', async () => {
+    const host = new FakeHost();
+    registerExtensionHost(app, host);
+    const path = buildCodeExtension(file('code.posext'), 'return 1;', { permissions: [] });
+    const { extension } = await app.call('extensions.install', { path, checksum: (await app.call('extensions.inspect', { path })).checksum, acceptUnsigned: true });
+    hold(/pos-extension-run-/);
+    expect(await app.call('extensions.run', { id: extension.id })).toMatchObject({ run: { outcome: 'completed' } });
+    expect(host.requests.map((r) => r.code)).toEqual(['return 1;']);
+    expect(left('pos-extension-run-')).not.toEqual([]);
   }, 30_000);
 });
 

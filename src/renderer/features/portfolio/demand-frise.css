@@ -16,7 +16,7 @@
 .demand-tag { padding: 1px 8px; border-radius: 7px; background: var(--surface-2); color: var(--text-2); font-size: var(--size-small); font-weight: var(--weight-medium); white-space: nowrap; }
 .demand-status { border: 0; padding: 2px 9px; background: var(--surface-2); color: var(--text-2); font-weight: var(--weight-medium); }
 .demand-status-accepted, .demand-status-converted { background: var(--success-soft); color: var(--success); }
-.demand-board { --kanban-col-min: 190px; }
+.demand-board { --kanban-col-min: 176px; }
 .demand-cards { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .demand-card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--size-small); }
 .demand-card-owner { display: inline-flex; margin-left: auto; }

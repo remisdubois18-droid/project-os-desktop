@@ -6,7 +6,8 @@ import { askConfirm } from '../../../components/confirm-dialog';
 import { Button, ErrorBanner } from '../../../components/ui';
 import type { Runner } from '../../../components/use-runner';
 import { NavigationContext } from '../../../shell/navigation';
-import { agoText } from '../team-texts';
+import { timerWarning } from '../../projects/time/StopTimer';
+import { agoText, ofPerson } from '../team-texts';
 import { dropQuestion, joined, saidBy, valueText } from './review-texts';
 
 function Value({ value, tag, action }: { value: TeamReviewValue; tag: string | null; action: React.ReactNode }) {
@@ -40,7 +41,7 @@ function Entry({ entry: e, message, runner, locked }: { entry: TeamReviewEntry; 
   };
   const settle = (choice: Settled, done: string) => act(() => call('team.settleReview', { ...at, choice }), done);
   const remove = async () => {
-    const ok = await askConfirm({ title: 'Supprimer quand même ?', message: `${e.subject} ira à la corbeille pour toute l’équipe, avec les dernières modifications.`, confirmLabel: 'Supprimer', cancelLabel: 'Garder' });
+    const ok = await askConfirm({ title: 'Supprimer quand même ?', message: `${e.subject} ira à la corbeille pour toute l’équipe, avec les dernières modifications.${await timerWarning({ itemIds: e.itemId ? [e.itemId] : [] }, 'l’élément supprimé')}`, confirmLabel: 'Supprimer', cancelLabel: 'Garder' });
     if (ok) await settle({ kind: 'delete' }, 'Élément supprimé');
   };
   // Temps d'un autre membre : les mêmes gestes, dits pour ce qu'ils font.
@@ -78,7 +79,7 @@ function Entry({ entry: e, message, runner, locked }: { entry: TeamReviewEntry; 
               tag={null}
               action={
                 can('other') && (
-                  <Button size="sm" disabled={off} aria-label={`Prendre ${o.mine ? 'votre valeur' : `la valeur de ${o.memberName ?? 'l’autre personne'}`} : ${about}`} onClick={() => void settle({ kind: 'other', key: o.key }, `${about} : ${valueText(o.text).slice(0, 60)}`)}>
+                  <Button size="sm" disabled={off} aria-label={`Prendre ${o.mine ? 'votre valeur' : `la valeur ${o.memberName ? ofPerson(o.memberName) : 'de l’autre personne'}`} : ${about}`} onClick={() => void settle({ kind: 'other', key: o.key }, `${about} : ${valueText(o.text).slice(0, 60)}`)}>
                     Prendre celle-ci
                   </Button>
                 )

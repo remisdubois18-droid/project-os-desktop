@@ -41,7 +41,7 @@ describe('PIL-DOC : références de simple constat', () => {
   it('chapitre 1 : « Ce qui me concerne » par défaut dans « Mon travail », comportement actuel', () => {
     const texte = lire('docs/guide/01-installer-demarrer.md');
     expect(texte).toContain('Ce qui me concerne');
-    expect(texte).toContain('dont le champ « personne » porte votre nom');
+    expect(texte).toContain('les éléments dont vous êtes responsable');
     expect(texte).toContain('réunions dont vous êtes participant');
     expect(texte).toContain('Tous mes projets');
   });

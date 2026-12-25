@@ -150,19 +150,65 @@ describe('affichage refusé par Windows', () => {
     expect(main).toContain('desktopReminders.settleLocked(toIsoDate(new Date()));');
   });
 
-  it('cartes du tableau : le jour refusé est repris, un autre tour les montre', () => {
+  /** Refus répétés, tout de suite puis après coup : refaits par la minuterie du programme principal, sans que l'écran redemande. */
+  const refaitPuisAbandonne = (service: { notify: () => { shown: boolean }; retryRefused: () => boolean }) => {
+    FakeNotification.during = 'sans code';
+    expect(service.notify().shown).toBe(false);
+    FakeNotification.during = null;
+    for (let i = 1; i < INVITE_TRIES; i++) {
+      expect(service.retryRefused(), `essai ${i + 1}`).toBe(true);
+      expect(service.retryRefused(), 'une seule fois par refus').toBe(false);
+      FakeNotification.shown.at(-1)!.refuse('sans code');
+    }
+    expect(service.retryRefused()).toBe(false);
+    expect(FakeNotification.shown).toHaveLength(INVITE_TRIES);
+  };
+
+  it('rappel du jour et cartes du tableau : refaits dans la journée, trois essais au plus ; montrés, ils restent uniques', () => {
+    for (const frequency of ['daily', 'launch'] as const) {
+      FakeNotification.shown = [];
+      const { r } = reminders(frequency);
+      refaitPuisAbandonne({ notify: () => r.notify(COUNTS), retryRefused: () => r.retryRefused() });
+      const seen = reminders(frequency);
+      seen.r.notify(COUNTS);
+      expect(seen.r.retryRefused()).toBe(false);
+    }
+    FakeNotification.shown = [];
+    const { cards } = boardCards();
+    refaitPuisAbandonne({ notify: () => cards.notify({ overdue: 1, soon: 0 }), retryRefused: () => cards.retryRefused() });
+    const main = readFileSync('src/main/main.ts', 'utf8');
+    for (const call of ['desktopReminders.retryRefused();', 'boardReminders.retryRefused();']) expect(main).toContain(call);
+  });
+
+  it('refus d’hier, d’un autre Espace de travail ou réglage coupé depuis : rien n’est refait', () => {
+    for (const change of [{ day: '2026-12-25' }, { workspace: 'ws-2' }, { workspace: null }, { enabled: false }]) {
+      const { cards, state } = boardCards();
+      cards.notify({ overdue: 1, soon: 0 });
+      FakeNotification.shown.at(-1)!.refuse('sans code');
+      Object.assign(state, change);
+      expect(cards.retryRefused(), JSON.stringify(change)).toBe(false);
+    }
+  });
+
+  function boardCards() {
+    const state = { day: '2026-12-24', workspace: 'ws-1' as string | null, enabled: true };
     const days = new Map<string, string>([['ws-1', '2026-12-23']]);
     const cards = new BoardDesktopReminders({
       port: electronNotificationPort(FakeNotification as never),
-      read: () => ({ enabled: true, leadDays: 3 }),
+      read: () => ({ enabled: state.enabled, leadDays: 3 }),
       write: () => ({ enabled: true, leadDays: 3 }),
-      today: () => '2026-12-24',
-      workspaceId: () => 'ws-1',
+      today: () => state.day,
+      workspaceId: () => state.workspace,
       lastDay: (id) => days.get(id) ?? null,
       setLastDay: (id, day) => void (day === null ? days.delete(id) : days.set(id, day)),
       focusWindow: () => undefined,
       title: 'Project OS · Cartes du tableau',
     });
+    return { cards, days, state };
+  }
+
+  it('cartes du tableau : le jour refusé est repris, un autre tour les montre', () => {
+    const { cards, days } = boardCards();
     FakeNotification.during = 'sans code';
     expect(cards.notify({ overdue: 1, soon: 0 })).toEqual({ shown: false, reason: 'unsupported' });
     expect(days.get('ws-1')).toBe('2026-12-23');

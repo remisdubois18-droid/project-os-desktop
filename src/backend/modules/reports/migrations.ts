@@ -64,4 +64,29 @@ export const reportsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    // Une suppression définitive laissait au cliché la prochaine action et la prochaine réunion effacées, avec leur titre.
+    id: 'reports.0005_purged_next',
+    description: 'Points d’avancement déjà gardés : prochaine action et prochaine réunion effacées définitivement retirées du cliché',
+    up(db) {
+      const purged = (id: unknown) =>
+        typeof id === 'string' &&
+        db.get('SELECT 1 FROM items WHERE id = ?', id) === undefined &&
+        db.get(`SELECT 1 FROM events WHERE entity_id = ? AND data LIKE '{"purged":"%' LIMIT 1`, id) !== undefined;
+      for (const r of db.all<{ id: string; snapshot: string }>('SELECT id, snapshot FROM progress_reports ORDER BY id')) {
+        let kept: { frozen?: Record<string, { id?: unknown } | null> | null } | null;
+        try {
+          kept = JSON.parse(r.snapshot);
+        } catch {
+          continue;
+        }
+        const frozen = kept?.frozen;
+        if (!frozen) continue;
+        const gone = ['nextAction', 'nextMeeting'].filter((k) => purged(frozen[k]?.id));
+        if (gone.length === 0) continue;
+        for (const k of gone) frozen[k] = null;
+        db.run('UPDATE progress_reports SET snapshot = ? WHERE id = ?', JSON.stringify(kept), r.id);
+      }
+    },
+  },
 ];

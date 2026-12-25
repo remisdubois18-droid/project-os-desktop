@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocReviewPending } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
+import type { Project } from '../../../core/contracts/entities';
+import { objectionsText } from '../../../core/doc-reviews';
+import type { OpenedDocument } from '../../../core/contracts/api/documents-open';
 import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverables';
 import { DOCUMENT_SORTS, folderPaths, folderTree, sortDocuments, type DocumentSort } from '../../../core/documents/shelves';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
@@ -29,6 +32,8 @@ import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
 import { NewPageDialog } from './NewPageDialog';
 import { MOTS } from './mots-modeles';
+import { useOpenedDocuments } from './opened-documents';
+import { openedLabel } from './opened-texts';
 import './documents-frise.css';
 import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 
@@ -38,7 +43,7 @@ import { projectWritable, teamRightNote } from '../../../core/domain/project-wri
  * (« documents » n'importe pas « docreviews », frontière des modules) et comparés par l'essai `mandat-x-e-remise`.
  */
 export const HANDOVER_HINT =
-  `Une fois le dossier complété, remettez-le au support, puis inscrivez son accusé comme visa reçu daté : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » sur la version remise avec la personne du support comme relecteur, puis « Inscrire le visa reçu de … » avec la date du visa reçu et sa source.`;
+  `Une fois le dossier complété, remettez-le au support, puis inscrivez son accusé comme visa reçu daté : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » sur la version remise avec la personne du support comme relecteur, puis « Inscrire le visa reçu : … » avec la date du visa reçu et sa source.`;
 
 /** Le livrable créé est-il le dossier d'exploitation ? Reconnu par sa clé (relance 1, passage P-2), jamais par son libellé. */
 export const isHandover = (key: string | undefined): boolean => key === HANDOVER_DELIVERABLE;
@@ -50,17 +55,29 @@ const EMPTY_TEXT =
 /** Choix « Visas attendus » du filtre par statut (D-594) : aucun statut de méthode ne porte ce signe. */
 const AWAITING = '*visas';
 
-/** Visas encore attendus : « Visas : 1 sur 3 », en jaune une fois la date souhaitée passée. */
-function VisasBadge({ visas }: { visas: DocReviewPending }) {
-  const late = visas.dueOn !== null && visas.dueOn < toIsoDate(new Date());
+/**
+ * Visas encore attendus : « Visas : 1 sur 3, 1 défavorable, en retard (21/12/2026) ». En jaune (`alert`) : un avis défavorable, ou la date
+ * souhaitée passée. Un projet qui n'est plus actif ou un document archivé garde le compte, sans date : il n'y a plus de retard à rattraper.
+ */
+export function visasLabel(visas: DocReviewPending, project: Pick<Project, 'status' | 'copy' | 'handedBack'>, archived: boolean, today: string): { text: string; alert: boolean } {
+  // Le droit d'équipe de la personne n'y change rien : un retard se dit aussi à qui ne fait que lire.
+  const live = !archived && projectWritable({ status: project.status, copy: project.copy, handedBack: project.handedBack });
+  const dueOn = live ? visas.dueOn : null;
+  const late = dueOn !== null && dueOn < today;
+  const due = dueOn === null ? '' : late ? `, en retard (${formatDate(dueOn)})` : `, pour le ${formatDate(dueOn)}`;
+  return { text: `Visas : ${visas.given} sur ${visas.total}${objectionsText(visas)}${due}`, alert: late || visas.unfavorable > 0 };
+}
+
+function VisasBadge({ visas, project, archived }: { visas: DocReviewPending; project: Project; archived: boolean }) {
+  const { text, alert } = visasLabel(visas, project, archived, toIsoDate(new Date()));
   return (
-    <Badge {...(late ? { tone: 'warning' } : {})} title={`Attendus : ${visas.waiting.join(', ')}`}>
-      Visas : {visas.given} sur {visas.total}{visas.dueOn ? (late ? `, en retard (${formatDate(visas.dueOn)})` : `, pour le ${formatDate(visas.dueOn)}`) : ''}
+    <Badge {...(alert ? { tone: 'warning' } : {})} title={`Attendus : ${visas.waiting.join(', ')}`}>
+      {text}
     </Badge>
   );
 }
 
-function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas }: { visas?: DocReviewPending | undefined; d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null; /** Chemin du dossier, dit quand la liste n'est pas en dossiers. */ folder?: string | undefined }) {
+function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas, opened }: { opened?: OpenedDocument | undefined; visas?: DocReviewPending | undefined; d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null; /** Chemin du dossier, dit quand la liste n'est pas en dossiers. */ folder?: string | undefined }) {
   return (
     <button type="button" className={`documents-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={d.item.ref}>
       <span className="documents-row-title">
@@ -78,7 +95,8 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas }: { v
         {d.workingCopy === 'unreachable' && <Badge tone="warning">Fichier illisible pour l’instant</Badge>}
         {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
         {d.apart && <Badge tone="warning">Versions faites en même temps</Badge>}
-        {visas && <VisasBadge visas={visas} />}
+        {opened && <Badge tone="info">{openedLabel(opened)}</Badge>}
+        {visas && <VisasBadge visas={visas} project={ctx.project} archived={d.archived} />}
         {d.archived && <Badge tone="muted">Archivé</Badge>}
       </span>
       {excerpt && <span className="documents-excerpt small">{excerpt}</span>}
@@ -165,14 +183,15 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const pending = useQuery(() => call('docReview.pending', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
   const awaiting = new Map((pending.data ?? []).map((p) => [p.documentId, p]));
   const hits = sortDocuments((list.data ?? []).filter((h) => !state || (state === AWAITING ? awaiting.has(h.document.item.id) : h.document.stateLabel === state)), sort, (h) => h.document);
+  const opened = useOpenedDocuments(ctx.project);
   const flat = query.trim() !== '' || state !== '';
   const folders = folderPaths(folderTree(shelves.data?.folders ?? []));
   const paths = new Map(folders.map((f) => [f.id, f.path]));
   const row = (h: SearchHit) => (
-    <DocumentRow d={h.document} visas={awaiting.get(h.document.item.id)} ctx={ctx} selected={h.document.item.id === current} onSelect={() => { if (h.document.item.id !== current) afterLeaveGuards(() => setSelected(h.document.item.id)); }} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
+    <DocumentRow d={h.document} opened={opened.get(h.document.item.id)} visas={awaiting.get(h.document.item.id)} ctx={ctx} selected={h.document.item.id === current} onSelect={() => { if (h.document.item.id !== current) afterLeaveGuards(() => setSelected(h.document.item.id)); }} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
   );
-  // Le document ouvert le reste quand le statut choisi cache sa ligne : le fermer perdrait une saisie en cours.
-  const current = (list.data ?? []).some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
+  // Le document ouvert le reste quand la recherche ou le statut choisi cache sa ligne : le fermer perdrait une saisie en cours.
+  const current = selected;
   /** Ouvre un document : ce qui pourrait cacher sa ligne est effacé. */
   const open = (id: string) => {
     setQuery('');
@@ -216,12 +235,12 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="documents-bar">
         <div className="documents-bar-create">
           {noTemplate && (
-            <Button variant={current ? 'secondary' : 'primary'} onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
+            <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
               {MOTS.creerLivrable}
             </Button>
           )}
           {writable && (
-            <Button variant={noTemplate || current ? 'secondary' : 'primary'} onClick={() => setGenerating(true)}>
+            <Button variant={noTemplate || current ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
               Générer un document
             </Button>
           )}

@@ -20,7 +20,7 @@ const CONTRACT_FIELDS: { key: keyof ProcurementContractTypeConfig; label: string
   { key: 'initialAmountField', label: 'Montant initial', types: ['number'], required: true },
   { key: 'ceilingField', label: 'Plafond', types: ['number'] },
   { key: 'numberField', label: 'Numéro', types: ['text'] },
-  { key: 'supplierField', label: 'Titulaire', types: ['reference', 'text'] },
+  { key: 'supplierField', label: 'Fournisseur', types: ['reference', 'text'] },
   { key: 'noticeDaysField', label: 'Préavis (jours)', types: ['number'] },
   { key: 'procedureField', label: 'Procédure', types: ['enum'] },
 ];
@@ -63,7 +63,7 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
 
   return (
     <details className="packs-insert" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} data-testid="procurement-studio">
-      <summary>Marchés et achats (bloc « modules.procurement »)</summary>
+      <summary>Marchés et achats</summary>
       {open && (
         <div className="studio-panel">
           {block === undefined ? (
@@ -77,7 +77,7 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
               </Button>
             </>
           ) : !editable ? (
-            <p className="small">Le bloc n’a pas une forme reconnue : corrigez-le dans « Autres blocs conservés tels quels » ou retirez-le.</p>
+            <p className="small">Ce réglage ne peut pas être lu ici : il est gardé tel quel. Retirez-le pour repartir de l’exemple.</p>
           ) : (
             <>
               {contract && (
@@ -156,15 +156,15 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
               <ThresholdAdder onAdd={(label, amount) => setConfig({ thresholds: [...thresholds, { label, amount }] })} />
               <div className="finance-toolbar">
                 <Button variant="ghost" onClick={() => commit(setModuleBlock(draft, PROCUREMENT_MODULE_ID, undefined))}>
-                  Retirer le bloc des marchés et achats
+                  Retirer les marchés et achats
                 </Button>
               </div>
-              <p className="small muted">Avenants, pièces et fournisseurs : réglés dans « Autres blocs conservés tels quels ».</p>
+              <p className="small muted">Avenants, pièces et fournisseurs : ces réglages viennent du fichier de la méthode.</p>
             </>
           )}
           {checked && checked.issues.length > 0 && (
             <div className="banner banner-error" role="alert" data-testid="procurement-issues">
-              <strong>Bloc des marchés et achats invalide :</strong>
+              <strong>Réglages des marchés et achats à corriger :</strong>
               <ul>
                 {checked.issues.map((i, n) => (
                   <li key={n}>

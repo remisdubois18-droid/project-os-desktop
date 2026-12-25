@@ -14,13 +14,13 @@ export async function quietTx<T>(s: WorkspaceSession, work: () => T): Promise<T>
 }
 
 /**
- * Oublie une identité dont la base ne se sert plus. Le coffre ne s'annule pas avec la base : dans une opération en plusieurs étapes, on attend qu'elle
- * soit validée. Un coffre qui refuse laisse une entrée sans usage, rien de plus.
+ * Retire du coffre ce dont la base ne se sert plus. Le coffre ne s'annule pas avec elle : dans une opération en plusieurs étapes, on attend qu'elle soit
+ * validée. Un coffre qui refuse laisse une entrée sans usage, rien de plus.
  */
-export function forgetOnceKept(s: WorkspaceSession, secrets: SecretStore, deviceId: string): void {
+export function onceKept(s: WorkspaceSession, work: () => void): void {
   const forget = (): void => {
     try {
-      forgetIdentity(secrets, deviceId);
+      work();
     } catch {
       /* voir plus haut */
     }
@@ -28,3 +28,4 @@ export function forgetOnceKept(s: WorkspaceSession, secrets: SecretStore, device
   if (s.inBatch) s.onBatchEnd((committed) => void (committed && forget()));
   else forget();
 }
+export const forgetOnceKept = (s: WorkspaceSession, secrets: SecretStore, deviceId: string): void => onceKept(s, () => forgetIdentity(secrets, deviceId));

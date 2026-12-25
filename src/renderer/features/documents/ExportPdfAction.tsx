@@ -65,7 +65,7 @@ export function pdfEntries({ documentId, versionId, version, fileName, title, ru
     ...(/\.docx$/i.test(fileName)
       ? [{
           key: 'pdf-internal',
-          label: <span title="PDF imprimé par Project OS depuis le texte et les tableaux du document, sans LibreOffice ; un document avec image, style ou révision est refusé (utilisez alors « Exporter en PDF… »)">PDF sans LibreOffice…</span>,
+          label: <span title="PDF imprimé par Project OS, sans LibreOffice : texte, tableaux et images seules sur leur ligne. Une image dans le texte, une mise en forme de Word ou une révision le fait refuser : utilisez alors « Exporter en PDF… »">PDF sans LibreOffice…</span>,
           testId: 'document-export-pdf-internal',
           onSelect: () => void exportInternal(),
           ...whileBusy(busy),

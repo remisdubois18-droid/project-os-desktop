@@ -11,11 +11,12 @@
  * `formatVersion` supérieur au sien ; tout changement non additif incrémente `formatVersion`.
  */
 import { z } from 'zod';
+import { MOTIVE_LENGTH } from './project-relay';
 import { SIGNATURE_PHRASES, SIGNATURE_REASONS } from './project-signature';
 
 export const PROJECT_FILE_FORMAT = 'project-os/project-file';
-/** Version 2 (F1B) : l'en-tête porte le membre `signature`. Un lecteur v2 lit aussi la v1, qu'il juge `unsigned`. */
-export const PROJECT_FILE_FORMAT_VERSION = 2;
+/** Version 2 (F1B) : l'en-tête porte le membre `signature`. Un lecteur v2 lit aussi la v1, qu'il juge `unsigned`. Version 3 (D-619) : plus de 64 tables ; un lecteur v3 lit aussi les v1 et v2. */
+export const PROJECT_FILE_FORMAT_VERSION = 3;
 export const PROJECT_FILE_EXTENSION = '.posprojet';
 
 /**
@@ -75,11 +76,15 @@ export const PROJECT_FILE_REASONS = [
   'not_given',
   'date_invalid',
   'in_trash',
+  'erased_here',
   'already_taken',
   /** Familles propres à la copie rendue (F3D). */
   'handed_back_update',
   'handed_back_give',
   'handed_back_redo',
+  /** Projet partagé avec l'équipe : il ne se passe pas aussi par un fichier. */
+  'team_shared',
+  'team_received',
   /** Familles propres à la signature du fichier (F1B). */
   ...SIGNATURE_REASONS,
 ] as const;
@@ -104,7 +109,7 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   folder_unreachable: 'Le dossier partagé est injoignable : vérifiez qu’il est accessible et que vous pouvez y écrire, puis réessayez. Rien n’a été écrit.',
   clock_ahead: 'Les dates de ce fichier sont dans le futur par rapport à l’horloge de ce poste : vérifiez la date et l’heure des deux postes, puis réessayez. Rien n’a été modifié.',
   motive_required: 'Ce fichier ne vous est pas adressé : indiquez le motif de la reprise, puis réessayez. Rien n’a été modifié.',
-  motive_invalid: 'Le motif doit faire de 3 à 500 caractères, sans caractère de contrôle ni code technique. Rien n’a été modifié.',
+  motive_invalid: `Le motif doit faire de ${MOTIVE_LENGTH}, sans caractère de contrôle ni code technique. Rien n’a été modifié.`,
   recipient_invalid: 'Le nom de la personne à qui donner le projet ne doit pas ressembler à un code technique. Rien n’a été écrit.',
   offer_changed: 'Ce fichier a changé depuis que vous l’avez regardé : regardez-le de nouveau avant de le reprendre. Rien n’a été modifié.',
   update_unknown: 'Ce projet n’a pas été donné ni rendu depuis ce poste : il n’est pas remplacé par ce fichier. Rien n’a été modifié.',
@@ -118,10 +123,13 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   not_given: 'Ce projet n’a pas de don en cours sur ce poste. Rien n’a été écrit.',
   date_invalid: 'La date de fin doit être un jour réel du calendrier, pas avant aujourd’hui et dans les trois ans. Rien n’a été écrit.',
   in_trash: 'Ce projet est dans la corbeille de ce poste : restaurez-le d’abord. Rien n’a été écrit.',
+  erased_here: 'Ce projet a été supprimé pour de bon de cet Espace de travail : il ne peut pas y revenir. Ouvrez-le depuis un autre Espace de travail. Rien n’a été modifié.',
   already_taken: 'Ce don a déjà été repris sur ce poste : il n’est pas repris une seconde fois. Rien n’a été modifié.',
   handed_back_update: 'Ce projet a été rendu depuis ce poste : seul un nouveau prêt ou don de ce projet peut être repris ici. Rien n’a été modifié.',
   handed_back_give: 'Ce projet a été rendu depuis ce poste : le donner ou le prêter revient à la personne qui le tient maintenant. Rien n’a été écrit.',
   handed_back_redo: 'Ce projet a changé depuis son rendu : le fichier de retour n’est pas refait. Rien n’a été écrit.',
+  team_shared: 'Ce projet est partagé avec votre équipe : ouvrez-le à la personne depuis « Équipe », ou arrêtez d’abord le partage. Rien n’a été écrit.',
+  team_received: 'Ce projet se partage avec votre équipe : il ne se reçoit pas par un fichier. Rien n’a été modifié.',
   ...SIGNATURE_PHRASES,
 };
 

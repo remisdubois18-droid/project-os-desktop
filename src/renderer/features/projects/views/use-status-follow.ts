@@ -13,15 +13,17 @@
  *   la carte reste.
  */
 import { useEffect, useState } from 'react';
-import type { BoardState, BoardStatusChoice } from '../../../../core/contracts/api/boards';
+import type { BoardStatusChoice } from '../../../../core/contracts/api/boards';
 import type { FieldValues, Item, TransitionOption } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { effectivePlacements, followsStatusOf, stateOfColumn, type StatusLayout } from '../../../../core/domain/board-status';
+import { effectivePlacement, effectivePlacements, followsStatusOf, layoutFromBoard, type StatusLayout } from '../../../../core/domain/board-status';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
-import { publishStatusReached } from '../status-repeat/status-events';
+import { refusal } from '../../../api/refusal';
+import { publishStatusReached, publishUndoable } from '../status-repeat/status-events';
+import type { StatusUndoInfo } from '../status-repeat/status-repeat-run';
 import { publishCardMoved } from './rules-events';
-import { choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
+import { CARD_CHANGED_CONFIRM, choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced, statusRelayed } from './kanban-status-messages';
 import type { KanbanTransitionDialogProps, TransitionDialogKind } from './KanbanTransitionDialog';
 
 /* -------------------------------------------------------------------------------------------------------------- Pur */
@@ -31,17 +33,7 @@ export type FollowMode = 'oui' | 'non';
 /** Audit US-029 : sans réponse, le statut suit la colonne (règle unique `followsStatusOf`) ; « non » seulement après un choix explicite. */
 export const followMode = (choice: BoardStatusChoice | null | undefined): FollowMode => (followsStatusOf(choice) ? 'oui' : 'non');
 
-/** Disposition que lit la règle d'affichage, d'après l'état lu du tableau ; `null` : tableau sans statuts communs (ou non lu). */
-export function layoutFromBoard(board: BoardState | null, archived: ReadonlySet<string>): StatusLayout | null {
-  if (!board || !board.statusColumns) return null;
-  const known = board.columns.map((c) => c.id);
-  return {
-    follows: followsStatusOf(board.statusChoice),
-    statusColumns: board.statusColumns.filter((c) => !archived.has(c.columnId)),
-    visibleIds: new Set(known.filter((id) => !archived.has(id))),
-    knownIds: new Set(known),
-  };
-}
+export { layoutFromBoard };
 
 /**
  * Rangements tels que le tableau les affiche : en « Oui », les rangements effectifs de la règle unique (`effectivePlacements`) ; sinon
@@ -56,12 +48,12 @@ export function shownPlacements(
 }
 
 /**
- * Geste groupé (« Déplacer toutes les cartes ») vers la colonne `targetKey` : combien de cartes y sont vraiment affichées ensuite, et
- * combien sont seulement rangées (en « Oui », une carte d'un autre statut reste dans la colonne de son statut, D-66 pour les gestes groupés).
+ * Geste groupé (« Déplacer vers… », « Déplacer toutes les cartes ») vers la colonne `targetKey` : combien de cartes y sont vraiment
+ * affichées ensuite, et combien sont seulement rangées (en « Oui », une carte d'un autre statut est dans la colonne de son statut, D-66
+ * pour les gestes groupés). Même règle que l'affichage (`effectivePlacement`).
  */
 export function groupedMoveSplit(cards: readonly { state: string | null }[], targetKey: string, layout: StatusLayout | null): { moved: number; kept: number } {
-  const toState = layout?.follows ? stateOfColumn(layout, targetKey) : null;
-  const kept = toState === null ? 0 : cards.filter((c) => c.state !== null && c.state !== toState).length;
+  const kept = layout ? cards.filter((c) => effectivePlacement({ ...layout, raw: targetKey, state: c.state }) !== targetKey).length : 0;
   return { moved: cards.length - kept, kept };
 }
 
@@ -102,7 +94,9 @@ export function dropOutcome(
   req: Pick<StatusDropRequest, 'item' | 'column' | 'position' | 'total' | 'note'>,
   stateLabel: string,
   notPlaced: string | null,
+  relayed = false,
 ): { say: string; error: string | null } {
+  if (relayed) return { say: [statusRelayed(req.item.ref, stateLabel), req.note].filter(Boolean).join(' '), error: null };
   const main = notPlaced !== null ? statusNotPlaced(req.item.ref, stateLabel, notPlaced) : statusMoved(req.item.ref, stateLabel, req.position, req.total, req.column.label);
   return { say: [main, req.note].filter(Boolean).join(' '), error: notPlaced !== null ? main : null };
 }
@@ -127,9 +121,12 @@ export interface StatusDropRequest {
   /** Phrase ajoutée à l'annonce (limite atteinte, colonne repliée sautée). */
   note: string | null;
   /** Écrit avec le passage : les valeurs du groupe d'arrivée d'un tableau regroupé (D-550) ; un refus annule tout. */
-  also?: { write: (call: CallFn, item: Item) => Promise<void>; written: () => void } | undefined;
-  /** Une fois le passage validé : le geste peut être annulé (D-605). `before` : la carte dont le passage est parti, relue si elle avait changé. */
-  onWritten?: (before: Item) => void;
+  also?: { write: (call: CallFn, item: Item) => Promise<Item>; written: () => void } | undefined;
+  /**
+   * Une fois le passage validé : le geste peut être annulé (D-605). `before` : la carte dont le passage est parti, relue si elle avait changé ;
+   * `after` : telle qu'elle est arrivée, automatismes compris ; `next` : l'action suivante que le passage a fait créer (D-564).
+   */
+  onWritten?: (before: Item, after: Item, next: Promise<StatusUndoInfo | null>) => void;
 }
 
 interface Pending {
@@ -185,7 +182,7 @@ export function useStatusDrop(opts: {
         // statut mais mal rangée. Le rangement refusé reste sans effet sur le passage (comme avant) : son appel est annulé seul
         // (point de reprise du lot), le passage est validé.
         moved = await withBatch(async (inBatch) => {
-          const done = await inBatch('items.transition', {
+          const passed = await inBatch('items.transition', {
             id: req.item.id,
             rev: req.item.rev,
             to: req.to,
@@ -194,8 +191,9 @@ export function useStatusDrop(opts: {
             ...(text && derogation ? { derogation: { reason: text } } : {}),
             ...(fields ? { fields } : {}),
           });
-          await req.also?.write(inBatch, done);
-          if (req.rawColumn !== req.column.key) {
+          const done = req.also ? await req.also.write(inBatch, passed) : passed;
+          // Emmenée ailleurs par un automatisme : elle se montre dans la colonne de son vrai statut, pas rangée dans celle-ci.
+          if (done.state === req.to && req.rawColumn !== req.column.key) {
             try {
               await inBatch('board.placeCard', { itemId: req.item.id, viewKey: opts.viewKey, columnId: req.column.key });
             } catch (e) {
@@ -206,15 +204,15 @@ export function useStatusDrop(opts: {
         });
       } catch (e) {
         const err = toApiError(e);
-        const reasons = [err.message, ...(err.reasons ?? []).filter((r) => r !== err.message)];
-        if (pending && (pending.kind === 'comment' || pending.kind === 'derogation')) setError(reasons.join(' '));
-        // Champs déjà remplis dans la fenêtre : elle reste ouverte avec sa saisie, et dit ce qui manque.
-        if (pending?.option?.ask?.length) {
+        const { title, lines } = refusal(err);
+        const reasons = [title, ...lines];
+        // Commentaire, motif ou champs déjà saisis : la fenêtre reste ouverte avec sa saisie, et dit ce qui manque.
+        if (pending && (pending.kind === 'comment' || pending.kind === 'derogation')) {
           // Carte modifiée ailleurs : relue, pour que l'essai suivant parte de sa version actuelle.
-          if (err.code === 'CONFLICT') {
-            const fresh = await call('items.get', { id: req.item.id }).catch(() => null);
-            if (fresh) setPending((now) => (now?.req === req ? { ...now, req: { ...req, item: fresh } } : now));
-          }
+          const fresh = err.code === 'CONFLICT' ? await call('items.get', { id: req.item.id }).catch(() => null) : null;
+          if (fresh) setPending((now) => (now?.req === req ? { ...now, req: { ...req, item: fresh } } : now));
+          // Dit une seule fois : la fenêtre porte déjà une alerte.
+          setError(fresh ? CARD_CHANGED_CONFIRM : reasons.join(' '));
           return false;
         }
         fail(req, option, reasons);
@@ -223,11 +221,16 @@ export function useStatusDrop(opts: {
       setPending(null);
       // Une publication de chaque, après les écritures : « statut atteint » (comme la fiche) et « carte déplacée » (T12a, comme `place`) —
       // la carte est arrivée dans la colonne de son statut même si son rangement n'a pas pu être écrit.
-      publishStatusReached({ projectId: opts.projectId, itemId: moved.id, state: moved.state });
+      // Un document ou une réunion n'a pas d'« Annuler » ici (D-605) : l'annonce de son action suivante garde le sien.
+      const reached = { projectId: opts.projectId, itemId: moved.id, state: moved.state ?? req.to };
+      const traits = findType(opts.def, moved.typeKey)?.traits ?? [];
+      let next: Promise<StatusUndoInfo | null> = Promise.resolve(null);
+      if (traits.includes('document') || traits.includes('meeting')) publishStatusReached(reached);
+      else next = publishUndoable(reached);
       publishCardMoved(opts.projectId, moved.id);
       req.also?.written();
-      req.onWritten?.(req.item);
-      const outcome = dropOutcome(req, labelOf(req, moved.state), notPlaced);
+      req.onWritten?.(req.item, moved, next);
+      const outcome = dropOutcome(req, labelOf(req, moved.state), notPlaced, moved.state !== req.to);
       if (outcome.error) opts.toastError(outcome.error);
       // Une réponse ou une mise à jour automatique a pu sortir la carte de la vue : ce que `note` ne pouvait pas prévoir.
       const left = opts.leavesView(req.item, moved);
@@ -246,8 +249,8 @@ export function useStatusDrop(opts: {
     try {
       options = await call('items.availableTransitions', { id: req.item.id });
     } catch (e) {
-      const err = toApiError(e);
-      fail(req, null, [err.message, ...(err.reasons ?? [])]);
+      const { title, lines } = refusal(toApiError(e));
+      fail(req, null, [title, ...lines]);
       return false;
     }
     const option = options.find((o) => o.to === req.to) ?? null;

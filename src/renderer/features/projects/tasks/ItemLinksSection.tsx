@@ -22,6 +22,9 @@ import { useTaskGestures } from './use-task-gestures';
 export type LinkRelation = 'waits' | 'blocks' | 'related';
 export const RELATION_LABELS: Record<LinkRelation, string> = { waits: 'Attend', blocks: 'Bloque', related: 'Reliée à' };
 const SUGGESTIONS = 8;
+/** Tâches déjà reliées citées avant « et N autres ». */
+const LINKED_SHOWN = 3;
+const kindOf = (relation: LinkRelation): string => (relation === 'related' ? CHAIN_LINK_KIND : DEPENDENCY_KIND);
 
 export interface LinkedTask {
   link: Link;
@@ -44,16 +47,33 @@ export function dependenciesOf(item: Item, links: readonly Link[], items: readon
   return { waits, blocks, hidden };
 }
 
+/** Éléments vivants dont la référence et le titre contiennent tous les mots cherchés. */
+function matching(items: readonly Item[], query: string): Item[] {
+  const words = searchFold(query).split(/\s+/).filter(Boolean);
+  return words.length === 0 ? [] : items.filter((i) => !i.deletedAt && words.every((w) => searchFold(`${i.ref} ${i.title}`).includes(w)));
+}
+
 /** Tâches proposées pour un lien : ni elle-même, ni une déjà liée ainsi ; les ouvertes d'abord. */
 export function linkSuggestions(def: MethodDefinition, item: Item, items: readonly Item[], taken: ReadonlySet<string>, query: string): Item[] {
-  const words = searchFold(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
   const closed = (i: Item) => ['done', 'cancelled'].includes(stateCategory(def, i.typeKey, i.state) ?? '');
-  return items
-    .filter((i) => i.id !== item.id && !i.deletedAt && !taken.has(i.id))
-    .filter((i) => words.every((w) => searchFold(`${i.ref} ${i.title}`).includes(w)))
+  return matching(items, query)
+    .filter((i) => i.id !== item.id && !taken.has(i.id))
     .sort((a, b) => Number(closed(a)) - Number(closed(b)) || a.ref.localeCompare(b.ref, 'fr', { numeric: true }))
     .slice(0, SUGGESTIONS);
+}
+
+/** Pourquoi rien n'est proposé : la tâche cherchée est déjà reliée (et comment), c'est celle de la fiche, ou aucune ne porte ces mots. */
+export function nothingFoundText(item: Item, items: readonly Item[], links: readonly Link[], relation: LinkRelation, query: string): string {
+  const hits = matching(items, query);
+  const linked = hits.flatMap((i) => {
+    const link = links.find((l) => l.kind === kindOf(relation) && ((l.fromId === item.id && l.toId === i.id) || (l.fromId === i.id && l.toId === item.id)));
+    return link ? [`${i.ref} ${i.title} (${RELATION_LABELS[relation === 'related' ? 'related' : link.fromId === item.id ? 'waits' : 'blocks']})`] : [];
+  });
+  if (linked.length > 0) {
+    const more = linked.length - LINKED_SHOWN;
+    return `${linked.length > 1 ? 'Déjà reliées' : 'Déjà reliée'} : ${linked.slice(0, LINKED_SHOWN).join(', ')}${more > 0 ? ` et ${plural(more, 'autre', 'autres')}` : ''}.`;
+  }
+  return hits.some((i) => i.id === item.id) ? 'Un élément ne se relie pas à lui-même.' : 'Aucune tâche trouvée.';
 }
 
 export function ItemLinksSection({ item, def, projectId, items, writable, onOpenItem }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; writable: boolean; onOpenItem?: ((id: string) => void) | undefined }) {
@@ -74,7 +94,7 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
   const { waits, blocks, hidden } = useMemo(() => dependenciesOf(item, links.data ?? [], items), [item, links.data, items]);
   const pending = waits.filter((w) => !['done', 'cancelled'].includes(stateCategory(def, w.item.typeKey, w.item.state) ?? '')).length;
   const taken = useMemo(() => {
-    const ofKind = (links.data ?? []).filter((l) => l.kind === (relation === 'related' ? CHAIN_LINK_KIND : DEPENDENCY_KIND));
+    const ofKind = (links.data ?? []).filter((l) => l.kind === kindOf(relation));
     return new Set(ofKind.map((l) => (l.fromId === item.id ? l.toId : l.fromId)));
   }, [links.data, relation, item.id]);
   const found = linkSuggestions(def, item, items, taken, query);
@@ -105,7 +125,7 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
     let id = '';
     void run(
       async () => {
-        id = (await call('links.create', { projectId, fromId, toId, kind: relation === 'related' ? CHAIN_LINK_KIND : DEPENDENCY_KIND })).id;
+        id = (await call('links.create', { projectId, fromId, toId, kind: kindOf(relation) })).id;
         setQuery('');
         setActive(0);
       },
@@ -180,7 +200,7 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
               </option>
             ))}
           </select>
-          <div className="item-links-search">
+          <div className="item-links-search" data-typing-ignored>
             <input
               ref={input}
               type="text"
@@ -207,7 +227,7 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
             </ul>
             {query.trim() !== '' && found.length === 0 && (
               <p className="small muted" role="status">
-                Aucune tâche trouvée.
+                {nothingFoundText(item, items, links.data ?? [], relation, query)}
               </p>
             )}
           </div>

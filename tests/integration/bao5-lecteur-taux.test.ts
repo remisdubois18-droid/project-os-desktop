@@ -46,12 +46,12 @@ describe('BAO-5 S1-D1 : lecteur interne des taux', () => {
     const w = await solo();
     expect(w.reader()).not.toBe(NO_RATES_SOURCE);
     await w.setRate('Paul', 500);
-    expect(w.rates(w.reader().stored())).toEqual([[w.person('Paul'), 500, '€', 'j']]);
-    expect(NO_RATES_SOURCE.stored()).toBeNull();
+    expect(w.rates(w.reader().stored(w.alpha))).toEqual([[w.person('Paul'), 500, '€', 'j']]);
+    expect(NO_RATES_SOURCE.stored(w.alpha)).toBeNull();
     env!.cleanup();
     const bare = await solo((e) => e.makeApp({ modules: BACKEND_MODULES.filter((m) => m.id !== 'resources') }));
     expect(bare.reader()).toBe(NO_RATES_SOURCE);
-    expect(bare.reader().stored()).toBeNull();
+    expect(bare.reader().stored(bare.alpha)).toBeNull();
   }, 120_000);
 
   it('Claire absorbée par Paul (lu avant toute écriture de BAO-5 qui suit la fusion) : son taux vise Paul ; `resolvePerson` ne rend que la liste', async () => {
@@ -61,7 +61,7 @@ describe('BAO-5 S1-D1 : lecteur interne des taux', () => {
     await w.a.call('people.merge', { keep: 'Paul', absorb: 'Claire', confirmed: true });
     // Aucune écriture de BAO-5 depuis la fusion : la ligne du taux est encore sous l'identifiant de Claire.
     expect(w.db().all<{ person_id: string }>('SELECT person_id FROM resources_rates').map((r) => r.person_id)).toEqual([claire]);
-    const v = w.reader().stored()!;
+    const v = w.reader().stored(w.alpha)!;
     expect(w.rates(v)).toEqual([[w.person('Paul'), 400, '€', 'j']]);
     expect(v.resolvePerson(w.person('Paul'))).toBe(w.person('Paul'));
     // Personne absorbée : `null` (ses temps suivent par le port de la fusion, jamais par l'empreinte de BAO-5).
@@ -69,14 +69,14 @@ describe('BAO-5 S1-D1 : lecteur interne des taux', () => {
     expect(v.resolvePerson('inconnu')).toBeNull();
   }, 120_000);
 
-  it('personne retirée de la liste : aucun taux rendu (la ligne reste en base), `resolvePerson` rend `null`', async () => {
+  it('personne retirée de la liste : son taux part avec elle, `resolvePerson` rend `null`', async () => {
     const w = await solo();
     const hugo = w.person('Hugo');
     await w.setRate('Hugo', 300);
     await w.setRate('Paul', 500);
     await w.a.call('people.remove', { id: hugo });
-    expect(w.db().all<{ person_id: string }>('SELECT person_id FROM resources_rates ORDER BY person_id').map((r) => r.person_id)).toEqual([hugo, w.person('Paul')].sort());
-    const v = w.reader().stored()!;
+    expect(w.db().all<{ person_id: string }>('SELECT person_id FROM resources_rates ORDER BY person_id').map((r) => r.person_id)).toEqual([w.person('Paul')]);
+    const v = w.reader().stored(w.alpha)!;
     expect(w.rates(v)).toEqual([[w.person('Paul'), 500, '€', 'j']]);
     expect(v.resolvePerson(hugo)).toBeNull();
   }, 120_000);
@@ -87,7 +87,7 @@ describe('BAO-5 S1-D1 : lecteur interne des taux', () => {
     await w.setRate('Claire', 410.5);
     const events = w.count('1 = 1');
     const denials = w.count("entity_kind = 'access_denial'");
-    const v = w.reader().stored()!;
+    const v = w.reader().stored(w.alpha)!;
     expect(w.rates(v)).toEqual([[w.person('Claire'), 410.5, '€', 'j'], [w.person('Paul'), 500, '€', 'j']].sort());
     expect(v.resolvePerson(w.person('Paul'))).toBe(w.person('Paul'));
     expect(w.count('1 = 1')).toBe(events);
@@ -98,7 +98,7 @@ describe('BAO-5 S1-D1 : lecteur interne des taux', () => {
     const w = await solo();
     await w.setRate('Paul', 500);
     w.db().run('ALTER TABLE resources_rates RENAME TO resources_rates_cachee');
-    expect(w.reader().stored()).toBeNull();
+    expect(w.reader().stored(w.alpha)).toBeNull();
   }, 120_000);
 });
 describe('BAO-5 S1-D1, partie 2 (recalée par la relance 1, option b) : la fusion ne réécrit pas les affectations d’un projet qui ne se modifie plus', () => {

@@ -244,7 +244,7 @@ test('rd-0e (b) : « Micro et son du poste » choisi avant la séance ; mélange
     const before = r1.locator('[data-before-source]');
     await expect(before.getByLabel('Micro seul')).toBeChecked();
     await before.getByLabel('Micro et son du poste').check();
-    await expect(before).toContainText('Windows (macOS à vérifier)');
+    await expect(before).toContainText('Sous Windows seulement : non pris en charge pour l’instant sur Mac.');
     await shot(page, 'mandat-rd-0e-avant-la-seance');
     await simulerSonDuPoste(page);
 
