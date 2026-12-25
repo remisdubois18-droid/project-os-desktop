@@ -35,7 +35,7 @@ describe('fiche préremplie sans l’origine', () => {
 
   it('sans l’option, ou avec l’origine demandée : comme avant', () => {
     const avant = requestProjectFields(demande, phasesMethod.projectFields);
-    expect(avant.contexte).toBe('Projet issu de la demande DEM-001.\nUrgence indiquée : forte.');
+    expect(avant.contexte).toBe('Projet issu de la demande DEM-001.\nUrgence indiquée : haute.');
     expect(requestProjectFields(demande, phasesMethod.projectFields, { withOrigin: true })).toEqual(avant);
   });
 });
