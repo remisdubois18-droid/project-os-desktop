@@ -189,6 +189,7 @@ test('images du guide : l’Espace de travail', async () => {
     await page.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
     await expect(page.getByRole('heading', { name: 'Sauvegarde créée et vérifiée' })).toBeVisible({ timeout: 60_000 });
     const copie = (await page.locator('.backup-result .backup-path').innerText()).trim();
+    await expect(page.getByText('Copie et compression')).toHaveCount(0);
     await photo('img-sauvegarde', [CLE_USB]);
 
     // Resté ouvert sur un autre poste : le verrou de ce poste est posé dans le dossier, une fois l'Espace de travail fermé ici.

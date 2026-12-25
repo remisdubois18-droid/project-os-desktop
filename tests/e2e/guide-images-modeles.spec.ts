@@ -152,7 +152,7 @@ test('images du guide : modèle, bibliothèque, document généré, écarts, ver
     await menu.click();
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
     const liste = page.getByRole('navigation', { name: 'Documents du projet' });
-    const haut = page.getByRole('button', { name: 'Vérifier les fichiers modifiés' });
+    const haut = page.getByRole('button', { name: 'Autres gestes sur les documents', exact: true });
     const ouvrir = (titre: string) => liste.getByRole('button', { name: new RegExp(titre) }).first().click();
     const ouvert = page.getByRole('region', { name: 'Document sélectionné' });
     await ouvrir(MODELE);

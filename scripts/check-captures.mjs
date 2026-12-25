@@ -1,14 +1,10 @@
-// Contrôle des cinq captures du guide régénérées au lot R-48 (MC112, commit `a235923f`, branche
-// `devin/s-captures-r48`) — chantier G. Elles attendent la relecture visuelle humaine consignée dans
-// `docs/guide/CAPTURES_A_RELIRE.md` ; ce script vérifie tout ce qui est contrôlable sans les ouvrir.
-// Usage : node scripts/check-captures.mjs   (depuis la racine du dépôt, ou d'un worktree : chemins
-// relatifs au script, jamais au dossier courant)
-// Pour chaque capture : existence ; signature d'image valide (PNG, JPEG ou WebP — magic bytes ;
-// extension cohérente avec le contenu) ; dimensions non nulles lues dans l'en-tête (IHDR, SOF,
-// VP8X/VP8/VP8L) ; taille raisonnable (avertit sous 5 Kio, échoue sous 1 Kio) ; citée par son nom
-// dans au moins un .md de docs/guide ; pas de doublon d'octets entre deux captures (même SHA-256 :
-// suspect, avertit). Sortie : une ligne PASS/WARN/FAIL par capture, puis un résumé ; code de sortie
-// non nul si au moins un FAIL. Zéro dépendance.
+// Contrôle des images du guide : toutes celles que citent les chapitres, et toutes celles du dossier.
+// Il vérifie ce qui se contrôle sans les ouvrir ; la relecture à l'œil reste à faire (docs/guide/CAPTURES_A_RELIRE.md).
+// Usage : node scripts/check-captures.mjs   (chemins relatifs au script, jamais au dossier courant)
+// Pour chaque image : existence ; signature valide (PNG, JPEG ou WebP) et extension cohérente ; dimensions non nulles
+// lues dans l'en-tête ; taille raisonnable (avertit sous 5 Kio, échoue sous 1 Kio) ; citée par un .md de docs/guide ;
+// pas de doublon d'octets (même SHA-256 : suspect, avertit). Sortie : une ligne par image en défaut, puis un résumé ;
+// code de sortie non nul au premier FAIL. Zéro dépendance.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -18,23 +14,11 @@ const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const guide = join(racine, 'docs', 'guide');
 const images = join(guide, 'images');
 
-// Les fichiers régénérés par `a235923f` encore cités par le guide (les autres captures du guide n'ont pas été
-// reprises). Le lot en comptait dix ; les cinq captures du travail en équipe (access-03, access-05, hosting-01,
-// hosting-02, team-setup-04) sont sorties du guide avec l'ancien chapitre 13, rangé dans docs/guide/archive/ (D-313).
-const CAPTURES = [
-  'h01-correspondances.webp',
-  'h02-apercu.webp',
-  'h03-compte-rendu.webp',
-  'h07-documents.webp',
-  'h09-decisions.webp',
-];
-
 const KIO = 1024;
 const SEUIL_WARN = 5 * KIO; // sous 5 Kio : une capture d'écran de l'application est invraisemblable
 const SEUIL_FAIL = 1 * KIO; // sous 1 Kio : fichier presque vide, illisible en pratique
 
-// `CAPTURES_A_RELIRE.md` cite les cinq noms par construction : il ne peut pas servir de preuve de
-// citation par le guide (ce serait une tautologie). Seuls les chapitres et les autres .md comptent.
+// Le mode d'emploi donne des noms d'exemple : seuls les chapitres prouvent qu'une image sert.
 const EXCLU_CITATION = new Set(['CAPTURES_A_RELIRE.md']);
 
 // Les lignes lues sont normalisées (extraction Windows en CRLF), comme dans verifier-guide.mjs.
@@ -102,8 +86,10 @@ const citees = new Set();
 for (const nom of existsSync(guide) ? readdirSync(guide).filter((f) => f.endsWith('.md')) : []) {
   if (EXCLU_CITATION.has(nom)) continue;
   const texte = lire(join(guide, nom));
-  for (const capture of CAPTURES) if (texte.includes(capture)) citees.add(capture);
+  for (const [, capture] of texte.matchAll(/images\/([\w.-]+\.(?:webp|png|jpe?g))/g)) citees.add(capture);
 }
+const presentes = existsSync(images) ? readdirSync(images).filter((f) => /\.(?:webp|png|jpe?g)$/.test(f)) : [];
+const CAPTURES = [...new Set([...citees, ...presentes])].sort();
 
 for (const nom of CAPTURES) {
   const chemin = join(images, nom);
@@ -140,14 +126,9 @@ for (const nom of CAPTURES) {
   });
 }
 
-for (const r of resultats) console.log(`${r.verdict} ${r.nom} : ${r.motifs.join(' ; ')}`);
+for (const r of resultats) if (r.verdict !== 'PASS') console.log(`${r.verdict} ${r.nom} : ${r.motifs.join(' ; ')}`);
 
 const comptes = { PASS: 0, WARN: 0, FAIL: 0 };
 for (const r of resultats) comptes[r.verdict]++;
-const total = existsSync(images) ? readdirSync(images).length : 0;
-console.log(
-  `\n${resultats.length} captures du lot R-48 contrôlées (${comptes.PASS} PASS, ${comptes.WARN} WARN, ${comptes.FAIL} FAIL) ; ` +
-    `${total} fichier(s) au total dans docs/guide/images.`,
-);
-if (resultats.length !== 5) console.log(`Attention : ${resultats.length} captures attendues dans la liste, cinq sont encore citées par le guide.`);
-process.exit(comptes.FAIL ? 1 : 0);
+console.log(`${resultats.length} images du guide contrôlées (${comptes.PASS} PASS, ${comptes.WARN} WARN, ${comptes.FAIL} FAIL).`);
+process.exit(comptes.FAIL || resultats.length === 0 ? 1 : 0);
