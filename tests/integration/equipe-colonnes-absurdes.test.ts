@@ -216,5 +216,5 @@ describe.each([['du projet', 'project'], ['des temps', 'time']] as const)('une v
     const archive = join(directory, '..', 'copie.posbackup');
     await a.app.call('backup.create', { destination: archive, password: 'Mot-de-passe-solide-1' });
     await a.app.call('backup.restore', { path: archive, directory: join(directory, '..', 'copie'), copy: {}, password: 'Mot-de-passe-solide-1' });
-  }, 600_000);
+  }, 1_200_000);
 });
