@@ -65,6 +65,7 @@ import { Sign } from '../../components/icons';
 import { ItemProgressSection } from './ItemProgressSection';
 import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
+import { hasItemRight } from '../../../core/domain/project-writable';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 import { heldMessages, issuePlace, messagesByPlace, missingLeadText } from './item-issues';
@@ -835,7 +836,7 @@ export function ItemEditor({
           </ul>
         </div>
       )}
-      {item && <DeletedItemBanner item={item} project={deletedProject} busy={restoring.busyId === item.id} onRestore={() => void restoreHere()} />}
+      {item && <DeletedItemBanner item={item} project={deletedProject} busy={restoring.busyId === item.id} barred={deletedProject?.status === 'active' && !hasItemRight(deletedProject, method.definition, item.typeKey, 'delete')} onRestore={() => void restoreHere()} />}
       {restoring.error && <ErrorBanner error={restoring.error} />}
       <div className="editor">
         <div className="editor-main">

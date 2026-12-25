@@ -13,6 +13,7 @@
  */
 import type { CaptureSummary, MeetingRecordingState } from '../../../core/contracts/api/recordings';
 import type { LocalEngineState } from '../../../core/contracts/api/providers';
+import { teamReadNote } from '../../../core/domain/project-writable';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { ReadyLine, ReadyList } from '../../components/ready-line';
@@ -33,7 +34,7 @@ export interface PreparationChecksData {
 export function MeetingPreparationChecksView({ ctx, data }: { ctx: MeetingPanelContext; data: PreparationChecksData }) {
   const rec = data.recording;
   const captures: readonly Pick<CaptureSummary, 'status'>[] = rec?.captures ?? [];
-  const reason = micTestUnavailableReason({ projectClosed: ctx.project.project.status !== 'active', editable: ctx.editable, captures });
+  const reason = micTestUnavailableReason({ projectClosed: ctx.project.project.status !== 'active', teamNote: ctx.project.project.status === 'active' ? teamReadNote(ctx.project.project, 'reunions') : null, editable: ctx.editable, captures });
   const noticeReady = rec ? !!rec.notice : null;
   const consentReady = rec ? !!rec.recordingConsent : null;
   return (

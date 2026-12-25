@@ -73,19 +73,29 @@ export function DeletedItemBanner({
   item,
   project,
   busy,
+  barred = false,
   onRestore,
 }: {
   item: Item;
   project: (Pick<Project, 'status'> & { deletedAt?: string | null | undefined }) | null;
   busy: boolean;
+  /** Projet partagé : la personne n'a pas le droit de faire revenir cet élément. Le bouton ne s'offre pas, la phrase dit à qui le demander. */
+  barred?: boolean;
   onRestore: () => void;
 }) {
   if (!item.deletedAt || item.copy) return null;
+  const said = `Cet élément a été supprimé le ${formatDateTime(item.deletedAt)}.`;
+  if (barred)
+    return (
+      <div className="banner banner-warning" data-testid="deleted-item-banner">
+        <p>{said} Pour le récupérer, demandez à la personne responsable du projet.</p>
+      </div>
+    );
   const reason = project ? restoreBlockedReason(project) : null;
   const reasonId = `restore-reason-${item.id}`;
   return (
     <div className="banner banner-warning" data-testid="deleted-item-banner">
-      <p>Cet élément a été supprimé le {formatDateTime(item.deletedAt)}.</p>
+      <p>{said}</p>
       <p>
         <RestoreItemButton item={item} busy={busy} disabled={reason !== null} {...(reason ? { describedBy: reasonId } : {})} onRestore={onRestore} />
         {reason && (
