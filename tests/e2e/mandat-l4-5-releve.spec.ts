@@ -82,7 +82,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   await expect(candidate('A-7')).toContainText('A-7 Fibre (École Jaurès)');
   await expect(candidate('A-3').getByRole('checkbox')).toBeChecked();
   await expect(dialog.getByRole('group', { name: '2 actions de Paul à réaffecter' })).toBeVisible();
-  await expect(dialog.locator('[data-handover="non-proposees"]')).toHaveText('Non proposées : 1 action dans un projet clos, archivé ou une copie (Ancien site : A-9).');
+  await expect(dialog.locator('[data-handover="non-proposees"]')).toHaveText('Non proposées : 1 action que vous ne pouvez pas modifier (Ancien site : A-9).');
   await pickPerson(dialog.getByLabel('Reprise par'), 'Marie Martin');
   await expect(dialog.locator('[data-handover="hors-liste"]')).toHaveCount(0);
   await shot(page, 'mandat-l4-5-01-releve', { hideNotifications: true });
