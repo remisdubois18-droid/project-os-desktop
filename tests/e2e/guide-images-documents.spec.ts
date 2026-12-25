@@ -151,6 +151,7 @@ test('images du guide : documents, réunions, schémas', async () => {
     await page.getByRole('button', { name: 'Fiche et statut' }).click();
     const visas = page.getByTestId('visa-panel');
     await expect(visas).toContainText('Inès Petit : visa attendu');
+    await expect(page.getByText('Ouverture de l’éditeur…')).toHaveCount(0);
     await cadrerSousLeBord(visas, 25);
     await reposer(page);
     await photoGuide(page, 'img-visas');
