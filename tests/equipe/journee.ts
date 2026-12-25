@@ -65,6 +65,8 @@ export async function journee(equipe: Equipe, projet: string, o: { manches: numb
   }
 
   expect(coupures).toBe(Math.floor((o.manches + 1) / 3));
+  // Une journée courte peut ne tirer aucun fichier ni aucun temps sur un ordinateur : ce que la fin compte est fait à coup sûr.
+  for (const p of postes) await p.gestesCertains(projet);
 
   // Plus personne ne touche à rien : les échanges finissent seuls.
   const calme = async (): Promise<boolean> => {

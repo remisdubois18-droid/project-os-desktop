@@ -15,7 +15,7 @@ import type { PosError } from '../../src/core/contracts/errors';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import '../helpers/backend';
 import { etat, horsEquipe } from '../helpers/etat-equipe';
-import { geste, GESTES_DE_FICHIERS, GESTES_DE_TEMPS, GESTES_DU_PROJET } from '../helpers/gestes-equipe';
+import { faireGeste, geste, GESTES_DE_FICHIERS, GESTES_DE_TEMPS, GESTES_DU_PROJET } from '../helpers/gestes-equipe';
 import { hasard, type Hasard } from '../helpers/hasard';
 import { armer, conduire, etapes, surveillerBase, surveillerDisque } from './mort';
 
@@ -90,6 +90,15 @@ const ORDRES: Record<string, (a: never) => unknown> = {
   },
   async gestes(a: { projet: string; combien: number }) {
     for (let i = 0; i < a.combien; i++) await geste(poste(), tirage, a.projet, [...GESTES_DU_PROJET, ...GESTES_DE_TEMPS, ...GESTES_DE_FICHIERS]);
+  },
+  /** Ce que le hasard seul ne garantit pas : chaque ordinateur a joint des fichiers et saisi des temps. */
+  async gestesCertains(a: { projet: string }) {
+    for (const [nom, fois] of [['joindre un fichier', 3], ['saisir un temps', 5]] as const) {
+      const choisi = [...GESTES_DE_FICHIERS, ...GESTES_DE_TEMPS].find((g) => g[1] === nom)!;
+      let faits = 0;
+      for (let essai = 0; faits < fois && essai < 60; essai++) if (await faireGeste(poste(), tirage, a.projet, choisi)) faits += 1;
+      if (faits < fois) throw new Error(`« ${nom} » : ${faits} sur ${fois}`);
+    }
   },
   /** Contenu de chaque version de document et de chaque fichier joint, lu comme l'écran le lit ; ou la raison pour laquelle il ne se lit pas. */
   async fichiers(a: { projet: string }) {

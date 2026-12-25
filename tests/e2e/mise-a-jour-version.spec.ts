@@ -17,7 +17,7 @@ const NOM = 'Projets de la direction';
 const MOT_DE_PASSE = 'essai-chiffrement';
 const MOT_DE_LA_SAUVEGARDE = 'essai-sauvegarde';
 const TACHE = 'Écrite avec la version 2';
-const MESSAGE_DE_LA_COPIE = /Mise à jour de l’Espace de travail[^]*Une sauvegarde de sécurité est d’abord créée dans le dossier files\/backup\/auto/;
+const MESSAGE_DE_LA_COPIE = /Mise à jour de l’Espace de travail[^]*Une copie de sécurité est d’abord faite, dans le dossier files\/backup\/auto/;
 const MINUTE = 60_000;
 
 /** Différence admise : sa raison, ce qu'elle reconnaît et, au besoin, combien de fois exactement. */
@@ -28,11 +28,37 @@ interface Difference {
 }
 const nomDuFichier = (chemin: unknown) => String(chemin).split(/[\\/]/).at(-1);
 
+/** Phrases écrites par le logiciel, et ce qu'elles sont devenues en version 2. */
+const PHRASES: Readonly<Record<string, string>> = {
+  'Décisions attendues': 'Décisions à prendre',
+  'Jalons d’étape dépassés': 'Jalons dépassés',
+  'Projets actifs dont la date prévue du jalon de l’étape en cours est passée (jalon sans date non compté) ; même règle que le tableau de bord.':
+    'Projets actifs dont un jalon non terminé, ou la fin prévue de l’étape en cours, a une date passée ; même règle que le tableau de bord.',
+  'Dépendances (« dépend de ») dont l’élément amont est annulé, supprimé ou en retard, ou finit après le début ou l’échéance de l’élément aval ; comptées dans le projet de l’élément aval.':
+    'Dépendances (« dépend de ») dont l’élément attendu est annulé, supprimé ou en retard, ou finit après le début ou l’échéance de l’élément qui attend ; comptées dans le projet de celui-ci, s’il est actif.',
+  '« Non applicable » : la méthode du projet ne permet pas cet indicateur (ce n’est pas une valeur nulle) ; le projet est alors exclu de la synthèse correspondante.':
+    '« Sans objet » : la méthode du projet ne permet pas cet indicateur, ou le projet est clôturé ou archivé. Ce n’est pas zéro : le projet est laissé hors de la synthèse.',
+  'Ventilation par état': 'Ventilation par statut',
+  'Réalisé valorisé': 'Coût des temps passés',
+  'Réalisé valorisé non relié dans cette version.': 'Les temps passés ne sont pas comptés ici. Leur coût se lit dans « Valeur acquise », si la méthode la suit.',
+  'Réalisé valorisé non relié dans cette version. Les temps passés ne sont pas encore valorisés au budget : aucun montant n’est montré.':
+    'Les temps passés ne sont pas comptés ici. Leur coût se lit dans « Valeur acquise », si la méthode la suit.',
+  'La méthode de ce projet ne configure pas la charge (partie « workload » du bloc « modules.finance » absente).':
+    'La méthode de ce projet ne suit pas la charge. Elle se règle dans Méthodes, onglet « Modules ».',
+};
+/** La phrase d'un compte de risques porte son nombre : il doit rester le même. */
+const redite = (phrase: string): string | undefined =>
+  Object.hasOwn(PHRASES, phrase) ? PHRASES[phrase] : phrase.startsWith('Sélection : ') ? phrase.replace('dans un état « à faire » ou « en cours » des statuts du type', 'dont le statut est « à faire » ou « en cours »') : undefined;
+
 /**
  * Différences voulues entre la version principale et la version 2, chacune avec sa raison. Toute autre est un défaut : elle se corrige
  * dans le produit, ou s'écrit ici avec l'accord de qui décide.
  */
 const VOULUES: Difference[] = [
+  {
+    raison: 'Titres et explications écrits par le logiciel, dits plus simplement en version 2 : chaque phrase est nommée dans `PHRASES`.',
+    est: ({ ou, avant, apres }) => /^(portefeuille|.+ · (risques|budget|charge)) \/ /.test(ou) && /( label| rule| message| text|(rules|explanations)\[\d+\])$/.test(ou) && typeof avant === 'string' && redite(avant) === apres,
+  },
   {
     raison: 'La version 2 apporte des éditions plus récentes des méthodes livrées ; le Journal dit leur installation. Les projets gardent la leur.',
     est: ({ ou, avant, apres }) => ou.startsWith('journal[+') && avant === undefined && (apres as HistoryEvent).entityKind === 'method' && (apres as HistoryEvent).action === 'installed' && (apres as { data?: { origin?: string } }).data?.origin === 'builtin',

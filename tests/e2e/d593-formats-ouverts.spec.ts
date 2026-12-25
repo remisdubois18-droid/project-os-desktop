@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { gesteVersion } from './helpers/documents';
 import { nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -41,9 +42,9 @@ test('partir d’un fichier Markdown, enregistrer dans un autre format', async (
   await expect(page.getByTestId('native-edit')).toContainText('Entrer');
 
   await page.getByTestId('native-editor').getByRole('button', { name: 'Fermer', exact: true }).click();
-  await page.getByRole('button', { name: /Lire|Modifier dans Project OS/ }).first().click();
+  // « Modifier dans Project OS » ouvre en écriture : l'export se fait depuis la lecture d'une version.
+  await gesteVersion(page, 1, 'Lire la version 1 dans Project OS');
   const editor = page.getByTestId('native-editor');
-  if ((await editor.getAttribute('data-native-mode')) === 'edit') await page.getByRole('button', { name: 'Fermer', exact: true }).click();
   await editor.getByRole('button', { name: 'Exporter' }).click();
   await shot(page, 'd593-formats');
   await page.getByRole('menuitem', { name: 'OpenDocument (.odt)…' }).click();

@@ -64,7 +64,7 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     await section.getByLabel('Adresse d’expéditeur').fill('projet@exemple.test');
     await section.getByRole('button', { name: 'Créer le compte' }).click();
     const card = section.locator('[data-mail-account="Relais de la maison"]');
-    await expect(card.locator('[data-mail-kind="envoi-seul"]')).toContainText(`envoi seul par 127.0.0.1:${relay.port} (none) depuis projet@exemple.test ; aucune boîte lue`);
+    await expect(card.locator('[data-mail-kind="envoi-seul"]')).toContainText(`envoi seul par 127.0.0.1:${relay.port} (liaison non chiffrée) depuis projet@exemple.test ; aucune boîte lue`);
     await expect(card.getByRole('button', { name: 'Lire les derniers messages' })).toHaveCount(0);
     await card.getByLabel('Mot de passe (d’application)').fill(relay.password);
     await card.getByRole('button', { name: 'Enregistrer dans le coffre' }).click();

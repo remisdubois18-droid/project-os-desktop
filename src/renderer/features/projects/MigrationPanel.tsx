@@ -205,10 +205,13 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
   // Verrouillage de l'espace (FDP-04) : un choix par statut et par élément, listes redessinées à chaque choix.
   const chosen = Object.keys(mappings).length > 0 || Object.keys(choices).length > 0;
   useLockGuard(chosen, 'refuse');
-  const [acceptLoss, setAcceptLoss] = useState(false);
+  // L'accord vaut pour les pertes montrées quand la case a été cochée : le projet peut changer pendant l'examen, et la liste avec lui.
+  const [accepted, setAccepted] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const p = plan.data;
+  const losses = JSON.stringify(p?.dataLoss ?? []);
+  const acceptLoss = accepted === losses;
   const effective = useMemo(() => {
     const m: Record<string, Record<string, string>> = {};
     for (const sm of p?.stateMappings ?? []) m[sm.typeKey] = { ...(m[sm.typeKey] ?? {}), [sm.fromState]: mappings[sm.typeKey]?.[sm.fromState] ?? sm.suggested };
@@ -479,7 +482,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
                 ))}
               </ul>
               <label className="checkbox">
-                <input type="checkbox" checked={acceptLoss} onChange={(e) => setAcceptLoss(e.target.checked)} />
+                <input type="checkbox" checked={acceptLoss} onChange={(e) => setAccepted(e.target.checked ? losses : null)} />
                 J’accepte le retrait de {p.dataLoss.length > 1 ? `ces ${p.dataLoss.length} valeurs` : 'cette valeur'} (elles restent consultables dans l’historique)
               </label>
             </>

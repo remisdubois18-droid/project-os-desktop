@@ -116,9 +116,8 @@ async function preparer(page: Page): Promise<void> {
 const placer = (repere: Locator, block: 'start' | 'end'): Promise<void> =>
   repere.evaluate((e, b) => (e as unknown as { scrollIntoView(o: { block: string }): void }).scrollIntoView({ block: b }), block);
 
-/** Le bouton du bas, par son texte : la croix du haut porte le même nom, sans texte. */
 const fermer = async (fenetre: Locator): Promise<void> => {
-  await fenetre.getByText('Fermer', { exact: true }).click();
+  await fenetre.getByRole('button', { name: 'Fermer', exact: true }).first().click();
   await expect(fenetre).toBeHidden();
 };
 

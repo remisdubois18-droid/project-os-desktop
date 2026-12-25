@@ -77,7 +77,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await ongletProjet(page, 'Actions');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('En retard');
   await expect(page.locator('tr[data-item-ref="A-2"]')).not.toContainText('En retard');
-  await expect(page.locator('.view-list .view-toolbar')).toContainText('2 éléments');
+  // Le nombre ne s'écrit que si la liste en montre moins que le projet.
+  await expect(page.locator('tr[data-item-ref]')).toHaveCount(2);
   await shot(page, 'u1-r1-liste', { hideNotifications: true });
   await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-overdue="true"]')).toBeVisible();
