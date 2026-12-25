@@ -428,7 +428,7 @@ Dans **Modèles de documents**, le champ **Afficher** choisit les modèles montr
 Sous **Nouvelle version**, le fichier doit avoir le même format que l’ancien : un `.docx` pour un `.docx`.
 Les liens des champs qui gardent leur nom sont repris.
 
-**À savoir :** **Consulter** ouvre le fichier gardé par Project OS. N’y enregistrez rien : travaillez toujours sur la copie récupérée.
+**À savoir :** **Ouvrir dans l’éditeur du poste** ouvre le fichier gardé par Project OS. N’y enregistrez rien : travaillez toujours sur la copie récupérée.
 
 ### Renommer, copier, archiver, supprimer
 
