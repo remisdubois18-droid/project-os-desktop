@@ -146,7 +146,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
     <>
       {linked ? (
         <>
-          <ExchangeLine exchange={exchange} held={heldNote(team)} onMove={team.admin ? move : undefined} />
+          <ExchangeLine exchange={exchange} held={heldNote(team)} onMove={move} />
           <AlonePart team={team} place={place} />
           <DisputesPart team={team} />
           <ConflictsPart team={team} />
@@ -162,7 +162,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
         {part === 'profiles' && <ProfilesPart team={shown} />}
         {part === 'review' && <ReviewPart review={review} />}
       </Tabs>
-      {linked && exchange.data && <PlacePart exchange={exchange.data} isOffered={team.admin && moveLabel(exchange.data) !== null} onMove={move} />}
+      {linked && exchange.data && <PlacePart exchange={exchange.data} isOffered={moveLabel(exchange.data) !== null} onMove={move} />}
       {moving && <MoveDialog now={place} onClose={() => setMoving(false)} />}
     </>
   );

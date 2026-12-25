@@ -35,6 +35,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Ses projets… », dans le menu d’une personne, lui ouvre plusieurs projets en une fois. L’équipe, les personnes et les ordinateurs se renomment.
 - Un avis dit qu’un collègue vous a ouvert un projet, ou a changé ou retiré votre accès. Il reste jusqu’à « C’est vu ».
 - Dossier partagé perdu ou vidé ? Un administrateur fait repartir l’équipe dans un dossier vide. La page dit aussi la taille du dossier.
+- Dossier déplacé ? Chaque personne trouve « Changer d’endroit… » en haut de la page « Équipe ».
+- Avec un accès en Lecture, vos notes privées de réunion s’écrivent quand même : elles restent sur votre ordinateur.
 - Une feuille de secours à imprimer remplace un ordinateur perdu, sans code. Elle sert une seule fois.
 - Un administrateur peut en retirer un autre, même la personne qui a créé l’équipe. Nommez-en trois, pour qu’un désaccord se règle.
 - « Fermer cette équipe… », quand il n’y a plus que vous, vous rend vos projets.

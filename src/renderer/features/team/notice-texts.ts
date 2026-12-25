@@ -1,13 +1,12 @@
 /** Phrases des avis de l'équipe (D-618) : fonctions pures, essayées à part. Ce qui est arrivé d'abord, puis ce que cela change ici. */
 import type { TeamNotice, TeamNoticeKind } from '../../../core/contracts/api/team-life';
 import { plural } from '../../components/text';
-import { profileLines } from './team-texts';
+import { profileLines, quoted } from './team-texts';
 
 /** Où se retrouve un projet supprimé : les mots de la page « Projets » (`project-trash-model.ts`), tenus d'accord par un essai. */
 export const TRASHED_PLACE = 'dans « Projets », rubrique « Supprimés »';
 
 const NAMES_SHOWN = 3;
-const quoted = (name: string): string => `« ${name} »`;
 
 /** « A », « B », « C » et 7 autres. */
 function nameList({ projects, count }: TeamNotice): string {

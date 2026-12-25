@@ -4,6 +4,7 @@
  */
 import type { Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
+import { resolveStakeholdersConfig } from '../stakeholders/config';
 import type { TeamRubric } from '../team/profiles';
 import { ELEMENT_RUBRICS } from '../team/rights/rubrics';
 import { hasTeamRight, readRubric, teamReadNote, typesWritable, writesSomething } from './project-writable';
@@ -25,10 +26,11 @@ export const TAB_RUBRIC: Readonly<Record<string, TeamRubric>> = {
   'tab:finance': 'budget',
   'tab:resources': 'temps',
   'tab:deliverables': 'documents',
+  'tab:diagrams': 'documents',
 };
 
 /** `null` : la personne peut modifier quelque chose ici, ou le projet n'est pas partagé. */
-export function teamTabNote(project: Pick<Project, 'status' | 'teamRights'>, def: Pick<MethodDefinition, 'objectTypes' | 'views'>, tab: string | null): string | null {
+export function teamTabNote(project: Pick<Project, 'status' | 'teamRights'>, def: MethodDefinition, tab: string | null): string | null {
   const team = project.teamRights;
   if (!team || project.status !== 'active') return null;
   if (!writesSomething(team)) return teamReadNote(project);
@@ -38,6 +40,10 @@ export function teamTabNote(project: Pick<Project, 'status' | 'teamRights'>, def
   }
   const view = tab?.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === tab) : undefined;
   if (view) return view.typeKeys.length === 0 || typesWritable(project, def, view.typeKeys) ? null : teamReadNote(project, readRubric(project, def, view.typeKeys[0]!));
+  if (tab === 'tab:stakeholders') {
+    const types = resolveStakeholdersConfig(def).config?.types.map((t) => t.typeKey) ?? [];
+    return types.length === 0 || typesWritable(project, def, types) ? null : teamReadNote(project, readRubric(project, def, types[0]!));
+  }
   const rubric = tab ? TAB_RUBRIC[tab] : undefined;
   return rubric ? teamReadNote(project, rubric) : null;
 }

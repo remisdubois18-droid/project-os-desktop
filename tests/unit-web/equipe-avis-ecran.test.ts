@@ -23,7 +23,9 @@ function avis(kind: TeamNoticeKind, nombre = 1, plus: Partial<TeamNotice> = {}):
 }
 const phrase = (n: TeamNotice): string => {
   const { what, then } = noticeText(n);
-  return then === '' ? what : `${what} ${then}`;
+  // Un guillemet ne se retrouve jamais seul en début de ligne.
+  expect(what).not.toMatch(/« | »/);
+  return (then === '' ? what : `${what} ${then}`).replaceAll('\u00a0', ' ');
 };
 const lire = (kind: TeamNoticeKind, nombre?: number, plus?: Partial<TeamNotice>) => phrase(avis(kind, nombre, plus));
 const seul = { by: null };

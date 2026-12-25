@@ -51,6 +51,11 @@ describe('projet partagé', () => {
     expect(projectReadOnlyReason(reader)).toBe(teamTabNote(reader, def, 'cockpit'));
     expect(readOnlyNote(reader)).toMatch(/Lecture/);
   });
+  it('schémas et parties prenantes disent aussi pourquoi rien ne s’y ajoute', () => {
+    expect(teamTabNote(tasks, def, 'tab:diagrams')).toMatch(/Documents/);
+    expect(teamTabNote(tasks, def, 'tab:stakeholders')).toMatch(/en lecture pour vous/);
+    expect(teamTabNote(project({ autres: 'edit', documents: 'edit' }), def, 'tab:stakeholders')).toBeNull();
+  });
   it('les gestes du projet entier restent à la personne responsable', () => {
     expect([ownsProject(tasks), ownsProject(project({}, true))]).toEqual([false, true]);
     expect(ownerNote(tasks)).toMatch(/responsable/);
