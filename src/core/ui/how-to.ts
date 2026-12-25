@@ -1,6 +1,6 @@
 /**
- * Aide › « Comment faire… » (audit du 21/12/2026, NOV-02) : quinze fiches courtes sur les tâches de base, dans les mots de
- * la personne. Une seule source pour l'Aide (onglet « Comment faire… ») et pour « Rechercher ou demander » (Ctrl + K), où
+ * Aide › « Comment faire… » (audit du 21/12/2026, NOV-02) : fiches courtes sur les tâches de base et le travail à plusieurs,
+ * dans les mots de la personne. Une seule source pour l'Aide (onglet « Comment faire… ») et pour « Rechercher ou demander » (Ctrl + K), où
  * chaque fiche est proposée « Aide : … ». Données seules : aucun appel, aucune règle métier.
  *
  * `entry` : rubrique du menu où mène « Y aller » (clé du menu ; absente : pas de bouton). `from` : rubriques du menu d'où
@@ -119,11 +119,12 @@ export const HOW_TO: readonly HowTo[] = [
     title: 'Rouvrir son Espace de travail',
     words: 'rouvrir ouvrir espace lancer demarrage retrouver poste changer',
     steps: [
-      'Au lancement, la liste « Mes Espaces de travail » montre ceux déjà ouverts sur ce poste : cliquez sur le vôtre.',
-      'Saisissez le mot de passe de l’Espace de travail. Cochez « Se souvenir sur ce poste » pour ne plus le saisir sur ce PC (seulement sur un poste qui n’est qu’à vous).',
-      'Un Espace de travail qui n’est pas dans la liste s’ouvre par « Ouvrir un autre Espace de travail ou en créer un », puis « Choisir le dossier d’un Espace de travail… ».',
+      'Au lancement, Project OS rouvre le dernier Espace de travail utilisé. Si la liste « Mes Espaces de travail » s’affiche, cliquez sur le vôtre.',
+      'Si le mot de passe de l’Espace de travail est demandé, saisissez-le. Cochez « Se souvenir sur ce poste » pour ne plus le saisir sur ce PC (seulement sur un poste qui n’est qu’à vous).',
+      'Pour en ouvrir un autre pendant que le mot de passe est demandé, dépliez « Ouvrir un autre Espace de travail ou en créer un » : la liste est dessous.',
+      'Un Espace de travail absent de la liste s’ouvre sous ce même lien, avec « Choisir le dossier d’un Espace de travail… ».',
       'Sur un nouveau poste, avec votre fichier de sauvegarde : « Restaurer une sauvegarde… ».',
-      'Pour passer d’un Espace de travail à un autre : tout en bas du menu de gauche, cliquez « Changer », à côté du nom de l’Espace de travail.',
+      'Pour passer d’un Espace de travail à un autre, cliquez « Changer », à côté du nom de l’Espace de travail, en bas du menu de gauche.',
     ],
   },
   {
@@ -137,6 +138,46 @@ export const HOW_TO: readonly HowTo[] = [
       'Si la case « Se souvenir sur ce poste » avait été cochée, l’Espace de travail s’ouvre sans mot de passe sur ce poste-là.',
       'Pour ne pas en arriver là : notez le mot de passe en lieu sûr, et créez une clé de secours dans Paramètres, « Coffre à mots de passe ».',
       'Faites aussi des sauvegardes régulières (voir « Faire une copie de sécurité ») : la clé de secours ne les remplace pas.',
+    ],
+  },
+  {
+    id: 'creer-equipe',
+    title: 'Créer une équipe et inviter une personne',
+    words: 'equipe creer inviter invitation collegue plusieurs partager code membre ensemble dossier',
+    entry: 'team',
+    from: ['team'],
+    steps: [
+      'Préparez un dossier vide que tous vos ordinateurs peuvent ouvrir et modifier, par exemple sur un lecteur réseau.',
+      'Dans la partie « Portefeuille », ouvrez « Équipe », puis cliquez « Créer une équipe… ». Choisissez ce dossier.',
+      'Cliquez « Inviter une personne… », choisissez-la, puis « Obtenir le code ». Donnez-lui le code de vive voix ou par message, jamais dans le dossier.',
+      'Laissez Project OS ouvert : sa demande arrive sur cette page, sur cet ordinateur seulement, avec trois mots. Appelez-la : si elle voit les mêmes mots, cliquez « Faire entrer… ».',
+      'Dans « Projets partagés », cliquez « Partager un projet… » et dites ce que cette personne peut faire. Sans cela, elle ne voit aucun projet.',
+    ],
+  },
+  {
+    id: 'rejoindre-equipe',
+    title: 'Rejoindre une équipe avec un code',
+    words: 'equipe rejoindre entrer code recu invitation invite collegue plusieurs mots',
+    entry: 'team',
+    steps: [
+      'Dans la partie « Portefeuille », ouvrez « Équipe », puis cliquez « J’ai reçu un code… ».',
+      'Collez le code. Puis choisissez le dossier que l’on vous a indiqué, ou collez l’adresse du serveur.',
+      'Cliquez « Demander à entrer » et gardez cet écran ouvert. Trois mots s’affichent si Project OS est ouvert chez la personne qui vous invite, sur l’ordinateur où elle a créé le code.',
+      'Au téléphone, vérifiez que la personne qui vous invite voit les mêmes mots. Elle vous fait entrer.',
+      'Les projets que l’on vous ouvre arrivent tout seuls dans « Projets partagés », et dans « Projets ».',
+    ],
+  },
+  {
+    id: 'toutes-taches',
+    title: 'Voir les tâches de tous les projets',
+    words: 'tache toute tous projet ensemble commun kanban calendrier planning vue globale',
+    entry: 'all-tasks',
+    from: ['all-tasks'],
+    steps: [
+      'Dans la partie « Portefeuille », ouvrez « Toutes les tâches ». En haut à droite, choisissez « Kanban », « Calendrier » ou « Planning ».',
+      'Filtrez par projet, par responsable ou par échéance. Dans le Kanban, « Ranger par projet » fait un tableau pour chaque projet.',
+      'Dans le Kanban, glissez une carte vers une autre colonne : son statut change aussi dans son projet. Dans le Calendrier, glisser change la date.',
+      'Cliquez un élément pour ouvrir sa fiche. En la fermant, vous revenez ici.',
     ],
   },
   {
@@ -156,7 +197,7 @@ export const HOW_TO: readonly HowTo[] = [
     title: 'Changer son nom',
     words: 'nom changer modifier prenom auteur profil moi identite',
     steps: [
-      'Tout en bas du menu de gauche, cliquez « Modifier », à côté de votre nom.',
+      'En bas du menu de gauche, cliquez « Modifier », à côté de votre nom.',
       'Écrivez votre prénom et votre nom, puis « Enregistrer ».',
       'Le nouveau nom vaut pour les prochaines modifications ; l’historique déjà écrit n’est pas changé.',
       'Après votre premier partage de projet par fichier, le nom est confirmé : il ne se change plus qu’une fois, dans la rubrique « Partage de projets ».',

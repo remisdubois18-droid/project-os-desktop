@@ -1,7 +1,7 @@
 /**
  * Construction d'où vient l'application (OPS-N01, audit du 2026-12-16, chantier B8) : `scripts/build.mjs` inscrit l'empreinte
  * courte du commit, l'état de la copie de travail et la date de construction dans le processus principal (remplacement
- * de `process.env.POS_APP_*` à la construction). Montrée dans « Aide > À propos » et rendue par `app.info`.
+ * de `process.env.POS_APP_*` à la construction). Montrée dans « Aide › Nouveautés » et rendue par `app.info`.
  */
 import type { AppBuild } from '../core/contracts/entities';
 

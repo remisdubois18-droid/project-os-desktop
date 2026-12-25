@@ -141,24 +141,20 @@ describe('CAL-l 6 — mots du calendrier de départ', () => {
     expect(journal).toContain('`rythme : ${rhythm === null ? \'lundi à vendredi\' : rhythmSummary(rhythm)}`');
     expect(journal).toContain('${text === null ? \'lundi à vendredi\' : rhythmSummary(JSON.parse(text) as WorkcalRhythm)}');
     // Guide 05 : exemple de rythme.
-    expect(guide('05-phases-jalons.md')).toContain('(« +10 jours de travail » pour deux semaines lundi à vendredi ;');
+    expect(guide('05-phases-jalons.md')).toContain('« +10 jours de travail » veut dire deux semaines.');
     // Les anciennes lignes gardent leur forme : la formule neuve n'entre ni dans ces fichiers ni dans le Journal.
     for (const chemin of ['src/backend/modules/workcal/service.ts', 'src/renderer/features/sharing/relay-messages.ts', 'src/renderer/features/workdays/team-rhythm-messages.ts']) {
       expect(lire(chemin), chemin).not.toContain('hors fériés');
     }
   });
 
-  it('6.6 guides des mots : 04 (deux passages de la ligne du planning), 06, 07 et 13 disent la formule [rouge attendu]', () => {
-    const g04 = guide('04-projets-vues.md');
-    expect(g04).toContain("sans réglage, l'équipe compte lundi à vendredi hors fériés, jours de départ : le samedi et le dimanche sont donc grisés");
-    expect(g04).toContain('« lundi à vendredi hors fériés, jours de départ »');
+  it('6.6 guides des mots : 20 (jours grisés), 06, 07 et 13 (la formule)', () => {
+    expect(guide('20-planning-calendrier.md').replace(/\s+/g, ' ')).toContain('Sans réglage, ce sont le samedi, le dimanche et les jours fériés.');
     expect(guide('06-risques-budget.md')).toContain('sinon lundi à vendredi hors fériés, jours de départ.');
     expect(guide('07-portefeuille.md')).toContain('« lundi à vendredi hors fériés, jours de départ »');
     const g13 = guide('13-jours-de-travail.md');
-    expect(g13).toContain('Sans réglage, l’application compte lundi à vendredi hors fériés, jours de départ.');
-    // La puce des fériés de métropole reste telle quelle, en entier (QL-6 : la formule n'y entre pas).
-    expect(g13.replace(/\s+/g, ' ')).toContain(
-      '- **Jours fériés** : les fériés légaux de métropole sont proposés d’office et comptés comme non travaillés ; décochez un férié pour le travailler une année donnée. La case **Alsace-Moselle** ajoute le Vendredi saint et le 26 décembre. Les fériés d’outre-mer et les jours propres à votre structure se notent comme des fermetures.',
-    );
+    expect(g13).toContain('« lundi à vendredi hors fériés, jours de départ »');
+    expect(g13.replace(/\s+/g, ' ')).toContain('Les jours fériés de métropole sont déjà comptés comme non travaillés.');
+    expect(g13.replace(/\s+/g, ' ')).toContain('- **Alsace-Moselle** : cochez la case, qui ajoute le Vendredi saint et le 26 décembre.');
   });
 });

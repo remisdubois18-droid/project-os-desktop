@@ -306,11 +306,11 @@ describe('2b — mots de l’outil, montage et styles', () => {
       '90 %',
       '1 800 €',
       // Relance 3 (D-274) : la borne de 90 % vaut avant le prévu ; un reste réestimé à 0 compte 100 %.
-      'Tant que la tâche n’est pas terminée et que personne n’a réestimé son reste à faire, elle compte au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷ passé.',
+      'Tant que personne n’a réestimé ce reste, elle compte au plus 90 %. Si le temps passé dépasse le prévu, elle compte au plus prévu ÷ passé.',
       '3,9 jours sur 4',
       'réestimé à 0 : 100 %',
       'réestim',
-      'UTC',
+      'C’est toujours la date du jour.',
       'moins de 1 : plus cher que prévu',
       // Application locale (D-313) : les phrases de lecture partielle et de droit manquant ne sont plus au guide.
       EARNED_VALUE_TEXT.notConfigured,

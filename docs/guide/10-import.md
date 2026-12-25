@@ -2,244 +2,278 @@
 
 [Retour au sommaire](README.md)
 
-L’assistant d’import lit les fichiers CSV (UTF-8, Windows-1252, UTF-16 ; séparateur détecté) et XLSX à feuille simple, ainsi que les
-contacts `.vcf`, les planifications `.mpx`, les XML de projet (Microsoft Project) et, selon l’installation, les fichiers Access
-`.mdb`/`.accdb` et ODB. Un CSV en UTF-16 sans marque dont l’encodage reste ambigu est refusé, avec le conseil de
-l’enregistrer en CSV UTF-8. Pour la plupart des outils de gestion de projet, le menu **Profil d’outil** pré-remplit les
-correspondances (voir « Importer l'export d'un outil de gestion de projet » plus bas).
+L’import reprend ce que vous suivez déjà ailleurs : un tableau Excel, un planning, l’export d’un autre outil, des documents.
+Vous vérifiez d’abord un aperçu : rien n’est enregistré avant votre accord. Un import peut ensuite s’annuler.
 
-L’aperçu n’écrit rien et signale les erreurs par ligne et par colonne. Un projet existant peut être mis à jour (rapprochement
-des éléments), et chaque import s’annule en entier. Les décisions importées comme déjà prises demandent une confirmation distincte.
+- **Dans un projet** : volet **Documents**, rubrique **Imports**, bouton **Importer un fichier…**.
+- **Avec un nouveau projet** : **Paramètres**, puis **Import**.
 
-**Limites de taille.** Un tableau de plus de 500 colonnes ou de 5 000 000 de cellules, un texte de plus de 100 000 caractères
-ou un CSV de plus de 5 000 lignes est refusé avec un message, avant tout plan. Un classeur XLSX trop grand est refusé de la même
-façon. Un classeur ou un CSV suivi seulement de lignes vides est lu comme complet ; une valeur placée après la coupe fait refuser
-le fichier, avec un message exact : rien n’est perdu en silence.
+## Ce que vous pouvez importer
 
-Hiérarchie d’un planning : pour un XML de projet, un MPX ou un `.mpp`, la case **Garder la hiérarchie** (cochée par défaut)
-range chaque tâche sous la tâche du niveau au-dessus ; les autres formats s’importent à plat.
+| Vous avez | Format | Ce qui est repris |
+|---|---|---|
+| Un tableau de suivi, l’export d’un outil | Excel `.xlsx` ou CSV | Un élément par ligne |
+| Un planning Microsoft Project | `.xml`, `.mpp` ou `.mpx` | Les tâches, ou les ressources |
+| Des contacts | `.vcf` | Un élément par contact |
+| Un agenda | `.ics` | Les événements, si aucun ne se répète |
+| Une base Access | `.mdb` ou `.accdb` | Une table par import |
+| Des documents | Un dossier du poste | Les fichiers, avec leurs versions |
+
+**À savoir :**
+
+- **Fichier invisible dans la fenêtre de choix.** Changez le type de fichier dans cette fenêtre. Pour un `.mpp`, prenez « Tous les fichiers ».
+- **Taille.** 10 Mo, 5 000 lignes et 500 colonnes au plus par fichier, sauf pour les documents. Au-delà, découpez-le.
+- **Autres tableurs.** Enregistrez un fichier `.xls`, `.xlsm`, `.xlsb` ou `.ods` en `.xlsx` ou en CSV.
+- **Base LibreOffice `.odb`.** Copiez la table dans un tableur, puis enregistrez-la en `.xlsx`.
+- **CSV refusé ou accents illisibles.** Enregistrez-le de nouveau au format « CSV UTF-8 ».
+- **Bouton absent.** La rubrique **Imports** dit pourquoi : projet clôturé ou archivé, ou droit qui vous manque dans un projet partagé.
 
 ## Importer un tableau de suivi
 
-1. Menu **Import** : « Importer un projet déjà commencé ».
-2. Choisissez **Nouveau projet** (nom et méthode) ou un **Projet** existant.
-3. **Parcourir…** (fichier CSV ou XLSX ; aussi contacts `.vcf`, planification `.mpx` ou XML de projet), **Type d’élément à importer** (action, décision…), **Analyser le fichier**.
-4. **Correspondances** : l’encodage et le séparateur détectés sont affichés. Chaque colonne a une destination
-   proposée, modifiable. Une valeur inconnue de la méthode (par exemple un statut « Suspendue ») doit être associée à
-   une valeur existante. Pour un classeur, choisissez la **Feuille du classeur**.
+La première ligne remplie du tableau donne le nom des colonnes. Chaque ligne suivante donne un élément.
 
-![Correspondances](images/h01-correspondances.webp)
+### Choisir le fichier et relier les colonnes
 
-5. **Voir l’aperçu** : « rien n’est encore enregistré ». Chaque ligne est présentée (à créer, à mettre à jour,
-   inchangée, en erreur). Une erreur est expliquée par ligne et colonne (par exemple « 31/02/2026 : cette date
-   n’existe pas ») ; **rien n’est corrigé en silence**. Les dates à barre oblique sont toujours lues
-   **jour/mois/année** (« 10/09/2026 » = 10 septembre). Si une colonne en contient que l’on peut aussi lire
-   mois/jour (jour et mois de 12 ou moins, différents), l’aperçu affiche un bandeau d’avertissement, non bloquant, et
-   marque chaque ligne concernée : vérifiez avant d’appliquer, et corrigez le fichier en AAAA-MM-JJ si l’export est
-   américain. Pour un projet existant, les lignes sont rapprochées par
-   référence puis par titre ; les doublons sont signalés.
+1. Depuis **Paramètres**, choisissez **Projet existant**, ou **Nouveau projet (créé au moment de l’import)** avec son nom et sa **Méthode**.
+   Dans la rubrique **Imports**, le projet est déjà choisi.
+2. Choisissez le fichier avec **Parcourir…**, puis le **Type d’élément à importer** : actions, risques, décisions…
+3. Cliquez sur **Analyser le fichier**. Choisissez ensuite la **Feuille du classeur** Excel ou la **Table de la base Access**.
+4. Vérifiez la **Donnée de destination** proposée pour chaque colonne. « — Ne pas importer — » laisse la colonne de côté.
+5. Reliez les valeurs que la méthode ne connaît pas, par exemple un statut « Suspendue », à une valeur existante.
+6. Cliquez sur **Voir l’aperçu**.
 
-![Aperçu](images/h02-apercu.webp)
+![Chaque colonne du tableau reçoit une destination, chaque statut une valeur](images/img-import-colonnes.webp)
 
-6. **Importer N lignes** (« Importer 1 ligne » s’il n’y en a qu’une) : tout est écrit en une fois. Le compte rendu peut être enregistré (**Exporter le compte
-   rendu…**). 
+**À savoir :**
 
-![Compte rendu](images/h03-compte-rendu.webp)
+- Reliez toujours une colonne à **Titre**. Un « * » signale une donnée obligatoire.
+- L’**Encodage** et le **Séparateur** d’un CSV sont détectés. Changez-les si les exemples affichés sont illisibles.
+- Une valeur laissée sans correspondance met ses lignes en erreur. Vous pouvez aussi choisir « Laisser vide ».
 
-Chaque élément importé garde sa **provenance** (fichier, ligne, référence d’origine).
+### Lire l’aperçu et importer
 
-![Provenance d’une action importée](images/h04-provenance.webp)
+1. Regardez les totaux : à créer, à mettre à jour, inchangées, ignorées, en erreur.
+2. Dans **Afficher**, choisissez « En erreur » et lisez l’explication de chaque ligne.
+3. Pour corriger, cliquez sur **Retour aux correspondances**. Si vous corrigez le fichier lui-même, analysez-le de nouveau.
+4. Au besoin, changez la **Décision** d’une ligne : **Créer**, **Mettre à jour** ou **Ignorer**.
+5. Cliquez sur **Importer N lignes**. Les lignes ignorées ou en erreur ne sont pas importées.
+6. Gardez une trace, si vous le voulez, avec **Exporter le compte rendu…**. Cliquez ensuite sur **Ouvrir le projet** ou **Fermer**.
 
-## Décisions déjà prises
+![Compte rendu de l’import : résultat de chaque ligne, motif de l’erreur](images/img-import-bilan.webp)
 
-Une décision importée avec un statut « prise » est signalée ; l’import demande une **confirmation distincte**, tracée
-à votre nom.
+![Aperçu de l’import : une mise à jour, une erreur, trois créations](images/img-import-apercu.webp)
 
-![Confirmation tracée](images/h09-decisions.webp)
+**À savoir :**
 
-## Annuler un lot
+- **Mise à jour.** Une ligne retrouve l’élément par sa référence dans le projet (« A-1 »), puis par son titre.
+  Si plusieurs éléments ont ce titre, elle est proposée à **Créer**.
+- **Doublons.** Une ligne en double est proposée à **Ignorer**. **Voir les lignes ignorées** les montre toutes.
+- **Cases vides.** Une case vide du fichier n’efface pas une valeur déjà saisie.
+- **Statuts.** Un changement de statut que la méthode ne permet pas met la ligne en erreur.
+- **Changement entre-temps.** Si le projet ou le fichier a changé depuis l’aperçu, l’import est refusé.
+  Cliquez sur **Retour aux correspondances**, puis sur **Retour**, et analysez de nouveau le fichier.
 
-Onglet **Imports** du projet : chaque lot est listé avec son auteur. **Annuler ce lot…** (motif obligatoire) défait
-les créations et mises à jour du lot, avancement et dates imposées compris. Il retire aussi les liens et la référence de planning
-créés par le lot. Un avancement, une date imposée ou un lien changé depuis l’import reste tel quel. Pour un lot trop ancien, la
-fenêtre dit que l’avancement restera.
+### Vérifier les dates
 
-![Après annulation du lot](images/h06-annulation.webp)
+- Écrivez les dates en JJ/MM/AAAA ou en AAAA-MM-JJ, avec l’année sur quatre chiffres et sans l’heure.
+- « 10/09/2026 » est toujours lu 10 septembre. Si l’export est américain, mettez ses dates en AAAA-MM-JJ.
+- L’aperçu signale les dates qui peuvent se lire des deux façons. Une date impossible, ou écrite autrement, met la ligne en erreur.
+
+### Retrouver d’où vient un élément
+
+Ouvrez la fiche d’un élément créé par l’import. À droite, sous l’historique, le cadre **Provenance** donne le fichier et la ligne.
+
+Le projet donne ses propres références, par exemple « A-1 ». Celle du fichier est gardée dans la provenance.
+Un exemplaire du fichier est gardé dans l’Espace de travail.
+
+## Importer des décisions déjà prises
+
+Une décision peut avoir, dans votre fichier, un statut qui dit qu’elle est prise.
+L’aperçu la marque alors « Décision importée comme prise ».
+
+Avant d’importer, cochez la case qui confirme ces décisions. Votre confirmation est gardée, à votre nom.
+
+## Annuler un import
+
+Chaque import forme un lot, qui s’annule en entier.
+
+1. Ouvrez le volet **Documents**, rubrique **Imports** : chaque lot y figure avec sa date et son auteur.
+2. Cliquez sur **Voir le détail** pour relire ce qui a été importé.
+3. Cliquez sur **Annuler ce lot…**, donnez le motif, puis cliquez sur **Annuler le lot**.
+
+Ce que fait l’annulation :
+
+- Les éléments créés vont dans **Éléments supprimés**, volet **Fiche projet**. Les liens créés sont retirés.
+- Les éléments mis à jour retrouvent leur titre, leurs champs, leur étape et leurs dates imposées.
+- Un projet créé par l’import reste. Vous pouvez le supprimer à part (voir le [chapitre 4](04-projets-vues.md)).
+
+L’annulation est refusée dans ces cas :
+
+- un élément ou un document du lot a été modifié ou supprimé depuis l’import ;
+- l’import a changé le statut d’un élément déjà présent : changez alors ce statut dans la fiche ;
+- le projet est clôturé ou archivé.
+
+**Pourquoi ce lot ne peut-il plus être annulé ?** nomme les éléments en cause.
+Avant une grosse mise à jour, faites une sauvegarde (voir le [chapitre 2](02-espace-sauvegarde.md)).
+
+## Refaire le même import chaque mois
+
+Dans un projet existant, vous enregistrez vos correspondances pour les retrouver au prochain export.
+
+1. À l’étape Correspondances, tapez un **Nom de la correspondance**, puis cliquez sur **Enregistrer sous…**.
+2. Le mois suivant, choisissez-la dans **Correspondance enregistrée**, puis cliquez sur **Appliquer…**.
+
+**À savoir :**
+
+- **Colonnes.** Elles sont reconnues par leur nom, dans n’importe quel ordre. Une colonne absente ou nouvelle est signalée.
+- **Numéros de lignes.** Si votre fichier donne un numéro fixe à chaque ligne, reliez cette colonne à **Clé externe**.
+  L’élément est alors retrouvé même si son titre change.
+- **Portée.** La correspondance sert pour ce projet et ce type d’élément. Elle garde aussi les valeurs reliées.
+- **Changer ou retirer.** Enregistrez sous le même nom pour la remplacer. **Supprimer** la retire.
+- **Pas de total.** Une ligne du fichier donne un élément : plusieurs lignes ne s’additionnent pas.
+
+## Importer l’export d’un autre outil
+
+Un profil relie d’un coup les colonnes et les statuts d’un outil connu.
+
+1. Dans l’outil, exportez la liste, puis analysez le fichier dans l’import.
+2. Choisissez le **Profil d’outil**, puis cliquez sur **Appliquer le profil**.
+3. Corrigez les destinations si besoin et vérifiez l’aperçu : les noms de colonnes varient selon la version de l’outil.
+
+| Outil | Export à faire | Colonne à garder |
+|---|---|---|
+| Jira (Cloud ou Data Center) | Tickets | « Issue key » ou « Clé de ticket » |
+| Microsoft Project ou Project Server | Tâches, en CSV ou Excel | « Unique ID » ou « Identifiant unique » |
+| Smartsheet | Feuille, en CSV ou Excel | « Row ID » ou « ID de ligne » |
+| Asana | Projet, en CSV | « Task ID » ou « ID de la tâche » |
+| monday.com | Tableau, en Excel | « ID » ou « Item ID » |
+| Redmine | Demandes, en CSV | « # » |
+| OpenProject | Lots de travaux, en CSV | « ID » |
+| GitLab auto-hébergé | Tickets d’un projet, en CSV | « URL » |
+| Azure DevOps Server | Requête, en CSV | « ID » |
+| GLPI 9.5, 10 et 11 | Recherche de tickets, en CSV | « ID » |
+
+La colonne à garder permet de retrouver un ticket à l’import suivant, même s’il a changé de titre. Reprenez alors le même profil.
+Sans elle, l’élément est cherché par sa référence, puis par son titre.
+
+**À savoir :**
+
+- **Autre outil.** Si le vôtre n’est pas dans la liste, exportez en CSV ou en Excel, puis reliez les colonnes à la main.
+- **Statuts.** Un statut sans équivalent dans votre méthode, ou renommé dans l’outil, reste à relier à la main.
+- **Langue.** Redmine, OpenProject et GLPI sont reconnus en français et en anglais, GitLab en anglais.
+- **Autres colonnes.** Une colonne non reconnue est listée. Donnez-lui une destination pour l’importer.
+- **GLPI.** Les personnes, les groupes et les textes libres ne sont pas repris d’office. Gardez toujours le même format de nombre.
+- **GitLab.** Si le projet change d’adresse, ses tickets sont retrouvés par leur titre seulement.
+- **Référence.** Pour retrouver un élément par sa référence, ajoutez à l’export une colonne nommée « Référence Project OS ».
+- **Numéro en double.** Il est signalé dans l’aperçu, et les lignes ne sont pas fusionnées.
+
+Rien n’est renvoyé à l’outil. Pour un échange suivi, voyez le [chapitre 12](12-connecteurs-assistants.md).
+
+## Importer un planning Microsoft Project
+
+L’import reprend les tâches avec leur hiérarchie, leurs liens, leur avancement et leurs dates imposées.
+
+1. Dans Microsoft Project, enregistrez de préférence le planning avec le type « Format XML » : c’est le plus complet.
+2. Dans l’import, choisissez ce fichier et le type d’élément, par exemple les actions. Cliquez sur **Analyser le fichier**.
+3. Vérifiez que **Table du fichier de planification** est sur « Tâches ».
+4. Choisissez le profil **Microsoft Project** et cliquez sur **Appliquer le profil** : noms, dates et responsables sont reliés.
+5. Laissez cochées les trois cases décrites plus bas, sauf besoin contraire.
+6. Cliquez sur **Voir l’aperçu**, vérifiez-le, puis importez.
+
+| Ce que donne le fichier | `.xml` | `.mpp` | `.mpx` |
+|---|---|---|---|
+| Tâches, dates et hiérarchie | Oui | Oui | Oui |
+| Liens entre les tâches | Oui | Oui | Avec les colonnes « N° » et « Prédécesseurs » |
+| Avancement et référence | Oui | Non | Selon les colonnes du fichier |
+| Contraintes et dates limites | Oui | Non | Non |
+
+**À savoir :**
+
+- Pour importer les ressources au lieu des tâches, choisissez « Ressources » dans **Table du fichier de planification**.
+- Les calendriers, les coûts, les champs personnalisés et les sous-projets ne sont pas repris.
+- Un `.mpp` protégé par un mot de passe est refusé. S’il ne peut pas être lu, enregistrez-le en XML.
+
+### Garder la hiérarchie
+
+La case **Garder la hiérarchie** range chaque tâche sous sa tâche parente, sur 10 niveaux au plus.
+L’aperçu l’annonce : « sous la ligne 4 ». Sans cette case, toutes les tâches sont au même niveau.
+
+- Si la tâche parente n’est pas importée, la tâche va sous la parente importée la plus proche.
+- Une tâche déjà présente dans le projet garde sa place.
+
+### Reprendre l’avancement, les dates imposées et la référence
+
+La case **Reprendre l’avancement, les dates imposées et la référence** reprend trois choses :
+
+- **L’avancement** : pourcentage achevé, début réel et fin réelle. S’il n’est pas repris, l’aperçu dit pourquoi.
+- **Les dates imposées** : la contrainte et la date limite de chaque tâche, dans le cadre **Dates imposées** de la fiche.
+- **La référence** : les dates prévues au départ, gardées dans le fichier. Elles deviennent une nouvelle référence du planning.
+
+L’aperçu montre chaque changement, par exemple « Finir au plus tard le 24/10/2025, date limite le 31/10/2025 ».
+
+**À savoir :**
+
+- « Ne pas commencer avant le » n’est pas repris si sa date est le début de la tâche. Microsoft Project pose cette contrainte tout seul.
+- Une tâche qui a des sous-éléments reprend la date limite, mais pas la contrainte. Son avancement est calculé.
+- Au réimport, les dates imposées du fichier remplacent les vôtres. Si le fichier n’en a pas, les vôtres restent.
+- **Exporter vers MS Project…**, dans le Gantt, écrit aussi les contraintes et les dates limites.
+
+Leur effet sur le planning est expliqué au [chapitre 20](20-planning-calendrier.md).
+
+### Recréer les liens entre les tâches
+
+La case **Recréer les liens entre les tâches** reprend les quatre types de lien, avec leur décalage en jours de travail.
+Dans l’aperçu, **Voir le détail des liens ignorés ou ajustés** explique chaque cas.
+
+| Lien du fichier | Ce que fait l’import |
+|---|---|
+| Vers une tâche absente ou non importée | Ignoré |
+| En double, vers la tâche elle-même ou en dépendance circulaire | Ignoré |
+| Déjà présent, avec un autre type ou un autre décalage | Ignoré : le lien du projet ne change pas |
+| Décalage en heures ou en fraction de jour | Arrondi au jour le plus proche |
+| Décalage en pourcentage, en temps écoulé ou de plus de 365 jours | Créé sans décalage |
+
+### Importer de nouveau le même planning
+
+Gardez le même nom de fichier : chaque tâche est retrouvée, même renommée, et rien n’est créé en double.
+
+- **Liens.** Les liens manquants sont ajoutés, même ceux que vous aviez retirés. Décochez la case des liens pour l’éviter.
+- **Liens retirés du fichier.** Ils restent dans le projet : retirez-les à la main.
+- **Liens seuls.** Si seuls des liens manquent, le bouton devient **Créer N liens**.
+- **Tâches de même nom.** Deux tâches « Recette » restent deux tâches distinctes.
+- **Autre planning, même nom de fichier.** L’aperçu le signale, et les tâches sont alors cherchées par leur titre.
 
 ## Importer des documents existants
 
-Onglet **Imports**, **Importer des documents…**, choisissez un dossier. Ce bouton n’apparaît que si la méthode du
-projet a un type de document (les méthodes fournies en ont un depuis leurs versions 1.6.0, 1.3.0 et 1.1.0 ; un projet plus ancien doit d’abord passer à une version plus récente de sa méthode : voir le [chapitre 8](08-documents-modeles.md)). Les fichiers temporaires (par exemple
-`~$…docx`) sont écartés. Les documents importés gardent leur provenance « import ».
+Vous reprenez d’un coup les fichiers d’un dossier de votre poste.
 
-![Documents importés, tracés à l’historique](images/h07-documents.webp)
+1. Dans le volet **Documents**, rubrique **Imports**, cliquez sur **Importer des documents…**.
+2. Choisissez le **Dossier** avec **Parcourir…** : ses fichiers s’affichent. Si vous tapez son chemin, cliquez sur **Lister les fichiers**.
+3. Choisissez le **Type de document**, si la méthode en a plusieurs.
+4. Cochez les fichiers à reprendre. Chaque document prend le nom de son fichier : changez-le ensuite dans sa fiche, si besoin.
+5. Cliquez sur **Importer N documents**, puis sur **Voir les documents**.
 
-### Plusieurs versions d’un même document dans le dossier
+**À savoir :**
 
-Quand le dossier contient par exemple `PV recette v1.docx`, `PV recette v2.docx` et `PV recette final.docx`, l’écran les
-propose, sous **Versions d’un même document**, comme les trois versions d’un seul document « PV recette ». Sont reconnues en
-fin de nom, après un espace, un tiret, un point ou un souligné, les marques `v1`, `V2`, `ver 2`, `version 3`, `v1.2` (entre
-parenthèses ou crochets ou non) et `final`, `finale`, `définitif`, `définitive`, `VF`.
-Seuls des fichiers de **même nom** (à la marque près, sans tenir compte des majuscules ni des accents) et de **même
-extension** sont proposés ensemble : un `.doc` et un `.docx`, ou un `.docx` et un `.pdf`, restent des documents séparés.
+- Le bouton n’apparaît que si la méthode du projet a un type de document.
+- Les sous-dossiers ne sont pas parcourus. Les fichiers temporaires, cachés ou vides sont écartés.
+- Un fichier dont le titre existe déjà dans le projet n’est pas coché.
+- Après une annulation, les documents sont dans **Éléments supprimés**, volet **Fiche projet**. Vous pouvez les restaurer.
 
-- **Ordre** : d’après la marque du nom (fichier sans marque d’abord, puis les numéros, puis la version finale), puis la date
-  du fichier. Un fichier plus ancien qu’une version qui le précède est signalé (« … est plus ancien que … : vérifiez l’ordre
-  des versions »), comme un fichier sans numéro ou deux fichiers de même marque.
-- **Corriger** : **Monter** et **Descendre** changent l’ordre ; **Séparer** fait d’un fichier un document à part (titré
-  d’après son nom) ; **Rétablir les groupes proposés** revient à la proposition. Rien n’est regroupé sans être montré.
-- **Import** : le premier fichier **coché** du groupe crée le document (un fichier décoché est simplement sauté : le suivant
-  devient la version 1), les suivants lui sont ajoutés comme versions 2, 3…, chacune avec la note « Importé du dossier … :
-  fichier … ». Si un fichier du groupe est en erreur, les versions suivantes de ce groupe ne sont pas importées (« la version
-  précédente de ce document n’a pas pu être importée »). Si un document du
-  titre du groupe est apparu depuis la lecture du dossier, le groupe n’est pas importé. Un `.doc` converti garde son
-  fichier d’origine pour chaque version (voir le [chapitre 8](08-documents-modeles.md)).
-- Un groupe dont le titre est déjà celui d’un document du projet est montré, mais ses fichiers ne sont pas cochés : l’import
-  n’ajoute jamais de version à un document qui existait avant lui. Si vous les cochez quand même, un **nouveau** document de
-  ce titre est créé avec ces versions ; le document existant ne change pas.
-- **Annuler le lot** : un lot d’import de documents s’annule depuis la liste des imports ; chaque document créé est retiré
-  (il passe dans la rubrique **Éléments supprimés**, d’où il se restaure avec ses versions). L’annulation est refusée si un document a été modifié ou a reçu une
-  nouvelle version depuis l’import, ou pour un lot ancien dont les documents ne portent pas la provenance du lot.
+### Réunir les versions d’un même document
 
-## Réutiliser une correspondance (export mensuel)
+Les fichiers `Compte rendu v1.docx`, `Compte rendu v2.docx` et `Compte rendu final.docx` deviennent un seul document.
+Ils sont proposés ensemble sous **Versions d’un même document**.
 
-À l’étape **Correspondances** d’un projet existant, **Enregistrer sous…** mémorise la destination de chaque colonne par
-son **nom** (par projet et type d’élément). Au prochain export, **Appliquer…** reporte ces destinations même si les
-colonnes ont changé d’ordre. Une colonne enregistrée absente du fichier ou une colonne nouvelle est **signalée** et
-reste non importée : rien n’est deviné. Limites : une ligne du fichier correspond à un élément (pas de somme de
-plusieurs lignes) et le rapprochement avec les éléments existants se fait par titre.
+1. Vérifiez l’ordre. Le premier fichier coché crée le document, les autres s’y ajoutent comme versions.
+2. Changez l’ordre avec **Monter** et **Descendre**.
+3. Avec **Séparer**, faites d’un fichier un document à part. **Rétablir les groupes proposés** revient à la proposition.
 
-## Planning : contraintes et dates limites
+**À savoir :**
 
-La case « Reprendre l’avancement, les dates imposées et la référence » reprend aussi la contrainte de date et la date limite
-de chaque tâche d’un XML de Microsoft Project. L’export du planning les écrit de même. « Ne pas commencer avant » n’est pas repris
-quand sa date est le début de la tâche : Microsoft Project la pose tout seul dès qu’on tape une date. Un fichier `.mpp` ou
-`.mpx` ne donne pas ses contraintes : enregistrez-le en XML.
-
-Une tâche terminée part à 100 % vers Microsoft Project, qui demande alors un début et une fin réels. Si vous ne les avez pas saisis,
-le fichier porte les dates prévues. Au retour, elles ne sont jamais prises pour une saisie.
-
-## Planning : tâches de même nom
-
-Dans un planning (XML de Microsoft Project, `.mpx`, `.mpp`), deux tâches peuvent porter le même nom (« Essais »,
-« Recette » dans deux phases). Leur **identificateur unique** les distingue : les deux sont créées, avec l’avertissement
-« Même titre que la ligne N, avec un autre identifiant ». Au réimport du **même fichier** (même nom de fichier), chaque
-tâche est retrouvée par cet identifiant : rien n’est créé en double, et une tâche renommée est mise à jour. Un autre
-planning qui réutilise les mêmes numéros n’est jamais rapproché par eux (seulement par le titre) ; s’il porte le même
-nom de fichier, l’application le reconnaît quand la plupart des tâches retrouvées par identifiant ont un autre titre,
-le dit dans l’aperçu (« autre planning probable ») et ne rapproche alors que par le titre. En tête de l’aperçu,
-une ligne dit combien de lignes seront **ignorées**, avec **Voir les lignes ignorées**.
-
-## Planning : liens entre les tâches
-
-Pour la table **Tâches** d'un planning (XML de Microsoft Project, `.mpx`, `.mpp`), la case **Recréer les liens entre
-les tâches** est cochée par défaut à l'étape **Correspondances**. Les prédécesseurs du fichier deviennent des liens
-« dépend de » du projet, **dans la même opération que les tâches** : fin → début, début → début, fin → fin, début → fin,
-avec leur décalage en jours de travail. Un décalage en heures est compté avec la durée du jour du fichier (XML de
-projet : réglage « minutes par jour » ; MPX : heures par jour des réglages du projet ; à défaut, et pour un `.mpp`,
-8 h par jour, 5 jours par semaine). Le Gantt calcule alors marges, chemin
-critique et recalcul comme pour des liens posés à la main.
-
-- L'aperçu le dit avant toute écriture : « 3 liens seront créés, 1 ignoré (…) », avec **Voir le détail des liens
-  ignorés ou ajustés**. Le compte rendu de l'import redit le même bilan (« 3 liens créés… »), ainsi que l'historique.
-- **Ignorés et comptés** : lien vers une tâche absente du fichier, ou vers une ligne qui n'est pas importée (ignorée
-  ou en erreur) ; type de lien inconnu ; tâche liée à elle-même ou lien en double ; **dépendance circulaire** (refusée
-  par le planning, le premier lien posé est gardé) ; lien déjà présent dans le projet avec un autre type ou un autre
-  décalage (laissé tel quel, jamais changé sans vous).
-- **Créés, mais ajustés** (comptés à part) : un décalage d'une fraction de jour est arrondi au jour entier le plus
-  proche (4 h → 1 j) ; un décalage en pourcentage, en temps écoulé ou hors de −365 à 365 jours n'est pas repris (lien
-  créé sans décalage).
-- **Réimportation du même fichier** : un lien déjà présent avec le même type et le même décalage n'est pas recréé
-  (« déjà présent ») : aucun doublon. Le réimport ajoute des liens, il n'en retire jamais : un lien retiré du fichier
-  **reste** dans le projet (retirez-le à la main) ; un lien retiré à la main dans le projet mais toujours présent dans
-  le fichier est **recréé** au réimport suivant (décochez la case pour l'éviter). Un réimport où aucune tâche ne
-  change mais où des liens manquent crée **seulement ces liens** (bouton **Créer N liens**) ; s'il n'y a ni
-  tâche ni lien à écrire, l'aperçu le dit (« Rien à importer ») et le bouton reste grisé.
-- **Annuler le lot** retire aussi les liens créés par cet import.
-- MPX : les prédécesseurs sont lus de la colonne **Prédécesseurs** (« 2 », « 3FS+2d », « 4DD+1j ») et désignent les
-  tâches par leur **N°** ; un fichier sans colonne N° ne peut donc relier aucune tâche (tous ses liens sont comptés
-  comme visant une tâche absente). Un fichier sans colonne Prédécesseurs donne le bilan « 0 lien » avec la phrase
-  « Le fichier ne contient pas de colonne de prédécesseurs ».
-- Décochée, la case n'importe aucun lien, comme avant ; la colonne de texte **Prédécesseurs** reste associable à un
-  champ texte dans les deux cas.
-
-## Importer un planning Microsoft Project `.mpp` (lecteur facultatif)
-
-Le fichier `.mpp` est lu
-par l'assistant d'import comme un XML de projet ou un `.mpx` : tables **Tâches** et **Ressources**, mêmes
-correspondances, aperçu sans écriture, empreinte et annulation du lot. La table des tâches donne, en plus des colonnes
-du XML de projet, **Types des liens** (FS, SS, FF, SF) et **Décalages des liens** (« +1 j », « -4 h », tels que le
-fichier les donne), dans l'ordre de la colonne **Prédécesseurs** : associez-les à des champs texte pour les garder.
-Les liens eux-mêmes sont recréés par la case **Recréer les liens entre les tâches** (voir plus haut).
-
-- Le lecteur est **facultatif** : MPXJ 16.11.0 (licence LGPL-2.1, non modifié) dans un processus Java séparé. Absent,
-  l'import d'un `.mpp` est refusé avec la conduite à tenir : enregistrer le planning en XML de projet (ou en MPX) depuis
-  l'outil de planification ; les autres formats ne sont pas gênés.
-- Aucun envoi réseau pendant la lecture. Un fichier **protégé par mot de passe** est refusé (jamais contourné) ; une
-  **version inconnue** du format est refusée avec la même conduite.
-- Lus : Project 98 à 2019 et suivants (formats MPP8, MPP9, MPP12, MPP14). Non importés : calendriers, coûts, champs personnalisés,
-  sous-projets. Durées en heures selon les heures par jour du projet ; aucun calendrier appliqué aux dates.
-- L'application installée ne contient pas ce lecteur : l'import d'un `.mpp` y répond que le lecteur n'est pas fourni avec cette
-  installation, et qu'il faut enregistrer le planning en XML depuis Microsoft Project.
-- **Hiérarchie** : pour la table **Tâches** d'un `.mpp`, d'un XML de projet ou d'un MPX, la case **Garder la
-  hiérarchie** est cochée par défaut. Chaque tâche est rangée sous la tâche du niveau au-dessus (colonne « Niveau
-  hiérarchique ») ; l'aperçu l'indique (« sous la ligne N ») avant toute écriture. Une tâche dont la tâche parente est
-  ignorée ou en erreur (y compris refusée au contrôle de l'aperçu) est rangée sous l'ancêtre importé le plus proche ; un saut de niveau ou un planning de plus de
-  10 niveaux est rattaché au dernier niveau permis ; chaque cas porte un avertissement. Une tâche rapprochée d'un élément
-  existant devient le parent des tâches créées sous elle, mais **garde son propre parent**. Décochée, l'import reste à
-  plat, comme avant. « Annuler le lot » retire aussi les sous-éléments créés. 
-
-## Importer l'export d'un outil de gestion de projet
-
-À l'étape **Correspondances**, le menu **Profil d’outil** pré-remplit les destinations des colonnes d'après l'export de
-Jira (Cloud ou Data Center, même export), Microsoft Project, Smartsheet, Asana ou monday.com, ou d'après l'export d'un outil **sur site** : Redmine,
-OpenProject, GitLab auto-hébergé, Azure DevOps Server ou GLPI (export CSV de la liste des tickets) (Jira Data Center et Microsoft Project Server produisent les
-mêmes exports que Jira et Microsoft Project : utilisez ces profils). **Appliquer le profil** remplit aussi la correspondance des
-statuts de l'outil (« To Do », « In Progress », « Done »… vers les états de la méthode du projet) lorsqu'un état de la
-méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la main.
-
-- **C'est une suggestion** : toute destination se corrige ; une colonne non reconnue est listée et n'est pas importée.
-  Seuls le titre, la référence, le statut, l’étape et les champs que la méthode possède sont visés.
-- **Langue de l'export.** Redmine et OpenProject écrivent les en-têtes dans la langue de l'interface de l'utilisateur
-  qui exporte : les profils reconnaissent le français et l'anglais ; une autre langue donne des colonnes non reconnues,
-  à choisir à la main (jamais une valeur fausse). Redmine écrit « ; » en français et « , » en anglais : l'assistant
-  détecte le séparateur. GitLab écrit toujours ses en-têtes en anglais. Un statut renommé par l'administrateur de
-  l'outil n'est pas reconnu : il reste une valeur à faire correspondre à la main.
-- **Ce qui a été lu à la source.** Les en-têtes de Redmine, d'OpenProject et de GitLab suivent le code libre de
-  l'outil. Ceux d'Azure DevOps Server (code fermé) sont moins sûrs, tout comme les statuts par défaut d'OpenProject et d'Azure DevOps, et les états
-  « Résolu » et « Commentaire » de Redmine (laissés à la main). Pour GitLab, le rapprochement se fait sur l'adresse du
-  ticket (colonne « URL »), unique sur l'instance : deux projets GitLab peuvent donc être importés dans un même projet
-  Project OS sans confusion. Si l'export n'a plus de colonne « URL », ou si un projet GitLab est renommé ou déplacé
-  (son adresse change), les tickets déjà importés ne sont plus retrouvés par la clé et le rapprochement se fait par titre.
-  Pour GLPI, le format suit celui de GLPI 9.5, 10 et 11 : en-têtes en français ou en anglais,
-  séparateur de la préférence de l'utilisateur (« ; » par défaut), numéro « ID » en clé externe, statuts « Nouveau »,
-  « En cours (Attribué) », « En cours (Planifié) », « En attente », « Résolu » et « Clos » rattachés (« Validation » de
-  GLPI 11 reste à choisir). Le numéro est gardé tel que GLPI l'écrit (« 1 234 » avec le format de nombre par défaut) :
-  gardez le même format de nombre d'un export à l'autre. Contrôlez l'aperçu sur votre propre export, la version de
-  GLPI installée chez vous pouvant différer.
-- **Données personnelles (GLPI).** Par prudence, le profil GLPI ne reprend aucune colonne de personne, de compte ou de
-  groupe (demandeur, observateur, technicien, groupes, rédacteur…) ni de texte libre (description, suivis, solution) :
-  elles apparaissent sous « Colonnes non reconnues » et ne sont importées que si vous leur choisissez une destination.
-- **Contrôlez l'aperçu.** Les noms de colonnes viennent de la documentation publique des outils : vérifiez l'aperçu sur un export
-  réel de votre outil avant d'importer. Les formats de date propres à un
-  outil (par exemple « 30/Sep/26 »), s'ils diffèrent de ceux que l'import lit, apparaissent comme lignes en erreur dans
-  l'aperçu, jamais comme dates fausses.
-- **Rapprochement** : d'abord par le **numéro de ticket de l'outil** (cible « Clé externe » : « Issue key » de Jira,
-  « Task ID » d'Asana, « ID » de monday.com, « Unique ID » de Microsoft Project, identifiant de ligne de Smartsheet),
-  puis par la référence Project OS (colonne « Référence Project OS » ajoutée à l'export), puis par le titre. Le numéro est
-  gardé dans la provenance de chaque élément **créé** par l'import : à la réimportation, un ticket dont le titre a
-  changé est retrouvé et mis à jour, sans doublon. L'aperçu et le compte rendu disent « retrouvé par le numéro de
-  ticket de l'outil ». Un numéro n'est comparé qu'aux éléments importés par le même profil. Un élément rapproché par son
-  titre ou sa référence garde aussi le numéro du ticket : au lot suivant du même outil, il est retrouvé par ce numéro, même
-  si le ticket a été renommé. Annuler le lot oublie ce numéro. La fiche d'un élément créé par l'import dit « Repris de
-  <outil> le <date> », avec son numéro.
-- **Limites du numéro de ticket.** Un élément créé avant, ou à la main, n'a pas de numéro : il reste rapproché par la
-  référence ou le titre (un titre modifié crée alors un doublon, annulable par lot), et l'import ne lui ajoute pas le
-  numéro. Deux éléments portant le même numéro ne sont jamais rapprochés par numéro. Un numéro en double dans le fichier
-  est signalé, pas fusionné. « ID » de Microsoft
-  Project (simple numéro de ligne) n'est pas pris pour numéro de ticket.
-- Une ligne dont le numéro de ticket dépasse 500 caractères, ou dont le libellé d'origine dépasse 2 000, est refusée dès l'aperçu.
-- **Rien n'est renvoyé à l'outil** : l'import est une lecture de fichier, sans réseau.
-- Le changement de statut apporté par un import ne s'annule pas par lot (il passe par un passage d’étape, depuis la fiche de l'élément) ; les
-  autres modifications et les créations s'annulent. Un lot retrouvé par numéro de ticket qui change un statut ne
-  s'annule donc pas non plus.
+- **Fins de nom reconnues.** `v1`, `ver 2`, `version 3`, `v1.2`, `final`, `définitif` ou `VF`, avec ou sans parenthèses.
+- **Même nom, même extension.** Un `.docx` et un `.pdf` restent deux documents.
+- **Ordre douteux.** Un fichier plus ancien que la version précédente est signalé.
+- **Titre déjà pris.** Si vous cochez ces fichiers, un nouveau document est créé. L’ancien ne change pas.
+- **Fichier en erreur.** Les versions suivantes du même document ne sont pas importées.
+- **Fichiers `.doc`.** Le fichier d’origine est gardé avec sa conversion (voir le [chapitre 8](08-documents-modeles.md)).

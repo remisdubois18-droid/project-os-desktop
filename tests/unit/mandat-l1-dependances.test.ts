@@ -269,6 +269,6 @@ describe('texte affiché : quels jours comptent', () => {
     const rule = DEPENDENCY_RULES.find((r) => r.startsWith('Conflit signalé'))!;
     expect(rule).toContain('sur les jours de travail du responsable de l’amont, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ;');
     const guide = readFileSync(join(__dirname, '../../docs/guide/07-portefeuille.md'), 'utf8').replace(/\s+/g, ' ');
-    expect(guide).toContain('en jours de travail du responsable de l’amont (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt)');
+    expect(guide).toMatch(/Les jours comptés sont ceux du responsable de l’amont, sinon ceux de l’équipe\. Un projet que l’on vous a prêté compte avec les jours/);
   });
 });

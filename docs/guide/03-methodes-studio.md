@@ -2,738 +2,1145 @@
 
 [Retour au sommaire](README.md)
 
-Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
-formulaires, états et transitions, étapes, vues, tableau de bord et modules. Le **Studio** permet de la modifier
-**sans programmer**.
+Une **méthode** décrit ce que contient un projet : ses étapes, ses types d’éléments, leurs champs, leurs statuts et ses vues.
+La partie **Studio** du menu sert à choisir, créer et adapter vos méthodes, sans programmer.
 
 ## La galerie des méthodes
 
-Rubrique **Méthodes** (partie **Studio**). Chaque méthode a **une carte**, rangée dans une rubrique :
+La rubrique **Méthodes** montre une carte par méthode.
 
-- **Fournies avec Project OS** : les méthodes fournies (Méthode simple, Méthode par phases, Méthode vierge, Tableau libre),
-  puis les méthodes de référence (voir « Méthodes prêtes à l’emploi ») ;
-- **Méthodes de l’Espace de travail** : celles que vous avez créées ou copiées, brouillons compris ;
-- **Importées** : celles qui viennent d’un fichier (rubrique absente s’il n’y en a pas) ;
-- **Archivées** (repliée) : les méthodes de l’Espace de travail ou importées dont toutes les versions sont archivées.
+![Page Méthodes : cinq façons de créer, puis les méthodes fournies](images/img-studio-galerie.webp)
 
-Une carte dit l’état et la version (« Publiée · version 1.0.0 », avec « · Brouillon 1.1.0 en cours » s’il y en a un), les étapes
-(« 3 étapes : Cadrage → Réalisation → Clôture »), le nombre de points de validation (les étapes qui ont une sortie) et
-« Utilisée par 1 projet » (les projets de l’Espace de travail, corbeille exclue, toutes versions de la méthode). Les
-documents et les réunions attendus n’y figurent pas encore. Si le contenu d’une méthode ne peut pas être lu, sa carte le dit
-(« Le contenu de cette méthode n’a pas pu être lu. ») et garde ses boutons.
+Les cartes sont rangées en groupes :
 
-![Catalogue des méthodes](images/studio-01-catalogue.webp)
+| Groupe | Ce qu’il contient |
+|---|---|
+| **Fournies avec Project OS** | Méthode simple, Méthode par phases, Méthode vierge, Tableau libre, puis six méthodes de référence |
+| **Méthodes de l’Espace de travail** | Vos méthodes, brouillons compris, et les autres méthodes prêtes à l’emploi que vous avez ajoutées |
+| **Importées** | Les méthodes venues d’un fichier |
+| **Archivées** | Vos méthodes et les méthodes importées, sans version publiée ni brouillon. Cliquez sur le groupe pour le déplier. |
 
-**Chercher une méthode** ne garde que les cartes qui portent vos mots : le nom, la description, une étape ou un type
-d’élément. Les accents et les majuscules ne comptent pas.
+Une carte dit l’état et la version, par exemple « Publiée · version 1.0.0 ». Elle montre aussi les étapes, le nombre de points de
+validation et le nombre de projets qui utilisent la méthode.
 
-Les boutons d’une carte agissent sur la version qu’elle décrit :
+### Chercher une méthode
 
-- **Utiliser** ouvre la création d’un projet avec cette méthode et cette version déjà choisies (« Retour » permet d’en
-  changer) ;
-- **Ouvrir** montre la version ; **Retour aux méthodes** ramène à la galerie ;
-- **Copier** crée une méthode à vous à partir de celle-ci (l’originale ne change pas) ;
-- **Plus** range **Nouvelle version** (jamais pour une méthode fournie ni prête à l’emploi), **Exporter la version…** et
-  **Archiver…** (motif obligatoire) ;
-- une méthode archivée montre **Ouvrir** et **Restaurer**.
+Écrivez un ou plusieurs mots dans **Chercher une méthode**, au-dessus des cartes. La recherche lit le nom, la description, les
+étapes et les types d’éléments.
 
-### Créer une méthode : cinq chemins
+**À savoir :** les accents et les majuscules ne comptent pas. Si vous écrivez plusieurs mots, la méthode doit les contenir tous.
 
-Le bouton **Nouvelle méthode**, en haut, déplie le bandeau **Créer une méthode**, qui propose :
+### Les boutons d’une carte
 
-- **Adapter une méthode existante (recommandé)** : choisissez la méthode de départ dans **Partir de**, donnez un **Nom de
-  la méthode**, puis **Créer le brouillon** ;
-- **Partir d’un projet** : choisissez un projet et les éléments à reprendre. Le brouillon garde la méthode du projet, et ces
-  éléments sont proposés à chaque nouveau projet. Ceux que la méthode proposait déjà
-  sont gardés. Les personnes, adresses, téléphones, dates et liens ne sont pas repris. Le projet ne change pas ;
-- **Créer avec un assistant** : quelques questions (voir « Créer ma méthode par questions ») ;
-- **Importer un fichier** : une méthode exportée depuis Project OS (voir « Partager une méthode ou des éléments ») ;
-- **Créer une méthode vide** : un nom, puis **Créer le brouillon**.
+- **Utiliser** ouvre la création d’un projet, avec cette méthode déjà choisie. **Retour** permet d’en changer.
+- **Ouvrir** montre la version publiée, ou l’éditeur si la méthode n’est qu’un brouillon.
+- **Copier** crée votre propre méthode à partir de celle-ci. L’originale ne change pas.
+- **Reprendre le brouillon** rouvre le brouillon en cours, s’il y en a un.
+- **Plus** contient **Nouvelle version**, **Exporter la version…** et **Archiver…**. L’archivage demande un motif.
+- **Restaurer** propose de nouveau une méthode archivée.
+- **Ajouter à l’Espace de travail** paraît sur une méthode de référence que vous n’avez pas encore.
 
-Le **Nom court de la méthode** et le **Numéro de version** sont rangés sous **Plus d’options** de la fenêtre ; ils s’affichent
-d’eux-mêmes s’ils sont en erreur. Une méthode publiée ne se modifie jamais : on crée une **Nouvelle version**. Un brouillon
-dont vous n’avez plus besoin s’**archive** : rien n’est effacé, il se restaure (voir « Versions : archiver et restaurer »).
+**À savoir :** une méthode fournie ou prête à l’emploi ne reçoit pas de nouvelle version. Pour l’adapter, copiez-la.
 
-### Plus d’options : toutes les versions
+### La page d’une version
 
-En bas de la page, **Plus d’options** (replié) garde le tableau **Toutes les versions** : une ligne par version, avec les
-colonnes Méthode, Version, **État** (Brouillon, Publiée ou Archivée), Origine, Projets et les gestes **Consulter**, **Copier**,
-**Nouvelle version**, **Exporter**, **Modifier** et **Archiver** un brouillon. C’est le seul endroit de la page qui montre le
-nom court d’une méthode.
+Cliquez sur **Ouvrir**, sur une carte, pour lire tout le contenu de la version publiée. Chaque partie est repliée : cliquez sur son
+titre pour la déplier. **Retour aux méthodes** ramène à la galerie.
 
-Tant que le brouillon a des modifications non enregistrées, l’éditeur l’indique (« Modifications non enregistrées ») ;
-quitter l’écran — autre rubrique, projet, ou **Changer d’Espace de travail** — demande alors une confirmation. Un nouveau clic
-sur **Méthodes** revient à la galerie.
+- **Utiliser pour un projet** crée un projet avec cette version.
+- **Copier**, **Nouvelle version**, **Exporter…** et **Archiver la version…** font la même chose que sur la carte.
+- **Fiche à imprimer…** écrit tout le contenu en PDF ou en Excel, à lire sans Project OS.
+- Le bloc **Versions** liste toutes les versions de la méthode. Il paraît dès qu’il y en a deux.
+- Le bloc **Projets** dit quels projets suivent la méthode, et dans quelle version. Il permet aussi de passer plusieurs projets
+  ensemble à une nouvelle version.
 
-La zone « Validation de la méthode » signale les erreurs en continu ; cliquer sur une erreur amène au champ en cause.
+### Toutes les versions
 
-## Créer ma méthode en sept pages
+En bas de la galerie, dépliez **Plus d’options**. Le tableau **Toutes les versions** montre une ligne par version, avec son état, son
+origine et le nombre de projets.
 
-**Créer ma méthode** ouvre une fenêtre en sept pages. Le fil dit où vous en êtes (« Page 2 sur 7 », avec le titre de la page) :
-**Nom de la méthode**, **Les étapes**, **Les validations**, **Les documents attendus**, **Les réunions attendues**,
-**Les niveaux**, **Les règles de la méthode**. « Retour » garde vos réponses. Une étape retirée à la page 2 emporte sa
-validation, ses documents et ses réunions : l’écran le dit. **Préciser davantage** ouvre l’assistant par questions décrit
-plus bas. **Créer et essayer ma méthode** crée le brouillon et ouvre directement **Essayer ma méthode** ; rien n’est publié.
+- Sur un brouillon, les boutons sont **Modifier** et **Archiver**.
+- Sur une autre version, ce sont **Consulter**, **Copier**, **Nouvelle version** et **Exporter**.
 
-## Créer ma méthode par questions
+## Créer une méthode
 
-**Créer avec un assistant** (deuxième chemin du bandeau « Créer une méthode ») ouvre la fenêtre « Créer ma méthode », qui pose quelques questions, une page à la fois, puis crée un
-**brouillon ordinaire**. Rien n’est publié. « Retour » ne perd aucune réponse ; « Annuler » demande une confirmation si
-vous avez déjà répondu à quelque chose. Le fil d’étapes (« Étape 2 sur 7 ») dit où vous en êtes, et « Suivant » reste
-grisé, avec la raison écrite dessous, tant que la page n’est pas complète.
+Cliquez sur **Nouvelle méthode**, en haut de la galerie, puis choisissez un chemin :
 
-1. **Le nom** : « Comment s’appelle votre méthode ? » et, si vous voulez, « À quoi sert-elle ? ». Le logiciel choisit tout
-   seul le nom court de la méthode (il ne vous le demande jamais) et la version 1.0.0.
-2. **Ce que vous suivez** : des actions, des décisions, des risques, des documents, des réunions, « autre chose » (jusqu’à
-   trois noms). Les risques reprennent l’exemple du module Risques : ses valeurs sont **à relire** avant de vous en servir.
-3. **Les statuts** : « Des statuts fixes » (l’un des cinq modèles, ou « Écrire mes statuts » : pas commencé, en cours,
-   bloqué, terminé, abandonné, « dans l’ordre » ou « librement ») ou « Un tableau libre : je crée mes colonnes dans
-   chaque projet ». Les autres choses que vous suivez reçoivent des statuts proposés, que **Changer** remplace.
-4. **Les informations** : pour chaque sorte d’élément, description, responsable, échéance, début, priorité (cases) et
-   **Ajouter une information** (texte, nombre, date, oui ou non, liste de choix, personne, lien ; « obligatoire », sauf pour
-   un document, dont l’ajout ne demande aucune valeur). Une décision a toujours un décideur et une date de décision ; une
-   réunion a toujours une date.
-5. **Les documents** (si vous en suivez) : les sortes de documents, par exemple « Compte rendu » ou « Rapport ». Vos modèles
-   s’importent ensuite dans « Modèles de documents ».
-6. **Les vues** : liste, tableau (Kanban), calendrier, planning. Le calendrier et le planning sont grisés, avec la raison,
-   tant qu’aucune date n’est choisie et toujours pour un tableau libre créé par l’assistant.
-7. **Récapitulatif** : « Voici votre méthode » en phrases, puis **Créer le brouillon**.
+| Chemin | Quand le choisir |
+|---|---|
+| **Adapter une méthode existante (recommandé)** | Une méthode vous convient presque |
+| **Partir d’un projet** | Un projet réussi doit servir d’exemple aux suivants |
+| **Créer avec un assistant** | Vous préférez répondre à des questions, page par page |
+| **Importer un fichier** | Vous avez reçu une méthode exportée depuis Project OS |
+| **Créer une méthode vide** | Vous voulez tout régler vous-même |
 
-Le brouillon s’ouvre dans l’éditeur habituel. Ses **Réglages avancés** (bascule en haut de l’éditeur) sont le **mode
-expert** : tout ce que l’assistant a préparé s’y modifie, partie par partie, et un brouillon retouché à la main
-s’enregistre et se relance comme un autre. **Il n’y a pas de retour de l’éditeur vers les questions** : pour refaire l’assistant, archivez le brouillon et
-recommencez.
+**À savoir :**
 
-**Un tableau libre créé par l’assistant** n’a ni statuts, ni échéance, ni début : une carte sans statuts ne peut pas être terminée, elle serait
-« en retard » pour toujours si elle avait une échéance. Le tableau de bord ne compte donc ni cartes terminées ni cartes en
-retard pour ce tableau, et le calendrier, le planning et le « modèle d’exemple » de tableau de suivi des documents ne lui
-sont pas proposés. Vous pouvez ajouter une échéance en mode expert, en sachant l’effet sur les retards.
+- Une méthode importée s’utilise tout de suite. Les autres chemins créent un **brouillon**, à publier pour s’en servir.
+- Une version publiée ne se modifie jamais. Pour la faire évoluer, créez une **Nouvelle version**.
+- Un brouillon devenu inutile s’archive : rien n’est effacé, et il se restaure.
+- L’éditeur affiche « Modifications non enregistrées » tant qu’il reste une saisie à garder. Quitter l’écran demande alors une
+  confirmation.
 
-Le « Tableau libre » **fourni avec le logiciel** (version 1.2.0) est une autre méthode : il a un responsable, un début et une
-échéance facultatifs, un Calendrier et un Planning. Ces dates ne changent ni l’avancement ni le tableau de bord (voir « Un
-tableau avec dates et responsable » dans le guide des projets).
+### Adapter une méthode existante
 
-**Ce que l’assistant ne règle pas** (mode expert) : les liens entre éléments (le champ « référence à un élément »), les
-étapes et jalons, les rôles de projet, les contrôles de cohérence, les formules, le budget et la charge, les éléments de
-départ, le tableau de bord composé (sauf pour le tableau libre). Il ne pose aucune limite de cartes (réglage du projet).
-La création écrit **une seule** opération (**créer le brouillon** avec sa définition), que le Journal garde comme pour un
-brouillon fait à la main.
+Vous partez d’une copie, que vous changez à votre goût.
+
+1. Dans **Partir de**, choisissez la méthode de départ.
+2. Relisez le **Nom de la méthode**, déjà proposé.
+3. Cliquez sur **Créer le brouillon**.
+
+**À savoir :** si une méthode a plusieurs versions publiées, cochez **Afficher les anciennes versions** pour partir de l’une d’elles.
+**Plus d’options** contient le **Nom court de la méthode** et le **Numéro de version**.
+
+### Partir d’un projet
+
+Vous tirez une méthode d’un projet. Ses éléments seront proposés à la création de chaque nouveau projet.
+
+1. Choisissez le **Projet** et relisez le **Nom de la méthode**.
+2. Dans **Éléments à reprendre**, cochez les types utiles.
+3. Au besoin, cochez **Reprendre aussi les textes, les choix et les nombres des fiches**.
+4. Si l’écran en signale, ouvrez **Voir les éléments laissés de côté** pour vérifier ce qui manque.
+5. Cliquez sur **Créer le brouillon**.
+
+**À savoir :**
+
+- Sans la case de l’étape 3, la méthode ne reprend que le titre, l’étape et les champs obligatoires de chaque élément.
+- Le projet ne change pas. Le brouillon garde les réglages de sa méthode, avec les éléments qu’elle proposait déjà.
+- Les personnes, les adresses, les téléphones, les dates et les liens ne sont jamais repris.
+- Relisez les titres et les textes : ils peuvent citer quelqu’un.
+- Une méthode propose 50 éléments au plus.
+
+### L’assistant en sept pages
+
+**Créer avec un assistant** ouvre la fenêtre **Créer ma méthode**. Le haut de la fenêtre dit où vous en êtes (« Page 2 sur 7 »).
+
+![Assistant, page 2 sur 7 : quatre étapes écrites et leur aperçu](images/img-studio-creer.webp)
+
+| Page | Ce que vous y réglez |
+|---|---|
+| **Nom de la méthode** | Le nom et, si vous voulez, un mot sur les projets concernés |
+| **Les étapes** | Une étape par ligne, dans l’ordre |
+| **Les validations** | Les étapes qui s’arrêtent sur un point de validation |
+| **Les documents attendus** | Le nom du document, son étape, et s’il est obligatoire |
+| **Les réunions attendues** | Le nom de la réunion, son étape, et si elle est obligatoire |
+| **Les niveaux** | Les niveaux de criticité, du plus bas au plus haut |
+| **Les règles de la méthode** | Ce qui change pour un document ou une réunion, selon la criticité ou un point de validation |
+
+Vous pouvez vous arrêter avant la dernière page :
+
+- **Créer et essayer ma méthode** crée le brouillon et ouvre un essai. Ce bouton paraît dès la page 2, et rien n’est publié.
+- **Préciser davantage** crée le brouillon et l’ouvre dans l’éditeur, pour régler le reste.
+
+**À savoir :**
+
+- Il faut au moins un nom et une étape. Si **Suivant** est grisé, la fenêtre dit pourquoi.
+- **Retour** garde vos réponses.
+- Retirer une étape retire aussi sa validation, ses documents et ses réunions. L’écran le dit.
+
+### L’assistant par questions
+
+Un second assistant part de ce que vous suivez, et non des étapes. Pour l’ouvrir, écrivez seulement le nom de la méthode, puis
+cliquez sur **Préciser davantage**.
+
+1. **Le nom de votre méthode** : il est déjà rempli, relisez-le.
+2. **Ce que vous suivez** : actions, décisions, risques, documents, réunions, et jusqu’à trois autres choses.
+3. **Les statuts** : cinq modèles de statuts, vos propres statuts, ou un tableau libre dont chaque projet crée les colonnes.
+4. **Les informations** : responsable, échéance, priorité, et celles que vous ajoutez.
+5. **Les documents** : les sortes de documents, si vous en suivez. Leurs modèles s’importent ensuite dans **Modèles de documents**.
+6. **Les vues** : liste, tableau (Kanban), planning, calendrier.
+7. **Récapitulatif** : relisez, puis cliquez sur **Créer le brouillon**.
+
+**À savoir :**
+
+- Si vous suivez des risques, l’assistant met des valeurs d’exemple : relisez-les.
+- Le planning et le calendrier demandent une date parmi les informations.
+- Un tableau libre créé ici n’a ni statut ni date, donc ni planning ni calendrier. Le **Tableau libre** fourni a, lui, des dates
+  facultatives : voir [Le Kanban](19-kanban.md).
+- Les étapes, les règles, les formules et les éléments de départ se règlent ensuite, dans les **Réglages avancés** de l’éditeur.
+- L’éditeur ne ramène pas aux questions. Pour recommencer, archivez le brouillon.
 
 ## Méthodes prêtes à l’emploi
 
-**Méthodes prêtes à l’emploi…** (rubrique « Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez » de la galerie) présente des méthodes complètes, inspirées des approches les plus
-utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itérations courtes**, **Kanban : flux continu**,
-**Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Agile à échéance fixe**, **Équipes d’équipes agiles**, **Management de projet (inspirée du
-PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
-budget, charge, étapes et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
-d’office : cliquez sur **Ajouter à l’Espace de travail** ; la fenêtre montre la version la plus récente de chaque méthode, les autres sont repliées dessous ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée). Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
+Dix méthodes complètes, inspirées d’approches connues, évitent de partir de zéro. Chacune apporte des étapes avec leurs jalons et
+quelques éléments de départ. Elle permet de suivre le travail à faire, les décisions, les risques, les documents, les réunions, les
+réserves et le budget.
 
-**Versions nouvelles « Registre des documents »**. Chacune de ces méthodes a des versions nouvelles (2.1.0 pour Étapes contrôlées, Management de projet, Scrum, Kanban, Cycle en V et Services et changements ; 1.1.0 pour Agile itératif, Agile à échéance fixe, Équipes d’équipes agiles et Hybride) : elles portent la vue « Registre des documents » à la place de la vue « Documents ». Des versions plus récentes encore (2.2.0 pour les six premières, 1.2.0 pour les quatre autres) gardent cette vue et nomment les montants d’une dépense du budget « Montant commandé » et « Montant payé » (au lieu de « Montant engagé » et « Montant réalisé ») ; les clés des champs ne changent pas. D’autres (2.3.0 pour les six premières, 1.3.0 pour les quatre autres) ajoutent un type d’élément **Réserve** (statuts Ouverte, Bloquante, Levée ; un champ de description) et le rôle « réserves » de « Recette et qualité » (Cycle en V 2.3.0 et Agile à échéance fixe 1.3.0 déclarent en plus le rôle « exigences », pour qu’une réunion puisse proposer une exigence) : après un « Validé avec réserves », la fenêtre **Suivre ces réserves ?** s’ouvre sans passer par le Studio (voir le [chapitre 5](05-phases-jalons.md)). Les plus récentes (2.4.0 et 1.4.0) ajoutent à la fiche d’un document les rubriques du procès-verbal de mise en production et du dossier d’exploitation, facultatives et repliées (voir le [chapitre 8](08-documents-modeles.md)). Elles ne sont pas installées d’office non plus : ajoutez-les par **Méthodes prêtes à l’emploi…**. Les anciennes versions restent proposées, sans changement ; un projet existant garde sa version jusqu’à ce qu’une personne la change par la migration de version, qui conserve ses éléments et ses vues.
+| Méthode | Pour quel projet |
+|---|---|
+| **Étapes contrôlées (inspirée de PRINCE2® 7)** | Un comité décide, à chaque étape, de poursuivre ou non |
+| **Management de projet (inspirée du PMBOK® Guide, 8e édition)** | Un travail découpé en lots, avec des changements arbitrés |
+| **Scrum : itérations courtes** | Un produit construit par périodes courtes, les sprints |
+| **Kanban : flux continu** | Des demandes qui arrivent sans cesse, avec une limite du travail en cours |
+| **Cycle en V** | Des exigences fixées au départ, puis vérifiées une à une |
+| **Services et changements (inspirée d’ITIL®)** | La mise en service, puis les changements et les incidents |
+| **Agile itératif** | Des demandes classées par valeur, avec des démonstrations régulières |
+| **Agile à échéance fixe (inspirée d’AgilePM®)** | Une date et un budget tenus, un contenu ajusté |
+| **Équipes d’équipes agiles (inspirée de SAFe®)** | Plusieurs équipes qui livrent ensemble |
+| **Hybride : jalons et itérations** | Un début et une fin contrôlés par jalons, une réalisation par périodes courtes |
 
-**Méthodes de référence dans la galerie**. Six de ces méthodes ont d’office une carte dans « Fournies avec Project
-OS », dans cet ordre : Étapes contrôlées (inspirée de PRINCE2® 7), Management de projet (inspirée du PMBOK® Guide,
-8e édition), Scrum : itérations courtes, Kanban : flux continu, Cycle en V, Services et changements (inspirée d’ITIL®). Aucune n’est imposée : la
-« Méthode simple » reste proposée par défaut à chaque nouveau projet. **Limites** : la carte se **voit** d’office, mais la
-méthode ne **sert** à un projet qu’après **Ajouter à l’Espace de travail** sur sa carte (même effet que dans la fenêtre :
-ajout définitif ; la phrase est écrite au-dessus des cartes) ou après l’avoir choisie dans « Nouveau projet ». Dans les deux
-cas, c’est la **version la plus récente** qui est ajoutée. Une fois la méthode dans l’Espace de travail, la carte décrit la version que vous
-employez ; une version fournie plus récente s’ajoute par la fenêtre « Méthodes prêtes à l’emploi… ». Quatre autres méthodes de référence
-prévues n’existent pas encore et n’ont pas de carte ; ces six méthodes figurent aussi dans la fenêtre « Méthodes prêtes à
-l’emploi ». « Agile itératif » et « Hybride : jalons et itérations » ne s’ajoutent que par cette fenêtre.
+Trois façons de les ajouter :
 
-Toutes les valeurs sont des exemples : pour les adapter, **copiez** la méthode (une méthode prête à l’emploi ne reçoit
-pas de nouvelle version dans l’Espace de travail, comme une méthode fournie). Les noms courts commençant par `pret.` sont réservées à ces
-méthodes. ITIL®, PRINCE2® (PeopleCert) et PMBOK® (Project Management Institute) sont des marques de leurs titulaires ; ces méthodes n’en reprennent aucun
-texte et ne sont ni affiliées ni approuvées.
+- **Depuis la galerie** : les six premières ont une carte. **Ajouter à l’Espace de travail** prend la version la plus récente.
+- **Depuis la liste complète** : cliquez sur **Méthodes prêtes à l’emploi…**, en bas de la galerie. Prenez le numéro de version le
+  plus élevé.
+- **À la création d’un projet** : dépliez **Plus de méthodes prêtes à l’emploi**, choisissez-en une, puis cliquez sur **Ajouter la
+  méthode et continuer**.
+
+**À savoir :**
+
+- Aucune n’est imposée : **Méthode simple** reste proposée par défaut à chaque nouveau projet.
+- L’ajout est définitif, mais une version ajoutée peut être archivée.
+- Si une version plus récente existe ensuite, ajoutez-la par **Méthodes prêtes à l’emploi…**. Vos projets gardent la leur.
+- Les valeurs sont des exemples. Pour les changer, copiez la méthode.
+- ITIL® et PRINCE2® sont des marques de PeopleCert, et PMBOK® du Project Management Institute. AgilePM® appartient à Agile Business
+  Consortium et SAFe® à Scaled Agile.
+- Ces méthodes ne reprennent aucun texte de ces organismes. Elles ne sont ni affiliées ni approuvées.
 
 ## Éléments de départ
 
-Une méthode peut proposer des **éléments de départ** : documents à rédiger, premières actions, première réunion… À la création
-d’un projet, une **étape 3 « Éléments de départ »** les liste, cochés sauf ceux que la méthode propose décochés : décochez ceux
-dont vous n’avez pas besoin, renseignez la date d’une réunion ou une personne si on vous la demande, puis **Créer les
-éléments cochés**. Le projet est déjà créé à cette étape : **Passer cette étape** ne crée rien de plus. Un élément qui ne peut
-pas être créé (valeur refusée, par exemple) est signalé avec sa raison, sans annuler le projet ni les autres éléments ;
-**Réessayer les éléments en échec** le recrée. Une méthode sans éléments de départ garde un assistant en deux étapes.
-Une réunion de départ absente du projet (étape quittée sur un échec, décochée, ou projet créé avant) reste proposée dans le projet, rubrique **Réunions**,
-**Planifier une réunion**, champ **Réunion prévue par la méthode** : elle y est créée dans son étape prévue, et jamais une seconde
-fois, même si une réponse s’est perdue (la réunion déjà créée est retrouvée).
+Une méthode peut proposer des éléments à la création d’un projet : un document à rédiger, une première action, une réunion. La
+fenêtre de création a alors une étape de plus, à la fin.
 
-Au Studio, onglet **Modules**, section **Éléments de départ** : **Type du nouvel élément de départ**, **Titre du nouvel élément
-de départ** et **Ajouter l’élément de départ** ; pour chacun, l’étape, le type de réunion, des valeurs d’exemple et
-**Proposé coché à la création d’un projet**. Un élément de départ ne nomme aucune personne et ne fixe aucune date. Leurs
-problèmes empêchent la publication de la méthode ; une méthode importée qui en contient est ajoutée avec un avertissement. Un
-élément ou une propriété venus d’une version plus récente du logiciel sont conservés tels quels et ignorés.
+1. Créez votre projet : la dernière étape liste les éléments de départ.
+2. Décochez ceux dont vous n’avez pas besoin.
+3. Indiquez la date ou la personne demandée, s’il y en a une.
+4. Cliquez sur **Créer les éléments cochés**, ou sur **Passer cette étape**.
+
+**À savoir :**
+
+- Le projet est déjà créé à cette étape. Un élément refusé s’affiche avec sa raison, et les autres sont gardés.
+- Corrigez l’élément refusé, puis cliquez sur **Réessayer les éléments en échec**.
+- Une réunion de départ non créée reste proposée dans le projet. Ouvrez la rubrique **Réunions**, puis **Planifier une réunion**,
+  et choisissez-la dans **Réunion prévue par la méthode**.
+- Les autres éléments ne sont plus proposés ensuite.
+
+### Préparer les éléments de départ d’une méthode
+
+1. Dans l’éditeur, ouvrez **Réglages avancés**, puis l’onglet **Modules**.
+2. Sous **Éléments de départ**, choisissez le **Type du nouvel élément de départ** et écrivez son titre.
+3. Cliquez sur **Ajouter l’élément de départ**.
+4. Réglez son étape et ses valeurs d’exemple. Pour une réunion, choisissez aussi le **Type de réunion**.
+5. Laissez cochée la case **Proposé coché à la création d’un projet** si l’élément sert presque toujours.
+
+**À savoir :**
+
+- Un élément de départ ne nomme aucune personne et ne fixe aucune date. Si une date ou une personne est obligatoire, elle est
+  demandée à la création du projet.
+- Un problème dans cette liste empêche de publier la méthode.
 
 ## Types d’éléments et champs
 
-Onglet **Types d’éléments** : **Nouveau type d’élément**, puis, pour un type, **Libellé du nouveau champ**, **Type du
-nouveau champ** (texte, nombre, date, liste, personne, référence…) et **Ajouter le champ**. Chaque champ a ses options
-(obligatoire, valeur par défaut, bornes).
+Un **type d’élément** est une sorte de chose à suivre : une action, un risque, une demande. Ses **champs** sont les informations de sa
+fiche.
 
-**Libellé au pluriel** : à l’ajout d’un type, le Studio propose le pluriel de son libellé (« Contribution » → « Contributions »,
-« Bureau » → « Bureaux », « Ligne budgétaire » → « Lignes budgétaires », « Demande de changement » → « Demandes de changement » ; un
-sigle comme « PV » ne change pas). Ce n’est qu’une proposition : corrigez-la dans **Libellé au pluriel** si elle ne convient pas. Elle
-ne suit pas un renommage du libellé fait ensuite, et un type existant n’est jamais modifié. Le pluriel sert aux vues, aux étapes, aux
-jalons et à la création d’un projet. Un préfixe invariable reste tel quel (« Avant-projet » → « Avant-projets »).
+1. Dans l’éditeur, ouvrez **Réglages avancés**, puis l’onglet **Types d’éléments**.
+2. Choisissez un type, ou écrivez un **Nouveau type d’élément** et cliquez sur **Ajouter le type**. Laissez cochée la case **Créer des
+   statuts dédiés** pour qu’il ait ses propres statuts.
+3. Dans l’onglet **Champs**, écrivez le **Libellé du nouveau champ** et choisissez le **Type du nouveau champ**.
+4. Cliquez sur **Ajouter le champ**, puis réglez-le : obligatoire, valeur par défaut, minimum, maximum, aide à la saisie.
 
-![Champ ajouté](images/studio-02-champ.webp)
+![Les champs d’une action, avec les réglages du champ « Charge »](images/img-studio-champ.webp)
 
-**Champ calculé (formule)** : un éditeur guidé compose la formule (opérations, champs), signale les incohérences (par
-exemple multiplier un texte) et montre un **aperçu** avec des valeurs d’exemple.
+| Type de champ | Pour noter |
+|---|---|
+| **Texte court**, **Texte long** | Quelques mots, ou un paragraphe |
+| **Nombre**, **Date**, **Oui / non** | Une quantité, un jour, une réponse simple |
+| **Liste (un choix)**, **Liste (plusieurs choix)** | Une réponse, ou plusieurs, parmi vos options |
+| **Personne**, **Plusieurs personnes** | Un responsable, ou des participants |
+| **Référence à un élément** | Un autre élément du projet, du type choisi dans **Type d’élément référencé** |
+| **Lien (URL)** | Une adresse web |
 
-![Formule et aperçu](images/studio-09-formule.webp)
+**À savoir :**
 
-**Onglet « Analyses »** : dans le même onglet, la case **« Onglet « Analyses » dans les projets de cette méthode »** donne aux projets de
-la méthode la rubrique « Analyses » (SWOT, Ishikawa, Pareto, matrice de décision ; voir le chapitre 6, « Analyses du projet »). Elle est utile
-pour une méthode complète et peut alourdir une méthode simple. La **copie** d’une méthode prête à l’emploi garde l’onglet : la case y
-arrive cochée ; décochez-la si les projets de la copie n’en ont pas besoin. La copie d’une autre méthode reprend la case telle quelle.
+- **Modifier** ouvre un champ, **Replier** le referme. Les flèches changent son ordre.
+- **Retirer** enlève un champ. **Retirer ce type** enlève un type entier, après une confirmation.
+- **Ne plus proposer** retire une option des nouvelles saisies. Les éléments qui la portent la gardent.
+- L’onglet **Champs du projet** règle de la même façon la fiche du projet.
 
-**Présentation** : un nombre peut s’écrire comme un **montant**, un **pourcentage**, une **note** en étoiles ou un **avancement**
-en barre, avec son **unité** et son nombre de **décimales montrées**. Un texte court peut être une **adresse électronique** ou un
-**téléphone** : une saisie qui n’en a pas la forme est refusée. La présentation ne change pas la valeur enregistrée.
+### Régler un type
 
-### Plusieurs personnes
+Un nouveau type s’ouvre sur l’onglet **Identité et usages**. Vérifiez-y ces points :
 
-Le type de champ **Plusieurs personnes** cite des participants, des contributeurs ou des valideurs. Les noms viennent de la liste des
-personnes : renommer ou fusionner une fiche les met à jour. Une personne citée sur une action la retrouve dans **Mon travail**.
+- Le **Libellé au pluriel**, proposé par le Studio (« Bureau » → « Bureaux »). Corrigez-le au besoin : il ne suit pas un changement
+  de libellé.
+- Le préfixe des références : « A » donne par exemple A-12.
+- Les **Statuts** que suivent ses éléments. Un type peut n’en avoir aucun.
+- Les **Rôles des champs**, qui disent aux vues quel champ lire, par exemple pour l’échéance.
 
-Le **responsable** reste un champ **Personne** : une seule personne répond de l’élément. La charge et le coût ne comptent que lui.
+### Présenter un nombre ou un texte
 
-Une liste et un Kanban se **regroupent** par ce champ : l’élément paraît sous chaque personne citée. Glisser une carte d’une personne à
-l’autre échange ces deux noms et garde les autres. La frise du **Planning** se regroupe de la même façon, à l’écran et dans son PDF.
+Le réglage **Présentation** change la façon d’écrire une valeur, sans changer la valeur enregistrée.
 
-### Totaux sur les éléments liés
+| Présentation | Ce que montre la fiche |
+|---|---|
+| **Montant** | Une somme, en euros si vous n’écrivez pas d’autre unité |
+| **Pourcentage** | Le nombre suivi de « % » |
+| **Note (étoiles)** | Cinq étoiles, ou jusqu’à dix avec **Nombre d’étoiles** |
+| **Avancement (barre)** | Une barre, de 0 à 100 si vous ne changez rien |
+| **Adresse électronique**, **Téléphone** | Un texte court. Une saisie qui n’en a pas la forme est refusée. |
 
-L’onglet **Totaux** d’un type compte ou additionne les éléments reliés à chaque élément. Exemple : le budget des actions d’un lot.
+**À savoir :** **Unité (facultatif)** complète un nombre simple ou un montant. **Décimales montrées** règle les chiffres après la
+virgule. Une ligne « Exemple » montre le résultat.
 
-1. Écrivez le **Nom du nouveau total**, puis **Ajouter le total**.
-2. Choisissez le **Calcul** : nombre d’éléments, somme, moyenne, plus petite ou plus grande valeur, part terminée.
-3. Choisissez les **Éléments comptés**, comment ils sont **reliés**, et le **Champ à lire**.
-4. **Compter seulement certains éléments** ajoute une condition, par exemple un statut.
+### Calculer un champ
 
-Le total se met à jour tout seul. Il se lit dans la fiche, et devient une colonne à choisir dans l’onglet **Vues**. Les éléments
-annulés ne comptent pas. Un total ne peut pas servir dans une formule.
+Un champ calculé se remplit seul, à partir des autres.
 
-Un modèle de document peut aussi le reprendre : choisissez-le parmi les données du document, ou comme colonne d’une liste. Le document
-écrit la valeur du jour. La changer dans le fichier ne change aucune donnée.
+1. Cochez **Champ calculé (formule)**.
+2. Choisissez l’opération et les champs à utiliser.
+3. Vérifiez le résultat sous **Aperçu sur des valeurs d’exemple**.
+
+L’éditeur signale les erreurs, par exemple un texte dans une multiplication.
+
+![Charge multipliée par le prix d’une journée, et l’aperçu du résultat](images/img-studio-calcul.webp)
 
 ### Champs affichés ou obligatoires dans certains cas
 
-- **Afficher seulement dans certains cas** : le champ n’apparaît que si la condition est vraie (« Domaine est égal à Matériel »).
-  Un champ déjà rempli reste affiché : rien n’est jamais effacé.
-- **Obligatoire seulement dans certains cas** : le champ est exigé quand la condition est vraie et que le champ est affiché.
-- **Choix proposés selon** : les choix d’une liste dépendent d’une autre liste (« Domaine », puis « Cause »). Cochez, pour chaque
-  choix, les cas où il est proposé ; sans case cochée, il l’est toujours. Changer la première liste vide la seconde si le choix ne va plus.
-- **Ne plus proposer** une option : elle disparaît des nouvelles saisies. Les éléments qui la portent la gardent.
+Vous adaptez la fiche à ce que la personne a déjà répondu.
 
-Ces réglages valent aussi pour les **champs du projet**. L’onglet **Simulation** signale une condition qui ne peut jamais être vraie.
+- **Afficher seulement dans certains cas** montre le champ si une condition est vraie. Exemple : le « Domaine » est « Matériel ».
+- **Obligatoire seulement dans certains cas** exige le champ quand la condition est vraie et que le champ est affiché.
+- **Choix proposés selon** fait dépendre une liste d’une autre. Exemple : la « Cause » dépend du « Domaine ».
+
+Une condition lit un autre champ, le titre ou le statut. Vous pouvez en poser plusieurs, puis choisir **Toutes les conditions (et)**
+ou **Au moins une condition (ou)**.
+
+**À savoir :**
+
+- Un champ déjà rempli reste affiché. Videz-le pour qu’il disparaisse.
+- **Obligatoire seulement dans certains cas** n’est pas proposé si le champ est calculé ou déjà **Obligatoire**.
+- **Choix proposés selon** demande un autre champ **Liste (un choix)** dans la même fiche.
+- Cochez, pour chaque choix, les cas où il est proposé. Un choix sans case cochée est toujours proposé.
+- Changer la première liste vide la seconde si son choix ne convient plus.
+- L’onglet **Simulation** signale une condition impossible.
+
+### Plusieurs personnes
+
+Le type de champ **Plusieurs personnes** cite des participants, des contributeurs ou des valideurs.
+
+- Choisissez les noms un par un dans la liste des personnes. **Retirer** enlève un nom.
+- **Ajouter une personne…** inscrit quelqu’un qui n’est pas encore dans la liste.
+- Une personne citée sur une action la retrouve dans **Mon travail**.
+- Si vous renommez une personne dans sa fiche, le champ suit.
+
+Vous pouvez ranger une vue par ce champ. L’élément paraît alors sous chaque personne.
+
+- Dans une liste, cliquez sur **Affichage…**, puis réglez **Regrouper par**.
+- Dans la frise du **Planning**, cliquez sur **Affichage**, puis réglez **Regrouper par**. Le PDF suit ce choix.
+- Dans un Kanban, cliquez sur **Affichage**, puis réglez **Lignes**. Glisser une carte de Camille Martin à Nadia Leroy remplace la
+  première par la seconde, et les autres noms restent.
+
+**À savoir :** le responsable reste un champ **Personne**, avec un seul nom. La charge et le coût ne comptent que lui.
+
+### Totaux sur les éléments liés
+
+Un total compte ou additionne les éléments reliés à chaque fiche. Exemple : le budget des actions d’un lot.
+
+1. Ouvrez l’onglet **Totaux** du type, écrivez le **Nom du nouveau total**, puis cliquez sur **Ajouter le total**.
+2. Choisissez le **Calcul** : nombre, somme, moyenne, plus petite ou plus grande valeur, part terminée.
+3. Choisissez les **Éléments comptés**.
+4. Dans **Reliés par**, dites ce qui les rattache à la fiche : **Ses sous-éléments**, **Un lien entre les deux fiches**, ou un champ
+   de référence.
+5. Pour une somme, une moyenne ou une valeur, indiquez le **Champ à lire**, par exemple « Montant ».
+6. Au besoin, cochez **Compter seulement certains éléments** et posez une condition.
+
+**À savoir :**
+
+- Le total se met à jour tout seul. Il se lit dans la fiche, avec les références des éléments comptés.
+- Pour le voir dans une liste, ajoutez-le aux colonnes dans l’onglet **Vues** de l’éditeur.
+- Pour le voir sur les cartes d’un Kanban, cliquez sur **Affichage** dans le projet, puis dépliez **Autres champs**.
+- Les éléments annulés ne comptent pas. Un total ne sert ni dans une formule ni dans une condition.
 
 ### Formulaires en sections
 
-**Organiser en sections** regroupe les champs d’un type en sections (repliables). Les champs non placés vont dans
-« Autres informations ». Chaque section tient sur une ligne : un clic l’ouvre. L’aperçu du formulaire est affiché. Dans le projet, une section repliée s’ouvre d’elle-même
-si un de ses champs est en erreur.
+Une longue fiche se lit mieux en sections.
 
-![Sections du formulaire](images/studio2-01-sections.webp)
+1. Ouvrez l’onglet **Formulaire** du type, puis cliquez sur **Organiser en sections**. Une première section reçoit tous les champs.
+2. Écrivez l’**Intitulé de la nouvelle section**, choisissez son premier champ, puis cliquez sur **Ajouter la section**.
+3. Cliquez sur la ligne d’une section pour l’ouvrir.
+4. À côté de chaque champ, choisissez la section où il doit aller. L’aperçu montre la fiche.
 
-La **fiche projet** s’organise de la même façon (onglet **Champs du projet**, « Mise en page de la fiche projet »).
+![Deux sections d’une fiche : « Suivi » est ouverte, avec ses champs](images/img-studio-formulaire.webp)
 
-![Sections de la fiche projet](images/ec10-01-studio.webp)
+**À savoir :**
+
+- Les champs non placés vont dans « Autres informations ».
+- Les flèches changent l’ordre des sections et des champs.
+- **Repliée à l’ouverture** ferme une section au départ. Elle s’ouvre seule si un de ses champs est en erreur.
+- **Retirer la mise en page** revient à une fiche sans sections.
+
+La fiche du projet s’organise de la même façon : onglet **Champs du projet**, puis **Mise en page de la fiche**.
+
+### Proposer les analyses aux projets
+
+La rubrique **Analyses** donne à un projet des outils comme SWOT, Ishikawa ou Pareto : voir le
+[chapitre 6](06-risques-budget.md).
+
+1. Dans l’onglet **Types d’éléments**, dépliez **Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)**.
+2. Cochez **Onglet « Analyses » dans les projets de cette méthode**.
+
+**À savoir :** les méthodes prêtes à l’emploi ont cette rubrique, et leur copie arrive avec la case cochée. Décochez-la si vos projets
+n’en ont pas besoin.
 
 ## Frise des étapes
 
-Un brouillon de méthode s’ouvre sur la **Vue simple** : sa **frise des étapes**, la suite des étapes d’un projet, de gauche à
-droite (de haut en bas dans une fenêtre étroite). Cliquez une étape, ou placez-vous dessus et appuyez sur **Entrée** : son panneau
-s’affiche dessous (nom et couleur de l’étape, documents à fournir, réunions à tenir, points de validation, activités) et le curseur
-se place sur son titre. **Échap** vous ramène à l’étape de la frise. Sous le panneau, la liste **Ce que vous pouvez adapter** mène
-d’un clic aux champs du projet, aux types d’éléments et à leurs champs, aux statuts, aux vues, aux règles et au nom de la méthode.
+Un brouillon de méthode s’ouvre sur la **Vue simple**. La **frise des étapes** y montre les étapes d’un projet, dans l’ordre.
 
-En haut de l’éditeur, une barre reste à l’écran quand vous faites défiler la page : **Retour aux méthodes**, **Annuler**,
-**Rétablir**, **Enregistrer le brouillon**, **Essayer ma méthode** et **Publier…**. Le menu **…**, au bout de la barre, garde **Archiver ce brouillon…**. **Annuler**
-(Ctrl+Z) revient sur la dernière modification du brouillon, quelle qu’elle soit (une saisie, ou le retrait d’un champ, d’un statut,
-d’un type, d’une vue, d’une règle, d’une étape) ; **Rétablir** (Ctrl+Y) la remet. Dans un champ de saisie, Ctrl+Z annule la frappe
-de ce champ. Deux étapes qui portent le même nom sont signalées sous le nom de l’étape et dans les points à vérifier.
+Cliquez sur une étape : son panneau s’ouvre dessous. Vous y réglez son nom, sa couleur, ses documents, ses réunions et ses points de validation.
+Au clavier, **Entrée** ouvre le panneau et **Échap** ramène à la frise.
 
-- **Ajouter une étape** : une étape neuve est ajoutée à la fin ; son nom est sélectionné, tapez le vôtre.
-- **Renommer** : champ « Nom de l’étape » du panneau.
-- **Déplacer** : boutons « Déplacer l’étape plus tôt » et « Déplacer l’étape plus tard », ou **Alt + flèches** sur l’étape, ou
-  glisser-déposer. Le logiciel annonce « Étape déplacée en position 3 sur 4 ».
-- **Dupliquer l’étape** : la copie suit l’étape d’origine, avec son contenu et sa propre clé interne.
-- **Retirer l’étape…** : une confirmation liste ce qui cite l’étape (point de validation, éléments attendus, éléments de départ) et
-  rappelle que les projets qui suivent une version publiée ne changent pas. Ses documents et réunions attendus passent à l’étape
-  suivante, ou à la précédente si c’était la dernière. Juste après, **Annuler le retrait** remet l’étape à sa
-  place.
+![Vue simple : la frise, l’étape Étude choisie et son panneau](images/img-studio-frise.webp)
 
-Une étape neuve ou dupliquée (ajoutée par la frise ou par l’onglet « Étapes ») ne reprend **jamais** la clé interne d’une étape d’une
-version antérieure de la méthode ni de la méthode dont elle est la copie, ni celle d’une étape retirée pendant votre session, ni une
-clé que le brouillon cite encore : un projet qui suit une ancienne version garde ainsi le sens de ses étapes. Si la clé d’une étape
-retirée a été reprise entre-temps, **Annuler le retrait** la remet quand même, sous une clé neuve, et le dit (ce qui la citait avant
-ne lui est plus rattaché). Le nom court de la méthode ne se montre que dans les réglages avancés ; les problèmes de la méthode, eux, sont toujours listés en français en haut de l’éditeur, sans chemin technique (certains messages du noyau citent encore une clé interne ; voir « Vérifier et publier »). « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
+| Pour… | Faites… |
+|---|---|
+| Ajouter une étape | **Ajouter une étape** : elle arrive à la fin, tapez son nom |
+| La déplacer | **Déplacer l’étape plus tôt** ou **Déplacer l’étape plus tard**, la souris, ou Alt + flèches |
+| La copier | **Dupliquer l’étape** : la copie se place juste après |
+| La retirer | **Retirer l’étape…** : une fenêtre dit d’abord ce qui cite l’étape |
+| La remettre | **Annuler le retrait**, juste après l’avoir retirée |
 
-Juste sous la barre, une bascule : **Vue simple** ou **Réglages avancés** (elle remplace, depuis la version 0.9.1, les deux
-replis « Plus d’options » puis « Réglages détaillés »). Les réglages avancés montrent les dix parties de la méthode, avec les
-mêmes noms et le même contenu qu’avant, rangées en trois familles : **Contenu** (Général, Étapes, Champs du projet, Types
-d’éléments, Statuts, Modules), **Règles et contrôles** (Règles de la méthode, Simulation) et **Affichage** (Vues, Tableau de bord).
-Chaque partie longue montre une liste à gauche et une seule fiche à droite : dans « Étapes », une étape à la fois, puis « Clôture
-du projet », « Rôles de projet » et « Durées des étapes » ; dans « Vues », une vue à la fois ; dans « Types d’éléments », un type
-à la fois, en quatre parties (Champs, Identité et usages, Formulaire, Contrôles de cohérence). Un champ ou un prérequis de jalon
-tient sur une ligne ; **Modifier** l’ouvre, **Replier** le referme, et un seul est ouvert à la fois. Un problème de la liste en
-haut de l’éditeur ouvre de lui-même la bonne partie, la bonne fiche et le bon champ. L’onglet « Étapes » règle toujours
-les prérequis des jalons ; le bouton « Ouvrir les réglages de l’étape » y mène directement. Un seul mot par chose : une **étape**
-est une grande étape de la méthode (la frise, l’onglet « Étapes », le jalon) ; un **statut** est l’état d’une carte ou d’un élément
-(l’onglet « Statuts » en règle la liste). Déplacer une carte dans un tableau ne change jamais son statut ni l’étape du projet.
+**À savoir :**
 
-## États et transitions (statuts)
+- Les documents et les réunions attendus par une étape retirée passent à l’étape voisine. La fenêtre le dit d’abord.
+- La copie d’une étape reprend ses points de validation, pas ses documents ni ses réunions.
+- La **Couleur de l’étape** se choisit parmi huit couleurs, ou « Aucune ». Elle ne paraît pas dans vos projets.
+- Deux étapes de même nom sont signalées : donnez-leur des noms différents.
 
-Onglet **Statuts** : ajoutez des statuts (avec leur catégorie : à faire, en cours, terminé…), réordonnez-les, ajoutez
-des transitions (**Depuis**, **Vers**) et, si besoin, des **conditions** (par exemple « Responsable est renseigné »).
-Une transition peut exiger un commentaire ou autoriser une exception justifiée, et peut être **limitée à certains types**
-quand plusieurs types partagent les mêmes statuts.
+### Les boutons du haut
 
-![Transition conditionnée](images/studio-03-transition.webp)
+Ils restent visibles quand vous faites défiler la page.
 
-De nouveaux statuts peuvent partir d’un **modèle de départ** (par exemple « Rédaction et relecture ») : il est **copié**
-dans la méthode puis librement modifiable. Ces modèles sont des propositions, pas des règles validées.
+- **Annuler** (Ctrl + Z) défait la dernière modification du brouillon. **Rétablir** (Ctrl + Y) la remet.
+- **Enregistrer le brouillon** garde votre travail.
+- **Archiver ce brouillon…** le range sans l’effacer.
+- **Essayer ma méthode** et **Publier…** sont décrits plus loin dans ce chapitre.
 
-![Modèle de statuts copié](images/ec37-01-modele-copie.webp)
+**À savoir :** pendant que vous écrivez dans un champ, Ctrl + Z n’annule que la frappe de ce champ.
 
-### Champs demandés et mises à jour automatiques
+### Vue simple et réglages avancés
 
-Dans une transition, **Champs demandés** choisit ce que la personne remplit au moment où elle change le statut (« Solution » pour
-terminer). Cochez **Réponse obligatoire** pour refuser le passage sans réponse ; une exception justifiée n’en dispense pas. Une
-condition de la transition peut porter sur un champ demandé : elle est jugée avec la réponse.
+La **Vue simple** suffit pour la plupart des changements. Sous le panneau, la liste **Ce que vous pouvez adapter** ouvre d’un clic les autres
+réglages courants : champs, types d’éléments, statuts, vues, règles.
 
-**Mises à jour automatiques** remplit des champs sans rien demander : une valeur, la date du jour, la personne qui change le statut,
-ou rien (le champ est vidé). **Seulement s’il est vide** garde ce qui est déjà écrit. Le statut, les réponses et les mises à jour
-sont enregistrés ensemble, avec une seule ligne dans l’historique.
+La bascule **Réglages avancés** montre toute la méthode, en trois familles d’onglets :
 
-### Conditions sur les éléments liés
+| Famille | Onglets |
+|---|---|
+| **Contenu** | Général, Étapes, Champs du projet, Types d’éléments, Statuts, Modules |
+| **Règles et contrôles** | Règles de la méthode, Simulation |
+| **Affichage** | Vues, Tableau de bord |
 
-Sous les conditions d’une transition, le bloc **Éléments liés** pose une règle sur *d’autres* éléments reliés à celui qui change
-de statut. Exemple : pas de clôture d’une réunion tant qu’il reste une réserve bloquante ouverte. **Ajouter une condition
-sur les éléments liés** puis :
+Dans un onglet long, choisissez une ligne à gauche : sa fiche s’ouvre à droite. Une ligne repliée s’ouvre d’un clic, ou avec **Modifier**.
 
-- **Type d’élément lié** (réserve, action…, selon les types de votre méthode) ;
-- **Relié par** : un lien (à choisir dans une liste, par exemple « Issu de la réunion ») ou un champ « référence » de l’élément lié ;
-- **Règle** : « aucun élément ne doit être dans ces statuts », « au moins un nombre d’éléments » (**Nombre minimum**) ou « chaque
-  élément a un champ renseigné » (**Champ à renseigner**) ;
-- **Statuts des éléments liés** (aucun coché : tous) ;
-- **Message d’explication** (« {n} » est remplacé par le nombre d’éléments concernés).
+L’onglet **Étapes** règle aussi les jalons de sortie, la **Clôture du projet**, les **Rôles de projet** et les **Durées des étapes**.
+Le bouton **Ouvrir les réglages de l’étape** y mène depuis la frise. Voir le [chapitre 5](05-phases-jalons.md).
 
-Quand la condition n’est pas remplie, la transition est refusée avec ce message ; si elle permet une exception justifiée, **Exception justifiée…**
-reste possible avec une justification. Les types, statuts et genres de lien sont ceux de **votre** méthode : le noyau n’en
-impose aucun.
+**À savoir :** une **étape** est une grande partie du projet. Un **statut** dit où en est un élément, par exemple une action.
 
-## Contrôles et exceptions justifiées
+## Documents et réunions attendus
 
-Un **contrôle** empêche une saisie incohérente (par exemple « L’échéance ne peut pas précéder la date de début. ») ou
-affiche une alerte au tableau de bord. Quand la méthode l’autorise, une transition bloquée peut être franchie par
-**Exception justifiée…**, avec un motif obligatoire, inscrit à l’historique.
+Une étape peut demander des documents et des réunions. Le projet les affiche et les contrôle au jalon.
 
-![Exception justifiée, inscrite à l’historique](images/10-derogation.webp)
+- **Ajouter un document** : donnez son nom et sa catégorie. Vous créez les catégories sous **Catégories de documents**.
+- **Ajouter une réunion** : donnez son nom, son type, son objectif et les rôles attendus.
+- **Obligation** : tout est facultatif au départ. Choisissez « Obligatoire » pour que le jalon l’exige.
+  Si l’étape n’a ni jalon de sortie réglé ni point de validation, c’est un simple rappel.
+- **Demandé pour** choisit où l’attente est contrôlée : à la sortie de l’étape ou à un point de validation.
+- **Modèle de document** relie le document au modèle qui sert à le rédiger. Enregistrez d’abord le brouillon si le document vient d’être ajouté.
+
+![Documents à fournir : un cahier des charges obligatoire, un dossier facultatif](images/img-studio-documents.webp)
+
+Ce que la fin du projet demande se règle dans le panneau de la dernière étape.
+
+**À savoir :** au départ, une réunion ne se termine qu’avec les présences indiquées. Pour changer cela, décochez
+**Contrôler les présences à la fin d’une réunion**, dans le panneau de la première étape.
+
+### La preuve demandée pour un document
+
+La liste **Preuve exigée au jalon** choisit ce que le jalon vérifie. Chaque choix ajoute une exigence au précédent.
+
+| Choix | Ce qu’il faut |
+|---|---|
+| **Déclaration simple** | Le document est dans un statut terminé. C’est le choix de départ |
+| **Pièce obligatoire** | En plus, un fichier est déposé |
+| **Version identifiée** | En plus, une version du fichier est validée et aucune plus récente n’attend d’être examinée |
+| **Visas nominatifs** | En plus, chaque rôle coché a donné un visa favorable |
+
+Pour des visas, choisissez aussi la **Version visée** : « La version courante » ou « La version validée ».
+Cochez **Un visa « Favorable avec réserves » ne suffit pas** pour demander un visa sans réserve.
+
+**À savoir :** les trois derniers choix demandent un type d’élément qui porte des fichiers. Des visas sans rôle coché empêchent de publier.
 
 ## Points de validation
 
-Dans le panneau d’une étape, la liste **Points de validation** règle ce qu’il faut décider avant de passer à l’étape suivante,
-en plus du jalon de sortie. **Ajouter un point de validation** crée un point ; chaque point a un libellé, une description facultative,
-des prérequis et l’un de **deux niveaux**, écrits en toutes lettres :
+Un **point de validation** est une décision à prendre pendant l’étape, en plus de son jalon de sortie. **Ajouter un point de validation**
+le crée dans le panneau de l’étape.
 
-- **Pour information** : le point n’arrête rien. Il n’a pas d’exception justifiée (le réglage n’est même pas proposé).
-- **Obligatoire** : l’étape ne se passe pas tant que le point n’est pas décidé. Le réglage **Exception justifiée permise** se
-  fait **point par point** : il n’est montré que pour un point obligatoire.
+Donnez-lui un libellé, une description facultative, des prérequis et un **Niveau** :
 
-Un point neuf est « Obligatoire ». **Monter**, **Descendre** et **Retirer** changent l’ordre ou enlèvent le point (le retrait
-détache aussi ce qui le citait). Passer un point à « Pour information » est refusé, par une phrase qui nomme le document, tant
-qu’un document obligatoire le demande ; la vérification avant publication refuse aussi cette combinaison. Tout se fait au clavier.
+| Niveau | Effet dans le projet |
+|---|---|
+| **Obligatoire** | L’étape ne se passe pas tant que le point n’est pas accordé. C’est le choix de départ |
+| **Pour information** | Le point s’affiche et se décide, mais n’arrête rien |
 
-Pour chaque document attendu, la liste **Preuve exigée au jalon** choisit ce que le passage vérifie : **Déclaration simple** (par
-défaut : un statut « fait » suffit, comme avant), **Pièce obligatoire**, **Version identifiée** ou **Visas nominatifs** ; pour les visas,
-cochez les **rôles du projet** qui doivent viser et la **version visée** (la version courante ou la version validée). Une pièce ne se
-dépose que sur une sorte de document ; des visas sans rôle, ou un rôle absent de la méthode, bloquent la publication. Le réglage ne
-vaut que pour la version que vous publiez.
+- Les prérequis s’ajoutent avec **+ Tous les éléments…**, **+ Au moins N éléments…** ou **+ Fiche du projet…**.
+- **Exception justifiée permise** laisse passer un point obligatoire malgré un prérequis manquant, avec un motif.
+- **Monter** et **Descendre** changent l’ordre. **Retirer** enlève le point et détache ses documents et ses réunions.
 
-Sous les rôles et la version visée, la case **Un visa « Favorable avec réserves » ne suffit pas** demande un visa favorable sans
-réserve : non cochée (par défaut, comme avant), un visa avec réserves fait preuve ; cochée, il ne la fait pas, et le chef de projet
-voit le manque et l’endroit où agir. Un visa « Défavorable » ne fait jamais preuve. La case n’existe qu’au niveau **Visas nominatifs** ;
-une méthode qui porterait ce réglage à un autre niveau est refusée à la vérification. Les méthodes fournies ne le portent pas
-Un poste équipé d’une version plus ancienne de Project OS refuse une version de
-méthode qui porte ce réglage.
+**À savoir :** un point qui contrôle un document ou une réunion obligatoire doit rester « Obligatoire ».
 
-Dès qu’un jalon a un rôle décideur (sortie d’étape dans l’onglet **Étapes** des réglages, point de validation ou clôture sous
-**Décideurs attendus**), l’**Approbation** se choisit : **Rôle indicatif** (par défaut, comme avant) ou **Approbation réservée au rôle**,
-avec les cases **Délégataires prévus** ; une approbation réservée sans décideur, ou un délégataire inconnu, en double ou égal au
-décideur, bloque la publication, et retirer le décideur retire aussi ce réglage.
-Les délégataires prévus d’un jalon réservé valent aussi pour le visa exigé du rôle décideur sur un document contrôlé à ce jalon :
-pendant une absence déclarée du titulaire, le visa du délégataire nommé dans l’absence compte à sa place (chapitre 5, « Visa par
-délégation au jalon »). Un jalon indicatif, ou un rôle de visa qui ne décide pas ce jalon, n’a aucun délégataire de visa.
-Un jalon réservé sans aucun délégataire prévu est signalé « à vérifier » par l’essai de la méthode (« si le titulaire est absent,
-personne ne pourra décider ») ; ce signalement ne bloque jamais la publication.
+### Qui décide
 
-La **couleur de l’étape** se choisit dans une liste de huit couleurs nommées (Bleu, Vert, Orange, Rouge, Violet, Gris, Turquoise,
-Rose) ou « Aucune » ; le nom est toujours écrit à côté de l’échantillon, jamais l’échantillon seul. Une couleur que la liste ne
-connaît pas s’affiche « Couleur personnalisée ».
+Un décideur est un rôle, pas une personne. Créez d’abord vos rôles : **Réglages avancés**, onglet **Étapes**, ligne **Rôles de projet**.
 
-Poser un point ou une couleur n’oblige à rien : une méthode qui n’en a aucun garde sa forme d’avant, et les projets existants ne
-changent pas. La décision des points, côté projet, est décrite au chapitre 5 (Étapes et jalons).
+1. Dans le panneau de l’étape, sous **Décideurs attendus**, choisissez le rôle qui décide chaque point.
+2. Pour un jalon de sortie, choisissez le rôle dans l’onglet **Étapes** des réglages avancés.
+3. Pour la clôture du projet, choisissez-le dans le panneau de la dernière étape.
 
-## Règles de la méthode : comparer un nombre ou une date
+Une fois le rôle choisi, réglez l’**Approbation** :
 
-Les règles de la méthode « Si… alors… » sont décrites au chapitre 5 (« Règles de la méthode »). Dans la ligne **Si**, la liste
-**Comparaison** dépend du type de la question choisie :
+- **Rôle indicatif (information seulement)** : le rôle attendu est affiché. C’est le choix de départ.
+- **Approbation réservée au rôle** : le rôle est rappelé au moment de décider. Cochez des **Délégataires prévus** pour ses absences.
 
-- une question **nombre** : « est », « est inférieur à », « est inférieur ou égal à », « est supérieur à », « est supérieur ou égal à » ;
-  la valeur se saisit à la française (« 40 000 », « 12,5 ») et s’enregistre comme un nombre ; la ligne **En clair** l’écrit « 40 000 » ;
-- une question **date** : « est », « est avant le », « est au plus tard le », « est après le », « est au plus tôt le », avec un champ
-  date ; la ligne **En clair** écrit la date JJ/MM/AAAA ;
-- une question **à liste** d’au moins trois choix : « est » et « au moins » ; toute autre question : « est » ;
-- toutes les questions : « est renseigné » et « n’est pas renseigné », sans valeur à donner. Une case à cocher se compare à Oui ou Non.
+Une décision prise par une autre personne est notée dans l’historique.
 
-**Sans réponse** à la question, une comparaison (« inférieur », « supérieur », « avant », « après »…) est **fausse** : la règle ne
-s’applique pas tant que la réponse manque. L’écran le redit sous la règle. Si le type de la question change après coup (un nombre
-devenu un texte), la comparaison reste affichée et une phrase sous la règle dit qu’elle ne s’applique pas ; rien ne bloque.
-Exemple : « Si « Montant estimé » est inférieur à « 40 000 », alors « Délibération budgétaire » est retiré » : à 20 000 la délibération
-est retirée ; à 40 000, à 60 000 ou sans réponse, elle reste demandée.
+**À savoir :** pendant une absence déclarée, un délégataire prévu peut aussi viser un document à la place du décideur.
+L’onglet **Simulation** signale une approbation réservée sans délégataire. Ce rappel n’empêche pas de publier.
+
+Le [chapitre 5](05-phases-jalons.md) montre comment ces décisions se prennent dans un projet.
+
+## Statuts et transitions
+
+Les **statuts** disent où en est un élément. Une **transition** est le passage d’un statut à un autre.
+
+### Créer des statuts
+
+Dans **Réglages avancés**, ouvrez l’onglet **Statuts** :
+
+1. Écrivez un nom dans **Nouveaux statuts**.
+2. Choisissez un **Modèle de départ**, par exemple « Rédaction et relecture ».
+3. Cliquez sur **Ajouter ces statuts**. Le modèle est copié : changez-le librement.
+4. Dans l’onglet **Types d’éléments**, partie **Identité et usages**, donnez ces statuts à un type.
+
+Réglez ensuite chaque statut :
+
+- sa **Catégorie** : « À faire », « En cours », « Terminé » ou « Annulé ». Les deux dernières ferment l’élément ;
+- la case **signale un blocage**, pour un statut qui veut dire « bloqué » ;
+- sa place, avec les flèches.
+
+Le **Statut initial** est celui d’un élément neuf. **Ajouter le statut** complète la liste, **Retirer** enlève un statut.
+
+![Les cinq statuts d’un document, leur catégorie et le statut bloqué](images/img-studio-statuts.webp)
+
+### Régler les passages
+
+Le **Mode des transitions** a deux choix :
+
+- « Libre : tout passage d’un statut à un autre est permis » ;
+- « Déclarées : seules les transitions listées sont permises ».
+
+Choisissez « Déclarées » pour limiter les passages ou leur donner des conditions. La liste montre alors une ligne par statut d’arrivée,
+par exemple « Tout statut → Terminé ». Cliquez sur une ligne pour la régler :
+
+- **Statuts de départ** : décochez **Tout statut**, puis cochez les statuts d’où l’on peut venir.
+- **Statut cible** : le statut d’arrivée.
+- **Retirer** enlève la ligne : le passage n’est plus permis.
+
+Pour ajouter une ligne, choisissez **Depuis** et **Vers**, puis cliquez sur **Ajouter la transition**.
+
+![Un passage vers « En relecture », permis si le relecteur est renseigné](images/img-studio-transition.webp)
+
+| Réglage d’une transition | Effet dans le projet |
+|---|---|
+| **Libellé de l’action (facultatif)** | Nomme le passage, par exemple « Envoyer en relecture » |
+| **Commentaire obligatoire** | La personne doit écrire un commentaire |
+| **Ajouter une condition** | Refuse le passage tant que la condition n’est pas vraie |
+| **Exception justifiée possible (motif obligatoire)** | Permet de passer malgré la condition, avec un motif |
+| **Types concernés** | Limite le passage à certains types, quand plusieurs partagent ces statuts |
+
+Une condition se lit comme une phrase : « Responsable est renseigné ». Ajoutez-lui un message qui dit quoi faire.
+Avec plusieurs conditions, choisissez « Toutes les conditions (et) » ou « Au moins une condition (ou) ».
+
+**À savoir :**
+
+- Quand deux lignes permettent le même passage, une seule condition remplie suffit. Réglez donc la ligne existante au lieu d’en ajouter une.
+- Revenir à « Libre » retire les transitions et leurs réglages. **Annuler** les rend.
+
+### Champs demandés et mises à jour automatiques
+
+Un passage peut demander des réponses et remplir des champs tout seul. Exemple : pour passer à « Terminé », la personne écrit la solution,
+et la date de fin se remplit.
+
+**Champs demandés** ouvre une saisie au moment du passage :
+
+1. Ouvrez la transition, puis choisissez le champ dans **Demander un champ**.
+2. Cochez **Réponse obligatoire** pour refuser le passage sans réponse.
+
+**Mises à jour automatiques** remplit des champs sans rien demander :
+
+1. Choisissez le champ dans **Mettre à jour un champ**.
+2. Choisissez ce qui lui arrive, dans la liste ci-dessous.
+3. Cochez **Seulement s’il est vide** pour garder ce qui est déjà écrit.
+
+| Choix | Pour quels champs |
+|---|---|
+| « prend la valeur » | Tous, sauf une référence et « Plusieurs personnes » |
+| « prend la date du jour » | Un champ date |
+| « prend la personne qui change le statut » | Un champ « Personne » |
+| « est vidé » | Un champ qui n’est pas obligatoire |
+
+**À savoir :**
+
+- La saisie s’ouvre partout où le statut change : fiche, liste, Kanban, **Mon travail**, réunion.
+- Le statut, les réponses et les mises à jour s’enregistrent ensemble, ou pas du tout.
+- Un champ que le nouveau statut rend obligatoire est demandé tout seul, sans réglage ici.
+- Une condition du passage peut porter sur un champ demandé : elle est jugée avec la réponse.
+- Une exception justifiée ne dispense pas d’une réponse obligatoire.
+- Un champ est soit demandé, soit mis à jour, jamais les deux. Un champ calculé ne peut être ni l’un ni l’autre.
+
+### Conditions sur les éléments liés
+
+Un passage peut dépendre d’autres éléments, reliés à celui qui change de statut. Exemple : une réunion ne se ferme pas tant qu’il reste une
+réserve ouverte.
+
+Dans la transition, sous **Éléments liés**, cliquez sur **Ajouter une condition sur les éléments liés**. Réglez ensuite :
+
+- **Type d’élément lié** : par exemple une réserve ou une action. Choisissez-le en premier, car en changer efface la suite.
+- **Relié par** : un lien, ou un champ « référence » de l’élément lié.
+- **Règle** : aucun élément dans certains statuts, un **Nombre minimum** d’éléments, ou un **Champ à renseigner** dans chacun.
+- **Statuts des éléments liés** : sans case cochée, tous les statuts comptent.
+- **Message d’explication** : écrivez « {n} » à l’endroit où le nombre d’éléments doit s’afficher.
+
+Pour un lien, écrivez son **Genre de lien** exactement comme ici :
+
+| Éléments à contrôler | Genre de lien à écrire |
+|---|---|
+| Créés à partir des notes d’une réunion | `produced_by` (déjà écrit) |
+| Inscrits à l’ordre du jour d’une réunion | `meetings.agenda_item` |
+| « Reliée à », dans la fiche | `relates` |
+| « Attend » ou « Bloque », dans la fiche | `depends_on` |
+
+Si la condition n’est pas remplie, le passage est refusé avec ce message. Une exception justifiée reste possible si la transition la permet.
+
+## Contrôles et exceptions justifiées
+
+Un **contrôle de cohérence** repère une saisie qui ne tient pas. Exemple : « L’échéance ne peut pas précéder la date de début. »
+
+1. Dans l’onglet **Types d’éléments**, choisissez un type, puis la partie **Contrôles de cohérence**.
+2. Écrivez le **Message du nouveau contrôle** et choisissez la **Gravité du nouveau contrôle**.
+3. Cliquez sur **Ajouter le contrôle**, puis réglez la condition à respecter.
+
+| Gravité | Effet dans le projet |
+|---|---|
+| **Bloquant** | L’enregistrement est refusé, avec le message |
+| **Alerte** | Le message s’affiche dans la fiche et dans l’encart **À vérifier** du tableau de bord |
+
+Une **exception justifiée** permet de franchir un passage bloqué, quand la méthode l’autorise. Dans le projet, cliquez sur
+**Exception justifiée…** et écrivez le motif, qui est obligatoire. Il reste dans l’historique.
+
+**À savoir :** une exception justifiée ne lève jamais un contrôle bloquant.
+
+## Règles de la méthode
+
+Une **règle de la méthode** adapte ce que le projet demande selon ses réponses. Exemple : « Si le montant estimé atteint 40 000, alors le
+dossier d’achat devient obligatoire. »
+
+Une règle lit une question, c’est-à-dire un champ de l’onglet **Champs du projet**. Elle peut aussi lire une décision : celle d’un point
+de validation, d’un jalon de sortie ou de la clôture. Créez-les d’abord.
+
+Dans **Réglages avancés**, ouvrez l’onglet **Règles de la méthode** :
+
+1. Cliquez sur **Ajouter une règle de la méthode**, ou choisissez un exemple dans **Choisir un modèle…**.
+2. Donnez un **Nom** à la règle.
+3. À la ligne **Si**, choisissez la question ou la décision, puis une comparaison et une valeur.
+4. Cliquez sur **Ajouter un effet**, puis choisissez ce qui change. Un modèle ne remplit que la ligne **Si**.
+5. Relisez la phrase écrite sous **En clair**.
+
+![Règle « Gros budget » remplie, avec sa phrase « En clair »](images/img-studio-regle.webp)
+
+| Ce qui change | Effets possibles |
+|---|---|
+| Un document ou une réunion | « devient obligatoire », « devient facultatif », « est ajouté », « est retiré » |
+| Une question | « devient obligatoire », « devient facultatif » |
+| Un point de validation | « est ajouté », « est retiré » |
+
+**Ajouter une condition** relie plusieurs conditions par « et » ou « ou ». La comparaison dépend de la question :
+
+| Question | Comparaisons |
+|---|---|
+| Nombre | « est », « est inférieur à », « est inférieur ou égal à », « est supérieur à », « est supérieur ou égal à » |
+| Date | « est », « est avant le », « est au plus tard le », « est après le », « est au plus tôt le » |
+| Liste | « est », « au moins » |
+| Autre question | « est » |
+| Toutes les questions | « est renseigné », « n’est pas renseigné » |
+| Décision d’un point, d’un jalon de sortie ou de la clôture | « est accordé », « est refusé », « est passé par exception », « n’est pas encore décidé » |
+
+**À savoir :**
+
+- Écrivez un nombre à la française : « 40 000 » ou « 12,5 ».
+- Tant qu’une question n’a pas de réponse, une comparaison comme « est supérieur à » reste fausse. L’écran le rappelle sous la règle.
+- Si deux règles se contredisent, « obligatoire » et « ajouté » l’emportent. L’écran le dit.
+- Un document, une réunion, une question ou un point cité par une règle ne se retire pas : modifiez d’abord la règle.
+- Une règle ne change jamais l’étape du projet ni une décision déjà prise.
+
+Le [chapitre 5](05-phases-jalons.md) montre l’effet des règles dans un projet.
 
 ## Vues et tableau de bord
 
-Onglet **Vues** : ajoutez des vues (liste, Kanban, planning, calendrier), choisissez les types et les colonnes. Quand une
-vue Kanban n’affiche que des types sans statuts, une remarque rappelle que c’est un **tableau libre** : la méthode ne fixe
-pas de statuts pour ces cartes. Dans tous les projets, les colonnes du tableau sont à la personne qui l’utilise, et déplacer une
-carte ne change jamais son statut ni ne la termine.
+Une **vue** est un onglet du projet qui montre des éléments : une liste, un Kanban, un planning ou un calendrier.
 
-Sous **À l’ouverture**, choisissez le point de départ d’une vue :
+Dans **Réglages avancés**, ouvrez l’onglet **Vues** :
 
-- **Montrer seulement certains éléments** : par exemple une vue « Risques forts » où la criticité vaut « Forte ». Un élément
-  ajouté depuis cette vue reçoit la valeur demandée. Un encart du tableau de bord qui liste la vue suit la même condition.
-- **Montrer seulement une période** : par exemple « Échéance, dans les 30 prochains jours », avec ou sans les retards. La période suit
-  le jour où la vue est ouverte. Elle s’ajoute à la condition. Un élément sans cette date n’y figure pas.
-- **Trier par**, **Regrouper par** et **Masquer les éléments terminés ou annulés**, pour une liste.
-- **Lignes du tableau**, pour un Kanban.
+1. Écrivez le **Libellé de la nouvelle vue** et choisissez le **Genre de la nouvelle vue**.
+2. Cliquez sur **Ajouter la vue**, puis cochez les **Types affichés**. Le premier type est déjà coché : décochez-le au besoin.
+3. Pour une liste, choisissez les colonnes avec **Ajouter la colonne**. Un total ou un champ calculé peut servir de colonne.
 
-Chacun garde la main dans son projet : voir [Travailler dans la liste](04-projets-vues.md#travailler-dans-la-liste).
+**À savoir :**
 
-Onglet **Tableau de bord** : **Composer le tableau de bord** (encarts à ajouter, retirer, ordonner ; liste d’une vue
-filtrée par état).
+- L’ordre des vues est celui des onglets du projet.
+- Dans un Kanban, glisser une carte dans la colonne d’un autre statut change son statut. Chaque projet peut choisir autrement.
+- Les types d’un même Kanban ont les mêmes statuts, ou aucun. Sans statut, c’est un **tableau libre** : chaque projet crée ses colonnes.
+- Retirer une vue retire aussi ses encarts du tableau de bord.
 
-![Tableau de bord composé](images/ec13-01-studio.webp)
+### Ce que montre une vue à l’ouverture
+
+Sous **À l’ouverture**, choisissez le point de départ de la vue. Chacun garde ensuite la main dans son projet.
+
+| Réglage | Vues | Effet |
+|---|---|---|
+| **Trier par** et **Ordre** | Liste | Range les lignes |
+| **Regrouper par** | Liste | Range les lignes par groupes |
+| **Masquer les éléments terminés ou annulés** | Liste | Ne garde que les éléments ouverts |
+| **Lignes du tableau** | Kanban | Partage le tableau en lignes |
+| **Montrer seulement certains éléments** | Toutes | Applique une condition, par exemple « Criticité est égal à Forte » |
+| **Montrer seulement une période** | Toutes | Ne garde que les éléments dont la date tombe dans la période |
+
+Pour une période, réglez :
+
+- **Date à lire** : par exemple l’échéance.
+- **Période** : « Aujourd’hui », « Avant aujourd’hui », les prochains jours, avec ou sans les retards, ou les derniers jours.
+- **Nombre de jours**, pour les prochains ou les derniers jours : 30 au départ.
+
+**À savoir :**
+
+- La période suit le jour où la vue est ouverte. Un élément sans cette date n’y figure pas.
+- La condition et la période s’ajoutent l’une à l’autre. Elles valent aussi pour l’impression et pour les encarts qui listent la vue.
+- Un élément ajouté depuis la vue reçoit les valeurs demandées par « est égal à », sauf le statut. Avec « Aujourd’hui », il reçoit aussi la date.
+- Dans le projet, la vue dit ce qu’elle cache. **Tout montrer** affiche le reste.
+
+Voir [Projets, actions et vues](04-projets-vues.md), [Kanban](19-kanban.md) et [Planning et calendrier](20-planning-calendrier.md).
+
+### Composer le tableau de bord
+
+Le tableau de bord d’un projet est fait d’encarts. L’onglet **Tableau de bord** choisit lesquels, et dans quel ordre.
+
+1. Cliquez sur **Composer le tableau de bord**.
+2. Choisissez un encart dans la liste, puis cliquez sur **Ajouter l’encart**.
+3. Rangez les encarts avec les flèches. **Retirer** en enlève un ; il en reste toujours au moins un.
+
+Un encart « Liste de la vue… » montre les éléments d’une vue. Réglez son titre et le nombre d’éléments listés, jusqu’à 20.
+Sous **Statuts retenus**, il prend les éléments ouverts si vous ne cochez rien.
+
+![Cinq encarts choisis, dont une liste de documents à relire](images/img-studio-tableau-bord.webp)
+
+**Revenir au tableau de bord par défaut** efface votre composition.
 
 ## Modules
 
-Onglet **Modules** : Risques, Budget et charge, Réunions. Chaque module est « Non configuré » par défaut. **Partir de
-l’exemple recommandé** remplit des valeurs marquées « Valeurs d’exemple non validées » : ce sont des exemples, à
-adapter. Les seuils incohérents sont refusés.
+L’onglet **Modules** règle trois fonctions. Une fonction que la méthode ne règle pas affiche « Non configuré ».
 
-![Module Risques](images/studio2-03-risques.webp)
+| Fonction | Ce que vous réglez |
+|---|---|
+| **Risques** | Types de risque, probabilité, impact, niveaux et couleurs de criticité |
+| **Budget et charge** | Montants prévus, commandés et payés, devise, seuil d’alerte, charge des personnes |
+| **Réunions** | Types de réunion, ordre du jour type, sections du compte rendu |
+
+Pour régler une fonction :
+
+1. Cliquez sur **Partir de l’exemple recommandé**. L’écran dit, sous le bouton, ce que l’exemple ajoute à la méthode.
+2. Ouvrez la ligne **Réglages du module…**, puis relisez et adaptez chaque valeur.
+
+Tant que vous n’avez rien changé, l’écran affiche « Valeurs d’exemple non validées ». **Retirer la configuration** enlève le réglage.
+
+![Les quatre niveaux de criticité des risques, avec seuil et couleur](images/img-studio-risques.webp)
+
+**À savoir :**
+
+- Des seuils incohérents affichent « Configuration invalide » et empêchent de publier.
+- Sans réglage, une réunion suit un type simple nommé « Réunion ».
+- Les **Éléments de départ**, dans le même onglet, sont décrits plus haut.
+
+L’usage dans un projet est décrit dans [Risques et budget](06-risques-budget.md) et [Réunions](09-reunions-enregistrements.md).
 
 ### Sections de compte rendu qui listent des éléments
 
-Dans le bloc **Réunions**, chaque type de réunion a ses **Sections du compte rendu**. Pour une section, la **Nature**
-« Liste d’éléments d’un type » fait lister dans le compte rendu les éléments d’un type de votre méthode. Réglez :
+Un compte rendu peut lister tout seul des éléments du projet, par exemple les actions ouvertes de l’ordre du jour.
 
-- **Type d’élément listé** ;
-- **Statuts retenus** (aucun coché : tous les statuts) ;
-- **Champs affichés dans la ligne du compte rendu** : ceux que vous cochez sont ajoutés à la ligne de chaque élément, avec leur libellé ;
-- **Genre de lien** (facultatif) : vide, la section reprend les éléments de l’ordre du jour de la réunion ; sinon, ceux reliés par ce genre de lien.
+1. Dans **Modules**, ouvrez la ligne **Réglages du module Réunions**.
+2. Sous le type de réunion, allez à **Sections du compte rendu**.
+3. Donnez à une section la **Nature** « Liste d’éléments d’un type ».
 
-Changer le type remet à zéro les statuts et champs choisis. Une section de cette nature sans type est refusée.
-Les éléments saisis en séance (chapitre [Réunions](09-reunions-enregistrements.md)) rejoignent l’ordre du jour et donc ces listes.
+Réglez ensuite cette section :
 
-## Simuler
+- **Type d’élément listé** : il est obligatoire. En changer efface les statuts et les champs choisis.
+- **Statuts retenus** : sans case cochée, tous les statuts sont pris.
+- **Champs affichés dans la ligne du compte rendu** : ils s’ajoutent à chaque ligne, avec leur libellé.
+- **Genre de lien** (facultatif) : laissez-le vide pour lister les éléments de l’ordre du jour.
 
-Onglet **Simulation** : l’application signale les statuts inaccessibles, les impasses, les conditions impossibles. Le
-simulateur interactif montre, pour un exemple, quelles transitions sont autorisées ou bloquées et pourquoi.
-Les constatations de gravité « Information » (par exemple « Tableau libre ») n’empêchent jamais la publication.
+**À savoir :** un élément saisi en séance rejoint l’ordre du jour, donc cette liste.
 
-![Simulation](images/studio-04-simulation.webp)
+## Ajouts prêts à l’emploi : estimation et jalon
 
-### Essayer ma méthode
+Deux ajouts complètent une méthode en un geste. Le premier estime une charge en trois valeurs, le second ajoute des dates repères.
 
-**Essayer ma méthode** (en haut de l’éditeur d’un brouillon) ouvre un **projet d’essai** : il n’existe qu’à l’écran, rien
-n’est enregistré, aucun projet n’est créé, et fermer la fenêtre fait tout disparaître. Il travaille sur la définition
-affichée, enregistrée ou non. Vous y ajoutez des cartes, vous les faites passer d’un
-statut à l’autre, vous voyez les passages refusés avec **la raison que donne le logiciel lui-même** (commentaire obligatoire,
-exception justifiée, condition non remplie), les compteurs (terminées, abandonnées, ouvertes, en retard, bloquées, cartes par
-colonne) et, pour un tableau libre, vous créez des colonnes et vous y placez les cartes (seul le nombre de cartes par colonne
-est compté).
+1. Ouvrez le brouillon, puis **Réglages avancés** et l’onglet **Types d’éléments**.
+2. Dépliez **Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)**, en bas de l’onglet.
+3. Dépliez **Estimation à trois points** ou **Type Jalon**, faites vos choix, puis cliquez sur le bouton d’ajout.
+4. Cliquez sur **Enregistrer le brouillon**.
 
-L’essai joue **les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes
-libres** : **il ne montre
-pas** : les étapes et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (l’écran dit « n’est pas essayée ici »), les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
-simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par statut pour montrer les passages ; dans un vrai
-projet, déplacer une carte change son statut, sauf si le projet choisit des colonnes libres). Les raisons de refus d’un passage
-sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « statuts »). L’onglet
-**Simulation**, dans les réglages avancés, reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
+Les champs, les statuts et les contrôles ajoutés se modifient ensuite comme les autres.
 
-Dans l’onglet **Scénarios**, chaque point de validation dit aussi le **rôle qui décide** (« non précisé par la méthode » s’il
-n’y en a pas), et la section **Indicateurs de ce projet** dit, pour chaque indicateur du portefeuille, s’il sera calculable ou
-« non applicable » avec la raison (le projet est alors exclu des totaux, jamais compté comme zéro) ; pour chaque encart du tableau
-de bord, s’il sera calculable ou s’il restera affiché vide ou à 0, car le tableau de bord du projet montre toujours ses encarts.
-Ils dépendent de la méthode et non des réponses.
+### Estimation à trois points
 
-## Publier et versionner
+Choisissez le **Type qui reçoit l’estimation**, puis **Ajouter l’estimation au brouillon**. Le type reçoit cinq champs.
 
-**Enregistrer le brouillon**, puis **Publier…** : la fenêtre de publication dit en clair que la publication est
-**irréversible** : une fois publiée, la version ne peut plus être modifiée ; pour la faire évoluer, vous créez une nouvelle
-version, et vos projets actuels ne changent pas. Un champ **Note de version (facultatif)** permet de dire ce qui change : elle
-est montrée sur la page de la version, avec le nom de la personne qui a publié et la date, et ne peut plus être modifiée. Elle affiche aussi la simulation et l’**impact sur les modèles de documents** (une correspondance cassée
-demande une confirmation explicite). Si vous n’avez pas encore essayé la méthode **telle qu’elle est maintenant**, un rappel le
-dit avec **Essayer d’abord** (il ferme cette fenêtre et ouvre l’essai) : il revient dès que vous modifiez la méthode après
-l’essai, et il ne bloque jamais la publication.
-
-### Vérifier et publier
-
-En haut de l’éditeur, la zone **Validation de la méthode** donne une seule liste, avec un seul comptage : « **6 problèmes
-détectés : 1 bloquant, 5 à vérifier** » (« 1 problème détecté » au singulier). Chaque ligne commence par une croix et **Bloquant** ou
-un triangle et **À vérifier** (l’icône n’est pas lue par un lecteur d’écran : le mot dit la même chose), puis la phrase, puis un bouton qui
-mène à l’élément : **Aller à l’étape**, **Aller au document**, **Aller à l’élément**. Un clic met cet élément au point
-(clavier : Tab jusqu’au bouton, Entrée). Quand il y a des problèmes, le bouton **Vérifier la méthode (6 problèmes)** de l’en-tête de l’éditeur mène à cette liste et lui donne le focus. L’onglet **Simulation** emploie les mêmes mots (**Bloquant**, **À vérifier**, **Information**). Aucun chemin technique n’est affiché, et les messages de validation sont en
-français (ceux de l’enregistrement refusé aussi). Limite : certains messages du noyau citent encore une clé interne, par
-exemple « Colonne inconnue : responsable. » ou « Le contrôle « r1 » utilise un champ inconnu : charge_test. ». Dans la zone de validation de l’éditeur, la phrase « Validation : aucune erreur bloquante. » n’apparaît que sans aucun
-problème (la fenêtre de publication, elle, la montre dès qu’aucun problème n’est bloquant, au-dessus des points à vérifier) ; avec des points à vérifier, seule la phrase de comptage (« 1 problème détecté : 0 bloquant, 1 à vérifier ») est
-affichée. Quand deux problèmes ont le même texte, une précision les distingue : « (étape 2) », « (type 2, champ 1) », sinon
-« (1 sur 2) » ; la même précision se lit dans l’onglet Simulation, l’onglet Modules et la fenêtre de publication.
-
-- **Bloquant** : la méthode ne peut pas être publiée (erreur de structure, configuration d’un module invalide, condition de
-  jalon qui ne peut jamais être remplie, contrôle bloquant jamais satisfait).
-- **À vérifier** : un point probable de défaut (alerte de simulation) ; il n’empêche pas de publier.
-
-Dans la fenêtre de publication, le bouton dit ce qui reste à vérifier : **Publier définitivement la version 1.0.0** quand il
-n’y a rien, **Publier définitivement la version 1.0.0 malgré 5 points à vérifier** (ou « malgré 1 point à vérifier ») sinon.
-Il remplace l’ancienne case « J’ai pris connaissance… » : cliquer le bouton vaut confirmation. S’il y a un bloquant, le
-bouton est désactivé et la phrase **Corrigez le problème bloquant avant de publier.** apparaît, suivie de la liste des
-bloquants : chaque ligne a son propre **Voir le problème** ; la fenêtre se ferme et l’élément de cette ligne est mis au point. Un brouillon qui a une erreur de structure (un nom vide, par exemple) ne
-s’enregistre pas : corrigez-le d’abord.
-
-**Retour aux méthodes** (anciennement « Retour au catalogue ») quitte l’éditeur ; avec des modifications non enregistrées,
-une confirmation demande si l’on quitte sans enregistrer. **Fermer la fenêtre** de l’application avec un brouillon modifié
-ouvre un dialogue à trois choix : **Enregistrer** (la fenêtre se ferme seulement si l’enregistrement réussit ; sinon le dialogue se ferme, la fenêtre reste ouverte et l’erreur s’affiche dans l’éditeur), **Quitter sans enregistrer** (le brouillon
-enregistré reste tel qu’il était) ou **Annuler** (on reste) ; pendant l’enregistrement, les trois boutons sont grisés et Échap, la croix ou un clic à côté ne ferment pas le dialogue. Après **Annuler** ou Échap, le focus revient au champ que vous aviez quitté. Rien n’est jamais enregistré automatiquement. Après un arrêt brutal, le brouillon en cours est proposé à la réouverture : **Reprendre ce brouillon** remet vos modifications à l’écran, à enregistrer. Sans modification,
-la fenêtre se ferme directement. Les autres formulaires gardés (les fiches, l’assistant « Nouveau projet »…) posent la même question à la fermeture de la fenêtre, dans un autre dialogue, « Quitter sans enregistrer ? », avec
-d’autres boutons : **Continuer la saisie**, **Abandonner les modifications** et, si chaque saisie sait s’enregistrer, **Enregistrer et fermer**. Les libellés
-diffèrent donc de ceux du Studio (Enregistrer, Quitter sans enregistrer, Annuler).
-
-**Archiver un brouillon** : un seul geste, un seul libellé : **Archiver** dans le tableau « Toutes les versions » (sous « Plus d’options » ; après une confirmation : « Archiver le
-brouillon « … » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons
-archivés ». Les versions publiées ne sont pas touchées. »), **Archiver ce brouillon…** dans le menu **…** de l’éditeur (une fenêtre avec un
-**Motif (facultatif)**) et dans l’essai (confirmation simple, sans motif). Une version publiée ne s’archive pas ainsi (voir plus bas).
-
-Si le brouillon a été enregistré ailleurs depuis que vous l’avez ouvert, **Enregistrer le brouillon** et **Publier…**
-n’écrasent ni ne publient rien : la fenêtre **Brouillon modifié ailleurs** propose **Garder la mienne** (vos
-modifications remplacent l’autre version), **Prendre l’autre version** (vos modifications non enregistrées sont
-abandonnées), **Copier la mienne dans un nouveau brouillon** (vos modifications vont dans la version suivante de la
-méthode ; le brouillon ouvert reprend l’autre version) ou **Décider plus tard** (vos modifications restent à l’écran ; le
-choix revient au prochain enregistrement). C’est une protection : sur un même poste, aucun parcours ne modifie
-aujourd’hui un brouillon pendant qu’il est ouvert.
-
-![Impact avant publication](images/studio2-04-impact.webp)
-
-Après publication, les projets existants **restent sur leur version**. Une nouvelle version n’affecte que les
-nouveaux projets, ou ceux que vous faites changer de version.
-
-![Versions et projets](images/studio-07-versions.webp)
-
-### Versions : archiver et restaurer
-
-- **Archiver une version** : sur la page d’une version publiée, **Archiver la version 1.0.0…** demande un **motif** obligatoire. La version n’est plus proposée pour les nouveaux projets ni comme
-  cible d’un changement de version ; son contenu ne change pas, et les projets qui l’utilisent continuent. La page montre
-  « Archivée le … par … : motif ». **Restaurer** la rend de nouveau proposée.
-- **Version actuelle · Brouillon** : la page d’une version rappelle la dernière version publiée et le brouillon en cours.
-- **Liste « Versions »** : quand la méthode a plusieurs versions, la page les liste — les brouillons d’abord
-  (« 2.2.0 · Brouillon », **Ouvrir le brouillon**), puis les versions de la plus récente à la plus ancienne (« 2.1.0 · Publiée »,
-  « 1.0.0 · Archivée le … par … : motif ») — avec **Ouvrir** pour les autres versions et **Restaurer** pour une autre version
-  archivée. C’est par elle qu’on rejoint le brouillon d’une méthode déjà publiée.
-- **Brouillons archivés** : un brouillon archivé n’est jamais effacé. La section repliée **Brouillons archivés (n)**, dans la
-  galerie et sur la page d’une méthode, annonce où il sera rendu : « Il sera restauré en version 2.3.0. » Si cette version
-  existe déjà, ou si une version plus récente a été publiée, il prend la mineure suivante : « Il sera restauré en version 2.4.0 :
-  la version 2.3.0 existe déjà. » La place d’un brouillon archivé est libérée : on peut recréer ou importer la même version.
-- **Une méthode dont le brouillon est archivé** garde son nom court réservé : créer une nouvelle méthode du même nom donne un
-  nom court libre (par exemple `…_2`), sans erreur ; un nom court **saisi à la main** qui est celui d’un brouillon archivé est
-  refusé (« Ce nom court est déjà pris par un brouillon archivé : restaurez-le depuis « Brouillons archivés », ou choisissez un
-  autre nom court ») : changez aussi le nom court, il ne suit plus le nom une fois saisi.
-- **Journal** : **Archivage** et **Restauration** (versions et brouillons) et **Brouillon archivé** sont inscrits ; les anciennes
-  lignes « Dépréciation », « Remise en service » et « Brouillon supprimé » ne changent pas.
-- **Mise à jour à sens unique** : la première ouverture d’un Espace de travail avec cette version ajoute la table des brouillons archivés.
-  Une sauvegarde automatique est faite avant. Un Espace de travail mis à jour ne se rouvre plus avec la version précédente (seul retour : la
-  copie faite avant, au prix du travail fait depuis), et un fichier du projet fabriqué par un poste à jour est refusé par un
-  poste plus ancien (« version plus récente de Project OS que la vôtre »).
-
-![Version archivée](images/studio-04-depreciation.webp)
-
-## Imprimer la fiche d’une méthode
-
-**Fiche à imprimer…**, sur la page d’une version, écrit un PDF ou un classeur Excel. Il dit les étapes, les documents et réunions
-attendus, les règles, les statuts, les champs et les vues. Il se lit sans Project OS.
-
-## Partager une méthode ou des éléments
-
-- **Méthode entière** : **Exporter la version…** (sous « Plus » d’une carte) ou **Exporter…** (page d’une version) produit un
-  fichier (`.json`) ; **Importer un fichier** (bandeau « Créer une méthode ») dans un autre Espace de travail ouvre la fenêtre « Importer
-  un fichier de méthode », qui montre un aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
-- **Le fichier porte le nom de la personne qui exporte**, avec la date et le nom du logiciel ; **Exporter sans mon nom** le laisse
-  vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.
-- **Signer avec la clé de ce poste** permet à la personne qui importe de vérifier de quel poste vient le fichier. Si la case
-  est grisée parce que la version est dans l’ancien format (méthodes fournies ou prêtes à l’emploi, versions publiées avant
-  la 0.9.1, anciens fichiers importés), cliquez sur **Préparer pour la signature…** : Project OS crée en brouillon une nouvelle
-  version, ou une copie pour une méthode fournie ou prête à l’emploi, avec le même contenu. Publiez-la, puis exportez-la : la case est disponible. La version d’origine et les projets qui la
-  suivent ne changent pas.
-- **Avant d’importer, l’aperçu dit « Ce qui change »** par rapport à la version précédente de la même méthode, et rien n’est écrit
-  tant que vous n’avez pas validé. Un fichier d’une méthode au format 2 garde aussi son origine (la note de version, « À quels
-  projets », la filiation) : s’il vient de la même méthode que celle de l’Espace de travail, il s’ajoute comme **nouvelle version** ; s’il vient
-  d’une autre méthode qui porte le même nom court, la fenêtre demande un autre nom court. Un modèle de document que la méthode attend et qui
-  n’est pas dans l’Espace de travail est signalé « à vérifier » ; un modèle qui n’a pas le contenu attendu bloque l’import.
-- **Fichier refusé** : « Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié. » ; ou, pour un fichier
-  d’une version plus récente de Project OS : « Cette méthode a été créée par une version plus récente de Project OS : mettez Project
-  OS à jour pour l’importer. Rien n’a été modifié. » Une ligne est ajoutée au journal technique du poste (jamais le nom ni le chemin
-  du fichier).
-
-![Aperçu de l’import d’un fichier de méthode](images/studio-08-apercu-import.webp)
-
-- **Éléments réutilisables** (bouton **Éléments réutilisables** sous **Autres gestes**, en bas de la page **Méthodes**) : partagez seulement des statuts ou des formulaires. **Créer un
-  ensemble…** depuis une méthode, **Exporter…**, puis **Importer un ensemble…** ailleurs ; au Studio, « Insérer un formulaire
-  (ou des statuts) depuis un ensemble d’éléments réutilisables » montre ce que fera l’insertion avant de l’appliquer.
-
-![Insertion d’un formulaire depuis des éléments réutilisables](images/packs-03-insertion-formulaire.webp)
-
-## Passer un projet à une nouvelle version
-
-Dans le projet, rubrique **Fiche projet**, **Examiner le passage à la version …** présente l’impact : nouveaux champs, statuts à
-faire correspondre, valeurs perdues à confirmer, usages retirés (les éléments sont conservés), modèles de documents
-à revoir. **Ce qui ne servira plus** nomme les automatismes que la nouvelle version arrête, et les tableaux ajoutés au projet dont le
-type d’élément n’existe plus. Rien n’est supprimé.
-
-![Impact d’un changement de version](images/11-migration-impact.webp)
-
-**Passer à la version …** applique le changement, avec un instantané. **Annuler le changement de version** revient en arrière
-tant que le projet n’a pas été modifié depuis. Les personnes reviennent sous leur nom d’aujourd’hui. Une personne retirée de la liste
-entre-temps y revient aussi ; la fenêtre le dit avant.
-
-**Un champ qui change de type** garde ses valeurs quand rien ne se perd :
-
-- un choix vers **Plusieurs choix**, et l’inverse s’il n’y a qu’un choix ;
-- un nombre, une date, un oui/non ou un choix vers un texte : « 3,5 », « 24/12/2026 », « Oui », le nom du choix ;
-- un texte vers un nombre ou une date, s’il est écrit exactement ainsi : « 1 250,5 », « 24/12/2026 » (jour, puis mois) ;
-- un texte vers un choix, s’il porte exactement son nom ;
-- un texte vers une ou plusieurs personnes, et l’inverse.
-
-Tout le reste est listé sous **Valeurs qui seront retirées**, et attend votre accord. Par exemple, « 007 » ne devient pas 7.
-
-**Un type d’élément retiré** bloque le changement tant que des éléments l’utilisent, même dans **Éléments supprimés**. La fenêtre dit
-combien y sont : supprimez-les définitivement, puis recommencez.
-
-### Passer plusieurs projets ensemble
-
-Sur la page d’une version, le bloc **Projets** dit quels projets suivent la méthode, et dans quelle version. **Passer des
-projets à la version …** examine ceux qui sont en retard. Un projet **Prêt à passer** change de version avec les autres ;
-la fenêtre dit ce qui changera pour lui, automatismes arrêtés compris. Un projet qui demande un choix (un statut à remplacer, une valeur à perdre) s’ouvre
-avec **Ouvrir**, et vous choisissez dans sa fiche.
-
-### Passer à une copie de sa méthode
-
-Un projet peut passer à une **copie** de sa méthode faite dans l’Espace de travail (par exemple une copie de la Méthode simple
-retouchée pour votre organisation). Dans **Fiche projet**, la section **Changer pour une copie de cette méthode** liste
-les copies qui en descendent, même par copies successives ; **Examiner le passage à « … »** montre le même impact
-qu’un changement de version, puis **Passer à « … »** l’applique. Les éléments, leurs valeurs et leur historique sont gardés ;
-l’historique des changements de version nomme les deux méthodes. **Annuler le changement de version** rend la méthode, la version et l’étape
-d’origine tant que rien n’a changé. Si vous aviez personnalisé le tableau de bord de la méthode d’origine et
-qu’aucun projet n’utilise encore la copie, votre disposition est reprise pour la copie (l’examen l’annonce ; vos projets de
-la méthode d’origine gardent la leur) et un bandeau invite à la revoir ; une annulation du passage ne la retire pas
-(**Revenir à la méthode** dans le tableau de bord le fait). Un projet ne passe jamais à une méthode sans lien avec la sienne, ni de la copie
-vers la méthode d’origine autrement que par cette annulation. Limites : les modèles de documents de l’ancienne méthode
-ne servent plus au projet (l’écran le dit) ; une copie importée d’un autre Espace de travail n’est pas proposée.
-
-### Estimation à trois points et type Jalon
-
-Dans un brouillon de méthode, onglet **Types d’éléments**, l’encart **Estimation à trois points** ajoute à un type de
-votre choix :
-
-- trois champs nombre à saisir : **Optimiste**, **Probable** et **Pessimiste** ;
-- deux champs calculés : **Charge estimée** = (optimiste + 4 × probable + pessimiste) ÷ 6, arrondie à l’unité, et
-  **Écart type** = (pessimiste − optimiste) ÷ 6, à un chiffre après la virgule ;
-- deux contrôles bloquants : optimiste ≤ probable, et probable ≤ pessimiste (si les deux ordres sont faux, les deux phrases
-  s’affichent). Ils ne s’appliquent que si les trois valeurs sont saisies : une carte sans estimation, ou avec une ou deux
-  valeurs seulement, s’enregistre. Chacun s’ouvre et se modifie dans le constructeur simple des contrôles, comme les autres.
+| Champ | Comment il se remplit |
+|---|---|
+| **Optimiste**, **Probable**, **Pessimiste** | Vous saisissez un nombre. |
+| **Charge estimée** | Calculée : (optimiste + 4 × probable + pessimiste) ÷ 6, arrondie à l’unité. |
+| **Écart type** | Calculé : (pessimiste − optimiste) ÷ 6, avec un chiffre après la virgule. |
 
 Exemple : 2, 4 et 12 donnent une charge estimée de 5 et un écart type de 1,7.
 
-Si la méthode a un bloc de charge pour ce type (**Budget et charge**), une case, décochée au départ, propose de prendre
-**Charge estimée** comme champ de charge. Un champ de charge calculé ne se saisit plus à la main : la charge du type est
-alors toujours la charge estimée. L’ancien champ de charge reste dans le type (retirez-le vous-même si vous n’en voulez
-plus). L’unité du bloc de charge est rappelée dans l’aide de chaque champ.
+**À savoir :**
 
-Un type qui porte déjà une estimation à trois points (une règle « estimation_trois_points… ») ne peut pas la recevoir une seconde
-fois : l’encart le dit et le bouton reste grisé.
+- Quand les trois valeurs sont saisies, elles doivent aller de la plus petite à la plus grande. Sinon, la fiche ne s’enregistre pas.
+- Si la méthode suit déjà la charge de ce type, une case propose de prendre **Charge estimée** comme champ de charge.
+  La charge ne se saisit alors plus à la main.
+- Un type ne reçoit l’estimation qu’une fois.
 
-Tout reste dans la méthode : les champs, la formule et les contrôles se modifient ensuite comme les autres, et rien n’est
-enregistré avant **Enregistrer le brouillon**. Les méthodes fournies ne contiennent pas l’estimation : appliquez l’encart à
-votre copie. Limite : la fiche affiche l’écart type avec un point décimal (« 1.7 »),
-comme tout champ calculé aujourd’hui.
+### Type Jalon
 
-Dans le même onglet, l’encart **Type Jalon** ajoute un type « Jalon » : un point de repère daté du projet, avec un titre,
-un champ **Date**, un **Responsable** facultatif et ses propres statuts, **Prévu** (à faire) et **Atteint** (terminé).
-Cochez les vues qui montreront les jalons : la frise (**Planning**) et le **Calendrier** sont cochés d’office, les autres
-non. Le type, ses statuts et ses champs se modifient ensuite comme les autres.
+Un jalon est un point de repère daté : une livraison, une ouverture, une date promise.
 
-Dans le projet :
+Cochez les **Vues qui montreront les jalons**, puis cliquez sur **Ajouter le type Jalon au brouillon**.
+Le planning et le calendrier sont déjà cochés.
 
-- la frise dessine un jalon comme un **point** (losange) à sa date ; son nom pour les lecteurs d’écran dit « …, jalon le
-  12 mars 2027 » ;
-- le calendrier écrit **Jalon** devant sa référence ;
-- le tableau de bord montre le **prochain jalon** prévu (au lieu de « La méthode du projet ne définit pas de jalons ») ;
-  dans une méthode à étapes, cet encart reste celui du jalon de l’étape en cours ;
-- les rappels le placent dans le groupe **Jalons** quand sa date approche ou est dépassée ; il ne figure ni parmi les
-  échéances proches, ni parmi les rappels des cartes du Kanban.
+Le type a un titre, une **Date**, un **Responsable** facultatif et deux statuts, **Prévu** et **Atteint**. Dans le projet :
 
-Seuls les types qui portent le trait « jalon » sont dessinés ainsi : une réunion ou une décision datée reste une barre,
-sans le mot « Jalon ». Les jalons d’étape (décisions de passage d’une étape à la suivante) ne changent pas. Limites :
-l’export PDF de la frise dessine encore un jalon comme une barre d’un jour ; si l’élément de ce type a aussi un début et une
-échéance, la frise le place au milieu de cette période (le losange est centré sur la barre) alors que son nom accessible et
-son infobulle donnent l’échéance : pour un jalon, ne renseignez que la date.
+- le **Planning** dessine un losange à la date du jalon ;
+- le **Calendrier** écrit **Jalon** devant sa référence ;
+- le tableau de bord montre le **Prochain jalon** ;
+- les rappels le rangent dans le groupe **Jalons** quand sa date approche ou est dépassée.
 
-## Exemple : un jalon budgétaire et une consultation
+**À savoir :** dans une méthode à étapes, le tableau de bord montre plutôt le jalon de l’étape en cours.
 
-Claire, cheffe de projet, est aussi l’autrice de la méthode « Aménagement de quartier » 1.0.0 (quatre étapes : Cadrage, Études,
-Travaux, Réception). Deux projets la suivent : « Square des Tilleuls » et « Rue des Écoles ». Elle prépare une version 1.1.0, sans
-rien programmer, puis la donne au seul premier projet. Dans la 1.0.0, onglet **Champs du projet**, la fiche porte « Montant
-estimé » (nombre) ; chaque projet y répond à sa création (60 000 pour le square, 20 000 pour la rue).
+## Simuler
 
-1. **Méthodes**, bouton **Nouvelle version** de la ligne « Aménagement de quartier » v1.0.0, puis **Créer le brouillon** : la 1.1.0
-   est un brouillon, la 1.0.0 ne bouge pas.
-2. **Types d’éléments** : « Contribution » dans **Nouveau type d’élément**, puis **Ajouter le type** ; le libellé au pluriel « Contributions » est proposé. Puis trois champs :
-   « Canal » (liste), « Date » (date) et « Avis » (texte long). Onglet **Vues** : une vue « Contributions » qui n’affiche que ce
-   type.
-3. Frise des étapes : **Ajouter une étape**, nommée « Consultation », puis **Déplacer l’étape plus tôt** jusqu’à la deuxième place.
-   Placez une étape nouvelle après l’étape où en sont vos projets : rien de nouveau ne reste alors derrière eux au changement de version.
-   Dans son panneau, **Ajouter une réunion** « Réunion publique », facultative. Si la méthode n’a pas encore de sorte « réunion »,
-   l’écran le dit ; à côté, **Ajouter le type « Réunion »** ajoute au brouillon le type « Réunion » (pluriel « Réunions », usage
-   « Réunion », statuts « À faire », « En cours », « Terminé »), puis la réunion demandée, et l’écran dit « Type « Réunion » ajouté au
-   brouillon (usage « Réunion ») ». Si un type nommé « Réunion » existe déjà sans cet usage, aucun second type n’est ajouté : cochez
-   son usage « Réunion » dans **Types d’éléments**.
-4. **Réglages avancés**, partie **Étapes**, fiche **Rôles de projet** : **Ajouter le rôle** « Responsable du budget », puis « Suppléant ».
-5. Panneau de l’étape « Cadrage » : **Ajouter un point de validation** « Arbitrage budgétaire ». Choisissez son **Rôle décideur**
-   (« Responsable du budget »), puis **Approbation réservée au rôle** et le délégataire prévu « Suppléant ». Sans décideur,
-   l’approbation réservée n’est pas proposée ; retirer le décideur retire aussi la réservation.
-6. Même panneau : **Ajouter un document** « Délibération budgétaire », obligatoire, demandé pour « Arbitrage budgétaire », avec la
-   preuve **Visas nominatifs** et la case du rôle « Responsable du budget ». Tant qu’aucun rôle n’est coché, la validation compte
-   un problème bloquant : **Publier…** ouvre la fenêtre, mais **Publier définitivement** reste grisé.
-7. Onglet **Règles de la méthode** : la règle « Petit montant ». Question « Montant estimé », comparaison « est inférieur à »,
-   valeur « 40 000 » : si le montant est inférieur à 40 000, alors « Arbitrage budgétaire » est retiré et « Délibération
-   budgétaire » est retiré. Sans réponse, ou à 40 000 tout juste, la règle ne s’applique pas.
-8. Onglet **Tableau de bord** : **Composer le tableau de bord**, puis l’encart **Liste de la vue « Contributions »**.
-9. **Essayer ma méthode** : un scénario à 20 000, un autre à 60 000. Le point et la délibération n’apparaissent que dans le second,
-   avec le rôle qui décide. Rien n’est écrit.
-10. **Publier…**, puis, dans « Square des Tilleuls » seul, **Fiche projet**, **Examiner le passage à la version 1.1.0** et **Passer à
-    la version 1.1.0**. « Rue des Écoles » reste en 1.0.0, sans le point ni le type « Contribution ».
+La simulation cherche les erreurs de votre méthode, sans rien enregistrer. Ouvrez **Réglages avancés**, puis l’onglet **Simulation**.
 
-Dans « Square des Tilleuls », rubrique **Étapes et jalons** : Claire écrit Marie Martin pour « Responsable du budget » et Luc Petit
-pour « Suppléant » (**Enregistrer** sur chaque ligne). Elle crée la délibération depuis sa ligne (**Créer ce document**), y dépose
-la version 1 et la passe à « Terminé ». Tant que le visa manque, le point dit « visa de Marie Martin (« Responsable du budget »)
-manquant sur la version 1 » et sa décision ne propose que « Refusé ». Dans la fiche de la délibération, elle ouvre un circuit de
-visa, inscrit le visa reçu de Marie Martin avec sa source, puis valide le point. Sur un poste seul, la personne du poste décide ;
-l’historique garde la décision.
+- **Contrôles de la méthode** : l’application liste les erreurs et les points douteux. **Voir** mène à l’élément concerné.
+- **Modèles de documents fournis** : pour chaque modèle, vous voyez ce que la méthode remplit et ce qui reste à rédiger à la main.
+- **Simulateur interactif** : vous remplissez un élément d’exemple et choisissez son statut.
+  Chaque transition vers un autre statut est dite « autorisée », « bloquée » avec la raison, ou « non prévue ».
 
-Limites :
+Trois mots à connaître dans ces contrôles :
 
-- une règle de la méthode ne vise qu’un point d’étape, jamais une sortie d’étape ni la clôture : le jalon budgétaire est donc un
-  point d’étape ;
-- aucun écran ne règle « ce point ne s’applique que si une règle l’ajoute » : la règle dit donc « est retiré » sous le seuil ;
-- le jalon budgétaire est un document visé et une décision humaine : il ne lit pas les montants du module Budget.
+| Mot affiché | Ce qu’il veut dire |
+|---|---|
+| **Statut inaccessible** | Un élément ne peut jamais arriver à ce statut. |
+| **Impasse** | Un élément ne peut plus sortir de ce statut, alors qu’il n’est pas terminé. |
+| **Condition impossible** | Un passage ou un point attend une condition qui ne peut jamais être remplie. |
+
+### Essayer ma méthode
+
+**Essayer ma méthode**, en haut de l’éditeur, ouvre un projet d’essai avec vos derniers réglages, même non enregistrés.
+Aucun projet n’est créé. Fermer la fenêtre efface tout l’essai.
+
+L’onglet **Scénarios** montre ce que la méthode demandera selon le projet. Il apparaît si la méthode a des étapes, des documents
+ou des réunions attendus.
+
+1. Répondez aux questions de la fiche projet.
+2. Lisez, étape par étape, les points de validation, les documents, les réunions et ce qui bloque le passage.
+   Chaque point dit aussi le rôle qui décide.
+3. Cliquez sur **Ajouter un scénario** et répondez autrement, pour comparer. Trois scénarios au plus.
+4. Lisez les différences avec le premier scénario. Chaque écart cite la règle qui le cause.
+5. Lisez **Indicateurs de ce projet** : l’application dit lesquels seront calculés, et pourquoi les autres ne le seront pas.
+
+![Deux scénarios comparés : un budget plus haut rend un document obligatoire](images/img-studio-essayer.webp)
+
+L’onglet **Cartes** essaie les statuts, les champs et les contrôles.
+
+1. Choisissez une sorte d’élément, donnez un titre, puis cliquez sur **Ajouter la carte**.
+2. Faites passer la carte d’un statut à l’autre. Un passage refusé donne sa raison.
+3. Si la méthode le permet, écrivez le **Motif de l’exception justifiée**, puis cliquez sur **Passer avec une exception justifiée**.
+4. Lisez les **Compteurs** : cartes terminées, abandonnées, ouvertes, en retard, bloquées.
+
+Pour un tableau libre, ajoutez vos colonnes et placez-y les cartes.
+
+**À savoir :** l’onglet **Cartes** ne montre ni les étapes, ni les modules, ni les liens entre éléments.
+Les rappels, les actions automatiques, le planning et le calendrier n’y sont pas non plus.
+Son tableau est simplifié : il range les cartes par statut.
+
+En bas de la fenêtre, **Continuer à modifier** revient au brouillon et **Publier…** ouvre la fenêtre de publication.
+
+## Publier et versionner
+
+Publier rend la méthode disponible pour de nouveaux projets. La publication est définitive.
+Pour changer une méthode publiée, vous créez une nouvelle version.
+
+### Vérifier et publier
+
+En haut de l’éditeur, une liste compte les problèmes : « 6 problèmes détectés : 1 bloquant, 5 à vérifier ».
+Le bouton **Vérifier la méthode (6 problèmes)** vous y mène.
+
+| Mot affiché | Ce qu’il veut dire |
+|---|---|
+| **Bloquant** | La méthode ne peut pas être publiée. |
+| **À vérifier** | Un point douteux. Vous pouvez publier quand même. |
+| **Information** | Une simple précision, visible dans l’onglet **Simulation**. |
+
+1. Sur chaque ligne, cliquez sur le bouton qui mène au problème, par exemple **Aller à l’étape** ou **Aller au document**. Corrigez.
+2. Cliquez sur **Publier…**. Vos dernières modifications sont enregistrées, puis la fenêtre de publication s’ouvre.
+3. Écrivez une **Note de version (facultatif)**. La page de la version la montrera avec votre nom et la date.
+4. Relisez **Ce qui change** par rapport à la version précédente.
+5. Si l’application rappelle que la méthode n’a pas été essayée, cliquez sur **Essayer d’abord**. Ce rappel ne bloque rien.
+6. Cliquez sur **Publier définitivement la version 1.0.0**. S’il reste des points à vérifier, le bouton dit combien.
+
+![Publication de la version 1.1.0 : la note et ce qui change](images/img-studio-publier.webp)
+
+**À savoir :**
+
+- Tant qu’un problème bloque, le bouton reste gris. **Voir le problème** mène à chaque point à corriger.
+- **Impact documentaire** cite les modèles de documents qui ne correspondent plus à la méthode. Cochez la case pour confirmer.
+- Vos projets restent sur leur version. Seuls les nouveaux projets, et ceux que vous faites changer de version, suivent la nouvelle.
+
+### Créer une nouvelle version
+
+1. Ouvrez la page de la méthode publiée et cliquez sur **Nouvelle version**.
+2. Gardez le **Numéro de version** proposé, ou changez-le. Il doit dépasser celui de la dernière version publiée.
+3. Cliquez sur **Créer le brouillon**, modifiez-le, puis publiez-le.
+
+Pour revenir plus tard au brouillon, cliquez sur **Reprendre le brouillon 1.1.0**, sur la carte de la méthode.
+
+**À savoir :** une méthode fournie ou prête à l’emploi ne reçoit pas de nouvelle version de votre part. Faites-en une copie avec **Copier**.
+
+### Quitter un brouillon
+
+Cliquez sur **Enregistrer le brouillon** avant de partir. Une erreur, comme un nom vide, empêche l’enregistrement : corrigez-la d’abord.
+
+- **Retour aux méthodes** quitte l’éditeur. S’il reste des modifications, l’application demande une confirmation.
+- Fermer l’application avec un brouillon modifié propose **Enregistrer**, **Quitter sans enregistrer** ou **Annuler**.
+
+Si le brouillon a changé ailleurs entre-temps, la fenêtre **Brouillon modifié ailleurs** s’ouvre et rien n’est écrasé.
+Vous gardez votre version, vous prenez l’autre, vous copiez la vôtre dans un nouveau brouillon, ou vous décidez plus tard.
+
+### Versions : archiver et restaurer
+
+Archiver retire une version ou un brouillon des listes, sans rien effacer. **Restaurer** remet en place.
+
+Dès qu’une méthode a deux versions, sa page montre un bloc **Versions** à déplier.
+Les brouillons viennent d’abord, puis les versions, de la plus récente à la plus ancienne.
+**Ouvrir** affiche une version, **Restaurer** rétablit une version archivée.
+
+**Archiver une version publiée**
+
+1. Sur la page de la version, cliquez sur **Archiver la version 1.0.0…**. Sur sa carte, c’est **Plus**, puis **Archiver…**.
+2. Écrivez le **Motif de l’archivage**, obligatoire, puis confirmez.
+
+La version n’est plus proposée aux nouveaux projets ni aux changements de version. Les projets qui la suivent continuent.
+
+![Les versions d’une méthode : un brouillon, une publiée, une archivée](images/img-studio-versions.webp)
+
+**Archiver un brouillon**
+
+1. Dans l’éditeur, cliquez sur **Archiver ce brouillon…**. Le motif est facultatif.
+2. S’il reste des modifications, choisissez **Enregistrer puis archiver** pour les garder.
+
+Vous pouvez aussi l’archiver sans l’ouvrir. En bas de la page **Méthodes**, dépliez **Plus d’options**.
+Dans **Toutes les versions**, cliquez sur **Archiver** en face du brouillon.
+
+Pour le retrouver, dépliez **Brouillons archivés**, en bas de la page **Méthodes** ou sur la page de la méthode.
+Cliquez ensuite sur **Restaurer**. La liste annonce le numéro qu’il aura : le sien, ou le suivant si le sien est déjà pris ou dépassé.
+
+**À savoir :** le nom court d’un brouillon archivé reste réservé. Restaurez le brouillon, ou choisissez un autre nom court.
+
+## Imprimer la fiche d’une méthode
+
+La fiche présente une méthode à une personne qui n’a pas Project OS.
+
+1. Sur la page d’une version, cliquez sur **Fiche à imprimer…**.
+2. Choisissez **PDF** ou **Excel (.xlsx)**, puis **Exporter** et l’endroit où la ranger.
+
+Elle décrit les étapes, les points de validation, les documents et réunions attendus, les rôles, les règles et les vues.
+Elle donne aussi les champs, les statuts et les contrôles de chaque type d’élément.
+
+## Partager une méthode ou des éléments
+
+Un fichier emporte une méthode entière, ou seulement des statuts et des formulaires, vers un autre Espace de travail.
+
+### Exporter une méthode
+
+1. Sur la page d’une version, cliquez sur **Exporter…**. Sur une carte, c’est **Plus**, puis **Exporter la version…**.
+2. Cochez **Exporter sans mon nom** si vous ne voulez pas y figurer. Un nom écrit dans la méthode elle-même y reste.
+3. Cochez **Signer avec la clé de ce poste** pour montrer de quel poste vient le fichier et qu’il n’a pas changé.
+4. Choisissez où ranger le fichier, puis exportez.
+
+**À savoir :**
+
+- Un brouillon ne s’exporte pas : publiez-le d’abord.
+- La signature ne cache rien. Un fichier signé porte l’identifiant de votre poste, même sans votre nom.
+- La case de signature est grisée pour les méthodes fournies et quelques méthodes prêtes à l’emploi.
+  Cliquez alors sur **Préparer pour la signature…**, puis **Créer le brouillon** : une fois publié, il s’exporte signé.
+
+### Importer une méthode
+
+1. Dans **Méthodes**, cliquez sur **Nouvelle méthode**, puis **Importer un fichier**.
+2. Choisissez le fichier. Son aperçu s’affiche aussitôt, sans rien changer dans l’Espace de travail.
+3. Relisez son contenu, son auteur, sa signature et **Ce qui change**.
+4. Cliquez sur **Importer**. La version arrive publiée et non modifiable.
+
+![Avant l’import : le contenu du fichier et ce qui change](images/img-studio-importer.webp)
+
+L’import ne remplace jamais une version déjà présente. Selon le fichier, la fenêtre vous guide :
+
+| Situation | Ce qui se passe |
+|---|---|
+| Même méthode, autre version | Elle s’ajoute comme nouvelle version. |
+| Version déjà présente, contenu identique | Rien ne change. |
+| Version déjà présente, contenu différent | Rien n’est remplacé. La fenêtre dit si un autre nom court convient. |
+| Autre méthode, même nom court | Vous l’importez sous un autre nom court. |
+| Autre méthode, même nom affiché | La fenêtre vous prévient et propose un autre nom. Vous restez libre de garder le même. |
+| Nouvelle version d’une origine non reconnue | Vous écrivez le nom de la méthode pour confirmer. |
+| Modèle de document attendu mais absent | L’aperçu le signale « à vérifier ». |
+| Modèle de document présent, mais au contenu différent | L’import est refusé. |
+
+**À savoir :** un fichier abîmé est refusé, et rien n’est modifié.
+Si le fichier vient d’une version plus récente de Project OS, mettez d’abord l’application à jour.
+
+### Éléments réutilisables
+
+Un ensemble d’éléments réutilisables contient des statuts et des formulaires, sans le reste de la méthode.
+Il peut citer des modèles de documents, sans emporter leurs fichiers.
+
+1. En bas de la page **Méthodes**, dépliez **Autres gestes**, puis cliquez sur **Éléments réutilisables**.
+2. Cliquez sur **Créer un ensemble…**. Choisissez la **Méthode d’origine**, puis cochez les éléments à prendre.
+3. Donnez le **Nom de l’ensemble**, puis cliquez sur **Créer l’ensemble**.
+4. Cliquez sur **Exporter…** pour en faire un fichier. Dans un autre Espace de travail, **Importer un ensemble…** le reprend.
+
+Un formulaire ne se coche que s’il est organisé en sections. Sinon, l’écran ajoute « (sans sections) » à son nom.
+
+Pour vous servir d’un ensemble, ouvrez un brouillon, puis **Réglages avancés** :
+
+| À insérer | Onglet | À déplier dans l’onglet |
+|---|---|---|
+| Un formulaire | **Types d’éléments** | **Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)** |
+| Des statuts | **Statuts** | **Ajouts prêts à l’emploi pour les statuts** |
+
+Dépliez ensuite la ligne **Insérer… depuis un ensemble d’éléments réutilisables**.
+L’écran décrit ce qui sera ajouté avant que vous confirmiez.
+
+## Passer un projet à une nouvelle version
+
+Un projet garde sa version de méthode tant que vous ne la changez pas.
+
+1. Dans le projet, ouvrez la rubrique **Fiche projet**, section **Version de la méthode**.
+2. Cliquez sur **Examiner le passage à la version 1.1.0**. Rien ne change encore.
+3. Lisez **Ce qui change** et ce que cela donne pour ce projet.
+4. Faites les choix demandés. Le tableau plus bas les explique.
+5. Cliquez sur **Passer à la version 1.1.0**.
+
+![Avant le passage : les nouveaux champs et le statut à remplacer](images/img-changer-version.webp)
+
+| Ce que l’écran peut signaler | Ce que vous faites |
+|---|---|
+| Un statut disparaît | Choisissez celui qui le remplace. |
+| Une valeur sera retirée | Acceptez son retrait. Elle reste dans l’historique. |
+| Un élément nouveau concerne une étape déjà passée | Choisissez **À compléter** ou **Non applicable**. |
+| Un élément ne respecte plus un contrôle | Rien pour l’instant. Vous le corrigerez à sa prochaine modification. |
+| Un modèle de document ne correspond plus | Revoyez-le après le changement, avant de créer un nouveau document. |
+
+**Non applicable** demande la validation du responsable de projet, avec son nom et la date.
+La même personne peut ensuite cliquer sur **Repasser en « À compléter »**, dans la **Fiche projet**.
+
+Pour revenir en arrière, cliquez sur **Annuler le changement de version**, dans la liste **Changements de version**.
+Ce bouton disparaît dès que le projet a changé depuis.
+
+**À savoir :**
+
+- Si l’écran dit « Changement impossible en l’état », il donne la raison, par exemple une étape en cours qui disparaît.
+- Une version venue d’un fichier porte la mention **importée d’un fichier**.
+- Pour une version plus ancienne, dépliez **Détails techniques : revenir à une version antérieure**.
+- Dans un [projet partagé](17-equipe.md), seule la personne responsable change la version.
+
+### Passer plusieurs projets ensemble
+
+1. Ouvrez la page de la méthode et dépliez **Projets**. Vous voyez la version que suit chaque projet.
+2. Cliquez sur **Passer des projets à la version 1.1.0…**.
+3. Gardez cochés les projets à changer, parmi ceux marqués **Prêt à passer**. La fenêtre dit ce qui change pour chacun.
+4. Cliquez sur le bouton **Passer 2 projets**, qui indique le nombre choisi.
+
+Un projet qui demande un choix n’est pas changé ici : **Ouvrir** vous mène à sa fiche.
+Un projet clôturé ou archivé n’est pas proposé.
+
+Pour annuler, ouvrez la **Fiche projet** de chaque projet concerné, comme pour un projet seul.
+
+### Passer à une copie de sa méthode
+
+Vous avez copié la méthode d’un projet et retouché la copie. Le projet peut alors la suivre, une fois la copie publiée.
+
+1. Dans **Fiche projet**, section **Version de la méthode**, trouvez **Changer pour une copie de cette méthode**.
+2. Cliquez sur **Examiner le passage à « … »**, en face de la copie, et relisez ce qui change.
+3. Cliquez sur **Passer à « … »**. Le bouton donne le nom de la copie et sa version.
+
+Les éléments, leurs valeurs et leur historique sont gardés.
+
+**À savoir :**
+
+- Les modèles de documents de l’ancienne méthode ne servent plus au projet.
+- La disposition de votre tableau de bord est reprise si aucun projet n’utilise encore la copie. **Revenir à la méthode** la retire.
+- Seul **Annuler le changement de version** rend la méthode de départ.
+- Une méthode sans lien avec celle du projet n’est pas proposée. Une copie importée d’un autre Espace de travail non plus.
+
+### Comparer avec un autre projet
+
+Dans la section **Version de la méthode**, cliquez sur **Comparer avec un autre projet…**, puis choisissez l’autre projet.
+
+Un tableau met côte à côte la version, les étapes, les points de validation, les documents et les réunions obligatoires.
+Si les deux projets suivent la même méthode en deux versions, **Ce qui change** s’affiche dessous. Cette comparaison ne change rien.
+
+## Exemple : adapter une méthode pour un seul projet
+
+Camille Martin suit deux projets avec sa méthode « Site internet » 1.0.0. La fiche projet demande un « Montant estimé » :
+60 000 pour « Refonte du site », 20 000 pour « Page d’inscription ».
+
+Pour le premier projet seulement, elle veut recueillir des avis et faire valider le budget.
+Les gestes 3, 5 et 6 se font dans la **Vue simple** de l’éditeur, les gestes 2, 4, 7 et 8 dans les **Réglages avancés**.
+
+1. **Nouvelle version.** Sur la page de la méthode, elle clique sur **Nouvelle version**, puis **Créer le brouillon**.
+2. **Avis.** Dans **Types d’éléments**, elle ajoute le type « Contribution », avec un canal, une date et un avis.
+   Dans **Vues**, elle crée une vue « Contributions » qui montre ce seul type.
+3. **Étape.** Elle ajoute l’étape « Consultation » et la place en deuxième avec **Déplacer l’étape plus tôt**.
+   Elle y ajoute la réunion facultative « Atelier avec les utilisateurs ».
+4. **Rôles.** Dans l’onglet **Étapes**, sous **Rôles de projet**, elle ajoute « Responsable du budget » et « Suppléant ».
+5. **Point de validation.** Sur l’étape « Cadrage », elle ajoute « Arbitrage budgétaire ».
+   Le **Rôle décideur** est « Responsable du budget ». Elle coche **Approbation réservée au rôle** et prévoit « Suppléant » comme délégataire.
+6. **Document.** Pour ce point, elle ajoute « Accord budgétaire », obligatoire. La preuve exigée est **Visas nominatifs**, par le même rôle.
+7. **Règle.** Dans **Règles de la méthode**, elle crée « Petit montant ».
+   Si « Montant estimé » est inférieur à 40 000, le point et le document sont retirés.
+8. **Tableau de bord.** Avec **Composer le tableau de bord**, elle ajoute l’encart **Liste de la vue « Contributions »**.
+9. **Essai.** Dans **Essayer ma méthode**, elle compare 20 000 et 60 000. Le point n’apparaît que dans le second scénario.
+10. **Publication.** Elle publie la version 1.1.0, puis change la version de « Refonte du site » dans sa **Fiche projet**.
+
+« Page d’inscription » reste en 1.0.0 : rien n’y change.
+
+Dans « Refonte du site », rubrique **Étapes et jalons**, elle nomme Nadia Leroy responsable du budget et Hugo Bernard suppléant.
+Elle crée l’accord budgétaire et y dépose le fichier. Tant que le visa de Nadia Leroy manque, le point ne peut pas être approuvé.
+La suite est décrite dans [Étapes, jalons, changements et clôture](05-phases-jalons.md) et [Documents et modèles](08-documents-modeles.md).
+
+**À savoir :**
+
+- Placez une étape nouvelle après l’étape où en sont vos projets. Ils n’auront alors rien à rattraper.
+- Une règle ajoute ou retire un point d’étape. Elle n’agit ni sur la sortie d’une étape, ni sur la clôture.
+- Le point ne lit pas le budget suivi dans le projet : une personne décide, au vu du document.

@@ -2,1139 +2,1496 @@
 
 [Retour au sommaire](README.md)
 
-Ce chapitre décrit comment relier un projet à des fichiers d’échange (tableur CSV ou Excel, agenda ICS), à des outils
-(Redmine, GLPI, GitLab, OpenProject, GitHub, Azure DevOps, Jira, Trello, Asana, Todoist), à un serveur WebDAV ou
-CalDAV, à une messagerie, à Outlook et Microsoft 365, puis comment brancher des assistants d’IA. Microsoft
-Project Server, Notion, ClickUp et monday n’ont pas de connexion directe : passez par l’import d’un fichier (voir le [chapitre 10](10-import.md)).
+Ce chapitre explique comment relier Project OS à vos autres outils. Tout est facultatif : l’application fonctionne sans aucune
+connexion. **Aucune IA n’est nécessaire** : les assistants sont désactivés par défaut.
 
-**Aucune IA n’est nécessaire** : les assistants sont facultatifs et désactivés par défaut.
+Pour créer une connexion, ouvrez **Paramètres**, puis **Connecteurs**, et cliquez sur **Nouvelle connexion**. L’écran demande « Que
+voulez-vous relier ? ».
 
-**Projet supprimé** : ses connexions, agendas, canaux et messageries ne sont plus listés et n’envoient plus rien. Ils reviennent si
-vous restaurez le projet.
+| Vous voulez | Choisissez |
+|---|---|
+| Échanger un tableau, publier un agenda, lire les tickets d’un outil | **Un fichier** ou **Un outil** |
+| Garder un projet et un agenda à jour des deux côtés | **Un agenda, dans les deux sens** |
+| Lire et envoyer des courriels | **Un compte de messagerie** |
+| Utiliser Outlook, OneDrive ou Planner | **Un compte Microsoft 365** |
+| Utiliser Google Agenda ou Google Drive | **Un compte Google** |
+| Déposer ou reprendre des documents | **Un dossier Nextcloud ou WebDAV** |
+| Prévenir une équipe | **Un canal de discussion** |
+
+Un fichier et un outil sont décrits ci-dessous, les autres plus loin dans ce chapitre.
+
+![Page Connecteurs : les sept choix et deux connexions déjà reliées](images/img-connecteurs.webp)
+
+Une fois un projet relié à un fichier, à un outil ou à un agenda, ouvrez son volet **Fiche projet**, rubrique **Connecteurs**. Vous y
+lancez un échange et y lisez son historique.
+
+Microsoft Project Server, Notion, ClickUp et monday n’ont pas de connexion directe. Exportez un fichier depuis ces outils, puis
+importez-le (voir le [chapitre 10](10-import.md)).
 
 ## Synchroniser un projet avec un tableur
 
-1. Section **Connecteurs**, **Nouvelle connexion** : la page demande d’abord ce que vous reliez (un fichier, un outil,
-   un compte, un dossier, un canal) ; gardez « Un fichier (tableur ou agenda) ». Choisissez le **Projet** et donnez
-   un **Nom de la connexion**.
-2. **Nouveau fichier…** (ou **Fichier existant…**) : fichier d’échange CSV ou Excel `.xlsx`. Pour un classeur, choisissez
-   la **Feuille synchronisée**.
-3. Choisissez le **Type d’élément synchronisé** (par exemple les actions), les champs à synchroniser et, pour chacun,
-   **qui fait foi** (colonne **Système maître**) : le projet ou le fichier.
+Gardez les mêmes informations dans un projet et dans un fichier CSV ou Excel, que d’autres personnes peuvent remplir.
 
-![Nouvelle connexion](images/j01-connexion.webp)
+### Créer la connexion
 
-4. **Créer la connexion**, puis **Analyser la synchronisation**. L’analyse **n’écrit rien** : elle montre les
-   changements prévus des deux côtés.
-5. **Appliquer la synchronisation** pour exécuter.
+1. Dans **Nouvelle connexion**, choisissez le **Projet** et donnez un **Nom de la connexion**.
+2. Laissez **Tableur d’échange (CSV ou Excel)** et **Sur ce poste**.
+3. Cliquez sur **Nouveau fichier…**, ou sur **Fichier existant…** pour un tableau déjà commencé.
+4. Choisissez le **Type d’objet synchronisé** : les actions, par exemple.
+5. Pour un classeur Excel, vérifiez la **Feuille synchronisée**.
+6. Cochez les champs à échanger. Dans **Système maître**, dites qui fait foi pour chacun : **Project OS** ou **Fichier**.
+7. Cliquez sur **Créer la connexion**.
 
-Lors des synchronisations suivantes, l’analyse présente :
+![Connexion à un tableur : colonnes et système maître de chaque champ](images/img-echange-colonnes.webp)
 
-- les modifications de chaque côté ;
-- les **conflits** (même champ modifié des deux côtés), à trancher un par un (« Prendre la valeur du fichier » ou
-  celle du projet) ;
-- les valeurs inconnues (par exemple un statut que la méthode ne connaît pas), avec une correspondance à choisir ;
-- les lignes nouvelles ou disparues.
+**À savoir :**
 
-Le fichier ou l’outil a changé pendant que vous choisissiez ? Cliquez de nouveau sur **Synchroniser** ou sur **Relancer
-l’analyse**. Vos choix restent pour les lignes inchangées ; l’écran compte ceux qui sont à refaire.
+- Gardez la colonne « Référence » dans le fichier : elle relie chaque ligne à son élément.
+- Au premier échange, un tableau déjà rempli est rapproché du projet par la référence, puis par le titre. Vérifiez chaque ligne.
+- Rangez le fichier hors du dossier de l’Espace de travail. Un fichier ne sert qu’à une seule connexion.
+- Le type d’élément ne se change plus après la première synchronisation.
 
-![Analyse avec conflit](images/j02-analyse-conflit.webp)
+### Analyser, puis appliquer
 
-Un fichier d’échange en UTF-16 est refusé, avec le conseil de l’enregistrer en « CSV UTF-8 ». Un tableur d’échange
-de plus de 500 colonnes, ou de plus de 5 000 lignes de données (10 002 lignes lues), est refusé avec un message ; un
-classeur est coupé avant l’analyse. Une feuille petite (moins de 8 Mio et de 100 000
-lignes) est lue en entier et réécrite fidèlement, même mise en forme bien au-delà de ses données ; au-delà, le refus
-est présenté dans le plan et le fichier reste intact ; quand une politique d’application l’applique, ce refus est
-inscrit à l’historique, une seule fois par état du fichier. Une feuille dont les lignes mises en forme
-portent une cellule lointaine (jusqu’à la colonne XFD) est lue coupée, sans perte de valeur en silence ; sa réécriture
-reste fidèle sous la borne de cellules et est refusée au-delà, avec un message qui cite la borne et la cellule où elle
-est atteinte. Une feuille dont les numéros de lignes sautent est lue comme la même sans saut,
-quelle que soit l’écriture interne de ces numéros, même quand un commentaire interne du fichier cite une balise de
-ligne avant la ligne en cause ; aucune valeur n’est perdue en silence.
+1. Cliquez sur **Synchroniser** dans la liste, ou sur **Analyser la synchronisation** dans le détail de la connexion.
+2. Lisez les changements prévus des deux côtés. Rien n’est encore écrit.
+3. Faites les choix demandés, puis cliquez sur **Appliquer la synchronisation**.
 
-Si l’écriture échoue, **rien n’est modifié** et le message le dit ; relancez l’analyse.
+| L’analyse montre | Ce que vous faites |
+|---|---|
+| Un champ changé d’un seul côté | Rien : la valeur du système maître remplace l’autre. Lisez la ligne avant d’appliquer |
+| Un **conflit** : le champ a changé des deux côtés | Gardez la valeur de Project OS, prenez celle du fichier, ou ignorez |
+| Une valeur que la méthode ne connaît pas | Dans **Correspondances de valeurs**, choisissez la valeur équivalente. Ce choix est gardé |
+| Une ligne nouvelle dans le fichier | Laissez **Créer l’objet dans Project OS**, ou choisissez **Ignorer pour cette fois** |
+| Un élément nouveau dans le projet | Laissez **Ajouter la ligne au fichier**, ou choisissez **Ignorer pour cette fois** |
+| Une ligne disparue du fichier | Remettez-la, supprimez l’élément, ou ne le synchronisez plus. Sans choix, rien ne change |
+| Un élément supprimé du projet | Choisissez **Retirer la ligne du fichier** si elle ne sert plus. Sans choix, elle reste |
 
-![Échec sans modification](images/j02b-echec.webp)
+![Analyse avant l’échange : un conflit, un changement et un ajout](images/img-echange-conflit.webp)
 
-Une cellule contenant une **formule n’est jamais remplacée** : la synchronisation est alors refusée avec la cellule
-en cause.
+**À savoir :**
 
-![Formule protégée](images/ec30-02-formule.webp)
+- Un conflit sans réponse ne bloque que sa ligne. Le reste s’applique.
+- Une cellule vide efface la valeur du projet si le fichier est maître de ce champ.
+- Si une décision passe à un statut terminé, cochez la confirmation demandée sous le tableau.
+- La version précédente du fichier est gardée. L’écran indique où, après l’application.
 
-Les objets créés par la synchronisation indiquent leur provenance (connexion, fichier, ligne). La fiche dit « Repris de <connexion ou outil> le <date> » et l'issue de la dernière synchronisation de la connexion. Après un échec, l'historique de la connexion dit la cause en mots (connexion à l'outil, accès refusé, format, limite, modification faite en même temps ailleurs, ou cause non reconnue) et si elle est temporaire (« réessayez plus tard ») ou demande une action. Une lecture impossible de l'outil au moment d'appliquer y est aussi inscrite. Chaque synchronisation
-est inscrite à l’historique du projet et au détail de la connexion.
+### Si la synchronisation est refusée
 
-![Après redémarrage](images/j04-apres-redemarrage.webp)
+Quand le fichier ne peut pas être écrit, **rien n’est modifié** et le message le dit. Fermez le fichier s’il est ouvert dans Excel,
+puis cliquez sur **Relancer l’analyse**.
+
+Une cellule qui contient une **formule n’est jamais remplacée**. La synchronisation est refusée et le message cite la cellule.
+Remplacez la formule par une valeur, ou choisissez **Fichier** comme système maître de cette colonne.
+
+**À savoir :**
+
+- **Taille.** 10 Mo, 5 000 lignes et 500 colonnes au plus.
+- **Fichier CSV refusé.** Enregistrez-le depuis Excel au format « CSV UTF-8 ».
+- **Feuille très étendue.** Si l’écriture est refusée, supprimez les lignes vides et la mise en forme inutile sous vos données.
+- **Classeur Excel.** Les autres feuilles, les styles et les formules sont conservés.
+
+### Suivre et modifier une connexion
+
+Le bouton **Détail** ouvre une connexion. L’**Historique des synchronisations** dit ce qui a changé. Après un échec, il donne la cause
+et dit si vous pouvez réessayer plus tard.
+
+La fiche d’un élément repris indique d’où il vient, et quand. Chaque échange figure aussi dans la rubrique **Historique** du projet.
+
+- **Modifier** change le nom, les champs ou l’adresse. Pour un autre projet, créez une autre connexion.
+- **Retirer…** arrête la connexion, avec un motif. Les éléments, le fichier et l’historique restent.
+
+Une connexion reste sur le poste où vous la créez. Les autres personnes du projet ne la reçoivent pas.
+
+### Appliquer sans confirmer chaque ligne
+
+Pour un tableur ou un agenda publié, vous pouvez accepter d’avance certains changements.
+
+1. Ouvrez la connexion avec **Détail**. Dans **Politique d’écriture**, choisissez **Appliquer selon une politique**.
+2. Cochez ce que vous acceptez d’avance, puis cliquez sur **Enregistrer la politique**.
+3. À chaque échange, cliquez sur **Appliquer selon la politique**.
+
+**À savoir :**
+
+- La création d’éléments n’est pas cochée au départ.
+- La première synchronisation, les conflits, les suppressions et les décisions terminées demandent toujours votre accord.
+- Après une modification de la connexion, enregistrez de nouveau la politique.
 
 ## Publier un agenda
 
-**Nouvelle connexion**, **Agenda (ICS)**, choisissez le fichier et le **Nom de l’agenda**. Les échéances et réunions
-du projet sont écrites dans un fichier `.ics` que votre agenda peut lire (sens unique : du projet vers le fichier).
+Affichez les dates d’un projet dans votre agenda habituel. Project OS écrit un fichier `.ics` que votre agenda peut lire.
 
-**Heures des réunions.** Une réunion qui a une heure de début et de fin (dialogue **Planifier une réunion**, ou partie
-**Horaire** du bloc « Horaire et lieu » de la Préparation) est écrite de son début à sa fin, dans le fuseau horaire du poste où les heures ont été
-posées (par exemple Europe/Paris) ; une réunion sans heures, une échéance et un jalon restent en **journée entière**. Quand
-vous déplacez une réunion (autre jour ou autres heures), le prochain export garde le même événement et en monte le numéro
-de révision : l’agenda qui relit le fichier, ou la collection CalDAV, remplace l’ancienne entrée, sans doublon.
+1. Dans **Nouvelle connexion**, choisissez le projet, donnez un nom, puis choisissez **Agenda (ICS)**.
+2. Gardez **Agenda sortant (Project OS vers fichier)**.
+3. Dites où écrire : **Sur ce poste**, **Sur un serveur WebDAV (dont Nextcloud)** ou **Dans un agenda CalDAV**.
+4. Choisissez le fichier avec **Nouveau fichier…**, ou saisissez l’adresse du serveur et votre identifiant.
+5. Vérifiez le **Nom de l’agenda** : au départ, c’est celui du projet.
+6. Décochez ce que vous ne publiez pas : **Échéances des actions**, **Dates prévues des jalons d’étape** ou **Réunions**.
+7. Cliquez sur **Créer la connexion**, puis analysez et appliquez, comme pour un tableur.
 
-![Agenda ICS](images/j03-agenda.webp)
+**À savoir :**
+
+- L’agenda ne se met pas à jour tout seul. Synchronisez de nouveau après un changement de date.
+- Réservez le fichier à cette connexion : son contenu est remplacé à chaque échange.
+- Une réunion qui a des heures les garde, avec leur fuseau horaire. Sans heures, elle occupe la journée entière, comme une échéance.
+- Une réunion déplacée remplace l’ancienne, sans doublon. Un élément annulé ou sans date sort de l’agenda.
+- Un changement fait dans l’agenda ne revient pas dans le projet. Pour cela, reliez l’agenda dans les deux sens.
+- Un agenda CalDAV est tenu sur un serveur, comme Nextcloud. Réservez-en un à cette connexion : son adresse se termine par « / ».
+- Pour un serveur, enregistrez votre mot de passe après la création, comme pour un fichier WebDAV (plus bas).
+
+## Reprendre les événements d’un fichier d’agenda
+
+Transformez les événements d’un fichier `.ics` en réunions ou en actions, puis suivez leurs changements. Pour une reprise unique,
+l’import suffit (voir le [chapitre 10](10-import.md)).
+
+1. Dans **Nouvelle connexion**, choisissez le projet, donnez un nom, puis choisissez **Agenda (ICS)**.
+2. Choisissez **Agenda entrant (fichier vers Project OS)**, puis le fichier avec **Fichier existant…**.
+3. Choisissez le type d’élément à créer. Vérifiez les champs à remplir : titre, date, description.
+4. Cliquez sur **Créer la connexion**, puis analysez et appliquez comme pour un tableur.
+
+Pour une mise à jour, remplacez le fichier par sa nouvelle version, puis synchronisez : aucun doublon n’est créé.
+
+**À savoir :**
+
+- Le fichier est sur ce poste. Il n’est jamais modifié.
+- **Le fichier fait foi.** Sa valeur remplace la vôtre. Si les deux ont changé, prenez celle du fichier ou ignorez.
+- Les heures ne remplissent pas l’horaire de la réunion. Pour les reprendre, reliez l’agenda dans les deux sens.
+- Un fichier qui contient un événement répété est refusé en entier.
+- Un événement annulé ou disparu est signalé. L’élément du projet reste.
 
 ## Fichier sur un serveur WebDAV
 
-Une connexion peut viser un fichier sur un serveur WebDAV (case « Sur un serveur WebDAV (dont Nextcloud) »), avec
-**Tester la connexion** en lecture seule, puis le même cycle analyse et application. Une **politique** peut autoriser
-l’application sans confirmation de certains changements ; les créations d’objets restent refusées par défaut.
+Partagez le tableur ou l’agenda par un serveur de fichiers, comme Nextcloud.
 
-![WebDAV : politique](images/m05-webdav-politique.webp)
+1. Dans **Nouvelle connexion**, choisissez **Tableur d’échange (CSV ou Excel)** ou **Agenda (ICS)**.
+2. Choisissez **Sur un serveur WebDAV (dont Nextcloud)**.
+3. Saisissez l’adresse complète du fichier, avec son nom, puis votre **Identifiant**.
+4. Réglez le reste comme pour un fichier de ce poste, puis cliquez sur **Créer la connexion**.
+5. Dans **Serveur WebDAV**, saisissez votre **Mot de passe d’application**, puis cliquez sur **Enregistrer dans le coffre**.
+6. Cliquez sur **Tester la connexion** : rien n’est écrit.
+7. Analysez, puis appliquez.
 
-## Redmine (auto-hébergé)
+Un mot de passe d’application se crée dans votre compte, sur le serveur. Il ne sert qu’à Project OS.
 
-**Redmine** est le premier outil lu par connexion directe (« Un outil ») : les demandes de votre
-instance (`/issues.json`) deviennent des objets du projet ; la lecture n’écrit rien dans Redmine (pour renvoyer vos changements : dernière section de ce chapitre). Comme pour tous les outils de ce chapitre, vérifiez la compatibilité avec votre instance par **Tester la connexion**.
+**À savoir :**
 
-1. **Prérequis côté Redmine** : l’administrateur de l’instance active « Activer l’API REST » (Administration, Configuration,
-   API) ; vous relevez votre **clé d’API** (Mon compte, Clé d’accès API).
-2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) » : saisissez l’**adresse de votre
-   Redmine** (par exemple `https://redmine.mon-organisation.fr`, sans `/issues.json`), authentification **Jeton**. Filtres
-   facultatifs : projet Redmine (identifiant) et statuts (`*` tous — valeur de départ, `o` ouverts, `c` fermés).
-3. Après la création, saisissez la **clé d’API** dans « Jeton » puis « Enregistrer dans le coffre » : elle reste dans le coffre
-   du poste (elle part dans l’en-tête `X-Redmine-API-Key`, jamais dans l’adresse). **Tester la connexion** fait un seul `GET`.
-4. **Analyser** puis **Appliquer** : les colonnes lues sont Titre, Statut, Priorité, Auteur, Responsable (la personne assignée),
-   Projet, Début, Échéance, Avancement (%), Mis à jour. Les **noms de statut sont ceux de votre instance** (modifiables par son
-   administrateur) : associez-les aux états du projet dans l’analyse ; rien n’est supposé.
+- Le dossier doit déjà exister sur le serveur. Le fichier est créé s’il manque.
+- Le mot de passe reste dans le coffre de ce poste. Il n’est ni dans l’Espace de travail, ni dans ses sauvegardes.
+- Après un changement de serveur ou d’identifiant, ressaisissez le mot de passe.
+- Si quelqu’un a modifié le fichier entre-temps, rien n’est écrasé. Relancez l’analyse.
+- Préférez une adresse en `https`. En `http`, cochez « Liaison non chiffrée (http) vers un autre poste acceptée ».
 
-Un refus
-(clé inconnue ou API non activée) est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez la clé, puis le réglage
-de l’API sur l’instance. Si l’analyse d’une connexion à un outil est refusée parce que sa **clé de comparaison** manque
-ou est illisible sur ce poste (coffre des secrets remplacé, autre session, poste restauré), vous pouvez choisir **Réinitialiser la comparaison de cette connexion…** puis confirmer : aucun lien n’est supprimé ni aucun objet
-modifié, et les champs dont la valeur diffère entre l’outil et le projet sont rendus en conflit, à arbitrer.
+## Lire les tickets ou les tâches d’un outil
 
-## GLPI (auto-hébergé, versions 10 à 12)
+Suivez dans un projet les tickets, demandes ou tâches tenus dans un autre outil. Une synchronisation n’écrit rien dans l’outil.
 
-Les **tickets d’un projet GLPI** deviennent des objets du projet, sans export de fichier, en **lecture seule** : rien n’est
-jamais renvoyé à GLPI. Vérifiez la compatibilité avec votre GLPI par **Tester la connexion**. L’import d’un fichier CSV exporté de GLPI reste possible (voir le [chapitre 10](10-import.md)).
+| Outil | Choix dans la liste **Connecteur** | Renvoi possible |
+|---|---|---|
+| Redmine | Redmine : demandes | Oui |
+| GLPI 10 à 12, avec une clé | GLPI : tickets d’un projet | Non |
+| GLPI 11 et suivants, sans clé | GLPI 11 : tickets d’un projet, par sa page de connexion | Non |
+| GitLab | GitLab : tickets d’un projet | Oui |
+| GitHub | GitHub : tickets d’un dépôt | Oui |
+| OpenProject | OpenProject : lots de travaux | Oui |
+| Azure DevOps Server | Azure DevOps Server : éléments de travail | Oui |
+| Azure DevOps en ligne | Azure DevOps en ligne : éléments de travail | Non |
+| Asana | Asana : tâches d’un projet | Non |
+| Todoist | Todoist : tâches en cours d’un projet | Non |
+| Jira Cloud | Jira Cloud : tickets d’un projet | Oui |
+| Jira Data Center | Jira Data Center : tickets d’un projet | Non |
+| Trello | Trello : cartes d’un tableau | Oui |
 
-1. **À demander à l’administrateur de GLPI** (Configuration, Générale, onglet API) : « Activer l’API Rest » et « Activer la
-   connexion avec un jeton externe » ; un client d’API qui accepte l’adresse de votre poste ; s’il a fixé un **jeton
-   d’application** pour ce client, demandez-le.
-2. **Votre clé** : dans GLPI, Mes préférences, onglet « Clés d’accès distant », « Jeton d’API » (Régénérer, puis copier). Elle
-   donne **les droits de votre compte GLPI** : gardez-la comme un mot de passe.
-3. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) », connecteur **GLPI : tickets d’un projet** : numéro du projet GLPI
-   (l’« ID » de sa fiche), adresse de GLPI telle qu’elle s’ouvre dans le navigateur (par exemple
-   `https://glpi.mon-organisation.fr`), authentification **Clé d’accès personnelle**.
-4. Après la création, saisissez la clé et, s’il en faut un, le jeton d’application, puis « Enregistrer dans le coffre » : ils
-   sont gardés ensemble (en ressaisissant la clé, ressaisissez aussi le jeton d’application). **Tester la connexion** ouvre une
-   session GLPI, lit la première page, puis ferme la session.
-5. **Analyser** puis **Appliquer** : colonnes Titre, Statut, Priorité, Urgence, Type, Catégorie, Ouverture, Échéance,
-   Résolution, Clôture, Mis à jour, Entité. Statut, priorité, urgence et type sont écrits avec les mots de GLPI (« Nouveau »,
-   « En cours (Attribué) », « En attente », « Résolu », « Clos »…). Aucune colonne de personne (demandeur, technicien) ni de
-   texte libre n’est lue.
+Le **renvoi** envoie vos changements dans l’outil, après votre accord. Il se règle à part : voyez « Renvoyer vos changements vers
+l’outil », à la fin de ce chapitre.
 
-À chaque lecture, une session GLPI est ouverte avec la clé puis **fermée**, même en cas d’échec ; la clé ne part qu’à
-l’ouverture, jamais dans une adresse ; le jeton de session n’est jamais gardé. Un refus de GLPI est expliqué par un texte de
-Project OS (connexion par jeton désactivée, clé non reconnue, jeton d’application exigé, droit manquant…). Limites : GLPI 9.5
-ne permet pas de chercher les tickets par projet (refus qui le dit) ; un numéro de projet inconnu donne 0 ticket ; 2 500 tickets
-au plus par projet (50 pages de 50) ; si l’administrateur a baissé le nombre de lignes par page sous 50, la lecture s’arrête
-avec un message qui le dit. 
+### Créer la connexion à l’outil
 
-### GLPI 11 et suivants : se connecter par la page de GLPI
+Il vous faut une clé ou un jeton : un long code, créé dans l’outil, qui remplace votre mot de passe. Les sections suivantes disent où le
+trouver. Seul GLPI 11 permet de s’en passer.
 
-Vous vous connectez sur la page de GLPI, avec votre compte habituel. Vous n’avez aucune clé à recopier.
+1. Dans **Nouvelle connexion**, choisissez le projet et donnez un nom.
+2. Laissez **Tableur d’échange (CSV ou Excel)**, puis choisissez **Depuis un outil**.
+3. Choisissez l’outil dans la liste **Connecteur**. L’authentification est alors déjà choisie.
+4. Remplissez l’**Adresse de base de l’outil (API)** et les champs demandés.
+5. Choisissez le type d’élément à créer et cochez les champs utiles.
+6. Pour suivre l’avancement, cochez aussi le **Statut** : il n’est pas coché au départ.
+7. Cliquez sur **Créer la connexion**.
+8. Dans **Accès à l’outil**, saisissez la clé ou le jeton, puis cliquez sur **Enregistrer dans le coffre**.
+9. Cliquez sur **Tester la connexion**.
 
-1. **À demander à l’administrateur de GLPI** : un client OAuth (Configuration, Clients OAuth) avec le droit « api » et l’adresse
-   de retour `http://127.0.0.1/project-os`. Il vous donne l’identifiant et le secret du client. L’API de GLPI doit être en
-   version 2.3 ou plus.
-2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) », connecteur **GLPI 11 : tickets d’un projet, par sa page de
-   connexion** : numéro du projet, adresse de GLPI en **https**, identifiant du client.
-3. Dans « Accès à l’outil », enregistrez le secret du client, puis **Se connecter à l’outil**. Votre navigateur s’ouvre sur
-   GLPI. Revenez ensuite dans Project OS, puis **Tester la connexion**.
+Les liaisons avec ces outils n’ont pas encore été essayées avec un vrai compte. Commencez par un projet d’essai.
 
-La connexion se renouvelle seule. Si GLPI y met fin, Project OS vous demande de vous reconnecter. « Se déconnecter » efface les
-jetons de ce poste. Les mêmes colonnes sont lues, et rien n’est renvoyé à GLPI. **État** : testé sur serveur simulé ; un essai
-avec un vrai GLPI 11 reste à faire.
+### Reprendre et mettre à jour les tickets
 
-**Changer d’outil** : retirez l’ancienne connexion, puis créez la nouvelle. À son premier échange, les éléments déjà repris sont retrouvés par leur titre (ligne « rapprochée … par son titre ») : ni doublon ni perte ; ils sont ensuite suivis par le numéro du nouvel outil, et leur fiche dit « suivi aujourd’hui par <outil>, numéro … ». Ce n’est pas le même élément ? Choisissez « Créer l’objet dans Project OS » sur la ligne. Un titre porté par plusieurs éléments ou enregistrements n’est rapproché de rien : la ligne le dit et est ignorée, sauf si vous choisissez de créer l’élément. Si l’ancienne connexion n’est pas retirée, rien n’est rapproché. Ce rapprochement n’a lieu qu’au premier échange.
+1. Cliquez sur **Analyser la synchronisation**.
+2. Dans **Correspondances de valeurs**, associez chaque statut ou priorité de l’outil à une valeur du projet. Ce choix est gardé.
+3. Relisez les lignes, puis cliquez sur **Appliquer la synchronisation**.
 
-## GitLab (auto-hébergé)
+Une ligne dont une valeur n’a pas de correspondance n’est pas reprise. Les autres le sont. Recommencez quand vous voulez des nouvelles de
+l’outil : rien ne se met à jour tout seul.
 
-**GitLab** (installé chez vous, ou en ligne avec l’adresse `https://gitlab.com`) se lit par connexion directe (« Un outil ») : les
-tickets d’**un projet** (`/api/v4/projects/<projet>/issues`) deviennent des objets du projet ; la lecture n’écrit rien dans
-GitLab (pour renvoyer vos changements : dernière section de ce chapitre). Vérifiez la compatibilité avec votre GitLab par **Tester la connexion**.
+**À savoir :**
 
-1. **Prérequis côté GitLab** : créez un jeton d’accès (personnel, de projet ou de groupe) avec la portée **`read_api`**.
-2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) » : saisissez l’**adresse de votre
-   GitLab** (par exemple `https://gitlab.mon-organisation.fr`, sans `/api/v4`), authentification **Jeton**, puis le **projet** : son
-   numéro ou son chemin complet (`groupe/projet`). Filtre facultatif : états (`all` tous — valeur de départ, `opened`, `closed`).
-3. Après la création, saisissez le **jeton** dans « Jeton » puis « Enregistrer dans le coffre » : il reste dans le coffre du poste (il
-   part dans l’en-tête `PRIVATE-TOKEN`, jamais dans l’adresse). **Tester la connexion** fait un seul `GET`.
-4. **Analyser** puis **Appliquer** : colonnes lues Titre, Statut (`opened` ou `closed`), Auteur, Responsable, Étiquettes, Jalon,
-   Début, Échéance, Mis à jour. L’identifiant retenu est le **numéro du ticket dans le projet** (`iid`, « #12 ») ; un ticket
-   déplacé vers un autre projet change de numéro et se lirait comme un nouveau ticket.
+- **L’outil fait foi.** Sa valeur remplace la vôtre dans les champs cochés. Avec le renvoi, envoyez d’abord vos changements.
+- **Conflit.** Si les deux côtés ont changé, choisissez **Prendre la valeur de la source** ou **Ignorer (rien n’est écrit)**.
+- **Ticket disparu de l’outil.** Il est signalé. L’élément du projet reste.
+- **Filtre.** Si vous ne lisez que les tickets ouverts, un ticket fermé ensuite est signalé comme disparu.
+- **Quantité.** 5 000 enregistrements au plus par lecture. Au-delà, rien n’est repris : utilisez un filtre s’il y en a un.
+- **Clé et jeton.** Ils donnent vos droits dans l’outil et restent dans le coffre de ce poste. **Effacer le secret** les retire.
+- **Accès refusé (401 ou 403).** Vérifiez la clé, sa durée de validité, puis vos droits dans l’outil.
+- **Outil lent.** Cliquez sur **Modifier** et augmentez le **Délai maximal d’un échange (secondes)**, jusqu’à 600.
+- **Plusieurs projets.** Créez une connexion par projet de l’outil.
 
-Un refus (jeton inconnu ou accès au projet interdit) est rendu comme « accès refusé par l’outil (401 ou 403) ».
+### Passer d’un outil à un autre
 
-## OpenProject (auto-hébergé)
+Vous changez d’outil ? Vos éléments déjà repris peuvent suivre, sans doublon.
 
-**OpenProject** se lit comme Redmine par connexion directe (« Un outil ») : les **lots de travaux**
-de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; la lecture n’écrit rien dans OpenProject (pour renvoyer vos changements : dernière section de ce chapitre).
-Vérifiez la compatibilité avec votre instance par **Tester la connexion**.
+1. Retirez l’ancienne connexion avec **Retirer…**. Sinon, rien n’est rapproché.
+2. Créez la nouvelle connexion avec le même type d’élément, puis lancez l’analyse.
+3. Vérifiez les lignes : les éléments déjà repris sont retrouvés par leur titre.
+4. Si ce n’est pas le même élément, choisissez **Créer l’objet dans Project OS**.
 
-1. **Prérequis côté OpenProject** : l’administrateur autorise l’authentification **Basic** de l’API ; vous créez votre **clé
-   d’API** (Mon compte, Jetons d’accès).
-2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) » : saisissez l’**adresse de votre
-   OpenProject** (par exemple `https://openproject.mon-organisation.fr`, sans `/api/v3`), authentification **Identifiant et
-   mot de passe d’application**, identifiant : le mot **`apikey`**, tel quel.
-3. Après la création, saisissez votre **clé d’API** dans « Jeton d’accès ou clé d’API » (fiche « Accès à l’outil ») puis « Enregistrer dans le coffre » : elle reste
-   dans le coffre du poste. **Tester la connexion** fait un seul `GET`.
-4. **Analyser** puis **Appliquer** : les colonnes lues sont Titre, Statut, Type, Priorité, Auteur, Responsable (la personne
-   assignée), Projet, Début, Échéance, Avancement (%), Mis à jour. Par défaut **tous les statuts** sont lus (OpenProject ne rend
-   que les lots ouverts sans filtre) ; le champ facultatif « Filtres OpenProject » prend le JSON d’OpenProject, par exemple
-   `[{"status":{"operator":"o","values":[]}}]` pour les lots ouverts seulement. Les **noms de statut, de type et de priorité
-   sont ceux de votre instance** : associez-les aux états du projet dans l’analyse ; rien n’est supposé.
+La fiche dit ensuite « suivi aujourd’hui par … », avec le nouveau numéro.
 
-Les pages sont lues en suivant le lien « page suivante » que donne OpenProject (son paramètre `offset` est un numéro de page).
-Un refus est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez l’identifiant `apikey` et la clé, puis le réglage
-Basic de l’API et vos droits de voir les lots de travaux. Le secret se saisit dans le champ « Jeton d’accès ou clé d’API ».
+**À savoir :**
 
-## Azure DevOps Server (sur site)
+- Ce rapprochement n’a lieu qu’au premier échange. Il ne concerne pas les éléments que vous avez saisis vous-même.
+- Un titre porté par plusieurs éléments n’est pas rapproché. Sa ligne est ignorée, sauf si vous choisissez de créer l’élément.
 
-**Azure DevOps Server** se lit comme Redmine par connexion directe (« Un outil ») : les **éléments de
-travail** d'un projet de votre collection deviennent des objets du projet ; la lecture n’écrit rien dans Azure DevOps (pour renvoyer vos changements : dernière section de ce chapitre).
-Vérifiez la compatibilité avec votre serveur par **Tester la connexion** : ce que le serveur ne documente pas peut varier
-d'une version à l'autre.
+### Après un changement de poste
 
-1. **Prérequis côté Azure DevOps** : vous créez un **jeton d'accès personnel** (Paramètres utilisateur, Jetons d'accès personnels)
-   qui permet de lire les éléments de travail ; le droit de lire le flux de rapport des éléments de travail est propre au
-   serveur : si la lecture est refusée, demandez ce droit à l'administrateur.
-2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) » : saisissez l'**adresse de
-   votre collection** (par exemple `https://devops.mon-organisation.fr/tfs/MaCollection`, sans le projet ni `/_apis`),
-   authentification **Identifiant et mot de passe d'application**, identifiant : **un mot quelconque non vide** (par exemple
-   `pat` ; le moteur l'exige, le jeton seul compte), puis le **nom exact du projet**.
-3. Après la création, saisissez votre **jeton** dans « Jeton d’accès ou clé d’API » (fiche « Accès à l’outil ») puis « Enregistrer dans le coffre » : il reste
-   dans le coffre du poste. **Tester la connexion** fait un seul `GET`.
-4. **Analyser** puis **Appliquer** : colonnes lues Titre, Statut, Type, Responsable, Auteur, Étiquettes, Zone, Itération, Projet.
-   Une seule ligne par élément (dernière révision). Aucune colonne de date : les noms de ces champs n'ont pas été lus dans les
-   sources. Les **noms d'état et de type sont ceux de votre processus** : associez-les aux états du projet dans l'analyse.
+Ressaisissez la clé ou le jeton. Si l’analyse dit que les liens « ne peuvent plus être comparés sur ce poste » :
 
-Réglages facultatifs : « Version de l’API » (7.0 par défaut ; **la version d'API à employer dépend de votre version d'Azure DevOps Server** : en cas de refus 400, essayez une autre version, par exemple 6.0 ou 5.0) et « Types d’éléments » (par exemple `Task,Bug`).
-Les pages sont lues avec le jeton de reprise rendu par le serveur. Le projet est dans l'adresse : une collection de plusieurs
-projets demande une connexion par projet. Un refus est rendu comme « accès refusé par l'outil (401 ou 403) » : vérifiez le jeton,
-sa durée de validité, ses droits et le nom du projet. Le choix d'authentification « Identifiant et mot de passe d'application » désigne ici votre jeton ; la fiche d'accès et les
-messages du coffre le nomment « jeton d'accès ou clé d'API » (par exemple « Aucun jeton d'accès ni clé d'API enregistré dans
-le coffre du poste »).
+1. Cliquez sur **Réinitialiser la comparaison de cette connexion…**, puis sur **Confirmer la réinitialisation**.
+2. Relisez la nouvelle analyse. Les champs différents entre l’outil et le projet deviennent des conflits à trancher.
 
-### Azure DevOps en ligne
+Aucun lien n’est supprimé et aucun élément ne change.
 
-Même lecture pour une organisation sur `dev.azure.com` : choisissez **Azure DevOps en ligne : éléments de travail**. L’adresse
-est celle de l’organisation, sans le projet. Le jeton d’accès personnel et l’identifiant se saisissent comme ci-dessus.
+## Redmine
+
+Reprenez les demandes de votre Redmine.
+
+- **À demander à l’administrateur** : activer l’API REST, dans Administration, Configuration, API.
+- **Votre clé** : dans Redmine, Mon compte, Clé d’accès API.
+- **Adresse** : celle de votre Redmine, par exemple `https://redmine.mon-organisation.fr`.
+- **Filtres facultatifs** : l’identifiant d’un projet Redmine, et les statuts (`o` ouverts, `c` fermés). Sans filtre, tout est lu.
+
+**Colonnes lues** : Titre, Statut, Priorité, Auteur, Responsable, Projet, Début, Échéance, Avancement (%), Mis à jour.
+
+## GLPI
+
+Reprenez les tickets d’un projet GLPI. Avec GLPI 11, préférez la page de connexion : vous n’avez aucune clé à recopier. Vous pouvez
+aussi importer un fichier CSV exporté de GLPI (voir le [chapitre 10](10-import.md)).
+
+**Colonnes lues** : Titre, Statut, Priorité, Urgence, Type, Catégorie, Ouverture, Échéance, Résolution, Clôture, Mis à jour, Entité.
+
+**À savoir :**
+
+- Il faut le **numéro du projet GLPI** : c’est l’« ID » affiché sur sa fiche.
+- Une lecture reprend 2 500 tickets au plus par projet.
+- Le demandeur, le technicien et les textes libres ne sont pas lus.
+
+### GLPI 11 et suivants : par la page de connexion
+
+**À demander à l’administrateur** : un client OAuth, dans Configuration, Clients OAuth. Il lui donne le droit « api » et l’adresse de
+retour `http://127.0.0.1/project-os`. Il vous remet l’identifiant et le secret de ce client.
+
+1. Choisissez le connecteur **GLPI 11 : tickets d’un projet, par sa page de connexion**.
+2. Saisissez l’adresse de GLPI, en `https`, le numéro du projet et l’**Identifiant du client**.
+3. Cliquez sur **Créer la connexion**.
+4. Dans **Accès à l’outil**, saisissez le **Secret du client**, puis cliquez sur **Enregistrer dans le coffre**.
+5. Cliquez sur **Se connecter à l’outil**. Votre navigateur s’ouvre sur GLPI : connectez-vous avec votre compte habituel, puis acceptez si la page
+   le demande.
+6. Revenez dans Project OS et cliquez sur **Tester la connexion**.
+
+**À savoir :**
+
+- La connexion se renouvelle seule. Si GLPI y met fin, Project OS vous demande de vous reconnecter.
+- Si le navigateur ne s’ouvre pas, copiez l’adresse affichée et collez-la dans votre navigateur.
+- **Se déconnecter** efface votre accès de ce poste.
+- **Ressource introuvable (404).** Vérifiez le numéro du projet. L’API de GLPI doit être en version 2.3 ou plus.
+
+### GLPI 10 à 12 : avec une clé d’accès
+
+- **À demander à l’administrateur** : activer l’API REST et la connexion avec un jeton externe, dans Configuration, Générale, API.
+- **À lui demander aussi** : un client d’API qui accepte l’adresse de votre poste, et son jeton d’application s’il en existe un.
+- **Votre clé** : dans GLPI, Mes préférences, onglet « Clés d’accès distant », « Jeton d’API ».
+- **Adresse** : celle de GLPI dans votre navigateur, par exemple `https://glpi.mon-organisation.fr`.
+
+**À savoir :**
+
+- La clé et le jeton d’application se saisissent ensemble, après la création. Pour changer l’un, ressaisissez les deux.
+- **0 ticket lu.** Vérifiez le numéro du projet : un numéro inconnu ne donne pas d’erreur.
+- GLPI 9.5 ne convient pas : passez par l’import d’un fichier.
+
+## GitLab
+
+Reprenez les tickets d’un projet GitLab, installé chez vous ou en ligne.
+
+- **Votre jeton** : dans GitLab, Préférences, Jetons d’accès, avec la portée `read_api`. Un jeton de projet ou de groupe convient aussi.
+- **Adresse** : celle de votre GitLab, par exemple `https://gitlab.mon-organisation.fr`, ou `https://gitlab.com`.
+- **Projet** : son numéro ou son chemin complet, par exemple `groupe/projet`.
+- **Filtre facultatif** : `opened` ne prend que les tickets ouverts, `closed` les fermés. Sans filtre, tous sont lus.
+
+**Colonnes lues** : Titre, Statut (`opened` ou `closed`), Auteur, Responsable, Étiquettes, Jalon, Début, Échéance, Mis à jour.
+
+Un ticket déplacé vers un autre projet GitLab change de numéro. Il est alors lu comme un nouveau ticket.
+
+## GitHub
+
+Reprenez les tickets (« issues ») d’un dépôt GitHub.
+
+- **Votre jeton** : un jeton d’accès personnel, créé dans Settings, Developer settings. Il doit pouvoir lire les tickets du dépôt.
+- **Adresse** : `https://api.github.com`. Pour un GitHub installé chez vous : `https://votre-instance/api/v3`.
+- **Dépôt** : son propriétaire, compte ou organisation, et son nom.
+- **Filtre facultatif** : `open` ne prend que les tickets ouverts, `closed` les fermés. Sans filtre, tous sont lus.
+
+**Colonnes lues** : Titre, Statut (`open` ou `closed`), Auteur, Responsable, Étiquettes, Jalon, Mis à jour, Fermé le, Adresse.
+Aucune échéance n’est lue.
+
+**À savoir :**
+
+- Les demandes de fusion (« pull requests ») ne sont pas reprises, mais elles comptent dans la limite de 5 000.
+- Un ticket transféré vers un autre dépôt est lu comme un nouveau ticket.
+
+## OpenProject
+
+Reprenez les lots de travaux de votre OpenProject.
+
+- **À demander à l’administrateur** : autoriser l’authentification « Basic » de l’API.
+- **Votre clé** : dans OpenProject, Mon compte, Jetons d’accès, Clé d’API.
+- **Adresse** : celle de votre OpenProject, par exemple `https://openproject.mon-organisation.fr`.
+- **Identifiant** : le mot `apikey`, tel quel. La clé se saisit après la création.
+
+**Colonnes lues** : Titre, Statut, Type, Priorité, Auteur, Responsable, Projet, Début, Échéance, Avancement (%), Mis à jour.
+
+Tous les statuts sont lus. Pour les lots ouverts seulement, saisissez `[{"status":{"operator":"o","values":[]}}]` dans
+**Filtres OpenProject**.
+
+## Azure DevOps
+
+Reprenez les éléments de travail d’un projet Azure DevOps, installé chez vous ou en ligne.
+
+- **Votre jeton** : dans Azure DevOps, Paramètres utilisateur, Jetons d’accès personnels, avec la lecture des éléments de travail.
+- **Adresse, installé chez vous** : celle de la collection, comme `https://devops.mon-organisation.fr/tfs/MaCollection`.
+- **Adresse, en ligne** : celle de l’organisation, comme `https://dev.azure.com/mon-organisation`.
+- **Projet** : son nom exact, dans son propre champ et non dans l’adresse.
+- **Identifiant** : un mot de votre choix, par exemple `pat`. Il ne peut pas rester vide.
+
+**Colonnes lues** : Titre, Statut, Type, Responsable, Auteur, Étiquettes, Zone, Itération, Projet. Aucune date n’est lue.
+
+**À savoir :**
+
+- **Refus 400.** Changez la **Version de l’API**, par exemple 6.0 ou 5.0 sur un serveur plus ancien.
+- **Accès refusé.** Vérifiez aussi le nom du projet. L’administrateur peut devoir vous ouvrir la lecture des éléments de travail.
+- **Types d’éléments.** Pour n’en lire que certains, séparez-les par une virgule : `Task,Bug`.
 
 ## Asana et Todoist
 
-« Nouvelle connexion », « Un outil (GLPI, Jira…) » lit les tâches d’**un projet**. Rien n’est écrit dans l’outil.
+Reprenez les tâches d’un projet Asana ou Todoist.
 
-| Outil | Projet à saisir | Jeton | À savoir |
-|---|---|---|---|
-| Asana | numéro dans l’adresse de la page du projet | jeton d’accès personnel (console des développeurs) | l’organisation peut interdire ces jetons ; les sous-tâches ne sont pas demandées |
-| Todoist | identifiant à la fin de l’adresse du projet | jeton d’API (Paramètres, Intégrations, Développeur) | seules les tâches en cours sont lues : une tâche terminée est signalée comme absente |
-
-**État** : testé sur serveur simulé ; un essai avec un vrai compte reste à faire.
-
-## Jira et Trello
-
-### Jira Data Center (sur site)
-
-Choisissez **Jira Data Center : tickets d’un projet**. Saisissez la clé du projet et l’adresse de votre Jira. Le jeton est un
-**jeton d’accès personnel**, créé dans votre profil Jira (Jira 8.14 ou plus récent). Les colonnes sont celles de Jira Cloud.
-Rien n’est renvoyé à Jira Data Center. **État** : testé sur serveur simulé.
-
-### Jira Cloud
-
-**Jira Cloud** se lit comme Redmine par connexion directe (« Un outil ») : les tickets d’**un
-projet** de votre site deviennent des objets du projet ; la lecture n’écrit rien dans Jira (pour renvoyer vos changements : dernière section de ce chapitre). Vérifiez la compatibilité avec votre site par **Tester la connexion**.
-
-1. **Prérequis côté Atlassian** : créez un **jeton d’API** dans les réglages de sécurité de votre compte Atlassian (ce n’est pas
-   votre mot de passe). Le jeton voit ce que votre compte voit dans Jira.
-2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) », connecteur **Jira Cloud :
-   tickets d’un projet** : adresse de votre site (par exemple `https://mon-organisation.atlassian.net`, sans `/rest/api/3`),
-   authentification **Identifiant et mot de passe d’application** (la seule offerte ; toute autre est refusée), identifiant :
-   **l’adresse électronique de votre compte Atlassian**.
-3. **Projet Jira** (obligatoire) : la **clé** du projet (par exemple `ABC` : les lettres qui précèdent le numéro d’un ticket
-   « ABC-12 »), en majuscules, chiffres et « _ » admis après la première lettre, 2 à 10 caractères. **Sans projet, la connexion
-   n’est pas créée** et aucune requête ne part. La connexion lit les tickets de ce projet seulement
-   (`project = "ABC" ORDER BY created ASC`) ; pour plusieurs projets, créez une connexion par projet.
-4. **Requête JQL facultative** : choisissez à la place le connecteur **Jira Cloud : tickets d’un projet, filtrés par une requête
-   JQL**. La requête saisie **s’ajoute** au projet, entre parenthèses (`project = "ABC" AND (votre requête) ORDER BY created
-   ASC`) : elle ne peut pas lire hors du projet choisi.
-   Exemples : `status = "En cours"`, `labels in (web, urgent)`, `summary ~ "l'intranet"`. La règle exacte de la requête saisie :
-   - elle ne contient pas les mots `ORDER BY` (majuscules ou minuscules, un ou plusieurs blancs entre les deux), **même dans
-     un texte entre guillemets** : le tri est fixé. Un mot qui se termine seulement par « order » (« border by ») est admis ;
-   - ses parenthèses sont équilibrées, sur trois niveaux d’imbrication au plus ;
-   - un texte se cite entre **guillemets doubles** ; dedans, tout caractère est admis (apostrophe comprise) sauf le guillemet
-     double, la parenthèse et la barre oblique inverse ;
-   - hors des guillemets doubles, ni apostrophe ni barre oblique inverse (`summary ~ 'intranet'` est refusé : écrivez
-     `summary ~ "intranet"`).
-   Toute autre requête est refusée avec le message « hors de la forme attendue », avant toute requête vers Jira.
-5. Après la création, saisissez le **jeton d’API** dans « Jeton d’accès ou clé d’API » puis « Enregistrer dans le coffre » : il
-   reste dans le coffre du poste et part dans l’en-tête `Authorization` (Basic), jamais dans l’adresse. Sans jeton enregistré,
-   le message est « Aucun jeton d’accès ni clé d’API enregistré dans le coffre du poste ». **Tester la connexion** fait un
-   seul `GET`.
-6. **Analyser** (aperçu exact : rien n’est écrit) puis **Appliquer** (accord explicite). Colonnes lues : Clé (« ABC-12 »), Titre,
-   Statut, Catégorie de statut (`new`, `indeterminate`, `done`, fixées par Jira), Type, Priorité Jira, Auteur, Responsable, Projet,
-   Étiquettes, Échéance, Mis à jour. La description n’est pas lue (format riche d’Atlassian). Les **noms de statut, de type et de
-   priorité sont ceux de votre site** : associez les statuts aux états du projet dans l’analyse. La colonne « Priorité Jira »
-   n’est **pas** reliée d’office à la priorité de l’action : une priorité de Jira (« Moyenne », « Highest »…) n’est pas une
-   valeur de la méthode et refuserait la ligne ; ne la reliez qu’avec une correspondance de valeurs.
-
-**Connexion Jira créée avant cette version** (sans projet) : elle affiche « Le connecteur a changé : vérifiez les
-correspondances » et ne lit plus rien tant qu’elle n’est pas réglée de nouveau : ouvrez-la, **Modifier**, saisissez le projet,
-enregistrez. Si cette connexion portait une requête dans l’ancien filtre « Requête JQL », ce filtre **n’est pas repris** : le
-formulaire n’envoie que ce que le connecteur demande aujourd’hui (le projet). Pour garder une requête, choisissez dans
-« Modifier » le connecteur « Jira Cloud : tickets d’un projet, filtrés par une requête JQL » et saisissez-la de nouveau.
-Les objets déjà créés restent en place ; ce que la connexion réglée de nouveau propose pour eux peut différer : lisez
-l’aperçu avant d’appliquer, pour ne pas créer de doublons.
-
-Un ticket est retrouvé par son numéro interne : il reste le même ticket s’il change de projet ou de clé. 
-
-### Trello
-
-**Trello** se lit par connexion directe (« Un outil »). La lecture n’écrit rien dans Trello (pour renvoyer vos changements : dernière section de ce chapitre).
-Vérifiez la compatibilité avec votre compte par **Tester la connexion**.
-
-Trois connecteurs, un par ressource :
-
-| Connecteur | Ce qu’il lit | Paramètre |
+| | Asana | Todoist |
 |---|---|---|
-| **Trello : cartes d’un tableau** | les cartes ouvertes d’un tableau : Titre, Description, Liste (identifiant), Échéance, Échéance tenue, Début, Étiquettes, Adresse, Dernière activité | Tableau Trello |
-| **Trello : listes d’un tableau** | les listes ouvertes d’un tableau : Titre (nom de la liste), Tableau (identifiant), Position | Tableau Trello |
-| **Trello : tableaux du compte** | les tableaux ouverts du compte : Titre, Description, Adresse, Identifiant court, Dernière activité | aucun |
+| Adresse | `https://app.asana.com` | `https://api.todoist.com` |
+| Projet à saisir | Le numéro dans l’adresse de la page du projet | L’identifiant à la fin de l’adresse de la page du projet |
+| Jeton | Jeton d’accès personnel, dans la console des développeurs | Jeton d’API, dans Paramètres, Intégrations, Développeur |
 
-1. **Prérequis côté Trello** : Trello attend **deux secrets** : une **clé d’API** (celle d’un « Power-Up » de votre espace de
-   travail Trello, page d’administration des Power-Ups) et un **jeton** créé depuis cette même page pour votre compte. Le
-   jeton voit ce que votre compte voit ; un jeton en lecture suffit.
-2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) », connecteur **Trello : cartes
-   d’un tableau** : adresse `https://api.trello.com` (sans `/1`), authentification **Clé d’API et jeton** (la seule offerte ;
-   aucun identifiant n’est demandé).
-3. **Tableau Trello** : l’identifiant qui figure dans l’adresse du tableau (`https://trello.com/b/IDENTIFIANT/nom-du-tableau`),
-   lettres et chiffres seulement. Le connecteur « Trello : tableaux du compte » en donne la liste (colonne « Identifiant court »).
-4. Après la création, saisissez la clé dans **Clé d’API Trello** et le jeton dans **Jeton Trello** (deux champs masqués), puis
-   « Enregistrer dans le coffre » : les deux sont exigés ensemble. Ils sont gardés **ensemble, dans une seule entrée du coffre
-   du poste**, liée à l’adresse de l’API : « Effacer le secret » efface la clé et le jeton ; un changement d’adresse demande de
-   les ressaisir. Ils partent **dans un en-tête** de la requête (`Authorization`), **jamais dans l’adresse**, et ne sont jamais
-   écrits dans l’Espace de travail, ses sauvegardes, l’historique ni un message d’erreur. Une valeur de moins de 4 caractères, ou qui
-   contient un espace, un retour à la ligne, un guillemet, une barre oblique inverse ou un caractère accentué, est refusée (les
-   blancs d’un copier-coller en début et en fin sont retirés par l’écran). Si la fiche affiche « Secret à ressaisir », la
-   valeur gardée n’est pas une clé et un jeton valables pour cette adresse : saisissez les deux de nouveau.
-5. **Tester la connexion** (un seul `GET`), **Analyser** (aperçu exact : rien n’est écrit), puis **Appliquer** (accord explicite).
-   Un refus de Trello est rendu comme « accès refusé par l’outil (401) » : vérifiez la clé, le jeton et sa durée de validité.
+**Colonnes lues dans Asana** : Titre, Statut, Section, Responsable, Début, Échéance, Étiquettes, Mis à jour, Adresse.
 
-Limites connues :
+**Colonnes lues dans Todoist** : Titre, Priorité Todoist, Échéance, Date limite, Étiquettes, Mis à jour.
 
-- **Liste d’une carte** : une carte ne porte que l’**identifiant** de sa liste, pas son nom. Pour suivre l’état, reliez la colonne
-  « Liste (identifiant) » au statut et associez chaque identifiant à un état du projet dans l’analyse. Le connecteur « Trello :
-  listes d’un tableau » lit le nom et l’identifiant de chaque liste : l’analyse les montre côte à côte, avec **Copier**. Les noms de liste ne sont donc pas lisibles directement sur une carte.
-- **Tableau très fourni** : la lecture tient en **une seule réponse** de Trello, sans pagination. Le plafond de Trello
-  est de **1 000** cartes, listes ou tableaux par réponse. Une réponse qui atteint
-  ce plafond (cartes archivées comprises, si Trello les rend) est **refusée** : « La source a rendu le plafond de 1 000
-  enregistrements sans annoncer de page suivante : la lecture est peut-être incomplète. » Rien n’est alors conclu ni écrit :
-  un tel tableau n’est pas lisible par cette connexion (archivez des cartes ou scindez le tableau).
-- **Cartes, listes et tableaux archivés** : jamais lus. Une carte archivée après avoir été lue apparaît donc comme disparue à
-  l’analyse suivante.
-- **Échéance et début** : le jour retenu est celui de la date en temps universel ; une échéance tard le soir ou tôt le matin
-  (heure de Paris) peut être décalée d’un jour. L’heure n’est pas lue.
-- **Étiquettes** : les noms seulement ; une étiquette sans nom (couleur seule) n’est pas lue. Membres, commentaires, listes de
-  contrôle et pièces jointes ne sont pas lus.
-- Aucun profil d’import par fichier n’est fourni pour Trello.
+**À savoir :**
+
+- **Asana.** Le statut est « À faire » ou « Terminée ». Les sous-tâches ne sont pas reprises.
+- **Jeton Asana.** Votre organisation peut interdire ces jetons.
+- **Todoist.** Seules les tâches en cours sont lues, sans statut : laissez **Statut** décoché.
+- **Tâche Todoist terminée.** Elle est signalée comme absente. Changez alors son statut dans le projet.
+
+## Jira
+
+Reprenez les tickets d’un projet Jira, en ligne ou installé chez vous.
+
+| | Jira Cloud, en ligne | Jira Data Center, installé chez vous |
+|---|---|---|
+| Adresse | Celle de votre site, comme `https://mon-organisation.atlassian.net` | Celle de votre Jira, comme `https://jira.mon-organisation.fr` |
+| **Identifiant** | L’adresse électronique de votre compte Atlassian | Aucun |
+| Jeton | Jeton d’API, dans la sécurité de votre compte Atlassian | Jeton d’accès personnel, dans votre profil Jira (8.14 ou plus) |
+
+Le **projet** est la clé qui précède le numéro des tickets : `ABC` pour le ticket ABC-12. Écrivez-la en majuscules.
+
+**Colonnes lues** : Clé, Titre, Statut, Catégorie de statut, Type, Priorité Jira, Auteur, Responsable, Projet, Étiquettes, Échéance,
+Mis à jour. La description n’est pas lue.
+
+**À savoir :**
+
+- **Priorité Jira.** Elle n’est pas reliée au départ à la priorité de vos actions. Si vous la reliez, associez ses valeurs dans l’analyse.
+- **Ticket déplacé.** Il reste le même ticket s’il change de projet ou de clé.
+
+### Ne lire qu’une partie des tickets
+
+Avec Jira Cloud, choisissez **Jira Cloud : tickets d’un projet, filtrés par une requête JQL**. JQL est le langage de recherche de Jira.
+Votre requête s’ajoute au projet choisi, par exemple `status = "En cours"` ou `labels in (web, urgent)`.
+
+Si la requête est refusée, vérifiez ces règles :
+
+- elle ne contient pas `ORDER BY` ;
+- un texte s’écrit entre guillemets doubles, jamais entre apostrophes, et sans parenthèse ;
+- chaque parenthèse ouverte est refermée.
+
+## Trello
+
+Reprenez les cartes d’un tableau Trello.
+
+- **Votre clé et votre jeton** : ils se créent sur la page d’administration de vos « Power-Ups » Trello. Un jeton en lecture suffit.
+- **Adresse** : `https://api.trello.com`.
+- **Tableau** : l’identifiant qui figure dans son adresse, `https://trello.com/b/IDENTIFIANT/nom-du-tableau`.
+- **Après la création** : remplissez **Clé d’API Trello** et **Jeton Trello**, puis enregistrez. Pour changer l’un, ressaisissez les deux.
+
+**Colonnes lues** : Titre, Description, Liste (identifiant), Échéance, Échéance tenue, Début, Étiquettes, Adresse, Dernière activité.
+
+Pour suivre vos tableaux plutôt que des cartes, choisissez **Trello : tableaux du compte**. Pour reprendre les listes d’un tableau,
+choisissez **Trello : listes d’un tableau**.
+
+### Suivre l’état des cartes
+
+Dans Trello, l’état d’une carte est sa liste. Trello ne donne que l’identifiant de cette liste, pas son nom.
+
+1. Dans la connexion, cochez le **Statut** et écrivez « Liste (identifiant) » dans sa **Colonne de l’outil**.
+2. Lancez l’analyse. Chaque carte cite l’identifiant de sa liste : ouvrez-la dans Trello pour savoir laquelle.
+3. Dans **Correspondances de valeurs**, associez chaque identifiant à un statut du projet.
+
+**À savoir :**
+
+- **Tableau très fourni.** À partir de 1 000 cartes, la lecture est refusée. Archivez des cartes ou séparez le tableau en deux.
+- **Cartes archivées.** Elles ne sont pas lues. Une carte archivée après coup est signalée comme disparue.
+- **Dates.** L’heure n’est pas lue. Une échéance tard le soir ou tôt le matin peut se décaler d’un jour.
+- **Étiquettes.** Seules celles qui ont un nom sont lues.
+- **Non repris.** Les membres, les commentaires, les listes de contrôle et les pièces jointes.
 
 ## Messagerie
 
-> Le chiffrement TLS est exigé par l’application. Connexion par compte, pièces reçues et réponses des invités : voir
-> « Messagerie : compte Google ou Microsoft ». À l’envoi, une seule pièce jointe possible, le compte rendu publié d’une réunion (voir la fin de cette section). Un mot de passe renvoyé par le serveur est masqué
-> dans les messages d’erreur ; un mot de passe de moins de 4 caractères est refusé au réglage.
+Reliez une boîte de messagerie à un projet pour lire ses messages, en tirer des actions et envoyer des comptes rendus.
+Rien n’est lu ni envoyé sans un geste de votre part.
 
-Section **Connecteurs**, **Nouvelle connexion**, « Un compte de messagerie » (nom du compte, serveur et port IMAP,
-sécurité, identifiant), puis **Créer le compte**. La boîte est lue **en lecture seule** ; rien n’est lu ni envoyé par
-défaut. Le mot de passe (d’application) est gardé dans le **coffre du poste** : si le coffre n’est pas disponible,
-l’application refuse de l’enregistrer et le dit, et **Tester** l’indique aussi.
+1. Dans **Connecteurs**, choisissez **Nouvelle connexion**, puis « Un compte de messagerie ».
+2. Choisissez le **Projet** et donnez un **Nom du compte**.
+3. Remplissez **Serveur IMAP**, **Port IMAP**, **Sécurité IMAP** et **Identifiant**. Votre service informatique connaît ces valeurs.
+   Laissez **Boîte lue** telle quelle pour lire la boîte de réception.
+4. Pour envoyer aussi, cochez **Envoi de messages (SMTP), chaque envoi confirmé**. Indiquez le serveur d’envoi et l’**Adresse d’expéditeur**.
+5. Cliquez sur **Créer le compte**.
+6. Sur la carte du compte, saisissez le **Mot de passe (d’application)**, puis **Enregistrer dans le coffre**.
+7. Cliquez sur **Tester** : la connexion est vérifiée, sans rien lire ni envoyer.
 
-![Compte de messagerie : mot de passe gardé dans le coffre, test réussi](images/m09-messagerie.webp)
+Vous pouvez aussi vous connecter avec un compte Google ou Microsoft, sans mot de passe. Voir plus loin
+« Messagerie : compte Google ou Microsoft, pièces reçues, réponses des invités ».
 
-**Messagerie d’envoi seul.** Pour envoyer par le relais de messagerie de votre organisation,
-sans boîte à lire, cochez **Envoi seul (relais de l’organisation, sans boîte à lire)** : les champs IMAP disparaissent ;
-indiquez le serveur, le port et la sécurité SMTP, l’adresse d’expéditeur et, si le relais en demande un, l’identifiant.
-Laissez l’identifiant vide pour un relais ouvert à ce poste : aucun mot de passe n’est alors demandé. **Tester** ne joint
-que le relais ; **Lire les derniers messages** n’est pas proposé. L’identification se fait en `AUTH PLAIN` quand le
-serveur la propose, sinon en `AUTH LOGIN` (relais qui n’offre que lui) ; un serveur qui ne propose ni l’une ni l’autre est
-refusé avec la liste de ce qu’il annonce. Les refus sont nommés : certificat du serveur non reconnu, identifiant ou mot de
-passe refusé, relais refusé pour une adresse (le serveur n’accepte pas d’acheminer le message : à voir avec le service
-informatique) ; dans tous ces cas, rien n’est remis.
+**À savoir :**
 
-**Retirer un compte.** Sous le compte, **Retirer…** dit d’abord ce qui change :
+- Le mot de passe reste dans le coffre de ce poste. Si vous n’avez pas encore de coffre, Project OS vous propose de le créer.
+- La liaison avec un serveur extérieur est toujours chiffrée (TLS ou STARTTLS).
+- Un message d’erreur dit la cause : certificat non reconnu, identifiant ou mot de passe refusé, destinataire refusé par le serveur.
 
-- son mot de passe sera effacé du coffre de ce poste ; un compte repris d’un autre poste n’en a pas ici ;
-- les réunions à venir dont l’invitation est partie par ce compte sont citées. Prévenez leurs invités avant : ensuite, ce ne
-  sera plus possible depuis ce compte ;
-- la trace de ses envois reste.
+### Lire les messages et en tirer une action
 
-Confirmez par **Retirer le compte**, ou choisissez **Garder**. Le compte passe sous **Comptes retirés**, avec ses envois. Un coffre
-fermé est à ouvrir d’abord.
+1. Sur la carte du compte, cliquez sur **Lire les derniers messages** : les 30 derniers s’affichent, avec le début du texte.
+2. Sur un message, cliquez sur **Proposer une action**.
+3. Dans le projet, ouvrez la rubrique **Propositions** du volet **Tableau de bord**. Choisissez **Accepter** ou **Rejeter**.
 
-**Compte rendu en pièce jointe.** Sur l’écran d’une réunion, le panneau **Envoyer le compte
-rendu (messagerie du projet)** joint une version **publiée** du compte rendu, en document Word ou en page web, à un
-message envoyé par la messagerie du projet. Il ne paraît que si une messagerie avec serveur d’envoi et mot de passe est
-reliée au projet. Le fichier joint est celui de l’export du compte
-rendu ; la même règle vaut pour Outlook : seule une version publiée, 2 Mo au plus, Word ou page web. Vous voyez d’abord
-le **message exact**, pièce nommée (nom, version, taille, empreinte) ; rien ne part sans la case d’accord. L’accord porte
-sur la pièce : si le compte rendu est republié entre l’aperçu et l’envoi, l’envoi est refusé et il faut revoir le message.
-La réunion doit être une réunion du projet de la messagerie. Limites : la liste des envois de la messagerie ne nomme pas
-la pièce (le Journal du projet, lui, garde son nom, sa version, son format et son empreinte, jamais son contenu) ; le même
-texte aux mêmes destinataires avec la même pièce est refusé si l’aperçu date d’avant le dernier envoi.
+![Boîte du projet : derniers messages, dont un déjà proposé](images/img-messagerie.webp)
 
-**Le temps de relire.** L’aperçu d’un courriel, d’une invitation ou d’un dépôt dans Microsoft 365 sert pendant dix minutes, tant que
-Project OS reste ouvert. Il ne sert que pour un envoi. Toute modification depuis l’aperçu l’annule : texte, destinataires, objet, pièce
-jointe, compte ou dossier.
+La boîte est ouverte en lecture seule : aucun message n’est marqué lu, déplacé ni supprimé. Le texte des messages n’est pas gardé,
+sauf dans l’action proposée. **Changer de dossier…** et **Pièces jointes** sont expliqués plus loin, avec le compte Google ou Microsoft.
 
-**Envois de la réunion.** Sous les panneaux d’envoi, le bloc **Envois** de l’écran d’une
-réunion réunit en une seule liste tous les envois rattachés à la réunion, par la messagerie du projet comme par Outlook
-(courriels et invitations), du plus récent au plus ancien : date, voie, objet, auteur, destinataires, version du compte
-rendu jointe, et issue (**Envoyé**, **Échec** avec sa cause, ou **Issue inconnue** quand le message a pu être remis). Le
-panneau **Outlook** n’a plus sa propre liste. **Reprendre ces destinataires** recopie les destinataires d’un envoi dans
-les formulaires d’envoi ouverts de la réunion ; rien ne part sans l’aperçu exact et votre accord, et aucune adresse n’est
-gardée ailleurs que dans la trace de l’envoi (ni sur la fiche d’une personne, ni dans l’écran). Un envoi fait avant cette
-version par la messagerie du projet n’est pas rattaché à sa réunion et ne paraît pas dans ce bloc.
+### Envoyer un message
 
-**Texte prérempli.** Dans ce panneau comme dans le panneau **Outlook**, le champ **Texte**
-est prérempli d’une **phrase type, modifiable** : « Bonjour, Vous trouverez ci-joint le compte rendu de la réunion « … »
-(version n publiée le …), projet …. Bonne lecture. », aux valeurs réelles du projet et de la version jointe. Tant que vous
-n’y touchez pas, la phrase suit la version choisie ; une fois modifié, votre texte n’est plus remplacé, et **Reprendre la
-phrase type** la rétablit. Avec **Ne rien joindre** (Outlook), la phrase ne parle pas de pièce jointe. Une valeur absente
-(réunion sans titre) est retirée de la phrase, jamais écrite « à compléter ». Rien n’est envoyé au remplissage : le texte
-passe, comme tout texte, par l’aperçu exact et l’accord.
+1. Sur la carte du compte, remplissez **Destinataires**, **Objet** et **Texte**.
+2. Cliquez sur **Voir le message exact** et relisez.
+3. Cochez l’accord, puis **Envoyer**.
 
-**Phrase réglée par l’Espace de travail et par le projet.** La section **Phrase d’envoi du compte rendu
-(Espace de travail)**, sur cette page (sous **Texte d’envoi des comptes rendus**), règle la phrase par défaut de tous les projets ; la rubrique **Communications** d’un projet, sous le même titre, règle
-la sienne, qui l’emporte. Ordre : phrase du projet, sinon de l’Espace de travail, sinon celle du produit. La phrase choisie est
-préremplie dans les deux panneaux (messagerie du projet et Outlook) et reste modifiable à chaque envoi. Quand rien n’est
-joint (**Ne rien joindre**), c’est toujours la phrase du produit sans pièce jointe qui sert, même si une phrase est réglée.
-Variables permises : `{{projet}}`, `{{reunion}}`, `{{version_compte_rendu}}`, `{{date}}` ; toute autre variable est refusée à
-l’enregistrement, avec la liste des variables permises ; 1 000 caractères au plus. Un morceau entre crochets, par exemple
-`[ « {{reunion}} »]`, disparaît quand une de ses variables n’a pas de valeur, et les crochets qui entourent une variable ne
-sont jamais envoyés ; hors crochets, une variable sans valeur est retirée seule (les mots autour restent), jamais écrite
-« à compléter ». **Revenir à la phrase du produit** retire le réglage de l’Espace de travail. La phrase réglée est
-gardée dans l’Espace de travail ; l’export anonymisé y remplace les noms connus et les adresses. Si une phrase réglée dans une autre fenêtre arrive
-pendant que vous modifiez le champ du réglage, votre modification est gardée : l’écran dit qu’une version plus récente est
-arrivée et propose **Reprendre la version reçue** ; **Régler pour l’Espace de travail** enregistre alors votre texte à sa place.
-À l’ouverture d’un panneau d’envoi, le temps de lire les réglages, le champ « Texte » reste vide et inactif, puis montre la
-phrase réglée (un texte déjà modifié n’est jamais remplacé).
+**À savoir :**
+
+- 50 destinataires au plus par envoi.
+- Le texte part sans mise en forme ni pièce jointe. Pour joindre un compte rendu, voyez « Envoyer le compte rendu d’une réunion ».
+- L’aperçu sert pendant dix minutes, tant que Project OS reste ouvert, et pour un seul envoi. Si vous changez quoi que ce soit, il faut le refaire.
+- Cette règle vaut aussi pour une invitation et pour un dépôt dans Microsoft 365.
+- Le dépliant **Envois** de la carte garde la date, l’auteur, les destinataires et l’objet, jamais le texte.
+
+### Envoyer sans boîte à lire
+
+Votre organisation a peut-être un serveur qui sert seulement à envoyer, appelé relais. À la création du compte, cochez
+**Envoi seul (relais de l’organisation, sans boîte à lire)** : les champs de lecture disparaissent.
+
+Si le relais ne demande pas d’identifiant, laissez **Identifiant** vide : aucun mot de passe n’est demandé. **Tester** vérifie alors
+le relais seul. Si le relais refuse une adresse, parlez-en au service informatique.
+
+## Envoyer le compte rendu d’une réunion
+
+Vous envoyez un compte rendu publié depuis l’écran de la réunion, par la messagerie du projet ou par Outlook.
+
+1. Publiez le compte rendu : un brouillon ne se joint pas.
+2. Tout en bas de la réunion, ouvrez **Enregistrement, transcription, sondages et envois**.
+3. Allez à **Envoyer le compte rendu (messagerie du projet)**. Si le projet a plusieurs comptes, choisissez le bon dans **Envoyer par**.
+4. Cliquez sur **Ajouter les participants**. Les adresses connues s’ajoutent aux destinataires, et l’écran nomme les participants
+   sans adresse.
+5. Vérifiez l’**Objet**, le **Texte**, le **Compte rendu à joindre** et le **Format de la pièce jointe** (Word ou page web).
+6. Cliquez sur **Voir le message exact**, cochez l’accord, puis **Envoyer**.
+
+**À savoir :**
+
+- Ce cadre paraît si une messagerie du projet a un serveur d’envoi et, s’il en faut un, son mot de passe.
+- La pièce jointe pèse 2 Mo au plus. Le PDF n’est pas proposé.
+- Si vous venez de publier une version, cliquez sur **Relire les versions publiées**.
+- Si le compte rendu est publié de nouveau après l’aperçu, l’envoi est refusé : refaites l’aperçu.
+- Une réunion annulée ne propose aucun envoi de compte rendu.
+
+### Retrouver les envois d’une réunion
+
+Plus bas dans l’écran de la réunion, le cadre **Envois** réunit ses courriels et ses invitations, par la messagerie comme par Outlook.
+Il paraît dès le premier envoi. Les plus récents sont en haut.
+
+| Issue | Ce que cela veut dire |
+|---|---|
+| **Envoyé** | Le serveur a accepté le message. |
+| **Échec** | Rien n’est parti ; la cause est écrite. |
+| **Issue inconnue** | Le message a peut-être été remis : vérifiez avant de recommencer. |
+
+**Reprendre ces destinataires** recopie les adresses d’un envoi dans les formulaires de la réunion.
+
+### Régler la phrase d’envoi
+
+Le champ **Texte** est déjà rempli par une phrase type, avec le nom du projet, la réunion et la version jointe. Vous pouvez la modifier à
+chaque envoi. **Reprendre la phrase type** la remet.
+
+Pour changer la phrase de tous les projets :
+
+1. Dans **Connecteurs**, ouvrez **Texte d’envoi des comptes rendus**.
+2. Écrivez votre phrase. Les boutons à côté de **Insérer une valeur :** ajoutent le projet, la réunion, la version ou la date.
+3. Cliquez sur **Régler pour l’Espace de travail**.
+
+Un projet peut avoir sa propre phrase, dans sa rubrique **Communications** : elle passe avant celle de l’Espace de travail. Voir
+[Communications](15-communications.md).
+
+**À savoir :**
+
+- 1 000 caractères au plus. Seules `{{projet}}`, `{{reunion}}`, `{{version_compte_rendu}}` et `{{date}}` sont acceptées.
+- Un passage entre crochets disparaît si sa valeur manque. Exemple : `[ « {{reunion}} »]` pour une réunion sans titre.
+- Sans pièce jointe, c’est toujours la phrase d’origine de l’application qui sert.
+- **Revenir à la phrase du produit** retire votre réglage.
+- Si la phrase change dans une autre fenêtre pendant que vous écrivez, votre texte est gardé. **Reprendre la version reçue** prend l’autre.
 
 ## Outlook et Microsoft 365
 
-Connexion, lecture de l’agenda, invitation, courriel et compte rendu joint passent par votre compte Microsoft. Project OS
-n’ouvre pas votre navigateur : l’adresse de connexion est affichée pour être ouverte ou copiée. Vérifiez la compatibilité
-avec votre compte par **Tester la connexion**.
+Reliez votre compte Microsoft 365 à ce poste pour travailler avec Outlook, OneDrive, SharePoint et Planner. Vous pouvez :
 
-Ce connecteur relie **votre** compte Microsoft 365 à ce poste, pour trois gestes : proposer à un projet les réunions de
-votre agenda Outlook, inviter à une réunion par Outlook, envoyer un courriel depuis votre compte. Rien n’est lu sans
-connexion, rien n’entre dans un projet et rien n’est envoyé sans votre accord. Le compte et ses jetons de connexion
-restent sur ce poste. L’historique de la vie du compte (création, connexion,
-déconnexion, retrait) reste lui aussi sur ce poste et ne cite que le **libellé** du compte : ni votre adresse, ni
-l’application, ni l’annuaire (ils se lisent dans la liste des comptes). Seul le résumé d’un envoi fait pour un projet
-entre dans l’historique de ce projet ; il garde les adresses complètes.
+- proposer à un projet les réunions de votre agenda ;
+- inviter à une réunion, avec ou sans Teams ;
+- envoyer un courriel ou un compte rendu depuis votre adresse ;
+- déposer ou reprendre un document dans OneDrive ou SharePoint ;
+- reprendre des tâches Planner comme actions ;
+- garder l’agenda à jour des deux côtés : voir « Relier un agenda dans les deux sens », plus loin.
+
+Le compte ne sert qu’à vous, sur ce poste. Rien n’est lu sans connexion, et rien ne part ni n’entre dans un projet sans votre accord.
 
 ### Ce que le service informatique doit déclarer
 
-Project OS ne fournit **aucun identifiant d’application** : votre organisation inscrit sa propre application dans
-Microsoft Entra, puis vous communique deux valeurs. Liste exacte à transmettre au service informatique :
+Votre organisation inscrit Project OS dans Microsoft Entra, puis vous donne deux valeurs. Transmettez cette liste au service informatique.
+Le formulaire de création affiche la même, réduite aux usages que vous cochez.
 
 | À déclarer | Valeur |
 |---|---|
-| Plateforme | Applications mobiles et de bureau (client public, **sans secret d’application**) |
-| Adresse de retour (URI de redirection) | `http://localhost` — sans port : Microsoft ignore le port d’une adresse `localhost` ; Project OS écoute sur un port libre de ce poste seulement, le temps de la connexion |
-| Comptes pris en charge | Comptes de l’annuaire de l’organisation (locataire unique), sauf choix contraire du service informatique |
-| Permissions **déléguées** de Microsoft Graph, toujours | `offline_access` (rester connecté sans redemander le mot de passe), `User.Read` (nom et adresse du compte connecté) |
-| Permission pour l’agenda | `Calendars.Read` si vous ne faites que lire l’agenda ; `Calendars.ReadWrite` à la place si vous cochez l’invitation (créer l’événement de l’invitation ; Project OS ne modifie ni ne supprime aucun événement) |
-| Permission pour le courriel | `Mail.Send`, seulement si vous cochez l’envoi de courriels |
-| À communiquer en retour | l’**identifiant d’application (client)** et l’**identifiant de l’annuaire (locataire)** |
+| Plateforme | Applications mobiles et de bureau (client public, sans secret d’application) |
+| Adresse de retour (URI de redirection) | `http://localhost`, sans port |
+| Comptes pris en charge | Ceux de l’annuaire de l’organisation (locataire unique), sauf choix contraire |
+| Permissions, toujours | `offline_access`, `User.Read` |
+| Lire l’agenda, toujours | `Calendars.Read` |
+| Inviter, ou agenda dans les deux sens | `Calendars.ReadWrite`, à la place de `Calendars.Read` |
+| Envoyer un courriel | `Mail.Send` |
+| Documents OneDrive et SharePoint | `Files.ReadWrite.All`, `Sites.Read.All` |
+| Tâches Planner | `Tasks.Read` |
+| À vous donner en retour | Identifiant d’application (client) et identifiant de l’annuaire (locataire) |
 
-Aucune permission d’application (sans utilisateur) n’est demandée : Project OS agit en votre nom, avec vos seuls droits.
-Selon les réglages de l’organisation, un administrateur peut devoir accorder le consentement pour ces permissions. Une
-organisation sur un nuage national saisit en plus ses deux adresses (connexion et Microsoft Graph), en `https`.
+Toutes ces permissions Microsoft Graph sont **déléguées** : Project OS agit en votre nom, avec vos seuls droits. Un administrateur doit
+parfois donner son consentement. Pour les réunions Teams, l’organisation doit autoriser Teams dans les agendas.
+Aucune permission de plus n’est alors demandée.
 
 ### Créer le compte et se connecter
 
-1. Section **Connecteurs**, **Nouvelle connexion**, « Un compte Microsoft 365 ». Saisissez le **Nom du
-   compte**, l’**Identifiant d’application (client)** et l’**Annuaire (locataire)** reçus du service informatique, puis cochez
-   les usages voulus (**Inviter à une réunion par Outlook**, **Envoyer un courriel depuis mon compte**). La liste à déclarer
-   se met à jour sous le formulaire. Une organisation sur un nuage national ouvre **Adresses (nuage national ou
-   souverain)** pour saisir ses deux adresses. **Créer le compte**.
-2. **Se connecter** : Project OS affiche l’adresse de connexion sous **Connexion en cours**. Vérifiez qu’elle commence
-   par l’adresse de connexion de votre organisation, copiez-la et ouvrez-la dans votre navigateur, identifiez-vous chez
-   Microsoft et acceptez les permissions. Votre mot de passe n’est jamais saisi dans Project OS. Vous avez 5 minutes.
-   Limite connue : le retour se fait sur l’adresse locale `127.0.0.1` de ce poste ; si votre navigateur affiche « connexion
-   refusée » au retour (il a joint `localhost` par l’adresse `::1` seulement), rien n’a fuité : recommencez avec un autre
-   navigateur et signalez-le.
-3. Le navigateur affiche « Connexion réussie » ; de retour dans Project OS, le compte est marqué **Connecté**, avec votre
-   nom et votre adresse. **Tester** vérifie la liaison sans rien écrire ni envoyer.
+1. Dans **Connecteurs**, choisissez **Nouvelle connexion**, puis « Un compte Microsoft 365 ».
+2. Saisissez le **Nom du compte**, l’**Identifiant d’application (client)** et l’**Annuaire (locataire)**.
+3. Cochez les usages voulus. L’invitation et le courriel sont cochés d’avance. La lecture de l’agenda est toujours comprise.
+4. Cliquez sur **Créer le compte**, puis sur **Se connecter**.
+5. Project OS demande s’il peut ouvrir la page de Microsoft. Vérifiez l’adresse, puis cliquez sur **Ouvrir**.
+6. Identifiez-vous dans le navigateur et acceptez les permissions. Vous avez 5 minutes.
+7. Quand le navigateur affiche « Connexion réussie », revenez dans Project OS : le compte est marqué **Connecté**.
 
-Les jetons de connexion sont gardés dans le **coffre des secrets de ce poste**, jamais dans l’Espace de travail, une sauvegarde,
-l’historique ni un message d’erreur. Sans coffre utilisable, la connexion est refusée. Si le compte passe à
-**Reconnexion nécessaire** (jeton refusé ou expiré, coffre en échec), plus rien n’est lu ni envoyé tant que vous ne vous
-êtes pas reconnecté. Le menu « … » au bout de la ligne du compte propose **Déconnecter** et **Retirer le compte…**.
-**Déconnecter** efface les jetons de ce poste ; pour retirer aussi l’autorisation donnée à
-l’application du côté de Microsoft, adressez-vous au service informatique ou à la page de votre compte Microsoft
-(Microsoft ne propose pas de retrait jeton par jeton). **Retirer le compte…** nomme d’abord les agendas
-qui s’en servent et vont s’arrêter. Après votre accord, il l’enlève de la liste et efface ses jetons ; les traces d’envoi sont
-conservées.
+**Tester** vérifie ensuite la liaison, sans rien écrire ni envoyer.
+
+**À savoir :**
+
+- Si vous préférez ne pas ouvrir la page tout de suite, l’adresse reste affichée : copiez-la dans votre navigateur.
+- Si le navigateur affiche « connexion refusée » au retour, recommencez avec un autre navigateur.
+- Votre mot de passe Microsoft n’est jamais saisi dans Project OS. L’accès est gardé dans le coffre de ce poste, jamais dans une sauvegarde.
+- **Reconnexion nécessaire** : plus rien n’est lu ni envoyé tant que vous ne vous êtes pas reconnecté.
+- **Déconnecter**, dans le menu « … » du compte, efface l’accès de ce poste. Pour retirer aussi l’autorisation chez Microsoft, voyez votre service informatique.
+- **Retirer le compte…**, au même endroit, l’enlève de la liste. Les traces de vos envois restent.
+- Pour un nuage national, saisissez les deux adresses sous **Adresses (nuage national ou souverain)**.
 
 ### Proposer des réunions de son agenda à un projet
 
-1. Sur le compte connecté, **Proposer des réunions de mon agenda à un projet** : choisissez le **Projet**, les dates
-   **Du** et **Au** (comprises, 366 jours au plus), puis **Choisir le fichier du relevé…** : le relevé est un fichier
-   d’agenda `.ics`, enregistré hors de l’Espace de travail, à l’endroit que vous choisissez.
-2. **Lire mon agenda** : Project OS lit les événements de la période (lecture seule). **Les événements marqués « privé »,
-   « personnel » ou « confidentiel » dans Outlook sont écartés par défaut** : ils ne sont ni enregistrés dans le relevé ni
-   montrés, seul leur nombre est dit. La case **Lire aussi mes événements privés, personnels ou confidentiels** les fait
-   lire ; ils sont alors montrés avec leur marque.
-3. Le tableau montre chaque événement avec sa **date et son heure**, et ce qui serait fait. **Aucun événement n’est retenu
-   d’office** : cochez **Retenir** sur chaque ligne qui concerne le projet. Un événement annulé est signalé, jamais créé ni
-   supprimé.
-4. Cochez l’accord — il dit le nombre de réunions retenues —, puis **Ajouter au projet**. Avant ce geste, aucun objet
-   n’est créé.
+1. Sur le compte connecté, allez à **Proposer des réunions de mon agenda à un projet**.
+2. Choisissez le **Projet** et les dates **Du** et **Au**, 366 jours au plus.
+3. Cliquez sur **Choisir le fichier du relevé…** et enregistrez ce fichier d’agenda où vous voulez, hors de l’Espace de travail.
+4. Cliquez sur **Lire mon agenda**. Rien n’est modifié dans Outlook.
+5. Cochez **Retenir** sur chaque réunion du projet. Rien n’est coché d’avance.
+6. Cochez l’accord, puis **Ajouter au projet**.
 
-La suite est celle de l’agenda entrant ordinaire : la connexion d’agenda créée pour ce fichier apparaît dans la liste des
-connexions, avec son historique ; un second relevé de la même période ne crée pas de doublon. L’événement qu’Outlook a
-créé pour une **invitation envoyée depuis une réunion du projet** n’est pas reproposé (le relevé dit combien). Limites :
-les heures sont celles du fuseau de ce poste ; le lieu est ajouté à la description ; les participants ne sont pas
-repris ; le projet doit avoir un type de réunion ; un événement dont Outlook ne dit pas la confidentialité est tenu pour
-normal ; une invitation envoyée avant cette version, ou dont Microsoft n’a pas rendu l’identifiant, n’est pas reconnue
-(l’événement est alors proposé : ne le retenez pas).
+**À savoir :**
+
+- Les événements privés, personnels ou confidentiels sont écartés : seul leur nombre est dit. Une case permet de les lire aussi.
+- Un second relevé de la même période, dans le même fichier, ne crée pas de doublon.
+- Une réunion du projet que vous avez vous-même envoyée par Outlook n’est pas proposée une seconde fois.
+- Un événement annulé est signalé, sans rien créer ni supprimer.
+- Les heures sont celles de ce poste. Le lieu est ajouté à la description, et les participants ne sont pas repris.
+- La méthode du projet doit avoir un type de réunion.
+- La connexion d’agenda créée pour ce fichier apparaît dans la liste des connexions, avec son historique.
 
 ### Inviter par Outlook, envoyer un courriel
 
-Dans l’écran d’une réunion, le panneau **Outlook** n’apparaît que si un compte Microsoft 365 est connecté sur ce poste.
+Dans l’écran d’une réunion, ouvrez **Enregistrement, transcription, sondages et envois**. Le cadre **Outlook** y paraît si votre compte est
+connecté sur ce poste avec l’un de ces deux usages.
 
-- **Inviter par Outlook** : objet, date, début, fin, lieu, invités, texte. Le jour, les heures, le fuseau et le lieu sont
-  repris de la réunion (voir « Horaire et lieu d’une invitation »). **Voir l’invitation exacte** montre la demande
-  telle qu’elle sera remise à Microsoft ; cochez l’accord, puis **Envoyer l’invitation**. Outlook crée l’événement dans
-  votre agenda et envoie lui-même l’invitation aux invités.
-- **Envoyer un courriel depuis mon compte** : destinataires, objet, texte (en texte brut). **Compte rendu à joindre**
-  propose les **versions publiées** du compte rendu de cette réunion, la dernière d’abord, ou **Ne rien joindre** ;
-  **Format de la pièce jointe** : **Document Word (.docx)**, proposé d’abord, ou **Page web (.html)**. Il n’y a pas de
-  PDF. Le fichier joint est exactement celui du bouton d’export de l’onglet « Compte rendu » (`CR-<référence>-v<n>`).
-  **Voir le message exact** montre le message et, pour la pièce, son nom, son format, la version, sa taille et son
-  empreinte ; le contenu encodé de la pièce n’est pas affiché. La case d’accord vient après cet aperçu et couvre le
-  message **et** sa pièce ; puis **Envoyer**.
+Pour inviter :
 
-Seule une version **publiée** se joint, jamais le brouillon. Sans version publiée, le panneau l’écrit (« Publiez le
-compte rendu avant de l’envoyer en pièce jointe ») et le courriel part sans pièce ; **Relire les versions publiées**
-actualise la liste après une publication. Si le compte rendu est republié entre l’aperçu et l’envoi, l’accord ne vaut
-plus : l’envoi est refusé et l’aperçu, à revoir, signale qu’une version plus récente existe.
+1. Dans **Inviter par Outlook**, vérifiez l’objet et la date, repris de la réunion. Saisissez le début et la fin.
+2. Ajoutez le lieu, les invités et le texte.
+3. Cochez **Réunion Teams** pour que Microsoft ajoute le lien de la visioconférence.
+4. Cliquez sur **Voir l’invitation exacte**, cochez l’accord, puis **Envoyer l’invitation**.
 
-**Taille** : une pièce de plus de **2 Mo** est refusée (« Rien n’a été envoyé ») ; Project OS n’envoie pas en plusieurs
-morceaux. Pourquoi 2 Mo : la pièce est encodée deux fois (dans le message, puis le message entier pour Microsoft
-Graph), la demande remise à Microsoft pèse donc environ 1,8 fois la pièce — moins de 4 Mo pour une pièce de 2 Mo
-(en pratique). Microsoft peut refuser plus tôt ou accepter davantage ; l’envoi d’une pièce plus grosse n’est pas proposé.
+Outlook crée l’événement dans votre agenda et envoie l’invitation. Avec Teams, le lien à copier s’affiche ensuite.
 
-Un accord ne sert qu’une fois : le même envoi ne peut pas partir deux fois, et si l’issue d’un envoi est inconnue
-(liaison coupée), Project OS vous demande de vérifier dans Outlook avant de recommencer. Chaque envoi laisse une trace
-dans l’historique du projet et sous **Envois pour cette réunion** : date, auteur, destinataires, objet, nom de la pièce
-jointe, issue — **jamais le texte ni le contenu de la pièce** (la trace du poste garde aussi la taille et l’empreinte de
-la pièce). Une réunion annulée ne propose aucun envoi ici : pour prévenir les invités, annulez l’événement dans Outlook. Limites : texte brut seulement ; une seule pièce, le compte rendu
-publié de la réunion ; la réponse des invités se lit dans Outlook, pas dans Project OS.
+Pour écrire un courriel :
 
-Dans le **Journal**, ces événements se filtrent sous les genres **Compte Microsoft 365** (vie du compte, sur ce poste)
-et **Envoi par Microsoft 365** (résumé d’un envoi, dans le projet). L’**export anonymisé** remplace l’adresse, le nom et
-le libellé du compte Microsoft 365 d’une autre personne : le nom devient « Personne N », l’adresse devient l’adresse
-fictive de même numéro (`personne-N@anonyme.invalid`). Les adresses des destinataires sont remplacées une à une par des
-adresses fictives, dans la trace de l’envoi (la liste garde sa longueur et son ordre) comme dans le résumé de l’envoi
-(historique du projet) ; la même adresse reçoit partout la même adresse fictive. Le libellé d’un compte est remplacé
-partout où il est écrit dans l’export (choix prudent) : un libellé fait d’un
-mot courant (« Outlook ») fait remplacer ce mot dans tout le document ; préférez un libellé distinctif.
+1. Dans **Envoyer un courriel depuis mon compte**, remplissez les destinataires, l’objet et le texte.
+2. Choisissez le **Compte rendu à joindre** et son format, ou **Ne rien joindre**.
+3. Cliquez sur **Voir le message exact**, cochez l’accord, puis **Envoyer**.
 
-## Services d’IA
+**À savoir :**
 
-La rubrique **Services d’IA** (partie **Paramètres**, ancien nom « Fournisseurs ») liste les fournisseurs possibles (stockage, transcription, assistants) avec leur état
-**tel que l’application l’affiche** (par exemple « Conçu » ou « Testé sur serveur simulé ») : un fournisseur « Conçu » ne
-peut pas être activé, et la compatibilité avec votre service se contrôle par le test de connexion.
+- Les règles de la pièce jointe sont celles de « Envoyer le compte rendu d’une réunion », plus haut.
+- Une heure de fin plus tôt que le début veut dire le lendemain : l’écran le signale.
+- Les réponses des invités se lisent dans Outlook. C’est aussi là que vous annulez l’invitation.
+- Si l’issue d’un envoi est inconnue, regardez dans Outlook avant de recommencer.
+- Pour inviter sans Outlook, voyez « Messagerie : compte Google ou Microsoft, pièces reçues, réponses des invités », plus loin.
 
-![Catalogue des fournisseurs](images/m01-fournisseurs.webp)
+### Déposer ou reprendre un document (OneDrive, SharePoint)
 
-Pour en utiliser un : **Configurer…**, renseignez l’adresse et, si besoin, la clé, **Tester la connexion**, choisissez
-le **Modèle**. Les clés sont gardées dans le **coffre du poste**, jamais dans l’Espace de travail. **Activer…** n’est possible
-qu’après un test réussi et un accord explicite. Pour une connexion d’assistant, l’accord se donne **assistant par
-assistant** : le dialogue « Activer … » propose une case par assistant, aucune cochée d’avance, et refuse d’activer si
-aucune n’est cochée. Pour la transcription, il faut cocher « J’accepte que ces données soient envoyées à cette
-destination ».
+Ce cadre paraît sur la carte du compte si vous avez coché l’usage des documents.
 
-## Assistant « Réunion — actions »
+1. Cliquez sur **Mon OneDrive**, ou écrivez un nom dans **Chercher un site SharePoint** puis cliquez sur **Chercher**.
+2. Ouvrez la bibliothèque affichée, puis le dossier voulu. **Remonter** revient au dossier du dessus.
+3. Pour déposer, allez à **Déposer un document du projet dans ce dossier**. Choisissez le projet et le document, puis
+   **Voir ce qui sera déposé**.
+4. Cochez l’accord, puis **Déposer**. La dernière version du document part.
+5. Pour reprendre un fichier, cliquez sur **Reprendre sur ce poste…** et choisissez où l’enregistrer.
 
-Si un assistant est activé, le projet affiche une rubrique **Assistant IA**. Collez le texte d’un compte rendu, puis :
+**À savoir :**
 
-1. **Voir les données envoyées** : l’aperçu montre la destination et le contenu exact de la requête ;
+- Un dépôt ne remplace jamais un fichier existant. Si le nom est pris, écrivez-en un autre dans **Nom du fichier dans Microsoft 365**.
+- 50 Mo au plus par fichier, dans les deux sens.
+- Vous ne voyez que les dossiers qui vous sont déjà ouverts.
+- Pour ajouter à un projet un fichier repris, importez-le dans les documents du projet. Voir [Documents et modèles](08-documents-modeles.md).
 
-![Aperçu des données envoyées](images/m02-apercu.webp)
+### Reprendre des tâches Planner
 
-2. **Envoyer à …** : la réponse devient des **propositions**. « Aucun élément n’a été créé » tant qu’une personne n’a
-   pas validé ;
-3. **Valider** ou **Rejeter** chaque proposition.
+1. Dans **Reprendre des tâches Planner comme actions d’un projet**, cliquez sur **Voir mes plans**.
+2. Choisissez le **Plan Planner** et le **Projet**, puis **Lire les tâches**.
+3. Cochez **Reprendre** sur les tâches voulues, cochez l’accord, puis **Ajouter au projet**.
 
-Une **Réunion source (facultatif)** peut être choisie : ses notes générales remplissent le texte à envoyer s’il est vide, et
-les propositions validées apparaissent ensuite dans l’onglet **Propositions** de cette réunion (« Éléments produits par
-cette réunion »).
+Le titre, le début et l’échéance sont repris. Rien n’est modifié dans Planner, et une tâche déjà reprise n’est pas créée deux fois.
+Les tâches terminées sont cachées, sauf si vous cochez **Montrer aussi les tâches terminées**.
 
-![Assistant appliqué à une réunion](images/m08-assistant-reunion-source.webp)
+### Ce qui est gardé de vos envois
 
-![Propositions de l’assistant](images/m03-propositions.webp)
+Un envoi fait pour un projet entre dans l’historique du projet : date, auteur, adresses, objet et nom de la pièce jointe. Le texte et le contenu
+de la pièce n’y sont jamais. La vie du compte (connexion, retrait) reste sur ce poste.
+
+Dans le **Journal**, le filtre **Type d’élément** propose **Compte Microsoft 365**, **Envoi par Microsoft 365** et
+**Dépôt sur Microsoft 365**.
+
+L’export anonymisé remplace les noms, les adresses et le nom donné au compte. Donnez au compte un nom distinctif : un mot courant
+comme « Outlook » serait remplacé dans tout le document exporté.
 
 ## Assistant IA : brancher Claude, ChatGPT ou une autre IA
 
-La rubrique **Assistant IA** du menu branche une IA en une fois, puis ouvre une conversation. Quatre façons, au choix :
+L’assistant répond à vos questions sur vos projets et propose des changements. Il est facultatif et reste éteint tant que vous ne l’avez pas
+branché. Ouvrez **Assistant IA**, dans la partie **Ma journée**, puis choisissez sous **Brancher l’assistant avec** :
 
-- **Mon compte Claude** : votre abonnement, par **Claude Code**, le programme d’Anthropic installé sur votre poste. Anthropic
-  ne permet pas à un autre logiciel de se connecter à votre compte claude.ai. L’écran donne deux lignes à copier dans
-  PowerShell, une seule fois : la première installe Claude Code, la seconde ouvre la page de connexion d’Anthropic. Cliquez
-  ensuite sur **Vérifier Claude Code**.
-- **Mon compte ChatGPT** : cliquez sur **Continuer avec ChatGPT**, puis acceptez dans la page d’OpenAI qui s’ouvre. Un modèle
-  est proposé et essayé tout seul. L’usage compte dans votre abonnement Plus ou Pro ; **Gérer l’usage** ouvre la page de
-  ChatGPT qui le montre. **Déconnecter** efface l’accès de ce poste et demande son retrait à OpenAI.
-- **Une clé API** : choisissez le service (Claude, OpenAI, Gemini ou Mistral), collez la clé, puis **Vérifier la clé**. Elle
-  reste dans le **coffre du poste**. Un modèle récent est proposé et essayé ; vous pouvez en changer dans **Modèle**. Une clé
-  est facturée à part, selon l’usage : un abonnement Claude ou ChatGPT ne suffit pas.
-- **Une IA installée sur ce poste** (Ollama, LM Studio) : rien ne sort du poste.
+| Choix | Ce qu’il vous faut | Coût |
+|---|---|---|
+| **Mon compte Claude (abonnement Pro ou Max)** | Claude Code, le programme d’Anthropic, installé sur ce poste | Compris dans l’abonnement |
+| **Mon compte ChatGPT (abonnement Plus ou Pro)** | Votre compte ChatGPT | Compris dans l’abonnement |
+| **Une clé API (Claude, OpenAI, Gemini, Mistral)** | Une clé créée sur le site du service | Facturé à l’usage : un abonnement ne suffit pas |
+| **Une IA installée sur ce poste (Ollama, LM Studio)** | Le logiciel et un modèle déjà téléchargé | Aucune facture, et rien ne sort du poste |
 
+**Compte Claude.** L’écran donne deux lignes à copier dans PowerShell, une seule fois. La première installe Claude Code, la seconde ouvre
+la page de connexion d’Anthropic. Choisissez ensuite le **Modèle** (Sonnet est recommandé), puis cliquez sur **Vérifier Claude Code**.
+
+**Compte ChatGPT.** Cliquez sur **Continuer avec ChatGPT**, puis sur **Ouvrir** quand Project OS demande s’il peut ouvrir la page d’OpenAI.
+Acceptez dans cette page. Un modèle est choisi et essayé tout seul.
+**Gérer l’usage** ouvre la page qui montre votre consommation. **Se déconnecter** efface l’accès de ce poste et demande son retrait à OpenAI.
+
+**Clé API.** Choisissez le **Service**, collez la clé, puis **Vérifier la clé**. Un modèle est proposé, que vous pouvez changer.
+Avec une clé gratuite, Google peut réutiliser vos textes.
+
+**IA du poste.** Choisissez le **Logiciel**, démarrez-le, puis cliquez sur **Détecter**.
+
+Les clés et l’accès ChatGPT restent dans le coffre de ce poste. Project OS ne voit jamais vos identifiants Claude.
 Ne donnez jamais une clé ou un mot de passe à quelqu’un, ni dans une conversation.
 
-Cochez ensuite ce qui peut partir en plus du minimum (textes longs, noms de personnes ; les montants restent à cocher dans
-**Services d’IA**) et l’accord, puis **Activer l’assistant**. La **consommation du mois** s’affiche ensuite, telle que le
-service l’a comptée. Aucun prix n’est calculé.
+### Choisir ce qui peut partir et activer
 
-**Converser.** Choisissez le projet (ou ouvrez la rubrique **Assistant IA** du projet), posez une question ou cliquez sur
-**Faire le point sur le projet**, **Actions en retard** ou **Décisions en attente**. À la **première question d’une
-conversation**, l’aperçu exact de ce qui part s’affiche et attend **Envoyer à …** ; les questions suivantes de la même
-conversation partent directement, avec les échanges précédents, et **Voir ce qui est parti** reste sous chaque
-question. **Nouvelle conversation** repart de zéro (et redemande l’aperçu). Les noms de personnes sont remplacés par
-des étiquettes avant l’envoi et remis dans la réponse.
+1. Lisez le minimum qui part toujours : votre question, le nom et l’étape du projet, les titres, les états et les dates.
+2. Gardez ou décochez les textes longs et les personnes, cochés d’avance. Cochez les montants si vous le voulez.
+3. Cochez l’accord, puis **Activer l’assistant**.
 
-**Arrêter, copier, reprendre.** **Arrêter** interrompt une réponse trop longue ; le texte déjà parti reste chez le service.
-**Copier la réponse** la met dans le presse-papiers. Sous les réponses gardées, **Reprendre la conversation** repart de l’une
-d’elles, et l’aperçu de ce qui part revient à la première question.
+**Vérifier les réponses** envoie trois petites questions inventées, pour voir si le modèle répond comme il faut.
+La consommation du mois s’affiche aussi, en jetons, l’unité de mesure des services d’IA. Aucun prix n’est calculé.
 
-**Réponses citées, ou pas de réponse.** Chaque réponse cite les éléments du projet sur lesquels elle s’appuie (avec
-leur titre) ; une source reconnue ouvre la fiche. Si aucune source n’est reconnue, l’assistant **refuse de répondre** ;
-le texte reçu reste lisible sous **Voir quand même la réponse non sourcée**. Si l’IA refuse elle-même une demande,
-l’écran le dit, sans rien créer.
+Si vous changez de modèle, l’accord est redemandé. **Désactiver l’assistant** arrête les envois à ce service.
 
-## Assistants de projet, d’administration et « Réunion — résumé »
+### Poser une question
 
-Trois assistants s’ajoutent à « Réunion — actions ». Tous sont facultatifs (voir les limites
-plus bas) et sans aucun effet sur vos données : leur réponse n’est jamais officielle et ne modifie rien.
+1. Dans **Interroger**, choisissez **Tous mes projets** ou **Un projet**.
+2. Écrivez dans **Votre question**, puis cliquez sur **Envoyer** ou tapez Ctrl + Entrée. Vous pouvez aussi cliquer sur une question
+   toute prête : elle est prise aussitôt.
+3. À la première question, relisez l’aperçu exact de ce qui part, puis cliquez sur **Envoyer à …**.
 
-| Assistant | Où le trouver | Ce qu’il fait |
+Les questions toutes prêtes dépendent de votre choix. Pour un projet : **Faire le point sur le projet**, **Actions en retard**,
+**Préparer la prochaine réunion** et d’autres. Pour tous : **Ce qui est en retard**, **Préparer mon point hebdomadaire** et d’autres.
+
+Les questions suivantes partent directement, avec les échanges précédents. **Voir ce qui est parti** reste sous chaque question.
+L’aperçu revient si vous changez de service, de modèle ou de données autorisées. **Nouvelle conversation** repart de zéro et le
+redemande aussi.
+
+**À savoir :**
+
+- **Tous mes projets** cherche dans les projets en cours, les comptes rendus et les documents, sans rien modifier.
+- La rubrique **Assistant IA** d’un projet ouvre la même conversation sur ce projet.
+- Une question tapée dans « Rechercher ou demander » est reprise dans le champ. Elle ne part pas toute seule.
+- Si plusieurs services sont branchés, choisissez celui qui répond dans **Connexion de l’assistant**.
+- Si la question sort du poste, des étiquettes remplacent les noms de personnes, les coordonnées et les montants reconnus.
+  La réponse les remet. Voir « Noms et montants remplacés avant l’envoi », plus loin.
+
+### Accepter un changement proposé
+
+Sur un projet, demandez par exemple « Crée une action pour relancer Camille Martin ». L’assistant peut proposer de créer une action,
+une décision ou un risque, ou de changer un état ou une échéance. Il peut aussi désigner un responsable, si vous laissez partir
+les personnes.
+
+Chaque proposition paraît sous **Changements proposés**, avec **Accepter** et **Rejeter**. Rien ne change dans le projet sans votre accord.
+Vous retrouvez les propositions en attente dans la rubrique **Propositions** du projet, volet **Tableau de bord**.
+Avec **Tous mes projets**, l’assistant ne propose aucun changement : choisissez **Un projet**.
+
+### Vérifier les sources
+
+Sous **Sources citées**, chaque réponse donne les éléments sur lesquels elle s’appuie, marqués « vérifiée » ou « non vérifiée ».
+À côté d’une source vérifiée, **Voir** ouvre la fiche de l’élément. Si la source est un projet, le bouton est **Ouvrir le projet**.
+
+![Assistant IA d’un projet : question, réponse et sources vérifiées](images/img-assistant.webp)
+
+Si aucune source n’est reconnue, l’assistant **refuse de répondre**. Le texte reçu reste lisible sous
+**Voir quand même la réponse non sourcée**. Si l’IA refuse elle-même une demande, l’écran le dit et rien n’est créé.
+
+### Arrêter, copier, reprendre
+
+- **Arrêter** interrompt une réponse trop longue. Le texte déjà parti reste chez le service.
+- **Copier la réponse** la met dans le presse-papiers.
+- **Réponses gardées sur ce poste** liste vos échanges passés. Vous pouvez **Reprendre la conversation**, **Reposer cette question** ou
+  **Effacer cette réponse**.
+
+Quand vous reprenez une conversation, l’aperçu de ce qui part revient à la première question.
+
+## Services d’IA : les réglages fins
+
+La rubrique **Services d’IA**, dans la partie **Paramètres**, relie la transcription ou un autre service : Azure, xAI, DeepSeek.
+Elle règle aussi une connexion en détail. Pour Claude, ChatGPT, Gemini, Mistral ou une IA du poste, la rubrique **Assistant IA** suffit.
+
+![Services d’IA : une connexion activée et les services à configurer](images/img-services-ia.webp)
+
+1. Dans **Assistants** ou **Transcription**, cliquez sur **Configurer…** à côté du service.
+2. Remplissez l’**Adresse du point d’accès** et le **Modèle**, puis **Enregistrer le réglage**.
+3. Si le service demande une clé, saisissez-la dans **Nouvelle clé**, puis **Enregistrer la clé**.
+4. Cliquez sur **Tester la connexion**, puis sur **Fermer**.
+5. Sous **Connexions de l’Espace de travail**, cliquez sur **Activer…** à côté du service testé, puis donnez votre accord.
+
+Pour une IA de texte, l’accord se donne assistant par assistant. Aucune case n’est cochée d’avance, et il en faut au moins une. Pour la
+transcription en ligne, cochez « J’accepte que ces données soient envoyées à cette destination. »
+
+**À savoir :**
+
+- Si vous ne connaissez pas le nom exact du modèle, cliquez d’abord sur **Tester la connexion**. Si le service donne sa liste, choisissez
+  dedans, puis testez de nouveau.
+- Sous **Connexions de l’Espace de travail**, vous pouvez aussi régler, désactiver ou retirer un service.
+- La transcription livrée avec Project OS travaille sur ce poste, sans adresse ni clé. Le bouton s’appelle alors **Vérifier le moteur**.
+- Un service marqué « Conçu » ne peut pas être activé.
+- Pour un service marqué « Testé sur serveur simulé », contrôlez la liaison avec votre propre compte par **Tester la connexion**.
+- Les clés restent dans le coffre de ce poste, jamais dans l’Espace de travail.
+
+## Assistant « Réunion — actions »
+
+Cet assistant lit un compte rendu et propose les actions à créer. Il relève aussi les décisions, les réserves et les questions ouvertes.
+Il se trouve dans la rubrique **Assistant IA** du projet, volet **Fiche projet**. Cette rubrique paraît quand un assistant est activé.
+
+1. Au besoin, choisissez une **Réunion source (facultatif)** : ses notes générales remplissent le texte s’il est vide.
+2. Collez ou relisez le **Compte rendu (texte envoyé)**.
+3. Cliquez sur **Voir les données envoyées** : l’aperçu montre la destination et le contenu exact.
+4. Cliquez sur **Envoyer à …**. La réponse devient des propositions, et rien n’est encore créé.
+5. Sur chaque proposition, choisissez **Valider** ou **Rejeter**.
+
+![Propositions tirées d’un compte rendu, à valider ou à rejeter](images/img-ia-propositions.webp)
+
+**À savoir :**
+
+- Si une proposition ressemble à un élément existant ou le contredit, **Valider** demande une confirmation. Vérifiez, puis cliquez
+  sur **J’ai vérifié : accepter**.
+- Si un point n’a pas été arrêté en séance, il est marqué « À confirmer ». Après **Valider**, cliquez sur **Je confirme : accepter**.
+- Avec une réunion source, vous pouvez aussi traiter les propositions dans l’onglet **Propositions** de la réunion, point par point.
+  Voir le [chapitre 9](09-reunions-enregistrements.md).
+- Les éléments créés paraissent ensuite dans ce même onglet, sous « Éléments produits par cette réunion ».
+- Si la méthode a plusieurs types d’action, choisissez celui à créer dans **Type des propositions**.
+- Le tableau **Envois** garde la date, la destination et le résultat de chaque demande.
+- La méthode du projet doit avoir un type d’action.
+
+## Les cinq assistants : à quoi sert chacun
+
+Chaque assistant a son usage et son propre accord. Tous sont facultatifs.
+
+| Assistant | Ce qu’il fait | Où le trouver |
 |---|---|---|
-| **Projet — questions et point** | Rubrique **Assistant IA** du menu, ou onglet **Assistant IA** du projet | Conversation sur le projet : questions de suite, **Faire le point sur le projet**, réponses citées |
-| **Administration — configuration** | Section **Services d’IA** | Répond sur la configuration des méthodes publiées de l’Espace de travail : ni vos projets, ni le journal |
-| **Réunion — résumé** | Compte rendu d’une réunion, choix « Un résumé rédigé par une IA » | Rédige un résumé de la transcription de la réunion |
+| **Projet — questions et point** | Répond sur un projet, propose des changements | Rubrique **Assistant IA** du projet, dans le volet **Fiche projet** |
+| **Tous les projets — questions** | Répond sur l’ensemble de vos projets en cours | **Assistant IA**, dans **Ma journée**, choix **Tous mes projets** |
+| **Réunion — actions** | Tire les actions d’un compte rendu | Rubrique **Assistant IA** du projet |
+| **Réunion — résumé** | Rédige un résumé de la transcription | Compte rendu d’une réunion |
+| **Administration — configuration** | Répond sur vos méthodes publiées, propose une formule | **Services d’IA**, et l’éditeur de méthode |
 
-**Pour commencer.** Dans **Services d’IA**, configurez une connexion, testez-la, puis **Activer…** en cochant les
-assistants autorisés. Un assistant n’apparaît que si une connexion activée lui est accordée. Une connexion déjà
-activée sans l’accord voulu se désactive, puis se réactive en cochant l’assistant. Quand un genre de données est
-ajouté après l’accord, **Renouveler l’accord** apparaît.
+L’accord « Projet » permet aussi de remplir un champ. Une réponse n’est jamais officielle : relisez-la. Rien ne change dans vos données
+sans un geste de votre part.
 
-**Chaque envoi suit les mêmes pas.** Saisissez votre question (ou, pour le résumé, ouvrez la réunion), puis **Voir les
-données envoyées** (pour le résumé : **Voir ce qui serait envoyé**). L’aperçu montre la destination, le modèle, si les
-données quittent ce poste, les éléments qui partent et ceux qui ne partent pas, les coûts et limites saisis (sinon
-« inconnu ») et le contenu exact de la requête. Rien ne part avant **Envoyer à …** (pour le résumé : **Envoyer**).
-Pour Administration, un aperçu ne sert qu’une fois : un nouvel envoi demande un nouvel aperçu. Pour Projet, l’aperçu
-est montré à la première question de chaque conversation (voir plus haut).
+### Autoriser un assistant
 
-**La réponse.** Elle s’affiche en texte brut. Les sources citées n’ouvrent une fiche que si l’application les reconnaît
-dans le projet affiché ; une réponse sans aucune source reconnue porte un avertissement (pour Projet, elle est refusée, voir plus haut). Une source reconnue prouve que
-la référence a été envoyée, pas que l’affirmation est exacte : relisez toujours. Pour Projet et Administration, la
-question et la réponse sont gardées **sur ce poste, pour vous seul** (dépli « Réponses gardées sur ce poste ») ; **Effacer cette réponse** les efface après confirmation, la trace de l’envoi reste, sans contenu. Elles se
-retrouvent dans les sauvegardes de ce poste. Le résumé n’est **pas gardé** tant que vous ne cliquez pas sur **Reprendre
-dans le compte rendu** : il est alors écrit dans la section « Résumé proposé par une IA », avec le nom de l’assistant,
-le modèle, la destination, qui l’a repris et la date.
+Un assistant paraît quand une connexion activée lui est accordée.
 
-**Choisir les données envoyées à l’IA.** Par défaut, l’assistant « Projet » n’envoie que le
-minimum : le nom du projet et son étape ; pour chaque élément des types choisis, sa référence, son type, son titre, son
-état, son étape et ses dates. Dans **Services d’IA**, le panneau **Données envoyées à l’IA** permet de cocher ce qui peut partir **en plus** — aucune case n’est cochée d’avance :
+- Dans **Assistant IA**, **Activer l’assistant** autorise les cinq en une fois.
+- Dans **Services d’IA**, **Activer…** montre une case par assistant. Cochez ceux que vous voulez : aucune n’est cochée d’avance.
+- Pour changer ensuite, cliquez sur **Modifier l’accord**, à côté de la connexion, puis sur **Enregistrer**. Un ajout demande en plus
+  **Je donne mon accord pour cet ajout**.
+- **Renouveler l’accord** paraît quand un assistant a besoin d’un nouveau genre de données.
+- Si **Tous mes projets** n’est pas encore autorisé, l’écran le dit. Cochez l’accord, puis cliquez sur **Donner l’accord**.
 
-| Donnée | Ce qui part quand elle est cochée |
+### Relire l’aperçu avant l’envoi
+
+L’aperçu montre ce qui part, avant l’envoi. Selon l’assistant, vous y lisez :
+
+- la destination, le modèle, et si les données quittent ce poste ;
+- le lieu de traitement annoncé, pour un service en ligne ;
+- les éléments qui partent et ceux qui ne partent pas ;
+- le contenu exact de la demande ;
+- les coûts et limites que vous avez saisis, sinon « inconnu ».
+
+Cliquez ensuite sur **Envoyer à …**. Un aperçu sert pour un seul envoi, pendant quinze minutes. Si les données ont changé entre-temps,
+l’envoi est refusé : refaites l’aperçu.
+
+Dans une conversation, l’aperçu s’affiche à la première question. Les questions suivantes partent directement. L’aperçu revient si vous
+changez de connexion ou de modèle, ou si vous ouvrez une nouvelle conversation.
+
+### Retrouver ses réponses et sa consommation
+
+Vos questions et les réponses sont gardées sur ce poste, et dans ses sauvegardes. Ouvrez **Réponses gardées sur ce poste**, sous la
+conversation.
+
+- **Reposer cette question** remet la question dans le champ. Rien ne part tout seul.
+- **Effacer cette réponse** efface la question et la réponse, après confirmation. La trace de l’envoi reste, sans contenu.
+- **Arrêter**, **Copier la réponse** et **Reprendre la conversation** sont expliqués plus haut, dans « Arrêter, copier, reprendre ».
+
+La consommation du mois s’affiche dans **Assistant IA**, sous la connexion, dès la première demande. Elle compte les demandes et les
+jetons envoyés et reçus. Un jeton vaut environ trois quarts d’un mot.
+
+Le remplissage d’un champ, les formules et **Vérifier les réponses** n’y sont pas comptés. Si le service ne donne pas ses chiffres,
+l’écran écrit « Consommation inconnue ».
+
+### Poser une question sur les méthodes
+
+L’assistant « Administration » répond sur vos méthodes publiées : types, champs, états et étapes. Il ne lit ni vos projets, ni le journal.
+
+1. Dans **Services d’IA**, allez à **Assistant « Administration — configuration »**.
+2. Écrivez votre question, puis cliquez sur **Voir les données envoyées**.
+3. Relisez l’aperçu, puis cliquez sur **Envoyer à …**.
+
+**À savoir :**
+
+- Chaque question demande un nouvel aperçu.
+- Les sources citées désignent des parties de vos méthodes, pas des fiches de projet.
+- Les textes de vos méthodes partent tels que vous les avez saisis. Vérifiez qu’ils ne nomment pas un projet ou une personne.
+- Les réponses sont sous **Réponses gardées pour vous sur ce poste**.
+
+### Résumer une réunion
+
+L’assistant lit la transcription et rédige un résumé. Vous décidez s’il entre dans le compte rendu.
+
+1. Dans le compte rendu, choisissez **Un résumé rédigé par une IA**, puis créez ou régénérez le brouillon.
+2. Cliquez sur **Voir ce qui serait envoyé**, relisez, puis cliquez sur **Envoyer**.
+3. Cliquez sur **Reprendre dans le compte rendu**, ou sur **Ne pas le reprendre**.
+
+**À savoir :**
+
+- Il faut une transcription sur ce poste et un accord d’enregistrement valable.
+- La transcription part en une seule demande, de 120 000 caractères au plus.
+- Un résumé non repris n’est pas gardé. Repris, il porte l’assistant, le modèle, la destination, votre nom et la date.
+- Le détail est dans [Réunions et enregistrements](09-reunions-enregistrements.md).
+
+## Choisir les données envoyées à l’IA
+
+Par défaut, l’assistant « Projet » n’envoie que le minimum :
+
+- votre question, et les échanges précédents de la même conversation ;
+- le nom du projet et son étape ;
+- pour chaque élément : sa référence, son type, son titre, son état, son étape et ses dates.
+
+Le cadre **Données envoyées à l’IA**, dans **Services d’IA**, ajoute ce que vous cochez :
+
+| Case | Ce qui part en plus |
 |---|---|
-| **Textes longs** | Le contenu des champs de texte long des éléments envoyés (description, commentaire…), coupé à 1 500 caractères par champ |
-| **Personnes** | Les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…). Décochée, cette case ne retire que ces champs : voir la mise en garde sous le tableau |
-| **Montants** | Les montants prévu, commandé et payé des lignes budgétaires que la méthode du projet désigne ; aucun autre nombre |
+| **Textes longs** | Le contenu des champs de texte long, comme la description, coupé à 1 500 caractères par champ |
+| **Personnes** | Les noms saisis dans les champs « personne » : responsable, demandeur… |
+| **Montants** | Les montants prévu, commandé et payé des lignes budgétaires, et les autres montants du budget et des risques |
 
-**Un nom peut partir sans la case « Personnes ».** Un nom écrit dans le titre d’un élément part toujours : le titre
-fait partie du minimum. Un nom écrit dans un texte long part si « Textes longs » est coché. Il en va de même d’un
-montant écrit dans un titre ou dans un texte long.
+1. Cochez les données voulues, puis cliquez sur **Enregistrer le réglage**.
+2. Sous « Accord de chaque connexion pour ces données », cochez l’accord de chaque connexion.
+3. Cliquez sur **Donner l’accord**. Sans cet accord, la demande est refusée et rien ne part.
 
-1. Cochez les données voulues, puis **Enregistrer le réglage**. Le choix vaut pour tous les comptes.
-2. Sous « Accord de chaque connexion pour ces données », cochez la phrase d’accord de chaque connexion concernée, puis
-   **Donner l’accord**. Tant qu’une connexion n’a pas cet accord, ses demandes à l’assistant « Projet » sont **refusées**
-   et rien n’est envoyé ; le message dit quelles données manquent à l’accord.
-3. À chaque demande, l’aperçu dit ce qui a été ajouté et ce qui a été **retiré avant l’envoi** (par exemple « textes
-   longs (3), personnes (2) »), et « Contenu exact de la requête » montre le texte qui partira.
+![Données envoyées à l’IA : les cases cochées et l’accord donné](images/img-donnees-ia.webp)
 
-Décocher une donnée la retire aussi des accords déjà donnés : la recocher redemande l’accord. L’accord tombe également
-si la destination de la connexion change ou si son accord général est retiré ou renouvelé. Si le réglage ou l’accord
-change pendant un envoi, la réponse reçue n’est ni affichée ni gardée. Chaque changement est inscrit au journal.
+Si vous avez branché l’assistant dans **Assistant IA**, vos choix sont déjà là. Une nouvelle activation dans cette rubrique les remplace.
 
-L’assistant « Projet » n’envoie **jamais**, quel que soit ce réglage : transcriptions, enregistrements, fichiers et
-contenu des documents, historique, éléments supprimés, autres projets, secrets, cotation des risques, et tout nombre qui
-n’est pas un montant de ligne budgétaire. Si trop de données sont cochées pour une seule demande, une donnée entière est
-retirée (la plus volumineuse d’abord) : l’aperçu le dit, et le texte envoyé prévient l’assistant que certains éléments
-ne lui ont pas été transmis.
+**À savoir :**
 
-**Ce réglage ne concerne que l’assistant « Projet » ; il ne retire rien des autres envois.** « Réunion — résumé » et
-« Réunion — actions » envoient la transcription entière (ou le texte) que vous leur donnez, noms et propos compris ; la
-transcription par un service extérieur envoie l’enregistrement audio. Chacun de ces envois a son propre accord, montré
-avant l’envoi.
+- **Un nom peut partir sans la case « Personnes ».** Un nom écrit dans le titre d’un élément part toujours.
+- Un nom écrit dans un texte long part avec ce texte. Il en va de même d’un montant écrit dans un titre ou un texte long.
+- Vers une IA en ligne, les noms et montants reconnus sont remplacés : voir « Noms et montants remplacés avant l’envoi ».
+- Le choix vaut pour tous les projets de l’Espace de travail, sur ce poste. Chaque changement est inscrit au journal.
+- Pour revenir en arrière, cliquez sur **Retirer l’accord**. Décocher une donnée retire aussi son accord, et la recocher le redemande.
+- L’accord est aussi à redonner si la destination change, ou si l’accord de la connexion est retiré ou renouvelé.
+- Si le réglage change pendant un envoi, la réponse n’est ni affichée ni gardée.
+- Dans un grand projet, tout ne tient pas dans une demande. Un genre entier est retiré, le plus volumineux d’abord, et l’aperçu le dit.
 
-**Ce qui part vers l’IA en ligne.** Quand la connexion est **hors de ce poste**, avant l’envoi, ce poste remplace
-**ceux qu’il reconnaît** parmi les noms, les coordonnées et les montants par des **étiquettes** — « Personne 1 »,
-« Courriel 1 », « Téléphone 1 », « Montant A », « Adresse 1 », « IBAN 1 ». Ce qu’il ne reconnaît pas part tel quel : l’aperçu est
-là pour le voir avant d’envoyer. La même personne garde la même étiquette
-dans toute la demande, y compris sous une autre écriture fusionnée dans la liste des personnes. L’aperçu montre, sous
-« Texte exact qui part vers l’IA en ligne », **mot pour mot** ce qui partira, étiquettes comprises, et dit combien de
-personnes, de courriels, de téléphones, de montants, d’adresses et d’IBAN ont été remplacés. La réponse est **retraduite sur ce
-poste** : elle s’affiche et se garde avec les vrais noms. La correspondance entre étiquettes et vraies valeurs reste
-dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, ni enregistrée. Rien ne part sans cet aperçu : un envoi
-n’est accepté que pour un aperçu fait par ce poste sur ces données exactes, il y a moins de quinze minutes, et une seule
-fois. Une IA d’un autre poste du réseau (adresse 192.168.…, nom de machine) est traitée comme un service en
-ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0.1) le reçoit tel quel.
+### Ce qui part, assistant par assistant
 
-- **Ce qui est reconnu.** Les noms connus de ce poste (liste des personnes et leurs autres écritures, comptes, profil du
-  poste, champs « personne » du projet et de ses éléments, auteurs des éléments), quelle que soit la casse, écrits en
-  entier — y compris nom avant prénom (« MARTIN Jean », « Martin, Jean ») — ou par leur **nom de famille seul** de quatre
-  lettres ou plus (« Martin » est remplacé ; « Roy » ne l’est pas). Le nom de famille est le **dernier mot** du nom
-  inscrit (ou ce qui suit le premier mot : « de La Tour »), sauf si l’écriture inscrite le marque autrement : mots tout
-  en capitales (« MARTIN Jean ») ou partie avant une virgule (« Martin, Jean »). Le **prénom écrit seul** (« Sophie »,
-  « jean-pierre ») et chaque partie d’un nom composé ou élidé (« Lefèvre » pour « Dubois-Lefèvre », « Ormesson » pour
-  « Anne d’Ormesson ») sont remplacés aussi, à partir de quatre lettres et quelle que soit la casse : un nom inscrit
-  « Martin Jean », nom avant prénom sans marque, ne laisse donc plus partir « Martin » seul. Un **nom annoncé par une
-  civilité** (« M. Dupont », « madame Durand », « MME ROUX », « M.Morel », « M. J. Dupont », « Mme de Villiers »,
-  « M. le Directeur Jean Dupont », « MM. Faure et Girard ») est remplacé même s’il n’est pas dans la liste des personnes, puis
-  partout où il revient dans le texte **écrit avec une capitale** (« Dupont » seul plus loin) ; un titre seul (« M. le
-  Directeur », « Madame la Directrice ») n’est pas un nom.
-  Un mot écrit seul reçoit **sa propre étiquette**, et la réponse le rend **tel qu’il était écrit**, sans jamais le
-  compléter par le nom entier d’une personne : « Mme Martin » ne revient pas « Mme Jean Martin ». **Sur-masquage
-  accepté** : un mot d’un nom qui est aussi un mot courant (« Blanc », « Petit », « claire » pour « Claire Dupuis »,
-  « technique » pour un compte « Service Technique », « chef » et « projet » pour un compte « Chef Projet ») est remplacé
-  partout où il apparaît, puis rendu tel quel. Sont aussi reconnus les adresses de
-  courriel ; les téléphones français quel que soit le groupement des chiffres (« 06 12 34 56 78 », « 0612 345 678 »,
-  « 0 800 123 456 ») et internationaux (« +32 4 123 45 67 », « +44 (0)20 7946 0958 », « +1 (555) 123-4567 ») ; les
-  nombres suivis ou précédés d’une devise, quelle que soit leur écriture (« 12 500 € », « 12.500,00 € »,
-  « 1,234.56 $ », « 12 500 Euros », « 12'500 CHF », « 12 Md€ », « 1,2 million d’euros », « 500 dollars »,
-  « 300 francs ») et les montants des lignes budgétaires du projet ; les **IBAN** (« FR76 3000 6000 0112 3456 7890 189 »,
-  collé ou par groupes séparés d’une espace, insécable ou non, d’un tiret ou d’un point ; en capitales ou en
-  minuscules — une référence de même forme, « AB12-3456-7890 », peut donc être remplacée aussi) ; les adresses postales de forme courante (« 12 rue de la Paix, 01234 Exempleville »), y compris
-  une voie qui porte une date (« 12 rue du 8 Mai 1945 »), un code postal écrit après un tiret ou à la ligne suivante,
-  une voie sans numéro quand son code postal la suit (« rue Victor Hugo, 01234 Exempleville ») et une voie écrite sans
-  capitales (quatre mots au plus après « rue » : un mot de trop peut alors être remplacé). Un mot comme « Téléphone » ou
-  « Adresse » écrit juste avant la donnée n’empêche pas de la masquer. Sous l’étiquette « Identifiant 1 » :
-  les **numéros de sécurité sociale** (« 2 85 03 03 185 123 45 », groupes collés ou séparés, Corse comprise), les
-  **plaques d’immatriculation** au format actuel (« AB-123-CD », « AB 123 CD »), les **numéros de poste** (« poste
-  4512 ») et les **dates de naissance annoncées** (« né le 14/03/1985 », « date de naissance : … », « DDN … » ; une
-  autre date reste en clair). Une suite de 13 ou 15 chiffres qui a la forme d’un numéro de sécurité sociale est
-  remplacée aussi. Sont aussi remplacées, sous « Santé 1 », les **mentions de santé courantes** (« arrêt
-  maladie », « congé de longue maladie », « handicap », « RQTH », « hospitalisation », « dépression », « burn-out »,
-  « grossesse », « accident du travail », « raisons de santé »…, avec ou sans accent) ; sous « Secret 1 », la **valeur d’un
-  mot de passe, d’un code ou d’une clé annoncés** (« mot de passe : … », « mdp = … », « clé API : … », « jeton … ») et les
-  formes connues de clés d’API (« sk-… », « ghp_… »). Après « mot de passe » sans « : », seule une valeur qui ne ressemble
-  pas à un mot ordinaire est remplacée (« mot de passe oublié » reste lisible).
-- **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom ou un nom de famille de moins de quatre lettres écrit seul
-  (« Léa », « Roy » : votre règle des quatre lettres, confirmée le 17/12/2026), un nom inconnu sans civilité (« Kevin a
-  appelé »), un nom pris après une civilité puis repris en minuscules, un nom mal orthographié, un surnom, une mention de
-  santé tournée autrement (« il ne va pas bien »), un mot de passe sans annonce, un matricule, un nom d’une ou deux lettres,
-  une voie sans numéro ni code postal (« place du Marché »), une adresse de forme inhabituelle. **Formes connues pour
-  ne pas être reconnues** : les téléphones « 0044 … », « 001 … », « (04) 70 02 55 00 » et un numéro collé à un mot ; les
-  montants « 3 millions € », « 2 milliards € » et « 3 millions » sans devise ; les adresses « 12B rue… » sans code
-  postal et « 12345 rue… » ; après une voie dont le nom prend sa capitale derrière une élision (« 12 rue de l’Église
-  demain »), le mot qui suit est remplacé avec l’adresse. Si un nom figure encore dans le texte de
-  l’aperçu, n’envoyez pas : inscrivez la personne dans la liste des personnes, ou reformulez. Pour vous aider, l’aperçu
-  d’un envoi en ligne **surligne les mots à majuscule restés en clair** et les compte (« 3 mots à majuscule restés en
-  clair sont surlignés : vérifiez qu’aucun n’est le nom d’une personne avant d’envoyer. ») ; un mot ordinaire en tête de
-  phrase peut être surligné à tort. Ce masquage réduit ce qui part ; il ne garantit pas qu’aucune donnée personnelle ne
-  parte.
-- **Ce qui ne change pas.** Les références citées (« [A-12] ») et les dates partent telles quelles. Une donnée que
-  vous n’avez pas cochée (« Choisir les données envoyées à l’IA ») ne part toujours pas, et l’accord de la
-  connexion reste exigé : les étiquettes s’ajoutent à ce réglage, elles ne le remplacent pas.
-- **Connexion sur ce poste** (Ollama, LM Studio à une adresse locale) : rien n’est remplacé, les données ne quittent pas
-  le poste ; l’aperçu le dit.
-- **Assistant « Administration »** : il envoie des clés et des libellés de méthode, sans donnée de projet, **et votre
-  question**. Vers une connexion hors du poste, **seule votre question** passe par le remplacement : un nom de la liste
-  des personnes, une adresse de courriel, un téléphone, un montant, un IBAN ou une adresse postale qui y
-  sont écrits partent sous étiquette. Les clés et les libellés de méthode sont de la structure : ils partent tels quels
-  (un compte « Chef Projet » ne change pas la clé `chef_projet`). Dans votre question, une clé technique écrite avec
-  « _ » n’est jamais prise pour le nom entier d’une personne : `chef_projet` ne revient pas « Chef Projet ». Le nom de
-  famille seul y reste remplacé (« projet » pour ce compte), puis rendu tel qu’il était écrit.
-- Si la réponse cite une étiquette que ce poste n’a pas posée, elle est laissée telle quelle et la réponse le signale.
-  Il en va de même d’une **écriture qui ressemble à une étiquette** sans en être une — « personne 1 », « PERSONNE 1 »,
-  « Personne n°1 », « Montant a » : elle n’est pas retraduite, et elle est signalée. Une telle écriture n’est **jamais
-  écrite** dans vos données : un champ à remplir n’est pas rempli, une proposition d’action de réunion n’est pas créée,
-  et l’écran dit laquelle. Du français ordinaire n’est pas pris pour une étiquette : un pluriel (« personnes : 12 »),
-  une liste numérotée après une fin de phrase (« …pour 3 personnes. » puis « 2. Relancer… »), un nombre après
-  « montant » (« Montant : 1 200 », « le montant 2025 »), une adresse de réseau ou un nombre décimal (« à l’adresse
-  192.168.1.10 »). **Limite** : le mot au singulier suivi d’un nombre entier sur la même ligne reste pris pour une
-  étiquette (« 1 personne - 2 jours », « Adresse 192.168.1.10 » avec la majuscule de l’étiquette).
-- Si la liste des personnes ou les données changent entre l’aperçu et l’envoi, l’envoi est refusé : refaites l’aperçu.
+L’assistant « Projet » n’envoie **jamais** : transcriptions, enregistrements, contenu des documents, historique, éléments supprimés, autres
+projets, secrets ni cotation des risques.
 
-**Réunions : le même masquage.** « Réunion — résumé » et « Réunion — actions » suivent la même règle quand la connexion
-est hors de ce poste : la transcription ou le texte du compte rendu part **sous étiquettes** (noms connus, courriels,
-téléphones, montants, adresses postales reconnues), l’aperçu montre le texte exact et dit ce qui a été remplacé, puis
-le résumé et les propositions d’actions — titres, responsables proposés, citations — sont retraduits sur ce poste avant
-d’être affichés. Le **passage cité** d’une proposition, ses positions et l’empreinte de la partie envoyée sont ceux de
-**votre texte d’origine** : une personne écrite autrement que dans la liste y garde l’écriture de la réunion. Les mêmes
-limites s’appliquent : une personne absente de la liste des personnes, ou citée par son seul prénom, n’est pas
-reconnue ; relisez l’aperçu. Vers une connexion de ce poste, le texte part tel quel.
-**La transcription par un service en ligne n’est pas concernée** : elle envoie la **voix** elle-même, donc les noms
-prononcés, et rien ne peut y être masqué. L’écran le dit **avant la case d’accord** de l’envoi : « La voix part telle
-quelle : les noms prononcés ne peuvent pas être masqués. Préférez le moteur de ce poste. » Avec le moteur de
-transcription de ce poste, rien ne sort et cet avertissement n’apparaît pas.
+« Tous les projets » envoie l’état de chaque projet en cours : étape, avancement, retards, risques et décisions en attente. Il dit aussi si
+le budget est dépassé, sans montant. Il ajoute le titre, l’état et les dates des éléments utiles à la question.
 
-**Remplir un champ avec l’assistant.** Dans la fiche d’un élément, sous « Champs remplis par l’assistant », ouvrez
-**Remplir un champ avec l’assistant** : choisissez le champ, la connexion (une connexion de ce poste est proposée
-d’abord) et, si vous le voulez, une consigne. **Tous les champs** peuvent être choisis — texte court ou long, nombre,
-date, oui/non, liste, personne, adresse web, **autre élément** du projet — sauf un champ **calculé** (personne ne le
-saisit). **Voir ce qui serait envoyé** montre le texte
-exact : le libellé du champ et la forme attendue pour son type ; puis, pour une liste, ses options, et la référence, le
-type, le titre et l’état de l’élément, la valeur actuelle du champ et votre consigne — options et données sous
-étiquettes pour une connexion hors du poste (une option peut porter un nom). Après **Remplir « … »**, le champ est écrit
-**tout de suite**, comme si vous l’aviez saisi (la modification figure à l’historique de l’élément). La réponse est lue
-**selon le type du champ**, sans rien deviner : un nombre seul (un montant retraduit comme « 12 500 euros » ou
-« 12 k€ » est accepté ; « 12.500 € », qui peut se lire de deux façons, ne l’est pas), une date au format AAAA-MM-JJ,
-« Oui » ou « Non », **exactement une option** de la liste. Si deux options de la liste sont parties sous la **même
-étiquette** (« Jean Martin » et « MARTIN Jean », « 500 € » et « 500,00 € »), la réponse ne peut pas dire laquelle :
-elle est refusée, aucune des deux n’est choisie à votre place. Pour un champ « personne », la réponse retraduite doit
-désigner **une seule personne de la liste des personnes, ou un compte** : un nom inconnu, deux noms, ou un nom de
-famille seul sont refusés — l’assistant ne fait pas de saisie libre dans ce champ, vous pouvez toujours le saisir à la
-main. Une réponse qui ne convient pas au type, ou qui cite une étiquette que ce poste n’a pas posée ou une écriture qui
-y ressemble (« personne 1 », « Montant a »), **n’est pas écrite** : l’écran dit pourquoi.
+Pour cet assistant, le réglage ajoute seulement des extraits de textes longs et les montants. Le contenu des documents ne part jamais.
 
-Quand l’élément **vient de l’extérieur** (ligne d’un fichier importé, enregistrement d’un outil relié, proposition tirée
-d’un document, d’une réunion ou de l’assistant), l’aperçu le dit avant votre accord : « Cet élément vient de l’extérieur
-(…) : son titre et ses valeurs partent avec la demande et peuvent contenir des consignes écrites pour orienter
-l’assistant. » Un texte piégé peut alors influencer la valeur proposée : relisez le champ après le remplissage, et
-« Annuler » si besoin. Quoi que réponde l’assistant, seul le champ choisi est écrit, et seulement avec une valeur
-permise par son type.
+Ce réglage ne change rien aux autres envois, qui ont chacun leur accord :
 
-Pour un champ qui désigne un **autre élément**, la demande joint la **liste des éléments que le champ peut désigner** :
-ceux du type prévu par la méthode, dans ce projet, sans l’élément lui-même ni élément supprimé —
-pour chacun **sa référence et son titre, rien d’autre**. Au plus **200 éléments** partent, les plus récemment modifiés
-d’abord ; au-delà, l’aperçu dit combien ne sont pas envoyés (ils ne peuvent alors pas être choisis par l’assistant :
-choisissez-les à la main). S’il n’existe aucun élément de ce type, rien n’est envoyé et l’écran le dit. L’aperçu montre
-la liste avec le reste du texte, avant votre accord. Vers une connexion hors du poste, les titres passent par le même
-remplacement par étiquettes que le reste de la demande ; les références (« A-12 ») partent telles quelles, et chaque
-ligne est coupée à 120 caractères après ce remplacement. L’aperçu le rappelle : « Les titres de N éléments partent ;
-seuls les noms, montants et coordonnées connus de ce poste sont masqués : relisez la liste. » Un nom que ce poste ne
-connaît pas, écrit dans un titre, part donc tel quel : si vous en voyez un, n’envoyez pas. Vers une connexion de ce
-poste, la liste part sans étiquettes. La réponse est **contrôlée avant toute écriture** : elle doit être **une seule
-référence de la liste envoyée** (« A-12 » ou « [A-12] »), d’un élément du bon type. Une référence absente de la liste,
-un titre à la place d’une référence, deux références, ou une étiquette : **rien n’est écrit**, l’écran dit pourquoi.
-Si la liste a changé entre l’aperçu et l’envoi (élément ajouté, renommé, modifié ou supprimé), rien n’est envoyé :
-revoyez l’aperçu — la liste part dans l’ordre des dernières modifications, donc modifier un de ses éléments, même
-sans toucher à son titre, la change le plus souvent. La valeur actuelle du champ part par la référence de l’élément désigné, jamais autrement.
+- « Réunion — résumé » et « Réunion — actions » envoient la transcription entière, ou le texte que vous leur donnez.
+- La transcription par un service en ligne envoie l’enregistrement audio.
+- « Administration » envoie vos méthodes publiées et votre question.
 
-Le champ rempli est marqué **à côté de lui**, dans la fiche : « Rempli par l’assistant », avec la connexion et la
-date, et un bouton **Annuler**. La même marque figure dans la liste « Champs remplis par l’assistant » de la fiche et
-de la rubrique **Assistant IA** du projet. **Annuler** rend la valeur d’avant, par une modification ordinaire elle aussi
-visible à l’historique. Si le champ a été modifié depuis, la marque à côté du champ disparaît, « Annuler » n’est plus
-proposé et rien n’est écrasé. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ ; la marque
-ne contient aucune valeur. Limites : **tant qu’une saisie de la fiche n’est pas enregistrée, le remplissage et son
-annulation sont bloqués** — quittez le champ en cours ou corrigez-le, l’écran le rappelle ; la connexion doit être accordée à l’assistant
-« Projet » (cet accord couvre aussi le champ qui désigne un autre élément, sans case de plus) ; si l’élément désigné
-avant le remplissage a été supprimé depuis, « Annuler » est refusé et rien n’est écrit — choisissez alors la valeur à
-la main ; un champ qui désigne un type d’élément **dont le titre est un nom de personne** (méthode sur mesure : contact,
-fournisseur) peut envoyer jusqu’à 200 noms que ce poste ne reconnaît pas comme des noms connus, donc en clair vers une
-connexion hors du poste — la mention de l’aperçu le dit (« relisez la liste »), n’envoyez pas si ces noms ne doivent
-pas partir.
+L’aperçu montre aussi les « Classes de données autorisées ». Vos textes longs, personnes et montants ne figurent pas dans cette liste.
+Ils sont annoncés plus bas, sous « Données ajoutées par le réglage de l’Espace de travail » et « Données retirées avant l’envoi ».
 
-**Formule proposée par l’assistant.** Dans **Méthodes**, sur un brouillon, onglet **Types d’éléments**, ouvrez
-**Formule proposée par l’assistant** : choisissez le type, le champ à calculer, la connexion, et écrivez ce que le champ
-doit calculer (« le reste à commander : prévu moins commandé »). L’assistant ne reçoit que la **structure** du type — la
-clé, le libellé et le type de chaque champ — et votre phrase : **aucune valeur, aucun élément, aucun titre**. L’aperçu
-le montre mot pour mot. La formule qu’il rend n’est jamais exécutée telle quelle : Project OS la lit, la fait juger par
-les règles de la méthode (champs connus, pas de calcul en boucle, type calculable) et **calcule son résultat sur ce
-poste** sur quelques éléments d’un projet de cette méthode, quand il y en a. Une formule refusée n’est pas applicable,
-et l’écran dit pourquoi. **Appliquer au brouillon** modifie le brouillon comme vous l’auriez fait à la main ; rien
-n’est enregistré ni publié sans vous. Un champ devenu calculé n’est plus obligatoire et perd sa valeur par défaut. La
-connexion doit être accordée à l’assistant « Administration ». Vers une connexion hors du poste, seule **votre
-phrase** passe par le remplacement par étiquettes : les clés et les libellés des champs partent tels quels, pour que la
-formule rendue cite les bonnes clés. Chaque demande laisse sur ce poste une trace sans contenu (connexion, destination,
-taille, date, issue). Ces traces se lisent **au même endroit**, sous l’aide, dans le tableau **Envois** : une ligne
-par demande faite **depuis ce poste**, la plus récente d’abord (200 au plus) — date et auteur, connexion et modèle,
-destination, taille envoyée, résultat (formule proposée, réponse illisible, ou échec et son genre). Ni votre phrase, ni
-la réponse n’y figurent. Limite : sur la copie d’une méthode, aucun projet
-n’utilise encore le brouillon ; l’écran dit alors qu’il n’a pas d’élément pour montrer un exemple.
+## Noms et montants remplacés avant l’envoi
 
-**IA de ce poste d’abord ; ce qui est transmis sur la conservation.** Quand plusieurs connexions sont activées, les assistants
-proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute adresse de ce poste) : elle est choisie
-par défaut, et vous pouvez en choisir une autre dans la liste. Pour une connexion hors du poste, l’aperçu dit ce qu’il
-en est de la conservation par le service :
+Vers une IA hors de ce poste, Project OS remplace les noms, les coordonnées et les montants qu’il reconnaît par des étiquettes. La réponse est
+remise en clair sur ce poste, avec les vrais noms.
 
-- **OpenAI** : la requête porte le paramètre « store: false ». **Son effet est non vérifié** : rien n’est affirmé ici sur ce qu’il fait. Il ne change
-  pas la conservation ordinaire du service, dont les conditions s’appliquent ; **ce n’est pas une garantie**, et ce
-  n’est pas une demande « ne rien conserver » à laquelle le service serait tenu.
-- **Anthropic** : aucun réglage par requête n’existe (<https://platform.claude.com/docs/en/api/messages/create>) ;
-  l’absence de conservation se demande au fournisseur, pour toute l’organisation
-  (<https://platform.claude.com/docs/en/manage-claude/api-and-data-retention>).
-- **Gemini, Azure OpenAI, Mistral, xAI, DeepSeek et les services « compatibles OpenAI »** : cette version n’envoie
-  aucune demande, faute d’un réglage connu pour eux ; l’aperçu le dit (« Aucune demande « ne rien conserver » n’est
-  envoyée à ce service… »).
-- Une connexion de ce poste ne reçoit jamais ce paramètre : rien ne sort.
+| Étiquette | Ce qu’elle remplace |
+|---|---|
+| « Personne 1 » | Un nom connu de ce poste, ou un nom écrit après « M. » ou « Mme » |
+| « Courriel 1 », « Téléphone 1 », « Adresse 1 », « IBAN 1 » | Les coordonnées |
+| « Montant A » | Un nombre écrit avec sa devise, ou un montant du budget |
+| « Identifiant 1 » | Un numéro de sécurité sociale, une plaque d’immatriculation, un poste téléphonique, une date de naissance annoncée |
+| « Santé 1 » | Une mention de santé courante, comme « arrêt maladie » |
+| « Secret 1 » | Un mot de passe ou une clé annoncés |
 
-Project OS ne promet donc jamais qu’un service en ligne ne garde rien : lisez les conditions du service choisi.
+Les noms connus sont le vôtre et ceux de la **Liste des personnes**, avec leurs autres écritures. S’y ajoutent les noms du projet : champs
+« personne » et auteurs des éléments.
+
+### Relire ce qui part
+
+1. Lisez le « Texte exact qui part vers l’IA en ligne » : c’est mot pour mot ce qui partira. L’aperçu dit aussi combien de noms et de
+   montants sont remplacés.
+2. Regardez les mots surlignés. Ce sont des mots à majuscule restés en clair, parfois un simple début de phrase.
+3. Si un nom figure encore, n’envoyez pas. Inscrivez la personne dans la **Liste des personnes**, ou reformulez.
+
+![Texte exact avant l’envoi : noms remplacés, mots à vérifier surlignés](images/img-ia-envoi.webp)
+
+Pour « Administration » et « Réunion — actions », lisez **Contenu exact de la requête**. Pour un résumé, lisez
+**Texte exact qui part vers l’IA en ligne**.
+
+**À savoir :**
+
+- Ce que ce poste ne reconnaît pas part tel quel. Le remplacement réduit ce qui part, sans garantir qu’aucun nom ne parte.
+- Un nom est reconnu en entier, ou par un seul de ses mots si ce mot a quatre lettres ou plus.
+- Le nom entier d’une personne garde la même étiquette, avec toutes ses écritures de la **Liste des personnes**. Un mot seul a la sienne.
+- Un mot courant qui est aussi un nom connu peut être remplacé, comme « Petit ». Il revient tel qu’il était écrit.
+- Les références, comme « A-12 », et les dates ordinaires partent telles quelles.
+- Le lien entre étiquettes et vrais noms reste en mémoire le temps de la demande. Il n’est ni envoyé, ni enregistré.
+- Si une réponse contient une étiquette inconnue, l’écran le signale. Elle n’est jamais écrite dans un champ ni dans une action proposée.
+- Pour « Administration » et pour une formule, seule votre phrase est concernée. Les noms de vos champs et de vos types partent tels quels.
+- La règle vaut aussi pour les comptes rendus et les transcriptions. Une proposition d’action cite toujours votre texte d’origine.
+
+### Les cas où rien n’est remplacé
+
+- **IA de ce poste** (Ollama, LM Studio) : rien n’est remplacé, car les données ne quittent pas le poste. Une IA installée sur un autre poste
+  du réseau compte comme un service en ligne.
+- **Transcription en ligne.** L’écran le dit avant l’accord : « La voix part telle quelle : les noms prononcés ne peuvent pas être masqués.
+  Préférez le moteur de ce poste. »
+
+## Remplir un champ avec l’assistant
+
+L’assistant propose la valeur d’un champ et l’écrit dans la fiche, après votre confirmation. La connexion doit être accordée à « Projet ».
+
+1. Ouvrez la fiche d’un élément. Juste au-dessus de **Historique**, allez à **Champs remplis par l’assistant**.
+2. Ouvrez **Remplir un champ avec l’assistant**.
+3. Choisissez le **Champ à remplir** et la **Connexion de l’assistant**. Ajoutez au besoin une **Consigne (facultative)**.
+4. Cliquez sur **Voir ce qui serait envoyé**, puis relisez.
+5. Cliquez sur **Remplir « … »**. Le champ est écrit tout de suite, comme si vous l’aviez saisi.
+
+Le champ porte la marque **Rempli par l’assistant**, avec la connexion et la date. **Annuler** rend la valeur précédente. Le remplissage et son
+annulation figurent dans l’historique de l’élément. La rubrique **Assistant IA** du projet liste tous les champs remplis.
+
+Tous les champs peuvent être choisis, sauf un champ calculé. La réponse doit convenir au champ :
+
+| Champ | Réponse acceptée |
+|---|---|
+| Texte | Le texte de la réponse |
+| Nombre | Un seul nombre, avec ou sans unité, comme « 12 500 euros » ou « 12 k€ » |
+| Date | Une date au format AAAA-MM-JJ |
+| Oui ou non | « Oui » ou « Non » |
+| Liste | Exactement une option de la liste |
+| Liste à plusieurs choix | Des options de la liste, une par ligne |
+| Lien | Une adresse web |
+| Personne | Le nom complet d’une personne de la **Liste des personnes**, ou le vôtre |
+| Plusieurs personnes | Les mêmes noms complets, un par ligne |
+| Autre élément | Une seule référence de la liste envoyée, comme « A-12 » |
+
+Sinon, rien n’est écrit et l’écran dit pourquoi.
+
+**À savoir :**
+
+- La demande contient le champ, ses options et sa valeur, votre consigne, puis la référence, le type, le titre et l’état de l’élément.
+- Quittez d’abord le champ que vous êtes en train de saisir. Le remplissage et **Annuler** attendent que la fiche soit enregistrée.
+- Si le champ a été modifié ensuite, **Annuler** n’est plus proposé : rien n’est écrasé.
+- Si l’élément vient d’un import, d’un outil relié ou d’une proposition, l’aperçu le dit. Relisez alors la valeur écrite avec soin.
+
+### Un champ qui désigne un autre élément
+
+La demande joint la liste des éléments possibles du projet : leur référence et leur titre, rien d’autre.
+
+- Au plus **200 éléments** partent, les plus récemment modifiés d’abord. L’aperçu dit combien ne partent pas : choisissez ceux-là à la main.
+- L’aperçu le rappelle : « Les titres de N éléments partent ; seuls les noms, montants et coordonnées connus de ce poste sont masqués :
+  relisez la liste. »
+- Un type d’élément **dont le titre est un nom de personne**, comme un contact, peut faire partir jusqu’à 200 noms. N’envoyez pas si ces noms
+  ne doivent pas sortir.
+- Si la liste a changé après l’aperçu (élément ajouté, renommé, modifié ou supprimé), rien ne part. Refaites l’aperçu.
+- S’il n’existe aucun élément possible, rien n’est envoyé et l’écran le dit.
+
+## Faire proposer une formule
+
+Dans un brouillon de méthode, l’assistant écrit la formule d’un champ calculé à partir de votre phrase. La connexion doit être accordée à
+« Administration ».
+
+1. Dans **Méthodes**, ouvrez un brouillon, puis **Réglages avancés** et la partie **Types d’éléments**.
+2. Ouvrez **Formule proposée par l’assistant**.
+3. Choisissez le **Type d’objet**, c’est-à-dire le type d’élément. Choisissez ensuite le **Champ à calculer** et la **Connexion de l’assistant**.
+4. Dans **Ce que le champ doit calculer**, écrivez votre phrase.
+   Exemple : « le reste à commander : prévu moins commandé ».
+5. Cliquez sur **Voir ce qui serait envoyé**, relisez, puis cliquez sur **Demander la formule à …**.
+6. Vérifiez le **Résultat calculé sur ce poste**, puis cliquez sur **Appliquer au brouillon**.
+
+**À savoir :**
+
+- Seuls les champs qui peuvent être calculés sont proposés : nombre, texte, date, oui ou non, liste à un seul choix.
+- Seuls partent votre phrase, le nom du type et la liste de ses champs : nom interne, nom affiché et genre. Aucune valeur ne part.
+- Le résultat est montré sur cinq éléments au plus d’un projet de cette méthode. Sans projet, l’écran dit qu’il n’a pas d’exemple.
+- Une formule que la méthode refuse ne peut pas être appliquée. L’écran dit pourquoi.
+- Rien n’est enregistré ni publié sans vous. Un champ devenu calculé n’est plus obligatoire et perd sa valeur par défaut.
+- Chaque demande laisse une ligne dans le tableau **Envois** : date, connexion, destination, taille et résultat. Votre phrase n’y est pas.
+
+## Avant de choisir une IA : conservation et limites
+
+**IA de ce poste d’abord.** Si plusieurs connexions sont activées, celle de ce poste est proposée en premier. Vous pouvez en choisir une autre.
+
+**Conservation par le service.** Pour une IA en ligne, l’aperçu dit ce qui est demandé au service :
+
+- **OpenAI**, par clé ou par compte ChatGPT : la demande porte le paramètre « store: false », dont l’effet est non vérifié.
+  Il ne change pas la conservation ordinaire du service et n’est pas une garantie.
+- **Anthropic** : la conservation se règle avec le fournisseur, pour toute l’organisation. Aucun réglage ne part avec la demande.
+- **Les autres services** : aucune demande de ce genre ne part, et l’aperçu le dit.
+
+Un service en ligne peut donc garder vos textes : lisez ses conditions avant de le choisir.
 
 **Limites.**
 
-- **Réglages et clés par poste.** La connexion, sa clé et l’accord ne valent que pour ce poste ; ils ne suivent pas
-  l’Espace de travail sur un autre poste. L’écran le rappelle pour Projet et Administration.
-- **Données minimales envoyées, selon l’assistant.** Projet : le nom du projet et son étape, et les éléments des types
-  du projet (référence, type, titre, état, étape, dates). Administration : les versions publiées des méthodes (types,
-  champs, états, étapes) ; les textes de configuration partent **tels que saisis** et peuvent nommer un projet.
-  Résumé : des consignes fixes et la transcription de la réunion, en une seule demande. L’aperçu liste les « classes de données autorisées » par l’accord de la connexion. Les
-  textes longs, personnes et montants que vous avez cochés pour l’assistant « Projet » ne figurent pas dans cette
-  liste : l’aperçu les dit dans ses mentions (« Données ajoutées par le réglage de l’Espace de travail », « Données retirées avant
-  l’envoi ») et dans « Contenu exact de la requête » (« Choisir les données envoyées à l’IA », plus haut).
-- **Conditions.** Le résumé n’est
-  proposé que si la réunion a une transcription sur ce poste.
-- **Qualité des réponses.** La qualité et le format de la réponse dépendent du modèle choisi : relisez toujours ce que
-  propose un assistant.
-- **Un accord distinct.** L’accord est donné assistant par assistant : accorder « Projet » n’autorise ni
-  « Administration » ni « Réunion — résumé ». Il ne couvre pas la transcription audio, qui a son propre accord.
-- **Sans assistant, rien ne change.** Aucune IA n’est nécessaire ; tout le reste de l’application fonctionne sans
-  connexion.
+- La connexion, sa clé et l’accord valent pour ce poste seulement. Sur un autre poste, réglez-les de nouveau.
+- L’accord d’un assistant n’autorise pas les autres. La transcription audio a aussi son propre accord.
+- La qualité d’une réponse dépend du modèle choisi. Une source « vérifiée » montre d’où vient l’information, pas qu’elle est exacte.
+- Sans assistant, tout le reste de l’application fonctionne.
 
 ## Relier un agenda dans les deux sens
 
-Un projet et un agenda peuvent s’échanger leurs dates. Project OS compare les deux côtés, vous montre chaque
-changement, puis attend votre accord. Rien ne part tout seul.
+Gardez les mêmes dates dans un projet et dans votre agenda. Vous lancez la comparaison, Project OS montre chaque changement, puis attend
+votre accord. Rien ne part tout seul.
 
-**Relier.** « Connecteurs », « Nouvelle connexion », puis « Un agenda, dans les deux sens ». Choisissez le projet et le
-service :
+### Relier l’agenda
 
-- **un serveur CalDAV** (Nextcloud et autres) : l’adresse, l’identifiant et un mot de passe d’application, donnés par votre
-  service informatique. Le mot de passe reste dans le coffre de ce poste ;
-- **Outlook** : un compte Microsoft 365 créé avec l’usage « Agenda dans les deux sens ». Votre service informatique doit
-  d’abord donner son accord ([ce qu’il doit fournir](../exploitation/microsoft-365-dsi.md)).
-- **Google Agenda** : un compte Google créé avec l’usage « lire et écrire » de l’agenda (section suivante).
+1. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis sur **Un agenda, dans les deux sens**.
+2. Choisissez le **Projet** et le **Service d’agenda**, puis remplissez les champs. Le tableau ci-dessous dit ce qu’il faut.
+3. Cliquez sur **Chercher les agendas**, puis choisissez le vôtre.
+4. Décochez ce que vous ne voulez pas échanger : **Réunions**, **Échéances des actions** ou **Jalons**.
+5. Laissez cochée **Proposer les nouveaux événements de l’agenda** si vous voulez en tirer des réunions.
+6. Cliquez sur **Relier cet agenda**. La première comparaison s’ouvre.
 
-« Chercher les agendas » montre ceux qui vous sont ouverts. Choisissez-en un, ce qui est échangé (réunions, échéances,
-jalons) et la période lue. Sans autre choix, elle va de 7 jours avant à 90 jours après aujourd’hui.
+| Service d’agenda | Ce qu’il faut |
+|---|---|
+| **Un serveur CalDAV (Nextcloud et autres)** | L’adresse, l’identifiant et un mot de passe d’application, ou un jeton |
+| **Outlook (compte Microsoft 365)** | Un compte Microsoft 365 connecté, créé avec l’usage **Agenda dans les deux sens** |
+| **Google Agenda (compte Google)** | Un compte Google connecté, créé avec **Lire mon agenda et y écrire** |
 
-**Comparer.** Cliquez de nouveau sur « Comparer » pour refaire la comparaison : les choix des lignes inchangées restent. La ligne du haut dit ce qui est prêt et ce qui attend votre choix.
+Votre service informatique connaît l’adresse du serveur. Pour Outlook, il doit d’abord donner son accord
+([ce qu’il doit fournir](../exploitation/microsoft-365-dsi.md)). Le compte Google est expliqué dans la section suivante.
+
+Sans autre choix, Project OS lit de 7 jours avant à 90 jours après aujourd’hui. Vous pouvez aller jusqu’à 366 jours en tout.
+
+Quand un projet a déjà une connexion, sa rubrique **Connecteurs** montre ses agendas reliés et propose **Relier un agenda**.
+
+### Comparer, puis appliquer
+
+1. Cliquez sur **Comparer**, à côté de l’agenda. La ligne du haut dit ce qui est prêt et ce qui attend votre choix.
+2. Lisez chaque ligne et réglez la colonne **Votre choix**.
+3. Si une valeur a changé des deux côtés, choisissez la bonne dans la colonne **Ce qui change**.
+4. Cochez « J’ai lu ces changements et je les accepte. », puis cliquez sur **Appliquer**.
+
+![Comparaison avec l’agenda : conflit tranché, un changement, un nouvel événement](images/img-agenda.webp)
 
 | Ce qui s’est passé | Ce que Project OS propose |
 |---|---|
 | Changé dans le projet seulement | Mettre à jour l’agenda |
-| Changé dans l’agenda seulement | Mettre à jour le projet (titre, date, heures, lieu) |
-| Le même point changé des deux côtés | Rien : vous choisissez Project OS, l’agenda, ou de ne rien changer |
-| Nouvel élément daté dans le projet | L’envoyer dans l’agenda |
-| Nouvel événement dans l’agenda | Créer une réunion, si vous cochez la case |
-| Événement supprimé de l’agenda | L’envoyer de nouveau ou ne plus suivre ; l’élément du projet reste |
-| Élément supprimé du projet, même définitivement | Retirer l’événement ou ne plus suivre |
-| Différence que Project OS ne peut pas écrire (agenda en lecture, série, événement qui passe minuit) | Rien à choisir : les deux valeurs sont montrées |
+| Changé dans l’agenda seulement | Mettre à jour le projet : titre, date, heures, lieu |
+| La même valeur changée des deux côtés | **Garder Project OS**, **Prendre l’agenda** ou **Ne rien changer** |
+| Nouvel élément daté et pas terminé dans le projet | L’envoyer dans l’agenda |
+| Nouvel événement dans l’agenda | Créer la réunion, si vous cochez la case. **Tout cocher** les prend tous |
+| Même réunion des deux côtés : titre, date et heures | Les relier, sans créer de doublon |
+| Événement supprimé de l’agenda, ou déplacé dans un autre | L’envoyer de nouveau ou ne plus le suivre. L’élément du projet reste |
+| Élément supprimé, annulé ou sans date dans le projet | Retirer l’événement de l’agenda ou ne plus le suivre |
 
-Cochez « J’ai lu ces changements et je les accepte », puis « Appliquer ». Un compteur avance pendant l’envoi. **Arrêter** laisse finir
-l’événement en cours, puis dit ce qui n’est pas parti ; une nouvelle comparaison le propose. Le résultat est dit événement par événement. Si
-l’un échoue, les autres sont quand même faits. Si l’agenda n’a pas répondu, comparez de nouveau : Project OS retrouve
-l’événement, sans créer de doublon.
+Le résultat s’affiche ensuite. Si une ligne échoue, les autres sont quand même faites. Si l’agenda n’a pas répondu, cliquez sur
+**Analyser de nouveau** : Project OS retrouve l’événement, sans doublon.
 
-**Régler ou arrêter.** Le menu « … » au bout de la ligne de l’agenda ouvre ses **Réglages** et son **Historique**.
-**Détacher…** y arrête la liaison.
+Dans **Autres actions**, **Réglages** change ce qui est échangé et **Historique** montre les mises à jour passées. **Détacher…** arrête
+l’échange, sans rien supprimer des deux côtés.
 
-**Changer de compte.** Dans les réglages d’un agenda Outlook ou Google, choisissez un autre de vos comptes du même service. Project
-OS vérifie que ce compte voit le même agenda ; sinon, rien ne change. Les liens déjà faits sont gardés. Un agenda dont le compte
-a été retiré affiche « Compte retiré » : choisissez-lui un autre compte.
+**À savoir :**
 
-**À savoir.**
+- **Événement privé.** Il apparaît comme « Occupé ». Project OS ne garde ni son titre ni son lieu, et ne le modifie jamais.
+- **Série.** Elle est lue, jamais modifiée. Vous pouvez créer une réunion pour une seule de ses dates.
+- **Ne plus suivre.** L’élément passe dans le groupe **Non suivis**. **Suivre à nouveau** le remet dans l’échange.
+- **Invités.** Votre agenda peut les prévenir d’un changement. Un événement créé hors de Project OS n’est donc modifié que si vous le
+  demandez.
+- **Outlook.** Une réunion organisée par quelqu’un d’autre ne peut pas être modifiée depuis Project OS.
+- **Échéance ou jalon.** Il n’a qu’un jour. Une heure ajoutée dans l’agenda y reste, sans changer le projet.
+- **Titre d’un jalon.** Il vient de la méthode. Seule sa date se change depuis l’agenda.
+- **Lieu.** Il est échangé si la fiche de réunion a un champ « Lieu ». Le lien d’accès n’est jamais envoyé.
+- **Agenda en lecture seule.** Vous pouvez le relier : il est lu, et rien n’y est écrit.
+- **Agenda déjà publié.** Un agenda où vous publiez déjà un projet ne peut pas être relié ainsi. Choisissez-en un autre.
 
-- Un événement **privé** n’apparaît que comme « Occupé ». Project OS ne garde ni son titre ni son lieu.
-- Un événement **en série** est lu, jamais modifié. Vous pouvez créer une réunion pour une seule de ses dates.
-- Un agenda peut **prévenir les invités** d’un changement. Project OS ne modifie jamais d’office un événement qu’il n’a pas
-  écrit.
-- Une échéance ou un jalon n’a qu’un jour. L’heure ajoutée dans l’agenda y reste, sans changer le projet.
-- Le titre d’un jalon vient de la méthode : seule sa date se change depuis l’agenda.
-- Le lieu d’une réunion est échangé si sa fiche a un champ « Lieu ». Le lien d’accès n’est jamais envoyé.
-- Un événement déplacé dans un autre agenda est vu comme supprimé de celui-ci.
-- La liaison ne vaut que pour ce poste. Un même agenda ne peut pas servir aussi à « Publier un agenda ».
-
-**État.** Testé sur serveur simulé, pour CalDAV, Outlook et Google. Un essai avec un vrai compte reste à faire.
+La liaison ne sert qu’à vous, sur ce poste, et son mot de passe reste dans le coffre. Elle n’a pas encore été essayée avec un vrai
+compte : commencez par un agenda d’essai.
 
 ## Google Agenda, Google Drive et dossiers Nextcloud
 
-Ces connexions ont été essayées sur des serveurs simulés, jamais avec un vrai compte. Elles restent sur ce poste et ne servent
-qu’à vous.
+Reprenez des réunions de Google Agenda. Déposez ou reprenez des documents dans Google Drive ou Nextcloud. Ces connexions restent sur ce
+poste et ne servent qu’à vous.
 
-**Relier un compte Google.** Demandez d’abord un identifiant d’application à l’administrateur Google de votre organisation :
-Project OS n’en fournit aucun. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis choisissez **Un compte Google**.
-Saisissez l’identifiant et le code secret reçus. Choisissez ce que Project OS pourra faire :
+### Relier un compte Google
 
-- **Google Agenda** : lire votre agenda, ou le lire et y écrire. L’écriture sert seulement à l’agenda dans les deux sens.
-- **Google Drive** : seulement les fichiers que Project OS y dépose, ou tout votre Drive et vos Drive partagés. Le second choix
-  demande souvent l’accord de votre administrateur.
+Demandez d’abord à l’administrateur Google de votre organisation un identifiant d’application et son code secret. Remettez-lui
+[cette fiche](../exploitation/google-administrateur.md), qui dit ce qu’il doit régler.
 
-La page **À demander à l’administrateur Google** liste ce qu’il doit régler. Créez le compte, puis cliquez sur **Se connecter** :
-votre navigateur s’ouvre chez Google. Laissez cochées les cases demandées. Votre mot de passe Google n’est jamais saisi dans
-Project OS.
+1. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis sur **Un compte Google**.
+2. Donnez un nom au compte, puis saisissez l’identifiant d’application et le code secret reçus.
+3. Choisissez ce que Project OS pourra faire. Le dépliant **À demander à l’administrateur Google de votre organisation** suit vos choix.
+4. Cliquez sur **Créer le compte**, puis sur **Se connecter**. Votre navigateur s’ouvre chez Google.
+5. Gardez cochées toutes les cases que Google montre. S’il en manque une, Project OS le dit : connectez-vous de nouveau.
 
-**Proposer des réunions.** Cliquez sur **Voir mes agendas**, choisissez un agenda et une période, puis le fichier du relevé.
-Les événements privés sont écartés. Cochez les réunions à garder, puis acceptez : rien n’entre dans le projet avant.
+| Service | Choix | À quoi il sert |
+|---|---|---|
+| Google Agenda | **Lire mon agenda** | Proposer des réunions à un projet |
+| Google Agenda | **Lire mon agenda et y écrire** | Aussi, relier l’agenda dans les deux sens |
+| Google Drive | **Seulement les fichiers que Project OS y dépose** | Déposer dans « Mon Drive », puis reprendre ces fichiers |
+| Google Drive | **Tout mon Drive et mes Drive partagés** | Aussi, ouvrir vos dossiers. Votre administrateur doit souvent l’accepter |
 
-**Relier un dossier Nextcloud ou WebDAV.** Choisissez **Un dossier Nextcloud ou WebDAV**. Dans Nextcloud, l’adresse se trouve dans
-**Fichiers**, puis **Paramètres**. Créez un mot de passe d’application dans la page **Sécurité** : c’est celui-là qu’il faut
-saisir. Il reste dans le coffre de ce poste.
+Votre mot de passe Google n’est jamais saisi dans Project OS. Si le navigateur ne s’ouvre pas, copiez-y l’adresse affichée à l’écran.
+Pour changer ces choix plus tard, créez un autre compte.
 
-**Déposer un document.** Cliquez sur **Voir mes documents** et ouvrez le dossier voulu. Choisissez le projet et le document, puis
-**Voir ce qui sera déposé**. Cochez votre accord et cliquez sur **Déposer**. Un fichier du même nom n’est jamais remplacé.
-L’historique du projet garde le nom du fichier et du dossier.
+### Proposer des réunions de Google Agenda
 
-**Reprendre un fichier.** Cliquez sur **Reprendre sur ce poste** et choisissez où l’enregistrer. Un document Google se reprend en
-Word, Excel, PowerPoint ou PDF. Windows traite ce fichier comme venu d’Internet : Word l’ouvre en mode protégé.
+1. Sur le compte Google, cliquez sur **Voir mes agendas** et choisissez un agenda.
+2. Choisissez le projet et la période, 366 jours au plus.
+3. Cliquez sur **Choisir le fichier du relevé…** et dites où garder la liste lue, hors de l’Espace de travail.
+4. Cliquez sur **Lire mon agenda**, puis cochez les réunions à garder.
+5. Donnez votre accord, puis cliquez sur **Ajouter au projet**. Rien n’entre dans le projet avant.
 
-**Se déconnecter.** Ces gestes sont dans le menu « … », au bout de la ligne du compte. **Déconnecter** efface l’accès de ce
-poste et demande à Google de l’annuler. **Retirer le compte…** enlève aussi la connexion, après avoir nommé ce qui s’en sert.
-Google annule l’accès de l’application pour toute l’adresse : une messagerie ou un autre compte de cette adresse peut être à
-reconnecter. Pour Nextcloud ou WebDAV, c’est **Retirer le dossier…**. Rien n’est supprimé dans Drive ni sur le serveur.
+Les événements privés sont écartés, sauf si vous cochez **Lire aussi mes événements privés, personnels ou confidentiels**.
 
-**Limites.**
+### Relier un dossier Nextcloud ou WebDAV
 
-- 50 Mo au plus par fichier. Google limite à 10 Mo la reprise d’un de ses documents.
+1. Dans Nextcloud, copiez l’adresse du dossier : **Fichiers**, puis **Paramètres**. Elle commence par `https`.
+2. Toujours dans Nextcloud, créez un mot de passe d’application, page **Sécurité**.
+3. Dans Project OS, cliquez sur **Nouvelle connexion**, puis sur **Un dossier Nextcloud ou WebDAV**.
+4. Saisissez un nom, l’adresse, votre identifiant et ce mot de passe d’application.
+5. Cliquez sur **Relier le dossier**, puis sur **Tester**.
+
+Le mot de passe reste dans le coffre de ce poste.
+
+### Déposer un document
+
+1. Sur le compte ou le dossier relié, cliquez sur **Voir mes documents** et ouvrez le dossier voulu.
+2. Choisissez le projet et le document. Sa dernière version sera déposée, sous le nom que vous voulez.
+3. Cliquez sur **Voir ce qui sera déposé** et relisez.
+4. Cochez votre accord, puis cliquez sur **Déposer**.
+
+Un fichier du même nom n’est jamais remplacé. L’historique du projet garde le nom du fichier et du dossier.
+
+### Reprendre un fichier
+
+1. Dans **Voir mes documents**, cliquez sur **Reprendre sur ce poste…** à côté du fichier.
+2. Choisissez où l’enregistrer, hors de l’Espace de travail.
+3. Pour l’ajouter à un projet, ouvrez la rubrique **Documents** de ce projet, puis cliquez sur **Ajouter un document…**.
+
+Pour un document Google, le bouton dit le format : « Reprendre en Word… », par exemple. Excel, PowerPoint et PDF existent aussi.
+
+Windows traite le fichier comme venu d’Internet, et Word l’ouvre en mode protégé.
+
+### Se déconnecter
+
+Ces choix sont dans le menu « … » du compte. **Déconnecter** efface l’accès Google de ce poste et demande à Google de l’annuler. **Retirer le compte…** l’enlève aussi de
+la liste, et dit d’abord quels agendas s’en servent.
+
+Pour Nextcloud ou WebDAV, **Retirer le dossier** efface le mot de passe de ce poste. Dans tous les cas, vos fichiers restent en place.
+
+**À savoir :**
+
+- Un fichier fait 50 Mo au plus. Google limite à 10 Mo la reprise d’un de ses documents.
 - La liste « Partagés avec moi » de Drive n’est pas montrée.
-- Avec « Seulement les fichiers que Project OS y dépose », vos dossiers Drive restent invisibles. Le dépôt va dans « Mon Drive »,
-  et Project OS ne voit pas si un de vos propres fichiers porte déjà ce nom.
+- Avec **Seulement les fichiers que Project OS y dépose**, vos propres fichiers et dossiers Drive ne sont pas visibles dans Project OS.
+  Il ne peut donc pas dire si l’un d’eux porte déjà le même nom.
 - Si votre organisation garde l’application Google en mode « Test », la connexion est à refaire tous les 7 jours.
+- Ces liaisons n’ont pas encore été essayées avec un vrai compte. Commencez par un document d’essai.
 
 ## Envoyer un message dans un canal de discussion
 
-Project OS peut écrire dans un canal de Microsoft Teams, Slack, Mattermost, Rocket.Chat, Google Chat ou Discord. Il ne lit
-jamais le canal. Ces envois sont **testés sur serveur simulé** : faites un premier essai dans un canal de test.
+Prévenez une équipe dans Microsoft Teams, Slack, Mattermost, Rocket.Chat, Google Chat ou Discord. Project OS écrit dans le canal, mais
+ne le lit jamais.
 
-1. Dans l’outil, créez l’adresse d’un **webhook entrant** pour le canal. Dans Teams, c’est un flux « Workflows » : les
-   anciens connecteurs Office 365 sont arrêtés depuis mai 2026. Votre service informatique peut devoir l’autoriser.
-2. Section **Connecteurs**, **Nouvelle connexion**, « Un canal de discussion ». Choisissez le projet et l’outil, nommez le
-   canal, collez l’adresse, puis **Relier le canal**.
-3. Dans le projet, **Envoyer dans un canal…** paraît à trois endroits : **Communications** (point d’avancement ou texte
-   libre), une réunion dont le compte rendu est publié, la fiche d’un élément.
-4. **Voir le message** montre ce qui sera publié. Cochez votre accord, puis **Envoyer**.
+### Relier le canal
 
-**L’adresse est un mot de passe** : qui la connaît peut écrire dans le canal. Elle reste dans le coffre de ce poste et n’est
-plus jamais montrée. Le canal n’existe que sur ce poste : chaque personne relie le sien. Si l’adresse a fuité, supprimez le
-webhook dans l’outil, puis **Remplacer l’adresse**.
+1. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis sur **Un canal de discussion**.
+2. Choisissez le **Projet** et l’**Outil**, puis donnez un **Nom du canal**.
+3. Dans votre outil, créez l’adresse d’un **webhook entrant** : c’est l’adresse où Project OS écrira. L’écran dit où la créer.
+4. Collez-la dans **Adresse du webhook**, puis cliquez sur **Relier le canal**.
 
-**Ce qui part.** Le point d’avancement donne ce qui est bloqué, en retard, et les cinq prochains jalons. Le compte rendu
-donne le résumé, les décisions et les actions ; jamais les présences ni les notes de séance. Un message trop long est
-raccourci, et l’aperçu le dit ; votre texte libre, lui, n’est jamais coupé.
+Votre service informatique doit parfois autoriser cette adresse. Dans Teams, créez-la avec « Flux de travail » : les adresses des anciens
+connecteurs Office 365 sont refusées.
 
-**Limites.** Un titre qui contient « @channel » ou « @everyone » ne prévient personne : la mention est neutralisée. Aucun
-envoi n’est automatique. Après une coupure, Project OS dit « issue inconnue » : regardez le canal avant de recommencer. La
-trace garde la date, l’auteur et le résultat, pas le texte.
+**L’adresse est un mot de passe** : qui la connaît peut écrire dans le canal. Elle reste dans le coffre de ce poste et n’est plus montrée.
+Si elle a circulé, supprimez le webhook dans l’outil, puis utilisez **Remplacer l’adresse**.
+
+### Envoyer un message
+
+1. Dans le projet, cliquez sur **Envoyer dans un canal…**. Ce bouton paraît quand le projet a un canal prêt sur ce poste.
+2. Choisissez le canal et le contenu, s’il y en a plusieurs.
+3. Cliquez sur **Voir le message** et relisez. Toutes les personnes du canal pourront le lire.
+4. Cochez votre accord, puis cliquez sur **Envoyer**.
+
+![Fenêtre « Envoyer dans un canal » : message relu et accord coché](images/img-canal.webp)
+
+| Où est le bouton | Ce qui part |
+|---|---|
+| Rubrique **Communications** | Le point d’avancement (bloqué, en retard, cinq prochains jalons) ou un texte libre |
+| Une réunion dont le compte rendu est publié | Le résumé, les décisions et les actions. Jamais les présences ni les notes de séance |
+| La fiche d’un élément, une fois enregistrée | Son statut, son échéance et son responsable |
+
+Dans une réunion, cherchez-le sous **Enregistrement, transcription, sondages et envois**.
+
+**À savoir :**
+
+- **Message trop long.** Il est raccourci, et l’aperçu le dit. Votre texte libre n’est jamais coupé : raccourcissez-le vous-même.
+- **Mentions.** Un titre qui contient « @channel » ou « @everyone » ne prévient personne.
+- **Issue inconnue.** La liaison a coupé pendant l’envoi. Regardez le canal avant de recommencer.
+- **Trace.** Dans **Connecteurs**, **Derniers envois** garde la date, l’auteur et le résultat de chaque envoi, pas le texte.
+- **Autre poste.** Le canal n’existe que sur ce poste. Chaque personne relie le sien.
+- **Ne plus s’en servir.** **Retirer…** efface l’adresse de ce poste.
+
+Aucun envoi n’est automatique. Ces liaisons n’ont pas encore été essayées avec de vrais outils : commencez par un canal d’essai.
 
 ## Messagerie : compte Google ou Microsoft, pièces reçues, réponses des invités
 
-Ces gestes complètent la section « Messagerie ». Ils sont **testés sur serveur simulé** : faites un premier essai avec une
-boîte de test.
+Connectez une boîte sans donner son mot de passe, reprenez ses pièces jointes, puis invitez à une réunion. La section « Messagerie »
+explique le reste.
 
-**Se connecter par un compte.** À la création du compte, choisissez **Se connecter avec** : un compte Microsoft ou Google. Vous
-saisissez l’adresse de la boîte et l’**identifiant d’application** donné par votre service informatique ; les serveurs sont
-connus. Cliquez ensuite sur **Se connecter** : la page de Microsoft ou de Google s’ouvre dans votre navigateur. Votre mot de
-passe n’est jamais saisi dans Project OS. La connexion reste dans le coffre de ce poste. **Se déconnecter** est dans le menu
-« … », au bout de la ligne du compte.
+### Se connecter par un compte
 
-Ce que le service informatique doit prévoir :
+1. Dans **Nouvelle connexion**, choisissez **Un compte de messagerie**, puis le projet. Donnez un **Nom du compte**.
+2. Dans **Se connecter avec**, choisissez **Un compte Microsoft** ou **Un compte Google**.
+3. Saisissez l’**Identifiant d’application** et, pour Microsoft, l’**Annuaire Microsoft**. Votre service informatique donne ces valeurs.
+4. Saisissez l’**Adresse de la boîte**. Pour une boîte partagée, mettez l’adresse de cette boîte.
+5. Pour envoyer des messages, cochez **Envoi de messages (SMTP), chaque envoi confirmé**.
+6. Cliquez sur **Créer le compte**, puis sur **Se connecter avec Microsoft** ou **Se connecter avec Google**.
 
-- **Microsoft** : une application avec retour sur `http://localhost`, et les droits `IMAP.AccessAsUser.All` et `SMTP.Send`
-  d’Exchange Online. IMAP et l’envoi SMTP identifié doivent être permis pour la boîte.
-- **Google** : une application « de bureau » avec le droit `https://mail.google.com/`. Google peut demander de la faire
-  vérifier. S’il a donné un secret d’application, saisissez-le au moment de la connexion.
+Vous n’avez aucun serveur à saisir. La page de connexion s’ouvre dans votre navigateur, et votre mot de passe n’est jamais saisi dans
+Project OS. La connexion reste dans le coffre de ce poste, et **Se déconnecter** l’efface.
 
-**Choisir le dossier lu.** Ouvrez le menu « … » au bout de la ligne du compte, puis **Changer de dossier…** : les dossiers de
-la boîte s’affichent. Le dossier est toujours lu sans rien y
-modifier.
+Si Google a donné un secret d’application, saisissez-le juste avant de vous connecter.
 
-**Reprendre une pièce jointe.** Après **Lire les derniers messages**, **Pièces jointes** montre les fichiers d’un message.
-**Ajouter aux documents…** crée un document du projet, marqué comme venu d’Internet. Un programme est refusé, comme un fichier
-de plus de 15 Mo. Le message reste dans la boîte.
+Ce que votre service informatique doit prévoir :
 
-**Suivre une invitation.** Sur la réunion, **Inviter par la messagerie du projet** montre les invités actuels :
+- **Microsoft** : une application avec retour sur `http://localhost`, et les droits `IMAP.AccessAsUser.All` et `SMTP.Send` d’Exchange
+  Online. La lecture IMAP et l’envoi SMTP identifié doivent être permis pour la boîte.
+- **Google** : une application « de bureau » avec le droit `https://mail.google.com/`. Google peut demander de la faire vérifier.
 
-- **Lire les réponses** cherche dans le dossier lu qui a accepté, refusé ou répondu « peut-être ». Rien n’est enregistré. Les
-  réponses arrivent à l’adresse d’expéditeur : la boîte lue doit être la même.
-- **Annuler l’invitation…** prévient tous les invités, ou une seule personne, après l’aperçu exact et votre accord. La réunion
-  reste dans Project OS. Une réunion annulée dans Project OS permet encore de prévenir ses invités.
-- La liaison est coupée pendant l’annulation ? L’écran écrit « Annulation : issue inconnue » et garde la personne dans la liste.
-  Vérifiez auprès d’elle, ou choisissez **Renvoyer l’annulation…**, à partir de la minute suivante. La recevoir deux fois ne
-  change rien.
-- Une personne retirée d’un nouvel envoi garde la réunion dans son agenda. L’écran le dit et propose de la prévenir.
-- Une heure de fin plus tôt que le début est celle du lendemain. L’écran l’écrit sous le champ.
+### Choisir le dossier lu
 
-**Horaire et lieu d’une invitation.** Par la messagerie du projet ou par Outlook, l’invitation reprend l’horaire de la réunion.
+Cliquez sur **Changer de dossier…**, choisissez un dossier de la boîte, puis cliquez sur **Lire ce dossier**. Rien n’y est modifié.
 
-- Le jour, les heures, leur fuseau et le lieu sont ceux de la réunion. Un lien d’accès est ajouté après le lieu.
-- Le fuseau est écrit sous **Début**. L’aperçu montre l’heure, le fuseau et le lieu qui partent.
-- Le texte proposé dit la date, l’heure, le fuseau et le lieu. Il suit la réunion tant que vous ne le changez pas.
-- Une réunion sans heure le dit : saisissez alors le début et la fin.
-- Une heure que vous changez est gardée, dans le fuseau affiché. Si la réunion est prévue à un autre moment, l’écran le dit.
-  **Reprendre l’horaire de la réunion** remet ses heures.
+### Reprendre une pièce jointe
 
-**Limites.** Une invitation envoyée par Outlook s’annule dans Outlook. Une pièce reçue devient un document, elle ne se joint pas
-à une proposition.
+1. Cliquez sur **Lire les derniers messages**, puis sur **Pièces jointes** à côté d’un message.
+2. Cliquez sur **Ajouter aux documents…**.
+3. Vérifiez le titre et le type du document, puis cliquez sur **Ajouter le document**.
+
+Le fichier devient un document du projet, marqué comme venu d’Internet. Le message reste dans la boîte. N’ajoutez que le fichier d’un
+expéditeur que vous connaissez. Un programme est refusé, comme un fichier de plus de 15 Mo.
+
+### Inviter à une réunion
+
+Tout compte de messagerie du projet qui peut envoyer convient, même avec un mot de passe.
+
+1. Tout en bas de la réunion, ouvrez **Enregistrement, transcription, sondages et envois**.
+2. Dans **Inviter par la messagerie du projet**, saisissez les adresses ou cliquez sur **Ajouter les participants**.
+3. Vérifiez l’objet et la date, puis saisissez le début et la fin. Ajoutez un lieu ou un lien de visioconférence, et un texte.
+4. Cliquez sur **Voir l’invitation exacte**, cochez votre accord, puis cliquez sur **Envoyer**.
+
+Les invités acceptent ou refusent depuis leur agenda. Un nouvel envoi par le même compte met à jour l’événement déjà reçu.
+
+### Lire les réponses
+
+Au même endroit, cliquez sur **Lire les réponses**. L’écran dit qui a accepté, refusé ou répondu « peut-être ».
+
+Project OS cherche dans le dossier lu, parmi les messages récents. Les réponses arrivent à l’adresse d’expéditeur : lisez la même boîte.
+Elles ne sont pas enregistrées dans le projet. Un compte qui sert seulement à envoyer n’a pas ce bouton.
+
+### Annuler une invitation
+
+Annuler la réunion dans Project OS ne prévient pas les invités. Faites-le ici.
+
+1. Toujours au même endroit, cliquez sur **Annuler l’invitation…**.
+2. Dans **Personnes à prévenir**, choisissez tous les invités ou une seule personne.
+3. Cliquez sur **Voir l’annulation exacte** et relisez.
+4. Cochez votre accord, puis cliquez sur **Envoyer**.
+
+La réunion est retirée de leur agenda. Elle reste dans Project OS.
+
+Si vous renvoyez une invitation sans une personne déjà invitée, elle garde la réunion dans son agenda. L’écran le dit : cliquez sur
+**Les prévenir…**.
+
+**À savoir :**
+
+- Une invitation envoyée par Outlook s’annule dans Outlook.
+- Une heure de fin plus tôt que le début est comprise comme celle du lendemain. L’écran l’écrit sous le champ.
+- Ces connexions n’ont pas encore été essayées avec un vrai compte. Commencez par une boîte d’essai.
 
 ## Renvoyer vos changements vers l’outil
 
-Sans réglage, rien ne part de Project OS. Vous pouvez activer le **renvoi** pour une connexion à Jira Cloud, GitLab,
-OpenProject, Redmine, GitHub, Trello (cartes) ou Azure DevOps Server. GLPI se lit seulement. Ce renvoi est **testé sur serveur
-simulé** : essayez-le d’abord sur un projet d’essai de votre outil.
+Un projet lit ses tickets dans un autre outil ? Vous pouvez y renvoyer ce que vous changez dans Project OS. Sans ce réglage, rien ne part.
 
-1. Appliquez une première lecture. Le renvoi compare avec le dernier état échangé.
-2. Ouvrez **Synchroniser**, puis **Activer le renvoi vers…**. Cochez les champs permis.
-3. Vérifiez les **statuts** proposés. Un statut qui se relirait autrement n’est pas offert, et un statut sans correspondance ne
-   part jamais.
-4. Cliquez **Renvoyer vers…**. Project OS relit l’outil et montre chaque ligne : ancienne valeur, nouvelle valeur. Rien n’est
-   encore envoyé.
-5. **Conflit** : si la valeur a changé des deux côtés, choisissez « Envoyer ma valeur » ou « Garder celle de l’outil ».
-6. Cliquez **Envoyer**. Le résultat est dit ligne par ligne, après une relecture dans l’outil.
+### Activer le renvoi
 
-**Renvoyez avant de lire.** L’outil reste maître à la lecture : appliquer une lecture remplace vos changements non renvoyés.
+1. Appliquez d’abord une première lecture de l’outil.
+2. Dans **Connecteurs**, cliquez sur **Synchroniser** à côté de la connexion.
+3. Cliquez sur **Activer le renvoi vers …**, suivi du nom de l’outil.
+4. Décochez les champs que vous ne voulez pas renvoyer.
+5. Vérifiez chaque statut proposé, ou choisissez **Ne pas renvoyer**.
+6. Pour pouvoir créer dans l’outil, remplissez aussi **Pour créer dans …**, si cette partie s’affiche.
+7. Cliquez de nouveau sur **Activer le renvoi vers …**. L’aperçu s’ouvre aussitôt, et rien n’est encore envoyé.
 
-**Issue inconnue.** Si la liaison coupe pendant un envoi, Project OS ne le refait jamais tout seul. La préparation suivante relit
-l’enregistrement et dit s’il est arrivé.
+Seuls les champs repris par la connexion se renvoient. Pour renvoyer le statut, cochez-le d’abord dans la connexion, avec **Modifier**.
 
-**Créer dans l’outil.** Sous l’aperçu, « éléments absents » liste ce qui n’existe que dans Project OS. Ajoutez à l’envoi ceux que
-vous voulez créer. Si l’outil a déjà un enregistrement de même titre, vous choisissez de le relier ou de créer quand même.
+### Envoyer vos changements
+
+1. Dans **Synchroniser**, cliquez sur **Renvoyer vers …**. Project OS relit l’outil et montre l’ancienne et la nouvelle valeur.
+2. Si une valeur a changé des deux côtés, choisissez **Envoyer ma valeur** ou « Garder celle de … ».
+3. Cliquez sur le bouton d’envoi, par exemple « Envoyer 2 éléments vers Jira ». Rien ne part avant ce clic.
+
+Le résultat est donné ligne par ligne.
+
+**Renvoyez avant de lire.** Appliquer une lecture remplace vos valeurs par celles de l’outil.
+
+### Créer dans l’outil
+
+Sous l’aperçu, un dépliant liste les éléments absents de l’outil. Cliquez sur **Ajouter à l’envoi** pour ceux que vous voulez y créer,
+puis envoyez.
+
+Si l’outil a déjà un enregistrement de même titre, choisissez de le relier ou de **Créer quand même**.
+
+### Champs et droits, outil par outil
 
 | Outil | Champs renvoyés | Droits à demander |
-| --- | --- | --- |
-| Jira Cloud | titre, statut, échéance, étiquettes | voir le projet, modifier et faire passer les tickets ; en créer |
+|---|---|---|
+| Jira Cloud | titre, statut, échéance, étiquettes | voir le projet, modifier les tickets et leur statut, en créer |
 | GitLab | titre, ouvert ou fermé, début, échéance, étiquettes | jeton avec la portée `api` |
-| OpenProject | titre, statut, début, échéance | modifier les lots et leur statut ; en ajouter |
-| Redmine | titre, statut, début, échéance | modifier les demandes ; en ajouter |
-| GitHub | titre, ouvert ou fermé, étiquettes, responsable (identifiant GitHub) | « Issues » en écriture |
-| Trello | titre, description, liste, début, échéance | jeton « read » et « write » |
+| OpenProject | titre, statut, début, échéance | modifier les lots et leur statut, en ajouter |
+| Redmine | titre, statut, début, échéance | modifier les demandes, en ajouter |
+| GitHub | titre, ouvert ou fermé, étiquettes, responsable (identifiant GitHub) | « Issues » en écriture, ou un jeton classique `repo` |
+| Trello (cartes) | titre, description, liste, début, échéance | jeton `read` et `write` |
 | Azure DevOps Server | titre, statut, étiquettes | éléments de travail, lecture et écriture |
 
-**À savoir.**
+GLPI, Jira Data Center, Azure DevOps en ligne, Asana et Todoist se lisent seulement.
 
-- Un jeton plus large se demande souvent au service informatique ou à l’administrateur de l’outil.
-- Ailleurs que dans GitHub, le responsable n’est pas renvoyé : l’outil demande un compte, et Project OS ne devine pas la personne.
-- Jira ne laisse passer que les changements de statut offerts par le ticket. Un autre est refusé dès l’aperçu.
-- Jira, Redmine, GitHub et Trello n’ont pas de numéro de révision : Project OS relit juste avant d’envoyer. Un changement fait
-  dans la même seconde peut lui échapper.
-- Une préparation relit 100 éléments au plus. Les réglages et la trace des envois restent sur ce poste, sans les valeurs.
+**À savoir :**
+
+- **Droits.** Un jeton plus large se demande souvent au service informatique ou à l’administrateur de l’outil.
+- **Statuts.** Un statut sans correspondance ne part jamais. Jira et Redmine n’acceptent que les changements permis pour ce ticket.
+- **Responsable.** Il n’est renvoyé que vers GitHub. Il ne part pas si le ticket a plusieurs responsables.
+- **Issue inconnue.** La liaison a coupé pendant l’envoi. Cliquez sur **Préparer de nouveau** : Project OS relit l’outil et dit si
+  l’envoi est arrivé.
+- **Même élément.** Évitez de le changer dans l’outil pendant que vous envoyez.
+- **Quantité.** Un aperçu prend 100 éléments au plus et sert pendant 10 minutes. Le reste vient à l’aperçu suivant.
+- **Réglages.** **Régler le renvoi…** change les champs et les statuts. C’est aussi là que se trouve **Désactiver le renvoi**.
+- **Connexion modifiée.** Vérifiez alors les réglages du renvoi et enregistrez-les : rien ne part avant.
+- **Trace.** **Envois déjà faits** garde les résultats sur ce poste, sans les valeurs envoyées.
+
+Ces renvois n’ont pas encore été essayés avec un vrai compte : commencez par un projet d’essai de votre outil.
 
 ## Réseau d’une organisation : certificats et proxy
 
-**Certificats.** Un serveur interne prouve qui il est par un certificat, souvent signé par votre organisation. Sous Windows,
-Project OS reconnaît les certificats que le service informatique a installés dans Windows, comme Edge ou Chrome. Il les lit à
-son démarrage : après une installation, quittez Project OS puis relancez-le.
+**Certificats.** Un serveur interne prouve qui il est par un certificat, souvent signé par votre organisation. Sous Windows, Project OS
+reconnaît les certificats que le service informatique a installés dans Windows, comme Edge ou Chrome. Il les lit à son démarrage : après une
+installation, quittez Project OS, puis relancez-le.
 
-**« Certificat du serveur non reconnu ».** Rien n’a été envoyé. Le certificat n’est pas installé dans Windows, il est périmé, il
-porte le nom d’un autre serveur, ou il n’a pas été fait pour cet usage. Donnez le message complet au service informatique.
-Project OS ne propose pas de passer outre.
-Un serveur réglé par son adresse IP doit avoir un certificat qui porte cette adresse : sinon, réglez-le par son nom.
+**« Certificat du serveur non reconnu ».** Rien n’a été envoyé. Donnez le message complet au service informatique. Project OS ne propose pas
+de passer outre. Le certificat peut :
 
-**Proxy.** Certaines organisations font passer Internet par un serveur intermédiaire, le proxy. Project OS **ne lit pas** le proxy
-réglé dans Windows. Si votre réseau l’impose, Google, Microsoft 365, les canaux de discussion et les services d’IA en ligne
-restent injoignables, alors qu’ils s’ouvrent dans le navigateur. Demandez au service informatique un accès direct à ces adresses.
-Les serveurs internes joints sans proxy ne sont pas concernés.
+- ne pas être installé dans Windows ;
+- être périmé ;
+- porter le nom d’un autre serveur ;
+- ne pas être fait pour cet usage.
+
+**Proxy.** Certaines organisations font passer Internet par un serveur intermédiaire, le proxy. Project OS **ne lit pas** le proxy réglé dans
+Windows. Si votre réseau l’impose, Google, Microsoft 365, les canaux de discussion et les services d’IA en ligne restent injoignables, alors
+qu’ils s’ouvrent dans le navigateur. Demandez au service informatique un accès direct à ces adresses. Les serveurs internes joints sans proxy ne
+sont pas concernés.

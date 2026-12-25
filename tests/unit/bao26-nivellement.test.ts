@@ -14,7 +14,7 @@ import { calendarFor, type PersonCalendarData, type WorkcalCalendars } from '../
 import { computeWorkloadDetailed, resolveFinanceConfig, withRecommendedFinance, workloadDaysResolver } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { levelTasksOf, proposeLeveling, type LevelingResult, type LevelTask } from '../../src/core/leveling/leveling';
-import { LEVEL_GUIDE_LOOPS, LEVEL_RULES, LEVEL_STARTED_NOTE, MARGIN_WORDS } from '../../src/core/leveling/messages';
+import { LEVEL_RULES, LEVEL_STARTED_NOTE, MARGIN_WORDS } from '../../src/core/leveling/messages';
 import { isOverload } from '../../src/core/finance/workload';
 import { readFileSync } from 'node:fs';
 
@@ -434,15 +434,39 @@ describe('surcharge : une seule règle (CH-261)', () => {
 });
 
 describe('guide', () => {
-  it('les règles de l’écran sont au guide (chapitre 6, « Lisser la charge »), mot pour mot', () => {
+  it('les règles de l’écran sont au guide (chapitre 6, « Lisser la charge »), en mots simples', () => {
     const guide = readFileSync('docs/guide/06-risques-budget.md', 'utf8').replace(/\s+/g, ' ');
     const section = guide.slice(guide.indexOf('### Lisser la charge'), guide.indexOf('## Ressources : taux, affectations et coût'));
     expect(section.length).toBeGreaterThan(100);
-    for (const rule of LEVEL_RULES) expect(section).toContain(rule);
+    // Une ligne par règle de l'écran (`LEVEL_RULES`, même ordre) : ce que le guide en dit. Une règle ajoutée ou changée se revoit aux deux endroits.
+    const DITES: readonly (readonly [debut: string, dites: readonly string[]])[] = [
+      ['Le lissage propose seulement de repousser', ['Le lissage repousse seulement. Il n’avance jamais une date et n’applique rien de lui-même.']],
+      [
+        'Il ne propose jamais un élément terminé',
+        [
+          'Certains éléments ne sont jamais proposés : ceux qui sont terminés ou annulés, les jalons, et ceux qui ont des sous-éléments.',
+          'Un élément sans début ou sans fin ne l’est pas non plus.',
+          'Le lissage porte sur un seul projet.',
+        ],
+      ],
+      [
+        'Un élément déjà commencé (début avant aujourd’hui',
+        ['Un élément commencé reste dans sa marge libre. Commencé veut dire : début passé, ou état de la catégorie « en cours ».', 'Une tâche qui suit n’est pas repoussée si elle est commencée ou si c’est un jalon.'],
+      ],
+      ['Il cherche d’abord dans la marge libre', ['| dans sa marge libre | L’élément seul | Cochée |', '| dans sa marge totale | L’élément et les tâches qui le suivent, pas la fin du projet | Cochée |']],
+      ['Au-delà, la proposition repousse la fin du projet', ['| repousse la fin du projet | L’élément, parfois des tâches qui le suivent, et la fin du projet | Décochée |']],
+      ['La durée d’un élément repoussé est gardée en jours de travail', ['La durée de l’élément est gardée, en jours de travail de son responsable.']],
+    ];
+    expect(DITES).toHaveLength(LEVEL_RULES.length);
+    DITES.forEach(([debut, dites], i) => {
+      expect(LEVEL_RULES[i]).toContain(debut);
+      for (const phrase of dites) expect(section, phrase).toContain(phrase);
+    });
+    expect(section).toContain('Il ne crée ni n’aggrave jamais une autre surcharge.');
+    expect(section).toContain('Un élément pris dans une boucle de dépendances n’est pas proposé, et la fin du projet peut alors paraître trop proche');
     // Réponse 7 (D-274) et m3, m4 : les anciennes phrases ont disparu.
     expect(section).not.toContain('un élément déjà commencé, ni');
     expect(section).not.toContain('le lissage se lit et ne s’applique pas');
-    expect(section).toContain(LEVEL_GUIDE_LOOPS);
     expect(section).toContain('état de la catégorie « en cours »');
   });
 });

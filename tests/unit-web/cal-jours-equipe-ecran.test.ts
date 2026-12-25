@@ -17,11 +17,11 @@ import {
   teamProblem,
   toggleHoliday,
 } from '../../src/renderer/features/workdays/workdays-messages';
-import guide04File from '../../docs/guide/04-projets-vues.md?raw';
 import guide13File from '../../docs/guide/13-jours-de-travail.md?raw';
+import guide20File from '../../docs/guide/20-planning-calendrier.md?raw';
 
-const guide04 = guide04File.replace(/\r\n/g, '\n');
 const guide13 = guide13File.replace(/\r\n/g, '\n');
+const guide20 = guide20File.replace(/\s+/g, ' ');
 
 const baseTeam: WorkcalTeam = { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null };
 const stateOf = (team: WorkcalTeam): WorkcalState => ({ team, people: [], project: null, withdrawn: [], holidaysConfirmed: true, self: { name: 'Camille' } });
@@ -41,28 +41,16 @@ describe('CAL-d : écran des jours de l’équipe', () => {
     expect(TEAM_PHRASE).not.toContain('suivront');
     expect(html(props(view(baseTeam)))).toContain(TEAM_PHRASE);
   });
-  it('CAL-h, à l’intégration : la « Limite actuelle » du guide 13 dit que le planning compte ces jours', () => {
-    expect(guide13).not.toContain('le planning ne\nles utilise pas encore');
-    expect(guide13).toMatch(/la \*\*charge\*\*, le \*\*planning\*\* et les \*\*écarts des références\*\* comptent ces jours/);
+  it('chapitre 13 : le planning, la charge et l’échéance d’un prêt comptent ces jours ; les autres répétitions restent en jours du calendrier', () => {
+    const debut = guide13.indexOf('## Où ces jours comptent');
+    const passage = debut < 0 ? '' : guide13.slice(debut, guide13.indexOf('\n## ', debut + 1)).replace(/\s+/g, ' ');
+    expect(passage).toContain('le planning : durées, marges et jours hachurés sur les barres');
+    expect(passage).toContain('la charge et les temps passés, avec les jours de la personne qui fait le travail');
+    expect(passage).toContain('prennent toujours les jours de l’**équipe** : - les écarts avec une référence ; - la courbe d’un sprint ; - l’échéance d’un projet prêté.');
+    expect(passage).toContain('Les autres répétitions comptent tous les jours du calendrier');
   });
-  it('CAL-j, Demande J2 : la « Limite actuelle » du guide 13 ajoute l’échéance d’un prêt (jamais les jours d’une personne) et garde les répétitions en jours du calendrier', () => {
-    const debut = guide13.indexOf('**Limite actuelle.**');
-    const limite = debut < 0 ? '' : guide13.slice(debut, guide13.indexOf('### Jours de travail de l’équipe', debut)).replace(/\s+/g, ' ');
-    expect(limite).toContain('l’**échéance d’un prêt** se compte aussi en jours de travail, mais jamais avec les jours d’une personne (voir le [chapitre 16](16-partage-de-projet.md))');
-    expect(limite).toContain('Les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.');
-    expect(limite).not.toContain('les prochaines livraisons de ce chantier les prendront en compte');
-  });
-  it('CAL-h, à l’intégration : le guide 04 dit que, sans réglage, le samedi et le dimanche sont grisés, et que le planning compte ces jours', () => {
-    expect(guide04).not.toContain('plus de samedi ni de dimanche d\'office');
-    expect(guide04).toContain('sans réglage, l\'équipe compte lundi à vendredi hors fériés, jours de départ : le samedi et le dimanche sont donc grisés');
-    expect(guide04).not.toContain('le planning et les autres nombres restent comptés en jours du calendrier');
-    expect(guide04).toContain('la charge, le planning et les écarts des références comptent aussi ces jours ; les répétitions réglées « tous les N jours de travail » comptent aussi ces jours');
-  });
-  it('CAL-j, Demande J2 : le guide 04 ne range plus l’échéance d’un prêt dans ce qui reste en jours du calendrier ; la cadence des répétitions y reste', () => {
-    expect(guide04).not.toContain('l\'échéance d\'un prêt et la cadence des cartes qui se répètent restent en jours du calendrier');
-    expect(guide04).toContain(
-      'les rappels, les messages, les boutons d’échéance, l\'échéance d\'un prêt (jamais avec les jours d\'une personne : voir le chapitre 16), la charge, le planning et les écarts des références comptent aussi ces jours ; les répétitions réglées « tous les N jours de travail » comptent aussi ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent en jours du calendrier.',
-    );
+  it('chapitre 20 : sans réglage, le samedi, le dimanche et les jours fériés sont grisés', () => {
+    expect(guide20).toContain('Sans réglage, ce sont le samedi, le dimanche et les jours fériés.');
   });
   it('jours de départ dits (rien de réglé) ; lundi à vendredi cochés, samedi et dimanche non', () => {
     const out = html(props(view(baseTeam)));

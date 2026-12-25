@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { workspacePasswordProblem } from '../../src/core/domain/workspace-password';
 import { displayNameFromAccount } from '../../src/core/domain/account-name';
 import { HOW_TO, PASSWORD_FORGOTTEN_TEXT } from '../../src/core/ui/how-to';
+import { SPACES } from '../../src/core/ui/spaces';
 import { findGestures } from '../../src/renderer/features/search/gestures';
 import type { CurrentProjectNav } from '../../src/renderer/features/projects/current-project-nav';
 import { onHelpTopic, requestHelpTopic, takeHelpTopic } from '../../src/renderer/shell/menu/help-request';
@@ -20,12 +21,11 @@ import type { FieldDef } from '../../src/core/contracts/method';
 import type { BackupInspection } from '../../src/core/contracts/api/backup';
 
 describe('NOV-02 — fiches « Comment faire… »', () => {
-  it('quinze fiches, identifiants uniques, de trois à huit lignes : les douze tâches de l’audit, puis rappels, automatismes et clavier', () => {
-    expect(HOW_TO).toHaveLength(15);
-    expect(new Set(HOW_TO.map((t) => t.id)).size).toBe(15);
+  it('identifiants uniques, de trois à huit lignes ; les douze tâches de l’audit, l’équipe et les tâches de tous les projets', () => {
+    expect(new Set(HOW_TO.map((t) => t.id)).size).toBe(HOW_TO.length);
     for (const t of HOW_TO) expect(t.steps.length, t.id).toBeGreaterThanOrEqual(3);
     for (const t of HOW_TO) expect(t.steps.length, t.id).toBeLessThanOrEqual(8);
-    expect(HOW_TO.map((t) => t.id)).toEqual(['creer-projet', 'ajouter-tache', 'preparer-reunion', 'compte-rendu', 'note-cadrage', 'budget', 'sauvegarde', 'rouvrir', 'mot-de-passe-oublie', 'corbeille', 'changer-nom', 'imprimer', 'me-rappeler', 'automatiser', 'raccourcis-clavier']);
+    expect(HOW_TO.map((t) => t.id)).toEqual(['creer-projet', 'ajouter-tache', 'preparer-reunion', 'compte-rendu', 'note-cadrage', 'budget', 'sauvegarde', 'rouvrir', 'mot-de-passe-oublie', 'creer-equipe', 'rejoindre-equipe', 'toutes-taches', 'corbeille', 'changer-nom', 'imprimer', 'me-rappeler', 'automatiser', 'raccourcis-clavier']);
   });
 
   it('aucun mot interne : ni sigle de cas d’usage, ni numéro de décision, ni état de vérification', () => {
@@ -34,7 +34,8 @@ describe('NOV-02 — fiches « Comment faire… »', () => {
   });
 
   it('« Y aller » mène à une rubrique connue ; la fiche s’ouvre d’emblée depuis sa rubrique', () => {
-    for (const t of HOW_TO) if (t.entry) expect(routeOf(t.entry), t.id).toBeTruthy();
+    const rubriques = SPACES.flatMap((s) => s.groups.flatMap((g) => [...g.entries]));
+    for (const t of HOW_TO) if (t.entry) expect(rubriques, t.id).toContain(t.entry);
     expect(howToFor('backup')?.id).toBe('sauvegarde');
     expect(howToFor('shell:meetings')?.id).toBe('preparer-reunion');
     expect(howToFor('journal')).toBeUndefined();

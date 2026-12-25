@@ -34,8 +34,8 @@ describe('PIL-DOC : références de simple constat', () => {
   it('chapitre 5 : exemple à prénoms', () => {
     // « Boutons absents avec une note » et « voir tout le projet » portaient sur les droits d’un compte : retirés (D-313).
     const texte = lire('docs/guide/05-phases-jalons.md');
-    expect(texte).toContain('Marc');
-    expect(texte).toContain('Alpha');
+    expect(texte).toContain('Camille Martin');
+    expect(texte).toContain('Refonte du site');
   });
 
   it('chapitre 1 : « Ce qui me concerne » par défaut dans « Mon travail », comportement actuel', () => {
