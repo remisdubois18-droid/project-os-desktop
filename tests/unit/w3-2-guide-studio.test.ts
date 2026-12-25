@@ -24,9 +24,9 @@ describe('W3-2 : guide du Studio fidèle à l’écran', () => {
     expect(etape6).not.toMatch(/^6\. (Cliquez|Clique) sur \*\*Enregistrer le brouillon/);
     expect(etape6).not.toMatch(/Cliquez sur \*\*Enregistrer le brouillon\*\*\s*;/);
   });
-  it('03 : « fait » est un statut', () => {
+  it('03 : un document compte dans un statut terminé', () => {
     expect(guide('03-ajouter-un-document')).not.toMatch(/dans un état « fait »/);
-    expect(guide('03-ajouter-un-document')).toMatch(/dans un statut « fait »/);
+    expect(guide('03-ajouter-un-document')).toMatch(/dans un statut terminé/);
   });
   it('08 : les statuts à faire correspondre', () => {
     expect(guide('08-migrer-un-projet')).not.toMatch(/états à faire correspondre/);
@@ -37,7 +37,8 @@ describe('W3-2 : guide du Studio fidèle à l’écran', () => {
     expect(t).toMatch(/« Avant de changer de version, il reste à faire : » \(bandeau bleu\) : ce n’est pas une erreur/);
     expect(t).toMatch(/« Changement impossible en l’état : » \(bandeau orangé\)/);
     // Le bandeau orangé n’a pas une seule cause (revue g48, studio-mots-3) : le guide ne doit pas promettre qu’une autre version suffit.
-    expect(t).toMatch(/« Changement impossible en l’état : » \(bandeau orangé\) : l’écran liste chaque raison[^\n]*projet rendu depuis ce poste[^\n]*sinon le changement n’est pas possible depuis ce poste/);
+    expect(t).toMatch(/« Changement impossible en l’état : » \(bandeau orangé\) : l’écran donne chaque raison/);
+    expect(t).toMatch(/projet a été rendu[^\n]*il ne change plus de version sur votre poste/);
     expect(t).not.toMatch(/n’existe plus dans la nouvelle ; l’écran liste ce qui bloque, il faut choisir une autre version/);
     expect(t).not.toMatch(/> « Changement impossible en l’état : » : l’écran liste ce qui bloque ; corrigez-le/);
   });

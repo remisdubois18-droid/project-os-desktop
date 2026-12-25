@@ -6,743 +6,860 @@
 
 Vos données sont à trois endroits. Rien n’est envoyé ailleurs sans que vous l’ayez choisi.
 
-| Endroit | Ce qu’il contient | Sans Project OS |
-|---|---|---|
-| **Espace de travail**, un dossier de votre PC | tous vos projets, le Journal, le son et les transcriptions des réunions, et les documents des projets qui n’ont pas leur propre dossier | les documents en cours, les pièces jointes et les fichiers échangés s’ouvrent avec leur logiciel habituel ; les données des projets, le Journal, les anciennes versions, les modèles, le son des réunions et les fichiers importés sont chiffrés |
-| **Dossier du projet**, facultatif, là où vous le choisissez | les documents, les pièces jointes et les comptes rendus validés de ce projet | ces fichiers se lisent ; la copie du projet et les anciennes versions des documents, dans `.project-os`, sont chiffrées |
-| **Sauvegardes**, là où vous les rangez | tout l’Espace de travail, avec les documents et pièces jointes des Dossiers de projet | rien ne se lit : il faut Project OS et le mot de passe, ou la clé de secours imprimée |
+- **L’Espace de travail** est un dossier de votre PC. Il contient tous vos projets, le Journal, le son et les transcriptions des réunions. Les
+  documents y sont aussi, sauf ceux d’un projet qui a son propre dossier.
+- **Le dossier du projet** est facultatif : vous choisissez où il se trouve. Il contient les documents, les pièces jointes et les comptes
+  rendus validés de ce projet.
+- **Les sauvegardes** sont là où vous les rangez. Chacune contient l’Espace de travail, avec les documents et les pièces
+  jointes des dossiers de projet.
 
+Pour voir où est votre Espace de travail, passez la souris sur son nom, dans la barre de gauche.
+
+### Ce qui est chiffré, ce qui reste lisible
+
+Le mot de passe de l’Espace de travail chiffre les données de vos projets : projets, actions, décisions, notes, journal. Pour les
+lire, il faut ce mot de passe, votre [clé de secours](#clé-de-secours-à-imprimer) ou un poste qui s’en souvient. Il ne chiffre pas tous les
+fichiers.
+
+| Endroit | Lisible sans Project OS | Chiffré |
+|---|---|---|
+| **Espace de travail** | documents en cours, pièces jointes, fichiers échangés | données des projets, anciennes versions, son, fichiers importés |
+| **Dossier du projet** | documents, pièces jointes, comptes rendus validés | copie du projet, anciennes versions des documents |
+| **Sauvegarde** | rien | tout |
+
+- **Sur votre PC**, activez le chiffrement de l’appareil de Windows (BitLocker) pour protéger aussi les fichiers lisibles. Ne rangez pas
+  l’Espace de travail dans un dossier synchronisé.
+- **Dans le dossier d’un projet**, seuls les droits d’accès au dossier protègent les fichiers lisibles.
+
+### Que faire selon votre besoin
+
+- **Pour ne rien perdre**, faites des [sauvegardes](#sauvegarder) : l’Espace de travail n’existe que sur votre PC.
 - **Pour partager les documents d’un projet**, donnez-lui son [propre dossier](08-documents-modeles.md#donner-son-propre-dossier-à-un-projet).
   Toute personne qui a accès à ce dossier peut les lire.
 - **Pour remettre un projet complet à lire**, faites-en une [archive](#exporter-une-archive-du-projet-à-lire).
-- **Pour ne rien perdre**, sauvegardez : l’Espace de travail n’existe que sur votre PC.
-- **Si vous avez réglé un [dossier partagé de l’entreprise](08-documents-modeles.md#ranger-les-documents-dans-un-dossier-partagé-de-lentreprise)**, les
-  documents y sont, anciennes versions et modèles compris. Tout y est lisible, et la sauvegarde ne les prend pas.
+- **Pour travailler à plusieurs**, créez une [équipe](17-equipe.md). Les échanges passent, chiffrés, par un dossier partagé ou un petit serveur.
+
+**À savoir :**
+
+- Les documents peuvent aussi aller dans un
+  [dossier partagé de l’entreprise](08-documents-modeles.md#ranger-les-documents-dans-un-dossier-partagé-de-lentreprise). Tout y est lisible par
+  ceux qui y ont accès, anciennes versions et modèles compris, et la sauvegarde ne prend pas ces fichiers.
+- Les réglages de ce poste et les mots de passe de vos services restent sur ce PC, hors de l’Espace de travail. La sauvegarde ne les prend pas.
 
 ## L’Espace de travail
 
-Un **Espace de travail** est un dossier de votre PC qui contient tous vos projets, méthodes, documents et l’historique. Il
-fonctionne sans réseau.
+L’Espace de travail réunit vos projets, vos méthodes, vos documents et leur historique. Il fonctionne sans réseau.
 
-- À chaque démarrage, l’application **rouvre le dernier Espace de travail utilisé**.
-- **Changer** (ou **Changer d’Espace de travail** dans une petite fenêtre), en bas de la barre de gauche, affiche les **Espaces de travail récents** et permet d’ouvrir un autre dossier
-  (**Chemin d’un Espace de travail existant**, puis **Ouvrir**). Un dossier qui ne contient pas d’Espace de travail est refusé avec un
-  message. Avant de quitter l’Espace de travail, l’application consulte la **garde de sortie** : si l’écran ouvert a une saisie
-  non enregistrée (par exemple un brouillon de méthode au Studio), une confirmation est demandée, et refuser laisse
-  l’écran en place.
-- **Verrouillage automatique.** Si vous vous éloignez, l’Espace de travail se ferme tout seul et son mot de passe est redemandé :
-  quand vous **verrouillez l’ordinateur** (Windows + L), quand il se **met en veille**, ou après **15 minutes sans
-  activité**. Cette durée se règle dans **Paramètres > Coffre à mots de passe**, **Verrouiller l’Espace de travail sans activité** (de 5
-  à 60 minutes, ou **Jamais** ; le verrouillage de l’ordinateur et la veille comptent toujours).
-  - **Votre saisie est mise à l’abri d’abord.** Un document, un schéma ou un brouillon de méthode en cours est enregistré comme une
-    nouvelle version ou un brouillon ; la fiche ouverte d’un élément est enregistrée aussi. Les autres textes pas encore enregistrés sont gardés dans l’Espace de travail, chiffrés : à la
-    réouverture, un encadré **« Saisie retrouvée »** les montre, avec le nom de la fiche, **Copier** et **Ouvrir la page**. Rien n’est créé ni
-    envoyé à votre place, et la mise en forme (gras, listes) est à refaire. Un mot de passe tapé n’est jamais gardé.
-  - **Votre texte reste à vous.** Il n’est proposé qu’à vous, sur le poste où vous l’avez écrit. Si une autre personne ouvre l’Espace de travail,
-    elle voit qu’un texte non enregistré de votre part attend. Elle peut le lire ou le supprimer, chaque fois après une confirmation ; le
-    Journal note la suppression, sans le texte. Tant que l’Espace de travail est ouvert sur votre poste, personne d’autre ne peut l’ouvrir ni y toucher. Sur un autre de vos postes, **Le reprendre ici** le montre.
-  - **L’Espace de travail ne se verrouille pas** pendant un enregistrement, une projection sur l’écran public,
-    l’exécution d’une extension ou une sauvegarde : il
-    se verrouille ensuite. Il reste aussi ouvert, et l’écran vous le dit à votre retour, quand votre travail en cours tient à des
-    listes et des boutons qu’une copie ne rendrait pas : analyse modifiée, import en préparation, création d’une méthode pas à
-    pas, « Mes jours de travail », migration d’un projet, simulation de charge, vote ouvert. Enregistrez avant de vous éloigner.
-  - **Sans effet avec « Se souvenir sur ce poste »** : l’Espace de travail se rouvrirait sans rien demander. Décochez ce choix pour que
-    le verrouillage serve.
-  - Un Espace de travail verrouillé n’affiche plus de rappels : à l’heure du rappel du jour, ou d’un rappel que vous avez posé, une notification
-    vous invite seulement à l’ouvrir. Une sauvegarde programmée manquée est faite à la réouverture.
-- Un Espace de travail s’utilise **par une seule personne à la fois**. S’il est resté ouvert sur un autre poste (par exemple
-  après une coupure), l’application l’indique et vous demande de confirmer que l’autre poste ne l’utilise plus avant
-  de le reprendre. La reprise est inscrite au journal. Un Espace de travail placé dans un dossier réseau est signalé, sans
-  blocage.
-- **Espace de travail resté « déjà ouvert » sur ce poste** après un arrêt brutal (coupure, plantage) : si l’application prouve que
-  le PC a redémarré depuis (sans se fier à l’heure du PC, qu’une remise à l’heure peut décaler), l’Espace de travail se rouvre sans
-  question. Sinon, quand l’application ne peut pas prouver que l’ancienne fenêtre est
-  fermée, elle affiche **« Espace de travail peut-être encore ouvert sur ce poste »** : vérifiez qu’aucune autre fenêtre du
-  logiciel n’est ouverte (y compris dans une autre session Windows), cochez la confirmation puis **Reprendre
-  l’Espace de travail**. La reprise est inscrite au journal. Il n’est plus nécessaire de supprimer à la main le dossier caché
-  `.project-os.lock`.
-- **Dossier synchronisé** (OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud, Box…). Si le dossier choisi pour
-  un Espace de travail, à la création comme à la restauration, est sous un tel service, l’écran le signale sous le champ du
-  dossier : le service copie les fichiers pendant que le logiciel les modifie, ce qui peut créer des conflits ou abîmer
-  l’Espace de travail. Le bouton **Utiliser …** remplace le dossier par un dossier du PC (`Project OS` dans votre dossier
-  personnel). Ce n’est jamais un refus : vous pouvez garder votre choix. Pour garder une copie hors du PC, faites plutôt
-  une sauvegarde chiffrée. Quand votre dossier **Documents** est lui-même synchronisé (par exemple redirigé vers OneDrive
-  par le service informatique), l’accueil propose d’emblée ce dossier du PC pour un nouvel Espace de travail, au lieu de
-  `Documents\Project OS`. Un service non reconnu n’est pas signalé.
-- **Dossier profond (Windows).** Si le chemin du dossier de l’Espace de travail dépasse 90 signes, l’écran de création, de
-  restauration et l’Espace de travail ouvert le signalent : Word et l’Explorateur refusent les chemins de plus de 260 signes, et
-  certaines pièces rangées dessous pourraient ne pas s’ouvrir. Ce n’est jamais un refus ; un dossier proche de la racine
-  du disque (par exemple `C:\ProjectOS`) l’évite. Les nouveaux documents reçoivent un nom de fichier de 60 signes au plus
-  (les documents existants gardent le leur).
-- **Dossier du système refusé.** Un Espace de travail ne peut être créé ni restauré, et le dossier des documents ne peut
-  pas être réglé, dans un dossier du système (Windows, Program Files, ProgramData ; `/etc`, `/usr`…) ou dans un dossier
-  qui contient votre dossier personnel (`C:\`, `C:\Users`, votre dossier personnel lui-même) ; un Espace de travail ne peut pas
-  non plus être à la racine d’un disque (`D:\`). Un message le dit et rien n’est créé. Choisissez un dossier à vous,
-  par exemple dans vos Documents ou `D:\Projets\Mon Espace de travail`. Le dossier des documents, lui, peut être la racine d’un
-  disque à part (disque USB dédié `E:\`, disque de données `D:\`) ou d’un partage, jamais celle du disque de Windows.
+### Ouvrir ou changer d’Espace de travail
 
-![Espace de travail ouvert sur un autre poste](images/ec24-reprise-verrou.webp)
+Au démarrage, l’application rouvre le dernier Espace de travail utilisé. Pour en prendre un autre :
 
-- **Fichiers à vérifier.** À chaque ouverture, l’application contrôle les fichiers qu’elle conserve (versions de
-  documents, modèles, enregistrements, fichiers importés, extensions, pièces jointes des cartes et des réunions) avec
-  leur empreinte. Si l’un d’eux a disparu ou a changé (antivirus qui le met en quarantaine, outil de synchronisation,
-  modification à la main), **l’Espace de travail s’ouvre quand même** : un panneau **Fichiers à vérifier** en tête de l’écran nomme
-  chaque pièce (document, version, projet, date) et dit si elle est **absente** ou **endommagée**. Le reste du travail
-  s’utilise normalement ; la pièce signalée, elle, ne s’ouvre pas. Pour chaque ligne : **Remplacer depuis une
-  sauvegarde…** (choisir un fichier `.posbackup` et son mot de passe ; seule cette pièce en est extraite) ou **Remplacer
-  par un fichier…** (une copie du fichier d’origine). Le remplacement n’est accepté que si l’empreinte est exactement
-  celle enregistrée ; sinon rien ne change. Chaque remplacement est inscrit au journal. Tant qu’une pièce est signalée,
-  la sauvegarde de l’Espace de travail est refusée (une pièce abîmée n’est jamais enregistrée comme bonne).
-- **Fichiers gardés, chiffrés.** L’application garde pour elle l’original de chaque pièce jointe, chaque version enregistrée d’un
-  document, les fichiers des modèles, le son des réunions et le fichier de chaque import. Ils sont **chiffrés**, et leur nom ne dit rien. La pièce et le document en cours restent
-  lisibles à leur place, et Word peut les ouvrir. **Consulter** une ancienne version en ouvre une copie en lecture seule, dans
-  le dossier temporaire de ce poste ; elle part à la fermeture de l’Espace de travail. Un original de pièce abîmé n’empêche
-  pas la sauvegarde : elle se fait sans lui et le nomme ; ajoutez de nouveau le fichier pour le réparer. Le son est chiffré
-  dès l’enregistrement, morceau par morceau : après un arrêt brutal, vous pouvez garder ce qui était écrit. Si le disque
-  a abîmé un morceau, lui seul manque, et la fiche du son le dit. Les fichiers d’avant
-  cette version, ou venus d’une sauvegarde restaurée, sont chiffrés tout seuls, en arrière-plan, après l’ouverture de l’Espace de travail.
-  Vous pouvez travailler ou fermer pendant ce temps : le reste se fait à l’ouverture suivante. Le journal le note à la fin, avec le
-  nombre de fichiers. Six limites :
-  - un ancien fichier modifié ou abîmé reste tel quel, à sa place, et paraît dans « Fichiers à vérifier » ;
-  - un enregistrement interrompu avant cette version reste lisible sur le disque tant que vous n’avez pas choisi de le conserver ou de le supprimer ;
-  - un très ancien fichier importé, d’avant le contrôle des empreintes, reste lisible à sa place ;
-  - avec un dossier des documents commun, les versions qui y sont rangées restent lisibles par toute personne qui a accès à ce dossier ;
-  - dans un Espace de travail **sans mot de passe**, la clé est gardée sur ce poste : toute personne qui ouvre votre session peut lire ces fichiers ;
-  - effacer un ancien fichier ne nettoie pas le disque : seul le chiffrement du disque (BitLocker) couvre les traces qui restent.
-- **Fichiers gardés sans usage.** Un fichier gardé que plus rien ne cite n’est jamais supprimé tout seul. Cela arrive après un arrêt brutal,
-  ou quand le dossier de l’Espace de travail a été remis à un état plus ancien, par OneDrive par exemple : le travail fait depuis est encore là. La page **Sauvegarde**,
-  sous **Autres gestes**, en montre le nombre et la taille après un jour. **Supprimer…** les efface **définitivement**, après une confirmation :
-  ils ne sont dans aucune sauvegarde. Un fichier qu’une donnée de l’Espace de travail cite encore est gardé, et l’écran le dit.
-- **Ouverture rapide, quel que soit le volume.** À l’ouverture, l’application regarde seulement si chaque
-  fichier est là et a la bonne taille ; leur contenu est relu **ensuite, en arrière-plan** (une ligne discrète
-  « Vérification des fichiers conservés en arrière-plan » en tête de l’écran), sauf pour les fichiers que ce poste a
-  déjà vérifiés et qui n’ont pas changé depuis. Un écart trouvé ainsi s’ajoute à « Fichiers à vérifier ». Une
-  sauvegarde relit toujours tout. Sur la page **Sauvegarde**, **Vérifier les fichiers** relit tout sur demande.
-- **Fichiers sans propriétaire.** Un arrêt brutal pendant une copie (import de plusieurs documents, PC
-  éteint) peut laisser dans le dossier de l’Espace de travail un fichier que plus rien ne cite. Ces fichiers ne partent plus dans
-  les sauvegardes. À une ouverture, ceux qui ont plus de 24 heures sont **déplacés, jamais effacés**, dans le dossier
-  `fichiers-mis-de-cote` de l’Espace de travail (un sous-dossier par date et heure), et le journal dit combien. Seuls sont concernés les pièces jointes des cartes et
-  des réunions, les versions et originaux des documents et les versions des modèles ; vos propres fichiers posés dans
-  le dossier d’un document, les enregistrements, les fichiers importés et les connecteurs ne sont jamais touchés. Quand
-  il y en a, la page **Sauvegarde**, sous **Autres gestes**, montre **Fichiers mis de côté** (combien, quelle taille) et
-  **Vider…** : après une confirmation, ces fichiers sont supprimés **définitivement** (ils ne sont dans aucune
-  sauvegarde) et le journal le dit ; l’application ne le fait jamais d’elle-même. Un fichier de version resté
-  sans sa version après un arrêt brutal, qui empêchait d’enregistrer la version suivante, est mis de côté tout de suite
-  à l’enregistrement suivant, dès qu’il est prouvé que plus rien ne le cite.
-- Si l’Espace de travail range ses documents dans un **dossier partagé** non réglé sur ce poste, l’accueil demande ce dossier ;
-  **Ouvrir sans ces documents** ouvre l’Espace de travail et liste les pièces absentes dans « Fichiers à vérifier ».
-- Seule une **base de données réellement abîmée** empêche encore l’ouverture. Le message dit quoi faire : ne pas
-  toucher au dossier de l’Espace de travail, en faire une copie complète, puis **Restaurer une sauvegarde** depuis l’accueil.
+1. Cliquez sur **Changer**, en bas de la barre de gauche. Si une saisie n’est pas enregistrée, **Continuer la saisie** vous laisse la finir.
+2. Cliquez sur son nom dans **Mes Espaces de travail**, puis donnez son mot de passe s’il est demandé.
+3. S’il n’est pas dans la liste, ouvrez **Ouvrir un autre Espace de travail ou en créer un**, puis **Choisir le dossier d’un Espace de travail…**.
 
-- Quand une nouvelle version de l’application doit **mettre à jour** un Espace de travail ancien, elle crée d’abord une
-  **sauvegarde de sécurité** en affichant la progression (fenêtre « Mise à jour de l’Espace de travail »). Vous pouvez **Annuler
-  l’ouverture** : rien n’est modifié. S’il **manque un fichier** gardé, ou s’il a changé, l’écran le nomme. Remettez-le à sa place
-  si vous le pouvez ; sinon **Mettre à jour sans ce fichier** continue quand même, et « Fichiers à vérifier » le montre ensuite.
-- **Après la mise à jour**, un bandeau dit une fois que l’Espace de travail a été mis à jour, avec la date de la copie d’avant.
-  **Voir les sauvegardes** mène à cette copie. Ces sauvegardes de sécurité sont rangées dans le dossier `files/backup/auto` de
-  l’Espace de travail et listées dans **Sauvegarde et restauration**, sous **Autres gestes**, carte **Sauvegardes automatiques**.
-  Les **3 plus récentes** sont gardées : les plus anciennes sont effacées après une mise à jour réussie (jamais une copie
-  mise en lecture seule). **Supprimer…** en retire une, après confirmation. Elles ne s’ouvrent que sur ce PC : elles ne
-  remplacent pas une sauvegarde gardée hors du PC.
-- **Revenir à la version précédente** : un Espace de travail mis à jour ne se rouvre plus avec une version plus ancienne. Pour revenir
-  en arrière, réinstallez la version précédente, puis, avec elle et sur ce même PC, **Restaurer une sauvegarde** dans un
-  dossier vide en choisissant la sauvegarde de sécurité « avant-migration-… » ou votre dernière sauvegarde faite avant la
-  mise à jour. Ce qui a été saisi depuis la mise à jour n’y est pas. Un projet rangé dans son propre dossier garde ses fichiers
-  dans ce dossier : la sauvegarde de sécurité ne les contient pas.
+**À savoir :**
 
-![Mise à jour d’un Espace de travail ancien](images/ec25-mise-a-jour-espace.webp)
+- **Retirer** enlève un Espace de travail de la liste. Son dossier n’est pas effacé.
+- « Dossier introuvable » veut dire que le dossier a été déplacé ou supprimé. S’il a été déplacé, montrez-le avec l’étape 3.
+- Si les documents sont dans un dossier partagé que ce poste ne connaît pas, l’accueil vous le demande. **Ouvrir sans ces documents** ouvre quand
+  même l’Espace de travail et liste les fichiers absents.
+
+### Choisir un bon dossier
+
+Prenez un dossier à vous, sur le PC, avec un chemin court : par exemple `C:\ProjectOS`. L’application contrôle le dossier choisi.
+
+| Dossier choisi | Ce que fait l’application |
+|---|---|
+| Synchronisé : OneDrive, SharePoint, Dropbox, Google Drive, iCloud Drive, Nextcloud, Box… | Elle propose un dossier du PC : **Utiliser …** |
+| Chemin de plus de 90 signes | Elle le signale : Word ou l’Explorateur pourraient ne pas ouvrir certains fichiers. |
+| Dossier réseau | Elle le signale : l’Espace de travail s’utilise par une seule personne à la fois. |
+| Dossier de Windows ou des programmes, racine d’un disque, dossier contenant votre dossier personnel | Elle le refuse. |
+
+Un service de synchronisation copie les fichiers pendant que vous travaillez, ce qui peut abîmer l’Espace de travail. Pour garder une copie
+hors du PC, faites plutôt une [sauvegarde](#sauvegarder).
+
+**À savoir :** pour créer quand même l’Espace de travail dans ce dossier, cochez **Je garde ce dossier quand même**. Un service que
+l’application ne connaît pas n’est pas signalé.
+
+### Changer le mot de passe
+
+1. Ouvrez **Paramètres**, **Coffre à mots de passe**, partie **Changer de mot de passe**.
+2. Tapez le mot de passe actuel, puis deux fois le nouveau. Il faut 12 caractères au moins.
+3. Si quelqu’un a pu connaître l’ancien, cochez **Renouveler aussi la clé** : voir [Renouveler la clé des projets](#renouveler-la-clé-des-projets).
+4. Cliquez sur **Changer le mot de passe**, et notez le nouveau en lieu sûr.
+
+**À savoir :**
+
+- Un Espace de travail restauré depuis une ancienne sauvegarde garde le mot de passe de ce jour-là.
+- Sur votre PC personnel, **Se souvenir sur ce poste** évite de taper le mot de passe à chaque ouverture. **Oublier ce poste** fait l’inverse.
+  Ces boutons sont dans la même page, et demandent le mot de passe.
+
+### Verrouillage automatique
+
+Si vous vous éloignez, l’Espace de travail se ferme et redemande son mot de passe. Cela arrive dans trois cas :
+
+- vous verrouillez l’ordinateur (Windows + L) ;
+- l’ordinateur se met en veille ;
+- vous ne faites rien pendant 15 minutes.
+
+Pour changer cette durée, allez dans **Paramètres**, **Coffre à mots de passe**, **Verrouiller l’Espace de travail sans activité**. Choisissez
+de 5 à 60 minutes, ou **Jamais**. Le verrouillage de l’ordinateur et la veille comptent toujours.
+
+**À savoir :**
+
+- Si ce poste se souvient du mot de passe, l’Espace de travail ne se verrouille pas. Pour qu’il se verrouille, tapez-le au
+  même endroit, puis cliquez sur **Oublier ce poste**.
+- Pendant un enregistrement, une projection, une sauvegarde ou l’exécution d’une extension, le verrouillage attend la fin.
+- Certaines saisies ne peuvent pas être gardées : analyse modifiée, import en préparation, simulation de charge, vote ouvert. L’Espace de travail
+  reste alors ouvert, et l’écran vous le dit à votre retour. Enregistrez avant de vous éloigner.
+- Une fois verrouillé, il n’affiche plus vos rappels : une notification vous invite seulement à l’ouvrir. Une sauvegarde programmée manquée se
+  fait à la réouverture.
+
+### Retrouver un texte non enregistré
+
+Avant le verrouillage, l’application enregistre le document, le schéma, le brouillon de méthode ou la fiche en cours. Vos autres textes sont
+gardés, chiffrés, dans l’Espace de travail. À la réouverture, un encadré **Saisie retrouvée** les montre :
+
+- **Copier** ou **Tout copier** reprend le texte ;
+- **Ouvrir la page** vous ramène là où vous l’écriviez ;
+- **Supprimer cette saisie…** l’efface.
+
+**À savoir :**
+
+- Rien n’est créé ni envoyé à votre place. Le gras et les listes sont à refaire, et un mot de passe tapé n’est jamais gardé.
+- Votre texte n’est proposé qu’à vous, sur le poste où vous l’avez écrit. Sur un autre de vos postes, cliquez sur **Le reprendre ici**.
+- Une autre personne voit seulement qu’un texte de votre part attend. Elle peut le lire, puis le supprimer, après une confirmation chaque fois.
+  Le Journal note la suppression, sans le texte.
+
+### Une seule personne à la fois
+
+Un Espace de travail s’ouvre sur un seul poste à la fois. S’il est resté ouvert sur un autre poste, l’accueil dit quel compte l’utilise et depuis
+quand.
+
+1. Vérifiez que l’autre poste ne l’utilise plus, puis cochez la case qui le confirme.
+2. Cliquez sur **Reprendre l’Espace de travail sur ce poste**, puis donnez le mot de passe s’il est demandé.
+
+![Espace de travail resté ouvert ailleurs : case cochée, reprise possible](images/img-espace-ouvert-ailleurs.webp)
+
+Après une coupure de courant, l’écran peut afficher **Espace de travail peut-être encore ouvert sur ce poste**. Vérifiez qu’aucune autre fenêtre de
+Project OS n’est ouverte, même dans une autre session Windows. Cochez la case, puis cliquez sur **Reprendre l’Espace de travail**.
+
+Chaque reprise est inscrite au Journal.
+
+### Fichiers à vérifier
+
+L’application contrôle les fichiers qu’elle garde : versions, modèles, enregistrements, fichiers importés, extensions, pièces jointes. Si l’un
+d’eux manque ou a changé, l’Espace de travail s’ouvre quand même. En haut de l’écran, le panneau **Fichiers à vérifier** nomme chaque fichier et
+dit s’il est absent, endommagé ou illisible.
+
+Vous pouvez continuer à travailler : seul le fichier signalé ne s’ouvre pas. Pour le réparer :
+
+| Vous avez… | Cliquez sur |
+|---|---|
+| une sauvegarde qui contient ce fichier | **Remplacer depuis une sauvegarde…**. Choisissez-la, donnez son mot de passe, puis **Remplacer la pièce** |
+| une copie du fichier d’origine | **Remplacer par un fichier…**. Choisissez-la, puis **Remplacer la pièce** |
+| aucune copie | **Je n’ai aucune copie…**, puis **Déclarer la pièce perdue** (ou **Déclarer la pièce perdue et sauvegarder le reste**) |
+
+**À savoir :**
+
+- Un fichier n’est accepté que s’il est identique à celui qui avait été enregistré. Le Journal note chaque remplacement.
+- Une pièce déclarée perdue ne s’ouvrira plus, mais la sauvegarde du reste redevient possible. Si une sauvegarde est programmée, elle se fait
+  aussitôt, sauf si un autre fichier la bloque.
+- Un fichier illisible est peut-être retenu par un autre programme, comme l’antivirus. Attendez un peu, puis vérifiez de nouveau.
+- Tant qu’un fichier est signalé, la sauvegarde est refusée, sauf pour les pièces jointes des cartes et des réunions.
+- Si une sauvegarde nomme une pièce jointe abîmée, ajoutez de nouveau ce fichier au même endroit.
+- Le contenu des fichiers est relu en arrière-plan. Pour tout relire maintenant, ouvrez **Paramètres**, **Sauvegarde et restauration**, puis
+  **Autres gestes**, et cliquez sur **Vérifier les fichiers**.
+
+### Fichiers sans usage
+
+Après un arrêt brutal, des fichiers peuvent rester sans servir à rien. L’application ne les efface jamais d’elle-même. S’il y en a, la page
+**Sauvegarde et restauration** les compte, sous **Autres gestes** :
+
+- **Fichiers mis de côté** : ils sont dans le dossier `fichiers-mis-de-cote` de l’Espace de travail. Pour les effacer, cliquez sur **Vider…**.
+- **Fichiers gardés sans usage** : plus aucun document ni projet ne les utilise. Pour les effacer, cliquez sur **Supprimer…**.
+
+**À savoir :** ces fichiers ne sont dans aucune sauvegarde, et les effacer est définitif. Si le dossier de l’Espace de travail est revenu à un état
+plus ancien, ils contiennent peut-être votre travail récent. Dans le doute, gardez-les.
+
+### Si l’Espace de travail ne s’ouvre pas
+
+Un fichier essentiel du dossier est peut-être absent ou abîmé. Le message à l’écran le dit. Si vous avez déplacé ce fichier, remettez-le à sa place.
+Sinon :
+
+1. Ne changez rien dans le dossier de l’Espace de travail, et faites-en une copie complète.
+2. À l’accueil, cliquez sur **Restaurer une sauvegarde…** et choisissez la plus récente : voir [Restaurer](#restaurer).
+
+### Mise à jour de l’Espace de travail
+
+Une nouvelle version de l’application peut devoir mettre à jour votre Espace de travail. Elle fait d’abord une sauvegarde de sécurité. Pendant ce
+temps, **Annuler l’ouverture** arrête tout, et rien n’est modifié. Ensuite, un bandeau donne la date de cette sauvegarde. **Voir les sauvegardes** y
+mène.
+
+S’il manque un fichier, l’écran le nomme. Remettez-le à sa place si vous le pouvez. Sinon, cliquez sur **Mettre à jour sans ce fichier**.
+
+Ces sauvegardes sont dans **Sauvegarde et restauration**, sous **Autres gestes**, carte **Sauvegardes automatiques**. Vous pouvez les vérifier, les
+restaurer ou les supprimer.
+
+**À savoir :** l’application garde les 3 plus récentes. Elles ne s’ouvrent que sur ce PC et ne remplacent pas une sauvegarde rangée ailleurs.
+
+### Revenir à la version précédente
+
+Un Espace de travail mis à jour ne s’ouvre plus avec une version plus ancienne de l’application. Pour revenir en arrière :
+
+1. Réinstallez la version précédente sur ce même PC.
+2. À l’accueil, cliquez sur **Restaurer une sauvegarde…**. Si besoin, ouvrez d’abord **Ouvrir un autre Espace de travail ou en créer un**.
+3. Choisissez la sauvegarde de sécurité, dans le dossier `files/backup/auto` de l’Espace de travail. Son nom porte la date de la mise à jour.
+4. Choisissez un dossier vide pour l’Espace de travail restauré.
+
+Votre dernière sauvegarde faite avant la mise à jour convient aussi. Ce que vous avez saisi depuis n’y sera pas.
 
 ## Clé de secours à imprimer
 
-Une **clé de secours** est une feuille de treize mots qui rouvre l’Espace de travail quand son mot de passe est oublié. Trois choses à
-savoir :
+La **clé de secours** est une feuille de treize mots. Elle rouvre l’Espace de travail si vous oubliez son mot de passe.
 
-- cette feuille **ouvre tout l’Espace de travail**, sans le mot de passe : rangez-la comme la clé d’un coffre ;
-- elle **ouvre aussi les sauvegardes** faites après sa création, mais **ne les remplace pas** ; qui trouve la feuille et une
-  sauvegarde peut tout lire : gardez-les à deux endroits ;
-- **personne ne peut la refaire à votre place** si vous la perdez avec le mot de passe.
+- Cette feuille **ouvre tout l’Espace de travail**, sans le mot de passe : rangez-la comme la clé d’un coffre.
+- Elle **ouvre aussi vos prochaines sauvegardes**, sans les remplacer. Qui trouve la feuille et une sauvegarde peut tout lire : gardez-les à deux
+  endroits.
+- **Personne ne peut la refaire à votre place** si vous la perdez avec le mot de passe.
 
-**La créer.** Dans **Paramètres > Coffre à mots de passe**, partie **Clé de secours à imprimer**, cliquez **Créer la clé de
-secours…** et saisissez le mot de passe de l’Espace de travail. La feuille s’affiche **une seule fois** : cliquez **Imprimer la feuille…**, ou
-recopiez-la à la main. Si vous choisissez un fichier PDF au lieu d’une imprimante, ce fichier ouvre tout l’Espace de travail : ne le
-laissez pas sur le poste. Cliquez ensuite **J’ai ma feuille** et recopiez trois mots, pour vérifier qu’elle est lisible : la clé
-de secours n’est créée qu’après. L’application ne garde jamais ces mots. Si l’Espace de travail se verrouille pendant l’affichage, les mots
-quittent l’écran et tout est à recommencer.
+### La créer
 
-**S’en servir.** À l’accueil, ouvrez l’Espace de travail, cliquez **Mot de passe oublié ?**, puis **J’ai ma clé de secours**. Recopiez les mots
-dans l’ordre ; majuscules et accents ne comptent pas, et un mot mal recopié est signalé à sa place. L’Espace de travail s’ouvre et vous
-choisissez aussitôt un nouveau mot de passe. **Renoncer et fermer l’Espace de travail** ne change rien : l’ancien mot de passe reste
-valable. Le Journal note que la clé de secours a servi. La feuille reste valable ensuite.
+Elle vous est proposée dès la création de l’Espace de travail. Pour la créer plus tard :
 
-Si le poste ouvre l’Espace de travail sans rien demander (**Se souvenir sur ce poste**) et que vous avez oublié le mot de passe, passez par
-**Paramètres > Coffre à mots de passe** : **Mot de passe oublié ?**, puis **Fermer l’Espace de travail et utiliser la feuille**.
+1. Dans **Paramètres**, **Coffre à mots de passe**, partie **Clé de secours à imprimer**, cliquez sur **Créer la clé de secours…**.
+2. Donnez le mot de passe de l’Espace de travail, puis cliquez sur **Montrer la feuille**.
+3. Cliquez sur **Imprimer la feuille…**, ou recopiez-la à la main.
+4. Cliquez sur **J’ai ma feuille** et recopiez les trois mots demandés, pour vérifier qu’elle est lisible.
+5. Cliquez sur **Créer la clé de secours**. Rien n’est enregistré avant ce dernier clic.
 
-**Ordinateur perdu.** La feuille et une sauvegarde suffisent, même sans aucun mot de passe : voir [Restaurer](#restaurer).
+![Clé de secours à imprimer : repère, date et treize mots numérotés](images/img-cle-secours.webp)
 
-**La garder.** Changer le mot de passe, renouveler la clé ou restaurer une sauvegarde ne périme pas la feuille. Son **repère**
-(par exemple « K7MQ-2R ») dit laquelle est la bonne.
+**À savoir :**
 
-**La refaire ou la retirer.** Au même endroit : **Refaire la feuille…** ou **Retirer la clé de secours…**, mot de passe exigé.
-L’ancienne feuille ouvre encore les anciennes copies du fichier de clé, tant que la clé des données n’est pas renouvelée : cochez
-**Renouveler aussi la clé des données** si la feuille a pu être vue ou perdue. Les anciennes sauvegardes et les anciennes copies du
-dossier de l’Espace de travail s’ouvrent toujours avec l’ancienne feuille, même après.
+- Imprimez sur du papier. Un fichier PDF de la feuille ouvre tout l’Espace de travail et ses sauvegardes : ne le laissez pas sur le poste.
+- L’application ne garde pas ces mots. Une fois la fenêtre fermée, elle ne peut plus vous les montrer.
+- Si l’Espace de travail se verrouille avant la fin, recommencez et jetez la feuille déjà imprimée.
 
-**Bon à savoir.** Un Espace de travail qui a une clé de secours ne s’ouvre plus avec une version de Project OS antérieure à la 0.9.1 : elle
-demande de mettre le logiciel à jour et ne modifie rien. Si la clé de secours est modifiée hors de l’application, celle-ci refuse la
-modification, remet la bonne et vous le dit.
+### S’en servir
+
+1. À l’accueil, cliquez sur l’Espace de travail. Ouvrez **Mot de passe oublié ?**, puis cliquez sur **J’ai ma clé de secours**.
+2. Prenez la feuille dont l’écran donne le **repère** et la date. Un repère ressemble à « K7MQ-2R ».
+3. Recopiez les mots dans l’ordre. Majuscules et accents ne comptent pas, et un mot mal recopié est signalé.
+4. Cliquez sur **Ouvrir avec la clé de secours**.
+5. Choisissez un nouveau mot de passe. **Renoncer et fermer l’Espace de travail** garde l’ancien.
+
+La feuille reste valable ensuite, et le Journal note qu’elle a servi.
+
+**À savoir :**
+
+- L’Espace de travail est déjà ouvert ? Dans **Coffre à mots de passe**, ouvrez **Mot de passe oublié ?**, puis cliquez sur **Fermer l’Espace de
+  travail et utiliser la feuille**.
+- Votre ordinateur est perdu ? La feuille et une sauvegarde faite après sa création suffisent : voir [Restaurer](#restaurer).
+
+### La refaire ou la retirer
+
+La feuille reste valable quand vous changez le mot de passe. Pour la remplacer :
+
+1. Dans la partie **Clé de secours à imprimer**, cliquez sur **Refaire la feuille…**.
+2. Donnez le mot de passe de l’Espace de travail.
+3. Si l’ancienne feuille a pu être vue ou perdue, cochez **Renouveler aussi la clé des données**.
+4. Cliquez sur **Montrer la feuille**, puis imprimez-la et vérifiez-la comme la première fois.
+5. Cliquez sur **Refaire la clé de secours**. Jusque-là, l’ancienne feuille reste la bonne.
+
+Pour ne plus en avoir, cliquez sur **Retirer la clé de secours…**, donnez le mot de passe, puis cliquez sur **Retirer**. La même case vous est
+proposée. Un mot de passe oublié ne pourra plus être remplacé.
+
+**À savoir :**
+
+- L’ancienne feuille ouvre toujours les anciennes sauvegardes et les anciennes copies du dossier de l’Espace de travail.
+- Une feuille refaite n’ouvre pas les sauvegardes faites avant elle.
 
 ## Renouveler la clé des projets
 
-Une personne a pu garder une ancienne sauvegarde, avec son mot de passe ou sa feuille ? Elle ouvre encore les projets dont elle voit le dossier.
-Pour lui fermer la suite :
+Une personne ne doit plus suivre vos projets, mais elle a pu garder une ancienne sauvegarde ? Renouvelez la clé. Elle n’ouvrira pas les prochaines
+copies de vos projets rangés dans leur dossier.
 
-1. Dans **Paramètres > Coffre à mots de passe**, changez le mot de passe et cochez **Renouveler aussi la clé**. La même case existe quand vous
-   refaites ou retirez la feuille de secours. Si la feuille a pu être vue, refaites-la : la case seule la laisse valable.
-2. L’écran nomme les projets qui **perdront leur mot de passe**. Choisissez-en ensuite un nouveau dans leur Fiche projet, ou cliquez
-   **Je ne le partage plus**.
-3. Suivez l’avancement au même endroit : « Clé changée dans 3 dossiers sur 5 ». Un dossier absent est nommé, et se met à jour à son retour.
-4. **Faites une sauvegarde juste après** : celles d’avant n’ouvriront plus seules ces dossiers.
+1. Dans **Paramètres**, **Coffre à mots de passe**, remplissez **Changer de mot de passe** et cochez **Renouveler aussi la clé**.
+2. Lisez la liste des projets qui n’auront plus de mot de passe, puis cliquez sur **Changer le mot de passe**.
+3. Suivez l’avancement au même endroit, sous **Clé des projets**. Un dossier absent est nommé, et se met à jour à son retour.
+4. Cliquez sur **Faire une sauvegarde…** aussitôt : celles d’avant n’ouvriront plus seules ces dossiers.
+5. Pour partager encore un projet, choisissez un nouveau mot de passe dans sa Fiche projet. Sinon, cliquez sur **Je ne le partage plus**.
 
-**Ce que ce geste ne reprend pas.** Les copies déjà faites restent lisibles pour cette personne. Les documents, comptes rendus et pièces jointes
-aussi : retirez-lui l’accès au dossier. Si un collègue a repris un projet, c’est à lui de changer sa clé ; l’écran vous le nomme.
+**À savoir :**
 
-**Retour à une sauvegarde d’avant.** Vos dossiers demandent alors la feuille de secours du moment, ou le mot de passe du projet. Sans l’un des deux,
-**Retrouver le dossier…** vous rend les documents, mais pas les changements faits depuis la sauvegarde. Repris, un projet partagé attend un nouveau mot de passe. Ensuite,
-renouvelez de nouveau la clé.
+- Les copies déjà faites restent lisibles pour cette personne. Les documents, comptes rendus et pièces jointes du dossier aussi : retirez-lui
+  l’accès au dossier.
+- La feuille de secours reste valable. Si elle a pu être vue, refaites-la : vous y trouverez la même case.
+- Si un autre Espace de travail tient un dossier, l’écran le dit. Demandez à la personne qui le tient de changer sa clé.
+
+### Après un retour à une sauvegarde d’avant
+
+Vous avez renouvelé la clé, puis restauré une sauvegarde plus ancienne ? Vos dossiers de projet demandent alors la feuille de secours du moment, ou
+le mot de passe du projet.
+
+- **Avec l’un des deux**, choisissez **Ouvrir le projet d’un dossier…** : les changements faits depuis la sauvegarde reviennent. Les étapes sont
+  dans [Documents et modèles](08-documents-modeles.md#ouvrir-le-projet-dun-dossier).
+- **Sans l’un ni l’autre**, après une restauration **À l’identique**, **Retrouver le dossier…** rend les documents, mais pas ces changements.
+
+Ensuite, renouvelez de nouveau la clé. Un projet partagé attend aussi un nouveau mot de passe.
 
 ## Sauvegarder
 
-La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration**. En tête, une ligne dit de quand date la dernière
-sauvegarde, en jaune si elle est trop ancienne. Dessous, **Sauvegarder cet Espace de travail** ; les autres gestes (vérifier, restaurer, exporter, sauvegarde programmée, sauvegardes automatiques) sont sous
-**Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (12 caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés,
-confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’Espace de travail). L’application vérifie la
-sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** : sans ce mot de passe, ni [clé de secours](#clé-de-secours-à-imprimer) imprimée, le fichier est illisible et **aucune récupération n’est
-possible** — il n’est gardé ni affiché nulle part.
+Une sauvegarde est un fichier chiffré qui contient tout votre Espace de travail. Elle sert à tout retrouver après une panne, une perte ou un
+changement d’ordinateur.
 
-![Sauvegarde créée et vérifiée](images/a-01-sauvegarde.webp)
+1. Ouvrez **Paramètres**, rubrique **Sauvegarde et restauration**. L’écran dit de quand date votre dernière sauvegarde.
+2. Dans **Sauvegarder cet Espace de travail**, saisissez deux fois un **Mot de passe de la sauvegarde** d’au moins 12 caractères. Les mots de passe
+   courants sont refusés : une phrase de quatre mots convient bien.
+3. Cliquez sur **Créer une sauvegarde…**, puis choisissez où ranger le fichier : clé USB, disque externe ou dossier partagé.
+4. Attendez le message **Sauvegarde créée et vérifiée**.
 
-**Vérifier une sauvegarde…** contrôle un fichier existant (empreintes) sans rien restaurer. Pour une sauvegarde
-chiffrée, son mot de passe est demandé ; un mot de passe faux, un fichier qui n’est pas une sauvegarde Project OS,
-un fichier tronqué ou altéré sont refusés sans rien laisser. Le message « Ce fichier est abîmé ou incomplet… » veut dire que
-le mot de passe n’est pas en cause : prenez une autre copie du fichier. « Mot de passe incorrect ou fichier modifié/endommagé »
-reste affiché quand l’application ne peut pas savoir lequel des deux est en cause. Une clé USB au format FAT32 n’accepte
-pas de fichier de 4 Go ou plus : l’application le dit, choisissez alors un dossier du PC ou un support exFAT ou NTFS. Les sauvegardes faites à la main ne sont **jamais purgées** automatiquement (pour les sauvegardes
-programmées, voir « Anciennes sauvegardes » ci-dessous ; pour les sauvegardes de sécurité d’avant mise à jour, voir plus
-haut). Les anciennes sauvegardes en
-clair (versions antérieures) restent vérifiables et restaurables sans mot de passe.
+![Sauvegarde créée et vérifiée, avec son fichier et la date](images/img-sauvegarde.webp)
 
-> **Contenu complet — fichier sensible** : la sauvegarde contient **toutes les données de l’Espace de travail**
-> (historique, transcriptions) **et le journal des
-> opérations du poste** (paramètres des appels, envois aux assistants, destinataires des courriels, appels
-> d’extensions). Elle est écrite **chiffrée** : le mot de passe est à transmettre séparément du fichier, et à une
-> seule personne de confiance, qui pourra tout lire. L’export JSON suit le même principe, sauf si
-> l’option d’anonymisation est cochée (voir [Exporter](#exporter)). Les secrets d’accès (clés, jetons) n’y sont
-> jamais : ils restent dans le coffre chiffré du poste, hors de l’Espace de travail.
->
-> **Données propres à ce poste** : la sauvegarde complète (manuelle ou programmée) contient aussi les réponses brutes
-> d’un sondage anonyme encore ouvert, les notes privées des réunions, vos tâches personnelles et votre plan du jour. Un export n’en contient pas. L’écran le
-> rappelle sous **Sauvegarder cet Espace de travail** et sous **Sauvegarde programmée**. Pour qu’aucune réponse brute ne parte avec une sauvegarde, clôturez le sondage
-> avant de la créer : à la clôture, seuls les résultats figés restent.
->
-> **Authenticité** : le chiffrement authentifié garantit que le fichier n’est ni tronqué ni altéré ; il ne prouve
-> pas son origine — une sauvegarde peut être fabriquée de toutes pièces. Ne restaurez que des fichiers dont vous
-> connaissez la provenance.
+**Notez ce mot de passe ailleurs que sur ce PC.** Personne ne peut le retrouver. Sans lui, seule votre
+[clé de secours](#clé-de-secours-à-imprimer) imprimée ouvre la sauvegarde.
+
+**À savoir :**
+
+- Le fichier ne peut pas aller dans le dossier de l’Espace de travail.
+- Une clé USB au format FAT32 refuse un fichier de 4 Go ou plus. Choisissez un dossier du PC, ou un support au format exFAT ou NTFS.
+- L’application n’efface jamais une sauvegarde faite à la main.
+- **Annuler** arrête une sauvegarde en cours. Aucun fichier incomplet ne reste.
+- Si un fichier abîmé empêche la sauvegarde, l’écran le nomme : voir [Fichiers à vérifier](#fichiers-à-vérifier).
+
+### Ce que contient une sauvegarde
+
+| Élément | Dans la sauvegarde ? |
+|---|---|
+| Projets, réunions, enregistrements, transcriptions, tâches personnelles, historique | Oui |
+| Documents et pièces jointes, même rangés dans le dossier d’un projet | Oui |
+| Autres fichiers que vous avez posés vous-même dans le dossier d’un projet | Non |
+| Journal des opérations de ce poste : envois aux assistants, destinataires des courriels, appels d’extensions | Oui |
+| Documents du « Dossier des documents » partagé de l’entreprise | Non : ils se sauvegardent avec ce dossier |
+| Mots de passe et clés d’accès du coffre de ce PC | Non |
+| Réglage de la sauvegarde programmée, sauvegardes automatiques | Non |
+
+Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les notes privées des réunions, vos tâches
+personnelles et votre plan du jour. Un export n’en contient pas. Pour ne pas emporter ces réponses, clôturez d’abord le sondage : seuls ses résultats restent.
+
+**Un fichier à protéger.** Avec le fichier et son mot de passe, on peut tout lire. Transmettez-les séparément, et seulement à une personne de
+confiance.
+
+### Vérifier une sauvegarde
+
+Contrôlez un fichier sans rien restaurer, par exemple après l’avoir copié ailleurs.
+
+1. Dans **Sauvegarde et restauration**, dépliez **Autres gestes** et cliquez sur **Vérifier une sauvegarde…**.
+2. Choisissez le fichier, donnez son mot de passe, puis cliquez sur **Vérifier**.
+
+L’écran répond **Sauvegarde valide** et propose **Restaurer cette sauvegarde…**. Sinon, il donne la raison :
+
+| Message | Ce que vous faites |
+|---|---|
+| « Ce fichier est abîmé ou incomplet… » | Le mot de passe n’est pas en cause. Prenez une autre copie du fichier. |
+| « Mot de passe incorrect ou fichier modifié/endommagé » | Vérifiez le mot de passe, puis essayez une autre copie. |
+
+### Projets qui ont leur dossier
+
+Chaque sauvegarde prend aussi les documents et les pièces jointes rangés dans les [dossiers des projets](08-documents-modeles.md). L’écran dit
+ensuite, projet par projet, ce qui est sauvegardé, ce qui ne l’est pas, et pourquoi.
+
+**Vos autres fichiers posés dans ce dossier ne sont dans aucune sauvegarde de Project OS.** Ajoutez-les au projet, ou copiez-les vous-même ailleurs.
+
+- **Dossier absent ou trop lent.** Le projet est nommé et la sauvegarde continue avec les autres. Un dossier qui met plus de 30 minutes est laissé de
+  côté pour cette fois.
+- **Copie gardée en plus.** Si des fichiers manquent, la dernière sauvegarde programmée qui les contient est gardée, et l’écran la nomme. Elle partira
+  quand une nouvelle sauvegarde aura repris ces fichiers.
+- **Fichiers dont vous ne voulez plus.** Supprimez cette copie vous-même. Elle contient aussi tout l’Espace de travail de ce jour-là.
+- **Dossier perdu.** Dans la **Fiche projet**, **Reprendre sans le dossier…** repart des dernières versions enregistrées dans Project OS. Ce que vous
+  avez tapé dans Word sans l’enregistrer comme version n’y est pas : gardez la dernière sauvegarde qui contient ces fichiers.
+
+### Quand vous travaillez en équipe
+
+Chaque personne fait ses propres sauvegardes. La vôtre contient tout ce que votre ordinateur a reçu, donc aussi les projets que vos collègues
+partagent avec vous.
+
+Elle ne contient pas :
+
+- un fichier encore « en chemin » vers votre ordinateur ;
+- le dossier partagé ou le serveur de l’équipe : le serveur a [sa propre sauvegarde](SERVEUR-EQUIPE.md) ;
+- l’inscription de votre ordinateur dans l’équipe.
+
+**À savoir :** jusqu’au prochain échange, vos modifications « à envoyer » n’existent que sur votre ordinateur et dans vos sauvegardes.
 
 ## Sauvegarde programmée
 
-La carte **Sauvegarde programmée** est en haut de l’écran **Sauvegarde et restauration**, au-dessus des quatre cartes
-(sauvegarder, vérifier, restaurer, exporter). Elle écrit d’elle-même une copie chiffrée de l’Espace de travail dans le dossier
-choisi (clé USB, disque externe), **tant que l’application est ouverte**. Hors de l’application de bureau, rien ne se
-lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
+L’application peut faire une sauvegarde d’elle-même, chaque jour ou chaque semaine, tant qu’elle est ouverte.
 
-**Sur un dossier partagé.** La copie est d’abord préparée sur cet ordinateur, puis envoyée : il faut donc la place d’une
-sauvegarde sur le disque de l’ordinateur, et l’écran dit s’il en manque. Si le serveur ne répond plus, l’envoi s’arrête et
-l’écran le dit. Vous pouvez continuer à travailler, et la sauvegarde précédente reste intacte. Il en va de même quand vous
-vérifiez ou restaurez une sauvegarde rangée là.
+### La régler
 
-**Régler**
+1. Dans **Sauvegarde et restauration**, dépliez **Autres gestes** et descendez jusqu’à la carte **Sauvegarde programmée**.
+2. **Dossier des sauvegardes** : cliquez sur **Parcourir…** et choisissez une clé USB, un disque externe ou un dossier réseau.
+3. **Rythme** : prenez **Chaque jour** ou **Chaque semaine**, puis l’heure. L’écran propose le vendredi à 12:00.
+4. **Anciennes sauvegardes** : gardez les 10 dernières, un autre nombre de 1 à 99, ou **Tout garder (rien n’est jamais effacé)**.
+5. Saisissez deux fois le **Mot de passe de la programmation**, puis cliquez sur **Enregistrer la programmation**.
 
-1. **Dossier des sauvegardes** : saisissez le chemin ou cliquez sur **Parcourir…**. Un chemin saisi fait apparaître, à
-   l’enregistrement, une fenêtre « Autoriser Project OS à écrire dans ce dossier ? » : **Autoriser** pour continuer.
-   Ensuite, ce dossier réglé est reconnu et la fenêtre ne revient pas.
-2. **Rythme** : **Chaque jour** ou **Chaque semaine** (avec le jour), puis l’heure. C’est l’heure de ce PC. Au premier
-   réglage, l’écran propose chaque vendredi à 12:00.
-3. **Anciennes sauvegardes** : **Garder seulement les … dernières** (de 1 à 99 ; **10** proposé au premier réglage),
-   ou **Tout garder (rien n’est jamais effacé)**. Avec « Garder seulement les 10 dernières », dès que 10 sauvegardes
-   sont dans le dossier, la plus ancienne est effacée à chaque nouvelle ; l’écran le dit sous le choix. Un réglage
-   déjà fait garde son choix. Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos
-   sauvegardes manuelles et les autres fichiers du dossier ne sont jamais touchés. Une exception est décrite plus bas,
-   dans « Projets qui ont leur dossier ».
-4. **Mot de passe de la programmation** (12 caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés, confirmé), puis **Enregistrer la programmation**. Le mot
-   de passe est gardé dans le coffre de ce PC. Sans lui ni clé de secours imprimée, les fichiers sont illisibles : aucune récupération n’est
-   possible. Notez-le ailleurs.
+La carte montre alors **Programmée**, **Dernière réussite** et **Prochaine échéance**. **Sauvegarder maintenant** en lance une tout de suite.
 
-Le réglage et le mot de passe restent sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports. Si le dossier est synchronisé par un service en ligne, l’écran le signale : le fichier chiffré
-reste utilisable, mais il est envoyé dans le nuage.
+![Sauvegarde programmée chaque vendredi à 12:00, les 10 dernières gardées](images/img-sauvegarde-programmee.webp)
 
-**Échéance.** L’écran montre **Programmée**, **Dernière réussite** (avec son âge, par exemple « il y a 3 jours ») et
-**Prochaine échéance**. Si le PC était éteint ou l’Espace de travail fermé à l’heure prévue, **une seule** sauvegarde est faite à la
-reprise, dans les minutes qui suivent l’ouverture, même si plusieurs échéances ont été manquées. En attendant, un cadre
-jaune **Sauvegarde programmée en retard.** le dit en haut de chaque écran, avec la date de l’échéance manquée et l’âge de
-la dernière sauvegarde réussie ; s’il ne peut pas la faire de lui-même (coffre verrouillé, Espace de travail déplacé, hors de
-l’application de bureau), il dit pourquoi. Si le rattrapage échoue (support débranché, par exemple), le cadre reste et
-donne la cause ; il disparaît dès qu’une sauvegarde est faite, et un message confirme le rattrapage. Rien n’est dit
-pendant qu’une sauvegarde programmée est en cours, ni après une sauvegarde annulée par vous (elle attend l’échéance
-suivante). Un changement de fuseau horaire du PC ne compte qu’après le redémarrage de l’application.
+**À savoir :**
 
-**Sauvegarder maintenant** lance une sauvegarde tout de suite ; le bouton n’est actif que si la programmation est
-prête. Le message de réussite est « Sauvegarde programmée créée et vérifiée ».
+- Le mot de passe est gardé dans le coffre de ce PC. Notez-le ailleurs : sans lui ni clé de secours imprimée, les fichiers sont illisibles.
+- Pour changer un réglage plus tard, laissez le mot de passe vide : l’actuel est gardé.
+- Si vous tapez le chemin du dossier, une fenêtre demande « Autoriser Project OS à écrire dans ce dossier ? ». Cliquez sur **Autoriser**.
+- Un dossier réseau ne se tape pas : choisissez-le avec **Parcourir…**.
+- Une fois le nombre choisi atteint, chaque nouvelle sauvegarde efface la plus ancienne. Vos sauvegardes faites à la main et vos autres fichiers ne
+  sont jamais touchés.
+- Si vous baissez ce nombre, l’écran demande votre accord : **Enregistrer et effacer les plus anciennes**. Les fichiers en trop partent à la prochaine
+  sauvegarde réussie.
+- Pour un dossier réseau, la copie est d’abord préparée sur ce PC : il y faut assez de place libre. Si le serveur ne répond plus, la sauvegarde
+  précédente reste intacte.
+- Un dossier synchronisé, par exemple par OneDrive, est signalé : la sauvegarde y reste utilisable, mais elle part aussi en ligne.
 
-**Si elle échoue.** Un cadre rouge donne la cause (par exemple « Le dossier des sauvegardes est inaccessible », « Le
-support est plein ou refuse l’écriture », « Le mot de passe est introuvable dans le coffre »), l’heure et le nombre de
-tentatives. L’application réessaie d’elle-même, tant qu’elle est ouverte : après 30 minutes, puis 1 heure, 2 heures,
-4 heures, et ensuite toutes les 4 heures. **Sauvegarder maintenant** réessaie tout de suite. D’autres états suspendent
-la programmation, avec un message : coffre du poste verrouillé, réglage fait sur un autre
-poste, Espace de travail déplacé, réglage écrit par une version plus récente.
+### Quand elle se fait
 
-**Annuler.** Pendant une sauvegarde, la barre de progression a un bouton **Annuler** ; aucun fichier partiel n’est
-conservé. Pendant une sauvegarde programmée, y compris lancée par **Sauvegarder maintenant**, la barre porte la
-mention **Sauvegarde programmée**. Tant qu’elle dure, la même barre, avec **Annuler**, apparaît aussi en tête des
-autres écrans de l’Espace de travail, dans les secondes qui suivent son départ ; le nom du fichier en cours de copie n’y figure
-pas. Un lecteur d’écran annonce son arrivée et la fin de la sauvegarde ; si vous étiez sur son bouton **Annuler**,
-vous revenez au titre de l’écran quand elle disparaît. Une sauvegarde annulée par vous n’est pas retentée avant
-l’échéance suivante.
-Une fermeture brutale de l’application n’écrit rien : la
-sauvegarde reste due à la réouverture.
+- Elle se fait à l’heure prévue, à quelques minutes près, si l’Espace de travail est ouvert. Vous pouvez continuer à travailler.
+- Si le PC était éteint, elle se fait dans les minutes qui suivent l’ouverture. Une seule suffit, même après plusieurs semaines d’absence.
+- Une barre **Sauvegarde programmée** montre l’avancement en haut des écrans, avec un bouton **Annuler**. Une sauvegarde annulée attend l’échéance
+  suivante.
+- Une sauvegarde faite à la main ne remplace pas la suivante.
 
-**Retirer la programmation…** (avec confirmation) arrête les sauvegardes d’elles-mêmes et retire le mot de passe du
-coffre de ce PC. Les fichiers déjà écrits restent dans le dossier : gardez le mot de passe pour les relire.
+### Si elle ne se fait pas
 
-**Ce qui est sauvegardé, ou non.** Le fichier a le même contenu qu’une sauvegarde manuelle : toutes les données de
-l’Espace de travail et le journal des opérations du poste. Il n’y a jamais de secret de
-coffre. Les documents rangés dans le « Dossier des documents » partagé de l’entreprise n’y sont pas : l’écran le
-signale, ils sont à sauvegarder avec ce dossier. Les sauvegardes automatiques de mise à jour (dossier
-`files/backup/auto` de l’Espace de travail) sont exclues. Pour le rappel ci-dessous, une sauvegarde chiffrée faite à la main
-(par exemple avec **Créer une sauvegarde…**) compte aussi. Elle ne remplace pas la sauvegarde programmée suivante, qui
-est faite comme prévu.
+La carte **Sauvegarde programmée** donne la cause. Après un échec, l’application réessaie d’elle-même : au bout de 30 minutes, puis de plus en plus
+rarement, jusqu’à toutes les 4 heures. **Sauvegarder maintenant** réessaie tout de suite.
 
-**Projets qui ont leur dossier.** Chaque sauvegarde, programmée ou faite à la main, prend aussi les documents et les pièces
-jointes rangés dans les dossiers des projets. Après chacune, l’écran le dit **projet par projet** : ce qui est sauvegardé, ce
-qui ne l’est pas, et pourquoi. Un fichier n’est dit sauvegardé que s’il a été relu dans la sauvegarde.
+| Ce que dit l’écran | Ce que vous faites |
+|---|---|
+| « Le dossier des sauvegardes est inaccessible » | Branchez le support, ou retrouvez l’accès au réseau. |
+| « Le support est plein ou refuse l’écriture » | Libérez de la place, ou choisissez un autre dossier. |
+| « Le système refuse l’écriture dans ce dossier » | Choisissez un dossier où vous pouvez écrire. |
+| « Le mot de passe est introuvable dans le coffre » | Saisissez-le de nouveau dans la carte et enregistrez. |
+| « La dernière sauvegarde programmée a échoué » | Lisez la phrase en dessous : elle donne la raison, par exemple un fichier abîmé. |
+| Le coffre du poste est verrouillé | Déverrouillez-le dans **Paramètres**, **Coffre à mots de passe**. |
+| Aucun coffre chiffré n’est utilisable sur ce poste | Créez-en un au même endroit, puis refaites le réglage. |
+| Réglage fait sur un autre poste, ou Espace de travail déplacé ou copié | Refaites le réglage sur ce PC. |
 
-- **Dossier absent ou trop lent.** Le projet est nommé et la sauvegarde continue avec les autres. Un dossier qui met plus de
-  30 minutes est abandonné pour cette fois. Vous pouvez travailler, annuler ou fermer l’application pendant ce temps.
-- **Dernière copie gardée.** Quand le dossier d’un projet manque, la dernière sauvegarde qui contient ses fichiers n’est pas
-  effacée. Elle reste en plus du nombre choisi, et l’écran dit laquelle et pour quel projet. C’est vrai aussi pour un seul
-  fichier manquant, et pour une pièce jointe perdue dans l’Espace de travail. Quand une nouvelle sauvegarde a repris les fichiers, elle s’efface comme les autres. Si ces fichiers ne
-  doivent pas revenir, supprimez cette sauvegarde vous-même : elle garde aussi tout ce que l’Espace de travail contenait ce jour-là.
-- **Reprendre sans le dossier.** Le projet repart de ses dernières versions enregistrées. Un travail fait dans Word et jamais
-  enregistré comme version n’est alors que dans vos anciennes sauvegardes, qui s’effacent à leur tour. Mettez-en une de côté
-  si vous en avez besoin.
-- **Projet effacé définitivement.** Aucune sauvegarde n’est gardée pour lui : elles partent à leur tour.
-- **Rappel.** Un cadre jaune **Fichiers de projet non sauvegardés.** nomme les projets dont le dossier manque aux sauvegardes
-  depuis plus de 7 jours. Il apparaît même si la dernière sauvegarde est récente.
+### L’arrêter
 
-**Taille.** Un même contenu présent plusieurs fois n’est écrit qu’une fois : par exemple une pièce jointe ajoutée à
-plusieurs cartes. Une version précédente de Project OS n’ouvre pas une telle sauvegarde : elle demande de mettre le logiciel
-à jour et ne modifie rien.
+Cliquez sur **Retirer la programmation…**, puis sur **Retirer**. Le mot de passe quitte le coffre de ce PC, mais les sauvegardes déjà faites restent
+dans leur dossier. Gardez le mot de passe pour les ouvrir.
 
-**Rappel « Sauvegarde ancienne ».** Quand une programmation est réglée et que la dernière sauvegarde réussie
-(programmée ou faite à la main) date de plus de 7 jours, un cadre jaune **Sauvegarde ancienne.** apparaît, dès le
-réglage si la dernière sauvegarde faite à la main est déjà ancienne. Sans aucune sauvegarde réussie, il apparaît 7 jours
-après le réglage.
-Il s’affiche **en haut de chaque écran** de l’Espace de travail, sans prendre la main sur le clavier. Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**. Quand une échéance est aussi manquée, le cadre **Sauvegarde programmée en retard.** (voir « Échéance ») s’affiche en
-plus, au-dessus.
+### Les rappels
 
-**Où garder une copie ? (sans programmation).** Juste après la création d’un Espace de travail, un cadre **Où garder une copie de
-cet Espace de travail ?** s’affiche en haut de l’écran. **Choisir le dossier de la copie…** puis le choix d’un dossier (clé USB,
-disque externe, lecteur réseau) suffisent : une sauvegarde programmée est réglée chaque vendredi à 12 h 00 ; les 10
-dernières copies sont gardées (à chaque nouvelle, la plus ancienne est effacée). Si vous avez
-coché **Se souvenir sur ce poste**, elle est protégée par le mot de passe de l’Espace de travail que vous venez de choisir (gardé
-dans le coffre de ce PC, comme tout mot de passe de programmation) ; si vous changez plus tard le mot de passe de
-l’Espace de travail, les copies gardent l’ancien. Sinon, ou si l’application a été relancée entre-temps, le cadre demande un mot de
-passe pour la copie. Le rythme
-et le dossier se changent ensuite dans **Sauvegarde et restauration**. **Plus tard** retire le cadre. Il ne bloque rien
-et disparaît aussi de lui-même dès qu’une sauvegarde chiffrée est faite à la main, ou 7 jours après la création.
+L’application vous prévient en haut de l’écran quand vos données ne sont pas assez protégées.
 
-**Rappel « jamais sauvegardé » (sans programmation).** Un Espace de travail qui existe depuis au moins 7 jours, sans programmation
-ni sauvegarde chiffrée faite à la main, affiche en haut de chaque écran **Cet Espace de travail n’a jamais été sauvegardé.** Après
-une sauvegarde faite à la main sans programmation, le rappel devient **Dernière sauvegarde il y a N jours.** au-delà de
-30 jours. Trois boutons : **Sauvegarder maintenant** (ouvre la carte **Sauvegarder cet Espace de travail**), **Programmer** (ouvre
-la carte **Sauvegarde programmée**) et **Me le rappeler dans 30 jours**. Une sauvegarde chiffrée faite à la main
-l’éteint aussitôt ; un export ou l’instantané en clair ne comptent pas. Les réponses (**Plus tard**, report) sont
-propres à ce PC.
+| Message | Quand il apparaît |
+|---|---|
+| **Où garder une copie de cet Espace de travail ?** | Une seule fois, dans **Mon travail**, quand vous avez créé votre premier projet |
+| **Cet Espace de travail n’a jamais été sauvegardé.** | Après 7 jours sans programmation ni sauvegarde |
+| **Dernière sauvegarde il y a … jours.** | Sans programmation, plus de 30 jours après votre dernière sauvegarde |
+| **Sauvegarde programmée en retard.** | Une sauvegarde prévue n’a pas été faite. Le message dit si elle va se faire seule, ou ce qui l’empêche |
+| **Sauvegarde ancienne.** | Avec une programmation, après plus de 7 jours sans sauvegarde réussie |
+| **Fichiers de projet non sauvegardés.** | Le dossier d’un projet manque aux sauvegardes depuis plus de 7 jours |
+
+**Le premier message** règle tout pour vous. Cliquez sur **Choisir le dossier de la copie…** : une sauvegarde se fera chaque vendredi à 12 h 00, et
+les 10 dernières seront gardées. **Plus tard** ferme la proposition.
+
+L’écran vous demande un mot de passe pour ces copies. Si vous venez de créer l’Espace de travail avec **Se souvenir sur ce poste**, il prend le même.
+Si vous changez ce mot de passe plus tard, les copies gardent l’ancien.
+
+**Les deux suivants** proposent **Sauvegarder maintenant**, **Programmer** ou **Me le rappeler dans 30 jours**.
+
+**À savoir :** un export ne compte pas comme une sauvegarde. Vos réponses à ces rappels valent pour ce PC.
 
 ## Restaurer
 
-Depuis l’accueil (nouvelle installation) ou le rubrique **Sauvegarde et restauration** (partie **Paramètres**) : **Restaurer une sauvegarde…**,
-**Parcourir…**, saisissez le **mot de passe de la sauvegarde** si le fichier est chiffré, vérifiez, puis choisissez
-le **Dossier du nouvel Espace de travail** (un dossier synchronisé y est signalé, avec un dossier du PC proposé : voir
-[L’Espace de travail](#lespace-de-travail)) et le mode :
+Restaurer recrée un Espace de travail à partir d’une sauvegarde. L’application en crée toujours un nouveau : elle ne remplace jamais celui qui existe.
 
-- **Comme copie** (proposé par défaut) : nouvel identifiant d’Espace de travail et nom distinct (par exemple « … (copie) ») ;
-  l’historique est conservé et la restauration est inscrite au journal ;
-- **À l’identique** : l’Espace de travail est restitué tel qu’il était.
+1. À l’accueil, cliquez sur **Restaurer une sauvegarde…**. Si vous ne le voyez pas, ouvrez **Ouvrir un autre Espace de travail ou en créer un**.
+2. Choisissez le **Fichier de sauvegarde**, donnez son mot de passe, puis cliquez sur **Vérifier la sauvegarde**.
+3. Choisissez le **Mode de restauration** (tableau ci-dessous). Un mode est déjà coché : contrôlez que c’est le bon.
+4. Gardez le **Dossier du nouvel Espace de travail** proposé, ou choisissez-en un autre. Il doit être vide, ou ne pas exister encore.
+5. Cliquez sur **Restaurer**, puis sur **Ouvrir l’Espace de travail restauré**.
 
-![Restaurer une sauvegarde](images/a-02-restauration.webp)
+Si l’écran demande le **Mot de passe de l’Espace de travail**, donnez celui de l’Espace de travail sauvegardé, pas celui de la sauvegarde.
 
-**Mot de passe de la sauvegarde oublié.** Cliquez **Mot de passe oublié ?**, puis **J’ai ma clé de secours**. L’écran dit quelle
-feuille prendre, par son repère et sa date ; recopiez ses mots. Une fois l’Espace de travail restauré, **Ouvrir l’Espace de travail restauré** l’ouvre avec
-la même feuille, et vous choisissez aussitôt un nouveau mot de passe.
+![Restaurer une sauvegarde : fichier vérifié, mode et dossier choisis](images/img-restauration.webp)
 
-- Une sauvegarde faite **avant** la clé de secours ne s’ouvre qu’avec son mot de passe.
-- Une feuille **refaite** n’ouvre pas les sauvegardes d’avant : gardez l’ancienne feuille tant que vous gardez ces sauvegardes, ou
-  refaites une sauvegarde puis détruisez l’ancienne feuille.
+| Mode | À choisir pour | Résultat |
+|---|---|---|
+| **À l’identique** | reprendre votre travail après une perte, ou sur un nouveau PC | L’Espace de travail revient tel qu’il était |
+| **Comme copie** | relire un état ancien à côté de l’Espace de travail actuel | Un Espace de travail distinct, avec tout l’historique |
 
-**Projets qui avaient leur dossier.** Leurs fichiers sont remis dans le nouvel Espace de travail. Rien n’est écrit dans les
-dossiers d’origine, même s’ils sont encore là. Pour reprendre un dossier, ouvrez la **Fiche projet** puis **Retrouver le
-dossier…**. Si ce dossier sert encore à l’Espace de travail d’origine, l’application demande votre accord : l’autre Espace de travail ne pourra plus
-s’en servir. **Choisir un autre dossier…** range le projet ailleurs. Un projet dont la sauvegarde n’avait pas pris les fichiers
-est signalé sur sa fiche.
+- Si l’Espace de travail d’origine existe encore, préférez **Comme copie**. Le **Nom de la copie** proposé finit par « (copie) » : vous pouvez le
+  changer.
+- Après une restauration **À l’identique**, ne travaillez plus dans l’ancien Espace de travail.
 
-**Documents dans un dossier partagé.** Si l’Espace de travail rangeait ses documents dans le « Dossier des documents » partagé de
-l’entreprise, la sauvegarde ne contient pas ces documents. Le mode **À l’identique** est alors présélectionné et
-**Comme copie** est refusé : une copie ne pourrait pas retrouver ces documents.
+Le Journal d’une copie indique qu’elle vient d’une restauration.
 
-Sur un PC neuf, le champ **Dossier des documents partagé de l’entreprise** apparaît quand vous cliquez sur
-**Restaurer**. Indiquez où se trouve ce dossier sur ce PC (par exemple `Z:\Documents ProjectOS`). Il doit être joignable
-et vous devez pouvoir y écrire. Sinon, la restauration est refusée et l’écran le dit : « Rien n’a été créé ».
-Aujourd’hui, si le dossier indiqué à la restauration est injoignable, la restauration reste refusée. Si le dossier était
-déjà réglé sur ce PC mais qu’il est injoignable, la restauration se fait et ses pièces sont dites « non vérifiées ».
+**À savoir :**
 
-**Espace de travail restauré.** L’écran dit ce qui est revenu, pièce par pièce (une pièce est le fichier d’une version de
-document ou de modèle) :
+- Vous pouvez aussi restaurer depuis **Sauvegarde et restauration**, sous **Autres gestes**.
+- Un dossier synchronisé est signalé : voir [Choisir un bon dossier](#choisir-un-bon-dossier).
+- Sur un nouveau PC, installez la même version de Project OS, ou une plus récente. Une version plus ancienne peut refuser la sauvegarde.
+- Ne restaurez que des fichiers dont vous connaissez la provenance.
 
-- les pièces restaurées depuis la sauvegarde ;
-- les pièces présentes dans le dossier partagé, relues en entier et identiques à la version enregistrée ;
-- les pièces manquantes ou différentes, avec leur liste : projet, document, version et état (« introuvable », « autre
-  contenu que la version enregistrée », ou « non vérifiée » si la lecture a été impossible : dossier injoignable, accès
-  refusé, lien). La liste montre 50 lignes au plus et dit combien il en reste.
+### Mot de passe de la sauvegarde oublié
 
-Ce contrôle est fait pendant la restauration ; il ne bloque rien. Pour une pièce introuvable ou d’un autre contenu,
-demandez au responsable du dossier partagé de la restaurer : tant qu’elle manque, ouvrir sa version dans Project OS dira
-qu’elle est introuvable. Pour une pièce non vérifiée, rétablissez l’accès au dossier partagé : elle n’a pas pu être lue et
-elle est peut-être intacte.
+1. Dans la fenêtre de restauration, ouvrez **Mot de passe oublié ?**, puis cliquez sur **J’ai ma clé de secours**.
+2. Prenez la feuille dont l’écran donne le repère et la date, puis recopiez ses mots.
+3. Restaurez, ouvrez l’Espace de travail avec la même feuille, puis choisissez un nouveau mot de passe.
 
-**Date de la sauvegarde du partage à demander.** Quand des pièces sont introuvables ou d’un autre contenu, l’écran dit
-aussi : « Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le … ». C’est la date de
-création de la plus récente de ces pièces, arrondie à la minute suivante. Une sauvegarde du partage plus ancienne ne peut
-pas toutes les contenir ; une plus récente ne garantit pas de les rendre intactes, si une pièce a été remplacée ou retirée
-ensuite. Les pièces non vérifiées ne changent pas cette date.
+**À savoir :**
 
-**Même PC.** Si ce PC range déjà les documents de cet Espace de travail dans un dossier partagé, alors que la sauvegarde contient ses
-documents, l’écran le signale : à l’ouverture, les pièces sont lues dans ce dossier partagé, pas dans l’Espace de travail restauré.
-Rejouez alors le diagnostic (ci-dessous) pour les contrôler.
+- Une sauvegarde faite avant la clé de secours ne s’ouvre qu’avec son mot de passe.
+- Une feuille refaite n’ouvre pas les sauvegardes d’avant. Gardez l’ancienne feuille aussi longtemps que ces sauvegardes.
 
-**Rejouer le diagnostic des pièces.** Une fois l’Espace de travail ouvert, par exemple après que la DSI a rétabli ou restauré le
-dossier partagé : rubrique **Sauvegarde et restauration** (partie **Paramètres**), carte **Pièces des documents**, **Rejouer le diagnostic des
-pièces**. Chaque pièce rangée dans le dossier partagé est de nouveau comparée à son empreinte enregistrée, avec la même
-liste et la même date à demander. Le contrôle ne change rien, ni dans l’Espace de travail ni dans le dossier partagé, et il peut être
-annulé. Si le dossier partagé est encore injoignable, l’écran le dit, sans rien d’autre : rétablissez l’accès, puis
-rejouez le diagnostic.
+### Après la restauration
 
-**Ouvrir l’Espace de travail restauré** : projets, versions, relations et historique sont présents.
+- **Sauvegarde programmée.** Contrôlez sa carte : il faut en général la régler de nouveau.
+- **Projets qui avaient leur dossier.** Leurs fichiers sont remis dans l’Espace de travail restauré. Rien n’est écrit dans les anciens dossiers.
 
-![Restauration comme copie tracée au journal](images/a-04-restauration-copie.webp)
+**Vous continuez un projet dont l’ancien dossier existe encore ?** Ce dossier peut contenir une copie plus récente que votre sauvegarde. Commencez par
+[Ouvrir le projet d’un dossier](08-documents-modeles.md#ouvrir-le-projet-dun-dossier) : l’écran montre ce qui change avant de reprendre.
+
+**Pour seulement relire un ancien état,** laissez le dossier à l’Espace de travail qui s’en sert.
+
+Dans les autres cas, ouvrez la **Fiche projet**, carte **Dossier du projet** :
+
+- **Retrouver le dossier…** reprend l’ancien dossier et ses fichiers. S’il sert encore à un autre Espace de travail, l’écran demande votre accord :
+  l’autre ne pourra plus s’en servir.
+- **Choisir un autre dossier…** range le projet ailleurs.
+
+Un projet dont la sauvegarde n’avait pas pris les fichiers est signalé au même endroit.
+
+### Restaurer quand vous êtes dans une équipe
+
+Rien n’est effacé chez vos collègues. Chez vous, le résultat dépend du mode et de l’ordinateur.
+
+| Vous restaurez | Ce qui se passe |
+|---|---|
+| **À l’identique**, sur le même ordinateur | Les échanges reprennent. Les projets partagés reviennent à l’état actuel de l’équipe. |
+| **Comme copie**, sur le même ordinateur | La copie n’échange rien. Vous pouvez y relire l’ancien état d’un projet partagé. |
+| Sur un autre ordinateur | Vous retrouvez tout le contenu. Il faut un code pour échanger de nouveau avec l’équipe. |
+
+Dans une copie, l’écran **Équipe** propose **Indiquer l’endroit…**. Laissez ce bouton de côté pour garder l’ancien état.
+
+**À l’identique, sur le même ordinateur :**
+
+- Ce que vous avez saisi après la sauvegarde et jamais envoyé n’y est pas.
+- Votre ordinateur peut apparaître deux fois sous le même nom, dans **Équipe**, onglet **Membres**. Celui de l’Espace de travail restauré porte
+  « (celui-ci) ».
+- Quand l’ancien Espace de travail ne sert plus, dépliez « 2 ordinateurs » sur votre ligne. Retirez l’autre ordinateur du même nom avec
+  **Retirer…**.
+
+**Sur un autre ordinateur,** pour travailler de nouveau avec l’équipe :
+
+1. Ouvrez **Équipe**. La page dit **Cet ordinateur n’est pas relié à l’équipe**. Vos modifications attendent.
+2. Obtenez un code avec **Ajouter un ordinateur…**, depuis un autre de vos ordinateurs. Sinon, demandez-le à un administrateur de l’équipe.
+3. Cliquez sur **J’ai reçu un code…** et comparez les trois mots. Les échanges reprennent.
+
+Les détails sont au [chapitre 17](17-equipe.md#changer-dordinateur).
+
+Si l’ancien ordinateur est perdu ou volé, faites-le retirer de l’équipe : voir le [chapitre 17](17-equipe.md).
+
+### Documents dans un dossier partagé de l’entreprise
+
+La sauvegarde ne contient pas les documents rangés dans le « Dossier des documents » partagé de l’entreprise. Seul le mode **À l’identique** est alors
+possible.
+
+Sur un nouveau PC, le champ **Dossier des documents partagé de l’entreprise** apparaît quand vous cliquez sur **Restaurer**. Indiquez où se trouve ce
+dossier, par exemple `Z:\Documents ProjectOS`. Vous devez pouvoir y écrire, sinon la restauration est refusée.
+
+L’écran **Espace de travail restauré** liste ensuite les fichiers à revoir :
+
+| État | Ce que vous faites |
+|---|---|
+| « introuvable » ou « autre contenu que la version enregistrée » | Demandez au responsable du dossier partagé de restaurer le fichier. |
+| « non vérifiée, lecture impossible » | Retrouvez l’accès au dossier partagé : le fichier n’a pas pu être lu, il est peut-être intact. |
+
+L’écran donne aussi une date : demandez une sauvegarde du dossier partagé faite après elle.
+
+Une fois le dossier rétabli, contrôlez de nouveau. Dans **Sauvegarde et restauration**, sous **Autres gestes**, carte **Pièces des documents**,
+cliquez sur **Rejouer le diagnostic des pièces**. Ce contrôle ne change rien.
+
+**À savoir :** si ce PC range déjà les documents de cet Espace de travail dans un dossier partagé, il continue de les lire là. L’écran le signale :
+rejouez alors le diagnostic.
 
 ## Exporter
 
-Rubrique **Sauvegarde et restauration** (partie **Paramètres**), carte **Exporter les données** : fichier JSON reprenant l’Espace de travail (méthodes,
-projets, éléments, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste**
-(tests et exécutions des assistants, envois des connecteurs, appels d’extensions —
-aucun secret de coffre n’y figure jamais). Un export, complet ou anonymisé, ne contient ni les réponses brutes d’un
-sondage anonyme encore ouvert, ni les notes privées des réunions, ni vos tâches personnelles, ni votre plan du jour : ces données propres au poste ne sont que dans la sauvegarde
-complète. À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et
-toujours chiffrée, qui sert à restaurer l’Espace de travail. Deux formes au choix (**Forme de l’export**) :
+Un export est un fichier que vous sortez de Project OS, pour le remettre à quelqu’un ou le lire ailleurs. Choisissez-le selon votre besoin :
 
-- **Chiffré par un mot de passe (recommandé, choisi au départ)** : choisissez un **mot de passe de l’export**
-  (12 caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés, confirmé), puis **Exporter les données (chiffré)…**. Le fichier `.posexport`
-  est illisible sans son mot de passe : aucune récupération possible. Il se rouvre avec Project OS : voir
-  [Ouvrir un export chiffré](#ouvrir-un-export-chiffré).
-- **En clair, lisible par un autre logiciel** : **Exporter les données en clair…**, puis confirmez l’avertissement
-  « Exporter en clair ? » avec **Exporter en clair**. Le fichier `.json` est lisible par quiconque l’obtient : aucun
-  mot de passe ne le protège. Il contient les données de tous les comptes (cochez l’anonymisation pour remplacer leurs
-  noms) et les journaux de ce PC. Un nom en `.posexport` ou `.posbackup` est refusé pour un export en clair :
-  il paraîtrait protégé. Si l’application s’arrête pendant l’écriture, supprimez le fichier temporaire dont le nom
-  finit par « .project-os-tmp », resté dans le dossier choisi. Le Journal note l’export sans dire où il a été rangé.
+| Vous voulez… | Utilisez | Fichier obtenu |
+|---|---|---|
+| Retrouver votre travail après une panne | une [sauvegarde](#sauvegarder), pas un export | `.posbackup` |
+| Lire toutes vos données dans un autre logiciel | **Exporter les données**, forme en clair | `.json` |
+| Remettre un projet à lire, documents compris | **Exporter une archive du projet (à lire)** | `.zip`, ou `.posdossier` si elle est chiffrée |
+| Continuer un projet dans Project OS, sur un autre poste | le fichier du projet ([chapitre 16](16-partage-de-projet.md)) | `.posprojet` |
+| Obtenir une liste ou un tableau en PDF ou Excel | **Exporter…** dans une vue ([chapitre 4](04-projets-vues.md)) | `.pdf`, `.xlsx`, `.ods` ou `.csv` |
+| Répondre à une personne qui demande ses données | **Tout ce qui la concerne** ([chapitre 6](06-risques-budget.md)) | `.posexport` |
 
-Les deux formes suivent la même règle sur les autres comptes :
+Le Journal a son propre export, toujours chiffré ([chapitre 14](14-historique.md)).
 
-- **Export complet** (par défaut) : contient les noms et identifiants de tous les comptes — comme la sauvegarde,
-  à ne remettre qu’à une personne de confiance.
-- **« Anonymiser les données des autres comptes »** (recommandé pour transmettre l’export) : les noms et
-  identifiants des autres comptes sont remplacés par des pseudonymes stables — « Personne 1 », « Personne 2 »…,
-  le même libellé partout pour un même compte — y compris dans les transcriptions et les textes qui les citent.
-  Votre nom reste (c’est vous qui exportez) ; le fichier le déclare lui-même (`anonymized: true`). Votre nom reste
-  entier même si l’un de ses mots est par ailleurs un nom ou un titre remplacé (vous êtes « Noémie Durand », une partie
-  prenante s’appelle « Durand ») — quelle que soit sa casse et quel que soit le blanc entre ses mots s’il a plusieurs
-  mots (« NOÉMIE DURAND »), dans son écriture exacte s’il n’en a qu’un. Ne sont pas protégés : ce mot écrit seul ; votre
-  nom collé à un trait d’union, devant ou derrière (« Anne-Noémie Durand », « Noémie Durand-Petit ») ; ses mots dans un
-  autre ordre (« Durand, Noémie ») ; votre nom à cheval sur un nom remplacé qui commence plus à gauche (« Marie Noémie
-  Durand » quand une partie prenante s’appelle « Marie Noémie »). Les noms de
-  personnes qui ne sont pas des comptes de l’Espace de travail et n’apparaissent que dans des textes libres peuvent subsister.
-  Les adresses électroniques (destinataires des courriels envoyés, adresses des comptes Microsoft 365 et de messagerie,
-  identifiants de connexion, adresses citées dans un texte ou un lien) sont remplacées par des adresses fictives
-  cohérentes, de la forme `personne-3@anonyme.invalid` : la même adresse reçoit partout la même adresse fictive. Le
-  libellé d’un compte de courriel ou d’une connexion est remplacé lui aussi, partout où il est écrit.
-  Limites restantes : le nom de session dans le chemin d’un fichier local (`C:\Users\<nom>\…`), un nom venu d’un outil
-  relié (Jira, Trello) rangé dans un champ de texte, et une adresse d’une forme inhabituelle (sans point après « @ »)
-  citée seulement dans un texte libre restent tels quels.
-  Le nom écrit devant une adresse (« Zoé Lambert <zoe.lambert@…> », par exemple l’expéditeur d’un message proposé au
-  projet) est remplacé lui aussi, avec le même numéro que l’adresse. Un libellé ou un identifiant de connexion fait
-  d’un seul signe, d’un nombre, d’un mot réservé (« true », « null ») ou d’un petit mot courant (« de », « le ») n’est
-  remplacé que dans sa propre case : ailleurs (titre et résumé de l’historique, adresse d’un fichier distant), il
-  reste, car le remplacer partout abîmerait tout le document — préférez un libellé distinctif. Autres limites : devant
-  une adresse entre chevrons, un nom d’un seul mot ou à particule (« de », « van ») peut rester en partie ; une adresse
-  à apostrophe (« o'brien@… ») citée seulement dans un texte libre garde ce qui précède l’apostrophe.
-  Formes « Nom <adresse> » non reconnues — l’adresse est toujours remplacée, mais le nom peut rester, en entier ou en
-  partie : un nom d’un seul mot (« Zoé <zoe@…> ») ; un nom tout en minuscules (« zoé lambert <…> ») ; un nom à particule
-  (« Jean de La Tour <…> » : seul « La Tour » est remplacé) ; un nom à virgule sans guillemets (« Lambert, Zoé <…> » ;
-  entre guillemets, il est reconnu) ; un nom écrit après l’adresse (« <paul.morel@…> (Paul Morel) ») ; un nom de plus
-  de quatre mots. Un nom déjà connu de l’Espace de travail (compte, liste des personnes, champ « personne ») est remplacé dans
-  tous les cas.
-  Un identifiant de connexion fait d’un nombre n’est gardé hors de sa case que s’il a un à trois chiffres : un matricule
-  ou un numéro de téléphone est remplacé partout — sauf là où ce nombre est autre chose. Formes protégées, exactement :
-  - **date**, pour un nombre de quatre chiffres : « 19/11/2026 », « 2026/11/19 » (aussi avec des points) ; mois en toutes
-    lettres ou abrégé, avec ou sans point, devant l’année (« 19 novembre 2026 », « 19 nov. 2026 », « Sept. 2026 »,
-    « févr. 2026 », « déc 2026 ») ; mois et année en chiffres (« 11/2026 », mois de 1 à 12) ; deux années (« 2025/2026 »,
-    années 19xx ou 20xx) ; trimestre « T1 » à « T4 » devant l’année (« T4 2026 ») ; une à trois espaces, insécables
-    comprises, entre le mois ou le trimestre et l’année (« mars  2026 ») ; année puis mois (« 2026/11 », année 19xx ou
-    20xx, mois de 1 à 12) ; deux années séparées par un tiret demi-cadratin sans espace (« 2026–2027 », années 19xx ou
-    20xx) ; année, mois et jour séparés par « _ », dans cet ordre ou dans l’ordre inverse (« export_2026_11_19.json »,
-    « export_19_11_2026.json » : année 19xx ou 20xx, mois de 1 à 12, jour de 1 à 31) — année et mois seuls
-    (« export_2026_11.json ») ne sont pas reconnus : le nombre y est remplacé. Les formes à barre oblique ou à tiret
-    demi-cadratin ne sont pas reconnues dans un chemin (« /dav/11/2026/ », « /dav/2026/11/ ») : le nombre y est
-    remplacé. Collé à un trait d’union, devant ou derrière, un nombre n’est jamais remplacé (« 19-11-2026 »,
-    « 2025-2026 », « REF-104233 », « 104233-fiche.pdf ») ;
-  - **montant** : un ou deux chiffres après la virgule ou le point (« 2026,50 ») ; derrière le nombre, avec au plus une
-    espace : €, k€, M€, EUR, euro ou euros, $, £, CHF, USD, GBP, HT, TTC, % ; devant le nombre : €, $, £, CHF, USD, GBP, EUR.
-    Trois chiffres après la virgule (« 104233,125 ») ne sont pas un montant reconnu : le nombre est remplacé. Limite :
-    dans une liste de matricules (« 104233,12, 15 »), « 104233,12 » est lu comme un montant et le matricule reste ;
-  - **port d’une adresse** : « https://hôte:8080/ », et sans « :// » après un nom à point, « localhost » ou une adresse
-    IP (« smtp.exemple-sa.fr:1430 », « localhost:1430 »), pour un nombre d’au plus 65535 ;
-  - **valeur nue d’une donnée technique rangée en JSON** (« "size":104233 »), qui reste lisible — aussi quand l’objet
-    JSON est écrit dans un texte, après un préfixe (« Réponse : {"size":104233} ») ou une ligne par objet. Une liste de
-    nombres entre crochets dans une phrase n’est pas reconnue comme un JSON : le nombre y est remplacé. Dans un même
-    texte, au plus 200 lectures d’objet sont tentées, accolades ouvertes jamais refermées comprises : au-delà, la suite
-    est lue comme un texte libre (le nombre y est remplacé).
+### Exporter toutes les données
 
-  Conséquences : un matricule enregistré comme un nombre nu dans une telle donnée y reste ; une année écrite seule
-  (« Budget 2026 ») est remplacée si « 2026 » est le libellé d’un compte, y compris quand elle est le texte entier
-  d’une valeur ou d’une clé d’une donnée technique (« "annee":"2026" ») — préférez un libellé distinctif ; un autre
-  nombre (« "cp":"01234" » à côté de l’identifiant « 1234 ») n’est pas touché. Un nom entre guillemets devant une adresse
-  est reconnu dans une donnée technique jusqu’à deux niveaux d’imbrication ; plus profond, seule l’adresse est
-  remplacée. Dans l’export anonymisé, sont aussi **retirés** : le montant du taux
-  d’une personne (onglet Ressources) et l’empreinte de son nom ; les paramètres des opérations du journal de ce poste
-  restées sur ce poste (saisies propres au poste : taux, temps passés d’une personne, liste des personnes ; opérations
-  interrompues ou en attente d’envoi). Les
-  temps passés et les affectations restent, rattachés au pseudonyme de la personne. Le nom du répondant d’un sondage
-  nominatif est remplacé ; le texte de ses réponses reste (un nom inconnu de l’Espace de travail écrit dans une réponse subsiste).
-  Les choix du diaporama d’un point (notes de l’orateur, légendes) sont traités comme un texte libre ; une photo ou un schéma
-  ajouté au diaporama reste tel quel : une personne visible sur une photo reste reconnaissable.
-  Un nom saisi à la main dans un champ « personne », puis remplacé, est aussi remplacé là où il reste écrit : l’historique de
-  l’élément et le nom du responsable d’un retard gardé par un point.
-  Les intervenants d’une transcription (le nom donné à chaque passage, par exemple « Paul Durand » dans un fichier VTT importé)
-  sont remplacés comme les autres noms, partout où ils sont écrits : la transcription, le brouillon du compte rendu et ses
-  versions publiées (« Personne N : … »). Un libellé n’est pas un nom et reste tel quel : un libellé de moins de deux lettres
-  (« 1 », « A »), un nombre, une date, ou un libellé générique d’un outil de réunion (« Intervenant 1 », « Speaker 2 »,
-  « Salle », « Hôte », « Invité »). Les intervenants repris par le texte parlé sont gardés avec le brouillon et chaque version
-  publiée : ils restent remplacés après la suppression de la transcription par la conservation, et une régénération ajoute
-  les nouveaux intervenants sans retirer les précédents. Un brouillon régénéré à partir des seules notes, qui ne garde plus
-  rien du texte parlé, ne garde plus cette liste. Limite : un brouillon généré ou une version publiée avant cette mise à
-  jour de Project OS ne garde pas ses intervenants (le brouillon les reçoit s’il est de nouveau généré à partir du texte
-  parlé, tant que la transcription existe) ; une fois la transcription supprimée, un intervenant qui n’est ni un compte ni
-  un participant, et qu’aucun autre brouillon ni aucune autre version ne garde, reste alors écrit en clair dans ce texte.
-  Les noms écrits dans les rôles du projet sont aussi remplacés partout où ils sont écrits : le titulaire de chaque rôle, le
-  titulaire et les délégataires relevés dans une absence, et le titulaire absent nommé par le rôle tenu au moment d’un visa
-  (« par délégation de … »). Les libellés des rôles (« Responsable du budget ») et les dates des absences restent. Un
-  titulaire écrit comme un mot courant ou un nom de service (« DSI », « Direction ») est remplacé partout où ce mot est écrit
-  (« Validation DSI » devient « Validation Personne N ») ; un titulaire fait d’un petit mot gardé (« Ma », « Le », « De »)
-  reste écrit en clair. Préférez le nom de la personne.
-  Le titre d’une « partie prenante » est traité comme un nom, y compris dans une proposition (en attente ou refusée) et
-  dans l’historique. Règle : le titre est remplacé **partout où il est écrit**, quelle que soit sa forme (« Octave
-  Lemarchand », « Durand », « Durand (riverain) », « Jean de La Fontaine », « Dupont, Jean », « jean dupont »), sous le
-  même pseudonyme : l’élément, son historique, une proposition, l’historique d’une étiquette, d’une carte du tableau ou
-  d’une affectation, les opérations du journal, les textes libres. Conséquence à connaître : un titre de groupe
-  (« Presse », « Usagers », « Direction ») est lui aussi remplacé partout où ce mot apparaît, dans tout le document
-  (« le dossier de Presse » devient « le dossier de Personne N »). Exceptions, toutes : un titre fait d’un seul signe,
-  d’un nombre d’un à trois chiffres, d’un mot réservé (« true », « false », « null ») ou d’un petit mot courant
-  (« de ») n’est remplacé que là où il sert de titre ; un titre qui est « Project OS », un identifiant technique (UUID)
-  ou votre propre nom n’est pas traité comme un nom (il reste, sauf s’il est par ailleurs le nom ou l’identifiant d’un
-  autre compte).
-  Écriture reconnue. Un nom, un titre ou un libellé de **plusieurs mots** est remplacé quelle que soit sa casse
-  (« OCTAVE LEMARCHAND », « octave lemarchand ») et quel que soit le blanc entre ses mots : espace, espace insécable,
-  plusieurs espaces, tabulation, retour à la ligne (quarante blancs au plus). Un nom d’**un seul mot** n’est remplacé
-  que dans son écriture exacte : le titre « Presse » ne remplace pas « presse » ni « PRESSE », sauf si cette autre
-  écriture est elle-même connue de l’Espace de travail. Un nombre et un identifiant gardent aussi leur écriture exacte, blancs
-  compris : un numéro de téléphone enregistré « 04 65 71 55 55 » reste en clair s’il est écrit ailleurs avec d’autres
-  espaces (« 04  65 71 55 55 », « 0465715555 ») ; seul l’identifiant technique d’un compte est aussi remplacé quand il
-  est écrit tout en majuscules. Attention : un titre ou un libellé fait de **mots courants** fait remplacer ces mots
-  partout où ils se suivent, dans toutes les casses — avec une partie prenante intitulée « Le Directeur », « le directeur a
-  dit » devient « Personne 4 a dit » dans tout le fichier ; préférez un titre distinctif. La même
-  personne écrite autrement (mots dans un autre ordre, prénom abrégé, sans la parenthèse du titre) n’est remplacée que
-  si cette écriture est elle-même connue de l’Espace de travail. Une autre casse que le nom d’un compte (« Jean Dupont » à côté du
-  compte « Jean DUPONT »), écrite dans un titre ou dans un champ « personne », reçoit le **même numéro** que ce compte ;
-  exception : une écriture rangée à part dans la liste des personnes ou dans les jours de travail (« sophie roy » à
-  côté du compte « Sophie Roy ») garde son propre numéro.
-  Bornes. Un nom ou un titre est remplacé entre deux bornes de mot, et aussi :
-  - juste après une élision — l’, d’, j’, m’, n’, s’, t’, c’, qu’, jusqu’, lorsqu’, puisqu’, quoiqu’, presqu’, quelqu’,
-    majuscules ou minuscules, avec l’apostrophe droite, courbe ou « ʼ » ; l’élision reste écrite (« l’avis d’Personne 2 ») ;
-  - entre apostrophes (« le dossier 'Octave Lemarchand' », « ‘Octave Lemarchand’ »), quand l’apostrophe ouvrante suit une
-    espace, une ponctuation ou le début du texte ;
-  - suivi d’une apostrophe, quand celle-ci est suivie d’autre chose qu’un mot, ou de « s » en fin de mot
-    (« Octave Lemarchand’s » devient « Personne 2’s ») ; suivi d’une apostrophe puis d’un autre mot, il reste ;
-  - collé derrière ou devant « _ » ou un trait d’union : « CR_Octave Lemarchand.docx », « Octave Lemarchand_CR.docx »,
-    « CR-Octave Lemarchand-v2.docx ». Conséquence à connaître : un nom composé dont une partie est un nom remplacé est
-    coupé — avec le titre « Lemarchand », « Lemarchand-Dupuis » devient « Personne N-Dupuis » ; avec le titre « Martin »,
-    « Saint-Martin » devient « Saint-Personne N ». Un nombre est remplacé collé à « _ », jamais collé à un trait d’union ;
-  - dans une donnée technique rangée en JSON, juste après un retour à la ligne ou une tabulation écrits « \n », « \t »
-    (« \nl’Association des riverains »), et quand les mots du nom sont séparés par un tel signe.
+**Exporter les données** réunit dans un seul fichier les données de tout l’Espace de travail, sans le contenu des documents.
 
-  Un nom remplacé qui commence à l’intérieur d’un autre (« Octave Lemarchand Vasseur », avec « Octave Lemarchand » et
-  « Lemarchand Vasseur ») l’est lui aussi : « Personne 2 Personne 3 », l’espace gardée.
-  Toute valeur écrite dans le fichier est traitée, quelle que soit sa case : une valeur technique (nom d’une table ou
-  d’une colonne, clé d’un type de la méthode, état) égale à un nom ou à un titre remplacé l’est elle aussi, de même
-  qu’un **segment** d’un identifiant technique égal à ce nom : avec un titre comme « people » ou « action », la table
-  « people_aliases » devient « Personne N_aliases » — un tel titre abîme donc ces valeurs. Les **noms des cases** (clés)
-  suivent la même règle : une clé qui porte un nom remplacé est remplacée (« "Octave Lemarchand": 3 » devient
-  « "Personne 2": 3 ») ; si deux clés d’un même objet tombent sur le même texte, la deuxième reçoit le suffixe « (2) »,
-  la suivante « (3) » — sauf dans une donnée technique rangée en texte, où les deux clés portent alors le même texte.
-  Seuls les contenus binaires ne changent pas. Un titre plus long que la personne
-  choisie (« Inès Rochebrune (riveraine) ») est remplacé
-  en entier, sous le numéro de cette personne. Dans un
-  commentaire, « @Nom » est remplacé quand ce nom est connu de l’Espace de travail ; sinon il reste.
+1. Dans **Paramètres**, ouvrez **Sauvegarde et restauration**, puis dépliez **Autres gestes**.
+2. Dans la carte **Exporter les données**, cochez au besoin **Anonymiser les données des autres personnes**
+   ([voir plus bas](#remplacer-les-noms-des-autres-personnes)).
+3. Choisissez la **Forme de l’export**, puis suivez la ligne du tableau.
+4. Choisissez où ranger le fichier, hors du dossier de l’Espace de travail.
 
-L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).
+| Forme de l’export | Ce que vous faites | Qui peut lire le fichier |
+|---|---|---|
+| **Chiffré par un mot de passe (recommandé)** : fichier `.posexport` | Saisissez deux fois le mot de passe, puis cliquez sur **Exporter les données (chiffré)…** | Personne sans le mot de passe |
+| **En clair, lisible par un autre logiciel** : fichier `.json` | Cliquez sur **Exporter les données en clair…**, puis sur **Exporter en clair** | Toute personne qui obtient le fichier |
 
-### Ouvrir un export chiffré
+Le mot de passe compte 12 caractères au moins, et les mots de passe courants sont refusés. Notez-le : sans lui, le fichier est perdu.
+Pour relire ce fichier, voyez [Ouvrir un export chiffré](#ouvrir-un-export-chiffré).
 
-Pour relire un export chiffré de Project OS : les données de l’Espace de travail, le Journal, ou « Tout ce qui la concerne ». Rubrique
-**Sauvegarde et restauration**, carte **Ouvrir un export chiffré**. Le **Journal** y conduit, sous **Exporter en CSV…**. Sans Espace de
-travail ouvert, le même bouton est à l’accueil, sous « Autres façons de commencer ».
+**Ce que l’export contient :**
 
-1. **Choisir le fichier…**, puis saisissez le **mot de passe de l’export** et choisissez **Ouvrir**. La fenêtre dit ce que le fichier
-   contient ; rien n’est écrit.
-2. **Enregistrer en clair…** écrit une copie là où vous le choisissez : `.json` pour les données, `.csv` pour le Journal, `.html` pour une
-   personne. Toute personne qui obtient cette copie peut la lire.
+- les méthodes, les projets, leurs éléments, leurs liens et leur historique, éléments supprimés compris ;
+- les réunions et leurs transcriptions ;
+- la trace des demandes aux assistants, des envois des connecteurs et des appels d’extensions ;
+- les noms des autres personnes, sauf si vous avez coché l’anonymisation.
 
-La copie est refusée dans le dossier d’un Espace de travail, sur l’export lui-même et sous un nom de fichier chiffré. Un export du Journal
-enregistré sous `.csv` par une version antérieure s’ouvre de la même façon. Une sauvegarde (`.posbackup`) ou une archive de projet
-(`.posdossier`) est refusée : le message dit quel bouton l’ouvre.
+**Ce qu’il ne contient pas :**
+
+- le contenu des fichiers (documents, pièces jointes, son) : seule leur liste y figure ;
+- les mots de passe et les clés d’accès gardés dans votre coffre ;
+- les réponses brutes d’un sondage anonyme encore ouvert ;
+- vos notes privées de réunion, vos tâches personnelles et votre plan de **Ma journée**.
+
+Ces réponses, ces notes et ces tâches sont dans vos sauvegardes.
+
+**À savoir :**
+
+- Project OS ne rouvre pas un export de données. Pour lire vos données dans un autre logiciel, choisissez la forme en clair.
+- **Annuler** arrête l’export. Aucun fichier incomplet ne reste.
+- Si l’application s’arrête pendant un export en clair, regardez dans le dossier choisi. Supprimez-y le fichier dont le nom finit par
+  `.project-os-tmp`.
+- Le **Journal** note l’export et le nom du fichier, mais pas l’endroit où vous l’avez rangé.
+
+### Remplacer les noms des autres personnes
+
+Cochez **Anonymiser les données des autres personnes** quand l’export est destiné à quelqu’un d’autre. Voici ce qui change dans le fichier :
+
+| Dans l’Espace de travail | Dans l’export anonymisé |
+|---|---|
+| Le nom d’une autre personne | « Personne 1 », « Personne 2 »… : le même numéro partout pour une même personne |
+| Une adresse électronique | Une adresse inventée, par exemple `personne-3@anonyme.invalid` |
+| Le nom donné à un compte ou à une connexion | Un numéro aussi, par exemple « Personne 4 » |
+| Votre nom | Rien ne change |
+
+Les noms sont remplacés dans les champs, les commentaires, l’historique, les comptes rendus et les transcriptions. Sont aussi remplacés les
+parties prenantes, les titulaires des rôles, les relecteurs des visas et les personnes qui ont répondu à un sondage nominatif.
+
+Les temps passés et les affectations restent dans le fichier, sous le numéro de la personne.
+
+**Sont retirés du fichier :**
+
+- le montant du taux de chaque personne, c’est-à-dire le prix de son travail ;
+- les notes des temps passés, le motif d’un temps refusé et les notes de vos rappels ;
+- les liens pour rejoindre une réunion et l’adresse électronique des participants ;
+- l’adresse d’un dossier Nextcloud relié.
+
+**Relisez toujours le fichier en clair avant de le remettre.** Certaines informations peuvent y rester :
+
+- un nom écrit seulement dans un texte libre et inconnu de Project OS, comme un surnom ou un prénom seul ;
+- un nom écrit autrement que dans vos fiches : faute de frappe, prénom abrégé, mots dans un autre ordre ;
+- un nom d’un seul mot écrit avec d’autres majuscules, comme « DURAND » pour « Durand » ;
+- un nom venu d’un outil relié, comme Jira ou Trello ;
+- votre nom de session Windows dans le chemin d’un fichier, comme `C:\Users\cmartin` ;
+- une personne reconnaissable sur une photo ajoutée au diaporama d’un point d’avancement.
+
+**Attention aux titres faits d’un mot courant.** Le titre d’une partie prenante et le titulaire d’un rôle comptent comme des noms. Si une partie
+prenante s’appelle « Direction », ce mot est remplacé partout dans le fichier. Écrivez plutôt le nom de la personne.
 
 ### Exporter une archive du projet (à lire)
 
-Pour remettre à un auditeur ou à un tiers tout ce que contient **un** projet : ses documents et **toutes leurs
-versions** avec leur pièce (y compris celles rangées dans le dossier partagé de l’entreprise), les **pièces jointes des
-cartes et des réunions**, les visas, le journal du projet et un index lisible sans Project OS. Menu **Sauvegarde et
-restauration**, carte **Exporter une archive du projet (à lire)**, sous « Exporter les données ». Raccourci : dans la fiche du
-projet, près de « Clôturer », **Exporter une archive du projet (à lire)…** ouvre la même fenêtre, projet déjà choisi.
+Une archive contient un seul projet, avec ses documents. Remettez-la à un auditeur, ou à toute personne qui doit lire ces documents sans avoir
+Project OS.
 
-1. Choisissez le projet dans la liste (les projets à la corbeille n’y sont pas ; un projet prêté ou donné peut être
-   exporté, l’index le dit).
-2. **Forme de l’archive** :
-   - **Archive chiffrée par un mot de passe (recommandé, choisi au départ)** : saisissez le **mot de passe de l’archive**
-     et confirmez-le (12 caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés), puis **Exporter l’archive…**. Le fichier `.posdossier` est illisible sans
-     ce mot de passe : aucune récupération possible. Le mot de passe n’est jamais gardé.
-   - **Archive en clair, lisible sans Project OS** : **Exporter l’archive en clair…**, puis lisez l’avertissement
-     « Toute personne qui obtient le fichier lit toute l’archive, documents compris. » et confirmez par **Exporter en
-     clair** (**Annuler** n’écrit rien). Le fichier est une archive `.zip` ordinaire ; un nom en `.posdossier`,
-     `.posexport` ou `.posbackup` est refusé pour une archive en clair.
-3. Choisissez l’emplacement (nom proposé : `AAAAMMJJ-<projet>-dossier`). La barre de progression dit les étapes
-   « Données du projet », « Pièces des documents », « Journal » et « Index » ; **Annuler** arrête l’écriture entre deux
-   pièces et ne laisse aucun fichier partiel. Le résultat donne les nombres de documents, versions, pièces, visas et
-   événements, et dit les pièces introuvables ou différentes.
+1. Ouvrez le projet, volet **Fiche projet**. Dans le cadre **Archive du projet**, cliquez sur **Exporter une archive du projet (à lire)…**.
+2. Choisissez la **Forme de l’archive**, puis suivez la ligne du tableau.
+3. Choisissez où ranger le fichier, hors du dossier de l’Espace de travail. Le nom proposé contient la date et le nom du projet.
+4. Lisez le résultat : il compte les documents, les versions, les pièces et les visas. Il signale aussi les pièces introuvables.
 
-L’archive est **nominative** : elle nomme les personnes du projet et contient les pièces. Le Journal de l’Espace de travail note
-« Export d’une archive de projet » ; pour une archive en clair, il ne dit pas où le fichier a été rangé. Rien n’est écrit
-dans l’historique du projet.
+| Forme de l’archive | Ce que vous faites | Qui peut la lire |
+|---|---|---|
+| **Archive chiffrée par un mot de passe (recommandé)** : fichier `.posdossier` | Saisissez deux fois le mot de passe, puis cliquez sur **Exporter l’archive…** | Une personne qui a Project OS et le mot de passe |
+| **Archive en clair, lisible sans Project OS** : fichier `.zip` | Cliquez sur **Exporter l’archive en clair…**, puis sur **Exporter en clair** | Toute personne qui obtient le fichier |
 
-**Lecture par un tiers.** Sous Windows, clic droit sur l’archive en clair, « Extraire tout », puis ouvrez
-`index.html` dans un navigateur, sans connexion : projet, éléments par type (actions, risques, décisions…) avec leurs
-champs, réunions avec leur ordre du jour, leurs notes et leur compte rendu publié, documents avec leur dossier, versions avec leur
-auteur et leur empreinte, état de chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
-vérifier une pièce, comparez son empreinte avec celle de l’index. Une archive
-chiffrée se lit dans Project OS, sur n’importe quel poste : voir « Ouvrir et vérifier une archive de projet » ci-dessous ; à une
-personne qui n’a pas Project OS, remettez la forme en clair. Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un
-fichier ordinaire, hors de l’index, avec le logiciel du poste du tiers.
+La règle du mot de passe est la même que pour l’export des données. Il n’est jamais gardé : notez-le.
 
-**Ce qui n’est pas dans l’archive** (l’index le compte, section « Ce qui n’est pas dans cette archive ») : le son des
-réunions, les transcriptions, les brouillons de compte rendu qui reprennent du texte parlé, la messagerie du projet, les
-modèles de documents (seul leur nom est cité), les liens vers d’autres projets, le **lien d’accès d’une réunion** (il
-peut porter un code) et toutes les données propres à ce PC (par exemple vos rappels, les canaux de discussion ou vos notes privées),
-chacune nommée avec son nombre. Un schéma est copié, mais il s’ouvre seulement avec Project OS. Les commentaires, les cases à cocher et
-les liens entre éléments sont dans `dossier.json`, pas dans l’index. La liste des intervenants du texte parlé, gardée avec le
-compte rendu pour l’export anonymisé et jamais affichée, n’y est pas non plus (elle n’est pas comptée). Les pièces jointes des cartes et des réunions sont
-copiées, rangées dans `cartes/` et `reunions/`, avec leur empreinte et leur état, comme les versions.
+Vous pouvez aussi partir de **Paramètres**, **Sauvegarde et restauration**, **Autres gestes**. La carte du même nom vous fait choisir le projet.
 
-**Pièce en panne.** Une pièce introuvable, d’une autre taille, illisible ou remplacée par un lien n’est pas copiée ;
-l’export se fait quand même et l’index la cite dans « Pièces manquantes ou différentes ». Une pièce de même taille mais
-d’un autre contenu est copiée et marquée « autre contenu que la version enregistrée, ne vaut pas preuve ».
-Si une pièce change ou devient illisible pendant sa propre copie (dossier partagé coupé à cet instant), l’export
-s’arrête sans rien laisser et le message nomme la pièce : recommencez.
+**Dans l’archive :**
 
-Si l’application s’arrête brutalement pendant l’écriture d’une archive en clair, un fichier temporaire en clair dont
-le nom finit par « .project-os-tmp » peut rester dans le dossier choisi : supprimez-le. 
+- les documents et toutes leurs versions, y compris ceux du dossier partagé de l’entreprise ;
+- les pièces jointes des cartes et des réunions ;
+- les visas et le journal du projet ;
+- un index, `index.html`, qui se lit dans un navigateur sans connexion ;
+- les autres données du projet, comme les actions et les risques, dans `dossier.json`, un fichier fait pour un logiciel.
+
+**Pas dans l’archive :**
+
+- le son des réunions, les transcriptions et les brouillons de compte rendu qui en reprennent le texte ;
+- vos notes privées, la messagerie reliée au projet, les temps passés et les affectations ;
+- les liens d’accès aux réunions et les liens vers d’autres projets ;
+- les modèles de documents : seul leur nom est cité.
+
+L’index le rappelle, avec les nombres, sous « Ce qui n’est pas dans cette archive ».
+
+**Lire une archive en clair.** Sous Windows, faites un clic droit sur le fichier et choisissez « Extraire tout ». Ouvrez ensuite `index.html`.
+
+- Vous y trouvez le projet, ses documents, les visas et les pièces jointes. Le lien « Ouvrir la pièce » ouvre chaque fichier.
+- Le journal, `journal.csv`, s’ouvre dans un tableur.
+- Les listes d’actions ou de risques ne sont pas dans l’index. Pour les remettre aussi, exportez leur vue ([chapitre 4](04-projets-vues.md)).
+
+**À savoir :**
+
+- L’archive nomme les personnes du projet. Remettez-la seulement à quelqu’un qui a le droit de la lire.
+- Un projet supprimé ne s’exporte pas : restaurez-le d’abord. Un projet prêté ou donné s’exporte, et l’index le dit.
+- Une pièce introuvable ou différente n’empêche pas l’export. L’index la nomme sous « Pièces manquantes ou différentes ».
+- Dans l’index, « ne vaut pas preuve » veut dire que le fichier n’a plus le contenu enregistré.
+- Si un fichier change pendant sa copie, l’export s’arrête et le message le nomme. Recommencez.
+- **Annuler** arrête l’export sans laisser de fichier. Si l’application s’arrête d’elle-même, supprimez le fichier en `.project-os-tmp` resté dans
+  le dossier choisi.
+- Le **Journal** note « Export d’une archive de projet ». Rien n’est ajouté à l’historique du projet.
 
 ### Ouvrir et vérifier une archive de projet
 
-Pour lire une archive reçue (`.posdossier` chiffré ou `.zip` en clair) et vérifier qu’aucune pièce n’a changé depuis
-l’export. Menu **Sauvegarde et restauration**, carte **Ouvrir une archive de projet**, bouton **Ouvrir une archive
-de projet…**. La fenêtre ne lit ni n’écrit rien dans l’Espace de travail. Sur un poste sans Espace de travail ouvert, le même bouton est à
-l’accueil, sous « Autres façons de commencer ».
+Vous avez reçu une archive ? Project OS la déchiffre et vérifie que ses pièces n’ont pas changé depuis l’export. Rien ne change dans votre
+Espace de travail.
 
-1. **Choisir le fichier de l’archive…** ; pour un `.posdossier`, saisissez le **mot de passe de l’archive**. Un mot de passe
-   faux est refusé, un fichier abîmé est dit abîmé, et rien n’est écrit.
-2. **Que faire de l’archive ?**
-   - **L’extraire dans un dossier (recommandé)** : donnez le nom d’un dossier nouveau (ou vide) ; vous y trouvez
-     `index.html`, `LISEZMOI.txt`, `journal.csv`, `dossier.json` et les pièces. Ouvrez `index.html` dans un navigateur :
-     la fenêtre en donne le chemin.
-   - **Enregistrer l’archive déchiffrée (.zip)** (archive chiffrée seulement) : la même qu’une archive exportée en
-     clair.
-   - **Le vérifier seulement, sans copie.**
-   La copie est **en clair** : toute personne qui l’obtient lit l’archive. Elle est refusée dans le dossier d’un Espace de travail
-   Project OS (ouvert ou non), et un lien n’est jamais suivi.
-3. **Ouvrir et vérifier…** : chaque pièce est contrôlée contre l’empreinte enregistrée dans l’archive. Le résultat dit,
-   par exemple, « 12 pièces conformes, 1 altérée, 0 manquante » et nomme les pièces à vérifier : **altérée** (contenu
-   différent de celui exporté) ou **manquante** (absente de l’archive). Les pièces déjà absentes à l’export sont
-   rappelées (l’index les nomme) ; un fichier inattendu dans l’archive est compté, jamais extrait.
+1. Dans **Paramètres**, ouvrez **Sauvegarde et restauration**, dépliez **Autres gestes**, puis cliquez sur **Ouvrir une archive de projet…**.
+   Sans Espace de travail ouvert, le même bouton est à l’accueil. Dépliez la dernière ligne de la page, puis **Autres façons de commencer**.
+2. Cliquez sur **Choisir le fichier de l’archive…** et prenez le fichier `.posdossier` ou `.zip`. Pour une archive chiffrée, saisissez le
+   **Mot de passe de l’archive**.
+3. Sous **Que faire de l’archive ?**, faites votre choix (tableau ci-dessous).
+4. Cliquez sur **Ouvrir et vérifier…**. Si vous voulez une copie, choisissez où la ranger.
 
-**Annuler** (barre de progression) arrête la lecture sans rien laisser. Examiner ou restaurer un `.posdossier` comme
-une sauvegarde est refusé : le message dit que c’est l’archive d’un projet. Avant toute lecture, la taille est
-contrôlée : une archive qui se déclare démesurée, ou qui ne tient pas dans la place libre, est refusée sans rien écrire ;
-une pièce d’une autre taille que celle de l’export est dite altérée sans être extraite. Une pièce altérée de même taille
-est extraite à côté des autres, sans marque dans le dossier extrait : seul le résultat de la fenêtre la nomme. Limite :
-l’empreinte prouve qu’une pièce
-n’a pas changé depuis l’export, pas qui a exporté l’archive (`dossier.json` n’est pas signé) ; l’index et le journal
-eux-mêmes ne sont pas couverts par une empreinte.
+| Choix | Résultat |
+|---|---|
+| **L’extraire dans un dossier (recommandé)** | Vous donnez le nom d’un dossier nouveau ou vide. Ouvrez-y `index.html` dans un navigateur. |
+| **Enregistrer l’archive déchiffrée (.zip)** | Vous obtenez la même archive en clair. Ce choix n’existe que pour une archive chiffrée. |
+| **La vérifier seulement, sans copie** | Vous lisez le résultat. Aucun fichier n’est créé. |
+
+Le résultat donne le projet, la personne et la date de l’export. Il compte les pièces, par exemple « 12 pièces conformes, 1 altérée, 0 manquante »,
+et nomme celles à vérifier :
+
+- **altérée** : son contenu n’est plus celui qui a été exporté ;
+- **manquante** : elle n’est pas dans l’archive.
+
+Il rappelle aussi les pièces déjà absentes au moment de l’export. Un fichier inattendu est compté, mais il n’est ni vérifié ni extrait.
+
+**À savoir :**
+
+- La copie est en clair : toute personne qui l’obtient peut la lire. Elle s’écrit toujours hors d’un Espace de travail.
+- Si le mot de passe est faux ou l’archive illisible, un message le dit et rien n’est écrit. **Annuler** arrête la lecture sans rien laisser.
+- Notez le nom des pièces altérées avant de fermer la fenêtre : seul ce résultat les nomme.
+- La vérification porte sur les pièces : documents, versions et pièces jointes. Elle ne remplace pas une signature.
+- Une archive se lit seulement. Elle ne sert ni à restaurer un Espace de travail, ni à continuer le projet.
+
+## Ouvrir un export chiffré
+
+Relisez un export `.posexport` : les données, le Journal ou « Tout ce qui la concerne ». Aucun Espace de travail n’est modifié.
+
+1. Dans **Sauvegarde et restauration**, sous **Autres gestes**, ouvrez **Ouvrir un export chiffré**. L’accueil le propose aussi.
+2. Cliquez sur **Choisir le fichier…**, puis saisissez le mot de passe de l’export.
+3. Cliquez sur **Ouvrir**. L’écran dit ce que le fichier contient.
+4. Pour en garder une copie lisible, cliquez sur **Enregistrer en clair…**. Toute personne qui obtient cette copie peut la lire.
 
 ## Durées de conservation des projets clos
 
-**Paramètres**, groupe **Avancé**, rubrique **Durées de conservation** : combien d’années garder un projet après sa clôture ou
-son archivage. **Au départ, aucune durée n’est choisie : rien n’est signalé, rien n’est effacé.** Project OS n’en conseille
-aucune ; votre délégué à la protection des données ou le service des archives peut vous la donner.
+Cette rubrique règle combien d’années garder un projet après sa clôture. Elle est dans **Paramètres**, groupe **Avancé**, rubrique
+**Durées de conservation**.
 
-**Choisir une durée.** **Choisir une durée…** demande un nombre d’années (une au moins) et montre aussitôt les projets clos
-qui la dépassent **aujourd’hui**. Une fois la durée enregistrée, Project OS **signale** ces projets dans « Mon travail » ; il
-n’efface rien tout seul.
+**Au départ, aucune durée n’est choisie : rien n’est signalé, rien n’est effacé.** Project OS n’en conseille aucune. Demandez-la à votre délégué à
+la protection des données ou au service des archives.
 
-**Activer l’effacement.** **Activer l’effacement à l’échéance…** est un second geste, avec le même aperçu. Chaque projet
-dépassé est alors annoncé par un bandeau **30 jours** à l’avance, puis rappelé **7 jours** avant. Le dernier rappel doit avoir
-été affiché devant vous : une application fermée ou réduite n’efface rien. Raccourcir la durée fait repartir les 30 jours.
+### Choisir une durée
 
-**Devant un effacement annoncé**, trois gestes dans le tableau **Vos projets clos** :
+1. Cliquez sur **Choisir une durée…** et indiquez un nombre d’années, de 1 à 50.
+2. Lisez la liste des projets clos qui dépassent cette durée aujourd’hui.
+3. Cliquez sur **Enregistrer la durée**.
 
-- **Ouvrir pour exporter** : la fiche du projet permet d’en exporter une archive
-  ([voir plus haut](#exporter-une-archive-du-projet-à-lire)) ;
-- **Geler…** : un motif est obligatoire (contentieux, versement aux archives) ; le projet n’est plus ni annoncé ni effacé tant
-  que vous ne choisissez pas **Dégeler**, et ne s’efface pas non plus à la main. Le gel ne vaut que sur cet ordinateur : un projet
-  partagé peut encore être effacé chez tout le monde par un responsable. Faites d’abord arrêter le partage ;
-- **Effacer maintenant…** : proposé pour un projet dont la durée est dépassée ; il faut taper son nom.
+Project OS signale ensuite les projets concernés dans **Mon travail**. Il n’efface rien tout seul.
 
-**Ce qui part.** Le projet, ses éléments, réunions, enregistrements, documents et fichiers, et la fiche d’une personne qui
-n’est plus citée nulle part ailleurs. **Ce qui n’est jamais touché** : un projet en cours ou rouvert, un projet gelé, un projet
-prêté, donné ou rendu, un projet partagé avec votre équipe (arrêtez d’abord le partage), et le texte d’un autre projet qui cite la personne. Le Journal garde la date, l’auteur et la nature de ses
-lignes, sans leur contenu.
+Vous pouvez à tout moment **Changer la durée…** ou **Retirer la durée…**. Sans durée, plus rien n’est signalé ni effacé.
 
-**La copie de sécurité.** Juste avant chaque effacement, une copie chiffrée de l’Espace de travail est écrite dans son dossier
-`files/backup/auto`, gardée 30 jours, puis retirée à l’utilisation suivante. Elle figure dans **Sauvegardes automatiques**. Si elle ne peut pas être faite, rien n’est effacé et un bandeau dit
-pourquoi. Elle demande un coffre à mots de passe.
+### Effacer les projets à l’échéance
 
-**Les autres sauvegardes** ne sont jamais modifiées : elles gardent les projets effacés. La rubrique vous prévient quand vos
-sauvegardes programmées sont gardées plus longtemps que la durée choisie. Une sauvegarde restaurée applique de nouveau la
-durée, avec un délai de 30 jours entier. Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)).
+L’effacement est un second réglage, que vous activez vous-même :
+
+1. Cliquez sur **Activer l’effacement à l’échéance…**.
+2. Relisez les projets concernés et la date du premier effacement possible, puis cliquez sur **Activer l’effacement**.
+
+Pour chaque projet qui a dépassé la durée, voici la suite :
+
+1. Un bandeau annonce l’effacement **30 jours** à l’avance. **Voir les projets** ouvre la rubrique : vous pouvez encore exporter ou geler le projet.
+2. Un dernier rappel s’affiche **7 jours** avant.
+3. Le jour venu, l’application fait une copie de sécurité, puis efface le projet. Un bandeau vous dit ce qui a été effacé.
+
+**À savoir :**
+
+- Sans dernier rappel affiché devant vous, rien n’est effacé. Vous gardez toujours 7 jours après l’avoir vu.
+- Rien ne s’efface tant que votre Espace de travail n’est pas ouvert.
+- Raccourcir la durée fait repartir les 30 jours pour tous les projets.
+- **Ne plus effacer, signaler seulement…** arrête les effacements et garde la durée.
+
+### Garder ou effacer un projet précis
+
+Le tableau **Vos projets clos** donne la date de clôture de chaque projet et ce qui l’attend. Trois gestes sont possibles :
+
+| Geste | Effet |
+|---|---|
+| **Ouvrir pour exporter** | Ouvre le projet. Dans **Fiche projet**, enregistrez son [archive](#exporter-une-archive-du-projet-à-lire). |
+| **Geler…** | Le projet n’est plus ni annoncé ni effacé. Indiquez un motif, par exemple un contentieux : il est noté au Journal. |
+| **Effacer maintenant…** | Efface le projet sans attendre. Tapez le nom du projet pour confirmer. |
+
+**Effacer maintenant…** paraît dès que la durée est dépassée, même si vous n’avez pas activé l’effacement à l’échéance.
+
+Un projet gelé ne peut pas être effacé, même à la main. **Dégeler** lui applique de nouveau la durée, et les 30 jours d’annonce repartent.
+
+**Projet partagé avec votre équipe :** le gel ne vaut que sur votre ordinateur. Un responsable du projet peut encore l’effacer chez tout le monde.
+Pour garder votre copie, faites d’abord arrêter le partage.
+
+### Ce qui part et ce qui reste
+
+L’effacement est définitif.
+
+| Ce qui part | Ce qui reste |
+|---|---|
+| Les éléments, réunions, enregistrements, documents et fichiers du projet | Les documents rangés dans un dossier partagé de l’entreprise |
+| Les fichiers posés par Project OS dans le dossier du projet | Vos autres fichiers dans ce dossier, et ceux que vous avez exportés |
+| La fiche d’une personne qui n’est plus citée ailleurs | Le texte d’un autre projet qui cite cette personne |
+| Le contenu des lignes du projet au **Journal** | La date, l’auteur et la nature de ces lignes |
+
+**Ne sont jamais effacés par cette règle :**
+
+- un projet en cours ou rouvert : le compte reprend à sa nouvelle clôture ;
+- un projet gelé, prêté, donné ou rendu ;
+- un projet partagé avec votre équipe, tant que le partage n’est pas arrêté ;
+- un projet dont la date de clôture est inconnue.
+
+Dans un projet partagé avec une équipe, seul un responsable du projet peut l’effacer. Le projet s’efface alors chez tous les membres
+([chapitre 17](17-equipe.md)).
+
+### Les sauvegardes après un effacement
+
+**La copie de sécurité.** Avant chaque effacement, Project OS fait une copie chiffrée de tout l’Espace de travail et la garde 30 jours. Elle est dans
+la liste **Sauvegardes automatiques** (**Sauvegarde et restauration**, **Autres gestes**).
+
+Si la copie échoue, rien n’est effacé et l’écran dit pourquoi. Elle a besoin du coffre à mots de passe : créez-le si l’application vous le demande.
+
+**Vos autres sauvegardes** ne sont jamais modifiées : elles gardent les projets effacés.
+
+- Après un effacement, le bouton **Et les sauvegardes ?** dit lesquelles en gardent une copie.
+- La rubrique vous prévient si vos sauvegardes programmées sont gardées plus longtemps que la durée choisie.
+- Dans une sauvegarde restaurée, la durée s’applique de nouveau, avec un délai entier de 30 jours.
+
+Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)).

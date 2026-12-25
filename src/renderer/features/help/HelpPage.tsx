@@ -1,5 +1,5 @@
 /**
- * Entrée « Aide » (chantier U, lot U3) : repères pour commencer, « Comment faire… » (quinze fiches des tâches de base, audit du
+ * Entrée « Aide » (chantier U, lot U3) : repères pour commencer, « Comment faire… » (fiches des tâches de base, audit du
  * 21/12/2026, NOV-02), « Les fonctions principales » (A1), « Comprendre les champs » pendant la saisie risque/budget (UI-05), les
  * raccourcis clavier (ERG-18), le guide complet, les nouveautés et les logiciels libres livrés (EFC-13). Toujours dans le menu, jamais masquée (R-51).
  * L'onglet « État de vérification » est retiré de l'application (choix du propriétaire, 21/12/2026) : l'état des fonctions reste

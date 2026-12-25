@@ -195,19 +195,17 @@ const DECLARED_EXCEPTIONS = [
 const exceptionsArg = process.argv.indexOf('--exceptions');
 const MODULE_IMPORT_EXCEPTIONS = exceptionsArg > 0 ? JSON.parse(readFileSync(process.argv[exceptionsArg + 1], 'utf8')) : DECLARED_EXCEPTIONS;
 // Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
-// fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais
-// de code ; ni sous-dossier ni autre extension).
-const GUIDE_DIR = resolve('docs', 'guide');
+// fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md`, `docs/guide/studio/<nom>.md` ou une des
+// deux fiches à remettre au service informatique, suivi de `?raw` (texte seul, jamais de code). Les images du guide y viennent
+// par `import.meta.glob`, employé nulle part ailleurs.
+const GUIDE_DIRS = [resolve('docs', 'guide'), resolve('docs', 'guide', 'studio')];
+const GUIDE_SHEETS = ['microsoft-365-dsi.md', 'google-administrateur.md'].map((f) => resolve('docs', 'exploitation', f));
+const GUIDE_IMAGES = resolve('docs', 'guide', 'images', '*.webp');
+const GLOB_RE = /\bimport\.meta\.glob\b(?:<[^>]*>)?\s*\(\s*(?:['"]([^'"]+)['"]\s*,)?/g;
 function guideTextAllowed(layer, fromFile, spec, file) {
   if (layer !== 'renderer' || !fromFile.startsWith('renderer/features/help/') || !spec.endsWith('?raw')) return false;
   const target = resolve(dirname(file), spec.slice(0, -'?raw'.length));
-  return dirname(target) === GUIDE_DIR && target.endsWith('.md');
-}
-// `import.meta.glob` (Vite) importe par motif, sans nom de fichier : permis seulement pour les chapitres du guide, texte seul.
-const GLOB_RE = /\bimport\.meta\.glob\b[^(]*\(([^)]*)\)/g;
-function guideGlobAllowed(layer, fromFile, args, file) {
-  const m = /^\s*'([^']+)'\s*,\s*\{[^}]*\bquery:\s*'\?raw'/.exec(args);
-  return m !== null && guideTextAllowed(layer, fromFile, `${m[1]}?raw`, file);
+  return (GUIDE_DIRS.includes(dirname(target)) && target.endsWith('.md')) || GUIDE_SHEETS.includes(target);
 }
 const NAMED_IMPORT = /^\s*import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]+['"]/;
 /** Noms réellement importés par exception (`from → to` → noms) : une exception ou un nom jamais servi est signalé. */
@@ -267,12 +265,15 @@ for (const file of walk(ROOT)) {
   const layer = layerOf(file);
   if (!LAYERS.includes(layer)) continue;
   const text = readFileSync(file, 'utf8');
-  const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  // Le « /* » d'un motif de fichiers (`import.meta.glob`) n'ouvre pas un commentaire : la suite du fichier resterait hors du contrôle.
+  const code = text.replace(/(?<!\bimport\.meta\.glob\b[^\n]*)\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   if (layer === 'core') {
     for (const g of CORE_FORBIDDEN_GLOBALS) if (g.test(code)) errors.push(`${relative('.', file)} : le noyau pur ne doit pas utiliser ${g}`);
   }
-  for (const m of code.matchAll(GLOB_RE)) {
-    if (!guideGlobAllowed(layer, segments(file).join('/'), m[1], file)) errors.push(`${relative('.', file)} : \`import.meta.glob\` n'est permis que dans l'Aide, pour les chapitres du guide (texte seul)`);
+  for (const [, pattern] of code.matchAll(GLOB_RE)) {
+    if (!segments(file).join('/').startsWith('renderer/features/help/') || pattern === undefined || resolve(dirname(file), pattern) !== GUIDE_IMAGES) {
+      errors.push(`${relative('.', file)} : import.meta.glob n'est permis que dans l'Aide, pour les images du guide (docs/guide/images/*.webp)`);
+    }
   }
   for (const m of code.matchAll(IMPORT_RE)) {
     const spec = m[1] ?? m[2] ?? m[3] ?? m[4];

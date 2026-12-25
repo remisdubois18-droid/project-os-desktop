@@ -354,6 +354,8 @@ export async function shot(page: Page, name: string, options: { hideNotification
   await page.screenshot({
     path: `test-results/screens/${name}.png`,
     fullPage: false,
+    // Entrée d'un écran ou d'une fenêtre menée à son terme : sinon l'image est prise en plein mouvement, floue.
+    animations: 'disabled',
     ...((options.hideNotifications ?? true) ? { style: '.toasts { visibility: hidden !important; }' } : {}),
   });
 }

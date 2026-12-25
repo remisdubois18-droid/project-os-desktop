@@ -109,12 +109,14 @@ describe('frontières : magasin des contenus construit par backend-app.ts seul (
 });
 
 describe('frontières : texte du guide lu par l’Aide (U-14, moment C MC73)', () => {
-  const GUIDE = { 'docs/guide/etats.md': '# États\n', 'docs/guide/images/x.md': '# x\n', 'docs/ergonomie/TON.md': '# Ton\n' };
+  const GUIDE = { 'docs/guide/etats.md': '# États\n', 'docs/guide/images/x.md': '# x\n', 'docs/guide/studio/README.md': '# Studio\n', 'docs/exploitation/microsoft-365-dsi.md': '# M\n', 'docs/exploitation/REMISE.md': '# R\n', 'docs/ergonomie/TON.md': '# Ton\n' };
   const HELP = 'src/renderer/features/help/HelpPage.tsx';
   it.each([
     ['import par défaut avec ?raw', "import etats from '../../../../docs/guide/etats.md?raw';\n"],
     ['import dynamique avec ?raw', "const t = import('../../../../docs/guide/etats.md?raw');\n"],
-    ['chapitres lus par motif, texte seul', "const t = import.meta.glob('../../../../docs/guide/[0-9][0-9]-*.md', { query: '?raw', eager: true });\n"],
+    ['guide du Studio', "import s from '../../../../docs/guide/studio/README.md?raw';\n"],
+    ['fiche pour le service informatique', "import m from '../../../../docs/exploitation/microsoft-365-dsi.md?raw';\n"],
+    ['images du guide', "const i = import.meta.glob<string>('../../../../docs/guide/images/*.webp', { eager: true, query: '?url', import: 'default' });\n"],
   ])('%s depuis features/help : accepté', (_label, text) => {
     expect(check({ ...GUIDE, [HELP]: text }).status).toBe(0);
   });
@@ -124,6 +126,7 @@ describe('frontières : texte du guide lu par l’Aide (U-14, moment C MC73)', (
     ['un autre module d’interface', 'src/renderer/features/projects/x.tsx', "import etats from '../../../../docs/guide/etats.md?raw';\n"],
     ['le shell', 'src/renderer/shell/x.tsx', "import etats from '../../../docs/guide/etats.md?raw';\n"],
     ['un sous-dossier du guide', HELP, "import x from '../../../../docs/guide/images/x.md?raw';\n"],
+    ['une autre page d’exploitation', HELP, "import r from '../../../../docs/exploitation/REMISE.md?raw';\n"],
     ['un autre dossier de docs', HELP, "import t from '../../../../docs/ergonomie/TON.md?raw';\n"],
     ['un fichier de code du guide', HELP, "import v from '../../../../docs/guide/verifier-guide.mjs?raw';\n"],
     ['la couche backend', 'src/backend/modules/ui/x.ts', "import etats from '../../../../docs/guide/etats.md?raw';\n"],
@@ -134,14 +137,24 @@ describe('frontières : texte du guide lu par l’Aide (U-14, moment C MC73)', (
   });
 
   it.each([
-    ['sans ?raw', HELP, "const t = import.meta.glob('../../../../docs/guide/*.md');\n"],
-    ['un autre dossier', HELP, "const t = import.meta.glob('../../../../docs/ergonomie/*.md', { query: '?raw' });\n"],
-    ['du code', HELP, "const t = import.meta.glob('../../../backend/**/*.ts', { query: '?raw' });\n"],
-    ['un autre module d’interface', 'src/renderer/features/projects/x.tsx', "const t = import.meta.glob('../../../../docs/guide/*.md', { query: '?raw' });\n"],
-  ])('lecture par motif, %s : refusée', (_label, path, text) => {
+    ['un autre dossier', HELP, "const i = import.meta.glob('../../../../docs/exploitation/*.md', { query: '?raw' });\n"],
+    ['plusieurs dossiers', HELP, "const i = import.meta.glob(['../../../../docs/guide/images/*.webp', '../../../../docs/**/*.md']);\n"],
+    ['un autre module d’interface', 'src/renderer/features/projects/x.tsx', "const i = import.meta.glob('../../../../docs/guide/images/*.webp', { eager: true });\n"],
+  ])('import.meta.glob, %s : refusé', (_label, path, text) => {
     const r = check({ ...GUIDE, [path]: text });
     expect(r.status).toBe(1);
-    expect(r.out).toMatch(/import\.meta\.glob/);
+    expect(r.out).toMatch(/import\.meta\.glob n'est permis que dans l'Aide/);
+  });
+});
+
+describe('frontières : un motif de fichiers ne cache pas la suite du fichier', () => {
+  it('un import interdit après « images/*.webp » reste refusé', () => {
+    const r = check({
+      'src/backend/app/x.ts': 'export const x = 1;\n',
+      'src/renderer/features/help/x.tsx': "const i = import.meta.glob('../../../../docs/guide/images/*.webp', { eager: true });\nconst { x } = await import('../../../backend/app/x');\n/** Fin. */\n",
+    });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/ne peut pas importer « backend »/);
   });
 });
 
