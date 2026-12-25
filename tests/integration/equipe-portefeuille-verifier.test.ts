@@ -164,7 +164,7 @@ describe('« À vérifier » pour le portefeuille', () => {
     await changer(b, d.id, { programId: deux.id, urgency: 'low' });
     echanger([a, b]);
     const { entries } = await revoir(a);
-    expect(Object.fromEntries(entries.map((e) => [e.field, textes(e)]))).toEqual({ Programme: ['Accueil', 'Numérique'], Urgence: ['Faible', 'Forte'] });
+    expect(Object.fromEntries(entries.map((e) => [e.field, textes(e)]))).toEqual({ Programme: ['Accueil', 'Numérique'], Urgence: ['Basse', 'Haute'] });
     for (const e of entries) await a.app.call('team.settleReview', { id: e.id, mark: e.mark, choice: { kind: 'shown' } });
     echanger([a, b]);
     expect((await revoir(b)).total).toBe(0);
