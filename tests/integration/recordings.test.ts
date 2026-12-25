@@ -267,8 +267,8 @@ describe('UC-31 : transcription, accord à chaque envoi', () => {
   it('moteur local seulement conçu ; externe testé sur serveur simulé ; aperçu sans envoi ; envoi accordé, tracé, stocké', async () => {
     const cat = await app.call('providers.catalog');
     // Moteur embarqué (R-34) implémenté : état honnête « testé (tests automatisés du dépôt) », activable après auto-test.
-    expect(cat.providers.find((p) => p.id === 'transcription-local')).toMatchObject({ statusLabel: 'testé (tests automatisés du dépôt)', activatable: true });
-    expect(cat.providers.find((p) => p.id === 'transcription-external')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true });
+    expect(cat.providers.find((p) => p.id === 'transcription-local')).toMatchObject({ statusLabel: 'à essayer sur ce poste', activatable: true });
+    expect(cat.providers.find((p) => p.id === 'transcription-external')).toMatchObject({ statusLabel: 'à essayer avec votre compte', activatable: true });
     await granted();
     const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
     const engine = await config('transcription-external');
@@ -476,7 +476,13 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
     const preview = await app.call('recordings.previewExtraction', input);
     expect(preview.assistant.requests.length).toBeGreaterThanOrEqual(3);
-    for (const req of preview.assistant.requests) expect((JSON.parse(req.body) as { messages: { content: string }[] }).messages.at(-1)!.content.length).toBeLessThanOrEqual(20_000 + 20);
+    for (const req of preview.assistant.requests) {
+      // 20 000 caractères au plus de transcription, après la date de référence et le titre fixe.
+      const [head, text] = (JSON.parse(req.body) as { messages: { content: string }[] }).messages.at(-1)!.content.split('Compte rendu :\n\n');
+      expect(head).toMatch(/^Date (du jour|de la réunion) : \d{4}-\d{2}-\d{2}\n\n$/);
+      expect(text!.length).toBeGreaterThan(0);
+      expect(text!.length).toBeLessThanOrEqual(20_000);
+    }
     const chats = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
     const before = chats();
     const r = await app.call('recordings.extractActions', { ...input, fingerprint: preview.assistant.fingerprint });

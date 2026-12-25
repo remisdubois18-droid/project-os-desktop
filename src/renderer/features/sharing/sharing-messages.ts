@@ -8,7 +8,7 @@ import type { ProjectFileInspection, ProjectFileList, ProjectFileListEntry } fro
 import type { NameStatus } from '../../../core/contracts/api/core';
 import type { ProjectFileReason } from '../../../core/contracts/project-file';
 import { NAME_PHRASES } from '../../../core/domain/session-name';
-import { notCarriedText, refusalSentence, refusalText, type RefusalSide } from '../../../core/domain/sharing-text';
+import { notCarriedLines, refusalSentence, refusalText, type RefusalSide } from '../../../core/domain/sharing-text';
 import { displayText } from '../../../core/domain/project-file';
 import { plural } from '../../components/text';
 import { formatDayOf } from '../../components/dates';
@@ -168,9 +168,7 @@ export function previewView(i: ProjectFileInspection, name: NameStatus | null): 
     ],
     documents: docs,
     attachments: pieces,
-    notCarried: Object.entries(i.notCarried)
-      .filter(([, n]) => n > 0)
-      .map(([k, n]) => notCarriedText(k, n)),
+    notCarried: notCarriedLines(i.notCarried),
     warnings,
     identity,
     blockers: i.blockers.map((b) => refusalSentence(b.reason)),
@@ -183,7 +181,7 @@ export function previewView(i: ProjectFileInspection, name: NameStatus | null): 
 /** Phrase d'un refus de l'API : par la table du noyau quand la famille est connue, sinon le message du serveur (déjà en français). */
 export function refusalMessage(error: { message: string; details?: unknown }): string {
   const d = error.details as { reason?: unknown; side?: unknown } | undefined;
-  const reasons: readonly string[] = ['not_project_file', 'unreadable_source', 'too_big', 'truncated', 'altered', 'too_new', 'schema_differs', 'hostile', 'already_present', 'code_taken', 'method_conflict', 'method_unavailable', 'documents_folder_required', 'folder_not_set', 'folder_unreachable', 'clock_ahead', 'motive_required', 'motive_invalid', 'recipient_invalid', 'offer_changed', 'update_unknown', 'changed_here', 'already_current', 'history_older', 'history_diverged', 'relay_busy', 'holding', 'not_lent', 'not_given', 'date_invalid', 'in_trash', 'already_taken', 'handed_back_update', 'handed_back_give', 'handed_back_redo', 'unsigned', 'signature_invalid', 'signer_unknown', 'signer_retired', 'signing_unavailable', 'own_signer', 'name_invalid'];
+  const reasons: readonly string[] = ['not_project_file', 'unreadable_source', 'too_big', 'truncated', 'altered', 'too_new', 'schema_differs', 'hostile', 'already_present', 'code_taken', 'method_conflict', 'method_unavailable', 'documents_folder_required', 'folder_not_set', 'folder_unreachable', 'clock_ahead', 'motive_required', 'motive_invalid', 'recipient_invalid', 'offer_changed', 'update_unknown', 'changed_here', 'erased_here', 'already_current', 'history_older', 'history_diverged', 'relay_busy', 'holding', 'not_lent', 'not_given', 'date_invalid', 'in_trash', 'already_taken', 'handed_back_update', 'handed_back_give', 'handed_back_redo', 'team_shared', 'team_received', 'unsigned', 'signature_invalid', 'signer_unknown', 'signer_retired', 'signing_unavailable', 'own_signer', 'name_invalid'];
   if (d && typeof d.reason === 'string' && reasons.includes(d.reason)) {
     const side = d.side === 'file-newer' || d.side === 'here-newer' || d.side === 'both' ? d.side : undefined;
     return refusalSentence(d.reason as ProjectFileReason, side);
@@ -214,7 +212,7 @@ export function nameView(s: NameStatus): { state: string; hint: string; canChang
   if (!s.confirmed)
     return {
       state: 'proposé par ce poste, pas encore confirmé',
-      hint: 'Il sera confirmé au premier partage de projet. D’ici là vous pouvez le changer librement avec « Modifier mon nom », dans la barre de gauche.',
+      hint: 'Il sera confirmé au premier partage de projet. D’ici là vous pouvez le changer librement avec « Modifier », à côté de votre nom, en bas du menu de gauche.',
       canChange: false,
     };
   if (!s.locked) return { state: 'confirmé : modifiable une seule fois', hint: 'Si vous le changez, ce sera la seule fois. Les actions déjà faites gardent leur nom dans l’historique.', canChange: true };

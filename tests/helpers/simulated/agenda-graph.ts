@@ -53,6 +53,11 @@ export function attachAgendaGraph(sim: SimulatedM365): AgendaGraph {
     const one = new RegExp(`^${base}/events(?:/([^/]+))?$`).exec(u.pathname);
     if (!one) return null;
     const id = one[1] ? decodeURIComponent(one[1]) : null;
+    if (method === 'GET' && !id) {
+      const key = /ep\/value eq '([^']+)'/.exec(u.searchParams.get('$filter') ?? '')?.[1];
+      const found = [...g.events.values()].filter((e) => (e.singleValueExtendedProperties as { value: string }[] | undefined)?.some((x) => x.value === key));
+      return { status: 200, body: { value: found.map(shown) } };
+    }
     if (method === 'GET') return id && g.events.has(id) ? { status: 200, body: shown(g.events.get(id)!) } : missing;
     g.beforeWrite?.(id);
     const cut = g.cutAfterWrite;

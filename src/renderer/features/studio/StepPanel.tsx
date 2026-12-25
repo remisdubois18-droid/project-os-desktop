@@ -111,9 +111,7 @@ export function StepPanel({
         <StepColor def={def} stepKey={stepKey} onChange={onChangeDef} />
       </div>
       <h3>Documents à fournir</h3>
-      {documents.length === 0 ? (
-        <p className="muted">Aucun document attendu à cette étape.</p>
-      ) : (
+      {documents.length > 0 && (
         <ul>
           {documents.map((t) => (
             <li key={t.key}>{t.pluralLabel}</li>
@@ -353,7 +351,7 @@ export function MilestoneApprovalControls({
               {r.label}
             </label>
           ))}
-          <span className="hint">La personne qui tient un rôle de délégataire décide à la place du titulaire, avec un motif gardé avec la décision.</span>
+          <span className="hint">La personne qui tient un rôle de délégataire décide à la place du titulaire.</span>
         </fieldset>
       )}
       {refusal && (

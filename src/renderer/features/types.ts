@@ -25,6 +25,8 @@ export interface ProjectContext {
   boards?: readonly ProjectBoard[];
   /** Objets non supprimés du projet (rechargés automatiquement après chaque écriture). */
   items: Item[];
+  /** Fiches du projet qui ne se lisent pas (D-532) ; absent : aucune. */
+  unreadable?: number;
   /**
    * Modules qui ont des données pour ce projet (écart EC-21) : `isAvailable` peut afficher l'onglet d'un module
    * même si la méthode ne le configure plus.

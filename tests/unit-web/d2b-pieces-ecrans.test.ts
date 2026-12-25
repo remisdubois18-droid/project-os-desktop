@@ -41,10 +41,10 @@ describe('bloc « Pièces jointes »', () => {
     expect(plain(html)).toContain('Pièces jointes');
     expect(html).toMatch(/data-testid="files-counter"[^>]*>6 pièces jointes</);
     expect(html).toContain('Ajouter un fichier…');
-    expect(plain(html)).toContain('128 Mo au plus par fichier, 20 fichiers au plus par carte.');
+    expect(plain(html)).toContain('128 Mo au plus par fichier, 20 fichiers au plus par élément.');
   });
   it('état vide : la phrase de la fiche', () => {
-    expect(plain(render(model({ list: { itemId: 'i1', files: [] } })))).toContain('Aucune pièce jointe. Ajoutez un fichier (PDF, image, document…) pour le garder avec la carte.');
+    expect(plain(render(model({ list: { itemId: 'i1', files: [] } })))).toContain('Aucune pièce jointe. Ajoutez un fichier (PDF, image, document…) pour le garder avec l’élément.');
   });
   it('par pièce : nom, taille en mots (formatSize), « ajouté par … le … », « Ouvrir » et « Retirer » ; jamais « Voir »', () => {
     const html = render(model());
@@ -57,13 +57,26 @@ describe('bloc « Pièces jointes »', () => {
     expect(html).toContain('Ouvrir plan.pdf');
     expect(html).toContain('Retirer plan.pdf');
   });
-  it('états : modifié sur ce poste, pas encore arrivé, introuvable ; phrases de l’état, jamais du détail technique', () => {
+  it('états : modifié sur ce poste, sans son contenu, introuvable ; phrases de l’état, jamais du détail technique', () => {
     const p = plain(render(model()));
     expect(p).toContain('Le fichier a été modifié sur ce poste depuis son ajout.');
-    expect(p).toContain('Le fichier n’est pas encore arrivé sur ce poste : il sera récupéré à la prochaine synchronisation.');
+    expect(p).toContain('Son contenu n’est pas sur ce poste. Demandez-le à la personne qui l’a joint.');
+    expect(p).toContain('Il n’est plus à sa place sur ce poste.');
     expect(p).toContain('Fichier introuvable');
     expect(p).toContain('Fichier inaccessible');
     expect(p).not.toMatch(INTERNAL);
+  });
+  it('reçue de l’équipe : en chemin, jamais arrivée ou refusée ici ; jamais « introuvable », et rien n’est promis à tort', () => {
+    const of = (o: Partial<CardFile>) => plain(render(model({ list: { itemId: 'i1', files: [file({ id: 'f7', fileName: 'devis.pdf', state: 'missing', contentHere: false, absolutePath: '/x', ...o })] } })));
+    const [enChemin, posee, arrete, refusee] = [of({ awaited: 'coming' }), of({ awaited: 'coming', contentHere: true }), of({ awaited: 'stopped' }), of({ refused: 'type', program: true })];
+    for (const p of [enChemin, posee]) expect(p).toMatch(/Fichier en chemin.*Il viendra de l’équipe lors d’un prochain échange\./);
+    expect(arrete).toMatch(/Fichier jamais arrivé.*le partage du projet s’est arrêté avant\. Demandez-le à un collègue\./);
+    expect(arrete).not.toMatch(/prochain/);
+    expect(refusee).toMatch(/Fichier non posé ici.*peut lancer un programme/);
+    for (const p of [enChemin, posee, arrete, refusee]) {
+      expect(p).not.toMatch(/introuvable|synchronisation/);
+      expect(p).not.toMatch(INTERNAL);
+    }
   });
   it('un programme : ni « Ouvrir » ni lien, la phrase de la liste unique ; un fichier indisponible n’a pas de « Ouvrir » actif', () => {
     const html = render(model({ list: { itemId: 'i1', files: list().files.filter((f) => f.id === 'f5') } }));
@@ -74,7 +87,7 @@ describe('bloc « Pièces jointes »', () => {
   });
   it('confirmation sur place avant de retirer, avec le nom du fichier', () => {
     const html = plain(render(model({ confirming: 'f1' })));
-    expect(html).toContain('Retirer « plan.pdf » de la carte ? Le fichier est retiré de la carte ; une trace reste dans l’historique. L’original n’est pas touché.');
+    expect(html).toContain('Retirer « plan.pdf » de l’élément ? Une trace reste dans l’historique. L’original n’est pas touché.');
   });
   it('sans droit d’écriture, carte supprimée ou projet clos : ni « Ajouter » ni « Retirer », la raison est dite ; « Ouvrir » reste', () => {
     for (const note of [null, text.CARD_FILES_CARD_DELETED, text.CARD_FILES_PROJECT_CLOSED]) {

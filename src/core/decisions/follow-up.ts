@@ -5,10 +5,10 @@
  * Fonctions pures.
  */
 import type { Item, Link } from '../contracts/entities';
-import type { MethodDefinition } from '../contracts/method';
+import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dayNumber, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
-import { findType, stateCategory } from '../domain/method-model';
+import { findType, roleDate, stateCategory } from '../domain/method-model';
 import { resolveRaidConfig, type RaidConfig, type RaidDecisionConfig } from '../raid/config';
 import { actionTypeKeys, CHAIN_LINK_KIND, firstDraft, linkedDraft, linksByItem, type ItemDraft } from '../raid/treatments';
 import type { ModuleDeadline } from '../reminders/module-deadlines';
@@ -36,10 +36,14 @@ export interface DecisionFollowUp {
 }
 
 const configOf = (raid: RaidConfig | null, typeKey: string): RaidDecisionConfig | undefined => raid?.decisions?.find((d) => d.typeKey === typeKey);
-const dateIn = (item: Item, key: string | undefined): string | null => {
+const dateIn = (item: Pick<Item, 'fields'>, key: string | undefined): string | null => {
   const v = key ? item.fields[key] : undefined;
   return isIsoDate(v) ? v : null;
 };
+
+/** Date limite d'une décision : le rôle « échéance » de son type, que lisent aussi le tableau de bord, les rappels et le portefeuille. */
+export const decisionDue = (type: ObjectTypeDef | undefined, item: Pick<Item, 'fields'>, cfg?: RaidDecisionConfig): string | null =>
+  type?.roles?.due ? roleDate(type, item.fields, 'due') : dateIn(item, cfg?.dueField);
 
 /** Suites par décision ; une décision sans rien à dire n'a pas d'entrée. */
 export function decisionFollowUps(def: MethodDefinition, raid: RaidConfig | null, items: readonly Item[], links: readonly Link[]): Map<string, DecisionFollowUp> {
@@ -56,7 +60,7 @@ export function decisionFollowUps(def: MethodDefinition, raid: RaidConfig | null
       return field ? displayValue(field, it.fields[field.key]).trim() || null : null;
     };
     const f: DecisionFollowUp = {
-      due: dateIn(it, cfg?.dueField),
+      due: decisionDue(findType(def, it.typeKey), it, cfg),
       review: dateIn(it, cfg?.reviewField),
       options: text(cfg?.optionsField),
       consequences: text(cfg?.consequencesField),
@@ -84,13 +88,30 @@ export function decisionFollowUps(def: MethodDefinition, raid: RaidConfig | null
   return out;
 }
 
+/** Date limite d'une décision encore à prendre. */
+export interface DecisionLimit {
+  date: string;
+  /** Jour passé : même règle que `decisionAlert`. */
+  late: boolean;
+}
+
+/** Date limite (« À décider avant le ») d'une décision encore à prendre ; `null` pour une décision prise ou abandonnée, sans date, ou pour un autre élément. */
+export function decisionLimit(def: MethodDefinition, raid: RaidConfig | null, item: Pick<Item, 'typeKey' | 'state' | 'fields'>, today: string): DecisionLimit | null {
+  const type = findType(def, item.typeKey);
+  if (!type?.traits.includes('decision')) return null;
+  const date = decisionDue(type, item, configOf(raid, item.typeKey));
+  const category = stateCategory(def, item.typeKey, item.state);
+  return date && category !== 'done' && category !== 'cancelled' ? { date, late: date < today } : null;
+}
+
 /** Ce qui presse sur une décision : date limite dépassée (`late`) ou proche (`soon`), relecture à faire (`review`). */
 export type DecisionAlert = { kind: 'late' | 'soon' | 'review'; days: number };
 
 /** `days` : jours du calendrier, positifs pour un retard, une relecture passée ou une échéance à venir. */
-export function decisionAlert(e: Pick<DecisionEntry, 'outcome' | 'followUp'>, today: string): DecisionAlert | null {
+export function decisionAlert(e: Pick<DecisionEntry, 'outcome' | 'followUp' | 'closed'>, today: string): DecisionAlert | null {
   const f = e.followUp;
-  if (!f) return null;
+  // Projet clôturé ou archivé : la décision reste une trace, plus personne ne peut la prendre ni la relire.
+  if (!f || e.closed) return null;
   if (e.outcome === 'pending' && f.due) {
     const days = dayNumber(f.due) - dayNumber(today);
     if (days < 0) return { kind: 'late', days: -days };
@@ -108,7 +129,7 @@ export interface DecisionCounts {
 
 export function decisionCounts(entries: readonly DecisionEntry[], today: string): DecisionCounts {
   const alerts = entries.map((e) => decisionAlert(e, today)?.kind);
-  return { pending: entries.filter((e) => e.outcome === 'pending').length, late: alerts.filter((a) => a === 'late').length, review: alerts.filter((a) => a === 'review').length };
+  return { pending: entries.filter((e) => e.outcome === 'pending' && !e.closed).length, late: alerts.filter((a) => a === 'late').length, review: alerts.filter((a) => a === 'review').length };
 }
 
 /** Action proposée : le titre de la décision et ses conséquences ; ni personne ni échéance inventées. `null` : geste impossible. */

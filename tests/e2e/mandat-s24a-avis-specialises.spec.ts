@@ -46,7 +46,7 @@ async function circuitInscrit(page: Page, version: number, nom: string, source: 
   await ouvrir.getByTestId('visa-open-add').click();
   await ouvrir.getByTestId('visa-open-submit').click();
   await expect(visas.getByTestId('visa-notice')).toHaveText('Circuit de visa ouvert.');
-  await visas.getByRole('button', { name: `Inscrire le visa reçu de ${nom}` }).click();
+  await visas.getByRole('button', { name: `Inscrire le visa reçu : ${nom}` }).click();
   const form = visas.getByTestId('visa-form');
   await form.getByTestId('visa-verdict-favorable').check();
   await form.getByLabel('Source du visa reçu').fill(source);

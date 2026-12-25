@@ -52,7 +52,7 @@ export function crossCheckChecklistsConfig(config: ChecklistsConfig, def: Method
       titles.add(key);
     });
     const total = t.lists.reduce((n, l) => n + l.entries.length, 0);
-    if (total > CHECKLIST_MAX_ENTRIES) issues.push({ path: `${p}.lists`, message: `Le modèle compte ${total} cases : une carte en porte ${CHECKLIST_MAX_ENTRIES} au plus.` });
+    if (total > CHECKLIST_MAX_ENTRIES) issues.push({ path: `${p}.lists`, message: `Le modèle compte ${total} cases : un élément en porte ${CHECKLIST_MAX_ENTRIES} au plus.` });
   });
   return issues;
 }

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { ENTITY_KIND_LABELS } from '../../src/backend/modules/backup/audit';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -60,3 +61,36 @@ it('commentaire, étiquette, pièce jointe, tableau : le Journal et le CSV disen
   }
   expect(text).toContain(`Pièce jointe ajoutée sur ${card.ref} : plan.pdf`);
 }, 60_000);
+
+it('la colonne « Élément » ne montre jamais de code : le résumé du module pour tout genre, sinon des mots', async () => {
+  env = testEnv();
+  const app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+  const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+  // Deux gestes réels : jours de l'équipe et d'une personne, écrits au Journal sous « workcal_team » et sous le nom en minuscules.
+  await app.call('workcal.setTeam', { rhythm: null, closed: [{ from: '2027-05-07', to: '2027-05-07', part: 'day' }], worked: [], alsaceMoselle: false, holidaysOff: [] });
+  await app.call('workcal.setPerson', { account: null, name: 'Personne Un', rhythms: [], off: [{ from: '2027-05-10', to: '2027-05-10', part: 'day' }], worked: [] });
+  const s = app.requireSession();
+  const kinds = Object.keys(ENTITY_KIND_LABELS);
+  s.tx(() => {
+    for (const k of kinds) {
+      s.record({ projectId: null, entityKind: k, entityId: `code_${k}`, action: 'avec', data: { summary: `Résumé de ${k}` } });
+      s.record({ projectId: null, entityKind: k, entityId: `code_${k}`, action: 'nom', data: { name: `Nom de ${k}` } });
+      s.record({ projectId: null, entityKind: k, entityId: `code_${k}`, action: 'sans', data: {} });
+    }
+  });
+  const events = [0, 200].flatMap((offset) => app.call('backup.auditQuery', { limit: 200, offset })).map(async (p) => (await p).events);
+  const all = (await Promise.all(events)).flat();
+  const of = (kind: string, action: string) => all.find((e) => e.entityKind === kind && e.action === action)!.subject;
+  expect(of('workcal_team', 'workcal.team_set')).toMatch(/^Jours de l’équipe : .*\+ fermeture 2027-05-07$/);
+  expect(of('workcal_person', 'workcal.person_set')).toBe('Jours de travail de Personne Un modifiés (jours non travaillés)');
+  expect(all.filter((e) => e.subject.includes('code_')).map((e) => `${e.entityKind} ${e.action}`)).toEqual([]);
+  expect(all.filter((e) => e.subject.trim() === '')).toEqual([]);
+  // Genres nommés par leur propre ligne (lien, document, méthode, Espace de travail) mis à part.
+  const own = new Set(['workspace', 'link', 'document', 'method']);
+  for (const k of kinds.filter((x) => !own.has(x))) {
+    expect(of(k, 'avec'), k).toBe(`Résumé de ${k}`);
+    expect(of(k, 'nom'), k).toBe(`Nom de ${k}`);
+  }
+  expect(all.find((e) => e.entityKind === 'project' && e.entityId === alpha.id)?.subject).toBe('Alpha');
+});

@@ -7,14 +7,15 @@ import { REPORT_DIM_LABELS } from '../../../core/contracts/api/portfolio-reports
 import type { ExportSheet } from '../../../core/contracts/api/documents-exports';
 import { PosError } from '../../../core/contracts/errors';
 import { printedBy, type PrintDocument } from '../../../core/documents/print-html';
+import { withUncounted } from '../../../core/documents/portfolio-print';
 import { programPrintDocument } from '../../../core/documents/program-print';
 import { reportPrintDocument } from '../../../core/documents/report-print';
 import { requestsPrintDocument } from '../../../core/documents/requests-print';
 import { selectionPrintDocument } from '../../../core/documents/selection-print';
-import { monthLabel } from '../../../core/portfolio/reporting';
-import { solveSelection } from '../../../core/portfolio/selection';
+import { filterLabel } from '../../../core/portfolio/reporting';
+import { solveSelection, uncountedProjects } from '../../../core/portfolio/selection';
 import type { ModuleContext } from '../types';
-import { screenExportTarget, writeScreenExport } from './bao16-common';
+import { portfolioSharingOf, screenExportTarget, writeScreenExport } from './bao16-common';
 
 interface SheetContent {
   doc: PrintDocument;
@@ -44,7 +45,9 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const selection = selections.find((x) => x.id === sheet.id);
       if (!selection) throw new PosError('NOT_FOUND', 'Essai introuvable.');
       const outcome = solveSelection(selection, candidates);
-      return { doc: selectionPrintDocument({ selection, outcome, today, footer: printedBy(new Date()) }), count: outcome.rows.length };
+      // Mêmes projets que les candidats (`selection.ts`) : coûts et charges viennent de leur synthèse.
+      const { unreadable } = await ctx.app.call('portfolio.overview', { today, includeClosed: false });
+      return { doc: withUncounted(selectionPrintDocument({ selection, outcome, uncounted: portfolioSharingOf(ctx) === 'none' ? 0 : uncountedProjects(selection.entries, candidates), today, footer: printedBy(new Date()) }), unreadable), count: outcome.rows.length };
     },
   },
   program: {
@@ -53,10 +56,12 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
     async build(ctx, sheet, today) {
       const program = (await ctx.app.call('portfolio.programs', undefined)).programs.find((p) => p.id === sheet.id);
       if (!program) throw new PosError('NOT_FOUND', 'Programme introuvable.');
-      const { rows } = await ctx.app.call('portfolio.overview', { today, includeClosed: true });
+      const { rows, unreadable } = await ctx.app.call('portfolio.overview', { today, includeClosed: true });
       const roadmap = await ctx.app.call('portfolio.roadmap', { today, includeClosed: true });
       const goals = await ctx.app.call('portfolio.goals', undefined);
-      return { doc: programPrintDocument({ program, rows, roadmap, goals, today, footer: printedBy(new Date()) }), count: rows.filter((r) => r.program?.id === program.id).length };
+      const mine = new Set(rows.filter((r) => r.program?.id === program.id).map((r) => r.projectId));
+      const lost = unreadable?.filter((u) => mine.has(u.projectId));
+      return { doc: withUncounted(programPrintDocument({ program, rows, roadmap, goals, today, footer: printedBy(new Date()) }), lost), count: mine.size };
     },
   },
   report: {
@@ -69,8 +74,8 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const run = await ctx.app.call('portfolio.runReport', { today, definition, reading: sheet.reading });
       if (run.widgets.length === 0) throw new PosError('VALIDATION', 'Ce rapport est vide : ajoutez-y un cadre avant de l’exporter.');
       // Les filtres sont dits avec le nom de leurs valeurs : un document sans eux ferait croire à l'ensemble des projets.
-      const filters = [...definition.filters, ...sheet.reading].map((f) => `${REPORT_DIM_LABELS[f.dim]} : ${f.keys.map((k) => run.options[f.dim]?.find((o) => o.key === k)?.label ?? (/^\d{4}(-\d{2})?$/.test(k) ? monthLabel(k) : 'Valeur absente')).join(', ')}`);
-      return { doc: reportPrintDocument({ name, definition, run, filters, today, footer: printedBy(new Date()) }), count: run.widgets.length };
+      const filters = [...definition.filters, ...sheet.reading].map((f) => `${REPORT_DIM_LABELS[f.dim]} : ${f.keys.map((k) => filterLabel(run, f.dim, k)).join(', ')}`);
+      return { doc: withUncounted(reportPrintDocument({ name, definition, run, filters, today, footer: printedBy(new Date()) }), run.unreadable), count: run.widgets.length };
     },
   },
 };

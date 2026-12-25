@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamProjectView } from '../../src/core/contracts/api/team';
 import type { ProjectSummary } from '../../src/core/contracts/entities';
+import { TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { sharedReach, type SharedReach } from '../../src/core/team/reach';
 import * as T from '../../src/renderer/features/projects/project-trash-model';
 import { equipe, ID } from '../e2e/helpers/equipe';
@@ -80,8 +81,9 @@ describe('phrases exactes (à ratifier par ORCH)', () => {
 
 /** Projet partagé avec une équipe : la suppression vaut chez tous, l'effacement leur prend tout. L'écran le dit avant, et nomme les personnes. */
 describe('projet partagé', () => {
+  const DROITS = Object.fromEntries(TEAM_RUBRICS.map((r) => [r, 'edit'])) as NonNullable<TeamProjectView['mine']>;
   const access = (...ids: string[]) => ids.map((memberId) => ({ memberId, access: { kind: 'owner' as const } }));
-  const view = (over: Partial<TeamProjectView> = {}): TeamProjectView => ({ projectId: 'p1', shared: true, mine: null, canManage: true, canNameOwners: true, access: access(ID.camille, ID.nadia, ID.hugo), ...over });
+  const view = (over: Partial<TeamProjectView> = {}): TeamProjectView => ({ projectId: 'p1', shared: true, mine: DROITS, canManage: true, canNameOwners: true, access: access(ID.camille, ID.nadia, ID.hugo), ...over });
   const seul = () => equipe({ members: equipe().members.map((m) => (m.me ? { ...m, devices: m.devices.filter((d) => d.here) } : m)) });
 
   it('les personnes qui ont accès et vos autres ordinateurs ; ni vous, ni une personne sans accès ou partie', () => {
@@ -90,6 +92,8 @@ describe('projet partagé', () => {
     const parti = seul();
     expect(sharedReach(view(), { ...parti, members: parti.members.map((m) => (m.me ? m : { ...m, devices: [] })) })).toBeNull();
     expect(sharedReach(view({ shared: false }), equipe())).toBeNull();
+    // Une autre copie, avec laquelle rien ne s'échange : le geste reste ici.
+    expect(sharedReach(view({ mine: null }), equipe())).toBeNull();
     expect(sharedReach(view(), { kind: 'none' })).toBeNull();
   });
 
@@ -112,6 +116,8 @@ describe('projet partagé', () => {
       for (const r of [reach(['Bo']), reach(null), reach([], true)]) expect(bad(text(r, g)), text(r, g)).toBe(false);
       expect(T.sharingStopped(g)).toContain('Chacun garde sa copie');
     }
+    expect(T.ERASE_KEEPS_LOTS).toContain('y restent, chiffrés');
+    expect(bad(T.ERASE_KEEPS_LOTS)).toBe(false);
     expect(T.projectDeletedMessage('Alpha', true)).toContain('ici et partout où il est partagé');
     expect(T.projectPurgedMessage('Alpha', undefined, true)).toContain('ici et partout où il était partagé');
     expect(T.projectRestoredMessage('Alpha', true)).toContain('et partout où il est partagé');

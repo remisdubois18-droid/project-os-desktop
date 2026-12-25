@@ -87,12 +87,12 @@ describe('FUN-N29 — ce qui reste ouvert à la clôture', () => {
       it_('mep-1', 'mise_en_production', 'en_bascule'),
     ];
     const r = closureRemaining(simpleMethod, items, '2026-12-17');
-    expect(r.byType.map((t) => t.label)).toEqual(['2 actions', '1 mise en production']);
+    expect(r.byType.map((t) => t.label)).toEqual(['Actions (2)', 'Mises en production (1)']);
     expect(r.overdue).toBe(1);
     expect(closureRemainingLines(r)).toEqual([
-      'Encore ouverts : 2 actions, 1 mise en production.',
+      'Encore ouverts : Actions (2), Mises en production (1).',
       'Dont 1 élément en retard : A-1.',
-      'Après la clôture, ils ne figurent plus dans « Mon travail » ni dans les rappels. Vous pouvez clôturer quand même : la décision vous appartient.',
+      'Après la clôture, ils ne figurent plus dans « Mon travail » ni parmi les retards et les échéances de « Rappels ». Vous pouvez clôturer quand même : la décision vous appartient.',
     ]);
     expect(closureRemainingLines(closureRemaining(simpleMethod, [it_('a-3', 'action', 'terminee')], '2026-12-17'))).toEqual([]);
   });

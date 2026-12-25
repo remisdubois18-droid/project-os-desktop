@@ -5,12 +5,14 @@ import { Button, EmptyState, Modal } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { ProjectAccess, ShareDialog } from './ProjectAccess';
+import { copyNote, orphanNote } from './project-texts';
+import { ownersText } from './team-texts';
 
 export function ProjectsPart({ team }: { team: TeamActiveView }) {
   const nav = useNavigation();
   const [sharing, setSharing] = useState(false);
   const [managing, setManaging] = useState<string | null>(null);
-  const share = (
+  const share = team.relink === null && (
     <Button variant="primary" onClick={() => setSharing(true)}>
       Partager un projet…
     </Button>
@@ -22,7 +24,7 @@ export function ProjectsPart({ team }: { team: TeamActiveView }) {
     <>
       {team.projects.length === 0 ? (
         <EmptyState title="Aucun projet partagé" action={share}>
-          Un projet partagé est le même pour toutes les personnes que vous choisissez.
+          Les projets que l’équipe vous ouvre s’affichent ici. Vous pouvez aussi partager les vôtres.
         </EmptyState>
       ) : (
         <>
@@ -44,9 +46,10 @@ export function ProjectsPart({ team }: { team: TeamActiveView }) {
                     )}
                   </span>
                   <span className="muted small">
-                    {p.ownerNames.length > 1 ? 'Responsables' : 'Responsable'} : {p.ownerNames.join(', ') || 'aucun'} · {plural(p.memberCount, 'personne', 'personnes')}
-                    {!p.here && ' · pas encore reçu sur cet ordinateur'}
+                    {ownersText({ ...p, here: true })} · {plural(p.memberCount, 'personne', 'personnes')}
                   </span>
+                  {p.ownerNames.length === 0 && <span className="small text-warning">{orphanNote(team, p.canNameOwners)}</span>}
+                  {copyNote(p) && <span className="muted small">{copyNote(p)}</span>}
                 </div>
                 <Button size="sm" onClick={() => setManaging(p.id)} aria-label={`Accès au projet ${p.name}`}>
                   Accès…

@@ -1,5 +1,5 @@
 /**
- * T12a (leçon 8) — chaque promesse de la fenêtre « Règles automatiques » a un essai qui la prouve (le texte et l'essai se suivent). Sur les sources : les essais
+ * T12a (leçon 8) — chaque promesse de la fenêtre « Règles des cartes sans statut » a un essai qui la prouve (le texte et l'essai se suivent). Sur les sources : les essais
  * du projet web n'ont pas les types de Node.
  */
 import { readFileSync } from 'node:fs';

@@ -2,8 +2,8 @@
  * À qui sert chaque contenu gardé par l'application (D-500) : une ligne de `stored_contents` par usage. Les tables qui citent un contenu la
  * tiennent par des déclencheurs posés dans leur propre migration (`citationTriggers`) : aucune écriture ne peut l'oublier.
  *
- * Un contenu n'est retiré que si cette table **et** toutes les colonnes d'empreinte de la base ne le citent plus. En cas de désaccord, il est
- * gardé : une citation oubliée ne doit jamais coûter une ancienne version.
+ * Un contenu n'est retiré que si cette table **et** toutes les colonnes d'empreinte de la base (sauf `NOT_CONTENTS`) ne le citent plus. En cas
+ * de désaccord, il est gardé : une citation oubliée ne doit jamais coûter une ancienne version.
  */
 import { SHA256_HEX } from '../../core/contracts/capture';
 import { quoteIdent, type Db } from '../db/sqlite';
@@ -40,6 +40,13 @@ export function citationTriggers(table: string, use: string, citing?: Citing): s
  */
 const RELEASED_BY = new Map([['recordings.sha256', 'audio_deleted_at IS NULL']]);
 
+/**
+ * Tables dont les empreintes ne désignent jamais un contenu : celles du Journal sont calculées sur le texte de ses lignes (`event-chain.ts`),
+ * deux par événement, et chacune était cherchée sur le disque à chaque sauvegarde (D-619). Une table n'entre ici que sur cette preuve : au
+ * moindre doute elle reste dehors, car un contenu cité par elle seule serait effacé, ou manquerait aux sauvegardes.
+ */
+const NOT_CONTENTS: readonly string[] = ['event_chain'];
+
 /** `disputed` : la table des contenus ne le cite plus, une autre colonne si. */
 export type ContentUse = 'cited' | 'disputed' | 'free';
 
@@ -48,9 +55,9 @@ export function contentUse(db: Db, sha256: string): ContentUse {
   return hashColumns(db).some(({ from, column }) => db.get(`SELECT 1 AS x FROM ${from} AND ${column} = ? LIMIT 1`, sha256)) ? 'disputed' : 'free';
 }
 
-/** Toutes les colonnes d'empreinte de la base, hors la table des contenus, prêtes pour une requête ; `from` : la table et ses lignes qui retiennent. */
+/** Les colonnes d'empreinte de la base, hors la table des contenus et `NOT_CONTENTS`, prêtes pour une requête ; `from` : la table et ses lignes qui retiennent. */
 function hashColumns(db: Db): { from: string; column: string }[] {
-  const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> ?", STORED_CONTENTS_TABLE);
+  const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> ?", STORED_CONTENTS_TABLE).filter((t) => !NOT_CONTENTS.includes(t.name));
   return tables.flatMap((t) =>
     db
       .all<{ name: string }>('SELECT name FROM pragma_table_info(?)', t.name)

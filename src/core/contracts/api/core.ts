@@ -31,6 +31,7 @@ import type {
   Proposal,
   RecentWorkspace,
   TransitionOption,
+  UnreadableItem,
   WorkspaceInfo,
   WorkspaceOpening,
 } from '../entities';
@@ -116,6 +117,9 @@ export const HISTORY_KINDS = [
   'item',
   'label',
   'link',
+  'm365_account',
+  'm365_file',
+  'm365_send',
   'mail_account',
   'mailsend_phrase',
   'meeting',
@@ -252,6 +256,9 @@ export interface NameStatus {
   history: NameHistoryEntry[];
 }
 
+/** Ce geste en annule un autre : les automatismes que celui-ci avait réveillés sont défaits avec lui, et aucun ne se réveille (D-603). */
+const undoSchema = z.literal(true);
+
 export const coreParams = {
   'app.info': noParams,
   /** Composants tiers livrés et leurs licences (EFC-13) ; `null` hors application construite. */
@@ -302,6 +309,11 @@ export const coreParams = {
      */
     withoutMissingDocuments: z.boolean().optional(),
     /**
+     * D-619 : mettre à jour l'espace sans les fichiers conservés que le refus `damaged_before_update` vient de nommer : l'empreinte de leur
+     * liste, donnée par ce refus. Une autre liste entre-temps, même de même longueur : de nouveau refusé, avec les fichiers nommés.
+     */
+    updateWithoutFiles: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    /**
      * Accord pour protéger un espace antérieur au chiffrement (SEC-N02, réponse à `WORKSPACE_NOT_PROTECTED`) : mot de passe
      * choisi pour lui (12 caractères au moins, pas un mot de passe courant). Sa base est alors chiffrée, une fois, et le journal le dit.
      */
@@ -341,6 +353,7 @@ export const coreParams = {
     takeOverLock: z.strictObject({ host: z.string().min(1).max(255), since: z.string().min(1).max(64) }).optional(),
     documentsFolderPath: z.string().min(1).max(1024).optional(),
     withoutMissingDocuments: z.boolean().optional(),
+    updateWithoutFiles: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   }),
   /** Nouveau mot de passe d'un espace que sa feuille vient d'ouvrir ; refusé dans tout autre cas. */
   'workspace.recoverySetPassword': z.strictObject({ password: workspacePassword }),
@@ -636,7 +649,10 @@ export const coreParams = {
     /** Correctif partiel : clé absente = inchangé ; `null` = effacer la valeur. */
     fields: fieldValuesSchema.optional(),
     phase: methodLocalKey.nullable().optional(),
+    undo: undoSchema.optional(),
   }),
+  /** Fiches enregistrées que l'application ne sait plus lire : dites à l'écran, jamais tues. */
+  'items.unreadable': z.strictObject({ projectId: idSchema }),
   'items.availableTransitions': z.strictObject({ id: idSchema }),
   'items.transition': z.strictObject({
     id: idSchema,
@@ -649,12 +665,14 @@ export const coreParams = {
     fields: fieldValuesSchema.optional(),
     /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
     rank: rankSchema.optional(),
+    undo: undoSchema.optional(),
   }),
   /**
    * Annule le dernier changement de statut d'un élément (D-605) : la personne qui l'a fait, sur ce poste, dans les dix minutes. Le statut
-   * d'avant revient sans repasser par les conditions de la méthode ; le Journal garde les deux passages.
+   * d'avant revient sans repasser par les conditions de la méthode ; le Journal garde les deux passages. `to` : statut auquel le geste
+   * veut revenir ; un autre passage a eu lieu entre-temps : refusé (`CONFLICT`), rien n'est écrit.
    */
-  'items.undoTransition': z.strictObject({ id: idSchema, rev: revSchema }),
+  'items.undoTransition': z.strictObject({ id: idSchema, rev: revSchema, to: methodLocalKey.optional() }),
   /** Change la place d'une carte sans toucher à son contenu (D1A) : ni `rev`, ni dates, ni auteur ; rang identique : rien d'écrit. */
   'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
   /** Change le parent d'un élément (BAO-2) : ni `rev`, ni dates, ni auteur, comme `items.reorder` ; `null` : à la racine. */
@@ -765,6 +783,8 @@ export const coreParams = {
        * entrantes, EC-14) ; lus depuis l'événement unique du projet aval, qui garde son `projectId`.
        */
       includeIncomingLinks: z.boolean().optional(),
+      /** Seulement les changements de statut faits par exception justifiée ; filtrés dans la requête, avant la borne `limit`. */
+      derogations: z.literal(true).optional(),
     })
     .optional(),
 } as const;
@@ -850,6 +870,7 @@ export interface CoreResults {
   'items.get': Item;
   'items.create': Item;
   'items.update': Item;
+  'items.unreadable': UnreadableItem[];
   'items.availableTransitions': TransitionOption[];
   'items.transition': Item;
   'items.undoTransition': Item;

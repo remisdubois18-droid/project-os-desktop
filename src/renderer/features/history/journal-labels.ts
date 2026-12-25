@@ -9,8 +9,11 @@ import { AGENDA_OUTCOME_LABELS, AGENDA_PURPOSE_LABELS } from '../../../core/meet
 import type { AuditEvent } from '../../../core/contracts/api/backup';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
-import { displayValue } from '../../../core/domain/fields';
+import { formatDateFr } from '../../../core/domain/dates';
+import { displayValue, type ItemNames } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import { frenchHolidays } from '../../../core/domain/public-holidays';
+import { rhythmSummary } from '../../../core/journal/rhythm-text';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
 import { budgetToolFieldDef, budgetToolFields } from '../../../core/finance/budget-outlook';
 
@@ -73,6 +76,28 @@ const PORTFOLIO_FIELDS: Record<string, string> = {
 const RETENTION_FIELDS: Record<string, string> = { 'retention.years': 'Nombre d’années après la clôture', 'retention.mode': 'À l’échéance' };
 const RETENTION_MODES: Record<string, string> = { announce: 'Signaler seulement', erase: 'Effacer' };
 
+/** Jours de travail de l'équipe (`workcal.team_set`) : mêmes mots que leur écran. */
+const WORKCAL_FIELDS: Record<string, string> = {
+  rhythm: 'Jours de la semaine',
+  rhythms: 'Rythme dans le temps',
+  alsaceMoselle: 'Jours fériés d’Alsace-Moselle',
+  closed: 'Fermetures de l’équipe',
+  worked: 'Jours travaillés exceptionnels',
+  holidaysOff: 'Jours fériés travaillés',
+};
+
+/** Valeur d'un de ces champs : le rythme et le jour férié en toutes lettres, les dates JJ/MM/AAAA. */
+function workcalText(field: string, v: string): string {
+  if (field === 'rhythm' && v.startsWith('{')) v = rhythmSummary(JSON.parse(v) as Parameters<typeof rhythmSummary>[0]);
+  const holiday = field === 'holidaysOff' ? /^(\S+) (\d{4})$/.exec(v) : null;
+  const found = holiday && frenchHolidays(Number(holiday[2]), { alsaceMoselle: true }).find((h) => h.key === holiday[1]);
+  if (found) return `${found.label} ${holiday[2]}`;
+  return v.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => formatDateFr(d) || d);
+}
+
+/** Ce qui a changé : un champ écrit avec la même valeur avant et après n'est pas montré. */
+export const shownChanges = (ev: Pick<AuditEvent, 'changes'>): AuditEvent['changes'] => ev.changes.filter((c) => JSON.stringify(c.before ?? null) !== JSON.stringify(c.after ?? null));
+
 /** Champ personnalisé de l'objet (ou du projet) de l'événement, par la définition de sa méthode. */
 function fieldDef(ev: AuditEvent, key: string, method: JournalMethod | null): FieldDef | undefined {
   if (!method) return undefined;
@@ -84,6 +109,7 @@ function fieldDef(ev: AuditEvent, key: string, method: JournalMethod | null): Fi
 
 export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod | null): string {
   if (PORTFOLIO_FIELDS[field] && ev.entityKind.startsWith('portfolio_')) return PORTFOLIO_FIELDS[field]!;
+  if (ev.entityKind === 'workcal_team' && WORKCAL_FIELDS[field]) return WORKCAL_FIELDS[field]!;
   if (GENERIC_FIELDS[field]) return GENERIC_FIELDS[field]!;
   if (RETENTION_FIELDS[field]) return RETENTION_FIELDS[field]!;
   const key = field.replace(/^fields\./, '');
@@ -111,8 +137,15 @@ export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod
   return 'Autre information';
 }
 
-export function changeValue(ev: AuditEvent, field: string, v: unknown, method: JournalMethod | null): string {
+/** L'événement change un « lien vers un élément » : il faut les éléments du projet pour dire lesquels. */
+export const changesLink = (ev: AuditEvent, method: JournalMethod | null): boolean => ev.changes.some((c) => c.field.startsWith('fields.') && fieldDef(ev, c.field.slice(7), method)?.type === 'reference');
+
+export function changeValue(ev: AuditEvent, field: string, v: unknown, method: JournalMethod | null, names?: ItemNames): string {
   if (v === null || v === undefined || v === '') return '(vide)';
+  if (ev.entityKind === 'workcal_team' && typeof v !== 'boolean') {
+    const lines = (Array.isArray(v) ? v : [v]).map((x) => workcalText(field, String(x)));
+    return lines.length > 0 ? lines.join(' ; ') : 'Aucun';
+  }
   if (field === 'status') return PROJECT_STATUS_LABELS[String(v)] ?? String(v);
   if (field === 'retention.mode') return RETENTION_MODES[String(v)] ?? String(v);
   if (field === 'currentPhase' || field === 'phase') return method?.definition.phases.find((p) => p.key === v)?.label ?? 'une étape de la méthode';
@@ -126,7 +159,7 @@ export function changeValue(ev: AuditEvent, field: string, v: unknown, method: J
   if (planned) return (planned[1] === 'purpose' ? AGENDA_PURPOSE_LABELS[v as AgendaPurpose] : AGENDA_OUTCOME_LABELS[v as AgendaOutcome]) ?? String(v);
   if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
   if (field.startsWith('fields.')) {
-    const text = displayValue(fieldDef(ev, field.slice(7), method), v as FieldValue);
+    const text = displayValue(fieldDef(ev, field.slice(7), method), v as FieldValue, names);
     if (text) return text;
   }
   if (Array.isArray(v)) return v.join(', ');

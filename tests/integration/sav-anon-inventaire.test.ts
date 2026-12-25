@@ -39,7 +39,7 @@ const TABLES_FIGEES = [
   'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_extra', 'board_intake', 'board_limits', 'board_models',
   'board_placements', 'board_status_choice', 'board_views', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_connections', 'connector_google_accounts', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_files', 'connector_mail_proposals', 'connector_mail_sends', 'connector_storage_accounts', 'connector_syncs',
-  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_origin_marks', 'document_versions', 'document_working_copies',
+  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_openings', 'document_origin_marks', 'document_versions', 'document_working_copies',
   'event_chain', 'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
@@ -49,7 +49,7 @@ const TABLES_FIGEES = [
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
-  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies',
+  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies', 'ui_drafts',
   'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
   // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
@@ -63,6 +63,8 @@ const TABLES_FIGEES = [
   'mailsend_phrases',
   // D-589 : réglages et trace du renvoi vers un outil, propres au poste.
   'connector_writeback', 'connector_writeback_sends',
+  // D-586 : clés du coffre de ce poste encore à retirer après un effacement.
+  'connector_secrets_to_forget',
   // ATQ-02 (audit du 21/12/2026) : marque « venu d'Internet » d'une version de modèle, propre au poste.
   'template_origin_marks',
   // Corbeille commune (D-326) : trace minimale des suppressions définitives.
@@ -85,13 +87,19 @@ const TABLES_FIGEES = [
   'stored_contents',
   'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
   // D-532 : registre des changements de l'équipe.
-  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_unsent',
+  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_kept', 'team_given', 'team_unsent',
   // D-538 : fichiers échangés avec l'équipe.
   'team_files_sent', 'team_files_known', 'team_files_doubted', 'team_files_posed',
   // D-533 : l'équipe, vue de cet ordinateur.
   'team_self', 'team_acts', 'team_invitations',
+  // D-547 : contenus fermés des feuilles de secours de l'équipe.
+  'team_sheets',
   // D-537 : saisies à vérifier.
   'team_review_kept', 'team_review_read', 'team_review_redone',
+  // D-618 : avis de l'équipe.
+  'team_notices_seen',
+  // D-544 : taux d'un projet partagé, notes et taux fermés pour leurs lecteurs.
+  'resources_project_rates', 'sealed_keys', 'sealed_notes', 'sealed_rates', 'team_shown_notes', 'team_drawn_keys',
 ];
 
 /**
@@ -102,6 +110,7 @@ const HORS_EXPORT: Record<string, string> = {
   team_self: 'place de cet ordinateur dans l’équipe, et sa demande d’entrée (D-533)',
   team_acts: 'actes signés de l’équipe reçus ici : ils se reçoivent de nouveau, jamais d’un export (D-533)',
   team_invitations: 'invitations faites sur ce poste, avec leur code (D-533)',
+  team_sheets: 'contenus fermés des feuilles de secours de l’équipe, gardés pour les remettre en place (D-547)',
   project_signers: 'personnes que ce poste a reconnues (F1B, D-88)',
   survey_ballot_answers: 'réponses brutes d’un sondage anonyme encore ouvert (SONDAGES D2 ; réponse du propriétaire D-260 : « Garder et prévenir »)',
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
@@ -111,6 +120,7 @@ const HORS_EXPORT: Record<string, string> = {
   myday_plan: 'plan du jour, propre au poste (D-563) ; la sauvegarde complète le garde',
   myday_timer: 'minuteur en cours, propre au poste (D-562) ; la sauvegarde complète le garde',
   ui_unsaved_copies: 'saisies mises à l’abri avant le verrouillage de l’espace, propres au poste (FDP-04, audit du 21/12/2026) ; la sauvegarde complète les garde',
+  ui_drafts: 'brouillons de documents et de méthodes gardés pendant l’écriture, propres au poste (relecture de la version 2) ; la sauvegarde complète les garde',
   stored_contents: 'empreintes des contenus gardés par l’application (D-500) : refaites par les lignes qui les citent',
   event_chain: 'empreintes chaînées du Journal propres au poste (D-397) : recalculées sur le poste qui reçoit',
   document_origin_marks: 'marque « venu d’Internet » relevée à l’import sur ce poste (SEC-N17, D-377) : un autre poste juge lui-même un document reçu',
@@ -136,6 +146,7 @@ const HORS_EXPORT: Record<string, string> = {
   project_files_aside: 'fichiers de cette suite restés sur ce poste (D-485)',
   project_takes_begun: 'reprises de dossier commencées sur ce poste et pas finies (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
+  connector_secrets_to_forget: 'noms techniques de clés du coffre de ce poste, à retirer après un effacement, sans aucun secret (D-586)',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
   team_scopes: 'projets que ce poste échange avec l’équipe (D-532)',
   team_writer: 'identité sous laquelle ce poste écrit dans l’équipe (D-532)',
@@ -151,6 +162,8 @@ const HORS_EXPORT: Record<string, string> = {
   team_sent: 'dernier lot déposé par ce poste (D-532)',
   team_looked: 'projets de l’équipe lus en entier sur ce poste (D-532)',
   team_links: 'suite contrôlée des lots reçus, encore chiffrés (D-532)',
+  team_kept: 'lots reçus, encore chiffrés, à redonner à un autre ordinateur de l’équipe (D-533)',
+  team_given: 'noms des lots redonnés par ce poste, encore dans le dossier partagé (D-533)',
   team_unsent: 'saisies jamais parties, à redonner sous une identité neuve (D-532)',
   team_files_sent: 'fichiers que ce poste a déposés pour l’équipe (D-538)',
   team_files_known: 'fichiers déjà échangés par ce poste, par projet (D-538)',
@@ -159,6 +172,9 @@ const HORS_EXPORT: Record<string, string> = {
   team_review_kept: 'lignes gardées malgré une suppression, à lire par la personne (D-537)',
   team_review_read: 'saisies à vérifier déjà lues sur ce poste (D-537)',
   team_review_redone: 'identifiant neuf d’une création refusée puis proposée à nouveau (D-537)',
+  team_notices_seen: 'ce que la personne de ce poste a déjà vu des changements de l’équipe : des identifiants seulement (D-618)',
+  team_shown_notes: 'valeur fermée d’où vient la note montrée, ou note à fermer quand le coffre sera ouvert (D-544)',
+  team_drawn_keys: 'identifiants des clés tirées par ce poste, sans aucune clé (D-544)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
@@ -432,7 +448,6 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     project_id: ID,
     view_key: technique('clé de la vue de la méthode'),
     name: libre('nom de l’affichage, saisi par une personne'),
-    config: libre('JSON de l’affichage : le filtre gardé peut citer des responsables et un texte cherché'),
     is_default: ETAT,
     created_at: DATE,
     updated_at: DATE,
@@ -618,7 +633,6 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     decided_on: DATE,
     decision: libre('texte de la décision, saisi'),
     rationale: libre('motifs, saisis'),
-    inputs: libre('données d’entrée figées (JSON : noms de projets, de programmes, de directions, de critères, personnes de la simulation de charge) : noms connus et adresses remplacés ; un nom inconnu de l’espace reste'),
     created_at: DATE,
   },
   portfolio_arbitration_projects: { arbitration_id: ID, project_id: ID, position: technique('rang du projet dans l’arbitrage'), note: libre('effet sur le projet, saisi') },
@@ -702,6 +716,23 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     unit: technique('unité de charge du taux'),
     updated_at: DATE,
   },
+  resources_project_rates: {
+    project_id: ID,
+    person_id: PERSONNE,
+    currency: technique('devise du taux (le montant et sa valeur fermée sont retirés)'),
+    unit: technique('unité de charge du taux'),
+    updated_at: DATE,
+    due_at: DATE,
+  },
+  sealed_keys: {
+    project_id: ID,
+    person_id: PERSONNE,
+    key_id: ID,
+    device_id: ID,
+    giver_id: ID,
+  },
+  sealed_notes: { item_id: ID, person_id: PERSONNE, day: DATE, project_id: ID },
+  sealed_rates: { project_id: ID, person_id: PERSONNE },
   survey_defs: {
     deleted_at: DATE,
     id: ID,
@@ -964,6 +995,20 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
       doc_review_reviewers: { given_as: ['delegations[].holder'] },
       flows: { spec: ['only[].name', 'then[].name'] },
+      automation_buttons: { steps: ['steps[].name'] },
+      board_views: { config: ['filter.people[]'] },
+      portfolio_arbitrations: {
+        inputs: [
+          'workload.result.resource',
+          'workload.result.persons[].resource',
+          'workload.result.options[].projects[].moves[].resourceBefore',
+          'workload.result.options[].projects[].moves[].resourceAfter',
+          'workload.result.options[].writes[].fields.*',
+          'workload.result.options[].writes[].before.*',
+          'workload.result.options[].writes[].parts.before[].resource',
+          'workload.result.options[].writes[].parts.after[].resource',
+        ],
+      },
       ui_preferences: { data: ['searches[].person.name'] },
     });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);

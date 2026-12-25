@@ -2,7 +2,7 @@
  * Textes des règles d'échéance (T12c). Mots simples ; chaque phrase est vraie et comparée au comportement par un essai (leçon 8). Dits à l'écran seulement :
  * **rien n'est écrit au Journal quand une règle d'échéance ne peut pas agir** (projet prêté sans accord, pause, lecture seule). Aucun titre de carte.
  */
-export const DUE_PAUSED = 'les automatisations sont en pause';
+export const DUE_PAUSED = 'les automatismes sont en pause';
 export const DUE_READ_ONLY = 'ce projet ne se modifie pas (clos, archivé, reçu en lecture seule ou rendu depuis ce poste)';
 export const DUE_LENT = 'le projet est prêté depuis ce poste, les règles d’échéance reprendront quand il sera rendu';
 export const DUE_REFUSED = 'la modification a été refusée';

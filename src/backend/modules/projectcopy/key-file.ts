@@ -10,7 +10,7 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { PosError } from '../../../core/contracts/errors';
-import { PROJECT_KEY_FORMAT, PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_PREVIOUS, PROJECT_KEY_MAX_TAKEN, PROJECT_KEY_VERSION } from '../../../core/contracts/project-copy';
+import { PROJECT_KEY_ENVELOPE_VERSION, PROJECT_KEY_FORMAT, PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_PREVIOUS, PROJECT_KEY_MAX_TAKEN, PROJECT_KEY_VERSION } from '../../../core/contracts/project-copy';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { secretPasswordProblem } from '../../../core/domain/workspace-password';
@@ -43,7 +43,7 @@ const PasswordEnvelopeSchema = z.strictObject({
 
 const KeyFileSchema = z.strictObject({
   format: z.literal(PROJECT_KEY_FORMAT),
-  formatVersion: z.literal(PROJECT_KEY_VERSION),
+  formatVersion: z.union([z.literal(1), z.literal(PROJECT_KEY_VERSION)]),
   folderId: uuid,
   projectId: uuid,
   keyId: uuid,
@@ -128,7 +128,7 @@ export class ProjectKeyring {
 
 /* ------------------------------------------------------------------ Enveloppes */
 
-const boundTo = (h: Head): [string, number, string, string, string] => [PROJECT_KEY_FORMAT, PROJECT_KEY_VERSION, h.folderId, h.projectId, h.keyId];
+const boundTo = (h: Head): [string, number, string, string, string] => [PROJECT_KEY_FORMAT, PROJECT_KEY_ENVELOPE_VERSION, h.folderId, h.projectId, h.keyId];
 /** Contexte de l'enveloppe de secours : le format figé n'a que trois champs, le dossier et le projet tiennent dans le deuxième. */
 const recoveryContext = (h: Head): EnvelopeContext => ({ format: PROJECT_KEY_FORMAT, workspaceId: `dossier:${h.folderId}:${h.projectId}`, keyId: h.keyId });
 
@@ -210,6 +210,13 @@ export function drawProjectKey({ folderId, projectId }: ProjectIdentity, project
   const envelopes = { workspace: workspaceEnvelope(head, key, projects), recovery: recoveryEnvelope(head, key, sheet), password: null };
   return sealed({ format: PROJECT_KEY_FORMAT, formatVersion: PROJECT_KEY_VERSION, ...head, envelopes, previous: [] }, key);
 }
+
+/** Même fichier, dit de la version d'aujourd'hui ; `null` : il l'est déjà. Aucune enveloppe ne change, le mot de passe n'est pas à redonner. */
+export const raisedKeyFile = (file: ProjectKeyFile, ring: ProjectKeyring): ProjectKeyFile | null =>
+  file.formatVersion === PROJECT_KEY_VERSION ? null : sealed({ ...unsealed(file), formatVersion: PROJECT_KEY_VERSION }, ring.key());
+
+/** Même fichier, tel que la version 1 l'écrivait : pour reconnaître dans le dossier un fichier d'avant, posé à moitié ou sans une enveloppe. */
+export const formerKeyFile = (file: ProjectKeyFile, ring: ProjectKeyring): ProjectKeyFile => sealed({ ...unsealed(file), formatVersion: 1 }, ring.key());
 
 /** Même clé, enveloppe de secours refermée pour `sheet` (`null` : retirée). */
 export function withRecoverySheet(file: ProjectKeyFile, ring: ProjectKeyring, sheet: RecoveryRecipient | null): ProjectKeyFile {

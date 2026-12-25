@@ -4,6 +4,7 @@
  */
 import { SHELL_KEYS } from '../../../core/ui/templates';
 import { spaceOfEntry, type SpaceKey } from '../../../core/ui/spaces';
+import { maySpaceExit } from '../../components/before-close';
 import type { LeaveGuard, Route } from '../navigation';
 
 /** Entrées du cadre de l'espace, avec leur libellé et leur écran. */
@@ -165,7 +166,7 @@ export async function closeWorkspaceGuarded(
   nav: Pick<GuardedNavigator, 'leaveWorkspace' | 'setGuard'>,
   close: () => Promise<unknown>,
 ): Promise<{ outcome: 'refused' | 'closed' } | { outcome: 'failed'; error: unknown }> {
-  if (!(await nav.leaveWorkspace())) return { outcome: 'refused' };
+  if (!(await nav.leaveWorkspace()) || !(await maySpaceExit())) return { outcome: 'refused' };
   try {
     await close();
   } catch (error) {

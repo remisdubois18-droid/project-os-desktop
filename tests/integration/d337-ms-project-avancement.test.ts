@@ -129,7 +129,7 @@ describe('import d’un planning avec son avancement et sa référence', () => {
     expect(row('Maquetter').progress).toEqual({ percentComplete: 30, actualStart: '2026-01-12', actualEnd: null });
     expect(row('Recetter').progress).toBeUndefined();
     expect(row('Futur').progress).toBeUndefined();
-    expect(row('Futur').warnings.join(' ')).toMatch(/^Avancement non repris : Une date réelle va du 1er janvier 2000 au 31 décembre 2999\.|Avancement non repris : Une date réelle ne peut pas être après aujourd’hui/);
+    expect(row('Futur').warnings.join(' ')).toMatch(/Avancement non repris : Une date réelle (?:va du 1er janvier 2000 au 31 décembre 2999\.|ne peut pas être après aujourd’hui)/);
     expect(row('Futur').status).toBe('create');
     expect(p.referenceRows).toBe(3);
 
@@ -154,7 +154,7 @@ describe('import d’un planning avec son avancement et sa référence', () => {
     const upd = await app.call('imports.preview', { target: { projectId }, sourcePath: path, typeKey: 'action', settings });
     const m = upd.rows.find((r) => r.title === 'Maquetter')!;
     expect(m.status).toBe('update');
-    expect(m.changes).toEqual([{ label: 'Avancement', before: '30 %, début réel 2026-01-12', after: '60 %, début réel 2026-01-12' }]);
+    expect(m.changes).toEqual([{ label: 'Avancement', before: '30 %, début réel 12/01/2026', after: '60 %, début réel 12/01/2026' }]);
     // « Futur » (créée à la première importation, sans avancement) est laissée de côté : seule Maquetter change.
     const skipFutur: ImportSettings = { ...settings, decisions: Object.fromEntries(upd.rows.filter((r) => r.title === 'Futur').map((r) => [String(r.index), 'skip' as const])) };
     const confirmed = await app.call('imports.preview', { target: { projectId }, sourcePath: path, typeKey: 'action', settings: skipFutur });

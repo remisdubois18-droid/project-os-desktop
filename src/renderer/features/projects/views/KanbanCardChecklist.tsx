@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { Checklist } from '../../../../core/contracts/api/checklists';
 import { call, toApiError } from '../../../api/client';
+import { refusal } from '../../../api/refusal';
 import { useQuery } from '../../../api/hooks';
 import { useToast } from '../../../components/toast';
 
@@ -22,8 +23,8 @@ export function KanbanCardChecklist({ id, itemId, itemRef, readOnly }: { id: str
     try {
       setFresh(await call('checklist.toggle', { id: entry, done }));
     } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
+      const { title, lines } = refusal(toApiError(e));
+      toast.error(title, lines);
     } finally {
       setSaving(null);
     }

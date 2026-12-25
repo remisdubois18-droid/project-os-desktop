@@ -7,7 +7,7 @@
  */
 import type { AskSourceRef } from '../../../core/contracts/api/providers';
 import { Badge } from '../../components/ui';
-import { CopyButton } from './conversation-parts';
+import { CopyButton } from '../../components/CopyButton';
 
 export interface AnswerViewProps {
   text: string;

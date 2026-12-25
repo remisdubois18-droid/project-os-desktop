@@ -46,7 +46,7 @@ describe('bandeau « supprimé » de la fiche', () => {
   it('désactivé avec sa raison pour un projet clôturé, archivé ou supprimé ; la raison est reliée au bouton', () => {
     const reasons = {
       closed: 'Ce projet est clôturé : rouvrez-le pour restaurer cet élément.',
-      archived: 'Ce projet est archivé : désarchivez-le pour restaurer cet élément.',
+      archived: 'Ce projet est archivé : sortez-le des archives, puis rouvrez-le pour restaurer cet élément.',
     } as const;
     for (const status of ['closed', 'archived'] as const) {
       const out = html({ project: { status } });
@@ -87,6 +87,6 @@ describe('voie (b) : le composant partagé et les réexportations d’A4', () =>
     expect(restoreMessage(item({ ref: 'A-3', title: 'Relancer' }), { name: 'Alpha' })).toBe('A-3 « Relancer » est revenu dans le projet « Alpha ».');
     expect(restoreMessage(item({ ref: 'A-3', title: 'Relancer' }))).toBe('A-3 « Relancer » est revenu dans ce projet.');
     expect(restoreBlockedReason({ status: 'closed' })).toBe('Ce projet est clôturé : rouvrez-le pour restaurer cet élément.');
-    expect(restoreBlockedReason({ status: 'archived' })).toBe('Ce projet est archivé : désarchivez-le pour restaurer cet élément.');
+    expect(restoreBlockedReason({ status: 'archived' })).toBe('Ce projet est archivé : sortez-le des archives, puis rouvrez-le pour restaurer cet élément.');
   });
 });

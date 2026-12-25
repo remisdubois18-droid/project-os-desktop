@@ -24,7 +24,7 @@ export interface ToolTarget {
 }
 
 export class ToolLogins extends LoginKeeper<ToolTarget> {
-  protected readonly notConnected = 'Cette connexion n’est pas reliée à l’outil : « Se connecter » dans « Accès et politique ». Rien n’est lu ni écrit.';
+  protected readonly notConnected = 'Cette connexion n’est pas reliée à l’outil : « Se connecter à l’outil » dans « Accès à l’outil ». Rien n’est lu ni écrit.';
   protected tokenKey = (id: string) => `connectors/tool-${id}`;
   protected accountName = () => '';
 

@@ -189,8 +189,12 @@ const quantity = z.number().finite().min(0, 'Le temps saisi est un nombre positi
  * avec une quantité nulle ou absente est refusée par le service (« une note accompagne un temps »).
  */
 const note = z.string().max(TIME_NOTE_MAX, NOTE_TOO_LONG).refine(isOneLine, NOTE_ONE_LINE);
+/**
+ * D-562 : `expected` est le temps que la case montrait quand la personne a commencé sa saisie (`null` ou 0 : aucun). S'il a changé depuis,
+ * `CONFLICT` et rien n'est écrit. Un appelant qui envoie une valeur lue avant le donne toujours ; absent, la valeur remplace l'ancienne.
+ */
 const cells = z
-  .array(z.strictObject({ itemId: idSchema, day, quantity: quantity.nullable(), note: note.nullable().optional() }))
+  .array(z.strictObject({ itemId: idSchema, day, quantity: quantity.nullable(), expected: quantity.nullable().optional(), note: note.nullable().optional() }))
   .min(1, 'Aucun temps à enregistrer.')
   .max(TIME_ENTRIES_MAX, `Un enregistrement porte ${TIME_ENTRIES_MAX} cases au plus.`);
 

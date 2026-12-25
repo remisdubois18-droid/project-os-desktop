@@ -281,7 +281,7 @@ export const documentsParams = {
    * PLAN-PDF (UC-16) : imprime la frise du projet (vue Planning) **telle qu'affichée** : PDF A4 paysage, pages numérotées, titre du projet et
    * date de production sur chaque page. Lecture seule (aucune écriture dans une table, aucun événement). L'écran envoie l'échelle réellement
    * dessinée (`scale` : jour, semaine ou mois), le regroupement (`groupBy`) et, par groupe, les identifiants des éléments datés qu'il montre,
-   * puis ceux de « Non planifiés » ; **les dates viennent du serveur** (règle `planningSpan`), qui croise chaque identifiant avec les
+   * puis ceux de « Non planifiés » ; **les dates viennent du serveur** (règle `shownSpans`), qui croise chaque identifiant avec les
    * éléments du projet (`items.list`) : un identifiant inconnu, d'un autre projet, supprimé, d'un autre type que la vue ou illisible est ignoré sans le
    * dire, et aucun titre d'un élément non lu n'atteint le document. Un élément dans plusieurs groupes (étiquettes) est imprimé dans chacun et
    * compté une fois. Bornes : 100 groupes, 500 identifiants par groupe, 2 000 au total ; une frise de plus de 400 unités de temps est refusée
@@ -355,11 +355,13 @@ export const documentsParams = {
    * SCHEMAS — **enregistre une nouvelle version** d'un schéma existant. `baseVersion` (numéro de la version que l'écran a ouverte) est
    * **exigée** : refus `CONFLICT` si une version plus récente existe (rien n'est écrasé ; la personne rouvre le schéma). Refusé si le document
    * n'est pas un schéma (`.posschema`). Une copie de travail modifiée hors de l'application est d'abord conservée comme version, comme pour
-   * `documents.importVersion`. Journal : « Version N du schéma enregistrée ».
+   * `documents.importVersion`. Journal : « Version N du schéma enregistrée ». `baseVersionId` : l'identifiant de cette version, que
+   * l'écran envoie toujours ; il décide seul (règle au-dessus de `documents.saveNativeVersion`).
    */
   'documents.saveDiagramVersion': z.strictObject({
     documentId: idSchema,
     baseVersion: z.number({ error: 'La version de départ du schéma est exigée.' }).int().min(1),
+    baseVersionId: idSchema.optional(),
     content: diagramModelSchema,
     note: text(2000).optional(),
   }),
@@ -380,8 +382,9 @@ export const documentsParams = {
    * avec le motif. La réponse d'un document Word ne change pas.
    * D-288 (Doc-I, ajout) — document Word : `comments`, `revisions` (et `reviewOmitted`), `header`, `footer`, présents seulement si le
    * fichier en porte ; lus sans rien écrire. Partie des commentaires, de l'en-tête ou du pied illisible : `editable: false` avec le motif.
+   * `commonWith` (D-538) : lit la dernière version que `versionId` et cette version-là ont en commun, d'où part leur fusion.
    */
-  'documents.readNative': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  'documents.readNative': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), commonWith: idSchema.optional() }),
   /**
    * D-288 (Doc-F, ajout) — **relevé de préservation** d'une version d'un DOCX, XLSX ou PPTX : partie par partie du paquet (texte,
    * styles, en-têtes et pieds, commentaires, médias, propriétés, structure), « identique », « modifiée », « ajoutée » ou « retirée »
@@ -406,11 +409,23 @@ export const documentsParams = {
    * fois. Le fichier est écrit par le service (paquet de départ, seule la partie principale réécrite ; blocs gardés à l'octet) :
    * version DOCX immuable, les précédentes restent. Une copie de travail modifiée hors de l'application est d'abord conservée comme
    * version, comme pour `documents.importVersion`. Journal : « Version N modifiée dans Project OS ».
+   *
+   * **L'identifiant d'une version fait foi, son numéro sert à la nommer** (D-538) : un numéro peut passer à la version d'un collègue
+   * quand elle arrive. `baseVersionId`, `sourceVersionId`, `merge.otherId`, `merge.commonId` disent quelles versions l'écran a lues ;
+   * présents, ils décident seuls, et le numéro qui les accompagne n'est plus lu. L'écran les envoie toujours (essai
+   * `ecran-identifiants-versions`). Le refus `CONFLICT` donne aussi `details.latestVersionId`.
    */
   'documents.saveNativeVersion': z.strictObject({
     documentId: idSchema,
     baseVersion: z.number({ error: 'La version de départ du document est exigée.' }).int().min(1),
+    baseVersionId: idSchema.optional(),
     sourceVersion: z.number().int().min(1).optional(),
+    sourceVersionId: idSchema.optional(),
+    /**
+     * Fusion d'un brouillon avec la version arrivée (`sourceVersionId`) : la version d'où partait le brouillon. La nouvelle version les
+     * reprend toutes les deux.
+     */
+    draftVersionId: idSchema.optional(),
     blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks, `Un document compte au plus ${NATIVE_LIMITS.blocks} blocs.`),
     note: text(2000).optional(),
     /** D-608 (ajout) — document Word : images nouvelles, citées par leur repère dans `blocks`. */
@@ -446,7 +461,7 @@ export const documentsParams = {
      * C) ». `other` différente de la version de départ, `common` plus ancienne que les deux, toutes existantes : sinon
      * `VALIDATION`, rien d'écrit. Le résultat (`blocks`) est calculé à l'écran par `core/documents/native-merge.ts`.
      */
-    merge: z.strictObject({ other: z.number().int().min(1), common: z.number().int().min(1) }).optional(),
+    merge: z.strictObject({ other: z.number().int().min(1), otherId: idSchema.optional(), common: z.number().int().min(1), commonId: idSchema.optional() }).optional(),
   }),
   /**
    * D-288 (Doc-A, ajout) — **exporte** une version d'un document Word sans programme tiers : `docx`, copie à l'identique du fichier
@@ -631,6 +646,8 @@ export const documentsParams = {
     fields: fieldValuesSchema.optional(),
     /** Version publiée du modèle à utiliser (projet historique) ; la dernière publiée par défaut. */
     templateVersion: z.number().int().positive().optional(),
+    /** La même, par son identifiant : c'est lui que l'écran envoie, et il décide seul. */
+    templateVersionId: idSchema.optional(),
     /**
      * Reprise des valeurs d'un autre document (B3) : des **clés seulement**. Le serveur relit la version d'origine, refait le
      * calcul et écrit la valeur qu'il a lue ; les clés de `fields` déclarent les champs du formulaire restés tels que
@@ -707,6 +724,7 @@ export const documentsParams = {
     projectId: idSchema,
     templateId: idSchema,
     templateVersion: z.number().int().positive().optional(),
+    templateVersionId: idSchema.optional(),
     fromDocumentId: idSchema,
     fromVersionId: idSchema.optional(),
     documentId: idSchema.optional(),
@@ -771,8 +789,8 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   /** D-590 : la page créée (version 1). */
   'documents.createPage': DocumentDetail;
   'documents.saveDiagramVersion': DocumentDetail;
-  /** SCHEMAS : version lue (`version`), dernière version du document (`latestVersion`, à rendre comme `baseVersion`), contenu validé, plan textuel. */
-  'documents.readDiagram': { documentId: string; versionId: string; version: number; latestVersion: number; title: string; content: AnyDiagramModel; outline: string };
+  /** SCHEMAS : version lue (`version`), dernière version du document (`latestVersionId`, à rendre comme `baseVersionId`), contenu validé, plan textuel. */
+  'documents.readDiagram': { documentId: string; versionId: string; version: number; latestVersion: number; latestVersionId: string; title: string; content: AnyDiagramModel; outline: string };
   /** D-288 (Doc-A) : version lue en blocs ; le document avec sa nouvelle version ; fichier exporté (`engine` : « Project OS »). */
   'documents.readNative': NativeDocument;
   'documents.readPageFile': ImportedPage & { fileName: string };

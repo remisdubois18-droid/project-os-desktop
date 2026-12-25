@@ -20,6 +20,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef, Trait } from '../contra
 import { PERSON_NAME_MAX } from '../people';
 import { isIsoDate } from '../domain/dates';
 import { findType, findWorkflow, roleField } from '../domain/method-model';
+import { dueField as dueFieldOf } from '../domain/work-due';
 import { foldText } from '../domain/text';
 import { extractJsonObject } from './assistants';
 
@@ -122,7 +123,7 @@ export function proposalInstructions(method: MethodDefinition, typeKeys: readonl
     .filter((t): t is ObjectTypeDef => !!t)
     .map((t) => ({ t, states: findWorkflow(method, t.key)?.states ?? [] }))
     .filter((x) => x.states.length > 0);
-  const withDue = typeKeys.map((k) => findType(method, k)).filter((t): t is ObjectTypeDef => !!t && !!roleField(t, 'due'));
+  const withDue = typeKeys.map((k) => findType(method, k)).filter((t): t is ObjectTypeDef => !!t && !!dueFieldOf(method, t.key));
   // Responsable (D-332) : seulement avec une liste de personnes, sur les types dont le rôle `assignee` est un champ « personne ».
   const assignable = people.length > 0;
   const createWithAssignee = assignable ? creatable.filter((t) => !!assigneeField(t)) : [];
@@ -239,7 +240,7 @@ export function readAskProposals(raw: string, options: ReadAskProposalsOptions):
       const descField = roleField(type, 'description');
       if (description && descField && (descField.type === 'longtext' || descField.type === 'text')) fields[descField.key] = descField.type === 'text' ? description.replace(/\s+/g, ' ') : description;
       const due = oneLine(e.echeance, 20);
-      const dueField = roleField(type, 'due');
+      const dueField = dueFieldOf(method, type.key);
       if (due) {
         if (!isIsoDate(due)) warnings.push(`« ${title} » : échéance « ${due} » illisible, non reprise.`);
         else if (dueField) fields[dueField.key] = due;
@@ -285,7 +286,7 @@ export function readAskProposals(raw: string, options: ReadAskProposalsOptions):
         drafts.push({ kind: 'update', ref, itemId: target.itemId, typeKey: target.typeKey, fields: { [whoField.key]: name }, reason });
       } else {
         const due = oneLine(e.echeance, 20);
-        const dueField = roleField(type, 'due');
+        const dueField = dueFieldOf(method, target.typeKey);
         if (!dueField) {
           drop(`Changement n° ${n} : [${ref}] n’a pas d’échéance, écarté.`);
           continue;

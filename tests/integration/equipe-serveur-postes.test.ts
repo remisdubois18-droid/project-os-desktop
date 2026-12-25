@@ -38,8 +38,10 @@ class Poste extends TestPost {
         },
         adopt: (texte) => storeTeamPlace(settings, this.session.info.id, vues.get(texte)!(this.moi.team_id)),
         unfinished: () => null,
+        firstLots: async () => new Map<string, Uint8Array | null>(),
         forget: () => storeTeamPlace(settings, this.session.info.id, null),
         soon: () => undefined,
+        aside: async (work) => void (await work(this.transport(), AbortSignal.timeout(5_000)).catch(() => undefined)),
         lastSeenAt: () => null,
       },
     });
@@ -86,7 +88,7 @@ async function admet(par: Poste, qui: Poste, who: Parameters<TestPost['members']
 const nouveau = (name: string, admin = false) => ({ kind: 'new' as const, name, personId: null, admin });
 
 beforeEach(async () => {
-  Object.assign(EXCHANGE_TIMES, { openMs: 3_600_000, soonMs: 3_600_000, retryMs: 3_600_000, retryAtMostMs: 3_600_000 });
+  Object.assign(EXCHANGE_TIMES, { openMs: 3_600_000, soonMs: 3_600_000, againMs: 3_600_000, retryMs: 3_600_000, retryAtMostMs: 3_600_000 });
   env = testEnv();
   serveur = await new ServeurEssai().demarre();
   place = serveur.adresse();

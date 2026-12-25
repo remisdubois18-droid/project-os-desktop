@@ -1,17 +1,20 @@
 /**
  * L'équipe change de sorte de place (D-541) : ce que l'ancienne a de plus est porté dans la nouvelle. Se rejoue sans dommage : ce qui est déjà arrivé
  * n'est pas repris. Les lots d'ici repartent d'eux-mêmes au passage suivant ; ceux des autres ne passent que vers un serveur, par un administrateur,
- * et le serveur contrôle la signature de leur auteur.
+ * et le serveur contrôle la signature de leur auteur. `bringBack` remet ce que l'ancienne a perdu.
  */
 import { PosError } from '../../../../core/contracts/errors';
 import type { TeamCarried } from '../../../../core/contracts/api/team';
 import { TEAM_BLOB_KINDS, TeamTransportError, type TeamHead, type TeamTransport } from '../../../../core/contracts/team';
 import { isLotOf } from '../keys/envelope';
 import { isOneDevice } from './folder/causes';
+import { FolderTransport } from './folder/transport';
+import type { InBase, TeamLedger } from './ledger';
 import type { TeamDoor } from './server/door';
 import { ServerTransport } from './server/transport';
 
-export async function carryTeam(teamId: string, from: TeamTransport, to: TeamTransport, door: TeamDoor, signal: AbortSignal): Promise<TeamCarried> {
+/** `stays` : contenus qui ne valent qu'à l'ancienne place (`TeamLedger.localNames`). */
+export async function carryTeam(teamId: string, from: TeamTransport, to: TeamTransport, door: TeamDoor, signal: AbortSignal, stays: ReadonlySet<string> = new Set()): Promise<TeamCarried> {
   let heads: TeamHead[];
   try {
     heads = await from.heads(signal);
@@ -39,7 +42,7 @@ export async function carryTeam(teamId: string, from: TeamTransport, to: TeamTra
       const names = await unlessOneDevice(() => from.listBlobs(scope, kind, signal));
       if (names === null) isWhole = false;
       for (const { name } of names ?? []) {
-        if (already.has(name)) continue;
+        if (already.has(name) || stays.has(name)) continue;
         const bytes = await unlessOneDevice(() => from.getBlob({ scope, kind, name }, signal));
         if (bytes === null) isWhole = false;
         else await to.putBlob({ scope, kind, name }, bytes, signal);
@@ -78,8 +81,32 @@ async function carryLots(teamId: string, from: TeamTransport, to: ServerTranspor
     }
     return true;
   } catch (e) {
-    // Lots abîmés, mal formés ou retirés entre-temps d'un seul ordinateur : les autres passent.
-    if (e instanceof TeamTransportError ? e.reason === 'away' && !isOneDevice(e) : !PosError.is(e) || e.code !== 'VALIDATION') throw e;
+    if (!isOneSuite(e)) throw e;
     return false;
+  }
+}
+/** Lots abîmés, mal formés ou retirés entre-temps d'un seul ordinateur : les autres passent. */
+const isOneSuite = (e: unknown): boolean => (e instanceof TeamTransportError ? e.reason !== 'away' || isOneDevice(e) : PosError.is(e) && e.code === 'VALIDATION');
+
+/**
+ * Place perdue ou vidée (D-546) : chacun y redépose ses lots. Ceux d'un ordinateur parti de l'équipe, ou pas encore revenu à cette place, y sont remis par
+ * un autre qui les a reçus, tels que leur auteur les a signés ; vers un serveur, par celui d'un administrateur. Le reste du temps, rien ne manque.
+ */
+export async function bringBack(ledger: TeamLedger, transport: TeamTransport, heads: readonly TeamHead[], door: TeamDoor | undefined, signal: AbortSignal, local: InBase): Promise<void> {
+  if (!(transport instanceof FolderTransport || (transport instanceof ServerTransport && door?.isAdmin()))) return;
+  const missing = await local(() => ledger.missing?.(heads) ?? []);
+  if (missing.length === 0) return;
+  const here = new Set((await transport.signs(signal)).map((s) => s.deviceId));
+  for (const lots of missing.filter((m) => m.isGone || !here.has(m.deviceId))) {
+    try {
+      for (let { from } = lots; ; ) {
+        const envelopes = await local(() => ledger.resend!({ ...lots, from }));
+        if (envelopes.length === 0) break;
+        await transport.bring(lots.scope, lots.signKey, from, envelopes, signal);
+        from += envelopes.length;
+      }
+    } catch (e) {
+      if (!isOneSuite(e)) throw e;
+    }
   }
 }

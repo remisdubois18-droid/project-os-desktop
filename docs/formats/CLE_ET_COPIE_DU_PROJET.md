@@ -47,7 +47,7 @@ même Espace de travail montrent le même identifiant de clé des projets et la 
 ```json
 {
   "format": "project-os/project-key",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "folderId": "uuid du dossier (fiche d'identité)",
   "projectId": "uuid du projet",
   "keyId": "uuid de la clé",
@@ -61,8 +61,12 @@ même Espace de travail montrent le même identifiant de clé des projets et la 
 }
 ```
 
-Les octets sont en base64. `recovery` et `password` valent `null` s'il n'y en a pas. Aucun autre champ n'est admis. Une version supérieure à 1
+Les octets sont en base64. `recovery` et `password` valent `null` s'il n'y en a pas. Aucun autre champ n'est admis. Une version supérieure à 2
 est refusée sans rien modifier.
+
+**Version 2** (D-619) : même contenu que la version 1, qui se lit toujours. Elle dit aux versions 0.9 de Project OS que les copies du dossier ne sont
+plus pour elles : sans quoi elles proposeraient la dernière copie qu'elles savent lire, périmée, et prendraient le dossier. Un fichier en version 1 est
+réécrit avant la première copie faite après la mise à jour. Aucune enveloppe ne change : `lien` garde son `1`, le mot de passe n'est pas à redonner.
 
 **Écriture commune.** `[a, b, …]` est le texte JSON sans espace, en UTF-8. `lien` = `"project-os/project-key", 1, folderId, projectId, keyId`.
 Chiffrement : AES-256-GCM. Dérivation : HKDF-SHA-256, 32 octets.
@@ -122,6 +126,7 @@ données », au changement du mot de passe, à la réfection et au retrait de la
   mot de passe ou « Je ne le partage plus » (`password_dropped_at`).
 - **Projet qui a déjà 64 anciennes clés** : geste refusé avant toute écriture, avec son nom. À la corbeille ou dans un ancien dossier, il ne bloque
   rien : les 64 plus récentes sont gardées.
+- **Dossier tenu à plusieurs (D-538)** : seul l'ordinateur que la fiche nomme y dépose la copie du projet et en a la clé. Les autres n'y déposent rien.
 - **Dossier tenu par un autre Espace de travail** : laissé tel quel et nommé à part. Seule la personne qui le tient peut en changer la clé.
 
 Ce qui reste lisible pour une personne écartée : les copies faites avant, les documents en clair, et un dossier absent tant qu'il n'est pas revenu.
@@ -182,6 +187,7 @@ jamais le même fichier. Seuls ces noms exacts comptent : une copie en double fa
 | fermeture de l'Espace de travail ou de l'application | 5 s au plus ; un dossier qui ne répond pas en 0,5 s est laissé | au-delà, on croit l'application bloquée |
 | verrouillage, veille | 2 s au plus | le système n'attend pas |
 | après l'ouverture | 15 s | rendre l'écran d'abord |
+| Espace de travail mis à jour par une version plus récente | comme après l'ouverture | la copie d'avant ne porte pas tout ce que cette version sait lire (`project_copies.structure`, D-619) |
 | copie en attente | 10 min, ou dès que le dossier répond | ne pas harceler un serveur absent |
 | alerte à l'écran | 3 jours sans copie d'un changement | un week-end débranché n'est pas une alerte |
 

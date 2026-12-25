@@ -3,6 +3,8 @@ import type { TeamActiveView, TeamDeviceConflictView } from '../../../core/contr
 import { call } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Button, ErrorBanner } from '../../components/ui';
+import { conflictText } from './sheet-texts';
+import { ofPerson } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 export function ConflictsPart({ team }: { team: TeamActiveView }) {
@@ -11,7 +13,7 @@ export function ConflictsPart({ team }: { team: TeamActiveView }) {
   const settle = async (c: TeamDeviceConflictView, lost: { id: string; label: string }) => {
     const ok = await askConfirm({
       title: `« ${lost.label} » est-il l’ordinateur perdu ?`,
-      message: `Il ne reviendra plus dans l’équipe. Le travail fait sur l’autre ordinateur de ${c.memberName} reviendra. Vérifiez de vive voix avec cette personne.`,
+      message: `Il ne reviendra plus dans l’équipe. Le travail fait sur l’autre ordinateur ${ofPerson(c.memberName)} reviendra. Vérifiez de vive voix avec cette personne.`,
       confirmLabel: 'Oui, c’est lui',
       cancelLabel: 'Revenir',
     });
@@ -23,8 +25,8 @@ export function ConflictsPart({ team }: { team: TeamActiveView }) {
       {team.conflicts.map((c) => (
         <article key={c.memberId} className="card team-request" data-conflict={c.memberName}>
           <div>
-            <h2>Quel ordinateur de {c.memberName} est perdu ou volé ?</h2>
-            <p className="muted small">Ces ordinateurs se sont retirés l’un l’autre de l’équipe. Aucun n’échange plus avant votre réponse.</p>
+            <h2>Quel ordinateur {ofPerson(c.memberName)} est perdu ou volé ?</h2>
+            <p className="muted small">{conflictText(c)}</p>
           </div>
           <div className="team-request-actions">
             {c.devices.map((d) => (

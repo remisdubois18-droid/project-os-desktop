@@ -34,7 +34,7 @@ import { ELEMENT_PACK_FORMAT, ELEMENT_PACK_FORMAT_VERSION } from '../packs/forma
 import { isSafeArchivePath } from '../domain/archive-paths';
 import { templateExtensions } from '../formats/matrix';
 import { checkEndpoint, originOf } from '../providers/endpoint';
-import { APPLY_NETWORK_WARNING, EXTENSION_CODE_API_VERSION, permissionDef, readNetworkWarning, readsAndSends } from './permissions';
+import { APPLY_NETWORK_WARNING, EXTENSION_CODE_API_VERSION, permissionDef, permissionName, readNetworkWarning, readsAndSends } from './permissions';
 import { EXTENSION_SIGNATURE_FILE } from './signature';
 
 export const EXTENSION_FORMAT = 'project-os/extension' as const;
@@ -205,7 +205,7 @@ export function parseManifest(text: string): ParsedManifest {
     findings.push(blocking('version', `Version invalide (« ${m.version} ») : format MAJEUR.MINEUR.CORRECTIF attendu, par exemple 1.0.0.`));
   }
   if (!SEMVER_PATTERN.test(m.compatibility.minAppVersion)) {
-    findings.push(blocking('compatibility', `Version minimale de l’application invalide (« ${m.compatibility.minAppVersion} ») : format 1.0.0 attendu.`));
+    findings.push(blocking('compatibility_invalid', `Version minimale de l’application invalide (« ${m.compatibility.minAppVersion} ») : format 1.0.0 attendu.`));
   }
   const license = m.license?.trim() || null;
   if (license !== null && !SPDX_PATTERN.test(license)) {
@@ -215,10 +215,10 @@ export function parseManifest(text: string): ParsedManifest {
   const execution = m.execution === undefined ? undefined : parseExecution(m.execution, findings);
   const network = m.network === undefined ? undefined : parseNetwork(m.network, findings);
   if (network && !permissions.includes('network.hosts')) {
-    findings.push(blocking('network', 'Le manifeste déclare des hôtes réseau sans demander la permission « network.hosts » : déclaration incohérente, l’extension est refusée.'));
+    findings.push(blocking('network', `Le manifeste déclare des hôtes réseau sans demander la permission « ${permissionName('network.hosts')} » : déclaration incohérente, l’extension est refusée.`));
   }
   if (permissions.includes('network.hosts') && m.execution !== undefined && m.network === undefined) {
-    findings.push(blocking('network', 'La permission « network.hosts » exige la liste des hôtes joints (champ « network.hosts » du manifeste).'));
+    findings.push(blocking('network', `La permission « ${permissionName('network.hosts')} » exige la liste des hôtes joints : elle manque dans le manifeste.`));
   }
   // EC-53 (D-08) : sortie d'IA relayée → jamais d'application sans confirmation.
   if (m.relaysAiOutput === true && permissions.includes('data.apply')) {
@@ -237,12 +237,12 @@ export function parseManifest(text: string): ParsedManifest {
   for (const p of permissions) {
     if (m.execution === undefined) {
       // Extension déclarative : aucune permission (règle inchangée).
-      findings.push(blocking('permission', `L’extension demande la permission « ${p} » : cette version du logiciel n’accorde aucune permission aux extensions déclaratives.`));
+      findings.push(blocking('permission', `L’extension demande la permission « ${permissionName(p)} », mais elle n’apporte que du contenu : aucune permission ne lui est accordée.`));
       continue;
     }
     const def = permissionDef(p);
-    if (!def) findings.push(blocking('permission', `L’extension demande la permission « ${p} », inconnue de cette version du logiciel : elle est refusée.`));
-    else if (!def.available) findings.push(blocking('permission_unavailable', `L’extension demande la permission « ${def.label} » (${p}), prévue mais pas encore disponible dans cette version du logiciel.`));
+    if (!def) findings.push(blocking('permission_unknown', `L’extension demande la permission « ${p} », inconnue de cette version du logiciel : elle est refusée.`));
+    else if (!def.available) findings.push(blocking('permission_unavailable', `L’extension demande la permission « ${def.label} », prévue mais pas encore disponible dans cette version du logiciel.`));
   }
 
   const contributions: ExtensionManifest['contributions'] = [];

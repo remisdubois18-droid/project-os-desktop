@@ -1,6 +1,6 @@
 /**
- * BAO-18, relance 1 — le guide (section ajoutée par BAO-18) dit ce que l'action suivante ne reprend pas et qu'un statut terminé « ailleurs que dans la
- * fiche » ne crée rien tout de suite.
+ * BAO-18, relance 1 — le guide (section ajoutée par BAO-18) dit ce que l'action suivante ne reprend pas. D-564 : il dit d'où l'on peut terminer une action,
+ * ce qui ne crée rien tout seul, et ce que chaque « Annuler » permet ensuite.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

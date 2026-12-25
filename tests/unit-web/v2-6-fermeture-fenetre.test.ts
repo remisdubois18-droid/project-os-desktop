@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { handleCloseRequest, registerDirtyGuard, registerGeneralClosePresenter } from '../../src/renderer/components/leave-guard';
+import { watchWindow } from '../../src/renderer/components/window-typing';
 
 const g = globalThis as unknown as { projectOsClose: object; document: object };
 const answers: boolean[] = [];
@@ -37,6 +38,19 @@ describe('V2-6 — fermeture de la fenêtre et saisies gardées', () => {
     await wait();
     expect(asked()).toBe(0);
     expect(answers).toEqual([true]);
+  });
+  it('une fenêtre où l’on a tapé, sans formulaire déclaré : la question est posée ; sans frappe, non', async () => {
+    const { asked } = setup();
+    let typed = true;
+    off.push(watchWindow(() => typed));
+    handleCloseRequest();
+    await wait();
+    expect(asked()).toBe(1);
+    expect(answers).toEqual([false]);
+    typed = false;
+    handleCloseRequest();
+    expect(asked()).toBe(1);
+    expect(answers).toEqual([false, true]);
   });
   it('aucune saisie gardée : réponse tout de suite, rien demandé', () => {
     const { asked } = setup();

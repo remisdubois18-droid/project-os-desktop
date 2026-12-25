@@ -10,6 +10,7 @@
  * du noyau. Proposé (P-9), à relire par le propriétaire.
  */
 import type { MigrationSide, ProjectFileReason } from '../contracts/project-file';
+import { MOTIVE_LENGTH } from '../contracts/project-relay';
 import { plural } from './text';
 
 export type RefusalSide = MigrationSide;
@@ -69,7 +70,7 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
     advice: `Vérifiez la date et l’heure des deux postes, puis réessayez. ${NOTHING_CHANGED}`,
   },
   motive_required: { finding: 'Ce fichier ne vous est pas adressé : le reprendre, c’est reprendre le projet sans l’accord de la personne qui le tenait.', advice: `Indiquez le motif de la reprise, puis réessayez. ${NOTHING_CHANGED}` },
-  motive_invalid: { finding: 'Le motif n’est pas valable : il doit faire de 3 à 500 caractères, sans caractère de contrôle ni code technique.', advice: `Corrigez le motif, puis réessayez. ${NOTHING_CHANGED}` },
+  motive_invalid: { finding: `Le motif n’est pas valable : il doit faire de ${MOTIVE_LENGTH}, sans caractère de contrôle ni code technique.`, advice: `Corrigez le motif, puis réessayez. ${NOTHING_CHANGED}` },
   recipient_invalid: { finding: 'Le nom de la personne à qui donner le projet n’est pas valable.', advice: `Écrivez un nom habituel, puis réessayez. ${NOTHING_WRITTEN}` },
   offer_changed: { finding: 'Ce fichier a changé depuis que vous l’avez regardé.', advice: `Regardez-le de nouveau avant de le reprendre. ${NOTHING_CHANGED}` },
   update_unknown: { finding: 'Ce projet n’a pas été donné ni rendu depuis ce poste : ce fichier ne le remplace pas.', advice: 'Gardez votre version. Rien n’a été modifié.' },
@@ -86,7 +87,10 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
   handed_back_update: { finding: 'Ce projet a été rendu depuis ce poste : seul un nouveau prêt ou don de ce projet peut être repris ici.', advice: `Gardez votre copie en lecture. ${NOTHING_CHANGED}` },
   handed_back_give: { finding: 'Ce projet a été rendu depuis ce poste.', advice: `Le donner ou le prêter revient à la personne qui le tient maintenant. ${NOTHING_WRITTEN}` },
   handed_back_redo: { finding: 'Ce projet a changé depuis son rendu.', advice: `Le fichier de retour n’est pas refait. ${NOTHING_WRITTEN}` },
+  team_shared: { finding: 'Ce projet est partagé avec votre équipe : il ne se passe pas aussi par un fichier.', advice: `Ouvrez-le à la personne depuis « Équipe », ou arrêtez d’abord le partage. ${NOTHING_WRITTEN}` },
+  team_received: { finding: 'Ce projet se partage avec votre équipe.', advice: `Il ne se reçoit pas par un fichier. La page « Équipe » dit si vous y avez accès. ${NOTHING_CHANGED}` },
   in_trash: { finding: 'Ce projet est dans la corbeille de ce poste.', advice: `Restaurez-le d’abord, puis recommencez. ${NOTHING_WRITTEN}` },
+  erased_here: { finding: 'Ce projet a été supprimé pour de bon de cet Espace de travail : il ne peut pas y revenir.', advice: `Ouvrez-le depuis un autre Espace de travail. ${NOTHING_CHANGED}` },
   // Signature des fichiers (F1B). Aucune phrase ne reprend un nom ni un repère du fichier.
   unsigned: {
     finding: 'Ce fichier a été fait avant l’arrivée de la signature : Project OS ne peut pas vérifier qui l’a fait.',
@@ -106,7 +110,7 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
   },
   signing_unavailable: {
     finding: 'Le coffre de ce poste n’est pas utilisable : le fichier ne peut pas être signé.',
-    advice: `Choisissez un coffre dans Paramètres › Coffre, puis réessayez. ${NOTHING_WRITTEN}`,
+    advice: `Choisissez un coffre dans Paramètres › Coffre à mots de passe, puis réessayez. ${NOTHING_WRITTEN}`,
   },
   name_invalid: { finding: 'Le nom de la personne n’est pas valable : de 1 à 80 caractères, sans caractère de contrôle ni code technique.', advice: `Corrigez-le, puis recommencez. ${NOTHING_CHANGED}` },
   own_signer: { finding: 'Ce fichier a été fait par ce poste : il est déjà reconnu.', advice: `Il n’y a rien à retirer. ${NOTHING_CHANGED}` },
@@ -154,16 +158,62 @@ const NOT_CARRIED: Record<string, (n: number) => string> = {
   connector_mail_sends: (n) => `${plural(n, 'message envoyé n’est', 'messages envoyés ne sont')} pas repris.`,
   'station:recordings': (n) => `${plural(n, 'enregistrement sonore n’est', 'enregistrements sonores ne sont')} pas repris.`,
   'station:recording_transcripts': (n) => `${plural(n, 'transcription n’est', 'transcriptions ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:ui_drafts': (n) => `${plural(n, 'brouillon d’un document n’est', 'brouillons d’un document ne sont')} pas repris.`,
   'station:timesheets_entries': (n) => `${plural(n, 'temps passé n’est', 'temps passés ne sont')} pas repris.`,
   'station:timesheets_remaining': (n) => `${plural(n, 'reste à faire en heures n’est', 'restes à faire en heures ne sont')} pas repris.`,
   'station:resources_assignments': (n) => `${plural(n, 'affectation de personne n’est', 'affectations de personnes ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:timesheets_visas': (n) => `${plural(n, 'visa de temps n’est', 'visas de temps ne sont')} pas repris.`,
+  'station:timesheets_review_settings': (n) => `${plural(n, 'réglage du visa des temps n’est', 'réglages du visa des temps ne sont')} pas repris.`,
   'station:connector_connections': (n) => `${plural(n, 'connexion à un autre outil n’est', 'connexions à d’autres outils ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:connector_syncs': (n) => `${plural(n, 'échange fait avec un autre outil n’est', 'échanges faits avec un autre outil ne sont')} pas repris.`,
+  'station:connector_writeback': (n) => `${plural(n, 'réglage d’envoi vers un autre outil n’est', 'réglages d’envoi vers un autre outil ne sont')} pas repris.`,
+  'station:connector_writeback_sends': (n) => `${plural(n, 'envoi fait vers un autre outil n’est', 'envois faits vers un autre outil ne sont')} pas repris.`,
+  'station:connector_agenda_connections': (n) => `${plural(n, 'agenda relié n’est', 'agendas reliés ne sont')} pas repris.`,
+  'station:connector_agenda_runs': (n) => `${plural(n, 'échange fait avec un agenda n’est', 'échanges faits avec un agenda ne sont')} pas repris.`,
+  'station:connector_channels': (n) => `${plural(n, 'canal de discussion n’est', 'canaux de discussion ne sont')} pas repris.`,
+  'station:connector_channel_sends': (n) => `${plural(n, 'message envoyé dans un canal n’est', 'messages envoyés dans un canal ne sont')} pas repris.`,
+  'station:connector_m365_sends': (n) => `${plural(n, 'message envoyé avec Microsoft 365 n’est', 'messages envoyés avec Microsoft 365 ne sont')} pas repris.`,
+  'station:personal_reminders': (n) => `${plural(n, 'rappel posé pour soi n’est', 'rappels posés pour soi ne sont')} pas repris.`,
+  'station:meeting_private_notes': (n) => `${plural(n, 'note privée de réunion n’est', 'notes privées de réunion ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:recording_captures': (n) => `${plural(n, 'enregistrement sonore en cours n’est', 'enregistrements sonores en cours ne sont')} pas repris.`,
+  'station:recording_consents': (n) => `${plural(n, 'accord d’enregistrement ou de transcription n’est', 'accords d’enregistrement ou de transcription ne sont')} pas repris.`,
+  'station:provider_answers': (n) => `${plural(n, 'réponse d’une IA n’est', 'réponses d’une IA ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:provider_fills': (n) => `${plural(n, 'trace d’un champ rempli par une IA n’est', 'traces de champs remplis par une IA ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:provider_runs': (n) => `${plural(n, 'demande faite à une IA n’est', 'demandes faites à une IA ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:retention_holds': (n) => `${plural(n, 'gel de l’effacement automatique n’est', 'gels de l’effacement automatique ne sont')} pas repris.`,
+  'station:retention_announcements': (n) => `${plural(n, 'annonce d’effacement n’est', 'annonces d’effacement ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:people_cited': (n) => `${plural(n, 'nom relevé pour le projet partagé n’est', 'noms relevés pour le projet partagé ne sont')} pas repris.`,
+  'station:resources_project_rates': (n) => `${plural(n, 'taux propre à ce projet n’est', 'taux propres à ce projet ne sont')} pas repris.`,
+  'station:sealed_rates': (n) => `${plural(n, 'taux réservé à certaines personnes n’est', 'taux réservés à certaines personnes ne sont')} pas repris.`,
+  'station:sealed_notes': (n) => `${plural(n, 'note de temps réservée à certaines personnes n’est', 'notes de temps réservées à certaines personnes ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:sealed_keys': (n) => `${plural(n, 'accès réservé d’un membre de l’équipe n’est', 'accès réservés des membres de l’équipe ne sont')} pas repris.`,
+  'station:team_drawn_keys': (n) => `${plural(n, 'clé d’équipe n’est', 'clés d’équipe ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:team_shown_notes': (n) => `${plural(n, 'note montrée à une personne n’est', 'notes montrées à une personne ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:ui_unsaved_copies': (n) => `${plural(n, 'saisie non enregistrée n’est', 'saisies non enregistrées ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  portfolio_scores: (n) => `${plural(n, 'note de priorité donnée au projet n’est', 'notes de priorité données au projet ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   ui_preferences: (n) => `${plural(n, 'préférence d’affichage n’est', 'préférences d’affichage ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
 };
+
+/** Rangement du projet propre à ce poste (dossier, copies, prêts) : plusieurs tables, une seule phrase, sans nombre. */
+const PROJECT_PLACE = /^station:project_(folder|cop(y|ies)|relays)/;
+const PROJECT_PLACE_TEXT = 'Le dossier du projet et ses copies, propres à ce poste, ne sont pas repris.';
 
 /** Phrase d'un décompte de « ce qui n'est pas repris ». Une clé inconnue, du poste ou non classée donne la phrase générique, sans montrer la clé. */
 export function notCarriedText(key: string, count: number): string {
   const known = Object.hasOwn(NOT_CARRIED, key) ? NOT_CARRIED[key] : undefined;
   if (known) return known(count);
+  if (PROJECT_PLACE.test(key)) return PROJECT_PLACE_TEXT;
   return `${plural(count, 'élément appartient aux autres données propres à ce poste et n’est', 'éléments appartiennent aux autres données propres à ce poste et ne sont')} pas repris.`;
+}
+
+/** Phrases de tous les décomptes, dans leur ordre, chacune une fois ; ce qui n'a pas de nom est compté ensemble, à la fin. */
+export function notCarriedLines(counts: Readonly<Record<string, number>>): string[] {
+  const lines = new Set<string>();
+  let others = 0;
+  for (const [key, n] of Object.entries(counts)) {
+    if (n <= 0) continue;
+    if (Object.hasOwn(NOT_CARRIED, key) || PROJECT_PLACE.test(key)) lines.add(notCarriedText(key, n));
+    else others += n;
+  }
+  return others > 0 ? [...lines, notCarriedText('', others)] : [...lines];
 }

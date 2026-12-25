@@ -9,6 +9,8 @@ export const NEXT = 'Semaine suivante';
 export const TODAY = 'Aujourd’hui';
 export const OTHERS = 'Autres projets';
 export const OTHERS_UNREAD = 'Les tâches des autres projets n’ont pas été lues.';
+/** Des projets n'ont pas pu être lus : ce qui manque est dit, le reste est montré. */
+export const othersUnreadText = (n: number): string => (n === 1 ? '1 autre projet n’a pas été lu : ses tâches manquent ici.' : `${n} autres projets n’ont pas été lus : leurs tâches manquent ici.`);
 export const EVERYONE = 'Personnes sans tâche';
 export const EMPTY = 'Aucune tâche de ce planning n’a de date.';
 export const OTHER_FIXED = 'Tâche d’un autre projet : elle se change dans son projet.';

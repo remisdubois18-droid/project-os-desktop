@@ -7,9 +7,8 @@
 .timesheets-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
 .timesheets-toolbar label { font-weight: var(--weight-medium); }
 .timesheets-week { margin: 0 0 8px; }
-.timesheets-grid caption { text-align: left; padding: 0 0 6px; color: var(--text-2); }
 .timesheets-num { text-align: right !important; white-space: nowrap; }
-.timesheets-cell { width: 64px; text-align: right; }
+.timesheets-cell { width: 52px; text-align: right; }
 .timesheets-cell[aria-invalid='true'] { border-color: var(--danger); }
 .timesheets-off { color: var(--text-2); font-weight: var(--weight-normal); }
 .timesheets-grid tfoot th, .timesheets-grid tfoot td, .timesheets-summary tfoot th, .timesheets-summary tfoot td { font-weight: var(--weight-strong); border-top: 2px solid var(--border); }
@@ -51,4 +50,12 @@
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
 @layer apparence {
 .timesheets-cell[aria-invalid='true'] { border-color: var(--danger); }
+}
+/* La semaine entière et son total tiennent dans la fenêtre par défaut, menu ouvert ; plus étroite, le total reste visible à droite. */
+@layer apparence {
+.timesheets-grid :is(th, td) { padding-inline: 6px; }
+.timesheets-grid :is(th, td):first-child { padding-left: 12px; }
+.timesheets-grid thead .timesheets-num { white-space: normal; }
+.timesheets-grid tr > :nth-child(9) { position: sticky; right: 0; padding-right: 12px; background: var(--surface); }
+.timesheets-grid tbody th[scope='row'] { min-width: 160px; }
 }

@@ -2,14 +2,13 @@
 import { useEffect, useState } from 'react';
 import { minutesText } from '../../../../core/domain/quick-add';
 import { elapsedMinutes } from '../../../../core/timesheets/convert';
-import { toApiError } from '../../../api/client';
-import { localDay } from '../../../../core/domain/day-plan';
 import { Sign } from '../../../components/icons';
-import { useToast } from '../../../components/toast';
 import { Button } from '../../../components/ui';
 import { useNavigation } from '../../../shell/navigation';
-import { TimeDialog } from './TimeDialog';
-import { useMyDay, writeMyDay } from './my-day-store';
+import type { RunningTimer } from '../../../../core/contracts/api/myday';
+import { StopTimerDialog } from './StopTimer';
+import { useMyDay } from './my-day-store';
+import { blockedWhere } from './timer-words';
 import './time.css';
 
 /** Le temps écoulé, relu toutes les vingt secondes. */
@@ -24,19 +23,18 @@ function useElapsed(startedAt: string | null): number {
   return startedAt ? elapsedMinutes(startedAt, now) : 0;
 }
 
+/** Où se trouve l'élément : dans son projet, ou à la corbeille qui permet de le rendre. */
+const placeOf = (t: RunningTimer) =>
+  t.blocked === 'project-trashed' ? { kind: 'projects' as const } : t.blocked === 'item-trashed' ? { kind: 'project' as const, projectId: t.projectId, tab: 'tab:trash' } : { kind: 'project' as const, projectId: t.projectId, itemId: t.itemId };
+
 export function TimerBanner() {
   const { data } = useMyDay();
   const { navigate } = useNavigation();
-  const toast = useToast();
   const timer = data?.timer ?? null;
   const minutes = useElapsed(timer?.startedAt ?? null);
-  // Durée figée à l'ouverture : elle ne change pas sous les yeux de la personne.
-  const [stopping, setStopping] = useState<number | null>(null);
+  const [stopping, setStopping] = useState(false);
   if (!timer) return null;
-  const clear = () =>
-    writeMyDay('myday.clearTimer', { itemId: timer.itemId })
-      .then(() => setStopping(null))
-      .catch((e: unknown) => toast.error('Le minuteur n’a pas pu s’arrêter', [toApiError(e).message]));
+  const where = blockedWhere(timer);
   return (
     <>
       <div className="timer-banner" data-testid="timer-banner">
@@ -44,14 +42,15 @@ export function TimerBanner() {
         <strong role="timer" aria-label={`Temps écoulé : ${minutesText(minutes)}`}>
           {minutesText(minutes)}
         </strong>
-        <button type="button" className="link-button" onClick={() => navigate({ kind: 'project', projectId: timer.projectId, itemId: timer.itemId })}>
+        <button type="button" className="link-button" onClick={() => navigate(placeOf(timer))}>
           <span className="ref">{timer.ref}</span> {timer.title}
+          {where && ` (${where})`}
         </button>
-        <Button size="sm" onClick={() => setStopping(elapsedMinutes(timer.startedAt, Date.now()))}>
+        <Button size="sm" onClick={() => setStopping(true)}>
           Arrêter
         </Button>
       </div>
-      {stopping !== null && <TimeDialog target={timer} minutes={stopping} day={localDay(timer.startedAt)} timer onSaved={() => setStopping(null)} onDrop={() => void clear()} onClose={() => setStopping(null)} />}
+      {stopping && <StopTimerDialog timer={timer} onClose={() => setStopping(false)} />}
     </>
   );
 }

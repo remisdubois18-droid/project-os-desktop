@@ -82,6 +82,8 @@ export interface OpenedCapture<S extends CaptureStream> {
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const stopAll = (s: CaptureStream) => s.getTracks().forEach((t) => t.stop());
 const ADVICE = 'Choisissez « Micro seul » pour enregistrer quand même.';
+/** Où le son du poste se capte (rd-0e) : jamais essayé sur Mac, donc non annoncé (G-reunions-13). */
+export const SYSTEM_AUDIO_SUPPORT = 'Sous Windows seulement : non pris en charge pour l’instant sur Mac.';
 
 /**
  * Ouvre les flux de la source choisie. Micro seul : le flux du micro tel quel (comportement d'avant). Micro et son du
@@ -119,7 +121,7 @@ export async function openCaptureStream<S extends CaptureStream>(source: Capture
   if (system.length === 0) {
     stopAll(mic);
     stopAll(display);
-    throw new Error(`Son du poste non capté : ce poste ne le permet pas (Windows (macOS à vérifier)). ${ADVICE}`);
+    throw new Error(`Son du poste non capté : ce poste ne le permet pas. ${SYSTEM_AUDIO_SUPPORT} ${ADVICE}`);
   }
   const micTracks = mic.getAudioTracks();
   let mixer: { stream: S; close(): void };

@@ -49,7 +49,7 @@ import type { NameStatus, StationMounts } from '../../core/contracts/api/core';
 import { attachMountPort, type MountPlace } from '../workspace/mount-port';
 import { contentsKeyOf } from '../workspace/contents-key';
 import { MountPermits } from './mount-permits';
-import { NAME_MAX, NAME_PHRASES, appendNameHistory, confirmLock, decideNameChange, nameStatusOf } from '../../core/domain/session-name';
+import { NAME_MAX, NAME_PHRASES, NO_NAME, appendNameHistory, confirmLock, decideNameChange, nameStatusOf } from '../../core/domain/session-name';
 
 export interface BackendAppOptions {
   settingsDir: string;
@@ -289,7 +289,7 @@ export class BackendApp {
   profile(): Actor {
     const current = this.settings.get().profile;
     if (current) return current;
-    const profile = { id: newId(), name: this.opts.defaultUserName || 'Utilisateur' };
+    const profile = { id: newId(), name: this.opts.defaultUserName || NO_NAME };
     this.settings.update((s) => {
       s.profile = profile;
     });
@@ -786,7 +786,7 @@ export class BackendApp {
    * ferme pas l'espace courant et ne compte pas comme un essai. L'espace s'ouvre pour choisir un nouveau mot de passe
    * (`setPasswordAfterRecovery`) ; refermé sans cela, il garde l'ancien.
    */
-  async openWorkspaceWithRecovery(directory: string, words: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; withoutMissingDocuments?: boolean } = {}): Promise<WorkspaceInfo> {
+  async openWorkspaceWithRecovery(directory: string, words: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; withoutMissingDocuments?: boolean; updateWithoutFiles?: string } = {}): Promise<WorkspaceInfo> {
     const recovery = readRecoveryKey(words);
     if (this.session && resolve(this.session.info.directory) === resolve(requireFullPath(directory))) {
       throw new PosError('CONFLICT', 'Cet Espace de travail est déjà ouvert : la clé de secours ne sert qu’à le rouvrir.');
@@ -827,7 +827,7 @@ export class BackendApp {
    * Ouvre un espace (UC-02). Asynchrone (EC-25) : une ouverture qui met l'espace à jour annonce sa progression
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
-  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean; withoutMissingDocuments?: boolean; protectWithPassword?: string; recovery?: RecoverySecret } = {}): Promise<WorkspaceInfo> {
+  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean; withoutMissingDocuments?: boolean; updateWithoutFiles?: string; protectWithPassword?: string; recovery?: RecoverySecret } = {}): Promise<WorkspaceInfo> {
     // Refus avant tout : l'espace courant n'est pas fermé pour un dossier sans chemin complet.
     const target = resolve(requireFullPath(directory));
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
@@ -850,6 +850,7 @@ export class BackendApp {
         ...(opts.password !== undefined ? { password: opts.password } : {}),
         ...(opts.rememberOnStation ? { rememberOnStation: true } : {}),
         ...(opts.withoutMissingDocuments ? { withoutMissingDocuments: true } : {}),
+        ...(opts.updateWithoutFiles ? { updateWithoutFiles: opts.updateWithoutFiles } : {}),
         ...(opts.protectWithPassword !== undefined ? { protectWithPassword: opts.protectWithPassword } : {}),
         ...(opts.recovery ? { recovery: opts.recovery } : {}),
         signal: opening.controller.signal,

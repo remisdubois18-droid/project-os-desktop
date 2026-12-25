@@ -58,7 +58,8 @@ Cet export range une copie du Journal, ou une partie, dans un fichier chiffré.
 **À savoir :**
 
 - Le mot de passe a au moins 12 caractères, et les mots de passe courants sont refusés. Notez-le : sans lui, le fichier est illisible.
-- Ni un tableur ni Project OS n’ouvrent ce fichier, car il est toujours chiffré. Un informaticien peut le déchiffrer avec le mot de passe.
+- Un tableur n’ouvre pas ce fichier, car il est toujours chiffré. Pour le relire, prenez
+  [Ouvrir un export chiffré](02-espace-sauvegarde.md#ouvrir-un-export-chiffré).
 - Pour lire l’historique d’un projet dans un tableur, exportez l’archive de ce projet, en clair ([chapitre 2](02-espace-sauvegarde.md)).
 - Sans filtre, le fichier contient tout l’historique de l’Espace de travail. Remettez-le seulement à une personne de confiance.
 

@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { JIRA_EMAIL, JIRA_TOKEN, jiraIssues, startSimulatedJira } from '../fixtures/conn-jt/jira-server';
 import { ensureTestVault, launch, sandbox } from './app';
 import { rubrique } from './helpers/espaces';
+import { nouvelleConnexion } from './helpers/connecteurs';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -40,9 +41,8 @@ test('parcours Jira Cloud de bout en bout (UC-39)', async () => {
     await ensureTestVault(page);
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Intranet', methodKey: 'builtin.simple' });
     await rubrique(page, 'Connecteurs');
-    await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
+    await nouvelleConnexion(page, 'outil');
     await page.getByLabel('Nom de la connexion').fill('Tickets Jira');
-    await page.getByLabel('Depuis un outil').click();
     // Choix du connecteur parmi les descripteurs fournis.
     await page.getByLabel('Connecteur', { exact: true }).selectOption({ label: 'Jira Cloud : tickets d’un projet' });
     await expect(page.getByText('Depuis un outil : Jira Cloud : tickets d’un projet')).toBeVisible();

@@ -10,6 +10,7 @@
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { evidenceFactsOf } from '../../src/core/domain/obligations';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { DeliverableEvidence } from '../../src/core/contracts/method-v2';
@@ -162,9 +163,9 @@ describe('L2.4-c — pièce obligatoire', () => {
   it('un fichier sans l’état « fait » ne suffit pas non plus : les deux manques sont dits', async () => {
     const { id, templateId } = await projet({ level: 'file' });
     const pv = await porteur(id);
-    expect((await docCheck(id)).detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (aucun fichier déposé ; pas encore à un état « fait »).');
+    expect((await docCheck(id)).detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (aucun fichier déposé ; pas encore à un statut « fait »).');
     await generer(id, templateId, pv.id);
-    expect((await docCheck(id)).detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (pas encore à un état « fait »).');
+    expect((await docCheck(id)).detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (pas encore à un statut « fait »).');
   });
 });
 
@@ -205,6 +206,13 @@ describe('poste seul (D-289, Q4 : V1 sans serveur) — visa reçu inscrit pour u
     expect((await docCheck(id)).ok).toBe(false);
     await app.call('docReview.inscribeVisa', { reviewerId: list.circuits[0]!.reviewers[0]!.id, verdict: 'favorable', source: 'courriel du 7 décembre' });
     expect(await docCheck(id)).toMatchObject({ ok: true });
+    // Renommée ensuite, elle garde son visa et son rôle (D-549).
+    const { people } = await app.call('people.list');
+    await app.call('people.rename', { id: people.find((p) => p.name === 'Dominique Durand')!.id, name: 'Dominique Petit' });
+    expect(await docCheck(id)).toMatchObject({ ok: true });
+    const relu = await app.call('docReview.list', { documentId: pv.id });
+    expect(evidenceFactsOf(await app.call('documents.get', { documentId: pv.id }), relu.circuits).circuits![0]!.reviewers[0]!.otherNames).toEqual(['Dominique Petit']);
+    expect(relu.circuits[0]!.reviewers[0]).toMatchObject({ name: 'Dominique  Durand', otherNames: ['Dominique Petit'] });
   });
 });
 

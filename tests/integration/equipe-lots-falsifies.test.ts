@@ -321,7 +321,7 @@ describe('fiches aux très nombreuses valeurs inconnues', () => {
 });
 
 describe('même version de méthode publiée par deux membres', () => {
-  it.each([true, false])('la fiche se lit et ce qui manque est mis de côté, reçus en deux fois ou non (%s)', async (deux) => {
+  it.each([true, false])('la fiche se lit avec tous ses champs, reçus en deux fois ou non (%s)', async (deux) => {
     const liste = (await postes('Ana', 'Bao', 'Cleo')) as [Poste, Poste, Poste];
     const [a, b, c] = liste;
     // Cleo publie d'abord, hors ligne ; Ana ensuite, et son projet s'en sert.
@@ -345,7 +345,9 @@ describe('même version de méthode publiée par deux membres', () => {
     } else b.recevoir([...sienne, ...deAna]);
     expect(await b.app.call('items.get', { id: f.id })).toMatchObject({ title: 'F' });
     expect(JSON.stringify(b.s.methods.definition('essai.commune', '1.0.0'))).toContain('chez_cleo');
-    expect(miseDeCote(b, 'items')).toEqual([{ reason: 'invalid', hidden: 0 }]);
+    // Le projet d'Ana suit la sienne, sous un autre nom court (`twin-methods.ts`).
+    expect(lire(b, f.id).fields).toMatchObject({ chez_ana: 'valeur' });
+    expect(miseDeCote(b, 'items')).toEqual([]);
   }, 90_000);
 });
 
@@ -456,6 +458,8 @@ describe('version de méthode réécrite', () => {
     expect((await a.app.call('items.get', { id: f.id })).title).toBe('F');
     a.recevoir(sienne);
     expect((await a.app.call('items.get', { id: f.id })).title).toBe('F');
-    expect(miseDeCote(a, 'method_versions')).toEqual([{ reason: 'twin', hidden: 0 }]);
+    // Le projet suit toujours la sienne, sous un autre nom court (`twin-methods.ts`).
+    expect((await a.app.call('projects.get', { id: prive } as never)).project.methodKey).toMatch(/^essai\.commune_[0-9a-f]{8}$/);
+    expect(miseDeCote(a, 'method_versions')).toEqual([]);
   }, 90_000);
 });

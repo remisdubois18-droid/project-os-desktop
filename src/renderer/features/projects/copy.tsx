@@ -6,14 +6,14 @@
  * une méthode non résolue « Méthode inconnue sur ce poste », un état absent « — ».
  */
 import type { FieldValue, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
-import { displayValue } from '../../../core/domain/fields';
+import { displayValue, type ItemNames } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { Badge, Button, EmptyState, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, COPY_HISTORY_NOTE, copyScopeCount, methodBadgeLabel, neutralDateTime } from './copy-text';
-import { describeItemEvent } from './history-text';
+import { describeItemEvent, withFlowNames } from './history-text';
 import { StateBadge } from './StateBadge';
 
 export { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, COPY_HISTORY_NOTE, copyScopeCount, isCopy, methodBadgeLabel, neutralDateTime } from './copy-text';
@@ -123,14 +123,15 @@ export function CopyItemsTable({ ctx }: { ctx: ProjectContext }) {
  * statut « — » (la copie ne porte pas d'état), provenance neutre, historique du poste puis récupération
  * auprès du point. Jamais de formulaire ni de transition.
  */
-export function CopyItemView({ item, method, onClose }: { item: Item; method: MethodVersionRecord; projectId: string; onClose: () => void }) {
+export function CopyItemView({ item, method, names, onClose }: { item: Item; method: MethodVersionRecord; projectId: string; names?: ItemNames; onClose: () => void }) {
   const type = findType(method.definition, item.typeKey);
   const workflow = findWorkflow(method.definition, item.typeKey);
   // Historique de l'élément (MC69-U-2).
   const history = useQuery(() => call('history.list', { entityId: item.id, limit: 50 }), [item.id]);
   const events = history.data ?? [];
+  const say = withFlowNames(events, (ev) => describeItemEvent(ev, type, method, item.typeKey));
   const fields: { key: string; label: string; text: string }[] = type
-    ? type.fields.map((f) => ({ key: f.key, label: f.label, text: displayValue(f, item.fields[f.key]) }))
+    ? type.fields.map((f) => ({ key: f.key, label: f.label, text: displayValue(f, item.fields[f.key], names) }))
     : Object.entries(item.fields).map(([key, v]) => ({ key, label: key, text: displayValue(undefined, v as FieldValue) }));
   const created = neutralDateTime(item.createdAt);
   const updated = neutralDateTime(item.updatedAt);
@@ -213,7 +214,7 @@ export function CopyItemView({ item, method, onClose }: { item: Item; method: Me
                   <span className="small muted">
                     {neutralDateTime(ev.at) ?? '—'} · {ev.actorName ?? '—'}
                   </span>
-                  <span className="small">{describeItemEvent(ev, type, method, item.typeKey)}</span>
+                  <span className="small">{say(ev)}</span>
                 </li>
               ))}
             </ol>

@@ -390,7 +390,7 @@ des lignes est large : faites-le défiler vers la droite pour voir toutes ses co
 |---|---|
 | **Dépassement** | Le commandé ou le payé dépasse le prévu, sur une ligne ou au total |
 | **Dépassement** | Un total dépasse l’enveloppe |
-| **Dépassement** | Des virements retirent à une ligne plus que son montant prévu |
+| **Prévu négatif** | Des virements retirent à une ligne plus que son montant prévu |
 | **Dépassement du commandé** | Une ligne est payée au-delà de sa commande |
 | **Attention** | Le seuil d’alerte de la méthode est atteint, par exemple 90 % du prévu |
 | **Attention** | Une ligne a un montant commandé ou payé, mais pas de montant prévu |
@@ -529,7 +529,7 @@ Une méthode peut rendre la cause obligatoire. L’alerte dit alors « Dépassem
 | Les montants reviennent exactement à ceux déjà traités | Elle ne revient pas |
 | La ligne est annulée puis rétablie, sans autre changement | Elle ne revient pas |
 
-La liste **Dépassements** donne les dépassements du moment. Cliquez sur **Afficher les dépassements passés** pour voir aussi les anciens : date,
+La section **Payé au-delà du commandé** donne les dépassements du moment. Cliquez sur **Afficher les dépassements passés** pour voir aussi les anciens : date,
 montants, causes, personne qui les a traités et fin. **Actualiser** relit la liste.
 
 Exemple : un dépassement apparu le 01/03/2026, « vu » le 03/03/2026 par Camille Martin, disparu le 10/04/2026 (commande relevée).
@@ -557,6 +557,7 @@ voyez « Ajouter les marchés à votre méthode ».
 ### Par année et par nature
 
 Le tableau **Par année** range chaque ligne dans l’année civile de sa date. Dans les méthodes fournies, c’est la **date de commande**.
+Si **Paiement prévu le** est rempli, le prévu et le coût final vont dans l’année de ce paiement. Le commandé et le payé ne changent pas d’année.
 
 Le tableau **Par nature** sépare par exemple « Investissement » et « Fonctionnement ». Il paraît si la méthode suit la nature.
 
@@ -872,7 +873,8 @@ Le total ne dépasse pas 100 %. Le reste va au responsable de l’élément, sin
 La fiche montre aussi les autres écritures de son nom, ses jours de travail, et sa charge et son coût prévus par projet. Sa capacité s’y lit et
 s’y modifie.
 
-Un taux vaut pour tous les projets. Il s’applique si son unité est celle de la charge du projet et sa devise celle du budget. Sinon, il est
+Un taux vaut pour tous vos projets non partagés. Un projet partagé a ses propres taux. Un taux s’applique si son unité est celle de la
+charge du projet et sa devise celle du budget. Sinon, il est
 listé sous **Taux non appliqués**, avec la raison. Il n’est jamais converti. Le calcul prend toujours le taux actuel : il n’a pas de date.
 
 ### Lire le coût prévu
@@ -893,7 +895,7 @@ La rubrique **Budget** reprend ces totaux, sans aucun nom (« Coût des ressourc
 Un taux dit ce qu’une personne gagne, ou le prix d’un prestataire. Avec un coût et la charge qui va avec, on retrouve ce taux : montrez cette
 rubrique avec prudence.
 
-- Les taux restent sur votre ordinateur, même en équipe.
+- En équipe, seuls les responsables d’un projet partagé voient ses taux ([chapitre 17](17-equipe.md)).
 - Aucun taux ni coût d’une personne n’est envoyé à un assistant d’IA.
 - Le Journal dit qui a changé le taux de qui, jamais le montant.
 - Un projet envoyé par fichier part sans affectations, sans taux et sans capacités.
@@ -913,7 +915,7 @@ La liste garde toutes les personnes que vous citez dans vos projets : une person
   L’ancien nom reste sous **Autres façons d’écrire le nom**.
 - **C’est moi** marque votre propre fiche. Mon travail, vos temps passés et vos jours de travail la suivent. Sans marque, c’est la fiche qui
   porte le nom de votre profil.
-- **Retirer** enlève la personne de la liste, après confirmation. Si elle est encore citée, le retrait est refusé et l’écran dit où.
+- **Retirer** enlève la personne de la liste, après confirmation. Si elle est encore choisie quelque part, le retrait est refusé et l’écran dit où.
 - **Tout ce qui la concerne** cherche une personne dans tout l’Espace de travail (voir plus bas).
 
 **À savoir :**
@@ -921,7 +923,7 @@ La liste garde toutes les personnes que vous citez dans vos projets : une person
 - Un retrait efface aussi les autres écritures du nom. Il ne s’annule pas : il faut réinscrire la personne.
 - Ses parts et ses temps passés restent comptés, sans son nom et sans coût. Dans **Charge**, ses parts passent sur la ligne **Sans ressource**.
   Une personne réinscrite est une nouvelle fiche : affectez-la de nouveau.
-- Si la personne a un taux, retirez-le d’abord dans sa fiche ressource.
+- Son taux et sa capacité sont effacés aussi.
 - **En équipe**, chaque membre a sa fiche. Elle ne se retire pas, et c’est elle que l’on garde dans une fusion
   ([chapitre 17](17-equipe.md)).
 
@@ -1069,6 +1071,7 @@ ou d’écran sans enregistrer, l’application demande confirmation.
 - **Au clavier.** Tab passe d’une case à la suivante. Les flèches haut et bas changent de ligne dans le même jour.
 - **Jour non travaillé.** Le temps est accepté. Une phrase le signale.
 - **Élément terminé ou annulé.** Vous pouvez encore y noter un temps en retard. Dépliez **Terminés et annulés**, en bas de la grille.
+- **Temps changé ailleurs pendant votre saisie.** Choisissez **Garder ma saisie** ou **Prendre le temps enregistré**.
 - **Projet clos ou archivé.** Les temps se lisent. Ils ne se modifient plus.
 
 ### Ajouter une note à un temps
@@ -1081,7 +1084,7 @@ La note est facultative. Elle tient sur une ligne, 500 caractères au plus.
 
 Une case avec une note porte le signe ✎. Une note accompagne toujours un temps : si vous retirez le temps, sa note part aussi.
 
-La note reste sur cet ordinateur, même en équipe. Elle n’est ni au Journal, ni dans l’export anonymisé, ni envoyée à un assistant d’IA.
+Dans un projet partagé, la note se lit par la personne et par celle qui gère les temps. Elle n’est ni au Journal, ni dans l’export anonymisé, ni envoyée à un assistant d’IA.
 
 ### Comparer le prévu et le passé
 
@@ -1372,7 +1375,7 @@ L’exemple ajoute six types d’éléments, leurs statuts et la vue **Registre 
 | **Devise (vide : celle du budget, sinon €)** | Changer la devise affichée |
 | **Ajouter le seuil** | Signaler un marché dont le montant actuel atteint une somme. Vous donnez un nom à ce seuil. |
 
-**Retirer le bloc des marchés et achats** enlève la rubrique de la méthode. Les types d’éléments ajoutés restent.
+**Retirer les marchés et achats** enlève la rubrique de la méthode. Les types d’éléments ajoutés restent.
 
 ## Analyses du projet
 

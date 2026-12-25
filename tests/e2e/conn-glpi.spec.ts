@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { GLPI_APP_TOKEN, GLPI_USER_TOKEN, glpiTickets, startSimulatedGlpi } from '../helpers/simulated/rest-profiles/glpi';
 import { ensureTestVault, launch, sandbox } from './app';
 import { rubrique } from './helpers/espaces';
+import { nouvelleConnexion } from './helpers/connecteurs';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -42,9 +43,8 @@ test('parcours GLPI de bout en bout : tickets d’un projet par la clé d’acc�
     await ensureTestVault(page);
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Déploiement Wifi', methodKey: 'builtin.simple' });
     await rubrique(page, 'Connecteurs');
-    await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
+    await nouvelleConnexion(page, 'outil');
     await page.getByLabel('Nom de la connexion').fill('Tickets GLPI');
-    await page.getByLabel('Depuis un outil').click();
     await page.getByLabel('Connecteur', { exact: true }).selectOption({ label: 'GLPI : tickets d’un projet' });
     await page.getByLabel(/^Numéro du projet GLPI/).fill('12');
     await page.getByLabel('Adresse de base de l’outil (API)').fill(glpi.url);

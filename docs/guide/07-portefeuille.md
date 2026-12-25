@@ -169,7 +169,7 @@ jusqu’à la fermeture de l’application.
 - Une carte qui ne peut pas bouger reste à sa place. Un message en donne la raison.
 - Une carte sans statut va seulement de **Sans statut** à **Terminé**, et retour.
 - Un projet peut garder le statut à part des colonnes ([chapitre 19](19-kanban.md)). Changez alors le statut dans la fiche.
-- Les limites de cartes et les règles automatiques d’un tableau agissent seulement dans le Kanban du projet.
+- Les limites de cartes et les règles d’un tableau agissent seulement dans le Kanban du projet.
 
 ## Demandes
 

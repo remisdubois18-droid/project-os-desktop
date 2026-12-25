@@ -56,15 +56,17 @@ function what(p: PendingRows): string {
 
 /** Message affiché quand l'analyse n'a rien à écrire (`analysis.nothingToDo`). */
 export const NOTHING_TO_SYNC = 'Rien à synchroniser : Project OS et le fichier sont à jour.';
+/** Même message pour un outil lu : seul le projet reçoit. */
+export const NOTHING_TO_READ = 'Rien à synchroniser : le projet est à jour avec l’outil.';
 
 /**
  * Message de l'analyse quand rien n'est à écrire : « Rien à synchroniser … à jour » seulement si aucune ligne n'attend ;
- * sinon il compte et cite les lignes en attente (montrées dans le tableau ci-dessous).
+ * sinon il compte et cite les lignes en attente (montrées dans le tableau ci-dessous). `fromTool` : un outil est lu, pas un fichier.
  */
-export function nothingToDoMessage(rows: readonly Pick<ConnectorSyncRow, 'status' | 'line' | 'ref' | 'title'>[]): string {
+export function nothingToDoMessage(rows: readonly Pick<ConnectorSyncRow, 'status' | 'line' | 'ref' | 'title'>[], fromTool = false): string {
   const p = pendingRows(rows);
-  if (p.count === 0) return NOTHING_TO_SYNC;
-  return `Rien à écrire. ${plural(p.count, 'ligne', 'lignes')} ${what(p)} ci-dessous (${citation(p)}) ${p.count > 1 ? 'attendent' : 'attend'} votre choix ou une correction du fichier.`;
+  if (p.count === 0) return fromTool ? NOTHING_TO_READ : NOTHING_TO_SYNC;
+  return `Rien à écrire. ${plural(p.count, 'ligne', 'lignes')} ${what(p)} ci-dessous (${citation(p)}) ${p.count > 1 ? 'attendent' : 'attend'} votre choix ou une correction ${fromTool ? 'dans l’outil' : 'du fichier'}.`;
 }
 
 /**

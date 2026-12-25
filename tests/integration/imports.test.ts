@@ -104,7 +104,7 @@ describe('aperçu', () => {
     const p = await preview(path, { mapping, valueMappings: { 'field:priorite': { Urgente: 'haute' }, state: { Suspendue: 'bloquee' } } });
     const r5 = p.rows[4]!;
     expect(r5.status).toBe('create');
-    expect(r5.cells.find((c) => c.target === 'field:charge')!.display).toBe('1234.5');
+    expect(r5.cells.find((c) => c.target === 'field:charge')!.display).toBe('1234,5');
     expect(r5.cells.some((c) => c.target === 'field:responsable')).toBe(false);
     expect(p.columns.find((c) => c.header === 'Responsable')).toMatchObject({ target: '', suggested: 'field:responsable' });
     expect(r5.state).toMatchObject({ key: 'bloquee', label: 'Bloquée' });
@@ -153,7 +153,7 @@ describe('classeur XLSX', () => {
     expect(p.columns.map((c) => c.target)).toEqual(['title', 'field:responsable', 'field:debut', 'field:echeance', 'state', 'field:charge']);
     const [r1, r2, r3] = p.rows;
     expect(r1!.status).toBe('create');
-    expect(r1!.cells.map((c) => c.display)).toEqual(['Recenser les besoins', 'Camille Martin', '01/09/2026', '15/09/2026', 'Terminée', '3.5']);
+    expect(r1!.cells.map((c) => c.display)).toEqual(['Recenser les besoins', 'Camille Martin', '01/09/2026', '15/09/2026', 'Terminée', '3,5']);
     // Date avec une heure : refusée explicitement, jamais tronquée.
     expect(r2!.status).toBe('error');
     expect(r2!.errors[0]).toMatchObject({ column: 'Échéance', message: expect.stringContaining('heure') });

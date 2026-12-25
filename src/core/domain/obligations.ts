@@ -11,6 +11,7 @@ import { findState, findWorkflow } from './method-model';
 import type { MethodModel, PointModel } from './method-reader';
 import type { VisaStanding } from '../doc-reviews';
 import { absenceCovers, absenceOn, absencePeriodText, isAbsenceHolder, milestoneDelegateRoles, shortDay } from './role-absence';
+import { ofName } from './text';
 
 /** Où un document est contrôlé : un point de validation, la sortie de l'étape, la clôture, ou un simple rappel (étape sans point). */
 export interface Checkpoint {
@@ -160,6 +161,8 @@ export interface EvidenceCircuit {
 export interface EvidenceReviewer {
   accountId: string | null;
   name: string;
+  /** Autres noms de la même personne, renommée depuis (D-549). */
+  otherNames?: readonly string[];
   verdict: string | null;
   givenAt?: string | null | undefined;
   receivedOn?: string | null | undefined;
@@ -258,9 +261,9 @@ const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' '
  * Le relecteur est-il la personne attribuée au rôle ? Comparés par le nom ; une ancienne attribution avec compte
  * (avant D-428) se compare encore par ce compte, pour que les visas déjà donnés gardent leur valeur.
  */
-export function isRolePerson(role: EvidenceRole, reviewer: { accountId: string | null; name: string }): boolean {
+export function isRolePerson(role: EvidenceRole, reviewer: { accountId: string | null; name: string; otherNames?: readonly string[] | undefined }): boolean {
   if (role.accountId) return reviewer.accountId === role.accountId;
-  return reviewer.accountId === null && role.person !== null && sameName(reviewer.name, role.person);
+  return reviewer.accountId === null && role.person !== null && [reviewer.name, ...(reviewer.otherNames ?? [])].some((name) => sameName(name, role.person!));
 }
 
 /* ------------------------------------------------------------------ Visa par délégation (mandat D-288, j4b ; D-297, D-298, D-301) */
@@ -332,7 +335,7 @@ function delegationRefusals(role: EvidenceRole, planned: readonly string[], revi
       continue;
     }
     if (!as) {
-      say(`visa de ${r.name} : cette personne ne tient aucun rôle délégataire prévu par la méthode pour « ${role.label} »`);
+      say(`visa ${ofName(r.name)} : cette personne ne tient aucun rôle délégataire prévu par la méthode pour « ${role.label} »`);
       continue;
     }
     const day = visaDayOf(r);
@@ -342,17 +345,17 @@ function delegationRefusals(role: EvidenceRole, planned: readonly string[], revi
       const a = covering[0]!;
       const named = a.delegates.filter((x) => planned.includes(x.roleKey) && x.person !== null).map((x) => x.person!);
       say(
-        `visa de ${r.name} (« ${as.label} ») : ${
+        `visa ${ofName(r.name)} (« ${as.label} ») : ${
           named.length > 0
-            ? `le délégataire nommé quand l’absence de ${role.person} ${absencePeriodText(a)} a été déclarée est ${named.join(' ou ')}`
-            : `aucun délégataire n’était nommé quand l’absence de ${role.person} ${absencePeriodText(a)} a été déclarée`
+            ? `le délégataire nommé quand l’absence ${ofName(role.person)} ${absencePeriodText(a)} a été déclarée est ${named.join(' ou ')}`
+            : `aucun délégataire n’était nommé quand l’absence ${ofName(role.person)} ${absencePeriodText(a)} a été déclarée`
         }`,
       );
     } else if (active.length > 0 && day) {
       const periods = active.map((a) => absencePeriodText(a)).join(' ; ');
-      say(`visa de ${r.name} (« ${as.label} ») du ${shortDay(day, active[0]!.from.slice(0, 4))}, hors de l’absence de ${role.person} (${periods}) : il ne vaut pas pour « ${role.label} »`);
+      say(`visa ${ofName(r.name)} (« ${as.label} ») du ${shortDay(day, active[0]!.from.slice(0, 4))}, hors de l’absence ${ofName(role.person)} (${periods}) : il ne vaut pas pour « ${role.label} »`);
     } else {
-      say(`visa de ${r.name} (« ${as.label} ») : aucune absence de ${role.person} déclarée à cette date dans « Rôles du projet »`);
+      say(`visa ${ofName(r.name)} (« ${as.label} ») : aucune absence ${ofName(role.person)} déclarée à cette date dans « Rôles du projet »`);
     }
   }
   if (unplanned) out.unshift({ kind: 'delegation', text: `la méthode ne prévoit aucun délégataire pour le visa du rôle « ${role.label} » sur ce document` });
@@ -365,7 +368,7 @@ function delegationRefusals(role: EvidenceRole, planned: readonly string[], revi
  * d'origine et contrôle celle que l'écran envoie ; l'encart la relit telle que gardée. Pas de filtre par jalon : le relevé dit ce que
  * la personne tenait, la preuve au jalon juge ensuite (M1).
  */
-export function visaStandingOf(reviewer: { accountId: string | null; name: string }, roles: readonly EvidenceRoleSource[], day: string): VisaStanding {
+export function visaStandingOf(reviewer: { accountId: string | null; name: string; otherNames?: readonly string[] }, roles: readonly EvidenceRoleSource[], day: string): VisaStanding {
   const inMethod = roles.filter((x) => x.inMethod !== false);
   const held = inMethod.filter((x) => x.person !== null && isRolePerson(x, reviewer)).map((x) => ({ key: x.key, label: x.label }));
   const delegations: VisaStanding['delegations'] = [];
@@ -391,14 +394,14 @@ export function carrierEvidence(
   const { level, visaRoles, visaOf, reserves } = evidenceOf(d);
   const gaps: EvidenceGap[] = [];
   const notes: EvidenceNote[] = [];
-  if (level === 'state') return { gaps: done ? [] : [{ kind: 'state', text: 'pas encore à un état « fait »' }], version: null };
+  if (level === 'state') return { gaps: done ? [] : [{ kind: 'state', text: 'pas encore à un statut « fait »' }], version: null };
   if (!facts) {
     gaps.push({ kind: 'unreadable', text: 'pièce non vérifiable sur ce poste' });
-    if (!done) gaps.push({ kind: 'state', text: 'pas encore à un état « fait »' });
+    if (!done) gaps.push({ kind: 'state', text: 'pas encore à un statut « fait »' });
     return { gaps, version: null };
   }
   if (facts.versions === 0) gaps.push({ kind: 'file', text: 'aucun fichier déposé' });
-  if (!done) gaps.push({ kind: 'state', text: 'pas encore à un état « fait »' });
+  if (!done) gaps.push({ kind: 'state', text: 'pas encore à un statut « fait »' });
   if (level === 'file') return { gaps, version: gaps.length === 0 ? facts.currentVersion : null };
   const validated = facts.lastValidatedVersion;
   // Version identifiée (L2.4-d), exigée aussi au niveau « visas » (L2.4-e : version identifiée + visas ; relecture de j2) : une
@@ -431,11 +434,11 @@ export function carrierEvidence(
     const onTarget = live.filter((c) => c.version === target).flatMap(mine);
     if (onTarget.some((r) => r.verdict !== null && favorable.has(r.verdict))) continue;
     if (onTarget.some((r) => r.verdict === 'unfavorable')) {
-      gaps.push({ kind: 'visa', text: `visa défavorable de ${role.person} (« ${role.label} ») sur ${which}` });
+      gaps.push({ kind: 'visa', text: `visa défavorable ${ofName(role.person)} (« ${role.label} ») sur ${which}` });
       continue;
     }
     if (onTarget.some((r) => r.verdict === 'favorable_with_reserves')) {
-      gaps.push({ kind: 'reserves', text: `visa de ${role.person} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
+      gaps.push({ kind: 'reserves', text: `visa ${ofName(role.person)} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
       continue;
     }
     // Sans visa du titulaire sur la version : visa d'un délégataire prévu, daté dans l'absence du titulaire (D-297, j4b).
@@ -451,19 +454,19 @@ export function carrierEvidence(
     }
     const against = delegated.find((x) => x.r.verdict === 'unfavorable');
     if (against) {
-      gaps.push({ kind: 'visa', text: `visa défavorable de ${against.delegate} pour ${role.person} (« ${role.label} ») sur ${which}` });
+      gaps.push({ kind: 'visa', text: `visa défavorable ${ofName(against.delegate)} pour ${role.person} (« ${role.label} ») sur ${which}` });
       continue;
     }
     const reserved = delegated.find((x) => x.r.verdict === 'favorable_with_reserves');
     if (reserved) {
-      gaps.push({ kind: 'reserves', text: `visa de ${reserved.delegate} pour ${role.person} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
+      gaps.push({ kind: 'reserves', text: `visa ${ofName(reserved.delegate)} pour ${role.person} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
       continue;
     }
     gaps.push(...delegationRefusals(role, planned, given, holders, sources));
     // Un visa posé sur une autre version reste attaché à elle (L2.4-f) : il est cité, il ne compte pas.
     const elsewhere = live.filter((c) => c.version !== target && c.reviewers.some((r) => isRolePerson(role, r) && r.verdict !== null && favorable.has(r.verdict))).map((c) => c.version);
     const earlier = elsewhere.length > 0 ? `, visé en version ${Math.max(...elsewhere)} seulement` : '';
-    gaps.push({ kind: 'visa', text: `visa de ${role.person} (« ${role.label} ») manquant sur ${which}${earlier}` });
+    gaps.push({ kind: 'visa', text: `visa ${ofName(role.person)} (« ${role.label} ») manquant sur ${which}${earlier}` });
   }
   return { gaps, version: gaps.length === 0 ? target : null, ...(notes.length > 0 ? { notes } : {}) };
 }
@@ -477,6 +480,7 @@ export function evidenceFactsOf(
   const reviewerOf = (r: EvidenceReviewer): EvidenceReviewer => ({
     accountId: r.accountId,
     name: r.name,
+    ...(r.otherNames ? { otherNames: r.otherNames } : {}),
     verdict: r.verdict,
     ...(r.givenAt ? { givenAt: r.givenAt } : {}),
     ...(r.receivedOn ? { receivedOn: r.receivedOn } : {}),

@@ -151,6 +151,16 @@ function closeMainWindowNow(): void {
   closeConfirmed = true;
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
 }
+/** Arrière-plan (EP-14) : la fenêtre se cache, l'application reste ouverte. */
+function hideMainWindow(): void {
+  clearCloseAskTimer();
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  // Une projection en cours ne reste pas à l'écran sans sa console (L2bis) : elle est arrêtée avec la fenêtre.
+  closePublicWindow();
+  sendPublicState();
+  mainWindow.hide();
+  background?.hidden();
+}
 /**
  * Arrêt demandé par « Quitter » (menu Fichier ou icône de la zone de notification) : la fenêtre se ferme vraiment (garde SM-10
  * comprise) au lieu d'être cachée par le mode arrière-plan (EP-14). Remis à faux si la personne répond « pas maintenant ».
@@ -582,13 +592,10 @@ function createWindow(): void {
       return;
     }
     // Arrière-plan (EP-14) : la croix cache la fenêtre, rien n'est perdu, aucune question ; les rappels continuent.
-    if (background?.hidesOnClose(quitRequested) && mainWindow && !mainWindow.isDestroyed()) {
+    // Micro ouvert : une fenêtre cachée enregistrerait sans témoin (G-reunions-1) ; l'écran pose d'abord sa question.
+    if (background?.hidesOnClose(quitRequested) && !backend?.microphone.isMicrophoneArmed()) {
       e.preventDefault();
-      // Une projection en cours ne reste pas à l'écran sans sa console (L2bis) : elle est arrêtée avec la fenêtre.
-      closePublicWindow();
-      sendPublicState();
-      mainWindow.hide();
-      background.hidden();
+      hideMainWindow();
       return;
     }
     const w = mainWindow;
@@ -787,6 +794,18 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       focusWindow: showMainWindow,
       title: APP_NAME,
     });
+    // Rappels des cartes du tableau (TL1B, D-69) : service séparé de celui ci-dessus (ses réglages, sa garde, son texte).
+    const boardReminders = new BoardDesktopReminders({
+      read: () => readBoardSettings(client().settings),
+      write: (patch) => writeBoardSettings(client().settings, patch),
+      port: fakeNotificationPort() ?? electronNotificationPort(Notification),
+      today: () => toIsoDate(new Date()),
+      workspaceId: () => backend?.currentInfo?.id ?? null,
+      lastDay: (id) => client().settings.get().boardReminderDays[id] ?? null,
+      setLastDay: (id, day) => void client().settings.update((draft) => noteDay(draft.boardReminderDays, id, day)),
+      focusWindow: showMainWindow,
+      title: `${APP_NAME} · Cartes du tableau`,
+    });
     const hostHandlers = {
       ...createShellHandlers(
         () => mainWindow,
@@ -795,18 +814,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         desktopReminders,
         // Dossier des documents réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace.
         () => backend?.documentsDir ?? null,
-        // Rappels des cartes du tableau (TL1B, D-69) : service séparé de celui ci-dessus (ses réglages, sa garde, son texte).
-        new BoardDesktopReminders({
-          read: () => readBoardSettings(client().settings),
-          write: (patch) => writeBoardSettings(client().settings, patch),
-          port: fakeNotificationPort() ?? electronNotificationPort(Notification),
-          today: () => toIsoDate(new Date()),
-          workspaceId: () => backend?.currentInfo?.id ?? null,
-          lastDay: (id) => client().settings.get().boardReminderDays[id] ?? null,
-          setLastDay: (id, day) => void client().settings.update((draft) => noteDay(draft.boardReminderDays, id, day)),
-          focusWindow: showMainWindow,
-          title: `${APP_NAME} · Cartes du tableau`,
-        }),
+        boardReminders,
         // Touches f et x du filtre (TL3) : réglage de ce poste.
         new KeyShortcuts({ read: () => readShortcutSettings(client().settings), write: (patch) => writeShortcutSettings(client().settings, patch) }),
         updater,
@@ -899,7 +907,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       notice: () => {
         const port = fakeNotificationPort() ?? electronNotificationPort(Notification);
         if (!port.isSupported()) return;
-        const n = port.create({ title: APP_NAME, body: `${APP_NAME} reste ouvert dans la zone de notification pour vos rappels. Pour le quitter : clic droit sur son icône, puis « Quitter ».` });
+        const n = port.create({ title: APP_NAME, body: `${APP_NAME} reste ouvert dans la zone de notification pour vos rappels. Pour le quitter : clic droit sur son icône, puis « Quitter ${APP_NAME} ».` });
         n.onClick(showMainWindow);
         n.show();
       },
@@ -910,6 +918,9 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       const now = new Date();
       // Rappel posé par la personne (D-602), arrivé pendant que l'Espace de travail est verrouillé.
       desktopReminders.invitePersonal({ workspaceOpen: b.currentInfo !== null, opening: b.isOpening, now });
+      // Rappel du jour et cartes du tableau que Windows a refusé de montrer.
+      desktopReminders.retryRefused();
+      boardReminders.retryRefused();
       // Invitation de 9 h quand l'espace n'est pas déverrouillé (D-316).
       desktopReminders.inviteLocked({
         background: st.backgroundMode && background?.hidesOnClose(false) === true,
@@ -966,7 +977,9 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       if (typeof answer !== 'boolean') return;
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
       if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
-      if (answer) closeMainWindowNow();
+      // La croix, en arrière-plan : l'enregistrement est arrêté et gardé, la fenêtre se cache comme d'habitude.
+      if (answer && background?.hidesOnClose(quitRequested)) hideMainWindow();
+      else if (answer) closeMainWindowNow();
       else {
         quitRequested = false;
         // « Pas maintenant » : une mise à jour qui attendait la fermeture est oubliée (D-338).

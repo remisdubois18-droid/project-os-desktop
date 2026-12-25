@@ -47,7 +47,7 @@ const sectionOf = (d: DetailLite) => d.minutesDraft?.sections.find((s) => s.key 
 async function ajouterAuCompteRendu(page: Page, card: Locator): Promise<string> {
   await card.getByRole('button', { name: 'Ajouter la synthèse au compte rendu' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('[data-survey="avertissement-compte-rendu"]')).toContainText('les invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié');
+  await expect(dialog.locator('[data-survey="avertissement-compte-rendu"]')).toContainText('Rien n’est remis tout seul aux invités. Une fois publié, le compte rendu s’exporte en Word ou en page web, ou s’envoie par courriel, par un geste.');
   const preview = (await dialog.locator('[data-survey="apercu-compte-rendu"]').textContent()) ?? '';
   await dialog.getByRole('button', { name: 'Ajouter ce texte au compte rendu' }).click();
   await expect(dialog).toBeHidden();

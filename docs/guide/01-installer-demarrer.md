@@ -113,7 +113,8 @@ l’enregistrer quand c’est possible.
 - À droite : vos réunions, vos décisions à prendre, vos jalons (les moments clés), ce que des collègues vous ont confié et
   l’avancement de vos projets.
 
-**Ce qui me concerne** montre les actions dont le champ « personne » porte votre nom et les réunions dont vous êtes participant.
+**Ce qui me concerne** montre les éléments dont vous êtes responsable (actions, documents, risques…)
+et les réunions dont vous êtes participant.
 **Tous mes projets** montre tout. Si rien ne vous concerne, l’écran passe à **Tous mes projets** et vous le dit.
 
 ![Mon travail : le plan du jour, les retards et la semaine](images/img-mon-travail.webp)
@@ -236,7 +237,7 @@ Pour agrandir toute la fenêtre, utilisez **Ctrl** et **+**, ou **Ctrl** et **-*
 | Touches | Effet |
 | --- | --- |
 | Ctrl + K | Rechercher, aller à un écran ou demander à l’assistant |
-| Ctrl + N | Créer un projet dans **Projets**, ou un élément dans un projet ouvert |
+| Ctrl + N | Créer avec le bouton de l’écran : un projet, une action, une réunion, un document… |
 | Ctrl + S | Enregistrer la saisie en cours, mais jamais une décision, un visa (l’avis d’un relecteur) ou un vote |
 | Ctrl + 1 à 5 | Ouvrir **Ma journée**, **Portefeuille**, **Projet**, **Studio** ou **Paramètres** |
 | Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir un des huit volets, dans l’ordre du menu |

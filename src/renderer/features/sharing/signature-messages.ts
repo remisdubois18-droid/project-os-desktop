@@ -125,7 +125,7 @@ export function myComputerView(self: ProjectSignerSelf | null): { state: 'ready'
   if (!self || self.state === 'none')
     return { state: 'none', short: null, lines: ['Ce repère sera créé au moment où vous enregistrerez ou donnerez un projet, ou en cliquant sur « Afficher le repère » : c’est un geste de partage.'] };
   if (self.state === 'locked') return { state: 'locked', short: null, lines: ['Le coffre de cet ordinateur est verrouillé : déverrouillez-le pour voir ce repère.'] };
-  if (self.state === 'unavailable') return { state: 'unavailable', short: null, lines: ['Le coffre de cet ordinateur n’est pas utilisable : choisissez un coffre dans Paramètres › Coffre, puis réessayez.'] };
+  if (self.state === 'unavailable') return { state: 'unavailable', short: null, lines: ['Le coffre de cet ordinateur n’est pas utilisable : choisissez un coffre dans Paramètres › Coffre à mots de passe, puis réessayez.'] };
   return {
     state: 'ready',
     short: self.short,

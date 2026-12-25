@@ -85,7 +85,7 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
     await expect(install).toBeDisabled();
     const kind = consent.locator('#consent-data\\.write-kind');
     await expect(kind.locator('option[value="object"]')).toHaveCount(1);
-    await kind.selectOption({ label: 'Un projet (fiche et objets)' });
+    await kind.selectOption({ label: 'Un projet (fiche et éléments)' });
     await consent.locator('#consent-data\\.write-project').selectOption({ label: 'Projet de démonstration' });
     // Fichier choisi : aucune portée.
     await consent.getByLabel(/Accorder « Lire un fichier choisi »/).check();
@@ -177,7 +177,7 @@ test('M2R1-N-2 : « déjà accordée » et « Reconduire » affichent « origine
   await page.getByRole('button', { name: 'Installer une extension…' }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
-  await expect(dialog.getByLabel('Accords à reconduire')).toContainText(`Reconduire « network.hosts » — ${attendu}`);
+  await expect(dialog.getByLabel('Accords à reconduire')).toContainText(`Reconduire « Réseau : hôtes déclarés » — ${attendu}`);
   await app.close();
 });
 
@@ -214,9 +214,9 @@ test('FDP-12 : une extension qui lit et envoie ne lit qu’un seul projet à la 
   await consent.getByLabel(/Accorder « Lire des données »/).check();
   const kind = consent.locator('#consent-data\\.read-kind');
   await expect(kind.locator('option[value="workspace"]')).toHaveCount(0);
-  // Un type d'objet exige son projet : « Tous les projets » n'est pas proposé.
+  // Un type d'élément exige son projet : « Tous les projets » n'est pas proposé, et aucun type tant qu'il n'est pas choisi.
   await kind.selectOption('type');
-  await consent.locator('#consent-data\\.read-type').fill('action');
+  await expect(consent.locator('#consent-data\\.read-type')).toHaveCount(0);
   await expect(consent.locator('#consent-data\\.read-project').locator('option', { hasText: 'Tous les projets' })).toHaveCount(0);
   await expect(install).toBeDisabled();
   await kind.selectOption('project');

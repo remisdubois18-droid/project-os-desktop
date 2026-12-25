@@ -73,7 +73,7 @@ describe('report d’une demande approuvée au planning', () => {
     ]);
   });
 
-  it('jamais déplacés, et dits : concerné terminé, annulé, sans dates, hors de la liste, d’un autre projet ; successeur terminé', () => {
+  it('jamais déplacés, et dits : concerné terminé, annulé, sans dates, hors de la liste, absent du projet ; successeur terminé', () => {
     const r = planChangeReport({
       approved: true,
       delay: value(2),
@@ -98,7 +98,8 @@ describe('report d’une demande approuvée au planning', () => {
         { id: 'X', reason: 'cancelled' },
         { id: 'N', reason: 'no_dates' },
         { id: 'U', reason: 'outside_view' },
-        { id: 'O', reason: 'other_project' },
+        // Corrigé avec planning-15 : un lien « concerne » ne sort jamais du projet ; un élément concerné absent est supprimé, pas « dans un autre projet ».
+        { id: 'O', reason: 'absent' },
         { id: 'S', reason: 'done' },
       ],
     });

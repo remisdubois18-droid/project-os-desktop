@@ -153,7 +153,7 @@ function ChannelCard({ c }: { c: ChannelSummary }) {
 /** Rien n'est affiché sans canal ni création en cours (S4, D-450). */
 export function ChannelsPanel({ creating, onCreatingChange }: { creating: boolean; onCreatingChange: (creating: boolean) => void }) {
   const uid = useId();
-  const channels = useQuery(() => call('connectors.channels'), [], (n) => n.some((x) => x.entityKind === 'connector_channel'));
+  const channels = useQuery(() => call('connectors.channels'), [], (n) => n.some((x) => x.entityKind === 'connector_channel' || x.entityKind === 'project'));
   if (!creating && !channels.error && (channels.data ?? []).length === 0) return null;
   return (
     <section className="connectors-region" aria-labelledby={`${uid}-title`}>

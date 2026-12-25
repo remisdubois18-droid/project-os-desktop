@@ -4,6 +4,7 @@
  */
 import type { ActivityLine } from '../../../core/activity';
 import { VISA_LABELS } from '../../../core/doc-reviews';
+import { ofName } from '../../../core/domain/text';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Route } from '../../shell/navigation';
 import type { ActivityLoad } from './activity-data';
@@ -16,7 +17,7 @@ export const ACTIVITY_NEW = 'Nouveau';
 export const ACTIVITY_HORIZON_NOTE = `Mentions, assignations, commentaires et visas des ${ACTIVITY_DAYS} derniers jours (au plus ${ACTIVITY_EVENTS_PER_PROJECT} derniers changements par projet), calculés depuis l’historique de vos projets. « Vu » ne vaut que sur cet ordinateur.`;
 export const ACTIVITY_SOLO_NOTE = 'Sur un poste seul, tous les gestes sont les vôtres : « Pour vous » reste normalement vide (sauf projet reçu d’une autre personne).';
 /** Dans une équipe (D-540). */
-export const ACTIVITY_TEAM_NOTE = 'Vos collègues apparaissent ici quand ils vous mentionnent, vous confient un élément ou commentent les vôtres. Vos propres gestes, sur tous vos ordinateurs, n’y sont pas.';
+export const ACTIVITY_TEAM_NOTE = `Ce que vos collègues vous ont écrit ou confié depuis ${ACTIVITY_DAYS} jours. « Vu » ne vaut que sur cet ordinateur.`;
 export const ACTIVITY_UNIDENTIFIED = 'Votre nom n’est pas connu sur ce poste : ce qui vous concerne ne peut pas être montré.';
 export const ACTIVITY_PEOPLE_UNREAD = 'Liste des personnes non lue : les mentions ne sont pas comptées.';
 export const ACTIVITY_SEEN_UNREAD = 'Marque « vu » non lue : toutes les lignes sont montrées comme nouvelles.';
@@ -84,7 +85,7 @@ export function activitySectionTitle(total: number, unseen: number): string {
   return unseen > 0 ? `${ACTIVITY_TITLE} (${total}, dont ${unseen} ${unseen === 1 ? 'nouveau' : 'nouveaux'})` : `${ACTIVITY_TITLE} (${total})`;
 }
 
-/** Ce que dit une ligne, après le titre. */
+/** Ce que dit une ligne, après le titre. La référence dit déjà le projet. */
 export function activityLineMeta(line: ActivityLine, when: string): string {
   const by = line.by ?? 'Une personne';
   const version = line.version === undefined ? '' : ` sur la version ${line.version}`;
@@ -95,11 +96,11 @@ export function activityLineMeta(line: ActivityLine, when: string): string {
       : line.kind === 'assigned'
         ? `${by} vous a désigné`
         : line.kind === 'visa_given'
-          ? `${by} ${line.receivedFrom ? `a inscrit le visa reçu de ${line.receivedFrom}` : 'a posé son visa'}${version}${verdict}`
+          ? `${by} ${line.receivedFrom ? `a inscrit le visa reçu ${ofName(line.receivedFrom)}` : 'a posé son visa'}${version}${verdict}`
           : line.kind === 'visa_changed'
-            ? `${by} a changé ${line.receivedFrom ? `le visa reçu de ${line.receivedFrom}` : 'son visa'}${version}${verdict}`
+            ? `${by} a changé ${line.receivedFrom ? `le visa reçu ${ofName(line.receivedFrom)}` : 'son visa'}${version}${verdict}`
             : `${by} a commenté un élément qui vous désigne`;
-  return `${what} · ${line.projectName} · ${when}`;
+  return [what, ...(line.ref ? [] : [line.projectName]), when].join(' · ');
 }
 
 /** Lectures en échec : phrases dites dans la section (jamais une liste vide trompeuse). */

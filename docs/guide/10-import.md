@@ -164,7 +164,7 @@ Sans elle, l’élément est cherché par sa référence, puis par son titre.
 - **Autres colonnes.** Une colonne non reconnue est listée. Donnez-lui une destination pour l’importer.
 - **GLPI.** Les personnes, les groupes et les textes libres ne sont pas repris d’office. Gardez toujours le même format de nombre.
 - **GitLab.** Si le projet change d’adresse, ses tickets sont retrouvés par leur titre seulement.
-- **Référence.** Pour retrouver un élément par sa référence, ajoutez à l’export une colonne nommée « Référence ProjectOS ».
+- **Référence.** Pour retrouver un élément par sa référence, ajoutez à l’export une colonne nommée « Référence Project OS ».
 - **Numéro en double.** Il est signalé dans l’aperçu, et les lignes ne sont pas fusionnées.
 
 Rien n’est renvoyé à l’outil. Pour un échange suivi, voyez le [chapitre 12](12-connecteurs-assistants.md).

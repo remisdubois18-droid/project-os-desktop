@@ -9,7 +9,7 @@ import { ReadFailed } from '../../components/query-state';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ExtensionScope } from '../../../core/contracts/api/extensions';
-import { EXTENSION_PERMISSIONS, isUnscopedPermission } from '../../../core/extensions/permissions';
+import { EXTENSION_PERMISSIONS, isUnscopedPermission, permissionName } from '../../../core/extensions/permissions';
 import { formatFingerprint } from '../../../core/extensions/signature';
 import { EMPTY_SCOPE, ScopeFields, toScope, type ScopeDraft } from './CodePanel';
 
@@ -28,15 +28,6 @@ export function PolicyPanel() {
   const projects = useQuery(() => call('projects.list'), []);
   const [ceilPermission, setCeilPermission] = useState('');
   const [ceilScope, setCeilScope] = useState<ScopeDraft>(EMPTY_SCOPE);
-  const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? id;
-  const scopeLabel = (sc: ExtensionScope) =>
-    sc.kind === 'workspace'
-      ? 'tout l’Espace de travail'
-      : sc.kind === 'project'
-        ? `le projet « ${projectName(sc.projectId)} »`
-        : sc.kind === 'type'
-          ? `les objets de type « ${sc.typeKey} »${sc.projectId ? ` du projet « ${projectName(sc.projectId)} »` : ''}`
-          : `l’objet ${sc.objectId}`;
   const ceiling = policy.data?.ceiling ?? null;
   const saveCeiling = (next: { permission: string; scope: ExtensionScope }[] | null) => save({ requireSignature: require, approvedPublishers: approved, ceiling: next });
   useEffect(() => {
@@ -62,10 +53,11 @@ export function PolicyPanel() {
       {policy.error && <ReadFailed what="la politique des extensions" error={policy.error} onRetry={policy.reload} stale={!!policy.data} />}
       <p className="small muted">
         La signature atteste l’identité de la clé de l’éditeur et l’intégrité du paquet ; elle n’accorde aucune permission. Par défaut, toute extension
-        non signée est refusée. Si vous décochez la case, une extension non signée s’installe seulement sur votre consentement explicite et reste
-        marquée « non vérifiée ». Seule une clé approuvée ci-dessous vaut « éditeur vérifié » : une autre clé est présentée comme « éditeur non
-        reconnu », et, tant que la signature est exigée, son installation demande d’approuver son empreinte après l’avoir comparée à celle que
-        l’éditeur vous a communiquée.
+        non signée est refusée. Si vous décochez la case, elle peut s’installer. Une extension non signée qui contient du code demande alors votre
+        accord et reste marquée « non vérifiée ». Celle qui n’apporte que du contenu s’installe sans autre question. Dès qu’un éditeur est approuvé
+        ci-dessous, le code doit être signé par un éditeur approuvé, même si la case est décochée. Seule une clé approuvée ci-dessous vaut « éditeur vérifié » : une autre clé est présentée
+        comme « éditeur non reconnu ». Tant que la signature est exigée, ou qu’un éditeur est approuvé, son installation demande d’approuver son
+        empreinte, après l’avoir comparée à celle que l’éditeur vous a communiquée.
       </p>
       <fieldset className="extension-policy-fields" disabled={unread}>
       <label>
@@ -129,7 +121,7 @@ export function PolicyPanel() {
           <ul aria-label="Plafond des accords">
             {ceiling.map((c, i) => (
               <li key={i}>
-                {c.permission} — {scopeLabel(c.scope)}{' '}
+                {permissionName(c.permission)} — {policy.data?.ceilingTexts[i]}{' '}
                 <Button size="sm" onClick={() => void saveCeiling(ceiling.filter((_, k) => k !== i))}>
                   Retirer
                 </Button>
@@ -137,22 +129,22 @@ export function PolicyPanel() {
             ))}
           </ul>
           <div className="extension-actions">
-            <select aria-label="Permission du plafond" value={ceilPermission} onChange={(e) => setCeilPermission(e.target.value)}>
+            <select aria-label="Permission du plafond" value={ceilPermission} onChange={(e) => { setCeilPermission(e.target.value); setCeilScope(EMPTY_SCOPE); }}>
               <option value="">— Permission —</option>
               {EXTENSION_PERMISSIONS.filter((p) => p.available).map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.label} ({p.id})
+                  {p.label}
                 </option>
               ))}
             </select>
             {ceilPermission && !isUnscopedPermission(ceilPermission) && (
-              <ScopeFields idPrefix="ceiling" projects={projects.data ?? []} value={ceilScope} onChange={setCeilScope} />
+              <ScopeFields idPrefix="ceiling" permission={ceilPermission} projects={projects.data ?? []} value={ceilScope} onChange={setCeilScope} />
             )}
             <Button
               size="sm"
-              disabled={!projects.data || !ceilPermission || (!isUnscopedPermission(ceilPermission) && !toScope(ceilScope))}
+              disabled={!projects.data || !ceilPermission || (!isUnscopedPermission(ceilPermission) && !toScope(ceilScope, ceilPermission))}
               onClick={() => {
-                const scope: ExtensionScope = isUnscopedPermission(ceilPermission) ? { kind: 'workspace' } : toScope(ceilScope)!;
+                const scope: ExtensionScope = isUnscopedPermission(ceilPermission) ? { kind: 'workspace' } : toScope(ceilScope, ceilPermission)!;
                 void saveCeiling([...ceiling, { permission: ceilPermission, scope }]).then(() => {
                   setCeilPermission('');
                   setCeilScope(EMPTY_SCOPE);

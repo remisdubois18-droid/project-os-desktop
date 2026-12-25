@@ -36,7 +36,8 @@ Tant que vous n’avez aucun projet, l’écran propose **Créer mon premier pro
 
 Vous êtes concerné par :
 
-- les actions dont un champ « personne » porte votre nom ;
+- les éléments dont vous êtes responsable : actions, documents, risques… ;
+- les actions qui citent votre nom dans un champ « personne » ;
 - les réunions dont vous êtes participant, et les propositions qui en sortent ;
 - les décisions et les fins d’étape dont vous êtes le décideur ;
 - les jalons dont vous êtes responsable.
@@ -272,7 +273,7 @@ Les réglages sont en bas du panneau, sous **Réglages des rappels**.
 |---|---|
 | **Notification de bureau** | Affiche les rappels sur l’ordinateur, même quand vous êtes dans une autre application. Cochée au départ |
 | **Une fois par jour** | Une notification à l’heure choisie, 9 h au départ. Si vous ouvrez l’application plus tard, elle arrive aussitôt |
-| **Au lancement de l’application** | Une notification à chaque lancement |
+| **À l’ouverture de l’Espace de travail** | Une notification à chaque lancement |
 | **Garder Project OS dans la zone de notification et le lancer à l’ouverture de session Windows** | Vous prévient même fenêtre fermée. Cochée au départ |
 
 **À savoir :**

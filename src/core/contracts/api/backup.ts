@@ -164,6 +164,17 @@ export const backupParams = {
     .refine((p) => (p.output === undefined) === (p.destination === undefined), 'Indiquez à la fois la forme de la copie et son emplacement, ou ni l’un ni l’autre.')
     .refine((p) => p.overwrite === undefined || p.output === 'zip', 'Le remplacement ne vaut que pour une archive .zip.'),
   /**
+   * Ouvrir un export chiffré (REV-DE-2, SEC-01, D-302) : relit un export écrit chiffré par Project OS (`kind: 'export'` : données de
+   * l'espace ou « Tout ce qui la concerne » ; `kind: 'audit-csv'` : Journal), contrôle le mot de passe et dit ce que le fichier contient.
+   * Avec `destination`, en écrit une **copie en clair**, que l'interface ne propose qu'après un avertissement confirmé. **Appelable sans
+   * espace ouvert** : rien n'est lu ni écrit dans un espace, aucune trace. Refusés : un autre genre de fichier (la phrase dit par quel
+   * geste il s'ouvre), un lien, une destination dans un espace, sur le fichier lu ou au nom d'un fichier chiffré ; `overwrite` confirmé
+   * sinon `CONFLICT`. Rien de partiel. Opération longue du genre `inspect` (progression, annulation).
+   */
+  'backup.openEncryptedExport': z
+    .strictObject({ path: filePath, password: z.string().min(1).max(1024), destination: filePath.optional(), overwrite: z.boolean().optional() })
+    .refine((p) => p.overwrite === undefined || p.destination !== undefined, 'Le remplacement demande l’emplacement de la copie.'),
+  /**
    * Rejouer le diagnostic des pièces sur l'espace ouvert (mandat D-288, tranche x-b4, EXT-B4 partie sans Q9), par exemple
    * après la restauration du « Dossier des documents » partagé par la DSI. **Lecture seule** : rien n'est écrit dans le dossier
    * partagé, ni dans la base, ni au Journal. Même calcul qu'à la restauration (x-b1) ; pièces du partage = celles que la
@@ -237,6 +248,10 @@ export const backupParams = {
    * proposition de création ; `snooze` — « Me le rappeler dans 30 jours » au bandeau. Rend la fraîcheur recalculée.
    */
   'backup.reminderAnswer': z.strictObject({ answer: z.enum(['later', 'snooze']) }),
+  /** Mise à jour de l'espace faite sur ce poste par une version plus récente, à dire une fois ; `null` : rien à dire. */
+  'backup.updateNotice': noParams,
+  /** « Fermer » : ce message ne revient plus pour cette mise à jour, sur ce poste. */
+  'backup.updateNoticeClose': noParams,
   /**
    * D-372 (DATA-N01) : pièces conservées trouvées absentes ou modifiées à l'ouverture de l'espace (« Fichiers à vérifier »).
    * L'espace est ouvert ; ces pièces sont refusées à la lecture tant qu'elles ne sont pas remplacées.
@@ -478,6 +493,8 @@ export interface ProjectDossierResult {
     versions: number;
     pieces: number;
     missing: number;
+    /** D-538 : fichiers pas arrivés de l'équipe ; absent : aucun. */
+    awaited?: number;
     altered: number;
     unverified: number;
     circuits: number;
@@ -528,6 +545,20 @@ export interface ProjectDossierCheck {
   output: { kind: 'zip' | 'directory'; path: string } | null;
   /** `index.html` du dossier extrait, ou `null`. */
   index: string | null;
+}
+
+/** Contenu d'un export chiffré : données de l'espace (JSON), Journal (CSV), « Tout ce qui la concerne » (page HTML). */
+export type EncryptedExportContent = 'data' | 'journal' | 'person';
+
+/** Réponse de `backup.openEncryptedExport`. */
+export interface EncryptedExportRead {
+  /** Fichier lu. */
+  path: string;
+  content: EncryptedExportContent;
+  /** Taille du contenu en clair, en octets. */
+  size: number;
+  /** Copie en clair écrite, ou `null` sans `destination`. */
+  output: { path: string; replaced: boolean } | null;
 }
 
 export interface AutomaticBackup {
@@ -682,6 +713,14 @@ export interface BackupFreshness {
   folders?: { projectId: string; name: string; days: number; never: boolean }[];
 }
 
+/** Mise à jour de l'espace à dire une fois (`backup.updateNotice`). */
+export interface BackupUpdateNotice {
+  /** Version du logiciel qui a mis l'espace à jour. */
+  version: string;
+  /** Date de la copie faite juste avant, dans le dossier de l'espace ; `null` : elle n'y est plus. */
+  copyAt: string | null;
+}
+
 /** Échéance de la sauvegarde programmée manquée (FSE-02). Une seule sauvegarde rattrape toutes les échéances manquées. */
 export interface BackupMissedSlot {
   /** Dernière échéance passée, non sauvegardée. */
@@ -806,6 +845,7 @@ export interface BackupResults {
   'backup.exportData': ExportResult;
   'backup.exportProjectDossier': ProjectDossierResult;
   'backup.verifyProjectDossier': ProjectDossierCheck;
+  'backup.openEncryptedExport': EncryptedExportRead;
   'backup.diagnoseDocuments': DocumentsReplay;
   'backup.listAutomatic': AutomaticBackup[];
   'backup.deleteAutomatic': { fileName: string; size: number };
@@ -819,6 +859,8 @@ export interface BackupResults {
   'backup.freshness': BackupFreshness;
   'backup.copiesBefore': BackupCopiesBefore;
   'backup.reminderAnswer': BackupFreshness;
+  'backup.updateNotice': BackupUpdateNotice | null;
+  'backup.updateNoticeClose': null;
   'backup.filesToCheck': FileToCheck[];
   /** `interrupted`, `unchecked` (RCD-17) : contrôle arrêté par une erreur, et nombre de fichiers non relus ; absents d'un ancien service. */
   'backup.filesCheckProgress': { pending: number; total: number; generation: number; interrupted?: boolean; unchecked?: number };

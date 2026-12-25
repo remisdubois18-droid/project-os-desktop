@@ -14,6 +14,7 @@ import { newId } from '../../../core/domain/ids';
 import { displayText } from '../../../core/domain/project-file';
 import { judgeMotive } from '../../../core/domain/project-relay';
 import type { WorkspaceSession } from '../../workspace/session';
+import { removePendingFiles } from '../trash/pending-files';
 import type { BackendModule } from '../types';
 import { applyProjectFile, type ApplyInternals } from './apply';
 import { checkAfterUpdate, planUpdate, writeUpdate } from './update';
@@ -234,6 +235,7 @@ async function updatePresent(a: UpdateArgs): Promise<ProjectFileTaken> {
     if (PosError.is(e)) throw e;
     throw new PosError('INTERNAL', 'Le projet n’a pas pu être mis à jour : rien n’a été modifié.');
   }
+  removePendingFiles(session);
   const files: Record<ProjectFileState, number> = { found: 0, 'size-differs': 0, missing: 0, unreachable: 0 };
   for (const f of verified.inspection.files) files[f.state] += 1;
   const warnings = [...verified.inspection.warnings];

@@ -17,6 +17,8 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
+import { DropCopyButton } from '../../components/ClosedCopy';
+import { useRunner } from '../../components/use-runner';
 import { ErrorBoundary } from '../../components/error-boundary';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { ProjectMenu } from './project-menu/ProjectMenu';
@@ -47,13 +49,15 @@ import { ViewToolbarExtra } from './views/view-toolbar-extra';
 import { useToast } from '../../components/toast';
 import { addedOutsideList } from './views/kanban-filter-messages';
 import { staysInView, viewStartFields } from './views/use-view-condition';
+import { itemNames } from '../../../core/domain/fields';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
+import { UnreadableItems } from './UnreadableItems';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { plural } from '../../components/text';
-import { hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
+import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
@@ -104,6 +108,7 @@ export function ProjectPage({
   initialAnchor?: string | undefined;
 }) {
   const { navigate, route } = useNavigation();
+  const dropping = useRunner({ once: true });
   const toast = useToast();
   const menuSlot = useProjectMenuSlot();
   // Changement d'espace : les lectures du projet repartent.
@@ -111,6 +116,9 @@ export function ProjectPage({
     n.some((x) => x.projectId === projectId || x.entityKind === 'workspace');
   const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
+  // D-532 : dites en tête du projet et sur le tableau de bord imprimé ; une copie partielle ne les rend pas.
+  const whole = !!detail.data && !isCopy(detail.data.project);
+  const unreadable = useQuery(() => (whole ? call('items.unreadable', { projectId }) : Promise.resolve([])), [projectId, whole], concerns).data;
   useRecordRecent(projectId, !!detail.data?.project && !detail.data.project.deletedAt); // T9a : un projet ouvert remonte dans les récents
   // Projet quitté : sa copie, s'il a son dossier, part en fond (D-485). Un échec se lit sur sa Fiche.
   useEffect(() => () => void call('projectcopy.leave', { projectId }).catch(() => undefined), [projectId]);
@@ -158,6 +166,7 @@ export function ProjectPage({
             method: method ?? detail.data.method,
             boards: detail.data.boards,
             items: items.data,
+            ...(unreadable?.length ? { unreadable: unreadable.length } : {}),
             moduleData: detail.data.moduleData,
             // Contexte interne (autre fiche, création, onglet) : la saisie non enregistrée demande d'abord (UI-02).
             openItem: (id) => {
@@ -184,7 +193,7 @@ export function ProjectPage({
             ...generateDocumentEntry(generator, isCopy(detail.data.project), setDocRequest),
           }
         : null,
-    [detail.data, method, items.data, generator],
+    [detail.data, method, items.data, unreadable, generator],
   );
   // Contexte remis à l'onglet ouvert avec un paramètre d'ouverture (tranche l3-1b) ; les autres onglets reçoivent `ctx`, sans lui.
   const openedCtx = useMemo(() => (ctx && opening ? { ...ctx, opening: opening.value } : ctx), [ctx, opening]);
@@ -370,7 +379,8 @@ export function ProjectPage({
     else ctx.createItem(typeKey);
   };
   const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
-  const teamNote = copy ? null : teamTabNote(project, def, active);
+  const closed = copy ? undefined : project.teamRights?.closed;
+  const teamNote = copy ? null : closed ? closedNote(closed) : teamTabNote(project, def, active);
   const creatable = def.objectTypes.filter((t) => hasItemRight(project, def, t.key));
   // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
   // S6 (D-443) puis audit du 21/12/2026 (ERG-06, choix du propriétaire du 21/12) : la frise et le Gantt proposent le seul bouton du
@@ -432,7 +442,7 @@ export function ProjectPage({
             <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
             {phases.data && (
               <SmallWindowGroup label={currentPhaseLabel(phases.data.phases)} testId="phase-group">
-                <PhaseStepper overview={phases.data} />
+                <PhaseStepper overview={phases.data} phases={def.phases} />
               </SmallWindowGroup>
             )}
           </div>
@@ -445,9 +455,11 @@ export function ProjectPage({
       {copy && <CopyBanner projectName={project.name} />}
       {teamNote && (
         <p className="banner banner-info" role="note" data-testid="team-right-note">
-          <strong>Consultation seule.</strong> {teamNote}
+          <strong>Consultation seule.</strong> {teamNote} {closed?.removable && <DropCopyButton project={project} runner={dropping} onDone={() => navigate({ kind: 'projects' })} />}
         </p>
       )}
+      <ErrorBanner error={dropping.error} />
+      {!copy && <UnreadableItems items={unreadable ?? []} />}
       {itemNotice && (
         <p className="muted small" role="status" data-testid="item-notice">
           {itemNotice}
@@ -494,7 +506,7 @@ export function ProjectPage({
       <ErrorBoundary level="dialog" resetKey={editor ? (editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`) : ''} frame={(panel) => <Modal title="Fiche" onClose={closeEditor}>{panel}</Modal>}>
       {editor &&
         (copy || editingItem?.copy === true ? (
-          editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} onClose={closeEditor} />
+          editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} names={itemNames(ctx.items)} onClose={closeEditor} />
         ) : (
           <ItemEditor
             key={editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`}

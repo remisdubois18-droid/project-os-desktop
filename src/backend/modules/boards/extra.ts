@@ -3,14 +3,14 @@ import type { ApiParams } from '../../../core/contracts/api';
 import type { Project, ProjectBoard } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import {
-  boardAddedSummary, boardChangedSummary, boardRestoredSummary, boardRetiredSummary, boardTypesIssue, PROJECT_BOARDS_MAX, validateBoardName, withProjectBoards,
+  BOARD_TYPES_GONE, boardAddedSummary, boardChangedSummary, boardRestoredSummary, boardRetiredSummary, boardTypesIssue, lacksTypes, PROJECT_BOARDS_FULL, PROJECT_BOARDS_MAX,
+  validateBoardName, withProjectBoards,
 } from '../../../core/domain/project-boards';
 import type { WorkspaceSession } from '../../workspace/session';
 import { BoardService } from './service';
 
 const UNKNOWN_BOARD = 'Ce tableau n’existe plus dans ce projet.';
 const UNKNOWN_LABEL = 'L’étiquette de ce tableau n’existe pas dans ce projet : choisissez-en une autre.';
-const TOO_MANY = `Un projet garde ${PROJECT_BOARDS_MAX} tableaux ajoutés au plus : retirez-en un d’abord.`;
 
 export class ProjectBoardService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -41,7 +41,7 @@ export class ProjectBoardService {
   }
 
   private room(projectId: string): void {
-    if (this.s.projects.boards(projectId).filter((b) => b.retiredAt === null).length >= PROJECT_BOARDS_MAX) throw new PosError('VALIDATION', TOO_MANY);
+    if (this.s.projects.boards(projectId).filter((b) => b.retiredAt === null).length >= PROJECT_BOARDS_MAX) throw new PosError('VALIDATION', PROJECT_BOARDS_FULL);
   }
 
   private record(projectId: string, action: string, summary: string): void {
@@ -106,6 +106,8 @@ export class ProjectBoardService {
       const project = this.project(projectId);
       const board = this.one(project.id, id);
       if (board.retiredAt === null) return board;
+      // Remis, il prendrait une place parmi les dix sans pouvoir s'ouvrir (studio-5).
+      if (lacksTypes(this.s.projects.methodOf(project), board)) throw new PosError('VALIDATION', BOARD_TYPES_GONE);
       this.label(project.id, board.labelId);
       this.room(project.id);
       this.name(project, board.name, board.id);

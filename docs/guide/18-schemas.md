@@ -123,7 +123,7 @@ et les réunions. Pour enlever le lien, choisissez « Aucune ».
 1. Choisissez une idée ou une étape qui n’est reliée à aucune tâche.
 2. À droite, ouvrez **Créer une tâche depuis cette branche**. Ce libellé vaut aussi pour une étape.
 3. Choisissez le type, s’il y en a plusieurs.
-4. Cliquez sur **Créer la tâche et relier la branche**.
+4. Cliquez sur le bouton **Créer la tâche et relier…**, en bas du cadre.
 
 Le texte de l’idée ou de l’étape devient le titre de la tâche. Le schéma est enregistré en même temps, avec vos changements en cours.
 En cas d’échec, rien n’est écrit.

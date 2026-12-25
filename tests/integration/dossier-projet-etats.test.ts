@@ -122,7 +122,7 @@ describe('choix du dossier', () => {
     const c = dir('c');
     writeFileSync(join(c, PROJECT_FOLDER_MARKER), 'x'.repeat(20_000));
     await expect(check(c)).rejects.toMatchObject(refused('markerDamaged'));
-    const newer = JSON.stringify({ format: 'project-os/project-folder', formatVersion: 2 });
+    const newer = JSON.stringify({ format: 'project-os/project-folder', formatVersion: 3 });
     writeFileSync(join(c, PROJECT_FOLDER_MARKER), newer);
     await expect(check(c)).rejects.toMatchObject(refused('markerNewer'));
     expect(readFileSync(join(c, PROJECT_FOLDER_MARKER), 'utf8')).toBe(newer);

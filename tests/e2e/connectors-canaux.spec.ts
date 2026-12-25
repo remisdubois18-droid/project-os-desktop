@@ -57,6 +57,22 @@ test('canal : relié, message montré, accepté puis envoyé', async () => {
     expect(sim.received).toEqual([]);
     await box.getByLabel(/J’accepte/).check();
     await shot(page, 'd588-canal-apercu');
+    // Réponse coupée après un double clic, un clic sur le fond et Échap : un seul envoi, et la fenêtre reste pour dire l'issue.
+    sim.next = 'cut';
+    sim.delayMs = 800;
+    await box.getByRole('button', { name: 'Envoyer', exact: true }).dblclick();
+    await expect(box.getByRole('button', { name: 'Envoi en cours…' })).toBeDisabled();
+    await page.mouse.click(5, 5);
+    await page.keyboard.press('Escape');
+    await expect(box).toContainText(/issue inconnue|sans réponse|a peut-être/i);
+    expect(sim.received).toHaveLength(1);
+    sim.received.length = 0;
+    sim.delayMs = 0;
+    // Le même contenu ne repart pas aussitôt après une issue inconnue : un autre message, lui, part.
+    await box.getByLabel('Contenu').selectOption({ label: 'Texte libre' });
+    await box.getByLabel('Texte').fill('Refonte intranet : point à midi');
+    await box.getByRole('button', { name: 'Voir le message' }).click();
+    await box.getByLabel(/J’accepte/).check();
     await box.getByRole('button', { name: 'Envoyer', exact: true }).click();
     await expect(box).toBeHidden();
     expect(sim.received).toHaveLength(1);

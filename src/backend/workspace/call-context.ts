@@ -9,8 +9,8 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-/** Nature d'une opération de service (D3-3, EC-44) : écritures faites par un module pour la personne du poste. */
-export type ServiceOperationKind = 'connector' | 'import' | 'extension' | 'assistant';
+/** Nature d'une opération de service (D3-3, EC-44) : écritures faites par un module pour la personne du poste ; `team` : lignes du Journal sur le geste d'un autre membre (D-548). */
+export type ServiceOperationKind = 'connector' | 'import' | 'extension' | 'assistant' | 'team';
 
 /**
  * Opération de service en cours : l'auteur écrit dans l'historique est la personne qui a **configuré ou lancé**

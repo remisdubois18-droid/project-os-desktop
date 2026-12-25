@@ -6,7 +6,7 @@
  * `journal.csv` à partir de ce que le module de sauvegarde a collecté (`backend/modules/backup/project-dossier.ts`). Il emploie
  * les aides existantes (CH-12) : `escapeXml` (textes et attributs), `PRINT_CSP` (aucun script, aucune ressource extérieure),
  * `visaLine` (phrase d'un visa : un visa inscrit n'est jamais présenté comme posé par le relecteur), `toCsv` (échappement des
- * cellules, formules neutralisées), `journalActionText` (libellés de l'écran Journal), `notCarriedText` (phrases de « ce qui n'est
+ * cellules, formules neutralisées), `journalEventText` (libellés de l'écran Journal), `notCarriedLines` (phrases de « ce qui n'est
  * pas repris »), `isSafeArchivePath`, `avoidReservedName`, `portableFileName`, `stripAccents`, `formatSize`, `formatDateFr`.
  * Deux redites assumées, faute d'aide exportée du noyau : `fmt` (valeur d'un changement, comme le Journal) et les mots du statut
  * d'un projet ; elles sont signalées sur place.
@@ -21,15 +21,17 @@
 import type { Change, ProjectStatus } from '../contracts/entities';
 import { avoidReservedName, isSafeArchivePath, portableFileName, windowsReservedSegment } from '../domain/archive-paths';
 import { toCsv } from '../domain/csv';
-import { notCarriedText } from '../domain/sharing-text';
+import { notCarriedLines } from '../domain/sharing-text';
 import { formatSize, plural, stripAccents } from '../domain/text';
 import { PosError } from '../contracts/errors';
 import { formatDateFr } from '../domain/dates';
 import { CIRCUIT_STATE_LABELS, visaLine, visaStandingText, type CircuitState, type VisaStanding, type VisaVerdict } from '../doc-reviews';
 import { dayOfInstant } from '../domain/obligations';
+import { DIAGRAM_FILE_EXTENSION } from '../diagrams/model';
 import { PRINT_CSP } from '../documents/print-html';
 import { escapeXml } from '../documents/xml';
-import { journalActionText } from '../journal/action-labels';
+import { journalEventText } from '../journal/action-labels';
+import { dossierElementsHtml, type DossierElements } from './dossier-elements';
 
 export const DOSSIER_FORMAT = 'project-os/project-dossier';
 export const DOSSIER_FORMAT_VERSION = 1;
@@ -134,15 +136,17 @@ export function isDossierEntryName(name: string): boolean {
  * - `altered-copied` : même taille mais autre empreinte, vue à l'écriture : copiée, ne vaut pas preuve ;
  * - `altered` : autre taille que la version enregistrée : non copiée ;
  * - `missing` : introuvable : non copiée ;
+ * - `awaited` : son fichier n'est pas arrivé de l'équipe (D-538), il n'est donc pas perdu ici : non copiée ;
  * - `unverified` : lecture impossible (accès refusé, dossier injoignable) ou lien en chemin, jamais suivi : non copiée.
  */
-export type DossierPieceState = 'copied' | 'altered-copied' | 'altered' | 'missing' | 'unverified';
+export type DossierPieceState = 'copied' | 'altered-copied' | 'altered' | 'missing' | 'awaited' | 'unverified';
 
 export const PIECE_STATE_LABELS: Readonly<Record<DossierPieceState, string>> = {
   copied: 'conforme, empreinte vérifiée',
   'altered-copied': 'autre contenu que la version enregistrée, ne vaut pas preuve',
   altered: 'autre contenu, non copiée',
   missing: 'introuvable, non copiée',
+  awaited: 'pas arrivée sur cet ordinateur, non copiée',
   unverified: 'non vérifiée, non copiée',
 };
 
@@ -206,6 +210,8 @@ export interface DossierDocument {
   stateLabel: string | null;
   archived: boolean;
   deleted: boolean;
+  /** Dossier où le document est rangé (« Marchés › Lot 2 ») ; absent ou `null` : aucun. */
+  folder?: string | null;
   templateName: string | null;
   versions: DossierVersion[];
   circuits: DossierCircuit[];
@@ -233,6 +239,8 @@ export interface DossierIndexInput {
     /** Prêt ou don en cours (« prêté à Marie jusqu’au 31/12/2026 »), ou `null`. */
     relay: string | null;
   };
+  /** Éléments et réunions du projet ; absent : parties non écrites. */
+  elements?: DossierElements;
   documents: DossierDocument[];
   /** Pièces jointes des cartes et des réunions (s36a2) ; absent : aucune. */
   attachments?: DossierAttachment[];
@@ -283,7 +291,7 @@ const STYLE = `
 body { font-family: system-ui, "Segoe UI", sans-serif; margin: 24px; color: #1a1a1a; background: #fff; line-height: 1.45; }
 h1 { font-size: 1.5em; } h2 { font-size: 1.2em; margin-top: 1.6em; border-bottom: 1px solid #ccc; } h3 { font-size: 1.05em; margin-top: 1.2em; }
 table { border-collapse: collapse; width: 100%; font-size: 0.9em; } th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
-th { background: #f0f0f0; } code { font-family: Consolas, monospace; word-break: break-all; } .warn { color: #8a1c00; } dt { font-weight: 600; } dd { margin: 0 0 6px 0; }
+td, .texte { white-space: pre-line; } th { background: #f0f0f0; } code { font-family: Consolas, monospace; word-break: break-all; } .warn { color: #8a1c00; } dt { font-weight: 600; } dd { margin: 0 0 6px 0; }
 `;
 
 /** `index.html` : page lisible sans Project OS, sans script, politique de contenu stricte, liens relatifs vers les entrées. */
@@ -313,6 +321,8 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
   if (p.relay) fact('Situation', p.relay);
   out.push('</dl>');
 
+  if (input.elements) out.push(dossierElementsHtml(input.elements));
+
   out.push('<h2 id="documents">Documents</h2>');
   if (input.documents.length === 0) out.push(`<p>${e('Aucun document dans ce projet.')}</p>`);
   for (const d of input.documents) {
@@ -322,6 +332,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
       d.stateLabel ? `État : ${d.stateLabel}` : null,
       d.archived ? 'Archivé' : null,
       d.deleted ? 'Supprimé du projet' : null,
+      d.folder ? `Dossier : ${d.folder}` : null,
       d.templateName ? `Modèle : ${d.templateName} (le modèle lui-même n’est pas dans cette archive)` : null,
     ].filter((x): x is string => x !== null);
     if (facts.length > 0) out.push(`<p>${e(facts.join(' · '))}</p>`);
@@ -334,7 +345,9 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
       for (const v of d.versions) {
         // Un état à signaler est dit par ses mots, en gras, pas seulement par la couleur.
         const label = pieceProblem(v.state) ? `<strong class="warn">${e(`À vérifier, ${PIECE_STATE_LABELS[v.state]}`)}</strong>` : e(PIECE_STATE_LABELS[v.state]);
-        const piece = pieceCopied(v.state) ? `<a href="${e(v.entry)}">Ouvrir la pièce</a><br>${label}` : label;
+        // Un schéma ne s'ouvre pas hors de Project OS : dit à côté du lien.
+        const reader = pieceExtension(v.fileName) === DIAGRAM_FILE_EXTENSION ? ` ${e('(schéma : s’ouvre avec Project OS)')}` : '';
+        const piece = pieceCopied(v.state) ? `<a href="${e(v.entry)}">Ouvrir la pièce</a>${reader}<br>${label}` : label;
         out.push(
           `<tr><td>${e(`Version ${v.version}`)}</td><td>${e(instantText(v.createdAt))}</td><td>${e(v.createdBy)}</td><td>${e(VERSION_SOURCE_LABELS[v.source as DossierVersionSource] ?? 'autre')}</td><td>${e(v.note ?? '')}</td><td>${e(v.fileName)}</td><td>${e(formatSize(v.size))}</td><td><code>${e(v.sha256)}</code></td><td>${piece}</td></tr>`,
         );
@@ -392,9 +405,10 @@ export function dossierReadme(input: DossierIndexInput): string {
     `Exportée le ${instantText(input.generatedAt)} par ${input.generatedBy} (Project OS version ${input.appVersion}).`,
     '',
     'Contenu',
-    '- index.html : index lisible dans un navigateur, sans connexion (projet, documents, toutes leurs versions avec leur empreinte, visas, journal).',
+    '- index.html : index lisible dans un navigateur, sans connexion : projet, éléments par type (actions, risques, décisions…), réunions et comptes rendus, documents avec toutes leurs versions et leur empreinte, visas, journal.',
     '- Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un fichier ordinaire, hors de l’index.',
     '- documents/ : une pièce pour chaque version de chaque document ; le nom d’origine de chaque fichier est donné par l’index.',
+    `- Un schéma (${DIAGRAM_FILE_EXTENSION}) s’ouvre seulement avec Project OS.`,
     '- cartes/ et reunions/ : les pièces jointes des cartes et des réunions, s’il y en a.',
     '- journal.csv : journal du projet, à ouvrir dans un tableur.',
     '- dossier.json : toutes les données du projet (format « project-os/project-dossier » version 1).',
@@ -441,7 +455,7 @@ const fmt = (v: unknown): string => (v === null || v === undefined ? '(vide)' : 
 
 /**
  * `journal.csv` : BOM UTF-8, en-tête puis une ligne par événement collecté, dans l'ordre, avec les libellés de l'écran Journal
- * (`journalActionText`, genre par `kindLabel`). Produit depuis les événements **collectés**, jamais depuis le CSV brut du Journal :
+ * (`journalEventText`, genre par `kindLabel`). Produit depuis les événements **collectés**, jamais depuis le CSV brut du Journal :
  * une citation neutralisée par la collecte ne réapparaît pas.
  */
 export function dossierJournalCsv(events: readonly DossierEvent[], kindLabel: (kind: string) => string, subject: (ev: DossierEvent) => string = () => ''): string {
@@ -451,7 +465,7 @@ export function dossierJournalCsv(events: readonly DossierEvent[], kindLabel: (k
     ev.actorName ?? '',
     kindLabel(ev.entityKind),
     subject(ev),
-    journalActionText(ev.action, ev.entityKind, ev.changes),
+    journalEventText(ev),
     ev.changes.map((c) => `${c.field} : ${fmt(c.before)} → ${fmt(c.after)}`).join(' ; '),
     ev.data === null || ev.data === undefined ? '' : JSON.stringify(ev.data),
     ev.entityId,
@@ -484,10 +498,11 @@ export function dossierNotCarriedLines(counts: Readonly<Record<string, number>>)
   const other = Object.keys(counts)
     .filter((k) => !used.has(k) && (counts[k] ?? 0) > 0)
     .sort();
-  // Autres clés : la phrase de « ce qui n'est pas repris » du fichier du projet (`notCarriedText`), jamais un nom de table ; le
-  // nombre est dans la phrase. Une table non classée est comptée par `collectProject` en entier (pas pour ce projet) : une phrase
-  // générique, sans nombre.
-  for (const k of other.filter((x) => !x.startsWith('unclassified:'))) lines.push({ label: notCarriedText(k, counts[k]!), count: null });
+  // Autres clés : les phrases de « ce qui n'est pas repris » du fichier du projet (`notCarriedLines`), jamais un nom de table ni une
+  // phrase répétée ; le nombre est dans la phrase. Une table non classée est comptée par `collectProject` en entier (pas pour ce
+  // projet) : une phrase générique, sans nombre.
+  const known = other.filter((x) => !x.startsWith('unclassified:')).map((k) => [k, counts[k]!] as const);
+  for (const label of notCarriedLines(Object.fromEntries(known))) lines.push({ label, count: null });
   if (other.some((x) => x.startsWith('unclassified:'))) {
     lines.push({ label: 'Des données que cette version du logiciel ne sait pas rattacher à un projet ne sont pas reprises.', count: null });
   }

@@ -47,6 +47,13 @@ const DECLARED_EXCEPTIONS = [
   // D-485 : le dossier choisi pour un projet est signalé s'il est synchronisé par un service en ligne, par la même détection que l'Espace de
   // travail et les sauvegardes, sans la recopier.
   { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/backup/synced-folder.ts', names: ['detectSyncedFolder'] },
+  // D-538 : un document ouvert dans Word ou LibreOffice part avec le signe de présence de l'équipe, par la porte prévue pour les autres modules.
+  { from: 'backend/modules/documents/opened.ts', to: 'backend/modules/team/life/presence.ts', names: ['teamPresenceOf'] },
+  // D-538 : dans un dossier tenu à plusieurs, chaque ordinateur n'écrit que les comptes rendus validés chez lui ; c'est la marque de leur
+  // identifiant qui le dit, lue par la même fonction que l'échange.
+  { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/team/changes/register.ts', names: ['isMadeBy'] },
+  // D-538 : qui ne peut pas modifier les documents d'un projet partagé ne se charge pas de sa copie ; ses droits se lisent là où l'écran les lit.
+  { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/team/rights/gate.ts', names: ['myRights'] },
   // D-485 : la copie chiffrée d'un projet est un fichier du projet (même fabrication, même lecture, même signature), et sa clé ne se pose dans
   // le dossier du projet que par l'accès borné du module des dossiers. Aucun des deux n'est recopié.
   { from: 'backend/modules/projectcopy/clear.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess'] },
@@ -78,9 +85,12 @@ const DECLARED_EXCEPTIONS = [
   // D-485 : une suite préférée à celle d'ici retire de l'historique affiché les lignes de l'autre, par la même levée des protections que
   // l'effacement définitif.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/purge.ts', names: ['purgeableFile', 'withProtectionsLifted'] },
+  // D-559 (G-planning-1) : annuler un import retire la référence du planning qu'il a créée, par la même levée des protections.
+  { from: 'backend/modules/core/baselines.ts', to: 'backend/modules/trash/purge.ts', names: ['withProtectionsLifted'] },
   // D-485 : les fichiers d'un élément supprimé pour de bon dans la suite reprise partent par la liste d'effacement de la corbeille.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
+  { from: 'backend/modules/projectfile/take.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
   { from: 'backend/modules/projectcopy/versions.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
@@ -88,6 +98,9 @@ const DECLARED_EXCEPTIONS = [
   // CAL-d (D-132 (1), D-158) : `rule.claimFired` compte les jours de travail avec le calendrier que le serveur résout lui-même, par le lecteur
   // unique des jours de travail ; jamais celui de l'écran. Passage accordé le 2026-11-05 par ORCH (Demande 19, P-6).
   { from: 'backend/modules/rules/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // Les jours de travail notés sous une autre écriture suivent la personne renommée ou fusionnée : leur lecteur unique lit la liste par le lecteur unique
+  // de celle-ci, qui rend une liste vide si elle ne se lit pas.
+  { from: 'backend/modules/workcal/read.ts', to: 'backend/modules/people/read.ts', names: ['readPeopleDirectory'] },
   // CAL-l (D-136 Q1, D-158, D-183 (1), D-184 QL-1, D-185) : une carte qui se répète « tous les N jours de travail » est contrôlée à l'origine avec le calendrier que le
   // serveur résout lui-même par le lecteur unique (`readCalendarOf`) ; jamais un calendrier de l'écran. Le changement de la façon de compter ne lit aucun calendrier.
   { from: 'backend/modules/automations/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
@@ -110,6 +123,9 @@ const DECLARED_EXCEPTIONS = [
   // SM-33 (D-132 (2), D-136 (1), D-145, D-195) : la date proposée d'une étape d'une méthode « en jours de travail » compte avec le calendrier de la
   // personne nommée, sinon de l'équipe, que le serveur lit lui-même par le lecteur unique ; jamais celui de l'écran. Passage accordé le 2026-11-11 par ORCH (P-6).
   { from: 'backend/modules/core/phases.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // Relecture des réunions (reunions-15) : une série « chaque jour de travail » compte ses dates avec le calendrier que le serveur lit lui-même
+  // par le lecteur unique, comme les rythmes et les échéances ci-dessus ; jamais celui de l'écran.
+  { from: 'backend/modules/meetings/service-series.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
   // SM-35 (D-211, ADR-0030) : la signature facultative du fichier de méthode se sert de la clé du poste, de la signature et du jugement du
   // signataire du fichier de projet (F1B), sans les recopier : jamais un second mécanisme. Passage demandé à ORCH (P-6) ; le registre et
   // CTRL-5 sont archivés depuis le 2026-12-15 (US-023) : l'exception reste parce qu'elle est empruntée (contrôlé ci-dessous).
@@ -162,9 +178,16 @@ const DECLARED_EXCEPTIONS = [
   // D-532 : les tables échangées dans une équipe suivent le classement et l'ordre du fichier du projet (portées déclarées des modules), et les
   // projets d'une ligne se trouvent de la même façon. Rien n'est recopié.
   { from: 'backend/modules/team/changes/ownership.ts', to: 'backend/modules/projectfile/scopes.ts', names: ['resolveProjectPath'] },
+  // D-619 : à l'entrée dans une équipe, les jours de travail d'ici sont dits au Journal avec les mots de leur module.
+  { from: 'backend/modules/team/changes/arrival.ts', to: 'backend/modules/workcal/service.ts', names: ['dropTeamDays', 'teamDayLines'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/select.ts', names: ['classifyTables', 'orderByDependencies'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/schema-info.ts', names: ['primaryKeyOf', 'readSchema', 'ForeignKeyInfo'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/station-data.ts', names: ['isStationHistory', 'stationDataOf'] },
+  // D-548 : une copie mise à part emporte ce que le fichier du projet emporterait, choisi par la même règle ; ses anciens fichiers partent par la liste
+  // de l'effacement, reprise après un arrêt.
+  { from: 'backend/modules/team/changes/set-aside.ts', to: 'backend/modules/projectfile/select.ts', names: ['planProject', 'PlannedTable'] },
+  { from: 'backend/modules/team/changes/set-aside.ts', to: 'backend/modules/projectfile/schema-info.ts', names: ['primaryKeyOf', 'readSchema', 'TableInfo'] },
+  { from: 'backend/modules/team/changes/set-aside.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
 ];
 // `--exceptions <fichier.json>` remplace la liste (essais du script seulement, sur un arbre témoin).
 const exceptionsArg = process.argv.indexOf('--exceptions');

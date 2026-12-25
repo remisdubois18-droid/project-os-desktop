@@ -54,7 +54,7 @@ En savoir plus : [chapitre 19](19-kanban.md).
 | **Limite de cartes** | Le nombre de cartes à ne pas dépasser dans une colonne. Elle prévient, mais n’empêche rien. |
 | **Modèle de carte** | Une carte type, avec son titre, ses champs et ses cases. Elle sert à créer des cartes semblables. |
 | **Règle automatique** | Un petit geste que le Kanban fait seul, sur les cartes sans statut. |
-| **Automatisations** | La fenêtre du Kanban où vous préparez des boutons et des cartes qui se répètent. |
+| **Boutons et cartes qui se répètent** | La fenêtre du Kanban où vous préparez des boutons et des cartes qui se répètent. |
 
 ## Les dates et le planning
 

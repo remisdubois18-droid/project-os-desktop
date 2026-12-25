@@ -26,9 +26,10 @@ import { DELIMITER_LABELS } from '../../../core/imports/csv';
 import { AMBIGUOUS_DATES_PREFIX } from '../../../core/imports/plan';
 import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
+import { progressText } from '../../../core/imports/progress';
 import { schedulingText } from '../../../core/imports/scheduling';
 import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
-import { ImportProgressField, referenceRowsText, rowProgressText } from '../projects/wbs/ImportProgressField';
+import { ImportProgressField, referenceRowsText } from '../projects/wbs/ImportProgressField';
 import { ImportLinksField, ImportLinksSummaryView, linksOnlyConfirm } from '../projects/wbs/ImportLinksField';
 import { SavedMappingBar, ToolProfileBar } from './SavedMappingBar';
 
@@ -315,7 +316,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
   );
 }
 
-function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview; settings: ImportSettings; onChange: (s: ImportSettings) => void }) {
+export function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview; settings: ImportSettings; onChange: (s: ImportSettings) => void }) {
   const s = preview.source;
   // Fichier non lu (refus au chargement, QA-05) : aucun résumé de lignes qui contredirait le refus, aucune détection
   // « Détecté : … » affichée (MC18-R-9, fichier trop long compris).
@@ -341,8 +342,10 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
                 {s.sheets.map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
             </FormField>
-            <p className="small">NULL signifie valeur absente : aucun effacement d’un champ existant. Texte vide et espaces restent distincts et sont refusés s’ils seraient perdus. Confirmez les colonnes non importées dans les correspondances.</p>
-            {s.format === 'accdb' ? <p className="small">{s.access?.fileFormat} · Jackcess {s.access?.engineVersion} · Java 21 minimum</p> : <p className="small">{s.odb?.fileFormat} · LibreOffice {s.odb?.libreOfficeVersion} · {s.odb?.databaseVersion}</p>}
+            <p className="small">
+              Une case sans valeur dans la base ne vide jamais un champ déjà rempli. Un texte vide, ou des blancs au début ou à la fin d’un texte, bloquent l’import : la ligne est indiquée. Pour
+              chaque colonne laissée de côté, choisissez « Ne pas importer ».
+            </p>
             {(s.access ?? s.odb)?.diagnostics.filter((d) => d.severity === 'warning').map((d, i) => <p key={i} className="small">{d.message}</p>)}
           </div>
         ) : s.format === 'xlsx' ? (
@@ -398,9 +401,14 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
             )}
           </>
         )}
-        <div className="imports-fingerprint small muted">
-          Empreinte SHA-256 du fichier : <code>{s.sha256.slice(0, 16)}…</code>
-        </div>
+        <details className="imports-fingerprint small muted">
+          <summary>Détails techniques</summary>
+          {s.format === 'accdb' && <div>{s.access?.fileFormat} · Jackcess {s.access?.engineVersion} · Java 21 minimum</div>}
+          {s.format === 'odb' && <div>{s.odb?.fileFormat} · LibreOffice {s.odb?.libreOfficeVersion} · {s.odb?.databaseVersion}</div>}
+          <div>
+            Empreinte SHA-256 du fichier : <code>{s.sha256.slice(0, 16)}…</code>
+          </div>
+        </details>
       </div>
     </div>
   );
@@ -663,7 +671,7 @@ function PreviewStep({
       {preview.columns.some((c) => c.target === 'externalKey') && (
         <p className="small muted" data-imports="cle-externe">
           Rapprochement par le numéro de ticket de l’outil d’origine, puis par la référence, puis par le titre. Un élément créé avant, ou à la main, n’a pas de numéro de ticket : il reste rapproché par la
-          référence ou le titre. Les numéros restent dans cet Espace de travail.
+          référence ou le titre. Ces numéros restent avec le projet.
         </p>
       )}
       <div className="imports-toolbar">
@@ -701,7 +709,7 @@ function PreviewStep({
                   {r.parentLine !== undefined && <div className="small" data-imports="sous-la-ligne">sous la ligne {r.parentLine}</div>}
                   {r.status === 'create' && r.progress && (
                     <div className="small" data-imports="avancement">
-                      avancement : {rowProgressText(r.progress)}
+                      avancement : {progressText(r.progress)}
                     </div>
                   )}
                   {r.status === 'create' && r.scheduling && <div className="small">{schedulingText(r.scheduling)}</div>}
@@ -746,7 +754,7 @@ function PreviewStep({
                       .map((c) => (
                         <div key={c.target}>
                           <dt>{c.label}</dt>
-                          <dd>{c.sourceKind === 'null' ? <span className="muted">NULL (valeur absente)</span> : c.sourceKind === 'text' && c.raw === '' ? <span className="imports-error">Texte vide ("")</span> : c.sourceKind === 'text' && !c.raw.trim() ? <span className="imports-error">Espaces ({c.raw.length})</span> : c.display || (c.raw.trim() ? <span className="imports-error">non converti</span> : <span className="muted">—</span>)}</dd>
+                          <dd>{c.sourceKind === 'null' ? <span className="muted">Valeur absente</span> : c.sourceKind === 'text' && c.raw === '' ? <span className="imports-error">Texte vide ("")</span> : c.sourceKind === 'text' && !c.raw.trim() ? <span className="imports-error">Espaces ({c.raw.length})</span> : c.display || (c.raw.trim() ? <span className="imports-error">non converti</span> : <span className="muted">—</span>)}</dd>
                         </div>
                       ))}
                   </dl>

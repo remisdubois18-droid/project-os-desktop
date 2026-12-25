@@ -4,7 +4,7 @@
  */
 import { Fragment, useState, type FormEvent } from 'react';
 import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
-import { addStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
+import { addStep, removeStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { isRollupColumn } from '../../../core/domain/rollups';
@@ -327,9 +327,12 @@ export function PhasesEditor({
   avoidKeys = [],
   selected = null,
   onSelect,
+  onRemove,
 }: {
   def: MethodDefinition;
   onChange: (def: MethodDefinition) => void;
+  /** Demande de retrait : l'éditeur ouvre la même confirmation que la frise. */
+  onRemove?: (key: string) => void;
   avoidKeys?: readonly string[];
   selected?: PhasesItem;
   onSelect?: (item: PhasesItem) => void;
@@ -366,15 +369,17 @@ export function PhasesEditor({
   };
   /** Retire l'étape affichée : la fiche passe à l'étape voisine (la suivante, sinon la précédente). */
   const removeShown = () => {
+    if (!p) return;
+    if (onRemove) return onRemove(p.key);
     const neighbour = def.phases[i + 1] ?? def.phases[i - 1];
     select(neighbour ? { step: neighbour.key } : null);
-    setPhases(def.phases.filter((_, j) => j !== i));
+    onChange(removeStep(def, p.key).def);
   };
   return (
     <div id="studio-phases">
       <p className="muted">
-        Étapes : le déroulement des projets de cette méthode. Chaque projet passe d’une étape à la suivante par une décision de jalon (onglet
-        « Étapes » du projet) ; les éléments attendus, les prérequis de chaque jalon, l’exception justifiée et le jalon de clôture se règlent ici. La
+        Étapes : le déroulement des projets de cette méthode. Chaque projet passe d’une étape à la suivante par une décision de jalon (rubrique
+        « Étapes et jalons » du projet) ; les éléments attendus, les prérequis de chaque jalon, l’exception justifiée et le jalon de clôture se règlent ici. La
         durée indicative, facultative, sert seulement à suggérer la date d’un jalon : chaque projet garde sa date libre.
       </p>
       <div className="studio-split">

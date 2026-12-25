@@ -19,6 +19,7 @@ import { plural } from '../../components/text';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { hasTeamRight, itemWritable, projectWritable } from '../../../core/domain/project-writable';
+import { OverdueTag, overdueIds } from '../../components/overdue';
 import { StateBadge } from '../projects/StateBadge';
 import { loadDecisionLinks, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
@@ -29,6 +30,7 @@ import { LevelTag, RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
 import { resolveRisksConfig } from '../../../core/risks/config';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
 import { formatMoney } from '../../../core/finance/format';
 import { residualPlaces } from '../../../core/raid/review';
@@ -68,7 +70,7 @@ function sectionColumns(section: RaidSection, ctx: ProjectContext, p: { extra?: 
 }
 
 /** Tableau d'une section : référence, titre, puis les colonnes données. */
-function Rows({ section, ctx, columns, shown, ownerUnderTitle = false }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; shown: ReadonlySet<string>; /** Personne en charge sous le titre tant que sa colonne n'est pas affichée. */ ownerUnderTitle?: boolean }) {
+function Rows({ section, ctx, columns, shown, late, ownerUnderTitle = false }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; shown: ReadonlySet<string>; /** Éléments en retard, selon la règle du tableau de bord. */ late: ReadonlySet<string>; /** Personne en charge sous le titre tant que sa colonne n'est pas affichée. */ ownerUnderTitle?: boolean }) {
   if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
   const visible = columns.filter((c) => shown.has(c.key));
   return (
@@ -95,10 +97,14 @@ function Rows({ section, ctx, columns, shown, ownerUnderTitle = false }: { secti
               </td>
               <td className="raid-title">
                 {r.title}
+                {late.has(r.id) && !shown.has('date') && <> <OverdueTag compact due={r.date ?? undefined} /></>}
                 {ownerUnderTitle && !shown.has('assignee') && <span className="raid-owner">{r.assignee ?? 'Sans responsable'}</span>}
               </td>
               {visible.map((c) => (
-                <td key={c.key}>{c.cell(r, shown)}</td>
+                <td key={c.key}>
+                  {c.cell(r, shown)}
+                  {c.key === 'date' && late.has(r.id) && <> <OverdueTag compact due={r.date ?? undefined} /></>}
+                </td>
               ))}
             </tr>
           ))}
@@ -116,12 +122,12 @@ function byLevel(section: RaidSection, levels: RiskLevels | undefined): RaidSect
 }
 
 /** Risques : mêmes lignes, avec le choix des colonnes (cinq au plus à l'ouverture). */
-function RiskRows({ section, ctx, columns }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[] }) {
+function RiskRows({ section, ctx, columns, late }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; late: ReadonlySet<string> }) {
   const [choice, setChoice] = useColumnChoice();
   const shown = shownColumnKeys(columns, choice);
   return (
     <>
-      <Rows section={section} ctx={ctx} columns={columns} shown={shown} ownerUnderTitle />
+      <Rows section={section} ctx={ctx} columns={columns} shown={shown} late={late} ownerUnderTitle />
       {section.rows.length > 0 && <ColumnChooser columns={columns} shown={shown} choice={choice} onChange={setChoice} />}
     </>
   );
@@ -207,7 +213,7 @@ function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
             ))}
           </ul>
         )}
-        <p>Un bloc « modules.risks » de la méthode désigne les types de risque, les champs de probabilité, d’impact et de criticité, et les seuils de niveau (Méthodes, onglet « Modules »).</p>
+        <p>Dans Méthodes, onglet « Modules », réglez les types de risque, leur probabilité, leur impact et les seuils de niveau.</p>
       </div>
     );
   }
@@ -240,6 +246,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const levels = useQuery(() => loadRiskLevels(ctx.project.id, riskType), [ctx.project.id, riskType], concerns);
   const writable = projectWritable(ctx.project);
   const today = useRaidToday();
+  const late = useMemo(() => overdueIds(def, ctx.items, today), [def, ctx.items, today]);
   const reviewsWanted = (state.config?.riskReviews ?? []).length > 0 && levels.data?.status === 'ready';
   const side = useQuery(
     async () => (reviewsWanted ? { calendar: await loadReviewCalendar(ctx.project.id, today) } : null),
@@ -280,6 +287,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
 
   return (
     <div className="raid" data-raid="vue">
+      <MethodUpdateNote ctx={ctx} screen="raid" />
       <SmallWindowGroup label="Sélection et tri" testId="raid-tools">
       <div className="raid-toolbar">
         <FormField label="Sélection" htmlFor="raid-scope">
@@ -300,7 +308,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
       </SmallWindowGroup>
       {view.issues.length > 0 && (
         <div className="banner banner-warning" role="status" data-raid="anomalies">
-          <strong>Le bloc « modules.raid » de la méthode est invalide.</strong>
+          <strong>La rubrique « RAID » est mal réglée dans la méthode : corrigez-la dans Méthodes, onglet « Modules ».</strong>
           <ul>
             {view.issues.map((i, k) => (
               <li key={k}>
@@ -348,11 +356,11 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {s.configured &&
             (s.key === 'risks' ? (
-              <RiskRows section={sort === 'level' ? byLevel(s, levels.data) : s} ctx={ctx} columns={sectionColumns(s, ctx, { lead: chainColumn('risks'), levels: levels.data })} />
+              <RiskRows section={sort === 'level' ? byLevel(s, levels.data) : s} ctx={ctx} late={late} columns={sectionColumns(s, ctx, { lead: chainColumn('risks'), levels: levels.data })} />
             ) : (
               (() => {
                 const columns = sectionColumns(s, ctx, s.key === 'decisions' ? { extra: decisions ? decisionColumns(ctx, decisions, writable && (hasTeamRight(ctx.project, 'decisions') || hasTeamRight(ctx.project, 'reunions'))) : undefined } : { lead: chainColumn(s.key) });
-                return <Rows section={s} ctx={ctx} columns={columns} shown={new Set(columns.map((c) => c.key))} />;
+                return <Rows section={s} ctx={ctx} late={late} columns={columns} shown={new Set(columns.map((c) => c.key))} />;
               })()
             ))}
           {/* D-517 : la liste d'abord (quel risque, quel niveau, qui), la matrice ensuite. */}
@@ -366,7 +374,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} writable={projectWritable(ctx.project, 'risques')} />}
         </section>
-        {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} />}
+        {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} unreadable={deps.data?.unreadable} loading={deps.loading} error={deps.error} />}
         </Fragment>
       ))}
       <p className="small muted">

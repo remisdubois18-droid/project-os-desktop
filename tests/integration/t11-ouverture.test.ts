@@ -33,7 +33,7 @@ describe('T11c : la décision d’écrire à l’ouverture', () => {
     expect(openBlocker({ ...base, projectPaused: true, writable: false })).toBe(BLOCK_PAUSED);
     expect(openBlocker({ ...base, writable: false })).toBe(BLOCK_READ_ONLY);
     expect(blockedAtOpening(1, BLOCK_LENT)).toBe('Projet prêté : 1 carte devait être créée, elle ne l’a pas été.');
-    expect(blockedAtOpening(3, BLOCK_PAUSED)).toBe('Les automatisations du projet sont en pause : 3 cartes devaient être créées, elles ne l’ont pas été.');
+    expect(blockedAtOpening(3, BLOCK_PAUSED)).toBe('Les automatismes du projet sont en pause : 3 cartes devaient être créées, elles ne l’ont pas été.');
     expect(blockedAtOpening(2, BLOCK_READ_ONLY)).toBe('Ce projet ne se modifie pas : 2 cartes devaient être créées, elles ne l’ont pas été.');
   });
 

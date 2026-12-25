@@ -34,7 +34,7 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import { computeProgressMeasures, type ProgressMeasures } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { PosError } from '../../../core/contracts/errors';
-import { REPORT_STANDARD_KEY, reportStandardCopy, standardCommunication, type CommunicationTemplate } from '../../../core/communications';
+import { contextRisk, REPORT_STANDARD_KEY, reportStandardCopy, standardCommunication, type CommunicationTemplate } from '../../../core/communications';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { documentXmlOf, minimalPackageParts } from '../../../core/documents/wordml-build';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -68,10 +68,12 @@ import {
 import { buildDeckParts, type DeckMediaPart, type DeckPart } from '../../../core/presentations/deck-build';
 import { pointMilestones, type ReportDeckImage, type ReportDeckInput } from '../../../core/reports/deck';
 import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
+import { awaitedSentence } from '../../../core/domain/team-files';
 import type { BackendApp } from '../../app/backend-app';
 import type { PrintPort } from '../../app/print-gate';
 import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
+import { meetingHoursOf } from '../../workspace/meeting-hours';
 import type { WorkspaceSession } from '../../workspace/session';
 import { scrubPurgedJson, type TrashEntry } from '../../../core/trash';
 import type { PurgeOwned } from '../types';
@@ -258,9 +260,9 @@ export class ReportService {
 
   /* ------------------------------------------------------------------ lectures des éléments */
 
-  /** Éléments du projet (`items.list`) : ceux qui ont été supprimés depuis un point n’y sont plus. */
-  private async liveIds(projectId: string): Promise<Set<string>> {
-    return new Set((await this.app.call('items.list', { projectId })).map((i) => i.id));
+  /** Éléments du projet hors corbeille, lus en base : une fiche qui ne se lit plus existe toujours, un point déjà enregistré la garde. */
+  private liveIds(projectId: string): Set<string> {
+    return new Set(this.s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId).map((r) => r.id));
   }
 
   /* ------------------------------------------------------------------ lignes */
@@ -277,7 +279,7 @@ export class ReportService {
   }
 
   private async full(r: Row): Promise<ProgressReport> {
-    const readable = await this.liveIds(r.project_id);
+    const readable = this.liveIds(r.project_id);
     return {
       ...toSummary(r),
       snapshot: readableSnapshot(storedSnapshot(r).items, readable),
@@ -347,7 +349,7 @@ export class ReportService {
     this.s.projects.get(projectId);
     const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? AND deleted_at IS NULL ${ORDER} LIMIT 1`, projectId);
     if (!r) return null;
-    return { report: toSummary(r), context: this.contextOf(r, sections, await this.liveIds(projectId)) };
+    return { report: toSummary(r), context: this.contextOf(r, sections, this.liveIds(projectId)) };
   }
 
   /**
@@ -433,7 +435,7 @@ export class ReportService {
     try {
       const reg = await this.app.call('risks.register', { projectId, scope: 'open' });
       if (!reg.configured) return null;
-      return reg.rows.map((x) => ({ id: x.id, ref: x.ref, title: x.title, level: x.level?.label ?? null, score: x.score }));
+      return reg.rows.map((x) => ({ id: x.id, ...contextRisk(x) }));
     } catch {
       return null;
     }
@@ -458,7 +460,7 @@ export class ReportService {
     const r = this.row(reportId);
     if (r.project_id !== projectId) throw new PosError('NOT_FOUND', 'Ce point d’avancement n’existe pas dans ce projet.', { id: reportId });
     const project = this.s.projects.get(r.project_id);
-    const readable = await this.liveIds(project.id);
+    const readable = this.liveIds(project.id);
     const frozen = this.frozenFor(r, readable, sections);
     const snapshot = readableSnapshot(storedSnapshot(r).items, readable);
     const team = await this.teamCalendar(project.id);
@@ -585,6 +587,7 @@ export class ReportService {
       measures: await this.measuresAtCreation(project, items, progressExcluded),
       ...(pieces.length > 0 ? { pieces } : {}),
       progressExcluded,
+      meetings: { hours: meetingHoursOf(this.s.db, project.id), now: new Date(this.s.now()) },
     });
     const params = reportRecordSchema.parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: null, baselineId, budget, frozen });
     const id = this.apply(params);
@@ -625,7 +628,7 @@ export class ReportService {
     return ids.map((id) => {
       const d = docs.get(id);
       if (!d) throw refuse('Une pièce choisie n’est plus un document de ce projet : elle a peut-être été supprimée. Rien n’a été enregistré.');
-      return { id, ref: d.item.ref, title: d.item.title, version: d.currentVersion };
+      return { id, ref: d.item.ref, title: d.item.title, version: d.currentVersion, ...(d.currentVersionId ? { versionId: d.currentVersionId } : {}) };
     });
   }
 
@@ -697,6 +700,7 @@ export class ReportService {
     const detail = await this.app.call('documents.get', { documentId: e.documentId });
     const v = detail.versions.find((x) => x.id === e.versionId);
     if (!v) throw refuse('Cette version n’existe pas dans ce document : l’édition n’est pas rattachée. Rien n’a été enregistré.');
+    if (v.awaited) throw refuse(`${awaitedSentence('Le fichier de cette version', v.awaited)} L’édition n’est pas rattachée.`);
     if (!v.intact) throw refuse('Le fichier de cette version a disparu ou a été altéré : l’édition n’est pas rattachée. Rien n’a été enregistré.');
     return { documentId: e.documentId, versionId: v.id, version: v.version, fileName: v.fileName, sha256: v.sha256, size: v.size, at: v.createdAt };
   }

@@ -5,6 +5,7 @@
  */
 import { cutColumnName } from '../../../../core/domain/board';
 import { plural } from '../../../../core/domain/text';
+import type { TemplateResult } from './card-copy-run';
 
 // ---- Entrées de menu
 export const TEMPLATES_ENTRY = 'Modèles de carte…';
@@ -32,7 +33,7 @@ export const SAVE_SAVE_FIRST = 'Le modèle de carte reprend lui aussi l’état 
 export const TEMPLATES_TITLE = 'Modèles de carte';
 export const TEMPLATES_ACTIVE = 'Modèles';
 export const TEMPLATES_ARCHIVED = 'Modèles archivés';
-export const TEMPLATES_NONE = 'Aucun modèle de carte. Ouvrez une carte, puis « Garder comme modèle de carte » dans la section « Réutiliser cette carte ».';
+export const TEMPLATES_NONE = 'Aucun modèle de carte. Ouvrez une carte, puis « Garder comme modèle de carte » dans la section « Réutiliser cet élément ».';
 export const TEMPLATES_ARCHIVED_NONE = 'Aucun modèle archivé.';
 export const TEMPLATES_LOADING = 'Chargement des modèles…';
 export const TEMPLATES_FAILED = 'Les modèles de carte n’ont pas pu être chargés. Fermez la fenêtre et recommencez.';
@@ -69,7 +70,28 @@ export const fromTemplateLimit = (column: string, counted: number, limit: number
   `La colonne « ${cutColumnName(column)} » compte ${plural(counted, 'carte', 'cartes')} sur ${limit} : y ajouter une carte dépasse sa limite. Vous pouvez la créer quand même.`;
 export const fromTemplateDone = (ref: string): string => `Carte créée : ${ref}.`;
 export const fromTemplateMissingLabels = (names: readonly string[]): string => `${names.length > 1 ? 'Ces étiquettes n’existent plus et n’ont pas été posées' : 'Cette étiquette n’existe plus et n’a pas été posée'} : ${names.map((n) => `« ${n} »`).join(', ')}.`;
+/** « « Note », « Thèmes » (en partie) » : champs d'un modèle que la carte n'a pas repris. */
+export const leftFieldNames = (left: TemplateResult['missingFields']): string => left.map((f) => `« ${f.label} »${f.partly ? ' (en partie)' : ''}`).join(', ');
+export const fromTemplateMissingFields = (left: TemplateResult['missingFields']): string =>
+  `${left.length > 1 ? 'Ces champs du modèle n’ont pas été repris' : 'Ce champ du modèle n’a pas été repris'}, car la méthode a changé : ${leftFieldNames(left)}.`;
 export const fromTemplateEntriesFailed = (done: number, total: number, reason: string): string => `${plural(done, 'case ajoutée', 'cases ajoutées')} sur ${total} (${reason}). La carte existe ; les cases suivantes ne sont pas ajoutées.`;
 export const fromTemplatePlaceFailed = (column: string, reason: string): string => `La carte est créée, mais elle est restée dans la première colonne : elle n’a pas pu être rangée dans « ${cutColumnName(column)} » (${reason}).`;
 export const fromTemplateFailed = (reason: string): string => `La carte n’a pas été créée (${reason}).`;
 export const fromTemplateHidden = (ref: string): string => `${ref} a été créée, mais le filtre la masque.`;
+
+/** Tout ce que la fenêtre dit après « Créer la carte ». `rolledBack` : le lot a tout annulé ; `hidden` : le filtre masque la carte. */
+export function fromTemplateSentences(r: TemplateResult, a: { rolledBack: boolean; column: string; hidden: boolean }): { sentences: string[]; created: boolean } {
+  const failed = (stage: 'place' | 'labels' | 'entries') => r.failures.find((f) => f.stage === stage)?.message;
+  if (!r.item || a.rolledBack) return { sentences: [fromTemplateFailed((r.failures.find((f) => f.stage !== 'place') ?? r.failures[0])?.message ?? 'échec inattendu')], created: false };
+  const [place, labels, entries] = [failed('place'), failed('labels'), failed('entries')];
+  const sentences = [
+    fromTemplateDone(r.item.ref),
+    place && fromTemplatePlaceFailed(a.column, place),
+    r.missingFields.length > 0 && fromTemplateMissingFields(r.missingFields),
+    r.missingLabels.length > 0 && fromTemplateMissingLabels(r.missingLabels),
+    labels && fromTemplateFailed(labels),
+    entries && fromTemplateEntriesFailed(r.entriesDone, r.entriesTotal, entries),
+    a.hidden && fromTemplateHidden(r.item.ref),
+  ].filter((x): x is string => typeof x === 'string');
+  return { sentences, created: true };
+}

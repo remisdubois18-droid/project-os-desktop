@@ -21,6 +21,7 @@ import { blocDePage, ecrireBloc } from './helpers/page-ecrite';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
+import { gesteVersion } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -75,7 +76,7 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   const v1Sha = sha(await versionLue(page, doc1.versions[0]!));
   await page.locator(`.documents-row[data-item-ref="${doc1.item.ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${doc1.item.ref}"]`);
-  await docView.getByTestId('document-native').click();
+  await gesteVersion(docView, 1, 'Lire la version 1 dans Project OS');
   let editor = page.getByTestId('native-editor');
   await expect(editor.getByTestId('native-read')).toContainText('Steering committee');
   await expect(editor.locator('[data-native-locked]')).toHaveCount(1);

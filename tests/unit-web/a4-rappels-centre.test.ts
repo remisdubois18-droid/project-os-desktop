@@ -74,13 +74,14 @@ describe('groupes du centre', () => {
 
 describe('panneau « Rappels du jour » (rendu statique)', () => {
   const settings = { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false };
-  const render = (r: Reminders, s = settings, extra: { skipped?: { failed: number; phases: number } } = {}) =>
+  const render = (r: Reminders, s = settings, extra: { skipped?: { failed: number; phases: number }; personalDue?: number } = {}) =>
     renderToStaticMarkup(
       createElement(ReminderPanel, {
         reminders: r,
         today: '2026-10-28',
         settings: s,
         skipped: extra.skipped ?? { failed: 0, phases: 0 },
+        ...(extra.personalDue === undefined ? {} : { personalDue: extra.personalDue }),
         onOpen: () => undefined,
         onSettings: () => undefined,
         settingsError: null,
@@ -92,6 +93,13 @@ describe('panneau « Rappels du jour » (rendu statique)', () => {
     expect(html).toContain(REMINDERS_EMPTY);
     expect(REMINDERS_EMPTY).toBe('Rien à signaler aujourd’hui.');
     expect(html).toContain('mercredi 28 octobre 2026');
+  });
+
+  it('un rappel demandé et arrivé à l’heure (D-602) : cité dans la phrase du nombre, et le panneau ne dit plus « Rien à signaler »', () => {
+    expect(render(reminders([line({ group: 'overdue' })]), settings, { personalDue: 2 })).toContain('Le nombre 3 du bouton additionne : 1 en retard, 2 rappels pour maintenant. Tous vos projets actifs comptent, pas seulement ce qui vous concerne.');
+    const alone = render(reminders([]), settings, { personalDue: 1 });
+    expect(alone).toContain('Le nombre 1 du bouton additionne : 1 rappel pour maintenant.');
+    expect(alone).not.toContain(REMINDERS_EMPTY);
   });
 
   it('lignes : référence et titre, projet, échéance en toutes lettres', () => {
@@ -108,7 +116,8 @@ describe('panneau « Rappels du jour » (rendu statique)', () => {
     const html = render(reminders([]));
     expect(html).toContain('Réglages des rappels');
     expect(html).toContain('Notification de bureau');
-    expect(html).toContain('Au lancement de l’application');
+    expect(html).toContain('À l’ouverture de l’Espace de travail');
+    expect(html).not.toContain('lancement de l’application');
     expect(html).toContain('Une fois par jour');
     expect(html).toContain(SETTINGS_NOTE);
     expect(SETTINGS_NOTE).toBe('Les rappels ne s’affichent que lorsque l’application est ouverte. Rien n’est envoyé hors de ce poste.');

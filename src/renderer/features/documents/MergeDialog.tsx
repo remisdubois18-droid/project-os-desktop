@@ -199,13 +199,13 @@ export function MergeDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onC
             </p>
             {list.plan.matches.length === 0 ? (
               <div className="banner banner-warning" role="alert" data-merge-nomatch>
-                Aucune colonne ne porte le nom d’un emplacement du modèle. Renommez les colonnes de la liste comme les emplacements du modèle, puis choisissez de nouveau le fichier.
+                Aucune colonne ne porte le nom d’un champ à remplir du modèle. Renommez les colonnes de la liste comme ces champs, puis choisissez de nouveau le fichier.
               </div>
             ) : (
               <ul className="small" data-merge-matches>
                 {list.plan.matches.map((m) => (
                   <li key={m.slot}>
-                    Colonne « {m.column} » → emplacement {`{{${m.slot}}}`}
+                    Colonne « {m.column} » → champ à remplir {`{{${m.slot}}}`}
                     {m.replaces ? ` (à la place de « ${m.replaces} » ; une cellule vide garde « ${m.replaces} »)` : ''}
                   </li>
                 ))}

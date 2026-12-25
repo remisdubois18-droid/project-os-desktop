@@ -14,11 +14,13 @@ import { hasItemRight, itemWritable, typesWritable } from '../../../core/domain/
 import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { formatDate, formatDateTime } from '../../components/dates';
+import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { plural } from '../../components/text';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
 
 const STEP_LABELS: Record<DeliverableStep['kind'], string> = { submitted: 'Remis', accepted: 'Validé', refused: 'Refusé' };
@@ -41,7 +43,7 @@ const ANSWERS: Record<DeliverableAnswer, { button: string; aria: (ref: string) =
   refuse: { button: 'Refuser', aria: (r) => `Refuser ${r}`, title: (r) => `Refuser ${r}`, label: 'Ce qui doit être repris', hint: 'La personne qui produit le livrable lira ce texte.', confirm: 'Refuser', required: true },
 };
 
-function AnswerDialog({ ctx, row, item, cfg, first, onClose }: { ctx: ProjectContext; row: DeliverableRow; item: Item; cfg: DeliverableTypeConfig; first: DeliverableAnswer; onClose(): void }) {
+function AnswerDialog({ ctx, row, item, cfg, first, onClose }: { ctx: ProjectContext; row: DeliverableRow; item: Item; cfg: DeliverableTypeConfig; first: DeliverableAnswer; /** `saved` : réponse enregistrée. */ onClose(saved: boolean): void }) {
   const [text, setText] = useState('');
   const { run, error, busy } = useRunner({ once: true });
   const a = ANSWERS[first];
@@ -51,15 +53,15 @@ function AnswerDialog({ ctx, row, item, cfg, first, onClose }: { ctx: ProjectCon
       () => withBatch((c) => answerDeliverable(c, ctx.method.definition, item, cfg, first, text)),
       (r) => (first === 'submit' ? `${row.ref} est remis, à valider.` : first === 'refuse' ? `${row.ref} est à reprendre.` : `${row.ref} est validé${r.reserves > 0 ? `, avec ${plural(r.reserves, 'réserve', 'réserves')}` : ''}.`),
     );
-    if (done) onClose();
+    if (done) onClose(true);
   };
   return (
     <Modal
       title={a.title(row.ref)}
-      onClose={onClose}
+      onClose={() => onClose(false)}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={() => onClose(false)}>Annuler</Button>
           <Button variant="primary" disabled={busy || (required && text.trim() === '')} onClick={() => void send()}>
             {a.confirm}
           </Button>
@@ -150,7 +152,7 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
     (n) => n.some((x) => x.projectId === projectId),
   );
   const [show, setShow] = useState<Show>('');
-  const [answer, setAnswer] = useState<{ id: string; kind: DeliverableAnswer } | null>(null);
+  const [answer, setAnswer] = useState<{ id: string; kind: DeliverableAnswer; end: (saved: boolean) => void } | null>(null);
   const { run, error, busy } = useRunner({ once: true });
   const today = toIsoDate(new Date());
   const rows = useMemo(() => deliverableRows(def, resolveDeliverablesConfig(def).config, ctx.items, links.data ?? [], today), [def, ctx.items, links.data, today]);
@@ -170,14 +172,14 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
     const move = deliverableMove(def, item, answerState(cfg, kind));
     if (move === 'none' || (kind === 'reserves' && !reservable)) return null;
     // Une condition de la méthode n'est pas remplie : la fiche la dit et permet de la remplir.
-    const act = () =>
-      move === 'sheet'
-        ? ctx.openItem(row.id)
-        : kind === 'submit' && move === 'direct'
-          ? void run(() => call('items.transition', { id: item.id, rev: item.rev, to: cfg.submittedState }), `${row.ref} est remis, à valider.`)
-          : setAnswer({ id: row.id, kind });
+    const act = (button: HTMLElement) => {
+      if (move === 'sheet') return ctx.openItem(row.id);
+      const end = rowGestureFocus(button);
+      if (kind !== 'submit' || move !== 'direct') return setAnswer({ id: row.id, kind, end });
+      void run(() => call('items.transition', { id: item.id, rev: item.rev, to: cfg.submittedState }), `${row.ref} est remis, à valider.`).then((done) => end(!!done));
+    };
     return (
-      <Button key={kind} size="sm" variant={kind === 'submit' || kind === 'accept' ? 'secondary' : 'ghost'} disabled={busy} aria-label={ANSWERS[kind].aria(row.ref)} title={move === 'sheet' ? 'Une condition de la méthode n’est pas remplie : la fiche la montre.' : undefined} onClick={act}>
+      <Button key={kind} size="sm" variant={kind === 'submit' || kind === 'accept' ? 'secondary' : 'ghost'} disabled={busy} aria-label={ANSWERS[kind].aria(row.ref)} title={move === 'sheet' ? 'Une condition de la méthode n’est pas remplie : la fiche la montre.' : undefined} onClick={(e) => act(e.currentTarget)}>
         {ANSWERS[kind].button}
       </Button>
     );
@@ -189,6 +191,7 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
       <h2 id="deliverables-title" className="sr-only">
         Suivi des livrables
       </h2>
+      <MethodUpdateNote ctx={ctx} screen="deliverables" />
       {state.issues.length > 0 && (
         <div className="banner banner-error" role="alert">
           <strong>Réglage des livrables à corriger dans la méthode :</strong>
@@ -277,7 +280,20 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         </>
       )}
-      {answer && answering?.row && answering.item && answeringCfg && <AnswerDialog ctx={ctx} row={answering.row} item={answering.item} cfg={answeringCfg} first={answer.kind} onClose={() => setAnswer(null)} />}
+      {answer && answering?.row && answering.item && answeringCfg && (
+        <AnswerDialog
+          ctx={ctx}
+          row={answering.row}
+          item={answering.item}
+          cfg={answeringCfg}
+          first={answer.kind}
+          onClose={(saved) => {
+            setAnswer(null);
+            // Fermée sans rien enregistrer : la fenêtre rend elle-même le focus au bouton.
+            if (saved) answer.end(true);
+          }}
+        />
+      )}
     </section>
   );
 }

@@ -22,17 +22,19 @@ import {
 import { isWindowsReservedName } from '../../../core/domain/archive-paths';
 import { parseProjectFileBody, projectFileName } from '../../../core/domain/project-file';
 import { RELAY_OFFER_VERSION, type RelayOffer } from '../../../core/contracts/project-relay';
-import { canonicalRows } from '../../../core/domain/project-relay';
 import { isProgramFile } from '../../../core/documents/program-files';
 import type { WorkspaceSession } from '../../workspace/session';
 import { relationOf } from '../../util/folder-relation';
 import { refuseInsideDirectory } from '../../util/paths';
 import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
-import { collectProject, commonStateTables, fileTables, tooBigText, type Collected } from './select';
+import { RowRules } from './row-rules';
+import { commonStateOf, type CommonState } from './common-state';
+import { collectProject, fileTables, tooBigText, type Collected } from './select';
 import { fileStatesOf } from './file-states';
 import { applySigning, signingFor, type Signing } from './signature';
 import type { SecretStore } from '../../app/secrets';
+import { logTech } from '../../app/tech-log';
 import { writeNewFile } from './write';
 
 export interface BuildInput {
@@ -191,13 +193,6 @@ export interface Fabricated {
   common: CommonState | null;
 }
 
-/** Tête d'historique, nombre d'événements et empreinte des lignes retenues par `collectProject` : le dernier état commun (F3). */
-export interface CommonState {
-  headEventId: string;
-  events: number;
-  rowsSha256: string;
-}
-
 export interface FiledProject {
   id: string;
   name: string;
@@ -247,7 +242,11 @@ export function headerFor(input: Pick<FabricateInput, 'session' | 'profile'>, me
 }
 
 export const tooBig = (what: string, got: number, max: number): PosError => refusal('VALIDATION', 'too_big', tooBigText(what, got, max));
-export const unwritable = (): PosError => refusal('VALIDATION', null, 'Une valeur de ce projet ne peut pas être écrite dans un fichier du projet : le fichier n’a pas été fabriqué.');
+/** Le fichier serait refusé à la lecture : il ne s'écrit pas. La table en cause va au journal technique du poste, jamais une valeur. */
+export function unwritable(projectId: string, table?: string): PosError {
+  logTech({ code: 'PROJECT_FILE_UNWRITABLE', ids: [projectId], ...(table === undefined ? {} : { reason: table.replaceAll('_', '-') }) });
+  return new PosError('VALIDATION', 'Une valeur de ce projet ne peut pas être écrite dans un fichier du projet : le fichier n’a pas été fabriqué.', { reason: 'unwritable' });
+}
 
 /** Ce que l'appelant fixe de l'offre ; `v` et `headEventId` sont posés par la fabrication (la tête est celle du corps écrit). */
 export type RelayOfferInput = Omit<RelayOffer, 'v' | 'headEventId'>;
@@ -287,6 +286,10 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
     if (t.rows.length > limits.rowsPerTable) throw tooBig('lignes dans une même table', t.rows.length, limits.rowsPerTable);
   }
   if (rowsTotal > limits.rowsTotal) throw tooBig('lignes', rowsTotal, limits.rowsTotal);
+  const rules = new RowRules(project.id);
+  for (const t of collected.tables) for (const r of t.rows) if (!rules.accepts(t.name, Object.fromEntries(t.columns.map((c, i) => [c, r[i]])))) throw unwritable(project.id, t.name);
+  const broken = rules.broken();
+  if (broken !== null) throw unwritable(project.id, broken);
 
   const method = requireMethod(session, project);
   const files = await inventoryOf(session, modules, collected);
@@ -304,7 +307,7 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
   };
   // Ce que l'on écrit doit pouvoir être relu par le lecteur du même logiciel.
   const judged = parseProjectFileBody(JSON.parse(JSON.stringify(body)), limits);
-  if (!judged.ok) throw unwritable();
+  if (!judged.ok) throw unwritable(project.id);
   const bodyBytes = Buffer.from(JSON.stringify(body), 'utf8');
   const bodySha256 = sha256(bodyBytes);
   const header = headerFor(input, meta, { bytes: bodyBytes.length, sha256: bodySha256 });
@@ -314,7 +317,7 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
     if (collected.head === null) throw refusal('VALIDATION', null, 'Ce projet n’a encore aucun historique : il ne peut pas être donné.');
     relay = { v: RELAY_OFFER_VERSION, ...input.relay, headEventId: collected.head.eventId };
     header.relay = relay;
-    common = { headEventId: collected.head.eventId, events: collected.eventIds.length, rowsSha256: sha256(Buffer.from(canonicalRows(commonStateTables(collected.tables)), 'utf8')) };
+    common = commonStateOf(collected);
   }
   // La signature couvre l'en-tête entier (relais compris) : elle est posée en dernier, après tous les autres contrôles.
   applySigning(header, input.signing);

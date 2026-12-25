@@ -5,7 +5,8 @@
  * `components/linked-create.tsx`), montrés seulement si le projet se modifie.
  *
  * Choix de la session, à confirmer : « Le risque s’est réalisé » crée un problème relié sans changer l'état du risque (Q22) ;
- * aucune notification n'est envoyée au sponsor (Q7) ; l'action n'a ni personne ni échéance préremplies.
+ * aucune notification n'est envoyée au sponsor (Q7) ; l'action n'a ni personne ni échéance préremplies. Une opportunité (D-570) n'offre pas
+ * « Le risque s’est réalisé » : sa réalisation n'est pas un problème.
  */
 import type { ReactNode } from 'react';
 import type { Item, Project } from '../../../core/contracts/entities';
@@ -52,6 +53,7 @@ export type RiskCellContext = Pick<ProjectContext, 'openItem'> & { project: { id
 export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatments; types: ChainTypes; writable: boolean }) {
   const { ctx, risk, t, types } = p;
   const entry = t.byRisk.get(risk.id) ?? { actions: [], problems: [], assumptions: [] };
+  const opportunity = t.opportunities.has(risk.id);
   const def = ctx.method.definition;
   const writable = p.writable && hasItemRight(ctx.project, def, risk.typeKey);
   const several = (list: ObjectTypeDef[]) => list.length > 1;
@@ -72,7 +74,7 @@ export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatment
       )}
       {entry.problems.length > 0 && (
         <div>
-          <span className="small muted">Risque réalisé : </span>
+          <span className="small muted">{opportunity ? 'Problèmes : ' : 'Risque réalisé : '}</span>
           <Refs ctx={ctx} refs={entry.problems} />
         </div>
       )}
@@ -100,7 +102,7 @@ export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatment
               ariaLabel={several(types.problems) ? `${risk.ref} : le risque s’est réalisé (${type.label})` : `${risk.ref} : le risque s’est réalisé`}
               sourceRef={risk.ref}
               note={REALIZED_NOTE}
-              offered={entry.problems.length === 0 && hasItemRight(ctx.project, def, type.key)}
+              offered={!opportunity && entry.problems.length === 0 && hasItemRight(ctx.project, def, type.key)}
               call={writeCall}
               onOpen={ctx.openItem}
               input={() => ({ projectId: ctx.project.id, sourceId: risk.id, draft: problemDraft(def, risk, type.key) })}

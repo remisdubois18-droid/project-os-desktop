@@ -34,7 +34,7 @@ describe('écrire les dates puis annuler', () => {
     expect(u).toEqual({ ok: true, value: null });
     expect(f.calls.slice(1)).toEqual([
       ['items.get', { id: 'a' }],
-      ['items.update', { id: 'a', rev: 5, fields: { debut: '2031-10-13', echeance: null } }],
+      ['items.update', { id: 'a', rev: 5, fields: { debut: '2031-10-13', echeance: null }, undo: true }],
     ]);
   });
 
@@ -53,6 +53,13 @@ describe('écrire les dates puis annuler', () => {
   it('refus du serveur (rev dépassé…) : rendu en texte, jamais levé', async () => {
     const f = fake({ fields: {}, rev: 1, fail: 'Élément modifié entre-temps.' });
     expect(await writeDates(f.call, { id: 'a', rev: 1 }, { debut: '2031-10-14' }, { debut: null })).toEqual({ ok: false, why: 'Élément modifié entre-temps.' });
+  });
+
+  it('valeur refusée : la raison nomme le champ, pas « Certaines valeurs sont invalides »', async () => {
+    const call = (async () => {
+      throw Object.assign(new Error('Certaines valeurs sont invalides.'), { issues: [{ path: 'fields.zone', message: 'Le champ « Zone » est obligatoire.' }] });
+    }) as unknown as GanttCall;
+    expect(await writeDates(call, { id: 'a', rev: 1 }, { debut: '2031-10-14' }, { debut: null })).toEqual({ ok: false, why: 'Le champ « Zone » est obligatoire.' });
   });
 });
 

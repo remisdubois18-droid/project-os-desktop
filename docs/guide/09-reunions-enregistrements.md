@@ -85,12 +85,12 @@ Une invitation Teams, Zoom, Meet ou autre remplit l’objet, la date et le lien 
 1. Depuis votre messagerie, enregistrez l’invitation : c’est un fichier `.ics`.
 2. Dans **Planifier une réunion**, cliquez sur **Importer une invitation (.ics)…** et choisissez ce fichier.
 3. Vérifiez l’objet, la date, la modalité et le lien repris. La plateforme reconnue d’après le lien est écrite dessous.
-4. Lisez l’heure affichée après « Invitation lue », puis saisissez **Heure de début** et **Heure de fin**.
+4. Vérifiez aussi **Heure de début** et **Heure de fin**, remplies d’après l’invitation.
 5. Cliquez sur **Planifier**.
 
 **À savoir :**
 
-- L’heure de l’invitation est aussi notée dans la description. Si un autre fuseau horaire que le vôtre la suit, convertissez-la.
+- Une invitation venue d’un autre fuseau horaire est convertie à votre heure.
 - Une invitation qui se répète donne sa première date. Choisissez ensuite une **Répétition**.
 - Une annulation, un fichier de plusieurs réunions ou un fichier de plus de 512 Kio sont refusés.
 - Rien n’est envoyé au partenaire.
@@ -112,7 +112,7 @@ Une pièce qui ne peut pas être jointe est nommée.
 Une série crée toutes les réunions d’un coup. Chacune a son ordre du jour, ses notes et son compte rendu.
 
 1. Dans **Planifier une réunion**, réglez d’abord la date de la première réunion.
-2. Choisissez une **Répétition** : chaque jour, chaque semaine, toutes les 2 semaines, chaque mois ou tous les 3 mois.
+2. Choisissez une **Répétition** : chaque jour, chaque jour de travail, chaque semaine, toutes les 2 semaines, chaque mois ou tous les 3 mois.
    Les choix suivent la date, par exemple « Chaque mois, le premier mardi ».
 3. Dans **Fin de la série**, donnez un nombre de réunions ou une dernière date possible.
 4. Lisez le nombre de réunions et les dates annoncés, puis cliquez sur **Planifier**.
@@ -137,7 +137,8 @@ datés mènent d’une réunion à l’autre. Les autres agissent à partir de l
 **À savoir :**
 
 - Une série compte 60 réunions au plus.
-- Les jours fériés ne sont pas évités : changez la date de la réunion concernée dans **Fiche et statut**.
+- **Chaque jour de travail** évite les fins de semaine et les jours fermés.
+- Les autres rythmes n’évitent pas les jours fériés : changez la date de la réunion concernée dans **Fiche et statut**.
 - Une réunion ajoutée par **Répéter** ou **Prolonger** reprend le titre, l’horaire, le lien, les participants et vos points libres.
 - Un point libre est un point que vous avez écrit. Un point relié à un élément du projet n’est pas repris.
 - L’horaire, la modalité, le lien et le titre cochés remplacent ceux des suivantes. Les personnes et les points libres s’y ajoutent.
@@ -216,8 +217,9 @@ mention est sous **Source du compte rendu**.
 Project OS peut envoyer l’invitation de la réunion. Il faut d’abord une messagerie reliée au projet, ou un compte Outlook connecté.
 
 1. Tout en bas de la réunion, dépliez **Enregistrement, transcription, sondages et envois**.
-2. Remplissez **Inviter par la messagerie du projet** ou **Inviter par Outlook**. Seuls l’objet et la date sont déjà remplis.
-3. Saisissez le début et la fin. Dans **Lieu**, écrivez la salle ou collez le lien d’accès.
+2. Remplissez **Inviter par la messagerie du projet** ou **Inviter par Outlook**. L’objet, l’horaire, le lieu et les participants
+   sont déjà remplis.
+3. Vérifiez-les, et complétez ce qui manque.
 4. Cliquez sur **Voir l’invitation exacte**, cochez votre accord, puis envoyez.
 
 Le [chapitre 12](12-connecteurs-assistants.md) explique comment relier la messagerie, puis comment lire les réponses des invités.

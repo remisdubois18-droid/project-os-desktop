@@ -10,15 +10,15 @@ voulez-vous relier ? ».
 
 | Vous voulez | Choisissez |
 |---|---|
-| Échanger un tableau, publier un agenda, lire les tickets d’un outil | **Un fichier ou un outil (tableur, agenda, GitHub, Jira…)** |
-| Garder un projet et un agenda à jour des deux côtés | **Un agenda, dans les deux sens (Nextcloud, Outlook…)** |
+| Échanger un tableau, publier un agenda, lire les tickets d’un outil | **Un fichier** ou **Un outil** |
+| Garder un projet et un agenda à jour des deux côtés | **Un agenda, dans les deux sens** |
 | Lire et envoyer des courriels | **Un compte de messagerie** |
 | Utiliser Outlook, OneDrive ou Planner | **Un compte Microsoft 365** |
-| Utiliser Google Agenda ou Google Drive | **Un compte Google (Agenda, Drive)** |
+| Utiliser Google Agenda ou Google Drive | **Un compte Google** |
 | Déposer ou reprendre des documents | **Un dossier Nextcloud ou WebDAV** |
-| Prévenir une équipe | **Un canal de discussion (Teams, Slack…)** |
+| Prévenir une équipe | **Un canal de discussion** |
 
-Le premier choix est décrit ci-dessous, les autres plus loin dans ce chapitre.
+Un fichier et un outil sont décrits ci-dessous, les autres plus loin dans ce chapitre.
 
 ![Page Connecteurs : les sept choix et deux connexions déjà reliées](images/img-connecteurs.webp)
 
@@ -632,8 +632,8 @@ Aucune permission de plus n’est alors demandée.
 - Si le navigateur affiche « connexion refusée » au retour, recommencez avec un autre navigateur.
 - Votre mot de passe Microsoft n’est jamais saisi dans Project OS. L’accès est gardé dans le coffre de ce poste, jamais dans une sauvegarde.
 - **Reconnexion nécessaire** : plus rien n’est lu ni envoyé tant que vous ne vous êtes pas reconnecté.
-- **Déconnecter** efface l’accès de ce poste. Pour retirer aussi l’autorisation chez Microsoft, voyez votre service informatique.
-- **Retirer le compte** l’enlève de la liste. Les traces de vos envois restent.
+- **Déconnecter**, dans le menu « … » du compte, efface l’accès de ce poste. Pour retirer aussi l’autorisation chez Microsoft, voyez votre service informatique.
+- **Retirer le compte…**, au même endroit, l’enlève de la liste. Les traces de vos envois restent.
 - Pour un nuage national, saisissez les deux adresses sous **Adresses (nuage national ou souverain)**.
 
 ### Proposer des réunions de son agenda à un projet
@@ -1029,7 +1029,8 @@ Les noms connus sont le vôtre et ceux de la **Liste des personnes**, avec leurs
 
 ![Texte exact avant l’envoi : noms remplacés, mots à vérifier surlignés](images/img-ia-envoi.webp)
 
-Pour « Administration » et « Réunion — actions », lisez **Contenu exact de la requête**. Pour un résumé, lisez **Texte exact qui serait envoyé**.
+Pour « Administration » et « Réunion — actions », lisez **Contenu exact de la requête**. Pour un résumé, lisez
+**Texte exact qui part vers l’IA en ligne**.
 
 **À savoir :**
 
@@ -1148,7 +1149,7 @@ votre accord. Rien ne part tout seul.
 
 ### Relier l’agenda
 
-1. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis sur **Un agenda, dans les deux sens (Nextcloud, Outlook…)**.
+1. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis sur **Un agenda, dans les deux sens**.
 2. Choisissez le **Projet** et le **Service d’agenda**, puis remplissez les champs. Le tableau ci-dessous dit ce qu’il faut.
 3. Cliquez sur **Chercher les agendas**, puis choisissez le vôtre.
 4. Décochez ce que vous ne voulez pas échanger : **Réunions**, **Échéances des actions** ou **Jalons**.
@@ -1221,7 +1222,7 @@ poste et ne servent qu’à vous.
 Demandez d’abord à l’administrateur Google de votre organisation un identifiant d’application et son code secret. Remettez-lui
 [cette fiche](../exploitation/google-administrateur.md), qui dit ce qu’il doit régler.
 
-1. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis sur **Un compte Google (Agenda, Drive)**.
+1. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis sur **Un compte Google**.
 2. Donnez un nom au compte, puis saisissez l’identifiant d’application et le code secret reçus.
 3. Choisissez ce que Project OS pourra faire. Le dépliant **À demander à l’administrateur Google de votre organisation** suit vos choix.
 4. Cliquez sur **Créer le compte**, puis sur **Se connecter**. Votre navigateur s’ouvre chez Google.
@@ -1278,7 +1279,8 @@ Windows traite le fichier comme venu d’Internet, et Word l’ouvre en mode pro
 
 ### Se déconnecter
 
-**Déconnecter** efface l’accès Google de ce poste et demande à Google de l’annuler. **Retirer le compte** l’enlève aussi de la liste.
+Ces choix sont dans le menu « … » du compte. **Déconnecter** efface l’accès Google de ce poste et demande à Google de l’annuler. **Retirer le compte…** l’enlève aussi de
+la liste, et dit d’abord quels agendas s’en servent.
 
 Pour Nextcloud ou WebDAV, **Retirer le dossier** efface le mot de passe de ce poste. Dans tous les cas, vos fichiers restent en place.
 
@@ -1298,7 +1300,7 @@ ne le lit jamais.
 
 ### Relier le canal
 
-1. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis sur **Un canal de discussion (Teams, Slack…)**.
+1. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis sur **Un canal de discussion**.
 2. Choisissez le **Projet** et l’**Outil**, puis donnez un **Nom du canal**.
 3. Dans votre outil, créez l’adresse d’un **webhook entrant** : c’est l’adresse où Project OS écrira. L’écran dit où la créer.
 4. Collez-la dans **Adresse du webhook**, puis cliquez sur **Relier le canal**.

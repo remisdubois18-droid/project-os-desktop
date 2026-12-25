@@ -80,6 +80,15 @@ export class WorkspaceRecovery {
     return this.status();
   }
 
+  /** Exige le mot de passe de l'espace ouvert, s'il en a un : pour un geste qui donne ou retire un accès, hors de portée de qui passe devant l'écran. */
+  prove(password: string | undefined): void {
+    const session = this.host.session();
+    const file = readKeyFile(session.info.directory);
+    if (!file?.password) return;
+    if (password === undefined) throw new PosError('VALIDATION', 'Donnez le mot de passe de l’Espace de travail.', { wrongPassword: true });
+    this.host.provePassword(session, file, password);
+  }
+
   private current(session: WorkspaceSession): { file: WorkspaceKeyFile; key: Uint8Array } {
     session.requireLockOwned();
     const file = readKeyFile(session.info.directory);

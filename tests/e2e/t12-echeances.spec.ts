@@ -132,7 +132,7 @@ test('en pause : une phrase, rien d’écrit ; l’éditeur propose les trois é
   // Écrire la règle par l'éditeur, avec le nombre de jours.
   const page0 = first.page;
   await page0.getByTestId('kanban-board-menu').click();
-  await page0.getByRole('menuitem', { name: /^Règles automatiques/ }).click();
+  await page0.getByRole('menuitem', { name: /^Règles des cartes sans statut/ }).click();
   await expect(page0.getByTestId('rules-dialog')).toBeVisible();
   await page0.getByTestId('rules-add').click();
   const when = page0.getByTestId('rule-editor-when');
@@ -158,7 +158,7 @@ test('en pause : une phrase, rien d’écrit ; l’éditeur propose les trois é
   // Pause (celle de T11) puis ouverture de l'application : phrase, rien d'écrit.
   await api(page0, 'automation.setPaused', { projectId, paused: true });
   let run = await reopen(s, 'Pause', first.app, 2);
-  await expect(run.page.getByText('Règles d’échéance non appliquées sur 1 carte : les automatisations sont en pause.')).toBeVisible({ timeout: 30_000 });
+  await expect(run.page.getByText('Règles d’échéance non appliquées sur 1 carte : les automatismes sont en pause.')).toBeVisible({ timeout: 30_000 });
   expect(await comments(run.page, c1.id)).toEqual([]);
   expect((await api<{ fired: unknown[] }>(run.page, 'rule.listFired', { projectId })).fired).toEqual([]);
   // Reprise puis ouverture de l'application : la règle agit.

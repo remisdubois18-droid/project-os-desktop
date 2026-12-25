@@ -168,7 +168,7 @@ describe('choix de la source avant la séance', () => {
     expect(html).toContain('data-capture-source="m1"');
     expect(html).toContain('Micro seul');
     expect(html).toContain('Micro et son du poste');
-    expect(html).toContain('Windows (macOS à vérifier)');
+    expect(html).toContain('Sous Windows seulement : non pris en charge pour l’instant sur Mac.');
     expect(html).toMatch(/casque/);
     expect(html).not.toContain('(s)');
     expect(html).not.toMatch(/disabled=""/);

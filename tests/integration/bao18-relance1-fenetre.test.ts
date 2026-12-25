@@ -1,5 +1,5 @@
 /**
- * BAO-18, relance 1 — « Annuler » depuis la fenêtre « Automatisations… » sur une action à statuts, contre le vrai module. Preuves : après la suite, l'action
+ * BAO-18, relance 1 — « Annuler » depuis la fenêtre « Boutons et cartes qui se répètent… » sur une action à statuts, contre le vrai module. Preuves : après la suite, l'action
  * suivante est encore à la version de création (`CREATED_REV`) ; l'exécution est reconnue comme celle d'une action à statuts (`isStatusRun`), une carte sans
  * statuts ne l'est pas ; l'annulation avec `CREATED_REV` met l'action suivante à la corbeille, jamais aux archives ; refusée si l'action a changé.
  */
@@ -35,7 +35,7 @@ async function advanced() {
   return { app, projectId, action, def, r, run };
 }
 
-describe('BAO-18 relance 1 : « Annuler » depuis la fenêtre « Automatisations… »', () => {
+describe('BAO-18 relance 1 : « Annuler » depuis la fenêtre « Boutons et cartes qui se répètent… »', () => {
   it('l’action suivante est à la version de création après la suite ; l’exécution est reconnue ; la corbeille, jamais les archives', async () => {
     const { app, projectId, action, def, r, run } = await advanced();
     expect(r.status).toBe('done');

@@ -13,13 +13,14 @@ import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/u
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { ApprovalNote, CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
+import { TimerNotice } from './time/StopTimer';
 import { DecisionRequestButton, DecisionRequestDialog, type DecisionRequestTarget } from './DecisionRequestDialog';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
 import { ownerNote, readOnlyNote } from '../../../core/domain/project-writable';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { decisionWhy } from './decision-why';
-import { closureRemaining, closureRemainingLines } from '../../../core/domain/closure-remaining';
+import { closureRemaining, closureRemainingLines, closureReminderLines } from '../../../core/domain/closure-remaining';
 import { toIsoDate } from '../../../core/domain/dates';
 
 /** Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun. */
@@ -29,6 +30,8 @@ export function closureKinds(o: Pick<ClosureOverview, 'canClose' | 'derogable'>)
 
 /** Phrases d'indisponibilité de la clôture (mêmes mots dans la fiche et dans le menu). */
 export const PHASES_FIRST_NOTE = 'Toutes les étapes doivent d’abord avoir passé leur jalon (rubrique « Étapes et jalons »).';
+/** La même, avec l'issue que la fenêtre propose déjà quand la méthode permet une exception. */
+export const phasesFirstNote = (o: Pick<ClosureOverview, 'derogable'>): string => (o.derogable ? `${PHASES_FIRST_NOTE} Sinon, clôturez avec une exception justifiée.` : PHASES_FIRST_NOTE);
 export const CLOSE_BLOCKED_NOTE = 'Clôture impossible tant que les prérequis ne sont pas remplis.';
 
 /** Manques de la clôture dits à l'écran hors des prérequis : tant que des étapes n'ont pas passé leur jalon, `PHASES_FIRST_NOTE`. */
@@ -80,12 +83,15 @@ export function ClosureDialog({
   remaining?: readonly string[];
 }) {
   const toast = useToast();
+  const reminders = useQuery(() => call('reminder.list', {}), []);
+  const kept = (reminders.data ?? []).filter((r) => r.projectId === project.id && r.when.kind === 'at').length;
   return (
     <DecisionDialog
       title="Clôturer le projet"
       kinds={kinds}
       {...(why ? { why } : {})}
-      {...(remaining ? { remaining } : {})}
+      remaining={[...(remaining ?? []), ...closureReminderLines(kept)]}
+      notice={<TimerNotice scope={{ projectId: project.id }} once="le projet clôturé" />}
       commentLabel="Bilan de clôture"
       commentAlwaysRequired
       onClose={onClose}
@@ -208,7 +214,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       {project.status === 'active' && project.handedBack !== undefined && <p className="small muted">{readOnlyNote(project)}</p>}
       {project.status === 'active' && project.handedBack === undefined && (
         <>
-          {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
+          {!o.phasesComplete && <p className="small">{phasesFirstNote(o)}</p>}
           {o.approval ? (
             <ApprovalNote approval={o.approval} what="de la clôture" />
           ) : o.decider && (

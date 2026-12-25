@@ -11,10 +11,9 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useState } from 'react';
 import { changeEffect, changeFollowUps, envelopeOutlook, sortChanges } from '../../../core/changes/follow-up';
 import { resolveChangesConfig } from '../../../core/changes/config';
-import { computeChangeImpacts, type ChangeRow, type ImpactTotal, type ImpactValue } from '../../../core/changes/impacts';
+import { changeStatusWords, computeChangeImpacts, type ChangeRow, type ImpactTotal, type ImpactValue } from '../../../core/changes/impacts';
 import type { Item, Link } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
-import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { canLinkTypes, projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -22,13 +21,14 @@ import { useQuery } from '../../api/hooks';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { useToast } from '../../components/toast';
 import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
 import { ActualEndsSection } from './ActualEndsSection';
 import { ChangeAction, ChangeFigures, ChangeSigns } from './ChangeFollow';
 import { BudgetReportSection } from './BudgetReportSection';
 import { OptionsCompareSection, ReportSection } from './ReportSection';
 import { days, signed } from './format';
-import { AFFECTS_LINK, loadAffectsLinks, loadFollowLinks, readFailed } from './load';
+import { AFFECTS_LINK, loadAffectsLinks, loadFollowLinks, loadTrashedTargets, readFailed } from './load';
 import { budgetReportSetup, envelopeValueOf, money as moneyIn } from './report-budget';
 
 export const UNSET_NOTE = 'Impacts non réglés pour cette méthode : les demandes sont listées, sans cumul. Le réglage se fait dans le Studio (onglet des types d’éléments, « Impacts des demandes de changement »).';
@@ -66,11 +66,15 @@ function TotalLine({ label, total, unit, testId }: { label: string; total: Impac
   );
 }
 
-function stateLabel(ctx: ProjectContext, row: ChangeRow): string {
-  return findState(findWorkflow(ctx.method.definition, row.typeKey), row.state)?.label ?? row.state ?? '(sans état)';
+function StatusCell({ ctx, row }: { ctx: ProjectContext; row: ChangeRow }) {
+  const { label, note } = changeStatusWords(ctx.method.definition, row);
+  return (
+    <td>
+      {label}
+      {note && <span className="small muted"> ({note})</span>}
+    </td>
+  );
 }
-
-const STATUS_LABEL: Record<ChangeRow['status'], string> = { approved: 'approuvée', pending: 'en attente', excluded: 'non comptée', unknown: 'état inconnu' };
 
 function AffectsCell({
   ctx,
@@ -140,7 +144,7 @@ function AffectsCell({
             Élément concerné par {row.ref}
           </label>
           <select id={`changes-target-${row.id}`} value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="">— élément concerné —</option>
+            <option value="">Choisir…</option>
             {candidates.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.ref} — {i.title}
@@ -171,12 +175,14 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const links = useQuery(() => loadAffectsLinks(ctx.project.id), [ctx.project.id], concerns);
   const actionLinks = useQuery(() => loadFollowLinks(ctx.project.id), [ctx.project.id], concerns);
+  // Une ligne supprimée garde sa trace : sa référence et son type restent dits, au lieu d'un élément inconnu.
+  const trashed = useQuery(() => loadTrashedTargets(ctx.project.id), [ctx.project.id, 'corbeille'], concerns).data ?? [];
   const today = toIsoDate(new Date());
   const follow = useMemo(() => changeFollowUps(def, resolveChangesConfig(def).config, impacts.rows, ctx.items, actionLinks.data ?? [], today), [def, impacts, ctx.items, actionLinks.data, today]);
   const [status, setStatus] = useState<'' | ChangeRow['status']>('');
   const rows = sortChanges(impacts.rows, follow).filter((r) => !status || r.status === status);
   const envelope = envelopeValueOf(budgetReportSetup(def), ctx.project);
-  const outlook = typeof envelope === 'number' && actionLinks.data ? envelopeOutlook(impacts, envelope, actionLinks.data, ctx.items, budgetReportSetup(def).lineTypeKeys) : null;
+  const outlook = typeof envelope === 'number' && actionLinks.data ? envelopeOutlook(impacts, envelope, actionLinks.data, [...ctx.items, ...trashed], budgetReportSetup(def).lineTypeKeys) : null;
   const writable = projectWritable(ctx.project, 'decisions');
   const linksFailed = readFailed(links);
   // V-20 (audit du 21/12/2026) : sans aucune demande, une phrase et son geste ; cumuls, comparaison et reports paraissent avec la première
@@ -187,6 +193,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const hasBudgetLines = ctx.items.some((i) => lineTypes.has(i.typeKey));
   return (
     <div className="changes-tab">
+      <MethodUpdateNote ctx={ctx} screen="changes" />
       <section className="card" aria-labelledby="changes-title">
         <h2 id="changes-title">Demandes de changement</h2>
         <MoreHelp lead={none ? undefined : 'Une demande s’approuve sur sa fiche.'}>
@@ -273,9 +280,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
                       <ChangeSigns row={row} follow={follow.get(row.id)} onOpenItem={ctx.openItem} />
                       {writable && row.status === 'approved' && actionLinks.data && <ChangeAction project={ctx.project} def={def} row={row} offered={!follow.get(row.id)?.actions.length} onOpenItem={ctx.openItem} />}
                     </td>
-                    <td>
-                      {stateLabel(ctx, row)} <span className="small muted">({STATUS_LABEL[row.status]})</span>
-                    </td>
+                    <StatusCell ctx={ctx} row={row} />
                     <td data-col="delai">{impactText(row.delay, days)}</td>
                     <td data-col="cout">{impactText(row.cost, money)}</td>
                     {!linksFailed && <td>{links.data === undefined ? <Spinner /> : <AffectsCell ctx={ctx} row={row} links={links.data} writable={writable} />}</td>}
@@ -287,9 +292,9 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
           </>
         )}
       </section>
-      {state.config && !none && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} />}
-      {state.config && !none && <ReportSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} />}
-      {state.config && (!none || hasBudgetLines) && <BudgetReportSection ctx={ctx} rows={impacts.rows} />}
+      {state.config && !none && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} trashed={trashed} />}
+      {state.config && !none && <ReportSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} trashed={trashed} />}
+      {state.config && (!none || hasBudgetLines) && <BudgetReportSection ctx={ctx} rows={impacts.rows} trashed={trashed} />}
       <ActualEndsSection ctx={ctx} />
     </div>
   );

@@ -6,14 +6,17 @@
  */
 import { useState, type FormEvent } from 'react';
 import type { PortfolioOverview, WorkloadScenarioRequest } from '../../../../core/contracts/api/portfolio';
-import type { PortfolioArbitration } from '../../../../core/contracts/api/portfolio-demand';
-import { formatDateFr } from '../../../../core/domain/dates';
+import { ABSENT_PROJECT, type PortfolioArbitration } from '../../../../core/contracts/api/portfolio-demand';
+import { formatDateFr, isIsoDate } from '../../../../core/domain/dates';
 import { call, toApiError, type ApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { useFormDraft } from '../../../components/leave-guard';
 import { plural } from '../../../components/text';
 import { Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../../components/ui';
 import { useAnchorFocus } from '../../../components/anchor-focus';
 import { arbitrationDecisionAnchor } from '../../../../core/decisions';
+import { closeForm } from '../programs/close-form';
+import { SharingNote } from '../SharingNote';
 import { todayIso, useOpenProject } from '../shared';
 import { FrozenSelection } from '../selection/FrozenSelection';
 import '../demand.css';
@@ -33,17 +36,24 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
   // Simulation qui compte les projets clos : ils restent proposés (et cochés) ici.
   const includeClosed = draft?.workload?.includeClosed === true;
   const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today: todayIso(), includeClosed }), [includeClosed]);
-  const [title, setTitle] = useState(draft?.title ?? '');
-  const [decidedOn, setDecidedOn] = useState(todayIso());
-  const [decision, setDecision] = useState(draft?.decision ?? '');
-  const [rationale, setRationale] = useState('');
-  const [chosen, setChosen] = useState<Record<string, string>>(Object.fromEntries((draft?.projectIds ?? []).map((id) => [id, draft?.notes?.[id] ?? ''])));
-  const [withWorkload, setWithWorkload] = useState(!!draft?.workload);
+  const { value: v, set, dirty } = useFormDraft({
+    title: draft?.title ?? '',
+    decidedOn: todayIso(),
+    decision: draft?.decision ?? '',
+    rationale: '',
+    chosen: Object.fromEntries((draft?.projectIds ?? []).map((id) => [id, draft?.notes?.[id] ?? ''])) as Record<string, string>,
+    withWorkload: !!draft?.workload,
+  });
+  const { title, decidedOn, decision, rationale, chosen, withWorkload } = v;
+  const put = (patch: Partial<typeof v>) => set((x) => ({ ...x, ...patch }));
+  const close = () => closeForm(dirty, onClose);
+  // Un champ de date vidé, ou une année à cinq chiffres : la date se dit sous son champ, avant tout envoi.
+  const noDate = isIsoDate(decidedOn) ? undefined : 'Une date est attendue.';
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || noDate) return;
     setBusy(true);
     setError(null);
     try {
@@ -67,22 +77,22 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
     }
   };
   const toggle = (id: string, on: boolean) =>
-    setChosen((c) => {
-      const next = { ...c };
+    set((x) => {
+      const next = { ...x.chosen };
       if (on) next[id] = '';
       else delete next[id];
-      return next;
+      return { ...x, chosen: next };
     });
   return (
     <Modal
       title="Enregistrer un arbitrage"
-      onClose={onClose}
+      onClose={close}
       wide
       footer={
         <>
           <span className="muted small footer-left">Un arbitrage enregistré ne se modifie plus.</span>
-          <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="arbitration-form" disabled={busy || !overview.data || !title.trim() || !decision.trim()}>
+          <Button onClick={close}>Annuler</Button>
+          <Button variant="primary" type="submit" form="arbitration-form" disabled={busy || !overview.data || !title.trim() || !decision.trim() || !!noDate}>
             Enregistrer l’arbitrage
           </Button>
         </>
@@ -92,21 +102,21 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
         <ErrorBanner error={error} />
         <div className="demand-grid">
           <FormField label="Intitulé" htmlFor="arb-title" required hint="Par exemple : comité de pilotage de décembre.">
-            <input id="arb-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+            <input id="arb-title" value={title} onChange={(e) => put({ title: e.target.value })} data-autofocus="" />
           </FormField>
-          <FormField label="Décidé le" htmlFor="arb-date" required>
-            <input id="arb-date" type="date" value={decidedOn} onChange={(e) => setDecidedOn(e.target.value)} />
+          <FormField label="Décidé le" htmlFor="arb-date" required error={noDate}>
+            <input id="arb-date" type="date" value={decidedOn} onChange={(e) => put({ decidedOn: e.target.value })} />
           </FormField>
         </div>
         <FormField label="Décision" htmlFor="arb-decision" required>
-          <textarea id="arb-decision" rows={3} value={decision} onChange={(e) => setDecision(e.target.value)} />
+          <textarea id="arb-decision" rows={3} value={decision} onChange={(e) => put({ decision: e.target.value })} />
         </FormField>
         <FormField label="Motifs" htmlFor="arb-rationale">
-          <textarea id="arb-rationale" rows={2} value={rationale} onChange={(e) => setRationale(e.target.value)} />
+          <textarea id="arb-rationale" rows={2} value={rationale} onChange={(e) => put({ rationale: e.target.value })} />
         </FormField>
         {draft?.workload && (
           <label className="demand-choice">
-            <input type="checkbox" checked={withWorkload} onChange={(e) => setWithWorkload(e.target.checked)} /> Joindre la simulation de charge ({draft.workload.label})
+            <input type="checkbox" checked={withWorkload} onChange={(e) => put({ withWorkload: e.target.checked })} /> Joindre la simulation de charge ({draft.workload.label})
           </label>
         )}
         {draft?.selection && <p className="muted">L’essai « {draft.selection.label} » sera gardé avec l’arbitrage, avec tous ses chiffres.</p>}
@@ -130,7 +140,7 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
                       aria-label={`Effet sur ${r.name}`}
                       placeholder="Effet (prioritaire, reporté, arrêté…)"
                       value={chosen[r.projectId] ?? ''}
-                      onChange={(e) => setChosen((c) => ({ ...c, [r.projectId]: e.target.value }))}
+                      onChange={(e) => set((x) => ({ ...x, chosen: { ...x.chosen, [r.projectId]: e.target.value } }))}
                     />
                   )}
                 </div>
@@ -169,9 +179,16 @@ function ArbitrationCard({ a }: { a: PortfolioArbitration }) {
         <ul>
           {a.projects.map((p) => (
             <li key={p.projectId}>
-              <button type="button" className="link-button" onClick={() => open(p.projectId, 'history')}>
-                {p.name}
-              </button>
+              {p.here ? (
+                <button type="button" className="link-button" onClick={() => open(p.projectId, 'history')}>
+                  {p.name}
+                </button>
+              ) : (
+                <>
+                  {p.name}
+                  {p.name !== ABSENT_PROJECT && <span className="muted"> (absent de cet ordinateur)</span>}
+                </>
+              )}
               {p.note ? ` : ${p.note}` : ''}
             </li>
           ))}
@@ -260,6 +277,7 @@ export function ArbitrationsPanel({ anchor = null }: { anchor?: { anchor: string
         </Button>{' '}
         <span className="muted">Une décision de comité qui touche plusieurs projets, gardée avec les priorités du jour.</span>
       </p>
+      <SharingNote />
       <ErrorBanner error={list.error} />
       {!list.data ? !list.error && <Spinner /> : list.data.length === 0 ? <p className="muted">Aucun arbitrage enregistré.</p> : list.data.map((a) => <ArbitrationCard key={a.id} a={a} />)}
       {creating && <ArbitrationForm onClose={() => setCreating(false)} onSaved={() => setCreating(false)} />}

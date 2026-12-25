@@ -98,12 +98,12 @@ it('un retrait refusé, puis fait par le responsable ; et un retrait avec une sa
   expect([avant.length, ajoute.length, tout.length]).toEqual([1, 1, 0]);
 });
 
-it('seule la note change : rien à dire', async () => {
+it('seule la note change : son auteur la relit', async () => {
   const { bo, saisir } = await monter([{ day: LUN, quantity: 2 }]);
   await saisir(bo, { day: LUN, quantity: 2, note: 'relu' });
   await tour(bo, ana, bo);
   const reste = await cartes(bo, 'refused');
-  expect(reste).toEqual([]);
+  expect(reste.map((c) => c.lignes)).toEqual([[expect.stringContaining('relu')]]);
 });
 
 it('la carte devenue sans objet propose encore de refaire : ce que cela écrit', async () => {

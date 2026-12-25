@@ -11,6 +11,7 @@ import { api, col, colId, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { autresGestes } from './helpers/autres-gestes';
+import { echapSansEnregistrer } from './helpers/quitter';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
 async function openCopy(page: Page) {
@@ -137,7 +138,7 @@ test('changer de tableau remet la fenêtre à zéro ; un projet clos propose enc
   const dialog = await openCopy(page);
   await dialog.getByTestId('board-copy-name').fill('Nom saisi');
   // Quitter la page des projets ferme la fenêtre (le composant est démonté) ; au retour, le nom proposé est celui du projet.
-  await page.keyboard.press('Escape');
+  await echapSansEnregistrer(page);
   await rubrique(page, 'Projets');
   await autresGestes(page, 'Autres façons de créer');
   await page.getByRole('button', { name: 'Nouveau tableau' }).click();

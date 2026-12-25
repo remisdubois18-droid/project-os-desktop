@@ -29,6 +29,7 @@ export const ACTION_LABELS: Record<string, string> = {
   draft_archived: 'Brouillon archivé',
   imported: 'Import',
   library_added: 'Méthode prête à l’emploi ajoutée',
+  kept_aside: 'Méthode gardée sous un autre nom : l’équipe en avait déjà une avec ce nom court',
   exported: 'Export',
   published: 'Publication',
   deprecated: 'Dépréciation',
@@ -39,6 +40,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // D-537 : « À vérifier » de l'équipe ; ces deux lignes voyagent avec le projet.
   'team.settled': 'Choix entre deux saisies',
   'team.renumbered': 'Référence changée',
+  // D-548 : un geste d'équipe accepté, puis refusé après coup ; propre au poste.
+  act_void: 'Geste resté sans effet',
   'imports.reverted': 'Annulation d’import',
   'imports.mapping_saved': 'Correspondance d’import enregistrée',
   'imports.mapping_updated': 'Correspondance d’import remplacée',
@@ -192,6 +195,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Colonnes du tableau Kanban (D1B) : le détail est dans le résumé (`data.summary`).
   'board.columnAdded': 'Colonne ajoutée',
   'board.columnsAdded': 'Colonnes ajoutées',
+  'board.methodFollowed': 'Colonnes mises à jour avec la version de la méthode',
+  'board.methodFollowUndone': 'Colonnes remises comme avant le changement de version',
   'board.columnRenamed': 'Colonne renommée',
   'board.columnMoved': 'Colonne déplacée',
   'board.columnRemoved': 'Colonne retirée',
@@ -236,6 +241,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'docReview.visaGiven': 'Visa posé',
   'docReview.visaChanged': 'Visa changé',
   'docReview.visaInscribed': 'Visa reçu inscrit',
+  'docReview.reviewerRenamed': 'Relecteur renommé',
   'docReview.closed': 'Circuit de visa clos',
   'docReview.withdrawn': 'Circuit de visa retiré',
   // Boutons du Kanban (T11a) : le nom du bouton et les nombres sont dans le détail de l'événement, le résumé n'en porte aucun.
@@ -243,14 +249,14 @@ export const ACTION_LABELS: Record<string, string> = {
   'rules.changed': 'Règle automatique modifiée',
   'rules.enabled': 'Règle automatique activée',
   'rules.disabled': 'Règle automatique désactivée',
-  'rules.archived': 'Règle automatique mise de côté',
+  'rules.archived': 'Règle automatique archivée',
   'rules.restored': 'Règle automatique remise en service',
   'rules.fired': 'Une règle automatique a agi',
   'rules.skipped': 'Une règle automatique n’a pas pu agir',
   'rules.applied': 'Règle automatique appliquée',
   'rules.cap': 'Plafond de règles atteint',
   'rules.cap_set': 'Plafond des règles réglé',
-  // Automatismes d'un projet (D-603) : le nom est dans le détail de l'événement.
+  // Automatismes d'un projet (D-603) : le nom s'ajoute au libellé (`journalEventText`).
   'flows.saved': 'Automatisme réglé',
   'flows.enabled': 'Automatisme activé',
   'flows.disabled': 'Automatisme désactivé',
@@ -258,14 +264,15 @@ export const ACTION_LABELS: Record<string, string> = {
   'flows.restored': 'Automatisme remis',
   'flows.fired': 'Un automatisme a agi',
   'flows.failed': 'Un automatisme n’a pas pu agir',
+  'flows.undone': 'Annulation de ce qu’un automatisme avait fait',
   'automation.button_added': 'Bouton ajouté',
   'automation.button_saved': 'Bouton modifié',
   'automation.button_archived': 'Bouton mis de côté',
   'automation.button_restored': 'Bouton remis en service',
   'automation.button_paused': 'Bouton mis en pause',
   'automation.button_resumed': 'Bouton remis en marche',
-  'automation.project_paused': 'Automatisations mises en pause',
-  'automation.project_resumed': 'Automatisations reprises',
+  'automation.project_paused': 'Automatismes mis en pause',
+  'automation.project_resumed': 'Automatismes repris',
   'automation.run_started': 'Bouton utilisé',
   'automation.run_finished': 'Bilan du bouton',
   'automation.run_undone': 'Exécution annulée',
@@ -342,25 +349,44 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
   // Relais d'un projet (F3) : `project_relay_out` est propre au poste ; `project_relay` voyage avec le projet.
   // Personnes reconnues (F1B) : propre au poste, sans projet.
   project_signer_out: { signer_recognized: 'Personne reconnue', signer_retired: 'Personne qui n’est plus reconnue' },
-  // Équipe (D-533) : propre au poste ; ce que font les autres se lit sur la page Équipe.
+  // Équipe (D-533) : propre au poste ; ce que font les autres s'y inscrit à la réception (D-548).
   team: {
     create: 'Équipe créée',
     invite: 'Invitation dans l’équipe',
     invitation_cancel: 'Invitation annulée',
     invitation_end: 'Invitation terminée',
     join_receive: 'Demande d’entrée reçue',
+    join_withdrawn: 'Demande d’entrée retirée par la personne invitée',
     member_accept: 'Demande d’entrée acceptée',
     member_refuse: 'Demande d’entrée refusée',
     join_ask: 'Demande d’entrée dans une équipe',
     join_words: 'Mots de contrôle reçus',
     join_refused: 'Entrée dans l’équipe refusée',
     join_cancel: 'Demande d’entrée abandonnée',
+    close: 'Équipe fermée sur cet ordinateur',
+    keep_out: 'Copie gardée hors de l’équipe',
+    sheet_print: 'Feuille de secours de l’équipe imprimée',
+    sheet_cancel: 'Feuille de secours de l’équipe annulée',
+    sheet_use: 'Retour dans l’équipe commencé avec une feuille de secours',
+    sheet_enter: 'Retour dans l’équipe avec une feuille de secours',
     join: 'Entrée dans l’équipe',
     device_renew: 'Ordinateur inscrit de nouveau dans l’équipe',
     admin_add: 'Administrateur de l’équipe nommé',
     admin_remove: 'Administrateur de l’équipe démis',
     member_remove: 'Personne retirée de l’équipe',
+    member_dispute: 'Retrait en attente d’un autre administrateur',
     device_remove: 'Ordinateur retiré de l’équipe',
+    project_share: 'Projet partagé',
+    project_unshare: 'Partage arrêté',
+    access_give: 'Accès donné',
+    access_owner: 'Responsable nommé',
+    access_remove: 'Accès retiré',
+    profile_create: 'Profil créé',
+    profile_change: 'Profil changé',
+    profile_remove: 'Profil supprimé',
+    team_rename: 'Équipe renommée',
+    member_rename: 'Personne de l’équipe renommée',
+    device_rename: 'Ordinateur renommé',
   },
   project_relay_out: { relay_given: 'Projet donné', relay_handed_back: 'Projet rendu', relay_reclaimed: 'Projet repris en main', relay_extended: 'Date de fin du prêt changée', relay_write_confirmed: 'Modification confirmée sur un projet donné' },
   project_relay: { relay_taken_over: 'Projet repris sans l’accord de la personne qui le tenait' },
@@ -409,4 +435,16 @@ export function journalActionText(action: string, entityKind?: string, changes?:
     if (after === 'exigé') return 'Exigence de code remise sur ce poste';
   }
   return (entityKind ? KIND_ACTION_LABELS[entityKind]?.[action] : undefined) ?? ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? action;
+}
+
+/** Nom de l'automatisme (D-603) que porte un événement `flows.*` ; `null` : sans nom, ou contenu effacé. */
+export function flowNameOf(ev: { action: string; data: unknown }): string | null {
+  const name = ev.action.startsWith('flows.') ? (ev.data as { Automatisme?: unknown } | null)?.Automatisme : null;
+  return typeof name === 'string' && name.trim() ? name : null;
+}
+
+/** Action d'un événement au Journal ; un automatisme y est nommé : « Un automatisme a agi : « Relance » ». */
+export function journalEventText(ev: { action: string; entityKind: string; changes: readonly { field: string; after?: unknown }[]; data: unknown }): string {
+  const flow = flowNameOf(ev);
+  return `${journalActionText(ev.action, ev.entityKind, ev.changes)}${flow ? ` : « ${flow} »` : ''}`;
 }

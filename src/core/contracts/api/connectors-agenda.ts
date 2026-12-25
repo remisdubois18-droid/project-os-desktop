@@ -52,12 +52,17 @@ export const connectorsAgendaParams = {
   /** Agendas ouverts à la personne sur ce compte ou ce serveur. Rien n'est enregistré. */
   'connectors.agendaCalendars': z.strictObject(source),
   'connectors.agendaCreate': z.strictObject({ ...source, ...settings, projectId: idSchema, label: z.string().trim().min(1).max(200), calendarId: z.string().min(1).max(2000) }),
-  'connectors.agendaUpdate': z.strictObject({ id: idSchema, rev: revSchema, label: z.string().trim().min(1).max(200), ...settings }),
+  /** `accountId` : autre compte du même service. Gardé seulement si ce compte voit le même agenda ; les liens restent. */
+  'connectors.agendaUpdate': z.strictObject({ id: idSchema, rev: revSchema, label: z.string().trim().min(1).max(200), accountId: idSchema.optional(), ...settings }),
   'connectors.agendaSetSecret': z.strictObject({ id: idSchema, secret }),
   /** Retrait : plus aucun échange ; objets, événements et traces gardés, mot de passe effacé du coffre. */
   'connectors.agendaArchive': z.strictObject({ id: idSchema, rev: revSchema }),
   'connectors.agendaAnalyse': z.strictObject({ id: idSchema }),
   'connectors.agendaApply': z.strictObject({ id: idSchema, fingerprint: z.string().min(1).max(128), choices: agendaChoicesSchema, consent: z.literal(true) }),
+  /** Avancement de la mise à jour en cours ; `null` : aucune. */
+  'connectors.agendaProgress': z.strictObject({ id: idSchema }),
+  /** Arrêt demandé : l'échange commencé se termine, les suivants ne partent pas. */
+  'connectors.agendaStop': z.strictObject({ id: idSchema }),
   'connectors.agendaRuns': z.strictObject({ id: idSchema }),
 } as const;
 
@@ -68,6 +73,8 @@ export interface AgendaConnection {
   label: string;
   provider: AgendaProvider;
   accountId: string | null;
+  /** Compte de ce poste ; `null` pour un serveur saisi. */
+  account: { label: string; removed: boolean } | null;
   server: AgendaServer | null;
   calendarLabel: string;
   include: z.infer<typeof settings.include>;
@@ -102,7 +109,14 @@ export interface AgendaAnalysis {
 export const AGENDA_OUTCOMES = ['done', 'changed', 'unknown', 'failed'] as const;
 /** `changed` : l'événement a changé depuis sa lecture, rien n'a été écrit ; `unknown` : l'agenda n'a pas répondu. */
 export type AgendaOutcome = (typeof AGENDA_OUTCOMES)[number];
-export type AgendaRunCounts = Record<AgendaOutcome, number>;
+/** `left` : changements non commencés, la personne ayant arrêté la mise à jour ; absent sinon. */
+export type AgendaRunCounts = Record<AgendaOutcome, number> & { left?: number };
+
+export interface AgendaProgress {
+  done: number;
+  total: number;
+  stopping: boolean;
+}
 
 export interface AgendaRunLine {
   /** Objet du projet, s'il y en a un ; son titre est relu à l'affichage, jamais gardé dans la trace. */
@@ -132,5 +146,7 @@ export interface ConnectorsAgendaResults {
   'connectors.agendaArchive': { id: string };
   'connectors.agendaAnalyse': AgendaAnalysis;
   'connectors.agendaApply': AgendaRun;
+  'connectors.agendaProgress': AgendaProgress | null;
+  'connectors.agendaStop': { stopping: boolean };
   'connectors.agendaRuns': AgendaRun[];
 }

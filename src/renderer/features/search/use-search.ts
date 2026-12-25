@@ -10,7 +10,9 @@ import type { SavedSearch, SearchChoices } from '../../../core/domain/saved-sear
 import { excludedWords, hasCriteria, type SearchCriteria } from '../../../core/domain/search-filters';
 import type { SearchSort } from '../../../core/domain/search-rank';
 import { parseQuery } from '../../../core/domain/search-text';
+import { sameName } from '../../../core/domain/workcal-resolve';
 import { dirtyGuards } from '../../components/leave-guard';
+import { aliasChoice, type PersonChoice } from '../../components/people-context';
 import { call } from '../../api/client';
 import { requestDocument } from '../../shell/menu/document-request';
 import { requestMeeting } from '../../shell/menu/meeting-request';
@@ -66,6 +68,12 @@ export const SEARCH_PAGE = 50;
 
 /** Toutes les écritures du nom d'une personne ; `me` : la personne qui utilise l'application, `null` si elle n'est pas connue. */
 export type NamesOf = (person: 'me' | { name: string }) => readonly string[] | null;
+
+/** Écritures cherchées pour une personne de la liste, retrouvée par son nom ou par une autre écriture (ancien nom, fusion). */
+export function searchedNames(people: readonly PersonChoice[], who: 'me' | { name: string }): readonly string[] | null {
+  const person = who === 'me' ? people.find((p) => p.self) : (people.find((p) => sameName(p.name, who.name)) ?? aliasChoice(who.name, people) ?? { name: who.name });
+  return person ? [person.name, ...(person.aliases ?? [])] : null;
+}
 
 /** Critères envoyés, d'après les choix ; `null` : « moi » n'est pas connu. */
 export function criteriaOf(c: SearchChoices, namesOf: NamesOf): SearchCriteria | null {

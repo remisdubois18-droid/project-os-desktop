@@ -135,9 +135,9 @@ describe('CAL-l 6 — mots du calendrier de départ', () => {
     // Textes d'un rythme (jamais les fériés) : deux fichiers, deux formes.
     expect(lire('src/renderer/features/workdays/team-rhythm-messages.ts')).toContain("if (rhythm === null) return 'lundi au vendredi';");
     expect(relais).toContain("if (r === null) return 'lundi à vendredi';");
-    // Journal des jours de travail : jamais recalculé (Q3).
+    // Journal des jours de travail : jamais recalculé (Q3) ; le rythme y est écrit en jours, plus en code.
     const journal = lire('src/backend/modules/workcal/service.ts');
-    expect(journal).toContain("(t === null ? 'lundi à vendredi' : t)");
+    expect(journal).toContain("(t === null ? 'lundi à vendredi' : rhythmSummary(JSON.parse(t) as WorkcalRhythm))");
     expect(journal).toContain('`rythme : ${rhythm === null ? \'lundi à vendredi\' : rhythmSummary(rhythm)}`');
     expect(journal).toContain('${text === null ? \'lundi à vendredi\' : rhythmSummary(JSON.parse(text) as WorkcalRhythm)}');
     // Guide 05 : exemple de rythme.

@@ -64,7 +64,7 @@ retrouve aussi. Chaque nouvel appui sur **Ctrl + Z** remonte d’un déplacement
 
 **À savoir :**
 
-- **Ctrl + Z** annule seulement les déplacements, sur le tableau ouvert. Ils sont oubliés quand vous quittez ce tableau.
+- **Ctrl + Z** annule seulement les déplacements et les tris, sur le tableau ouvert. Ils sont oubliés quand vous quittez ce tableau.
 - Un changement de statut s’annule dans les dix minutes, par la personne qui l’a fait.
 - Si la carte a changé entre-temps, rien n’est annulé et l’écran le dit.
 - Ce qu’une règle automatique a fait ensuite n’est pas annulé.
@@ -237,6 +237,7 @@ La copie se place juste à droite. Elle garde la limite, la couleur, la consigne
 **À savoir :**
 
 - 25 cartes au plus sont copiées. Au-delà, copiez seulement la colonne.
+- Si une carte est refusée, rien n’est créé.
 - Les cartes copiées gardent leurs champs, leurs étiquettes et leurs listes, cases décochées. Elles repartent au statut de départ.
 - Les commentaires, les pièces jointes et les cartes archivées ne sont pas copiés.
 - La copie reste dans le même tableau et ne s’annule pas d’un geste.
@@ -314,7 +315,7 @@ Plus tard, vous pourrez encore les restaurer une par une.
 
 - Les cartes déplacées gardent leur statut. Envoyées vers la colonne d’un autre statut, elles s’affichent dans la colonne du leur.
 - Pour changer leur statut d’un coup, cochez-les dans la Liste (voir le [chapitre 4](04-projets-vues.md)).
-- Le déplacement de toute une colonne ne propose pas **Annuler**.
+- Après le déplacement de toute une colonne, **Annuler** remet les cartes à leur place.
 - Chaque geste porte sur 500 cartes au plus.
 
 ## Plusieurs tableaux dans un projet
@@ -452,8 +453,8 @@ Chaque menu montre seulement ce qui est possible à ce moment. Au clavier, ouvre
 | **Étiquettes…** | Créer, renommer ou retirer les étiquettes du projet |
 | **Choisir des cartes** | Agir sur plusieurs cartes à la fois |
 | **Modèles de carte…** | Préparer des cartes toutes prêtes |
-| **Automatisations…** | Créer des boutons et des cartes qui se répètent |
-| **Règles automatiques…** | Créer des règles « Quand… alors… » pour les cartes sans statut |
+| **Boutons et cartes qui se répètent…** | Créer des boutons et des cartes qui se répètent |
+| **Règles des cartes sans statut…** | Créer des règles « Quand… alors… » pour les cartes sans statut |
 | **Éléments archivés** | Retrouver et restaurer une carte ou une colonne |
 | **Copier le tableau…**, **Garder comme modèle de tableau…** | Réutiliser un projet fait avec la méthode « Tableau libre » |
 | **Imprimer en colonnes…** | Obtenir le tableau en PDF |
@@ -1042,7 +1043,7 @@ Plusieurs outils font un geste à votre place. Choisissez d’après ce que vous
 | Faire plusieurs gestes en un clic | Un bouton | Sans statut |
 | Préparer la suivante quand une carte est terminée | **Échéance qui se répète** | Avec ou sans statut |
 | Créer une carte à date fixe | **Cartes qui se répètent** | Avec ou sans statut |
-| Réagir à un geste ou à une échéance | **Règles automatiques…** | Sans statut |
+| Réagir à un geste ou à une échéance | **Règles des cartes sans statut…** | Sans statut |
 | Réagir à un changement de statut ou de champ | **Automatismes**, dans la **Fiche projet** (voir le [chapitre 4](04-projets-vues.md)) | Avec statut |
 
 ## Boutons de carte et de tableau
@@ -1055,12 +1056,12 @@ pour elle, utilisez les **Automatismes** du projet (voir le [chapitre 4](04-proj
 | | Bouton de carte | Bouton de tableau |
 |---|---|---|
 | Il agit sur | La carte ouverte | Les cartes d’une colonne, ses cartes terminées, ou une carte neuve faite d’un modèle |
-| Vous le trouvez dans | La fiche de la carte : **Plus d’options**, puis **Boutons** | **Menu du tableau**, puis **Automatisations…** |
+| Vous le trouvez dans | La fiche de la carte : **Plus d’options**, puis **Boutons** | **Menu du tableau**, puis **Boutons et cartes qui se répètent…** |
 | Quand vous appuyez | Il agit tout de suite. S’il archive, il montre d’abord un aperçu | Il montre toujours un aperçu |
 
 ### Créer un bouton
 
-1. Ouvrez **Menu du tableau**, puis **Automatisations…**.
+1. Ouvrez **Menu du tableau**, puis **Boutons et cartes qui se répètent…**.
 2. Cliquez sur **Nouveau bouton de tableau** ou sur **Nouveau bouton de carte**. Le second est aussi dans la fiche d’une carte.
 3. Donnez un nom, de 60 signes au plus.
 4. Pour un bouton de tableau, réglez **Ce que vise le bouton** et la **Colonne**.
@@ -1102,7 +1103,7 @@ Ce bouton ne peut ni déplacer ni archiver la carte qu’il crée.
 ### Annuler un bouton
 
 Juste après l’appui, cliquez sur **Annuler** dans le message.
-Plus tard, ouvrez **Automatisations…**. Sous **Exécutions récentes**, cliquez sur **Annuler cette exécution**.
+Plus tard, ouvrez **Boutons et cartes qui se répètent…**. Sous **Exécutions récentes**, cliquez sur **Annuler cette exécution**.
 
 - Ce que vous avez changé à la main depuis reste comme vous l’avez mis. Le message le dit.
 - Une carte créée par le bouton est archivée, pas supprimée.
@@ -1117,7 +1118,7 @@ Si la ligne propose **Reprendre** et **Laisser**, le premier finit les gestes. L
 
 ### Mettre un bouton en pause ou de côté
 
-Ces réglages sont dans la fenêtre **Automatisations**.
+Ces réglages sont dans la fenêtre **Boutons et cartes qui se répètent**.
 
 | Réglage | Effet |
 |---|---|
@@ -1214,8 +1215,7 @@ Pour revenir en arrière, le bouton dépend de l’endroit où vous avez termin�
 | Vous étiez dans | Cliquez sur | L’action terminée |
 |---|---|---|
 | La fiche | **Annuler**, dans le cadre **Échéance qui se répète** | Elle reste terminée |
-| Le Kanban | **Annuler la suivante**, dans la notification | Elle reste terminée |
-| La Liste, Ma journée ou Toutes les tâches | **Annuler**, dans le message | Elle reprend son statut d’avant |
+| Le Kanban, la Liste, Ma journée ou Toutes les tâches | **Annuler**, dans le message | Elle reprend son statut d’avant |
 
 Dans tous les cas, l’action suivante part à la corbeille du projet.
 
@@ -1239,8 +1239,8 @@ La nouvelle façon de compter vaut à partir d’aujourd’hui. L’échéance d
 
 **À savoir :**
 
-- La même échéance n’avance qu’une fois, même après une annulation. Pour avancer de nouveau, changez l’échéance, puis terminez la carte.
-- Rien n’avance si les automatisations du projet sont en pause, ou si le projet est clos, archivé ou prêté sans votre confirmation.
+- La même échéance n’avance qu’une fois. Si vous annulez, elle peut avancer de nouveau.
+- Rien n’avance si les automatismes du projet sont en pause, ou si le projet est clos, archivé ou prêté sans votre confirmation.
   Le message dit pourquoi.
 - Les jours de travail sont ceux de la personne responsable de la carte, sinon ceux de l’équipe. Voir [Jours de travail](13-jours-de-travail.md).
 
@@ -1253,7 +1253,7 @@ Elle ne dépend pas d’une carte précédente à terminer.
 
 Il faut d’abord un modèle. Ouvrez une carte, dépliez **Plus d’options**, puis cliquez sur **Garder comme modèle de carte**.
 
-1. Ouvrez **Menu du tableau**, puis **Automatisations…**.
+1. Ouvrez **Menu du tableau**, puis **Boutons et cartes qui se répètent…**.
 2. Sous **Cartes qui se répètent**, cliquez sur **Nouvelle carte qui se répète**.
 3. Choisissez le **Modèle de carte** et la **Colonne**.
 4. Réglez **Tous les** : un nombre, puis jours, jours de travail, semaines, mois ou ans.
@@ -1275,7 +1275,7 @@ Cliquez sur **Créer aussi les cartes manquées** pour les rattraper, dix au plu
 
 ### Modifier ou arrêter
 
-Chaque ligne de la fenêtre **Automatisations…** a ses boutons :
+Chaque ligne de la fenêtre **Boutons et cartes qui se répètent…** a ses boutons :
 
 - **Modifier** change le modèle, la colonne, la cadence ou les dates.
 - **Mettre en pause** et **Reprendre la répétition** l’arrêtent et la relancent.
@@ -1293,18 +1293,18 @@ Avant de confirmer, la fenêtre montre les prochaines dates, et les anciennes da
 - La première date est gardée, même si c’est un jour non travaillé. Le bandeau vous prévient.
 - En jours de travail, chaque date se compte depuis la dernière carte créée. Une demi-journée compte pour un jour.
 - Une absence saisie après coup ne déplace aucune carte déjà créée.
-- Rien n’est créé si les automatisations sont en pause, ou si le projet est prêté, clos ou archivé. Le bandeau dit pourquoi.
+- Rien n’est créé si les automatismes sont en pause, ou si le projet est prêté, clos ou archivé. Le bandeau dit pourquoi.
 - Si les jours de travail de la personne ne peuvent pas être lus, la carte n’est pas créée. Le bandeau le dit.
 - Si le modèle ou la colonne n’est plus disponible, le bandeau dit « Pas applicable ». Aucune carte n’est créée.
 
 ### Relire ou annuler une exécution
 
-En bas de la fenêtre **Automatisations…**, **Exécutions récentes** liste ce qui a été fait.
+En bas de la fenêtre **Boutons et cartes qui se répètent…**, **Exécutions récentes** liste ce qui a été fait.
 **Annuler cette exécution** revient en arrière, même après la fermeture du message.
 
 Une ligne « interrompue » signale un arrêt en cours de route. Rien n’est refait tout seul : vérifiez la carte sur le tableau.
 
-## Règles automatiques
+## Règles des cartes sans statut
 
 Une règle automatique fait un petit geste à votre place. Par exemple : quand une carte arrive dans « Fait », la cocher **Terminé**.
 
@@ -1313,7 +1313,7 @@ Pour des actions à statuts, utilisez les **Automatismes** du projet, décrits a
 
 ### Créer une règle
 
-1. Ouvrez **Menu du tableau**, puis **Règles automatiques…**.
+1. Ouvrez **Menu du tableau**, puis **Règles des cartes sans statut…**.
 2. Cliquez sur **Ajouter une règle**. Donnez-lui un nom si vous le souhaitez.
 3. Réglez les trois parties ci-dessous.
 4. Cliquez sur **Enregistrer**.
@@ -1353,11 +1353,11 @@ Après une absence, « dans N jours » agit aussi à votre retour, même si l’
 
 Les jours de travail sont ceux de la personne responsable de la carte, sinon ceux de l’équipe. Une carte sans échéance est ignorée.
 
-Ces règles n’agissent pas si les automatisations sont en pause, ou si le projet est prêté, clos ou archivé. Une phrase vous le dit.
+Ces règles n’agissent pas si les automatismes sont en pause, ou si le projet est prêté, clos ou archivé. Une phrase vous le dit.
 
 ### Suivre et arrêter les règles
 
-Dans la fenêtre **Règles automatiques…**, chaque règle a son état et ses boutons :
+Dans la fenêtre **Règles des cartes sans statut…**, chaque règle a son état et ses boutons :
 
 - **Désactiver** l’arrête, **Activer** la relance.
 - **Mettre de côté** la sort de la liste, **Remettre en service** la fait revenir.
@@ -1380,16 +1380,16 @@ Dans la fenêtre **Règles automatiques…**, chaque règle a son état et ses b
 
 ### Tout mettre en pause
 
-Dans la fenêtre **Règles automatiques…**, **Mettre en pause les automatisations** arrête d’un coup, pour tout le projet :
+Dans la fenêtre **Règles des cartes sans statut…**, **Mettre les automatismes en pause** arrête d’un coup, pour tout le projet :
 
-- les règles automatiques ;
+- les règles des cartes sans statut ;
 - les cartes et les échéances qui se répètent ;
 - les Automatismes du projet.
 
-**Reprendre les automatisations** relance tout. Les règles sur l’échéance agissent aussitôt, si elles n’ont pas déjà agi ce jour-là.
+**Reprendre les automatismes** relance tout. Les règles sur l’échéance agissent aussitôt, si elles n’ont pas déjà agi ce jour-là.
 Les cartes qui se répètent attendent le prochain lancement de l’application.
 
-La fenêtre **Automatisations…** a la même pause, avec le bouton **Mettre les automatisations en pause**.
+La fenêtre **Boutons et cartes qui se répètent…** a la même pause.
 Les boutons de carte et de tableau restent utilisables pendant cette pause.
 
 ## Rappels des cartes du tableau

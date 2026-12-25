@@ -2,7 +2,7 @@
  * Vue « Programmes et objectifs » du Portefeuille (FUN-03, D-578) : une carte par programme, les objectifs les plus pressants, puis la
  * fiche d'un programme. Projets clôturés compris : leur budget reste dépensé. Le classement et les totaux par direction sont repliés.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { PortfolioOverview, PortfolioProjectRow } from '../../../../core/contracts/api/portfolio';
 import type { PortfolioProgram, PortfolioPrograms } from '../../../../core/contracts/api/portfolio-demand';
 import type { PortfolioGoal } from '../../../../core/contracts/api/portfolio-goals';
@@ -10,11 +10,13 @@ import { programFigures } from '../../../../core/portfolio/goals';
 import { groupTotals } from '../../../../core/portfolio/programs';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { useCommitField } from '../../../components/commit-field';
 import { Sign } from '../../../components/icons';
 import { OtherActions } from '../../../components/OtherActions';
 import { ProgressBar } from '../../../components/progress-bar';
 import { plural } from '../../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
+import { UncountedNotice } from '../../../components/UncountedNotice';
 import { useRunner } from '../../../components/use-runner';
 import { useOpenProject } from '../shared';
 import { GoalDialog, GoalFormDialog } from './GoalDialogs';
@@ -23,6 +25,7 @@ import { ProgramFormDialog } from './ProgramForm';
 import { ProgramSheet } from './ProgramSheet';
 import { money, periodText } from './program-text';
 import '../demand.css';
+import { SharingNote } from '../SharingNote';
 import '../demand-frise.css';
 import '../reports/reports-frise.css';
 import './programs-frise.css';
@@ -62,10 +65,45 @@ function DirectionTotals({ rows }: { rows: readonly PortfolioProjectRow[] }) {
   );
 }
 
-function ClassifyRow({ row, programs, run, busy }: { row: PortfolioProjectRow; programs: PortfolioProgram[]; run: (fn: () => Promise<unknown>) => Promise<boolean>; busy: boolean }) {
+function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; programs: PortfolioProgram[]; run: (fn: () => Promise<unknown>) => Promise<boolean> }) {
   const open = useOpenProject();
-  const [direction, setDirection] = useState(row.direction ?? '');
-  const save = (programId: string | null, dir: string) => run(() => call('portfolio.classifyProject', { projectId: row.projectId, programId, direction: dir.trim() || null }));
+  const programId = row.program?.id ?? null;
+  // Dernier classement demandé : le programme et la direction partent ensemble, deux gestes rapprochés ne s'effacent pas l'un l'autre.
+  const wanted = useRef({ programId, direction: row.direction });
+  const sending = useRef<{ count: number; last: Promise<unknown> }>({ count: 0, last: Promise.resolve() });
+  // Suivi de la ligne relue, seulement quand elle change : entre la fin d'un envoi et sa relecture, elle montre encore l'ancien classement.
+  const read = useRef(wanted.current);
+  if (sending.current.count === 0 && (read.current.programId !== programId || read.current.direction !== row.direction)) {
+    read.current = wanted.current = { programId, direction: row.direction };
+  }
+  // Saisie en cours : enregistrée en quittant le champ, gardée si l'application se ferme avant ; sinon, la direction enregistrée.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
+  const direction = typed ?? row.direction ?? '';
+  const save = (change: Partial<typeof wanted.current>): Promise<boolean> => {
+    const before = wanted.current;
+    const next = { ...before, ...change };
+    wanted.current = next;
+    const line = sending.current;
+    line.count++;
+    const sent = line.last.then(async () => {
+      const done = await run(() => call('portfolio.classifyProject', { projectId: row.projectId, ...next }));
+      line.count--;
+      if (!done && wanted.current === next) wanted.current = before;
+      return done;
+    });
+    line.last = sent;
+    return sent;
+  };
+  const differs = () => direction.trim() !== (wanted.current.direction ?? '');
+  const commit = async () => {
+    if (typed === null) return;
+    if (!differs()) return sending.current.count === 0 ? setTyped(null) : undefined;
+    // Refusée : le texte reste, et sortir de l'écran le demande. Une frappe reprise pendant l'envoi n'est pas remplacée.
+    if (await save({ direction: direction.trim() || null })) setTyped((now) => (now === typed ? null : now));
+    else setRefused(true);
+  };
+  const leave = useCommitField({ pending: typed !== null && differs(), valid: !refused, commit });
   const choices = programs.filter((p) => p.archivedAt === null || p.id === row.program?.id);
   return (
     <tr data-classement={row.name}>
@@ -76,7 +114,11 @@ function ClassifyRow({ row, programs, run, busy }: { row: PortfolioProjectRow; p
         </button>
       </th>
       <td>
-        <select aria-label={`Programme de ${row.name}`} disabled={busy} value={row.program?.id ?? ''} onChange={(e) => void save(e.target.value || null, row.direction ?? '')}>
+        <select aria-label={`Programme de ${row.name}`} value={programId ?? ''} onChange={(e) => {
+            // La direction en cours de frappe part d'abord : choisir un programme n'attend pas que le champ dise l'avoir quitté.
+            leave();
+            void save({ programId: e.target.value || null });
+          }}>
           <option value="">Aucun</option>
           {choices.map((p) => (
             <option key={p.id} value={p.id}>
@@ -90,12 +132,15 @@ function ClassifyRow({ row, programs, run, busy }: { row: PortfolioProjectRow; p
           aria-label={`Direction de ${row.name}`}
           list="prog-directions"
           value={direction}
-          onChange={(e) => setDirection(e.target.value)}
-          onBlur={() => {
-            if (direction.trim() !== (row.direction ?? '')) void save(row.program?.id ?? null, direction);
+          onChange={(e) => {
+            setRefused(false);
+            setTyped(e.target.value);
           }}
+          onBlur={leave}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            if (e.key !== 'Enter') return;
+            (e.target as HTMLInputElement).blur();
+            leave();
           }}
         />
       </td>
@@ -142,6 +187,9 @@ export function ProgramsPanel({ today }: { today: string }) {
   const { busy, error, run: start } = useRunner({ once: true });
   /** Vrai si l'écriture a réussi. */
   const run = async (fn: () => Promise<unknown>): Promise<boolean> => (await start(async () => { await fn(); return true; })) === true;
+  // Classement : chaque ligne envoie ses gestes à la suite, aucun n'est laissé de côté.
+  const { error: unclassified, run: send } = useRunner();
+  const classify = async (fn: () => Promise<unknown>): Promise<boolean> => (await send(async () => { await fn(); return true; })) === true;
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [goalId, setGoalId] = useState<string | null>(null);
@@ -190,23 +238,26 @@ export function ProgramsPanel({ today }: { today: string }) {
     return (
       <>
         <ErrorBanner error={failed} />
+        <UncountedNotice counts={overview.data.unreadable?.filter((u) => rows.some((r) => r.projectId === u.projectId && r.program?.id === current.id))} />
         <ProgramSheet key={current.id} program={current} rows={rows} goals={goals.data} today={today} onBack={() => setOpenId(null)} onGoal={(g) => setGoalId(g.id)} onNewGoal={() => setForm({ programId: current.id })} />
         {dialogs}
       </>
     );
   return (
     <div className="portfolio-panel demand-programs">
-      <ErrorBanner error={failed ?? error} />
+      <ErrorBanner error={failed ?? error ?? unclassified} />
+      <SharingNote />
+      <UncountedNotice counts={overview.data.unreadable} />
       <section aria-label="Programmes">
         {active.length === 0 ? (
-          <EmptyState title={aside.length ? 'Aucun programme en cours' : 'Aucun programme'} action={<Button variant="primary" onClick={() => setCreating(true)}>Nouveau programme</Button>}>
+          <EmptyState title={aside.length ? 'Aucun programme en cours' : 'Aucun programme'} action={<Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>Nouveau programme</Button>}>
             Un programme réunit des projets qui servent un même but.
           </EmptyState>
         ) : (
           <>
             <div className="program-part">
               <span className="muted">Projets clôturés et archivés compris.</span>
-              <Button variant="primary" onClick={() => setCreating(true)}>
+              <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
                 Nouveau programme
               </Button>
             </div>
@@ -242,7 +293,7 @@ export function ProgramsPanel({ today }: { today: string }) {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <ClassifyRow key={`${r.projectId}|${r.program?.id ?? ''}|${r.direction ?? ''}`} row={r} programs={list} run={run} busy={busy} />
+                <ClassifyRow key={r.projectId} row={r} programs={list} run={classify} />
               ))}
             </tbody>
           </table>

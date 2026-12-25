@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamAct, TeamDevice, TeamHeads, TeamProjectScope, TeamScope, TeamSeal, TeamSeen } from '../../src/core/contracts/team';
 import { TeamState, type TeamActOp } from '../../src/core/team/acts';
+import { lotAuthor } from '../../src/core/team/rights/author';
 
 const PROOFS = { device: (d: TeamDevice) => d.proof === `ok ${d.id} ${d.memberId}`, seals: () => true };
 const ROOT = 'racine';
@@ -81,12 +82,13 @@ describe('qui peut quoi', () => {
 });
 
 describe('retraits', () => {
-  it('deux retraits croisés : le plus ancien administrateur reste, même si l’autre antidate', () => {
+  it('deux retraits croisés : aucun des deux ne sort, et antidater n’y change rien (D-545)', () => {
     for (const stamp of ['000105', '999999']) {
       const s = new Story().join('d-ana', 'bo', true);
       s.write('d-ana', [{ kind: 'member-remove', memberId: 'bo', cut: {} }]);
       s.write('d-bo', [{ kind: 'member-remove', memberId: 'ana', cut: {} }], { stamp });
-      expect(names(s.state())).toEqual(['ana*', 'bo-']);
+      expect(names(s.state())).toEqual(['ana*', 'bo*']);
+      expect(s.state().listDisputes().map((d) => d.parties)).toEqual([['ana', 'bo']]);
     }
   });
   it('un administrateur retiré : ce qu’il a fait avant reste, ce qu’il fait après ne compte pas', () => {
@@ -103,6 +105,22 @@ describe('retraits', () => {
     s.join('d-bo', 'eve', true);
     s.write('d-eve', [{ kind: 'member-add', member: member('zoe') }]);
     expect(names(s.state())).toEqual(['ana*', 'bo-']);
+  });
+  it('« ni perdu ni volé » : jamais dit par la personne elle-même, ni par qui n’est pas administrateur', () => {
+    const s = new Story().join('d-ana', 'bo').join('d-ana', 'cy');
+    s.write('d-bo', [{ kind: 'device-add', device: device('d-bo2', 'bo') }]);
+    const said = (deviceId: string): TeamAct => ({ kind: 'device-remove', deviceId, cut: {}, notStolen: true });
+    const refused = (op: TeamActOp) => s.state().refusedActs.get(`${op.deviceId} ${op.seq}`);
+    expect(refused(s.write('d-bo2', [said('d-bo')]))).toEqual([0]);
+    s.write('d-bo2', [{ kind: 'device-remove', deviceId: 'd-bo', cut: {} }]);
+    expect(refused(s.write('d-cy', [said('d-bo')]))).toEqual([0]);
+    expect(refused(s.write('d-ana', [said('d-bo')]))).toBeUndefined();
+    // Inscrit par la personne elle-même, ou inconnu de tous.
+    s.write('d-bo2', [{ kind: 'device-add', device: device('d-bo3', 'bo') }]);
+    expect(refused(s.write('d-ana', [said('d-bo3')]))).toBeUndefined();
+    expect(refused(s.write('d-ana', [said('d-nul')]))).toEqual([0]);
+    s.write('d-ana', [{ kind: 'device-add', device: device('d-ana2', 'ana') }]);
+    expect(refused(s.write('d-ana', [said('d-ana2')]))).toEqual([0]);
   });
   it('deux ordinateurs d’une même personne se retirent l’un l’autre : les deux sortent', () => {
     const s = new Story().join('d-ana', 'bo');
@@ -242,6 +260,99 @@ describe('ordinateur volé', () => {
   });
 });
 
+describe('projet partagé d’un ordinateur retiré par un autre de la même personne', () => {
+  const TEAM: TeamScope = { kind: 'team' };
+  const P = share('p', 'd-bo');
+  const access = (memberId: string, kind: 'owner' | 'none' = 'owner', project = P): TeamAct => ({ kind: 'access-set', project, memberId, access: { kind }, cut: {} });
+  const removal = (cut = {}): TeamAct => ({ kind: 'device-remove', deviceId: 'd-bo', cut });
+  /** Lot 2 de d-bo : le partage. Lot 3 : sa méthode, des lignes sans acte. d-bo2 ne connaît que `known` de ces lots quand il retire d-bo. */
+  const shared = (known = 1, then: TeamAct[] = [], admin = false): Story => {
+    const s = new Story().join('d-ana', 'eve', true).join('d-ana', 'cy');
+    s.join('d-ana', 'bo', admin).write('d-bo', [{ kind: 'device-add', device: device('d-bo2', 'bo') }]);
+    s.sync('d-bo2');
+    for (const [i, acts] of [[{ kind: 'project-share', project: P } as TeamAct, access('cy')], [], ...then.map((act) => [act])].entries()) {
+      s.write('d-bo', acts);
+      if (i + 2 <= known) s.sync('d-bo2');
+    }
+    s.sync('d-ana', 'd-eve', 'd-cy');
+    s.write('d-bo2', [removal()]);
+    return s;
+  };
+  const seen = (s: Story, seq: number, scope: TeamScope = TEAM) => s.judge('d-bo', seq, scope, { 'd-ana': 4, 'd-bo': seq }).ok;
+
+  it('un administrateur le rend, avec ses accès et sa méthode, en redisant le retrait et un accès ; rien d’autre ne le rend', () => {
+    const s = shared();
+    const has = () => [s.state().listProjects(), s.state().accessOf(P, 'cy').kind, seen(s, 3), seen(s, 9, P)];
+    const none = [[], 'none', false, false];
+    expect(has()).toEqual(none);
+    // Sans redire d'accès, ou sans être administrateur.
+    s.sync('d-ana', 'd-eve', 'd-cy');
+    s.write('d-ana', [removal()]);
+    s.write('d-ana', [removal(), access('eve', 'none')]);
+    s.write('d-cy', [removal(), access('bo')]);
+    expect(has()).toEqual(none);
+    expect([s.state().isCutByOwn('d-bo'), s.state().sharesToRestate('d-bo')]).toEqual([true, [P]]);
+    s.write('d-eve', [removal(), access('bo')]);
+    expect(has()).toEqual([[P], 'owner', true, true]);
+    expect([s.state().isCutByOwn('d-bo'), s.state().sharesToRestate('d-bo')]).toEqual([false, []]);
+    // Il reste à dire jusqu'où ont été reçus ses lots du projet ; l'autre ordinateur ne peut plus rien y couper.
+    expect(s.state().openCuts()).toContainEqual({ deviceId: 'd-bo', scope: P });
+    s.write('d-bo2', [removal({ 'project.p.d-bo': {} })]);
+    expect(has()).toEqual([[P], 'owner', true, true]);
+    expect(s.state().openCuts()).toContainEqual({ deviceId: 'd-bo', scope: P });
+  });
+  it('partage connu de l’autre ordinateur, mais pas la méthode : elle revient de même', () => {
+    const s = shared(2).sync('d-ana');
+    expect([s.state().listProjects(), seen(s, 2), seen(s, 3)]).toEqual([[P], true, false]);
+    expect(s.state().sharesToRestate('d-bo')).toEqual([P]);
+    s.write('d-ana', [removal(), access('bo')]);
+    expect([seen(s, 3), s.state().sharesToRestate('d-bo')]).toEqual([true, []]);
+  });
+  it('ce qu’un administrateur a reçu après avoir appris le retrait ne revient pas', () => {
+    const Q = share('q', 'd-bo');
+    const s = shared().sync('d-eve');
+    s.write('d-eve', []);
+    s.write('d-bo', [access('ana'), { kind: 'project-share', project: Q }, { kind: 'project-share', project: P }]);
+    s.sync('d-ana');
+    expect(s.state().sharesToRestate('d-bo')).toEqual([P]);
+    s.write('d-ana', [removal(), access('bo'), access('bo', 'owner', Q)]);
+    const has = () => [s.state().listProjects(), s.state().accessOf(P, 'ana').kind, seen(s, 3), seen(s, 4)];
+    expect(has()).toEqual([[P], 'none', true, false]);
+    // Un lot d'un administrateur, inconnu de celle qui a redit le retrait, n'y change rien : le projet ne disparaît pas selon ce qui arrive.
+    s.write('d-eve', []).seen = { 'd-bo': at(1), 'd-bo2': at(1), 'd-ana': at(4) };
+    expect(has()).toEqual([[P], 'none', true, false]);
+  });
+  it('arrêté par cet ordinateur, avant ou après son retrait, il ne revient pas, même partagé de nouveau', () => {
+    const stop: TeamAct = { kind: 'project-unshare', project: P, cut: {} };
+    for (const late of [false, true]) {
+      const s = shared(1, late ? [] : [stop]).sync('d-ana');
+      s.write('d-ana', []);
+      s.write('d-bo', late ? [stop] : [{ kind: 'project-share', project: P }]);
+      s.sync('d-ana');
+      expect(s.state().sharesToRestate('d-bo')).toEqual([]);
+      s.write('d-ana', [removal(), access('bo')]);
+      expect(s.state().listProjects()).toEqual([]);
+    }
+  });
+  it('un lot du projet écrit en connaissant le retrait ne revient pas, même cité par un administrateur', () => {
+    const s = shared(3).sync('d-ana');
+    const ok = () => [seen(s, 8, P), s.judge('d-bo', 8, P).ok];
+    expect(ok()).toEqual([true, false]);
+    s.write('d-ana', [removal({ 'project.p.d-bo': { 'd-bo': at(9) } })]);
+    expect(ok()).toEqual([true, false]);
+  });
+  it('partagé par un administrateur : son autre ordinateur ne témoigne pas de ce que les autres avaient reçu', () => {
+    const s = shared(1, [], true).sync('d-ana');
+    s.write('d-ana', [removal(), access('bo')]);
+    expect([s.state().listProjects(), seen(s, 3)]).toEqual([[P], true]);
+  });
+  it('un accès que cet ordinateur avait retiré le reste', () => {
+    const s = shared(1, [access('cy', 'none')]).sync('d-ana');
+    s.write('d-ana', [removal(), access('bo')]);
+    expect([s.state().listProjects(), s.state().accessOf(P, 'cy').kind]).toEqual([[P], 'none']);
+  });
+});
+
 describe('ancien administrateur', () => {
   const demoted = () => {
     const s = new Story().join('d-ana', 'bo', true).join('d-ana', 'cy', true);
@@ -258,12 +369,20 @@ describe('ancien administrateur', () => {
     expect(s.state().refusedActs.size).toBe(0);
     expect(s.state().listDevices().map((d) => `${d.device.id}${d.removed ? '-' : ''}`).sort()).toEqual(['d-ana', 'd-bo-', 'd-bo2', 'd-bo3', 'd-cy']);
   });
-  it('un retrait refusé ne se réveille pas quand la personne cesse d’être administrateur', () => {
+  it('un acte refusé ne se réveille pas quand la personne cesse d’être administrateur', () => {
     const s = new Story().join('d-ana', 'bo', true).join('d-ana', 'cy', true);
-    s.write('d-cy', [{ kind: 'member-remove', memberId: 'bo', cut: {} }]);
+    s.write('d-cy', [{ kind: 'device-add', device: device('d-bo2', 'bo') }]);
     s.sync('d-ana');
     s.write('d-ana', [{ kind: 'member-admin', memberId: 'bo', admin: false, cut: {} }]);
     expect(names(s.state())).toEqual(['ana*', 'bo', 'cy*']);
+    expect(s.state().listDevices().map((d) => d.device.id)).not.toContain('d-bo2');
+  });
+  it('un administrateur en retire un plus ancien, le créateur compris, mais ne le démet pas (D-545)', () => {
+    const s = new Story().join('d-ana', 'bo', true).join('d-ana', 'cy', true);
+    s.write('d-cy', [{ kind: 'member-admin', memberId: 'ana', admin: false, cut: {} }, { kind: 'member-admin', memberId: 'bo', admin: false, cut: {} }]);
+    expect(names(s.state())).toEqual(['ana*', 'bo*', 'cy*']);
+    s.write('d-cy', [{ kind: 'member-remove', memberId: 'ana', cut: {} }]);
+    expect(names(s.state())).toEqual(['ana-', 'bo*', 'cy*']);
   });
   it('son ordinateur volé, retiré par un administrateur de rang inférieur, ne retire plus l’autre', () => {
     const s = new Story().join('d-ana', 'bo', true).join('d-ana', 'cy', true);
@@ -589,7 +708,7 @@ describe('histoires tirées au hasard', () => {
     }
     return s;
   };
-  it.each(Array.from({ length: 40 }, (_, i) => i + 1))('tirage %i : même équipe dans tout ordre, et personne ne touche à plus haut que soi', (seed) => {
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))('tirage %i : même équipe dans tout ordre, et personne ne démet la créatrice ni ne parle pour elle', (seed) => {
     const s = story(seed);
     const roll = dice(seed + 1000);
     const state = s.state();
@@ -597,16 +716,81 @@ describe('histoires tirées au hasard', () => {
       const turned = s.ops.map((op) => [roll(100_000), op] as const).sort(([a], [b]) => a - b).map(([, op]) => op);
       expect(picture(s.state(turned))).toBe(picture(state));
     }
-    // Personne ne retire ni ne démet la créatrice, et son ordinateur ne sort que de sa main.
-    expect(state.listMembers().find((m) => m.id === 'ana')).toMatchObject({ admin: true, removed: false });
+    // On retire la créatrice, on ne la démet pas ; et sans retrait qui la vise, son ordinateur ne sort que de sa main.
+    const ana = state.listMembers().find((m) => m.id === 'ana')!;
+    expect(ana.admin).toBe(!ana.removed);
+    const isAimed = (a: TeamAct): boolean => (a.kind === 'device-add' && a.device.memberId === 'ana') || (a.kind === 'member-remove' && a.memberId === 'ana') || (a.kind === 'device-remove' && a.deviceId === 'd-ana');
     const own = new Set(state.listDevices().filter((d) => d.device.memberId === 'ana').map((d) => d.device.id));
-    const byOthers = s.ops.filter((op) => !own.has(op.deviceId)).map((op) => ({ ...op, acts: op.acts.filter((a) => !(a.kind === 'device-add' && a.device.memberId === 'ana')) }));
+    const byOthers = s.ops.filter((op) => !own.has(op.deviceId)).map((op) => ({ ...op, acts: op.acts.filter((a) => !isAimed(a)) }));
     const honest = s.state([...s.ops.filter((op) => op.deviceId === 'd-ana').map((op, i) => (i > 4 ? { ...op, acts: [] } : op)), ...byOthers.filter((op) => op.deviceId !== 'd-ana')]);
     expect(honest.listMembers().find((m) => m.id === 'ana')).toMatchObject({ admin: true, removed: false });
     expect(honest.listDevices().find((d) => d.device.id === 'd-ana')!.removed).toBe(false);
     // Une clé ne va jamais à quelqu'un d'écarté.
     const out = new Set(state.listDevices().filter((d) => d.removed).map((d) => d.device.id));
     expect(state.readersOf({ kind: 'team' }).filter((d) => out.has(d.id))).toEqual([]);
+  });
+
+  /** Bo a deux ordinateurs ; le second retire le premier, qui continue. Deux administratrices redisent ce retrait, ou le complètent sans rien en dire. */
+  const removal = (cut = {}): TeamAct => ({ kind: 'device-remove', deviceId: 'd-bo', cut });
+  const twoComputers = (seed: number) => {
+    const roll = dice(seed);
+    const s = new Story().join('d-ana', 'eve', true).join('d-ana', 'cy').join('d-ana', 'bo');
+    s.write('d-bo', [{ kind: 'device-add', device: device('d-bo2', 'bo') }]);
+    s.sync('d-bo2');
+    const known = new Map<string, TeamActOp[]>();
+    for (let i = 0; i < 40; i += 1) {
+      const P = share(`p${roll(3)}`, 'd-bo');
+      const memberId = ['cy', 'ana', 'eve'][roll(3)]!;
+      const by = ['d-bo', 'd-bo', 'd-bo', 'd-bo2', 'd-ana', 'd-eve'][roll(6)]!;
+      const acts: TeamAct[] =
+        by === 'd-bo'
+          ? [[{ kind: 'project-share', project: P }], [{ kind: 'access-set', project: P, memberId, access: { kind: roll(3) === 0 ? 'none' : 'owner' }, cut: {} }], [], [{ kind: 'project-unshare', project: P, cut: {} }]][[0, 0, 0, 1, 1, 1, 2, 2, 2, 3][roll(10)]!]! as TeamAct[]
+          : by === 'd-bo2'
+            ? roll(3) === 0 && i > 8 ? [removal(roll(2) === 0 ? {} : { [`project.${P.id}.d-bo`]: {} })] : []
+            : roll(3) === 0 && (known.get(by) ?? []).some((op) => op.deviceId === 'd-bo2' && op.acts.length > 0) ? [removal(), ...(roll(2) === 0 ? restated(s.state(known.get(by))) : [])] : [];
+      s.write(by, acts);
+      const reader = ['d-ana', 'd-eve', 'd-bo2', 'd-cy'][roll(4)]!;
+      if (roll(2) === 0) {
+        s.sync(reader);
+        known.set(reader, [...s.ops]);
+      }
+    }
+    return s;
+  };
+  const restated = (state: TeamState): TeamAct[] => state.sharesToRestate('d-bo').map((project) => ({ kind: 'access-set', project, memberId: 'bo', access: { kind: 'owner' }, cut: {} }));
+  /** Tout ce que l'état dit de cet ordinateur, de ses projets et de ses lots. */
+  const around = (s: Story, ops: TeamActOp[] = s.ops) => {
+    const state = s.state(ops);
+    const shares = [0, 1, 2].map((n) => share(`p${n}`, 'd-bo'));
+    const lots = s.ops.filter((op) => op.deviceId === 'd-bo');
+    return {
+      projects: state.listProjects().map((p) => p.id),
+      accesses: shares.flatMap((p) => ['ana', 'eve', 'cy', 'bo'].map((id) => `${p.id} ${id} ${state.accessOf(p, id).kind}`)).sort(),
+      lots: lots.filter((op) => state.judge({ deviceId: 'd-bo', seq: op.seq, scope: { kind: 'team' }, teamSeen: { ...Object.fromEntries(Object.entries(op.seen).map(([d, h]) => [d, h.seq])), 'd-bo': op.seq } }).ok).map((op) => op.seq),
+      rest: JSON.stringify([state.openCuts(), state.sharesToRestate('d-bo'), state.isCutByOwn('d-bo'), [...state.refusedActs]]),
+    };
+  };
+  const has = <T>(all: readonly T[], some: readonly T[]) => some.every((x) => all.includes(x));
+  it.each(Array.from({ length: 60 }, (_, i) => i + 1))('tirage %i : ordinateur retiré par un autre de la même personne, même équipe dans tout ordre, et rien d’après le retrait par un administrateur', (seed) => {
+    const s = twoComputers(seed);
+    const roll = dice(seed + 1000);
+    const now = around(s);
+    for (let i = 0; i < 3; i += 1) expect(around(s, s.ops.map((op) => [roll(100_000), op] as const).sort(([a], [b]) => a - b).map(([, op]) => op))).toEqual(now);
+    // Ce qu'un administrateur n'avait pas reçu en retirant l'ordinateur ne compte pas, sauf ce qui ferme : arrêt d'un partage, accès retiré.
+    const last = Math.min(...s.ops.filter((op) => op.deviceId !== 'd-bo2' && op.acts.some((act) => act.kind === 'device-remove')).map((op) => op.seen['d-bo']?.seq ?? 0));
+    expect(now.lots.filter((seq) => seq > last)).toEqual([]);
+    const closes = (act: TeamAct) => act.kind === 'project-unshare' || (act.kind === 'access-set' && act.access.kind === 'none');
+    const without = around(s, s.ops.map((op) => (op.deviceId === 'd-bo' && op.seq > last ? { ...op, acts: op.acts.filter(closes) } : op)));
+    expect([without.projects, without.accesses]).toEqual([now.projects, now.accesses]);
+    // Une administratrice qui a tout reçu complète le retrait : rien ne revient. Elle le redit : les projets qu'on lui propose reviennent, une fois pour toutes.
+    s.sync('d-ana');
+    const completed = around(s, [...s.ops, s.write('d-ana', [removal()])]);
+    expect([has(now.projects, completed.projects), has(now.lots, completed.lots)]).toEqual([true, true]);
+    s.ops.pop();
+    const offered = s.state().sharesToRestate('d-bo');
+    s.write('d-ana', [removal(), ...restated(s.state())]);
+    expect(s.state().listProjects().map((p) => p.id)).toEqual(expect.arrayContaining(offered.map((p) => p.id)));
+    expect(s.state().sharesToRestate('d-bo')).toEqual([]);
   });
 });
 
@@ -619,11 +803,98 @@ describe('ordre d’arrivée', () => {
     s.write('d-bo', [{ kind: 'member-admin', memberId: 'dan', admin: true, cut: {} }]);
     s.sync('d-dan');
     s.write('d-dan', [{ kind: 'project-share', project: share('p', 'd-dan') }, { kind: 'member-remove', memberId: 'bo', cut: {} }]);
-    expect(names(s.state())).toEqual(['ana*', 'bo*', 'cy-', 'dan*']);
+    expect(names(s.state())).toEqual(['ana*', 'bo-', 'cy-', 'dan*']);
     let turn = [...s.ops];
     for (let i = 0; i < 50; i += 1) {
       turn = turn.map((op, j) => [(j * 7 + i * 3) % 11, op] as const).sort(([a], [b]) => a - b).map(([, op]) => op);
       expect(picture(s.state(turn))).toBe(picture(s.state()));
     }
+  });
+});
+
+describe('renommer (D-549)', () => {
+  const nomme = (kind: 'member' | 'device', id: string, name: string): TeamAct => ({ kind: 'rename', target: { kind, id }, name });
+  const equipe: TeamAct = { kind: 'rename', target: { kind: 'team' }, name: 'Voirie' };
+  const nom = (state: TeamState, id: string) => state.listMembers().find((m) => m.id === id)?.name;
+  const ref = (deviceId: string, seq: number, teamSeen: TeamSeen) => ({ deviceId, seq, scope: { kind: 'team' } as TeamScope, teamSeen });
+
+  it('un administrateur nomme l’équipe et chacun ; un membre, ses seuls ordinateurs', () => {
+    const s = new Story().join('d-ana', 'bo').join('d-ana', 'cy').sync('d-ana', 'd-bo');
+    s.write('d-bo', [equipe, nomme('member', 'bo', 'Chef'), nomme('member', 'cy', 'Rien'), nomme('device', 'd-ana', 'Pris'), nomme('device', 'd-bo', 'Portable'), nomme('device', 'inconnu', 'x')]);
+    expect(s.state().refusedActs.get('d-bo 1')).toEqual([0, 1, 2, 3, 5]);
+    const { seq } = s.write('d-ana', [equipe, nomme('member', 'bo', 'Bo Martin'), nomme('member', 'ana', 'Ana Petit'), nomme('device', 'd-bo', 'Autre')]);
+    const state = s.state();
+    expect([state.name, nom(state, 'bo'), nom(state, 'ana')]).toEqual(['Voirie', 'Bo Martin', 'Ana Petit']);
+    expect(state.listDevices().map((d) => [d.label, d.device.label])).toEqual([['d-ana', 'd-ana'], ['Portable', 'd-bo'], ['d-cy', 'd-cy']]);
+    expect(state.refusedActs.get(`d-ana ${seq}`)).toEqual([3]);
+  });
+
+  it('personne ne prend le nom, présent ou passé, d’un autre ; chacun reprend le sien', () => {
+    const s = new Story().join('d-ana', 'bo').join('d-ana', 'cy');
+    const { seq } = s.write('d-ana', [nomme('member', 'bo', 'Max'), nomme('member', 'cy', ' MAX'), nomme('member', 'cy', 'Bo'), nomme('member', 'cy', 'B\u200bo'), nomme('member', 'cy', '\u200b'), nomme('member', 'bo', 'bo')]);
+    expect(s.state().refusedActs.get(`d-ana ${seq}`)).toEqual([1, 2, 3, 4]);
+    expect([nom(s.state(), 'bo'), nom(s.state(), 'cy')]).toEqual(['bo', 'cy']);
+    expect(s.state().holdersOf('max', { id: 'cy', personId: null }).map((m) => m.id)).toEqual(['bo']);
+    expect(s.state().holdersOf('max', { id: 'bo', personId: null })).toEqual([]);
+  });
+
+  it('la même personne, revenue sous un nouveau membre, reprend son nom', () => {
+    const s = new Story();
+    s.write('d-ana', [{ kind: 'member-add', member: { ...member('bo'), personId: 'fiche' } }, { kind: 'member-remove', memberId: 'bo', cut: {} }, { kind: 'member-add', member: { ...member('bo2'), personId: 'fiche' } }, nomme('member', 'bo2', 'bo')]);
+    expect(nom(s.state(), 'bo2')).toBe('bo');
+  });
+
+  it('revenue avec la même fiche, la personne garde les noms qu’elle avait ; deux homonymes ne se confondent pas', () => {
+    const s = new Story().join('d-ana', 'cy');
+    const avec = (id: string) => ({ ...member(id), personId: 'fiche' });
+    s.write('d-ana', [{ kind: 'member-add', member: avec('bo') }, nomme('member', 'bo', 'Max'), { kind: 'member-remove', memberId: 'bo', cut: {} }, { kind: 'member-add', member: avec('bo2') }, { kind: 'device-add', device: device('d-bo2', 'bo2') }]);
+    const verdict = lotAuthor(s.state(), ref('d-bo2', 1, s.now()));
+    expect(verdict.ok && [[...verdict.author.names].sort(), [...verdict.author.otherNames].sort()]).toEqual([['bo', 'bo2', 'max'], ['ana', 'cy']]);
+    expect(s.state().namesOf('MAX').sort()).toEqual(['Max', 'bo', 'bo2']);
+    expect(s.state().namesOf('inconnu')).toEqual([]);
+    s.write('d-ana', [{ kind: 'member-add', member: { ...member('eve'), name: 'Max' } }]);
+    expect(s.state().namesOf('max')).toEqual([]);
+    expect(s.state().holdersOf('max', { id: null, personId: null }).map((m) => m.id)).toEqual(['bo', 'eve']);
+  });
+
+  it('les autres noms d’une personne ne comptent pas s’ils sont devenus ceux d’une autre', () => {
+    const s = new Story().join('d-ana', 'bo');
+    s.write('d-ana', [nomme('member', 'bo', 'Max'), { kind: 'member-remove', memberId: 'bo', cut: {} }]);
+    expect(s.state().namesOf('Max', ['Maxime'])).toEqual(['bo', 'Max', 'Maxime']);
+    s.write('d-ana', [{ kind: 'member-add', member: { ...member('eve'), name: 'Bo' } }]);
+    expect(s.state().namesOf('Max', ['Bo', 'Maxime'])).toEqual(['Max', 'Maxime']);
+    expect(s.state().namesOf('Dehors', ['Bo', 'D. Dehors'])).toEqual(['D. Dehors']);
+  });
+
+  it('le même nom donné par deux administrateurs qui ne se sont pas vus : les deux restent, dans tout ordre d’arrivée', () => {
+    const s = new Story().join('d-ana', 'bo', true).join('d-ana', 'cy').join('d-ana', 'dan').sync('d-ana', 'd-bo');
+    s.write('d-ana', [nomme('member', 'cy', 'Max')]);
+    s.write('d-bo', [nomme('member', 'dan', 'Max')]);
+    expect([nom(s.state(), 'cy'), nom(s.state(), 'dan')]).toEqual(['Max', 'Max']);
+    expect(picture(s.state([...s.ops].reverse()))).toBe(picture(s.state()));
+  });
+
+  it('un nom vaut pour un lot si son auteur le connaissait ; les anciens restent les siens', () => {
+    const s = new Story().join('d-ana', 'bo').join('d-ana', 'cy');
+    const avant = s.now();
+    s.write('d-ana', [nomme('member', 'bo', 'Max')]);
+    const de = (id: string, teamSeen: TeamSeen) => {
+      const verdict = lotAuthor(s.state(), ref(`d-${id}`, 1, teamSeen));
+      return verdict.ok ? [verdict.author.name, [...verdict.author.names], [...verdict.author.otherNames].sort()] : verdict.reason;
+    };
+    expect(de('bo', avant)).toEqual(['bo', ['bo'], ['ana', 'cy']]);
+    expect(de('bo', s.now())).toEqual(['Max', ['bo', 'max'], ['ana', 'cy']]);
+    expect(de('cy', avant)).toEqual(['cy', ['cy'], ['ana', 'bo']]);
+    expect(de('cy', s.now())).toEqual(['cy', ['cy'], ['ana', 'bo', 'max']]);
+  });
+
+  it('ce qu’écrit un ordinateur retiré ou un administrateur démis après coup ne renomme rien', () => {
+    const s = new Story().join('d-ana', 'bo', true).join('d-ana', 'cy').sync('d-ana', 'd-bo');
+    s.write('d-ana', [{ kind: 'member-admin', memberId: 'bo', admin: false, cut: {} }]);
+    s.write('d-bo', [equipe, nomme('member', 'cy', 'Pris')]);
+    expect([s.state().name, nom(s.state(), 'cy')]).toEqual(['Équipe', 'cy']);
+    s.write('d-ana', [{ kind: 'device-remove', deviceId: 'd-bo', cut: {} }]);
+    s.write('d-bo', [nomme('device', 'd-bo', 'Volé')]);
+    expect(s.state().listDevices().find((d) => d.device.id === 'd-bo')?.label).toBe('d-bo');
   });
 });

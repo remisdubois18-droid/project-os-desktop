@@ -53,15 +53,15 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
     setFocusRequest({ id: relayFocusTarget({ kind: 'relay-refused' }) });
   };
 
-  const handBack = async (r: ProjectRelayView) => {
+  const handBack = async (r: ProjectRelayView, action: 'handBack' | 'redoReturn') => {
     if (busy) return;
     setBusy(true);
     setError(null);
     setResult(null);
     try {
       if (name && !name.confirmed && !(await confirmName())) return;
-      const back = await call('projectfile.handBack', { projectId: r.projectId, plain: true });
-      done('handBack', r, { returnedTo: back.returnedTo, warnings: back.warnings, filePending: back.filePending === true });
+      const back = await call('projectfile.handBack', { projectId: r.projectId, plain: true, ...(action === 'redoReturn' ? { redo: true } : {}) });
+      done(action, r, { returnedTo: back.returnedTo, warnings: back.warnings, filePending: back.filePending === true });
     } catch (e) {
       refused(e);
     } finally {
@@ -112,7 +112,7 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
                 </div>
                 {relayDetailLine(v) !== '' && <div className="muted">{relayDetailLine(v)}</div>}
                 {relayRedoNote(r, isLatest(r)) !== null && <div className="muted">{relayRedoNote(r, isLatest(r))}</div>}
-                {r.role === 'gave' && r.state === 'open' && !r.fileWritten && <div className="muted">{r.filePending ? RELAY_FILE_PENDING_TEXT : 'Le fichier de ce don n’a pas été écrit : choisissez « Reprendre la main » pour le refaire.'}</div>}
+                {r.role === 'gave' && r.state === 'open' && !r.fileWritten && <div className="muted">{r.filePending ? RELAY_FILE_PENDING_TEXT : 'Le fichier de ce don n’a pas été écrit. Choisissez « Reprendre la main », puis donnez le projet de nouveau.'}</div>}
                 <div className="sharing-actions">
                   {relayActions(r, isLatest(r)).map((a) => (
                     <Button
@@ -122,7 +122,7 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
                       disabled={busy}
                       onClick={() => {
                         lastRow.current = r.id;
-                        if (a === 'handBack') void handBack(r);
+                        if (a === 'handBack' || a === 'redoReturn') void handBack(r, a);
                         else {
                           setDialogError(null);
                           setPending({ action: a, relay: r });

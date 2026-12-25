@@ -57,7 +57,7 @@ export function diagnosticAdvice(d: RestoredDocumentsDiagnostic): string[] {
  * pas contenir toutes ces pièces ; une plus récente ne le garantit pas.
  */
 export const requestFromText = (iso: string): string =>
-  `Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le ${formatDateTime(nextMinute(iso))} : c’est la date de création de la plus récente de ces pièces, arrondie à la minute suivante. Une sauvegarde plus ancienne ne peut pas toutes les contenir.`;
+  `Demandez à votre service informatique une restauration du dossier partagé depuis une sauvegarde faite après le ${formatDateTime(nextMinute(iso))} : c’est la date de création de la plus récente de ces pièces, arrondie à la minute suivante. Une sauvegarde plus ancienne ne peut pas toutes les contenir.`;
 
 /** Minute affichée arrondie au-dessus : une sauvegarde faite dans la même minute que la pièce pourrait ne pas la contenir. */
 export function nextMinute(iso: string): string {
@@ -68,7 +68,7 @@ export function nextMinute(iso: string): string {
 
 /** Même PC (x-b4) : ce poste lit les pièces de cet espace dans son dossier partagé réglé, pas dans l'espace restauré. */
 export const STATION_FOLDER_NOTICE =
-  'Ce poste range déjà les documents de cet Espace de travail dans un dossier partagé. À l’ouverture, les pièces y seront lues, pas dans la copie restaurée. Rejouez le diagnostic des pièces depuis la page Sauvegarde pour les contrôler.';
+  'Ce poste range déjà les documents de cet Espace de travail dans un dossier partagé. À l’ouverture, les pièces y seront lues, pas dans l’Espace de travail restauré. Pour les contrôler, rejouez le diagnostic des pièces depuis « Sauvegarde et restauration ».';
 
 /** Rejeu (x-b4) : dossier partagé encore injoignable ; rien d'autre n'est dit. */
 export const UNREACHABLE_REPLAY =
@@ -160,7 +160,7 @@ export function DocumentsReplayCard({ busy }: { busy: boolean }) {
     <section className="card backup-card" aria-labelledby="backup-documents-replay" data-testid="backup-documents-replay">
       <h2 id="backup-documents-replay">Pièces des documents</h2>
       <p className="muted">
-        Après une restauration, ou quand la DSI a rétabli le dossier partagé, compare de nouveau chaque pièce rangée dans le dossier
+        Après une restauration, ou quand votre service informatique a rétabli le dossier partagé, compare de nouveau chaque pièce rangée dans le dossier
         partagé à son empreinte enregistrée, sans rien changer à l’Espace de travail ni au dossier partagé.
       </p>
       <Button disabled={busy || running} onClick={() => void replay()}>

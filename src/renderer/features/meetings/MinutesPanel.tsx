@@ -10,7 +10,7 @@ import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime, restoreFocus } from '../../components/ui';
-import { clearRecoveryCopy, dropStoredCopy, flushRecoveryCopy, readRecoveryCopy, writeRecoveryCopy, type LocalCopy } from './common';
+import { clearRecoveryCopy, dropStoredCopy, flushRecoveryCopy, joinTyping, readRecoveryCopy, writeRecoveryCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { MinutesMode } from './MinutesMode';
 import { MinutesProcessing } from './MinutesProcessing';
@@ -58,6 +58,17 @@ export function afterSave(typed: Record<string, string>, shown: (key: string) =>
 }
 
 type Recovered = { copy: LocalCopy; bodies: Record<string, string> };
+
+/** Saisie retrouvée (`first`) réunie avec la suivante, section par section (`joinTyping`) ; `base` : texte enregistré d'une section. */
+function joinBodies(sections: MinutesDraft['sections'], base: (key: string) => string, first: Record<string, string>, next: Record<string, string>): Record<string, string> {
+  const out = { ...first };
+  for (const [key, body] of Object.entries(next)) {
+    const kind = sections.find((s) => s.key === key)?.kind ?? 'free';
+    out[key] = first[key] === undefined ? body : storedBody(kind, joinTyping(editableBody(kind, base(key)), editableBody(kind, first[key]), editableBody(kind, body)));
+  }
+  return out;
+}
+
 /** Saisie en cours, gardée quand l'éditeur est remonté : textes à l'écran pour la révision `rev`, champ qui a le curseur, saisie du bandeau, derniers textes enregistrés d'ici. */
 interface Typing {
   rev: number;
@@ -136,10 +147,13 @@ function DraftEditor({
         kept.field = { id: active.id, start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop };
     };
   }, [typing, draft.rev]);
+  /** Texte enregistré d'une section : dans `base`, sinon dans le brouillon. */
+  const savedIn = (base: Record<string, string>) => (key: string) => base[key] ?? draft.sections.find((s) => s.key === key)?.body ?? '';
   /** Copie de secours de ce qui n'est pas enregistré, saisie du bandeau comprise tant que la personne n'a pas répondu ; `base` : textes enregistrés. */
   const keepCopy = (typed: Record<string, string>, base: Record<string, string>) => {
-    const own = Object.entries(typed).filter(([k, v]) => tidy(base[k] ?? draft.sections.find((s) => s.key === k)?.body ?? '') !== tidy(v));
-    const pending = { ...typing.current.recovered?.bodies, ...Object.fromEntries(own) };
+    const savedBody = savedIn(base);
+    const own = Object.entries(typed).filter(([k, v]) => tidy(savedBody(k)) !== tidy(v));
+    const pending = joinBodies(draft.sections, savedBody, typing.current.recovered?.bodies ?? {}, Object.fromEntries(own));
     if (Object.keys(pending).length) writeRecoveryCopy(localKey, JSON.stringify(pending));
     else void clearRecoveryCopy(localKey);
   };
@@ -148,18 +162,22 @@ function DraftEditor({
   useEffect(() => {
     let live = true;
     void recoveredBodies(localKey, draft).then((copied) => {
-      if (!live) return;
+      // Une autre révision est affichée : son éditeur relit la copie. L'écran seulement quitté, lui, laisse finir : la frappe d'avant la
+      // lecture ne doit pas remplacer la saisie retrouvée.
+      if (!live && typing.current.rev !== draft.rev) return;
       const { bodies: mine, recovered: before, saved } = typing.current;
       const text = (key: string) => tidy(draft.sections.find((s) => s.key === key)?.body ?? '');
-      // À ne pas proposer : une section en cours de frappe, déjà à l'écran ; un texte enregistré d'ici, même réuni depuis avec un autre.
+      // À ne pas proposer : ce qui est tapé en ce moment, déjà à l'écran (réuni ou non à la saisie du bandeau) ; un texte enregistré
+      // d'ici, même réuni depuis avec un autre.
       const typed = Object.keys(mine).filter((k) => tidy(mine[k]!) !== text(k));
+      const onScreen = (k: string, v: string) => typed.includes(k) && (before?.bodies[k] !== undefined || tidy(v) === tidy(mine[k]!));
       const done = ([k, v]: [string, string]) => tidy(v) === text(k) || (saved[k] !== undefined && tidy(v) === tidy(saved[k]));
       const found = Object.entries(copied?.bodies ?? {});
-      const fresh = found.filter((e) => !typed.includes(e[0]) && !done(e));
+      const fresh = found.filter((e) => !onScreen(...e) && !done(e));
       const offered = Object.fromEntries([...Object.entries(before?.bodies ?? {}).filter((e) => !done(e)), ...fresh]);
       const copy = (fresh.length ? copied?.copy : null) ?? before?.copy;
       setRecovered(copy && Object.keys(offered).length ? { copy, bodies: offered } : null);
-      if (typed.length || fresh.length < found.length) keepCopy(mine, {});
+      if (Object.keys(mine).length || fresh.length < found.length) keepCopy(mine, {});
     });
     return () => {
       live = false;
@@ -199,10 +217,14 @@ function DraftEditor({
     if (typing.current.rev !== sentRev) return r;
     const { kept, aside } = afterSave(typing.current.bodies, body, r.sections);
     const base = Object.fromEntries(r.sections.map((s) => [s.key, s.body]));
-    if (Object.keys(aside).length) {
-      const at = new Date().toISOString();
-      setRecovered({ copy: { value: '', at }, bodies: { ...typing.current.recovered?.bodies, ...aside } });
-    }
+    // Saisie du bandeau sans réponse : elle garde aussi le texte enregistré de sa section, que la reprendre ne doit pas effacer.
+    const before = typing.current.recovered;
+    const sent = sections.filter((s) => before?.bodies[s.key] !== undefined).map((s) => [s.key, s.body] as const);
+    const left = joinBodies(draft.sections, savedIn(stored), before?.bodies ?? {}, Object.fromEntries(sent));
+    for (const [k, v] of sent) if (tidy(left[k]!) === tidy(v)) delete left[k];
+    const waiting = joinBodies(draft.sections, savedIn(base), left, aside);
+    const copy = Object.keys(aside).length ? { value: '', at: new Date().toISOString() } : before?.copy;
+    setRecovered(copy && Object.keys(waiting).length ? { copy, bodies: waiting } : null);
     typing.current.rev = r.rev;
     typing.current.bodies = kept;
     setStored(base);
@@ -291,7 +313,7 @@ function DraftEditor({
       {/* Mandat D-288, suites-cr (relance 2, D-311) : rien n'est deviné ; un élément dont l'état du jour n'a pas pu être reconstitué est dit. */}
       {draft.dayGaps && draft.dayGaps.length > 0 && (
         <div className="small meetings-day-state" role="note" data-day-gaps>
-          L’état de ces éléments liés au jour de la réunion n’a pas pu être reconstitué :
+          Ces éléments liés ne peuvent pas être repris dans leur état du jour de la réunion :
           <ul>
             {draft.dayGaps.map((g) => (
               <li key={g}>{g}</li>
@@ -304,8 +326,10 @@ function DraftEditor({
           what={`corrections du compte rendu (${plural(Object.keys(recovered.bodies).length, 'section', 'sections')})`}
           copy={recovered.copy}
           onRestore={() => {
+            // Ce qui a été tapé depuis dans ces sections reste, à la suite de la saisie reprise.
+            const here = Object.fromEntries(Object.keys(recovered.bodies).map((k) => [k, body(k)]));
             setRecovered(null);
-            setBodies({ ...bodies, ...recovered.bodies });
+            setBodies({ ...bodies, ...joinBodies(draft.sections, savedIn(stored), recovered.bodies, here) });
           }}
           onDiscard={() => {
             setRecovered(null);
@@ -461,7 +485,7 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
   const templated = withTemplate && !!template;
   const tFormat = formats.find((f) => f.format === chosenFormat && !f.disabledReason)?.format ?? formats.find((f) => !f.disabledReason)?.format ?? 'docx';
   const ext: 'html' | 'docx' | TemplatedFormat = templated ? tFormat : format;
-  const request = () => ({ meetingId, version: version.version, ...(templated ? { templateId: template.id, format: tFormat } : { format }) });
+  const request = () => ({ meetingId, version: version.version, minutesId: version.id, ...(templated ? { templateId: template.id, format: tFormat } : { format }) });
   const store = () => run(() => call('meetings.exportMinutes', request()), (r) => `Copie rangée dans la réunion : ${r.fileName}`);
   const saveAs = async () => {
     const r = await run(

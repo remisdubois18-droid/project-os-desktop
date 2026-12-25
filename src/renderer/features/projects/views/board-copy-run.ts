@@ -5,7 +5,7 @@
  *
  * Ordre fixe : (1) `projects.create` (nom, description, champs de la fiche, **sans code**) ; (2) colonnes (`board.createColumns`, 10 par appel) ;
  * (3) limites (`board.setLimit`) ; (4) étiquettes (`label.create`) ; (5) modèles de carte (`board.saveTemplate`) ; (6) cartes, colonne par colonne
- * dans l'ordre d'affichage : `items.create`, rangement à rang absolu (`board.placeCard`, ou `items.reorder` sans colonne), étiquettes posées
+ * dans l'ordre d'affichage : `items.create`, contrainte de date et date limite (`items.setScheduling`, D-555), rangement à rang absolu (`board.placeCard`, ou `items.reorder` sans colonne), étiquettes posées
  * **par leur nom** (`label.attach`), listes à cocher décochées (`checklist.addList` puis `checklist.add`) ; (7) la colonne des cartes nouvelles
  * (`board.setIntakeColumn`, identifiant de la colonne **neuve**). Ce que l'on copie d'une carte est la recette de T5 (`copyRecipe`), déjà
  * appliquée en amont par `boardContentFromSource` : aucune règle de copie de carte n'est écrite ici.
@@ -19,7 +19,10 @@ import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { FieldValues, Item, Project } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import type { BoardCopyPlan, SourceInput } from '../../../../core/domain/board-copy';
+import { effectivePlacements, layoutFromBoard } from '../../../../core/domain/board-status';
 import type { CopyList } from '../../../../core/domain/card-copy';
+import { schedulingOf } from '../../../../core/domain/task-constraint';
+import { writeScheduling } from './card-copy-run';
 
 export type BoardCopyCall = (method: string, params: unknown) => Promise<unknown>;
 
@@ -176,6 +179,10 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
     for (const card of plan.cards) {
       check();
       const item = (await call('items.create', { projectId, typeKey: card.typeKey, title: card.title, fields: card.fields })) as Item;
+      if (card.scheduling) {
+        check();
+        await writeScheduling(call, item.id, card.scheduling);
+      }
       if (card.column === null) {
         check();
         await call('items.reorder', { id: item.id, rank: card.rank });
@@ -227,6 +234,8 @@ export async function readBoardSource(call: BoardCopyCall, input: { projectId: s
   const { projectId, viewKey } = input;
   const board = (await call('board.get', { projectId, viewKey })) as BoardState;
   const archive = (await call('board.getArchive', { projectId, viewKey })) as BoardArchiveState;
+  const archivedColumnIds = new Set(archive.columns.map((c) => c.columnId));
+  const layout = layoutFromBoard(board, archivedColumnIds);
   const labels = (await call('label.get', { projectId })) as LabelState;
   const templates = (await call('board.getTemplates', { projectId })) as BoardTemplatesState;
   const items = input.withCards ? ((await call('items.list', { projectId })) as Item[]) : [];
@@ -242,12 +251,13 @@ export async function readBoardSource(call: BoardCopyCall, input: { projectId: s
     }
   }
   return {
-    items: items.map((i) => ({ id: i.id, typeKey: i.typeKey, title: i.title, fields: i.fields, rank: i.rank, ref: i.ref, deletedAt: i.deletedAt })),
+    items: items.map((i) => ({ id: i.id, typeKey: i.typeKey, title: i.title, fields: i.fields, rank: i.rank, ref: i.ref, deletedAt: i.deletedAt, scheduling: schedulingOf(i) })),
     types: input.types,
     columns: board.columns,
-    placements: board.placements,
+    // Là où la personne voit chaque carte : le rangement brut d'une carte à statut peut dater.
+    placements: layout?.follows ? effectivePlacements(items, board.placements, layout) : board.placements,
     limits: (board.limits ?? []).map((l) => ({ columnKey: l.columnKey, limit: l.limit })),
-    archivedColumnIds: new Set(archive.columns.map((c) => c.columnId)),
+    archivedColumnIds,
     archivedCardIds: new Set(archive.cards.map((c) => c.itemId)),
     intakeId: archive.intakeColumnId,
     labels: labels.labels,

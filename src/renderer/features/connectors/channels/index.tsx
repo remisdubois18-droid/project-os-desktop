@@ -14,7 +14,7 @@ function MeetingChannelPanel({ ctx }: { ctx: MeetingPanelContext }) {
     <section className="card" aria-label="Compte rendu dans un canal" data-channel-minutes>
       <h3>Compte rendu dans un canal</h3>
       <p className="small">Le compte rendu publié peut aller dans un canal du projet : résumé, décisions et actions.</p>
-      <ChannelSend projectId={projectId} choices={versions.map((v) => ({ key: `v${v.version}`, label: `Compte rendu, version ${v.version}`, content: { kind: 'minutes', meetingId: ctx.meetingId, version: v.version } }))} />
+      <ChannelSend projectId={projectId} choices={versions.map((v) => ({ key: v.id, label: `Compte rendu, version ${v.version}`, content: { kind: 'minutes', meetingId: ctx.meetingId, version: v.version, minutesId: v.id } }))} />
     </section>
   );
 }

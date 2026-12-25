@@ -9,24 +9,45 @@ import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { optionalNumber } from '../requests/RequestForm';
 import { closeForm } from './close-form';
+import { useEditElsewhere } from './edit-elsewhere';
 import { typedNumber } from './program-text';
 
+const valuesOf = (p: PortfolioProgram | undefined) => ({
+  name: p?.name ?? '',
+  description: p?.description ?? '',
+  sponsor: p?.sponsor ?? '',
+  owner: p?.owner ?? '',
+  startsOn: p?.startsOn ?? '',
+  endsOn: p?.endsOn ?? '',
+  envelope: typedNumber(p?.envelope),
+  currency: p?.currency ?? '€',
+});
+type FormValues = ReturnType<typeof valuesOf>;
+
+/** Valeurs telles qu'elles s'enregistrent ; le montant est lisible à ce stade. */
+const bodyOf = (v: FormValues) => ({ ...v, currency: v.currency.trim(), startsOn: v.startsOn || null, endsOn: v.endsOn || null, envelope: optionalNumber(v.envelope).value });
+
+const FIELD_LABELS: Record<keyof FormValues, string> = {
+  name: 'Nom du programme',
+  description: 'But',
+  sponsor: 'Commanditaire',
+  owner: 'Responsable',
+  startsOn: 'Début',
+  endsOn: 'Fin prévue',
+  envelope: 'Enveloppe',
+  currency: 'Devise',
+};
+/** Un montant n'a de sens qu'avec sa devise. */
+const TOGETHER = ['envelope', 'currency'] as const;
+
 export function ProgramFormDialog({ program, onClose, onSaved }: { program?: PortfolioProgram; onClose: () => void; onSaved: (p: PortfolioProgram) => void }) {
-  // Version lue à l'ouverture : une modification faite ailleurs entre-temps se refuse, elle ne s'écrase pas.
-  const [rev] = useState(program?.rev);
-  const { value: v, set: setV, dirty } = useFormDraft({
-    name: program?.name ?? '',
-    description: program?.description ?? '',
-    sponsor: program?.sponsor ?? '',
-    owner: program?.owner ?? '',
-    startsOn: program?.startsOn ?? '',
-    endsOn: program?.endsOn ?? '',
-    envelope: typedNumber(program?.envelope),
-    currency: program?.currency ?? '€',
-  });
+  // Programme lu à l'ouverture : ce qui a changé ailleurs depuis ne s'écrase pas sans être nommé.
+  const [opened] = useState(program);
+  const { value: v, set: setV, dirty } = useFormDraft(valuesOf(program));
+  const elsewhere = useEditElsewhere(FIELD_LABELS, TOGETHER);
   const { run, error, busy } = useRunner({ once: true });
   const people = usePeople();
-  const set = (k: keyof typeof v, value: string) => setV((x) => ({ ...x, [k]: value }));
+  const set = (k: keyof FormValues, value: string) => setV((x) => ({ ...x, [k]: value }));
   const envelope = optionalNumber(v.envelope);
   const order = v.startsOn && v.endsOn && v.startsOn > v.endsOn ? 'La fin vient avant le début.' : undefined;
   const noCurrency = v.currency.trim() ? undefined : 'Une devise est attendue, par exemple €.';
@@ -34,15 +55,19 @@ export function ProgramFormDialog({ program, onClose, onSaved }: { program?: Por
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (envelope.error || order || noCurrency) return;
-    const saved = await run(() =>
-      call('portfolio.saveProgram', { ...(program ? { id: program.id, rev } : {}), ...v, currency: v.currency.trim(), startsOn: v.startsOn || null, endsOn: v.endsOn || null, envelope: envelope.value }),
-    );
+    const saved = await run(async () => {
+      if (!opened) return call('portfolio.saveProgram', bodyOf(v));
+      const current = (await call('portfolio.programs', undefined)).programs.find((p) => p.id === opened.id) ?? opened;
+      const patch = elsewhere.patchFor(bodyOf(valuesOf(opened)), bodyOf(v), bodyOf(valuesOf(current)));
+      return patch && call('portfolio.saveProgram', { id: opened.id, rev: current.rev, name: current.name, ...patch });
+    });
     if (saved) onSaved(saved);
   };
   return (
     <Modal
       title={program ? 'Modifier le programme' : 'Nouveau programme'}
       onClose={close}
+      ownQuestion
       wide
       footer={
         <>
@@ -55,8 +80,9 @@ export function ProgramFormDialog({ program, onClose, onSaved }: { program?: Por
     >
       <form id="program-form" className="demand-form" onSubmit={submit}>
         <ErrorBanner error={error} />
+        {elsewhere.notice}
         <FormField label="Nom du programme" htmlFor="pg-name" required>
-          <input id="pg-name" value={v.name} maxLength={120} onChange={(e) => set('name', e.target.value)} autoFocus />
+          <input id="pg-name" value={v.name} maxLength={120} onChange={(e) => set('name', e.target.value)} data-autofocus="" />
         </FormField>
         <FormField label="But" htmlFor="pg-goal" hint="Ce que ces projets doivent changer ensemble.">
           <textarea id="pg-goal" rows={3} value={v.description} onChange={(e) => set('description', e.target.value)} />

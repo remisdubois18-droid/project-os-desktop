@@ -14,8 +14,8 @@ export interface UndoAction {
   text: string;
   /** Nom accessible du bouton « Annuler » (il cite ce qui est annulé). */
   name: string;
-  /** Défait l'opération en une seule opération ; rend la phrase d'annonce. Lève une erreur dite si c'est impossible. */
-  run: () => Promise<string>;
+  /** Défait l'opération en une seule opération ; rend la phrase d'annonce (`null` : déjà dite). Lève une erreur dite si c'est impossible. */
+  run: () => Promise<string | null>;
 }
 
 interface State {
@@ -43,6 +43,8 @@ export interface SelectionState {
   /** Aligne le choix brut sur le choix effectif (cartes qui ne sont plus affichées) et le dit. */
   sync(effective: readonly string[]): void;
   setUndo(undo: UndoAction | null): void;
+  /** Retire ce message « Annuler », s'il est encore affiché (le geste vient d'être défait par Ctrl + Z). */
+  dropUndo(undo: UndoAction): void;
   setBusy(busy: boolean): void;
   /** Remet tout à zéro (changement de tableau). */
   reset(): void;
@@ -111,6 +113,7 @@ export function useSelectionState(a: { viewKey: string; allowed: boolean; root: 
       set({ raw: [...effective] });
     },
     setUndo: (undo) => set({ undo }),
+    dropUndo: (undo) => set((b) => (b.undo === undo ? { undo: null } : {})),
     setBusy: (busy) => set({ busy }),
     reset: () => setState({ viewKey, active: false, raw: [], undo: null, busy: false }),
     focusDone: () => {

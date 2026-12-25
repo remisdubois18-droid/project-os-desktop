@@ -1,5 +1,5 @@
 /**
- * Choix « Depuis un outil », requête de création d'une source et sous-formulaire REST (fiche `connecteurs-familles` §3.2,
+ * Choix d'un outil, requête de création d'une source et sous-formulaire REST (fiche `connecteurs-familles` §3.2,
  * CF1a, point 11), essai R-11 : fonctions pures (`source-choice.ts`) et vue rendue en statique (`renderToStaticMarkup`),
  * sans document simulé. La liste des descripteurs fournis de la version (vide en CF1a) est remplacée par un descripteur
  * d'essai (`vi.mock` de `descriptors/index.ts`) : sans lui, `RestSourceForm` ne pourrait rien rendre et le défaut
@@ -8,7 +8,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { ConnectorCatalogEntry } from '../../src/core/contracts/api/connectors';
+import { SOURCE_REMOTE_KINDS, type ConnectorCatalogEntry } from '../../src/core/contracts/api/connectors';
 import { CONNECTOR_CATALOG, connectorActivatable, connectorStatusLabel } from '../../src/core/connectors/catalog';
 import { parseDescriptor, SOURCE_ID_COLUMN, type RestSourceDescriptor } from '../../src/core/connectors/descriptor';
 import { RestSourceForm, RestSourceFormView } from '../../src/renderer/features/connectors/sources/RestSourceForm';
@@ -54,7 +54,7 @@ const entry = (over: Partial<ConnectorCatalogEntry> = {}): ConnectorCatalogEntry
   status: 'simulated',
   evidence: null,
   descriptor: { id: 'essai-tickets', version: 1 },
-  statusLabel: 'testé sur serveur simulé',
+  statusLabel: 'à essayer avec votre compte',
   activatable: true,
   ...over,
 });
@@ -166,9 +166,9 @@ describe('CONN-S2d : valeur initiale, transport coché, aide de l’adresse', ()
     expect(again).toEqual([]);
   });
 
-  it('(b) un seul bouton de transport coché à la fois : « Depuis un outil » décoche WebDAV', () => {
-    const webdav = connectionFormSource.split('\n').find((l: string) => l.includes('Sur un serveur WebDAV (dont Nextcloud)'))!;
-    expect(webdav).toMatch(/checked=\{transport === 'webdav' && !isSource && /);
+  it('(b) le choix d’un outil et l’emplacement d’un fichier ne sont jamais ensemble à l’écran (essai rendu : `connectors-outil-ecrans.test.ts`)', () => {
+    const place = connectionFormSource.slice(0, connectionFormSource.indexOf('<legend>Emplacement du fichier</legend>'));
+    expect(place.slice(place.lastIndexOf('{!existing'))).toMatch(/^\{!existing && !tool && \(/);
   });
 
   it('(c) l’aide de l’adresse d’une source vient du descripteur, rien s’il n’en a pas', () => {
@@ -217,6 +217,24 @@ describe('CORR-UC39-ECRAN défauts 1 et 2 : vocabulaire d’un outil', () => {
     expect(f).toContain('Serveur WebDAV');
     expect(f).toContain('Mot de passe d’application');
     expect(f).toContain('Lecture seule : aucun fichier n’est écrit.');
+  });
+
+  it('politique d’écriture : jamais proposée là où le service la refuse (outil lu, agenda reçu) ; gardée pour un fichier et un agenda exporté', () => {
+    const base = { id: 'c1', rev: 1, transport: 'file', hasSecret: false, secretToReEnter: false, kind: 'spreadsheet', policy: { mode: 'confirm' }, filePath: '/essai/suivi.csv' };
+    const remote = (kind: string) => ({ ...base, transport: 'webdav', remote: { kind, url: 'https://outil.exemple.test', auth: 'none' } });
+    const calendar = (over: object) => ({ ...base, kind: 'calendar', calendar: { calendarName: 'Projet', include: { actions: true, milestones: true, meetings: true }, ...over } });
+    const t = (c: unknown) => text(renderToStaticMarkup(createElement(ConnectionAccess, { connection: c as never, onChanged: () => undefined })));
+    for (const kind of SOURCE_REMOTE_KINDS) {
+      expect(t(remote(kind)), kind).not.toMatch(/Politique d’écriture|Enregistrer la politique|fichier/);
+      expect(t(remote(kind)), kind).toContain('Chaque lecture de l’outil est confirmée par vous.');
+    }
+    const incoming = t(calendar({ direction: 'incoming' }));
+    expect(incoming).not.toMatch(/Politique d’écriture|Enregistrer la politique/);
+    expect(incoming).toContain('Chaque lecture de l’agenda est confirmée par vous.');
+    for (const c of [base, remote('webdav'), calendar({}), { ...calendar({}), transport: 'webdav', remote: { kind: 'caldav', url: 'https://agenda.exemple.test/projet/', auth: 'none' } }]) {
+      expect(t(c)).toContain('Enregistrer la politique');
+      expect(t(c)).not.toContain('est confirmée par vous');
+    }
   });
 
   it('analyse d’une source : « lecture de l’outil », jamais « le fichier sera créé » ; fichier inchangé', () => {

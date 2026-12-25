@@ -144,6 +144,22 @@ describe('conflits et refus', () => {
     expect((await g.app.call('connectors.analyse', { id })).nothingToDo).toBe(true);
   });
 
+  it('responsable fusionné avec une fiche : ni renvoyé ni lu comme un changement d’ici ; changé dans l’outil seul, il n’est pas un conflit', async () => {
+    const sim = sims.github;
+    sim.records.push(renvoiRecord('1', 'Réseau', { status: 'open', logins: ['nadia-b'] }));
+    const { id } = await linked('github', [{ target: 'field:responsable', column: 'Responsable' }]);
+    await enable(id, 'github');
+    await g.app.call('people.merge', { keep: 'Nadia Benali', absorb: 'nadia-b', confirmed: true });
+    expect((await itemOf('Réseau')).fields.responsable).toBe('Nadia Benali');
+    sim.log.length = 0;
+    expect((await prepare(id)).lines).toEqual([]);
+    expect(sim.log, 'rien à relire dans l’outil').toEqual([]);
+    await rename('Réseau', 'Réseau du site');
+    expect((await prepare(id)).lines[0]!.changes.map((c) => [c.label, c.state])).toEqual([['Titre', 'send']]);
+    sim.records[0]!.logins = ['tgirard'];
+    expect((await prepare(id)).lines[0]!.changes.map((c) => [c.label, c.state])).toEqual([['Titre', 'send'], ['Responsable', 'tool']]);
+  });
+
   it('changé dans l’outil entre l’aperçu et l’accord : non envoyé, la valeur de l’outil reste', async () => {
     const { sim, id } = await linked('redmine');
     await enable(id, 'redmine');
@@ -153,6 +169,24 @@ describe('conflits et refus', () => {
     expect((await apply(id, p.fingerprint)).lines[0]).toMatchObject({ outcome: 'not_sent', cause: expect.stringContaining('a changé dans Redmine') });
     expect(sim.records[0]!.title).toBe('Entre-temps');
     expect(writes(sim)).toEqual([]);
+  });
+
+  it('aperçu : l’ancienne date s’écrit comme la nouvelle, le statut garde le nom de l’outil ; la comparaison reste sur la valeur de l’outil', async () => {
+    const { sim, id } = await linked('jira');
+    await enable(id, 'jira');
+    await finish('Réseau');
+    const i = await itemOf('Réseau');
+    await g.app.call('items.update', { id: i.id, rev: i.rev, fields: { echeance: '2026-11-15' } });
+    const p = await prepare(id);
+    expect(p.lines[0]!.changes).toMatchObject([
+      { label: 'Statut', before: 'À étudier', state: 'send' },
+      { label: 'Échéance', before: '01/10/2026', after: '15/11/2026', state: 'send' },
+    ]);
+    sim.records[0]!.due = '2026-10-02';
+    expect((await apply(id, p.fingerprint)).lines[0]).toMatchObject({ outcome: 'not_sent', cause: expect.stringContaining('a changé dans Jira') });
+    expect(writes(sim)).toEqual([]);
+    // Date changée des deux côtés : les deux valeurs du choix s'écrivent de la même façon.
+    expect((await prepare(id)).lines[0]!.changes[1]).toMatchObject({ before: '02/10/2026', after: '15/11/2026', state: 'conflict' });
   });
 
   it('élément changé dans Project OS après l’aperçu : non envoyé', async () => {

@@ -46,6 +46,8 @@ export interface ProjectTableRule {
   own?: true;
   /** Colonne de la personne : ses propres lignes ne demandent qu'une Modification quelque part dans le projet. */
   person?: string;
+  /** Créer ou changer la ligne ne demande que la Lecture du projet. Retirer cette marque de `card_comments` rend la règle d'avant. */
+  readers?: true;
   /** Créer la ligne ne demande qu'une Modification quelque part : une étiquette pour ses tâches, une réponse à un sondage. */
   addAnywhere?: true;
   /** Retirée avec la ligne citée, la ligne ne demande rien de plus. */
@@ -105,7 +107,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'] },
   links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'edit' },
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
-  card_comments: { key: byId, place: at.item, remove: 'delete', own: true, once: true, parents: ofItem, signer: 'created_by' },
+  card_comments: { key: byId, place: at.item, remove: 'delete', readers: true, own: true, once: true, parents: ofItem, signer: 'created_by' },
   card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem },
   checklist_lists: { key: byId, derived: { from: ['item_id'], id: defaultListId }, place: at.item, remove: 'edit', parents: ofItem },
   checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
@@ -164,6 +166,10 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
 
   /* Temps, dans leur propre portée */
   timesheets_entries: { scope: 'time', key: ['item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
+  // Valeurs fermées (D-544). Une note suit la règle de son temps ; un taux est au responsable. Une clé remise l'est au nom de son auteur (`judge.ts`).
+  sealed_notes: { scope: 'time', key: ['project_id', 'item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
+  sealed_rates: { scope: 'time', key: ['project_id', 'person_id'], place: at.owner, remove: 'delete' },
+  sealed_keys: { scope: 'time', key: ['project_id', 'person_id', 'key_id', 'device_id', 'giver_id'], place: at.temps, remove: 'edit', person: 'person_id' },
   timesheets_remaining: { scope: 'time', key: ['item_id'], place: at.some, remove: 'edit' },
   timesheets_visas: { scope: 'time', key: ['project_id', 'person_id', 'period_start', 'period_end'], place: at.temps, remove: 'edit', signs: 'created_by' },
   timesheets_review_settings: { scope: 'time', key: ['project_id'], place: at.temps, remove: 'edit' },
@@ -205,6 +211,8 @@ export type TeamTableWho =
   | 'admin'
   /** Ajouter : aussi qui modifie quelque chose dans un projet partagé (sa méthode, ses modèles). Changer ou retirer : administrateur. */
   | 'add'
+  /** Réglage d'une méthode de l'équipe, sans contenu : qui peut ajouter le pose, le change et le retire. */
+  | 'choice'
   /** Tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur toutes les rubriques d'éléments d'un projet. */
   | 'people'
   /** Fiche d'un membre : lui-même (`ownPerson`), sauf son nom, ou un administrateur. Elle ne se retire pas. */
@@ -229,6 +237,7 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   packs_versions: { key: ['pack_key', 'version'], who: 'add', published: ['content', 'checksum'] },
   document_templates: { key: byId, who: 'add', shared: ['name', 'description', 'updated_at', 'updated_by'] },
   document_template_versions: { key: byId, who: 'add', published: ['template_id', 'version', 'relative_path', 'size', 'sha256', 'slots', 'bindings'] },
+  document_template_links: { key: ['method_key', 'deliverable_id'], who: 'choice' },
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
@@ -238,6 +247,29 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   workcal_people: { key: byId, who: 'people', ownName: 'name' },
   workcal_person_days: { key: byId, who: 'people', ownName: 'person' },
   workcal_person_rhythms: { key: byId, who: 'people', ownName: 'person' },
+};
+
+/** Table que seuls les administrateurs s'échangent (D-543). Sans `remove`, une ligne ne se retire pas ; connue, elle ne se recrée pas. */
+export interface AdminTableRule {
+  key: readonly string[];
+  /** Une décision enregistrée ne change plus, administrateur compris. */
+  frozen?: true;
+  /** Colonne du nom affiché de l'auteur : jamais celui d'un autre membre. */
+  signer?: string;
+  /** Colonnes écrites à la création seulement. */
+  settled?: readonly string[];
+  remove?: true;
+  /** La ligne n'existe qu'écrite avec celle-ci, dans le même geste. */
+  within?: { table: string; column: string };
+}
+export const ADMIN_TABLE_RULES: Readonly<Record<string, AdminTableRule>> = {
+  portfolio_programs: { key: byId, signer: 'created_by', settled: ['created_at'] },
+  portfolio_selections: { key: byId, signer: 'created_by', settled: ['created_at'] },
+  portfolio_requests: { key: byId, signer: 'created_by', settled: ['ref', 'seq', 'created_at'] },
+  portfolio_request_scores: { key: ['request_id', 'criterion_id'], remove: true },
+  portfolio_request_decisions: { key: byId, frozen: true, signer: 'decided_by' },
+  portfolio_arbitrations: { key: byId, frozen: true, signer: 'created_by' },
+  portfolio_arbitration_projects: { key: ['arbitration_id', 'project_id'], frozen: true, within: { table: 'portfolio_arbitrations', column: 'arbitration_id' } },
 };
 
 /**
@@ -261,6 +293,7 @@ export const FIXED_COLUMNS: Readonly<Record<string, readonly string[]>> = Object
 
 /** Colonnes qui changent, et que `judge.ts` lit pourtant. */
 const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  events: ['entity_kind', 'entity_id'],
   doc_review_circuits: ['state'],
   doc_review_reviewers: ['inscribed'],
   automation_due_occurrences: ['undone'],
@@ -272,16 +305,22 @@ const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   automation_due_repeats: ['target_card', 'paused'],
 };
 
+/** Une personne en Lecture peut-elle créer et changer les siennes dans cette table ? */
+export const readersWrite = (table: string): boolean => Object.hasOwn(PROJECT_TABLE_RULES, table) && PROJECT_TABLE_RULES[table]!.readers === true;
+
 /** Colonnes qu'une règle lit dans le lot : toujours écrites entières et en clair, pour qu'un texte mis à part n'y cache rien. */
 export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries([
   ...Object.entries(PROJECT_TABLE_RULES).map(([table, rule]) => {
     return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.settled ?? []), ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(rule.signs ? [rule.signs] : []), ...(READ_COLUMNS[table] ?? [])])] as const;
   }),
   ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : []), ...(table === 'people' ? ['name'] : [])])] as const),
+  ...Object.entries(ADMIN_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.signer ? [rule.signer] : []), ...(rule.settled ?? []), ...(table === 'portfolio_requests' ? ['status', 'project_id'] : [])])] as const),
 ]);
 
 /** Colonnes qui ne se réécrivent pas, ou pas avec la seule Modification : confirmer une ligne en choisit une autre. */
 export const isGuarded = (table: string, column: string): boolean => {
+  const admin = ADMIN_TABLE_RULES[table];
+  if (admin) return admin.signer === column || (admin.settled ?? []).includes(column);
   const rule = PROJECT_TABLE_RULES[table];
   return rule !== undefined && (rule.signer === column || FIXED_COLUMNS[table]!.includes(column) || (rule.settled ?? []).includes(column) || (rule.hides ?? []).includes(column) || (rule.ownerColumns ?? []).includes(column));
 };
@@ -304,22 +343,16 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   activity_seen: 'ce que la personne a déjà lu',
   board_models: 'modèles de tableau de la personne',
   document_working_copies: 'copies de travail de cet ordinateur',
+  document_openings: 'documents ouverts depuis cet ordinateur',
   document_origin_marks: 'marque de provenance d’un fichier reçu ici',
   template_origin_marks: 'marque de provenance d’un fichier reçu ici',
-  document_template_links: 'choix de modèle de cet ordinateur',
-  resources_rates: 'taux des personnes : jamais échangés sans l’accord du propriétaire',
+  resources_rates: 'taux des personnes dans la liste de cet ordinateur',
+  resources_project_rates: 'taux d’un projet, ouverts ici pour son responsable : ils voyagent fermés (`sealed_rates`)',
   resources_known_people: 'noms déjà vus sur cet ordinateur',
   people_aliases: 'autres écritures et fusions de la liste de cet ordinateur',
   people_distinct: 'rapprochements de noms écartés dans la liste de cet ordinateur',
   portfolio_scores: 'priorités du portefeuille : la Lecture d’un projet ne doit pas les ouvrir',
-  portfolio_programs: 'pilotage du portefeuille, non échangé',
   portfolio_project_class: 'pilotage du portefeuille, non échangé',
-  portfolio_requests: 'pilotage du portefeuille, non échangé',
-  portfolio_request_scores: 'pilotage du portefeuille, non échangé',
-  portfolio_request_decisions: 'pilotage du portefeuille, non échangé',
-  portfolio_arbitrations: 'pilotage du portefeuille, non échangé',
-  portfolio_arbitration_projects: 'pilotage du portefeuille, non échangé',
-  portfolio_selections: 'pilotage du portefeuille, non échangé',
   portfolio_reports: 'pilotage du portefeuille, non échangé',
   portfolio_goals: 'pilotage du portefeuille, non échangé',
   portfolio_goal_projects: 'pilotage du portefeuille, non échangé',

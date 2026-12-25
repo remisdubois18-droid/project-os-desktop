@@ -20,12 +20,14 @@ const SWALLOWED: Readonly<Record<string, string>> = {
   'features/communications/data.ts#loadChosenPoint': 'point disparu ou illisible : « introuvable » est dit, jamais un autre point à sa place',
   'features/complements/LevelingTab.tsx#loadLevelDays': 'jours non lus : aucun lissage proposé, la raison est dite',
   'features/documents/TemplateView.tsx#useQuery': 'projets non lus comptés et dits sous la liste des réunions',
+  'features/documents/opened-documents.ts#useQuery': '« ouvert par » est un avis, relu toutes les quinze secondes : rien n’est montré plutôt qu’une erreur',
   'features/history/JournalPage.tsx#loadProjectMethods': 'méthode retirée de l’espace : libellés généraux, la liste des projets n’est pas avalée',
   'features/meetings/AllMeetingsPage.tsx#loadAllMeetings': 'projets non lus comptés et dits dans la page',
   'features/projects/ClosurePanel.tsx#expected': 'demande de décision : la méthode seule, comme le dit le texte à copier',
   'features/projects/DecisionRequestDialog.tsx#readDecisionDocuments': 'pièce illisible citée comme telle dans la demande',
   'features/projects/ExpectedDocuments.tsx#readEvidenceFacts': 'pièce sans fait : la preuve est dite « non vérifiable »',
   'features/projects/views/automation-run.ts#dueDaysFrom': 'calcul, pas une lecture : jours refusés, l’échéance n’est pas posée et la phrase le dit',
+  'features/projects/views/team-others.ts#readOtherTasks': 'projets non lus comptés et dits au-dessus du plan de l’équipe',
   'features/projects/views/use-automations.ts#loadDueDays': 'jours non lus : l’échéance n’est pas posée, la phrase le dit',
   'features/projects/views/use-current-person.ts#loadScreenScope': 'liste des personnes non lue : le nom du profil, règle D-319',
   'features/projects/views/use-current-person.ts#readScreenScope': 'même lecture que `useCurrentPerson`, qui dit l’échec sur le même écran',
@@ -45,7 +47,9 @@ const SWALLOWED: Readonly<Record<string, string>> = {
   'features/studio/MethodProjects.tsx#checks': 'projet non examiné : il est nommé dans la fenêtre avec la raison, et ne peut pas être passé',
 };
 /** `error` consulté sans être montré sur place. Clé : fichier#variable. */
-const SILENT: Readonly<Record<string, string>> = {};
+const SILENT: Readonly<Record<string, string>> = {
+  'features/documents/opened-documents.ts#{…}': 'même avis : la lecture ne peut pas échouer, elle rend une liste vide',
+};
 
 interface Node {
   type: string;

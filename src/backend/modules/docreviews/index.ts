@@ -1,10 +1,13 @@
 /**
  * Module backend « docreviews » (BAO-21, étape 3) : circuit de visa d'un document. Contrat : src/core/contracts/api/docReviews.ts.
- * La version visée est lue par `documents.get`, sans importer `documents`. Aucun gestionnaire n'écrit dans un élément.
+ * La version visée est lue par `documents.get`, sans importer `documents` ; son numéro du moment, par le noyau (`versionNumberNow`).
+ * Aucun gestionnaire n'écrit dans un élément.
  */
 import type { DocReviewsApi } from '../../../core/contracts/api';
+import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { docReviewsMigrations } from './migrations';
+import { ReviewerNames } from './person-names';
 import { DocReviewService } from './service';
 import { visaDecisionEntry } from '../../../core/decisions';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
@@ -34,6 +37,7 @@ function createDocReviewHandlers(ctx: ModuleContext): Handlers<keyof DocReviewsA
 
 export const docReviewsModule: BackendModule = {
   id: 'docreviews',
+  onSessionOpen: (session) => session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('docreviews', new ReviewerNames(session)),
   /** Suppression définitive (D-326) : circuits de visa d'un document effacé et leurs relecteurs. */
   purgeItemData: (session, { itemIds }) => {
     const db = session.db;
@@ -47,7 +51,7 @@ export const docReviewsModule: BackendModule = {
   /**
    * Réplication : les deux tables sont répliquées, de portée projet (colonne `project_id` de la ligne, comme `card_comments`).
    * Les écritures sont captées et rejouées ; les identifiants du circuit et de ses relecteurs sont créés par
-   * `session.newEntityId()` (imposés au rejeu) ; chaque visa est posé en valeurs absolues. Aucune ligne n'est jamais effacée (un
+   * `session.newEntityId()` (imposés au rejeu) ; chaque visa est posé en valeurs absolues. Un visa donné n'est jamais effacé (un
    * circuit retiré garde ses lignes). Aucun fichier géré, aucune méthode non captée.
    */
   replication: { replicatedTables: ['doc_review_circuits', 'doc_review_reviewers'] },

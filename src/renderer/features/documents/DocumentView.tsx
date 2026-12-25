@@ -7,12 +7,13 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { canOpenDirectly } from '../../../core/documents/program-files';
 import { activeContentWarning, NOT_OPENABLE_SHOWN } from './open-warning';
 import { plural } from '../../components/text';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { useQuery } from '../../api/hooks';
 import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { concernsDocuments, DIVERGENCE_LABELS, SOURCE_LABELS, whileBusy } from './common';
+import { concernsDocuments, DIVERGENCE_LABELS, versionOrigin, whileBusy } from './common';
 import { VersionGestures } from './VersionGestures';
 import { FolderChoice } from './DocumentsTree';
 import { RelatedDocuments } from './RelatedDocuments';
@@ -23,10 +24,11 @@ import { isDiagramFileName } from '../../../core/diagrams';
 import { requestOpenDiagram } from '../../components/diagram/open-request';
 // D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
 import { NativeEditor } from './NativeEditor';
-import { draftEdit, initialDraft, type DraftBlock } from '../../../core/documents/native-draft';
+import { WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { draftAgainst, draftEdit, initialDraft } from '../../../core/documents/native-draft';
 // D-288 (doc-h2, ajout) : comparer deux versions quelconques, fusionner deux versions enregistrées (règle du noyau, même écran de fusion).
 import { mergeSavedVersions, type NativeMergeMine } from '../../../core/documents/native-merge';
-import { NativeBlockView, NativeMergePanel, NativeVersionsCompare } from './NativeMergePanel';
+import { NativeBlockView, NativeMergePanel, NativeVersionsCompare, type VersionRead } from './NativeMergePanel';
 // D-288 (Doc-I, relance 1, R5) : commentaires et révisions de la version montrée, lus à l'ouverture de la section (.docx seulement).
 import { NativeReviewSection } from './NativeReviewNotes';
 /** D-288 (Doc-A, Doc-G) : fichiers lus et modifiés dans Project OS (document Word, présentation, classeur). */
@@ -35,12 +37,16 @@ import { redactionName } from '../../../core/documents/missing-marker';
 import { isRedactionMissing } from '../../../core/documents/sources';
 import { MOTS } from './mots-modeles';
 // D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
+import { useOpenedDocuments } from './opened-documents';
+import { openedNotice } from './opened-texts';
+import { useOpenSheet } from '../../components/open-sheets';
 import { CardComments, versionTopic } from '../projects/CardComments';
 import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { useRunner } from '../../components/use-runner';
 import { formatSize } from '../../../core/domain/text';
 import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
+import { AWAITED_LABELS, awaitedSentence } from '../../../core/domain/team-files';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -121,7 +127,7 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
             <table aria-label="Écarts avec les données de référence" className="table documents-divergences">
               <thead>
                 <tr>
-                  <th scope="col">Emplacement</th>
+                  <th scope="col">Champ</th>
                   <th scope="col">Nature de l’écart</th>
                   <th scope="col">Dans le document</th>
                   <th scope="col">Donnée de référence</th>
@@ -222,6 +228,13 @@ export function apartNotice(d: Pick<DocumentDetail, 'apart' | 'currentVersion'>)
   return `Des versions ont été faites en même temps que la version ${d.currentVersion} : ${each}. La version en cours ne les reprend pas.`;
 }
 
+/** Garder la version en cours dit avoir vu les autres : impossible tant qu'un de ces fichiers est en chemin. `null` : possible. */
+export function keepWaits(d: Pick<DocumentDetail, 'apart' | 'versions'>): string | null {
+  const asked = new Set([d.versions.at(-1)?.id, ...(d.apart ?? []).map((a) => a.versionId)]);
+  const toCome = d.versions.find((v) => asked.has(v.id) && v.awaited === 'coming');
+  return toCome ? `Le fichier de la version ${toCome.version} est en chemin : vous pourrez choisir quand il sera arrivé sur cet ordinateur.` : null;
+}
+
 /** Version d'un document Word lisible dans Project OS (candidate à la comparaison et à la fusion, doc-h2). */
 const isNativeWord = (v: DocumentVersion) => v.intact && /\.docx$/i.test(v.fileName);
 
@@ -236,25 +249,29 @@ function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDeta
   const candidates = d.versions.filter(isNativeWord);
   const [firstId, setFirstId] = useState<string>(start?.versionId ?? candidates.at(-2)?.id ?? '');
   const [secondId, setSecondId] = useState<string>(candidates.at(-1)?.id ?? '');
-  const [commonChoice, setCommonChoice] = useState<number | null>(start?.common ?? null);
+  const [commonChoice, setCommonChoice] = useState<string | null>(null);
   const place = useRef<HTMLElement>(null);
   useEffect(() => {
     if (start === null) return;
     place.current?.scrollIntoView({ block: 'start' });
     place.current?.focus();
   }, [start]);
-  const [shown, setShown] = useState<{ kind: 'compare'; before: NativeDocument; after: NativeDocument } | { kind: 'merge'; common: NativeDocument; first: NativeDocument; second: NativeDocument; latest: number } | null>(null);
+  const [shown, setShown] = useState<{ kind: 'compare'; before: NativeDocument; after: NativeDocument } | { kind: 'merge'; common: NativeDocument; first: NativeDocument; second: NativeDocument; latest: VersionRead } | null>(null);
   const { run, error, busy } = useRunner();
   const canSave = writable;
   const first = candidates.find((v) => v.id === firstId);
   const second = candidates.find((v) => v.id === secondId);
   const older = first && second ? Math.min(first.version, second.version) : 0;
-  // Version commune : une version plus ancienne que les deux, lisible en blocs ; par défaut celle qui précède la plus ancienne.
+  // Version commune : une version plus ancienne que les deux, lisible en blocs ; par défaut celle dont une version à part est partie, sinon
+  // celle qui précède la plus ancienne.
   const commons = candidates.filter((v) => v.version < older);
-  const common = commons.find((v) => v.version === commonChoice) ?? commons.at(-1);
+  const known = d.apart?.find((a) => a.versionId === firstId || a.versionId === secondId)?.commonId;
+  const common = commons.find((v) => v.id === (commonChoice ?? known)) ?? commons.at(-1);
+  /** Une version lue avant l'arrivée d'une autre garde ses blocs ; elle se nomme par son numéro d'aujourd'hui, celui de la liste. */
+  const named = <T extends VersionRead>(read: T): T => ({ ...read, version: d.versions.find((v) => v.id === read.versionId)?.version ?? read.version });
   // Dernière version vue à l'ouverture de la fusion : épinglée (une version arrivée entre-temps fait refuser l'enregistrement, jamais
   // reprise en silence), mise à jour seulement par « Relire les versions ».
-  const latest = d.versions.at(-1)?.version ?? 0;
+  const latest = d.versions.at(-1);
   const read = (v: DocumentVersion) => call('documents.readNative', { documentId: d.item.id, versionId: v.id });
 
   const plan = useMemo(() => {
@@ -310,7 +327,7 @@ function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDeta
         <div className="documents-two">
           <label>
             Version commune{' '}
-            <select value={common?.version ?? ''} onChange={(e) => { setCommonChoice(Number(e.target.value)); setShown(null); }} data-testid="two-versions-common" disabled={busy || commons.length === 0}>
+            <select value={common?.version ?? ''} onChange={(e) => { setCommonChoice(commons.find((v) => v.version === Number(e.target.value))?.id ?? null); setShown(null); }} data-testid="two-versions-common" disabled={busy || commons.length === 0}>
               {commons.map((v) => (
                 <option key={v.id} value={v.version}>
                   Version {v.version}
@@ -319,11 +336,11 @@ function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDeta
             </select>
           </label>
           <Button
-            disabled={busy || !common}
+            disabled={busy || !common || !latest}
             data-testid="two-versions-merge"
             onClick={async () => {
               const docs = await run(() => Promise.all([read(common!), read(first!), read(second!)]));
-              if (docs) setShown({ kind: 'merge', common: docs[0], first: docs[1], second: docs[2], latest });
+              if (docs) setShown({ kind: 'merge', common: docs[0], first: docs[1], second: docs[2], latest: { version: latest!.version, versionId: latest!.id } });
             }}
           >
             Fusionner ces deux versions…
@@ -341,21 +358,21 @@ function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDeta
       {plan && !('refusal' in plan) && shown?.kind === 'merge' && (
         <NativeMergePanel
           key={`${shown.common.versionId}:${plan.kept.versionId}:${plan.other.versionId}`}
-          base={shown.common}
+          base={named(shown.common)}
           mine={plan.mine}
           pictures={plan.other.pictures}
-          theirs={plan.kept}
+          theirs={named(plan.kept)}
           mineEdit={plan.mineEdit}
           note=""
           writable={canSave}
           renderBlock={(b) => <NativeBlockView block={b} />}
-          saved={{ other: plan.other.version, latest: shown.latest }}
+          saved={{ other: named(plan.other), latest: named(shown.latest) }}
           onSaved={(saved) => {
             setShown(null);
             onSaved(saved.versions.at(-1)?.id);
           }}
           onCompareAgain={(arrived) => {
-            setShown((x) => (x?.kind === 'merge' ? { ...x, latest: Math.max(x.latest, arrived) } : x));
+            setShown((x) => (x?.kind === 'merge' ? { ...x, latest: arrived } : x));
             onSaved(undefined);
           }}
           onCancel={() => setShown(null)}
@@ -372,19 +389,12 @@ function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDeta
  * verrouillé n'est jamais réécrit depuis la version reprise (`mergeSavedVersions` garde la version qui en touche un) : erreur.
  */
 export function savedMergeEdit(doc: NativeDocument, mine: readonly NativeMergeMine[]): (i: number, at: number | null) => NativeEditBlock {
-  const drafts = savedDrafts(doc, mine);
+  const drafts = draftAgainst(initialDraft(doc), mine);
   return (i, at) => {
     const d = drafts[i]!;
     if (d.block.kind === 'locked') throw new Error(`Passage verrouillé de la version ${doc.version} : jamais recopié d’un fichier à l’autre.`);
     return draftEdit(d, at);
   };
-}
-
-function savedDrafts(doc: NativeDocument, mine: readonly NativeMergeMine[]): DraftBlock[] {
-  return initialDraft(doc).map((dr, i): DraftBlock => {
-    const m = mine[i]!;
-    return { ...dr, from: m.from, dirty: true, ...(dr.block.kind === 'table' ? { rowsFrom: dr.block.rows.map((_, n) => m.rowsFrom?.[n] ?? null) } : {}) };
-  });
 }
 
 /**
@@ -399,13 +409,22 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(initialVersionId ? { documentId, versionId: initialVersionId } : null);
-  const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true } | null>(openNative ? { documentId, auto: true } : null);
+  const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true; write?: true; resume?: DraftCopy; /** Une ouverture de plus : l'éditeur repart de la version demandée, même s'il la montrait au départ. */ turn?: number } | null>(openNative ? { documentId, auto: true } : null);
+  /** Un texte en cours dans l'éditeur se garde ou s'abandonne d'abord, par la question commune. */
+  const openEditor = (what: { versionId?: string; write?: true }) => afterLeaveGuards(() => setNative((n) => ({ documentId, ...what, turn: (n?.turn ?? 0) + 1 })));
   const [merging, setMerging] = useState<ApartVersionView | null>(null);
+  const [writing, setWriting] = useState(false);
+  useOpenSheet(ctx.project.id, documentId, native !== null && writing);
+  const opened = useOpenedDocuments(ctx.project).get(documentId);
+  /** L'ouverture d'office se juge une fois, à la première lecture : une version qui arrive ensuite ne ferme jamais ce qui s'écrit. */
+  const openedAtFirst = useRef<boolean | null>(null);
   const runner = useRunner();
   const { run, error, busy } = runner;
 
-  if (detail.error) return <ErrorBanner error={detail.error} />;
   const d = detail.data;
+  const editing = native?.documentId === documentId && d?.item.id === documentId;
+  // Une relecture en échec ne ferme pas non plus un éditeur ouvert : elle se dit au-dessus de lui.
+  if (detail.error && !editing) return <ErrorBanner error={detail.error} />;
   if (!d) return <Spinner />;
   const wf = findWorkflow(ctx.method.definition, d.item.typeKey);
   const writable = projectWritable(ctx.project, 'documents') && !d.archived && !d.item.deletedAt;
@@ -417,8 +436,14 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   // D-288 (Doc-G) : aussi une présentation (.pptx) ou un classeur (.xlsx) reçus, modifiés par réécriture ciblée.
   // L'ouverture d'office (Doc-B3, livrable tout juste généré) reste réservée au document Word (relecture de Doc-G).
   const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);
+  // Un schéma se lit, se modifie et s'exporte dans « Schémas » : ni visionneuse, ni texte, ni PDF ici.
+  const isDiagram = !!latest && isDiagramFileName(latest.fileName);
+  openedAtFirst.current ??= nativeAllowed && /\.docx$/i.test(latest!.fileName);
   // Un seul bouton principal à l'écran : ouvert dans Project OS, le document porte le sien dans la barre du lecteur.
-  const nativeOpen = !!native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? '')));
+  const nativeShown = native?.documentId === documentId && (!native.auto || openedAtFirst.current) ? native : null;
+  // D-538 : sans le fichier de la dernière version, seule une copie de travail modifiée ici s'ouvre encore.
+  const openRefusal = latest?.awaited && d.workingCopy !== 'modified' ? awaitedSentence(`Le fichier de la version ${latest.version}`, latest.awaited) : null;
+  const keepRefusal = keepWaits(d);
   // Colonne « Absentes » : seulement quand une version a été générée depuis un modèle.
   const withMissing = d.versions.some((v) => v.report);
 
@@ -484,28 +509,9 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           </div>
         </div>
         <div className="documents-actions">
-          {d.currentVersion !== null && (
-            <Button {...(nativeOpen ? {} : { variant: 'primary' as const })} disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
-              {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Consulter'}
-            </Button>
-          )}
-          {latest?.intact && (
-            <Button disabled={busy} onClick={() => setViewing({ documentId, versionId: latest.id })} aria-label="Voir dans l’application">
-              Voir
-            </Button>
-          )}
-          {/* Relecture R3 (Doc-B3) : pendant l'ouverture d'office, l'éditeur affiche déjà la dernière version ; ce bouton n'y
-              ferait rien (même clé, mode lecture gardé) : seul « Modifier dans Project OS » de l'éditeur est proposé. */}
-          {nativeAllowed && !(native?.auto && native.documentId === documentId && /\.docx$/i.test(latest?.fileName ?? '')) && (
-            <Button disabled={busy} onClick={() => setNative({ documentId })} data-testid="document-native">
-              {writable ? 'Modifier dans Project OS' : 'Lire dans Project OS'}
-            </Button>
-          )}
-          <Button onClick={() => ctx.openItem(d.item.id)} title="Champs, statut documentaire et historique">
-            Fiche et statut
-          </Button>
-          {latest && isDiagramFileName(latest.fileName) && (
+          {isDiagram && (
             <Button
+              variant="primary"
               onClick={() => {
                 requestOpenDiagram(ctx.project.id, d.item.id);
                 ctx.showTab('diagrams');
@@ -516,6 +522,27 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
               Ouvrir dans Schémas
             </Button>
           )}
+          {d.currentVersion !== null && (
+            <Button variant={isDiagram || nativeShown ? 'secondary' : 'primary'} disabled={busy || openRefusal !== null} onClick={() => void open()} title={openRefusal ?? (writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined)}>
+              {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Consulter'}
+            </Button>
+          )}
+          {latest?.intact && !isDiagram && (
+            <Button disabled={busy} onClick={() => setViewing({ documentId, versionId: latest.id })} aria-label="Voir dans l’application">
+              Voir
+            </Button>
+          )}
+          {/* L'éditeur ouvert sur la dernière version porte son propre « Modifier dans Project OS » : jamais deux boutons du même
+              nom. Une ouverture d'office ne vaut que pour une page Word : un autre fichier garde ce bouton. Une page Word s'ouvre en
+              écriture ; une présentation ou un classeur montre d'abord ce qui ne se modifie pas ici. */}
+          {nativeAllowed && !(nativeShown && (!nativeShown.versionId || nativeShown.versionId === latest?.id)) && (
+            <Button disabled={busy} onClick={() => openEditor(writable && /\.docx$/i.test(latest?.fileName ?? '') ? { write: true } : {})} data-testid="document-native">
+              {writable ? 'Modifier dans Project OS' : 'Lire dans Project OS'}
+            </Button>
+          )}
+          <Button onClick={() => ctx.openItem(d.item.id)} title="Champs, statut documentaire et historique">
+            Fiche et statut
+          </Button>
           {d.archived && projectWritable(ctx.project, 'documents', 'delete') && (
             <Button disabled={busy} onClick={() => void run(() => call('documents.setArchived', { documentId, archived: false }), 'Document désarchivé')}>
               Désarchiver
@@ -525,7 +552,13 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
         </div>
       </header>
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
+      <ErrorBanner error={detail.error} />
 
+      {opened && (
+        <p className="banner banner-info" role="status" data-testid="document-opened">
+          {openedNotice(opened)}
+        </p>
+      )}
       {d.workingCopy === 'modified' && writable && (
         <div className="banner banner-warning documents-banner" role="status">
           {workingCopyNotice(d)}
@@ -543,7 +576,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
               <Button key={a.versionId} size="sm" onClick={() => setMerging(a)}>
                 Comparer et fusionner la version {a.version}
               </Button>
-            ) : (
+            ) : isDiagramFileName(other?.fileName ?? '') ? null : (
               <Button key={a.versionId} size="sm" disabled={busy || !other?.intact} onClick={() => void open(a.versionId)}>
                 Consulter la version {a.version}
               </Button>
@@ -552,13 +585,19 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           {writable && (
             <Button
               size="sm"
-              disabled={busy}
-              title="Les autres versions restent dans la liste des versions."
+              disabled={busy || keepRefusal !== null}
+              title={keepRefusal ?? 'Les autres versions restent dans la liste des versions.'}
               onClick={() => void run(() => call('documents.keepCurrentVersion', { documentId, versionId: latest.id, seen: d.apart!.map((a) => a.versionId) }), `Version ${latest.version} gardée comme version en cours`)}
             >
               Garder la version {latest.version}
             </Button>
           )}
+          {writable && keepRefusal && <span className="small">{keepRefusal}</span>}
+        </div>
+      )}
+      {openRefusal && (
+        <div className="banner banner-info" role="status" data-testid="document-awaited">
+          {openRefusal}
         </div>
       )}
       {d.workingCopy === 'unreachable' && (
@@ -576,21 +615,26 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
               <Button size="sm" disabled={busy} onClick={() => void findFile()}>
                 Retrouver le fichier…
               </Button>
-              <Button size="sm" disabled={busy} onClick={() => void run(() => call('documents.recreateWorkingCopy', { documentId }), 'Fichier recréé')}>
+              <Button size="sm" disabled={busy || openRefusal !== null} title={openRefusal ?? undefined} onClick={() => void run(() => call('documents.recreateWorkingCopy', { documentId }), 'Fichier recréé')}>
                 Le recréer depuis la version {d.currentVersion}
               </Button>
             </>
           )}
         </div>
       )}
-      {d.workingCopy === 'missing' && d.inProjectFolder !== true && d.currentVersion !== null && (
+      {d.workingCopy === 'missing' && d.inProjectFolder !== true && d.currentVersion !== null && !openRefusal && !d.workingCopyNeverMade && (
         <div className="banner banner-warning" role="status">
           La copie de travail a été supprimée du disque : elle sera recréée à partir de la version {d.currentVersion} à la prochaine ouverture.
         </div>
       )}
+      {d.workingCopyNeverMade && writable && !openRefusal && (
+        <p className="documents-note small" role="note">
+          La copie de travail n’est pas encore sur cet ordinateur : elle sera faite à partir de la version {d.currentVersion} à l’ouverture.
+        </p>
+      )}
       {d.awaitingReview ? (
         <div className="banner banner-warning" role="status" data-awaiting-review="true">
-          Le statut « {d.stateLabel} » a été donné à la version v{d.lastValidatedVersion}, qui reste consultable ci-dessous. La version{' '}
+          Le statut « {d.stateLabel} » a été donné à la version v{d.lastValidatedVersion}, qui {isDiagram ? 'est gardée' : 'reste consultable'} ci-dessous. La version{' '}
           {d.currentVersion} est plus récente et n’a pas été examinée : utilisez la fiche et les statuts de la méthode pour la faire valider.
         </div>
       ) : (
@@ -598,17 +642,35 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
         d.currentVersion !== null &&
         d.currentVersion > d.lastValidatedVersion && (
           <p className="documents-note small" role="note">
-            La version {d.currentVersion} est plus récente que la version validée v{d.lastValidatedVersion}, qui reste consultable ci-dessous.
+            La version {d.currentVersion} est plus récente que la version validée v{d.lastValidatedVersion}, qui {isDiagram ? 'est gardée' : 'reste consultable'} ci-dessous.
           </p>
         )
       )}
 
-      {native && nativeOpen && (
-        <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} />
+      {isDiagram && (
+        <WaitingDrafts
+          closed={writable ? undefined : 'Ce document ne se modifie plus : rouvrez le projet ou désarchivez le document pour reprendre ce texte.'}
+          kind="document"
+          subjectId={documentId}
+          latestVersion={latest?.version}
+          resumeLabel="Ouvrir dans Schémas"
+          onResume={() => {
+            requestOpenDiagram(ctx.project.id, d.item.id);
+            ctx.showTab('diagrams');
+          }}
+        />
+      )}
+      {/* Un seul éditeur à la fois : la reprise se propose quand aucun n'est ouvert. */}
+      {nativeAllowed && !nativeShown && (
+        <WaitingDrafts closed={writable ? undefined : 'Ce document ne se modifie plus : rouvrez le projet ou désarchivez le document pour reprendre ce texte.'} kind="document" subjectId={documentId} latestVersion={latest?.version} onResume={(resume) => setNative({ documentId, resume })} />
+      )}
+      {/* Clé propre à l'éditeur : partagée avec un autre bloc de la page, elle laisserait l'ancien éditeur à l'écran. */}
+      {nativeShown && (
+        <NativeEditor key={`editeur:${nativeShown.resume?.id ?? nativeShown.versionId ?? 'derniere'}:${nativeShown.turn ?? 0}`} documentId={documentId} versionId={nativeShown.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(nativeShown.versionId)} startInEdit={!!startInEdit && !!nativeShown.auto} write={!!nativeShown.write} resume={nativeShown.resume} onWriting={setWriting} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);
-        return shown ? (
+        return shown && !isDiagramFileName(shown.fileName) ? (
           <DocumentViewerPanel
             key={`${documentId}:${shown.id}`}
             documentId={documentId}
@@ -625,6 +687,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
 
       <section className="documents-block" aria-labelledby="documents-doc-versions">
         <h3 id="documents-doc-versions">Versions</h3>
+        {isDiagram && <p className="small muted">Ce document est un schéma : lisez-le, modifiez-le et exportez-le en PDF dans la rubrique « Schémas ».</p>}
         {d.versions.length === 0 ? (
           <p className="muted">Aucune version : générez ce document depuis un modèle ou importez un fichier.</p>
         ) : (
@@ -664,8 +727,8 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                       {v.awaited && (
                         <>
                           {' '}
-                          <Badge tone="info" title={v.awaited === 'coming' ? 'Le fichier viendra de l’équipe lors d’un prochain échange' : 'Le partage du projet s’est arrêté avant l’arrivée du fichier'}>
-                            {v.awaited === 'coming' ? 'fichier en chemin' : 'fichier jamais arrivé'}
+                          <Badge tone="info" title={awaitedSentence('Le fichier', v.awaited)}>
+                            {AWAITED_LABELS[v.awaited].toLowerCase()}
                           </Badge>
                         </>
                       )}
@@ -679,7 +742,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                       )}
                     </td>
                     <td>
-                      {SOURCE_LABELS[v.source]}
+                      {versionOrigin(v)}
                       {v.note && <div className="muted small">{v.note}</div>}
                       {v.merged && (
                         <div className="small" data-testid="version-merged">
@@ -711,7 +774,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                         native={NATIVE_EDITABLE.test(v.fileName)}
                         onView={() => setViewing({ documentId, versionId: v.id })}
                         onConsult={() => void open(v.id)}
-                        onReadNative={() => setNative({ documentId, versionId: v.id })}
+                        onReadNative={() => openEditor({ versionId: v.id })}
                         onShowGaps={() => setSelectedVersion(v.id)}
                       />
                     </td>
@@ -731,7 +794,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           writable={writable}
           onSaved={(versionId) => {
             detail.reload();
-            if (versionId) setNative({ documentId, versionId });
+            if (versionId) setNative((n) => ({ documentId, versionId, turn: (n?.turn ?? 0) + 1 }));
           }}
         />
       )}
@@ -746,7 +809,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           <h3 id="documents-report-title">Compte rendu de génération (version {lastGenerated.version})</h3>
           <p className="small">
             Modèle v{lastGenerated.report.templateVersion}, méthode « {ctx.method.name} » {lastGenerated.report.methodVersion} ·{' '}
-            {plural(lastGenerated.report.filled.length, 'emplacement rempli', 'emplacements remplis')}
+            {plural(lastGenerated.report.filled.length, 'champ rempli', 'champs remplis')}
             {lastGenerated.report.lists.map((l) => ` · ${l.label} : ${plural(l.rows, 'ligne', 'lignes')}`).join('')}
           </p>
           {(() => {
@@ -785,7 +848,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           ))}
           {lastGenerated.report.issues.length > 0 && (
             <div className="banner banner-warning" role="status">
-              Correspondances à revoir dans le modèle :
+              Champs à revoir dans le modèle :
               <ul>
                 {lastGenerated.report.issues.map((i, n) => (
                   <li key={n}>{i.message}</li>
@@ -796,7 +859,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
         </section>
       )}
 
-      {version && <DivergencesPanel key={version.id} doc={d} version={version} ctx={ctx} />}
+      {version && <DivergencesPanel key={`ecarts:${version.id}`} doc={d} version={version} ctx={ctx} />}
 
       {regenerate && <GenerateDialog ctx={ctx} documentId={d.item.id} templateId={d.templateId} onClose={() => setRegenerate(false)} onDone={() => setRegenerate(false)} />}
       {importing && <ImportVersionDialog doc={d} onClose={() => setImporting(false)} />}

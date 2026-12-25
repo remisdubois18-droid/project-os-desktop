@@ -38,6 +38,16 @@ export function documentsOnShares(s: WorkspaceSession): Documents {
   }) as Documents;
 }
 
+/** Dossier d'un projet tenu à plusieurs (D-538) : voir `followCopy`. Un document qui ne se lit pas n'arrête pas les autres. */
+export async function followCopies(s: WorkspaceSession, projectId: string, refresh: boolean): Promise<void> {
+  const documents = documentsOnShares(s);
+  for (const id of await documents.lateCopies(projectId)) {
+    if (s.isClosed || s.lockLost) return;
+    while (!s.isClosed && s.inBatch) await new Promise((done) => setTimeout(done, 100));
+    await Promise.resolve(documents.followCopy(id, refresh)).catch(() => undefined);
+  }
+}
+
 /** Pose la marque sur le fichier à ouvrir quand la zone retenue la demande (Windows seulement). Rend vrai si posée. */
 export async function markForOpening(s: WorkspaceSession, documentId: string, path: string): Promise<boolean> {
   const zone = openingZone(s.db, documentId);

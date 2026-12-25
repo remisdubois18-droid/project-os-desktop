@@ -106,7 +106,10 @@ export function backupPort(ctx: ModuleContext, s: WorkspaceSession, ops: Operati
       const notOne = () => new PosError('VALIDATION', 'Ce fichier n’est pas un export chiffré de Project OS.', { path: file });
       if (!existsSync(file)) throw new PosError('NOT_FOUND', `Fichier introuvable : ${file}`, { path: file });
       const header = peekPosencHeader(file);
-      if (header === null || header.kind !== 'export' || lstatSync(file).size > READABLE_MAX_BYTES) throw notOne();
+      if (header?.kind === 'audit-csv' || (header?.kind === 'export' && lstatSync(file).size > READABLE_MAX_BYTES)) {
+        throw new PosError('VALIDATION', 'Cet export ne se lit pas ici : ouvrez-le dans « Sauvegarde et restauration », « Ouvrir un export chiffré ».', { path: file });
+      }
+      if (header?.kind !== 'export') throw notOne();
       const { plain } = await decryptPayload(file, { password });
       return plain.toString('utf8');
     },

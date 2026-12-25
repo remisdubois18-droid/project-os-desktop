@@ -1,5 +1,5 @@
 /**
- * T12b — plafond d'actions de règles par heure, à la souris réelle (D-112) : le régler à 10 dans la fenêtre « Règles automatiques », atteindre le plafond, voir la phrase et la
+ * T12b — plafond d'actions de règles par heure, à la souris réelle (D-112) : le régler à 10 dans la fenêtre « Règles des cartes sans statut », atteindre le plafond, voir la phrase et la
  * règle sautée avec sa raison, une seule ligne de plafond au Journal, puis le relever : la règle agit de nouveau. Valeur hors bornes refusée avec sa phrase. Disposition
  * inchangée (1280×813). Les contrôles se cliquent puis on attend l'état (leçon 4). Aucun essai ne dépend du jour. Essai écrit dans la même passe que le code.
  */
@@ -12,7 +12,7 @@ const doneIds = async (page: Page, projectId: string) => (await api<{ done: { it
 const itemOf = async (page: Page, projectId: string, title: string) => (await api<{ ref: string; title: string; id: string }[]>(page, 'items.list', { projectId })).find((i) => i.title === title)!;
 const openRules = async (page: Page) => {
   await page.getByTestId('kanban-board-menu').click();
-  await page.getByRole('menuitem', { name: /^Règles automatiques/ }).click();
+  await page.getByRole('menuitem', { name: /^Règles des cartes sans statut/ }).click();
   await expect(page.getByTestId('rules-dialog')).toBeVisible();
 };
 

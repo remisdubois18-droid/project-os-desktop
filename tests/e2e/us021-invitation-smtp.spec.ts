@@ -3,7 +3,8 @@
  * assemblée, contre le serveur SMTP simulé local (`tests/helpers/simulated/mail-server.ts`). Aucun compte réel : ce parcours
  * ne prouve pas qu'Outlook affiche l'invitation, seulement l'écran et le circuit du produit.
  *
- * Parcours : panneau « Inviter par la messagerie du projet » de la réunion ; date reprise de la réunion, heures saisies ;
+ * Parcours : panneau « Inviter par la messagerie du projet » de la réunion ; date, puis heures et lien repris de la réunion dès
+ * qu'elle en a (reunions-5), heures ensuite changées par la personne ;
  * aperçu exact (`multipart/alternative` avec `text/calendar; method=REQUEST`), rien ne part sans la case cochée ; envoi ;
  * un seul message reçu, égal à l'aperçu, dont l'invitation nomme organisateur, invités, heures et lieu ; trace « invitation ».
  */
@@ -44,7 +45,7 @@ test('invitation par la messagerie du projet : aperçu exact, accord, invitation
 
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Intranet', methodKey: 'builtin.simple' });
     const today = isoToday();
-    await api(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de suivi', date: today });
+    const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de suivi', date: today });
     const account = await api<{ id: string }>(page, 'connectors.mailCreate', {
       projectId: project.id,
       label: 'Boîte du projet',
@@ -62,6 +63,15 @@ test('invitation par la messagerie du projet : aperçu exact, accord, invitation
     await expect(panel.getByLabel('Objet')).toHaveValue('Comité de suivi');
     await expect(panel.getByLabel('Date')).toHaveValue(today);
     await expect(panel.getByRole('button', { name: 'Voir l’invitation exacte' })).toBeDisabled();
+    await expect(panel).toContainText('La réunion n’a pas d’heure dans Project OS : saisissez-la.');
+
+    // reunions-5 : la réunion reçoit un horaire et un lien ; le panneau ouvert les reprend.
+    const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    await api(page, 'meetings.setAccess', { meetingId: meeting.id, modality: 'remote', accessLink: 'https://visio.exemple.test/salle/42', hours: { start: '10:00', end: '11:15', timeZone } });
+    await expect(panel.getByLabel('Début')).toHaveValue('10:00');
+    await expect(panel.getByLabel('Fin')).toHaveValue('11:15');
+    await expect(panel.getByLabel('Lieu')).toHaveValue('https://visio.exemple.test/salle/42');
+    await expect(panel).not.toContainText('La réunion n’a pas d’heure');
 
     await panel.getByLabel('Invités').fill('alice@exemple.test, bruno@exemple.test');
     await panel.getByLabel('Début').fill('14:00');

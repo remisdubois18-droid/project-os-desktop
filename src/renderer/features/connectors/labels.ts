@@ -11,6 +11,7 @@ import type {
   ConnectorSummary,
 } from '../../../core/contracts/api/connectors';
 import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
+import { PROVIDED_DESCRIPTORS } from '../../../core/connectors/descriptors/index';
 
 export const SYNC_KIND_LABELS: Record<ConnectorKind, string> = { spreadsheet: 'Tableur d’échange (CSV ou Excel)', calendar: 'Agenda (ICS)' };
 
@@ -37,6 +38,13 @@ export function connectionFacts(c: Pick<ConnectorSummary, 'kind' | 'transport' |
         ? 'identifiant de chaque enregistrement de l’outil'
         : `colonne des références : « ${c.spreadsheet?.idColumn ?? ''} »`,
   };
+}
+
+/** Ce qui est relié, en une ligne : le nom de l'outil, ou le genre et le nom du fichier. */
+export function connectedTo(c: Pick<ConnectorSummary, 'kind' | 'transport' | 'remote' | 'calendar' | 'spreadsheet' | 'fileName'>): string {
+  const f = connectionFacts(c);
+  if (!f.isSource) return `${f.genre} — « ${c.fileName} »`;
+  return PROVIDED_DESCRIPTORS.find((d) => d.id === c.remote?.source?.descriptor)?.label ?? f.genre;
 }
 
 export const SYNC_STATUS_LABELS: Record<ConnectorRowStatus, string> = {

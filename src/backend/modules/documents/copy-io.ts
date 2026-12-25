@@ -490,12 +490,6 @@ export function removeQuietly(path: string): void {
   }
 }
 
-export const normSearch = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
-
 /* ------------------------------------------------------------------ Service */
 
 /** Date fixe des entrées d'un paquet rendu reproductible (CH-154) : 1980-01-01 00:00, heure locale comme `dosDateTime`. */

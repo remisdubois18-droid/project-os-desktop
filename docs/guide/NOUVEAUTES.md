@@ -28,9 +28,16 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - L’écran montre qui est là et qui modifie la même fiche que vous. Si vous masquez votre présence, vous ne voyez plus celle des autres.
 - « Mon travail » montre ce que vos collègues vous confient. « Pour vous », dans les rappels, réunit mentions, commentaires et visas.
 - Les documents et les pièces jointes suivent. Deux versions faites en même temps sont gardées, à comparer ou à fusionner.
-- Les temps passés, les affectations et les capacités sont partagés. Les taux et les notes des temps restent sur votre ordinateur.
+- Les temps passés, les affectations et les capacités sont partagés. Les taux ne se voient
+  que par les responsables du projet.
 - Avant de supprimer un projet partagé, la fenêtre dit chez qui il disparaîtra aussi. Arrêtez d’abord le partage pour que chacun garde sa copie.
 - « Choisir qui reprend… » confie à quelqu’un d’autre le travail ouvert d’une personne qui n’a plus accès au projet.
+- « Ses projets… », dans le menu d’une personne, lui ouvre plusieurs projets en une fois. L’équipe, les personnes et les ordinateurs se renomment.
+- Un avis dit qu’un collègue vous a ouvert un projet, ou a changé ou retiré votre accès. Il reste jusqu’à « C’est vu ».
+- Dossier partagé perdu ou vidé ? Un administrateur fait repartir l’équipe dans un dossier vide. La page dit aussi la taille du dossier.
+- Une feuille de secours à imprimer remplace un ordinateur perdu, sans code. Elle sert une seule fois.
+- Un administrateur peut en retirer un autre, même la personne qui a créé l’équipe. Nommez-en trois, pour qu’un désaccord se règle.
+- « Fermer cette équipe… », quand il n’y a plus que vous, vous rend vos projets.
 
 ### Ma journée
 
@@ -67,7 +74,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un clic sur les initiales d’une carte change le responsable. Au-dessus du tableau, cliquez une personne pour ne voir que ses cartes.
 - Une carte bloquée porte un bandeau rouge, avec le nombre de jours. Un retard s’écrit en jours, en jaune.
 - Une colonne peut avoir une couleur, une consigne et un nombre minimum de cartes. Les cases à cocher se cochent sur la carte.
-- « Annuler » ou Ctrl + Z remet une carte déplacée à sa place, avec son statut. Au clavier, Alt + flèches la déplace.
+- « Annuler » ou Ctrl + Z remet une carte déplacée à sa place, avec son statut. Un tri s’annule aussi. Au clavier, Alt + flèches la déplace.
 - Dans « Menu du tableau », « Tableaux du projet… » ajoute un tableau avec ses colonnes. Une même carte peut être dans deux tableaux.
 - Au même endroit, « Mesures du tableau… » compte les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.
 
@@ -121,7 +128,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - « Écrire une page » ouvre une page neuve. Tapez « / » pour ajouter un titre, une liste, un encadré, un tableau ou une image.
 - Une page peut partir d’un fichier Markdown, texte, page web ou OpenDocument. Elle s’exporte aussi dans ces formats.
-- Un document Word se modifie dans une seule page, avec son plan à gauche.
+- Un document Word se modifie dans une seule page, avec son plan à gauche. Après un arrêt brutal, votre texte vous est proposé à la réouverture.
 - « Ranger dans un dossier… » classe un document, ou glissez-le. « Documents liés » montre ceux qui vont ensemble.
 - Une nouvelle version se fait viser par les mêmes relecteurs en un geste, ensemble ou l’un après l’autre.
 - « Créer un livrable (note de cadrage…) » prépare le modèle et le document. Les rubriques vides de la Fiche projet sont signalées avant.
@@ -152,8 +159,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Me le rappeler », dans une fiche, prévient au moment choisi ou la veille de l’échéance. Dans « Vos rappels », reportez-le ou marquez-le « Fait ».
 - « Automatismes », dans la Fiche projet : quand ceci arrive, faire cela. Des modèles sont prêts, comme prévenir avant une échéance.
 - Dans un projet partagé, un seul ordinateur vérifie les échéances des automatismes. L’écran dit lequel.
-- Ctrl + N crée, Ctrl + S enregistre. Ctrl + 1 à 5 change de partie, et Ctrl + Maj + 1 à 8 de volet.
-- L’Aide répond pas à pas à quinze questions courantes, dans « Comment faire… ». Ctrl + / montre tous les raccourcis.
+- Ctrl + N crée avec le bouton de l’écran, Ctrl + S enregistre. Ctrl + 1 à 5 change de partie.
+- Dans un projet, Ctrl + Maj + 1 à 8 ouvre un des huit volets de son menu.
+- L’Aide répond pas à pas à dix-huit questions courantes, dans « Comment faire… ». Ctrl + / montre tous les raccourcis.
 - « Guide complet », dans l’Aide, est réécrit et rangé par thème, avec ses images. « Départ rapide » crée un projet, puis une équipe.
 
 ### Assistant IA
@@ -196,6 +204,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Fichiers à vérifier » nomme une pièce abîmée ou absente. Remplacez-la depuis une sauvegarde ou par une copie.
 - « Durées de conservation », dans Paramètres : choisissez une durée, et les projets clôturés depuis plus longtemps sont signalés.
   Leur effacement s’active à part, avec deux rappels.
+- « Ouvrir un export chiffré », dans Sauvegarde et restauration et à l’accueil, relit un export avec son mot de passe.
 - « Tout ce qui la concerne… », dans la Liste des personnes, réunit ce que l’Espace de travail contient sur une personne.
 - Un document reçu de l’extérieur s’ouvre en mode protégé dans Office. Une extension reliée à Internet ne lit que le projet choisi.
 
@@ -211,6 +220,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Une lecture qui échoue est dite à l’écran, avec « Réessayer ». Une liste non lue ne passe jamais pour une liste vide.
 - Un disque plein, un fichier ouvert ailleurs ou un serveur muet sont expliqués, avec quoi faire.
+- Un projet prêté ou enregistré avec la version 0.9.1 se reprend et se rend après la mise à jour.
+- Un retour de projet perdu ou refusé se refait, avec « Refaire le retour ».
 - Un écran en panne ou une fiche illisible laisse le reste utilisable. « Réessayer cet écran » relance l’écran.
 - Quitter une page non enregistrée demande confirmation. Une note de réunion tapée juste avant la fermeture est gardée.
 - Un total du budget est toujours la somme des montants affichés. L’avancement compte les actions, les livrables, les jalons et les documents.

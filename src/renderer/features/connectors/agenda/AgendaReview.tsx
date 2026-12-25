@@ -2,15 +2,15 @@
  * Agenda dans les deux sens (D-586) : l'analyse montrée, les choix de la personne, puis l'application. Rien n'est écrit avant
  * son accord ; un choix changé après l'accord le retire.
  */
-import { useCallback, useEffect, useId, useState } from 'react';
-import type { AgendaAnalysis, AgendaConnection, AgendaRun } from '../../../../core/contracts/api/connectors-agenda';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import type { AgendaAnalysis, AgendaConnection, AgendaProgress, AgendaRun } from '../../../../core/contracts/api/connectors-agenda';
 import { agendaTotals, conflictKey, decisionOf, type AgendaChoices, type AgendaDecision, type AgendaResolution, type AgendaRow } from '../../../../core/connectors/agenda/plan';
 import { formatDateFr, addDays } from '../../../../core/domain/dates';
 import { call } from '../../../api/client';
 import { Badge, Button, ErrorBanner, Spinner } from '../../../components/ui';
 import { plural } from '../../../components/text';
 import { useRunner } from '../../../components/use-runner';
-import { DECISION_LABELS, RESOLUTION_LABELS, grouped, runLine, summaryLine } from './review';
+import { DECISION_LABELS, RESOLUTION_LABELS, groupChoices, grouped, keepChoices, runLine, summaryLine, withDecision, type GroupChoice } from './review';
 
 function Changes({ row, choices, onResolve }: { row: AgendaRow; choices: AgendaChoices; onResolve: (key: string, r: AgendaResolution) => void }) {
   const uid = useId();
@@ -34,13 +34,27 @@ function Changes({ row, choices, onResolve }: { row: AgendaRow; choices: AgendaC
                   ))}
                 </div>
               </fieldset>
-            ) : c.direction === 'to_project' ? (
+            ) : c.direction === 'none' ? (
               <>
-                {c.label}, dans le projet : « {c.project || 'vide'} » devient « {c.agenda || 'vide'} »
+                {c.label}. Agenda : « {c.agenda || 'vide'} ». Project OS : « {c.project || 'vide'} ».
+              </>
+            ) : c.direction === 'to_project' && choices.conflicts?.[key] !== 'project' ? (
+              <>
+                {c.label}, dans le projet : « {c.project || 'vide'} » devient « {c.agenda || 'vide'} »{' '}
+                {c.options.includes('project') && (
+                  <Button size="sm" onClick={() => onResolve(key, 'project')} aria-label={`${RESOLUTION_LABELS.project} : ${c.label}, ${row.title}`}>
+                    {RESOLUTION_LABELS.project}
+                  </Button>
+                )}
               </>
             ) : (
               <>
-                {c.label}, dans l’agenda : « {c.agenda || 'vide'} » devient « {c.project || 'vide'} »
+                {c.label}, dans l’agenda : « {c.agenda || 'vide'} » devient « {c.project || 'vide'} »{' '}
+                {c.direction === 'to_project' && (
+                  <Button size="sm" onClick={() => onResolve(key, 'agenda')} aria-label={`${RESOLUTION_LABELS.agenda} : ${c.label}, ${row.title}`}>
+                    {RESOLUTION_LABELS.agenda}
+                  </Button>
+                )}
               </>
             )}
           </li>
@@ -92,6 +106,20 @@ function Row({ row, choices, onDecide, onResolve }: { row: AgendaRow; choices: A
   );
 }
 
+/** Choix pour tout un groupe : il remplit la colonne « Votre choix », rien de plus ; l'accord et « Appliquer » restent à donner. */
+function GroupActions({ choices, onChoose }: { choices: GroupChoice[]; onChoose: (x: GroupChoice) => void }) {
+  if (!choices.length) return null;
+  return (
+    <div role="group" aria-label="Choix pour tout le groupe" className="connectors-actions">
+      {choices.map((x) => (
+        <Button key={x.decision} size="sm" aria-pressed={x.current} onClick={() => !x.current && onChoose(x)}>
+          {x.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 export function RunResult({ run }: { run: AgendaRun }) {
   const kept = run.lines.filter((l) => l.outcome !== 'done');
   return (
@@ -110,26 +138,119 @@ export function RunResult({ run }: { run: AgendaRun }) {
   );
 }
 
-export function AgendaReview({ connection, onClose, onApplied }: { connection: AgendaConnection; onClose: () => void; onApplied: () => void }) {
+const PROGRESS_MS = 500;
+
+/** Mise à jour en cours : où elle en est, et l'arrêt entre deux événements. Ce qui est déjà parti reste fait. */
+function Going({ connectionId, live, onStop }: { connectionId: string; live: AgendaProgress | null; onStop: () => void }) {
+  const { busy, error, run } = useRunner();
+  const box = useRef<HTMLDivElement>(null);
+  // La liste a disparu avec le clic sur « Appliquer » : l'avancement vient sous les yeux.
+  useEffect(() => void box.current?.scrollIntoView({ block: 'nearest' }), []);
+  const stopping = live?.stopping === true;
+  const known = live !== null && live.total > 0;
+  return (
+    <div data-agenda-progress ref={box}>
+      <p role="status">{stopping ? 'Arrêt demandé : l’événement en cours se termine.' : 'Mise à jour en cours. Vous pouvez l’arrêter : ce qui est déjà parti reste fait.'}</p>
+      <div className="connectors-actions">
+        {known && (
+          <span>
+            <progress aria-label="Changements faits" value={live.done} max={live.total} /> <span data-agenda-count>{live.done} sur {live.total}</span>
+          </span>
+        )}
+        <Button disabled={busy || stopping} onClick={() => void run(async () => { await call('connectors.agendaStop', { id: connectionId }); onStop(); })}>
+          Arrêter
+        </Button>
+      </div>
+      <ErrorBanner error={error} />
+    </div>
+  );
+}
+
+/** `round` : augmente à chaque « Comparer » demandé alors que l'analyse est déjà ouverte ; elle est alors refaite. */
+export function AgendaReview({ connection, round, onClose, onApplied }: { connection: AgendaConnection; round: number; onClose: () => void; onApplied: () => void }) {
   const uid = useId();
   const [analysis, setAnalysis] = useState<AgendaAnalysis | null>(null);
   const [choices, setChoices] = useState<AgendaChoices>({});
   const [consent, setConsent] = useState(false);
   const [result, setResult] = useState<AgendaRun | null>(null);
-  const { busy, error, run } = useRunner();
+  /** Choix revenus à la proposition parce que leur ligne a changé. */
+  const [redo, setRedo] = useState(0);
+  // Un seul travail à la fois : une analyse demandée pendant une application ne vient pas s'y mêler.
+  const { busy, error, run } = useRunner({ once: true });
   const id = connection.id;
-  const analyse = useCallback(
-    () =>
-      run(async () => {
+  const shown = useRef({ analysis, choices });
+  shown.current = { analysis, choices };
+  const analyse = useCallback(() => {
+    const before = shown.current;
+    return run(
+      async () => {
         setAnalysis(null);
         setResult(null);
+        setCut(false);
         setConsent(false);
-        setChoices({});
-        setAnalysis(await call('connectors.agendaAnalyse', { id }));
-      }),
-    [run, id],
-  );
-  useEffect(() => void analyse(), [analyse]);
+        setRedo(0);
+        const next = await call('connectors.agendaAnalyse', { id });
+        const kept = before.analysis ? keepChoices(before.analysis.rows, next.rows, before.choices) : { choices: {}, redo: 0 };
+        setChoices(kept.choices);
+        setRedo(kept.redo);
+        setAnalysis(next);
+      },
+      undefined,
+      // Agenda injoignable : l'analyse et les choix d'avant reviennent à l'écran, avec l'erreur.
+      () => setAnalysis(before.analysis),
+    );
+  }, [run, id]);
+  // Mise à jour suivie : lancée ici (`mine`), ou déjà en cours quand la page s'ouvre ; la comparaison attend alors sa fin.
+  const [watching, setWatching] = useState(false);
+  const [live, setLive] = useState<AgendaProgress | null>(null);
+  const mine = useRef(false);
+  const elsewhere = useRef(false);
+  /** Dernier bilan connu quand le suivi commence : un autre, à la fin, est celui de cet envoi. */
+  const lastRun = useRef<Promise<string | null>>(Promise.resolve(null));
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    let on = true;
+    call('connectors.agendaProgress', { id }).then(
+      (p) => {
+        if (!on || (p && mine.current)) return;
+        if (!p) return void analyse();
+        elsewhere.current = true;
+        lastRun.current = call('connectors.agendaRuns', { id }).then((r) => r[0]?.id ?? null, () => null);
+        setLive(p);
+        setWatching(true);
+      },
+      () => on && void analyse(),
+    );
+    return () => {
+      on = false;
+    };
+  }, [analyse, round, id]);
+  useEffect(() => {
+    if (!watching) return;
+    let on = true;
+    const tick = () =>
+      call('connectors.agendaProgress', { id }).then(
+        (p) => {
+          if (!on) return;
+          if (p) return setLive(p);
+          if (!elsewhere.current) return;
+          elsewhere.current = false;
+          setWatching(false);
+          void (async () => {
+            await analyse();
+            const [before, run] = [await lastRun.current, (await call('connectors.agendaRuns', { id }))[0]];
+            if (run && run.id !== before) setResult(run);
+            else setCut(true);
+          })().catch(() => undefined);
+        },
+        () => undefined,
+      );
+    const t = setInterval(() => void tick(), PROGRESS_MS);
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  }, [watching, id, analyse]);
   const change = (next: AgendaChoices) => {
     setChoices(next);
     setConsent(false);
@@ -137,7 +258,13 @@ export function AgendaReview({ connection, onClose, onApplied }: { connection: A
   const apply = () =>
     run(async () => {
       setConsent(false);
-      const done = await call('connectors.agendaApply', { id, fingerprint: analysis!.fingerprint, choices, consent: true });
+      setLive(null);
+      mine.current = true;
+      setWatching(true);
+      const done = await call('connectors.agendaApply', { id, fingerprint: analysis!.fingerprint, choices, consent: true }).finally(() => {
+        mine.current = false;
+        setWatching(false);
+      });
       setAnalysis(null);
       setResult(done);
       onApplied();
@@ -154,34 +281,37 @@ export function AgendaReview({ connection, onClose, onApplied }: { connection: A
           Fermer
         </Button>
       </div>
-      {busy && <Spinner />}
+      {busy && !watching && <Spinner />}
+      {watching && <Going connectionId={id} live={live} onStop={() => setLive((x) => ({ done: 0, total: 0, ...x, stopping: true }))} />}
+      {cut && <p className="connectors-warning">La mise à jour s’est arrêtée sans bilan. La comparaison ci-dessous montre ce qui reste.</p>}
       <ErrorBanner error={error} />
       {result && (
         <div role="status">
           <RunResult run={result} />
         </div>
       )}
-      {analysis && (
+      {analysis && !watching && (
         <>
           <p role="status" data-agenda-summary>
             <strong>{rows.length ? summaryLine(totals, fresh.filter((r) => decisionOf(r, choices) === 'skip').length) : 'Tout est à jour.'}</strong>
           </p>
           <p className="muted small">
             Du {formatDateFr(analysis.from)} au {formatDateFr(addDays(analysis.to, -1))}. {plural(analysis.unchanged, 'élément déjà à jour', 'éléments déjà à jour')}.
-            {analysis.otherProjects > 0 && ` ${plural(analysis.otherProjects, 'événement d’un autre projet, laissé tel quel', 'événements d’autres projets, laissés tels quels')}.`}
+            {analysis.otherProjects > 0 && ` ${plural(analysis.otherProjects, 'événement de Project OS que ce projet ne connaît pas, laissé tel quel', 'événements de Project OS que ce projet ne connaît pas, laissés tels quels')}.`}
             {!analysis.writable && ' Agenda en lecture seule.'}
           </p>
           {analysis.problem && <p className="connectors-warning">{analysis.problem}</p>}
+          {redo > 0 && (
+            <p className="connectors-warning" data-agenda-redo>
+              {redo} choix à refaire : {redo > 1 ? 'ces lignes ont' : 'la ligne a'} changé depuis la comparaison précédente. Les autres choix sont gardés.
+            </p>
+          )}
           {grouped(rows).map((g) => (
             <div key={g.key} className="table-wrap" data-agenda-group={g.key}>
               <table className="table connectors-rows">
                 <caption className="connectors-caption">
                   {g.title} ({g.rows.length}){' '}
-                  {g.key === 'new' && (
-                    <Button size="sm" onClick={() => change({ ...choices, rows: { ...choices.rows, ...Object.fromEntries(g.rows.map((r) => [r.id, 'create' as const])) } })}>
-                      Tout cocher
-                    </Button>
-                  )}
+                  <GroupActions choices={groupChoices(g, choices)} onChoose={(x) => change(withDecision(choices, x))} />
                 </caption>
                 <thead>
                   <tr>
@@ -218,9 +348,9 @@ export function AgendaReview({ connection, onClose, onApplied }: { connection: A
           )}
         </>
       )}
-      {!busy && (result || error || (analysis && doing === 0)) && (
+      {!busy && !watching && (result || error || (analysis && doing === 0)) && (
         <div className="connectors-actions">
-          <Button onClick={() => void analyse()}>Analyser de nouveau</Button>
+          <Button onClick={() => void analyse()}>Comparer</Button>
         </div>
       )}
     </section>

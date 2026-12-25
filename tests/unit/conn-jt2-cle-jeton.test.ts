@@ -302,7 +302,7 @@ describe('Trello : descripteurs fournis et entrées du catalogue', () => {
       expect(e).toMatchObject({ status: 'simulated', transport: 'network', family: 'Gestion de projet', evidence: 'tests/integration/conn-jt2-trello.test.ts' });
       expect(e.verification).toBeUndefined();
       expect(connectorActivatable(e.id)).toBe(true);
-      expect(connectorStatusLabel(e)).toBe('testé sur serveur simulé');
+      expect(connectorStatusLabel(e)).toBe('à essayer avec votre compte');
     }
     const offered = availableDescriptors(null).map((a) => [a.descriptor.id, a.entryId, a.activatable]);
     for (const row of [['trello-board-cards', 'trello', true], ['trello-board-lists', 'trello-lists', true], ['trello-boards', 'trello-boards', true], ['jira-cloud-issues', 'jira', true], ['jira-cloud-issues-jql', 'jira-jql', true]]) expect(offered).toContainEqual(row);

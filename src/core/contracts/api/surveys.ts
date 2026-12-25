@@ -13,7 +13,7 @@
  * - **sondage anonyme** (réponse du propriétaire du 2026-11-19 : « Non, anonymat total ») : un bulletin (`survey.castBallot`)
  *   n'écrit que des tables propres au poste de l'urne, sans nom, sans heure, sans ordre, sans identifiant de bulletin ; il n'est
  *   ni journalisé, et n'écrit aucun événement. La synthèse est calculée une seule fois, à la clôture, sur le
- *   poste de l'urne, puis écrite sur le sondage ; les bulletins sont supprimés
+ *   poste de l'urne, puis écrite sur le sondage ; les bulletins sont supprimés. Un autre poste ne peut clore que sans résultat
  *   dans la même transaction. Sous le seuil (`max(5, seuil)`, par sondage et par question) : aucune synthèse, aucun chiffre ;
  * - `survey.responses` (réponses nominatives une à une) est refusée pour un sondage anonyme ;
  * - réponse par fichier (`exportForm`, `readForm`, `writeResponseFile`, `importResponse`) : sondages nominatifs seulement ; refusée
@@ -118,7 +118,9 @@ export const surveyParams = {
   // **La révision est un compteur, pas une version** : une clôture ou un retrait n'est accepté que si cette définition est celle
   // du sondage (refus CONFLICT, `reason: 'definition_changed'`). L'écran l'envoie toujours. Sans elle (appel direct), seule la
   // révision est contrôlée.
-  'survey.close': z.strictObject({ id: idSchema, rev: revSchema, definition: definitionSchema.optional() }),
+  // `withoutResults` (G-reunions-6) : clôture demandée par un poste qui n'a pas les bulletins d'un sondage anonyme ; refusée sans lui.
+  // Il n'y aura pas de synthèse, et le poste de l'urne supprime ses bulletins sans les compter. Sans effet là où est l'urne.
+  'survey.close': z.strictObject({ id: idSchema, rev: revSchema, definition: definitionSchema.optional(), withoutResults: z.literal(true).optional() }),
   'survey.remove': z.strictObject({ id: idSchema, rev: revSchema, definition: definitionSchema.optional() }),
   // Réponse nominative posée en entier. Même nom déjà présent : `onDuplicate` est exigé (l'écran demande, jamais en silence).
   'survey.answer': z.strictObject({

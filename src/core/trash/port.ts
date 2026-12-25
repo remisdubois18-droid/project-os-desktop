@@ -14,6 +14,10 @@ export interface ProjectEraseOptions {
    * identifiant de l'effacement, pour le jeton d'un événement qui perd son contenu (`PurgedEventData`).
    */
   afterRows?: (purgeId: string) => Record<string, unknown>;
+  /** Le contenu vit déjà sous d'autres identifiants (D-548) : ce que le reste du Journal dit de ce projet y reste. */
+  movedAside?: boolean;
+  /** Le projet vit toujours ailleurs : ce que les autres projets d'ici en disent reste, sinon ils passeraient pour changés. */
+  copyOnly?: boolean;
 }
 
 export interface TrashPort {
@@ -25,6 +29,8 @@ export interface TrashPort {
    */
   lift(): () => void;
   eraseReceivedProject(projectId: string, purgeId: string): void;
+  /** Copie d'un projet partagé retirée de cet ordinateur seulement (D-548) : mêmes conditions que `eraseReceivedProject`. `movedAside` : voir `ProjectEraseOptions`. */
+  eraseCopy(projectId: string, purgeId: string, movedAside: boolean): void;
   /** Ce que les modules gardent pour ces objets, dont les données propres au poste. Protections levées (`lift`) exigées. */
   dropReceived(kind: 'item' | 'survey', projectId: string, purgeId: string, ids: readonly string[]): void;
   removeNotedFiles(): void;

@@ -2,11 +2,13 @@
  * Valeurs qu'aucun écran n'écrit (D-539) : un jour qui n'est pas une date, une quantité négative, un nom vide. Un lot qui en porte une est refusé,
  * même d'un responsable : elle fausserait les totaux ou la liste des personnes de tous les autres.
  */
-import type { TeamRow, TeamValue } from '../../contracts/team';
+import type { TeamCell, TeamRow, TeamValue } from '../../contracts/team';
 import { isIsoDate } from '../../domain/dates';
 import { roundAmount } from '../../finance/format';
 import { normalizeName } from '../../domain/workcal-resolve';
 import { PERSON_NAME_MAX } from '../../people';
+import { arbitrationRef, requestRef } from '../../portfolio/shared-rows';
+import { isSealed, isWrap } from '../sealed';
 import { TIME_DAY_MAX, TIME_DAY_MIN, TIME_QUANTITY_MAX } from '../../timesheets';
 
 type Check = (value: TeamValue) => boolean;
@@ -17,14 +19,43 @@ const isDay: Check = (v) => isIsoDate(v) && v >= TIME_DAY_MIN && v <= TIME_DAY_M
 /** Un nom qui se lit : ni vide, ni trop long, ni fait de signes cachés. */
 export const isPersonName: Check = (v) => typeof v === 'string' && v.length <= PERSON_NAME_MAX && !/\p{Cc}/u.test(v) && normalizeName(v.replace(/\p{Cf}/gu, '')) !== '';
 
+const isText: Check = (v) => typeof v === 'string' && v.trim() !== '';
+const isAmount = from(0, 1e12);
+const isSeq: Check = (v) => Number.isInteger(v) && from(1, 1e9)(v);
+/** La référence d'une demande ou d'un arbitrage se tire de son numéro. */
+const isRef = (of: (seq: number) => string): Check => (v) => {
+  const seq = typeof v === 'string' ? Number(/^[A-Z]+-(\d+)$/.exec(v)?.[1]) : NaN;
+  return isSeq(seq) && of(seq) === v;
+};
+
 const CHECKS: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
   // Arrondie comme à l'écran : un temps qui se lirait « 0 » n'en est pas un.
   timesheets_entries: { day: isDay, quantity: (v) => typeof v === 'number' && from(0, TIME_QUANTITY_MAX, true)(v) && roundAmount(v) > 0 },
   timesheets_remaining: { remaining: from(0, TIME_QUANTITY_MAX) },
   timesheets_visas: { period_start: isDay, period_end: isDay, state: among('approved', 'refused') },
   resources_assignments: { percent: from(0, 100, true) },
+  sealed_notes: { day: isDay, sealed: isSealed },
+  sealed_rates: { sealed: isSealed },
+  sealed_keys: { wrap: isWrap },
   people: { name: isPersonName },
   resources_capacities: { capacity: from(0, Number.MAX_SAFE_INTEGER) },
+  portfolio_programs: { name: isText, starts_on: isIsoDate, ends_on: isIsoDate, envelope: isAmount },
+  portfolio_selections: { name: isText, budget: isAmount, load_days: isAmount },
+  portfolio_requests: {
+    ref: isRef(requestRef),
+    seq: isSeq,
+    title: isText,
+    urgency: among('low', 'normal', 'high'),
+    status: among('new', 'qualifying', 'accepted', 'simple', 'rejected', 'postponed', 'converted'),
+    desired_date: isIsoDate,
+    answer_due: isIsoDate,
+    cost: isAmount,
+    load_days: isAmount,
+  },
+  portfolio_request_scores: { score: (v) => Number.isInteger(v) && from(1, 5)(v) },
+  portfolio_request_decisions: { outcome: among('accepted', 'simple', 'rejected', 'postponed') },
+  portfolio_arbitrations: { ref: isRef(arbitrationRef), seq: isSeq, title: isText, decided_on: isIsoDate },
+  portfolio_arbitration_projects: { position: (v) => Number.isInteger(v) && from(0, 1e6)(v) },
 };
 
 /** Une valeur absente ou vidée par le ménage n'est pas jugée : la base refuse d'elle-même de montrer une ligne incomplète. */
@@ -32,9 +63,10 @@ export function hasSoundValues(row: TeamRow, keyColumns: readonly string[]): boo
   const checks = Object.hasOwn(CHECKS, row.table) ? CHECKS[row.table]! : null;
   if (!checks || (row.kind !== 'insert' && row.kind !== 'update')) return true;
   if (!keyColumns.every((column, i) => checks[column]?.(row.key[i] ?? null) ?? true)) return false;
-  return row.cells.every((c) => {
-    const check = checks[c.column];
-    if (!check || (!('large' in c) && c.value === null)) return true;
-    return c.key === undefined && 'value' in c && check(c.value);
-  });
+  return row.cells.every((c) => isSoundCell(row.table, c));
+}
+export function isSoundCell(table: string, c: TeamCell): boolean {
+  const check = Object.hasOwn(CHECKS, table) ? CHECKS[table]![c.column] : undefined;
+  if (!check || (!('large' in c) && c.value === null)) return true;
+  return c.key === undefined && 'value' in c && check(c.value);
 }

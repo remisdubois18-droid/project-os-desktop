@@ -28,7 +28,7 @@ test('bouton de carte : le créer dans la fiche, l’appuyer, attendre l’état
   const section = page.getByTestId('card-automations');
   await expect(section).toBeVisible();
   await expect(section.getByRole('heading', { name: 'Boutons' })).toBeVisible();
-  await expect(section).toContainText('Aucun bouton pour cette carte.');
+  await expect(section).toContainText('Aucun bouton pour cet élément.');
   await section.getByTestId('card-automation-new').click();
   const editor = page.getByTestId('automation-editor');
   await expect(editor).toBeVisible();
@@ -74,7 +74,7 @@ test('bouton de tableau : aperçu « Appliquer / Ne rien faire », pause du proj
   const before = await col(page, todo).boundingBox();
   console.log(`[e2e T11a] colonne ${Math.round(before!.width)} px, fenêtre ${JSON.stringify(page.viewportSize())}`);
   await expect(page.locator('.kanban-card [data-testid^="card-automation"]')).toHaveCount(0);
-  await openBoardMenuEntry(page, 'Automatisations…');
+  await openBoardMenuEntry(page, 'Boutons et cartes qui se répètent…');
   const dialog = page.getByTestId('automations-dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByTestId('automation-new-board').click();
@@ -105,7 +105,7 @@ test('bouton de tableau : aperçu « Appliquer / Ne rien faire », pause du proj
   // Pause du projet : l'interrupteur se lit, le bouton reste utilisable.
   await dialog.getByTestId('automation-project-pause').click();
   await expect(dialog.getByTestId('automation-project-pause')).toHaveAttribute('aria-pressed', 'true');
-  await expect(dialog).toContainText('Les automatisations du projet sont en pause.');
+  await expect(dialog).toContainText('Les automatismes du projet sont en pause.');
   await expect(dialog.getByTestId('automation-press')).toBeEnabled();
   await dialog.getByTestId('automation-project-pause').click();
   await expect(dialog.getByTestId('automation-project-pause')).toHaveAttribute('aria-pressed', 'false');

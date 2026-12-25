@@ -81,7 +81,7 @@ const row = (html: string, ref: string) => html.match(new RegExp(`<tr data-item-
 const part = (html: string, name: string) => plain(html.match(new RegExp(`<p[^>]*data-finance="${name}"[^>]*>([\\s\\S]*?)</p>`))?.[1] ?? '');
 const section = (html: string, name: string) => html.match(new RegExp(`<section[^>]*data-finance="${name}"[\\s\\S]*?</section>`))?.[0] ?? '';
 const EXPLANATION_B1 =
-  'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000,00 € (2 factures non annulées liées), dont payé : 2 000,00 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.';
+  'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000,00 € (2 factures non annulées liées), dont payé : 2 000,00 € ; d’après « Montant » des pièces. Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.';
 
 describe('BAO-8 4c-3 — pièces d’achat sous la ligne, à l’écran', () => {
   const html = render(summary);

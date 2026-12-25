@@ -17,11 +17,13 @@ import { availableColumns, groupList, weekEndOf, type ListGroup } from '../../..
 import { itemWritable, typesWritable } from '../../../../core/domain/project-writable';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
-import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import { isLinkColumn, viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import { itemNames } from '../../../../core/domain/fields';
 import { startGroup, startOptions } from '../../../../core/domain/view-start';
 import { MoreButton, useSlices } from '../../../components/slices';
 import { useStableCallbacks } from '../../../components/stable-callbacks';
 import { plural } from '../../../components/text';
+import { afterLeaveGuards } from '../../../components/leave-guard';
 import { Button, EmptyState, ErrorBanner } from '../../../components/ui';
 import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
@@ -107,6 +109,9 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     setOptions({ ...options, sort: sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: 1 } });
 
   const ownRows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
+  // Un élément lié est nommé, jamais montré par son identifiant.
+  const linkColumns = columns.filter((c) => isLinkColumn(def, view, c));
+  const names = useMemo(() => itemNames(ctx.items), [ctx.items]);
   // Filtre commun des vues (TL3) : s'ajoute à la recherche et au masquage de cette liste ; ne change aucune donnée.
   const filter = useViewFilter(ctx, view, ownRows);
   const rows = filter.kept;
@@ -115,7 +120,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     () => ({ total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived }),
     [ownRows, rows, filter.narrowed, filter.byView, filter.archived],
   );
-  // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
+  // Retard : règle du noyau (R1), ou échéance passée d'une carte sans statuts (TL1) ; affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
   const lateColumn = columns.includes('state') ? 'state' : 'title';
   // Colonne d'écran « Étiquettes » (T8) : après les colonnes de la méthode, jamais dans l'export ni dans le tri ; seulement si l'une
@@ -179,7 +184,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       lastPicked.current = id;
     },
     check: (item, done) => void tasks.check([item], done),
-    edit: (row, column) => setEditing({ row, column }),
+    // Une case dont la valeur a été refusée garde son texte : en ouvrir une autre demande d'abord.
+    edit: (row, column) => (editing ? afterLeaveGuards(() => setEditing({ row, column })) : setEditing({ row, column })),
     save: (item, { column, value, from }) => {
       if (column === 'state') return tasks.status([item], String(value), typeof from === 'string' ? from : undefined);
       const label = `« ${viewColumn(def, view, column).label} » changé`;
@@ -235,7 +241,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
               <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
               Masquer les éléments terminés ou annulés
             </label>
-            <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
+            {/* Le nombre du projet est déjà sous son nom : celui de la liste n'est écrit que s'il diffère. */}
+            {(copy || rows.length !== ctx.items.length) && <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>}
             {!copy && (
               <Button size="sm" aria-haspopup="dialog" onClick={() => setDialog(true)}>
                 Affichage…
@@ -316,7 +323,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     def={def}
                     columns={columns}
                     cells={Object.fromEntries(columns.filter((c) => isModuleColumn(c)).map((c) => [c, cells?.[c]?.[i.id]]))}
-                    lateColumn={late.has(i.id) ? lateColumn : null}
+                    links={Object.fromEntries(linkColumns.map((c) => [c, viewCellText(def, i, c, null, names)]))}
+                    lateColumn={late.has(i.id) || filter.datePassed.has(i.id) ? lateColumn : null}
                     labels={showLabels ? labels.labelsOf(i.id) : null}
                     writable={writable && itemWritable(ctx.project, def, i.typeKey)}
                     selected={picked.has(i.id)}
