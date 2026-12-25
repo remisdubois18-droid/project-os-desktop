@@ -5,7 +5,7 @@ import { adminsAdvice, afterChoice, disputeAdvice, disputeTitle, hasChosen, remo
 import { MAX_SENTENCE_WORDS, sentencesOf, wordCount } from '../../src/core/ui/lexique';
 
 const at = '2026-12-24T09:00:00.000Z';
-const member = (name: string, plus: Partial<TeamMemberView> = {}): TeamMemberView => ({ id: name, name, personId: null, admin: true, founder: false, senior: false, me: false, projectCount: 0, devices: [{ id: `poste ${name}`, label: 'Poste', here: false, addedAt: at, lastSeenAt: null }], cutDevices: [], sheet: null, ...plus });
+const member = (name: string, plus: Partial<TeamMemberView> = {}): TeamMemberView => ({ id: name, name, personId: null, admin: true, founder: false, senior: false, me: false, projectCount: 0, devices: [{ id: `poste ${name}`, label: 'Poste', here: false, addedAt: at, lastSeenAt: null }], sheet: null, ...plus });
 const team = (members: TeamMemberView[], disputes: TeamDisputeView[] = [], admin = true): TeamActiveView => ({ kind: 'active', id: 'e', name: 'É', admin, members, profiles: [], projects: [], invitations: [], requests: [], conflicts: [], disputes, relink: null, closable: false, alone: false, returns: [], restorable: [] });
 const who = (name: string) => ({ memberId: name, name });
 const party = (name: string, device: { id: string; label: string } | null = null) => ({ ...who(name), device });
