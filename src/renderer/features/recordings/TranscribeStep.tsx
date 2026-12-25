@@ -27,7 +27,7 @@ export function takeFreshResult(recordingId: string): boolean {
   return freshResults.delete(recordingId);
 }
 
-export type Access = 'ok' | 'project_closed' | 'meeting_cancelled';
+export type Access = 'ok' | 'project_closed' | 'team_read' | 'meeting_cancelled';
 export type Phase = 'idle' | 'engine' | 'sound' | 'running' | 'cancelled' | 'failed';
 
 export interface Choice {

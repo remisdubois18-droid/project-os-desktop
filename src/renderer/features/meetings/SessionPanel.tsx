@@ -25,9 +25,10 @@ import { DecideInSession } from './DecideInSession';
 import { useRunner } from '../../components/use-runner';
 import { AWAITED_LABELS, awaitedSentence, REFUSED_LABEL, REFUSED_SENTENCES } from '../../../core/domain/team-files';
 import { formatSize } from '../../../core/domain/text';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 /** Notes privées de la réunion, lues une fois pour toute la Tenue. */
-type PrivateState = { notes: MeetingPrivateNotes | undefined; reload: () => void };
+type PrivateState = { notes: MeetingPrivateNotes | undefined; reload: () => void; editable: boolean };
 
 type ProposalSource = { agendaId?: string; label: string; excerpt: string };
 
@@ -77,7 +78,7 @@ function PointNotes({ point, index, current, editable, onPropose, words, onCreat
         </div>
       </li>
       <li className="meetings-point-private" data-private-point={point.title} hidden={!current}>
-        <PrivateNoteField meetingId={point.meetingId} agendaId={point.id} notes={priv.notes} editable={editable} idSuffix={point.id} onSaved={priv.reload} />
+        <PrivateNoteField meetingId={point.meetingId} agendaId={point.id} notes={priv.notes} editable={priv.editable} idSuffix={point.id} onSaved={priv.reload} />
       </li>
     </>
   );
@@ -112,7 +113,7 @@ function GeneralNotes({ detail, onPropose, words, onCreate, priv }: { detail: Me
           {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
         </div>
       )}
-      <PrivateNoteField meetingId={detail.meeting.id} agendaId={null} notes={priv.notes} editable={editable} idSuffix={`general-${detail.meeting.id}`} onSaved={priv.reload} />
+      <PrivateNoteField meetingId={detail.meeting.id} agendaId={null} notes={priv.notes} editable={priv.editable} idSuffix={`general-${detail.meeting.id}`} onSaved={priv.reload} />
     </section>
   );
 }
@@ -255,8 +256,10 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
   const editable = detail.editable.content;
   // La saisie d'un objet l'inscrit à l'ordre du jour : elle exige que l'ordre du jour soit modifiable (non figé).
   const startCreate = editable && detail.editable.agenda ? setCreating : null;
+  // Une note privée ne sort pas de cet ordinateur : la Lecture du projet partagé suffit pour l'écrire.
+  const privateEditable = editable || (detail.category !== 'cancelled' && projectWritable({ ...ctx.project, teamRights: undefined }) && !ctx.project.teamRights?.closed);
   const privQ = usePrivateNotes(detail.meeting.id);
-  const priv: PrivateState = { notes: privQ.data, reload: privQ.reload };
+  const priv: PrivateState = { notes: privQ.data, reload: privQ.reload, editable: privateEditable };
   // Tranche atelier-exigence : le nom du bouton suit les natures offertes par la méthode (« une action ou une décision », ou avec
   // « une exigence » quand le rôle « Exigences » est déclaré).
   const proposeWords = naturesPhrase(offeredNatures(ctx.method.definition, PROPOSAL_NATURES)) || 'un élément';
