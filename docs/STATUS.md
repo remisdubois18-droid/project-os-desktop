@@ -185,7 +185,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   (`acc-ecrans-principaux.spec.ts`), et sur un espace peuplé avec menus et fenêtres ouverts (`acc-donnees-realistes.spec.ts`) ;
   place du clavier gardée après un changement de statut et une vérification de sauvegarde (`acc-focus-apres-geste.spec.ts`) ;
   aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
-- Guide utilisateur (D-380) : aligné sur l'application locale (travail en équipe archivé) ; `docs/guide/verifier-guide.mjs`
+- Guide utilisateur (D-380) : aligné sur la version 2, travail en équipe compris, et lu avec ses images dans l'Aide ; `docs/guide/verifier-guide.mjs`
   lancé par les vérifications GitHub. Une PR qui change un état ci-dessous lance `node docs/guide/recopier-etats.mjs`.
 - Cinq parties (D-348, remplace le menu par activité de D-340) : le critère de l'audit (5 tâches trouvées en moins de 30 s)
   demande un test avec de vraies personnes, non mené ; guides et textes d'aide mis à jour (D-359 : chapitres 1 et 4

@@ -438,6 +438,8 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .sidebar-bottom .nav-item, .sidebar-customize { white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .markdown table { font-size: var(--size-small); }
 .markdown h2 { font-size: var(--size-title); }
+.markdown-code { overflow-x: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); font-size: var(--size-small); }
+.markdown-image { display: block; max-width: 100%; height: auto; margin: 12px 0; border: 1px solid var(--border); border-radius: var(--radius); }
 .cockpit-card-new > * { outline: 2px dashed var(--info); outline-offset: 2px; }
 /* Icônes d'état (Q-22) : elles doublent un mot ; couleur d'état, alignées sur la première ligne. */
 .icon { vertical-align: -3px; }

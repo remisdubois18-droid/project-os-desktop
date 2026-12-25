@@ -1,9 +1,9 @@
 /**
- * Phrases du lissage de la charge (BAO-26, étape 4 ; UC-18). Une seule source pour l'écran et les essais ; le guide les reprend mot pour mot.
+ * Phrases du lissage de la charge (BAO-26, étape 4 ; UC-18). Une seule source pour l'écran et les essais ; le guide les dit en mots simples.
  */
 import { formatAmount } from '../finance/format';
 
-/** Règles écrites à l'écran (et au guide, chapitre 6, « Lisser la charge »). */
+/** Règles écrites à l'écran (dites en plus court au guide, chapitre 6, « Lisser la charge »). */
 export const LEVEL_RULES: readonly string[] = [
   'Le lissage propose seulement de repousser des éléments ; il n’avance jamais une date et n’applique rien de lui-même.',
   'Il ne propose jamais un élément terminé ou annulé, un jalon, un élément d’un autre projet, un élément sans début ou sans fin, ni un élément qui a des sous-éléments.',
@@ -23,9 +23,6 @@ export const LEVEL_NO_OVERLOAD = 'Aucune surcharge par rapport à la capacité d
 
 /** Ligne d'une proposition d'élément déjà commencé (réponse 7 du propriétaire, D-274). */
 export const LEVEL_STARTED_NOTE = 'Déjà commencée : repoussée dans sa marge libre, sans toucher aux suivantes ni à la fin du projet.';
-/** Phrase du guide sur les boucles de liens (m6). */
-export const LEVEL_GUIDE_LOOPS =
-  'Un élément pris dans une boucle de dépendances n’est pas proposé, et il est hors du calcul de la fin du projet : cette fin peut alors être sous-estimée, et une proposition qui la dépasserait est classée « repousse la fin du projet », donc décochée.';
 
 export type LevelMargin = 'free' | 'total' | 'end';
 

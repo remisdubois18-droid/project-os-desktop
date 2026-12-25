@@ -2,60 +2,143 @@
 
 [Retour au sommaire](README.md)
 
-Ce chapitre décrit les jours de travail des personnes et le calendrier de l’équipe, qui servent au calcul des échéances, de la
-charge et du planning.
+Dites à Project OS quels jours vous et votre équipe travaillez. Il en tient compte dans les rappels, le planning et la charge : un congé
+ou un pont n’est plus compté comme un jour de travail.
 
-## Jours de travail de chaque personne (rubrique « Mes jours de travail »)
+Ouvrez **Paramètres**, groupe **Application**, rubrique **Mes jours de travail**. La page a deux parties :
 
-La rubrique **Mes jours de travail** (partie **Paramètres**, groupe **Application**) sert à noter, pour chaque personne : son
-**rythme de semaine** (une ou deux semaines, la seconde ancrée sur un lundi ; matin ou après-midi seulement), les **jours où elle ne
-travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absence n’est demandé ni gardé. Les jours non
-travaillés sont en tête ; le rythme et les jours travaillés quand même sont repliés sous **Rythme de la semaine et jours
-travaillés quand même**, qui s’ouvre de lui-même dès que la personne en a.
+- en haut, les jours d’**une personne** : ses congés, son temps partiel ;
+- plus bas, les **Jours de travail de l’équipe** : la semaine commune, les fermetures et les jours fériés.
 
-- **Qui écrit.** L’application est réservée au chef de projet : vous écrivez les jours de toutes les personnes de l’Espace de travail,
-  qu’elles aient une fiche ou non.
-- **« Moi ».** La page s’ouvre sur votre fiche de la **Liste des personnes** (celle marquée « C’est moi », sinon celle qui porte le nom
-  de votre profil). Les jours notés sous votre nom de profil y restent. L’écran le dit : notez-les aussi sur votre
-  fiche pour qu’ils comptent partout.
-- **Personne renommée ou fusionnée.** Ses jours la suivent, au planning comme dans les échéances. Si des jours sont notés sous ses deux
-  noms, seuls ceux de son nom d’aujourd’hui comptent. L’écran marque l’autre ligne « non comptée ».
-- **Au planning.** Les jours non travaillés d’une personne sont montrés sur la barre de **tout élément dont elle est nommée
-  responsable**, pendant la période de cet élément (barre hachurée).
-- **Rythme daté.** Un rythme vaut **à partir de sa date** : le passé garde l’ancien. Un rythme « comme l’équipe » remet les jours de
-  l’équipe à partir de cette date.
-- **Jour retiré.** Retirer un jour ne le supprime jamais : il est gardé, marqué « retiré », et se rétablit d’un geste (la
-  liste des jours retirés n’apparaît que s’il y en a).
-- **Journal.** Il dit qui a changé les jours de qui, sans aucune date. L’export anonymisé retire les noms ; le dossier de
-  récupération n’en garde rien.
+Chaque partie a son bouton pour enregistrer. Si vous partez avant d’enregistrer, Project OS vous prévient.
 
-**Limite actuelle.** Les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons
-d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète), les **répétitions « tous les N
-jours de travail »**, la **charge**, le **planning** et les **écarts des références** comptent ces jours (voir « Jours de travail de
-l’équipe » ci-dessous) ; l’**échéance d’un prêt** se compte aussi en jours de travail, mais jamais avec les jours d’une personne
-(voir le [chapitre 16](16-partage-de-projet.md)). Les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.
-Un rythme qui change au milieu d’une période comptée s’applique jour par jour : chaque jour compté prend le rythme en vigueur ce
-jour-là. Le rythme de l’équipe est daté lui aussi : un nouveau rythme vaut à partir de sa date.
+Tant que personne n’a rien réglé, l’équipe travaille du lundi au vendredi, sauf les jours fériés. Les écrans écrivent alors
+« lundi à vendredi hors fériés, jours de départ ».
 
-### Jours de travail de l’équipe
+## Noter les jours où une personne ne travaille pas
 
-Dans la rubrique **Mes jours de travail**, sous les jours des personnes, la partie **Jours de travail de l’équipe** donne le
-calendrier commun à tous les projets de l’Espace de travail.
+1. Dans **Personne**, choisissez la personne. La page s’ouvre sur vous, avec la mention « (moi) ».
+2. Sous **Jours non travaillés**, cliquez sur **Ajouter une ligne**.
+3. Choisissez les dates **Du** et **au**. Pour un seul jour, la date **Du** suffit.
+4. Gardez **Journée entière**, ou choisissez **Matin** ou **Après-midi**.
+5. Cliquez sur **Enregistrer les jours**.
 
-- **Jours de la semaine** : cochez les jours travaillés par l’équipe. Sans réglage, l’application compte lundi à vendredi hors fériés, jours de départ. Changer
-  le rythme demande la date **« à partir du »** (aujourd’hui, proposée d’office) : le nouveau rythme vaut à partir de ce jour et les jours
-  d’avant gardent l’ancien. Les cases montrent le rythme en vigueur à la date choisie : changer la date les remet sur celui de ce jour-là.
-  La liste **Rythme dans le temps** dit le rythme de départ (« avant le … ») puis chaque date ; une date se retire
-  (gardée, marquée « retiré ») et se rétablit d’un geste. Une date déjà passée est permise (correction) : l’écran le dit, et les jours
-  écoulés depuis cette date sont alors comptés avec le nouveau rythme. De même, retirer un rythme déjà commencé fait compter les jours
-  écoulés depuis sa date avec le rythme d’avant : l’écran le dit aussi.
-  Une personne sans rythme propre suit celui de l’équipe, jour par jour.
-- **Fermetures** : une période où l’équipe ne travaille pas (pont, fermeture annuelle). Elle vaut pour tous, sauf pour la personne
-  qui note ce jour travaillé.
-- **Jours fériés** : les fériés légaux de métropole sont proposés d’office et comptés comme non travaillés ; décochez un férié pour le
-  travailler une année donnée. La case **Alsace-Moselle** ajoute le Vendredi saint et le 26 décembre. Les fériés d’outre-mer et les jours
-  propres à votre structure se notent comme des fermetures.
-- **Journal** : chaque changement est inscrit avec ses dates (ce sont des jours de l’équipe, rien de personnel).
-- Un rythme particulier de l’équipe (demi-journées, deux semaines), posé autrement, est gardé tel quel et dit.
+La liste montre vous et les personnes qui ont déjà des jours notés. Pour quelqu’un d’autre, choisissez **Une autre personne…** et écrivez
+son nom, exactement comme dans la **Liste des personnes**. C’est ce nom qui relie les jours à ses tâches.
 
-**Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.**
+**À savoir :**
+
+- Aucun motif n’est demandé ni gardé. Le [Journal](14-historique.md) note qui a changé les jours de qui, jamais les dates.
+- Un export anonymisé remplace les noms ([chapitre 2](02-espace-sauvegarde.md)). L’archive d’un projet n’emporte pas les jours notés ici.
+- « Moi » est votre fiche dans la **Liste des personnes** : celle où vous avez cliqué sur **C’est moi**, sinon celle qui porte votre nom.
+- Des jours sont notés sous un autre de vos noms ? La page le dit. Notez-les aussi sur votre fiche, pour qu’ils comptent partout.
+
+### Temps partiel et rythme de la semaine
+
+Le rythme dit quels jours de la semaine une personne travaille. Sans rythme propre, elle suit les jours de l’équipe. Pour un temps partiel :
+
+1. Ouvrez **Rythme de la semaine et jours travaillés quand même**, puis cliquez sur **Ajouter un rythme**.
+2. Dans **À partir du**, donnez la date où ce rythme commence.
+3. Pour chaque jour, choisissez **Journée entière**, **Matin seulement**, **Après-midi seulement** ou **Ne travaille pas**.
+4. Cliquez sur **Enregistrer les jours**.
+
+![Mes jours de travail : absences notées, mercredi travaillé le matin seulement](images/img-jours-travail.webp)
+
+Deux cas particuliers :
+
+- **Une semaine sur deux** : cochez **Rythme de deux semaines**, puis donnez le **Lundi de la première semaine**.
+- **Retour au rythme commun** : ajoutez un rythme à la date voulue et cochez **Comme l’équipe**.
+
+Un nouveau rythme vaut à partir de sa date. Les jours d’avant gardent l’ancien.
+
+### Un jour travaillé quand même
+
+La personne travaille un jour férié, un samedi ou un jour de fermeture ? Au même endroit, ajoutez une ligne sous **Jours travaillés quand
+même**, puis enregistrez. Ce jour compte alors pour elle seule.
+
+### Retirer ou rétablir des jours
+
+1. Cliquez sur **Retirer** au bout de la ligne, puis sur **Enregistrer les jours**.
+2. La ligne n’est pas perdue : elle passe dans la liste **Jours retirés**, sous le bouton.
+3. Pour la remettre, cliquez sur **Rétablir**, puis de nouveau sur **Enregistrer les jours**.
+
+Un rythme retiré n’a pas de bouton **Rétablir** : saisissez-le de nouveau, à la même date.
+
+## Régler les jours de l’équipe
+
+Ce calendrier est commun à tous les projets de l’Espace de travail. Terminez toujours par **Enregistrer pour l’équipe**. Le Journal note
+chaque changement, avec ses dates.
+
+### La semaine
+
+1. Sous **Jours de la semaine**, cochez les jours travaillés et décochez les autres.
+2. Dessous, dans **Rythme dans le temps**, choisissez la date **À partir du**. La date d’aujourd’hui est proposée.
+3. Cliquez sur **Enregistrer pour l’équipe**.
+
+Les jours d’avant cette date gardent l’ancien rythme. La liste **Rythme dans le temps** montre ensuite chaque rythme, avec sa date de début.
+**Retirer** l’enlève, **Rétablir** le remet.
+
+**À savoir :**
+
+- Tant que vous n’avez rien coché ni décoché, les cases montrent la semaine en vigueur à la date choisie.
+- Une date passée est permise, pour corriger une erreur. Les jours écoulés depuis cette date sont alors recomptés, et l’écran le dit.
+- C’est vrai aussi quand vous retirez un rythme déjà commencé.
+
+### Les fermetures
+
+Une fermeture est une période où personne ne travaille : un pont, la fermeture annuelle.
+
+1. Sous **Fermetures de l’équipe**, cliquez sur **Ajouter une fermeture**.
+2. Donnez les deux dates. Pour un seul jour, mettez deux fois la même.
+3. Gardez **Journée entière**, ou choisissez **Matin** ou **Après-midi**.
+4. Cliquez sur **Enregistrer pour l’équipe**.
+
+Elle vaut pour tout le monde, sauf pour la personne qui a noté ce jour dans **Jours travaillés quand même**.
+
+### Les jours fériés
+
+Les jours fériés de métropole sont déjà comptés comme non travaillés.
+
+- **Vous travaillez un jour férié** : choisissez l’année dans **Année des jours fériés**, puis décochez ce jour. Il reste férié les autres années.
+- **Alsace-Moselle** : cochez la case, qui ajoute le Vendredi saint et le 26 décembre.
+- **Outre-mer, ou jour propre à votre structure** : notez-le comme une fermeture, chaque année.
+
+## Où ces jours comptent
+
+Project OS prend les jours de la **personne responsable**. Si elle n’en a pas de propres, il prend ceux de l’équipe. Cela vaut pour :
+
+- les rappels, les jalons à surveiller et les retards cités dans les messages ;
+- les règles d’échéance et les boutons du Kanban, comme « dans 5 jours de travail » ;
+- les actions et les cartes qui se répètent « tous les N jours de travail » ;
+- le planning : durées, marges et jours hachurés sur les barres de la frise ;
+- la charge et les temps passés, avec les jours de la personne qui fait le travail ;
+- les revues des risques et le temps qui reste avant la date limite de préavis d’un marché.
+
+Le calendrier et l’affichage **Équipe** du planning montrent aussi les absences ([chapitre 20](20-planning-calendrier.md)).
+
+Certains nombres prennent toujours les jours de l’**équipe** :
+
+- les écarts avec une référence ;
+- la courbe d’un sprint ;
+- l’échéance d’un projet prêté.
+
+Un projet que l’on vous prête garde les jours de la personne qui prête ([chapitre 16](16-partage-de-projet.md)).
+
+**À savoir :**
+
+- Changer ces jours ne déplace aucune date. Si une échéance tombe un jour non travaillé, le rappel le dit.
+- Une période peut couvrir deux rythmes : chaque jour est compté avec le rythme en vigueur ce jour-là.
+- Une demi-journée travaillée compte comme un jour pour une échéance, et comme un demi-jour pour la charge.
+- Les autres répétitions comptent tous les jours du calendrier : « tous les N jours », « toutes les N semaines », chaque mois, chaque année.
+- Les **Automatismes** comptent aussi tous les jours du calendrier.
+
+## Quand vous travaillez en équipe
+
+Si votre Espace de travail fait partie d’une équipe ([chapitre 17](17-equipe.md)), ces jours sont les mêmes sur tous les ordinateurs. Chaque
+membre les reçoit, dates comprises.
+
+| Geste | Qui peut le faire |
+|---|---|
+| Changer les jours de l’équipe | Un administrateur |
+| Noter ses propres jours | Chacun, sous son nom dans l’équipe |
+| Noter les jours d’une autre personne | Un administrateur ou un responsable de projet partagé |

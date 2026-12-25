@@ -16,6 +16,8 @@ const SOURCES = import.meta.glob(
     '../../src/core/providers/catalog.ts',
     '../../src/backend/modules/recordings/service*.ts',
     '../../src/backend/modules/providers/service*.ts',
+    '../../src/core/surveys/*.ts',
+    '../../src/core/team/profiles.ts',
   ],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
@@ -27,6 +29,28 @@ const corpus = norm(Object.values(SOURCES).join('\n'));
 function quotes(text: string): string[] {
   return [...text.matchAll(/«\s*([^»]+?)\s*»/g)].map((m) => m[1]!).map((q) => norm(q.split('…')[0]!.replace(/\*\*/g, '')).trim());
 }
+
+/** Textes en gras du guide : ses libellés d'écran, puis ses propres intertitres et repères, listés ci-dessous. */
+const bolds = (text: string): string[] => [...text.replace(/\s+/g, ' ').matchAll(/\*\*([^*]+)\*\*/g)].map((m) => norm(m[1]!.split('…')[0]!).trim());
+const REPERES_DU_GUIDE = new Set([
+  'Attendez d’avoir assez de réponses.',
+  'Ce qui est garanti :',
+  'De votre côté',
+  'Du côté de la personne :',
+  'Les passages manqués.',
+  'Pour changer d’avis',
+  'Pour vérifier le moteur',
+  'Proposer une action ou une exigence',
+  'Retrouver un enregistrement coupé.',
+  'Sans internet',
+  'Si une personne demande l’effacement de sa voix',
+  'Sondage anonyme',
+  'Sondage anonyme.',
+  'Sondage nominatif',
+  'Sondage nominatif.',
+  'Trois précautions :',
+  '12 mois (proposé)',
+]);
 
 /** Exemples écrits à titre d'illustration (rapport calculé, valeur de l'essai) et titre du guide cité par lui-même : jamais recopiés d'un écran. */
 const ILLUSTRATIONS = new Set(['2 fois plus vite que le son', '1 jour', 'Transcrire depuis l’écran de la réunion']);
@@ -52,10 +76,11 @@ describe('C2 — textes cités par la procédure et le guide', () => {
   });
 
   it('guide, « Enregistrer une réunion (facultatif) » et « Transcrire depuis l’écran de la réunion » : idem', () => {
-    const mine = [section('## Enregistrer une réunion (facultatif)', '### Transcription\n'), section('## Transcrire depuis l’écran de la réunion', null)].join('\n');
-    expect(quotes(mine).length).toBeGreaterThan(25);
-    const missing = quotes(mine).filter((q) => q && !ILLUSTRATIONS.has(q) && !corpus.includes(q));
-    expect(missing).toEqual([]);
+    const mine = [section('## Enregistrer une réunion (facultatif)', '## Transcrire depuis l’écran de la réunion'), section('## Transcrire depuis l’écran de la réunion', null)].join('\n');
+    expect(quotes(mine).length).toBeGreaterThan(10);
+    expect(bolds(mine).length).toBeGreaterThan(150);
+    const missing = [...quotes(mine), ...bolds(mine)].filter((q) => q && !ILLUSTRATIONS.has(q) && !REPERES_DU_GUIDE.has(q) && !corpus.includes(q));
+    expect([...new Set(missing)]).toEqual([]);
   });
 
   it('la procédure suit la fiche : huit étapes numérotées, mesure, notes à la main, variante longue, limites', () => {
