@@ -216,7 +216,7 @@ describe('SM-26 — mots de la boîte de changement de version (D-145)', () => {
     expect(resolutionsOf({ 'phase:etude': 'complete', 'document:fantome': 'not_applicable' } as never, items)).toEqual({ 'phase:etude': 'complete' });
   });
   it('la boîte garde son bouton bloqué tant que le plan porte une ligne bloquante, et envoie les choix', () => {
-    expect(panelSource).toMatch(/disabled=\{busy \|\| !p \|\| p\.blocking\.length > 0/);
+    expect(panelSource).toMatch(/disabled=\{busy \|\| !p \|\| plan\.loading \|\| plan\.failed \|\| p\.blocking\.length > 0/);
     expect(panelSource).toMatch(/resolutions: resolutionsOf\(choices, p\.leftBehind\)/);
     expect(panelSource).toContain('Repasser en « À compléter »');
     expect(panelSource).toContain('Comparer avec un autre projet…');
