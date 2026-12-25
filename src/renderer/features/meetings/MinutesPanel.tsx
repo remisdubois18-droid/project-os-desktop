@@ -76,7 +76,12 @@ interface Typing {
   field: { id: string; start: number | null; end: number | null; scroll: number } | null;
   recovered: Recovered | null;
   saved: Record<string, string>;
+  /** Dernières copies de secours demandées par cet écran : lue ensuite, l'une d'elles n'est que l'étape d'avant de ce qui est tapé. */
+  copies: string[];
 }
+
+/** Bien plus de frappes qu'il n'en passe entre une copie de secours et sa lecture. */
+const COPIES_KEPT = 100;
 
 /**
  * L'éditeur est remonté à chaque révision du brouillon (`key`). `MinutesPanel` tient donc ce qui doit survivre à un enregistrement fait
@@ -154,8 +159,11 @@ function DraftEditor({
     const savedBody = savedIn(base);
     const own = Object.entries(typed).filter(([k, v]) => tidy(savedBody(k)) !== tidy(v));
     const pending = joinBodies(draft.sections, savedBody, typing.current.recovered?.bodies ?? {}, Object.fromEntries(own));
-    if (Object.keys(pending).length) writeRecoveryCopy(localKey, JSON.stringify(pending));
-    else void clearRecoveryCopy(localKey);
+    if (Object.keys(pending).length) {
+      const copy = JSON.stringify(pending);
+      typing.current.copies = [...typing.current.copies, copy].slice(-COPIES_KEPT);
+      writeRecoveryCopy(localKey, copy);
+    } else void clearRecoveryCopy(localKey);
   };
   // Copie de secours lue à l'ouverture du brouillon (l'éditeur est remonté à chaque révision : `draft` est fixe ici) ;
   // une copie en attente part tout de suite quand l'éditeur est quitté.
@@ -168,9 +176,10 @@ function DraftEditor({
       const { bodies: mine, recovered: before, saved } = typing.current;
       const text = (key: string) => tidy(draft.sections.find((s) => s.key === key)?.body ?? '');
       // À ne pas proposer : ce qui est tapé en ce moment, déjà à l'écran (réuni ou non à la saisie du bandeau) ; un texte enregistré
-      // d'ici, même réuni depuis avec un autre.
+      // d'ici, même réuni depuis avec un autre ; une copie faite par cet écran (`own`), dont la suite est tapée.
+      const own = copied !== null && typing.current.copies.includes(copied.copy.value);
       const typed = Object.keys(mine).filter((k) => tidy(mine[k]!) !== text(k));
-      const onScreen = (k: string, v: string) => typed.includes(k) && (before?.bodies[k] !== undefined || tidy(v) === tidy(mine[k]!));
+      const onScreen = (k: string, v: string) => typed.includes(k) && (own || before?.bodies[k] !== undefined || tidy(v) === tidy(mine[k]!));
       const done = ([k, v]: [string, string]) => tidy(v) === text(k) || (saved[k] !== undefined && tidy(v) === tidy(saved[k]));
       const found = Object.entries(copied?.bodies ?? {});
       const fresh = found.filter((e) => !onScreen(...e) && !done(e));
@@ -562,7 +571,7 @@ export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
   const runner = useRunner();
   const { run, error, busy } = runner;
   const [reason, setReason] = useState('');
-  const typing = useRef<Typing>({ rev: 0, bodies: {}, field: null, recovered: null, saved: {} });
+  const typing = useRef<Typing>({ rev: 0, bodies: {}, field: null, recovered: null, saved: {}, copies: [] });
   // Le choix du compte rendu et les repères sont propres au poste et sans événement : après un changement, le bandeau
   // « Données modifiées » est relu ici (même révision de brouillon seulement).
   const [stamp, setStamp] = useState(0);

@@ -121,7 +121,7 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await section.getByLabel('Option B').selectOption({ label: 'C-3 — Option à chiffrer (En instruction)' });
     await expect(cell('manque', 'C-3')).toContainText('impact sur le délai non chiffré');
     await expect(cell('manque', 'C-3')).toContainText('impact sur le coût non chiffré');
-    await expect(cell('manque', 'C-3')).toContainText('personne qui approuve non désignée');
+    await expect(cell('manque', 'C-3')).toContainText('personne qui décide non désignée');
     await expect(cell('fin', 'C-3')).toHaveText('20/10/2031 aujourd’hui ; après l’option : non calculée.');
     await section.getByLabel('Option B').selectOption({ label: 'C-2 — Renfort externe (En instruction)' });
 

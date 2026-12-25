@@ -91,7 +91,7 @@ test('liste : terminer, modifier sur place, gestes groupés, groupes, vue gardé
   // Regrouper par responsable, ajouter dans le groupe, garder la vue ; elle est encore là après être passé ailleurs.
   await page.getByRole('button', { name: 'Affichage…' }).click();
   await dialog.getByLabel('Regrouper par').selectOption({ label: 'Responsable' });
-  await dialog.getByLabel('Garder cet affichage sous un nom').fill('Par personne');
+  await dialog.getByLabel('Enregistrer cette vue sous le nom').fill('Par personne');
   await dialog.getByRole('button', { name: 'Enregistrer la vue' }).click();
   await expect(dialog.getByRole('list', { name: 'Vues enregistrées' })).toContainText('Par personne');
   await shot(page, 'd561-affichage');
@@ -100,7 +100,7 @@ test('liste : terminer, modifier sur place, gestes groupés, groupes, vue gardé
   const byPerson = 'Par personne : field:responsable';
   await expect.poll(savedViews).toEqual([byPerson]);
   await dialog.getByLabel('Regrouper par').selectOption({ label: 'Aucun' });
-  await dialog.getByLabel('Garder cet affichage sous un nom').fill('par personne');
+  await dialog.getByLabel('Enregistrer cette vue sous le nom').fill('par personne');
   await expect(dialog.locator('#list-save-name-hint')).toHaveText('Une vue « Par personne » existe déjà : elle sera remplacée.');
   await expect(dialog.getByRole('button', { name: 'Enregistrer la vue' })).toHaveCount(0);
   await shot(page, 'd561-nom-deja-pris');
@@ -109,7 +109,7 @@ test('liste : terminer, modifier sur place, gestes groupés, groupes, vue gardé
   await expect(replaced).toBeVisible();
   await expect.poll(savedViews).toEqual(['Par personne : none']);
   // Une autre vue enregistrée entre-temps reste là après « Annuler ».
-  await dialog.getByLabel('Garder cet affichage sous un nom').fill('Simple');
+  await dialog.getByLabel('Enregistrer cette vue sous le nom').fill('Simple');
   await dialog.getByRole('button', { name: 'Enregistrer la vue' }).click();
   await expect.poll(savedViews).toEqual(['Par personne : none', 'Simple : none']);
   await shot(page, 'd561-vue-remplacee', { hideNotifications: false });
@@ -121,7 +121,7 @@ test('liste : terminer, modifier sur place, gestes groupés, groupes, vue gardé
   await expect(removed).toBeVisible();
   await expect.poll(savedViews).toEqual(['Simple : none']);
   await expect(dialog.getByRole('list', { name: 'Vues enregistrées' })).not.toContainText('Par personne');
-  await expect(dialog.getByLabel('Garder cet affichage sous un nom')).toBeFocused();
+  await expect(dialog.getByLabel('Enregistrer cette vue sous le nom')).toBeFocused();
   await shot(page, 'd561-vue-supprimee', { hideNotifications: false });
   await removed.getByRole('button', { name: 'Annuler' }).click();
   await expect.poll(savedViews).toEqual([byPerson, 'Simple : none']);

@@ -52,6 +52,8 @@ interface Entry {
   last: string | null;
   /** Textes validés puis vidés par l'écran (« Ajouter », Entrée dans une liste de valeurs) : ils vivent dans le formulaire. */
   pieces: string[];
+  /** Parmi eux, ceux déjà partis dans un envoi réussi quand l'écran a vidé le champ : aucune question ne les attend. */
+  gone: Set<string>;
   /** Rang où le champ a été vu pour la première fois. */
   seen: number;
   /** Rang de la dernière frappe ou du dernier choix ; 0 : champ seulement visité. */
@@ -153,7 +155,7 @@ export class TypingLedger {
     if (known) return this.settleCleared(known);
     const field = make();
     const value = field.read();
-    this.entries.set(key, { field, label: field.label(), initial: value, last: value, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false, answered: false, sent: false });
+    this.entries.set(key, { field, label: field.label(), initial: value, last: value, pieces: [], gone: new Set(), seen: nextRank(), touched: 0, kept: null, followed: false, answered: false, sent: false });
   }
 
   /** Après une frappe ou un choix. */
@@ -161,7 +163,7 @@ export class TypingLedger {
     let e = this.entries.get(key);
     if (!e) {
       const field = make();
-      e = { field, label: field.label(), initial: undefined, last: null, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false, answered: false, sent: false };
+      e = { field, label: field.label(), initial: undefined, last: null, pieces: [], gone: new Set(), seen: nextRank(), touched: 0, kept: null, followed: false, answered: false, sent: false };
       this.entries.set(key, e);
     }
     e.last = e.field.read();
@@ -184,7 +186,11 @@ export class TypingLedger {
   private settleCleared(e: Entry): void {
     if (e.touched === 0 || !e.field.connected()) return;
     const now = e.field.read();
-    if (now === '' && e.last && !e.kept && e.field.kind !== 'secret') e.pieces.push(e.last);
+    if (now === '' && e.last && !e.kept && e.field.kind !== 'secret') {
+      e.pieces.push(e.last);
+      if (e.sent) e.gone.add(e.last);
+      else e.gone.delete(e.last);
+    }
     e.last = now;
   }
 
@@ -252,7 +258,7 @@ export class TypingLedger {
       this.settleCleared(e);
       const lost = (text: string): boolean => text.trim() !== '' && !moving.some((m) => m.entries.includes(e) && m.holds(e, text));
       // Champ vidé par l'écran sans envoi de ce formulaire ensuite : le texte est dans le formulaire, qui attend encore.
-      if (!e.answered && !e.sent && e.pieces.some(lost)) return true;
+      if (!e.answered && !e.sent && e.pieces.some((text) => !e.gone.has(text) && lost(text))) return true;
       if (e.last !== null && e.last !== e.initial && !e.kept && !e.sent && lost(e.last)) return true;
     }
     return false;

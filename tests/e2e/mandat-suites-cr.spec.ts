@@ -286,6 +286,9 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     // Ctrl+S sans cesser d'écrire : le brouillon se recharge sous les doigts, la saisie et le curseur restent (recette Windows du 22/12/2026).
     const faits = m.getByLabel('Faits et échanges');
     const motif = m.getByLabel('Motif de la correction');
+    // Ordinateur lent : la copie de secours est lue alors que la personne a déjà tapé plus loin (recette Windows du 25/12/2026).
+    const lenteur = await page.context().newCDPSession(page);
+    await lenteur.send('Emulation.setCPUThrottlingRate', { rate: 6 });
     await faits.fill('2. RS-2 — Housses manquantes ');
     await page.keyboard.press('Control+s');
     await page.keyboard.type('(coquille corrigée)', { delay: 15 });
@@ -297,10 +300,14 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     await page.keyboard.press('Control+s');
     await page.keyboard.type('uille', { delay: 15 });
     await expect(motif).toHaveValue('Coquille');
+    await lenteur.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await lenteur.detach();
     await expect(m.getByRole('button', { name: 'Enregistrer les corrections' })).toBeDisabled();
     await m.getByRole('button', { name: 'Valider la version 2' }).click();
     const v2 = m.locator('details[data-version="2"]');
     await expect(v2).toContainText('Figée');
+    // Ce qui a été tapé est enregistré et publié : rien n'est annoncé comme « retrouvé ».
+    await expect(m.getByText('Saisie non enregistrée retrouvée')).toHaveCount(0);
     await expect(v2).toContainText('RS-1 Test hors ligne non fait');
     await shot(page, 'mandat-suites-cr-03-etat-du-jour', {
       hideNotifications: true,

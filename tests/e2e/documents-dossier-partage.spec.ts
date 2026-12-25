@@ -124,7 +124,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
 
     // L'écran le dit : fichiers rangés dans le dossier, non inclus aux sauvegardes.
     await rubrique(nav, 'Dossier des documents');
-    await expect(screen).toContainText('pas inclus dans les sauvegardes de ProjectOS');
+    await expect(screen).toContainText('pas inclus dans les sauvegardes de Project OS');
 
     // 5. Partage coupé : « dossier injoignable », contrôle à la demande, écriture refusée sans repli local.
     const coupe = `${share}-coupe`;
