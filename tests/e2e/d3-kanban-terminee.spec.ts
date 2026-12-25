@@ -217,7 +217,7 @@ test('repère du tableau, rien d’autre : le tableau de bord, la page des proje
   const dashboardOnce = async () => {
     await ongletProjet(page, 'Tableau de bord');
     await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
-    await expect(page.getByText('Dernières modifications')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dernières modifications' })).toBeVisible();
     return page.evaluate(() => {
       const d = globalThis as unknown as { document: { querySelectorAll(s: string): ArrayLike<{ innerText: string }> } };
       return Array.from(d.document.querySelectorAll('.cockpit-card, .card, section')).map((e) => e.innerText).filter((t) => !t.includes('Dernières modifications')).join('\n--\n');

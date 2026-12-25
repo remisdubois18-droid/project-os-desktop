@@ -189,7 +189,7 @@ test('images du guide : le Kanban, ses lignes et son filtre, la frise, le Gantt,
     await expect(caseDu(isoToday())).toBeVisible();
     // La première semaine d'un mois, le retard et l'absence sont sur la page du mois d'avant.
     if ((await caseDu(jour(-2)).count()) === 0) await page.getByRole('button', { name: 'Mois précédent' }).click();
-    await expect(caseDu(jour(-2))).toContainText('j de retard');
+    await expect(caseDu(jour(-2))).toContainText('jours de retard');
     await expect(caseDu(jour(-1))).toContainText(`${INES} ne travaille pas`);
     await reposer(page);
     await photoGuide(page, 'img-calendrier');

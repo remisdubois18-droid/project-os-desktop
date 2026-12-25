@@ -413,9 +413,9 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await expect(plan).toBeHidden();
     const r2 = page.locator('.meetings-meeting[data-meeting-ref="R-2"]');
     await expect(r2).toBeVisible();
-    // RS-1 créée en séance du comité 1 : « Autres éléments créés depuis le … » de la préparation de R-2, encore ouverte.
+    // RS-1 créée en séance du comité 1 : « Suites de la réunion précédente » de la préparation de R-2, encore ouverte.
     await deplier(r2.locator('[data-prep-dossier]'));
-    const suivie = r2.locator('[data-section="since_previous"] li[data-item-ref="RS-1"]');
+    const suivie = r2.locator('[data-section="previous_outputs"] li[data-item-ref="RS-1"]');
     await expect(suivie).toContainText('Test hors ligne non fait');
     await expect(suivie).toContainText('Ouverte');
     await r2.getByRole('button', { name: 'Ajouter à l’ordre du jour : RS-1' }).first().click();

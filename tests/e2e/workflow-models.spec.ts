@@ -59,7 +59,7 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
   await page.getByRole('tab', { name: 'Identité et usages', exact: true }).click(); // la liste « Statuts » du type est dans ce volet
   await page.getByLabel('Statuts', { exact: true }).selectOption({ label: 'Relecture des livrables' });
-  await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Validation de la méthode' }).getByText(/: 0 bloquant,|aucune erreur bloquante/)).toBeVisible();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Publier…' }).click();

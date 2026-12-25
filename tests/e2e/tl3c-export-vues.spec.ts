@@ -235,9 +235,9 @@ test('Calendrier et Planning : « affiché » = ce que le filtre retient (sans d
   dlg = await openExport(page, 'planning');
   await choose(dlg, /Seulement ce qui est affiché \(2\)/);
   const messages = page.getByText(/Vue exportée : 2 lignes/);
-  const messagesBefore = await messages.count();
+  await expect(messages).toHaveCount(0, { timeout: 30_000 }); // celui d'un export précédent s'efface seul
   await doExport(dlg, out('plan-affiche.csv'));
-  await expect(messages).toHaveCount(messagesBefore + 1);
+  await expect(messages).toHaveCount(1);
   const onScreen = [...(await planningRows(page)), ...(await unplannedRefs(page))].sort();
   expect(refsInFile(out('plan-affiche.csv'))).toEqual(onScreen);
 

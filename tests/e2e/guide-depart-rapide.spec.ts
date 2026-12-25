@@ -140,7 +140,8 @@ test('départ rapide, à plusieurs : créer une équipe, inviter une collègue, 
     // 2. Inviter : le code, montré une seule fois.
     await c.getByRole('button', { name: 'Inviter une personne…' }).click();
     const inviter = c.getByRole('dialog', { name: 'Inviter une personne' });
-    await pickPerson(inviter.locator('[data-person-picker]'), 'Nadia Leroy');
+    await inviter.locator('[data-person-picker]').selectOption({ label: 'Ajouter une personne…' });
+    await inviter.getByLabel('Nom de la nouvelle personne').fill('Nadia Leroy');
     await inviter.getByRole('button', { name: 'Obtenir le code' }).click();
     const code = (await c.getByTestId('team-code').innerText()).trim();
     await photo(c, 'eq-02-code');

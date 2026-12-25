@@ -56,7 +56,7 @@ test('extension déclarant « Appliquer sans confirmation » + réseau : constat
   await expect(applyNetwork).toHaveCount(1);
   await expect(applyNetwork).toContainText('ne peut donc pas être déclarée ni accordée avec l’accès au réseau');
   if (codeRefusal !== null) await expect(alerts.filter({ hasText: codeRefusal })).toHaveCount(1);
-  await expect(dialog).toContainText('L’extension ne peut pas être installée tant que les points bloquants ne sont pas corrigés par son auteur.');
+  await expect(dialog).toContainText(/points bloquants (ne sont pas corrigés par son auteur|sont à corriger par l’auteur de l’extension)\./);
   await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
   await shot(page, 'extensions-apply-01-refus');
   await dialog.getByRole('button', { name: 'Annuler' }).click();

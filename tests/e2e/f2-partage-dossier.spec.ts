@@ -354,7 +354,8 @@ test('refus : un dossier partagé truqué n’empêche rien, chaque entrée dit 
     writeFileSync(
       join(reserved, 'autre-version.posprojet'),
       forged(good, (header, body) => {
-        header.schema.migrations = header.schema.migrations.slice(0, -1);
+        // Une évolution d'avant la version 0.9.1 : un fichier plus récent que celle-ci se complète et s'ouvre (D-619).
+        header.schema.migrations = header.schema.migrations.filter((m: string) => !m.startsWith('core.0020_'));
         body.meta.migrations = header.schema.migrations;
       }),
     );

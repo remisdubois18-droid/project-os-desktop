@@ -122,6 +122,7 @@ export class Poste {
   call = <T = any>(methode: string, params?: object): Promise<T> => this.demander<T>('appeler', { methode, params });
   passage = (): Promise<TeamExchangeView> => this.demander('echange');
   gestes = (projet: string, combien: number): Promise<void> => this.demander('gestes', { projet, combien });
+  gestesCertains = (projet: string): Promise<void> => this.demander('gestesCertains', { projet });
   fichiers = (projet: string): Promise<Record<string, string>> => this.demander('fichiers', { projet });
   armer = (etape: number | null): Promise<void> => this.demander('armer', { etape });
   etapes = (): Promise<number> => this.demander('etapes');
