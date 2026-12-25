@@ -37,6 +37,9 @@ export const commentDeleteAsk = (about: CommentsAbout): string =>
 export const COMMENT_DELETE_CONFIRM = 'Supprimer le commentaire';
 
 export const commentsDeleted = (about: CommentsAbout): string => `${about === 'document' ? 'Document supprimé' : 'Élément supprimé'} : ses commentaires sont en lecture seule.`;
+/** Commentaire commencé que l'on ne peut plus publier. */
+export const COMMENT_KEPT = 'Votre commentaire commencé n’est pas publié. Copiez-le avant de fermer.';
+export const COMMENT_COPY = 'Copier mon commentaire';
 export const COMMENTS_PROJECT_CLOSED = 'Ce projet n’est plus actif : ses commentaires sont en lecture seule.';
 
 /** Annonces de la zone d'état de la fiche. */

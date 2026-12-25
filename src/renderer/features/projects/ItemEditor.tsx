@@ -412,14 +412,14 @@ export function ItemEditor({
     [
       type ? saveState(auto, type).text.replace(/([^.!?…])$/, '$1.') : '',
       !othersGivenUp.current && (otherTyping() || sectionDrafts().length > 0) ? 'Un autre texte commencé dans cette fiche n’est pas enregistré non plus.' : '',
-      'Que souhaitez-vous faire ?',
+      readOnly || item?.deletedAt ? 'Votre saisie ne peut plus être enregistrée ici : copiez-la avant de fermer si vous voulez la garder.' : 'Que souhaitez-vous faire ?',
     ]
       .filter(Boolean)
       .join(' ');
   // « Comprendre les champs » (UI-05) : dialogue ouvert par-dessus la fiche — la saisie n'est ni perdue ni modifiée.
   const [fieldsHelpOpen, setFieldsHelpOpen] = useState(false);
   /** « Enregistrer et fermer » : création valide, ou enregistrement en échec à réessayer. */
-  const canSave = engine ? auto.failure !== null : type !== undefined && currentTitle.trim() !== '';
+  const canSave = engine ? auto.failure !== null && !readOnly && !item?.deletedAt : type !== undefined && currentTitle.trim() !== '';
   /** Enregistre puis ferme ; l'appelant garde la fiche ouverte en cas d'échec. */
   const saveAndClose = async () => (engine ? engine.flush() : (await create()) !== null);
   // Fiche existante : seule une saisie que quelque chose empêche d'enregistrer est « à perdre » ; le reste part tout seul. Au verrouillage

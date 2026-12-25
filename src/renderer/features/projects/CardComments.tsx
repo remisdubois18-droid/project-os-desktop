@@ -13,10 +13,13 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { askLeaveForm, useDirtyGuard } from '../../components/leave-guard';
 import { MentionText, MentionTextarea } from '../../components/mentions';
+import { CopyButton } from '../../components/CopyButton';
 import { MentionReach } from './MentionReach';
 import {
   COMMENT_CANCEL,
   COMMENT_DELETE,
+  COMMENT_COPY,
+  COMMENT_KEPT,
   COMMENT_DELETED,
   COMMENT_DELETE_CONFIRM,
   COMMENT_EDIT,
@@ -146,7 +149,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   // les personnes citées, l'écran ne le fait jamais à la place de la personne.
   /** Commentaire repris et changé, pas encore enregistré. */
   const reworded = editing !== null && editing.text !== thread.data?.comments.find((c) => c.id === editing.id)?.text;
-  useDirtyGuard(canWrite && (draft.trim() !== '' || reworded));
+  // Élément supprimé ou projet clos entre-temps : le texte ne se publie plus, mais il se copie avant de partir.
+  useDirtyGuard(draft.trim() !== '' || reworded);
   /** Quitte le commentaire repris pour un autre geste : une question s'il a changé. */
   const leaveEdit = (go: () => void): void => {
     if (!reworded) return go();
@@ -354,6 +358,13 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
         </ol>
       )}
       {model.readOnlyNote && <p className="small muted card-comments-note">{model.readOnlyNote}</p>}
+      {!canWrite && model.draft.trim() !== '' && (
+        <div className="card-comment-edit" data-testid="comment-kept">
+          <p className="small">{COMMENT_KEPT}</p>
+          <p className="card-comment-text">{model.draft}</p>
+          <CopyButton text={model.draft} label={COMMENT_COPY} />
+        </div>
+      )}
       {canWrite && (
         <form className="card-comment-form" onSubmit={submit}>
           {model.topics && model.topics.length > 0 && actions.setTopic && (
