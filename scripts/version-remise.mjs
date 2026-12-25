@@ -1,6 +1,6 @@
 // Numéro de version et étiquette d'un installateur remis (OPS-N01, audit du 2026-12-16, chantier B8).
 //
-// Règle : 0.9.N, N augmente à chaque installateur remis à quelqu'un ; 1.0.0 à la première diffusion. Chaque version
+// Règle : 0.10.N depuis la version 2 (0.9.N avant elle), N augmente à chaque installateur remis à quelqu'un ; 1.0.0 à la première diffusion. Chaque version
 // remise a son étiquette git « v<version> » et son entrée « ## <version> » dans docs/guide/NOUVEAUTES.md (une ligne en français
 // simple par changement visible, montrée dans l'aide de l'application).
 //
