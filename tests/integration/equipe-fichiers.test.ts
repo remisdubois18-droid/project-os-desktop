@@ -1,6 +1,6 @@
 /** Fichiers des projets partagés (D-538) : ils voyagent avec leur document, se lisent chez les autres, et partent quand on les efface. */
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FILE_TIMES, PART_BYTES, TeamFiles, type FileScope } from '../../src/backend/modules/team/files/files';
@@ -68,6 +68,33 @@ async function document(o: Ordinateur, projectId: string, nom: string, contenu: 
 }
 
 describe('Fichiers d’un projet partagé', () => {
+  // Un fichier annoncé puis introuvable n'est pas un fichier abîmé, qui, lui, attend une demi-heure avant d'être repris.
+  it.each(['dossier coupé, revenu ensuite', 'dossier coupé un instant', 'dépôt retiré, puis refait'] as const)('%s entre la liste et la lecture : le fichier arrive au passage suivant', async (cas) => {
+    const { bo, projet } = await projetPartage();
+    const contenu = octets(3000, 5);
+    await document(ana, projet, 'note.bin', contenu);
+    await ana.echange();
+    const ailleurs = `${cas === 'dépôt retiré, puis refait' ? deposes()[0]! : dossier}-parti`;
+    const ici = ailleurs.slice(0, -'-parti'.length);
+    const lecteur = FolderTransport.prototype as unknown as { fetch(deviceId: string, sub: string[], ...reste: unknown[]): Promise<unknown> };
+    const vraie = lecteur.fetch;
+    let coupures = 0;
+    const lecture = vi.spyOn(lecteur, 'fetch').mockImplementation(async function (this: FolderTransport, deviceId, sub, ...reste) {
+      if (!sub.includes('contenus') || coupures > 0) return vraie.call(this as never, deviceId, sub, ...reste);
+      coupures += 1;
+      renameSync(ici, ailleurs);
+      const rendu = await vraie.call(this as never, deviceId, sub, ...reste);
+      if (cas === 'dossier coupé un instant') renameSync(ailleurs, ici);
+      return rendu;
+    });
+    await passage(bo);
+    lecture.mockRestore();
+    expect(coupures).toBe(1);
+    if (existsSync(ailleurs)) renameSync(ailleurs, ici);
+    await passage(bo);
+    expect(empreinte(lu(bo, empreinte(contenu)))).toBe(empreinte(contenu));
+  });
+
   it('un document importé arrive avec son fichier, en un passage, et s’ouvre chez l’autre', async () => {
     const { bo, projet } = await projetPartage();
     const contenu = Buffer.from('Cahier des charges, première version');
