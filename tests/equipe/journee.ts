@@ -81,7 +81,9 @@ export async function journee(equipe: Equipe, projet: string, o: { manches: numb
   const lisibles = (tous: Record<string, string>[]): boolean => tous.every((c) => JSON.stringify(c) === JSON.stringify(tous[0]) && Object.values(c).every((x) => LU.test(x)));
   for (const fin = Date.now() + (o.calmeMs ?? 60_000); !lisibles(await contenus()) && Date.now() < fin; ) await attendre(300);
   const [ici, ...ailleurs] = await contenus();
-  expect(Object.entries(ici!).filter(([, x]) => !LU.test(x))).toEqual([]);
+  // Dit à part, ordinateur par ordinateur : un fichier qui manque à un seul n'a pas la même cause qu'un fichier qui manque à tous.
+  const illisibles = [ici!, ...ailleurs].flatMap((c, n) => Object.entries(c).filter(([, x]) => !LU.test(x)).map(([quoi, x]) => `${postes[n]!.nom} : ${quoi} : ${x}`));
+  expect(illisibles).toEqual([]);
   for (const la of ailleurs) expect(la).toEqual(ici);
   expect(Object.keys(ici!).length).toBeGreaterThan(postes.length);
   // Une version vient toujours après celle dont elle est partie : sinon un ancien texte redeviendrait la version en cours.
@@ -90,7 +92,7 @@ export async function journee(equipe: Equipe, projet: string, o: { manches: numb
   // Créée une fois, et une seule, sur chaque ordinateur ; elle a pu être renommée ou supprimée depuis.
   for (const p of postes) {
     const nees = new Map((await p.lire<{ id: string; n: number }>("SELECT entity_id AS id, count(*) AS n FROM events WHERE entity_kind = 'item' AND action = 'created' GROUP BY entity_id")).map((l) => [l.id, l.n]));
-    expect([...enregistrees].filter(([id]) => nees.get(id) !== 1), p.nom).toEqual([]);
+    expect([...enregistrees].filter(([id]) => nees.get(id) !== 1).map((f) => `${JSON.stringify(f)} : ${nees.get(f[0]) ?? 0} création au Journal`), p.nom).toEqual([]);
     expect(await p.lire(`SELECT ref FROM items WHERE project_id = '${projet}' GROUP BY ref HAVING count(*) > 1`), p.nom).toEqual([]);
   }
   // Les temps voyagent à part : chacun en a envoyé.

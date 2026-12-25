@@ -83,6 +83,8 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       enlever = chezCleo.ajouter(lots.at(-2)!);
     });
     await refuse(['De Bo, reçue']);
+    // La suite de Bo ne se lit plus : l'écran le dit.
+    for (const p of [ana, cleo]) expect(await p.passage(), p.nom).toMatchObject({ problem: { kind: 'damaged' } });
     // Les vrais fichiers remis en place, tout repart, l'envoi de Cléo compris.
     await cleo.cree(projet, 'De Cléo, ensuite');
     await intrusion(() => {
