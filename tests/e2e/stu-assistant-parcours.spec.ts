@@ -15,6 +15,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { gesteVersion } from './helpers/documents';
 import { nouveauProjet, rubrique } from './helpers/espaces';
 import { BOUTON_LIVRABLE } from './helpers/livrable';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -154,7 +155,7 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
   await gen.getByLabel('Titre du document').fill('Note à compléter');
   await gen.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen).toBeHidden();
-  await page.getByRole('button', { name: 'Modifier dans Project OS' }).first().click();
+  await gesteVersion(page, 1, 'Lire la version 1 dans Project OS');
   await expect(lu).toContainText('À compléter : contexte');
   await expect(lu).not.toContainText('Valeur absente');
   await expect(lu.locator('mark.native-missing')).toContainText(['À compléter : contexte']);

@@ -305,8 +305,9 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     await api(page, 'projects.update', { id: lu.id, rev: lu.rev, description: 'Créneau d’intervention déplacé.' });
     const apresModif = await instantane(page, lu.id);
     expect(apresModif.rev).toBeGreaterThan(lu.rev);
-    // Relecture R3, constat : l'écran ne laisse pas confirmer sur la révision dépassée. La fiche est remontée à chaque révision
-    // (`ProjectPage.tsx`, clé `id:rev`) : la fenêtre d'examen se ferme, la fiche montre la nouvelle révision, rien n'est migré.
+    // La fenêtre d'examen reste ouverte et relit son plan sur la nouvelle révision ; rien n'est migré sans le bouton.
+    await expect(dialog.getByRole('button', { name: 'Passer à la version 1.1.0' })).toBeEnabled();
+    await dialog.getByRole('button', { name: 'Annuler' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(`révision ${apresModif.rev}`)).toBeVisible();
     await expect(page.getByLabel('Description')).toHaveValue('Créneau d’intervention déplacé.');

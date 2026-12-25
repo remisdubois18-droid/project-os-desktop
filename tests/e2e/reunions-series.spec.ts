@@ -60,7 +60,7 @@ test('réunion qui se répète, ordre du jour chronométré, points repris et su
   await r1.getByLabel('Intervenant').fill('Camille Test');
   await r1.locator('[data-agenda-form]').getByRole('button', { name: 'Enregistrer' }).click();
   await expect(points.nth(1).locator('[data-agenda-plan]')).toHaveText('15 min, Décider, Camille Test');
-  await expect(points.nth(1)).toContainText('09:10');
+  await expect(points.nth(1)).toContainText('09 h 10');
   await points.nth(2).dragTo(points.nth(0));
   await expect(points.first()).toContainText('Divers');
   await r1.getByRole('button', { name: 'Descendre le point « Divers »' }).click();

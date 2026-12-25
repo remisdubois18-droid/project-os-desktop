@@ -79,6 +79,8 @@ test('SAP-06 — texte d’un PDF lu dans une fenêtre cachée en bac à sable, 
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’Espace de travail').fill('Lecture');
+  // Le dossier proposé suit le nom : attendu ici, il ne s'écrit pas par-dessus la saisie sur un ordinateur lent.
+  await expect(page.getByLabel('Dossier de l’Espace de travail')).toHaveValue(/Lecture$/);
   await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Lecture'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');

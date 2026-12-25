@@ -392,6 +392,20 @@ describe('fenêtre qui se ferme : un texte tapé serait-il perdu ?', () => {
     expect(l.typedIn(() => true, [])).toBe(false);
   });
 
+  it('texte envoyé, champ vidé par l’écran, puis autre saisie effacée : rien à perdre ; retapé et repris sans envoi, il compte de nouveau', () => {
+    const l = new TypingLedger();
+    const f = field(l, 'Ana Prestataire', 'Personne à inscrire');
+    l.passed({ params: { name: 'Ana Prestataire' }, at: nextRank() });
+    f.value = '';
+    type(l, f, 'J. Martin');
+    expect(l.typedIn(() => true, [])).toBe(true);
+    type(l, f, '');
+    expect(l.typedIn(() => true, [])).toBe(false);
+    type(l, f, 'Ana Prestataire');
+    f.value = '';
+    expect(l.typedIn(() => true, [])).toBe(true);
+  });
+
   it('champ que l’écran enregistre seul : il répond pour lui-même', () => {
     const l = new TypingLedger();
     field(l, 'Nouveau titre').state = 'waiting';

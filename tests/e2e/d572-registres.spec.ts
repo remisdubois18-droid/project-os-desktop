@@ -64,7 +64,7 @@ test('décision remplacée, changement en retard, livrable validé avec réserve
   await expect(chiffres.locator('[data-figure="pending"]')).toContainText('2');
   await expect(chiffres.locator('[data-figure="late"]')).toContainText('1');
   await expect(chiffres.locator('[data-figure="review"]')).toContainText('1');
-  await expect(page.getByText('En retard de 3 jours')).toBeVisible();
+  await expect(page.getByText('3 jours de retard')).toBeVisible();
   const interne = page.locator('.decision-register tr[data-item-ref="D-1"]');
   await interne.locator('.decision-details > summary').click();
   await expect(interne).toContainText('Externe : plus sûr');

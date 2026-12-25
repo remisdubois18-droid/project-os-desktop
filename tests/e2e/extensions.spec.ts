@@ -159,8 +159,8 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   // l'opération est dans le détail de l'événement (le plus récent d'abord : la désinstallation).
   const table = page.locator('.history-audit-table');
   await expect(table).not.toContainText('extensions.uninstalled');
-  const extensionRows = table.locator('tbody tr', { hasText: 'exemple.suivi_leger' });
-  await expect(extensionRows.first()).toContainText('Extension · exemple.suivi_leger');
+  const extensionRows = table.locator('tbody tr', { hasText: 'Extension « Suivi léger (exemple) »' });
+  await expect(extensionRows.first()).toContainText('Extension · Extension « Suivi léger (exemple) » désinstallée');
   await extensionRows.first().getByRole('button', { name: /Détail/ }).click();
   await expect(table.locator('.history-audit-detail').first()).toContainText('désinstallée');
   await app.close();

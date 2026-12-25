@@ -172,7 +172,7 @@ test('« Imprimer » : tableau de bord puis portefeuille ; zone seule, menu cach
 
   // Rendu imprimé réel : menu absent, titre, retards et fin du contenu présents ; plusieurs pages, rien de coupé.
   const pdf = await printedText(app, page, 'dashboard');
-  for (const w of ['Tableau de bord', 'Refonte intranet', 'En retard', 'Action en retard numéro 1', 'Décisions attendues', 'Choisir']) expect(pdf.text, w).toContain(w);
+  for (const w of ['Tableau de bord', 'Refonte intranet', 'En retard', 'Action en retard numéro 1', 'Décisions à prendre', 'Choisir']) expect(pdf.text, w).toContain(w);
   // Contenu plus long qu'une page : plusieurs pages, et le dernier encart (« Dernières modifications ») est imprimé.
   console.log(`pages imprimées du tableau de bord : ${pdf.pages}`);
   expect(pdf.pages).toBeGreaterThanOrEqual(2);

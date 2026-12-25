@@ -168,7 +168,7 @@ test('images du portefeuille : tâches, demandes, programmes, rapport, choix sel
     await rubrique(page, 'Toutes les tâches');
     const colonne = (nom: string) => contenu.getByRole('region', { name: `Colonne ${nom}`, exact: true });
     await expect(colonne('Bloqué')).toContainText('Commander le mobilier');
-    await expect(colonne('En cours')).toContainText('3 j de retard');
+    await expect(colonne('En cours')).toContainText('3 jours de retard');
     await expect(colonne('Terminé')).toContainText('Recenser les besoins');
     await ecarter();
     await photoGuide(page, 'img-toutes-taches');

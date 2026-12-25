@@ -159,7 +159,6 @@ test('images du guide : documents, réunions, schémas', async () => {
     await contenu.getByRole('button', { name: /Préparer la mise en ligne/ }).click();
     await page.getByRole('button', { name: 'Modifier dans Project OS' }).click();
     const editeur = page.getByTestId('native-editor');
-    await page.getByTestId('native-start').click();
     await expect(editeur).toHaveAttribute('data-native-mode', 'edit');
     await editeur.getByTestId('page-input').getByText('Contacts utiles').click();
     await page.keyboard.press('End');
