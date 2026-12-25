@@ -176,11 +176,11 @@ function DraftEditor({
       const { bodies: mine, recovered: before, saved } = typing.current;
       const text = (key: string) => tidy(draft.sections.find((s) => s.key === key)?.body ?? '');
       // À ne pas proposer : ce qui est tapé en ce moment, déjà à l'écran (réuni ou non à la saisie du bandeau) ; un texte enregistré
-      // d'ici, même réuni depuis avec un autre ; une copie faite par cet écran pendant que la personne continuait de taper (`own`).
+      // d'ici, même réuni depuis avec un autre ; une copie faite par cet écran (`own`), dont la suite est tapée.
       const own = copied !== null && typing.current.copies.includes(copied.copy.value);
       const typed = Object.keys(mine).filter((k) => tidy(mine[k]!) !== text(k));
       const onScreen = (k: string, v: string) => typed.includes(k) && (own || before?.bodies[k] !== undefined || tidy(v) === tidy(mine[k]!));
-      const done = ([k, v]: [string, string]) => tidy(v) === text(k) || (saved[k] !== undefined && (tidy(v) === tidy(saved[k]) || (own && text(k) === tidy(saved[k]))));
+      const done = ([k, v]: [string, string]) => tidy(v) === text(k) || (saved[k] !== undefined && tidy(v) === tidy(saved[k]));
       const found = Object.entries(copied?.bodies ?? {});
       const fresh = found.filter((e) => !onScreen(...e) && !done(e));
       const offered = Object.fromEntries([...Object.entries(before?.bodies ?? {}).filter((e) => !done(e)), ...fresh]);
