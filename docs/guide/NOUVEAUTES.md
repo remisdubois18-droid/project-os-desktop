@@ -2,7 +2,7 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.9.1 — en préparation
+## 0.10.0 — en préparation
 
 ### En bref
 
@@ -15,7 +15,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Écrivez vos documents dans Project OS et rangez-les dans des dossiers. Chaque page est un vrai fichier Word.
 - Reliez vos agendas, votre messagerie, vos canaux de discussion et vos outils de suivi. Rien n’est envoyé sans votre accord.
 - L’Espace de travail se verrouille tout seul. Une clé de secours à imprimer le rouvre si vous oubliez le mot de passe.
-- Mettez à jour tous vos ordinateurs : la version 0.9.0 ne peut plus ouvrir un Espace de travail déjà ouvert avec celle-ci.
+- Mettez à jour tous vos ordinateurs : les versions 0.9.0 et 0.9.1 ne peuvent plus ouvrir un Espace de travail déjà ouvert avec celle-ci.
 
 ### Travailler en équipe
 
@@ -190,7 +190,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Sauvegarde et protection des données
 
 - À la première ouverture, Project OS fait une copie de sécurité, puis met votre Espace de travail à jour.
-- La version 0.9.0 ne peut alors plus l’ouvrir, ni restaurer les nouvelles sauvegardes. Mettez à jour tous vos ordinateurs.
+- Les versions 0.9.0 et 0.9.1 ne peuvent alors plus l’ouvrir, ni restaurer les nouvelles sauvegardes. Mettez à jour tous vos ordinateurs.
 - La sauvegarde comprend l’Espace de travail et les dossiers des projets, et le dit projet par projet. Une sauvegarde manquée est rattrapée.
 - Dans Paramètres › Sauvegarde et restauration, « Autres gestes » permet de vérifier, restaurer, exporter ou programmer une sauvegarde.
   Une nouvelle sauvegarde programmée garde les 10 dernières copies.

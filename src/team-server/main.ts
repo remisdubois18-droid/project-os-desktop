@@ -237,8 +237,10 @@ async function run(argv: string[]): Promise<void> {
 }
 
 /** Les pannes courantes du système, dites en français. */
-function said(e: NodeJS.ErrnoException & { port?: number; address?: string; hostname?: string }): string {
-  const { code, path: at = '', port } = e;
+function said(e: NodeJS.ErrnoException & { dest?: string; port?: number; address?: string; hostname?: string }): string {
+  const { code, port } = e;
+  // Un fichier remplacé porte d'abord un nom provisoire, qui n'aide personne : on nomme sa place.
+  const at = e.dest ?? e.path ?? '';
   switch (code) {
     case 'EACCES':
     case 'EPERM':
