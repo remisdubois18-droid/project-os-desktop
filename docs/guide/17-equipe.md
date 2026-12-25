@@ -529,6 +529,7 @@ Ses heures déjà reçues restent à son nom.
 Ce geste sert quand le dossier a été déplacé, ou pour passer du dossier au serveur et l’inverse.
 
 1. En bas de la page **Équipe**, dépliez **Dossier partagé de l’équipe** ou **Serveur de l’équipe**.
+   Si le dossier n’est plus à sa place, le bouton est déjà en haut de la page.
 2. Cliquez sur **Changer d’endroit…** et indiquez le nouvel endroit.
 3. Cliquez sur **Échanger à cet endroit**. S’il y a beaucoup à reprendre, attendez quelques minutes.
 4. Chaque personne refait ce choix sur chacun de ses ordinateurs. En attendant, les deux endroits ne se voient pas.

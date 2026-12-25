@@ -35,6 +35,11 @@ const html = (props: Partial<Parameters<typeof DeletedItemBanner>[0]> = {}) =>
   renderToStaticMarkup(createElement(DeletedItemBanner, { item: item(), project: { status: 'active' }, busy: false, onRestore: noop, ...props }));
 
 describe('bandeau « supprimé » de la fiche', () => {
+  it('projet partagé, sans le droit de restaurer : pas de bouton, la phrase dit à qui le demander', () => {
+    const out = html({ barred: true });
+    expect(out).not.toContain('<button');
+    expect(out).toMatch(/Cet élément a été supprimé le .*\. Pour le récupérer, demandez à la personne responsable du projet\./);
+  });
   it('la date, puis le bouton « Restaurer A-1 » (nom accessible avec la référence)', () => {
     const out = html();
     expect(out).toMatch(/Cet élément a été supprimé le .*\./);

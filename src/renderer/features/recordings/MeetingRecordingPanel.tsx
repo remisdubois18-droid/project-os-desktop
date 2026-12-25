@@ -23,7 +23,7 @@ import { CAPTURE_SOURCE_LABELS, captureSourceStore, SYSTEM_AUDIO_SUPPORT, useCap
 import { captureClock, liveCapture, otherCaptureText, useCapturedSeconds, useLiveCapture } from './live-capture';
 import { MIC_TEST_BLOCKS_CAPTURE, useMicrophoneTestActive } from './MicrophoneTest';
 import { Sign } from '../../components/icons';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { projectWritable, teamReadNote } from '../../../core/domain/project-writable';
 
 /**
  * Choix de la source du son avant le démarrage (rd-0e) : gardé par réunion sur ce poste ; le même composant est montré
@@ -108,6 +108,7 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
   const orphans = others.filter((c) => c.status === 'active' || c.status === 'paused');
   const interrupted = others.filter((c) => c.status === 'interrupted');
   const readOnly = !projectWritable(ctx.project.project, 'reunions');
+  const readOnlyTeam = ctx.project.project.status === 'active' ? teamReadNote(ctx.project.project, 'reunions') : null;
   const canStart = (!!s.recordingConsent || !!integrated?.ready) && ctx.editable && !readOnly && !view.running && !busy;
 
   const Root = integrated ? 'div' : 'section';
@@ -121,7 +122,7 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
       <ErrorBanner error={error ?? (view.incident?.meeting.meetingId === meetingId ? view.incident.error : null)} />
       {readOnly && (
         <p className="small muted" data-readonly="project-closed">
-          Projet clôturé : lecture seule.
+          {readOnlyTeam ?? 'Projet clôturé : lecture seule.'}
         </p>
       )}
       <p className="small">

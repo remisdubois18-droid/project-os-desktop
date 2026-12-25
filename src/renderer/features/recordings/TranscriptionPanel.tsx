@@ -23,7 +23,7 @@ import { TranscriptImportDialog } from './TranscriptImportDialog';
 import type { Access } from './TranscribeStep';
 import { engineView } from './transcription-model';
 import { ONLINE_LIMIT_NOTE } from './transcription-text';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { projectWritable, teamReadNote } from '../../../core/domain/project-writable';
 
 const EXTENSIONS = Object.keys(RECORDING_AUDIO_TYPES);
 
@@ -49,8 +49,10 @@ export function CaptureGapsView({ captures }: { captures: readonly CaptureSummar
  * Raison pour laquelle le test du micro est indisponible (r3-micro ; D-304), `null` s'il est disponible : **une seule règle**, lue par
  * ce panneau et par l'encart « Avant la séance » (r3-avant).
  */
-export function micTestUnavailableReason(p: { projectClosed: boolean; editable: boolean; captures: readonly Pick<CaptureSummary, 'status'>[] }): string | null {
-  return p.projectClosed
+export function micTestUnavailableReason(p: { projectClosed: boolean; teamNote?: string | null; editable: boolean; captures: readonly Pick<CaptureSummary, 'status'>[] }): string | null {
+  return p.teamNote
+    ? p.teamNote
+    : p.projectClosed
     ? 'Projet clôturé : le test du micro est indisponible.'
     : !p.editable
       ? 'Réunion annulée : le test du micro est indisponible.'
@@ -87,7 +89,8 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   if (!state.data) return state.error ? <ErrorBanner error={state.error} /> : <Spinner />;
   const s = state.data;
   const projectClosed = !projectWritable(ctx.project.project, 'reunions');
-  const access: Access = projectClosed ? 'project_closed' : !ctx.editable ? 'meeting_cancelled' : 'ok';
+  const teamNote = ctx.project.project.status === 'active' ? teamReadNote(ctx.project.project, 'reunions') : null;
+  const access: Access = teamNote ? 'team_read' : projectClosed ? 'project_closed' : !ctx.editable ? 'meeting_cancelled' : 'ok';
   const consentInForce = !!s.recordingConsent;
   /** Case d'information cochée et notice enregistrée : le premier geste donne l'accord. */
   const ready = consentInForce || (!!s.notice && informed);
@@ -108,12 +111,13 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const lost = (recId: string) => s.captures.find((c) => c.recordingId === recId && c.status === 'recovered')?.note ?? null;
   const canImport = ready && ctx.editable && !projectClosed && !busy;
   // Test du micro (r3-micro ; D-304) : sans accord, rien n'est enregistré ; indisponible pendant une capture, et dit pourquoi.
-  const micTestBlocked = micTestUnavailableReason({ projectClosed, editable: ctx.editable, captures: s.captures });
+  const micTestBlocked = micTestUnavailableReason({ projectClosed, teamNote, editable: ctx.editable, captures: s.captures });
 
   return (
     <section className="card transcription-panel" aria-label="Transcription de la réunion" data-recording-panel={meetingId}>
       <h3>Transcription</h3>
       <ErrorBanner error={error} />
+      {access === 'team_read' && <p className="small muted">{teamNote}</p>}
       {access === 'project_closed' && (
         <p className="small muted" data-readonly="project-closed">
           Projet clôturé : lecture seule.
