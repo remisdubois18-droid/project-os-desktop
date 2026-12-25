@@ -679,8 +679,6 @@ C’est pourquoi trois administrateurs valent mieux que deux.
 
 - **Un ordinateur retiré trop tôt** a emporté le travail d’une personne ? Un administrateur ouvre le menu de sa ligne et choisit « Rendre le travail
   de… ». L’ordinateur, lui, ne revient pas.
-- **Retirer pour de bon…** empêche un ordinateur déjà sorti de revenir. L’équipe retrouve ce qu’il avait envoyé avant. S’il a été volé, parlez-en
-  d’abord avec la personne.
 
 ### Fermer l’équipe
 
