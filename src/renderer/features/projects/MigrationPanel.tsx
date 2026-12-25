@@ -254,7 +254,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={busy || !p || p.blocking.length > 0 || unchosen || (p.dataLoss.length > 0 && !acceptLoss)} onClick={() => void migrate()}>
+          <Button variant="primary" disabled={busy || !p || plan.loading || plan.failed || p.blocking.length > 0 || unchosen || (p.dataLoss.length > 0 && !acceptLoss)} onClick={() => void migrate()}>
             {switching ? `Passer à « ${target.name} » v${toVersion}` : `Passer à la version ${toVersion}`}
           </Button>
         </>

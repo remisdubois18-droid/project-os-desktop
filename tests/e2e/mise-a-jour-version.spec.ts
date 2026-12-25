@@ -57,7 +57,7 @@ const redite = (phrase: string): string | undefined =>
 const VOULUES: Difference[] = [
   {
     raison: 'Titres et explications écrits par le logiciel, dits plus simplement en version 2 : chaque phrase est nommée dans `PHRASES`.',
-    est: ({ ou, avant, apres }) => /^(portefeuille|.+ · (risques|budget|charge)) \/ /.test(ou) && /( label| rule| message| text|(rules|explanations)\[\d+\])$/.test(ou) && typeof avant === 'string' && redite(avant) === apres,
+    est: ({ ou, avant, apres }) => /^(portefeuille|.+ · (risques|budget|charge)) \/ /.test(ou) && /( label| rule| message| text|(rules|explanations)\[\d+\])$/.test(ou) && typeof avant === 'string' && typeof apres === 'string' && redite(avant) === apres,
   },
   {
     raison: 'La version 2 apporte des éditions plus récentes des méthodes livrées ; le Journal dit leur installation. Les projets gardent la leur.',

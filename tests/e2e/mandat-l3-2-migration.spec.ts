@@ -305,7 +305,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     await api(page, 'projects.update', { id: lu.id, rev: lu.rev, description: 'Créneau d’intervention déplacé.' });
     const apresModif = await instantane(page, lu.id);
     expect(apresModif.rev).toBeGreaterThan(lu.rev);
-    // La fenêtre d'examen reste ouverte et relit son plan sur la nouvelle révision ; rien n'est migré sans le bouton.
+    // La fenêtre d'examen reste ouverte (le plan est relu, bouton éteint pendant la lecture) ; rien n'est migré sans le bouton.
     await expect(dialog.getByRole('button', { name: 'Passer à la version 1.1.0' })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Annuler' }).click();
     await expect(dialog).toBeHidden();
