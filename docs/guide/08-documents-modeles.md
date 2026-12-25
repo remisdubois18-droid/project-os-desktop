@@ -13,7 +13,7 @@ Tout part de la rubrique **Documents** du projet :
 | Ranger un fichier que vous avez déjà | **Ajouter un document…** |
 | Faire une note de cadrage ou un autre livrable courant | **Créer un livrable (note de cadrage…)** |
 | Remplir un de vos modèles | **Générer un document** |
-| Faire un document par ligne d’une liste | **Autres gestes**, puis **Générer depuis une liste…** |
+| Faire un document par ligne d’une liste | Le menu « … » au-dessus de la liste, puis **Générer depuis une liste…** |
 
 Vos modèles se préparent dans **Modèles de documents**, dans la partie **Studio** du menu.
 
@@ -255,7 +255,7 @@ Il faut d’abord un modèle : voir « Préparer un modèle », plus bas.
 
 1. Dans le modèle, donnez aux champs le nom des colonnes, par exemple `{{Nom}}`. Pour « Code postal », écrivez `{{Code_postal}}`.
 2. Sur la fiche du modèle, cliquez sur **Remplir les autres champs depuis une liste**, enregistrez les liens, puis publiez.
-3. Dans le projet, cliquez sur **Autres gestes**, puis **Générer depuis une liste…**.
+3. Dans le projet, ouvrez le menu « … » au-dessus des documents, puis **Générer depuis une liste…**.
 4. Choisissez le **Modèle**, la **Liste (classeur ou CSV)** et, s’il y en a plusieurs, la **Feuille**.
 5. Choisissez la colonne du **Titre de chaque document** et relisez les premières lignes.
 6. Cliquez sur **Générer 12 documents**. Le bouton dit le nombre.
@@ -505,7 +505,7 @@ Une recherche ou un filtre donne une seule liste. Chaque ligne dit alors dans qu
 
 ### Créer un dossier et y ranger un document
 
-1. Dans **Autres gestes**, choisissez **Nouveau dossier…**.
+1. Dans le menu « … » au-dessus de la liste, choisissez **Nouveau dossier…**.
 2. Donnez son nom, puis cliquez sur **Créer le dossier**.
 3. Glissez un document sur le dossier. Vous pouvez aussi ouvrir le document et cliquer sur **Ranger dans un dossier…**, sous le titre.
 
@@ -658,7 +658,8 @@ Vous modifiez le document dans Word, Excel, PowerPoint ou LibreOffice, et Projec
 2. Modifiez le fichier, enregistrez-le et fermez-le.
 3. Revenez dans Project OS. Une nouvelle version « Modifiée hors application » est créée.
 
-Rien n’apparaît ? Cliquez sur **Vérifier les fichiers modifiés**, au-dessus de la liste. Un fichier encore ouvert ne peut pas être relu.
+Rien n’apparaît ? Au-dessus de la liste, ouvrez le menu « … », puis cliquez sur **Vérifier les fichiers modifiés**. Un fichier encore ouvert ne
+peut pas être relu.
 
 **À savoir :**
 
