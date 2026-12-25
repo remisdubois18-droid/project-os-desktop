@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createPublicKey, type KeyObject } from 'node:crypto';
 import { join } from 'node:path';
 import { keyFingerprint } from '../../src/backend/modules/extensions/signature';
+import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { buildExtension, neutralMethod, publisherKey, type ExtensionSpec } from '../fixtures/extensions/builder';
 import { excelSerial, writeXlsx, type XlsxCell } from '../fixtures/imports/xlsx-builder';
@@ -136,6 +137,13 @@ test('images du guide : import d’un tableau, extension installée, permissions
       permissions: ['data.read', 'schedule', 'data.write', 'files.choose'],
     });
     const demande = await inspecter(page, relances);
+    // Windows : le code est refusé et le dit ; la fenêtre d'accord n'y existe pas, son image se prend sous Linux.
+    const refus = codeExtensionsDisabledMessage(process.platform);
+    if (refus !== null) {
+      await expect(demande.getByRole('alert').filter({ hasText: refus })).toHaveCount(1);
+      await expect(demande.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
+      return;
+    }
     const accord = demande.getByRole('region', { name: 'Accord des permissions' });
     await accord.getByLabel(/Accorder « Lire des données »/).check();
     await accord.getByLabel('Portée').selectOption({ label: 'Un projet (fiche et éléments)' });
