@@ -2,491 +2,717 @@
 
 [Retour au sommaire](README.md)
 
+Première fois ? Suivez le [Départ rapide](00-depart-rapide.md) : il vous mène pas à pas jusqu’au premier projet partagé.
+
 ## À quoi ça sert
 
-Plusieurs personnes travaillent sur les mêmes projets, chacune avec Project OS sur son ordinateur. Les ordinateurs échangent leurs
-modifications par un **dossier partagé** que toute l’équipe peut ouvrir, ou par un **petit serveur**. L’équipe choisit. Dans les deux cas,
-ce qui s’y trouve est chiffré.
+Plusieurs personnes travaillent sur les mêmes projets, chacune avec Project OS sur son ordinateur. Chacun garde ses projets chez lui et
+peut travailler sans réseau. Les ordinateurs s’échangent ensuite les modifications.
 
-Le dossier ne demande aucune installation. Le serveur convient à une équipe sans dossier commun ; une personne doit l’installer sur une
-machine qui reste allumée ([mode d’emploi](SERVEUR-EQUIPE.md)). Le fichier à installer, `Project-OS-Serveur-equipe-…-windows.zip`, est remis
-avec l’installateur de Project OS.
+La page **Équipe** se trouve dans la partie **Portefeuille**, groupe **Projets**, après **Liste des personnes**.
 
-Rien n’est partagé d’office : personne ne voit vos projets tant que vous ne les partagez pas, un par un.
+**Rien n’est partagé d’office.** Vos projets restent à vous seul tant que vous ne les partagez pas, un par un.
 
-## Où le trouver
+### Ce qui est partagé et ce qui ne l’est pas
 
-Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après **Liste des personnes**.
+| Quoi | Qui le reçoit |
+|---|---|
+| Un projet que vous partagez, avec tout son contenu | Les personnes à qui vous l’ouvrez |
+| Les méthodes, les modèles de documents publiés et les jours de travail | Toute l’équipe |
+| Les demandes et les arbitrages du portefeuille | Les administrateurs |
+| Un projet que vous ne partagez pas, vos notes et vos réglages | Personne |
+
+La liste complète est dans [Ce qui est commun, ce qui reste chez vous](#ce-qui-est-commun-ce-qui-reste-chez-vous).
+
+## Choisir comment échanger
+
+Une équipe échange par un **dossier partagé** ou par un **petit serveur**. Pour passer un seul projet à quelqu’un, un fichier suffit.
+
+| À comparer | Dossier partagé | Petit serveur | Échange par fichier |
+|---|---|---|---|
+| Convient à | Une équipe qui a déjà un dossier commun | Une équipe sans dossier commun | Un projet à prêter ou à donner |
+| À installer | Rien | Un programme, sur une machine qui reste allumée | Rien |
+| Travailler à plusieurs en même temps | Oui | Oui | Non, une personne à la fois |
+| Mises à jour | Toutes seules | Toutes seules | À la main |
+| Droits de chaque personne | Oui | Oui | Non |
+| Documents et pièces jointes | Oui | Oui | Pas dans le fichier |
+| Ce qui passe par là | Chiffré | Chiffré | Un fichier en clair |
+| Mode d’emploi | Ce chapitre | Ce chapitre et [l’installation](SERVEUR-EQUIPE.md) | [Chapitre 16](16-partage-de-projet.md) |
+
+Pour le petit serveur, le fichier à installer, `Project-OS-Serveur-equipe-…-windows.zip`, est remis avec l’installateur de Project OS.
+
+Vous pouvez commencer par un dossier et passer au serveur plus tard, ou l’inverse.
 
 ## Créer une équipe
 
-1. Cliquez sur **Créer une équipe…**.
-2. Donnez le nom de l’équipe, votre nom et le nom de cet ordinateur.
-3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **réservé à l’équipe**, qui est sauvegardé et où chacun a le droit
-   **Modification** ; il est essayé tout de suite. **Un petit serveur** : collez son adresse entière, avec son code. Si l’endroit ne convient
-   pas, l’écran dit pourquoi.
-4. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
-
-**Ne restez pas seul administrateur.** Si votre seul ordinateur se perd, plus personne ne pourra inviter ni retirer quelqu’un. Dès
-qu’une personne est entrée, la page le rappelle en tête. Elle propose d’imprimer [une feuille de secours](#feuille-de-secours),
-de **Nommer un second administrateur…** ou d’**Ajouter un ordinateur…**.
-
-## Inviter une personne
-
-Inviter est réservé aux **administrateurs** de l’équipe.
-
-1. Onglet **Membres**, bouton **Inviter une personne…**, puis choisissez la personne. Si elle n’est pas dans la
-   liste, écrivez son prénom et son nom. Une personne déjà dans l’équipe ne peut pas être choisie.
-2. **Obtenir le code** montre un code, une seule fois. Il sert une fois et vaut sept jours.
-3. Donnez-le de vive voix ou par message, jamais dans le dossier partagé.
-4. La personne ouvre **Équipe**, clique sur **J’ai reçu un code…** et choisit le même dossier, ou colle l’adresse du serveur. Le bouton
-   **Copier l’adresse** la donne, sous le code.
-5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés. La
-   fenêtre du code se ferme seule quand la demande arrive. Comparez les mots de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
-6. Dès son entrée, la fenêtre de ses projets s’ouvre. Choisissez l’accès de chaque projet, puis **Enregistrer les accès**. Vous pouvez aussi le
-   faire plus tard. Si vous n’avez aucun projet partagé à lui ouvrir, la fenêtre ne s’ouvre pas.
-
-Tant que rien ne s’affiche, l’écran de la personne qui entre nomme l’ordinateur attendu : Project OS doit y être ouvert. Si elle renonce, ou si
-vous annulez l’invitation, l’autre écran le dit au prochain échange.
-
-Si un code fait sur cet ordinateur attend déjà cette personne, Project OS demande s’il faut le remplacer. L’ancien ne sert alors plus.
-
-Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
-compare alors les mots entre ses deux ordinateurs.
-
-**Si la personne se servait déjà de Project OS**, elle garde ses projets. À son entrée :
-
-- les **jours de travail** de l’équipe remplacent ceux réglés sur son ordinateur. **À vérifier** montre les anciens, le Journal en garde la liste ;
-- la **capacité** qu’elle avait réglée pour elle-même reste, et part à l’équipe.
-
-## Changer un nom
-
-- **L’équipe** : bouton **Renommer l’équipe…**, en haut de la page. Réservé aux administrateurs.
-- **Une personne** : son menu, **Renommer…**. Réservé aux administrateurs. Le nom change aussi sur sa fiche et dans les projets partagés.
-- **Un ordinateur** : dépliez vos ordinateurs, puis **Renommer…**. Chacun nomme les siens.
-
-Une personne garde ce qui lui a été demandé sous son ancien nom, par exemple un visa à donner. Le nom d’une autre personne de l’équipe ne peut
-pas être repris, même si elle ne le porte plus.
-
-## Partager un projet
-
-Onglet **Projets partagés**, bouton **Partager un projet…**, ou carte **Partage avec l’équipe** de la **Fiche projet**. Pour chaque personne,
-choisissez :
-
-- **Aucun accès** : elle ne voit pas le projet ;
-- un **profil** : elle lit tout le projet, peut le commenter, et change ce que le profil permet ;
-- **Responsable** : elle peut tout changer dans le projet, et l’ouvrir à d’autres. Seuls un administrateur et la personne qui a partagé le projet
-  peuvent nommer un responsable ou arrêter le partage.
-
-Au moment de partager, **Toute l’équipe** règle toutes les lignes d’un coup. Chacune reste modifiable. Ensuite, dans **Accès…**, chaque choix est
-enregistré tout de suite.
-
-**Pour une personne et plusieurs projets** : onglet **Membres**, menu de la personne, **Ses projets…**. Choisissez l’accès de chaque projet, ou le
-même pour tous ceux qu’elle n’a pas. **Enregistrer les accès** ne pose qu’une question. Si un accès est refusé, aucun ne change.
-
-Un **administrateur** règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts. Le bouton **Accès…** est sur la
-ligne du projet. Il n’en reçoit rien pour autant. S’il se nomme responsable, les autres le voient. Le projet arrive chez lui dès qu’une personne
-qui l’a déjà a échangé.
-
-Sous le nom d’un projet, la liste dit ce qui demande votre attention :
-
-- **Ce projet n’a plus de responsable** : la personne est partie. Un administrateur en nomme une autre avec **Accès…** ;
-- **Une autre copie de ce projet est déjà sur cet ordinateur** : elle vient d’un fichier, ou d’un partage précédent. Rien ne s’échange avec elle ;
-- **À la corbeille**, **Pas encore reçu** ou **Il ne vous est pas ouvert**.
-
-### Prendre le projet de l’équipe quand vous en avez déjà une copie
-
-Cliquez sur **Accès…**, puis sur **Prendre celle de l’équipe…**. Le bouton est aussi dans la **Fiche projet**.
-
-- Votre copie reste sur cet ordinateur, à part, sous le nom « … (ma copie) ». Vous y retrouvez tout : éléments, planning, temps, réunions,
-  documents, pièces jointes et historique. Son code change, les numéros des éléments ne changent pas ;
-- Celle de l’équipe arrive aux échanges suivants ;
-- Rien n’est mélangé et rien de votre copie ne part. Pour garder une saisie, refaites-la dans le projet de l’équipe.
-
-Fermez d’abord les documents de ce projet ouverts dans un autre logiciel. Ce geste attend dans deux cas :
-
-- votre copie est prêtée ou empruntée : terminez d’abord ce prêt ;
-- ses documents sont dans un dossier à part : ramenez-les d’abord dans l’Espace de travail.
-
-Dans votre copie, un compte rendu en préparation peut demander à être mis à jour. Un questionnaire déjà envoyé n’y
-est plus reconnu : exportez-le de nouveau.
-
-Un accès changé vaut tout de suite. Si l’écran répond que **cet ordinateur n’a pas encore lu tout le projet**, laissez un échange se faire, puis
-recommencez. Donner un accès n’attend pas. Retirer celui d’une personne qui n’est pas responsable non plus.
-
-L’écran demande de confirmer avant d’ouvrir le projet à une personne, de nommer un responsable ou de
-retirer un accès ou ce rôle.
-
-**Un partage arrêté puis repris** relie de nouveau les copies. Ce que chacun a écrit entre-temps part si ses droits le permettent. Le reste va dans
-**À vérifier**.
-
-**Un projet déjà échangé par fichier** : un projet que vous avez prêté ou donné ne se partage pas, ni un projet qu’on vous a prêté. Reprenez-le
-d’abord, ou demandez à qui le tient de le partager. Si l’équipe partage un projet dont vous aviez déjà une copie, les deux ne se mélangent pas :
-**À vérifier** le dit. Supprimez votre copie définitivement pour recevoir celle de l’équipe.
-
-**À savoir :** une personne retirée garde ce qu’elle a déjà reçu sur ses ordinateurs. Plus rien ne lui est envoyé ensuite.
-
-Quand votre accès à un projet est retiré, le projet reste sur votre ordinateur, **en lecture**. Une phrase en haut du projet dit depuis quand.
-**Retirer de cet ordinateur…** l’enlève de chez vous. Rien ne change pour l’équipe, et le projet revient en entier si l’accès vous est rendu.
-La fenêtre dit d’abord ce qui serait perdu : les modifications faites ici qui ne sont jamais parties.
-Le dossier des documents du projet n’est pas effacé.
-
-## Savoir qui a changé un accès
-
-Ouvrez le **Journal**, type **Équipe**. Il dit qui a fait le geste, et quand : projet partagé, accès donné ou retiré, responsable nommé, partage arrêté,
-profil créé, changé ou supprimé, personne entrée ou retirée. Le geste d’un collègue s’y inscrit au premier échange qui suit, avec son nom et sa date.
-
-- Sur un projet, vous lisez ce qui s’est passé pendant qu’il vous était ouvert. Un administrateur lit tout, mais un projet qu’il n’a pas reçu
-  reste sans nom.
-- Un ordinateur qui vient d’entrer dans l’équipe ne lit que la suite.
-- **Geste resté sans effet** : l’équipe l’a refusé après coup, par exemple parce que la personne n’était déjà plus administratrice.
-
-## Temps, affectations et capacités
-
-Dans un projet partagé, ces saisies arrivent chez tous ses membres : les temps passés, le reste à faire, les affectations, les visas, et le
-nom et la capacité des personnes citées. Chaque membre a une seule fiche, la même sur chaque ordinateur. Il change sa capacité ; un
-administrateur change son nom. Pour les autres personnes, votre liste reste la vôtre : renommer ou fusionner ne change pas celle de vos collègues.
-
-**Ce que tous ne lisent pas :** le **taux** d’une personne et la **note** écrite sur un temps partent fermés. Seuls leurs lecteurs ont de quoi
-les ouvrir ; l’ordinateur des autres membres ne peut pas les lire.
-
-- **Taux** : les responsables du projet. Au partage, les taux de votre liste passent au projet, pour les seules personnes de ce projet.
-  Ils ne valent ensuite que pour lui, et chaque responsable peut les changer. Le reste de votre liste ne part pas.
-- **Note d’un temps** : la personne à qui sont les heures, et qui gère les temps.
-- Les autres membres voient à la place des coûts une phrase, jamais un faux total.
-- Un accès réduit retire ces taux et ces notes de l’ordinateur. Ce que la personne a lu ou noté avant ne se reprend pas.
-
-- Chacun saisit ses propres temps. Répartir le travail et viser demandent la modification de la rubrique **Temps**.
-- Si deux personnes répartissent le même élément en même temps, les deux saisies sont gardées. L’écran dit alors « % de trop ».
-
-**Quand une personne n’a plus accès au projet**, les heures déjà reçues restent à son nom. Celles qui arrivent ensuite ne
-comptent pas : **À vérifier** les montre à qui gère les temps, avec **Ajouter au projet** et **Écarter**. Son travail encore ouvert l’attend, et le
-projet le signale dans la rubrique **Ressources** et sous **Partage avec l’équipe**. **Choisir qui reprend…** le donne à quelqu’un en une fois.
-
-## Les profils
-
-Un profil dit, pour chaque partie d’un projet (tâches, risques, budget…), si la personne peut seulement **lire**, aussi **modifier**, ou
-aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajoute dans l’onglet **Profils**. L’onglet
-dit combien de fois chaque profil est donné. Un profil donné ne se supprime pas, et le modifier change les droits partout où il est donné.
-
-Même en **Lecture**, chacun peut commenter un élément, puis corriger ou supprimer ses propres commentaires. Rien d’autre ne change dans le
-projet.
-
-## Est-ce que tout est à jour ?
-
-La première ligne de la page répond : **Tout est à jour**, des modifications **à envoyer**, ou ce qui empêche l’échange. Sans le
-dossier ou le serveur, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
-
-Une longue réception, par exemple à l’entrée dans l’équipe, dit où elle en est. Vous pouvez travailler pendant ce temps, ou fermer
-Project OS : la suite reprend là où elle en est.
-
-Si un projet n’a plus de responsable, vos modifications peuvent y attendre. La même ligne le dit, avec le nom du projet. Elles partent quand un
-administrateur a échangé ou nommé un responsable.
-
-Hors de cette page, un bandeau ne paraît que si quelque chose vous attend ou vous concerne. C’est une demande d’entrée, deux ordinateurs à
-départager ou une de vos saisies à vérifier. C’est aussi un changement fait par un collègue, ou un échange qui a besoin de vous. Un dossier
-ou un serveur injoignable n’est annoncé qu’après une journée.
-
-Deux causes se disent aussitôt, avec le nom de l’ordinateur et de la personne :
-
-- **une heure fausse** : au-delà de cinq minutes d’écart, les envois attendent. Réglez l’heure dans Windows ;
-- **une version plus récente de Project OS** chez un collègue : mettez Project OS à jour sur cet ordinateur. Rien n’est perdu en attendant.
-
-## Si l’application s’arrête ou si l’endroit d’échange coupe
-
-Vous n’avez rien à refaire. Si Project OS s’arrête d’un coup pendant un échange, rouvrez-le : l’échange reprend où il en était, sans perdre ni
-doubler une modification. Si le dossier ou le serveur coupe, continuez à travailler, puis laissez l’ordinateur ouvert quand il revient. La
-première ligne de la page dit quand tout est parti.
-
-**À savoir :** tant qu’une modification est « à envoyer », elle n’existe que sur votre ordinateur. Vos sauvegardes restent utiles
-([chapitre 2](02-espace-sauvegarde.md)).
-
-## Changer d’endroit
-
-En bas de la page : **Dossier partagé de l’équipe** ou **Serveur de l’équipe**, puis **Changer d’endroit…**. Ce geste sert quand le dossier a été
-déplacé, et pour passer du dossier au serveur ou l’inverse. Chacun le refait sur chacun de ses ordinateurs. Vers un serveur neuf, un
-administrateur passe le premier.
-
-Ce qui était à l’ancien endroit est repris. Si une partie n’a pas pu suivre, l’écran le dit. Gardez alors l’ancien endroit tel quel. Si le
-serveur a seulement changé d’adresse, collez la nouvelle : rien n’est à reprendre.
-
-La **taille du dossier** partagé s’affiche au même endroit. Il garde tous les échanges de l’équipe et grandit avec eux. Au-delà de 1 Go,
-vérifiez qu’il reste assez de place sur ce serveur. Rien n’est bloqué.
-
-## Changer d’ordinateur
-
-Une sauvegarde contient vos projets, mais pas ce qui relie un ordinateur à l’équipe. Sur le nouvel ordinateur, un code le remplace.
-
-1. Sur l’ancien ordinateur, attendez **Tout est à jour**, puis faites une sauvegarde. Sur le nouveau, [restaurez-la](02-espace-sauvegarde.md#restaurer).
-2. Ouvrez **Équipe**. La page dit **Cet ordinateur n’est pas relié à l’équipe**. Vous pouvez travailler : vos modifications attendent.
-3. Demandez un code à un administrateur : menu de votre ligne, **Ajouter un ordinateur…**, et non **Inviter une personne…**. Si votre
-   ancien ordinateur marche encore, il peut donner ce code lui-même.
-4. Cliquez sur **J’ai reçu un code…**, puis comparez les trois mots. Vos projets sont toujours là, et vos modifications partent.
-5. Retirez l’ancien ordinateur : dépliez « ordinateurs » sur votre ligne, puis **Retirer…**.
-
-La même page paraît si les mots de passe gardés par Windows ont été effacés : les étapes 3 à 5 suffisent.
-
-**Personne ne peut donner de code ?** Servez-vous de votre [feuille de secours](#feuille-de-secours). Sans elle, **Garder cette copie hors de l’équipe…** fait des projets partagés vos propres copies. Elles ne se
-mettent plus à jour, même si vous revenez plus tard dans cette équipe. Vous pouvez ensuite créer une autre équipe et les y partager.
-
-## Feuille de secours
-
-Votre ordinateur est perdu, volé ou en panne ? Une feuille imprimée fait entrer un ordinateur neuf à sa place, sans code d’invitation. Chaque
-personne imprime la sienne. Ce n’est pas la clé de secours de l’Espace de travail : elle n’ouvre ni un Espace de travail, ni une sauvegarde.
-
-**L’imprimer et la garder**
-
-1. Onglet **Membres**, sous votre nom, cliquez sur **Imprimer une feuille de secours…**.
-2. Imprimez-la sur du papier, ou recopiez les mots à la main. Ils ne seront plus jamais montrés. Ne gardez pas de fichier PDF.
-3. Recopiez les trois mots demandés, puis cliquez sur **Garder cette feuille**. Elle servira après le prochain échange.
-4. Gardez-la sous clé, loin de l’ordinateur. Qui la trouve peut prendre votre place dans l’équipe.
-
-Avec un dossier partagé, la feuille porte son chemin. Avec un serveur, notez-y à qui demander l’adresse.
-
-**S’en servir**
-
-1. Sur l’ordinateur neuf, installez Project OS et ouvrez **Équipe**. Cliquez sur **J’ai une feuille de secours…**.
-2. Recopiez les mots dans l’ordre, nommez l’ordinateur, puis choisissez l’endroit où l’équipe échange.
-3. Cochez les ordinateurs perdus : ils sortent de l’équipe. Cliquez sur **Revenir dans l’équipe**.
-4. Si des envois manquent, la page dit quel ordinateur les a. Mieux vaut attendre qu’il ouvre Project OS.
-5. Vos projets partagés arrivent dès qu’un collègue qui les a ouvre Project OS.
-6. Détruisez la feuille : elle ne sert qu’une fois. Imprimez-en une autre.
-
-Les administrateurs voient ce retour en tête de leur page. Ils vous appellent, puis cliquent sur **C’est bien cette personne**. Si vous n’y êtes
-pour rien, qu’ils retirent tout de suite cet ordinateur.
-
-**L’annuler**
-
-Feuille égarée ? Sous votre nom, cliquez sur **Annuler cette feuille…**. En imprimer une autre annule aussi l’ancienne. Un administrateur
-peut annuler celle d’un collègue, depuis le menu de sa ligne.
-
-**Ce qu’elle ne rend pas :** ce que l’ordinateur perdu n’avait pas encore envoyé, et un projet que personne d’autre n’avait. Pour cela, il
-faut une [sauvegarde](02-espace-sauvegarde.md#restaurer).
-
-## Si le dossier partagé est perdu ou vidé
-
-**Pour l’éviter :** faites sauvegarder ce dossier avec les autres fichiers de l’équipe. Ne le videz jamais, et n’y effacez rien, même ce qui paraît
-ancien.
-
-Si cela arrive, chacun garde tout sur son ordinateur et continue à travailler. Si une sauvegarde du dossier existe, remettez-la à la même place :
-les ordinateurs y ajoutent ce qui manque. Sinon :
-
-1. Un **administrateur**, et un seul, prépare un dossier **vide** que toute l’équipe peut ouvrir et modifier. Si l’ancien dossier est toujours là,
-   mais vidé, il garde celui-là.
-2. Il clique sur **Changer d’endroit…**, choisit ce dossier, puis **Échanger à cet endroit**. L’écran pose une question :
-   **Faire repartir l’équipe ici**.
-3. Les autres choisissent ensuite ce même dossier avec **Changer d’endroit…**. S’il n’a pas changé de place, ils n’ont rien à faire.
-
-Chaque ordinateur y remet ce qu’il avait envoyé, et ce qu’il avait reçu des collègues partis ou absents. Un ordinateur resté éteint rejoint l’équipe
-plus tard, sans rien perdre. Un serveur perdu se remplace de la même façon par un dossier vide.
+Une seule personne crée l’équipe. Les autres la rejoignent avec un code.
+
+1. Ouvrez **Équipe** et cliquez sur **Créer une équipe…**.
+2. Remplissez **Nom de l’équipe**. Vérifiez **Votre nom dans l’équipe** et **Nom de cet ordinateur**.
+3. Sous **Où l’équipe échange**, choisissez **Un dossier partagé** ou **Un petit serveur**.
+4. Pour un dossier, cliquez sur **Choisir le dossier…**. Prenez un dossier vide, réservé à l’équipe, où chacun peut écrire.
+5. Pour un serveur, collez son adresse entière, avec son code, dans **Adresse du serveur**.
+6. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
+
+![La fenêtre « Créer une équipe » remplie, avec le dossier partagé choisi](images/eq-01-creer.webp)
+
+Un dossier est essayé dès que vous le choisissez, un serveur quand vous créez l’équipe. S’il ne convient pas, l’écran dit pourquoi.
+Si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
 
 **À savoir :**
 
-- Vérifiez d’abord que le dossier est vraiment perdu. Un lecteur débranché se rebranche, et tout reprend.
-- Deux administrateurs qui choisissent deux dossiers coupent l’équipe en deux. Rien n’est perdu : l’un choisit alors le dossier de l’autre.
-- Si le dossier a changé de place, une personne qui avait déjà demandé à entrer a besoin d’un nouveau code.
-- Ce qu’un collègue avait envoyé, et que personne n’a eu le temps de recevoir, n’existe que sur son ordinateur.
+- Faites sauvegarder ce dossier avec les autres fichiers de l’équipe. Il ne peut pas être dans un Espace de travail.
+- En rejoignant une équipe, vous ne réglez plus seul les jours de travail et les méthodes publiées
+  ([qui peut quoi](#ce-qui-est-réglé-pour-toute-léquipe)).
+- Un Espace de travail n’a qu’une équipe. Pour une seconde équipe, créez un autre Espace de travail
+  ([chapitre 2](02-espace-sauvegarde.md)).
 
-## Qui est là, qui modifie cette fiche
+### Ne restez pas seul administrateur
 
-Dans l’onglet **Membres**, chaque ligne dit si la personne est **là maintenant**. Le nom du projet qu’elle a ouvert ne s’affiche que si vous y avez accès.
+Si votre seul ordinateur se perd, plus personne ne pourra inviter ni retirer quelqu’un. Dès qu’une personne est entrée, la page **Équipe** le
+rappelle en haut. Elle propose trois solutions :
 
-En haut d’une fiche, une ligne prévient quand un collègue l’a **ouverte** ou la **modifie en ce moment**. C’est un signal, pas un verrou : vous
-pouvez continuer à écrire.
+- **Imprimer une feuille de secours…** ([mode d’emploi](#la-feuille-de-secours)) ;
+- **Nommer un second administrateur…** ;
+- **Ajouter un ordinateur…**, si vous en avez un autre.
 
-Pour ne pas être vu, décochez **Montrer à l’équipe quand je suis là et la fiche que j’ai ouverte**. Vous ne voyez alors plus qui est là non
-plus. Aucun historique de présence n’est gardé. Ce choix vaut pour cet ordinateur : refaites-le sur vos autres ordinateurs.
+À partir de trois personnes, nommez trois administrateurs ([pourquoi](#deux-administrateurs-se-retirent-lun-lautre)).
 
-**À savoir :** un signe met jusqu’à une demi-minute à arriver et disparaît après deux minutes sans nouvelles. Ne rien voir ne prouve pas que
-personne n’est sur la fiche : la personne a pu masquer sa présence, ou travailler sans le dossier partagé.
+## Inviter et accueillir une personne
 
-## Mentions et éléments confiés
+Un administrateur donne un code, la personne le saisit, puis vous comparez trois mots. Faites-le au téléphone : chacun devant son écran.
 
-- **Mentionner** : écrivez « @ » puis le nom dans un commentaire. La personne le retrouve dans **Pour vous**, bouton **Rappels**. Elle peut
-  répondre, même en Lecture. Si le projet ne
-  lui est pas ouvert, l’écran le dit avant que vous publiiez.
-- **Confier** : mettez son nom dans **Responsable**. Écrivez-le comme dans l’équipe. L’élément paraît chez elle dans **Mon travail**, encart **Confié par vos collègues**.
-- **Être prévenu** : si vous êtes dans une autre fenêtre, une notification de l’ordinateur dit combien de nouveautés vous attendent, sans dire
-  lesquelles.
+| Étape | Vous, administrateur | La personne invitée |
+|---|---|---|
+| 1 | Onglet **Membres**, cliquez sur **Inviter une personne…** | Installe Project OS et ouvre son Espace de travail |
+| 2 | Choisissez la **Personne**, puis **Obtenir le code** | Ouvre **Équipe** et clique sur **J’ai reçu un code…** |
+| 3 | Donnez le code, de vive voix ou par message | Saisit le code dans **Code reçu** et vérifie **Nom de cet ordinateur** |
+| 4 | Dites quel dossier choisir, ou envoyez l’adresse du serveur | Indique ce même endroit, puis clique sur **Demander à entrer** |
+| 5 | Attendez : la fenêtre se ferme seule quand la demande arrive | Attend : trois mots vont s’afficher |
+| 6 | Lisez les trois mots sous « Nadia Leroy demande à entrer » | Lit les trois mots sur son écran |
+| 7 | Mots identiques : **Faire entrer…**, puis **Oui, faire entrer** | Attend : la page de l’équipe s’ouvre |
+| 8 | Choisissez l’accès de chaque projet, puis **Enregistrer les accès** | Retrouve ces projets parmi les siens |
 
-## Être prévenu d’un changement pour vous
+![Le code à donner, affiché une seule fois](images/eq-02-code.webp)
 
-Un avis paraît en haut de l’écran quand un collègue vous ouvre un projet, change votre accès ou le retire. Un partage arrêté,
-un projet partagé supprimé, restauré ou effacé en donne un aussi. De même si votre profil ou votre rôle change, ou si l’on vous retire de
-l’équipe.
+![La demande d’entrée, avec les trois mots à comparer](images/eq-04-mots.webp)
 
-Les avis se lisent un par un. Chacun reste jusqu’à **C’est vu**, sur chacun de vos ordinateurs. Vos propres gestes n’en donnent pas. Aucun
-message n’est envoyé et aucun son n’est joué.
+**Un mot diffère ?** Quelqu’un d’autre se sert du code. Cliquez sur **Refuser…**. La personne invitée clique sur **Renoncer…**, ou sur
+**Recommencer** si elle voit déjà votre refus. Donnez-lui ensuite un nouveau code.
 
-## Quand deux personnes changent la même chose
+**À savoir :**
 
-L’onglet **À vérifier** montre ce que l’équipe n’a pas pu réunir seule. Rien ne s’y règle sans vous.
-Le nombre dans l’onglet compte ce que vous pouvez régler ou ranger. **Pour information** réunit ce qui est seulement à lire. Un choix qui
-attend une autre personne est montré à part, sans être compté. Les désaccords d’une même fiche sont réunis.
+- Le code s’affiche une seule fois. Il sert une fois et vaut sept jours.
+- Ne le mettez jamais dans le dossier partagé.
+- **Copier le code** le garde quelques secondes seulement dans le presse-papiers : collez-le tout de suite.
+- **Copier l’adresse** donne l’adresse du serveur sans son code : vous pouvez l’envoyer.
+- La demande arrive seulement sur l’ordinateur qui a créé le code. Gardez-y Project OS ouvert. L’écran de la personne invitée nomme cet ordinateur.
+- La fenêtre de l’étape 8 s’ouvre si vous avez au moins un projet à lui ouvrir. Vous pouvez la fermer et le faire plus tard.
+- Si la personne renonce, ou si vous annulez l’invitation, l’autre écran le dit.
+- La personne n’est pas dans la liste à l’étape 2 ? Choisissez **Ajouter une personne…** et écrivez son nom. C’est celui que l’équipe verra.
+- Cochez **Administrateur de l’équipe** si elle doit pouvoir inviter, retirer une personne et changer les profils.
+- Un code non utilisé reste sous **Invitations en attente**. **Annuler…** le rend inutile. Un nouveau code pour la même personne remplace l’ancien.
 
-- **Deux valeurs pour la même chose** : la plus récente s’affiche, l’autre est gardée à côté. **Garder** confirme la première,
-  **Prendre celle-ci** la remplace. Votre choix vaut pour toute l’équipe et s’inscrit dans le Journal du projet.
-- **Supprimé par l’un, modifié par l’autre** : l’élément reste. **C’est vu** range l’avis ; **Supprimer quand même…** le met à la corbeille.
-  La personne qui l’avait modifié l’apprend. Un commentaire, une case ou une pièce jointe ajoutés au même moment partent avec la
-  fiche : un avis le dit. Un effacement définitif, lui, ne laisse pas d’avis.
-- **Une saisie que l’équipe n’a pas retenue**, par exemple parce que votre accès venait de changer. L’écran dit pourquoi et montre ce que
-  vous aviez écrit. **Proposer à nouveau** la refait, depuis l’ordinateur où vous l’aviez faite.
-  **Écarter…** la retire pour de bon, après une question. Vous seul voyez vos saisies refusées,
-  sauf vos temps arrivés après la fin de votre accès : qui gère les temps du projet peut les ajouter.
-- **Un numéro ou un nom changé** : deux fiches créées en même temps avaient le même. L’avis dit l’ancien et le nouveau.
-- **Deux décisions sur le même jalon** : si l’étape est passée, c’est la décision favorable qui s’applique. Sinon, une nouvelle décision peut
-  être prise dans le projet. Pour un point de validation, la dernière décision compte.
+**La personne se servait déjà de Project OS ?** Elle garde ses projets. Les jours de travail de l’équipe remplacent ceux de son ordinateur :
+**À vérifier** montre les anciens. Sa propre capacité ne change pas.
 
-Une fiche en désaccord le dit aussi, juste sous son statut. **C’est vu** ne range l’avis que sur cet ordinateur.
+### Ajouter un second ordinateur
 
-## Les fichiers et les documents
+Votre second ordinateur reçoit les mêmes projets, avec les mêmes droits. Vous n’avez pas besoin d’un administrateur.
 
-Les documents et les pièces jointes d’un projet partagé arrivent chez chaque personne qui y a accès. Un gros fichier arrive après le
-reste : en attendant, l’écran dit **fichier en chemin**. Un fichier en chemin n’est ni perdu ni abîmé, et ne s’ouvre pas encore.
+1. Sur le premier, ouvrez **Équipe**, onglet **Membres**. Dans le menu « … » de votre ligne, choisissez **Ajouter un ordinateur…**.
+2. Cliquez sur **Obtenir le code**.
+3. Sur le second, ouvrez **Équipe** et cliquez sur **J’ai reçu un code…**.
+4. Saisissez le code, indiquez le même endroit et cliquez sur **Demander à entrer**.
+5. Sur le premier, la demande dit « Camille Martin ajoute un ordinateur ». Comparez les trois mots entre vos deux écrans.
+6. Mots identiques : cliquez sur **Faire entrer…**, puis sur **Oui, faire entrer**.
 
-En haut de la page Équipe, une ligne compte les fichiers qui restent :
+Un administrateur peut aussi le faire pour une autre personne.
 
-- **à envoyer** ou **à recevoir** : un gros fichier voyage en plusieurs fois, il n’y a rien à faire ;
-- **attendu d’un autre ordinateur** : personne ne l’a encore envoyé en entier. S’il tarde, demandez à la personne qui l’a ajouté
-  d’ouvrir Project OS, ou de l’ajouter de nouveau.
+### Changer un nom
 
-Si le partage s’arrête avant l’arrivée d’un fichier, l’écran dit **fichier jamais arrivé** : demandez-le à un collègue. Une pièce jointe
-d’un type qui peut lancer un programme n’est pas posée chez les autres : l’écran le dit aussi.
+| Nom à changer | Où cliquer | Qui peut le faire |
+|---|---|---|
+| Celui de l’équipe | **Renommer l’équipe…**, en haut de la page | Un administrateur |
+| Celui d’une personne | Menu « … » de sa ligne, **Renommer…** | Un administrateur |
+| Celui d’un ordinateur | Dépliez vos ordinateurs, puis **Renommer…** | La personne à qui il est |
 
-Si deux personnes modifient le même document en même temps, **les deux versions sont gardées**. La plus récente devient la version en
-cours. L’autre porte la mention **à part**, et la page du document propose :
+Le nouveau nom d’une personne paraît aussi sur sa fiche et dans les projets partagés. Le nom d’un autre membre ne peut pas être repris, même
+ancien.
 
-- **Comparer et fusionner**, pour un document Word ;
-- **Consulter**, pour les autres fichiers ;
-- **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe. Ce choix attend que les
-  fichiers des deux versions soient arrivés sur votre ordinateur.
+## Partager un projet
 
-## Les sondages
+Vous choisissez qui ouvre le projet, et ce que chaque personne peut y faire. Chaque membre peut partager ses projets.
 
-Dans un projet partagé, un sondage **nominatif** se remplit depuis chaque ordinateur. Il faut pouvoir modifier au moins une partie du projet.
-Une personne en Lecture, ou sans accès au projet, répond par un
-[fichier de réponse](09-reunions-enregistrements.md#réponse-par-fichier-sondage-nominatif).
+1. Dans **Équipe**, onglet **Projets partagés**, cliquez sur **Partager un projet…**.
+2. Choisissez le **Projet**.
+3. Sous **Qui peut l’ouvrir ?**, choisissez un accès pour chaque personne. **Toute l’équipe** règle toutes les lignes d’un coup.
+4. Cliquez sur **Partager ce projet**. Vous en devenez responsable.
 
-Toute personne qui a accès au projet lit les réponses, avec les noms. Pour remplacer ou retirer une réponse, il faut pouvoir supprimer dans
-**Projet et étapes**.
+![Le projet choisi et l’accès de chaque personne](images/eq-05-partager.webp)
 
-Un sondage **anonyme** se vote sur un seul ordinateur : celui qui l’a ouvert. Les bulletins ne sont jamais envoyés à l’équipe, même chiffrés.
-C’est ce qui garde le vote secret. Vos collègues voient le sondage, mais votent sur cet ordinateur-là. Lui seul peut le clore. La synthèse
-arrive ensuite chez tout le monde. Si cet ordinateur est perdu avant la clôture, les bulletins le sont aussi.
+Le même geste est dans la **Fiche projet**, carte **Partage avec l’équipe**.
 
-## Supprimer un projet partagé
+| Accès | Ce que la personne peut faire |
+|---|---|
+| **Aucun accès** | Elle ne voit pas le projet |
+| Un profil, par exemple **Modification** | Elle lit tout le projet, peut le commenter, et change ce que le profil permet |
+| **Responsable (peut tout changer)** | Elle peut tout changer, et ouvrir le projet à d’autres |
 
-Supprimer un projet partagé le retire **chez tout le monde**, comme toute autre modification. Seul un responsable du projet peut le faire. La
-fenêtre nomme les personnes concernées avant votre accord :
+**Un projet passé par fichier.** Un projet prêté ou donné par un fichier ne se partage pas tant que le prêt est ouvert. Terminez-le d’abord.
 
-- **Supprimer** : le projet passe dans les **projets supprimés** de chacun. Restauré, il revient partout ;
-- **Effacer définitivement** : le projet et le travail de chacun sont effacés partout. Il ne reste que les sauvegardes déjà faites.
-  Les fichiers quittent aussi l’endroit où l’équipe échange, à mesure que chaque ordinateur se connecte. Les textes y restent
-  **chiffrés** : Project OS ne les montre plus à personne.
+### Ouvrir plusieurs projets à une personne
 
-**Pour que chacun garde sa copie**, cliquez d’abord sur **Arrêter le partage**, dans cette même fenêtre. La suite ne touche alors que votre
-ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a partagé le projet.
+1. Onglet **Membres**, menu « … » de la personne, choisissez **Ses projets…**.
+2. Choisissez l’accès de chaque projet, ou le même pour tous ceux qu’elle n’a pas.
+3. Cliquez sur **Enregistrer les accès**. Si un accès est refusé, aucun ne change.
+
+### Changer un accès ou arrêter le partage
+
+Dans **Projets partagés**, cliquez sur **Accès…** sur la ligne du projet. Un accès choisi vaut tout de suite. L’écran demande de confirmer
+avant d’ouvrir le projet à une personne, de nommer un responsable ou de retirer un accès.
+
+| Geste | Qui peut le faire |
+|---|---|
+| Donner, changer ou retirer un accès | Un responsable du projet ou un administrateur |
+| Nommer ou retirer un responsable | La personne qui a partagé le projet ou un administrateur |
+| **Arrêter le partage…** | La personne qui a partagé le projet ou un administrateur |
+| Clôturer, archiver ou supprimer le projet, changer sa méthode | Un responsable du projet |
+
+**À savoir :**
+
+- Un projet partagé garde toujours au moins un responsable.
+- Vous ne changez pas votre propre accès, sauf si vous êtes administrateur.
+- Un administrateur règle les accès de tous les projets partagés, même de ceux qu’on ne lui a pas ouverts. Il n’en reçoit pas le contenu, sauf
+  s’il se donne un accès. Les autres le voient alors dans la liste.
+- « Cet ordinateur n’a pas encore lu tout le projet » : laissez un échange se faire, puis recommencez.
+- Après l’arrêt du partage, chacun garde sa copie et la modifie de son côté. Partagé de nouveau, le projet relie ces copies.
+
+**Sous le nom d’un projet**, la liste dit ce qui demande votre attention :
+
+| Ce qui est écrit | À faire |
+|---|---|
+| Ce projet n’a plus de responsable | Un administrateur en nomme un avec **Accès…** |
+| Une autre copie de ce projet est déjà sur cet ordinateur | Voyez **Prendre la copie de l’équipe**, plus bas |
+| Pas encore reçu sur cet ordinateur | Attendez les prochains échanges |
+| Il ne vous est pas ouvert | Demandez un accès à un responsable |
+
+### Quand on vous retire un accès
+
+Le projet reste sur votre ordinateur, **en lecture seule**. Une phrase en haut du projet dit depuis quand. Vous ne recevez plus la suite.
+
+**Retirer de cet ordinateur…** l’enlève de chez vous. La fenêtre dit d’abord si des modifications ne sont jamais parties : elles seraient perdues.
+Rien ne change pour l’équipe. Si l’accès vous est rendu, le projet revient en entier.
+
+### Prendre la copie de l’équipe
+
+Vous aviez déjà ce projet, par exemple reçu par un fichier ? Votre copie et celle de l’équipe ne se mélangent pas. Pour recevoir celle de
+l’équipe :
+
+1. Fermez les documents de ce projet ouverts dans un autre logiciel.
+2. Dans **Projets partagés**, cliquez sur **Accès…**, puis sur **Prendre celle de l’équipe…**. Le bouton est aussi dans la **Fiche projet**.
+3. Attendez les échanges suivants : le projet de l’équipe arrive.
+
+Votre copie reste à part, sous le nom « Refonte du site (ma copie) », avec tout son contenu. Rien de cette copie ne part vers l’équipe. Pour garder
+une saisie, refaites-la dans le projet de l’équipe.
+
+**Le geste est refusé ?** Terminez d’abord le prêt en cours, ou ramenez les documents du projet dans l’Espace de travail.
+
+### Savoir qui a changé un accès
+
+Ouvrez le **Journal** et choisissez le type **Équipe**. Il dit qui a partagé un projet, donné ou retiré un accès, fait entrer ou retiré une
+personne, et quand. **Geste resté sans effet** veut dire que l’équipe l’a refusé après coup.
+
+### Supprimer un projet partagé
+
+Supprimer un projet partagé le retire **chez tout le monde**. Seul un responsable du projet peut le faire. La fenêtre nomme les personnes
+concernées avant votre accord :
+
+| Geste | Ce qui se passe chez chacun |
+|---|---|
+| **Supprimer le projet** | Il passe dans les projets supprimés. Restauré, il revient partout |
+| **Effacer définitivement** | Le projet et le travail de chacun sont effacés. Il ne reste que les sauvegardes déjà faites |
+
+**Pour que chacun garde sa copie,** cliquez d’abord sur **Arrêter le partage**, dans cette même fenêtre. La suite ne touche alors que votre
+ordinateur. Ce bouton est réservé aux administrateurs et à la personne qui a partagé le projet.
 
 Les [durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos) n’effacent jamais un projet partagé.
 
-La liste des documents dit **Ouvert par** suivi d’un nom quand quelqu’un a le document ouvert dans Word, Excel ou LibreOffice. C’est un
-avis : rien ne vous empêche de l’ouvrir. Mieux vaut attendre qu’il soit libre avant de le modifier.
+### Quand un geste vous est refusé
 
-### Un seul dossier pour toute l’équipe
+Vos droits dépendent de l’accès qu’on vous a donné. L’écran dit ce qui manque.
 
-Un projet partagé peut avoir un dossier commun, sur un lecteur que chacun peut ouvrir. La carte **Dossier du projet** est dans la Fiche projet.
+- Un bouton grisé dit pourquoi, quand vous passez la souris dessus.
+- En haut d’une rubrique ou d’une fiche, **Consultation seule.** indique le droit qui manque. Demandez-le à un responsable du projet.
+- Dans la carte **Partage avec l’équipe**, la ligne **Ce que vous pouvez faire :** donne vos droits. Elle est absente si vous gérez les accès.
 
-1. Une personne clique sur **Choisir le dossier de ce projet…**.
-2. Les autres cliquent sur **Retrouver le dossier…** et montrent ce même dossier. Rien n’y est recopié ni effacé.
+**À savoir :**
 
-Un seul ordinateur garde la copie chiffrée du projet. S’il ne sert plus, un collègue clique sur **Prendre le relais…**. **Ramener dans l’Espace
-de travail** ne retire rien du dossier commun, même si le projet n’est plus partagé. Si plus personne ne s’en sert, effacez-le vous-même.
+- Même en **Lecture**, vous pouvez commenter un élément. Un commentaire se modifie seulement par la personne qui l’a écrit.
+- Chaque membre donne lui-même son visa sur un document. Un responsable du projet peut inscrire le visa qu’il a reçu d’un membre.
 
-## Ce qui est commun, ce qui reste sur chaque ordinateur
+## Les profils
+
+Un profil évite de régler les droits personne par personne. Trois existent au départ.
+
+| Profil | Ce qu’il permet |
+|---|---|
+| **Lecture** | Lire tout le projet et le commenter |
+| **Modification** | Lire et modifier partout, sans supprimer |
+| **Suppression** | Lire, modifier et supprimer partout |
+
+Pour un réglage plus fin, un administrateur ouvre l’onglet **Profils** :
+
+- **Nouveau profil…** règle un droit pour chaque partie d’un projet, par exemple **Projet et étapes**, **Tâches** ou **Budget**.
+- **Ajouter un profil tout prêt** propose **Contributeur** (tâches et risques) et **Contrôleur de budget** (budget).
+- **Modifier…** change aussi les accès déjà donnés avec ce profil.
+- **Supprimer…** paraît seulement sur un profil qui ne sert à personne. L’onglet dit combien de fois chaque profil est donné.
+
+**À savoir :** archiver, supprimer ou faire revenir un élément demande **Suppression**. Retirer un détail, comme une étiquette ou une case,
+demande seulement **Modification**.
+
+### Ce qui est réglé pour toute l’équipe
+
+Dès votre entrée dans l’équipe, certains réglages deviennent communs. Ils ne dépendent plus de vous seul, même pour les projets que vous ne
+partagez pas.
+
+| Geste | Qui peut le faire |
+|---|---|
+| Changer les jours de travail de l’équipe | Un administrateur |
+| Changer les critères du portefeuille | Un administrateur |
+| Publier une méthode ou un modèle de document | Un administrateur, ou une personne qui peut modifier un projet partagé |
+| Archiver une méthode ou un modèle publié | Un administrateur |
+
+Si personne ne vous a encore ouvert de projet en modification, vous pouvez préparer un brouillon de méthode, mais pas le publier. L’écran répond
+« Ce geste est réservé aux administrateurs de l’équipe. » Demandez alors à l’un d’eux. Vous notez toujours vos propres jours
+([chapitre 13](13-jours-de-travail.md)).
+
+### Ce qui est commun, ce qui reste chez vous
 
 **Commun à toute l’équipe :**
 
-- les méthodes publiées et les modèles de documents publiés ;
+- les méthodes et les modèles de documents publiés ;
 - le modèle de document choisi pour chaque livrable d’une méthode ;
 - les critères du portefeuille ;
-- les jours de travail : ceux de l’équipe et ceux de chaque personne, avec les fermetures et les absences ;
-- la fiche de chaque membre : son nom et sa capacité.
+- les jours de travail de l’équipe et ceux de chaque personne, avec les fermetures et les absences ;
+- le nom et la capacité de chaque membre.
 
-**Commun aux personnes qui ont accès au projet**, c’est-à-dire tout son contenu :
+**Commun aux personnes qui ont accès au projet :**
 
 - les éléments, les étapes, les commentaires et les pièces jointes ;
-- les tableaux et leurs réglages, dont les règles, les boutons et les modèles de carte ;
+- les tableaux Kanban, leurs règles, leurs boutons et leurs modèles de carte ;
 - les réunions et les comptes rendus ;
 - les documents et leurs visas ;
 - les risques, les décisions, le budget et les points d’avancement ;
-- les sondages, les automatismes, les imports et l’historique ;
-- les temps et les affectations.
+- les sondages, les automatismes, les imports et le Journal du projet ;
+- les temps et les affectations. Les taux et les notes de temps ont [moins de lecteurs](#qui-lit-les-taux-et-les-notes).
+
+**Commun aux administrateurs seulement**, dans le portefeuille :
+
+- les programmes, les demandes et leurs décisions ;
+- les essais de choix et les arbitrages.
 
 **Reste sur chaque ordinateur :**
 
-- les **modèles de tableau**, les **éléments réutilisables** et les **extensions** ;
-- les brouillons de méthodes et de modèles de documents ;
-- les taux des personnes et la note écrite sur un temps ;
-- dans le portefeuille : demandes, priorités, arbitrages, programmes, objectifs et rapports ;
-- les connexions, la messagerie et l’assistant IA ;
-- les enregistrements et leurs transcriptions ;
-- vos notes privées, votre journée, vos rappels et vos réglages d’affichage ;
-- le dossier du projet et ses copies ;
-- les bulletins d’un sondage anonyme ;
-- les durées de conservation.
+- les modèles de tableau, les éléments réutilisables et les extensions ;
+- les méthodes et les modèles encore en brouillon ;
+- votre liste de taux ;
+- dans le portefeuille : les priorités, les objectifs et les rapports ;
+- les connexions, les messageries et l’assistant IA ;
+- les enregistrements d’une réunion et leurs transcriptions ;
+- vos notes privées, **Ma journée**, vos rappels et vos réglages d’écran ;
+- le choix du dossier d’un projet, et les durées de conservation ;
+- les bulletins d’un sondage anonyme.
 
-Un ensemble d’**éléments réutilisables** se donne à un collègue par un fichier
-([chapitre 3](03-methodes-studio.md#partager-une-méthode-ou-des-éléments)). Une **extension** s’installe sur chaque ordinateur, avec le même
-fichier ([chapitre 11](11-extensions.md)). Un **modèle de tableau** ne se donne pas. Partagez plutôt un projet « Tableau libre » qui a ce
-tableau. Votre collègue le [garde comme modèle](04-projets-vues.md#copier-un-tableau-et-garder-des-modèles-de-tableau) chez lui, même s’il ne
-peut que lire le projet.
+**Pour donner quand même :** un ensemble d’éléments réutilisables se donne par un fichier ([chapitre 3](03-methodes-studio.md)). Une extension
+s’installe sur chaque ordinateur ([chapitre 11](11-extensions.md)). Pour un modèle de tableau, partagez un projet qui a ce tableau : votre
+collègue le garde comme modèle chez lui.
 
-## Quitter ou retirer
+## Est-ce que tout est à jour ?
 
-Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Une personne partie reste dans la liste, avec « Plus d’ordinateur dans l’équipe », jusqu’à ce
-qu’un administrateur la retire. Pour revenir, il faut une nouvelle invitation. Le dernier
-administrateur doit d’abord en nommer un autre. Quitter l’équipe fait sortir **tous** vos ordinateurs.
+Quand Project OS est ouvert, vos modifications partent seules, quelques secondes après chaque geste. Celles des autres arrivent aussi seules.
+La première ligne de la page **Équipe** dit où en sont les échanges.
 
-Si la personne est seule responsable d’un projet, l’écran demande **qui reprend**, projet par projet. Vous pouvez répondre **Personne pour le
-moment** : un administrateur nommera quelqu’un plus tard. Si vous ne pouvez pas nommer de responsable, l’écran dit à qui le demander.
+| Ce qui est écrit | Ce que cela veut dire |
+|---|---|
+| **Tout est à jour** | Tout est parti et tout est arrivé |
+| **Échange en cours…** ou **Premier échange à venir** | Attendez un instant : tout se fait seul |
+| « 3 modifications à envoyer » | Elles ne sont encore que sur votre ordinateur |
+| « 3 modifications en attente » | Il manque l’envoi d’un autre ordinateur |
+| **Dossier de l’équipe injoignable** ou **Serveur de l’équipe injoignable** | Continuez à travailler : tout partira à son retour |
+| **Heure d’un ordinateur à régler** | L’écart dépasse cinq minutes. Réglez l’heure de l’ordinateur nommé, dans Windows |
+| Un collègue a une version plus récente | Mettez Project OS à jour sur votre ordinateur. Rien n’est perdu en attendant |
+| Un projet nommé n’a plus de responsable | Vos changements y attendent. Un administrateur en nomme un |
+| Un autre message | Lisez la phrase en dessous : elle dit quoi faire |
 
-**À savoir :** quand la personne retirée est seule à avoir reçu un projet, nommez d’abord qui le reprend. Attendez ensuite que l’ordinateur de la
-personne ait échangé une fois. L’écran le rappelle ; sans cet échange, l’équipe n’aurait plus le contenu.
+![La page Équipe : tout est à jour, et qui est là](images/eq-06-equipe.webp)
 
-Quand vous quittez l’équipe, vos dernières modifications partent d’abord. Vous gardez ce que vous avez reçu.
+**Échanger maintenant** évite d’attendre. Une longue réception, par exemple à votre entrée dans l’équipe, dit où elle en est. Vous pouvez
+travailler pendant ce temps, ou fermer Project OS : elle reprendra.
 
-Une fois sorti de l’équipe, la page **Équipe** dit ce que devient chaque projet sur votre ordinateur :
+Ailleurs dans l’application, un bandeau paraît seulement si l’équipe a besoin de vous. **Ouvrir « Équipe »** vous y mène. Il annonce :
 
-- **À vous seul** : vous en étiez responsable. Vous le modifiez librement, et rien ne part vers l’équipe ;
-- **Consultation seule** : le projet d’une autre personne. Vous pouvez le garder, ou le retirer de cet ordinateur.
+- une demande d’entrée ;
+- une de vos saisies à vérifier ;
+- deux ordinateurs à départager (voir **Un ordinateur perdu ou volé**) ;
+- un changement fait par un collègue et qui vous concerne ;
+- un échange à régler. Un dossier ou un serveur injoignable n’est annoncé qu’après une journée.
 
-Si vous revenez dans l’équipe, un projet que vous n’avez pas changé entre-temps reprend ses échanges. Un projet changé pendant votre absence
-reste à part : rien ne s’y mélange.
+### Être prévenu de ce qui change pour vous
 
-Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs
-d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit
-lequel est perdu ; le travail de l’autre revient. En attendant, leurs projets se consultent seulement. Si un seul de vos ordinateurs est sorti
-de l’équipe, vos projets s’y consultent seulement aussi : vous les modifiez sur l’autre.
+Un avis paraît en haut de l’écran quand un collègue :
 
-Une personne a retiré trop tôt son autre ordinateur, et son travail a disparu chez les autres ? Un administrateur ouvre le menu de cette personne, puis
-**Rendre le travail de…**. La question nomme les projets concernés. L’ordinateur retiré, lui, ne revient pas.
-Si votre ordinateur a appris ce retrait en retard, il demande d’abord si l’autre a été perdu ou volé. Dans le doute, laissez un autre administrateur le faire.
+- vous ouvre un projet, change votre accès ou le retire ;
+- arrête un partage, ou supprime, restaure ou efface un projet partagé ;
+- change votre profil ou votre rôle, ou vous retire de l’équipe.
 
-### Retirer un administrateur
+Les avis se lisent un par un. Chacun reste jusqu’à **C’est vu**, sur chacun de vos ordinateurs. Aucun message n’est envoyé.
 
-Un administrateur peut en retirer un autre, y compris la personne qui a créé l’équipe. Elle ne peut pas s’y opposer. Son écran lui dit qui l’a
-retirée, et quand. En revanche, on n’enlève le rôle d’administrateur qu’à quelqu’un nommé après soi.
+### Si l’application s’arrête ou si le réseau coupe
 
-**Nommez au moins trois administrateurs.** Si deux d’entre eux se retirent l’un l’autre au même moment, rien ne dit qui a commencé. La page
-« Équipe » le montre alors à tout le monde, et le troisième choisit qui part avec **Retirer…**. En attendant, tous deux lisent encore les projets, mais leurs
+Vous n’avez rien à refaire.
+
+- **Project OS s’est arrêté d’un coup** : rouvrez-le. L’échange reprend où il en était, sans perdre ni doubler une modification.
+- **Le dossier ou le serveur ne répond plus** : continuez à travailler. Vos modifications partent dès qu’il revient, si Project OS est ouvert.
+- **L’écran parle du coffre à mots de passe** : ouvrez la partie **Paramètres**, rubrique **Coffre à mots de passe**, et déverrouillez-le.
+  Les échanges reprennent ensuite.
+
+**À savoir :** l’équipe ne remplace pas vos sauvegardes. Continuez à en faire ([chapitre 2](02-espace-sauvegarde.md)).
+
+## Les fichiers et les documents
+
+Les documents et les pièces jointes d’un projet partagé arrivent chez toutes les personnes qui y ont accès. Un gros fichier arrive après
+le reste.
+
+- **fichier en chemin** : le fichier arrive, attendez.
+- **fichier jamais arrivé** : le partage s’est arrêté avant. Demandez le fichier à un collègue.
+
+En haut de la page **Équipe**, une ligne compte les fichiers qui restent. Pour ceux **à envoyer** ou **à recevoir**, attendez. Un fichier **attendu
+d’un autre ordinateur** tarde ? Demandez à la personne qui l’a ajouté d’ouvrir Project OS.
+
+**À savoir :**
+
+- Un document modifié dans Word part chez vos collègues quand vous l’enregistrez comme nouvelle version
+  ([chapitre 8](08-documents-modeles.md)).
+- Dans la liste, **Ouvert par** nomme la personne qui a le document ouvert dans Word, Excel ou LibreOffice. Attendez plutôt qu’elle ait fini.
+- Une pièce jointe qui peut lancer un programme n’est pas copiée chez les autres. L’écran le dit.
+- Word peut ouvrir en mode protégé un document modifié par un collègue. Autorisez alors la modification dans Word.
+
+### Deux versions du même document
+
+Deux personnes ont modifié le même document en même temps ? **Les deux versions sont gardées.** La plus récente devient la version en cours.
+L’autre porte la mention **à part**. La page du document propose, par exemple pour les versions 4 et 5 :
+
+- « Comparer et fusionner la version 4 », pour un document Word ;
+- « Consulter la version 4 », pour les autres fichiers ;
+- « Garder la version 5 » : la question est réglée pour toute l’équipe. La version 4 reste dans la liste.
+
+Ce dernier choix attend que les deux fichiers soient arrivés chez vous.
+
+### Un seul dossier pour toute l’équipe
+
+Un projet partagé peut avoir un dossier commun, sur un lecteur que chacun peut ouvrir. Tout se règle dans la **Fiche projet**, carte
+**Dossier du projet**.
+
+1. Une personne clique sur **Choisir le dossier de ce projet…**.
+2. Les autres cliquent sur **Retrouver le dossier…** et montrent ce même dossier. Rien n’y est effacé.
+
+Un seul ordinateur y garde la copie chiffrée du projet. S’il ne sert plus, un collègue clique sur **Prendre le relais…**. **Ramener dans
+l’Espace de travail** ne retire rien du dossier commun.
+
+## Quand deux personnes changent la même chose
+
+Deux personnes changent deux champs différents ? Les deux changements sont gardés, vous n’avez rien à faire. Le reste attend dans l’onglet
+**À vérifier** de la page **Équipe**. Rien n’y est perdu et rien ne s’y règle sans vous.
+
+Le nombre de l’onglet compte ce que vous pouvez régler ou ranger. **Pour information** réunit ce qui est seulement à lire. Les choix qui attendent
+une autre personne sont à part.
+
+| Ce qui est arrivé | Ce que vous pouvez faire |
+|---|---|
+| Deux valeurs pour le même champ | **Garder** la plus récente, déjà affichée, ou **Prendre celle-ci** pour l’autre |
+| Deux résultats pour un champ calculé | **Recalculer** : l’application refait le calcul |
+| Un élément supprimé par l’un et modifié par l’autre | L’élément reste. **C’est vu**, ou **Supprimer quand même…** |
+| Une de vos saisies n’a pas été retenue, par exemple car vos droits ont changé | Lisez la raison, puis **Proposer à nouveau** ou **Écarter…** |
+| Un numéro ou un nom changé, car deux éléments avaient le même | Lisez l’ancien et le nouveau, puis **C’est vu** |
+| Un lien mis de côté, car il ne va plus avec le reste | Lisez l’avis, puis **C’est vu** |
+| Deux décisions sur le même jalon | Si l’étape est passée, la décision favorable s’applique. Pour en changer, prenez une nouvelle décision dans le projet |
+
+![Une échéance changée des deux côtés, avec les deux valeurs](images/eq-07-a-verifier.webp)
+
+Une fiche en désaccord le dit aussi, juste sous son statut. Enregistrez d’abord vos modifications, puis choisissez la valeur.
+
+**À savoir :**
+
+- Votre choix entre deux valeurs vaut pour toute l’équipe et s’inscrit dans le Journal du projet.
+- **C’est vu** range l’avis sur cet ordinateur seulement. « J’ai lu ces 4 avis » range d’un coup ceux qui ne demandent aucun choix.
+- Une saisie non retenue n’est visible que par vous. Elle se propose à nouveau depuis l’ordinateur où vous l’avez faite. **Écarter…** la retire pour
+  de bon.
+- Un effacement définitif ne laisse pas d’avis.
+- Un désaccord sans bouton dit pourquoi : il vous manque un droit, ou le projet est clôturé.
+
+## Se parler et se voir
+
+### Mentionner et confier
+
+- **Mentionner** : écrivez « @ » puis le nom dans un commentaire. La personne le retrouve dans **Rappels**, sous **Pour vous**.
+- **Confier** : dans **Responsable**, choisissez le nom que la personne porte dans l’équipe. Elle voit l’élément dans **Mon travail**, sous
+  **Confié par vos collègues**.
+- **Être prévenu** : si vous êtes dans une autre fenêtre, une notification dit combien de nouveautés vous attendent
+  ([chapitre 21](21-ma-journee-rappels.md)).
+
+Si le projet n’est pas ouvert à la personne que vous mentionnez, l’écran vous prévient pendant que vous écrivez.
+
+### Voir qui est là
+
+- L’onglet **Membres** dit qui est « Là maintenant » et dans quel projet, ou depuis quand la personne n’a pas été vue.
+- La carte **Partage avec l’équipe** d’un projet dit aussi qui est là.
+- En haut d’une fiche, une ligne dit si un collègue l’a ouverte ou la modifie en ce moment. Vous pouvez quand même écrire.
+
+Pour ne pas être vu, décochez **Montrer à l’équipe quand je suis là et la fiche que j’ai ouverte**, sous la liste des membres. Vous ne voyez
+alors plus les autres non plus. Ce choix vaut pour cet ordinateur.
+
+**À savoir :**
+
+- Le projet ou la fiche ouverts par un collègue se voient seulement si vous avez accès à ce projet.
+- L’arrivée d’un collègue s’affiche en moins d’une minute. Elle s’efface après deux minutes sans nouvelles. Aucun historique n’est gardé.
+- Une personne qui ne touche à rien pendant dix minutes n’est plus montrée.
+- Ne voir personne ne veut pas dire que la fiche est libre : un collègue a pu masquer sa présence ou travailler hors réseau.
+
+## Temps, affectations et charge
+
+Dans un projet partagé, chacun voit les temps passés, le reste à faire, les affectations et les visas.
+
+| Geste | Qui peut le faire |
+|---|---|
+| Saisir ses propres temps | Toute personne qui peut modifier quelque chose dans le projet |
+| Saisir pour une autre personne, répartir le travail, viser les temps | Toute personne qui a le droit **Modification** sur **Temps** |
+| Changer sa capacité | La personne elle-même ou un administrateur |
+| Changer le nom d’un membre | Un administrateur |
+
+**À savoir :**
+
+- Une autre personne vise vos temps, sauf si vous êtes responsable du projet.
+- Deux personnes ont réparti le même élément en même temps ? Les deux parts sont gardées. L’écran dit « 20 % de trop : revoyez les parts ».
+- Chaque membre a une seule fiche dans **Liste des personnes**, la même sur tous les ordinateurs.
+- Pour une personne hors de l’équipe, la renommer ou la fusionner change votre liste seulement.
+- Pour voir le travail de chacun dans le temps, ouvrez le **Planning** et cliquez sur **Équipe** ([chapitre 20](20-planning-calendrier.md)).
+
+### Qui lit les taux et les notes
+
+| Quoi | Qui peut le lire |
+|---|---|
+| Le taux d’une personne et les coûts calculés | Les responsables du projet |
+| La note écrite sur un temps | La personne à qui sont les heures, et celle qui gère les temps |
+
+Les autres membres voient une phrase à la place des coûts, jamais un faux total. Au partage, les taux des personnes de ce projet y sont repris.
+Ils ne valent ensuite que pour ce projet. Le reste de votre liste de taux ne part pas.
+
+### Quand une personne n’a plus accès au projet
+
+Ses heures déjà reçues restent à son nom.
+
+- **Son travail prévu** attend une reprise. Cliquez sur **Choisir qui reprend…**, dans **Ressources** ou sous **Partage avec l’équipe**.
+  Choisissez la **Personne qui reprend**, puis **Donner ce travail**.
+- **Des heures arrivées après la fin de son accès** ne comptent pas encore. La personne qui gère les temps les trouve dans **À vérifier** : elle
+  choisit **Ajouter au projet** ou **Écarter**.
+
+## Les sondages
+
+- **Nominatif** : chacun répond depuis son ordinateur, s’il peut modifier au moins une partie du projet. Une personne en **Lecture** répond par
+  un fichier ([chapitre 9](09-reunions-enregistrements.md)). Toute personne qui a accès au projet lit les réponses et les noms.
+- **Anonyme** : tout le monde vote sur l’ordinateur qui a ouvert le sondage. Les bulletins ne le quittent jamais. Lui seul peut clore le vote. La
+  synthèse arrive ensuite chez tous. Si cet ordinateur est perdu avant, les bulletins le sont aussi.
+
+## Changer d’endroit
+
+Ce geste sert quand le dossier a été déplacé, ou pour passer du dossier au serveur et l’inverse.
+
+1. En bas de la page **Équipe**, dépliez **Dossier partagé de l’équipe** ou **Serveur de l’équipe**.
+2. Cliquez sur **Changer d’endroit…** et indiquez le nouvel endroit.
+3. Cliquez sur **Échanger à cet endroit**. S’il y a beaucoup à reprendre, attendez quelques minutes.
+4. Chaque personne refait ce choix sur chacun de ses ordinateurs. En attendant, les deux endroits ne se voient pas.
+
+| Votre cas | À faire d’abord |
+|---|---|
+| Le dossier a changé de place | Déplacez-le en entier, puis choisissez-le |
+| Du dossier vers un serveur neuf | Un administrateur passe le premier, avec l’adresse et son code. Les autres collent l’adresse sans le code |
+| Du serveur vers un dossier | La personne qui gère le serveur copie l’équipe dans ce dossier ([mode d’emploi](SERVEUR-EQUIPE.md)) |
+| Le serveur a seulement changé d’adresse | Collez la nouvelle adresse |
+
+Ce qui était à l’ancien endroit est repris. Si l’écran dit **Tout n’a pas suivi**, gardez l’ancien endroit tel quel et suivez son conseil.
+
+**À savoir :**
+
+- Ne changez jamais le contenu du dossier de l’équipe à la main, même ce qui paraît ancien.
+- La **taille du dossier** s’affiche au même endroit. Il grandit avec les échanges. Au-delà de 1 Go, vérifiez qu’il reste assez de place sur le
+  serveur. Rien n’est bloqué.
+- Si cet ordinateur ne sait pas où l’équipe échange, la page affiche **Indiquer l’endroit…** à la place. Le geste est le même.
+
+### Si le dossier partagé est perdu ou vidé
+
+Chacun garde tout sur son ordinateur et peut continuer à travailler. Vérifiez d’abord que le dossier est vraiment perdu : un lecteur débranché se
+rebranche. Une sauvegarde du dossier existe ? Remettez-la à la même place, et tout reprend. Sinon :
+
+1. **Un seul administrateur** prépare un dossier vide, où toute l’équipe peut écrire. Si l’ancien dossier est vidé mais toujours là, il garde celui-là.
+2. Il clique sur **Changer d’endroit…**, choisit ce dossier, puis **Échanger à cet endroit**.
+3. À la question posée, il répond **Faire repartir l’équipe ici**.
+4. Les autres choisissent ce même dossier avec **Changer d’endroit…**. S’il n’a pas changé de place, ils n’ont rien à faire.
+
+Chaque ordinateur y remet ce qu’il avait envoyé et reçu. Un ordinateur éteint rejoindra l’équipe plus tard. Un serveur perdu se remplace de la même
+façon.
+
+**À savoir :**
+
+- Deux administrateurs qui choisissent deux dossiers coupent l’équipe en deux. L’un choisit alors le dossier de l’autre : rien n’est perdu.
+- Si le dossier a changé de place, une demande d’entrée en cours est à refaire avec un nouveau code.
+
+## Changer d’ordinateur
+
+Une sauvegarde contient vos projets, mais pas ce qui relie un ordinateur à l’équipe. Un code le remplace.
+
+1. Sur l’ancien ordinateur, attendez **Tout est à jour**, puis faites une sauvegarde.
+2. Sur le nouveau, restaurez-la ([chapitre 2](02-espace-sauvegarde.md)) et ouvrez **Équipe**. La page dit **Cet ordinateur n’est pas relié à
+   l’équipe**. Vous pouvez travailler : vos modifications attendent.
+3. Demandez un code. Votre ancien ordinateur peut le donner, ou un administrateur : menu « … » de votre ligne, **Ajouter un ordinateur…**.
+4. Cliquez sur **J’ai reçu un code…**, puis comparez les trois mots. Vos modifications partent.
+5. Dépliez vos ordinateurs et retirez l’ancien avec **Retirer…**.
+
+**À savoir :**
+
+- La même page paraît si les mots de passe gardés par Windows ont été effacés. Les étapes 3 et 4 suffisent alors.
+- Personne ne peut donner de code ? Prenez votre feuille de secours.
+- Sans feuille, **Garder cette copie hors de l’équipe…** fait des projets partagés vos propres copies. Elles ne se mettront plus jamais à jour avec
+  cette équipe.
+
+## La feuille de secours
+
+Votre ordinateur est perdu, volé ou en panne ? Une feuille imprimée fait entrer un ordinateur neuf à sa place, sans code. Chaque personne imprime la
+sienne. Ce n’est pas la clé de secours de l’Espace de travail.
+
+### L’imprimer et la garder
+
+1. Onglet **Membres**, sous votre nom, cliquez sur **Imprimer une feuille de secours…**.
+2. Imprimez-la sur du papier, ou recopiez les mots à la main. Ils ne seront plus jamais montrés.
+3. Recopiez les trois mots demandés, puis cliquez sur **Garder cette feuille**. Elle servira après le prochain échange.
+4. Gardez-la sous clé, loin de l’ordinateur. La personne qui la trouve peut prendre votre place dans l’équipe.
+
+N’en faites pas de fichier PDF. Si l’équipe échange par un serveur, notez sur la feuille à qui demander son adresse.
+
+### S’en servir
+
+1. Sur l’ordinateur neuf, installez Project OS, ouvrez **Équipe** et cliquez sur **J’ai une feuille de secours…**.
+2. Recopiez les mots dans l’ordre, nommez l’ordinateur, puis indiquez l’endroit où l’équipe échange.
+3. Cochez les ordinateurs perdus : ils sortent de l’équipe.
+4. Cliquez sur **Revenir dans l’équipe**. Si l’écran nomme un ordinateur attendu, laissez-le d’abord ouvrir Project OS.
+5. Vos projets partagés arrivent dès qu’un collègue qui les a ouvre Project OS.
+6. Détruisez la feuille : elle ne sert qu’une fois. Imprimez-en une autre.
+
+Les administrateurs voient ce retour en haut de leur page. Ils vous appellent, puis cliquent sur **C’est bien cette personne**. Si vous n’y êtes pour
+rien, ils retirent tout de suite cet ordinateur.
+
+**Ce qu’elle ne rend pas :** ce que l’ordinateur perdu n’avait pas encore envoyé, et un projet que personne d’autre n’avait. Pour cela, il faut une
+sauvegarde.
+
+### L’annuler
+
+Feuille égarée ? Sous votre nom, cliquez sur **Annuler cette feuille…**. En imprimer une autre annule aussi l’ancienne. Pour un collègue, un
+administrateur ouvre le menu de sa ligne et choisit **Annuler sa feuille de secours…**.
+
+## Quitter, retirer, ordinateur perdu
+
+Ces gestes sont dans l’onglet **Membres**. Un ordinateur qui sort de l’équipe garde ce qu’il a reçu. Plus rien ne lui est envoyé.
+
+| Vous voulez | À faire |
+|---|---|
+| Quitter l’équipe | Menu de votre ligne, **Quitter l’équipe…**. Tous vos ordinateurs en sortent |
+| Retirer une personne | Menu de sa ligne, **Retirer de l’équipe…** |
+| Retirer un seul ordinateur | Dépliez « 2 ordinateurs » sur la ligne de la personne, puis **Retirer…** |
+| Nommer un autre administrateur | Menu de sa ligne, **Nommer administrateur…** |
+| Lui retirer ce rôle | Menu de sa ligne, **Retirer le rôle d’administrateur…** |
+| Faire revenir une personne encore dans la liste | Menu de sa ligne, **Ajouter un ordinateur…** |
+| Faire revenir une personne retirée | **Inviter une personne…**, comme la première fois |
+
+**À savoir :**
+
+- Retirer une personne demande d’être administrateur. Chacun peut retirer un de ses propres ordinateurs.
+- Le dernier administrateur en nomme un autre avant de partir.
+- Un administrateur peut en retirer un autre, même la personne qui a créé l’équipe. Elle ne peut pas s’y opposer. Son écran dit qui l’a retirée.
+- Le rôle d’administrateur se retire seulement à une personne nommée après vous.
+- Une personne partie reste dans la liste, avec « Plus d’ordinateur dans l’équipe », jusqu’à ce qu’un administrateur la retire.
+
+### Qui reprend les projets ?
+
+La personne qui part est seule responsable d’un projet ? L’écran demande qui reprend, projet par projet. **Personne pour le moment** laisse un
+administrateur choisir plus tard.
+
+Elle est aussi la seule à avoir reçu le projet ? Nommez d’abord la personne qui reprend. Attendez ensuite que son ordinateur ait échangé une fois. Sans
+cela, l’équipe n’aurait plus le contenu.
+
+### Une fois sorti de l’équipe
+
+Vos dernières modifications partent d’abord. La page **Équipe** dit ensuite ce que devient chaque projet sur votre ordinateur :
+
+- **À vous seul** : vous en étiez responsable. Vous le modifiez librement, et rien ne part vers l’équipe.
+- **Consultation seule** : le projet d’une autre personne. Vous le gardez, ou vous le retirez de cet ordinateur.
+
+Si vous revenez, un projet que vous n’avez pas changé reprend ses échanges. Un projet changé pendant votre absence reste à part.
+
+### Deux administrateurs se retirent l’un l’autre
+
+Si deux administrateurs se retirent au même moment, rien ne dit qui a commencé. La page **Équipe** le montre à tout le monde. En attendant, leurs
 décisions d’administrateur ne comptent pas.
 
-Sans troisième administrateur, l’un des deux peut quitter l’équipe. Sinon, créez une nouvelle équipe.
+- **Un troisième administrateur** leur parle, puis retire la personne qui doit partir. L’autre reste.
+- **Sans troisième administrateur**, l’un des deux quitte l’équipe. Sinon, créez une nouvelle équipe.
 
-## Fermer l’équipe
+C’est pourquoi trois administrateurs valent mieux que deux.
 
-Quand il n’y a plus que votre ordinateur dans l’équipe, le menu de votre ligne propose **Fermer cette équipe…** au lieu de **Quitter l’équipe…**.
-Vos projets restent chez vous et ne sont plus partagés. Les codes déjà donnés ne servent plus, et ce qui attend dans **À vérifier** disparaît.
+### Un ordinateur perdu ou volé
 
-Le dossier partagé n’est pas effacé : vous pouvez le supprimer. Vous pouvez ensuite créer une autre équipe, dans un **autre dossier**, ou en
-rejoindre une, et y partager les mêmes projets.
+1. Retirez cet ordinateur tout de suite, depuis un autre de vos ordinateurs. Si vous n’en avez pas, demandez à un administrateur.
+2. Regardez la page **Équipe**. Si vos deux ordinateurs se sont retirés l’un l’autre, aucun n’échange plus.
+3. Dites alors à un administrateur lequel est perdu. Son écran demande « Quel ordinateur de Hugo Bernard est perdu ou volé ? ».
+4. L’administrateur vous appelle, clique sur le nom de l’ordinateur **perdu**, puis sur **Oui, c’est lui**. L’autre revient, avec son travail.
+
+**À savoir :**
+
+- **Un ordinateur retiré trop tôt** a emporté le travail d’une personne ? Un administrateur ouvre le menu de sa ligne et choisit « Rendre le travail
+  de… ». L’ordinateur, lui, ne revient pas.
+
+### Fermer l’équipe
+
+Quand votre ordinateur est le dernier de l’équipe, le menu de votre ligne propose **Fermer cette équipe…**. Vos projets restent chez vous et ne sont
+plus partagés. Ce qui attend dans **À vérifier** disparaît. Vous pouvez ensuite supprimer le dossier partagé, puis créer une autre équipe dans un
+autre dossier.
+
+## Questions courantes
+
+**Mon collègue ne voit pas le projet. Pourquoi ?** Vérifiez son accès dans **Projets partagés**. Sur les deux ordinateurs, la première ligne
+de la page doit dire **Tout est à jour**.
+
+**Il avait déjà ce projet, reçu par un fichier.** Il choisit [la copie de l’équipe](#prendre-la-copie-de-léquipe). La sienne reste à part.
+
+**Je ne trouve pas mon projet dans la liste à partager.** Elle montre vos projets en cours. Un projet clôturé, archivé ou déjà partagé n’y est
+pas. Un projet que vous avez rendu à un collègue ne se partage pas non plus.
+
+**Personne ne répond à ma demande d’entrée.** Appelez la personne qui vous a invité. Project OS doit être ouvert chez elle, sur l’ordinateur où elle a
+créé le code.
+
+**Mon code est refusé.** Il a peut-être servi, ou dépassé sept jours. S’il vient d’être créé, attendez une minute et réessayez.
+
+**Faut-il que tout le monde soit connecté en même temps ?** Non. Chacun envoie ses modifications quand il peut, et reçoit celles des autres.
+
+**J’ai restauré mon Espace de travail sur un autre ordinateur.** Il n’échange pas encore avec l’équipe. Demandez un code pour le relier
+([marche à suivre](#changer-dordinateur)).
+
+**J’ai restauré une sauvegarde sur le même ordinateur.** Les échanges reprennent tout seuls. Si cet ordinateur est alors deux fois dans votre
+liste, retirez la ligne qui ne porte pas « (celui-ci) ».
+
+**Qui lance les automatismes d’un projet partagé ?** Un seul ordinateur vérifie les échéances, et l’écran dit lequel. Il doit être ouvert.
+**Vérifier depuis cet ordinateur** prend le relais ([chapitre 4](04-projets-vues.md)).
+
+**Qui change les jours de travail de l’équipe ?** Un administrateur. Chacun note ses propres jours ([chapitre 13](13-jours-de-travail.md)).
+
+**La Fiche projet a deux boutons « Partager ce projet… ».** Celui de la carte **Partage avec l’équipe** ouvre le projet à l’équipe. Celui de la carte
+**Dossier du projet** met un mot de passe sur la copie du projet ([chapitre 8](08-documents-modeles.md)).

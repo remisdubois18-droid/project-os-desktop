@@ -276,3 +276,4 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-616 | « Toutes les tâches » : un planning pour les périodes de tous les projets | Demande du propriétaire (un Kanban de tous les projets), construction choisie par la session, 2026-12-24. [détail](decisions/D-616.md) |
 | D-617 | Certificats installés dans Windows acceptés pour les échanges avec un serveur | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-617.md) |
 | D-618 | Équipe : avis de ce qu'un collègue a ouvert, changé ou arrêté pour la personne d'ici | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-618.md) |
+| D-619 | Un Espace de travail, un prêt ou un fichier de projet de la version 0.9.1 s'ouvre en version 2 sans rien perdre | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-619.md) |

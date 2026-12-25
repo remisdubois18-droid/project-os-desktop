@@ -8,6 +8,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
+import { HOW_TO } from '../../src/core/ui/how-to';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
@@ -91,7 +92,7 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   // Audit du 21/12/2026 (NOV-02, choix du propriétaire) : plus d'onglet « État de vérification » ; « Comment faire… » à la place.
   await expect(page.getByRole('tab', { name: 'État de vérification' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Comment faire…' }).click();
-  await expect(page.getByTestId('help-how-to').locator('summary')).toHaveCount(12);
+  await expect(page.getByTestId('help-how-to').locator('summary')).toHaveCount(HOW_TO.length);
   await shot(page, 'u3-07-aide-comment-faire', { hideNotifications: true });
 
   // Relance : la disposition est gardée (« Mon travail », tableau de bord) ; arrivée sur « Mon travail ».

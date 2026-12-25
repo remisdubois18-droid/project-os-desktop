@@ -1,5 +1,5 @@
 /**
- * Aide › « Comment faire… » (audit du 21/12/2026, NOV-02) : les quinze fiches des tâches de base (`core/ui/how-to.ts`), chacune
+ * Aide › « Comment faire… » (audit du 21/12/2026, NOV-02) : les fiches des tâches de base (`core/ui/how-to.ts`), chacune
  * repliable, avec « Y aller » quand elle a un écran. La fiche demandée (recherche, rubrique d'où l'on vient) est ouverte et
  * mise sous les yeux ; les autres restent repliées.
  */

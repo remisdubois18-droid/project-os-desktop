@@ -26,7 +26,7 @@ describe('Aide › Nouveautés', () => {
     const items = block
       .split(/\n- /)
       .slice(1)
-      .map((i: string) => i.replace(/\s+/g, ' ').trim());
+      .map((i: string) => i.split(/\n\s*\n/)[0]!.replace(/\s+/g, ' ').trim());
     expect(items.length).toBeGreaterThan(0);
     for (const i of items) expect(text).toContain(i);
   });

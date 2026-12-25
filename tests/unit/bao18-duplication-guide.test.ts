@@ -23,7 +23,7 @@ describe('guide : « Dupliquer un projet »', () => {
     // « aucun refus n’est inscrit au Journal » portait sur un compte qui ne lit qu’une partie du projet : retiré (D-313).
   });
   it('les cartes archivées ne sont pas dupliquées ; seules les étiquettes posées sur un élément dupliqué sont recréées', () => {
-    expect(section).toContain('**cartes archivées du\ntableau**');
+    expect(section).toContain('les cartes archivées du tableau');
     expect(section).toContain('**posées sur un élément dupliqué**');
   });
   it('fenêtre et guide : une fiche de document ou de budget se duplique, rien ne reste en partie créé, contraintes et dates limites suivent', () => {
@@ -38,9 +38,9 @@ describe('guide : « Dupliquer un projet »', () => {
   });
   // D-314, D-351 : carte, tableau et modèle de carte passent par le lot de l'écran, comme la duplication d'un projet.
   it('copie d’un élément, d’une colonne, d’un tableau et carte tirée d’un modèle : tout ou rien, jamais une copie partielle', () => {
-    const text = guide.slice(0, guide.indexOf('## Dupliquer un projet')).replace(/\s+/g, ' ');
-    expect(text).not.toMatch(/n’est pas atomique|existe, partiel|les cartes déjà copiées restent/);
-    expect(text).toContain('**Tout ou rien.** Si la carte, une étiquette ou une case est refusée, rien n’est créé');
-    expect(text).toContain('**Tout ou rien** : si vous l’arrêtez ou si une opération échoue, rien n’est créé');
+    const kanban = readFileSync('docs/guide/19-kanban.md', 'utf8').replace(/\s+/g, ' ');
+    expect(kanban).not.toMatch(/n’est pas atomique|existe, partiel|les cartes déjà copiées restent/);
+    expect(kanban).toContain('Si une carte est refusée, rien n’est créé.');
+    expect(kanban).toContain('**Arrêter** annule toute la copie : rien n’est créé.');
   });
 });

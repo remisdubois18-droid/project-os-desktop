@@ -2,327 +2,542 @@
 
 [Retour au sommaire](README.md)
 
+Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend une réponse et qui a trop de travail. Ouvrez la partie
+**Portefeuille** du menu de gauche.
 
-## Indicateurs
+## Où trouver quoi
 
-Rubrique **Vue d’ensemble** (partie **Portefeuille**, en tête du menu : la partie s’ouvre sur elle) : la page s’ouvre sur **Projets à surveiller**, sa seule vue d’arrivée. Les sept
-autres vues — **Dépendances**, **Charge partagée**, **Feuille de route**, **Priorités**, **Programmes et objectifs**, **Arbitrages**,
-**Choix selon le budget** — se choisissent sous **Autres vues**, à droite ; **← Projets à surveiller** y ramène. La synthèse
-**Priorités par projet** vient en premier — une ligne
-par projet, cinq colonnes (Projet avec son étape, Avancement avec une barre, Blocages, En retard, Prochain jalon) pour repérer
-une décision sans lire douze colonnes. Les projets qui ont le plus de blocages viennent d’abord, puis ceux qui ont le plus de retards. **Chaque valeur ouvre le projet source** sur le bon onglet.
+| Vous voulez… | Ouvrez… |
+|---|---|
+| Repérer les projets qui bloquent | **Vue d’ensemble**, la première rubrique du menu |
+| Voir et déplacer les tâches de tous vos projets | **Toutes les tâches** |
+| Noter un besoin et y répondre | **Demandes** |
+| Composer une page de chiffres | **Rapports** |
+| Comparer, choisir, répartir le travail | **Vue d’ensemble**, puis **Autres vues** |
 
-Au-dessus du tableau, une **recherche** (nom ou code de projet) et des **filtres par signal** — Éléments bloqués, En
-retard, Décisions en attente, Jalon dépassé, Dépassement de budget, Dépendances en conflit, chacun avec le nombre de
-projets concernés ; seuls les signaux présents sur au moins un projet sont proposés — restreignent l’affichage sans rien modifier. Le compteur reste explicite (« 3 projets affichés
-sur 12 ») et **Réinitialiser**, montré dès qu’un filtre est posé, rend la liste entière. Le détail complet (méthode, étape, risques, budget,
-dépendances, activité — une ligne par projet, douze colonnes) est replié sous **Détails par projet**, dont le titre dit combien de projets sont à surveiller ou en difficulté ; la recherche
-et les filtres s’y appliquent aussi.
+**Autres vues**, à droite de la **Vue d’ensemble**, ouvre sept écrans. **← Projets à surveiller** vous ramène au premier.
 
-Dans la colonne **Budget** de ce détail, un projet dont une ligne a un payé au-delà du commandé qui n’est encore ni vu
-ni expliqué porte une marque, à côté de « Dépassement » s’il y a lieu : « Dépassement à expliquer » quand la méthode du
-projet rend la cause obligatoire, sinon « Dépassement du commandé » (un projet qui a les deux cas porte la première) ;
-cette marque ne change pas le filtre « Dépassement de budget ».
+| Vue | La question à laquelle elle répond |
+|---|---|
+| **Dépendances** | Quel projet en attend un autre ? |
+| **Charge partagée** | Qui a trop de travail ? |
+| **Feuille de route** | Quand chaque projet commence-t-il et finit-il ? |
+| **Priorités** | Quel projet passe en premier ? |
+| **Programmes et objectifs** | Où en sont nos buts communs ? |
+| **Choix selon le budget** | Quels projets tiennent dans le budget ? |
+| **Arbitrages** | Qu’avons-nous décidé, et pourquoi ? |
 
-![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
+Les autres rubriques ont leur chapitre :
 
-**Graphique d’avancement.** Sous le tableau, replié sous **Avancement par projet, en graphique**, dès qu’un projet du portefeuille a commencé (part terminée
-au-dessus de 0 %), des barres horizontales montrent la part terminée de chaque projet affiché (en pour cent) : la recherche et les filtres s’y appliquent comme à la synthèse. Un
-projet dont l’avancement est sans objet, ou qui n’a encore aucun objet de travail, n’a pas de barre (jamais « 0 % ») et
-reste nommé dans **Voir les données du graphique**, avec la raison. Aucun montant n’y figure : les projets peuvent avoir
-des devises différentes. Un clic sur une barre ouvre le projet ; au clavier, le même lien est dans la synthèse.
+- **Projets** : [chapitre 4](04-projets-vues.md).
+- **Registre des décisions** et **Liste des personnes** : [chapitre 6](06-risques-budget.md).
+- **Équipe** : [chapitre 17](17-equipe.md).
+- **Réunions** et **Enregistrements** : [chapitre 9](09-reunions-enregistrements.md).
 
-Viennent ensuite, repliées sous leur titre, les **synthèses du portefeuille**, recalculées par le noyau sur les projets retenus par le filtre du
-portefeuille (actifs, ou actifs + clôturés et archivés si la case « Inclure les projets clôturés et archivés » est
-cochée — le périmètre est écrit au-dessus des totaux ; la recherche et les filtres d’affichage ne modifient pas ces
-valeurs). La règle de calcul de chaque synthèse est repliée sous « Comment est-ce calculé ? ». Dans la liste des
-projets, la carte d’un projet indique le nombre d’éléments en retard. Un
-indicateur que la méthode du projet ne permet pas est marqué « Sans objet », avec l’explication. Les retards, les blocages,
-les décisions et les dépendances d’un projet clôturé ou archivé aussi : seuls son avancement et ses montants comptent encore. Quand les points d’avancement d’un projet ne
-sont pas lus, une phrase sous
-les synthèses le dit : les éditions diffusées de ses points restent alors comptées dans l’« Avancement global » et dans
-l’avancement de ce projet.
+## Projets à surveiller
 
-![Portefeuille](images/f02-portefeuille.webp)
+C’est la première page du portefeuille. Elle dit quels projets demandent votre attention. Les projets qui ont le plus de blocages viennent
+en tête, puis ceux qui ont le plus de retards.
 
-**Exporter ou imprimer les indicateurs.** Sur la vue **Projets à surveiller**, **Exporter…** (barre du portefeuille, à droite)
-enregistre les indicateurs dans un fichier **PDF** (page A4 en largeur) ou **Excel (.xlsx)** (une feuille, valeurs écrites
-comme du texte). Le fichier reprend les **projets affichés** — la recherche et les filtres s’appliquent, comme à la
-synthèse — en deux tableaux (« Priorités par projet », « Détails par projet »), puis les synthèses du portefeuille, qui
-portent sur tous les projets retenus par le filtre du portefeuille (le fichier le dit), et les règles de calcul. Un
-indicateur sans objet pour la méthode d’un projet est écrit « Sans objet » avec la raison, une valeur absente « — »,
-jamais 0 ; chaque montant garde la devise de son projet et **des devises différentes ne sont jamais additionnées**. Les
-valeurs sont recalculées au moment de l’export. Dans « Détails par projet », la colonne **Météo**, juste après « Projet », écrit la météo du
-dernier point d’avancement avec les mots de l’écran (« ☀ Bon », « ⛅ À surveiller », « ⛈ En difficulté »), sans la date du
-point ; elle écrit « — » pour un projet sans point, au-delà des 2 000 premiers projets du fichier. La colonne
-« Dépassement du payé », après « Dépassement », reprend la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du
-commandé ») et écrit « — » sans marque. Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur la vue
-« Projets à surveiller », s’il y a au moins un projet affiché ; le fichier est enregistré hors du
-dossier de l’Espace de travail.
+![Quatre projets : un blocage, deux retards et les prochains jalons](images/img-portefeuille.webp)
 
-**Imprimer**, à côté, imprime la vue « Projets à surveiller » telle qu’elle est affichée (recherche et filtres compris, graphique
-d’avancement compris, même replié) par la fenêtre d’impression de votre système, sous le titre « Indicateurs du portefeuille » : le
-menu, la barre du portefeuille et les boutons ne sortent pas.
+Chaque ligne donne le projet et son étape, son avancement, ses blocages, ses retards et son prochain jalon. **Cliquez sur une valeur** pour
+ouvrir le projet au bon endroit.
 
-**Météo.** Dans « Détails par projet », la colonne **Météo**, juste après « Projet », montre la météo du dernier point
-d’avancement de chaque projet affiché (symbole et mot : « ☀ Bon », « ⛅ À surveiller » ou « ⛈ En difficulté », puis la date
-du point) ; un clic ouvre les points d’avancement du projet (voir le [chapitre 4](04-projets-vues.md)). La météo est
-posée par une personne lors d’un point, jamais calculée par le logiciel : un projet sans point montre « — ». La colonne suit la recherche et les filtres ;
-au-delà des 2 000 premiers projets affichés (la borne d’une lecture de la météo, `REPORT_PROJECTS_MAX` dans le logiciel),
-la météo n’est pas lue et une phrase le dit. **Exporter…** reprend cette colonne (PDF et classeur), avec la météo seule,
-sans la date du point (voir plus haut).
+### Trouver un projet
+
+- **Rechercher un projet** lit le nom et le code.
+- Les listes **Tous les programmes** et **Toutes les directions** paraissent dès qu’un projet a un programme ou une direction.
+- **Inclure les projets clôturés et archivés** ajoute les projets terminés. Cette case existe aussi dans plusieurs autres vues.
+- Six filtres gardent les projets concernés : **Éléments bloqués**, **En retard**, **Décisions en attente**, **Jalon dépassé**,
+  **Dépassement de budget** et **Dépendances en conflit**.
+
+Un filtre paraît seulement si un projet est concerné, et dit combien le sont. Si vous en posez plusieurs, un projet doit répondre à tous.
+Le compteur dit ce qui reste, par exemple « 3 projets affichés sur 12 ». **Réinitialiser** remontre la liste entière.
+
+### Voir plus de détails
+
+Trois titres se déplient sous le tableau. Le graphique paraît dès qu’un projet a avancé. Le titre des détails dit combien de projets sont à
+surveiller ou en difficulté.
+
+| Titre | Ce qu’il montre |
+|---|---|
+| **Avancement par projet, en graphique** | La part terminée de chaque projet, en barres. Un clic sur une barre ouvre le projet. |
+| **Détails par projet** | Treize colonnes : météo, méthode, étape, jalon, risques, budget, dépendances, dernière activité… |
+| **Synthèses du portefeuille** | Les totaux : retards, blocages, risques, budget… « Comment est-ce calculé ? » donne chaque règle. |
+
+**À savoir :**
+
+- La **Météo** est l’avis d’une personne, donné au dernier point d’avancement. Un clic ouvre les points du projet
+  ([chapitre 4](04-projets-vues.md)).
+- « — » veut dire qu’il n’y a rien à montrer, par exemple aucun point. « Sans objet » : la méthode du projet ne suit pas ce chiffre.
+- Un projet dont l’avancement ne se calcule pas n’a pas de barre. **Voir les données du graphique** le cite, avec la raison.
+- La recherche et les filtres ne changent pas les totaux. Des devises différentes ne sont jamais additionnées.
+- « Dépassement » : le commandé ou le payé est plus grand que le prévu.
+- « Dépassement du commandé » signale une ligne payée au-delà de sa commande. « Dépassement à expliquer » : la méthode demande la cause
+  ([chapitre 6](06-risques-budget.md)).
+
+### Exporter ou imprimer
+
+1. Dans **Projets à surveiller**, posez votre recherche et vos filtres.
+2. Cliquez **Exporter…**, choisissez **PDF** ou **Excel (.xlsx)**, puis **Exporter**.
+3. Choisissez où ranger le fichier, hors du dossier de l’Espace de travail.
+
+Le fichier contient les projets affichés, puis les totaux de tous les projets et les règles de calcul. Il ne contient pas le graphique.
+
+**Imprimer** sort la page affichée, avec les parties repliées et le graphique. Le menu et les boutons ne s’impriment pas.
 
 ## Toutes les tâches
 
-Rubrique **Toutes les tâches** (partie **Portefeuille**, sous **Vue d’ensemble**) : les tâches de tous vos projets actifs sur un seul écran.
-Rien n’est recopié : vous voyez et vous changez les mêmes tâches que dans chaque projet. Chaque élément dit son projet, par son code
-ou, s’il n’en a pas, par son nom. En haut à droite, trois affichages :
+Cette rubrique réunit les tâches de tous vos projets actifs. Vous les suivez et les déplacez sans ouvrir chaque projet. Rien n’est copié :
+ce que vous changez ici change dans le projet.
 
-- **Kanban** : quatre colonnes communes, **À faire**, **En cours**, **Bloqué** et **Terminé**. Une cinquième, **Sans statut**, paraît si un
-  projet a des cartes sans statut. Glisser une carte change son statut dans son projet, avec les règles de ce projet. Si plusieurs statuts
-  conviennent, l’écran vous demande lequel. Si aucun ne convient, la carte reste en place et la raison est écrite. Au clavier,
-  **Alt + flèche** déplace la carte. Le tableau peut se ranger par projet.
-- **Calendrier** : par **Mois**, par **Semaine** ou en **Liste**. Glisser un élément, ou **Alt + flèche**, change sa date dans son projet et garde
-  sa durée. Une phrase sous la grille propose de repousser les tâches suivantes ou d’annuler.
-- **Planning** : une partie par projet, qui se replie d’un clic. Replié, un projet dit encore combien d’éléments sont bloqués ou en
-  retard. **Affichage** règle l’échelle et montre les éléments terminés. Cet affichage se lit : pour changer une date, ouvrez la fiche.
+En haut à droite, choisissez l’affichage :
 
-Les filtres (projet, personne, échéance, recherche) valent pour les trois affichages. Un clic sur un élément ouvre sa fiche ; la fermer vous
-ramène au même endroit. Un blocage est en rouge avec une main, un retard en jaune avec le nombre de jours.
+| Vous voulez | Affichage |
+|---|---|
+| Voir où en est chaque tâche et changer son statut | **Kanban** |
+| Voir ce qui tombe tel jour et changer une date | **Calendrier** |
+| Comparer les périodes, projet par projet | **Planning** |
 
-Les exigences, les risques, les anomalies et les demandes de changement gardent leurs propres tableaux dans chaque projet. Le Calendrier et le
-Planning montrent en plus les jalons, et ce que le calendrier ou le planning de chaque projet montre déjà.
+Partout, vous lisez le code du projet, ou son nom s’il n’a pas de code. Un clic sur un élément ouvre sa fiche dans son projet.
+Fermez la fiche pour revenir ici.
 
-## Dépendances entre projets
+### Le Kanban de tous les projets
 
-Dans un projet, rubrique **Dépendances** : choisissez l’**Élément du projet (aval)**, recherchez la cible dans un autre
-projet, puis **Ajouter la dépendance**. Un conflit de dates est expliqué (« L’échéance de l’amont … dépasse le début
-de l’aval … ») ; une dépendance circulaire est refusée. Le projet amont voit la dépendance sous « nécessaire à ».
-Les dates se comptent comme dans le Gantt, en jours de travail du responsable de l’amont (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt) et dates comprises :
-un aval qui commence le jour même où l’amont finit est en conflit (« 1 jour de travail de retard »), un aval qui
-commence le premier jour de travail suivant (le lundi après un vendredi) ne l’est pas.
-Pour une méthode sans dates, l’onglet l’indique.
+Les cartes se rangent selon leur statut : **À faire**, **En cours**, **Bloqué**, **Terminé**. **Sans statut** paraît quand une carte n’a pas
+de statut, comme dans un tableau libre.
 
-**Simuler un glissement.** Dans la rubrique **Dépendances** du projet amont, chaque ligne « Nécessaire à » porte le bouton **« Simuler un
-glissement »**. Saisissez de combien de jours de travail l’élément glisse (de 1 à 130) : la fenêtre montre, projet par projet, les éléments
-et les jalons qui en dépendent repoussés juste assez (dates avant et après, comme dans le Gantt, en jours de travail de chaque élément), ceux
-qui ne bougent pas et pourquoi (assez de marge, terminé, annulé, sans dates, supprimé), la fin de chaque projet avant et après, et la source
-de chaque lien (projet qui le tient, date, auteur). Elle dit aussi la charge que portent aujourd’hui les éléments déplacés, puis la charge de chaque personne après le glissement : pour chaque
-unité, un tableau « Aujourd’hui » / « Après glissement » de chaque personne qui porte une part des éléments déplacés, avec sa capacité, la
-semaine en cours et les semaines en surcharge (« surcharge », précédée d’un triangle d’alerte), comptées comme la charge partagée aux dates du glissement. Un élément en
-retard compte pour la personne qui en est responsable. Les fins prévues des étapes ne sont pas déplacées. Simulation : rien n’est écrit. Aucun élément, aucun lien ni aucune
-charge ne change, dans ce projet comme dans les autres ; les liens entre projets sont suivis en lecture seulement.
+Chaque carte montre le code du projet, ou son nom s’il n’a pas de code. Elle donne aussi le titre, l’échéance ou le retard, le responsable
+et la priorité. Une carte bloquée porte un bandeau rouge. L’échéance la plus proche vient en premier. Dans **Terminé**, c’est la dernière
+tâche modifiée.
 
-![Dépendance en conflit](images/f01-dependances-projet.webp)
+![Les tâches de trois projets : une carte bloquée, une en retard](images/img-toutes-taches.webp)
 
-### Exporter le graphe des dépendances
+Pour déplacer une carte :
 
-Le bouton **Exporter le graphe (.vsdx)…**, dans la rubrique **Dépendances** d’un projet et dans le **Portefeuille**,
-enregistre un fichier `.vsdx` : une forme par élément, une flèche de l’amont vers l’aval, les conflits comptés. Le
-fichier n’est jamais écrit dans le dossier de l’Espace de travail, et un fichier existant n’est remplacé qu’après confirmation.
+1. Glissez-la dans la colonne voulue. Son statut change dans son projet.
+2. Si le projet a plusieurs statuts pour cette colonne, choisissez-en un.
+3. Si le projet demande un motif ou un champ, remplissez-le.
 
-![Export du graphe des dépendances](images/l13-export-vsdx-projet.webp)
+**Annuler**, dans le message qui suit, remet la carte à sa place. Deux autres gestes déplacent une carte :
 
-## Charge partagée
+- Le menu **…** de la carte, ou un clic droit, puis **Déplacer vers…**.
+- **Alt + flèche gauche** ou **Alt + flèche droite**, au clavier.
 
-Vue **Charge partagée** (sous **Autres vues**) : la charge de chaque ressource sur **tous les projets**, avec la **capacité** de chaque
-personne : la seule, rangée sur sa fiche (liste des personnes), la même que dans la rubrique « Charge » de chaque projet. La saisir ou la modifier
-ici la change partout. Un même nom présent dans plusieurs projets est signalé (« homonymie possible ») : le détail permet de
-vérifier.
+### Le calendrier de tous les projets
 
-La charge de chaque projet se compte en **jours de travail** de la ressource, comme dans l’onglet Charge (voir le guide 6) : l’écran dit, sous chaque nom, quels
-jours ont servi (« jours de Claire », « jours de l’équipe », « lundi à vendredi hors fériés, jours de départ »). La **capacité de chaque période** est la capacité
-de la personne, réduite des jours non travaillés de la ressource ; elle est dite dans la cellule quand elle est réduite, et la surcharge se juge sur elle. Une ressource sans aucun élément compté
-(capacité saisie seule) ne montre que sa capacité saisie.
+Choisissez **Mois**, **Semaine** ou **Liste**. Un même jour montre d’abord les blocages, puis les retards, puis le reste, projet par projet.
 
-**Élément en retard et temps passés.** Deux règles à connaître dans ce tableau :
+Pour changer une date :
 
-- un élément ouvert dont la fin (ou la seule date) est **passée** y est compté **« non planifié »**, comme dans la rubrique « Charge » du projet : son reste n’est reporté sur aucune semaine ni aucun mois. Il est listé à part, sous **« En retard, à replanifier »** (la charge sans date reste sous « Charge non planifiée (sans date) »), et chaque ligne ouvre la rubrique « Temps » du projet, section « À replanifier » ;
-- les **temps passés** et les **restes à faire** saisis dans la rubrique « Temps » sont **repris** ici, comme dans la rubrique « Charge » du projet : un élément qui a des temps compte pour son reste à faire, réparti à partir d’aujourd’hui (voir le [chapitre 6](06-risques-budget.md), « Temps passés »).
+1. Glissez l’élément sur un autre jour, ou sélectionnez-le et faites **Alt + flèche**. Il garde sa durée.
+2. Lisez la phrase sous la grille. Elle propose **Annuler**, et **Repousser les suivantes** si d’autres tâches ne suivent plus.
 
-**Disponible de la semaine et reste à replanifier.** Sous chaque nom, l’écran dit le **disponible sur le plan** de la semaine (ou du mois) en cours : la capacité de la période moins la charge prévue, ou la surcharge ; et, à part, le reste **en retard à replanifier**, qui n’entre pas dans ce disponible. Exemple : 4 j de capacité, 3 j prévus cette semaine et 2 j en retard donnent « 1 j disponible sur le plan » et « 2 j à replanifier ». Sans capacité saisie, le disponible n’est pas calculé. Chaque cellule sans surcharge dit aussi son disponible (une cellule en surcharge n’affiche que « surcharge », précédée d’un triangle d’alerte).
+**+3 autres**, dans un jour chargé, ouvre la liste entière de ce jour. Les éléments sans date sont comptés au-dessus de la grille.
 
-**Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme sa rubrique « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre Espace de travail : ils réduisent la capacité de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre Espace de travail ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre Espace de travail.
+![Un mois, avec les tâches de trois projets](images/img-toutes-calendrier.webp)
 
-**Simuler un arbitrage.** Sous chaque personne chargée, le bouton **« Simuler un arbitrage »** ouvre une fenêtre où l’on compose un ou deux scénarios : reporter un élément de quelques jours de travail (les tâches qui le suivent dans le même projet sont repoussées avec lui, comme dans le Gantt et le lissage), le réaffecter à une autre personne en entier ou en partie (renfort ; la personne se choisit dans la liste des personnes de l’unité, et un nom hors de cette liste est signalé), ou reprendre un reste en retard sur la semaine en cours ou les suivantes. La fenêtre compare côte à côte l’état actuel et chaque scénario : capacité, charge de la période en cours et disponible ou surcharge, reste en retard, charge par période, éléments déplacés, jalons et fin de chaque projet. À côté du reste en retard d’une personne, **« Simuler la reprise cette semaine »** ouvre la même fenêtre avec la reprise de tout ce reste déjà composée. Simulation : rien n’est écrit. Projets, éléments, personnes et capacités restent inchangés tant que vous n’appliquez pas un scénario. Fermer la fenêtre demande de confirmer si vous avez composé un scénario.
+### Le planning de tous les projets
 
-**Appliquer un scénario.** Sous chaque scénario, **« Appliquer le scénario A »** (ou B ; **« Confirmer la reprise »** pour une reprise du retard) écrit exactement ce que montre la simulation, après l’avoir refaite : si un élément ou une affectation a changé depuis, ou si un scénario contient un changement refusé, rien n’est écrit et la fenêtre dit pourquoi ; le report d’un élément déjà commencé qui repousse d’autres tâches ou la fin du projet demande de cocher une case. Un échec en cours défait ce qui avait été écrit, et un seul « Annuler » défait l’ensemble (un élément changé depuis est gardé, et dit) ; **« Consigner la décision »** (offert tant que le scénario n’est pas annulé) ouvre ensuite la fiche d’une décision préremplie (scénario, chiffres avant et après, éléments cités par leur référence) dans le projet que vous choisissez, créée seulement quand vous l’enregistrez.
+Chaque projet a sa partie, avec ses éléments rangés par date de début. Un clic sur le titre du projet le replie. Il dit alors combien
+d’éléments sont bloqués ou en retard.
 
-**Relève d’une personne indisponible.** Sur la ligne d’une personne, **« Relève… »** (ou **« Relève d’une personne… »** en tête du tableau, pour une personne sans charge ni capacité) ouvre la liste des **actions ouvertes dont elle est responsable**, dans tous les projets actifs ; elles sont cochées, décochez celles qui restent à elle. Une action où elle n’est citée que dans un autre champ « personne », ou dont le responsable est un simple champ texte, est listée « à revoir dans la fiche », sans être cochée ; une action dont le responsable est une autre écriture de son nom (alias de la liste des personnes, espace en trop) est dite « au nom approchant », sans être cochée ; les actions des projets clos, archivés ou des copies ne sont pas proposées, elles sont comptées ; ses parts d’affectation sont rappelées et restent telles quelles. Choisissez la personne qui reprend dans la liste des personnes (un nom hors de la liste est permis, et signalé), puis **« Réaffecter »** : seul le champ « Responsable » de chaque action est réécrit. Avant toute écriture, chaque projet doit être modifiable ; sinon rien n’est écrit. Une action changée ou supprimée depuis la lecture est refusée et dite, les autres sont écrites (« 2 réaffectées à Marie Martin, 1 refusée : … »), et chaque ligne écrite dit « reprise par Marie Martin », comme la ligne de Marie Martin dans le tableau. Une action décochée le reste quand la liste est relue. Un seul « Annuler » défait la relève (une action changée depuis est gardée, et dite) ; « Fermer » attend la fin de l’écriture. **« Préparer le message… »** donne un texte par projet, avec les seules actions reprises dans ce projet ; **« Copier »** le met dans le presse-papiers : rien n’est envoyé.
+![Le planning commun, une partie par projet](images/img-toutes-planning.webp)
 
-![Charge partagée](images/f03-charge-partagee.webp)
+**Affichage** règle l’échelle : par jour, par semaine ou par mois. Vous pouvez aussi y **Montrer les éléments terminés**, cachés au départ.
 
-## Feuille de route
+Ce planning se lit seulement. Pour changer une date, ouvrez la fiche ou passez au **Calendrier**.
 
-Vue **Feuille de route** (sous **Autres vues**) : une ligne par projet que vous voyez, sur une même échelle de temps, en lecture seule. Elle
-ne change rien aux projets.
+### Filtrer les tâches
 
-- La **barre** va du plus petit début à la plus grande fin des éléments datés du projet (même règle
-  que la frise du planning). Un projet sans élément daté n’a pas de barre : la ligne dit « Aucune date ».
-- **▲** marque la fin prévue d’une étape (planifiée dans l’onglet Étapes du projet) ; **▲!** dit qu’elle est dépassée
-  pour l’étape en cours d’un projet actif. **◆** marque un jalon daté (élément de type jalon qui a une date) ; un jalon
-  sans date n’est pas placé. Un élément ou un jalon annulé ne compte plus. Le trait vertical, avec sa pastille « Aujourd’hui »,
-  est la date du jour.
-- Si les étapes d’un projet n’ont pas pu être lues, la ligne dit « Étapes non lues ».
-- « N dépendances en conflit » reprend le nombre de la rubrique « Dépendances » et y mène d’un clic.
-- Le nom du projet est un bouton : clic ou Entrée ouvre le projet. Chaque ligne a aussi une phrase lue par le lecteur
-  d’écran, qui dit la même chose que le dessin (période, étape en cours, fins prévues, jalons, conflits).
-- La case « Inclure les projets clôturés et archivés » s’applique comme dans les autres onglets.
+Les filtres servent aux trois affichages.
 
-## Priorités et score
+- **Projet** et **Responsable** gardent les tâches d’un projet, d’une personne ou « Sans responsable ».
+- **Échéance** propose « En retard », « Dans les 7 jours » et « Sans échéance ».
+- **Rechercher** lit le code du projet, la référence et le titre.
+- **Ranger par projet**, dans le Kanban, fait un tableau par projet, l’un sous l’autre. Une carte reste alors dans son projet.
 
-Vue **Priorités** (sous **Autres vues**) : une aide pour comparer les projets selon des critères communs à l’Espace de travail. **Le score est une
-aide, jamais une décision** : l’écran le rappelle en permanence (« Aide à la décision : ce classement ne change rien aux
-projets. »). Le classement ne change ni le statut, ni l’étape, ni les dates d’un projet, ni la priorité de ses éléments ;
-un arbitrage se consigne comme une décision dans le projet, avec les outils habituels.
+Le compteur dit combien de tâches restent, par exemple « 3 sur 12 tâches ». **Tout montrer** enlève les filtres. Vos filtres restent
+jusqu’à la fermeture de l’application.
 
-- **Critères** : aucun n’est créé d’office. Ajoutez-en (nom, **poids** de 1 à 10, **sens** « plus haut = mieux » ou
-  « plus haut = moins bien ») ; 20 critères actifs au plus. Un critère n’est jamais supprimé : **Mettre de côté** le
-  retire du score en gardant ses notes, **Remettre** le fait compter à nouveau.
-- **Notes** : de 1 à 5, une par projet et par critère, choisies dans la liste de la cellule (au clavier comme à la
-  souris) ; « — » retire la note.
-- **Score** : chaque note est ramenée entre 0 et 1 ((note − 1) / 4, ou 1 − cette valeur pour un critère « plus haut =
-  moins bien »), puis pondérée : somme des poids × valeurs, divisée par la somme des poids, en **pour cent du score
-  maximal**. Le **Détail** de chaque ligne donne la part de chaque critère.
-- Une note manque sur un critère actif : **« Score incomplet »** (avec le nombre de critères notés), sans score ni rang —
-  jamais 0.
-- **Rang proposé** : du plus haut score au plus bas ; deux scores égaux partagent le rang (« 2e ex aequo »). Le
-  graphique montre le score de chaque projet.
-- **Auteur des critères** : chaque critère porte le nom de la personne qui l’a créé et de celle qui l’a modifié en dernier ; ces noms accompagnent le critère dans ce que lisent tous ceux qui ont accès au portefeuille (l’écran ne les affiche pas, l’historique de l’Espace de travail les montre). Ne mettez pas de remarque personnelle dans le nom d’un critère.
-- Un projet clôturé ou archivé ne se note pas. Pour un projet que ce poste a prêté ou donné, l’enregistrement d’une note demande l’accord habituel de la personne ; sans lui il est refusé et l’écran le dit dans un bandeau (l’écran ne distingue pas ces projets d’avance).
-- Les notes ne voyagent pas avec le fichier du projet (prêt, don, « Exporter le projet ») et l’historique du projet dit
-  seulement « Note de priorité modifiée ».
+**À savoir :**
+
+- Le Kanban montre seulement les tâches. Les risques, les exigences et les incidents gardent leur tableau dans leur projet.
+- Le Calendrier et le Planning ajoutent les jalons, et ce que montrent déjà le calendrier ou le planning de chaque projet.
+- Les cartes archivées, annulées ou à la corbeille ne paraissent pas. Celles des projets clos non plus.
+- Une carte qui ne peut pas bouger reste à sa place. Un message en donne la raison.
+- Une carte sans statut va seulement de **Sans statut** à **Terminé**, et retour.
+- Un projet peut garder le statut à part des colonnes ([chapitre 19](19-kanban.md)). Changez alors le statut dans la fiche.
+- Les limites de cartes et les règles d’un tableau agissent seulement dans le Kanban du projet.
 
 ## Demandes
 
-La rubrique **Demandes** (partie **Portefeuille**, groupe **Projets** du menu de gauche) réunit les besoins reçus **avant**
-qu’ils deviennent des projets : on les saisit, on les qualifie, on décide, puis on crée le projet d’une demande
-acceptée. Le score reste une aide, jamais une décision.
+Une demande est un besoin reçu avant qu’il devienne un projet. Vous la notez, vous l’examinez, puis vous répondez.
 
-- **Saisir.** Le bouton **Nouvelle demande** ouvre une fenêtre : **Intitulé** (obligatoire), **Besoin exprimé**,
-  **Demandeur**, **Direction ou service**, **Sponsor pressenti**, **Urgence** (Faible, Normale ou Forte), **Date
-  souhaitée** et **Programme** (le projet créé y sera rattaché). La partie **Réponse** donne le **Responsable**, qui
-  qualifie la demande et y répond, et la date de la **Réponse promise**. La partie **Estimation** donne le **Coût prévu**
-  avec sa devise, la **Charge prévue** en jours et un texte. **Enregistrer la demande** lui donne une référence et ouvre sa
-  fiche. Tant qu’aucune demande n’existe, l’écran dit « Aucune demande pour l’instant ».
-- **Une demande proche existe déjà.** Pendant la saisie, un cadre cite jusqu’à trois demandes dont l’intitulé
-  ressemble au vôtre, avec leur statut. C’est un signalement : vous pouvez enregistrer quand même.
-- **Liste ou tableau.** Deux boutons en haut changent la présentation ; votre choix est gardé sur ce poste. La **liste**
-  montre le statut, la réponse promise, le responsable, le score et le coût prévu. Le **tableau** range les demandes en
-  colonnes : Reçues, En qualification, Reportées, Acceptées, Terminées. Glisser une carte vers « En qualification »
-  s’enregistre aussitôt. La glisser vers « Reportées », « Acceptées » ou « Terminées » ouvre sa fiche sur la décision, car
-  une décision demande une justification. Au clavier, ouvrez la carte par Entrée : tous les gestes sont dans la fiche.
-- **Réponses en retard.** Une demande sans décision dont la date promise est passée porte son nombre de jours de retard,
-  en jaune. En tête de page, « 2 réponses en retard » ne montre que celles-là.
-- **Afficher, trier, chercher.** **Afficher** choisit « À traiter » (reçues, en qualification, reportées, acceptées),
-  « Réponses en retard », « Toutes » ou un statut. **Trier** met en tête ce qui est à traiter d’abord, le meilleur score, le
-  coût le plus élevé ou les dernières reçues. La recherche porte sur la référence, l’intitulé, les personnes, la direction,
-  le besoin, le résultat attendu et les contraintes. Sous les réglages, une ligne donne le total des coûts, par devise, et des jours. Les
-  statuts sont : Reçue, En qualification, Acceptée, Traitée sans projet, Refusée, Reportée, Devenue projet.
-- **Exporter…** écrit les demandes affichées en PDF ou en Excel : leurs chiffres, leurs totaux, leur besoin et leur
-  dernière décision.
-- **Qualifier.** Un clic sur l’intitulé ouvre la fiche. Sa section **Qualification** note la demande de 1 à 5 sur les
-  mêmes critères de priorité que les projets (vue **Priorités**, voir plus haut ; sans critère, la fiche renvoie à cette
-  vue). La première note, ou le bouton **Commencer la qualification**, fait passer la demande « En qualification ». Le
-  **Score** s’affiche en pour cent, ou « Incomplet (n/m) » tant qu’une note manque, ou « Sans critère » ; la
-  fiche le rappelle : une aide à la décision, jamais une décision. **Modifier** reprend la saisie tant que la demande
-  n’est pas décidée. Si un champ a été modifié ailleurs pendant votre saisie, la fenêtre le dit avant d’enregistrer.
-- **Décider.** La section **Décision** propose **Accepter (devient un projet)**, **Traiter sans projet**, **Refuser** ou
-  **Reporter**, avec une **Justification** obligatoire, puis **Enregistrer la décision**. Chaque décision reste écrite dans
-  la fiche, avec sa date et son auteur. **Reprendre en qualification** rouvre une demande décidée.
-- **Créer le projet.** Sur une demande acceptée, **Créer le projet** ouvre la création guidée d’un projet déjà remplie
-  (nom, description tirée du besoin et du résultat attendu, et dans la fiche le coût et la charge prévus si la méthode a un
-  champ « Moyens ») ; le projet est créé rattaché à la demande, qui passe à « Devenue
-  projet ». Il reprend les notes de la demande et sa place dans les essais de **Choix selon le budget**. **Ouvrir le
-  projet** y mène ensuite.
-![Une demande qualifiée puis acceptée](images/demande-acceptee.webp)
+### Saisir une demande
 
-## Programmes et objectifs
+1. Cliquez **Nouvelle demande**.
+2. Écrivez l’**Intitulé**. C’est le seul champ obligatoire.
+3. Remplissez ce que vous savez : besoin, résultat attendu, contraintes, demandeur, direction, sponsor, urgence, date souhaitée, programme.
+4. Dans **Réponse**, choisissez le **Responsable** et la date de réponse promise.
+5. Dans **Estimation**, donnez le **Coût prévu** et la **Charge prévue** en jours.
+6. Cliquez **Enregistrer la demande**. Sa fiche s’ouvre, avec une référence comme DEM-001.
 
-Un programme réunit des projets qui servent un même but. La vue **Programmes et objectifs** du Portefeuille (sous **Autres
-vues**) montre une carte par programme : avancement, éléments bloqués, retards et objectifs atteints. Les projets clôturés et
-archivés comptent dans l’avancement et le budget, mais plus dans les alertes.
+Si l’intitulé ressemble à une demande existante, l’écran la cite. Vous pouvez enregistrer quand même.
 
-- **Créer.** **Nouveau programme** demande un nom ; le reste est facultatif : but, commanditaire, responsable, début, fin
-  prévue, enveloppe et devise. La fiche du programme s’ouvre ensuite.
-- **La fiche.** Cliquez le nom d’un programme. En haut : l’avancement, les éléments bloqués et en retard, la fin prévue et le
-  budget de ses projets face à l’enveloppe. Un dépassement est écrit en toutes lettres.
-- **Ses projets.** Choisissez un projet, puis **Rattacher**, **Détacher** le retire sans rien effacer. Les barres placent chaque
-  projet dans le temps ; le trait marque aujourd’hui.
-- **Ses objectifs.** **Nouvel objectif** fixe un résultat à atteindre : un nombre (de 20 % à 80 % de dossiers en ligne) ou un oui ou
-  non. Une échéance, un responsable et les projets qui y contribuent se choisissent dans la même fenêtre.
-- **Noter une mesure.** Cliquez le nom d’un objectif, puis donnez la date et la valeur. La courbe montre le chemin parcouru.
-  Un jour porte une seule mesure : la noter de nouveau la corrige.
-- **L’état d’un objectif** se calcule seul. « À surveiller » : le chemin parcouru a plus de 10 points de retard sur le temps
-  passé entre le début et l’échéance. « Dans les temps » : il suit. « En cours » : sans début ou sans échéance, rien ne se
-  compare. S’y ajoutent « Pas encore mesuré », « Atteint » et « En retard ».
-- **Modifier** un programme ou un objectif : si un champ a été modifié ailleurs pendant votre saisie, la fenêtre le dit avant
-  d’enregistrer.
-- **Exporter** (sur la fiche) : un fichier PDF ou Excel avec les chiffres, les objectifs et les projets.
-- **Classer les projets** (replié) : un tableau donne, pour chaque projet, son **Programme** et sa **Direction** ; le changement
-  s’enregistre aussitôt. **Totaux par direction** compte les projets, l’avancement et les retards de chaque direction.
+### Suivre les demandes
 
-Un programme ou un objectif n’est jamais supprimé : il se met de côté, puis se remet depuis **Mis de côté**, en bas de la vue.
-![Vue « Programmes et objectifs »](images/portefeuille-programmes.webp)
+Deux présentations existent, et votre choix est gardé sur cet ordinateur :
+
+- **Liste** montre le statut, la réponse promise, le responsable, le score et le coût. Elle s’ouvre sur les demandes à traiter.
+- **Tableau** range les demandes en colonnes : « Reçues », « En qualification », « Reportées », « Acceptées », « Terminées ».
+
+![Les demandes en cinq colonnes, avec une réponse en retard](images/img-demandes.webp)
+
+Dans le tableau, glissez une carte vers « En qualification » pour commencer son examen. Vers « Reportées », « Acceptées » ou « Terminées »,
+la fiche s’ouvre : une décision demande une justification. « Terminées » montre les dix plus récentes ; la liste les montre toutes.
+
+Pour trouver une demande :
+
+- Le bouton des retards, en haut (**1 réponse en retard** sur l’image), ne garde que les demandes sans réponse à la date promise.
+  Leur retard se lit en jours, en jaune.
+- **Afficher**, dans la liste, choisit « À traiter », « Réponses en retard », « Toutes » ou un statut. « Toutes » montre aussi les
+  demandes terminées.
+- **Trier** met en tête ce qui est à traiter, le meilleur score, le coût le plus élevé ou les dernières reçues.
+- **Rechercher une demande** lit aussi les personnes, la direction et le besoin.
+
+Une ligne donne le total des coûts, par devise, et des jours. **Exporter…** enregistre les demandes affichées en PDF ou en Excel.
+
+### Décider
+
+1. Cliquez sur l’intitulé pour ouvrir la fiche.
+2. Dans **Qualification**, notez la demande de 1 à 5. Les critères sont ceux de vos projets (voir « Priorités et score »).
+3. Dans **Décision**, choisissez **Accepter (devient un projet)**, **Traiter sans projet**, **Refuser** ou **Reporter**.
+4. Écrivez la **Justification**, puis cliquez **Enregistrer la décision**.
+5. Pour une demande acceptée, cliquez **Créer le projet**. La création s’ouvre, déjà remplie avec la demande.
+
+![Une demande notée 90 %, acceptée, avec « Créer le projet »](images/img-demande.webp)
+
+La demande passe alors à « Devenue projet ». **Ouvrir le projet** y mène.
+
+**À savoir :**
+
+- La première note, ou **Commencer la qualification**, fait passer la demande « En qualification ».
+- Le score aide à choisir, il ne décide pas. « Incomplet » veut dire qu’une note manque.
+- **Modifier** reste possible tant que la demande n’est pas acceptée, refusée ou traitée.
+- Chaque décision reste dans la fiche, avec sa date et son auteur.
+- **Reprendre en qualification** rouvre une demande acceptée, refusée ou traitée sans projet.
+- Le projet créé reçoit le programme et la direction de la demande.
+
+## Priorités et score
+
+La vue **Priorités** compare vos projets avec des critères communs. C’est une aide : elle ne change rien aux projets.
+
+1. Sous **Critères**, écrivez un nom, par exemple l’urgence ou le coût.
+2. Donnez un **Poids** de 1 à 10 et un **Sens** : « Plus haut = mieux » ou « Plus haut = moins bien ».
+3. Cliquez **Ajouter le critère**. Recommencez pour chaque critère, 20 au plus.
+4. Donnez à chaque projet une note de 1 à 5 par critère. « — » retire la note.
+
+Le **Score** se lit en pour cent du maximum possible. Le **Rang proposé** va du meilleur score au plus bas, et deux scores égaux partagent le
+rang. **Détail** montre la part de chaque critère.
+
+**À savoir :**
+
+- S’il manque une note, l’écran dit « Score incomplet ». Le projet n’a alors ni score ni rang.
+- Un critère ne se supprime pas. **Mettre de côté** le retire du score et garde ses notes. **Remettre** le fait compter de nouveau.
+- Un projet clôturé ou archivé ne se note pas. Pour un projet que vous avez prêté ou donné, Project OS vous demande de
+  confirmer ([chapitre 16](16-partage-de-projet.md)).
+- Les notes ne partent pas avec un projet que vous envoyez à quelqu’un.
+- L’historique garde le nom de la personne qui crée ou modifie un critère. N’écrivez rien de personnel dans le nom d’un critère.
 
 ## Choix selon le budget
 
-La vue **Choix selon le budget** du Portefeuille (sous **Autres vues**) répond à une question : quels projets et quelles
-demandes tiennent dans le budget ?
+Cette vue cherche les projets et les demandes qui tiennent dans votre budget. Vous pouvez faire plusieurs essais : rien ne change dans les
+projets ni dans les demandes.
 
-- **Créer un essai**, puis donner un **Budget** et, si besoin, des **Jours disponibles**. L’essai retient aussitôt
-  l’ensemble qui a le plus fort total de scores sans dépasser ces limites. En tête : combien sont retenus, leur coût et leur
-  part du score total. Un dépassement s’écrit en rouge.
-- Chaque ligne dit **pourquoi** elle est retenue ou non. **Votre choix** l’emporte sur le calcul : **Toujours retenir** ou
-  **Toujours écarter**. Un coût absent se saisit dans la ligne ; il ne change ni le projet ni la demande.
-- Un projet né d’une demande garde le coût de la demande tant que son budget est vide : la ligne cite la demande.
-- Un élément sans toutes ses notes ne peut pas être choisi par le calcul : **Noter les projets** ouvre les priorités.
-- **Ce que rapporte chaque budget** : la courbe montre à partir de quel montant dépenser plus n’apporte presque plus rien.
-- **Copier dans un nouvel essai** garde le premier et permet d’en régler un autre. **Comparer les essais** les met côte à côte ;
-  ce qui change de l’un à l’autre vient en premier.
-- **Enregistrer la décision…** prépare un arbitrage avec les projets retenus et non retenus. L’essai y est joint avec tous ses
-  chiffres : le modifier ensuite ne change pas la décision gardée. Une demande retenue reste à accepter dans sa fiche.
-- **Exporter…** donne l’essai en PDF ou en Excel. **Mettre cet essai de côté** le range ; **Remettre** le fait revenir.
+Notez d’abord vos projets et vos demandes (voir « Priorités et score »). Le calcul ne choisit pas un élément à qui il manque une note.
 
-Les réglages d’un essai s’enregistrent tout seuls, et deux essais n’ont jamais le même nom. Si un projet né d’une demande est
-effacé pour de bon, votre choix revient à la demande. Rien ne change dans les projets ni dans les demandes.
+1. Cliquez **Créer un essai**. « Essai 1 » s’ouvre avec vos projets actifs et vos demandes en cours.
+2. Saisissez le **Budget** et sa devise.
+3. Si le temps compte aussi, donnez les **Jours disponibles**. Écrivez alors les jours de chaque projet dans la colonne **Jours**.
+4. Lisez le résultat : ce qui est retenu, le coût et la part du score total.
+5. Lisez **Pourquoi** sur chaque ligne. Saisissez le coût s’il manque.
+6. Au besoin, changez **Votre choix** : « Toujours retenir » ou « Toujours écarter » l’emporte sur le calcul.
+7. Cliquez **Enregistrer la décision…** pour garder ce choix comme arbitrage.
 
-## Rapports
+![Un essai : quatre éléments retenus sur neuf, et pourquoi](images/img-choix-budget.webp)
 
-La rubrique **Rapports** (partie **Portefeuille**) montre tous les projets en une page.
+L’essai retient l’ensemble qui a le plus fort total de scores sans dépasser vos limites. **Ce que rapporte chaque budget** montre à partir
+de quel montant dépenser plus n’apporte presque plus rien.
 
-- La première fois, choisissez un modèle : **Santé des projets**, **Qui fait quoi** ou **Budget et demandes**. **Rapport vide**
-  laisse tout composer. **Nouveau rapport** en ajoute un autre ; le dernier ouvert revient à la visite suivante.
-- **Filtrer** : les listes en haut (projet, programme, direction, personne) agissent sur toute la page. Un clic sur une barre fait la
-  même chose avec sa valeur ; un second clic ou **Tout afficher** revient à l’ensemble. Un cadre qui ne connaît pas un filtre le dit.
-- **Voir d’où vient un nombre** : un clic sur le nombre, ou **Voir les lignes**, ouvre la liste. Ce qui est bloqué vient d’abord, puis
-  ce qui est en retard. Un clic sur une ligne ouvre la tâche, le projet ou la demande.
-- **Modifier** ouvre la composition : **Ajouter un cadre**, **Régler**, déplacer avec les flèches, **Retirer**, qui demande de
-  confirmer. Un cadre est un nombre, des barres, une courbe ou un tableau. L’aperçu suit chaque réglage. Tout s’enregistre tout seul ; **Terminer** revient à la lecture.
-- **Garder ces filtres dans le rapport** les applique à chaque ouverture. Un filtre sur une personne ne se garde jamais.
-  Si le projet gardé est clôturé depuis, le rapport le dit et propose **Compter aussi les projets clôturés**.
-- **Exporter…** donne le rapport en PDF ou en Excel, avec les filtres affichés. **Mettre ce rapport de côté** le range ; **Remettre** le
-  fait revenir. Deux rapports n’ont jamais le même nom.
+- **Nom de l’essai** change son nom.
+- **Copier dans un nouvel essai** garde le premier et vous laisse en régler un autre.
+- **Comparer les essais** les met côte à côte. Les différences viennent en premier.
+- **Exporter…** donne l’essai en PDF ou en Excel.
+- **Autres gestes**, puis **Mettre cet essai de côté**, le range. **Remettre** le fait revenir.
 
-Les projets clôturés et archivés ne comptent pas, sauf si vous cochez la case ; leurs éléments ne sont alors ni bloqués ni en
-retard. Un tiret remplace le nombre quand la méthode du projet ne suit pas les retards ou les blocages, comme un tableau libre. Les
-montants d’une autre devise ne sont pas convertis : le cadre dit combien de lignes manquent.
+**À savoir :**
+
+- Un projet compte pour son budget prévu, une demande pour son coût prévu. Un coût saisi dans l’essai ne change ni l’un ni l’autre.
+- Le calcul laisse de côté un élément sans toutes ses notes, sans coût ou dans une autre devise. **Noter les projets** ouvre les
+  priorités.
+- « Toujours retenir » peut faire dépasser le budget. L’écran le dit en rouge : « Dépasse de… ».
+- L’arbitrage garde les chiffres du jour. Modifier l’essai ensuite ne change pas la décision.
+- Une demande retenue reste à accepter dans sa fiche.
+- L’essai s’enregistre tout seul.
 
 ## Arbitrages
 
-La vue **Arbitrages** du Portefeuille (sous **Autres vues**) garde les décisions de comité qui touchent plusieurs projets, avec les priorités
-du jour. **Un arbitrage enregistré ne se modifie ni ne se supprime** : une décision qui change s’enregistre comme un
-nouvel arbitrage.
+Un arbitrage est une décision qui touche plusieurs projets. Cette vue la garde avec les priorités du jour.
 
-- **Enregistrer un arbitrage** ouvre une fenêtre : **Intitulé** (par exemple « comité de pilotage de décembre »),
-  **Décidé le**, **Décision** (obligatoire), **Motifs**, puis **Projets concernés et effet sur chacun** (on coche un
-  projet et on écrit son effet : prioritaire, reporté, arrêté…). Les priorités du jour (critères, notes, scores et rangs des
-  projets actifs) sont gardées avec l’arbitrage. **Enregistrer l’arbitrage** le valide ; la fenêtre rappelle qu’il ne se
-  modifie plus.
-- **Depuis la simulation de charge** (vue **Charge partagée**), le bouton **Enregistrer comme arbitrage** ouvre la même
-  fenêtre avec la case **Joindre la simulation de charge**.
-- **Lire.** Chaque arbitrage est une fiche (référence, intitulé, date de la décision, décision, motifs, projets et effet
-  sur chacun ; un clic sur le nom d’un projet ouvre son historique). **Voir les données d’entrée** montre les priorités telles
-  qu’elles étaient (rang, projet, programme, direction, note de chaque critère, score) et, s’il y en a une, la simulation de
-  charge jointe.
-![Onglet « Arbitrages »](images/portefeuille-arbitrage.webp)
+1. Cliquez **Enregistrer un arbitrage**.
+2. Donnez l’**Intitulé**, par exemple le nom du comité, et la date.
+3. Écrivez la **Décision**, puis les **Motifs**.
+4. Cochez les projets concernés et écrivez l’effet sur chacun : prioritaire, reporté, arrêté…
+5. Cliquez **Enregistrer l’arbitrage**.
+
+**Un arbitrage enregistré ne se modifie pas et ne se supprime pas.** Si la décision change, enregistrez-en un nouveau.
+
+Un clic sur le nom d’un projet ouvre son historique. **Voir les données d’entrée** montre les notes, les scores et les rangs du jour de la
+décision.
+
+![Un arbitrage : la décision, l’effet sur trois projets, les scores](images/img-arbitrage.webp)
+
+Deux autres vues préparent un arbitrage pour vous :
+
+- **Choix selon le budget** y joint l’essai et ses chiffres.
+- **Charge partagée** y joint la simulation, si vous gardez cochée **Joindre la simulation de charge**.
+
+Les arbitrages sont aussi dans le **Registre des décisions** ([chapitre 6](06-risques-budget.md)).
+
+## Programmes et objectifs
+
+Un programme réunit des projets qui servent un même but. Un objectif fixe un résultat à atteindre et mesure le chemin parcouru.
+
+![Deux programmes avec leurs alertes, puis quatre objectifs et leur état](images/img-programmes.webp)
+
+### Créer un programme
+
+1. Cliquez **Nouveau programme** et donnez son nom. Le reste est facultatif : but, responsable, dates, enveloppe…
+2. Cliquez **Créer le programme**. Sa fiche s’ouvre.
+3. Sous **Projets**, choisissez un projet, puis cliquez **Rattacher**. La liste propose les projets actifs qui n’ont pas de programme.
+4. **Détacher** retire un projet sans rien effacer. **Modifier** change la fiche.
+
+La fiche montre l’avancement, les blocages, les retards et le budget des projets face à l’enveloppe. Le calendrier place les projets sur une
+même échelle ; le trait marque aujourd’hui. **Exporter…** donne la fiche en PDF ou en Excel.
+
+### Suivre un objectif
+
+1. Cliquez **Nouvel objectif** et écrivez le résultat à atteindre.
+2. Choisissez **Par un nombre** ou **Par oui ou non**. Pour un nombre, donnez la valeur de départ et la valeur à atteindre.
+3. Ajoutez une échéance, un responsable et les projets qui y contribuent. Le programme est facultatif.
+4. Cliquez **Créer l’objectif**.
+5. Plus tard, cliquez sur l’objectif, donnez la date et la mesure, puis **Noter la mesure**.
+
+Pour un oui ou non, cliquez **C’est fait** ou **Pas encore**. Une courbe paraît dès la deuxième mesure.
+
+| État | Ce qu’il veut dire |
+|---|---|
+| « En retard de 5 jours » | L’échéance est passée et le but n’est pas atteint |
+| « À surveiller » | L’objectif a plus de 10 points de retard sur le temps écoulé |
+| « Pas encore mesuré » | Aucune mesure n’est notée |
+| « Dans les temps » | Les mesures suivent le temps écoulé |
+| « En cours » | Il manque une date pour comparer, ou l’objectif est un oui ou non |
+| « Atteint » | Le but est atteint |
+
+### Classer les projets
+
+**Classer les projets**, à déplier, donne à chaque projet un **Programme** et une **Direction**. Le choix s’enregistre aussitôt.
+**Totaux par direction** montre ensuite les projets, l’avancement et les retards de chaque direction.
+
+**À savoir :**
+
+- Un projet clôturé ou archivé compte dans l’avancement et le budget du programme. Il ne compte plus dans les alertes.
+- Un jour porte une seule mesure. La noter de nouveau la corrige, **Retirer** l’efface.
+- Un programme ou un objectif ne se supprime pas, il se met de côté. **Mis de côté**, en bas de la vue, permet de le remettre.
+- Pour un programme : sa fiche, **Autres gestes**, puis **Mettre ce programme de côté**. Pour un objectif : sa fenêtre, puis
+  **Mettre de côté**.
+
+## Rapports
+
+Un rapport est une page de chiffres et de graphiques sur vos projets, vos tâches et vos demandes.
+
+![Le modèle « Santé des projets » : filtres, nombres et graphiques](images/img-rapport.webp)
+
+1. Choisissez un modèle : **Santé des projets**, **Qui fait quoi** ou **Budget et demandes**. **Rapport vide** laisse tout composer.
+2. Filtrez avec les listes du haut : projet, programme, direction ou personne. Un clic sur une barre filtre aussi, un second clic l’annule.
+3. Cliquez sur un nombre, ou sur **Voir les lignes**, pour voir ce qu’il compte. Un clic sur une ligne ouvre la tâche, le projet ou la
+   demande.
+
+**Tout afficher** enlève les filtres. **Nouveau rapport** ajoute un rapport.
+Pour passer d’un rapport à l’autre, cliquez son nom en haut de la page. Le dernier ouvert revient à votre prochaine visite.
+**Exporter…** enregistre la page en PDF ou en Excel, avec les filtres posés.
+
+### Composer un rapport
+
+1. Cliquez **Modifier**, puis **Ajouter un cadre**.
+2. Dans **Présentation**, choisissez **Un nombre**, **Des barres**, **Une courbe** ou **Un tableau**.
+3. Dans **Sur quoi**, choisissez les tâches, les projets ou les demandes.
+4. Choisissez **Ce que l’on compte**, puis **Ranger par**. L’aperçu suit chaque réglage.
+5. Cliquez **Ajouter**, puis **Terminer** pour revenir à la lecture.
+
+**Régler** change un cadre, les flèches le déplacent, **Retirer** l’enlève. Un rapport a 20 cadres au plus. Il s’enregistre tout seul.
+
+Après **Modifier**, d’autres réglages paraissent :
+
+- **Nom du rapport** le renomme.
+- **Garder ces filtres dans le rapport** les pose à chaque ouverture. **Tout reprendre** les enlève.
+  Un filtre sur une personne ne se garde jamais.
+- **Compter aussi les projets clôturés et archivés** les ajoute. Sans cette case, ils ne comptent pas.
+- **Autres gestes** propose **Copier ce rapport** et **Mettre ce rapport de côté**. **Remettre** le fait revenir.
+
+**À savoir :**
+
+- « Non filtré par : … » : ce cadre ne tient pas compte du filtre cité.
+- Un montant dans une autre devise n’est pas converti. Le cadre dit combien de lignes manquent.
+
+## Feuille de route
+
+Cette vue place tous vos projets sur une même échelle de temps. Elle se lit seulement.
+
+| Signe | Ce qu’il veut dire |
+|---|---|
+| Barre | Du premier début à la dernière fin des éléments datés |
+| **▲** | La fin prévue d’une étape |
+| **▲!** | L’étape en cours a dépassé sa fin prévue |
+| **◆** | Un jalon daté |
+| Trait pointillé | Aujourd’hui |
+
+Un clic sur un projet l’ouvre. « 2 dépendances en conflit » mène à la vue **Dépendances**. Un projet sans date affiche « Aucune date ».
+
+## Dépendances entre projets
+
+Une dépendance dit qu’un élément en attend un autre, dans le même projet ou ailleurs. L’**amont** est l’élément attendu. L’**aval** est
+celui qui attend.
+
+1. Ouvrez le projet qui attend, volet **Planning**, rubrique **Dépendances**.
+2. Choisissez l’**Élément du projet (aval)**.
+3. Recherchez l’élément attendu par sa référence, son titre ou son projet.
+4. Choisissez-le dans **Dépend de (amont)**, puis cliquez **Ajouter la dépendance**.
+
+La rubrique liste ce dont le projet dépend et ce qui est nécessaire à d’autres projets. La vue **Dépendances** du portefeuille montre celles
+de tous les projets.
+
+![Dépendances d’un projet : une en conflit avec un autre projet](images/img-dependances.webp)
+
+**À savoir :**
+
+- « Conflit » s’affiche avec sa raison : l’amont finit trop tard, il est en retard, ou il est annulé ou supprimé.
+- L’aval commence au plus tôt le jour de travail qui suit la fin de l’amont. Le même jour, l’écran compte « 1 jour de travail de retard ».
+- Les jours comptés sont ceux du responsable de l’amont, sinon ceux de l’équipe. Un projet que l’on vous a prêté compte avec les jours
+  portés par le prêt.
+- Un lien d’un autre type, ou avec un décalage, se vérifie dans le Gantt du projet ([chapitre 20](20-planning-calendrier.md)).
+- Une dépendance qui tourne en rond est refusée.
+- **Retirer** enlève une dépendance, depuis le projet qui attend.
+- Si la méthode n’a pas de dates, l’écran le dit. Il signale alors seulement un amont supprimé ou annulé.
+
+### Simuler un glissement
+
+Avant de repousser un élément, regardez ce qu’il entraîne dans les autres projets.
+
+1. Ouvrez le projet attendu, volet **Planning**, rubrique **Dépendances**.
+2. Sous **Nécessaire à (autres projets)**, cliquez **Simuler un glissement** sur la ligne voulue.
+3. Donnez le nombre de jours de travail, de 1 à 130, puis cliquez **Simuler**.
+
+La fenêtre montre, projet par projet, ce qui est repoussé, ce qui ne bouge pas et pourquoi. Elle compare la fin de chaque projet et la
+charge de chaque personne, avant et après. Les fins prévues des étapes ne bougent pas. **Rien n’est écrit** : vos projets restent inchangés.
+
+### Exporter le graphe des dépendances
+
+**Exporter le graphe (.vsdx)…** enregistre un dessin pour Visio, depuis la rubrique d’un projet ou la vue du portefeuille. Chaque élément
+est une forme ; une flèche va de l’amont vers l’aval. Rangez le fichier hors du dossier de l’Espace de travail.
+
+## Charge partagée
+
+Cette vue additionne le travail de chaque personne sur tous les projets. Elle signale qui a trop à faire, par semaine ou par mois.
+
+### Lire le tableau
+
+1. Choisissez **Semaine** ou **Mois**.
+2. Vérifiez la capacité de chaque personne : le travail qu’elle peut faire sur une période. Corrigez-la au besoin, puis **Enregistrer**.
+3. Regardez les périodes marquées « Surcharge ».
+4. Dépliez « Détail de… » pour voir la charge projet par projet.
+
+![Charge partagée : la surcharge de Camille Martin, détaillée par projet](images/img-charge-partagee.webp)
+
+Quelqu’un manque au tableau ? Sous celui-ci, donnez son nom et sa capacité, puis cliquez **Ajouter la capacité**.
+
+Sous chaque nom, l’écran dit ce qui reste libre et ce qui est en retard. Exemple : 4 j de capacité, 3 j prévus cette semaine et 2 j en
+retard. L’écran dit « 1 j disponible sur le plan » et « 2 j à replanifier ».
+
+- Une personne a une seule capacité. La changer ici la change dans tous ses projets.
+- Ses jours non travaillés réduisent la capacité de chaque période.
+- Un travail sans date est à part, sous « Charge non planifiée (sans date) ».
+- Un élément ouvert dont la fin est passée est sous « En retard, à replanifier ». Un clic ouvre la rubrique « Temps » de son projet.
+- Comme dans le projet, les **temps passés** et les **restes à faire** saisis dans la rubrique « Temps » sont **repris** ici.
+
+**À savoir :**
+
+- L’écran dit quels jours ont compté : ceux de la personne, « jours de l’équipe » ou « lundi à vendredi hors fériés, jours de départ ».
+- « homonymie possible » : le même nom est dans plusieurs projets. Vérifiez qu’il s’agit bien d’une seule personne.
+- « écriture voisine » : deux noms se ressemblent. Réunissez-les dans la **Liste des personnes** ([chapitre 6](06-risques-budget.md)).
+- Sans capacité saisie, l’écran ne calcule ni place libre ni surcharge.
+
+### Avec un projet que l’on vous a prêté
+
+Ici, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme sa rubrique « Charge ». Pour ce
+projet, l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »).
+
+En revanche, les jours dits sous chaque nom restent ceux de votre Espace de travail. Si les jours du prêt ne se lisent pas, la charge se
+répartit sur tous les jours du calendrier.
+
+### Simuler un arbitrage
+
+Essayez une solution avant de l’appliquer.
+
+1. Sous le nom d’une personne, cliquez **Simuler un arbitrage**.
+2. Choisissez le scénario A ou B, puis un élément.
+3. Choisissez le changement : **Reporter**, **Réaffecter (ou renforcer)** ou **Reprendre le retard**.
+4. Cliquez **Ajouter au scénario**. Ajoutez d’autres changements si besoin.
+5. Comparez l’état actuel et les scénarios : capacité, charge, retards, jalons et fin de chaque projet.
+
+- **Reporter** repousse aussi les tâches qui suivent dans le même projet.
+- **Réaffecter (ou renforcer)** demande une **Part (%)**. Sous 100, l’autre personne vient en renfort.
+- **Simuler la reprise cette semaine**, à côté d’un retard, prépare la reprise de tout ce retard. En vue **Mois**, c’est « ce mois-ci ».
+
+Simulation : rien n’est écrit. Projets, éléments, personnes et capacités restent inchangés tant que vous n’appliquez pas un scénario.
+
+### Appliquer un scénario
+
+1. Cliquez « Appliquer le scénario A » ou B. Pour un retard, le bouton s’appelle « Confirmer la reprise ».
+2. Si l’écran montre une case, cochez-la. Elle prévient que repousser une tâche commencée en déplace d’autres.
+3. Pour garder une trace, choisissez **Projet de la décision**, puis cliquez « Consigner la décision ». La fiche s’ouvre, déjà remplie :
+   enregistrez-la.
+
+Si un projet a changé entre-temps, rien n’est écrit et l’écran dit pourquoi. Ensuite, un seul « Annuler » défait tout, sauf ce qui a été
+modifié depuis.
+
+**Enregistrer comme arbitrage** garde la simulation dans la vue **Arbitrages**, sans rien changer aux projets.
+
+### Relève d’une personne
+
+La relève donne les actions d’une personne indisponible à quelqu’un d’autre.
+
+1. Cliquez **Relève…** sur la ligne de la personne.
+2. Lisez ses actions ouvertes dans tous les projets actifs. Décochez celles qu’elle garde.
+3. Sous **Reprise par**, choisissez la personne qui prend la suite. Un nom hors de la liste est accepté, et l’écran le signale.
+4. Cliquez **Réaffecter**. Seul le champ **Responsable** change.
+5. Cliquez **Préparer le message…**, puis **Copier**, pour prévenir chaque projet. Project OS n’envoie rien.
+
+La personne n’est pas dans le tableau ? Cliquez **Relève d’une personne…** en haut. Choisissez la **Personne indisponible**, puis cliquez
+**Afficher ses actions**.
+
+**À savoir :**
+
+- « À revoir dans la fiche » : la personne est citée dans un autre champ. L’action ne se coche pas ici.
+- « au nom approchant » : le nom est écrit autrement. Changez alors le responsable dans la fiche de l’action.
+- Les parts de travail de la personne ne changent pas.
+- Une action changée entre-temps est refusée, et l’écran le dit. Les autres sont réaffectées.
+- Un seul **Annuler** défait la relève, tant que la fenêtre est ouverte.
+- Pour partager les actions entre deux personnes, fermez la fenêtre après la première, puis recommencez avec la seconde.

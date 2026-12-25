@@ -2,38 +2,99 @@
 
 [Retour au sommaire](README.md)
 
+Project OS note chaque changement : qui l’a fait, quand, et ce qui a changé. Vous n’avez rien à activer. Personne ne peut modifier ni
+supprimer une ligne depuis l’application. Seule une suppression définitive efface le contenu des lignes concernées.
+
+| Vous cherchez | Ouvrez |
+|---|---|
+| Ce qui a changé sur un élément | Sa fiche, cadre **Historique** |
+| Ce qui s’est passé dans un projet | Le projet, volet **Fiche projet**, rubrique **Historique** |
+| Ce qui s’est passé partout : tous les projets, sauvegardes, méthodes, réglages | **Paramètres**, groupe **Avancé**, rubrique **Journal** |
+
 ## L’historique d’un projet
 
-Onglet **Historique** du projet : chaque création, modification, changement d’état, décision de jalon, exception justifiée,
-ou import, avec son auteur et sa date. Un filtre isole les exceptions justifiées ; une case voisine, **Commentaires uniquement**, n’affiche que les
-commentaires (cocher l’une décoche l’autre). Le bouton **Afficher plus** lit les événements plus anciens quand la
-liste est pleine ; il annonce combien d’événements ont été ajoutés. Depuis le tableau, l’entrée **Historique du projet** du Menu du tableau ouvre cet
-onglet.
+Il répond à « que s’est-il passé dans ce projet ? ». Depuis le Kanban, **Menu du tableau** puis **Historique du projet** l’ouvre aussi.
 
-## Le journal de l’Espace de travail
+Le plus récent est en haut. Chaque ligne donne la date, l’auteur, l’élément, l’action et le détail, par exemple « À faire → En cours ».
+Cliquez sur le nom d’un élément pour ouvrir sa fiche.
 
-Rubrique **Journal** (partie **Paramètres**) : tous les événements de l’Espace de travail, y compris les sauvegardes, restaurations, extensions, refus
-d’accès. Filtres : **Projet**, type, **Auteur**, période, texte. **Détail** montre l’ancienne et la nouvelle valeur.
+- **Exceptions justifiées uniquement** montre les changements de statut faits malgré une règle de la méthode, avec leur motif.
+- **Commentaires uniquement** montre les commentaires. Cocher une case décoche l’autre.
+- **Afficher plus**, en bas, montre les événements plus anciens. Le bouton n’est là que s’il peut en rester.
 
-![Journal filtré](images/a-03-journal-filtre.webp)
+Deux lignes peuvent surprendre :
 
-- **Exporter en CSV…** enregistre la sélection affichée après un **mot de passe** (12 caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés, confirmé) : le
-  fichier (`.posexport`) est toujours chiffré, un tableur ne le lit donc pas tel quel. **Ouvrir un export chiffré…**, dans le même cadre, conduit à la carte qui le relit
-  avec son mot de passe et en enregistre une copie en clair (`.csv`) ([chapitre 2](02-espace-sauvegarde.md#ouvrir-un-export-chiffré)). Sans filtre, il contient tout l’historique de l’Espace de travail : à ne remettre qu’à une personne de confiance, comme la sauvegarde et l’export JSON
-  ([chapitre 2](02-espace-sauvegarde.md)).
-- Le journal ne peut être que complété : un utilisateur ne peut ni modifier ni supprimer une entrée depuis
-  l’application. Le contrôle d’intégrité est affiché (« Intégrité vérifiée ») : il vérifie la numérotation, les
-  protections de la base et le contenu de chaque ligne, grâce à une chaîne d’empreintes (chaque ligne porte l’empreinte
-  de la précédente). Une ligne réécrite ou ajoutée hors de l’application est signalée, avec son numéro. Une ligne
-  effacée par une suppression définitive garde son empreinte d’origine et reste comptée comme conforme.
-- L’**empreinte du Journal** affichée sous le contrôle, avec son numéro de ligne, résume tout le journal jusqu’à cette
-  ligne : notez les deux ailleurs (avec une sauvegarde, par exemple). Plus tard, **Comparer à une empreinte notée…**
-  dit si le journal jusqu’à cette ligne est resté le même.
+- **« 4 modifications, une par une »** : plusieurs changements proches, faits sur un élément par la même personne, tiennent sur une ligne.
+  Cliquez pour les voir séparément.
+- **Dépendance entrante** : un élément d’un autre projet dépend maintenant d’un élément de celui-ci, ou n’en dépend plus.
 
-Le fichier CSV d’export du journal (colonne Action avec les libellés de l’écran, code interne en dernière colonne) reprend les mots de l’écran.
+**À savoir :** la case des exceptions cherche dans les lignes déjà affichées. Cliquez sur **Afficher plus** pour remonter plus loin.
 
-L’auteur affiché est **votre nom** (modifiable par « Modifier mon nom »).
+## Le Journal de l’Espace de travail
 
-> **Limite** : une personne qui détient la clé de l’Espace de travail et un outil extérieur peut encore réécrire une ligne puis
-> recalculer toute la chaîne d’empreintes. Le contrôle ne le voit pas seul ; seule la comparaison avec une empreinte notée avant
-> le révèle.
+Le Journal réunit l’historique de tous les projets et ce qui se passe hors des projets : sauvegardes, restaurations, exports, méthodes,
+extensions, jours de travail.
+
+### Retrouver un événement
+
+1. Choisissez un ou plusieurs filtres : **Projet**, **Type d’élément**, **Auteur**, dates **Du** et **Au**.
+2. Dans **Texte**, vous pouvez aussi taper un titre, une référence ou une valeur.
+3. Cliquez sur **Détail** au bout d’une ligne : chaque valeur est montrée avant et après le changement.
+
+![Journal filtré : échéance, priorité et responsable, avant et après](images/img-journal.webp)
+
+- La liste montre 25 lignes par page. **Précédent** et **Suivant** tournent les pages.
+- **Réinitialiser les filtres** remontre tout.
+- Dans **Projet**, le choix **Hors projet (Espace de travail, méthodes)** garde seulement ce qui ne touche aucun projet.
+
+### Exporter le Journal
+
+Cet export range une copie du Journal, ou une partie, dans un fichier chiffré.
+
+1. Posez vos filtres : seules les lignes trouvées seront exportées.
+2. Cliquez sur **Exporter en CSV…**, puis saisissez deux fois un mot de passe.
+3. Cliquez sur **Exporter** et choisissez où ranger le fichier.
+
+**À savoir :**
+
+- Le mot de passe a au moins 12 caractères, et les mots de passe courants sont refusés. Notez-le : sans lui, le fichier est illisible.
+- Un tableur n’ouvre pas ce fichier, car il est toujours chiffré. Pour le relire, prenez
+  [Ouvrir un export chiffré](02-espace-sauvegarde.md#ouvrir-un-export-chiffré).
+- Pour lire l’historique d’un projet dans un tableur, exportez l’archive de ce projet, en clair ([chapitre 2](02-espace-sauvegarde.md)).
+- Sans filtre, le fichier contient tout l’historique de l’Espace de travail. Remettez-le seulement à une personne de confiance.
+
+### Vérifier que rien n’a été réécrit
+
+La pastille **Intégrité vérifiée** dit que toutes les lignes sont là et que leur contenu n’a pas changé. Sinon, elle devient
+**Anomalie d’intégrité** et une phrase dit ce qui ne va pas. Si une ligne a été réécrite, la phrase donne son numéro.
+
+Pour une preuve à garder, notez l’**empreinte** du Journal : une suite de 16 signes qui résume tout ce qu’il contient jusqu’à une ligne.
+
+1. Cliquez sur **En savoir plus**, sous la pastille. Notez le numéro de ligne et l’empreinte, par exemple avec votre sauvegarde.
+2. Plus tard, ouvrez **Comparer à une empreinte notée…**.
+3. Remplissez **Ligne n°** et **Empreinte notée**, puis cliquez sur **Comparer**.
+4. Regardez la pastille :
+
+| La pastille | Ce que cela veut dire |
+|---|---|
+| Reste **Intégrité vérifiée** | Le Journal n’a pas changé jusqu’à cette ligne. **En savoir plus** le confirme. |
+| Devient **Anomalie d’intégrité** | L’empreinte n’est pas la même, ou la ligne n’existe pas. La phrase à côté le précise. |
+
+**À savoir :** une suppression définitive efface le contenu des lignes concernées. Les lignes restent, et le contrôle les accepte.
+
+## Le nom affiché
+
+L’auteur est votre nom, écrit en bas du menu de gauche. Pour le corriger, cliquez sur **Modifier**, à côté. Le nouveau nom vaut pour les
+prochains changements : les lignes déjà écrites gardent l’ancien. Après un premier partage de projet par fichier, le nom ne se change qu’une
+seule fois ([chapitre 16](16-partage-de-projet.md#mon-nom)).
+
+## Quand vous travaillez en équipe
+
+Dans un projet partagé avec l’équipe ([chapitre 17](17-equipe.md)), chaque ligne porte le nom de la personne qui a fait le changement. Vous
+voyez donc aussi ce que vos collègues ont fait. Dans le Journal, le filtre **Auteur** garde les changements d’une seule personne.
+
+**À savoir :**
+
+- Les changements d’un collègue se placent en haut de la liste quand ils arrivent, avec leur vraie date.
+- Ce qui se passe hors des projets partagés, comme une sauvegarde, reste dans le Journal de l’ordinateur où cela s’est passé.
+- Les numéros de ligne et l’empreinte sont propres à chaque ordinateur. Comparez toujours sur le même.
