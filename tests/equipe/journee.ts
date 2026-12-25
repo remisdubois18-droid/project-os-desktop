@@ -1,4 +1,6 @@
 /** Une journée d'équipe en accéléré (D-542), partagée entre l'essai de tous les jours et celui du vrai partage réseau (`tests/reseau/`). */
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { setTimeout as attendre } from 'node:timers/promises';
 import { expect } from 'vitest';
 import { hasard } from '../helpers/hasard';
@@ -8,6 +10,8 @@ import { Arrete, memeEtat, type Equipe, type Poste } from './postes';
 const RYTHME = 200;
 const FICHES = 3;
 const GESTES = 4;
+/** Ce que les gestes écrivent dans un fichier ; autre chose dit pourquoi il ne se lit pas. */
+const LU = /^(Dépôt|Texte) \d+ de /;
 
 /**
  * Les trois ordinateurs travaillent en même temps, et les échanges partent d'eux-mêmes. À chaque manche, l'un d'eux s'arrête net au hasard puis
@@ -23,6 +27,10 @@ export async function journee(equipe: Equipe, projet: string, o: { manches: numb
     await p.ferme();
     await demarrer(p);
   }
+  // L'un d'eux range ses documents en clair dans un dossier à lui, les autres dans le magasin chiffré.
+  const documents = join(equipe.racine, 'documents');
+  mkdirSync(documents, { recursive: true });
+  await postes.at(-1)!.call('documents.setFolder', { folderPath: documents });
   /** Fiches dont l'application a dit qu'elles étaient enregistrées. */
   const enregistrees = new Map<string, string>();
   const travailler = async (p: Poste, manche: number): Promise<void> => {
@@ -67,6 +75,17 @@ export async function journee(equipe: Equipe, projet: string, o: { manches: numb
   };
   for (const fin = Date.now() + (o.calmeMs ?? 60_000); !(await calme()) && Date.now() < fin; ) await attendre(300);
   await memeEtat(...postes);
+
+  // Chaque version et chaque fichier joint se lit partout, avec le même contenu. Il suit les lots : un passage de plus peut être nécessaire.
+  const contenus = async (): Promise<Record<string, string>[]> => Promise.all(postes.map((p) => p.fichiers(projet)));
+  const lisibles = (tous: Record<string, string>[]): boolean => tous.every((c) => JSON.stringify(c) === JSON.stringify(tous[0]) && Object.values(c).every((x) => LU.test(x)));
+  for (const fin = Date.now() + (o.calmeMs ?? 60_000); !lisibles(await contenus()) && Date.now() < fin; ) await attendre(300);
+  const [ici, ...ailleurs] = await contenus();
+  expect(Object.entries(ici!).filter(([, x]) => !LU.test(x))).toEqual([]);
+  for (const la of ailleurs) expect(la).toEqual(ici);
+  expect(Object.keys(ici!).length).toBeGreaterThan(postes.length);
+  // Une version vient toujours après celle dont elle est partie : sinon un ancien texte redeviendrait la version en cours.
+  expect(await postes[0]!.lire('SELECT v.document_id, v.version, b.version AS partie_de FROM document_versions v JOIN document_versions b ON b.id = v.made_from WHERE b.document_id = v.document_id AND b.version >= v.version')).toEqual([]);
 
   // Créée une fois, et une seule, sur chaque ordinateur ; elle a pu être renommée ou supprimée depuis.
   for (const p of postes) {

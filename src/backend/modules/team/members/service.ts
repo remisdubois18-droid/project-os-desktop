@@ -131,6 +131,10 @@ function accessesToRestate(s: WorkspaceSession, membership: Membership, state: T
 /** Retrait croisé, ou choix d'un tiers qui ne suffit pas encore : l'équipe le garde, sans effet pour le moment. */
 const isPending = (state: TeamState, { deviceId, seq }: { deviceId: string; seq: number }): boolean => state.pendingActs.has(`${deviceId} ${seq}`);
 
+/** Sorti par une feuille de secours : perdu, volé ou en panne. Personne ne répond « ni perdu ni volé » à sa place (D-547). */
+const isCutBySheet = (membership: Membership, state: TeamState, deviceId: string): boolean =>
+  membership.ops().some((op) => state.isSheet(op.deviceId) && op.acts.some((act) => act.kind === 'device-remove' && act.deviceId === deviceId));
+
 /** Ordinateurs retirés par un autre de la même personne, dont l'équipe n'a plus le travail, et les projets où il reviendrait (`isCutByOwn`). */
 function restorableDevices(s: WorkspaceSession, membership: Membership, state: TeamState): TeamRestorableView[] {
   const names = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects').map((p) => [p.id, p.name]));
@@ -146,7 +150,7 @@ function restorableDevices(s: WorkspaceSession, membership: Membership, state: T
     const refused = teamPort(s, 'log').refusedFrom(deviceId, membership.lastInTime(deviceId)).filter((scope) => scope.kind === 'project' && shared.has(teamScopeKey(scope)));
     const found = new Map([...back, ...refused].flatMap((scope) => (scope.kind === 'project' && !state.isRestated(deviceId, scope) && !isErased(s, scope) ? [[scope.id, scope] as const] : [])));
     const projects = [...found].map(([id, scope]) => ({ id, name: names.get(id) ?? unnamed(s, state, scope) })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-    return projects.length === 0 || !membership.mayCommit([removal]) ? [] : [{ memberId, deviceId, label, late: cut === null, projects }];
+    return projects.length === 0 || (cut === null && isCutBySheet(membership, state, deviceId)) || !membership.mayCommit([removal]) ? [] : [{ memberId, deviceId, label, late: cut === null, projects }];
   });
 }
 
@@ -187,6 +191,9 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
         throw new PosError('CONFLICT', 'C’est le seul ordinateur du dernier administrateur. Nommez d’abord un autre administrateur, ou ajoutez un autre ordinateur.', { reason: 'teamLastAdmin' });
       }
       if (change.notStolen && !restated) throw new PosError('CONFLICT', 'Il n’y a plus de travail à rendre pour cet ordinateur. Rien n’a changé.');
+      if (change.notStolen && isCutBySheet(membership, state, change.deviceId)) {
+        throw new PosError('CONFLICT', 'Cet ordinateur est sorti par une feuille de secours, donc perdu, volé ou en panne. Demandez à un autre administrateur de rendre son travail. Rien n’a changé.', { reason: 'teamSheetCut' });
+      }
       const cut = restated ? membership.cutInTime(change.deviceId, change.notStolen) : {};
       if (!cut && change.notStolen) throw new PosError('CONFLICT', 'Le travail de cet ordinateur arrive encore. Réessayez après le prochain échange. Rien n’a changé.', { reason: 'teamBehind' });
       if (!cut) {
@@ -288,7 +295,6 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const labels = labelsOf(devices, addedAt);
   const admin = members.some((m) => m.id === memberId && m.admin);
   const founder = founderOf(membership);
-  const cut = admin ? membership.cutByOwn().filter((d) => d.memberId !== memberId) : [];
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'fr');
   const projects = sharedProjects(s, state, membership.ops(), memberId);
   const accesses = state.listProjects().filter((p) => !isErased(s, p) && (admin || state.accessOf(p, memberId).kind !== 'none')).flatMap((p) => members.map((m) => state.accessOf(p, m.id)));
@@ -310,7 +316,6 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         senior: state.isSenior(m.id, memberId),
         me: m.id === memberId,
         devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: labels.get(d.id)!, here: d.id === deviceId && relink === null, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
-        cutDevices: cut.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: labelNow.get(d.id)! })),
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
         sheet: admin ? (sheets.get(m.id) ?? null) : null,
       }))

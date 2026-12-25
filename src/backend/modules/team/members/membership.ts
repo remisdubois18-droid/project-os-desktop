@@ -256,21 +256,6 @@ export class Membership {
     return [...byMember.values()].map((rivals) => [...rivals.values()]);
   }
   /**
-   * Ordinateurs sortis par un autre ordinateur de la même personne, et par elle seule : aucun administrateur n'a dit jusqu'où leur travail compte. Un retrait
-   * redit d'office, après une feuille de secours ou une coupure manquante, n'en décide pas : tant qu'un projet reste à rendre, l'ordinateur y figure.
-   */
-  cutByOwn(): TeamDevice[] {
-    const state = this.state();
-    if (!state) return [];
-    const all = state.listDevices();
-    const [removers, rivals, memberOf] = [this.removers(state), new Set(this.rivals().flat().map((d) => d.id)), new Map(all.map(({ device }) => [device.id, device.memberId]))];
-    const byOwn = (id: string, memberId: string): boolean => {
-      const by = [...(removers.get(id) ?? [])];
-      return by.some((other) => other !== id) && by.every((other) => memberOf.get(other) === memberId);
-    };
-    return all.filter(({ device: { id, memberId }, removed }) => removed && !rivals.has(id) && state.isCutByOwn(id) && (byOwn(id, memberId) || state.sharesToRestate(id).length > 0)).map((d) => d.device);
-  }
-  /**
    * Un retrait fait par un autre ordinateur de la même personne ne se complète pas de l'extérieur : signé par un administrateur, il deviendrait
    * définitif, alors qu'un voleur a pu le faire. Un autre ordinateur de cette personne le complète ; un administrateur, seulement s'il n'en reste aucun.
    */
