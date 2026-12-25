@@ -293,13 +293,23 @@ export class TeamFiles {
     if (how.small || places.length === 0 || Date.now() < (this.unreadable.get(inScope(scope, file)) ?? 0)) return false;
     // Un faux déposé sous une clé, ou un dépôt qui ne répond pas, ne cache pas le vrai, resté sous une autre.
     let refused: unknown = null;
-    for (const place of places) {
-      try {
-        if (await this.fetch(transport, signal, local, scope, file, place, how.until)) return true;
-      } catch (e) {
-        if (!isOneDevice(e)) throw e;
-        refused ??= e;
+    const isTaken = async (): Promise<boolean> => {
+      for (const place of places) {
+        try {
+          if (await this.fetch(transport, signal, local, scope, file, place, how.until)) return true;
+        } catch (e) {
+          if (!isOneDevice(e)) throw e;
+          refused ??= e;
+        }
       }
+      return false;
+    };
+    if (await isTaken()) return true;
+    if (refused === null) {
+      // Dossier coupé, ou dépôt retiré, entre la liste et la lecture : rien n'est abîmé. La liste relue refuse si la place ne répond plus, ou le montre.
+      const now = new Set((await transport.listBlobs(scope.key, 'file', signal)).map((b) => b.name));
+      if (whereIs(scope, file, now).length < places.length) return false;
+      if (await isTaken()) return true;
     }
     if (refused !== null) {
       // Il est peut-être bon, là où cet ordinateur ne lit pas : la demande part, et la lecture se refait sans attendre. Une liste écartée pour de faux
