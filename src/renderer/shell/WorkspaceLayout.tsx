@@ -370,8 +370,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Des projets qui arrivent allongent le menu : la rubrique ouverte reste visible. Le clavier ne bouge pas.
   const projectCount = projects.data?.length ?? 0;
   useEffect(() => {
-    // Sans valeur rendue : Chromium rend ici une promesse, que React prendrait pour un nettoyage.
-    void document.querySelector('.sidebar [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+    // Jamais `scrollIntoView` : le navigateur ferait partir de là la touche Tab, et « Aller au contenu » ne serait plus son premier arrêt.
+    const current = document.querySelector('.sidebar [aria-current="page"]');
+    let box = current?.parentElement ?? null;
+    while (box && !(box.scrollHeight > box.clientHeight && ['auto', 'scroll'].includes(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if (!current || !box) return;
+    const [line, frame] = [current.getBoundingClientRect(), box.getBoundingClientRect()];
+    if (line.top < frame.top) box.scrollTop += line.top - frame.top;
+    else if (line.bottom > frame.bottom) box.scrollTop += line.bottom - frame.bottom;
   }, [projectCount]);
   const projectLinks = !projects.failed && projects.data && projects.data.length > 0 && (
     // Lecture en échec : rien de la liste précédente.

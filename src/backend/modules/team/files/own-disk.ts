@@ -14,12 +14,15 @@ export async function removeIfSame(path: string, sha256: string): Promise<void> 
   if (lstatSync(path, { throwIfNoEntry: false })?.isFile() && (await sha256File(path)) === sha256) removeQuietly(path);
 }
 
-/** Écrit un morceau à sa place, et oublie ce qui aurait été écrit après par un passage coupé. */
+/**
+ * Écrit un morceau à sa place, et oublie ce qui aurait été écrit après par un passage coupé. Jamais ouvert en ajout (« a ») : Windows refuse alors de
+ * raccourcir le fichier (EPERM).
+ */
 export async function writePart(path: string, offset: number, bytes: Buffer): Promise<void> {
-  const out = await open(path, 'a', 0o600);
+  const out = await open(path, offset === 0 ? 'w' : 'r+', 0o600);
   try {
-    await out.truncate(offset);
-    await out.appendFile(bytes);
+    if (offset > 0) await out.truncate(offset);
+    for (let done = 0; done < bytes.length; ) done += (await out.write(bytes, done, bytes.length - done, offset + done)).bytesWritten;
   } finally {
     await out.close();
   }
