@@ -235,7 +235,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Copier une saisie retrouvée, le repère d’une personne ou un ordre du jour fonctionne de nouveau.
 - Fermer une fenêtre où vous avez tapé un texte pose d’abord une question, avec Échap, la croix, « Fermer » ou un clic à côté. Un
   commentaire commencé et vos temps de la semaine sont protégés de la même façon. Archiver ou supprimer une fiche vous
-  prévient aussi si un texte commencé n’est pas enregistré.
+  prévient aussi si un texte commencé n’est pas enregistré. Si un collègue supprime la fiche ou ferme le projet pendant que vous
+  écrivez, votre commentaire reste à l’écran, avec un bouton pour le copier.
 - Partir avec un raccourci comme Ctrl + 1, ou fermer l’application, enregistre d’abord la case où vous écrivez, comme un clic ailleurs.
 - Fichier de projet préparé par une version plus récente : l’application vous dit de mettre le logiciel à jour.
 - Serveurs de messagerie et connecteurs : le certificat du serveur doit toujours être reconnu par votre ordinateur.
