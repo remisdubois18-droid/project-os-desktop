@@ -23,7 +23,7 @@ export const LABELS_UNREAD = 'Les étiquettes de ce projet n’ont pas pu être 
 export const COLUMNS_UNREAD = 'Les colonnes du tableau n’ont pas pu être lues.';
 export const NO_ASSIGNEE = 'Les éléments de cette vue n’ont pas de responsable.';
 /** Audit du 21/12/2026 (ERG-06) : Planning sans élément daté — ce qu'il faut faire pour y voir un élément. */
-export const NOTHING_DATED = 'Ajoutez une action avec une date de début ou une échéance pour la voir ici.';
+export const NOTHING_DATED = 'Ajoutez un élément avec une date de début ou une échéance pour le voir ici.';
 export const MANY_LABELS_NOTE = 'Un élément qui porte plusieurs étiquettes apparaît dans chacun de ses groupes.';
 export const MANY_PEOPLE_NOTE = 'Un élément qui cite plusieurs personnes apparaît dans le groupe de chacune.';
 

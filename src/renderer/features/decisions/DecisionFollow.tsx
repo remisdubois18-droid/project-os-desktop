@@ -10,6 +10,7 @@ import { call } from '../../api/client';
 import { formatDate } from '../../components/dates';
 import { LinkedCreate, linkedRights, type LinkedCall } from '../../components/linked-create';
 import { plural } from '../../components/text';
+import { lateDaysText } from '../../components/overdue';
 import { Badge } from '../../components/ui';
 
 const writeCall: LinkedCall = (m, p) => call(m, p as never) as never;
@@ -18,7 +19,7 @@ const writeCall: LinkedCall = (m, p) => call(m, p as never) as never;
 export function alertText(e: DecisionEntry, today: string): string | null {
   const a = decisionAlert(e, today);
   if (!a) return null;
-  if (a.kind === 'late') return `En retard de ${plural(a.days, 'jour', 'jours')}`;
+  if (a.kind === 'late') return lateDaysText(a.days);
   if (a.kind === 'review') return 'À relire';
   return a.days === 0 ? 'À prendre aujourd’hui' : `À prendre dans ${plural(a.days, 'jour', 'jours')}`;
 }

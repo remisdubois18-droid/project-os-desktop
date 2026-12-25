@@ -621,7 +621,7 @@ export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDet
         <h3 id="meetings-produced-h">Éléments produits par cette réunion ({detail.produced.length})</h3>
         {/* UI-13 : les suites se retrouvent aussi dans « Travail » — même objet, même référence. */}
         <p className="small muted">
-          Propositions acceptées, éléments saisis et décisions prises pendant la réunion. On les retrouve dans les vues de la famille « Travail » (actions, décisions…).
+          Propositions acceptées, éléments saisis et décisions prises pendant la réunion. On les retrouve dans les volets « Tâches » et « Risques et décisions ».
         </p>
         {detail.produced.length === 0 ? (
           <p className="muted">Aucun élément pour l’instant.</p>

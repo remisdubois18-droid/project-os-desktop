@@ -111,6 +111,7 @@ const fake = vi.hoisted(() => {
       return f.useMemo(() => fn, deps);
     },
     useEffect: () => undefined,
+    useLayoutEffect: () => undefined,
     useId: () => 'id-fixe',
     /** Lecture des jours simulée : `days` rend la fonction « personne → jours », `reads` garde les arguments de chaque lecture. */
     days: null as unknown,
@@ -121,12 +122,12 @@ const fake = vi.hoisted(() => {
 
 vi.mock('react', async (orig) => {
   const real = await orig<typeof import('react')>();
-  const either = (name: 'useState' | 'useRef' | 'useMemo' | 'useCallback' | 'useEffect' | 'useId') => {
+  const either = (name: 'useState' | 'useRef' | 'useMemo' | 'useCallback' | 'useEffect' | 'useLayoutEffect' | 'useId') => {
     const theirs = real[name] as unknown as (...a: unknown[]) => unknown;
     const mine = fake[name] as unknown as (...a: unknown[]) => unknown;
     return (...a: unknown[]) => (fake.on ? mine(...a) : theirs(...a));
   };
-  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useId: either('useId') };
+  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useLayoutEffect: either('useLayoutEffect'), useId: either('useId') };
 });
 vi.mock('../../src/renderer/features/projects/views/use-automations', async (orig) => {
   const real = await orig<typeof import('../../src/renderer/features/projects/views/use-automations')>();
@@ -793,7 +794,7 @@ beforeEach(() => {
   browser.timers = [];
   browser.focus = vi.fn();
   g['window'] = { setTimeout: (f: () => void) => void browser.timers.push(f) };
-  g['document'] = { activeElement: { focus: browser.focus } };
+  g['document'] = { activeElement: { focus: browser.focus }, addEventListener: () => undefined };
   fake.days = daysOf;
   fake.reads = [];
 });

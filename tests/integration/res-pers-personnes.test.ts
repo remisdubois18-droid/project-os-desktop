@@ -85,17 +85,18 @@ describe('RES-PERS : la liste des personnes', () => {
     expect(counts(a)).toEqual({ events: before.events + 1, people: 1, aliases: 1 });
   });
 
-  it('fusion de deux personnes inscrites : la personne absorbée quitte la liste, ses autres écritures la suivent ; défaire une fusion rend l’écriture à elle-même', async () => {
+  it('fusion de deux personnes inscrites : la personne absorbée quitte la liste, ses autres écritures la suivent ; défaire une fusion rend la fiche avec les siennes', async () => {
     const { a } = await world();
     await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
     await a.call('people.merge', { keep: 'Martin Jean', absorb: 'M. Jean', confirmed: true });
     const merged = await a.call('people.merge', { keep: 'Jean Martin', absorb: 'Martin Jean', confirmed: true });
     expect(names(merged)).toEqual([['Jean Martin', ['J. Martin', 'M. Jean', 'Martin Jean']]]);
     const jean = merged.people[0]!;
-    expect(names(await a.call('people.unmerge', { id: jean.id, alias: 'Martin Jean' }))).toEqual([['Jean Martin', ['J. Martin', 'M. Jean']]]);
+    expect(names(await a.call('people.unmerge', { id: jean.id, alias: 'Martin Jean' }))).toEqual([['Jean Martin', ['J. Martin']], ['Martin Jean', ['M. Jean']]]);
     await expect(a.call('people.unmerge', { id: jean.id, alias: 'Martin Jean' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    // L'écriture libérée peut redevenir une personne.
-    expect(names(await a.call('people.add', { name: 'Martin Jean' }))).toEqual([['Jean Martin', ['J. Martin', 'M. Jean']], ['Martin Jean', []]]);
+    // Une écriture qui n'en avait pas d'autre redevient un nom hors liste ; elle peut redevenir une personne.
+    expect(names(await a.call('people.unmerge', { id: jean.id, alias: 'J. Martin' }))).toEqual([['Jean Martin', []], ['Martin Jean', ['M. Jean']]]);
+    expect(names(await a.call('people.add', { name: 'J. Martin' }))).toEqual([['J. Martin', []], ['Jean Martin', []], ['Martin Jean', ['M. Jean']]]);
   });
 
 });

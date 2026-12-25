@@ -271,7 +271,7 @@ export class ViewPersonNames implements PersonNameHolder {
   }
 
   usage(name: string): number {
-    return this.rows(name).length;
+    return this.rows(name).filter((r) => !this.s.handedBack(r.projectId)).length;
   }
 
   replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {

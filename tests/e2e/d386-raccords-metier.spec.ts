@@ -61,7 +61,7 @@ test('D-386 — dates de la fiche contrôlées, rappel de ce qui reste ouvert à
     await panneau.getByRole('button', { name: 'Clôturer le projet…' }).click();
     const fenetre = page.getByRole('dialog');
     const rappel = fenetre.locator('[data-decision="remaining"]');
-    await expect(rappel).toContainText('Encore ouverts : Actions (1).');
+    await expect(rappel).toContainText('Éléments encore ouverts : Actions (1).');
     await expect(rappel).toContainText('Dont 1 élément en retard : A-1.');
     await fenetre.getByRole('button', { name: 'Annuler' }).click();
     await expect(fenetre).toBeHidden();

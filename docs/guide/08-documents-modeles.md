@@ -428,7 +428,7 @@ Dans **Modèles de documents**, le champ **Afficher** choisit les modèles montr
 Sous **Nouvelle version**, le fichier doit avoir le même format que l’ancien : un `.docx` pour un `.docx`.
 Les liens des champs qui gardent leur nom sont repris.
 
-**À savoir :** **Consulter** ouvre le fichier gardé par Project OS. N’y enregistrez rien : travaillez toujours sur la copie récupérée.
+**À savoir :** **Ouvrir dans l’éditeur du poste** ouvre le fichier gardé par Project OS. N’y enregistrez rien : travaillez toujours sur la copie récupérée.
 
 ### Renommer, copier, archiver, supprimer
 
@@ -663,7 +663,7 @@ Rien n’apparaît ? Cliquez sur **Vérifier les fichiers modifiés**, au-dessus
 **À savoir :**
 
 - Vous avez reçu une version corrigée par un partenaire ? **Importer une version…** l’ajoute à la suite, si elle a la même extension.
-- **Consulter**, sur la ligne d’une version, ouvre une copie en lecture seule.
+- **Ouvrir la version 1 dans l’éditeur du poste**, dans le menu « … » de cette version, ouvre une copie en lecture seule.
 - Pour certains fichiers, comme une page web ou une archive `.rar`, le bouton est **Afficher dans le dossier**. Project OS ne les ouvre pas.
 - Si le document contient des macros ou des liens, Project OS vous prévient avant de l’ouvrir. Continuez seulement si vous connaissez sa source.
 - Un document n’a pas de taille maximale. Au-delà de 50 Mo (16 Mio pour OneNote), son texte n’est ni cherché ni aperçu.

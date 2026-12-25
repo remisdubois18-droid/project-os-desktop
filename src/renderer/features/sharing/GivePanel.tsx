@@ -139,6 +139,16 @@ export function GivePanel({ projects, folderSet, name, confirmName, onGiven }: {
               <li key={i}>{l}</li>
             ))}
           </ul>
+          {view.stays.length > 0 && (
+            <>
+              <h4>Ce qui reste ici</h4>
+              <ul>
+                {view.stays.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            </>
+          )}
           {view.dates && <DatesDetails dates={view.dates} />}
           <p className="sharing-plain" role="note">
             <strong>{PLAIN_WARNING}</strong> {PLAIN_MORE}

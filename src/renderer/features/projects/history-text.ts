@@ -111,8 +111,11 @@ export function withFlowNames(events: readonly HistoryEvent[], describe: (ev: Hi
   return (ev) => (by.has(ev.id) ? `${describe(ev)}, par l’automatisme « ${by.get(ev.id)} »` : describe(ev));
 }
 
+/** Changement de statut, jalon ou clôture passé par exception justifiée (même règle que le filtre `derogations` de `history.list`). */
 export function isDerogation(ev: HistoryEvent): boolean {
-  return ev.action === 'transitioned' && !!(ev.data as { derogation?: unknown } | null)?.derogation;
+  const data = ev.data as { derogation?: unknown; kind?: unknown } | null;
+  if (ev.action === 'milestone_decided' || ev.action === 'closed') return data?.kind === 'derogation';
+  return ev.action === 'transitioned' && !!data?.derogation;
 }
 
 /**
@@ -143,23 +146,24 @@ export function linkEventDetail(
   }
   // Lien du projet : l'aval est un objet du projet ; la cible est un objet (détenu) ou la charge servie — non ouvrable.
   const dependency = data.kind !== undefined ? data.kind === 'depends_on' : true;
-  const verb = dependency ? ('dépend de' as const) : ('est lié à' as const);
-  const undone = dependency ? ('ne dépend plus de' as const) : ('n’est plus lié à' as const);
+  const verb = dependency ? 'dépend' : 'est lié';
+  const undone = dependency ? 'ne dépend plus' : 'n’est plus lié';
   const from = data.fromId ? byId.get(data.fromId) : undefined;
   const to = data.toId ? byId.get(data.toId) : undefined;
   const fromLabel = from ? `${from.ref} « ${from.title} »` : 'un élément';
-  const toLabel = to ? `${to.ref} « ${to.title} »` : end ? `${end.ref} « ${end.title} »` : 'un élément';
+  const toLabel = to ? `${to.ref} « ${to.title} »` : end ? `${end.ref} « ${end.title} »` : 'un élément qui n’est plus dans ce projet';
+  const target = /^un /.test(toLabel) && dependency ? `d’${toLabel}` : `${dependency ? 'de' : 'à'} ${toLabel}`;
   const suffix = !to && end ? ` (${REPLACEMENT_END_LABEL})` : '';
   return {
     subject: dependency ? 'Dépendance' : 'Lien',
     targetId: from?.id ?? null,
     detail:
       ev.action === 'deleted'
-        ? `${fromLabel} ${undone} ${toLabel}${suffix}`
+        ? `${fromLabel} ${undone} ${target}${suffix}`
         : // GANTT-LIENS : type ou décalage changés (« R-14 dépend de R-12 : début → début, + 2 jours (avant : fin → début, 0 jour) »).
           ev.action === 'updated' && timingChangeText(ev.changes)
-          ? `${fromLabel} ${verb} ${toLabel}${suffix} : ${timingChangeText(ev.changes)}`
-          : `${fromLabel} ${verb} ${toLabel}${suffix}`,
+          ? `${fromLabel} ${verb} ${target}${suffix} : ${timingChangeText(ev.changes)}`
+          : `${fromLabel} ${verb} ${target}${suffix}`,
   };
 }
 

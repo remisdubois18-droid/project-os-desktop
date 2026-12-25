@@ -360,9 +360,9 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
           )}
           {unrated > 0 && (
             <p className="selection-hint">
-              {plural(unrated, 'élément n’a pas toutes ses notes : le calcul ne peut pas le choisir', 'éléments n’ont pas toutes leurs notes : le calcul ne peut pas les choisir')}.{' '}
+              {plural(unrated, 'projet ou demande n’a pas toutes ses notes : le calcul ne peut pas le choisir', 'projets ou demandes n’ont pas toutes leurs notes : le calcul ne peut pas les choisir')}.{' '}
               <button type="button" className="link-button" onClick={onShowPriorities}>
-                Noter les projets
+                Les noter
               </button>
             </p>
           )}

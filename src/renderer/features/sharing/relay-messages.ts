@@ -12,6 +12,7 @@ import type { WorkcalProjectCalendar, WorkcalRhythm, WorkcalSpan } from '../../.
 import { lentCopySummary, type LentCopySummary } from '../../../core/domain/workcal-lent';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { displayText } from '../../../core/domain/project-file';
+import { notCarriedLines } from '../../../core/domain/sharing-text';
 import { RELAY_FILE_PENDING_TEXT, RETURN_NOT_WRITTEN_TEXT, RETURN_REDO_TEXT, bannerText, formatRelayDay, handedBackBannerText } from '../../../core/domain/relay-text';
 import { absenceLines } from '../../components/absence-lines';
 import { plural } from '../../components/text';
@@ -224,7 +225,7 @@ function lendSentence(w: WorkcalProjectCalendar, to: string | null): string {
  * est remplie, donc prêt (la copie des jours voyage, avec sa liste de dates) ; sinon don définitif (rien ne voyage). `options.to` : la personne saisie dans
  * « À qui ? » (`null` ou vide : prêt adressé à personne). Un ancien serveur (`workdays` absent) : aucune ligne ajoutée.
  */
-export function givePreviewView(p: ProjectFileGivePreview, options?: { lend: boolean; to: string | null }): { title: string; lines: string[]; warnings: string[]; notes: string[]; dates?: DatesView } {
+export function givePreviewView(p: ProjectFileGivePreview, options?: { lend: boolean; to: string | null }): { title: string; lines: string[]; warnings: string[]; notes: string[]; stays: string[]; dates?: DatesView } {
   const notes = [GIVE_NO_LOCK];
   if (p.closesHolding) notes.push('Ce projet vous a été donné : en le donnant à votre tour, vous ne le tenez plus.');
   const lines = [countsLine(p.counts)];
@@ -235,7 +236,7 @@ export function givePreviewView(p: ProjectFileGivePreview, options?: { lend: boo
       dates = datesView(lentCopySummary(p.workdays), DATES_TITLE);
     } else lines.push(WORKDAYS_NO_GIFT);
   }
-  return { title: p.projectName, lines, warnings: p.warnings, notes, ...(dates ? { dates } : {}) };
+  return { title: p.projectName, lines, warnings: p.warnings, notes, stays: notCarriedLines(p.notCarried), ...(dates ? { dates } : {}) };
 }
 
 /**

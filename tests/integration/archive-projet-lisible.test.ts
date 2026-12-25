@@ -126,7 +126,9 @@ describe('« Ce qui n’est pas dans cette archive »', () => {
     const { db } = app.requireSession();
     const at = '2026-12-24T09:00:00.000Z';
     for (const id of ['r1', 'r2']) db.run("INSERT INTO personal_reminders (id, project_id, item_id, note, remind_at, rev, created_at, updated_at) VALUES (?, ?, ?, '', ?, 1, ?, ?)", id, projectId, item.id, at, at, at);
+    db.run("INSERT INTO portfolio_project_class (project_id, direction, updated_at, updated_by) VALUES (?, 'Achats', ?, 'x')", projectId, at);
     const { readme } = await archive();
+    expect(readme).toContain('Le programme et la direction du projet, choisis dans votre portefeuille, ne sont pas repris.');
     expect(readme).toContain('2 rappels posés pour soi ne sont pas repris.');
     expect(readme).not.toContain('autres données propres à ce poste');
   });

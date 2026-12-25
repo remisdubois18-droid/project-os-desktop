@@ -430,6 +430,10 @@ export function planProject(db: Db, modules: readonly BackendModule[], projectId
           if (n > 0) notCarried[`station:${name}`] = n;
         }
       }
+      // Tables sans colonne de projet du poste, ou de l'Espace de travail, que la personne croirait parties avec le projet.
+      const notes = db.get<{ n: number }>('SELECT count(*) AS n FROM meeting_private_notes n JOIN items i ON i.id = n.meeting_id WHERE i.project_id = ?', projectId)!.n;
+      if (notes > 0) notCarried['station:meeting_private_notes'] = notes;
+      if (db.get('SELECT 1 FROM portfolio_project_class WHERE project_id = ?', projectId)) notCarried['workspace:portfolio_project_class'] = 1;
       return notCarried;
     },
     values({ name, columns }, r) {

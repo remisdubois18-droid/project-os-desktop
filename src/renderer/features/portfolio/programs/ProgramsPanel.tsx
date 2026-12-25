@@ -41,7 +41,7 @@ function DirectionTotals({ rows }: { rows: readonly PortfolioProjectRow[] }) {
             <th scope="col">Avancement</th>
             <th scope="col">Bloqués</th>
             <th scope="col">En retard</th>
-            <th scope="col">Décisions en attente</th>
+            <th scope="col">Décisions à prendre</th>
             <th scope="col">Dépendances en conflit</th>
           </tr>
         </thead>

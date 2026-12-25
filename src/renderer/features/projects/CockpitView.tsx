@@ -650,8 +650,8 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     decisions: () => (
-      <DashboardCard title="Décisions attendues" count={cockpit.pendingDecisions.length} testId="decisions" empty={cockpit.pendingDecisions.length === 0}>
-        <EntryList entries={cockpit.pendingDecisions} ctx={ctx} empty="Aucune décision en attente." />
+      <DashboardCard title="Décisions à prendre" count={cockpit.pendingDecisions.length} testId="decisions" empty={cockpit.pendingDecisions.length === 0}>
+        <EntryList entries={cockpit.pendingDecisions} ctx={ctx} empty="Aucune décision à prendre." />
       </DashboardCard>
     ),
     alertes: () => (

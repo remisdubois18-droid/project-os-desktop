@@ -6,7 +6,8 @@
  * Montrée pour un élément daté (`planningSpan`) ou qui a déjà un avancement ; une tâche qui a des sous-éléments dit que le sien se calcule (comme
  * dans le Gantt) et n'offre pas la saisie ; un élément supprimé : lecture seule.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useFocusKept } from '../../components/focus-kept';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
@@ -46,6 +47,8 @@ export function ItemProgressSection({ item, def, items }: { item: Item; def: Met
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const section = useRef<HTMLElement>(null);
+  useFocusKept(section, '[data-testid="item-progress-open"]');
   if (!showsProgress(def, item)) return null;
   const hasChildren = items.some((i) => i.parentId === item.id && !i.deletedAt);
   const span = planningSpan(def, item);
@@ -64,7 +67,7 @@ export function ItemProgressSection({ item, def, items }: { item: Item; def: Met
     }
   };
   return (
-    <section data-testid="item-progress" aria-label={PROGRESS_SECTION_TITLE}>
+    <section ref={section} data-testid="item-progress" aria-label={PROGRESS_SECTION_TITLE}>
       <h3>{PROGRESS_SECTION_TITLE}</h3>
       {hasChildren ? (
         <p className="small muted">{M.PROGRESS_PARENT}</p>

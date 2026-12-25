@@ -7,7 +7,7 @@ export const OUT_OF_RANGE = 'date hors de 2000 à 2999';
 export const KEYSHORTCUTS = 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown';
 export const HINT =
   'Pour changer une date : glissez une pastille sur un autre jour, ou, sur une pastille, Alt + ← / → (un jour) et Alt + ↑ / ↓ (une semaine). ' +
-  'Dans le calendrier, les suivantes ne bougent que par le bouton.';
+  'Les éléments qui en dépendent ne bougent pas seuls : après le déplacement, un bouton propose de les repousser.';
 
 export const READONLY_COPY = 'Copie partielle : les dates ne se changent pas ici.';
 export const READONLY_PROJECT = 'Ce projet n’est pas modifiable : les dates ne se changent pas ici.';
@@ -22,7 +22,7 @@ export const OUT_OF_VIEW = 'La nouvelle date est hors de la période affichée.'
 
 export const PUSH = 'Repousser les suivantes';
 /** Dite aussi par l'Équipe du Planning (D-558) : elle ne nomme aucune vue. */
-export const ONLY_BY_BUTTON = 'Ici, les suivantes ne bougent que par le bouton.';
+export const ONLY_BY_BUTTON = 'Les éléments qui en dépendent ne bougent pas seuls : le bouton les repousse.';
 /** « 2 suivantes ne respectent plus leur lien : A-2, A-3. » */
 export const successorsLate = (refs: readonly string[]): string =>
   refs.length === 1 ? `1 suivante ne respecte plus son lien : ${refs[0]}.` : `${refs.length} suivantes ne respectent plus leur lien : ${refs.join(', ')}.`;

@@ -13,8 +13,8 @@ export function budgetChartModel(summary: BudgetSummary): ChartModel {
   const groups = byCategory ? summary.byCategory : summary.byState;
   const measures = summary.measures.filter((m) => m.available);
   return {
-    title: byCategory ? 'Budget par catégorie' : 'Budget par état',
-    categoryHeader: byCategory ? 'Catégorie' : 'État',
+    title: byCategory ? 'Budget par catégorie' : 'Budget par statut',
+    categoryHeader: byCategory ? 'Catégorie' : 'Statut',
     categoryNoun: byCategory ? ['catégorie', 'catégories'] : ['état', 'états'],
     categories: groups.map((g) => g.label),
     series: measures.map((m) => ({ key: m.key, label: m.label, tone: m.key, values: groups.map((g) => g.totals[m.key]) })),

@@ -5,7 +5,7 @@
  */
 import type { MeetingHours } from '../contracts/api/meetings';
 import type { Item } from '../contracts/entities';
-import { viewShows, type ViewScope } from './view-start';
+import { viewShows, type ViewScope } from './view-scope';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../contracts/method';
 import { compareMeetings, meetingIsOver } from '../meetings/order';
 import { toIsoDate } from './dates';

@@ -161,7 +161,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
           {
             changed: items.filter((i) => touched.has(i.id)),
             skipped: items.filter((i) => !touched.has(i.id)).map((i) => ({ ref: i.ref, why: attached ? 'a déjà l’étiquette' : 'n’a pas l’étiquette' })),
-            undo: changedIds.length > 0 ? { kind: 'label', projectId, labelId: label.id, ids: changedIds, attached } : null,
+            undo: changedIds.length > 0 ? { kind: 'label', projectId, labelId: label.id, rows: items.filter((i) => touched.has(i.id)).map((i) => ({ id: i.id, ref: i.ref })), attached } : null,
           },
           `${nameOf(items.filter((i) => touched.has(i.id)))} : étiquette « ${label.name} » ${attached ? 'posée' : 'retirée'}.`,
         );

@@ -37,7 +37,7 @@ describe('ordre du jour chronométré', () => {
   });
   it('donne l’ordre du jour en texte, sans les notes', () => {
     const text = agendaText({ title: 'Comité', when: 'mardi 12 janvier', place: null, hours, points: [point('A', { durationMin: 15, notes: 'secret' }), point('B')] });
-    expect(text).toBe('Ordre du jour : Comité\nmardi 12 janvier\n\n1. 10:00 A (15 min)\n2. 10:15 B\n\nDurée prévue : 15 min');
+    expect(text).toBe('Ordre du jour : Comité\nmardi 12 janvier\n\n1. 10 h 00 A (15 min)\n2. 10 h 15 B\n\nDurée prévue : 15 min');
   });
 });
 

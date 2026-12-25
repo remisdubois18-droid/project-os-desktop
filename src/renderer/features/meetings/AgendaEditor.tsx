@@ -3,7 +3,7 @@
  * souris ou au clavier, total comparé à la durée de la réunion, et reprise des points laissés par la réunion précédente (D-566).
  */
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
-import { AGENDA_DURATION_MAX, AGENDA_PURPOSES, type AgendaPoint, type AgendaPurpose, type MeetingDetail, type Preparation } from '../../../core/contracts/api/meetings';
+import { AGENDA_DURATION_MAX, AGENDA_PURPOSES, clockLabel, type AgendaPoint, type AgendaPurpose, type MeetingDetail, type Preparation } from '../../../core/contracts/api/meetings';
 import { findType } from '../../../core/domain/method-model';
 import { AGENDA_PURPOSE_LABELS, agendaPlanWords, agendaText, agendaTotals, minutesLabel, plannedStarts } from '../../../core/meetings/agenda-plan';
 import { meetingPlace } from '../../../core/meetings/place';
@@ -317,7 +317,7 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
               >
                 <span className="agenda-rank">
                   {i + 1}
-                  {starts[i] && <span className="agenda-start">{starts[i]}</span>}
+                  {starts[i] && <span className="agenda-start">{clockLabel(starts[i]!)}</span>}
                 </span>
                 {editing === p.id ? (
                   <PointForm point={p} people={people} changed={editingChanged} onDone={closeEdit} />

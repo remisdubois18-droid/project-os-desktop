@@ -42,7 +42,7 @@ export const REQUEST_OUTCOME_LABELS: Record<RequestOutcome, string> = {
   rejected: 'Refuser',
   postponed: 'Reporter',
 };
-export const REQUEST_URGENCY_LABELS: Record<RequestUrgency, string> = { low: 'Faible', normal: 'Normale', high: 'Forte' };
+export const REQUEST_URGENCY_LABELS: Record<RequestUrgency, string> = { low: 'Basse', normal: 'Normale', high: 'Haute' };
 
 export interface RequestDecision {
   id: Id;

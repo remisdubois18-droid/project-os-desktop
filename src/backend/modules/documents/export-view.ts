@@ -10,9 +10,9 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { Item, ModuleColumnValues } from '../../../core/contracts/entities';
 import { editSheetXml, minimalWorkbook } from '../../../core/connectors/xlsx-sheet';
-import { toCsv } from '../../../core/domain/csv';
+import { csvVerbatim, toCsv } from '../../../core/domain/csv';
 import { toIsoDate } from '../../../core/domain/dates';
-import { groupList, weekEndOf } from '../../../core/domain/list-display';
+import { groupList } from '../../../core/domain/list-display';
 import { isModuleColumn } from '../../../core/domain/view-columns';
 import { rollsDates } from '../../../core/domain/view-role-columns';
 import { DEFAULT_VIEW_TABLE_OPTIONS, isLinkColumn, viewColumnKeys, viewTable } from '../../../core/domain/view-table';
@@ -62,6 +62,9 @@ export function checkExportCells(rows: number, columns: number, max = MAX_EXPORT
   }
 }
 
+/** Nombre négatif, déjà en texte dans la table : sans l'apostrophe des formules, le tableur l'additionne avec les autres. */
+const NEGATIVE_NUMBER = /^-\d+(?:,\d+)?$/;
+
 export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exportView'>): Promise<ApiResult<'documents.exportView'>> {
   const session = ctx.requireSession();
   // Destination : aide commune R-41 (jamais dans l'espace ; remplacement seulement s'il est confirmé ; dossier existant).
@@ -100,7 +103,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const today = toIsoDate(new Date());
   const labelsOf = (id: string) => (tags?.assignments ?? []).flatMap((a) => (a.itemId === id ? (tagById.get(a.labelId) ?? []) : []));
   const arrange = (sorted: Item[]): Item[] => {
-    const groups = groupList({ def, view, items: sorted, by, today, weekEnd: weekEndOf(today), labels: tags?.labels ?? [], labelsOf });
+    const groups = groupList({ def, view, items: sorted, by, today, labels: tags?.labels ?? [], labelsOf });
     return groups ? [...new Set(groups.flatMap((g) => g.items))] : sorted;
   };
   // Un PDF se lit : mêmes textes qu'à l'écran. Un classeur ou un CSV garde les nombres exacts (D-595).
@@ -134,7 +137,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   try {
     let content: string | Buffer;
     if (pdf) content = pdf;
-    else if (p.format === 'csv') content = toCsv(header, rows);
+    else if (p.format === 'csv') content = toCsv(header, rows.map((r) => r.map((c) => (NEGATIVE_NUMBER.test(c) ? csvVerbatim(c) : c))));
     else if (p.format === 'xlsx') {
       const parts = minimalWorkbook(sheetNameOf(view.label));
       const sheet = editSheetXml(parts['xl/worksheets/sheet1.xml']!, { cells: [], appended: [header, ...rows], cleared: [] }, { dates: new Set(), date1904: false });

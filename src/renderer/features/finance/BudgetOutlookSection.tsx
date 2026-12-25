@@ -110,7 +110,7 @@ export function BudgetHeadlineLine({ summary, onEnterEnvelope, where = 'Fiche pr
           — « {h.envelopeLabel} » est vide.{' '}
           {onEnterEnvelope && (
             <button type="button" className="link-button" onClick={onEnterEnvelope}>
-              Saisir l’enveloppe ({where})
+              Le saisir ({where})
             </button>
           )}
         </span>

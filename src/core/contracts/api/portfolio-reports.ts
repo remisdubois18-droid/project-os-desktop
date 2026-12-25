@@ -45,7 +45,7 @@ export const REPORT_SOURCE_DEFS: Record<ReportSource, { label: string; noun: [st
 
 export const REPORT_MEASURE_DEFS: Record<ReportMeasure, { label: string; unit: ReportUnit }> = {
   count: { label: 'Nombre', unit: 'count' },
-  done_share: { label: 'Part terminée', unit: 'percent' },
+  done_share: { label: 'Avancement', unit: 'percent' },
   late: { label: 'En retard', unit: 'count' },
   blocked: { label: 'Bloqués', unit: 'count' },
   risks: { label: 'Risques ouverts', unit: 'count' },

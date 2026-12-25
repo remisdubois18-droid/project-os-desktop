@@ -69,7 +69,10 @@ describe('phrases', () => {
     expect(m).toContain('ne se défait pas');
     expect(m).toContain('sauvegardes déjà faites');
     expect(emptyConfirmMessage(1, 'Alpha')).toMatch(/^1 objet de la corbeille du projet « Alpha » sera effacé définitivement/);
+    expect(emptyConfirmMessage(1, 'Alpha')).toContain('avec tout ce qui lui appartient. Son contenu sera retiré du journal.');
+    expect(emptyConfirmMessage(1, 'Alpha').split('Ce geste')[0]).not.toMatch(/\bleur\b/i);
     expect(emptyConfirmMessage(3, 'Alpha')).toMatch(/^3 objets .* seront effacés définitivement/);
+    expect(emptyConfirmMessage(3, 'Alpha')).toContain('avec tout ce qui leur appartient. Leur contenu sera retiré du journal.');
     for (const message of [m, emptyConfirmMessage(1, 'Alpha', { leaves: false, stays: [] })]) expect(message).not.toContain('de côté');
     expect(m).not.toContain('chez toutes');
     for (const message of [purgeConfirmMessage('A-1 Relancer', undefined, true), emptyConfirmMessage(2, 'Alpha', undefined, true)]) expect(message).toContain('L’effacement vaut aussi chez toutes les personnes qui ont accès au projet.');

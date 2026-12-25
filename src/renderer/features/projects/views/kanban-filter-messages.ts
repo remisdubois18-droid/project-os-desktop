@@ -92,7 +92,7 @@ export const FILTER_MONTH = 'Ce mois-ci';
 export const FILTER_MONTH_HELP = 'Du premier au dernier jour du mois en cours.';
 export const FILTER_DONE_OTHER_VIEW = 'Les cartes terminées sont celles cochées sur le tableau ; cette vue ne montre pas la case.';
 export const FILTER_DONE_ONLY = 'Seulement les terminées';
-export const filterMine = (me = ''): string => `Mes cartes (responsable : ${me})`;
+export const filterMine = (me = ''): string => `À mon nom (${me})`;
 
 /** Libellé court d'une plage d'échéance, pour le bandeau. */
 const RANGE_WORDS: Record<DueRange, string> = {

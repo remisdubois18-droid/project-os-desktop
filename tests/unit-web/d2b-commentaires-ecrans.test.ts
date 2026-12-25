@@ -62,6 +62,14 @@ describe('bloc « Commentaires »', () => {
     const html = plain(render(model({ thread: { itemId: 'i1', count: 0, comments: [] } })));
     expect(html).toContain('Aucun commentaire. Écrivez ici ce qu’il faut savoir sur cet élément : une décision, une question, un point d’attention.');
   });
+  it('élément supprimé par un collègue : le commentaire commencé reste lisible, avec un bouton pour le copier', () => {
+    const html = render(model({ canWrite: false, readOnlyNote: text.commentsDeleted('card'), draft: 'Vu avec Nadia' }));
+    expect(html).toContain('Vu avec Nadia');
+    expect(html).toContain(text.COMMENT_COPY);
+    expect(html).toContain(text.COMMENT_KEPT);
+    expect(render(model({ canWrite: false, readOnlyNote: text.commentsDeleted('card') }))).not.toContain(text.COMMENT_COPY);
+  });
+
   it('aucun formulaire ni bouton sans droit d’écriture, ni sur une carte supprimée ni dans un projet clos ; la raison est dite', () => {
     for (const note of [null, text.commentsDeleted('card'), text.COMMENTS_PROJECT_CLOSED]) {
       const html = render(model({ canWrite: false, readOnlyNote: note }));

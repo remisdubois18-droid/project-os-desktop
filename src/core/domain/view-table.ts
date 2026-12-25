@@ -13,6 +13,7 @@ import { findType, findWorkflow, stateCategory } from './method-model';
 import { chosenColumns } from './list-display';
 import { isRollupColumn } from './rollups';
 import { roleCellText, roleColumnKeys, roleColumnLabel } from './view-role-columns';
+import { searchFold } from './search-text';
 import { isModuleColumn, moduleColumnsFor } from './view-columns';
 import type { ShownSpans } from './wbs-rollup';
 
@@ -111,10 +112,10 @@ export const isLinkColumn = (def: MethodDefinition, view: ViewDef, key: string):
  * par ce qu'il montre ; absent : `items` est déjà tout le projet.
  */
 export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined, names?: ItemNames): Item[] {
-  const q = options.query.trim().toLowerCase();
+  const q = searchFold(options.query).trim();
   const list = items
     .filter((i) => view.typeKeys.includes(i.typeKey))
-    .filter((i) => !q || i.title.toLowerCase().includes(q) || i.ref.toLowerCase().includes(q))
+    .filter((i) => !q || searchFold(i.title).includes(q) || searchFold(i.ref).includes(q))
     .filter((i) => {
       if (!options.hideClosed) return true;
       const c = stateCategory(def, i.typeKey, i.state);
@@ -127,23 +128,35 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
     const without = (i: Item) => (byItem[i.id]?.sort ?? null) === null;
     return [...list].sort((a, b) => Number(without(a)) - Number(without(b)) || compareCells(byItem[a.id], byItem[b.id]) * dir || refNumber(a.ref) - refNumber(b.ref));
   }
-  const value = (i: Item): string | number => {
+  // Une seule règle pour toutes les colonnes : sans valeur en dernier dans les deux sens, un choix par son rang dans la méthode, un texte en français.
+  const value = (i: Item): string | number | null => {
     if (key === 'ref') return refNumber(i.ref) + view.typeKeys.indexOf(i.typeKey) * 1e6;
-    if (key === 'title') return i.title.toLowerCase();
-    if (key === 'phase') return def.phases.findIndex((p) => p.key === i.phase);
-    if (key === 'state') {
-      const wf = findWorkflow(def, i.typeKey);
-      return wf?.states.findIndex((s) => s.key === i.state) ?? -1;
-    }
+    if (key === 'title') return i.title;
+    if (key === 'phase') return rank(def.phases, i.phase);
+    if (key === 'state') return rank(findWorkflow(def, i.typeKey)?.states ?? [], i.state);
     const v = i.fields[key];
-    return v === undefined || v === null ? '￿' : Array.isArray(v) ? v.join(',') : typeof v === 'number' ? v : String(v).toLowerCase();
+    if (v === undefined || v === null || v === '') return null;
+    if (typeof v === 'number') return v;
+    if (Array.isArray(v)) return v.length > 0 ? viewCellText(def, i, key, cells) : null;
+    if (typeof v === 'boolean') return Number(v);
+    const field = findType(def, i.typeKey)?.fields.find((f) => f.key === key);
+    return field?.type === 'enum' ? (rank(field.options ?? [], v) ?? v) : v;
   };
+  const values = new Map(list.map((i) => [i.id, value(i)]));
   return [...list].sort((a, b) => {
-    const va = value(a);
-    const vb = value(b);
-    return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+    const [va, vb] = [values.get(a.id)!, values.get(b.id)!];
+    return Number(va === null) - Number(vb === null) || (va === null ? 0 : compareValues(va, vb) * dir) || refNumber(a.ref) - refNumber(b.ref);
   });
 }
+
+const FRENCH = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+const rank = (list: readonly { key: string }[], key: string | null | undefined): number | null => {
+  const at = list.findIndex((x) => x.key === key);
+  return at < 0 ? null : at;
+};
+/** Nombres entre eux, textes en français ; un nombre avant un texte (deux types de la vue peuvent porter la même clé). */
+const compareValues = (a: string | number, b: string | number): number =>
+  typeof a === 'number' && typeof b === 'number' ? a - b : typeof a === typeof b ? FRENCH.compare(String(a), String(b)) : typeof a === 'number' ? -1 : 1;
 
 /** Champ d'un élément, tel que sa méthode le montre. */
 const fieldAt = (def: MethodDefinition, item: Item, key: string) => {

@@ -6,12 +6,13 @@ import type { FieldValue, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, ViewDef } from '../contracts/method';
 import { addDays } from './dates';
 import type { GroupLabel } from './card-groups';
-import { roleLabel } from './board-axes';
+import { DUE_GROUPS, dueGroupOf, roleLabel, type DueKey } from './board-axes';
+import { computeCockpit } from './cockpit';
 import { isPersonField, namesIn } from './fields';
 import { findType, findWorkflow } from './method-model';
 import { citedPeople, withoutField } from './people-groups';
 import { moduleColumnsFor } from './view-columns';
-import { dueKey } from './work-due';
+import { dueDate, dueKey } from './work-due';
 
 /** Regroupements qui ne dépendent pas d'un champ ; les autres s'écrivent `field:<clé>`. */
 export const FIXED_GROUPS = ['none', 'state', 'phase', 'due', 'label'] as const;
@@ -84,14 +85,9 @@ export interface GroupListInput {
   items: readonly Item[];
   by: string;
   today: string;
-  /** Dernier jour de la semaine en cours (dimanche). */
-  weekEnd: string;
   labels?: readonly GroupLabel[];
   labelsOf?: (id: string) => readonly GroupLabel[];
 }
-
-/** Dimanche de la semaine d'une date (la semaine commence le lundi). */
-export const weekEndOf = (iso: string): string => addDays(iso, (7 - (new Date(`${iso}T00:00:00Z`).getUTCDay() || 7)) % 7);
 
 /** Groupes non vides, dans l'ordre de la méthode ; « Sans … » en dernier. `null` : pas de regroupement. */
 export function groupList(a: GroupListInput): ListGroup[] | null {
@@ -122,22 +118,13 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
     const preset = dueKey(def, view.typeKeys[0] ?? '');
     const tomorrow = addDays(a.today, 1);
     const at = (due: string) => (preset ? { fields: { [preset]: due } } : null);
-    order.push(
-      { key: 'past', label: 'Échéance passée', preset: null },
-      { key: 'today', label: 'Aujourd’hui', preset: at(a.today) },
-      { key: 'tomorrow', label: 'Demain', preset: at(tomorrow) },
-      { key: 'week', label: 'Cette semaine', preset: null },
-      { key: 'later', label: 'Plus tard', preset: null },
-      { key: NONE, label: 'Sans échéance', preset: {} },
-    );
+    const presets: Partial<Record<DueKey, GroupPreset | null>> = { today: at(a.today), tomorrow: at(tomorrow) };
+    for (const g of DUE_GROUPS) order.push({ key: g.key, label: g.label, preset: presets[g.key] ?? null });
+    order.push({ key: NONE, label: 'Sans échéance', preset: {} });
+    const late = new Set(computeCockpit(def, [...items], a.today).overdue.map((e) => e.id));
     keysOf = single((i) => {
-      const key = dueKey(def, i.typeKey);
-      const due = key ? i.fields[key] : null;
-      if (typeof due !== 'string' || due === '') return null;
-      if (due < a.today) return 'past';
-      if (due === a.today) return 'today';
-      if (due === tomorrow) return 'tomorrow';
-      return due <= a.weekEnd ? 'week' : 'later';
+      const due = dueDate(def, i);
+      return due && dueGroupOf(due, late.has(i.id), a.today);
     });
   } else if (by === 'label') {
     for (const l of a.labels ?? []) order.push({ key: l.id, label: l.name, preset: { labelId: l.id } });

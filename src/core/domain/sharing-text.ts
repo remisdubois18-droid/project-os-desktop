@@ -190,6 +190,7 @@ const NOT_CARRIED: Record<string, (n: number) => string> = {
   'station:team_drawn_keys': (n) => `${plural(n, 'clé d’équipe n’est', 'clés d’équipe ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   'station:team_shown_notes': (n) => `${plural(n, 'note montrée à une personne n’est', 'notes montrées à une personne ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   'station:ui_unsaved_copies': (n) => `${plural(n, 'saisie non enregistrée n’est', 'saisies non enregistrées ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'workspace:portfolio_project_class': () => 'Le programme et la direction du projet, choisis dans votre portefeuille, ne sont pas repris.',
   portfolio_scores: (n) => `${plural(n, 'note de priorité donnée au projet n’est', 'notes de priorité données au projet ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   ui_preferences: (n) => `${plural(n, 'préférence d’affichage n’est', 'préférences d’affichage ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
 };

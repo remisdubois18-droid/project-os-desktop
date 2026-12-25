@@ -45,7 +45,7 @@ Un risque commence à « Identifié ». Les boutons de sa fiche le font avancer.
 - **Clore** et **Écarter** demandent un commentaire. Le risque quitte alors la liste.
 - **Rouvrir** remet un risque clos ou écarté à « Identifié », avec un commentaire.
 
-Pour revoir les risques clos, choisissez **Tous les états (y compris terminés et annulés)** dans **Sélection**, en haut de la page.
+Pour revoir les risques clos, choisissez **Tous les statuts (y compris terminés et annulés)** dans **Sélection**, en haut de la page.
 
 ### Lire la liste et la matrice
 
@@ -916,6 +916,7 @@ La liste garde toutes les personnes que vous citez dans vos projets : une person
 - **C’est moi** marque votre propre fiche. Mon travail, vos temps passés et vos jours de travail la suivent. Sans marque, c’est la fiche qui
   porte le nom de votre profil.
 - **Retirer** enlève la personne de la liste, après confirmation. Si elle est encore choisie quelque part, le retrait est refusé et l’écran dit où.
+  Il dit aussi sous quel nom, si c’est un ancien. Un projet que vous avez rendu n’empêche pas le retrait.
 - **Tout ce qui la concerne** cherche une personne dans tout l’Espace de travail (voir plus bas).
 
 **À savoir :**
@@ -962,7 +963,8 @@ Après la fusion :
 **Défaire la fusion**, à côté de l’autre écriture, en refait un nom à part, hors de la liste. Les éléments et les temps ne reviennent pas à
 l’ancien nom : changez-les vous-même au besoin.
 
-**À savoir :** une fusion déplace un seul nom à la fois. Si la personne à absorber a déjà d’autres écritures, défaites d’abord ses fusions.
+**À savoir :** si la personne absorbée avait déjà d’autres écritures, comme un ancien nom, elles la suivent. Défaire la fusion les lui rend, avec
+les jours de travail notés dessous. Pour une fusion faite avec une version d’avant, défaites-les une à une.
 
 ### Dire que ce sont deux personnes différentes
 

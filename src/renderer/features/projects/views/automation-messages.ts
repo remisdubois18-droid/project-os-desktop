@@ -10,7 +10,7 @@ import type { UndoResult } from './automation-undo';
 export const AUTOMATIONS_ENTRY = 'Boutons et cartes qui se répètent…';
 export const AUTOMATIONS_TITLE = 'Boutons et cartes qui se répètent';
 export const AUTOMATIONS_CLOSE = 'Fermer';
-export const AUTOMATIONS_HELP = 'Un bouton enchaîne quelques gestes que vous feriez à la main. Il ne change jamais le statut d’une carte ni l’avancement du projet, et il agit seulement quand vous l’appuyez, sur ce poste. Les gestes portent votre nom. Rien ne se fait application fermée.';
+export const AUTOMATIONS_HELP = 'Un bouton enchaîne quelques gestes que vous feriez à la main. Il ne change jamais le statut d’une carte ni l’avancement du projet, et il agit seulement quand vous cliquez dessus, sur ce poste. Les gestes portent votre nom. Rien ne se fait application fermée.';
 export const AUTOMATIONS_LOADING = 'Chargement des boutons…';
 export const AUTOMATIONS_FAILED = 'Les boutons n’ont pas pu être lus. Rouvrez la fenêtre.';
 export const AUTOMATIONS_READ_ONLY = 'Ce projet ne se modifie pas : les boutons se lisent, ils ne s’appuient pas.';
@@ -33,7 +33,7 @@ export const BUTTONS_ASIDE = 'Boutons mis de côté';
 /** Une seule phrase pour la pause du projet : ici, dans la fenêtre des règles et dans la rubrique « Automatismes ». */
 export const PROJECT_PAUSE = 'Mettre les automatismes en pause';
 export const PROJECT_RESUME = 'Reprendre les automatismes';
-export const PROJECT_PAUSED_NOTE = 'Les automatismes du projet sont en pause. Un bouton reste utilisable : c’est vous qui l’appuyez.';
+export const PROJECT_PAUSED_NOTE = 'Les automatismes du projet sont en pause. Un bouton reste utilisable : c’est vous qui cliquez dessus.';
 export const RUNS_TITLE = 'Exécutions récentes';
 export const RUNS_NONE = 'Aucune exécution pour l’instant.';
 export const RUN_UNDO = 'Annuler cette exécution';

@@ -32,7 +32,7 @@ import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
-import { displayText, erasedLines, namedTitles } from '../../../core/domain/project-file';
+import { attachedWords, displayText, erasedLines, namedTitles } from '../../../core/domain/project-file';
 import { judgeMotive, summarizeAbsence, type AbsenceEvent, type AbsenceSummary } from '../../../core/domain/project-relay';
 import { notCarriedLines } from '../../../core/domain/sharing-text';
 import { plural } from '../../../core/domain/text';
@@ -286,7 +286,7 @@ export class ProjectTakeOver {
       problems: inspection.blockers.map((b) => b.message),
       warnings: [...inspection.warnings, ...erasedLines(plan?.erasedTitles ?? []), ...returningLines(plan?.returning ?? [])],
       notCarried: leftBehind(body.notCarried),
-      staysHere: staysHereLines(plan?.left ?? {}),
+      staysHere: attachedWords(plan?.left ?? {}),
     };
   }
 
@@ -638,22 +638,6 @@ const REBUILT_HERE = /^station:(project_(folder|cop(y|ies)|relays)|retention_ann
 /** Ce qui ne suit pas la copie, en phrases : ce qui a un nom est nommé, le reste est compté ensemble. */
 const leftBehind = (notCarried: Readonly<Record<string, number>>): string[] =>
   notCarriedLines(Object.fromEntries(Object.entries(notCarried).filter(([key]) => !REBUILT_HERE.test(key))));
-
-/** Ce qui est attaché à un élément retiré et que la copie ne porte pas. Rien n'est effacé : tout revient avec cette suite. */
-const STAYS_HERE: Record<string, [one: string, many: string]> = {
-  timesheets_entries: ['temps passé', 'temps passés'],
-  timesheets_remaining: ['reste à faire en heures', 'restes à faire en heures'],
-  resources_assignments: ['affectation de personne', 'affectations de personnes'],
-  personal_reminders: ['rappel que vous avez posé', 'rappels que vous avez posés'],
-  meeting_private_notes: ['note privée', 'notes privées'],
-  recordings: ['enregistrement sonore', 'enregistrements sonores'],
-  recording_transcripts: ['transcription', 'transcriptions'],
-  links: ['lien avec un autre projet', 'liens avec d’autres projets'],
-  meeting_minutes_drafts: ['brouillon de compte rendu tiré d’un enregistrement', 'brouillons de compte rendu tirés d’un enregistrement'],
-  document_versions: ['version enregistrée d’un document', 'versions enregistrées de documents'],
-  files: ['document ou pièce jointe, dont le fichier reste où il est', 'documents ou pièces jointes, dont les fichiers restent où ils sont'],
-};
-const staysHereLines = (left: Readonly<Record<string, number>>): string[] => Object.entries(left).map(([table, n]) => plural(n, ...STAYS_HERE[table]!));
 
 const clearedLines = (n: number): string[] =>
   n === 0 ? [] : [`${plural(n, 'document n’est plus relié à son modèle, qui n’existe', 'documents ne sont plus reliés à leur modèle, qui n’existe')} pas dans cet Espace de travail.`];

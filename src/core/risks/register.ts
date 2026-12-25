@@ -240,8 +240,8 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
   const thresholds = legend.map((l) => `${l.label} à partir de ${l.min}`).join(', ');
   const scopeText =
     scope === 'open'
-      ? `Sélection : « ${type.pluralLabel} » dans un état « à faire » ou « en cours » des statuts du type (${rows.length}).`
-      : `Sélection : « ${type.pluralLabel} » dans tous les états, y compris terminés et annulés (${rows.length}).`;
+      ? `Sélection : « ${type.pluralLabel} » dont le statut est « à faire » ou « en cours » (${rows.length}).`
+      : `Sélection : « ${type.pluralLabel} » dans tous les statuts, y compris terminés et annulés (${rows.length}).`;
 
   return {
     configured: true,

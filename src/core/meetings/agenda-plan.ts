@@ -2,7 +2,7 @@
  * Ordre du jour chronométré (D-565) : durée prévue, intervenant et but de chaque point, et ce qu'il est devenu en séance.
  * Règles pures, partagées par la partie locale, l'écran, le compte rendu et le texte à envoyer.
  */
-import type { AgendaOutcome, AgendaPoint, AgendaPurpose, MeetingHours } from '../contracts/api/meetings';
+import { clockLabel, type AgendaOutcome, type AgendaPoint, type AgendaPurpose, type MeetingHours } from '../contracts/api/meetings';
 
 export const AGENDA_PURPOSE_LABELS: Readonly<Record<AgendaPurpose, string>> = { inform: 'Informer', discuss: 'Discuter', decide: 'Décider' };
 export const AGENDA_OUTCOME_LABELS: Readonly<Record<AgendaOutcome, string>> = { done: 'Traité', postponed: 'Reporté' };
@@ -102,7 +102,7 @@ export function agendaText(input: AgendaTextInput): string {
   const head = [`Ordre du jour : ${input.title}`, input.when, input.place].filter(Boolean);
   const lines = input.points.map((p, i) => {
     const words = agendaPlanWords(p);
-    return `${i + 1}. ${starts[i] ? `${starts[i]} ` : ''}${p.title}${words ? ` (${words})` : ''}`;
+    return `${i + 1}. ${starts[i] ? `${clockLabel(starts[i]!)} ` : ''}${p.title}${words ? ` (${words})` : ''}`;
   });
   return [...head, '', ...(lines.length ? lines : ['Aucun point pour l’instant.']), ...(totals.planned ? ['', `Durée prévue : ${minutesLabel(totals.planned)}`] : [])].join('\n');
 }

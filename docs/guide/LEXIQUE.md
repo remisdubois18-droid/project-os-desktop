@@ -38,7 +38,7 @@ En savoir plus : [chapitre 4](04-projets-vues.md), et [chapitre 5](05-phases-jal
 | **Automatisme** | Un geste que Project OS fait pour vous, par exemple vous prévenir avant une échéance. |
 | **Minuteur** | Il mesure le temps passé sur une tâche. En réunion et sur un tableau blanc, il aide à tenir la durée prévue. |
 | **Archiver** | Ranger un élément hors des vues, sans le supprimer. Le menu du tableau Kanban le retrouve sous **Éléments archivés**. |
-| **Corbeille du projet** | Les éléments supprimés du projet. Vous pouvez les restaurer. |
+| **Éléments supprimés** | Ce que vous avez supprimé dans le projet. Vous pouvez le restaurer. |
 | **Clôturer** un projet | Enregistrer sa fin et son bilan. Il ne se modifie plus, sauf si vous le rouvrez. |
 
 ## Le tableau Kanban

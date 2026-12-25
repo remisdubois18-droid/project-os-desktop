@@ -49,7 +49,7 @@ export function closureRemaining(def: MethodDefinition, items: readonly Item[], 
 /** Phrases de la fenêtre de clôture ; vide quand rien ne reste ouvert. */
 export function closureRemainingLines(r: ClosureRemaining): string[] {
   if (r.open === 0) return [];
-  const lines = [`Encore ouverts : ${r.byType.map((t) => t.label).join(', ')}.`];
+  const lines = [`Éléments encore ouverts : ${r.byType.map((t) => t.label).join(', ')}.`];
   if (r.overdue > 0) lines.push(`Dont ${plural(r.overdue, 'élément en retard', 'éléments en retard')} : ${r.overdueRefs.join(', ')}${r.overdue > r.overdueRefs.length ? '…' : ''}.`);
   lines.push('Après la clôture, ils ne figurent plus dans « Mon travail » ni parmi les retards et les échéances de « Rappels ». Vous pouvez clôturer quand même : la décision vous appartient.');
   return lines;

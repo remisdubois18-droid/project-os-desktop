@@ -92,3 +92,30 @@ describe('table d’une vue', () => {
     expect(compareCells(cell('b'), cell('a'))).toBeGreaterThan(0);
   });
 });
+
+describe('tri et recherche d’une liste (parcours-2, documents-17)', () => {
+  const base = def.objectTypes.find((t) => t.key === 'action')!;
+  const type = { ...base, key: 'lot', fields: [
+    { key: 'charge', label: 'Charge', type: 'number' as const },
+    { key: 'priorite', label: 'Priorité', type: 'enum' as const, options: [{ key: 'basse', label: 'Basse' }, { key: 'normale', label: 'Normale' }, { key: 'haute', label: 'Haute' }] },
+  ] };
+  const lots: MethodDefinition = { ...def, objectTypes: [...def.objectTypes, type] };
+  const v: ViewDef = { key: 'lots', label: 'Lots', kind: 'list', typeKeys: ['lot'] };
+  const lot = (n: number, title: string, fields: Item['fields'] = {}): Item => ({ ...risk(title, openState.key, `L-${n}`), typeKey: 'lot', state: null, fields });
+  const refs = (items: Item[], key: string, dir: 1 | -1, query = '') => viewRows(lots, v, items, { ...DEFAULT_VIEW_TABLE_OPTIONS, query, sort: { key, dir } }, null).map((i) => i.ref).join(' ');
+
+  it('nombre : sans valeur en dernier dans les deux sens', () => {
+    const items = [lot(1, 'a', { charge: 12 }), lot(2, 'b'), lot(3, 'c', { charge: 3 }), lot(4, 'd'), lot(5, 'e', { charge: 8 })];
+    expect(refs(items, 'charge', 1)).toBe('L-3 L-5 L-1 L-2 L-4');
+    expect(refs(items, 'charge', -1)).toBe('L-1 L-5 L-3 L-2 L-4');
+  });
+  it('choix : l’ordre de la méthode, pas l’alphabet', () => {
+    const items = [lot(1, 'a', { priorite: 'haute' }), lot(2, 'b', { priorite: 'normale' }), lot(3, 'c', { priorite: 'basse' }), lot(4, 'd')];
+    expect(refs(items, 'priorite', -1)).toBe('L-1 L-2 L-3 L-4');
+  });
+  it('titre : en français ; recherche sans accents et avec l’apostrophe du clavier', () => {
+    const items = [lot(1, 'Zone de test'), lot(2, 'écrire la charte'), lot(3, 'Choisir l’hébergeur')];
+    expect(refs(items, 'title', 1)).toBe('L-3 L-2 L-1');
+    expect(refs(items, 'title', 1, "l'heberg")).toBe('L-3');
+  });
+});

@@ -18,6 +18,7 @@ import { MigrationPanel } from './MigrationPanel';
 import { ProjectTrashPanel } from './ProjectTrashPanel';
 import { projectSheetPanels } from '../registry';
 import { PanelBoundary } from './module-panel-list';
+import { rebaseSheet, sheetValues, type SheetValues } from './sheet-rebase';
 import { projectWritable } from '../../../core/domain/project-writable';
 
 /** Choix d'un champ « Référence à un élément » : éléments du projet du type visé, libellé « référence — titre » (comme ItemEditor). */
@@ -34,9 +35,23 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  // Le projet a changé pendant la saisie : champs non touchés repris, frappe gardée (la fiche ne se recrée plus à chaque version).
+  const [base, setBase] = useState(project);
+  const sent = useRef<SheetValues | null>(null);
+  const [clash, setClash] = useState<string[]>([]);
+  if (base !== project && base.rev !== project.rev) {
+    const next = rebaseSheet({ name, code, description, fields }, sheetValues(base), sheetValues(project), sent.current);
+    setBase(project);
+    setName(next.values.name);
+    setCode(next.values.code);
+    setDescription(next.values.description);
+    setFields(next.values.fields);
+    setClash((c) => [...new Set([...c, ...next.clash])]);
+  }
   const readOnly = !projectWritable(project, 'pilotage');
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
   const shown = useShownFields(method.definition.projectFields, fields, { title: name }, project.id);
+  const labelOf = (k: string) => ({ name: 'Nom du projet', code: 'Code', description: 'Description' })[k] ?? method.definition.projectFields.find((f) => `fields.${f.key}` === k)?.label ?? 'Autre champ';
   // Contrôles de la fiche (FUN-N27) : aperçu immédiat, la partie locale reste l'autorité à l'enregistrement.
   const ruleCheck = readOnly ? { errors: [], warnings: [] } : evaluateProjectRules(method.definition, { name, fields });
 
@@ -59,14 +74,17 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
     inFlight.current = true;
     setBusy(true);
     setError(null);
+    sent.current = { name, code, description, fields };
     try {
       const patch: Record<string, FieldValue> = {};
       for (const f of method.definition.projectFields) {
         if (JSON.stringify(project.fields[f.key] ?? null) !== JSON.stringify(fields[f.key] ?? null)) patch[f.key] = fields[f.key] ?? null;
       }
       await call('projects.update', { id: project.id, rev: project.rev, name, code: code.trim() || null, description, fields: patch });
+      setClash([]);
       toast.success('Fiche projet enregistrée');
     } catch (err) {
+      sent.current = null;
       const apiErr = toApiError(err);
       setError(apiErr);
       // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée.
@@ -81,6 +99,11 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
     <div className="sheet-layout">
     <form className="sheet" onSubmit={save}>
       <ErrorBanner error={error} />
+      {clash.length > 0 && dirty && (
+        <p className="rule rule-warning" role="status" data-testid="sheet-changed-elsewhere">
+          Modifié ailleurs pendant votre saisie : {clash.map((k) => `« ${labelOf(k)} »`).join(', ')}. Votre texte est gardé ici ; il remplacera l’autre si vous enregistrez.
+        </p>
+      )}
       {(ruleCheck.errors.length > 0 || ruleCheck.warnings.length > 0) && (
         <div className="rule-panel" role="status" aria-live="polite" data-testid="sheet-rules">
           {ruleCheck.errors.map((e) => (

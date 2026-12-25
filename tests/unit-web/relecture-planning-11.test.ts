@@ -52,6 +52,7 @@ const fake = vi.hoisted(() => {
         s.cleanup = run();
       });
     },
+    useLayoutEffect: (run: () => unknown, deps?: readonly unknown[]) => f.useEffect(run, deps),
     useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
     useContext: () => null,
     async call(method: string, params?: unknown): Promise<unknown> {
@@ -65,7 +66,7 @@ const fake = vi.hoisted(() => {
 });
 vi.mock('react', async (orig) => {
   const real = await orig<Record<string, unknown>>();
-  const names = ['useState', 'useRef', 'useMemo', 'useCallback', 'useEffect', 'useSyncExternalStore', 'useContext'] as const;
+  const names = ['useState', 'useRef', 'useMemo', 'useCallback', 'useEffect', 'useLayoutEffect', 'useSyncExternalStore', 'useContext'] as const;
   type Hook = (...a: unknown[]) => unknown;
   return { ...real, ...Object.fromEntries(names.map((n) => [n, (...a: unknown[]) => ((fake.on ? fake[n] : real[n]) as Hook)(...a)])) };
 });
@@ -132,7 +133,7 @@ const task = (more: Partial<Item> = {}): Item =>
 
 beforeEach(() => {
   vi.stubGlobal('HTMLElement', class {});
-  vi.stubGlobal('document', { activeElement: null, querySelector: () => null, getElementById: () => null });
+  vi.stubGlobal('document', { activeElement: null, addEventListener: () => undefined, querySelector: () => null, getElementById: () => null });
   vi.stubGlobal('window', { setTimeout, clearTimeout, addEventListener: () => undefined, removeEventListener: () => undefined });
   fake.calls = [];
   fake.handlers = {

@@ -145,7 +145,7 @@ export async function rehearseAttachment(attachment: Attachment, ask: typeof cal
     const r = await ask('meetings.slideDeck', { id: attachment.id });
     const g = deck.begin();
     const opened = r.kind === 'image' ? await deck.openImage(g, `data:${r.imageType ?? 'image/png'};base64,${r.pdfBase64}`) : await deck.open(g, bytesOf(r.pdfBase64));
-    if (!opened) return { ...base, ok: false, message: 'répétition interrompue.' };
+    if (!opened) return { ...base, ok: false, message: 'essai interrompu.' };
     const pages = deck.pageCount;
     const firstSlide = pages > 0 ? await deck.render(g, 1, 1280) : null;
     return { ...base, ok: true, pages, withNotes: r.notes ? r.notes.filter((n) => n !== null && n.trim() !== '').length : null, effects: r.effects ?? [], converter: r.converter, message: null, firstSlide };

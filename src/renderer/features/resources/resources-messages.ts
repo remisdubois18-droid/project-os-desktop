@@ -22,7 +22,7 @@ export const PROJECT_RATE_NOTE = 'Ce projet est partagé : ce taux ne vaut que p
 export const NOT_WRITABLE = 'Ce projet ne se modifie plus (clos, archivé, supprimé ou prêté) : les affectations se consultent seulement.';
 
 export const REST_RULE =
-  'Le total des parts ne dépasse pas 100 %. Le reste (100 % − total) reste sur la personne du champ « personne » de l’élément, sinon il est « sans ressource ».';
+  'Le total des parts ne dépasse pas 100 %. Le reste (100 % − total) reste au responsable de l’élément, sinon il est « sans ressource ».';
 
 export const RATE_RULE =
   'Un taux vaut pour tous les projets qui ne sont pas partagés. Il n’est appliqué à un projet que s’il est saisi dans l’unité de charge de sa méthode et dans la devise de son budget ; sinon il n’est ni appliqué ni converti. Il n’a pas de date d’effet : le coût prévu prend le taux actuel.';
@@ -38,7 +38,7 @@ export function restText(rest: number, person: string | null, parts: readonly Pi
   const over = Math.round(parts.reduce((n, p) => n + p.percent * 100, 0) - 10_000) / 100;
   if (over > 0) return `${formatAmount(over)} % de trop : revoyez les parts`;
   if (rest <= 0) return 'aucun reste';
-  return `${formatAmount(rest)} % ${person ? `à ${person} (champ « personne »)` : 'sans ressource'}`;
+  return `${formatAmount(rest)} % ${person ? `à ${person}, responsable` : 'sans ressource'}`;
 }
 
 /** Taux d'une personne tel qu'on l'écrit dans un tableau : « 450 € par j », « deux taux, aucun appliqué », « — ». */

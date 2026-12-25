@@ -25,6 +25,8 @@ import { conflictOf, fieldKeyOf, inConflict, keyLabel, normalValue, sameValue, s
 
 /** Pause de frappe après laquelle un long texte part sans attendre qu'on quitte le champ. */
 export const LONG_TEXT_PAUSE_MS = 3000;
+/** Texte tapé d'une traite : il part quand même, au plus tard ce temps après sa première lettre non enregistrée. */
+export const LONG_TEXT_MAX_WAIT_MS = 20_000;
 /** Liste parcourue aux flèches : la valeur part quand on s'arrête, pas à chaque ligne traversée. */
 export const KEYBOARD_CHOICE_PAUSE_MS = 800;
 /** Relectures de suite après un refus « modifié ailleurs », avant de le dire à la personne. */
@@ -128,6 +130,8 @@ interface Draft {
   /** Séjour du curseur pendant lequel la saisie a eu lieu : un seul pas d'annulation par séjour. */
   visit: number;
   timer: ReturnType<typeof setTimeout> | null;
+  /** Première frappe encore en attente d'une pause (`Date.now()`) ; `null` : rien n'attend. */
+  waitingSince: number | null;
   /** Champ dont le changement a entraîné celui-ci : il part avec lui. */
   with: ItemKey | null;
 }
@@ -247,7 +251,10 @@ export class ItemAutosave {
       d.with = k === key ? null : key;
     }
     const d = this.drafts.get(key)!;
-    if (typeof when === 'object') d.timer = setTimeout(() => this.commit(key), when.pauseMs);
+    if (typeof when === 'object') {
+      d.waitingSince ??= Date.now();
+      d.timer = setTimeout(() => this.commit(key), Math.max(0, Math.min(when.pauseMs, d.waitingSince + LONG_TEXT_MAX_WAIT_MS - Date.now())));
+    }
     this.emit();
     if (d.ready) this.pump();
   }
@@ -417,7 +424,7 @@ export class ItemAutosave {
 
   private newDraft(item: Item, key: ItemKey): Draft {
     const value = savedValue(item, key);
-    return { value, base: value, ready: false, settled: false, refused: null, visit: this.visit, timer: null, with: null };
+    return { value, base: value, ready: false, settled: false, refused: null, visit: this.visit, timer: null, waitingSince: null, with: null };
   }
 
   /** Éléments du projet relus : un conflit déjà affiché se redit avec leurs noms. */
@@ -456,6 +463,7 @@ export class ItemAutosave {
     const d = this.drafts.get(key);
     if (!d) return;
     this.stop(d);
+    d.waitingSince = null;
     d.ready = true;
     for (const other of this.drafts.values()) if (other.with === key) other.ready = true;
     const type = this.type();

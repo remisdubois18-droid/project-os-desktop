@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AuditEvent } from '../../src/core/contracts/api/backup';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { phasesMethod } from '../../src/core/methods/builtin';
 import type { Atomic, CallFn } from '../../src/renderer/api/atomic';
 import { changeLabel, changeValue } from '../../src/renderer/features/history/journal-labels';
-import { deleteItems, undoGesture } from '../../src/renderer/features/projects/tasks/task-gestures';
+import { isDerogation } from '../../src/renderer/features/projects/history-text';
+import { deleteItems, setLabel, undoGesture } from '../../src/renderer/features/projects/tasks/task-gestures';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
 
@@ -32,6 +34,24 @@ describe('« Annuler » après un effacement définitif', () => {
     await app.call('trash.purge', { projectId, targets: [{ kind: 'item', id: a.id }] });
     expect(await undoGesture(atomic, gone.undo!)).toMatchObject({ restored: 1, skipped: [{ ref: a.ref, why: 'est supprimé définitivement' }] });
     expect((await app.call('items.get', { id: b.id })).deletedAt ?? null).toBeNull();
+  });
+
+  it.each([true, false])('étiquette (posée : %s) : l’élément effacé et celui de la corbeille sont nommés, le dernier est rendu', async (attached) => {
+    const projectId = (await app.call('projects.create', { name: 'Essai', methodKey: 'builtin.simple' })).id;
+    const make = (title: string) => app.call('items.create', { projectId, typeKey: 'action', title });
+    const rows = [await make('A'), await make('B'), await make('C')];
+    const [a, b, c] = rows as [(typeof rows)[number], (typeof rows)[number], (typeof rows)[number]];
+    const labelId = (await app.call('label.create', { projectId, name: 'Urgent', color: 'bleu' })).labels[0]!.id;
+    const ids = rows.map((i) => i.id);
+    const atomic = (await lotOf<CallFn>(app)) as never as Atomic<CallFn>;
+    if (!attached) await atomic((call) => setLabel(call, projectId, labelId, ids, true));
+    await atomic((call) => setLabel(call, projectId, labelId, ids, attached));
+    await deleteItems(atomic, [a, b]);
+    await app.call('trash.purge', { projectId, targets: [{ kind: 'item', id: a.id }] });
+    const undone = await undoGesture(atomic, { kind: 'label', projectId, labelId, rows: rows.map((i) => ({ id: i.id, ref: i.ref })), attached });
+    expect(undone).toEqual({ restored: 1, restoredIds: [c.id], skipped: [{ ref: a.ref, why: 'est supprimé définitivement' }, { ref: b.ref, why: 'est dans la corbeille' }] });
+    const carriers = (await app.call('label.get', { projectId })).assignments.map((x) => x.itemId);
+    expect(carriers.includes(c.id)).toBe(!attached);
   });
 });
 
@@ -78,5 +98,24 @@ describe('historique d’un projet : exceptions justifiées', () => {
     expect((await app.call('history.list', { projectId, limit: 5 })).some((e) => e.entityId === d.id)).toBe(false);
     const found = await app.call('history.list', { projectId, limit: 5, derogations: true });
     expect(found.map((e) => [e.entityId, e.action])).toEqual([[d.id, 'transitioned']]);
+  });
+
+  it('les jalons et la clôture passés par exception en font partie, et l’écran les garde', async () => {
+    const def: MethodDefinition = structuredClone(phasesMethod);
+    Object.assign(def, { key: 'user.derog_jalons', version: '1.0.0', name: 'Jalons avec exception' });
+    const exit = { derogable: true, checks: [{ kind: 'min_items', typeKeys: ['livrable'], scope: 'project', min: 1, message: 'Au moins un livrable.' }] };
+    for (const p of def.phases) p.exit = { ...p.exit, ...exit } as never;
+    def.closure = { ...def.closure, ...exit } as never;
+    await app.call('methods.importDefinition', { definition: def });
+    const projectId = (await app.call('projects.create', { name: 'Essai', methodKey: def.key })).id;
+    const rev = async () => (await app.call('projects.get', { id: projectId })).project.rev;
+    for (const p of def.phases) await app.call('phases.decide', { projectId, rev: await rev(), phaseKey: p.key, kind: 'derogation', comment: 'Urgence' });
+    await app.call('projects.close', { id: projectId, rev: await rev(), kind: 'derogation', comment: 'Bilan fait.' });
+    const found = await app.call('history.list', { projectId, derogations: true });
+    expect(found.map((e) => e.action)).toEqual(['closed', ...def.phases.map(() => 'milestone_decided')]);
+    expect(found.every(isDerogation)).toBe(true);
+    // Une décision ordinaire n'est pas une exception.
+    await app.call('projects.reopen', { id: projectId, rev: await rev(), reason: 'Reprise des travaux' });
+    expect(await app.call('history.list', { projectId, derogations: true })).toHaveLength(found.length);
   });
 });

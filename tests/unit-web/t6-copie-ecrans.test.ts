@@ -71,7 +71,7 @@ describe('phrases de la copie', () => {
     // Un seul lot (DATA-01, D-351) : jamais une colonne à moitié copiée.
     expect(copy.COPY_CARDS_HELP).toContain('Tout ou rien : si une carte est refusée, rien n’est créé, pas même la colonne.');
     expect(copy.COPY_CARDS_HELP).toContain('ne s’annule pas d’un geste');
-    expect(copy.COPY_CARDS_HELP).toContain('Copier l’élément reprend le titre');
+    expect(copy.COPY_CARDS_HELP).toContain('La copie reprend le titre');
   });
   it('un nom cité est coupé de façon idempotente ; aucun mot interdit', () => {
     const long = `${'x'.repeat(59)}éé`;

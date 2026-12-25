@@ -9,7 +9,7 @@
  * - ERG-06 : planning sans élément daté — phrase utile, ni frise vide ni export ;
  * - ERG-12 : risques — « Créer une action de traitement » et « Le risque s'est réalisé » dans la fenêtre en 1024 × 768 ;
  * - NOV-18 : fiche projet d'une méthode à jour — « Votre méthode est à jour », versions antérieures repliées ;
- * - NOV-19 : « Corbeille du projet » sous le menu du projet ouvre les éléments supprimés.
+ * - NOV-19 : « Éléments supprimés » sous le menu du projet ouvre les éléments supprimés.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -73,7 +73,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await expect(m.getByRole('heading', { name: 'Ordre du jour' })).toBeVisible();
     await expect(m.getByRole('heading', { name: 'Horaire et lieu' })).toBeVisible();
     const recording = m.locator('[data-before-recording]');
-    await expect(recording.locator(':scope > summary')).toHaveText('Enregistrer la réunion (facultatif)');
+    await expect(recording.locator(':scope > summary')).toHaveText('Enregistrer le son de la réunion (facultatif)');
     await expect(recording).not.toHaveAttribute('open', '');
     await expect(m.getByRole('button', { name: 'Tester le micro' })).toBeHidden();
     await expect(m.locator('[data-seance-dossier]')).not.toHaveAttribute('open', '');
@@ -105,7 +105,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     const resume = page.locator('[data-finance="resume"]');
     await expect(resume).toContainText('« Budget envisagé » est vide.');
     await expect(page.getByRole('button', { name: '+ Ligne budgétaire' })).toBeVisible();
-    await resume.getByRole('button', { name: 'Saisir l’enveloppe (Fiche projet › Cadrage)' }).click();
+    await resume.getByRole('button', { name: 'Le saisir (Fiche projet › Cadrage)' }).click();
     await page.locator('details.form-section[data-section="cadrage"] > summary').click();
     await page.getByLabel('Budget envisagé').fill('30000');
     await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
@@ -130,7 +130,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
 
     // --- ERG-06 : planning sans élément daté.
     await ongletProjet(page, 'Planning', { exact: true });
-    await expect(page.getByTestId('timeline-empty')).toHaveText('Ajoutez une action avec une date de début ou une échéance pour la voir ici.');
+    await expect(page.getByTestId('timeline-empty')).toHaveText('Ajoutez un élément avec une date de début ou une échéance pour le voir ici.');
     await page.getByRole('button', { name: 'Exporter…' }).click();
     const exporter = page.getByRole('dialog', { name: /^Exporter la vue/ });
     await expect(exporter).toBeVisible();
@@ -193,7 +193,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await ongletProjet(page, 'Actions', { exact: true });
     await page.locator('.project-header .create-group').getByRole('button', { name: '+ Action' }).click();
     const fiche = page.getByRole('dialog');
-    await expect(fiche.getByTestId('item-submit-why')).toHaveText('Donnez un titre');
+    await expect(fiche.getByTestId('item-submit-why')).toHaveText('Remplissez « Titre »');
     await expect(fiche.getByRole('button', { name: 'Créer' })).toBeDisabled();
     // Responsable et Échéance juste sous le Titre, avant la description.
     const ordre = await fiche.locator('#item-title, #item-f-responsable, #item-f-echeance, #item-f-description').evaluateAll((els) => els.map((e) => (e as unknown as { id: string }).id));
@@ -220,7 +220,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await avis.getByRole('button', { name: 'Annuler' }).click();
     await expect(page.locator('.toasts')).toContainText('« Demander trois devis » est restauré');
 
-    // --- NOV-19 : « Corbeille du projet » sous le menu du projet.
+    // --- NOV-19 : « Éléments supprimés » sous le menu du projet.
     await page.getByTestId('project-menu-trash').click();
     await expect(page.locator('[data-tab="tab:trash"][aria-current="page"]')).toBeVisible();
   } finally {

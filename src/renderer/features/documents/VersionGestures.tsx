@@ -45,7 +45,7 @@ export function VersionGestures({ target, v, shown, native, defaultOpen, onView,
   const diagram = isDiagramFileName(fileName);
   const altered = v.intact ? {} : { disabled: ALTERED };
 
-  const read: MenuEntry[] = diagram ? [] : [{ key: 'consult', label: `Consulter la version ${version}`, onSelect: onConsult, ...whileBusy(runner.busy), ...altered }];
+  const read: MenuEntry[] = diagram ? [] : [{ key: 'consult', label: `Ouvrir la version ${version} dans l’éditeur du poste`, onSelect: onConsult, ...whileBusy(runner.busy), ...altered }];
   if (v.intact && native) read.push({ key: 'native', label: `Lire la version ${version} dans Project OS`, onSelect: onReadNative });
   if (v.intact && !diagram) read.push({ key: 'text', label: 'Aperçu du texte', testId: 'document-preview-text', onSelect: () => setDialog('text') });
 
@@ -76,8 +76,8 @@ export function VersionGestures({ target, v, shown, native, defaultOpen, onView,
   return (
     <div className="documents-version-gestures">
       {!diagram && (
-        <Button size="sm" disabled={!v.intact} onClick={onView} aria-label={`Voir la version ${version} dans l’application`}>
-          Voir
+        <Button size="sm" disabled={!v.intact} onClick={onView} aria-label={`Voir ici la version ${version}`}>
+          Voir ici
         </Button>
       )}
       <MenuButton

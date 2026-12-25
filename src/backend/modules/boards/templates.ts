@@ -170,7 +170,7 @@ export class TemplatePersonNames implements PersonNameHolder {
   }
 
   usage(name: string): number {
-    return this.citing(name).filter(({ row }) => row.archived_at === null).length;
+    return this.citing(name).filter(({ row }) => row.archived_at === null && !this.s.handedBack(row.project_id)).length;
   }
 
   replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {

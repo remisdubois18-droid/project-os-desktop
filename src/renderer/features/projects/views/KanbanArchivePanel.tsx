@@ -291,7 +291,7 @@ export function ArchivePanel({ cards, archivedColumns = [], allColumns, onRestor
  * du tableau » avec « Restaurer ». Absente quand l'archive n'est pas lue, en lecture seule, hors tableau ou pour une carte
  * supprimée.
  */
-export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, copy, onArchived }: { item: Item; kanbanViewKey: string | null; inKanban: boolean; projectId: string; copy: boolean; onArchived: () => void }) {
+export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, copy, beforeArchive, onArchived }: { item: Item; kanbanViewKey: string | null; inKanban: boolean; projectId: string; copy: boolean; beforeArchive: (go: () => void) => void; onArchived: () => void }) {
   const write = useProjectWrite(projectId, item.typeKey, 'delete');
   const archive = useArchiveState({ projectId, viewKey: kanbanViewKey ?? undefined, readOnly: !write.active || write.note !== null || !!item.deletedAt || !inKanban, copy, skip: kanbanViewKey === null });
   const [status, setStatus] = useState('');
@@ -334,7 +334,7 @@ export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, c
       ) : (
         <>
           <div>
-            <Button size="sm" onClick={() => void run(() => archive.archive([item.id]), (m) => archiveFailed(item.ref, m), onArchived)} aria-label={archiveItemName(item.ref, item.title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="item-archive-button">
+            <Button size="sm" onClick={() => beforeArchive(() => void run(() => archive.archive([item.id]), (m) => archiveFailed(item.ref, m), onArchived))} aria-label={archiveItemName(item.ref, item.title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="item-archive-button">
               {ARCHIVE_BUTTON}
             </Button>
           </div>

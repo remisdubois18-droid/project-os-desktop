@@ -9,6 +9,7 @@ import { useQuery } from '../../api/hooks';
 import { shortDay } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
+import { lateDaysText } from '../../components/overdue';
 import { KanbanLabelChips } from './views/KanbanLabelChips';
 import { KanbanLabelsDialog } from './views/KanbanLabelsDialog';
 import { blockedReason } from './views/use-blocked-since';
@@ -39,9 +40,9 @@ export function ItemBlockedBox({ item, events }: { item: Item; events: readonly 
   );
 }
 
-/** « 12 j de retard », sous l'échéance. */
+/** « 12 jours de retard », sous l'échéance. */
 export function LateDays({ due }: { due: string }) {
-  return <p className="item-late">{`${dayNumber(toIsoDate(new Date())) - dayNumber(due)} j de retard`}</p>;
+  return <p className="item-late">{lateDaysText(dayNumber(toIsoDate(new Date())) - dayNumber(due))}</p>;
 }
 
 const LABELS = 'Étiquettes';

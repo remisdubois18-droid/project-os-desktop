@@ -5,6 +5,7 @@
  * gardé (l'appelant pose `key={item.id}`). La case suit l'écriture au serveur : elle ne change qu'après la réponse (jamais de case « devinée »).
  */
 import { useEffect, useRef, useState } from 'react';
+import { useFocusKept } from '../../components/focus-kept';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { dueKeyOf, repeatModeOf, REPEAT_EVERY_MAX, RULE_EVERY_MESSAGE, type RepeatRule, type RepeatUnit } from '../../../core/domain/automation-dates';
@@ -112,6 +113,7 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
   const [mode, setMode] = useState<{ days: DueDaysResult | null } | null>(null);
   const [modeError, setModeError] = useState<string | null>(null);
   const section = useRef<HTMLElement>(null);
+  useFocusKept(section);
 
   const canSet = writable && !item.deletedAt;
   const { everyValid, rule: ready } = cadence;

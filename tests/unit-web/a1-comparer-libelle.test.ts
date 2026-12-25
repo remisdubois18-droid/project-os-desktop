@@ -44,13 +44,13 @@ describe('gestes de la table des versions (A1)', () => {
   it('le menu dit sa version ; « Voir » reste visible, avec son numéro', () => {
     const html = ligne();
     expect(html).toContain('aria-label="Autres gestes de la version 2"');
-    expect(html).toContain('aria-label="Voir la version 2 dans l’application"');
+    expect(html).toContain('aria-label="Voir ici la version 2"');
     expect(source).toContain('Écarts avec les données de référence (version');
   });
 
   it('tous les gestes d’un document Word, dans l’ordre : lire, comparer, exporter', () => {
     expect(entrees(ligne({ original: 'note.doc' }))).toEqual([
-      'Consulter la version 2',
+      'Ouvrir la version 2 dans l’éditeur du poste',
       'Lire la version 2 dans Project OS',
       'Aperçu du texte',
       'Ce qui a changé depuis la version 1',
@@ -70,7 +70,7 @@ describe('gestes de la table des versions (A1)', () => {
   it('planning : ses deux exports ; fichier altéré : rien ne se lit ni ne s’exporte, sauf l’original gardé', () => {
     expect(entrees(ligne({ fileName: 'Planning.mpx', native: false }))).toEqual(expect.arrayContaining(['Exporter en XML de projet…', 'Exporter le planning en PDF…']));
     const html = ligne({ intact: false, original: 'note.doc' });
-    expect(entrees(html)).toEqual(['Consulter la version 2 (inactif)', 'Voir les écarts avec les données', 'Exporter l’original (.doc)…']);
+    expect(entrees(html)).toEqual(['Ouvrir la version 2 dans l’éditeur du poste (inactif)', 'Voir les écarts avec les données', 'Exporter l’original (.doc)…']);
     expect(html).toContain('Le fichier de cette version a été altéré.');
   });
 });

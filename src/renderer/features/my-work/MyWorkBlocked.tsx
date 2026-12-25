@@ -8,6 +8,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
+import { lateDaysText } from '../../components/overdue';
 import { Button } from '../../components/ui';
 import { blockedReason } from '../projects/views/use-blocked-since';
 import type { MyWorkRow } from './data';
@@ -30,7 +31,7 @@ function BlockedLine({ row: { p, e }, today, onOpen }: { row: MyWorkRow; today: 
           p.project.name,
           e.assignee,
           since && since.days !== null ? (since.days === 0 ? 'bloqué depuis aujourd’hui' : `bloqué depuis ${plural(since.days, 'jour', 'jours')}`) : null,
-          late > 0 ? `${late} j de retard` : e.date ? `échéance ${formatDateFr(e.date)}` : null,
+          late > 0 ? lateDaysText(late) : e.date ? `échéance ${formatDateFr(e.date)}` : null,
         ]
           .filter(Boolean)
           .join(' · ')}

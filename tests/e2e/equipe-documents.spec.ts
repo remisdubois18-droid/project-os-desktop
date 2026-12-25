@@ -44,7 +44,7 @@ test('deux versions faites en même temps : l’écran le dit, et « Garder » r
     await page.getByRole('navigation', { name: 'Documents du projet' }).getByRole('button', { name: /Note de cadrage/ }).click();
     const bandeau = page.getByTestId('document-apart');
     await expect(bandeau).toContainText('Nadia Leroy');
-    await expect(bandeau.getByRole('button', { name: 'Consulter la version 2' })).toBeEnabled();
+    await expect(bandeau.getByRole('button', { name: 'Ouvrir la version 2 dans l’éditeur du poste' })).toBeEnabled();
     await expect(page.getByText('fichier en chemin', { exact: true })).toBeVisible();
     // Tant que son fichier n'est pas là, la version 3 ne s'ouvre pas et ne se choisit pas : l'écran dit pourquoi.
     await expect(bandeau.getByRole('button', { name: 'Garder la version 3' })).toBeDisabled();
