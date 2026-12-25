@@ -154,18 +154,20 @@ export interface FailureView extends FailureText {
   kind: string;
   /** Message brut et détails : seulement dans « Détails techniques ». */
   technical: string | null;
+  /** Des passages reçus avant l'arrêt ont été gardés (transcription partielle, rd-4g). */
+  partialKept?: true;
 }
 
 export function failureOf(e: unknown): FailureView {
   if (e instanceof PrepareError) return { kind: 'engine_not_ready', ...failureText('engine_not_ready'), message: e.message, technical: e.technical };
   const err = e as { code?: string; message?: string; details?: unknown } | null;
-  const details = err?.details && typeof err.details === 'object' && !Array.isArray(err.details) ? (err.details as { kind?: unknown; providerMessage?: unknown }) : {};
+  const details = err?.details && typeof err.details === 'object' && !Array.isArray(err.details) ? (err.details as { kind?: unknown; providerMessage?: unknown; partialTranscriptId?: unknown }) : {};
   const kind = err?.code === 'CANCELLED' ? 'cancelled' : typeof details.kind === 'string' ? details.kind : err instanceof DecodeError ? err.kind : 'unknown';
   const base = failureText(kind);
   // Les refus ordinaires (accord, projet clôturé…) gardent leur phrase : elle est déjà écrite pour la personne.
   const plain = !details.kind && err?.code && err.code !== 'CANCELLED' && !(err instanceof DecodeError) && typeof err.message === 'string' && kind === 'unknown';
   const technical = [typeof err?.message === 'string' ? err.message : null, typeof details.providerMessage === 'string' ? details.providerMessage : null].filter(Boolean).join(' — ') || null;
-  return plain ? { kind, message: err!.message!, advice: '', technical: null } : { kind, ...base, technical };
+  return plain ? { kind, message: err!.message!, advice: '', technical: null } : { kind, ...base, technical, ...(details.partialTranscriptId ? { partialKept: true as const } : {}) };
 }
 
 /** Échec de la préparation du son (lecture du fichier par le navigateur) : genre `sound_unreadable`, `memory` ou `too_long`. */

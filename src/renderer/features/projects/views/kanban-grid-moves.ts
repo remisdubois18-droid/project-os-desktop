@@ -1,8 +1,9 @@
 /** Déplacer une carte dans le tableau regroupé (D-550) : au glisser, ou avec Alt + flèches ; Alt + Maj + haut ou bas change de ligne. */
 import type { DragEvent, KeyboardEvent, RefObject } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
-import type { AxisContext } from '../../../../core/domain/board-axes';
+import { dueWritten, type AxisContext } from '../../../../core/domain/board-axes';
 import { dragCarriesColumn } from '../../../../core/domain/board-arrange';
+import { formatDate } from '../../../components/dates';
 import type { CardDrag, cardMoves } from './kanban-card-moves';
 import { ARROWS } from './kanban-card-moves';
 import { planFilteredDrop } from './kanban-filter';
@@ -12,6 +13,8 @@ import type { BoardScope } from './kanban-scope';
 import { groupWrite } from './move-undo';
 
 export const FIRST_LANE = (ref: string): string => `${ref} est déjà dans la première ligne ouverte.`;
+/** Un groupe d'échéance couvre plusieurs jours : l'annonce dit celui qui est écrit. */
+export const withDue = (label: string, date: string): string => `${label} (échéance le ${formatDate(date)})`;
 export const LAST_LANE = (ref: string): string => `${ref} est déjà dans la dernière ligne ouverte.`;
 
 /** Case d'où part un geste : une carte à plusieurs étiquettes est dessinée dans plusieurs lignes. */
@@ -46,7 +49,9 @@ export function gridMoves(scope: BoardScope, { grid, ctx, moves, drag, source, c
       const plan = planFilteredDrop(to.full, to.shown, item, index);
       if (plan.noop && changes.length === 0) return false;
       const column = grid.columns.find((c) => c.key === to.column)?.board ?? null;
-      return await moves.commit({ item, column, plan, label: cellLabel(grid, to), fields: Object.assign({}, ...changes.map((c) => c.fields ?? {})), also: changes.length > 0 ? groupWrite(changes, (card) => changesBetween(grid, card, from, to, ctx), (done) => publishChanges(scope.projectId, item.id, done)) : undefined });
+      const due = dueWritten(item, changes, ctx);
+      const label = cellLabel(grid, to);
+      return await moves.commit({ item, column, plan, label: due === null ? label : withDue(label, due), fromLabel: cellLabel(grid, from), fields: Object.assign({}, ...changes.map((c) => c.fields ?? {})), also: changes.length > 0 ? groupWrite(changes, (card) => changesBetween(grid, card, from, to, ctx), (done) => publishChanges(scope.projectId, item.id, done)) : undefined });
     } catch (err) {
       moves.failure(err);
       return false;

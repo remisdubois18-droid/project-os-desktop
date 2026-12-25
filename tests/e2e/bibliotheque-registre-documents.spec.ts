@@ -78,7 +78,9 @@ test('Registre des documents : 56 entrées de bibliothèque, projets neufs et pr
   await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const dialog = page.getByRole('dialog');
-  const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
+  // Une carte par méthode, la plus récente (G-studio-1) ; les versions plus anciennes sont repliées dessous.
+  await expect(dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' }).locator('[data-library]')).toHaveCount(10);
+  const list = dialog;
   await expect(list.locator('[data-library]')).toHaveCount(56); // + dix de la suite de STU-08 ; 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
   await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(5); // + 1.3.0 (D-294), 1.4.0 (suite de STU-08)
   await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(6); // + 2.3.0 (D-294), 2.4.0 (suite de STU-08)

@@ -122,7 +122,7 @@ fichier est rangé dans le dossier partagé, et la liste **Prêts en cours** not
 
 Dans « Ouvrir un projet du dossier partagé », le détail d’un fichier montre son offre (« Don de Paul à Marie, prêt jusqu’au … »).
 **Reprendre** crée le projet sur ce poste. Si le fichier **vous est adressé**, aucun motif n’est demandé ; sinon — un fichier
-« Enregistrer » ordinaire, un don à quelqu’un d’autre, un retour qui ne répond pas à un prêt de ce poste — un **motif** de 2 à 500
+« Enregistrer » ordinaire, un don à quelqu’un d’autre, un retour qui ne répond pas à un prêt de ce poste — un **motif** de 3 à 500
 caractères est **obligatoire**. C’est une reprise **sans l’accord** de la personne qui tenait le projet : le motif est écrit dans
 l’historique du projet, qui voyage avec lui. La personne qui l’avait ne le voit qu’après un geste de la nouvelle détentrice
 (enregistrer ou donner le projet) : l’application n’écrit rien dans le dossier de sa propre initiative. Un don déjà repris ne se
@@ -137,15 +137,18 @@ ce projet repris peut se donner à son tour.
 Un projet **prêté** se rend par **Rendre le projet** (dans « Prêts en cours ») : un fichier de retour est rangé dans le dossier
 partagé, à l’adresse de la personne qui a prêté. La liste dit « Rendu ».
 
-**Après le rendu, la copie de ce poste se lit mais ne se modifie plus.** Le bandeau de la fiche dit « Rendu à Paul le 04/11/2026 : ce projet se consulte ici mais ne se modifie plus. » Toute modification (élément, projet, clôture, archivage, suppression, document, changement de méthode, règle, automatisation, import, connecteur) est refusée en entier, sans fenêtre de confirmation et sans ligne au Journal ; le tableau n’offre plus de glisser-déposer ni d’ajout, et la copie sort des rappels, de leurs notifications et de « Mon travail » (elle reste dans la liste des projets). **Restent permis** : lire, chercher, imprimer, exporter la Liste ou le Journal, « Enregistrer le projet » et « Exporter le projet ». **Ce qui rend l’écriture** : un nouveau prêt ou don de ce projet (de la personne qui avait prêté, ou de celle qui le tient maintenant), repris ici — adressé à vous ou avec un motif. Si la personne qui avait prêté a « repris la main » puis reprête, la mise à jour est refusée (« historique plus ancien » ou « chacun a des modifications ») et la copie reste en lecture seule : son travail reste dans le fichier de retour. **Prolonger** change la
+Si l’autre personne n’a pas pu reprendre ce fichier (perdu, abîmé, refusé), choisissez **Refaire le retour** sur la même ligne : un nouveau fichier
+est écrit, avec le même contenu. L’ancien ne sert plus : supprimez-le à la main. Si le projet a déjà été repris, le nouveau est refusé et rien ne change.
+
+**Après le rendu, la copie de ce poste se lit mais ne se modifie plus.** Le bandeau de la fiche dit « Rendu à Paul le 04/11/2026 : ce projet se consulte ici mais ne se modifie plus. » Toute modification (élément, projet, clôture, archivage, suppression, document, changement de méthode, règle, automatisation, import, connecteur) est refusée en entier, sans fenêtre de confirmation et sans ligne au Journal ; le tableau n’offre plus de glisser-déposer ni d’ajout, et la copie sort des rappels, de leurs notifications et de « Mon travail » (elle reste dans la liste des projets). **Restent permis** : lire, chercher, imprimer, exporter la Liste ou le Journal, « Enregistrer le projet » et « Exporter le projet ». **Ce qui rend l’écriture** : un nouveau prêt ou don de ce projet (de la personne qui avait prêté, ou de celle qui le tient maintenant), repris ici — adressé à vous ou avec un motif. Si la personne qui avait prêté a « repris la main » puis reprête, la mise à jour est refusée (« historique plus ancien » ou « chacun a des modifications ») et la copie reste en lecture seule : son travail reste dans le fichier de retour. **Si l’équipe partage ce projet avec vous**, cette copie peut se supprimer pour laisser la place à celle de l’équipe (chapitre 17). **Prolonger** change la
 date de fin **de ce poste seulement** : l’autre personne garde la date qu’elle a lue.
 
 ## Pendant votre absence
 
 Quand la personne vous rend le projet, son fichier de retour **met à jour** le projet que vous avez gardé. L’aperçu dit ce qui change
 (lignes ajoutées, modifiées, retirées) et **Pendant votre absence** : par jour et par personne, le nombre de modifications, de
-commentaires, de décisions…, la reprise de l’autre à part — **jamais le texte de ce qu’elle a écrit**. **Reprendre** applique la
-mise à jour, tout ou rien. Chaque action garde le nom de la personne qui l’a faite.
+commentaires, de décisions…, la reprise de l’autre à part — **jamais le texte de ce qu’elle a écrit**. Ce que l’autre personne a supprimé
+pour de bon est nommé : cela disparaîtra aussi chez vous. **Reprendre** applique la mise à jour, tout ou rien. Chaque action garde le nom de la personne qui l’a faite.
 
 La mise à jour n’a lieu que si le projet **n’a pas changé ici depuis qu’il a été donné** (Project OS compare les lignes, pas
 seulement l’historique) ; sinon le fichier est refusé et reste dans le dossier. Sont aussi refusés : un fichier dont l’historique
@@ -165,8 +168,9 @@ L’échéance d’un prêt et son retard se comptent aussi en jours de travail 
 - **Copie illisible** : l’écran dit « Les jours de travail portés par ce prêt ne se lisent pas : ce poste ne compte avec aucun autre jour à leur place. » Les règles n’agissent pas, l’échéance
   d’un bouton n’est pas posée, le planning n’est ni grisé ni hachuré, les écarts des références restent en jours du calendrier, de même que les rappels et la charge de ce
   projet — jamais un repli silencieux sur vos jours. Dans la liste des prêts, le retard d’un prêt se compte alors en jours du calendrier, et la ligne le dit (« En retard de 4 jours (jours du calendrier) ») ; « tombe un jour non travaillé » n’y est pas dit.
-- **Un prêt fait avant la mise à jour ne porte aucun jour** : l’emprunteur compte avec les siens jusqu’au prochain prêt. Mettez les deux postes à jour avant le retour : un poste en
-  retard refuse le fichier (« Ce fichier et votre logiciel ne sont pas à la même version »).
+- **Un prêt fait avant la mise à jour ne porte aucun jour** : l’emprunteur compte avec les siens jusqu’au prochain prêt. Un prêt commencé
+  avec la version 0.9.1 se reprend et se rend avec une version plus récente. L’inverse est refusé : un poste resté en 0.9.1 ne lit pas
+  un fichier plus récent. Mettez donc les deux postes à jour avant le retour.
 - **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
 - **La charge partagée (portefeuille)** compte la charge d’un projet emprunté avec les jours de travail portés par le prêt, comme la rubrique « Charge » du projet ; la capacité
   de chaque personne et les jours dits sous chaque nom restent ceux de votre Espace de travail (la capacité, rangée sur la fiche de la personne, ne voyage pas avec le projet).

@@ -372,7 +372,7 @@ export function plainOf(blocks: readonly NativeBlock[], inline = false): string 
     .map((b) => {
       if (b.kind === 'table') return [b.columns, ...b.rows.map((r) => r.cells)].map((r) => r.map((c) => c.replace(/\s+/g, ' ')).join('\t')).join('\n');
       if (b.kind === 'divider') return '---';
-      if (b.kind === 'locked') return b.preview;
+      if (b.kind === 'locked') return b.full ?? b.preview;
       if (b.kind === 'image') return imageText(b.alt);
       if (b.kind === 'field') return `${b.label} : ${b.text}`;
       const depth = b.kind === 'text' ? (b.depth ?? 0) : 0;
@@ -387,7 +387,6 @@ export function plainOf(blocks: readonly NativeBlock[], inline = false): string 
 
 const text = (t: string, role?: TextShape['role'], depth = 0): NativeBlock => ({ kind: 'text', text: t, links: [], spans: t ? [{ kind: 'text', text: t }] : [], ...(role ? { role } : {}), ...(role && depth ? { depth } : {}) });
 
-/** Texte collé d'ailleurs : une ligne, un bloc ; listes, cases et titres reconnus à leur signe ; lignes à tabulations, un tableau. */
 /** Numéro qu'aurait l'élément suivant de la liste en cours, à ce retrait ; 1 sans liste numérotée. */
 function nextNumber(out: readonly NativeBlock[], depth: number): number {
   let n = 1;
@@ -400,41 +399,83 @@ function nextNumber(out: readonly NativeBlock[], depth: number): number {
   }
   return n;
 }
+
+/** Puce ou case sûre, une tabulation, le texte : Word écrit ainsi une liste. */
+const SURE_ITEM = /^\s*[•▪◦·☐☑☒]\t[^\t]*$/;
+/** Même forme avec un repère qui peut aussi remplir une cellule : tiret, lettre, numéro suivi d'un point ou d'une parenthèse. */
+const LIKELY_ITEM = /^[^\S\t]*(?:[-*–§o]|\d{1,3}[.)])\t[^\t]*$/;
+/** Combien de ces lignes à tabulations, depuis la première, sont une liste : toutes, ou celles d'avant un tableau si la première a une puce sûre. */
+function listedRows(rows: readonly string[]): number {
+  const other = rows.findIndex((l) => !SURE_ITEM.test(l) && !LIKELY_ITEM.test(l));
+  return other < 0 ? rows.length : SURE_ITEM.test(rows[0]!) ? other : 0;
+}
+
+/**
+ * Retraits ouverts d'une liste, du premier niveau au plus profond, une fois lu un élément à ce retrait. Un élément n'est un niveau plus bas
+ * que s'il est plus en retrait, de deux espaces au moins, que celui qui le porte.
+ */
+function openedAt(open: readonly number[], indent: number): number[] {
+  const kept = open.filter((at, i) => i === 0 || at <= indent);
+  const last = kept.at(-1) ?? indent;
+  if (kept.length === 0 || indent >= last + 2) return [...kept, indent];
+  return kept.length === 1 ? [Math.min(last, indent)] : kept;
+}
+
+/** Saut de ligne d'une cellule pendant la lecture : un caractère de contrôle, déjà retiré du texte collé. */
+const IN_CELL = '\u0001';
+/** Cellule d'Excel écrite sur plusieurs lignes : elle est entre guillemets, et les siens sont doublés. */
+const LONG_CELL = /(^|[\t\n])"([^"\t]*(?:""[^"\t]*)*)"(?=[\t\n]|$)/g;
+/** Ces cellules, ramenées à une ligne. Sans tabulation à côté, ce sont des mots entre guillemets : rien ne change. */
+const joinCells = (raw: string): string =>
+  raw.replace(LONG_CELL, (whole: string, before: string, inside: string, at: number) =>
+    inside.includes('\n') && (before === '\t' || raw[at + whole.length] === '\t') ? `${before}${inside.replace(/""/g, '"').replace(/\n/g, IN_CELL)}` : whole);
+const broken = (t: string): string => t.replaceAll(IN_CELL, '\n');
+
+/** Texte collé d'ailleurs : une ligne, un bloc ; listes, cases et titres reconnus à leur signe ; lignes à tabulations, un tableau. */
 export function blocksOfText(raw: string): NativeBlock[] {
   // Caractères de contrôle retirés (Word les refuse), fins de ligne ramenées à une seule.
-  const lines = raw.replace(/\r\n?|\u2028|\u2029/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/\n+$/, '').split('\n');
+  const lines = joinCells(raw.replace(/\r\n?|\u2028|\u2029/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/\n+$/, '')).split('\n');
   const out: NativeBlock[] = [];
+  let open: number[] = [];
+  /** Fin des lignes à tabulations déjà reconnues comme une liste. */
+  let listedTo = 0;
   for (let i = 0; i < lines.length; i++) {
     let end = i;
-    while (end < lines.length && lines[end]!.replace(/^\t+/, '').includes('\t')) end++;
-    if (end - i >= 2) {
+    if (i >= listedTo) while (end < lines.length && lines[end]!.replace(/^\t+/, '').includes('\t')) end++;
+    if (end - i >= 2) listedTo = i + listedRows(lines.slice(i, end));
+    if (end - i >= 2 && listedTo === i) {
       const rows = lines.slice(i, end).map((l) => l.split('\t'));
       const width = Math.max(...rows.map((r) => r.length));
       // Trop large pour un tableau de page : les lignes restent du texte, rien n'est coupé.
       if (width > NATIVE_LIMITS.columns) {
-        out.push(...lines.slice(i, end).map((l) => text(l)));
+        out.push(...lines.slice(i, end).map((l) => text(broken(l))));
         i = end - 1;
         continue;
       }
-      const full = rows.map((r) => Array.from({ length: width }, (_, n) => r[n] ?? ''));
+      const full = rows.map((r) => Array.from({ length: width }, (_, n) => broken(r[n] ?? '')));
+      // Le nom d'une colonne tient sur une ligne.
+      const columns = full[0]!.map((c) => c.replace(/\n/g, ' '));
       // Trop de lignes pour un seul tableau : la suite va dans un autre, sous le même en-tête.
-      for (let r = 1; r < full.length; r += NATIVE_LIMITS.rows) out.push({ kind: 'table', columns: full[0]!, rows: full.slice(r, r + NATIVE_LIMITS.rows).map((cells) => ({ cells, links: cells.map(() => []) })) });
+      for (let r = 1; r < full.length; r += NATIVE_LIMITS.rows) out.push({ kind: 'table', columns, rows: full.slice(r, r + NATIVE_LIMITS.rows).map((cells) => ({ cells, links: cells.map(() => []) })) });
       i = end - 1;
       continue;
     }
     const line = lines[i]!;
-    const item = /^(\s*)(?:(?:[-*•–▪]\s+)?\[([ xX]?)\]|([-*•▪])|(\d{1,3})[.)])\s+(.*)$/.exec(line);
+    // « ☐ Oui ☐ Non » sur une ligne est une question, pas une case : elle reste du texte.
+    const item = /^(\s*)(?:(?:[-*•–▪◦·]\s+)?(?:\[([ xX]?)\]|([☐☑☒])(?!.*[☐☑☒]))|([-*•▪◦·]|[–§o](?=\t))|(\d{1,3})[.)])\s+(.*)$/.exec(line);
     const head = /^(#{1,3})\s+(.+)$/.exec(line);
     // Une liste qui ne commence pas à 1 garde ses numéros, écrits dans le texte : la page numérote toujours depuis 1.
-    if (item && !(item[4] && item[4] !== '1' && Number(item[4]) !== nextNumber(out, Math.floor(item[1]!.replace(/\t/g, '  ').length / 2)))) {
-      const depth = Math.min(NATIVE_DEPTH_MAX, Math.floor(item[1]!.replace(/\t/g, '  ').length / 2));
-      const prev = out[out.length - 1];
-      const above = prev?.kind === 'text' && prev.role && isListed({ kind: 'text', role: prev.role }) ? (prev.depth ?? 0) + 1 : 0;
-      out.push(text(item[5]!, item[2] !== undefined ? (/x/i.test(item[2]) ? 'done' : 'todo') : item[3] ? 'bullet' : 'number', Math.min(depth, above)));
-    } else if (head) out.push({ kind: 'heading', text: head[2]!, links: [], level: head[1]!.length as 1 | 2 | 3 });
-    else if (/^>\s?\S/.test(line)) out.push(text(line.replace(/^>\s?/, ''), 'quote'));
+    const prev = out[out.length - 1];
+    const opened = item ? openedAt(prev?.kind === 'text' && prev.role && isListed({ kind: 'text', role: prev.role }) ? open : [], item[1]!.replace(/\t/g, '  ').length) : [];
+    const depth = Math.min(NATIVE_DEPTH_MAX, opened.length - 1);
+    if (item && !(item[5] && item[5] !== '1' && Number(item[5]) !== nextNumber(out, depth))) {
+      open = opened;
+      const box = item[2] ?? item[3];
+      out.push(text(broken(item[6]!), box !== undefined ? (/[x☑☒]/i.test(box) ? 'done' : 'todo') : item[4] ? 'bullet' : 'number', depth));
+    } else if (head) out.push({ kind: 'heading', text: broken(head[2]!).replace(/\n/g, ' '), links: [], level: head[1]!.length as 1 | 2 | 3 });
+    else if (/^>\s?\S/.test(line)) out.push(text(broken(line.replace(/^>\s?/, '')), 'quote'));
     else if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) out.push({ kind: 'divider' });
-    else if (line.trim() !== '' || lines.length === 1) out.push(text(line));
+    else if (line.trim() !== '' || lines.length === 1) out.push(text(broken(line)));
   }
   return out;
 }

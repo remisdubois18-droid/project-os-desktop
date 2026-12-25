@@ -10,7 +10,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const GUARDED = ['recordings.meeting', 'proposals.list', 'providers.runs', 'providers.list', 'items.list'];
+const GUARDED = ['recordings.meeting', 'proposals.list', 'providers.runs', 'providers.askRuns', 'providers.list', 'items.list'];
 const calls: { method: string; params: unknown }[] = [];
 
 vi.mock('../../src/renderer/api/client', async () => ({
@@ -92,6 +92,8 @@ describe('emploi par les panneaux, avec l’identifiant du projet (MC83-M-2)', (
     // origine pour les seules alertes de validation (3, `alertProposals`, T4 : restes de CORR-UC34).
     expect(p).toEqual(['projet-1', 'projet-1', 'projet-1']);
     expect(calls.find((c) => c.method === 'providers.runs')?.params).toEqual({ projectId: 'projet-1' });
+    // « Envois » réunit les deux traces du projet.
+    expect(calls.find((c) => c.method === 'providers.askRuns')?.params).toEqual({ projectId: 'projet-1' });
   });
 });
 

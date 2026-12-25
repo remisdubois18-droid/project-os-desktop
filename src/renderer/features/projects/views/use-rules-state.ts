@@ -1,5 +1,5 @@
 /**
- * État de la fenêtre « Règles automatiques » (T12a/T12b, UC-37) : lecture des règles, des colonnes et des étiquettes du tableau,
+ * État de la fenêtre « Règles des cartes sans statut » (T12a/T12b, UC-37) : lecture des règles, des colonnes et des étiquettes du tableau,
  * écritures directes. Copie partielle : aucun appel, ni entrée, ni fenêtre. L'état est propre à chaque tableau : tout est relu quand `projectId` ou
  * `viewKey` change ; aucune valeur de l'ancien n'est gardée (leçon 6). La pause est
  * celle de T11 (`automation.setPaused`).
@@ -42,12 +42,18 @@ export interface RulesUi {
   setCap: (maxPerHour: number) => Promise<string | null>;
 }
 
+/** Règles et exécutions de ce tableau : un projet peut en avoir plusieurs (D-606), dont les colonnes n'ont pas de nom ici. Le plafond reste celui du projet. */
+export function rulesOfBoard(state: RulesState, viewKey: string): RulesState {
+  const elsewhere = new Set(state.rules.filter((r) => r.viewKey !== viewKey).map((r) => r.id));
+  return elsewhere.size === 0 ? state : { ...state, rules: state.rules.filter((r) => !elsewhere.has(r.id)), runs: state.runs.filter((r) => !elsewhere.has(r.ruleId)) };
+}
+
 export function useRulesState(a: { projectId: string; viewKey: string; skip: boolean; writable: boolean }): RulesUi {
   const { projectId, viewKey, skip, writable } = a;
   const q = useQuery<Loaded>(
     async () => {
       if (skip) return EMPTY;
-      const state = (await call('rule.list', { projectId })) as RulesState;
+      const state = rulesOfBoard((await call('rule.list', { projectId })) as RulesState, viewKey);
       const board = (await call('board.get', { projectId, viewKey })) as { columns: { id: string; label: string }[] };
       const archived = ((await call('board.getArchive', { projectId, viewKey })) as { columns: { columnId: string }[] }).columns.map((c) => c.columnId);
       const labels = ((await call('label.get', { projectId })) as { labels: { id: string; name: string }[] }).labels;

@@ -141,7 +141,7 @@ describe('génération en lot', () => {
     expect(xml).not.toContain('04 65 71 00 07');
     // Compte rendu : d'où viennent les valeurs, sans leur texte ; l'emplacement sans colonne ni donnée est signalé absent.
     const report = d7.versions[0]!.report!;
-    expect(report.notices).toContain('Valeurs reprises de la ligne 8 de la liste « destinataires.xlsx » : 4 emplacements (Adresse, Code_postal, Nom, Ville).');
+    expect(report.notices).toContain('Valeurs reprises de la ligne 8 de la liste « destinataires.xlsx » : 4 champs remplis (Adresse, Code_postal, Nom, Ville).');
     expect(report.missing.map((m) => m.slot)).toEqual(['objet']);
     expect(JSON.stringify(report)).not.toContain('rue des Lilas');
     // Aucune divergence inventée juste après la génération.

@@ -178,7 +178,7 @@ describe('propositions typées point par point (RD-3b)', () => {
   });
 
   it('nature sans type dans la méthode : non reprise, avec un avertissement codé', () => {
-    const simple = { action: typeOf('action'), decision: null, reserve: null, question: typeOf('action') };
+    const simple = { method, action: typeOf('action'), decision: null, reserve: null, question: typeOf('action') };
     const r = parseMeetingActions(reply([{ point: null, propositions: [P({ nature: 'reserve', title: 'Salle non prête', excerpt: null }), P({ nature: 'action', title: 'Relancer', excerpt: null })] }]), simple)!;
     expect(r.actions.map((a) => a.title)).toEqual(['Relancer']);
     expect(r.coded?.[0]).toEqual({ code: 'nature-sans-type', item: 1 });

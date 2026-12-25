@@ -13,7 +13,7 @@ import { deliverableRows, RESERVE_LINK_KIND } from '../../../core/deliverables/f
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { printedBy, type PrintTable } from '../../../core/documents/print-html';
 import { changesTables, decisionsTables, deliverablesSummary, deliverablesTables, plainRisksTable, REGISTER_TITLES, registerDocument, risksTables } from '../../../core/documents/register-print';
-import { findState, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { typesWithTrait } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
@@ -73,12 +73,15 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
     const follow = changeFollowUps(def, config, impacts.rows, items, links(CHAIN_LINK_KIND), today);
     const envelope = budget?.envelopeField ? project.fields[budget.envelopeField] : null;
     const effect = changeEffect(impacts, follow);
+    // Cible à la corbeille comprise : son type dit si la trace est celle d'une ligne du budget, comme à l'écran.
+    const reported = links(REPORTED_LINK_KIND);
+    const targets = reported.length > 0 ? session.items.list({ projectId, ids: reported.map((l) => l.toId), includeDeleted: true }) : [];
     const tables = changesTables({
+      def,
       rows: sortChanges(impacts.rows, follow),
       follow,
       effect,
-      stateLabel: (r) => findState(findWorkflow(def, r.typeKey), r.state)?.label ?? r.state ?? '(sans état)',
-      envelope: typeof envelope === 'number' ? envelopeOutlook(impacts, envelope, links(REPORTED_LINK_KIND), items, new Set((budget?.types ?? []).map((t) => t.typeKey))) : null,
+      envelope: typeof envelope === 'number' ? envelopeOutlook(impacts, envelope, reported, targets, new Set((budget?.types ?? []).map((t) => t.typeKey))) : null,
       currency,
     });
     return { rows: impacts.rows.length, summary: `${plural(impacts.rows.length, 'demande', 'demandes')}, ${effect.pending} à décider.`, tables: config ? tables : tables.slice(-1) };

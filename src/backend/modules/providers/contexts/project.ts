@@ -6,32 +6,26 @@
 import { PosError } from '../../../../core/contracts/errors';
 import type { Item, ProjectDetail } from '../../../../core/contracts/entities';
 import type { AskInput } from '../../../../core/contracts/api/providers';
-import { isIsoDate } from '../../../../core/domain/dates';
-import { findState, findType, findWorkflow, roleValue } from '../../../../core/domain/method-model';
-import type { RoleKey } from '../../../../core/contracts/method';
+import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import type { DataClassKey } from '../../../../core/providers/data-classes';
 import { proposalInstructions, type AskPersonChoice } from '../../../../core/providers/ask-proposals';
 import type { PeopleState } from '../../../../core/contracts/api/people';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import { buildContextPack, type PackItem, type PackType } from '../context-pack';
 import { applyDataClasses, classValuesOf, type ClassValue } from './classes';
+import { datedMethod, itemDates } from './item-dates';
 import type { AskContext, ContextBuilder, ContextCall, ContextRead } from './types';
 
 /** Consigne système fixe, montrée à l'aperçu avec le reste de la requête. */
 export const PROJECT_SYSTEM =
   'Tu es l’assistant « Projet » de Project OS. Tu réponds en français, de façon brève, uniquement à partir des données fournies par l’utilisateur. Tu ne modifies rien : tu proposes au plus des changements, seulement si les consignes le permettent, et la personne décide de chacun.';
 
-/** Libellés des rôles de date envoyés (la valeur est lue dans le champ que le type désigne). */
-const DATE_ROLES: readonly (readonly [RoleKey, string])[] = [
-  ['start', 'début'],
-  ['due', 'échéance'],
-  ['date', 'date'],
-];
-
 export const projectContext: ContextBuilder = {
   assistant: 'project',
-  async build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[] }): Promise<AskContext> {
+  async build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[]; today?: string }): Promise<AskContext> {
     if (input.assistant !== 'project') throw new PosError('VALIDATION', 'Ce constructeur de contexte est celui de l’assistant Projet.');
+    const today = options?.today;
+    if (!today) throw new PosError('INTERNAL', 'Date du jour indisponible pour l’assistant « Projet ».');
     const reads: ContextRead[] = [];
     const read = async <T>(method: string, params: unknown): Promise<T> => {
       const result = (await call(method, params)) as T;
@@ -41,6 +35,7 @@ export const projectContext: ContextBuilder = {
 
     const detail = await read<ProjectDetail>('projects.get', { id: input.projectId });
     const method = detail.method.definition;
+    const dated = datedMethod(method);
 
     const types: PackType[] = [];
     // Valeurs de classe (textes longs, personnes, montants) des éléments envoyés, par liste blanche (T15) : elles ne
@@ -57,10 +52,7 @@ export const projectContext: ContextBuilder = {
         title: it.title,
         state: findState(findWorkflow(method, key), it.state)?.label ?? it.state,
         phase: method.phases.find((p) => p.key === it.phase)?.label ?? it.phase,
-        dates: DATE_ROLES.flatMap(([role, label]) => {
-          const value = roleValue(def, role, it.fields);
-          return isIsoDate(value) ? [{ role: label, value }] : [];
-        }),
+        ...itemDates(dated, it, today),
       }));
       types.push({ key, label: def.label, items });
     }
@@ -85,6 +77,7 @@ export const projectContext: ContextBuilder = {
       const applied = applyDataClasses(
         buildContextPack({
           project: { name: detail.project.name, phase },
+          today,
           types,
           question: input.question,
           ...(input.history?.length ? { history: input.history } : {}),

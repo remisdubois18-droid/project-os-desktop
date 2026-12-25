@@ -141,7 +141,7 @@ describe('ouverture qui met l’espace à jour (EC-25)', () => {
     expect(info.modules).toContain('demo');
     // Étapes successives (la sauvegarde automatique du module « backup » précède le crochet de démonstration).
     const phases = statuses.map((s) => s?.phase ?? null).filter((p, i, all) => i === 0 || p !== all[i - 1]);
-    expect(phases).toEqual(['Préparation de la mise à jour de l’Espace de travail', 'Sauvegarde de sécurité avant mise à jour', 'Étape de démonstration', 'Mise à jour de l’Espace de travail', null]);
+    expect(phases).toEqual(['Contrôle des fichiers de l’Espace de travail', 'Préparation de la mise à jour de l’Espace de travail', 'Sauvegarde de sécurité avant mise à jour', 'Étape de démonstration', 'Mise à jour de l’Espace de travail', null]);
     expect(statuses.at(-2)).toMatchObject({ phase: 'Mise à jour de l’Espace de travail', cancellable: false, detail: '1 évolution de la structure des données' });
     expect((await v2.call('app.startup')).opening).toBeNull();
     // Plus rien à annuler.

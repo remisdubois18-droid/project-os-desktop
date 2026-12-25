@@ -10,7 +10,8 @@
  */
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { findState, findType, findWorkflow, roleDate, stateCategory } from '../domain/method-model';
+import { RESERVE_LINK_KIND } from '../deliverables/follow-up';
+import { findState, findType, findWorkflow, roleDate, stateCategory, typesWithTrait } from '../domain/method-model';
 import type { QualityConfig } from './config';
 
 export type Outcome = 'passed' | 'failed' | 'todo' | 'cancelled';
@@ -62,6 +63,8 @@ export interface ReserveRow {
   campaignId: string | null;
   /** Réunions d'origine (liens `produced_by` de la réserve vers un élément de trait « réunion »). */
   meetingIds: string[];
+  /** Livrables validés avec cette réserve (liens `reserve_on`, de la réserve vers le livrable ; D-574). */
+  deliverableIds: string[];
 }
 
 /**
@@ -191,14 +194,17 @@ function countReserves(rows: readonly ReserveRow[]): ReserveCounts {
 
 /**
  * Vue d'ensemble de la recette d'un projet. `items` : éléments non supprimés que la personne voit ; `links` : liens lus (facultatif,
- * pour l'origine « réunion » des réserves).
+ * pour les origines « réunion » et « livrable » des réserves).
  */
 export function qualityOverview(def: MethodDefinition, config: QualityConfig, items: readonly Item[], links: readonly Link[] = []): QualityOverview {
   // Ordre stable, quel que soit l'ordre reçu : par référence.
   const live = items.filter((i) => i.deletedAt === null).sort(byRef);
   const ofType = (key: string | undefined) => (key ? live.filter((i) => i.typeKey === key) : []);
   const byId = new Map(live.map((i) => [i.id, i]));
-  const meetingTypes = new Set(def.objectTypes.filter((t) => t.traits.includes('meeting')).map((t) => t.key));
+  const typeKeys = (trait: 'meeting' | 'deliverable') => new Set(typesWithTrait(def, trait).map((t) => t.key));
+  const meetingTypes = typeKeys('meeting');
+  const deliverableTypes = typeKeys('deliverable');
+  const linkedFrom = (r: Item, kind: string, types: ReadonlySet<string>) => links.filter((l) => l.kind === kind && l.fromId === r.id && types.has(byId.get(l.toId)?.typeKey ?? '')).map((l) => l.toId);
 
   const anomalies = ofType(config.anomalies?.typeKey);
   const reserves: ReserveRow[] = ofType(config.reserves?.typeKey).map((r) => ({
@@ -209,7 +215,8 @@ export function qualityOverview(def: MethodDefinition, config: QualityConfig, it
     status: reserveStatus(def, r),
     createdBy: r.createdBy,
     campaignId: ref(r, config.reserves?.campaignField),
-    meetingIds: links.filter((l) => l.kind === PRODUCED_BY && l.fromId === r.id && meetingTypes.has(byId.get(l.toId)?.typeKey ?? '')).map((l) => l.toId),
+    meetingIds: linkedFrom(r, PRODUCED_BY, meetingTypes),
+    deliverableIds: linkedFrom(r, RESERVE_LINK_KIND, deliverableTypes),
   }));
   const reserveRow = new Map(reserves.map((r) => [r.id, r]));
 

@@ -68,8 +68,8 @@ describe('indicateurs du portefeuille exportés', () => {
     const eur = overview.rows.find((x) => x.projectId === p.eur)!;
     expect(eur.overdue.applicable && eur.overdue.value.length).toBe(1);
     expect(html).toMatch(/<td>EUR1 — Refonte intranet<\/td><td>Actif<\/td><td>[^<]*<\/td><td>1<\/td>/);
-    expect(html).toMatch(/<td>1\s500,00 €<\/td>/);
-    expect(html).toMatch(/<td>200,00 USD<\/td>/);
+    expect(html).toMatch(/<td class="n">1\s500,00 €<\/td>/);
+    expect(html).toMatch(/<td class="n">200,00 USD<\/td>/);
     // Le projet non affiché n'est pas dans les lignes ; les synthèses (tous les projets retenus) sont celles du noyau.
     expect(html).not.toContain('SEC — Projet confidentiel');
     for (const t of overview.totals) expect(html).toContain(t.label);

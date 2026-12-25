@@ -3,32 +3,40 @@
  * projet y reste un élément du projet (le cocher le termine) ; une tâche personnelle ne vit que là. Ce qui n'est pas fait suit au lendemain.
  */
 import { useState, type DragEvent, type ReactNode } from 'react';
-import { dayView, reordered, type DayLine } from '../../../core/domain/day-plan';
+import { dayView, placesBack, reordered, type DayLine } from '../../../core/domain/day-plan';
 import { addDays } from '../../../core/domain/dates';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
-import { minutesText, readMinutes } from '../../../core/domain/quick-add';
+import { minutesText, readDuration, readMinutes, TOO_LONG } from '../../../core/domain/quick-add';
 import { tracksTime } from '../../../core/timesheets/convert';
-import { toApiError } from '../../api/client';
+import { call, toApiError } from '../../api/client';
 import { shortDay } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
-import { canCheck } from '../projects/tasks/task-gestures';
 import { writeMyDay } from '../projects/time/my-day-store';
 import type { MyDay, OwnTask } from '../../../core/contracts/api/myday';
-import type { MyWork } from './data';
+import { tickable, type MyWork } from './data';
 import { DayDialog, OwnTaskDialog } from './DayDialogs';
 import { ItemCheck } from './ItemGestures';
 import { QuickAdd } from './QuickAdd';
 import './day-plan.css';
 
-async function putBack(t: OwnTask, day: string | null): Promise<void> {
-  const back = await writeMyDay('myday.addTask', { title: t.title, dueOn: t.dueOn, high: t.high, minutes: t.minutes, day });
-  if (t.doneAt !== null) await writeMyDay('myday.setTaskDone', { id: back.id, done: true });
+/** Remet une tâche supprimée à sa place : `before` est le plan tel qu'il était. Rend la raison si seule la place n'a pas pu revenir. */
+async function putBack(t: OwnTask, l: DayLine, before: readonly DayLine[], today: string): Promise<string | null> {
+  const back = await writeMyDay('myday.addTask', { title: t.title, dueOn: t.dueOn, high: t.high, minutes: t.minutes, day: l.day });
+  try {
+    if (t.doneAt !== null) await writeMyDay('myday.setTaskDone', { id: back.id, done: true });
+    const { plan, order } = placesBack(before, await call('myday.get', undefined), l, back.id, today);
+    if (plan.length > 0) await writeMyDay('myday.plan', { day: today, targets: plan.map(refOf) });
+    if (order.length > 0) await writeMyDay('myday.order', { targets: order.map(refOf) });
+    return null;
+  } catch (e) {
+    return toApiError(e).message;
+  }
 }
-const refOf = (l: DayLine) => ({ kind: l.kind, id: l.id });
+const refOf = (l: Pick<DayLine, 'kind' | 'id'>) => ({ kind: l.kind, id: l.id });
 
 export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day: MyDay; people: readonly string[]; onOpen: (projectId: string, itemId: string) => void }) {
   const { today } = work;
@@ -49,10 +57,13 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
       await writeMyDay('myday.order', { targets: next.map(refOf) });
     }, 'L’ordre n’a pas changé');
   };
-  const remove = (l: DayLine) =>
+  const remove = (l: DayLine, list: readonly DayLine[]) =>
     act(async () => {
       const t = await writeMyDay('myday.removeTask', { id: l.id });
-      toast.success(`« ${t.title} » est supprimée.`, { actions: [{ label: 'Annuler', run: () => act(() => putBack(t, l.day), 'La tâche n’est pas revenue') }] });
+      toast.success(`« ${t.title} » est supprimée.`, { actions: [{ label: 'Annuler', run: () => act(async () => {
+        const lost = await putBack(t, l, list, today);
+        if (lost) toast.error('La tâche est revenue, mais pas à sa place', [lost]);
+      }, 'La tâche n’est pas revenue') }] });
     }, 'Rien n’a été supprimé');
 
   const entriesOf = (l: DayLine, list: readonly DayLine[], inPlan: boolean): MenuEntry[] => {
@@ -65,8 +76,9 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
       ...(inPlan && at > 0 ? [{ key: 'up', label: 'Monter', separatorBefore: true, onSelect: () => order(reordered(list, l.id, list[at - 1]!.id)) }] : []),
       ...(inPlan && at < list.length - 1 ? [{ key: 'down', label: 'Descendre', separatorBefore: at === 0, onSelect: () => order(reordered(list, l.id, list[at + 1]!.id)) }] : []),
       ...(l.own ? [{ key: 'edit', label: 'Modifier…', separatorBefore: true, onSelect: () => setEditing(l) }] : []),
-      ...(l.day !== null ? [{ key: 'out', label: 'Retirer du plan', separatorBefore: !l.own, onSelect: () => act(() => writeMyDay('myday.unplan', refOf(l)), 'Votre plan n’a pas changé') }] : []),
-      ...(l.own ? [{ key: 'remove', label: 'Supprimer', onSelect: () => remove(l) }] : []),
+      // À son échéance, une tâche personnelle revient d'elle-même dans le plan : la retirer ne ferait rien, « Faire demain » la déplace.
+      ...(l.day !== null && !(l.own && inPlan && l.dueOn !== null && l.dueOn <= today) ? [{ key: 'out', label: 'Retirer du plan', separatorBefore: !l.own, onSelect: () => act(() => writeMyDay('myday.unplan', refOf(l)), 'Votre plan n’a pas changé') }] : []),
+      ...(l.own ? [{ key: 'remove', label: 'Supprimer', onSelect: () => remove(l, list) }] : []),
     ];
   };
   /** Dans un projet partagé, une case ne se montre que si la personne peut terminer l'élément. */
@@ -122,7 +134,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
             }}
           />
         ) : (
-          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={canCheck(def, l.item) && writableHere(l.item.projectId, l.id)} name={qualifiedRef({ code: l.item.projectCode }, l.item.ref)} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
+          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={tickable(def, l.item) && writableHere(l.item.projectId, l.id)} name={qualifiedRef({ code: l.item.projectCode }, l.item.ref)} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
         )}
         <button type="button" className="link-button day-line-name" onClick={() => (l.item ? onOpen(l.item.projectId, l.id) : setEditing(l))}>
           {l.item && <span className="ref">{qualifiedRef({ code: l.item.projectCode }, l.item.ref)}</span>} {l.title}
@@ -180,7 +192,7 @@ function MinutesField({ line }: { line: DayLine }) {
     const minutes = text.trim() === '' ? null : readMinutes(text);
     if (text.trim() !== '' && minutes === null) {
       setText(line.minutes === null ? '' : minutesText(line.minutes));
-      return toast.error('Durée illisible', ['Écrivez par exemple 45 min ou 1 h 30.']);
+      return readDuration(text) === null ? toast.error('Durée illisible', ['Écrivez par exemple 45 min ou 1 h 30.']) : toast.error('La durée n’a pas changé', [TOO_LONG]);
     }
     if (minutes === line.minutes) return setText(minutes === null ? '' : minutesText(minutes));
     writeMyDay('myday.setMinutes', { ...refOf(line), minutes }).catch((e: unknown) => toast.error('La durée n’a pas changé', [toApiError(e).message]));

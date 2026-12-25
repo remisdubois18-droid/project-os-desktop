@@ -4,17 +4,19 @@
  * le projet prêté serait dit changé et ne reviendrait plus.
  */
 import { isPortfolioEvent } from '../../../core/journal/station-events';
-import { canonicalRows } from '../../../core/domain/project-relay';
+import type { CanonicalTable } from '../../../core/domain/project-relay';
 import type { Db } from '../../db/sqlite';
-import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
-import { collectProject, commonStateTables, type Collected } from './select';
+import { isSameState, stateSha256 } from './older-file';
+import { collectProject, type Collected } from './select';
 import { stationDataOf } from './station-data';
 
 export interface CommonState {
   headEventId: string;
   events: number;
   rowsSha256: string;
+  /** Lignes comptées : un état noté par une version plus ancienne se compare sans les ajouts faits depuis (D-619). */
+  tables: readonly CanonicalTable[];
 }
 
 /** Colonnes de `project_relays` qui portent l'état commun. */
@@ -28,17 +30,17 @@ interface KeptState {
 /** `null` : le projet n'a aucun événement qui parte. */
 export function commonStateOf(collected: Pick<Collected, 'tables' | 'eventIds' | 'head'>): CommonState | null {
   if (collected.head === null) return null;
-  return { headEventId: collected.head.eventId, events: collected.eventIds.length, rowsSha256: sha256(Buffer.from(canonicalRows(commonStateTables(collected.tables)), 'utf8')) };
+  return { headEventId: collected.head.eventId, events: collected.eventIds.length, rowsSha256: stateSha256(collected.tables), tables: collected.tables };
 }
 
-const same = (state: CommonState | null, kept: KeptState): boolean =>
-  state !== null && state.headEventId === kept.state_head_event_id && state.events === kept.state_events && state.rowsSha256 === kept.state_rows_sha256;
+const same = (db: Db, state: CommonState | null, kept: KeptState): boolean =>
+  state !== null && state.headEventId === kept.state_head_event_id && state.events === kept.state_events && isSameState(db, state.tables, kept.state_rows_sha256);
 
 /** L'état d'ici (`now`) est-il celui que la ligne a gardé ? */
 export function isKeptState(db: Db, modules: readonly BackendModule[], now: CommonState | null, kept: KeptState): boolean {
-  if (same(now, kept)) return true;
+  if (same(db, now, kept)) return true;
   const former = formerEvents(db, modules, kept);
-  return former.size > 0 && same(commonStateOf(collectProject(db, modules, kept.project_id, former)), kept);
+  return former.size > 0 && same(db, commonStateOf(collectProject(db, modules, kept.project_id, former)), kept);
 }
 
 /** Événements du portefeuille que la ligne comptait : ceux d'avant sa tête. Un arbitrage noté depuis ne change pas le projet prêté. */

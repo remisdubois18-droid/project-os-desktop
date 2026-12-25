@@ -3,6 +3,7 @@ import type { HistoryEvent } from '../../../core/contracts/entities';
 import { formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
 import { historySeries, type HistorySeries } from './history-groups';
+import { withFlowNames } from './history-text';
 import './item-save.css';
 
 /** Texte d'une série : changements réunis, puis champs revenus à leur valeur de départ. */
@@ -37,7 +38,8 @@ export function SeriesDetail({ series, describe }: { series: HistorySeries; desc
 }
 
 /** ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */
-export function ItemHistoryList({ events, describe }: { events: readonly HistoryEvent[]; describe: (ev: HistoryEvent) => string }) {
+export function ItemHistoryList({ events, describe: say }: { events: readonly HistoryEvent[]; describe: (ev: HistoryEvent) => string }) {
+  const describe = withFlowNames(events, say);
   return (
     <ol className="history-list" tabIndex={0} aria-label="Historique">
       {historySeries(events).map((series) => (

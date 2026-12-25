@@ -1,6 +1,7 @@
 /** Renvoi vers l'outil (D-589) : adaptateurs fournis et conversion d'une valeur de Project OS vers le texte de l'outil. */
 import { SOURCE_CELL_MAX, recordsOfPage, type RestSourceDescriptor } from '../descriptor';
-import { readTarget, sameValue, targetLabel, writeTarget, type TargetValue, type ValueContext } from '../values';
+import { splitMulti } from '../../imports';
+import { readTarget, sameValue, showTarget, targetLabel, writeTarget, type ReadResult, type TargetValue, type ValueContext } from '../values';
 import { azureDevopsWriteback } from './azure-devops';
 import { githubWriteback } from './github';
 import { gitlabWriteback } from './gitlab';
@@ -30,6 +31,18 @@ export const isCutCell = (cell: string): boolean => cell.length >= SOURCE_CELL_M
 /** Même valeur des deux côtés ; pour des étiquettes, l'ordre ne compte pas. */
 export function sameOutgoing(kind: WriteKind, a: TargetValue, b: TargetValue): boolean {
   return sameValue(a, b) || (kind === 'labels' && typeof a === 'string' && typeof b === 'string' && sameLabels(a, b));
+}
+
+/**
+ * Valeur de l'outil montrée dans l'aperçu (affichage seul : la comparaison et l'envoi gardent la cellule) : écrite comme celle de
+ * Project OS ; un statut par son nom dans l'outil. La cellule telle quelle si elle ne se lit pas, ou si la lecture en laisse une
+ * partie de côté (correspondance « laisser vide ») : l'envoi pourrait l'effacer, elle doit se voir.
+ */
+export function shownCell(ctx: ValueContext, field: { target: string; kind: WriteKind }, cell: string, read: ReadResult, statuses: StatusMap): string {
+  if (field.kind === 'status') return Object.values(statuses).find((s) => s.value === cell)?.label ?? cell;
+  if (!read.ok) return cell;
+  const kept = Array.isArray(read.value) ? read.value.length >= splitMulti(cell).length : read.value !== null || cell.trim() === '';
+  return kept ? showTarget(ctx, field.target, read.value) : cell;
 }
 
 export type Outgoing = { ok: true; text: string; ref: string | null } | { ok: false; reason: string };

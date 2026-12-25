@@ -86,7 +86,7 @@ export function labelIdsByItem(assignments: readonly { itemId: string; labelId: 
  * rôle `assignee` (un type sans ce rôle n'a pas de responsable), l'échéance celle des rôles `due` puis `date`, le retard
  * l'ensemble `overdueIds`. Aucune règle n'est copiée ici.
  */
-export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Item[]; assignments: readonly { itemId: string; labelId: string }[]; late: ReadonlySet<string>; today: string; me?: string | null }): FilterEnv {
+export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Item[]; assignments: readonly { itemId: string; labelId: string }[]; late: ReadonlySet<string>; today: string; me?: string | null; /** Nom d'aujourd'hui d'une personne (autre écriture de sa fiche). */ currentName?: ((name: string) => string) | undefined }): FilterEnv {
   const byId = new Map(args.items.map((i) => [i.id, i]));
   const labels = labelIdsByItem(args.assignments);
   return {
@@ -95,7 +95,7 @@ export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Ite
       const item = byId.get(c.id);
       const value = item ? roleOf(args.def, item, 'assignee') : undefined;
       const name = value === undefined || value === null ? '' : String(value).trim();
-      return name === '' ? null : name;
+      return name === '' ? null : (args.currentName?.(name) ?? name);
     },
     dueOf: (c) => {
       const item = byId.get(c.id);
@@ -121,6 +121,12 @@ export function pruneLabelIds(f: KanbanFilter, existing: readonly string[] | nul
   if (existing === null) return { filter: f, removed: [] };
   const removed = f.labelIds.filter((id) => !existing.includes(id));
   return removed.length === 0 ? { filter: f, removed } : { filter: { ...f, labelIds: f.labelIds.filter((id) => existing.includes(id)) }, removed };
+}
+
+/** Personne renommée ou fusionnée pendant que le filtre est en mémoire : il porte son nom d'aujourd'hui, une fois. */
+export function followPeople(f: KanbanFilter, currentName: (name: string) => string): KanbanFilter {
+  const people = [...new Set(f.people.map(currentName))];
+  return people.length === f.people.length && people.every((p, i) => p === f.people[i]) ? f : { ...f, people };
 }
 
 /** Plages d'échéance en vigueur : `due`, plus les cases historiques `overdue` (`late`) et `thisWeek` (`week`). */

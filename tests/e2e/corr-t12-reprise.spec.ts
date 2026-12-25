@@ -1,6 +1,6 @@
 /**
  * CORR-T12-REPRISE (UC-16, UC-37 ; D-132 (5)) — au vrai produit assemblé : règle d'échéance active, pause posée, ouverture du projet : rien n'agit ;
- * pause levée dans « Règles automatiques… » : l'effet est là **sans rouvrir l'application**, une seule fois ; rouvrir : rien de plus. 1280×813 inchangé.
+ * pause levée dans « Règles des cartes sans statut… » : l'effet est là **sans rouvrir l'application**, une seule fois ; rouvrir : rien de plus. 1280×813 inchangé.
  * Échéance calculée à partir de l'horloge de l'application (jamais une date écrite en dur) ; on attend l'état, jamais de `check()`.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -45,19 +45,19 @@ test('pause posée : rien n’agit ; pause levée dans la fenêtre : l’effet e
 
   const run = await reopen(s, 'Reprise', first.app, 2);
   const page = run.page;
-  await expect(page.getByText('Règles d’échéance non appliquées sur 1 carte : les automatisations sont en pause.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Règles d’échéance non appliquées sur 1 carte : les automatismes sont en pause.')).toBeVisible({ timeout: 30_000 });
   expect(await comments(page, c1.id)).toEqual([]);
   const col = page.locator('.kanban-col').first();
   const before = (await col.boundingBox())!;
   expect(await page.evaluate(() => { const w = globalThis as unknown as { innerWidth: number; innerHeight: number }; return [w.innerWidth, w.innerHeight]; })).toEqual([1280, 813]);
 
-  // Lever la pause dans « Règles automatiques… » : l'effet est là sans rouvrir l'application.
+  // Lever la pause dans « Règles des cartes sans statut… » : l'effet est là sans rouvrir l'application.
   await page.getByTestId('kanban-board-menu').click();
-  await page.getByRole('menuitem', { name: /^Règles automatiques/ }).click();
+  await page.getByRole('menuitem', { name: /^Règles des cartes sans statut/ }).click();
   await expect(page.getByTestId('rules-dialog')).toBeVisible();
   const toursAvant = await toursFinis(page); // le tour de l'ouverture (bloqué par la pause) est fini : sa phrase est affichée
   await page.getByTestId('rules-pause').click();
-  await expect(page.getByTestId('rules-pause')).toHaveText('Mettre en pause les automatisations');
+  await expect(page.getByTestId('rules-pause')).toHaveText('Mettre les automatismes en pause');
   await expect.poll(() => comments(page, c1.id), { timeout: 30_000 }).toEqual(['Reprise faite']);
   await expect.poll(() => toursFinis(page), { timeout: 30_000 }).toBeGreaterThan(toursAvant); // le tour de la reprise est fini
   expect(await comments(page, c1.id)).toEqual(['Reprise faite']); // une seule fois

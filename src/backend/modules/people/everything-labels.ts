@@ -144,6 +144,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   ui_preferences: ['autres', 'Recherche enregistrée ou réglage d’affichage (de cet Espace de travail)'],
   personal_reminders: ['autres', 'Votre rappel à une date et une heure'],
   ui_unsaved_copies: ['autres', 'Saisie non enregistrée (sur ce poste)'],
+  ui_drafts: ['autres', 'Brouillon non enregistré d’un document (sur ce poste)'],
 };
 
 /** Tables dont une ligne trouvée est montrée en entier : elle décrit la personne, pas seulement un texte qui la cite. */
@@ -171,6 +172,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'meeting_private_notes',
   'meeting_unsaved_copies',
   'ui_unsaved_copies',
+  'ui_drafts',
   'myday_tasks',
   'myday_plan',
   'myday_timer',
@@ -182,6 +184,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'document_origin_marks',
   'template_origin_marks',
   'trash_pending_files',
+  'connector_secrets_to_forget',
   'retention_rule',
   'retention_announcements',
   'retention_holds',

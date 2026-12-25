@@ -14,6 +14,7 @@ import { initialFieldValues, missingRequired } from '../../../../core/domain/fie
 import { boardLabelOf } from '../../../../core/domain/project-boards';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch } from '../../../api/client';
+import { refusalText } from '../../../api/refusal';
 import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import { hasItemRight } from '../../../../core/domain/project-writable';
@@ -197,8 +198,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
       setTitle('');
       input.current?.focus();
     } catch (failure) {
-      const err = toApiError(failure);
-      setError(err.reasons?.[0] ?? err.message);
+      setError(refusalText(toApiError(failure)));
     } finally {
       busy.current = false;
     }

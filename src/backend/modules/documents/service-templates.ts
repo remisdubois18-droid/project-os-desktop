@@ -628,7 +628,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     return { versionId, methodKey: a.methodKey, methodVersion: version, issues, valid: !issues.some((i) => i.severity === 'error') };
   }
 
-  /** Modèles publiés d'une méthode dont les correspondances ne tiennent plus dans une version (brouillon compris). */
+  /** Modèles publiés d'une méthode, avec les correspondances qui ne tiennent plus dans une version (brouillon compris) ; `issues` vide : tout tient. */
   checkMethodVersion(methodKey: string, version: string): { templateId: string; templateName: string; version: number; issues: BindingIssue[] }[] {
     const def = this.s.methods.definition(methodKey, version);
     const out: { templateId: string; templateName: string; version: number; issues: BindingIssue[] }[] = [];
@@ -679,7 +679,9 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
           );
         }
         this.s.db.run(
-          `UPDATE document_template_versions SET status = 'published', published_at = ?, published_by = ?, validated_method_version = ? WHERE id = ?`,
+          `UPDATE document_template_versions SET status = 'published', slots = ?, problems = ?, published_at = ?, published_by = ?, validated_method_version = ? WHERE id = ?`,
+          v.slots,
+          v.problems,
           this.s.now(),
           this.s.actor.name,
           minutes ? null : validation.methodVersion,

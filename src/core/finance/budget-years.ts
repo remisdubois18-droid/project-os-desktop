@@ -10,6 +10,8 @@
  *   ligne sans date, les années viennent de la répartition elle-même (1900 à 2199 ; réponse 23). Dès qu'une répartition est
  *   lisible, le prévu non couvert va dans « Non réparti », quelle que soit la durée de la ligne (réponse 24) ; jamais négatif,
  *   jamais partagé à parts égales.
+ * - Paiement prévu (`plannedDateField`, D-571) : le prévu sans répartition va à son année, et cette année est admise dans une
+ *   répartition. Le commandé et le payé ne le lisent jamais.
  * - Payé et commandé par année : une commande compte à l'année de sa `date`, une facture au payé de l'année de sa `paidDate`
  *   (même hors des années de la ligne) ; une facture sans date de paiement n'entre dans aucun payé par année et n'ajoute rien
  *   au commandé par année (facturé ne vaut jamais payé). Le reste non couvert par une pièce datée va dans l'année de la ligne
@@ -20,7 +22,7 @@ import type { BudgetLine, BudgetLinkedSource, BudgetTypeConfig } from '../contra
 import type { FieldValues } from '../contracts/entities';
 import type { ObjectTypeDef } from '../contracts/method';
 import { isIsoDate } from '../domain/dates';
-import { budgetLineDate, yearOf } from './budget-outlook';
+import { budgetLineDate, enteredPlannedDate, yearOf } from './budget-outlook';
 
 /** Années d'une ligne ; `endYear` et `endDate` `null` quand la ligne n'a qu'une année faute de fin retenue. */
 export interface LineSpan {
@@ -93,6 +95,12 @@ export function readPlannedSplit(text: unknown, span: LineSpan): { entries: Plan
   return { entries: entries.sort((a, b) => a.year - b.year) };
 }
 
+/** Années qu'une répartition peut citer : celles de la ligne, étendues à celle de son paiement prévu. */
+function splitSpan(span: LineSpan, paymentYear: number | null | undefined): LineSpan {
+  if (paymentYear == null || span.startYear === null) return span;
+  return { ...span, startYear: Math.min(span.startYear, paymentYear), endYear: Math.max(span.endYear ?? span.startYear, paymentYear) };
+}
+
 const cents = (n: number): number => Math.round(n * 100);
 
 export interface PlannedByYear {
@@ -107,14 +115,15 @@ export interface PlannedByYear {
  * Prévu par année d'une ligne : les montants de sa répartition, chacun à son année ; « Non réparti » = prévu − répartition,
  * jamais négatif, dès qu'une répartition est lisible (toute durée, réponses 23 et 24). Sans répartition lisible : tout le prévu
  * (borné à 0) en « Non réparti » pour une ligne sur plusieurs années ; `null` pour une ligne d'une seule année (prévu dans son
- * année) ou sans date (« Sans année »). `tracked` : le type suit le prévu (un prévu vide compte 0).
+ * année) ou sans date (« Sans année »), ou dont l'année du paiement prévu (`paymentYear`) est connue. `tracked` : le type suit le
+ * prévu (un prévu vide compte 0).
  */
-export function plannedByYear(p: { planned: number | null; tracked: boolean; split: unknown; span: LineSpan }): PlannedByYear {
+export function plannedByYear(p: { planned: number | null; tracked: boolean; split: unknown; span: LineSpan; paymentYear?: number | null }): PlannedByYear {
   const none: PlannedByYear = { plannedByYear: [], plannedUnallocated: null, plannedSplitIssue: null, plannedSplitExcess: 0 };
   if (!p.tracked) return none;
   const planned = p.planned ?? 0;
-  const several = spansYears(p.span);
-  const read = readPlannedSplit(p.split, p.span);
+  const several = spansYears(p.span) && p.paymentYear == null;
+  const read = readPlannedSplit(p.split, splitSpan(p.span, p.paymentYear));
   const whole = several ? Math.max(0, planned) : null;
   if (read === null) return { ...none, plannedUnallocated: whole };
   if ('unreadable' in read) return { ...none, plannedUnallocated: whole, plannedSplitIssue: 'unreadable' };
@@ -130,7 +139,7 @@ export function plannedByYear(p: { planned: number | null; tracked: boolean; spl
 /** Entrées lisibles de la répartition d'une ligne (vide si absente, illisible ou non désignée) : valeurs « montants » de l'IA. */
 export function plannedSplitEntries(type: ObjectTypeDef | undefined, cfg: BudgetTypeConfig, fields: FieldValues): PlannedSplitEntry[] {
   if (!cfg.plannedSplitField) return [];
-  const read = readPlannedSplit(fields[cfg.plannedSplitField], budgetLineSpan(type, cfg, fields));
+  const read = readPlannedSplit(fields[cfg.plannedSplitField], splitSpan(budgetLineSpan(type, cfg, fields), yearOf(enteredPlannedDate(cfg, fields))));
   return read && 'entries' in read ? read.entries : [];
 }
 
@@ -204,7 +213,7 @@ export function lineYearsOutlook(p: {
   sources?: readonly BudgetLinkedSource[];
 }): LineYearsOutlook {
   const span = budgetLineSpan(p.type, p.cfg, p.fields);
-  const planned = plannedByYear({ planned: p.planned, tracked: Boolean(p.cfg.plannedField), split: p.cfg.plannedSplitField ? p.fields[p.cfg.plannedSplitField] : undefined, span });
+  const planned = plannedByYear({ planned: p.planned, tracked: Boolean(p.cfg.plannedField), split: p.cfg.plannedSplitField ? p.fields[p.cfg.plannedSplitField] : undefined, span, paymentYear: yearOf(enteredPlannedDate(p.cfg, p.fields)) });
   const real = realByYear({ span, committed: p.committed, actual: p.actual, tracked: { committed: Boolean(p.cfg.committedField), actual: Boolean(p.cfg.actualField) }, ...(p.sources ? { sources: p.sources } : {}) });
   return {
     endDate: span.endDate,

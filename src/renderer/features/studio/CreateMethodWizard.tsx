@@ -609,6 +609,7 @@ function DetailedWizard({ initialName, appliesTo, onClose, onCreated }: { initia
     <Modal
       title="Créer ma méthode"
       onClose={close}
+      ownQuestion
       wide
       footer={
         <WizardButtons

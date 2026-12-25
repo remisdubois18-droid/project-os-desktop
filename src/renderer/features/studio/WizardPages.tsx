@@ -170,7 +170,7 @@ function ItemsPage({ a, list, onChange }: { a: WizardAnswers; list: 'documents' 
     <>
       <h3>{documents ? 'Quels documents sont attendus ?' : 'Quelles réunions sont attendues ?'}</h3>
       <p className="muted">
-        {documents ? 'Un document obligatoire doit être fourni avant de passer à la suite.' : 'Une réunion obligatoire doit être tenue avant de passer à la suite.'} Si l’étape a une validation, c’est elle qui le demande.
+        {documents ? 'Si l’étape a une validation, un document obligatoire doit être fourni avant de passer à la suite.' : 'Si l’étape a une validation, une réunion obligatoire doit être tenue avant de passer à la suite.'} Sinon, c’est un simple rappel.
       </p>
       <ul className="wizard-list">
         {items.map((it, i) => {
@@ -382,6 +382,7 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
     <Modal
       title="Créer ma méthode"
       onClose={close}
+      ownQuestion
       wide
       footer={
         <>

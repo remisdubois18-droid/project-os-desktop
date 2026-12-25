@@ -25,7 +25,7 @@ export function FollowUps({ ctx, today, onOpenMeeting }: { ctx: ProjectContext; 
   if (!q.data) return <Spinner />;
   if (q.data.length === 0) {
     return (
-      <EmptyState title="Aucune suite pour l’instant">Les actions et les décisions acceptées en réunion se retrouvent ici, avec leur responsable et leur échéance.</EmptyState>
+      <EmptyState title="Aucune suite pour l’instant">Les actions, les décisions et les éléments nés en réunion se retrouvent ici, avec leur responsable et leur échéance.</EmptyState>
     );
   }
   const open = q.data.filter(isOpenFollowUp).length;

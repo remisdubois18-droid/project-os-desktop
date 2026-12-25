@@ -76,7 +76,7 @@ export function isPurgedEventData(data: unknown): data is PurgedEventData {
 }
 
 /**
- * Retire d'une valeur JSON gardée (instantané, cliché, annexe) toute entrée de liste qui **est** un objet effacé : son `id` vaut l'un
+ * Retire d'une valeur JSON gardée (instantané, cliché, annexe) toute entrée de liste, et vide toute clé (`null`), qui **est** un objet effacé : son `id` vaut l'un
  * des identifiants donnés ; une entrée sans `id` propre (pièce d'annexe, ligne de cliché) l'est si une propriété directe en `…Id`
  * (`documentId`, `itemId`…) en vaut un. Une entrée qui a son propre `id` et ne fait que citer un objet effacé (`parentId`, `fromId`)
  * reste : seul l'identifiant opaque demeure, sans contenu. Un objet seul, valeur d'une propriété (« prochaine action » d'un point),

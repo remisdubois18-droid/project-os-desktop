@@ -116,11 +116,12 @@ describe('entrée du menu du tableau (modèle pur)', () => {
   it('« Éléments archivés… » est offerte à qui lit l’archive, avant l’historique', () => {
     expect(boardMenuEntries({ ...state, canArchive: true })).toEqual(['columns', 'labels', 'archive', 'history', 'close']);
   });
-  it('absente si elle n’est pas permise, en copie reçue et sur un projet clos ou archivé ; le modèle sans la clé garde ses anciennes entrées', () => {
+  it('absente si elle n’est pas permise et en copie reçue ; offerte sur un projet clos ou archivé ; le modèle sans la clé garde ses anciennes entrées', () => {
     expect(boardMenuEntries({ ...state, canArchive: false })).not.toContain('archive');
     expect(boardMenuEntries(state)).toEqual(['columns', 'labels', 'history', 'close']);
     expect(boardMenuEntries({ ...state, copy: true, canArchive: true })).not.toContain('archive');
-    expect(boardMenuEntries({ ...state, status: 'closed', canArchive: true })).not.toContain('archive');
-    expect(boardMenuEntries({ ...state, status: 'archived', canArchive: true })).not.toContain('archive');
+    // Projet clos ou archivé : la liste y renvoie, le panneau s'ouvre en lecture seule (relevé cycle-11).
+    expect(boardMenuEntries({ ...state, status: 'closed', canArchive: true })).toContain('archive');
+    expect(boardMenuEntries({ ...state, status: 'archived', canArchive: true })).toContain('archive');
   });
 });

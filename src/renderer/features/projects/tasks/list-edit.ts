@@ -4,6 +4,8 @@ import type { FieldDef, MethodDefinition } from '../../../../core/contracts/meth
 import { addDays, isIsoDate } from '../../../../core/domain/dates';
 import { isShown } from '../../../../core/domain/field-rules';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
+import { plural } from '../../../../core/domain/text';
+import { dueKey } from '../../../../core/domain/work-due';
 import { CHANGED_SINCE, type TaskPatch } from './task-gestures';
 
 /** Un long texte, un choix multiple ou un lien vers un autre élément demandent la place d'une fiche. */
@@ -49,10 +51,12 @@ export const cellPatch =
   };
 
 /** Champ qui tient un rôle (responsable, échéance) : chaque type a le sien. */
+export const roleKey = (def: MethodDefinition, typeKey: string, role: 'assignee' | 'due'): string | undefined => (role === 'due' ? dueKey(def, typeKey) : findType(def, typeKey)?.roles?.assignee);
+
 export const rolePatch =
   (def: MethodDefinition, role: 'assignee' | 'due', value: FieldValue) =>
   (item: Item): TaskPatch | { why: string } => {
-    const key = findType(def, item.typeKey)?.roles?.[role];
+    const key = roleKey(def, item.typeKey, role);
     return key && editableField(def, item, key) ? { fields: { [key]: value } } : NO_FIELD;
   };
 
@@ -60,11 +64,14 @@ export const rolePatch =
 export const shiftDue =
   (def: MethodDefinition, days: number) =>
   (item: Item): TaskPatch | { why: string } => {
-    const key = findType(def, item.typeKey)?.roles?.due;
+    const key = dueKey(def, item.typeKey);
     if (!key || !editableField(def, item, key)) return NO_FIELD;
     const due = item.fields[key];
     return isIsoDate(due) ? { fields: { [key]: addDays(due, days) } } : { why: 'n’a pas d’échéance' };
   };
+
+/** Ce que l'annonce dit du décalage, sans signe moins : « échéance avancée de 6 jours ». */
+export const dueShifted = (days: number): string => `échéance ${days < 0 ? 'avancée' : 'repoussée'} de ${plural(Math.abs(days), 'jour', 'jours')}`;
 
 /** Lignes choisies après un clic : avec Majuscule, toutes celles entre la dernière case touchée et celle-ci. */
 export function selectionAfter(selected: ReadonlySet<string>, shown: readonly string[], id: string, on: boolean, from: string | null, range: boolean): Set<string> {

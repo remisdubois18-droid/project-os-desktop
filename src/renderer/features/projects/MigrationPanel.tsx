@@ -7,12 +7,14 @@
  */
 import { WordHelp } from '../../components/word-help';
 import { useMemo, useState } from 'react';
-import type { FieldValue, LeftBehindDecision, LeftBehindItem, LeftBehindRecord, MethodVersionSummary, MigrationPlan, Project } from '../../../core/contracts/entities';
+import type { FieldValue, LeftBehindDecision, LeftBehindItem, LeftBehindRecord, MethodVersionSummary, MigrationPlan, MigrationStop, Project } from '../../../core/contracts/entities';
 import { diffMethods } from '../../../core/domain/method-diff';
 import { CHANGES, changeLines, limitNote, summaryLine } from '../../../core/studio/diff';
+import { brokenTemplates, stopWords } from '../../../core/studio/method-projects';
 import { formatDateFr } from '../../../core/domain/dates';
+import { joinReasons } from '../../../core/domain/text';
 import { findState, findWorkflow, TRAIT_LABELS } from '../../../core/domain/method-model';
-import { displayValue } from '../../../core/domain/fields';
+import { displayValue, itemNames, type ItemNames } from '../../../core/domain/fields';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { uiScopeSchema } from '../../../core/ui/layout';
 import { compareSemver } from '../../../core/domain/semver';
@@ -59,16 +61,24 @@ export function recordWords(r: Pick<LeftBehindRecord, 'decision' | 'version' | '
 
 /**
  * Une valeur retirée, en mots de l'ancienne version (STU-04, V-21) : « A-3 — Priorité : Haute ». Le type de l'élément se lit dans le
- * préfixe de sa référence (« A-3 »). Ancienne version pas (encore) lue : libellé du plan et valeur telle quelle.
+ * préfixe de sa référence (« A-3 »). La valeur en mots vient du plan (`shown`) ; une réponse d'une version plus ancienne ne l'a pas : l'ancienne
+ * version la traduit ; pas (encore) lue, la valeur reste telle quelle.
  */
-export function lossWords(loss: MigrationPlan['dataLoss'][number], before: MethodDefinition | null, planFields: MigrationPlan['fields']): string {
+export function lossWords(loss: MigrationPlan['dataLoss'][number], before: MethodDefinition | null, planFields: MigrationPlan['fields'], names?: ItemNames): string {
   const type = loss.itemId === null ? undefined : before?.objectTypes.find((t) => t.refPrefix === loss.ref.slice(0, loss.ref.lastIndexOf('-')));
   const raw = Array.isArray(loss.value) ? loss.value.join(', ') : String(loss.value);
-  if (loss.field === 'state' && loss.itemId !== null) return `${loss.ref} — Statut : ${(before && type && findState(findWorkflow(before, type.key), raw)?.label) || raw}`;
-  if (loss.field === 'phase' && loss.itemId !== null) return `${loss.ref} — Étape : ${before?.phases.find((x) => x.key === raw)?.label ?? raw}`;
+  if (loss.field === 'state' && loss.itemId !== null) return `${loss.ref} — Statut : ${loss.shown || (before && type && findState(findWorkflow(before, type.key), raw)?.label) || raw}`;
+  if (loss.field === 'phase' && loss.itemId !== null) return `${loss.ref} — Étape : ${loss.shown ?? before?.phases.find((x) => x.key === raw)?.label ?? raw}`;
   const def = (loss.itemId === null ? before?.projectFields : type?.fields)?.find((f) => f.key === loss.field);
   const planned = planFields.find((f) => f.fieldKey === loss.field && (loss.itemId === null ? f.typeKey === null : !type || f.typeKey === type.key));
-  return `${loss.ref} — ${def?.label ?? planned?.label ?? loss.field} : ${def ? displayValue(def, loss.value as FieldValue) : raw}`;
+  return `${loss.ref} — ${def?.label ?? planned?.label ?? loss.field} : ${def?.type === 'reference' && names ? displayValue(def, loss.value as FieldValue, names) : (loss.shown ?? (def ? displayValue(def, loss.value as FieldValue, names) : raw))}`;
+}
+
+/** Message du retour arrière ; une personne retirée de la liste depuis y revient, et c'est dit avant d'accepter. */
+export function revertMessage(what: string, peopleBack: readonly string[] = []): string {
+  const names = peopleBack.map((n) => `« ${n} »`).join(', ');
+  const people = peopleBack.length === 0 ? '' : peopleBack.length === 1 ? ` ${names} n’est plus dans la liste des personnes : cette personne y reviendra.` : ` Ces personnes ne sont plus dans la liste et y reviendront : ${names}.`;
+  return `Revenir ${what} ? Les éléments reprendront leurs valeurs d’avant ce changement.${people}`;
 }
 
 /** Clés qui descendent de `key` par copies successives, d'après la filiation des méthodes de l'espace. */
@@ -130,6 +140,24 @@ export function MigrationBlocking({ blocking }: { blocking: string[] }) {
   );
 }
 
+/** Automatismes et tableaux du projet que la nouvelle version arrête (D-603, D-606) : dits avant d'accepter, jamais bloquants. */
+export function MigrationStops({ stops }: { stops: readonly MigrationStop[] }) {
+  if (stops.length === 0) return null;
+  return (
+    <section data-migration="arrets" aria-labelledby="migration-stops-title">
+      <h3 id="migration-stops-title">Ce qui ne servira plus</h3>
+      <p className="small muted">Rien n’est supprimé : vous pourrez les corriger ou les retirer après le changement.</p>
+      <ul className="reasons">
+        {stops.map((s, i) => (
+          <li key={i} data-stop={s.kind}>
+            {stopWords(s)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Raison « à trancher » du plan (`src/core/domain/migration.ts`) : des éléments restés derrière, pas une impossibilité. */
 const A_TRANCHER = /à trancher avant de changer de version/;
 
@@ -164,16 +192,19 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
     [project.methodKey, project.methodVersion, target.key, toVersion],
     exceptProjectContent,
   );
+  // Un lien retiré se dit par l'élément qu'il désignait.
+  const names = useQuery(() => call('items.list', { projectId: project.id }).then(itemNames), [project.id]);
   // Impact documentaire (demande D-3) : modèles publiés dont une correspondance casse dans la version cible. Après un
   // changement de méthode, les modèles de l'ancienne méthode ne servent plus à ce projet (limite, demande STU-5 b à SD).
   const documents = useQuery(
-    () => (switching ? Promise.resolve([]) : call('documents.checkMethodVersion', { methodKey: project.methodKey, version: toVersion })),
+    () => (switching ? Promise.resolve([]) : call('documents.checkMethodVersion', { methodKey: project.methodKey, version: toVersion }).then(brokenTemplates)),
     [project.methodKey, toVersion, switching],
     exceptProjectContent,
   );
   const [mappings, setMappings] = useState<Record<string, Record<string, string>>>({});
   // Verrouillage de l'espace (FDP-04) : un choix par statut et par élément, listes redessinées à chaque choix.
-  useLockGuard(Object.keys(mappings).length > 0 || Object.keys(choices).length > 0, 'refuse');
+  const chosen = Object.keys(mappings).length > 0 || Object.keys(choices).length > 0;
+  useLockGuard(chosen, 'refuse');
   const [acceptLoss, setAcceptLoss] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -215,6 +246,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
     <Modal
       title={switching ? `Changement de méthode vers « ${target.name} » v${toVersion}` : `Passage à la version ${toVersion}`}
       onClose={onClose}
+      unsaved={chosen && !busy}
       wide
       footer={
         <>
@@ -321,6 +353,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
               ))}
             </section>
           )}
+          <MigrationStops stops={p.stops ?? []} />
           {documents.data && documents.data.length > 0 && (
             <section data-migration="documents" aria-labelledby="migration-documents-title">
               <h3 id="migration-documents-title">Modèles de documents à revoir</h3>
@@ -428,7 +461,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
               <ul className="reasons">
                 {p.ruleViolations.map((v) => (
                   <li key={v.itemId}>
-                    {v.ref} : {v.messages.join(' ; ')}
+                    {v.ref} : {joinReasons(v.messages)}
                   </li>
                 ))}
               </ul>
@@ -441,7 +474,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
                 {p.dataLoss.map((d, i) => (
                   <li key={i}>
                     {/* STU-04, V-21 : le libellé du champ et de la valeur, jamais leur clé (« Priorité : Haute », pas « haute »). */}
-                    {lossWords(d, changes.data?.before ?? null, p.fields)}
+                    {lossWords(d, changes.data?.before ?? null, p.fields, names.data)}
                   </li>
                 ))}
               </ul>
@@ -566,9 +599,9 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
     }
   };
 
-  const revert = async (migrationId: string, from: string, fromName: string | null) => {
+  const revert = async (migrationId: string, from: string, fromName: string | null, peopleBack?: string[]) => {
     const what = fromName ? `à « ${fromName} » v${from}` : `à la version ${from} de la méthode`;
-    if (!(await askConfirm({ title: 'Annuler le changement de version ?', message: `Revenir ${what} ? Les éléments reprendront leurs valeurs d’avant ce changement.`, confirmLabel: 'Annuler le changement de version', cancelLabel: 'Garder' }))) return;
+    if (!(await askConfirm({ title: 'Annuler le changement de version ?', message: revertMessage(what, peopleBack), confirmLabel: 'Annuler le changement de version', cancelLabel: 'Garder' }))) return;
     setError(null);
     try {
       await call('projects.revertMigration', { id: project.id, rev: project.rev, migrationId });
@@ -666,7 +699,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
                 {m.revertedAt && <span className="muted"> · annulée le {formatDateTime(m.revertedAt)} par {m.revertedBy}</span>}
                 {!m.revertible && !m.revertedAt && <span className="muted"> · retour impossible : le projet a changé depuis</span>}
                 {m.revertible && ownsProject(project) && (
-                  <Button size="sm" variant="ghost" onClick={() => void revert(m.id, m.fromVersion, m.fromKey !== m.toKey ? nameOf(m.fromKey) : null)}>
+                  <Button size="sm" variant="ghost" onClick={() => void revert(m.id, m.fromVersion, m.fromKey !== m.toKey ? nameOf(m.fromKey) : null, m.peopleBack)}>
                     Annuler le changement de version
                   </Button>
                 )}

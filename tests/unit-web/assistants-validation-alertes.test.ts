@@ -1,7 +1,7 @@
 /**
  * UC-34 (passe complète du 2026-10-27) : une proposition d'assistant s'affiche avec les alertes de doublon et de
  * contradiction que le noyau calcule déjà, et se valide par « J'ai vérifié : accepter » quand une alerte existe ; sans
- * alerte, « Valider » reste un seul clic.
+ * alerte, « Accepter » reste un seul clic (mêmes mots partout pour décider : « Accepter », « Rejeter »).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -30,7 +30,7 @@ describe('assistants : alertes avant validation (UC-34)', () => {
     const html = renderToStaticMarkup(createElement(ProposalCard, { p, ctx, pending: [p], onDone: () => undefined }));
     expect(html).toContain('À vérifier avant de valider');
     expect(html).toContain('Doublon possible de A-1');
-    expect(html).toContain('Valider');
+    expect(html).toContain('>Accepter<');
   });
 
   it('doublon d’une autre proposition en attente : alerte aussi', () => {
@@ -48,14 +48,14 @@ describe('assistants : alertes avant validation (UC-34)', () => {
     expect(html).not.toContain('J’ai vérifié');
   });
 
-  it('avec alerte, le clic sur « Valider » demande « J’ai vérifié : accepter » ; sans, il valide', () => {
+  it('avec alerte, le clic sur « Accepter » demande « J’ai vérifié : accepter » ; sans, il valide', () => {
     const view = (alerts: number, confirming: boolean) =>
       renderToStaticMarkup(createElement(ValidationControls, { alerts, confirming, busy: false, onValidate: () => undefined, onConfirm: () => undefined, onCancel: () => undefined, onReject: () => undefined }));
-    expect(view(1, false)).toContain('Valider');
+    expect(view(1, false)).toContain('>Accepter<');
     expect(view(1, false)).not.toContain('J’ai vérifié');
     const confirm = view(2, true);
     expect(confirm).toContain('J’ai vérifié : accepter');
     expect(confirm).toContain('2 alertes signalées');
-    expect(confirm).not.toContain('>Valider<');
+    expect(confirm).not.toContain('>Accepter<');
   });
 });

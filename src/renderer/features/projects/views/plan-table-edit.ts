@@ -12,7 +12,7 @@ import { isIsoDate } from '../../../../core/domain/dates';
 import { shiftWorkdays } from '../../../../core/domain/link-timing';
 import { findType } from '../../../../core/domain/method-model';
 import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from '../../../../core/domain/workdays';
-import { planMove, planResizeEnd, planResizeStart, type DatePlan } from '../gantt/gantt-model';
+import { planResizeEnd, planResizeStart, planSpan, type DatePlan } from '../gantt/gantt-model';
 
 export const DATE_REFUSED = 'Cette date n’existe pas, ou elle est hors de 2000 à 2999.';
 export const DURATION_REFUSED = 'La durée est un nombre entier de jours de travail, de 1 à 2000.';
@@ -34,7 +34,7 @@ export function planStartAt(def: MethodDefinition, item: Item, span: { start: st
   if (from === null) return planResizeStart(def, item, span.start, span.end, () => iso);
   const end = keepDuration(span, iso, cal);
   if (end === null) return { ok: false, why: DATE_REFUSED };
-  return planMove(def, item, (d) => (d === from ? iso : end));
+  return planSpan(def, item, { start: iso, end });
 }
 
 function keepDuration(span: { start: string; end: string }, start: string, cal: WorkCalendar | null): string | null {
@@ -55,7 +55,7 @@ function endAfter(cal: WorkCalendar, start: string, days: number): string | null
 /** Fin tapée : le début reste ; un jalon ou un élément qui n'a qu'une date change de date. */
 export function planEndAt(def: MethodDefinition, item: Item, span: { start: string; end: string }, iso: string, milestone: boolean): DatePlan {
   if (!inBounds(iso)) return { ok: false, why: DATE_REFUSED };
-  return milestone || startWritten(def, item) === null ? planMove(def, item, () => iso) : planResizeEnd(def, item, span.end, () => iso);
+  return milestone || startWritten(def, item) === null ? planSpan(def, item, { start: iso, end: iso }) : planResizeEnd(def, item, span.end, () => iso);
 }
 
 /** Durée tapée, en jours de travail : le début reste, la fin suit ; sans début écrit, le début se compte en remontant depuis l'échéance. */

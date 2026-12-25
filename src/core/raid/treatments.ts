@@ -16,6 +16,7 @@ import { applyFormulas } from '../domain/expressions';
 import { displayValue, initialFieldValues, isEmpty, LONGTEXT_MAX, missingRequired, TEXT_MAX } from '../domain/fields';
 import { findType, roleField, roleValue } from '../domain/method-model';
 import { resolveRisksConfig } from '../risks/config';
+import { isOpportunity } from '../risks/register';
 import type { RaidConfigState } from './config';
 import { assumptionTypeKeys, problemTypeKeys, sectionOfType, type RaidSectionKey } from './overview';
 
@@ -54,6 +55,8 @@ export interface RaidTreatments {
   byRisk: Map<string, RiskTreatment>;
   /** Par action, problème ou hypothèse relié à au moins un risque : ces risques. */
   risksOf: Map<string, TreatmentRef[]>;
+  /** D-570 : risques qui sont des opportunités ; une opportunité qui se réalise est une bonne nouvelle, elle n'ouvre pas de problème. */
+  opportunities: ReadonlySet<string>;
 }
 
 /** Brouillon d'un élément à créer (`items.create`) : type, titre, champs remplis. */
@@ -90,7 +93,14 @@ export function computeTreatments(def: MethodDefinition, state: RaidConfigState,
   const sectionOf = sectionsOf(def, state);
   const live = new Map(items.filter((i) => !i.deletedAt && !i.copy && sectionOf.has(i.typeKey)).map((i) => [i.id, i]));
   const byRisk = new Map<string, RiskTreatment>();
-  for (const i of live.values()) if (sectionOf.get(i.typeKey) === 'risks') byRisk.set(i.id, { actions: [], problems: [], assumptions: [] });
+  const opportunities = new Set<string>();
+  const risks = new Map(resolveRisksConfig(def).config?.types.map((t) => [t.typeKey, t]));
+  for (const i of live.values()) {
+    if (sectionOf.get(i.typeKey) !== 'risks') continue;
+    byRisk.set(i.id, { actions: [], problems: [], assumptions: [] });
+    const cfg = risks.get(i.typeKey);
+    if (cfg && isOpportunity(cfg, i.fields)) opportunities.add(i.id);
+  }
   const risksOf = new Map<string, TreatmentRef[]>();
   const refOf = (i: Item, linkId: string): TreatmentRef => ({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, linkId });
   for (const l of links) {
@@ -115,7 +125,7 @@ export function computeTreatments(def: MethodDefinition, state: RaidConfigState,
     e.assumptions.sort(byRef);
   }
   for (const v of risksOf.values()) v.sort(byRef);
-  return { byRisk, risksOf };
+  return { byRisk, risksOf, opportunities };
 }
 
 /** Mesures du risque : champs de traitement déclarés (`treatmentFields`) et renseignés, valeurs affichées ; rien d'autre. */

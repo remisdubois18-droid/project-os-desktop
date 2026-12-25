@@ -4,15 +4,16 @@
  * Dans la Tenue, sous les notes d'un point et sous les notes générales, une zone à part, au libellé sans ambiguïté :
  * « Notes privées (restent sur ce poste, jamais dans le compte rendu) ». Elle est lue à part (`meetings.privateNotes`) et
  * enregistrée à part (`meetings.savePrivateNotes`, propre au poste, sans Journal) ; elle n'a **pas** de bouton
- * « Proposer… » (aucun extrait d'une note privée ne part dans une proposition). Aucune copie locale de secours : le texte
- * enregistré est relu de l'espace du poste (sauvegarde complète comprise).
+ * « Proposer… » (aucun extrait d'une note privée ne part dans une proposition). Une saisie pas encore enregistrée est gardée comme les
+ * autres notes (`useRecoverableText`) : sa copie de secours reste elle aussi sur ce poste, hors du Journal et de tout export.
  */
-import { useEffect, useState } from 'react';
 import { PRIVATE_NOTE_MAX, type MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
+import { useRecoverableText } from './common';
+import { RecoveredBanner } from './RecoveredBanner';
 import './before-session.css';
 
 export const PRIVATE_NOTES_TEXTS = {
@@ -34,14 +35,7 @@ export function privateTextOf(notes: MeetingPrivateNotes | undefined, agendaId: 
   return agendaId === null ? notes.general : (notes.points.find((p) => p.agendaId === agendaId)?.text ?? '');
 }
 
-export function PrivateNoteField({
-  meetingId,
-  agendaId,
-  notes,
-  editable,
-  idSuffix,
-  onSaved,
-}: {
+interface PrivateNoteProps {
   meetingId: string;
   agendaId: string | null;
   /** `undefined` : pas encore lues, rien ne se saisit. */
@@ -49,27 +43,39 @@ export function PrivateNoteField({
   editable: boolean;
   idSuffix: string;
   onSaved: () => void;
-}) {
-  const saved = privateTextOf(notes, agendaId);
-  const [value, setValue] = useState(saved);
-  useEffect(() => setValue(saved), [saved]);
-  const { run, error, busy } = useRunner();
-  const id = `meetings-private-${idSuffix}`;
-  const label = agendaId === null ? PRIVATE_NOTES_TEXTS.generalLabel : PRIVATE_NOTES_TEXTS.label;
-  const dirty = value !== saved;
-  const save = () =>
-    void run(() => call('meetings.savePrivateNotes', { meetingId, agendaId, text: value }), PRIVATE_NOTES_TEXTS.saved).then((r) => {
-      if (r) onSaved();
-    });
+}
+
+/** La saisie n'est ouverte, et sa copie de secours comparée, qu'une fois la note enregistrée connue. */
+export function PrivateNoteField({ notes, ...rest }: PrivateNoteProps) {
+  const id = `meetings-private-${rest.idSuffix}`;
   return (
-    <div className="meetings-private" data-private-notes={agendaId ?? 'general'}>
+    <div className="meetings-private" data-private-notes={rest.agendaId ?? 'general'}>
       <label htmlFor={id} className="meetings-private-label">
-        {label}
+        {rest.agendaId === null ? PRIVATE_NOTES_TEXTS.generalLabel : PRIVATE_NOTES_TEXTS.label}
       </label>
       <p id={`${id}-hint`} className="small muted">
         {PRIVATE_NOTES_TEXTS.hint}
       </p>
-      <textarea id={id} rows={2} maxLength={PRIVATE_NOTE_MAX} value={value} disabled={!editable || notes === undefined} aria-describedby={`${id}-hint`} onChange={(e) => setValue(e.target.value)} />
+      {notes ? <PrivateNoteText {...rest} id={id} saved={privateTextOf(notes, rest.agendaId)} /> : <textarea id={id} rows={2} value="" disabled readOnly aria-describedby={`${id}-hint`} />}
+    </div>
+  );
+}
+
+function PrivateNoteText({ meetingId, agendaId, saved, editable, id, onSaved }: Omit<PrivateNoteProps, 'notes'> & { id: string; saved: string }) {
+  const text = useRecoverableText(agendaId === null ? `private-general:${meetingId}` : `private:${agendaId}`, saved);
+  const { run, error, busy } = useRunner();
+  // Des espaces seuls ne font pas une note : enregistrés, ils retirent celle qui y était.
+  const dirty = text.dirty && !!(text.value.trim() || saved);
+  const save = () =>
+    void run(() => call('meetings.savePrivateNotes', { meetingId, agendaId, text: text.value }), PRIVATE_NOTES_TEXTS.saved).then((r) => {
+      if (!r) return;
+      text.markSaved();
+      onSaved();
+    });
+  return (
+    <>
+      {text.recovered && editable && <RecoveredBanner what={agendaId === null ? 'note privée générale' : 'note privée de ce point'} copy={text.recovered} onRestore={text.restore} onDiscard={text.discard} />}
+      <textarea id={id} rows={2} maxLength={PRIVATE_NOTE_MAX} value={text.value} disabled={!editable} aria-describedby={`${id}-hint`} onChange={(e) => text.setValue(e.target.value)} />
       <ErrorBanner error={error} />
       {editable && (
         <div className="meetings-point-tools">
@@ -79,6 +85,6 @@ export function PrivateNoteField({
           {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
         </div>
       )}
-    </div>
+    </>
   );
 }

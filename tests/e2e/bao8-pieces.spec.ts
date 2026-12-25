@@ -109,7 +109,7 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   // Rangée des pièces, juste sous la ligne.
   const row = page.locator(`[data-finance="lignes"] tr[data-item-ref="${line.ref}"] + tr[data-pieces-of="${line.ref}"]`);
   expect(plain(await row.locator('[data-finance="pieces"]').innerText())).toBe(
-    'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000,00 € (2 factures non annulées liées), dont payé : 2 000,00 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
+    'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000,00 € (2 factures non annulées liées), dont payé : 2 000,00 € ; d’après « Montant » des pièces. Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
   );
   expect(plain(await row.locator('[data-finance="ecart-pieces"]').innerText())).toBe('Écart avec les pièces : payé compté d’après les factures liées 2 000,00 € (saisi sur la ligne 3 000,00 €, non compté)');
   // D-335 (réponse du propriétaire du 2026-12-15) : le réel des pièces compte, l'écart avec la saisie est une alerte du projet.

@@ -33,6 +33,8 @@ export async function undoRun(call: RunCall, a: { ctx: ButtonContext; runId: str
     // `items.list` ne rend pas les cartes supprimées : on les relit une à une pour dire leur référence.
     const item = ctx.items.find((i) => i.id === card.id) ?? ((await call('items.get', { id: card.id }).catch(() => null)) as (typeof ctx.items)[number] | null);
     const ref = item?.ref ?? '?';
+    // Créée par l'exécution et supprimée depuis : il n'y a plus rien à ranger, le reste revient (D-564).
+    if (card.created && item?.deletedAt) continue;
     if (!item || item.deletedAt) {
       out.kept.push({ ref, why: 'la carte est supprimée' });
       continue;
@@ -86,7 +88,7 @@ export async function undoRun(call: RunCall, a: { ctx: ButtonContext; runId: str
             const fresh = (await call('items.get', { id: item.id })) as typeof item;
             const now = key ? (typeof fresh.fields[key] === 'string' && fresh.fields[key] !== '' ? (fresh.fields[key] as string) : null) : null;
             if (!key || now !== ch.after) problems.push(ch.kind === 'due' ? 'l’échéance a été changée à la main depuis' : 'le responsable a été changé à la main depuis');
-            else await call('items.update', { id: item.id, rev: fresh.rev, fields: { [key]: ch.before } });
+            else await call('items.update', { id: item.id, rev: fresh.rev, fields: { [key]: ch.before }, undo: true });
             break;
           }
           case 'archive':

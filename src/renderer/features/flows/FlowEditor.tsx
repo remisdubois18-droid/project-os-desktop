@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { FLOW_ACTIONS_MAX, FLOW_CONDITIONS_MAX, FLOW_DAYS_MAX, FLOW_NAME_MAX, FLOW_TEXT_MAX, FLOW_TITLE_MAX, type FlowAction, type FlowCondition, type FlowSpec } from '../../../core/contracts/api/flows';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { dueField } from '../../../core/domain/work-due';
 import { creatableTypes, dateFields, decidedByPeople, flowSentence, hasDue, personFields, triggerFields, valueFields, watchableFields } from '../../../core/domain/flows';
 import { findType } from '../../../core/domain/method-model';
 import { FieldInput } from '../../components/FieldInput';
@@ -16,6 +17,7 @@ import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
 import { actionChoices, checkSpec, conditionChoices, newAction, newCondition, newTrigger, startValue, statesOf, triggerChoices, withType, type Choice } from './flow-draft';
 
 const PICK = 'Choisir…';
+const MARKS = (type: ObjectTypeDef, of: string) => `${hasDue(type) ? '{titre}, {référence} et {échéance}' : '{titre} et {référence}'} sont remplacés par ceux de ${of}.`;
 
 function Pick({ label, value, options, onChange }: { label: string; value: string; options: readonly { key: string; label: string }[]; onChange(key: string): void }) {
   return (
@@ -119,7 +121,7 @@ function ActionFields({ a, def, type, onChange }: { a: FlowAction; def: MethodDe
     case 'comment':
     case 'remind':
       return (
-        <FormField label={a.kind === 'comment' ? 'Commentaire' : 'Texte du rappel'} htmlFor={id} hint="{titre} et {référence} sont remplacés par ceux de l’élément.">
+        <FormField label={a.kind === 'comment' ? 'Commentaire' : 'Texte du rappel'} htmlFor={id} hint={MARKS(type, 'l’élément')}>
           <input id={id} type="text" value={a.text} maxLength={a.kind === 'comment' ? FLOW_TEXT_MAX : 200} onChange={(e) => onChange({ ...a, text: e.target.value })} />
         </FormField>
       );
@@ -128,17 +130,18 @@ function ActionFields({ a, def, type, onChange }: { a: FlowAction; def: MethodDe
       return (
         <>
           <Pick label="Type de l’élément à créer" value={a.typeKey} options={creatableTypes(def)} onChange={(typeKey) => onChange({ ...a, typeKey, days: null })} />
-          <FormField label="Titre du nouvel élément" htmlFor={id} hint="{titre} et {référence} sont remplacés par ceux de l’élément de départ.">
+          <FormField label="Titre du nouvel élément" htmlFor={id} hint={MARKS(type, 'l’élément de départ')}>
             <input id={id} type="text" value={a.title} maxLength={FLOW_TITLE_MAX} onChange={(e) => onChange({ ...a, title: e.target.value })} />
           </FormField>
           <label className="checkbox"><input type="checkbox" checked={a.samePerson} onChange={(e) => onChange({ ...a, samePerson: e.target.checked })} />Même responsable</label>
           <label className="checkbox"><input type="checkbox" checked={a.child} onChange={(e) => onChange({ ...a, child: e.target.checked })} />Le ranger sous l’élément de départ</label>
-          {made && hasDue(made) && (
+          {made && dueField(def, made.key) && (
             <span className="flow-inline">
               <label className="checkbox"><input type="checkbox" checked={a.days !== null} onChange={(e) => onChange({ ...a, days: e.target.checked ? 7 : null })} />Lui donner une échéance</label>
               {a.days !== null && <><span>dans</span><Days label="Échéance dans, en jours" value={a.days} min={0} onChange={(days) => onChange({ ...a, days })} /><span>jours</span></>}
             </span>
           )}
+          <span className="small muted">Cet automatisme n’agira pas sur les éléments qu’il a créés.</span>
         </>
       );
     }
@@ -193,10 +196,11 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
       title={isNew ? 'Nouvel automatisme' : 'Modifier l’automatisme'}
       wide
       onClose={close}
+      ownQuestion
       footer={
         <>
           <Button onClick={close}>Annuler</Button>
-          <Button variant="primary" disabled={busy} onClick={() => void submit()}>
+          <Button data-shortcut="save" variant="primary" disabled={busy} onClick={() => void submit()}>
             Enregistrer
           </Button>
         </>
@@ -273,8 +277,8 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
         )}
         {ready && (
           <p className="flow-preview" data-testid="flow-preview">
-            Quand {said.when}
-            {said.only && `, si ${said.only}`}, alors {said.then.join(', puis ')}.
+            {said.when}
+            {said.only && `, si ${said.only}`}, {said.then.join(', puis ')}.
           </p>
         )}
         <FormField label="Nom (facultatif)" htmlFor={`${id}-name`}>

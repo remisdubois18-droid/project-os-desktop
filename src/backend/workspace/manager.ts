@@ -20,7 +20,7 @@ import { settleAsideFiles } from './aside-events';
 import { attachFileChecks, quickInspect, stopFileChecks, verifyInBackground, VerifiedFiles } from './file-checks';
 import { WorkspaceLock, type LockTakeOver } from './lock';
 import { logTech, systemCodeOf } from '../app/tech-log';
-import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requiredFiles, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
+import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, inspectSteps, requiredFiles, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
 import { attachAcceptedFolders, type AcceptedFolders } from './project-folders';
 import { attachKeptContents, keptContentsOf, type KeptContents } from './kept-contents';
@@ -36,6 +36,7 @@ import { emptyPassage } from './passage';
 import { pendingWritesOf } from './pending-writes';
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
+import { sha256 } from '../util/hash';
 import { refuseBroadFolder } from '../util/system-folders';
 import { setAsideOrphans, setAsideSummary } from './orphan-files';
 import {
@@ -114,6 +115,11 @@ export interface OpenOptions {
    * réglé sur ce poste (choix « Ouvrir sans ces documents » de l'accueil) : les pièces absentes vont dans « Fichiers à vérifier ».
    */
   withoutMissingDocuments?: boolean;
+  /**
+   * D-619 : mettre à jour l'espace sans les fichiers conservés, absents ou modifiés, que le refus d'avant a nommés : l'empreinte de leur
+   * liste (`listSha256`). Pour toute autre liste, l'ouverture est de nouveau refusée.
+   */
+  updateWithoutFiles?: string;
   /**
    * Accord de la personne pour protéger un espace antérieur au chiffrement (SEC-N02) : mot de passe choisi pour lui. Sans
    * lui, un tel espace est refusé `WORKSPACE_NOT_PROTECTED` et rien n'est modifié.
@@ -293,9 +299,12 @@ export class WorkspaceManager {
       itemHooks: {
         created: this.opts.modules.flatMap((m) => (m.afterItemCreate ? [m.afterItemCreate.bind(m)] : [])),
         updated: this.opts.modules.flatMap((m) => (m.afterItemUpdate ? [m.afterItemUpdate.bind(m)] : [])),
+        marked: this.opts.modules.flatMap((m) => (m.afterItemMarked ? [m.afterItemMarked.bind(m)] : [])),
+        undoing: this.opts.modules.flatMap((m) => (m.beforeItemUndo ? [m.beforeItemUndo.bind(m)] : [])),
         gestures: new Map(this.opts.modules.flatMap((m) => Object.entries(m.itemGestures ?? {}))),
       },
       projectCreateHooks: new Map(this.opts.modules.flatMap((m) => (m.afterProjectCreate ? [[m.id, m.afterProjectCreate.bind(m)] as const] : []))),
+      projectMigrationHooks: new Map(this.opts.modules.flatMap((m) => (m.afterProjectMigrate ? [[m.id, m] as const] : []))),
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),
     });
     session.methods.installBuiltins();
@@ -445,6 +454,25 @@ export class WorkspaceManager {
       /* compte du système illisible (rare) : nom du profil */
     }
     return { user: account || actor.name, account: account !== '', ...(this.opts.stationId ? { station: this.opts.stationId } : {}) };
+  }
+
+  /** Relecture de tous les fichiers conservés avant une mise à jour : annoncée, l'application répond, et la personne peut annuler (D-619). */
+  private async inspectBeforeUpdate(db: Db, directory: string, elsewhere: boolean, opts: OpenOptions): Promise<ReturnType<typeof inspectFilesOnDisk>> {
+    const steps = inspectSteps(db, directory, elsewhere, true);
+    const report = (doneBytes: number, totalBytes: number) => opts.onProgress?.({ phase: 'Contrôle des fichiers de l’Espace de travail', detail: null, doneBytes, totalBytes, currentEntry: null, cancellable: true });
+    report(0, 0);
+    let last = Date.now();
+    // La première étape est affichée avant la première lecture.
+    await new Promise((done) => setImmediate(done));
+    for (;;) {
+      if (opts.signal?.aborted) throw openingCancelledError();
+      const step = steps.next();
+      if (step.done) return step.value;
+      if (Date.now() - last < INSPECT_SLICE_MS) continue;
+      report(step.value.done, step.value.total);
+      await new Promise((done) => setImmediate(done));
+      last = Date.now();
+    }
   }
 
   /**
@@ -688,7 +716,7 @@ export class WorkspaceManager {
       const pending = pendingMigrations(db, this.migrations());
       this.verified.load();
       const inspected = pending.length > 0
-        ? { ...inspectFilesOnDisk(db, directory, documentsFolder !== null, true), toHash: [] }
+        ? { ...(await this.inspectBeforeUpdate(db, directory, documentsFolder !== null, opts)), toHash: [] }
         : quickInspect(db, directory, manifest.id, this.verified, { skipDocuments: documentsFolder !== null, withAttachments: true });
       const missingDocument = inspected.problems.find((p) => p.problem === 'missing' && p.path.startsWith(DOCUMENTS_FILES_PREFIX));
       if (missingDocument && documentsFolder === null && !opts.withoutMissingDocuments && documentsRangedOutside(db)) throw fileProblemError(missingDocument);
@@ -699,7 +727,7 @@ export class WorkspaceManager {
       // Mise à jour de l'espace : elle exige une sauvegarde de sécurité complète, qui ne garde jamais une pièce abîmée comme
       // bonne. Refus net, avec les pièces nommées et quoi faire, avant toute sauvegarde ou modification (relecture D-372).
       const blocking = inspected.problems.filter((p) => p.table !== 'card_files' && p.table !== 'meeting_attachments');
-      if (pending.length > 0 && blocking.length > 0) throw damagedBeforeUpdateError(blocking);
+      if (pending.length > 0 && blocking.length > 0 && (!canLeaveOut(blocking) || listSha256(blocking) !== opts.updateWithoutFiles)) throw damagedBeforeUpdateError(blocking);
       // F2 (DATA-N15) : fichier de clé recréé, ou remis d'après sa copie de secours, et copie de secours tenue à jour, avant la
       // sauvegarde de sécurité d'une mise à jour (qui doit emporter la clé). Base déjà ouverte avec cette clé et contrôlée.
       // Jamais bloquant pour une simple remise en état (dossier en lecture seule : retentée à la prochaine ouverture) ; une
@@ -757,6 +785,7 @@ export class WorkspaceManager {
             db,
             pending,
             appVersion: this.opts.appVersion,
+            ...(blocking.length > 0 ? { leftOut: blocking } : {}),
             progress: (step) => report(step),
             ...(this.opts.secretsForModule ? { secrets: this.opts.secretsForModule(m.id) } : {}),
             ...(this.opts.vaultInfo ? { vault: this.opts.vaultInfo() } : {}),
@@ -969,17 +998,26 @@ function precheckWorkspaceKey(directory: string, dbPath: string, keys: StationKe
 export const DAMAGED_DATABASE_MESSAGE =
   'La base de données de l’Espace de travail est endommagée ou illisible. Ne modifiez pas le dossier de l’Espace de travail : faites-en d’abord une copie complète, puis restaurez votre dernière sauvegarde (« Restaurer une sauvegarde » sur l’accueil). La copie garde les données d’origine si une récupération est tentée plus tard.';
 
+/** Avant une mise à jour, le contrôle des fichiers rend la main au moins à ce rythme, entre deux fichiers. */
+const INSPECT_SLICE_MS = 40;
+
+/** Absent, ou présent avec un autre contenu : la mise à jour peut se faire sans lui. Un lien ou un accès refusé se règle d'abord. */
+const canLeaveOut = (problems: readonly FileProblem[]): boolean => problems.every((p) => p.problem === 'missing' || p.problem === 'altered');
+
 /**
  * Espace à mettre à jour alors que des pièces conservées sont absentes ou abîmées : la sauvegarde de sécurité qui précède la
  * mise à jour est impossible sans les enregistrer comme bonnes. Rien n'est modifié ; les pièces sont nommées.
  */
+/** Empreinte de la liste des fichiers en défaut, quel que soit leur ordre : l'accord de la personne ne vaut que pour cette liste. */
+const listSha256 = (problems: readonly FileProblem[]): string => sha256(JSON.stringify(problems.map((p) => [p.table, p.path, p.sha256, p.problem].join('\n')).sort()));
+
 function damagedBeforeUpdateError(problems: readonly FileProblem[]): PosError {
   const names = [...new Set(problems.map((p) => expectedFileName(p.path.startsWith(DOCUMENTS_FILES_PREFIX) ? p.path.slice(DOCUMENTS_FILES_PREFIX.length) : p.path)))];
   const shown = names.slice(0, 3).map((n) => `« ${n} »`).join(', ') + (names.length > 3 ? ` et ${names.length - 3} autre${names.length - 3 > 1 ? 's' : ''}` : '');
   return new PosError(
     'WORKSPACE_INVALID',
-    `Cette version du logiciel doit mettre à jour l’Espace de travail, après une sauvegarde de sécurité complète. Or ${names.length > 1 ? 'des fichiers conservés sont absents ou modifiés' : 'un fichier conservé est absent ou modifié'} : ${shown}. L’Espace de travail n’a pas été modifié. Remettez le fichier d’origine à sa place dans le dossier de l’Espace de travail (par exemple depuis la quarantaine de l’antivirus), ou rouvrez-le avec la version précédente du logiciel pour le remplacer par « Fichiers à vérifier », ou restaurez une sauvegarde.`,
-    { integrity: 'damaged_before_update', files: problems.slice(0, 20).map((p) => ({ path: p.path, problem: p.problem })), count: problems.length },
+    `Cette version du logiciel doit mettre à jour l’Espace de travail, après une sauvegarde de sécurité complète. Or ${names.length > 1 ? 'des fichiers conservés sont absents ou modifiés' : 'un fichier conservé est absent ou modifié'} : ${shown}. L’Espace de travail n’a pas été modifié. Remettez le fichier d’origine à sa place dans le dossier de l’Espace de travail (par exemple depuis la quarantaine de l’antivirus)${canLeaveOut(problems) ? ', ou faites la mise à jour sans lui' : ', ou rendez-le lisible'}, ou restaurez une sauvegarde.`,
+    { integrity: 'damaged_before_update', canLeave: canLeaveOut(problems), files: problems.slice(0, 20).map((p) => ({ path: p.path, problem: p.problem })), count: new Set(problems.map((p) => p.path)).size, list: listSha256(problems) },
   );
 }
 

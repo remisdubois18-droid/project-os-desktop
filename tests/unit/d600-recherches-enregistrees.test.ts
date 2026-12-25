@@ -38,4 +38,10 @@ describe('critères', () => {
     expect(hasCriteria({ type: ' ', without: '' })).toBe(false);
   });
   it('mots à écarter : une lettre seule ne compte pas', () => expect(excludedWords({ without: 'à Relire' })).toEqual(['relire']));
+  it('mots à écarter : découpés comme les mots cherchés, ponctuation et guillemets compris', () => {
+    expect(excludedWords({ without: 'archive, brouillon' })).toEqual(['archive', 'brouillon']);
+    expect(excludedWords({ without: 'archive,brouillon ; « Relire »' })).toEqual(['archive', 'brouillon', 'relire']);
+    expect(excludedWords({ without: '3,5' })).toEqual(['3,5']);
+    expect(hasCriteria({ without: ' , ' })).toBe(false);
+  });
 });

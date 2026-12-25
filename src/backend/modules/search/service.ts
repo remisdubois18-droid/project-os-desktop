@@ -13,6 +13,7 @@
  */
 import { withProjectCode } from '../../../core/domain/qualified-ref';
 import { PosError } from '../../../core/contracts/errors';
+import type { ProjectStatus } from '../../../core/contracts/entities';
 import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchState } from '../../../core/contracts/api/search';
 import { circuitSummary, type CircuitState, type VisaVerdict } from '../../../core/doc-reviews';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -22,9 +23,9 @@ import { resolveMeetingsConfig, meetingTypeOf } from '../../../core/meetings/con
 import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-rank';
 import { projectPrefix, splitQualified } from '../../../core/domain/qualified-ref';
 import { excludedWords, factsMatch, hasCriteria, searchFacts, typeMatches, type SearchCriteria } from '../../../core/domain/search-filters';
-import { matchText, parseQuery, searchFold, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
+import { matchText, parseQuery, searchFold, trimPunctuation, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import { keptContentsOf } from '../../workspace/kept-contents';
-import { withProjectBoards } from '../../../core/domain/project-boards';
+import { HIDDEN_CARDS_SERVICE, type HiddenCards } from '../../../core/domain/board-archive';
 import type { WorkspaceSession } from '../../workspace/session';
 import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { SearchTextIndex, type Candidates, type IndexKind } from './text-index';
@@ -51,6 +52,7 @@ interface ProjectRow {
   fields: string;
   method_key: string;
   method_version: string;
+  status: ProjectStatus;
   updated_at: string;
   deleted_at: string | null;
 }
@@ -152,6 +154,12 @@ const byDue = (row: SearchRawRow): number => (row.facts?.due ? Number(row.facts.
 
 const yieldTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
+/** Textes des champs d'une fiche, les longs d'abord (`description`), puis les champs courts (`field`) : même poids, même lecture. */
+function textsByLength(fields: Parameters<typeof fieldTexts>[0], values: Parameters<typeof fieldTexts>[1], skip?: ReadonlySet<string>): [SearchField, string][] {
+  const of = (type: 'longtext' | 'text', field: SearchField) => fieldTexts(fields.filter((f) => f.type === type), values, skip).map((t): [SearchField, string] => [field, t]);
+  return [...of('longtext', 'description'), ...of('text', 'field')];
+}
+
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes ; tout le reste n'est pas un texte à chercher. */
 function textOf(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -196,10 +204,11 @@ export class SearchService {
   }
 
   async run(p: SearchRunParams): Promise<SearchRawResult> {
-    // RCD-19 : « SIRH · A-3 », recopié d'un écran, cherche « A-3 » dans les projets dont c'est le préfixe.
+    // RCD-19 : « SIRH · A-3 », recopié d'un écran (même entre guillemets), cherche « A-3 » dans les projets dont c'est le préfixe.
     const all = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
     const split = splitQualified(p.query);
-    const named = split ? all.filter((r) => searchFold(projectPrefix(r)) === searchFold(split.prefix)) : [];
+    const key = (prefix: string): string => trimPunctuation(searchFold(prefix));
+    const named = split ? all.filter((r) => key(projectPrefix(r)) === key(split.prefix)).filter((r) => !split.loose || this.s.db.get('SELECT 1 AS x FROM items WHERE project_id = ? AND ref = ?', r.id, split.rest.toUpperCase())) : [];
     const projects = named.length > 0 ? named : all;
     const filtered = hasCriteria(p.criteria);
     const parsed = parseQuery(split && named.length > 0 ? split.rest : p.query);
@@ -207,6 +216,9 @@ export class SearchService {
     if (parsed.problem === 'short') throw new PosError('VALIDATION', SEARCH_TOO_SHORT);
     if (parsed.problem === 'empty' && !filtered) throw new PosError('VALIDATION', 'Tapez ce que vous cherchez.');
     const words = parsed.words;
+    // Un statut ou une échéance demande ce qui reste à suivre : un projet clôturé ou archivé n'est lu que si on le demande.
+    const activeOnly = (p.criteria?.status !== undefined || p.criteria?.due !== undefined) && !p.includeArchived && p.projectId === undefined;
+    const statusOf = new Map(projects.map((r) => [r.id, r.status]));
     const types = new Set<string>();
     const wants = (kind: SearchKind): boolean => (!filtered || kind === 'card' || kind === 'meeting') && (p.kinds === undefined || p.kinds.includes(kind));
     const rows: SearchRawRow[] = [];
@@ -228,7 +240,8 @@ export class SearchService {
         }
         if (rows.length >= 2 * SEARCH_RAW_MAX) keepSoonest();
       }
-      rows.push(row);
+      const status = statusOf.get(row.projectId);
+      rows.push(status === undefined || status === 'active' ? row : { ...row, projectState: status });
       return true;
     };
 
@@ -244,6 +257,7 @@ export class SearchService {
       const projectDeleted = row.deleted_at !== null;
       // Un projet supprimé n'est cherché qu'avec la case « corbeille » ; ses éléments suivent.
       if (projectDeleted && !p.includeTrash) continue;
+      if (activeOnly && row.status !== 'active') continue;
       if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add, this.definitionOf(row));
       if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file')) {
         let def: MethodDefinition | null = null;
@@ -253,7 +267,7 @@ export class SearchService {
           def = null; // méthode introuvable : le projet n'a pas d'éléments cherchables, jamais une exception
         }
         if (def) {
-          const archived = this.archivedIds(row.id, def);
+          const archived = this.s.service<HiddenCards>(HIDDEN_CARDS_SERVICE, () => () => new Set())(row.id);
           if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => full, archived, ids(row.id, 'item'), types);
           if (wants('comment') && !full) await this.commentRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'comment'));
           if (wants('case') && !full) await this.caseRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'case'));
@@ -280,8 +294,8 @@ export class SearchService {
   private projectRow(row: ProjectRow, deleted: boolean, words: readonly string[], add: (r: SearchRawRow) => boolean, def: MethodDefinition | null): void {
     const fields: SearchRawField[] = [];
     // FUN-N22 : textes de la fiche du projet (objectifs, contexte, besoin…) lus comme sa description.
-    const sheet = def ? fieldTexts(def.projectFields, parseFields(row.fields) ?? {}) : [];
-    for (const [field, text] of [['name', row.name], ['code', row.code ?? ''], ['description', row.description], ...sheet.map((t) => ['description', t])] as [SearchField, string][]) {
+    const sheet = def ? textsByLength(def.projectFields, parseFields(row.fields) ?? {}) : [];
+    for (const [field, text] of [['name', row.name], ['code', row.code ?? ''], ['description', row.description], ...sheet] as [SearchField, string][]) {
       const m = matchText(text, words);
       if (m.hits.length > 0) fields.push({ field, hits: m.hits, snippet: m.snippet });
     }
@@ -311,7 +325,7 @@ export class SearchService {
     wants: (k: SearchKind) => boolean,
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
-    archivedSet: Set<string>,
+    archivedSet: ReadonlySet<string>,
     only: Ids,
     typesSeen: Set<string>,
   ): Promise<void> {
@@ -328,6 +342,7 @@ export class SearchService {
       for (const r of this.s.db.all<{ meeting_id: string; name: string }>(SQL.meetingParticipants, project.id)) (participants.get(r.meeting_id) ?? participants.set(r.meeting_id, []).get(r.meeting_id)!).push(r.name);
     }
     const archived = archivedSet;
+    const marked = new Set(this.s.db.all<{ item_id: string }>(SQL.doneCards, project.id).map((r) => r.item_id));
     const today = this.s.today();
     const criteria = p.criteria ?? {};
     const excluded = excludedWords(criteria);
@@ -347,7 +362,7 @@ export class SearchService {
         if (!wants(kind)) continue;
         const values = parseFields(item.fields || '{}');
         if (!values && !isMeeting) continue; // fiche illisible : la ligne est ignorée, jamais une exception
-        const facts = searchFacts(def, { typeKey: item.type_key, state: item.state, fields: values ?? {} }, today);
+        const facts = searchFacts(def, { typeKey: item.type_key, state: item.state, fields: values ?? {} }, today, marked.has(item.id));
         if (!factsMatch(criteria, facts, today)) continue;
         // « Sans responsable » : seulement ce qui peut en avoir un (une réunion n'en a pas).
         if (criteria.people?.length === 0 && !type.roles?.assignee) continue;
@@ -365,7 +380,7 @@ export class SearchService {
           // Notes générales et points de l'ordre du jour : un champ « note » par morceau ; le filtre de droits les retire pour qui ne lit pas la réunion.
           push('note', details.get(item.id)?.general_notes ?? '');
           for (const a of agenda.get(item.id) ?? []) {
-            push('note', a.title);
+            push('agenda', a.title);
             push('note', a.notes);
           }
           for (const n of participants.get(item.id) ?? []) push('assignee', n);
@@ -373,10 +388,11 @@ export class SearchService {
           if (values) {
             // Description d'une carte : texte sans marques ; d'un lien, son texte sans son adresse (FINITIONS-D280 F3, EDITEUR-D4).
             // Nom, code et description d'un projet : lus comme avant.
-            push('description', renderPlain(textOf(roleValue(type, 'description', values))));
+            // Une méthode peut décrire un élément par un champ court : ce n'est alors pas un texte long.
+            push(type.fields.find((f) => f.key === type.roles?.description)?.type === 'text' ? 'field' : 'description', renderPlain(textOf(roleValue(type, 'description', values))));
             push('assignee', textOf(roleValue(type, 'assignee', values)));
             // FUN-N22 : autres champs texte de la fiche (« Ce qui est mis en production », justification…).
-            for (const t of fieldTexts(type.fields, values, itemSkip(type.roles))) push('description', t);
+            for (const [field, t] of textsByLength(type.fields, values, itemSkip(type.roles))) push(field, t);
           }
         }
         if (unwanted || !covers(fields, words.length)) continue;
@@ -417,7 +433,7 @@ export class SearchService {
     p: SearchRunParams,
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
-    archived: Set<string>,
+    archived: ReadonlySet<string>,
     only: Ids,
   ): Promise<void> {
     if (only?.length === 0) return;
@@ -470,7 +486,7 @@ export class SearchService {
     p: SearchRunParams,
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
-    archived: Set<string>,
+    archived: ReadonlySet<string>,
     only: Ids,
   ): Promise<void> {
     if (only?.length === 0) return;
@@ -596,7 +612,7 @@ export class SearchService {
     p: SearchRunParams,
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
-    archived: Set<string>,
+    archived: ReadonlySet<string>,
     parent: 'card' | 'meeting',
     only: Ids,
   ): Promise<void> {
@@ -678,30 +694,6 @@ export class SearchService {
     // Ordre des identifiants croissant : le dernier circuit lu pour une version est le plus récent.
     for (const c of this.s.db.all<{ id: string; document_id: string; version_id: string; state: CircuitState }>(SQL.reviewCircuits, projectId)) {
       out.set(c.version_id, { documentId: c.document_id, state: c.state, verdicts: byCircuit.get(c.id) ?? [] });
-    }
-    return out;
-  }
-
-  /**
-   * Cartes archivées d'un projet : archivées une à une, ou rangées dans une colonne archivée d'un tableau dont elles sont d'un type
-   * (même règle que le module des tableaux, lue en SQL). Un projet sans vue Kanban ne masque rien.
-   */
-  private archivedIds(projectId: string, def: MethodDefinition): Set<string> {
-    const out = new Set<string>();
-    const boards = withProjectBoards(def, this.s.projects.boards(projectId)).views.filter((v) => v.kind === 'kanban');
-    if (boards.length === 0) return out;
-    for (const r of this.s.db.all<{ item_id: string }>(SQL.archivedCards, projectId)) out.add(r.item_id);
-    const types = new Map(boards.map((v) => [v.key, this.s.projects.boardHolds(projectId, v)]));
-    const itemTypes = new Map<string, string>();
-    for (const r of this.s.db.all<{ item_id: string; view_key: string }>(SQL.archivedColumnCards, projectId)) {
-      const allowed = types.get(r.view_key);
-      if (!allowed || out.has(r.item_id)) continue;
-      let type = itemTypes.get(r.item_id);
-      if (type === undefined) {
-        type = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', r.item_id)?.type_key ?? '';
-        itemTypes.set(r.item_id, type);
-      }
-      if (allowed({ id: r.item_id, typeKey: type })) out.add(r.item_id);
     }
     return out;
   }

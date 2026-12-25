@@ -1,0 +1,217 @@
+/**
+ * RCD-08 (D-619) : fabrique de l'Espace de travail COMPLET de la version 0.9.1, gardé dans `tests/fixtures/espaces-livres/`.
+ *
+ * Il ne tourne pas dans la suite. Dans une copie de travail du commit de la version remise (`docs/exploitation/REMISE_INSTALLATEUR.md`,
+ * étape 6), rangez ce fichier dans `tests/integration/` avec l'extension `.test.ts`, puis :
+ *   FABRIQUE_SORTIE=<dossier> FABRIQUE_RACINE=/espace-essai npx vitest run tests/integration/<fichier> --testTimeout 600000
+ * `FABRIQUE_RACINE` : dossier neuf au nom neutre, car des chemins du poste restent dans l'espace ; effacez-le ensuite.
+ *
+ * Données inventées, mots de passe d'essai, aucun réseau. Le montage des essais du fichier de projet (`f1a-montage.ts`) remplit presque toutes les
+ * tables d'un projet ; le reste passe par l'API, comme l'écran. Produit :
+ *   - `0.9.1-complet.posbackup` : l'espace de Camille (projets, corbeille, projet dans son dossier, un prêt en cours, un prêt rendu) ;
+ *   - `0.9.1-complet-pret.posprojet` : le fichier du prêt en cours ; `0.9.1-complet-projet.posprojet` : un projet donné à lire ;
+ *   - `0.9.1-complet.json` : la description, avec ce que la 0.9.1 lit par l'API.
+ */
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { newId } from '../../src/core/domain/ids';
+import { p as docx, writeDocx } from '../fixtures/documents/docx-builder';
+import { openWorkspaceDbWithPassword, type TestEnv } from '../helpers/backend';
+import { METHOD_KEY, demenagementMethod, seedDemenagement, seedExtras, seedTableauLibre } from './f1a-montage';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+const VERSION = '0.9.1';
+const NOM = `${VERSION}-complet`;
+const SORTIE = process.env.FABRIQUE_SORTIE!;
+const RACINE = process.env.FABRIQUE_RACINE!;
+const MDP_ESPACE = 'essai-espace-091-complet';
+const MDP_COPIE = 'essai-sauvegarde-091-complet';
+
+const poste = (nom: string, personne: string) => {
+  const reglages = join(RACINE, nom, 'poste');
+  mkdirSync(reglages, { recursive: true });
+  const app = new BackendApp({ settingsDir: reglages, appName: 'Project OS', appVersion: VERSION, platform: process.platform, desktop: false, defaultWorkspacesDir: join(RACINE, nom, 'espaces'), defaultUserName: personne, secrets: new MemorySecretStore() });
+  const call = async (m: string, p?: Any): Promise<Any> => {
+    const r = await app.invoke(m, p);
+    if (!r.ok) throw new Error(`${m} → ${r.error.code} ${r.error.message} ${JSON.stringify(r.error.details ?? null).slice(0, 600)}`);
+    return r.data;
+  };
+  return { app, call };
+};
+type Poste = ReturnType<typeof poste>;
+const dossier = (...noms: string[]) => {
+  const d = join(RACINE, ...noms);
+  mkdirSync(d, { recursive: true });
+  return d;
+};
+const fichier = (nom: string, contenu: string | Uint8Array) => {
+  const f = join(dossier('recu'), nom);
+  writeFileSync(f, contenu);
+  return f;
+};
+const chemin = (donne: Any): string => join(donne.folderPath, donne.fileName);
+async function reconnaitre(de: Poste, projectId: string, a: Poste, nom: string): Promise<void> {
+  const filePath = join(dossier('recu'), `presentation-${nom.split(' ')[0]}.posprojet`);
+  await de.call('projectfile.createSigner', {});
+  await de.call('projectfile.build', { projectId, filePath, plain: true });
+  await a.call('projectfile.recognize', { filePath, name: nom });
+}
+async function prendre(p: Poste, filePath: string): Promise<void> {
+  const vu = await p.call('projectfile.inspect', { filePath });
+  await p.call('projectfile.take', { filePath, expected: { bodySha256: vu.bodySha256, offerId: vu.relay.offer?.relayId ?? null, motiveRequired: vu.relay.motiveRequired, signerFingerprint: vu.signature.fingerprint } });
+}
+
+/** Valeurs que le contrôle d'une table impose et que son seul type ne dit pas. */
+const PRECISIONS: Record<string, Record<string, unknown>> = {
+  connector_m365_accounts: { auth_state: 'reconnect' },
+  portfolio_requests: { project_id: null },
+  provider_data_settings: { id: 'space' },
+  survey_defs: { threshold: 5 },
+  timesheets_visas: { state: 'approved', reason: null },
+};
+/** Tables propres à une opération en cours, ou que l'ouverture vide elle-même : jamais remplies ici. */
+const LAISSEES = new Set(['project_takes_begun', 'project_folder_moves', 'project_folder_move_files', 'project_folder_removals', 'project_copies', 'project_copy_folders', 'project_copy_keys', 'project_copy_own_signatures', 'project_copy_versions', 'trash_pending_files', 'extension_versions', 'recordings', 'recording_captures']);
+/**
+ * Une ligne plausible dans chaque table restée vide, d'après ses colonnes, ses clés étrangères et ses contrôles : l'essai prouve qu'une mise à
+ * jour ne perd ni ne change une ligne, quelle que soit la table. Rend les tables qui n'ont pas pu être remplies.
+ */
+function remplir(db: Any, projectId: string, itemId: string): string[] {
+  const noms = db.all("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name") as { name: string; sql: string }[];
+  let reste = noms.filter((t) => !LAISSEES.has(t.name) && Number(db.get(`SELECT COUNT(*) AS n FROM "${t.name}"`).n) === 0);
+  const echecs = new Map<string, string>();
+  for (let tour = 0; tour < 6 && reste.length; tour++) {
+    reste = reste.filter(({ name, sql }) => {
+      const cles = new Map((db.all(`SELECT "from", "table", "to" FROM pragma_foreign_key_list('${name}')`) as Any[]).map((k) => [k.from, k]));
+      const valeurs = (json: string): Any[] | null => {
+        const out: Any[] = [];
+        for (const c of db.all(`SELECT name, type, pk, "notnull" AS exige FROM pragma_table_info('${name}')`) as Any[]) {
+          const cle = cles.get(c.name);
+          const impose = PRECISIONS[name];
+          if (impose && c.name in impose) {
+            out.push(impose[c.name]);
+            continue;
+          }
+          const choix = new RegExp(`\\b${c.name}\\b[^,]*?\\bIN \\(([^)]*)\\)`).exec(sql)?.[1];
+          if (cle) {
+            const v = db.get(`SELECT "${cle.to ?? 'id'}" AS v FROM "${cle.table}" LIMIT 1`)?.v ?? null;
+            if (v === null && c.exige) return null;
+            out.push(v);
+          } else if (choix) out.push(choix.includes("'") ? /'([^']*)'/.exec(choix)![1] : Number(choix.split(',')[0]));
+          else if (c.name === 'project_id') out.push(projectId);
+          else if (/item_id|document_id|meeting_id/.test(c.name)) out.push(itemId);
+          else if (/INT/.test(c.type)) out.push(1);
+          else if (/REAL|NUM/.test(c.type)) out.push(1.5);
+          else if (/BLOB/.test(c.type)) out.push(Buffer.from('octets d’essai'));
+          else if (/sha256|hash|fingerprint/.test(c.name)) out.push('ab'.repeat(32));
+          else if (/(^|_)(at|until|since|seen)$/.test(c.name)) out.push('2026-11-02T08:30:00.000Z');
+          else if (/date|day|(^|_)(from|to|week|start|end)$/.test(c.name)) out.push('2026-11-02');
+          else if (c.pk || /_id$|^id$/.test(c.name)) out.push(newId());
+          else out.push(json === 'texte' ? `« ${c.name} » d’essai 🙂` : json);
+        }
+        return out;
+      };
+      for (const json of ['texte', '[]', '{}']) {
+        const v = valeurs(json);
+        if (!v) { echecs.set(name, 'clé étrangère sans ligne'); return true; }
+        try {
+          db.run(`INSERT INTO "${name}" VALUES (${v.map(() => '?').join(', ')})`, ...v);
+          echecs.delete(name);
+          return false;
+        } catch (e) {
+          echecs.set(name, (e as Error).message);
+        }
+      }
+      return true;
+    });
+  }
+  return [...echecs].map(([t, pourquoi]) => `${t} : ${pourquoi}`);
+}
+
+it(`fabrique l’Espace de travail complet de la version ${VERSION}`, async () => {
+  mkdirSync(SORTIE, { recursive: true });
+  const p = poste('camille', 'Camille Martin');
+  const directory = join(RACINE, 'camille', 'espaces', 'complet');
+  await p.call('workspace.create', { directory, name: `Espace livré ${VERSION} complet`, password: MDP_ESPACE });
+  await p.call('methods.importDefinition', { definition: demenagementMethod() });
+  const app = { call: (m: string, x?: Any) => p.call(m, x), requireSession: () => p.app.requireSession() } as unknown as Parameters<typeof seedDemenagement>[0];
+  const graine = await seedDemenagement(app, { root: dossier('recu') } as unknown as TestEnv);
+  const extras = await seedExtras(app, graine);
+  await seedTableauLibre(app);
+  // Le montage inscrit un lot d'import sans son fichier : il est posé, comme l'aurait fait l'import.
+  mkdirSync(join(directory, 'files', 'imports', extras.batchId), { recursive: true });
+  writeFileSync(join(directory, 'files', 'imports', extras.batchId, 'taches.csv'), 'x');
+  p.app.requireSession().db.run('UPDATE import_batches SET size = 1 WHERE id = ?', extras.batchId);
+
+  // Méthodes fournies, avec des champs remplis, un état changé, un élément et un projet à la corbeille.
+  for (const [name, code, methodKey] of [['Refonte de l’intranet', 'INT', 'builtin.simple'], ['Nouvelle salle', 'SAL', 'builtin.phases']] as const) {
+    const { id } = await p.call('projects.create', { name, code, methodKey });
+    const { definition } = await p.call('methods.get', { key: methodKey, version: (await p.call('projects.get', { id })).project.methodVersion });
+    for (const type of definition.objectTypes as Any[]) await p.call('items.create', { projectId: id, typeKey: type.key, title: `${type.label} « déjà » 🙂` }).catch(() => undefined); // un champ exigé : ce type est laissé
+    const [premier, second] = await p.call('items.list', { projectId: id });
+    await p.call('cardfile.add', { itemId: premier.id, sourcePath: fichier(`${code}.txt`, `Pièce de ${name}\n`) });
+    await p.call('items.delete', { id: second.id, rev: second.rev });
+  }
+  const jete = await p.call('projects.create', { name: 'Projet abandonné', code: 'ABA', methodKey: 'builtin.simple' });
+  await p.call('items.create', { projectId: jete.id, typeKey: 'action', title: 'Jamais faite' });
+  await p.call('projects.delete', { id: jete.id, rev: (await p.call('projects.get', { id: jete.id })).project.rev });
+
+  // Projet rangé dans son propre dossier.
+  const ecole = await p.call('projects.create', { name: 'École', code: 'ECO', methodKey: METHOD_KEY });
+  const carte = await p.call('items.create', { projectId: ecole.id, typeKey: 'action', title: 'L’œuvre <b>vue</b> à 100 %', fields: { responsable: 'Zoé Quillet', charge: 2.5 } });
+  await p.call('cardfile.add', { itemId: carte.id, sourcePath: fichier('photo.bin', Buffer.from(Array.from({ length: 5_000 }, (_, i) => (i * 31) % 256))) });
+  await p.call('documents.importFile', { projectId: ecole.id, typeKey: 'document', sourcePath: fichier('devis.txt', 'Devis inventé, 12 000 €\n'), title: 'Devis' });
+  await p.call('projectfolder.move', { projectId: ecole.id, folderPath: dossier('entreprise', 'ecole') });
+
+  // Modèle de document en brouillon, dont la 0.9.1 ne comprend pas les parties sous condition ; réunion avec pièce jointe et compte rendu.
+  await p.call('documents.importTemplate', { sourcePath: writeDocx(join(dossier('recu'), 'modele.docx'), docx('{{si objectif}}') + docx('Objectif : {{objectif}}') + docx('{{fin si}}'), 'En-tête'), name: 'Note à parties', methodKey: METHOD_KEY, typeKey: 'document' });
+  const reunion = (await p.call('meetings.schedule', { projectId: ecole.id, title: 'Revue', date: '2026-12-10' })).meeting;
+  await p.call('meetings.addAttachment', { meetingId: reunion.id, sourcePath: fichier('ordre.txt', 'Ordre du jour') });
+  await p.call('meetings.updateNotes', { meetingId: reunion.id, generalNotes: 'Notes « utiles »' });
+  await p.call('meetings.generateMinutes', { meetingId: reunion.id });
+
+  // Prêts à Marie : un en cours, un rendu et repris.
+  await p.call('documents.setFolder', { folderPath: dossier('entreprise', 'partage') });
+  const m = poste('marie', 'Marie Petit');
+  await m.call('workspace.create', { directory: join(RACINE, 'marie', 'espaces', 'marie'), name: 'Espace de Marie', password: MDP_ESPACE });
+  await m.call('documents.setFolder', { folderPath: dossier('entreprise', 'partage-marie') });
+  await reconnaitre(p, ecole.id, m, 'Camille Martin');
+  await reconnaitre(m, (await m.call('projects.create', { name: 'Présentation', code: 'PMA', methodKey: 'builtin.simple' })).id, p, 'Marie Petit');
+  const pret = async (name: string, code: string) => {
+    const { id } = await p.call('projects.create', { name, code, methodKey: METHOD_KEY });
+    await p.call('items.create', { projectId: id, typeKey: 'action', title: `Action de ${name}` });
+    return { id, fichier: chemin(await p.call('projectfile.give', { projectId: id, plain: true, to: 'Marie Petit', until: '2027-06-30' })) };
+  };
+  const rendu = await pret('Projet rendu', 'REN');
+  await prendre(m, rendu.fichier);
+  await m.call('items.create', { projectId: rendu.id, typeKey: 'action', title: 'Faite par Marie' });
+  await prendre(p, chemin(await m.call('projectfile.handBack', { projectId: rendu.id, plain: true })));
+  const enCours = await pret('Projet prêté', 'PRE');
+  copyFileSync(enCours.fichier, join(SORTIE, `${NOM}-pret.posprojet`));
+  await p.call('projectfile.build', { projectId: graine.projectId, filePath: join(SORTIE, `${NOM}-projet.posprojet`), plain: true });
+  m.app.dispose();
+
+  const vides = remplir(p.app.requireSession().db, graine.projectId, carte.id);
+  writeFileSync(join(SORTIE, 'vides.txt'), vides.join('\n'));
+  const sauvegarde = await p.call('backup.create', { destination: join(SORTIE, `${NOM}.posbackup`), password: MDP_COPIE });
+  /** Ce que la personne voit, relevé par cette version ; l'essai du dépôt doit lire la même chose. */
+  const projets = (await p.call('projects.list', {})) as Any[];
+  const vus: Any = {};
+  for (const { id, code, name } of projets.map((x) => x.project ?? x)) {
+    const elements = (await p.call('items.list', { projectId: id })) as Any[];
+    vus[code ?? name] = { id, elements: Object.fromEntries(elements.map((e) => [e.ref, { titre: e.title, etat: e.state, champs: e.fields }])) };
+  }
+  p.app.dispose();
+  const db = openWorkspaceDbWithPassword(directory, MDP_ESPACE, { readOnly: true });
+  const tables: Record<string, number> = {};
+  for (const { name } of db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")) tables[name] = Number(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM "${name}"`)!.n);
+  const migrations = db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY rowid').map((r) => r.id);
+  db.close();
+  const description = { version: VERSION, commit: process.env.FABRIQUE_COMMIT ?? '', espace: `Espace livré ${VERSION} complet`, motDePasseEspace: MDP_ESPACE, motDePasseSauvegarde: MDP_COPIE, pretEnCours: enCours.id, pretRendu: rendu.id, projetDonne: graine.projectId, migrations, tables, vus };
+  writeFileSync(join(SORTIE, `${NOM}.json`), `${JSON.stringify(description, null, 1)}\n`);
+  expect(sauvegarde).toBeTruthy();
+  expect(Object.values(tables).filter((n) => n > 0).length).toBeGreaterThan(120);
+});

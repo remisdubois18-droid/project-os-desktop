@@ -79,7 +79,7 @@ export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectCon
                 <th scope="col">Dernière revue</th>
                 <th scope="col">Prochaine revue</th>
                 <th scope="col">Revue</th>
-                {residual && <th scope="col">Résiduel</th>}
+                {residual && <th scope="col">Après traitement</th>}
                 {writable && <th scope="col">Action</th>}
               </tr>
             </thead>

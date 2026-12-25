@@ -11,6 +11,7 @@ import { useQuery } from '../../api/hooks';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
 import { DecisionRegisterTable } from './DecisionRegister';
 
@@ -33,6 +34,7 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
       <h2 id="decisions-tab-title" className="sr-only">
         Registre des décisions
       </h2>
+      <MethodUpdateNote ctx={ctx} screen="decisions" />
       <ErrorBanner error={reg.error} title="Registre des décisions non lu." />
       {!reg.data && !reg.error && <Spinner />}
       {reg.data && (
@@ -48,7 +50,7 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
               {writable &&
                 // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
                 types.map((t, i) => (
-                  <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.key)}>
+                  <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.key)}>
                     {types.length === 1 ? 'Nouvelle décision' : `Nouveau : ${t.label}`}
                   </Button>
                 ))}

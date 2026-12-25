@@ -39,6 +39,9 @@ export const RELAY_LIMITS = {
   soonDays: 3,
 } as const;
 
+/** Longueur du motif telle que les écrans et les refus l'annoncent. */
+export const MOTIVE_LENGTH = `${RELAY_LIMITS.motiveMin} à ${RELAY_LIMITS.motiveMax} caractères`;
+
 export const RELAY_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const uuid = z.string().regex(UUID_PATTERN);

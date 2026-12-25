@@ -1,6 +1,6 @@
 /** Personnes dont l'écran « Mes jours de travail » écrit les jours. */
 import type { WorkcalPerson, WorkcalSelf, WorkcalWithdrawn } from '../../../core/contracts/api/workcal';
-import { sameName } from '../../../core/domain/workcal-resolve';
+import { personNamed, sameName } from '../../../core/domain/workcal-resolve';
 
 /** Jours rattachés à un identifiant (`account`, anciennes lignes) ou à un nom (`name`), jamais les deux. */
 export interface Target {
@@ -30,7 +30,10 @@ export function targetOptions(self: WorkcalSelf, people: readonly WorkcalPerson[
   add(mine ? { account: mine.account, name: null } : { account: null, name: self.name }, `${self.name} (moi)`);
   for (const p of people) {
     if (p.account !== null) add({ account: p.account, name: null }, p.name);
-    else if (!sameName(p.name, self.name) || !mine) add({ account: null, name: p.name }, p.name);
+    else if (!sameName(p.name, self.name) || !mine) {
+      const counted = personNamed(people, p.name);
+      add({ account: null, name: p.name }, counted && counted !== p && counted.account === null ? `${p.name} (autre écriture de ${counted.name}, non comptée)` : p.name);
+    }
   }
   return out;
 }
@@ -48,9 +51,11 @@ export function sharesNameWithIdLine(t: Target, people: readonly WorkcalPerson[]
   return t.account === null && people.some((p) => p.account !== null && sameName(p.name, t.name));
 }
 
-/** La ligne des jours de la personne visée dans l'état lu, s'il y en a une. */
+/** La ligne des jours de la personne visée dans l'état lu, s'il y en a une ; une autre écriture sans ligne à elle désigne celle de la personne. */
 export function personOf(people: readonly WorkcalPerson[], t: Target): WorkcalPerson | null {
-  return people.find((p) => (t.account !== null ? p.account === t.account : p.account === null && sameName(p.name, t.name))) ?? null;
+  if (t.account !== null) return people.find((p) => p.account === t.account) ?? null;
+  const byName = people.filter((p) => p.account === null);
+  return byName.find((p) => sameName(p.name, t.name)) ?? personNamed(byName, t.name) ?? null;
 }
 
 /** Autres écritures de « moi » sous lesquelles des jours restent notés : dites à qui ouvre sa fiche, jamais déplacées. */

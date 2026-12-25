@@ -32,9 +32,9 @@ import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
-import { displayText } from '../../../core/domain/project-file';
+import { displayText, erasedLines, namedTitles } from '../../../core/domain/project-file';
 import { judgeMotive, summarizeAbsence, type AbsenceEvent, type AbsenceSummary } from '../../../core/domain/project-relay';
-import { notCarriedText } from '../../../core/domain/sharing-text';
+import { notCarriedLines } from '../../../core/domain/sharing-text';
 import { plural } from '../../../core/domain/text';
 import type { SecretStore } from '../../app/secrets';
 import { awayFromQueue } from '../../shared/call-place';
@@ -106,8 +106,6 @@ const KEY_PROBLEMS: Record<Exclude<KeyFound['kind'], 'ok'>, string> = {
   tooNew: PROJECT_COPY_PHRASES.tooNew,
 };
 
-const ERASED_HERE = `Ce projet a été supprimé pour de bon de cet Espace de travail : il ne peut pas y revenir. Ouvrez-le depuis un autre Espace de travail. ${UNCHANGED}`;
-
 const changed = () => new PosError('CONFLICT', `Le dossier ou le projet a changé depuis son ouverture. ${UNCHANGED} Ouvrez de nouveau le dossier.`, { reason: 'changed' });
 const refusedBecause = (cause: ProjectFolderCause, folder: string) => new PosError('NOT_FOUND', `${PROJECT_FOLDER_CAUSES[cause].message} ${UNCHANGED}`, { reason: 'notReachable', cause, folder });
 
@@ -146,10 +144,11 @@ export class ProjectTakeOver {
         strangers: survey.strangers,
         continuations,
         unreadable: survey.unreadable,
+        newer: survey.newer,
         otherKey: survey.otherKey,
         more: survey.more,
         hereAt: here?.at ?? null,
-        settled: project.mine && !project.keyChanged && here !== null && row !== null && this.sameFolder(row, shown) && continuations.length === 0 && survey.strangers.length === 0,
+        settled: project.mine && !project.keyChanged && here !== null && row !== null && this.sameFolder(row, shown) && continuations.length === 0 && survey.strangers.length === 0 && survey.newer === 0,
         motiveRequired: !project.mine,
       };
     });
@@ -307,7 +306,7 @@ export class ProjectTakeOver {
   private refuseHeld(projectId: string): void {
     const refuse = (message: string) => new PosError('CONFLICT', message, { reason: 'held' });
     if (this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ? AND deleted_at IS NOT NULL', projectId)) throw refuse(PROJECT_FILE_PHRASES.in_trash);
-    if (this.erased(projectId)) throw refuse(ERASED_HERE);
+    if (this.erased(projectId)) throw refuse(PROJECT_FILE_PHRASES.erased_here);
     if (openRelayOf(this.s, projectId)?.role === 'gave') throw refuse(`Ce projet est donné ou prêté à une autre personne. Reprenez d’abord la main dessus. ${UNCHANGED}`);
     if (this.s.handedBack(projectId)) throw refuse(PROJECT_FILE_PHRASES.handed_back_update);
   }
@@ -637,16 +636,8 @@ function motiveOf(motive: string | undefined): string {
 const REBUILT_HERE = /^station:(project_(folder|cop(y|ies)|relays)|retention_announcements)/;
 
 /** Ce qui ne suit pas la copie, en phrases : ce qui a un nom est nommé, le reste est compté ensemble. */
-function leftBehind(notCarried: Readonly<Record<string, number>>): string[] {
-  const counts = new Map<string, number>();
-  for (const [key, n] of Object.entries(notCarried)) {
-    if (REBUILT_HERE.test(key)) continue;
-    const kind = notCarriedText(key, 1) === notCarriedText(OTHERS, 1) ? OTHERS : key;
-    counts.set(kind, (counts.get(kind) ?? 0) + n);
-  }
-  return [...counts].map(([key, n]) => notCarriedText(key, n));
-}
-const OTHERS = 'others';
+const leftBehind = (notCarried: Readonly<Record<string, number>>): string[] =>
+  notCarriedLines(Object.fromEntries(Object.entries(notCarried).filter(([key]) => !REBUILT_HERE.test(key))));
 
 /** Ce qui est attaché à un élément retiré et que la copie ne porte pas. Rien n'est effacé : tout revient avec cette suite. */
 const STAYS_HERE: Record<string, [one: string, many: string]> = {
@@ -667,20 +658,10 @@ const staysHereLines = (left: Readonly<Record<string, number>>): string[] => Obj
 const clearedLines = (n: number): string[] =>
   n === 0 ? [] : [`${plural(n, 'document n’est plus relié à son modèle, qui n’existe', 'documents ne sont plus reliés à leur modèle, qui n’existe')} pas dans cet Espace de travail.`];
 
-/** Trois titres au plus, puis le nombre des autres. */
-const named = (titles: readonly string[]): string =>
-  titles.slice(0, 3).map((t) => `« ${displayText(t)} »`).join(', ') + (titles.length > 3 ? ` et ${plural(titles.length - 3, 'autre', 'autres')}` : '');
-
 /** Supprimé pour de bon ici, et encore dans la copie : dit avant le choix. */
 function returningLines(titles: readonly string[]): string[] {
   if (titles.length === 0) return [];
-  return [`Vous avez supprimé pour de bon ${named(titles)}. ${titles.length === 1 ? 'Cette copie le contient encore : il reviendra.' : 'Cette copie les contient encore : ils reviendront.'}`];
-}
-
-/** Supprimé pour de bon dans l'autre suite, et encore ici : dit avant le choix. */
-function erasedLines(titles: readonly string[]): string[] {
-  if (titles.length === 0) return [];
-  return [`Supprimé pour de bon dans cette copie : ${named(titles)}. ${titles.length === 1 ? 'Il disparaîtra aussi d’ici.' : 'Ils disparaîtront aussi d’ici.'}`];
+  return [`Vous avez supprimé pour de bon ${namedTitles(titles)}. ${titles.length === 1 ? 'Cette copie le contient encore : il reviendra.' : 'Cette copie les contient encore : ils reviendront.'}`];
 }
 
 async function holderIn(dir: AppDir): Promise<{ account: string; at: string } | null> {

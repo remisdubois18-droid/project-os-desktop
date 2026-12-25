@@ -72,6 +72,8 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
     <Modal
       title={project ? `Partager « ${project.name} »` : 'Partager un projet'}
       onClose={runner.busy ? stay : leave}
+      // `leave` pose la question ; à la fermeture de l'application, un texte tapé est toujours signalé.
+      ownQuestion={() => true}
       footer={
         nothing ? (
           <Button onClick={onClose}>Fermer</Button>
@@ -161,7 +163,7 @@ export function ProjectAccess({ team, project, onApart }: { team: TeamActiveView
       <>
         <ErrorBanner error={error} />
         <p>Ce projet n’est pas partagé : rien ne s’échange avec l’équipe.</p>
-        {view.canManage && <Button onClick={() => setSharing(true)}>Partager ce projet…</Button>}
+        {view.canManage && <Button onClick={() => setSharing(true)}>Partager avec l’équipe…</Button>}
         {sharing && <ShareDialog team={team} project={project} onClose={() => setSharing(false)} />}
       </>
     );

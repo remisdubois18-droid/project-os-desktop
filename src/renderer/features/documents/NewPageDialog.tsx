@@ -13,6 +13,14 @@ import { PAGE_FILE_EXTENSIONS } from '../../../core/documents/page-import';
 
 const FILE = 'fichier';
 
+/** Ce que la fenêtre dit du fichier choisi ; `title` : titre écrit dans la fenêtre. */
+export function fileNote(file: ApiResult<'documents.readPageFile'>, title: string): string {
+  const losses = file.losses.length ? `À savoir : ${file.losses.join(' ; ')}.` : '';
+  const kept = file.blocks.length === 0 ? 'Ce fichier n’a qu’un titre : la page est vide.' : losses ? '' : /\.txt$/i.test(file.fileName) ? 'Le texte est repris tel quel.' : 'Le texte est repris avec sa mise en forme.';
+  const replaced = file.title !== null && file.title !== title.trim() ? `Votre titre remplace celui du fichier, « ${file.title.slice(0, 80)} ».` : '';
+  return [kept, losses, replaced].filter(Boolean).join(' ');
+}
+
 export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx: ProjectContext; /** Dossiers du projet (D-591) et celui d'où la fenêtre s'ouvre. */ folders: readonly { id: string; path: string }[]; folderId: string | null; onClose: () => void; onDone: (documentId: string) => void }) {
   const types = typesWithTrait(ctx.method.definition, 'document');
   const [title, setTitle] = useState('');
@@ -88,7 +96,7 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
               <input type="radio" name="documents-page-starter" value={FILE} checked={starter === FILE} onChange={() => setStarter(FILE)} />
               <span>
                 <strong>{file.fileName}</strong>
-                <span className="small muted">{file.losses.length ? `À savoir : ${file.losses.join(' ; ')}.` : 'Le texte est repris avec sa mise en forme.'}{file.title !== null && file.title !== title.trim() ? ` Votre titre remplace celui du fichier, « ${file.title.slice(0, 80)} ».` : ''}</span>
+                <span className="small muted">{fileNote(file, title)}</span>
               </span>
             </label>
           ) : (

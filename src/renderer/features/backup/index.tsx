@@ -13,10 +13,12 @@ const BackupPage = lazyScreen(() => import('./BackupPage'), 'BackupPage');
 import { BackupReminder } from './ReminderBanner';
 import { ScheduledProgressBanner } from './ScheduledBanner';
 import { FilesToCheckPanel } from './FilesToCheck';
+import { UpdateNotice } from './UpdateNotice';
 import './backup.css';
 
 import { ProjectDossierShortcut } from './ProjectDossierExport';
 import { WelcomeDossierOpen } from './ProjectDossierOpen';
+import { EncryptedExportOpenButton } from './EncryptedExportOpen';
 import { lazyScreen } from '../../components/lazy-screen';
 
 export { RestoreBackupDialog } from './RestoreBackupDialog';
@@ -29,13 +31,18 @@ export const backupFeature: FeatureModule = {
   // reste le premier du tableau (`d235-course-droits-chargements.test.ts` le lit à cette place).
   // Mandat D-288, s36a2 : raccourci « Exporter le dossier du projet… » dans la fiche du projet, et
   // « Ouvrir un dossier exporté… » sur l'accueil sans espace ouvert (poste neuf).
-  projectSheetPanels: [{ key: 'backup-dossier-shortcut', order: 50, render: (ctx) => <ProjectDossierShortcut project={ctx.project.project} /> }],
-  welcomeActions: [{ key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> }],
+  projectSheetPanels: [{ key: 'backup-dossier-shortcut', order: 50, render: (ctx) => <ProjectDossierShortcut project={ctx.project.project} opening={ctx.project.opening} /> }],
+  welcomeActions: [
+    { key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> },
+    { key: 'backup-export-open', order: 51, render: () => <EncryptedExportOpenButton /> },
+  ],
   moduleBanners: [
     // Rappel « Sauvegarde ancienne » (D-251) et, sans programmation, proposition de copie puis rappel (D-371).
     { key: 'backup-freshness', order: 10, render: () => <BackupReminder /> },
     { key: 'backup-scheduled-progress', order: 5, render: () => <ScheduledProgressBanner /> },
     // D-372 : pièces conservées absentes ou endommagées trouvées à l'ouverture, avant tout autre bandeau.
     { key: 'backup-files-to-check', order: 1, render: () => <FilesToCheckPanel /> },
+    // Espace mis à jour par une version plus récente : dit une fois (D-619).
+    { key: 'backup-update-notice', order: 2, render: () => <UpdateNotice /> },
   ],
 };

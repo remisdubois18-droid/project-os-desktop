@@ -225,7 +225,7 @@ export function resetClosureStates(): void {
 export const CLOSURE_TITLE = 'Préparer le compte rendu';
 export const START_LABEL = 'Transcrire et préparer le brouillon';
 export const DRAFT_ONLY_LABEL = 'Préparer le brouillon avec le texte parlé';
-export const TRANSCRIBER_MISSING = 'La transcription sur ce poste n’est pas disponible depuis ce bloc : utilisez « Transcrire » dans le panneau « Transcription » ci-dessus.';
+export const TRANSCRIBER_MISSING = 'La transcription sur ce poste n’est pas disponible depuis ce bloc : utilisez « Transcrire » dans le panneau « Transcription », plus bas.';
 /**
  * Phrase près du bouton (relance 1, R2) : le choix de la réunion n'est dit que s'il change (« Mes notes » ou aucun choix) ; un
  * choix « texte parlé » ou IA est gardé tel quel.
@@ -234,7 +234,7 @@ export function startNote(switchesChoice: boolean): string {
   return `Un seul clic : la transcription se fait sur ce poste (rien ne quitte le poste), puis le brouillon est régénéré ; vos corrections enregistrées sont gardées. Enregistrez d’abord vos corrections en cours.${switchesChoice ? ' Le choix « Le texte parlé » est pris pour cette réunion.' : ''} Rien n’est lancé sans ce clic.`;
 }
 export const ONLINE_ONLY_NOTE =
-  'Seul un service en ligne est activé pour la transcription : il passe par l’aperçu des données envoyées et votre accord, dans le panneau « Transcription » ci-dessus. Le brouillon se prépare ensuite ici.';
+  'Seul un service en ligne est activé pour la transcription : il passe par l’aperçu des données envoyées et votre accord, dans le panneau « Transcription », plus bas. Le brouillon se prépare ensuite ici.';
 export const ENGINE_UNREAD_NOTE = 'Le moteur de transcription n’a pas pu être lu. Le brouillon tiré de vos notes reste disponible.';
 /** Moteur de transcription du poste ; `unread` : la lecture a échoué. */
 type EngineKind = 'local' | 'online_only' | 'none' | 'unread';

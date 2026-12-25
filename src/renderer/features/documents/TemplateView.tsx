@@ -4,6 +4,7 @@ import { WordHelp } from '../../components/word-help';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Binding, BindingIssue, ListFilter, SourceCatalog, TemplateDetail, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
 import { LIST_FILTERS } from '../../../core/contracts/api/documents';
+import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useDirtyGuard } from '../../components/leave-guard';
@@ -61,8 +62,8 @@ function IssueList({ issues, onApply, editable }: { issues: BindingIssue[]; onAp
   );
 }
 
-/** Éditeur des correspondances d'une version (brouillon modifiable, version publiée en lecture seule). */
-function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, editable, onSaved }: { t: TemplateDetail; version: TemplateVersion; catalog: SourceCatalog; issues: BindingIssue[]; minutes: boolean; editable: boolean; onSaved: () => void }) {
+/** Éditeur des correspondances d'une version (brouillon modifiable, version publiée en lecture seule). `unknown` : ce qui suit le nom d'une donnée reliée que la liste ne propose pas. */
+function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, unknown, editable, onSaved }: { t: TemplateDetail; version: TemplateVersion; catalog: SourceCatalog; issues: BindingIssue[]; minutes: boolean; unknown: string; editable: boolean; onSaved: () => void }) {
   const { fields: docFields, record: methodRecord } = useDocFields(t, version, catalog.methodVersion);
   const [bindings, setBindings] = useState<Binding[]>(version.bindings);
   const [dirty, setDirty] = useState(false);
@@ -124,7 +125,7 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, edi
         }}
       >
         <option value={NONE}>— Non relié —</option>
-        {!known && value !== NONE && <option value={value}>{b?.label ?? value} (introuvable dans la méthode)</option>}
+        {!known && value !== NONE && <option value={value}>{`${b?.label ?? value}${unknown}`}</option>}
         {scalarGroups.map(([group, opts]) => (
           <optgroup key={group} label={group}>
             {opts.map((o) => (
@@ -309,24 +310,53 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, edi
   );
 }
 
-/** Réunions dont le compte rendu est publié, et nombre de projets non lus (dit sous la liste) : données de l'aperçu d'un modèle de compte rendu. */
-function usePublishedMeetings(enabled: boolean) {
-  return useQuery(
+interface MeetingsRead {
+  rows: (MeetingSummary & { projectName: string })[];
+  /** Projets non lus : dits sous la liste. */
+  failed: number;
+}
+
+/** Réunions de tous les projets, pour un modèle de compte rendu : réunion d'exemple des données à relier, réunion de l'aperçu. */
+function useMeetings(enabled: boolean) {
+  return useQuery<MeetingsRead>(
     async () => {
       if (!enabled) return { rows: [], failed: 0 };
       const projects = await call('projects.list');
       const lists = await Promise.all(projects.map((pr) => call('meetings.list', { projectId: pr.id }).then((l) => l.map((m) => ({ ...m, projectName: pr.name })), () => null)));
-      return { rows: lists.flatMap((l) => l ?? []).filter((m) => m.minutesVersion !== null), failed: lists.filter((l) => l === null).length };
+      return { rows: lists.flatMap((l) => l ?? []), failed: lists.filter((l) => l === null).length };
     },
     [enabled],
   );
 }
 
-function PreviewPanel({ version, associated, minutes = false }: { version: TemplateVersion; associated: boolean; minutes?: boolean }) {
+const unreadProjects = (failed: number) => `Réunions non lues dans ${plural(failed, 'projet', 'projets')} : elles manquent dans cette liste.`;
+
+/** Données proposées à un modèle de compte rendu : la liste commune, puis les champs et les sections de la réunion d'exemple. */
+export const minutesSources = (exampleId: string) => call('documents.sources', { usage: 'minutes', ...(exampleId ? { meetingId: exampleId } : {}) });
+
+/** Réunion d'exemple : sans elle, ni les champs propres à une réunion ni ses sections une par une ne peuvent être proposés. */
+export function ExampleMeeting({ value, onChange, meetings, loading }: { value: string; onChange: (id: string) => void; meetings: MeetingsRead | undefined; loading: boolean }) {
+  return (
+    <div className="documents-block" data-example-meeting>
+      <FormField label="Réunion d’exemple" htmlFor="documents-example-meeting" hint={meetings?.failed ? unreadProjects(meetings.failed) : MOTS.reunionExemple}>
+        <select id="documents-example-meeting" value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{loading ? 'Chargement…' : meetings && meetings.rows.length + meetings.failed === 0 ? 'Aucune réunion pour l’instant' : 'Aucune'}</option>
+          {(meetings?.rows ?? []).map((m) => (
+            <option key={m.item.id} value={m.item.id}>
+              {m.item.ref} — {m.item.title} ({m.projectName})
+            </option>
+          ))}
+        </select>
+      </FormField>
+    </div>
+  );
+}
+
+function PreviewPanel({ version, associated, minutes = false, meetings }: { version: TemplateVersion; associated: boolean; minutes?: boolean; meetings: { data: MeetingsRead | undefined; loading: boolean } }) {
   const [projectId, setProjectId] = useState('');
   const [meetingId, setMeetingId] = useState('');
   const projects = useQuery(() => call('projects.list'), []);
-  const meetings = usePublishedMeetings(minutes);
+  const published = (meetings.data?.rows ?? []).filter((m) => m.minutesVersion !== null);
   // Modèle de compte rendu : aperçu sur une réunion dont le compte rendu est publié (jamais sur un projet ni des données d'exemple).
   const preview = useQuery(
     () => (minutes ? (meetingId ? call('documents.previewTemplate', { versionId: version.id, meetingId }) : Promise.resolve(null)) : call('documents.previewTemplate', { versionId: version.id, ...(projectId ? { projectId } : {}) })),
@@ -337,10 +367,10 @@ function PreviewPanel({ version, associated, minutes = false }: { version: Templ
     <section className="documents-block" aria-labelledby={`documents-preview-${version.id}`}>
       <h3 id={`documents-preview-${version.id}`}>Aperçu</h3>
       {minutes ? (
-        <FormField label="Réunion de l’aperçu" htmlFor={`documents-preview-meeting-${version.id}`} hint={meetings.data?.failed ? `Réunions non lues dans ${plural(meetings.data.failed, 'projet', 'projets')} : elles manquent dans cette liste.` : 'Dernière version publiée du compte rendu de la réunion choisie.'}>
+        <FormField label="Réunion de l’aperçu" htmlFor={`documents-preview-meeting-${version.id}`} hint={meetings.data?.failed ? unreadProjects(meetings.data.failed) : 'Dernière version publiée du compte rendu de la réunion choisie.'}>
           <select id={`documents-preview-meeting-${version.id}`} value={meetingId} onChange={(e) => setMeetingId(e.target.value)}>
-            <option value="">{meetings.loading ? 'Chargement…' : meetings.data && meetings.data.rows.length + meetings.data.failed === 0 ? 'Aucune réunion avec un compte rendu publié' : 'Choisir une réunion…'}</option>
-            {(meetings.data?.rows ?? []).map((m) => (
+            <option value="">{meetings.loading ? 'Chargement…' : meetings.data && published.length + meetings.data.failed === 0 ? 'Aucune réunion avec un compte rendu publié' : 'Choisir une réunion…'}</option>
+            {published.map((m) => (
               <option key={m.item.id} value={m.item.id}>
                 {m.item.ref} — {m.item.title} ({m.projectName}, v{m.minutesVersion})
               </option>
@@ -491,6 +521,7 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
   // Modèle de compte rendu de réunion (C-d) : marque DÉDUITE des correspondances ; ce choix d'écran seul ouvre le catalogue du compte
   // rendu pour un brouillon encore sans correspondance (aucune colonne, aucune migration).
   const [minutesChoice, setMinutesChoice] = useState(minutesIntent);
+  const [exampleId, setExampleId] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const runner = useRunner();
   const { run, error, busy } = runner;
@@ -501,10 +532,11 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
       t?.methodKey && t.typeKey
         ? call('documents.sources', { methodKey: t.methodKey, typeKey: t.typeKey })
         : minutes
-          ? call('documents.sources', { usage: 'minutes' })
+          ? minutesSources(exampleId)
           : Promise.resolve(null),
-    [t?.methodKey, t?.typeKey, minutes],
+    [t?.methodKey, t?.typeKey, minutes, exampleId],
   );
+  const meetings = useMeetings(minutes);
   const validation = useQuery(() => (version ? call('documents.validateBindings', { versionId: version.id }) : Promise.resolve(null)), [version?.id, version?.bindings], concernsDocuments(null));
 
   if (detail.error) return <ErrorBanner error={detail.error} />;
@@ -688,8 +720,9 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
         </p>
       )}
       {catalog.error && <ErrorBanner error={catalog.error} />}
+      {minutes && editable && <ExampleMeeting value={exampleId} onChange={setExampleId} meetings={meetings.data} loading={meetings.loading} />}
       {(t.methodKey || minutes) &&
-        (catalog.data ? <BindingsEditor t={t} version={version} catalog={catalog.data} issues={v?.issues ?? []} minutes={minutes} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
+        (catalog.data ? <BindingsEditor t={t} version={version} catalog={catalog.data} issues={v?.issues ?? []} minutes={minutes} unknown={minutes ? (exampleId ? MOTS.absenteDeLExemple : '') : MOTS.introuvableMethode} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
       <FieldControlsPanel t={t} version={version} draftMethodVersion={catalog.data?.methodVersion} />
 
       <section className="documents-block" aria-labelledby="documents-validation-title">
@@ -743,7 +776,7 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
         {editable && t.versions.length > 1 && <DraftCorrectionAdvice version={version.version} />}
       </section>
 
-      <PreviewPanel version={version} associated={!!t.methodKey} minutes={minutes} />
+      <PreviewPanel version={version} associated={!!t.methodKey} minutes={minutes} meetings={meetings} />
       {copying && (
         <CopyDialog
           t={t}

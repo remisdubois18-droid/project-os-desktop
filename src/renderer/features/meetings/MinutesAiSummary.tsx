@@ -14,13 +14,14 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { AnonymizedPreview } from '../../components/ai-preview/AnonymizedPreview';
 import { ProcessingPlace } from '../../components/processing-place';
 import { localFirst } from '../../../core/providers/local-first';
 import { useRunner } from '../../components/use-runner';
 
 export const SUMMARY_LABEL = 'Proposition rédigée par une IA — non officielle, à relire';
 export const NOT_KEPT_NOTICE = 'Ce résumé n’est pas conservé tant que vous ne le reprenez pas.';
-export const REACTIVATE_HINT = 'Pour une connexion déjà activée : désactivez-la puis réactivez-la en cochant « Réunion — résumé » dans « Services d’IA » (l’accord est donné assistant par assistant).';
+export const REACTIVATE_HINT = 'Pour une connexion déjà activée : dans « Services d’IA », choisissez « Modifier l’accord », puis cochez « Réunion — résumé » (l’accord est donné assistant par assistant).';
 
 /** Connexions d'assistant activées dont l'accord couvre « Réunion — résumé ». */
 export function summaryConnections(configs: readonly (Pick<ProviderConfig, 'id' | 'label' | 'capability' | 'enabled' | 'consent'> & { sendsOutside?: boolean })[]): { id: string; label: string; sendsOutside?: boolean }[] {
@@ -57,6 +58,30 @@ export const hasSummarySection = (detail: Pick<MeetingDetail, 'minutesDraft'>) =
 export function useSummaryConnections() {
   const list = useQuery(() => call('providers.list', {}), [], exceptProjectContent);
   return { loading: list.loading && !list.data, connections: summaryConnections(list.data ?? []) };
+}
+
+/** Ce qui partira pour un résumé, avant la confirmation. */
+export function SummaryPreview({ preview }: { preview: AskPreview }) {
+  return (
+    <>
+      <p className="small">
+        Destination : {preview.config.destination} ({preview.config.model}).{' '}
+        <strong>{preview.config.sendsOutside ? 'Ce texte quitte ce poste.' : 'Ce texte reste sur ce poste.'}</strong> Taille : {preview.size.toLocaleString('fr-FR')} caractères, en une seule demande.
+      </p>
+      {/* V-14 (FDP-07) : lieu du traitement, comme dans les autres aperçus avant envoi. */}
+      <ProcessingPlace provider={preview.config.providerLabel} sendsOutside={preview.config.sendsOutside} destination={preview.config.destination} />
+      {preview.notices.map((n) => (
+        <p key={n} className="small muted">
+          {n}
+        </p>
+      ))}
+      <AnonymizedPreview preview={preview} />
+      <details>
+        <summary className="small">Contenu exact de la requête</summary>
+        <pre className="meetings-pre meetings-ai-body">{preview.request.body}</pre>
+      </details>
+    </>
+  );
 }
 
 export function MinutesAiSummary({ detail, source, connections, onChanged }: { detail: MeetingDetail; source: MinutesSourceInfo; connections: { id: string; label: string; sendsOutside?: boolean }[]; onChanged: () => void }) {
@@ -115,21 +140,7 @@ export function MinutesAiSummary({ detail, source, connections, onChanged }: { d
           )}
           {preview && !result && (
             <div className="meetings-ai-preview" data-ai-preview>
-              <p className="small">
-                Destination : {preview.config.destination} ({preview.config.model}).{' '}
-                <strong>{preview.config.sendsOutside ? 'Ce texte quitte ce poste.' : 'Ce texte reste sur ce poste.'}</strong> Taille : {preview.size.toLocaleString('fr-FR')} caractères, en une seule demande.
-              </p>
-              {/* V-14 (FDP-07) : lieu du traitement, comme dans les autres aperçus avant envoi. */}
-              <ProcessingPlace provider={preview.config.providerLabel} sendsOutside={preview.config.sendsOutside} destination={preview.config.destination} />
-              {preview.notices.map((n) => (
-                <p key={n} className="small muted">
-                  {n}
-                </p>
-              ))}
-              <details>
-                <summary className="small">Texte exact qui serait envoyé</summary>
-                <pre className="meetings-pre meetings-ai-body">{preview.request.body}</pre>
-              </details>
+              <SummaryPreview preview={preview} />
               <Button
                 variant="primary"
                 disabled={busy}

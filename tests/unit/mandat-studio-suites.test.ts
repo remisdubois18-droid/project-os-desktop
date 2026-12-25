@@ -18,6 +18,9 @@ import { addMeeting, addMeetingKind, homonymMeetingKind, meetingKinds, updateMee
 import { suggestPlural } from '../../src/core/studio/plural';
 import { comparisonChoices, fromFlat, numberFromText, numberRefusal, ruleNotes, ruleProblems, ruleSentence, toFlat, type FlatRule } from '../../src/core/studio/rule-editing';
 
+/** Comparaisons proposées pour toute question (G-studio-7). */
+const RENSEIGNE = ['est renseigné', 'n’est pas renseigné'];
+
 type Souple = any;
 
 /** Méthode fictive : « Montant estimé » (nombre), « Date de lancement » (date), « Secteur » (liste), « Commentaire » (texte), « Urgent » (case). */
@@ -107,16 +110,16 @@ describe('D1 — la phrase « En clair » et les comparaisons proposées', () =>
     expect(ruleSentence(DEF, regle({ op: 'lt', field: 'montant', value: 0.0005 })).when).toBe('« Montant estimé » est inférieur à « 0,0005 »');
     expect(ruleSentence(DEF, regle({ op: 'lt', field: 'montant', value: 1234567.125 })).when).toBe('« Montant estimé » est inférieur à « 1 234 567,125 »');
   });
-  it('par type : nombre et date, cinq comparaisons ; liste, « est » et « au moins » (inchangé) ; texte et case, « est »', () => {
+  it('par type : nombre et date, cinq comparaisons ; liste de deux choix, texte et case, « est » ; « est renseigné » partout', () => {
     const f = (key: string) => DEF.projectFields.find((x) => x.key === key);
     const mots = (key: string) => comparisonChoices(f(key)).map((c) => c.label);
-    expect(mots('montant')).toEqual(['est', 'est inférieur à', 'est inférieur ou égal à', 'est supérieur à', 'est supérieur ou égal à']);
-    expect(comparisonChoices(f('montant')).map((c) => c.value)).toEqual(['eq', 'lt', 'lte', 'gt', 'gte']);
-    expect(mots('lancement')).toEqual(['est', 'est avant le', 'est au plus tard le', 'est après le', 'est au plus tôt le']);
-    expect(mots('secteur')).toEqual(['est', 'au moins']);
-    expect(mots('commentaire')).toEqual(['est']);
-    expect(mots('urgent')).toEqual(['est']);
-    expect(mots('absente')).toEqual(['est']);
+    expect(mots('montant')).toEqual(['est', 'est inférieur à', 'est inférieur ou égal à', 'est supérieur à', 'est supérieur ou égal à', ...RENSEIGNE]);
+    expect(comparisonChoices(f('montant')).map((c) => c.value)).toEqual(['eq', 'lt', 'lte', 'gt', 'gte', 'filled', 'not_filled']);
+    expect(mots('lancement')).toEqual(['est', 'est avant le', 'est au plus tard le', 'est après le', 'est au plus tôt le', ...RENSEIGNE]);
+    expect(mots('secteur')).toEqual(['est', ...RENSEIGNE]);
+    expect(mots('commentaire')).toEqual(['est', ...RENSEIGNE]);
+    expect(mots('urgent')).toEqual(['est', ...RENSEIGNE]);
+    expect(mots('absente')).toEqual(['est', ...RENSEIGNE]);
   });
   it('sous la règle : sans réponse, la comparaison est fausse (non bloquant) ; rien pour « est »', () => {
     expect(ruleNotes(DEF, DEF.conditionalRules![0]!)).toEqual(['Sans réponse à « Montant estimé », la comparaison « est inférieur à » est fausse.']);

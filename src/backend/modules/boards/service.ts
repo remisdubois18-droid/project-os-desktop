@@ -10,19 +10,21 @@ import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import {
   boardMode,
   compareFreeColumns,
-  startColumns,
+  missingStatusColumns,
   validateColumnLabel,
   validateNewColumns,
   type BoardModeInfo,
   type FreeColumn,
 } from '../../../core/domain/board';
+import { intakeColumnId } from '../../../core/domain/board-archive';
+import { followsStatusOf } from '../../../core/domain/board-status';
 import { limitUnderMin } from '../../../core/domain/board-look';
 import { limitClearedSummary, limitProblem, limitSetSummary } from '../../../core/domain/board-limits';
 import { cardHasDoneBox, DONE_DELETED, DONE_NOT_ON_BOARD, DONE_ON_STEPS, doneSummary } from '../../../core/domain/board-done';
 import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
 import { startColumnId } from './migrations';
-import { statusLayout } from './status-choice';
+import { readStatusChoice, statusLayout } from './status-choice';
 
 /** Date et auteur des colonnes de départ : copie des constantes de la migration `boards.0004` (figée, non modifiée), pour que le crochet et la migration écrivent les mêmes lignes. */
 const START_AT = '2026-10-29T00:00:00.000Z';
@@ -52,6 +54,7 @@ interface Board {
 }
 
 const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
+const NO_SHARED_STATUS = 'Les cartes de ce tableau n’ont pas de statuts communs : ajoutez vos colonnes une à une.';
 const DISPLAY_GONE = 'Les colonnes de ce tableau sont à vous : masquer et regrouper n’existent plus, retirez ou déplacez la colonne.';
 const UNKNOWN_COLUMN = 'Cette colonne n’existe plus : rouvrez la fenêtre et recommencez.';
 const REMOVE_GONE = 'Retirer une colonne n’existe plus : archivez-la depuis le menu de la colonne, vous pourrez la restaurer.';
@@ -59,7 +62,7 @@ const COLUMN_ARCHIVED = 'Cette colonne est archivée : restaurez-la d’abord.';
 const PROVISIONAL_LIMIT = 'Créez d’abord une colonne : une limite se règle sur une colonne du tableau.';
 
 /** « « A » », « « A » et « B » », « « A », « B » et « C » ». */
-const quoted = (labels: readonly string[]): string => {
+export const quoted = (labels: readonly string[]): string => {
   const q = labels.map((l) => `« ${l} »`);
   return q.length <= 1 ? (q[0] ?? '') : `${q.slice(0, -1).join(', ')} et ${q[q.length - 1]}`;
 };
@@ -165,11 +168,36 @@ export class BoardService {
     for (const view of def.views) if (view.kind === 'kanban') this.addStatusColumns(project, def, view, now, who);
   }
 
-  /** Une colonne par statut commun aux types du tableau ; rien pour un tableau sans statuts communs. */
-  addStatusColumns(project: Project, def: MethodDefinition, view: ViewDef, now: string, who: string): void {
+  /** Colonnes liées aux statuts communs du tableau : ajoute celles qui manquent et les rend ; rien pour un tableau sans statuts communs. */
+  addStatusColumns(project: Project, def: MethodDefinition, view: ViewDef, now: string, who: string): FreeColumn[] {
     const info = boardMode(def, view);
-    if (info.mode !== 'fixed') return;
-    for (const column of startColumns(info.workflow, [])) this.insertColumn({ project, view }, column.label, column.rank, now, who, startColumnId(project.id, view.key, column.key));
+    if (info.mode !== 'fixed') return [];
+    const existing = this.columnRows(project.id, view.key).map(toFree);
+    const added = missingStatusColumns(info.workflow, existing, (k) => startColumnId(project.id, view.key, k), this.receivesUnplaced(project.id, view.key, existing));
+    for (const column of added) this.insertColumn({ project, view }, column.label, column.rank, now, who, column.id);
+    return added;
+  }
+
+  /** En « Non », sans colonne choisie, la première colonne montre les cartes sans rangement : aucune ne doit se mettre devant. */
+  private receivesUnplaced(projectId: string, viewKey: string, columns: readonly FreeColumn[]): string | null {
+    if (columns.length === 0 || followsStatusOf(readStatusChoice(this.s, projectId))) return null;
+    const archived = this.s.db.all<{ column_id: string }>('SELECT column_id FROM board_archived_columns WHERE project_id = ? AND view_key = ?', projectId, viewKey);
+    return intakeColumnId(columns, new Set(archived.map((r) => r.column_id)), null);
+  }
+
+  /** « Commencer avec les statuts de la méthode » (studio-1) : des colonnes liées aux statuts, jamais des colonnes libres. */
+  createStatusColumns(p: { projectId: string; viewKey: string }): BoardState {
+    return this.s.tx(() => {
+      const b = this.board(p.projectId, p.viewKey, true);
+      if (b.info.mode !== 'fixed') throw new PosError('VALIDATION', NO_SHARED_STATUS);
+      const labels = this.addStatusColumns(b.project, b.def, b.view, this.s.now(), this.s.actor.name).map((c) => c.label);
+      if (labels.length > 0) this.recordAdded(b, labels);
+      return this.state(b);
+    });
+  }
+
+  private recordAdded(b: Board, labels: readonly string[]): void {
+    this.record(b, b.project.id, labels.length === 1 ? 'columnAdded' : 'columnsAdded', `${labels.length === 1 ? 'Colonne' : 'Colonnes'} ${quoted(labels)} ${labels.length === 1 ? 'ajoutée' : 'ajoutées'}`);
   }
 
   createColumn(p: { projectId: string; viewKey: string; label: string; rank: string }): BoardState {
@@ -196,7 +224,7 @@ export class BoardService {
       const now = this.s.now();
       const who = this.s.actor.name;
       p.columns.forEach((c, i) => this.insertColumn(b, labels[i]!, c.rank, now, who));
-      this.record(b, b.project.id, p.columns.length === 1 ? 'columnAdded' : 'columnsAdded', `${p.columns.length === 1 ? 'Colonne' : 'Colonnes'} ${quoted(labels)} ${p.columns.length === 1 ? 'ajoutée' : 'ajoutées'}`);
+      this.recordAdded(b, labels);
       return this.state(b);
     });
   }
@@ -372,6 +400,7 @@ export class BoardService {
           this.s.db.run('DELETE FROM board_done WHERE item_id = ?', item.id);
         }
         this.s.record({ projectId: item.projectId, entityKind: 'board', entityId: item.id, action: p.done ? 'board.doneChecked' : 'board.doneUnchecked', data: { summary: doneSummary(item.ref, p.done), ref: item.ref } });
+        for (const hook of this.s.itemHooks.marked) hook(this.s, { item, done: p.done });
       }
       return this.getDone(item.projectId);
     });

@@ -3,7 +3,7 @@
  * puis ce qui vient de se passer. Les règles des cartes sans statut du Kanban restent dans le tableau (D-112).
  */
 import { useId, useRef, useState } from 'react';
-import { FlowSpecSchema, type FlowDuty, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState } from '../../../core/contracts/api/flows';
+import { type FlowDuty, type FlowRecord, type FlowRun, type FlowsState } from '../../../core/contracts/api/flows';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { flowRecipes, flowSentence } from '../../../core/domain/flows';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -15,16 +15,16 @@ import { Sign } from '../../components/icons';
 import { ReadFailed } from '../../components/query-state';
 import { useToast } from '../../components/toast';
 import { Button, EmptyState, Spinner } from '../../components/ui';
+import { PROJECT_PAUSE, PROJECT_RESUME } from '../projects/views/automation-messages';
 import type { ProjectContext } from '../types';
-import { newSpec } from './flow-draft';
+import { changedElsewhere, newSpec, shapeOf } from './flow-draft';
 import { FlowEditor, type FlowDraft } from './FlowEditor';
+import { kanbanAutomations } from './kanban-automations';
+import { KanbanAutomationsLine } from './KanbanAutomationsLine';
 import './flows.css';
 
 const RUNS_SHOWN = 8;
 const RUN_WORDS: Record<FlowRun['status'], string> = { done: 'Fait', failed: 'Pas fait', capped: 'Limite atteinte' };
-
-/** Même contenu, quel que soit l'ordre des clés. */
-const shapeOf = (spec: FlowSpec): string => JSON.stringify(FlowSpecSchema.parse(spec));
 
 /** Automatisme ouvert dans la fenêtre : un nouveau (`flow` absent), ou celui de la liste. */
 interface Editing {
@@ -46,6 +46,14 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   const busy = useRef(false);
   const q = useQuery<FlowsState>(() => call('flow.list', { projectId }), [projectId], (notices) => notices.some((n) => n.projectId === projectId || n.entityId === projectId));
 
+  // Lecture à part : son échec est dit par l'encart commun de la page, et les automatismes restent affichés.
+  const kanban = useQuery(
+    async () => kanbanAutomations(def, ...(await Promise.all([call('automation.list', { projectId }), call('rule.list', { projectId })]))),
+    [projectId, def],
+    (notices) => notices.some((n) => n.projectId === projectId && n.entityKind === 'board'),
+  );
+  const kanbanLine = <KanbanAutomationsLine found={kanban.data ?? null} onOpen={ctx.showView} />;
+
   /** Rend la raison d'un refus, ou `null`. */
   const attempt = async (run: () => Promise<unknown>): Promise<string | null> => {
     busy.current = true;
@@ -65,7 +73,23 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
     if (refused) toast.error(refusedTitle, [refused]);
     return refused === null;
   };
-  const save = ({ flow }: Editing, d: FlowDraft) => attempt(() => call('flow.save', { projectId, ...(flow ? { id: flow.id, rev: flow.rev } : {}), name: d.name, spec: d.spec }));
+  const save = ({ flow, start }: Editing, d: FlowDraft) =>
+    attempt(async () => {
+      const send = (at?: FlowRecord) => call('flow.save', { projectId, ...(at ? { id: at.id, rev: at.rev } : {}), name: d.name, spec: d.spec });
+      if (!flow) return send();
+      try {
+        return await send(flow);
+      } catch (e) {
+        const { code } = toApiError(e);
+        if (code !== 'CONFLICT' && code !== 'NOT_FOUND') throw e;
+        // Changé pendant la saisie : la fenêtre garde ce qui est tapé et repart de la version à jour, sinon chaque appui serait refusé.
+        const latest = (await call('flow.list', { projectId })).flows.find((f) => f.id === flow.id);
+        const said = changedElsewhere(flow, latest, def);
+        if (said === null) return send(latest);
+        setEditing({ start, ...(latest ? { flow: latest } : {}) });
+        throw new Error(said);
+      }
+    });
   const remove = async (f: FlowRecord) => {
     if (!(await act(() => call('flow.remove', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être supprimé.'))) return;
     // Sa ligne disparaît avec son bouton : le focus va au bouton de création.
@@ -93,10 +117,10 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
             <div className="flows-commands">
               {state.flows.length > 0 && (
                 <Button onClick={() => void act(() => call('automation.setPaused', { projectId, paused: !state.paused }), 'La pause n’a pas pu être changée.')}>
-                  {state.paused ? 'Reprendre' : 'Tout mettre en pause'}
+                  {state.paused ? PROJECT_RESUME : PROJECT_PAUSE}
                 </Button>
               )}
-              <Button variant="primary" data-flow-new="" onClick={create}>
+              <Button variant="primary" data-flow-new="" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={create}>
                 Nouvel automatisme
               </Button>
             </div>
@@ -111,23 +135,29 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
         )}
 
         {state.flows.length === 0 ? (
-          <EmptyState title="Aucun automatisme">{writable ? 'Choisissez un modèle ci-dessous, ou composez le vôtre.' : null}</EmptyState>
+          <EmptyState title="Aucun automatisme">
+            {writable && <p>Choisissez un modèle ci-dessous, ou composez le vôtre.</p>}
+            {kanbanLine}
+          </EmptyState>
         ) : (
-          <ul className="flows-list">
-            {state.flows.map((f) => (
-              <FlowLine
-                key={f.id}
-                flow={f}
-                def={def}
-                writable={writable}
-                removable={removable}
-                onTakeOver={() => void act(() => call('flow.takeOver', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être changé.')}
-                onToggle={() => void act(() => call('flow.setEnabled', { projectId, id: f.id, rev: f.rev, enabled: !f.enabled }), 'L’automatisme n’a pas pu être changé.')}
-                onEdit={() => f.spec && setEditing({ flow: f, start: { name: f.name, spec: f.spec } })}
-                onRemove={() => void remove(f)}
-              />
-            ))}
-          </ul>
+          <>
+            <ul className="flows-list">
+              {state.flows.map((f) => (
+                <FlowLine
+                  key={f.id}
+                  flow={f}
+                  def={def}
+                  writable={writable}
+                  removable={removable}
+                  onTakeOver={() => void act(() => call('flow.takeOver', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être changé.')}
+                  onToggle={() => void act(() => call('flow.setEnabled', { projectId, id: f.id, rev: f.rev, enabled: !f.enabled }), 'L’automatisme n’a pas pu être changé.')}
+                  onEdit={() => f.spec && setEditing({ flow: f, start: { name: f.name, spec: f.spec } })}
+                  onRemove={() => void remove(f)}
+                />
+              ))}
+            </ul>
+            {kanbanLine}
+          </>
         )}
 
         {recipes.length > 0 && (
@@ -195,7 +225,7 @@ function dutyText(duty: FlowDuty): string {
 
 function FlowLine({ flow: f, def, writable, removable, onToggle, onEdit, onRemove, onTakeOver }: { flow: FlowRecord; def: MethodDefinition; writable: boolean; removable: boolean; onTakeOver(): void; onToggle(): void; onEdit(): void; onRemove(): void }) {
   const said = f.spec && flowSentence(f.spec, def);
-  const name = f.name || (said ? `Quand ${said.when}` : 'Automatisme illisible');
+  const name = f.name || (said ? said.when : 'Automatisme illisible');
   return (
     <li className={f.enabled ? 'flow-row' : 'flow-row is-off'} data-flow={f.id}>
       <input type="checkbox" role="switch" className="flow-switch" checked={f.enabled} disabled={!writable} aria-label={`Actif : ${name}`} onChange={onToggle} />
@@ -203,8 +233,8 @@ function FlowLine({ flow: f, def, writable, removable, onToggle, onEdit, onRemov
         {f.name && <strong>{f.name}</strong>}
         {said && (
           <p className="flow-sentence">
-            Quand {said.when}
-            {said.only && `, si ${said.only}`}, alors {said.then.join(', puis ')}.
+            {said.when}
+            {said.only && `, si ${said.only}`}, {said.then.join(', puis ')}.
           </p>
         )}
         {f.problem && (

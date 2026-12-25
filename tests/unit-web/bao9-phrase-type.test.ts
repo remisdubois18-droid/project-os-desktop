@@ -124,7 +124,10 @@ describe('gardes de source', () => {
     expect(outlook).toMatch(/minutesMailBody\(\{[^}]*version[,:]/);
   });
 
-  it('Outlook : l’invitation garde son texte vide (passage borné au seul courriel)', () => {
-    expect(outlook).toMatch(/function Invite[\s\S]*const \[body, setBody\] = useState\(''\);[\s\S]*function Mail/);
+  // reunions-5 : le texte de l'invitation n'est plus vide d'office, il peut dire l’horaire, le lieu et le lien d'accès (`invitationText`).
+  it('Outlook : le texte de l’invitation ne reçoit jamais la phrase du compte rendu (passage borné au seul courriel)', () => {
+    const invite = /function Invite[\s\S]*(?=function Mail)/.exec(outlook)![0];
+    expect(invite).toMatch(/const body = typedBody \?\? invitationText\(/);
+    expect(invite).not.toMatch(/usePhraseBody|minutesMailBody|useMinutesPhrases|PhraseRestore/);
   });
 });

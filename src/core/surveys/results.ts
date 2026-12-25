@@ -16,6 +16,8 @@ import { SURVEY_QUESTION_TYPES, effectiveThreshold, type SurveyQuestion } from '
 
 export const INSUFFICIENT_MESSAGE = 'Il n’y a pas assez de réponses pour garantir l’anonymat : rien n’est montré.';
 export const NOT_CLOSED_MESSAGE = 'La synthèse d’un sondage anonyme n’est montrée qu’après sa clôture.';
+/** Sondage anonyme clos par un poste qui n'avait pas ses bulletins (G-reunions-6). */
+export const NO_RESULTS_MESSAGE = 'Ce sondage a été clos sans résultat, depuis un poste qui n’avait pas ses bulletins.';
 
 const base = { key: z.string().max(200), label: z.string().max(200), type: z.enum(SURVEY_QUESTION_TYPES) };
 const count = z.number().int().min(0);

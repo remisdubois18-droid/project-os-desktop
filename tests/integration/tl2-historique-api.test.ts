@@ -6,7 +6,7 @@
  * sans `kinds` ; tout genre écrit par le code est accepté. La forme du résultat ne change pas.
  * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HISTORY_KINDS } from '../../src/core/contracts/api/core';
@@ -136,13 +136,13 @@ describe('genres écrits', () => {
   function writtenKinds(): Set<string> {
     const found = new Set<string>();
     const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) walk(path);
-        else if (name.endsWith('.ts')) {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (entry.name.endsWith('.ts')) {
           const text = readFileSync(path, 'utf8');
           for (const m of text.matchAll(/entityKind: '([a-z][a-z0-9_]*)'/g)) found.add(m[1]!);
-          for (const m of text.matchAll(/const [A-Z_]*(?:ENTITY|EVENT_KIND)\s*=\s*'([a-z][a-z0-9_]*)'/g)) found.add(m[1]!);
+          for (const m of text.matchAll(/const [A-Z0-9_]*(?:ENTITY|EVENT_KIND)\s*=\s*'([a-z][a-z0-9_]*)'/g)) found.add(m[1]!);
         }
       }
     };

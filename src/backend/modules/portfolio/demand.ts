@@ -38,13 +38,13 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { uncountedCriteria } from '../../../core/portfolio/sharing';
 import { arbitrationRef, requestRef } from '../../../core/portfolio/shared-rows';
-import { portfolioPriorities, readCriteria, SCORE_OPTIONS, teamCriteriaOf } from './priorities';
+import { portfolioPriorities, readCriteria, SCORE_EVENT_SUMMARY, SCORE_OPTIONS, teamCriteriaOf } from './priorities';
 import type { PortfolioService } from './service';
 
 /* ------------------------------------------------------------------ Règles affichées */
 
 export const REQUEST_RULES: readonly string[] = [
-  'Une demande se note sur les mêmes critères que les projets (onglet « Priorités » du portefeuille) : le score est une aide, jamais une décision.',
+  'Une demande se note sur les mêmes critères que les projets (vue « Priorités » du Portefeuille) : le score est une aide, jamais une décision.',
   'Score : somme des poids × valeurs des notes, divisée par la somme des poids, en pour cent ; une note manque sur un critère actif : pas de score.',
   'Chaque décision demande une justification et reste visible, même si la demande est reprise ensuite.',
   'Une réponse est en retard quand la date promise est passée et que rien n’est décidé ; reporter une demande est une décision.',
@@ -467,6 +467,14 @@ export function convertRequest(s: WorkspaceSession, p: { id: string; rev: number
       ],
       data: { summary: `Demande ${before.ref} devenue le projet « ${project.name} »` },
     });
+    // Ses notes le suivent, sur les mêmes critères ; une note déjà donnée au projet reste la sienne.
+    const scored = s.db.run(
+      `INSERT INTO portfolio_scores (project_id, criterion_id, score, updated_at, updated_by)
+       SELECT ?, criterion_id, score, ?, ? FROM portfolio_request_scores WHERE request_id = ?
+       ON CONFLICT (project_id, criterion_id) DO NOTHING`,
+      project.id, at, by, p.id,
+    ).changes;
+    if (scored > 0) s.record({ projectId: project.id, entityKind: 'portfolio_priority', entityId: project.id, action: 'portfolio.score_set', data: { summary: SCORE_EVENT_SUMMARY } });
     s.record({
       projectId: project.id,
       entityKind: 'project',

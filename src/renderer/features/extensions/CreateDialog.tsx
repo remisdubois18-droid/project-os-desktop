@@ -86,6 +86,10 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
           donnée de projet ni votre nom de profil : seul l’éditeur, si vous l’indiquez, y est inscrit ; un modèle dont les métadonnées identifiantes ne
           sont pas retirées les garde (auteur, société…). Rien n’est modifié dans cet Espace de travail.
         </p>
+        <p className="banner banner-info small" data-info="non-signee">
+          Une extension créée ici n’est pas signée. Au réglage de départ, elle est donc refusée là où elle est reçue. Pour l’installer, la personne doit
+          d’abord décocher « Exiger une signature valide » dans la « Politique de signature de l’Espace de travail », page « Extensions ».
+        </p>
         <div className="form-grid">
           <FormField label="Nom de l’extension" htmlFor="ext-name" required>
             <input id="ext-name" value={name} onChange={(e) => setName(e.target.value)} />

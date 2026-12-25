@@ -66,11 +66,33 @@ export type DecisionFieldKey = Exclude<keyof RaidDecisionConfig, 'typeKey'>;
 
 /** Désigne (ou retire, `''`) un champ du suivi d'un type de décision (D-572) ; les autres sont gardés, un type sans champ sort du bloc. */
 export function setDecisionField(def: MethodDefinition, typeKey: string, key: DecisionFieldKey, field: string): MethodDefinition {
+  if (key === 'dueField') return setDecisionDue(def, typeKey, field);
   const block = raidBlockOf(def);
   const { [key]: _, ...rest } = block.decisions?.find((d) => d.typeKey === typeKey) ?? { typeKey };
   const next = field ? { ...rest, typeKey, [key]: field } : { ...rest, typeKey };
   const others = (block.decisions ?? []).filter((d) => d.typeKey !== typeKey);
   return withRaidBlock(def, { ...block, decisions: Object.keys(next).length > 1 ? [...others, next] : others });
+}
+
+/** Date limite : posée comme échéance du type, pour que les écrans, les rappels et les automatismes lisent tous la même date. */
+function setDecisionDue(def: MethodDefinition, typeKey: string, field: string): MethodDefinition {
+  const block = raidBlockOf(def);
+  const decisions = (block.decisions ?? [])
+    .map((d) => {
+      if (d.typeKey !== typeKey) return d;
+      const kept = { ...d };
+      delete kept.dueField;
+      return kept;
+    })
+    .filter((d) => Object.keys(d).length > 1);
+  const objectTypes = def.objectTypes.map((t) => {
+    if (t.key !== typeKey) return t;
+    const roles = { ...t.roles };
+    if (field) roles.due = field;
+    else delete roles.due;
+    return { ...t, roles };
+  });
+  return withRaidBlock({ ...def, objectTypes }, block.decisions ? { ...block, decisions } : block);
 }
 
 /** Désigne (ou retire, `''`) le champ du « pourquoi » d'un type de décision. */

@@ -181,3 +181,61 @@ export function draftForMerge(draft: readonly DraftBlock[]): NativeMergeMine[] {
     return { from: d.from, block: b, ...place, rowsFrom: b.rows.map((_, n) => (rows?.[n] != null && known.has(rows[n]!) ? rows[n]! : null)) };
   });
 }
+
+/** Rangs, dans une liste enregistrée, des lignes ou colonnes du brouillon : par rang de départ, puis par contenu pour celles ajoutées depuis. */
+function rebasedRanks<T>(now: readonly T[], nowFrom: readonly (number | null)[], then: readonly T[], thenFrom: readonly (number | null)[]): (number | null)[] {
+  const used = new Set<number>();
+  const take = (at: number): number | null => {
+    if (at < 0) return null;
+    used.add(at);
+    return at;
+  };
+  const known = now.map((_, i) => (nowFrom[i] == null ? null : take(thenFrom.findIndex((x, k) => !used.has(k) && x === nowFrom[i]))));
+  const same = known.map((k, i) => {
+    if (k !== null || nowFrom[i] != null) return k;
+    const text = JSON.stringify(now[i]);
+    return take(then.findIndex((x, at) => !used.has(at) && thenFrom[at] == null && JSON.stringify(x) === text));
+  });
+  // Autant d'ajouts des deux côtés : ceux qui restent ont seulement été retouchés, ils se répondent dans l'ordre.
+  const left = same.flatMap((k, i) => (k === null && nowFrom[i] == null ? [i] : []));
+  const free = then.flatMap((_, at) => (!used.has(at) && thenFrom[at] == null ? [at] : []));
+  return left.length === free.length ? same.map((k, i) => (left.includes(i) ? free[left.indexOf(i)]! : k)) : same;
+}
+
+/**
+ * Le brouillon, vu depuis une version enregistrée en cours d'écriture (Ctrl + S) : `written` est ce qui a été envoyé, `saved` les blocs
+ * relus de cette version, un pour un. Les rangs suivent, donc une valeur reliée reste sous sa donnée et un passage verrouillé reste
+ * lui-même après un déplacement ou un changement de colonnes. `null` : les deux listes ne se correspondent pas.
+ */
+export function rebaseDraft(draft: readonly DraftBlock[], written: readonly DraftBlock[], saved: readonly NativeBlock[]): DraftBlock[] | null {
+  if (written.length !== saved.length || written.some((w, i) => w.block.kind !== saved[i]!.kind)) return null;
+  const pictures = new Map(written.flatMap((w, i) => (w.block.kind === 'image' && saved[i]!.kind === 'image' ? [[w.block.picture, (saved[i] as Extract<NativeBlock, { kind: 'image' }>).picture] as const] : [])));
+  const used = new Set<number>();
+  const take = (at: number): number | null => {
+    if (at < 0) return null;
+    used.add(at);
+    return at;
+  };
+  const byRank = draft.map((d) => (d.from === null ? null : take(written.findIndex((w, k) => !used.has(k) && w.from === d.from))));
+  const ranked = draft.map((d, i) => byRank[i] ?? (d.from === null ? take(written.findIndex((w, k) => !used.has(k) && w.from === null && w.key === d.key && w.block.kind === d.block.kind)) : null));
+  return draft.map((d, i): DraftBlock => {
+    const { like, rowsFrom, columnsFrom, ...rest } = d;
+    const from = ranked[i] ?? take(written.findIndex((w, k) => !used.has(k) && w.from === null && d.from === null && contentOf(w.block) === contentOf(d.block)));
+    const near = like === undefined ? -1 : written.findIndex((w) => w.from === like);
+    const block = d.block.kind === 'image' && pictures.has(d.block.picture) ? { ...d.block, picture: pictures.get(d.block.picture)! } : d.block;
+    if (from === null) return { ...rest, block, from: null, dirty: true, ...(near < 0 ? {} : { like: near }), ...(rowsFrom ? { rowsFrom: rowsFrom.map(() => null) } : {}), ...(columnsFrom ? { columnsFrom: columnsFrom.map(() => null) } : {}) };
+    const w = written[from]!;
+    let table: TableRanks = {};
+    if (block.kind === 'table' && w.block.kind === 'table') {
+      const columns = (b: TableBlock, x: TableRanks) => x.columnsFrom ?? b.columns.map(() => null);
+      const rows = (b: TableBlock, x: TableRanks) => x.rowsFrom ?? b.rows.map(() => null);
+      table = {
+        rowsFrom: rebasedRanks(block.rows.map((r) => r.cells), rows(block, d), w.block.rows.map((r) => r.cells), rows(w.block, w)),
+        columnsFrom: rebasedRanks(block.columns, columns(block, d), w.block.columns, columns(w.block, w)),
+      };
+    }
+    const changed = contentOf(d.block) !== contentOf(w.block) || differs({ block: w.block, ...table }, w.block);
+    // Non touché depuis l'enregistrement : le bloc relu lui-même, gardé à l'octet.
+    return { ...rest, block: changed ? block : saved[from]!, from, dirty: changed, ...table };
+  });
+}

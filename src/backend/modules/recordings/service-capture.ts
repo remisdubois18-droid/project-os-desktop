@@ -194,7 +194,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const m = await this.meetingInfo(p.meetingId);
     assertMeetingDirId(m.id);
     const consent = this.currentRecordingConsent(p.meetingId);
-    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord (R-31).`);
+    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord.`);
     const id = newId();
     const ext = p.mimeType === 'audio/ogg' ? '.ogg' : '.webm';
     const stamp = this.s.now().slice(0, 19).replace(/[:T]/g, '-');
@@ -211,7 +211,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
       this.s.tx(() => {
         // Accord relu dans la transaction (LM3-1) : un retrait ou un refus enregistré pendant la préparation l'emporte.
         if (this.currentRecordingConsent(p.meetingId)?.id !== consent.id) {
-          throw new PosError('VALIDATION', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant le démarrage : rien n’est enregistré (R-31).`);
+          throw new PosError('VALIDATION', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant le démarrage : rien n’est enregistré.`);
         }
         this.s.db.run(
           `INSERT INTO recording_captures (id, meeting_id, project_id, consent_id, file_path, mime_type, status, active_since, started_at, started_by, gaps)
@@ -282,10 +282,13 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     });
   }
 
+  /**
+   * Permise même quand le projet ne se modifie plus (G-reunions-1) : elle ne garde rien, elle rend le micro et inscrit le passage
+   * manqué. Refusée, elle laisserait la capture « en cours » alors que plus rien n'est recueilli.
+   */
   pauseCapture(p: { captureId: string; cause?: 'device' | undefined }): Promise<CaptureSummary> {
     return this.serial(p.captureId, async () => {
       const c = this.captureRow(p.captureId);
-      this.assertProjectWritable(c.project_id);
       // Panne du micro pendant une pause (suite de r1-panne, passage 1) : la pause se ferme et une panne s'ouvre à la même
       // heure, sans changer le statut ni l'armement (déjà retiré) ; la salle lit « interrompu ». Une panne déjà ouverte
       // (second signal : arrêt de l'enregistreur puis envoi refusé) ne change rien.
@@ -514,11 +517,11 @@ export abstract class RecordingCapture extends RecordingServiceBase {
           this.s.db.run("UPDATE recording_captures SET status = 'discarded', active_since = NULL, ended_at = ?, note = ? WHERE id = ?", this.s.now(), note, c.id);
           this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'discarded', `Capture du micro non conservée : ${note}`, { meetingId: c.meeting_id });
         } else if (c.status !== 'interrupted') {
-          this.s.db.run("UPDATE recording_captures SET status = 'interrupted', active_ms = ?, active_since = NULL, bytes = MAX(bytes, COALESCE(?, 0)), note = ? WHERE id = ?", Number(c.active_ms), this.partialBytes(c), 'capture interrompue (fermeture ou arrêt brutal) ; partie synchronisée conservée sur le disque', c.id);
-          this.writeGaps(c, (g) => {
-            const last = lastWrite(c);
-            return interruptGaps(g, last?.atMs ?? Number(c.active_ms), last?.from ?? null);
-          });
+          // Durée jusqu'au dernier son écrit (G-reunions-1) : sans elle, tout ce qui suit la dernière reprise comptait pour zéro.
+          const last = lastWrite(c);
+          const activeMs = Math.min(last?.atMs ?? Number(c.active_ms), CAPTURE_MAX_SECONDS * 1000);
+          this.s.db.run("UPDATE recording_captures SET status = 'interrupted', active_ms = ?, active_since = NULL, bytes = MAX(bytes, COALESCE(?, 0)), note = ? WHERE id = ?", activeMs, this.partialBytes(c), 'capture interrompue (fermeture ou arrêt brutal) ; partie synchronisée conservée sur le disque', c.id);
+          this.writeGaps(c, (g) => interruptGaps(g, last?.atMs ?? Number(c.active_ms), last?.from ?? null));
           this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'interrupted', 'Capture du micro interrompue : la partie déjà écrite est conservée, à reprendre ou supprimer', { meetingId: c.meeting_id });
         }
       }
@@ -596,7 +599,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     assertMeetingDirId(m.id);
     this.assertProjectWritable(m.projectId);
     const consent = this.currentRecordingConsent(p.meetingId);
-    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord (R-31).`);
+    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord.`);
     const ext = extname(p.sourcePath).toLowerCase();
     const mime = RECORDING_AUDIO_TYPES[ext];
     if (!mime) throw new PosError('VALIDATION', `Format audio non accepté (${ext || 'sans extension'}) : ${Object.keys(RECORDING_AUDIO_TYPES).join(', ')}.`);
@@ -654,7 +657,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const m = await this.meetingInfo(p.meetingId);
     this.assertProjectWritable(m.projectId);
     const consent = this.currentRecordingConsent(p.meetingId);
-    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est importé sans accord (R-31).`);
+    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est importé sans accord.`);
     const platform = p.platform.trim();
     const authorizedBy = p.authorizedBy.trim();
     if (!platform || !authorizedBy) throw new PosError('VALIDATION', 'Indiquez la plateforme de la séance et qui a autorisé la collecte : rien n’a été importé.');

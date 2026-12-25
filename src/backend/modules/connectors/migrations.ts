@@ -530,4 +530,14 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0020_secrets_a_oublier',
+    description: 'Connecteurs : clés du coffre de ce poste à retirer après l’effacement définitif d’un projet, sans aucun secret',
+    up(db) {
+      db.exec(`
+        -- Notées dans la transaction de l'effacement ; chaque ligne part quand le coffre a retiré sa clé (coffre verrouillé : repris plus tard).
+        CREATE TABLE connector_secrets_to_forget (secret_key TEXT PRIMARY KEY);
+      `);
+    },
+  },
 ];

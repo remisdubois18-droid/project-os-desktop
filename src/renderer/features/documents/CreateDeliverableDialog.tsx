@@ -26,6 +26,7 @@ import { Button, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { createDeliverable } from './create-deliverable-steps';
+import { deliverablePromise } from './deliverable-attach';
 import type { StepCall } from './example-model-steps';
 import { MOTS } from './mots-modeles';
 import { sectionToOpen, sheetGaps, sheetSectionAnchor, type SheetGap } from './sheet-gaps';
@@ -59,6 +60,7 @@ export function CreateDeliverableDialog({
   const toast = useToast();
   const docTypes = typesWithTrait(def, 'document');
   const [docTypeKey, setDocTypeKey] = useState(docTypes[0]?.key ?? '');
+  const promise = deliverablePromise(def, docTypeKey);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -167,21 +169,13 @@ export function CreateDeliverableDialog({
     );
   }
 
-  const deliverableType = typesWithTrait(def, 'deliverable')[0];
   return (
     <Modal title="Créer un livrable" onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
       <MoreHelp lead="Le document est rempli avec les données du projet, puis s’ouvre pour que vous le complétiez.">
         <p>Le modèle fourni est rangé dans « Modèles de documents » et relié par le nom aux données du projet.</p>
         <p>Une section sans donnée de même nom est laissée « à rédiger ». Une valeur absente est signalée dans le document, jamais inventée.</p>
         <p>Une fois complété, le document s’enregistre comme nouvelle version.</p>
-        {deliverableType && (
-          <>
-            <p>
-              Un élément « {deliverableType.label} » du même nom est aussi créé dans la rubrique « {deliverableType.pluralLabel} », ou retrouvé s’il est encore ouvert. Il est relié au document.
-            </p>
-            <p>Passer le document à « terminé » valide cet élément pour le jalon.</p>
-          </>
-        )}
+        {promise && <p>{promise}</p>}
       </MoreHelp>
       {docTypes.length > 1 && (
         <FormField label="Type de document" htmlFor="deliverable-doc-type">

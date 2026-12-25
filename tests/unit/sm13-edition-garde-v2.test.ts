@@ -47,7 +47,7 @@ function brouillonV2(formatVersion: 1 | 2): Souple {
     key: 'user.cible',
     version: '1.0.0',
     name: 'Cible',
-    // SM-24 (ARB-I-08 (b)) : la sorte d'un document obligatoire a un état « fait » (sinon le brouillon de départ n'est plus accepté) :
+    // SM-24 (ARB-I-08 (b)) : la sorte d'un document obligatoire a un statut « fait » (sinon le brouillon de départ n'est plus accepté) :
     // le document porte une sorte « Note » qui a ses étapes ; « Action » reste sans étapes, comme avant, pour l'insertion d'étapes.
     objectTypes: [
       { key: 'action', label: 'Action', pluralLabel: 'Actions', refPrefix: 'A', traits: ['action'], fields: [{ key: 'charge', label: 'Charge', type: 'number' }] },
@@ -128,7 +128,9 @@ describe('SM-13 : TÉMOINS — les fonctions pures d’édition ne perdent aucun
     const d = brouillonV2(2);
     const { def: sans, removed } = removeStep(d, 'cadrage');
     expect(sans.phases.map((p: Json) => p.key)).toEqual(['realisation']);
-    expect((sans as Json).deliverables).toEqual(d.deliverables);
+    // Le document attendu passe à l'étape voisine, sans le point disparu (G-studio-4) ; « Annuler » le remet à sa place.
+    const { point: _point, ...note } = (d.deliverables as Json)[0];
+    expect((sans as Json).deliverables).toEqual([{ ...note, phase: 'realisation' }]);
     const retablie = restoreStep(sans, removed);
     expect(membresV2(retablie)).toEqual(membresV2(d));
   });

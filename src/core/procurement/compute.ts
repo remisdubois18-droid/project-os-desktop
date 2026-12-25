@@ -24,7 +24,7 @@ import type {
   ProcurementSupplierRef,
 } from '../contracts/api/procurement';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { addDays, dayNumber, isIsoDate } from '../domain/dates';
+import { addDays, dayNumber, formatDateFr, isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from '../finance/format';
@@ -106,8 +106,8 @@ function emptySummary(def: MethodDefinition, state: ProcurementConfigState, toda
         label: 'Configuration',
         value: null,
         text: state.issues.length
-          ? 'La configuration des marchés et achats de la méthode est invalide : corrigez le bloc « modules.procurement » dans Méthodes.'
-          : 'La méthode de ce projet ne configure pas de marchés ni d’achats (bloc « modules.procurement » absent).',
+          ? 'Le suivi des marchés et achats est mal réglé dans la méthode : corrigez-le dans Méthodes, onglet « Modules ».'
+          : 'La méthode de ce projet ne suit ni marchés ni achats. Ils se règlent dans Méthodes, onglet « Modules ».',
       },
     ],
     types: { contracts: [], amendments: [], pieces: [], suppliers: [] },
@@ -244,7 +244,9 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
       const end = date(cfg.endField ?? type?.roles?.due);
       const noticeRaw = num(i.fields, cfg.noticeDaysField);
       const noticeDays = noticeRaw === null ? null : Math.trunc(noticeRaw);
-      const noticeDeadline = end !== null && noticeDays !== null ? addDays(end, -noticeDays) : null;
+      // Un préavis démesuré donne une date hors calendrier : pas d'échéance, plutôt qu'une synthèse impossible à lire.
+      const deadline = end !== null && noticeDays !== null && Math.abs(noticeDays) < 1_000_000 ? addDays(end, -noticeDays) : null;
+      const noticeDeadline = isIsoDate(deadline) ? deadline : null;
       const noticeDaysLeft = noticeDeadline !== null && isIsoDate(today) ? dayNumber(noticeDeadline) - dayNumber(today) : null;
       const procField = fieldIn(type, cfg.procedureField);
       const procKey = procField ? text(i.fields[procField.key]) : null;
@@ -382,9 +384,9 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         }
         if (invoiced > ordered && orders.length > 0) push('warning', 'invoiced_over_ordered', `facturé ${money(invoiced)} supérieur au commandé ${money(ordered)}.`);
         if (open && noticeDeadline !== null && noticeDaysLeft !== null) {
-          if (noticeDaysLeft < 0) push('danger', 'notice', `date limite de préavis passée (${noticeDeadline}).`);
+          if (noticeDaysLeft < 0) push('danger', 'notice', `date limite de préavis passée (${formatDateFr(noticeDeadline)}).`);
           else if (config.noticeHorizonDays !== undefined && noticeDaysLeft <= config.noticeHorizonDays) {
-            push('warning', 'notice', `date limite de préavis le ${noticeDeadline}, dans ${plural(noticeDaysLeft, 'jour', 'jours')} du calendrier.`);
+            push('warning', 'notice', `date limite de préavis le ${formatDateFr(noticeDeadline)}, dans ${plural(noticeDaysLeft, 'jour', 'jours')} du calendrier.`);
           }
         }
         const amount = current;

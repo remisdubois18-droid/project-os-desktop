@@ -5,7 +5,7 @@
  * déclaré (`ReminderPanel`, propriété `extra`), juste avant « Réglages des rappels ».
  */
 import { useRef } from 'react';
-import { lineRef } from '../../../core/domain/qualified-ref';
+import { codedRef } from '../../../core/domain/qualified-ref';
 import type { ActivityLine } from '../../../core/activity';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -84,7 +84,7 @@ export function ActivitySection({
                       `${l.by ?? 'Une personne'} vous a confié ${count} éléments`
                     ) : (
                       <>
-                        {l.ref && <span className="ref">{lineRef(l, l.ref)}</span>}
+                        {l.ref && <span className="ref">{codedRef(l, l.ref)}</span>}
                         {l.title ?? ''}
                       </>
                     )}

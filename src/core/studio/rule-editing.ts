@@ -145,6 +145,7 @@ function conditionText(def: MethodDefinition, c: MethodRuleCondition, nested = f
       return nested ? `(${joined})` : joined;
     }
     case 'not':
+      if (c.condition.op === 'filled') return `${q(c.condition.field)} ${FILLED_OPS.not_filled}`;
       return `ce n’est pas vrai que ${conditionText(def, c.condition, true)}`;
     case 'filled':
       return `${q(c.field)} est renseigné`;
@@ -168,7 +169,10 @@ export function ruleSentence(def: MethodDefinition, rule: ConditionalRule): { wh
 }
 
 /** Comparaisons d'une condition « à plat » : « est », « au moins » (liste), et « inférieur », « supérieur »… (nombre ou date). */
-export type AnswerOp = 'eq' | 'at_least' | 'lt' | 'lte' | 'gt' | 'gte';
+export type AnswerOp = 'eq' | 'at_least' | 'lt' | 'lte' | 'gt' | 'gte' | 'filled' | 'not_filled';
+const FILLED_OPS = { filled: 'est renseigné', not_filled: 'n’est pas renseigné' } as const;
+/** « est renseigné » et « n'est pas renseigné » ne se comparent à aucune valeur. */
+export const needsValue = (op: AnswerOp): boolean => op !== 'filled' && op !== 'not_filled';
 const ORDER_OPS = ['lt', 'lte', 'gt', 'gte'] as const;
 type OrderOp = (typeof ORDER_OPS)[number];
 const isOrderOp = (op: string): op is OrderOp => (ORDER_OPS as readonly string[]).includes(op);
@@ -187,17 +191,18 @@ export interface FlatRule {
 /**
  * Comparaisons proposées pour une question, selon son type : nombre → « est », « est inférieur à », « est inférieur ou égal à », « est
  * supérieur à », « est supérieur ou égal à » ; date → « est », « est avant le », « est au plus tard le », « est après le », « est au plus
- * tôt le » ; liste → « est », « au moins » ; toute autre question → « est ». Sans réponse, une comparaison est fausse (moteur).
+ * tôt le » ; liste d'au moins trois choix → « est », « au moins » ; toute autre question → « est ». Toutes : « est renseigné » et son contraire. Sans réponse, une comparaison est fausse (moteur).
  */
 export function comparisonChoices(f: FieldDef | undefined): { value: AnswerOp; label: string }[] {
-  if (f?.type === 'number') return (['eq', ...ORDER_OPS] as AnswerOp[]).map((value) => ({ value, label: SIMPLE_OPS[value]! }));
-  if (f?.type === 'date') return (['eq', ...ORDER_OPS] as AnswerOp[]).map((value) => ({ value, label: DATE_OPS[value]! }));
-  if (f?.type === 'enum') return [{ value: 'eq', label: 'est' }, { value: 'at_least', label: 'au moins' }];
-  return [{ value: 'eq', label: 'est' }];
+  const ordered = f?.type === 'number' || f?.type === 'date';
+  // « Au moins » n'a pas de sens entre deux choix (Oui et Non).
+  const ranked = f?.type === 'enum' && (f.options ?? []).length > 2;
+  const ops: AnswerOp[] = ['eq', ...(ordered ? ORDER_OPS : ranked ? (['at_least'] as const) : []), 'filled', 'not_filled'];
+  return ops.map((value) => ({ value, label: comparisonLabel(f, value) }));
 }
 
 /** Mots d'une comparaison pour cette question (« au moins », « est inférieur à », « est avant le »…). */
-export const comparisonLabel = (f: FieldDef | undefined, op: AnswerOp): string => (op === 'at_least' ? 'au moins' : opText(f, op));
+export const comparisonLabel = (f: FieldDef | undefined, op: AnswerOp): string => (op === 'at_least' ? 'au moins' : op === 'filled' || op === 'not_filled' ? FILLED_OPS[op] : opText(f, op));
 
 const isScalar = (v: unknown): v is string | number | boolean => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
 /** Valeur écrite dans le champ : un nombre avec la virgule décimale (« 12,5 »), sans espace (le champ se relit pendant la saisie). */
@@ -205,6 +210,8 @@ const inputText = (v: string | number | boolean): string => (typeof v === 'numbe
 const flatOf = (c: MethodRuleCondition): FlatCondition | null => {
   if (c.op === 'point') return { kind: 'point', point: c.point, is: c.is };
   if (c.op === 'at_least') return { kind: 'answer', field: c.field, op: 'at_least', value: c.value };
+  if (c.op === 'filled') return { kind: 'answer', field: c.field, op: 'filled', value: '' };
+  if (c.op === 'not' && c.condition.op === 'filled') return { kind: 'answer', field: c.condition.field, op: 'not_filled', value: '' };
   // Une comparaison d'ordre sans valeur (date vidée) reste modifiable : le champ est vide.
   if (orderLeaf(c) && c.value === null) return { kind: 'answer', field: c.field, op: c.op, value: '' };
   if (valueLeaf(c) && isScalar(c.value)) return { kind: 'answer', field: c.field, op: c.op, value: inputText(c.value) };
@@ -233,6 +240,8 @@ export function fromFlat(flat: FlatRule, def?: MethodDefinition): MethodRuleCond
   };
   const rows: MethodRuleCondition[] = flat.conditions.map((r): MethodRuleCondition => {
     if (r.kind === 'point') return { op: 'point', point: r.point, is: r.is };
+    if (r.op === 'filled') return { op: 'filled', field: r.field };
+    if (r.op === 'not_filled') return { op: 'not', condition: { op: 'filled', field: r.field } };
     if (r.op === 'at_least') return { op: 'at_least', field: r.field, value: r.value };
     return { op: r.op, field: r.field, value: typed(r.field, r.value, r.op) } as MethodRuleCondition;
   });
@@ -251,6 +260,9 @@ export function newFlatCondition(def: MethodDefinition): FlatCondition | null {
   const p = readablePoints(def)[0];
   return p ? { kind: 'point', point: p.id, is: 'refused' } : null;
 }
+
+/** Première valeur proposée quand on choisit une question, ou une comparaison qui en demande une. */
+export const firstValue = (f: FieldDef | undefined): string => (f?.type === 'enum' ? (f.options?.[0]?.key ?? '') : f?.type === 'boolean' ? 'true' : '');
 
 /* ------------------------------------------------------------------ Problèmes d'une règle */
 

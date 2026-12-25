@@ -18,14 +18,18 @@
 .documents-list:empty { display: none; }
 .documents-layout { grid-template-columns: 260px minmax(0, 1fr); gap: var(--space-5); }
 /* À côté d'un document ouvert, la liste reste sous les yeux pendant la lecture et défile seule. */
-@media (min-width: 900px) {
+@media (min-width: 1181px) {
   .documents-layout:not(.documents-layout-single) .documents-list { position: sticky; top: var(--space-4); max-height: calc(100vh - 2 * var(--space-6)); overflow-y: auto; border-radius: 0; scrollbar-width: thin; }
   .documents-list .documents-row:focus-visible { outline-offset: -2px; }
 }
-@media (max-width: 899px) { .documents-layout { grid-template-columns: minmax(0, 1fr); } }
 /* À côté de la liste, le plan du document se resserre pour laisser la largeur au texte. */
 .documents-layout:not(.documents-layout-single) .native-read-body { gap: var(--space-4); }
 .documents-layout:not(.documents-layout-single) .native-read-body > .page-plan { flex-basis: 150px; }
+/* Fenêtre étroite : la liste passe au-dessus du document ouvert, sur une hauteur bornée, et lui laisse toute la largeur. */
+@media (max-width: 1180px) {
+  .documents-layout { grid-template-columns: minmax(0, 1fr); }
+  .documents-layout:not(.documents-layout-single) .documents-list { max-height: 35vh; overflow: auto; }
+}
 /* Écrire une page : le document a toute la largeur ; la liste et la recherche reviennent à la fermeture. */
 .documents:has([data-native-mode='edit']) :is(.documents-bar, .documents-list) { display: none; }
 .documents:has([data-native-mode='edit']) .documents-layout { grid-template-columns: minmax(0, 1fr); }
@@ -50,6 +54,11 @@
 .documents-versions :is(td, th) { padding-inline: 10px; }
 .documents-versions :is(td, th):nth-child(4) { min-width: 6.25rem; }
 .documents-versions .documents-version-actions .btn { font-weight: var(--weight-normal); }
+/* Les gestes d'une version restent visibles à droite quand le tableau défile ; la ligne dont le menu est ouvert passe devant. */
+.table-wrap .documents-versions tr > :last-child { position: sticky; right: 0; z-index: 1; }
+.table-wrap .documents-versions thead th:last-child { z-index: 3; }
+.table-wrap .documents-versions tr > :last-child:has([aria-expanded='true']) { z-index: 4; }
+.documents-versions td.documents-version-actions { display: table-cell; background: inherit; }
 /* Comparer ou fusionner : chaque liste sous son nom, le bouton aligné sur les listes. */
 .documents-two { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
 .documents-two > label { display: grid; gap: 4px; margin: 0; color: var(--muted); font-size: var(--size-small); }

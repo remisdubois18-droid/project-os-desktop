@@ -140,7 +140,8 @@ describe('archiver ne change aucun nombre du projet (D-66, D-69)', () => {
 // `team/changes/catalog.ts` (D-532) : dit de quoi dépend une ligne de ces tables pour l'échanger entre ordinateurs, sans rien en calculer.
 // `team/rights` (D-535) : dit quel droit demande l'écriture de ces tables ; les lignes d'un lot y sont jugées, jamais lues dans la base.
 // `team/review/words.ts` (D-537) : le mot montré pour chaque table échangée, quand deux saisies sont à vérifier.
-const MENTION_ONLY = new Set(['src/core/journal/action-labels.ts', 'src/backend/modules/team/changes/catalog.ts', 'src/backend/modules/team/review/words.ts', 'src/core/team/rights/tables.ts', 'src/core/team/rights/judge.ts']);
+// `projectfile/references.ts` : dit quelle ligne désigne chaque colonne `*_id` du fichier du projet, sans lire ces tables.
+const MENTION_ONLY = new Set(['src/backend/modules/projectfile/references.ts', 'src/core/journal/action-labels.ts', 'src/backend/modules/team/changes/catalog.ts', 'src/backend/modules/team/review/words.ts', 'src/core/team/rights/tables.ts', 'src/core/team/rights/judge.ts']);
 /** Où la lecture de l'archive est permise : le module `boards`, son contrat, la règle pure, l'écran du tableau et le chargeur des rappels. */
 const READERS = [
   // T9b : copie d'un tableau vers un projet neuf et modèles de tableau (lectures du tableau d'origine, écritures sur le projet neuf).
@@ -156,11 +157,15 @@ const READERS = [
   'src/renderer/features/projects/views/KanbanArchivePanel.tsx',
   'src/renderer/features/projects/views/kanban-archive-messages.ts',
   'src/renderer/features/projects/views/KanbanView.tsx',
+  'src/renderer/features/projects/views/team-others.ts',
   'src/renderer/features/projects/views/use-shared-filter.ts',
   'src/renderer/features/reminders/data.ts',
   // T11a : un bouton archive et restaure des cartes (`board.archiveCards`, `board.restoreCards`) par les méthodes existantes, après aperçu ; jamais un calcul du projet.
   'src/renderer/features/projects/views/automation-run.ts',
   'src/renderer/features/projects/views/automation-undo.ts',
+  // D-605 : annuler un déplacement laisse de côté les cartes et les colonnes archivées depuis ; jamais un calcul du projet.
+  'src/renderer/features/projects/views/group-undo.ts',
+  'src/renderer/features/projects/views/move-undo.ts',
   // T11b/T11c : l'avance range l'occurrence (`board.archiveCards`) et l'ouverture lit l'archive pour l'annulation ; jamais un calcul du projet.
   'src/renderer/features/projects/views/automation-due.ts',
   'src/renderer/features/projects/views/use-due-repeat.ts',
@@ -173,6 +178,8 @@ const READERS = [
   // T12c : une règle d'échéance range, coche « Terminé » ou archive la carte à l'ouverture (mêmes méthodes, droits lus avant) ; jamais un calcul du projet.
   'src/renderer/features/projects/views/rules-due.ts',
   'src/renderer/features/projects/views/use-due-rules.ts',
+  // D-564 : l'avance d'une échéance annulée relit l'archive, pour reprendre la carte propre revenue sur le tableau au lieu de la doubler ; jamais un calcul du projet.
+  'src/backend/modules/automations/service.ts',
   // T12a : le service relit les colonnes archivées pour dire qu'une règle est « à corriger » (colonne disparue) ; aucune carte archivée n'est lue.
   'src/backend/modules/rules/service.ts',
   // T10 (recherche globale, D-111) : lit l'archive pour marquer « Archivée » ; l'état n'est montré qu'à qui lit le tableau
@@ -184,6 +191,12 @@ const READERS = [
   // D-614 (« Toutes les tâches ») : lecture seule `board.getArchive` par `call`, pour ne pas montrer les cartes archivées, comme le Kanban du
   // projet ; aucune écriture de l'archive, aucun calcul du projet.
   'src/renderer/features/all-tasks/data.ts',
+  // Échéance d'une carte d'un tableau libre (`core/domain/work-due.ts`) : une carte archivée n'attend plus rien de la personne
+  // (« Mon travail », plan du jour, rappel personnel, automatismes). Lecture seule ; jamais un nombre du projet.
+  'src/backend/workspace/board-marks.ts',
+  'src/renderer/features/my-work/data.ts',
+  // Encart d'une vue (« Cartes ») : il liste ce que la vue montre, comme son export ; `computeCockpit` ne reçoit rien de ces repères.
+  'src/renderer/features/projects/CockpitView.tsx',
 ];
 const PATTERN = /board\.getArchive|board\.archiveCards|board\.restoreCards|board\.archiveColumn|board\.restoreColumn|board\.archiveColumnCards|board\.moveAllCards|board\.setIntakeColumn|board_archived_cards|board_archived_columns|board_intake/;
 

@@ -8,8 +8,8 @@
 import { createElement, isValidElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../src/core/contracts/entities';
 import type { MenuEntry } from '../../src/renderer/components/Menu';
+import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../src/core/contracts/entities';
 import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { simulateMethod } from '../../src/core/studio/simulation';
 import archiveSource from '../../src/renderer/features/studio/ArchiveDialogs.tsx?raw';
@@ -90,6 +90,7 @@ const fake = vi.hoisted(() => {
     },
     /** Aucun fournisseur autour de l'éditeur rendu seul : la navigation est absente (rendu isolé). */
     useContext: () => null,
+    useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(),
     /** Démontage : chaque effet est nettoyé (délai de validation compris). */
     unmount() {
       for (const s of f.slots) if (typeof s.cleanup === 'function') (s.cleanup as () => void)();
@@ -107,12 +108,12 @@ const fake = vi.hoisted(() => {
 
 vi.mock('react', async (orig) => {
   const real = await orig<typeof import('react')>();
-  const either = (name: 'useState' | 'useRef' | 'useMemo' | 'useCallback' | 'useEffect' | 'useContext') => {
+  const either = (name: 'useState' | 'useRef' | 'useMemo' | 'useCallback' | 'useEffect' | 'useContext' | 'useSyncExternalStore') => {
     const theirs = real[name] as unknown as (...a: unknown[]) => unknown;
     const mine = fake[name] as unknown as (...a: unknown[]) => unknown;
     return (...a: unknown[]) => (fake.on ? mine(...a) : theirs(...a));
   };
-  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useContext: either('useContext') };
+  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useContext: either('useContext'), useSyncExternalStore: either('useSyncExternalStore') };
 });
 vi.mock('../../src/renderer/components/toast', async (orig) => {
   const real = await orig<typeof import('../../src/renderer/components/toast')>();
@@ -152,6 +153,9 @@ const findAll = (node: unknown, keep: (e: El) => boolean, out: El[] = []): El[] 
 const archiveDialogOf = (tree: El) => findAll(tree, (e) => e.type === archive.ArchiveDraftDialog)[0];
 const conflictDialogOf = (tree: El) => findAll(tree, (e) => e.type === Modal && e.props.title === 'Brouillon modifié ailleurs')[0];
 const press = (tree: El, label: string) => {
+  // « Archiver ce brouillon… » est dans le menu « … » (G-studio-35).
+  const entry = findAll(tree, (e) => e.type === MenuButton).flatMap((e) => e.props.entries as MenuEntry[]).find((x) => x.label === label);
+  if (entry) return entry.onSelect();
   const button = findAll(tree, (e) => e.type === Button && e.props.children === label)[0];
   expect(button, `bouton « ${label} »`).toBeDefined();
   (button!.props.onClick as () => void)();

@@ -41,6 +41,7 @@ import {
   ONE_PROJECT_RULE,
   REFUSED_WRITE_MESSAGE,
   capabilityPermission,
+  permissionName,
   readsAndSends,
   type ExtensionRunLimits,
 } from '../../../core/extensions';
@@ -51,6 +52,7 @@ import { itemLookup, withinCeiling, type Ceiling } from './ceiling';
 import { extensionFetchFor, type AddressRefusal } from './network';
 import { parseGrantHosts } from './grant-hosts';
 import { callTarget } from './call-targets';
+import { stationOf } from './station';
 import type { BackendApp } from '../../app/backend-app';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -120,7 +122,6 @@ interface GrantRow {
   id: string;
   scope: string;
   hosts: string | null;
-  node: string | null;
 }
 
 /** Pseudo-systèmes de fichiers jamais lus pour une extension (M2-N-8). */
@@ -253,11 +254,11 @@ export class RunBroker {
       const state = this.s.db.get<{ state: string }>('SELECT state FROM extensions WHERE id = ?', this.run.extensionId)?.state;
       if (state !== 'active') throw new Refusal('disabled', 'L’extension n’est plus active : l’appel est refusé.');
       if (!this.run.permissions.includes(permission)) {
-        throw new Refusal('permission', `La version exécutée ne demande pas la permission « ${permission} » : l’appel est refusé.`);
+        throw new Refusal('permission', `La version exécutée ne demande pas la permission « ${permissionName(permission)} » : l’appel est refusé.`);
       }
       const scopes = this.scopes(permission);
       if (scopes.length === 0 && this.activeGrants(permission).length > 0) throw new Refusal('permission', `${ONE_PROJECT_RULE} Aucun accord de lecture en vigueur ne désigne un seul projet présent dans l’Espace de travail : l’appel est refusé.`);
-      if (scopes.length === 0) throw new Refusal('permission', `La permission « ${permission} » n’est pas accordée (ou a été retirée) : l’appel est refusé.`);
+      if (scopes.length === 0) throw new Refusal('permission', `La permission « ${permissionName(permission)} » n’est pas accordée sur ce poste (ou a été retirée) : l’appel est refusé.`);
       this.inflight++;
       let performed: Awaited<ReturnType<RunBroker['perform']>>;
       try {
@@ -271,7 +272,7 @@ export class RunBroker {
       const withheld = !this.active
         ? new Refusal('token', 'Exécution arrêtée pendant l’appel : le résultat n’est pas transmis.')
         : !coveredBy(this.scopes(permission))
-          ? new Refusal('permission', `Un accord « ${permission} » a été retiré pendant l’appel : le résultat n’est pas transmis.`)
+          ? new Refusal('permission', `Un accord « ${permissionName(permission)} » a été retiré pendant l’appel : le résultat n’est pas transmis.`)
           : null;
       if (withheld && EFFECT_CAPABILITIES.has(call.capability)) {
         // Capacité à effet (proposition créée, requête envoyée) : l'effet a eu lieu, il est tracé comme tel ; seul le
@@ -316,15 +317,14 @@ export class RunBroker {
   }
 
   /**
-   * Accords en vigueur, relus en base (jamais mis en cache), dans le modèle de K, **limités au plafond** de l'espace
+   * Accords en vigueur sur ce poste, relus en base (jamais mis en cache), dans le modèle de K, **limités au plafond** de l'espace
    * (`scopeContains` de K) : un accord hors plafond n'ouvre rien.
    */
   private activeGrants(permission: string): { scope: ExtensionScope; hosts: ExtensionGrantHost[] | null }[] {
     const ceiling = this.ceiling();
     return this.s.db
-      .all<GrantRow>('SELECT id, scope, hosts, node FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL', this.run.extensionId, permission)
+      .all<GrantRow>('SELECT id, scope, hosts FROM extension_grants WHERE extension_id = ? AND permission = ? AND node = ? AND revoked_at IS NULL', this.run.extensionId, permission, stationOf(this.app))
       .flatMap((g) => {
-        if (g.node !== null) return [];
         const scope = parseGrantScope(g.scope);
         if (!scope || !withinCeiling(this.s, ceiling, permission, scope)) return [];
         return [{ scope, hosts: parseGrantHosts(g.hosts) }];
@@ -341,9 +341,8 @@ export class RunBroker {
   private activeGrantRows(permission: string): { id: string; scope: ExtensionScope | null }[] {
     const ceiling = this.ceiling();
     return this.s.db
-      .all<GrantRow>('SELECT id, scope, hosts, node FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL ORDER BY granted_at, id', this.run.extensionId, permission)
+      .all<GrantRow>('SELECT id, scope, hosts FROM extension_grants WHERE extension_id = ? AND permission = ? AND node = ? AND revoked_at IS NULL ORDER BY granted_at, id', this.run.extensionId, permission, stationOf(this.app))
       .flatMap((g) => {
-        if (g.node !== null) return [];
         const scope = parseGrantScope(g.scope);
         if (!scope || !withinCeiling(this.s, ceiling, permission, scope)) return [];
         return [{ id: g.id, scope }];
@@ -500,7 +499,7 @@ export class RunBroker {
       const peek = this.peekItem(itemId);
       // Objet absent ou hors de l'accord : même réponse, sans appel à l'API (l'existence n'est pas révélée).
       if (!peek || !scopes.some((x) => scopeCovers(x, { projectId: peek.projectId, typeKey: peek.typeKey, objectId: itemId }))) {
-        throw unavailable(peek ? 'objet hors de la portée de l’accord data.write' : 'objet absent');
+        throw unavailable(peek ? 'objet hors de la portée de l’accord « Proposer des écritures »' : 'objet absent');
       }
       target = { projectId: peek.projectId, typeKey: peek.typeKey, objectId: itemId };
       // LN3-1 : révision de base remise à l'extension pendant cette exécution (lue sous `data.read`), exigée AVANT tout

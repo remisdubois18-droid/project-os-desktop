@@ -187,6 +187,9 @@ export interface ExtensionPermissionRequest {
   granted: boolean;
 }
 
+/** Poste d'un accord ou d'une exécution, vu du poste qui lit. */
+export type ExtensionStation = 'here' | 'other' | 'unknown';
+
 /** Accord d'une permission (explicite, révocable, tracé). */
 export interface ExtensionGrant {
   id: string;
@@ -206,6 +209,12 @@ export interface ExtensionGrant {
   revokedAt: Timestamp | null;
   revokedBy: string | null;
   revokeReason: string | null;
+  /** Où l'accord a été donné, vu de ce poste ; `unknown` : enregistré avant que le poste ne soit noté. Un accord ne vaut que sur son poste. */
+  station: ExtensionStation;
+  /** Vrai s'il est en vigueur ici : non retiré, donné sur ce poste et, pour une planification, sous le profil ouvert. */
+  activeHere: boolean;
+  /** Vrai s'il est sans effet ici et peut être redonné tel quel (`extensions.grant`, mêmes portée, hôtes et intervalle). */
+  toRenew: boolean;
 }
 
 /** Politique de signature de l'espace (R-29) : décidée par la personne du poste. */
@@ -215,6 +224,8 @@ export interface ExtensionPolicy {
    * `null` = aucun plafond ; sinon chaque accord doit être contenu dans une entrée de même permission (`scopeContains`). Une permission absente de la liste ne peut pas être accordée.
    */
   ceiling: { permission: string; scope: ExtensionScope }[] | null;
+  /** Portée lisible de chaque entrée du plafond, dans le même ordre ; vide sans plafond. */
+  ceilingTexts: string[];
   requireSignature: boolean;
   /**
    * Éditeurs approuvés (empreintes de clé). Une clé absente de cette liste (et des clés de l'éditeur du produit) n'est
@@ -258,6 +269,8 @@ export interface ExtensionRunRecord {
   version: string;
   startedAt: Timestamp;
   startedBy: string;
+  /** Poste de l'exécution ; `unknown` : enregistrée avant que le poste ne soit noté. */
+  station: ExtensionStation;
   /**
    * Lancement : par une personne (`manual`), par la planification accordée (`schedule`) ou depuis un panneau
    * (`panel` : « Afficher », « Actualiser » ou une action) (mission 3).
@@ -378,7 +391,7 @@ export interface ExtensionInspection {
    * l'éditeur lui a communiquée ; la clé est alors ajoutée aux éditeurs approuvés, au journal (SEC-N16, D-378).
    */
   requiresKeyApproval: boolean;
-  /** Accords en vigueur de l'extension installée (mise à jour ou réinstallation), portée comprise. */
+  /** Accords en vigueur sur ce poste de l'extension installée (mise à jour ou réinstallation), portée comprise. */
   existingGrants: ExtensionGrant[];
   /**
    * Règle d'identité (R-29) : les accords ne sont repris sans reconfirmation que si le paquet est identique à la version
@@ -436,6 +449,8 @@ export interface ExtensionSummary {
   kind: 'content' | 'code';
   /** Signature de la version courante, telle que vérifiée à son installation. */
   signature: ExtensionSignatureInfo;
+  /** Accords sans effet sur ce poste que la personne peut redonner (`ExtensionGrant.toRenew`). */
+  grantsToRenew: number;
 }
 
 export interface ExtensionDetail extends ExtensionSummary {

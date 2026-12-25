@@ -8,7 +8,8 @@ import type { FieldValues } from '../contracts/entities';
 import { periodOf } from '../finance/workload';
 import { addDays } from './dates';
 import { findState, findType, findWorkflow, roleDate, roleValue } from './method-model';
-import { searchFold } from './search-text';
+import { queryWords, searchFold } from './search-text';
+import { dueDate, isClosedItem } from './work-due';
 import { sameName } from './workcal-resolve';
 
 export const SEARCH_STATUSES = ['open', 'blocked', 'late', 'done'] as const;
@@ -47,19 +48,19 @@ export interface SearchFacts {
 export const hasCriteria = (c: SearchCriteria | undefined): boolean =>
   !!c && (!!c.type?.trim() || c.status !== undefined || c.people !== undefined || c.due !== undefined || excludedWords(c).length > 0);
 
-export function searchFacts(def: MethodDefinition, item: { typeKey: string; state: string | null; fields: FieldValues }, today: string): SearchFacts {
+/** `marked` : la case « Terminé » du tableau, seule fin d'une carte sans statuts. */
+export function searchFacts(def: MethodDefinition, item: { typeKey: string; state: string | null; fields: FieldValues }, today: string, marked = false): SearchFacts {
   const type = findType(def, item.typeKey);
   const state = findState(findWorkflow(def, item.typeKey), item.state);
-  const category = state?.category ?? null;
-  const open = category === null || category === 'todo' || category === 'active';
-  const deadline = roleDate(type, item.fields, 'due');
+  const closed = isClosedItem(def, item, marked);
+  const deadline = dueDate(def, item);
   const assignee = roleValue(type, 'assignee', item.fields);
   return {
     stateLabel: state?.label ?? null,
-    open,
-    done: category === 'done',
+    open: !closed,
+    done: closed && state?.category !== 'cancelled',
     blocked: state?.blocked === true,
-    late: open && deadline !== null && deadline < today,
+    late: !closed && deadline !== null && deadline < today,
     assignee: typeof assignee === 'string' && assignee.trim() !== '' ? assignee.trim() : null,
     due: deadline ?? roleDate(type, item.fields, 'date'),
   };
@@ -86,7 +87,5 @@ export function factsMatch(c: SearchCriteria, f: SearchFacts, today: string): bo
 
 export const typeMatches = (c: SearchCriteria, typeLabel: string): boolean => !c.type?.trim() || searchFold(c.type).trim() === searchFold(typeLabel).trim();
 
-/** Mots à écarter, pliés ; une lettre seule est ignorée, comme pour les mots cherchés. */
-export function excludedWords(c: SearchCriteria | undefined): string[] {
-  return searchFold(c?.without ?? '').split(' ').filter((w) => [...w].length >= 2);
-}
+/** Mots à écarter, découpés comme les mots cherchés. */
+export const excludedWords = (c: SearchCriteria | undefined): string[] => queryWords(c?.without ?? '');

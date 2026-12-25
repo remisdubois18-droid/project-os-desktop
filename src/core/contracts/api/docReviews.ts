@@ -72,6 +72,8 @@ export interface DocReviewList {
   circuits: DocReviewCircuit[];
   /** D-535 : projet partagé, noms des membres qui peuvent y donner leur visa. Absent sinon. */
   members?: string[];
+  /** Pourquoi aucun geste de visa n'est offert : projet qui n'est plus actif, document supprimé, droit qui manque. Absent : ils le sont. */
+  readOnly?: string;
 }
 
 /** D-594 : visas encore attendus d'un document, circuit ouvert. */
@@ -81,6 +83,9 @@ export interface DocReviewPending {
   version: number;
   given: number;
   total: number;
+  /** Parmi les visas donnés : « Favorable avec réserves », « Défavorable ». */
+  reserves: number;
+  unfavorable: number;
   /** Relecteurs dont le visa est attendu maintenant, dans l'ordre du circuit ; l'un après l'autre (D-610) : le premier seul. */
   waiting: string[];
   dueOn: string | null;

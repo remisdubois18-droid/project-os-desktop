@@ -6,8 +6,10 @@ import { basename, dirname, extname } from 'node:path';
 import type { ApartVersionView, Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { isDiagramFileName } from '../../../core/diagrams';
 import { type LineageLink, NO_BASE, apartVersions, isStraight, lastCommon } from '../../../core/documents/lineage';
 import { withoutSignature } from '../../../core/documents/missing-marker';
+import { excerptOfPhrase, searchFold } from '../../../core/domain/search-text';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
@@ -18,7 +20,7 @@ import { parseJson } from '../../util/json';
 import { adapterFor } from './adapters';
 import { noteGeneratedOrigin } from './origin-mark';
 import { folderSilence, missingRefusal } from './folder';
-import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
+import { DIAGRAM_ELSEWHERE, isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
 import { PackageDigestRefusal, packageDigests } from './package';
 import { packageDiff, packageFormatOf } from '../../../core/documents/package-diff';
 import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionMerge, type VersionOriginal } from '../../../core/contracts/api/documents';
@@ -26,7 +28,7 @@ import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
 import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, missingVersion, publicReport, readDigest, versionRead, workingFileName } from './service-support';
-import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
+import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
 import { wasShared } from '../../workspace/shared-projects';
 import { projectFoldersOf } from '../../workspace/project-folders';
@@ -418,6 +420,7 @@ export abstract class DocumentVersions extends DocumentRendering {
         if (extname(v.fileName).toLowerCase() === '.mpp') {
           throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format .mpp (Microsoft Project binaire) n’est pas pris en charge. Enregistrez le planning en XML de projet ou en MPX depuis l’outil de planification, puis ajoutez ce fichier (le fichier « ${v.fileName} » est conservé tel quel).`, { fileName: v.fileName });
         }
+        if (isDiagramFileName(v.fileName)) throw new PosError('UNSUPPORTED', DIAGRAM_ELSEWHERE, { fileName: v.fileName });
         throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format de « ${v.fileName} » n’est pas lu par Project OS (voir « Types de fichiers lus »). Ouvrez le fichier dans l’éditeur du poste.`, { fileName: v.fileName });
       }
     }
@@ -1158,24 +1161,24 @@ export abstract class DocumentVersions extends DocumentRendering {
     return { path, readOnly: false };
   }
 
+  /** Recherche d'une suite de mots, pliée comme la recherche générale (`searchFold` : accents, casse, œ, apostrophes, espaces). */
   search(projectId: string, query: string, includeArchived = false): SearchHit[] {
-    const q = normSearch(query.trim());
+    const q = searchFold(query).trim();
     const docs = this.list(projectId, includeArchived);
     if (!q) return docs.map((d) => ({ document: d, matchedIn: [], excerpt: null }));
     const hits: SearchHit[] = [];
     for (const d of docs) {
       const matchedIn: SearchHit['matchedIn'] = [];
-      if (normSearch(d.item.title).includes(q)) matchedIn.push('title');
-      if (normSearch(d.item.ref).includes(q)) matchedIn.push('ref');
-      if (d.stateLabel && normSearch(d.stateLabel).includes(q)) matchedIn.push('state');
+      if (searchFold(d.item.title).includes(q)) matchedIn.push('title');
+      if (searchFold(d.item.ref).includes(q)) matchedIn.push('ref');
+      if (d.stateLabel && searchFold(d.stateLabel).includes(q)) matchedIn.push('state');
       let excerpt: string | null = null;
       const latest = this.s.db.get<{ content_text: string }>('SELECT content_text FROM document_versions WHERE document_id = ? ORDER BY version DESC LIMIT 1', d.item.id);
-      const text = withoutSignature(latest?.content_text ?? '');
-      const at = normSearch(text).indexOf(q);
+      const text = withoutSignature(latest?.content_text ?? '').replace(/\s+/g, ' ').trim();
+      const at = searchFold(text).indexOf(q);
       if (at >= 0) {
         matchedIn.push('text');
-        const start = Math.max(0, at - 60);
-        excerpt = `${start > 0 ? '…' : ''}${text.slice(start, at + q.length + 60).replace(/\s+/g, ' ').trim()}${at + q.length + 60 < text.length ? '…' : ''}`;
+        excerpt = excerptOfPhrase(text, at, q.length);
       }
       if (matchedIn.length) hits.push({ document: d, matchedIn, excerpt });
     }

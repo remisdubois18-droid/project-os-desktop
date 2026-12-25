@@ -105,9 +105,9 @@ describe('r4-propositions : propositions typées par point (assistant simulé, j
     ]);
     // Chaque proposition garde son extrait (citation vérifiée) après la ligne de provenance.
     expect(read[2]!.h!.rest).toContain('« Le budget complémentaire est non validé à ce stade. »');
-    // Seul le texte affiché a été envoyé : aucun intitulé de l'ordre du jour ajouté par Project OS.
+    // Seuls le texte affiché et la date de la réunion ont été envoyés : aucun intitulé de l'ordre du jour ajouté par Project OS.
     const sent = server.requests.filter((x) => x.path.endsWith('/chat/completions')).at(-1)!;
-    expect(JSON.parse(sent.body).messages.at(-1).content).toBe(`Compte rendu :\n\n${CR}`);
+    expect(JSON.parse(sent.body).messages.at(-1).content).toBe(`Date de la réunion : 2026-10-05\n\nCompte rendu :\n\n${CR}`);
     // Rien n'est créé au registre par l'assistant.
     expect((await app.call('items.list', { projectId })).length).toBe(before);
 

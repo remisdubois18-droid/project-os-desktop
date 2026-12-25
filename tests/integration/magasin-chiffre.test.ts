@@ -10,7 +10,7 @@ import { SqliteDb } from '../../src/backend/db/sqlite';
 import { sealStored, sourceBytes, STORED_BLOCK_BYTES, storedName, StoredReader } from '../../src/backend/content-store/sealed-content';
 import { CONTENTS_KEY_BYTES, CONTENTS_KEY_META, contentsKeyOf, drawContentsKey, type ContentsKey } from '../../src/backend/workspace/contents-key';
 import { isSecretRow } from '../../src/backend/workspace/recovery-file';
-import { citationTriggers, contentUse } from '../../src/backend/workspace/stored-contents';
+import { citationTriggers, contentUse, knownContents } from '../../src/backend/workspace/stored-contents';
 
 const drawn = (): ContentsKey => ({ keyId: randomUUID(), key: randomBytes(CONTENTS_KEY_BYTES) });
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
@@ -173,6 +173,17 @@ describe('clé et table des contenus', () => {
     const a = sha(Buffer.from('a'));
     db.run('INSERT INTO traces VALUES (?, ?)', 't', a);
     expect(contentUse(db, a)).toBe('disputed');
+    db.close();
+  });
+
+  it('les empreintes du Journal ne sont pas des contenus ; toute autre colonne d’empreinte en reste un (D-619)', () => {
+    const db = base();
+    const [ligne, a] = [sha(Buffer.from('ligne')), sha(Buffer.from('a'))];
+    db.exec('CREATE TABLE event_chain (seq INTEGER PRIMARY KEY, row_sha256 TEXT, chain_sha256 TEXT)');
+    db.run('INSERT INTO event_chain VALUES (1, ?, ?)', ligne, ligne);
+    db.run('INSERT INTO traces VALUES (?, ?)', 't', a);
+    expect([...knownContents(db).disputed]).toEqual([a]);
+    expect([contentUse(db, ligne), contentUse(db, a)]).toEqual(['free', 'disputed']);
     db.close();
   });
 });

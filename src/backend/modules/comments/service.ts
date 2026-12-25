@@ -56,7 +56,7 @@ export class CommentService {
 
   private row(id: string): Row {
     const row = this.s.db.get<Row>('SELECT * FROM card_comments WHERE id = ?', id);
-    if (!row) throw new PosError('NOT_FOUND', 'Ce commentaire n’existe plus : rouvrez la carte et recommencez.', { id });
+    if (!row) throw new PosError('NOT_FOUND', 'Ce commentaire n’existe plus : rouvrez la fiche et recommencez.', { id });
     return row;
   }
 
@@ -131,6 +131,14 @@ export class CommentService {
 
   add(itemId: string, raw: string): CommentThread {
     return this.s.tx(() => {
+      this.write(itemId, raw);
+      return this.thread(itemId);
+    });
+  }
+
+  /** Rend l'identifiant du commentaire écrit. */
+  write(itemId: string, raw: string): string {
+    return this.s.tx(() => {
       const c = this.writable(itemId);
       let text = raw;
       const checked = validateCommentText(raw);
@@ -147,7 +155,7 @@ export class CommentService {
         id, itemId, c.project.id, this.s.actor.id, text, now, who, now, who,
       );
       this.record(c, 'added', `Commentaire ajouté sur ${c.item.ref}`, id, null, text);
-      return this.thread(itemId);
+      return id;
     });
   }
 
@@ -166,6 +174,15 @@ export class CommentService {
       this.s.db.run('UPDATE card_comments SET text = ?, edited_at = ?, updated_at = ?, updated_by = ? WHERE id = ?', text, now, now, this.s.actor.name, id);
       this.record(c, 'edited', `Commentaire modifié sur ${c.item.ref}`, id, row.text, text);
       return this.thread(row.item_id);
+    });
+  }
+
+  /** Commentaire d'un automatisme dont le geste est annulé ; déjà supprimé : rien à faire, modifié depuis : il reste. */
+  withdraw(id: string): void {
+    this.s.tx(() => {
+      const row = this.row(id);
+      if (row.edited_at) throw new PosError('CONFLICT', 'Ce commentaire a été modifié depuis.');
+      if (!row.deleted_at) this.remove(id);
     });
   }
 

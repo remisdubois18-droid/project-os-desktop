@@ -708,6 +708,18 @@ export class ProjectFolderService {
     this.depositing.set(projectId, run);
   }
 
+  /** Fichier du dossier qui est déjà ce compte rendu, tel que l'application l'écrit ou tel qu'une version précédente l'écrivait. */
+  private async writtenBefore(row: FolderRow, root: string, among: string[], id: string, sha256: string): Promise<{ name: string; sha256: string } | null> {
+    if (among.length === 0) return null;
+    const name = await this.access.ask(row, 'sameContent', { root, among, sha256 });
+    if (name !== null) return { name, sha256 };
+    const older = folderSourcesOf(this.s.db).minutesOlderContent?.(id);
+    if (!older) return null;
+    const before = createHash('sha256').update(older).digest('hex');
+    const kept = await this.access.ask(row, 'sameContent', { root, among, sha256: before });
+    return kept === null ? null : { name: kept, sha256: before };
+  }
+
   /** `false` : il en reste, à réessayer plus tard. */
   private async writeEach(projectId: string, row: FolderRow): Promise<boolean> {
     // Avec l'essai d'écriture : un ancien refus (disque plein, droits) ne vaut peut-être plus.
@@ -736,7 +748,9 @@ export class ProjectFolderService {
         await writeFile(source, bytes, { mode: 0o600 });
         // Déjà là, au même contenu (dossier repris après une restauration) : rien à écrire.
         const stem = nameKey(m.wanted.slice(0, m.wanted.length - extname(m.wanted).length));
-        const already = await this.access.ask(row, 'sameContent', { root, among: present.filter((n) => nameKey(n).startsWith(stem) && !bound.has(nameKey(n))), sha256 });
+        const among = present.filter((n) => nameKey(n).startsWith(stem) && !bound.has(nameKey(n)));
+        const known = await this.writtenBefore(row, root, among, m.id, sha256);
+        const already = known?.name ?? null;
         // Celui d'un collègue, sous le nom voulu mais retouché : il est écrit.
         const edited = m.mine ? undefined : present.find((n) => nameKey(n) === nameKey(m.wanted) && !bound.has(nameKey(n)));
         const same = already !== null || edited !== undefined;
@@ -756,7 +770,7 @@ export class ProjectFolderService {
         await this.access.write(() => {
           // Réunion effacée, ou dossier changé, pendant l'écriture : ce fichier n'a plus de raison d'être.
           wanted = this.row(projectId)?.folder === row.folder && this.minutesToWrite(projectId).some((w) => w.id === m.id);
-          if (wanted) this.s.db.run('INSERT OR REPLACE INTO project_folder_minutes (minutes_id, project_id, meeting_id, file_name, sha256) VALUES (?, ?, ?, ?, ?)', m.id, projectId, m.meetingId, name, sha256);
+          if (wanted) this.s.db.run('INSERT OR REPLACE INTO project_folder_minutes (minutes_id, project_id, meeting_id, file_name, sha256) VALUES (?, ?, ?, ?, ?)', m.id, projectId, m.meetingId, name, known?.sha256 ?? sha256);
         });
         bound.add(nameKey(name));
         if (wanted) continue;
@@ -1013,8 +1027,11 @@ export class ProjectFolderService {
     for (const m of this.unwrittenMinutes(projectId)) {
       const name = present.get(nameKey(m.wanted));
       if (name === undefined) continue;
+      // Empreinte de ce que l'application écrirait, ou écrivait avant (`writtenBefore`).
       const sha256 = this.minutesDigest(m.id);
-      if (sha256 !== null) await this.noteMinutes(projectId, m, name, sha256);
+      if (sha256 === null) continue;
+      const known = await this.writtenBefore(row, join(row.folder, PROJECT_FOLDER_DIRS.minutes), [name], m.id, sha256);
+      await this.noteMinutes(projectId, m, name, known?.sha256 ?? sha256);
     }
   }
 

@@ -13,7 +13,10 @@
  * Tâche récapitulative (parent) : son avancement n'est pas saisi, il se calcule depuis ses sous-tâches comme Microsoft Project (`rollupPercent`) :
  * pourcentage pondéré par la durée en jours de travail de chaque sous-tâche (une sous-tâche annulée ou sans dates ne compte pas).
  */
+import type { Item } from '../contracts/entities';
+import type { MethodDefinition } from '../contracts/method';
 import { isIsoDate } from './dates';
+import { stateCategory } from './method-model';
 import { MAX_DATE, MIN_DATE } from './workdays';
 
 export interface ActualProgress {
@@ -59,6 +62,15 @@ export function checkProgress(p: ActualProgress, today: string): ProgressCheck {
 export function progressOf(item: { percentComplete?: number | undefined; actualStart?: string | undefined; actualEnd?: string | undefined }): ActualProgress {
   return { percentComplete: item.percentComplete ?? 0, actualStart: item.actualStart ?? null, actualEnd: item.actualEnd ?? null };
 }
+
+/** Élément dans un état « terminé » de sa méthode. */
+export const isDone = (def: MethodDefinition, item: Pick<Item, 'typeKey' | 'state'>): boolean => stateCategory(def, item.typeKey, item.state) === 'done';
+
+/**
+ * Pourcentage montré, cumulé et exporté : un élément terminé vaut 100 %, quoi qu'on ait saisi avant (l'arbre, l'avancement du projet et le portefeuille le
+ * comptent déjà ainsi : l'état fait foi) ; sinon, la valeur saisie. Lu à chaque affichage, jamais écrit : rouvrir l'élément rend sa valeur saisie.
+ */
+export const shownPercent = (def: MethodDefinition, item: Pick<Item, 'typeKey' | 'state' | 'percentComplete'>): number => (isDone(def, item) ? 100 : progressOf(item).percentComplete);
 
 /** Rien de saisi (0 %, ni début ni fin réels) : l'élément ne garde aucune valeur. */
 export const isEmptyProgress = (p: ActualProgress): boolean => p.percentComplete === 0 && p.actualStart === null && p.actualEnd === null;

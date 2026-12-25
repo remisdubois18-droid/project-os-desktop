@@ -1,7 +1,7 @@
 /** D-576 — choix sous un budget et une charge : résultat optimal (comparé à toutes les combinaisons), choix imposés, données absentes. */
 import { describe, expect, it } from 'vitest';
 import type { SelectionCandidate, SelectionEntry } from '../../src/core/contracts/api/portfolio-selection';
-import { budgetCurve, displayOrder, scoreShare, solveSelection, type SelectionLimits } from '../../src/core/portfolio/selection';
+import { budgetCurve, decisionText, displayOrder, scoreShare, solveSelection, type SelectionLimits } from '../../src/core/portfolio/selection';
 
 const c = (id: string, score: number | null, cost: number | null, loadDays: number | null = null, currency = '€'): SelectionCandidate => ({
   kind: 'project', id, ref: null, name: id, program: null, direction: null, score, scores: {}, cost, currency, loadDays,
@@ -124,5 +124,24 @@ describe('courbe, part et ordre', () => {
     expect(scoreShare(o)).toBe(0.6);
     expect(scoreShare(solveSelection(lim(50), []))).toBeNull();
     expect(displayOrder(solveSelection(lim(60, null, [force('c', 'in')]), [...list]).rows).map((r) => r.id)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('mêmes chiffres partout (relecture de la version 2)', () => {
+  it('la courbe donne la part du résumé, arrondie une seule fois', () => {
+    const list = [c('a', 190.625, 80), c('b', 159.375, 100)];
+    const own = budgetCurve(lim(80), list).find((p) => p.budget === 80)!;
+    const share = scoreShare(solveSelection(lim(80), list))! * 100;
+    expect(own.score).toBe(share);
+    expect(Math.round(own.score)).toBe(54);
+  });
+  it('un coût manquant est dit dans la décision proposée', () => {
+    const list = [c('a', 50, 75), c('b', 40, null)];
+    const text = (l: SelectionLimits, among = list) => decisionText(l, solveSelection(l, among)).replace(/\s/g, ' ');
+    expect(text(lim(80, null, [force('b', 'in')]))).toBe('2 éléments retenus sur 2, pour 75,00 € (1 sans coût) sur un budget de 80,00 €.');
+    expect(text(lim(null, null, [force('b', 'out')]))).toBe('1 élément retenu sur 2, pour 75,00 €.');
+    // Limite de jours : les jours pris sont dits aussi, avec ce qui n'est pas chiffré ; sans limite, ils ne disent rien.
+    const days = [{ ...c('a', 50, 75), loadDays: 10 }, { ...c('b', 40, 5), loadDays: null }];
+    expect(text(lim(80, 20, [force('b', 'in')]), days)).toBe('2 éléments retenus sur 2, pour 80,00 € sur un budget de 80,00 €, 10 j (1 sans charge) sur 20.');
   });
 });

@@ -38,7 +38,7 @@ const { NativeMergePanel } = await import('../../src/renderer/features/documents
 const { PageEditor } = await import('../../src/renderer/components/rich-editor/page/PageEditor');
 const { ErrorBanner } = await import('../../src/renderer/components/ui');
 // Après les écrans, qui écoutent un vrai navigateur dès leur chargement.
-vi.stubGlobal('window', { setTimeout: () => 0 });
+vi.stubGlobal('window', { setTimeout: () => 0, addEventListener: () => undefined, removeEventListener: () => undefined });
 vi.stubGlobal('document', { activeElement: null });
 vi.stubGlobal('HTMLElement', class {});
 
@@ -70,9 +70,10 @@ describe('la fiche du document garde son éditeur ouvert', () => {
     expect([de(enEchec, NativeEditor).length, encarts(enEchec).length]).toEqual([1, 1]);
   });
 
-  it('ouvert à la main : de même', () => {
+  it('ouvert à la main : de même', async () => {
     lue(version(1));
     (find(rendu(), 'data-testid', 'document-native').props.onClick as () => void)();
+    await new Promise((fait) => setTimeout(fait, 0));
     expect(de(rendu(), NativeEditor)).toHaveLength(1);
     lue(version(1), enChemin);
     expect(de(rendu(), NativeEditor)).toHaveLength(1);

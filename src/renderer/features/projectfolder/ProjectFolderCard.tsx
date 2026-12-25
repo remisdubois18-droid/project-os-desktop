@@ -12,7 +12,7 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { OpenFolderDialog } from './OpenFolderDialog';
 import { ProjectCopyPart } from './ProjectCopyPart';
-import { ACCEPT_LINES, bringBackLines, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING, TAKE_COPY_LINES, TAKEN_ELSEWHERE, TEAM_COPY_ELSEWHERE, TEAM_FOLDER, TEAM_HINT } from './texts';
+import { ACCEPT_LINES, bringBackLines, CARD_TITLE, CHOOSE_HINT, CHOOSE_OTHER, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, RECOVER_WITHOUT, REMOVALS_PENDING, TAKE_COPY_LINES, TAKEN_ELSEWHERE, TEAM_COPY_ELSEWHERE, TEAM_FOLDER, TEAM_HINT } from './texts';
 
 const TONES: Record<ProjectFolderStatus, string> = { workspace: 'neutral', reachable: 'success', toConfirm: 'warning', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
 /** Pendant une copie, l'avancement est relu à ce rythme. */
@@ -155,6 +155,8 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
 
   const s = q.data;
   const lost = s?.status === 'missing' || s?.status === 'otherProject' || s?.status === 'unreachable';
+  /** Bouton de cette carte qui garde le projet sans le dossier d'avant : dit dans la fenêtre à qui ne peut pas l'ouvrir. */
+  const keepWithout = !writable ? null : s?.former ? CHOOSE_OTHER : lost ? RECOVER_WITHOUT : null;
   return (
     <section className="card" aria-labelledby="project-folder-title" data-testid="project-folder">
       <h2 id="project-folder-title">{CARD_TITLE}</h2>
@@ -254,13 +256,13 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
               )}
               {writable && s.former !== null && (
                 <Button disabled={busy} onClick={() => void choose()}>
-                  Choisir un autre dossier…
+                  {CHOOSE_OTHER}
                 </Button>
               )}
               {writable && lost && (
                 <>
                   <Button disabled={busy} onClick={() => void recover()}>
-                    Reprendre sans le dossier…
+                    {RECOVER_WITHOUT}
                   </Button>{' '}
                 </>
               )}
@@ -308,6 +310,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
           onClose={() => setOpening(null)}
           onOpenProject={() => setOpening(null)}
           onTaken={reloadAll}
+          keepWithout={keepWithout}
         />
       )}
     </section>

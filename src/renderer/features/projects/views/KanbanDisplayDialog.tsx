@@ -97,7 +97,7 @@ export function KanbanDisplayDialog({ projectId, viewKey, display, onChange, sta
           {CARD_DETAILS.filter((d) => d !== 'since' || hasStates).map((d) => (
             <label key={d}>
               <input type="checkbox" data-detail={d} checked={!display.hidden.includes(d)} onChange={(e) => set({ hidden: e.target.checked ? display.hidden.filter((x) => x !== d) : [...display.hidden, d] })} />
-              {DETAIL_LABEL[d]}
+              {axes.find((a) => a.key === d)?.label ?? DETAIL_LABEL[d]}
             </label>
           ))}
           <label>

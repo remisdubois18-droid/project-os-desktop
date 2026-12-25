@@ -1,18 +1,22 @@
 /**
  * Règle de mots de la recherche globale (T10, point 3) : **une seule** règle pour dire « ce mot se trouve dans ce texte ».
  * Pure : aucune lecture de l'heure, de la base ni de l'écran ; aucune expression régulière construite depuis la requête, aucun
- * `LIKE` (les signes `%`, `_`, `*`, `"`, `\` sont des signes ordinaires).
+ * `LIKE` (les signes `%`, `_`, `*`, `\` sont des signes ordinaires).
  *
  * - `searchFold` : `foldText` (sans accents ni casse) + « œ → oe », « æ → ae » + apostrophes typographiques (’ ‘ ʼ) → `'`
  *   + toute suite d'espaces (dont U+00A0 et U+202F) → une espace. Appliquée **des deux côtés** (texte et mots tapés).
+ * - `queryWords` : seule découpe en mots, pour les mots cherchés comme pour les mots à écarter. L'espace et le point-virgule séparent, la
+ *   virgule aussi, sauf entre deux chiffres (« 3,5 »). La ponctuation de phrase, les guillemets et les parenthèses aux deux bouts d'un
+ *   mot sont ignorés ; tout autre signe compte (« C++ », « 50% », « A-3 », « l'accord », « 1.2 »).
  * - Tous les mots tapés doivent se trouver ; un mot correspond s'il est **contenu** dans le texte plié (« réuni » trouve
  *   « réunion »). Le type de correspondance (mot entier, début de mot, morceau) sert au tri (`search-rank.ts`).
  * - Une lettre ne suffit pas : un mot d'une seule lettre est écarté ; sans aucun mot d'au moins deux lettres, la requête
  *   est refusée avec sa phrase (`SEARCH_TOO_SHORT`).
  *
- * Écarts écrits avec le filtre du tableau (TL3 : découpe en mots, `foldText`, `includes`) : pour les mots d'au
- * moins deux lettres, **quand le filtre dit oui, la recherche dit oui** ; la recherche est plus tolérante sur « œ/æ »,
- * les apostrophes typographiques et les espaces insécables, et plus stricte sur un mot d'une lettre.
+ * Écarts écrits avec le filtre du tableau (TL3 : découpe sur les espaces, `foldText`, `includes`) : dès qu'il reste un mot d'au
+ * moins deux lettres une fois la ponctuation retirée, **quand le filtre dit oui, la recherche dit oui** (chaque mot cherché est un
+ * morceau d'un mot du filtre) ; la recherche est plus tolérante sur la ponctuation, « œ/æ », les apostrophes typographiques et les
+ * espaces insécables, et plus stricte quand il ne reste que des lettres seules (« (a) » est refusé).
  */
 import { foldText } from './text';
 
@@ -51,13 +55,26 @@ export function cutText(text: string, max: number): string {
   return text.slice(0, end);
 }
 
+const WORD_BREAKS = /[\s;]+|(?<!\d),|,(?!\d)/;
+const EDGES = /^[\s.,;:!?…"«»“”„‹›'’‘ʼ‚()]+|[\s.,;:!?…"«»“”„‹›'’‘ʼ‚()]+$/g;
+
+/** Texte sans espaces, ponctuation de phrase, guillemets ni parenthèses aux deux bouts. */
+export const trimPunctuation = (text: string): string => text.replace(EDGES, '');
+
+/** Mots tels que tapés (casse, accents) : voir l'en-tête du fichier. */
+const splitWords = (text: string): string[] => text.split(WORD_BREAKS).map(trimPunctuation).filter((w) => w !== '');
+
+/** Mots pliés d'une saisie, sans doublon, dans l'ordre ; un mot d'une lettre est écarté (caractères visibles, pas unités UTF-16). */
+export function queryWords(text: string): string[] {
+  return [...new Set(splitWords(text).map((w) => searchFold(w)))].filter((w) => [...w].length >= SEARCH_WORD_MIN);
+}
+
 /**
- * Requête gardée : coupée à 200 signes puis à 10 mots, **telle que tapée** (casse, accents), mots séparés par une seule
- * espace. **Idempotente** : `cutQuery(cutQuery(x)) === cutQuery(x)`.
+ * Requête gardée : coupée à 200 signes puis à 10 mots, casse et accents tels que tapés, mots séparés par une seule espace.
+ * **Idempotente** : `cutQuery(cutQuery(x)) === cutQuery(x)`.
  */
 export function cutQuery(query: string): string {
-  const words = cutText(query, SEARCH_QUERY_MAX).split(SPACES).filter((w) => w !== '');
-  return words.slice(0, SEARCH_WORDS_MAX).join(' ');
+  return splitWords(cutText(query, SEARCH_QUERY_MAX)).slice(0, SEARCH_WORDS_MAX).join(' ');
 }
 
 export interface ParsedQuery {
@@ -68,16 +85,9 @@ export interface ParsedQuery {
 }
 
 export function parseQuery(query: string): ParsedQuery {
-  const kept = cutQuery(query);
-  if (kept === '') return { words: [], problem: 'empty' };
-  const words: string[] = [];
-  for (const raw of kept.split(' ')) {
-    const w = searchFold(raw).trim();
-    // Un mot d'une lettre est écarté ; compté en caractères visibles, pas en unités UTF-16.
-    if ([...w].length < SEARCH_WORD_MIN) continue;
-    if (!words.includes(w)) words.push(w);
-  }
-  return words.length === 0 ? { words, problem: 'short' } : { words, problem: null };
+  if (query.trim() === '') return { words: [], problem: 'empty' };
+  const words = queryWords(cutQuery(query));
+  return { words, problem: words.length === 0 ? 'short' : null };
 }
 
 const WORD_CHAR = /[\p{L}\p{N}]/u;
@@ -144,13 +154,38 @@ function alignStart(text: string, start: number): number {
   return s;
 }
 
-/** Position, dans `flat`, du signe qui produit le `foldedAt`-ième signe du texte plié (reconstruit signe à signe). */
+/** Signes gardés de chaque côté d'une suite de mots trouvée (recherche de l'onglet Documents). */
+const PHRASE_AROUND = 60;
+
+/**
+ * Extrait autour d'une suite de `foldedLength` signes trouvée en `foldedAt` dans le texte plié de `flat` (texte aux espaces déjà
+ * repliées) : la suite entière, 60 signes de chaque côté, « … » là où le texte est coupé. Positions reportées sur le texte écrit.
+ */
+export function excerptOfPhrase(flat: string, foldedAt: number, foldedLength: number): string {
+  const start = alignStart(flat, Math.max(0, originalIndex(flat, foldedAt) - PHRASE_AROUND));
+  const rest = flat.slice(start);
+  const kept = cutText(rest, originalIndex(flat, foldedAt + foldedLength) + PHRASE_AROUND - start);
+  return `${start > 0 ? '…' : ''}${kept.trim()}${kept.length < rest.length ? '…' : ''}`;
+}
+
+/** Signes pliés d'un coup pour avancer vite dans un long texte. */
+const FOLD_BLOCK = 4_096;
+
+/** Position, dans `flat`, du signe qui produit le `foldedAt`-ième signe du texte plié (par blocs, puis signe à signe) ; temps linéaire. */
 function originalIndex(flat: string, foldedAt: number): number {
   if (foldedAt <= 0) return 0;
   let produced = 0;
   let i = 0;
-  for (const ch of flat) {
-    if (produced >= foldedAt) break;
+  while (i < flat.length) {
+    // Deux signes de plus que le bloc : `cutText` voit ainsi si la coupe tombe au milieu d'un signe composé.
+    const block = cutText(flat.slice(i, i + FOLD_BLOCK + 2), FOLD_BLOCK);
+    const length = searchFold(block).length;
+    if (block === '' || produced + length >= foldedAt) break;
+    produced += length;
+    i += block.length;
+  }
+  while (i < flat.length && produced < foldedAt) {
+    const ch = String.fromCodePoint(flat.codePointAt(i)!);
     produced += searchFold(ch).length;
     i += ch.length;
   }

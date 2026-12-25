@@ -179,7 +179,7 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
       </h2>
       <div className="comm-plan-toolbar">
         {writable && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
             Nouvel élément : {type.label}
           </Button>
         )}

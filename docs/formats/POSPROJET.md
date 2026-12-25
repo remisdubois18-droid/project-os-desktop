@@ -12,7 +12,7 @@ Texte UTF-8, **deux lignes** séparées par un seul `\n` (LF) : `<en-tête JSON>
 
 | Champ | Contenu |
 |---|---|
-| `format`, `formatVersion` | `project-os/project-file`, `2` (la `1` est lue, jamais écrite) |
+| `format`, `formatVersion` | `project-os/project-file`, `3` (les `1` et `2` sont lues, jamais écrites) |
 | `createdAt`, `appVersion` | date ISO de fabrication, version du logiciel |
 | `createdBy { id, name }` | profil de l'installation qui a fabriqué le fichier |
 | `origin { workspaceId, workspaceName }` | espace d'origine |
@@ -49,21 +49,21 @@ Repris : les tables de portée *projet* ou *lien* **déclarées par les modules*
 | chaîne | 2 Mio (unités UTF-16) |
 | identifiants de migration ; entrées d'inventaire | 2 000 ; 50 000 |
 
-Un projet au-delà est **refusé à la fabrication**, avec la phrase qui dit la borne, jamais tronqué. **Mesure** (projet synthétique de 5 000 éléments et 60 000 événements) : 16,6 Mo, fabrication 0,9 s, aperçu 1,5 s, application 2,0 s, mémoire résidente +186 à +257 Mo ; à cette densité la borne de lignes correspond à ≈ 65 Mio, soit la borne de fichier.
+Un projet au-delà est **refusé à la fabrication**, avec la phrase qui dit la borne, jamais tronqué. De même, une ligne que le lecteur refuserait (règles 7 ci-dessous, les mêmes à l'écriture : `row-rules.ts`) arrête la fabrication (`unwritable`) : aucun fichier n'est écrit, la copie du dossier attend et le dit, et le journal technique nomme la table. **Mesure** (projet synthétique de 5 000 éléments et 60 000 événements) : 16,6 Mo, fabrication 0,9 s, aperçu 1,5 s, application 2,0 s, mémoire résidente +186 à +257 Mo ; à cette densité la borne de lignes correspond à ≈ 65 Mio, soit la borne de fichier.
 
 ## Ordre des contrôles d'un fichier reçu (`inspect`, puis `apply`)
 
 Du moins cher au plus cher ; **rien n'est écrit** tant que tout n'est pas passé.
 
 1. Source : fichier ordinaire, ouvert sans suivre de lien (`O_NOFOLLOW`), type et taille relevés sur le **même descripteur**, taille ≤ borne **avant** lecture, taille et date relevées avant et après la lecture (un fichier qui change est refusé) — `unreadable_source`, `too_big` ;
-2. En-tête : première ligne ≤ 64 Kio, JSON, `format` puis `formatVersion` (`too_new` si supérieure à 2), schéma strict — `not_project_file`, `too_new`, `truncated` ;
+2. En-tête : première ligne ≤ 64 Kio, JSON, `format` puis `formatVersion` (`too_new` si supérieure à 3), schéma strict — `not_project_file`, `too_new`, `truncated` ;
 2 bis. **Signature (v2) — avant tout octet du corps** : fichier de ce poste ou d'une personne reconnue, sinon refus en entier, phrase fixe, corps jamais lu — `unsigned`, `signature_invalid`, `signer_unknown`, `signer_retired` ;
 3. Corps (seulement pour un signataire reconnu) : longueur exacte, puis SHA-256, **avant** toute analyse — `truncated`, `altered` ; analyse JSON, schéma strict et borné (clés `__proto__`, `constructor`, `prototype` refusées à toute profondeur, aucun caractère nul ni moitié isolée de paire UTF-16) — `hostile` ;
 4. Recoupement de l'en-tête avec le corps — `altered` ;
 5. Compatibilité : **mêmes migrations** que le receveur (sinon `schema_differs` avec la conduite à tenir de chaque côté), même ensemble de tables et de colonnes ; une table inconnue est `hostile` ;
 6. Base de contrôle en mémoire dont le schéma est copié de celui du receveur : contraintes (`NOT NULL`, `CHECK`, `UNIQUE`, clés étrangères), colonnes JSON, forme des chemins de fichiers, **verdict de portée de chaque ligne** avec le projet du fichier pour seule vue (une ligne d'un autre projet, de portée espace ou « origine seule » est refusée) — `hostile` ;
-7. Règles de ligne : identifiants en forme d'UUID ; chaque référence désigne une ligne du fichier ; chaque chemin de fichier est égal au chemin **dérivé** de ses identifiants et de son nom (jamais un chemin lu tel quel) ; `import_batches.stored_path` est vide ; événements : projet du fichier, aucune action ni genre du poste, `toProjectId` absent ou égal au projet, date au plus un jour après l'horloge du receveur — `hostile` ;
-8. Comparaisons avec le receveur, en lecture : clés déjà prises chez le receveur (`hostile`), identifiants cités qui sont ceux d'un autre projet du receveur (`hostile`) ; **obstacles** (`blockers`, le fichier est valide) : `already_present` (avec la relation des historiques ; un projet présent peut être **mis à jour par `projectfile.take`** quand ce poste l'a donné ou rendu, jamais par `apply`), `update_unknown`, `changed_here`, `already_current`, `history_older`, `history_diverged`, `in_trash` (mise à jour d'un projet présent), `code_taken`, `method_conflict`, `method_unavailable`, `documents_folder_required` ; avertissements : éléments supprimés, fichiers non retrouvés, auteurs de même nom.
+7. Règles de ligne : identifiants en forme d'UUID ; chaque référence désigne une ligne du fichier. Ce que désigne chaque colonne `*_id` est dit une fois pour toutes (clé étrangère, ou `references.ts` ; un essai refuse une colonne oubliée) : une valeur qui n'est pas une ligne (personne, série de réunions) n'est pas une référence, et deux renvois peuvent désigner une ligne disparue du projet (image d'une couverture, étiquette d'un tableau retiré), jamais une ligne d'un autre projet du receveur ; chaque chemin de fichier est égal au chemin **dérivé** de ses identifiants et de son nom (jamais un chemin lu tel quel) ; `import_batches.stored_path` est vide ; événements : projet du fichier, aucune action ni genre du poste, `toProjectId` absent ou égal au projet, date au plus un jour après l'horloge du receveur — `hostile` ;
+8. Comparaisons avec le receveur, en lecture : clés déjà prises chez le receveur (`hostile`), identifiants cités qui sont ceux d'un autre projet du receveur (`hostile`) ; **obstacles** (`blockers`, le fichier est valide) : `already_present` (avec la relation des historiques ; un projet présent peut être **mis à jour par `projectfile.take`** quand ce poste l'a donné ou rendu, jamais par `apply`), `update_unknown`, `changed_here`, `already_current`, `history_older`, `history_diverged`, `in_trash` (mise à jour d'un projet présent), `erased_here` (projet supprimé pour de bon ici : son Journal effacé garde ses identifiants), `code_taken`, `method_conflict`, `method_unavailable`, `documents_folder_required` ; avertissements : éléments supprimés, fichiers non retrouvés, auteurs de même nom ; à la mise à jour, titres de ce que l'autre poste a supprimé pour de bon. Le contenu effacé d'un événement d'ici n'est accepté que si le Journal du fichier porte la suppression qui l'explique (`purged`, même jeton) ; les lignes, les fichiers et les rappels de ces éléments partent alors aussi d'ici.
 
 Aucun message ne recopie une valeur du fichier au-delà du nom du projet.
 
@@ -73,7 +73,7 @@ Après une revérification complète (le code de contrôle du corps doit être c
 
 ## Compatibilité et évolution
 
-Un champ ajouté plus tard est **facultatif** et nommé au contrat par la tranche qui l'ajoute ; un lecteur refuse un `formatVersion` supérieur au sien (`too_new` : « Mettez Project OS à jour ») ; tout changement non additif incrémente `formatVersion`. Les deux espaces doivent avoir **exactement les mêmes migrations** : sinon le refus dit quel côté mettre à jour. La version 2 ajouterait la compression et le chiffrement par une enveloppe, sans changer le contenu.
+Un champ ajouté plus tard est **facultatif** et nommé au contrat par la tranche qui l'ajoute ; un lecteur refuse un `formatVersion` supérieur au sien (`too_new` : « Mettez Project OS à jour ») ; tout changement non additif incrémente `formatVersion`. Les deux espaces doivent avoir **les mêmes migrations** ; seule exception, un fichier fait par la 0.9.1 ou après elle (voir « Version 3 »). Sinon le refus dit quel côté mettre à jour. La version 2 ajouterait la compression et le chiffrement par une enveloppe, sans changer le contenu.
 
 ## Sécurité — limites écrites
 
@@ -83,7 +83,7 @@ Un champ ajouté plus tard est **facultatif** et nommé au contrat par la tranch
 
 ## Dossier partagé (F2-DEPOT-DOSSIER) — le format ne changeait pas
 
-**`formatVersion` restait 1** (aujourd'hui 2, voir plus bas) : aucun champ de l'en-tête ni du corps n'est ajouté. F2 range et lit ces fichiers dans le dossier partagé.
+**`formatVersion` restait 1** (aujourd'hui 3, voir plus bas) : aucun champ de l'en-tête ni du corps n'est ajouté. F2 range et lit ces fichiers dans le dossier partagé.
 
 - **Le dossier réservé** : `projets-partages`, à la **racine du Dossier des documents** de ce poste (constante `PROJECT_FILES_DIR`). Il est créé au premier dépôt, jamais un lien ni un fichier, jamais suivi s'il en est un. Il ne suit pas un changement de Dossier des documents (les fichiers restent dans l'ancien). `documents/folder.ts` le reconnaît, avec `modeles` et tout nom de dossier racine de forme identifiant (un document d'un autre poste).
 - **Le nom de fichier du dépôt** : `AAAAMMJJ-<nom portable, 40 signes au plus>-<8 premiers signes du code de contrôle>.posprojet`. Deux enregistrements du même contenu le même jour portent le même nom : le second n'écrit rien (« déjà enregistré tel quel » après relecture entière et recoupement du corps) ; un fichier de même nom de contenu différent n'est jamais remplacé.
@@ -94,7 +94,7 @@ Un champ ajouté plus tard est **facultatif** et nommé au contrat par la tranch
 
 ## Relais d'un projet (F3-RELAIS-PROJET) — le format ne changeait pas
 
-**`formatVersion` restait 1** (aujourd'hui 2). L'en-tête porte déjà un champ facultatif `relay` (offre) : `{ v: 1, kind: 'give' | 'return' | 'copy', relayId (UUID), from: { id, name }, to: { id?, name } | null, until: AAAA-MM-JJ | null, inReplyTo: UUID | null, headEventId, takeover }`. L'offre est **recoupée avec la tête d'historique** (`headEventId` doit être celle de l'en-tête) ; une offre illisible, hors bornes ou incohérente est ignorée (fichier ordinaire), jamais refusée, hormis les clés `__proto__` et un `relay` de plus de 4 Kio, qui font refuser le fichier entier. **L'offre n'est qu'une indication** : elle n'est pas couverte par le code de contrôle du corps, ne donne aucun droit et ne remplace aucune garde ; en v2 elle est **couverte par la signature** (elle ne peut être ni réadressée, ni prolongée, ni attachée à une autre tête d'historique sans invalider la signature), mais un nom d'expéditeur reste déclaratif : seul le signataire est authentifié.
+**`formatVersion` restait 1** (aujourd'hui 3). L'en-tête porte déjà un champ facultatif `relay` (offre) : `{ v: 1, kind: 'give' | 'return' | 'copy', relayId (UUID), from: { id, name }, to: { id?, name } | null, until: AAAA-MM-JJ | null, inReplyTo: UUID | null, headEventId, takeover }`. L'offre est **recoupée avec la tête d'historique** (`headEventId` doit être celle de l'en-tête) ; une offre illisible, hors bornes ou incohérente est ignorée (fichier ordinaire), jamais refusée, hormis les clés `__proto__` et un `relay` de plus de 4 Kio, qui font refuser le fichier entier. **L'offre n'est qu'une indication** : elle n'est pas couverte par le code de contrôle du corps, ne donne aucun droit et ne remplace aucune garde ; en v2 elle est **couverte par la signature** (elle ne peut être ni réadressée, ni prolongée, ni attachée à une autre tête d'historique sans invalider la signature), mais un nom d'expéditeur reste déclaratif : seul le signataire est authentifié.
 
 - **Mise à jour d'un projet présent** (`projectfile.take`, `update.ts`) : jamais sans que (U3) une ligne de relais de ce poste porte un état commun, (U4) l'état d'ici — tête, nombre d'événements, empreinte des lignes **sur la forme collectée**, celle du don — soit cet état commun, (U5) le fichier soit strictement plus récent, (U6) chaque événement d'ici soit dans le fichier avec le même contenu. Les tables **en ajout seul** (déclencheurs lus de `sqlite_master`) ne reçoivent que des lignes nouvelles ; les autres reçoivent, modifient et retirent des lignes **de la projection seulement** ; une clé du fichier qui désigne une ligne d'un autre projet ou hors projection est `hostile`. Colonnes propres au poste, `event_seq` d'une ligne existante et citations neutralisées ne sont jamais écrites sur une ligne existante. Tout ou rien, une transaction. **La copie des jours de travail sort de cet état commun** (`commonStateTables`, `service.ts` et `update.ts` : les deux seuls calculs de l'empreinte) : l'empreinte d'un poste à jour est celle d'un poste d'avant CAL-i, un prêt ouvert avant la mise à jour se rend après, et réécrire ou retirer la copie chez le prêteur ne gêne jamais un retour attendu.
 - **Ce que l'offre ne donne pas** : ni verrou, ni droit de lecture ; le fichier reste en clair. En v2 l'authenticité vient de la signature, pas de l'offre.
@@ -117,10 +117,22 @@ Un champ ajouté plus tard est **facultatif** et nommé au contrat par la tranch
 - **Ce que la signature ne prouve pas** : que la personne est honnête, que son poste est sain, que le fichier est récent, ni que le contenu est sûr. Elle ne chiffre rien : **le fichier reste en clair**. Elle ne lie pas le fichier à la personne **à qui le projet a été prêté** : un collègue reconnu peut signer un retour valide d'un prêt qui ne lui était pas adressé (limite écrite, D-94 ; essai `f1b-rejeu`).
 - **Raisons nouvelles** (liste fermée, phrases fixes sans valeur du fichier) : `unsigned`, `signature_invalid`, `signer_unknown`, `signer_retired`, `signing_unavailable`, `own_signer`, `name_invalid`. Ordre des raisons avec la corbeille : en-tête → signature → état du projet.
 
+## Version 3 — les fichiers d'une version plus ancienne (D-619)
+
+- **Pourquoi 3.** Le contenu ne change pas de forme. Le numéro dit aux versions 0.9 de Project OS que le fichier est plus récent qu'elles
+  (`too_new`, « Mettez Project OS à jour »), au lieu d'un refus qui l'accuse.
+- **Fichier plus ancien accepté** : ses migrations sont toutes connues ici, et celles qui lui manquent sont toutes postérieures à la 0.9.1. Il
+  est contrôlé d'abord tel quel (empreinte, signature, recoupement), puis complété en mémoire (`completeOlderBody`) : tables neuves
+  vides, colonnes neuves à leur valeur par défaut. Il passe ensuite tous les autres contrôles, comme un fichier d'aujourd'hui.
+- **Ce que chaque migration ajoute** est écrit dans `ADDED_SINCE` (`core/domain/project-file-older.ts`). Un essai refuse une migration nouvelle
+  qui touche une table portée par un fichier et n'y est pas. Une migration qui changerait des valeurs n'y a pas sa place.
+- **État noté au prêt** : il se compare aussi sans les ajouts restés vides, forme qu'en notait la 0.9.1. Un ajout rempli compte comme un changement.
+- **Toujours refusés** : un fichier d'avant la 0.9.1, un fichier plus récent, un fichier qui porte déjà un ajout qu'il dit ne pas avoir.
+
 ## Exemple minimal (forme)
 
 ```
-{"format":"project-os/project-file","formatVersion":2,"createdAt":"2026-10-29T10:00:00.000Z","createdBy":{"id":"…","name":"Paul"},"appVersion":"0.9.0","origin":{"workspaceId":"…","workspaceName":"Espace de Paul"},"project":{"id":"…","name":"Déménagement","code":"DEM","status":"active","methodKey":"builtin.simple","methodVersion":"1.6.0"},"schema":{"migrations":["core.0001_init","…"]},"history":{"events":1,"head":{"eventId":"…","at":"…"}},"counts":{"projects":1,"items":0,"events":1},"body":{"bytes":12345,"sha256":"<64 signes>"},"signature":{"v":1,"alg":"ed25519","publicKey":"<44 octets en base64>","signature":"<64 octets en base64>"}}
+{"format":"project-os/project-file","formatVersion":3,"createdAt":"2026-10-29T10:00:00.000Z","createdBy":{"id":"…","name":"Paul"},"appVersion":"0.9.0","origin":{"workspaceId":"…","workspaceName":"Espace de Paul"},"project":{"id":"…","name":"Déménagement","code":"DEM","status":"active","methodKey":"builtin.simple","methodVersion":"1.6.0"},"schema":{"migrations":["core.0001_init","…"]},"history":{"events":1,"head":{"eventId":"…","at":"…"}},"counts":{"projects":1,"items":0,"events":1},"body":{"bytes":12345,"sha256":"<64 signes>"},"signature":{"v":1,"alg":"ed25519","publicKey":"<44 octets en base64>","signature":"<64 octets en base64>"}}
 {"meta":{…},"method":{…},"tables":[{"name":"projects","columns":["id","code","name","…"],"rows":[["…","DEM","Déménagement","…"]]},{"name":"items","columns":["…"],"rows":[]},{"name":"events","columns":["id","at","…"],"rows":[["…","…"]]}],"files":[],"notCarried":{}}
 ```
 

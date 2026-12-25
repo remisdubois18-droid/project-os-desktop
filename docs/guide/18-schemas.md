@@ -37,11 +37,11 @@ Placez-vous dans le plan du schéma (touche Tab), puis :
 |---|---|
 | Choisir un nœud | flèches haut et bas |
 | Ajouter une branche sous le nœud choisi | Alt + N, saisir le libellé, Entrée |
-| Renommer | F2, saisir, Entrée (Échap abandonne) |
+| Renommer | F2 (ou double clic dans le dessin), saisir, Entrée (Échap abandonne) |
 | Relier à un autre nœud | Alt + L, choisir le nœud, puis « Relier » |
 | Déplacer | Alt + flèches (avec Maj : grand pas) |
 | Supprimer | Suppr |
-| Annuler le dernier changement | Ctrl + Z |
+| Annuler le dernier changement, le rétablir | Ctrl + Z, Ctrl + Y |
 | Enregistrer | Ctrl + S |
 
 Chaque changement est annoncé par une courte phrase au-dessus du dessin. **Disposer automatiquement** range la carte
@@ -62,9 +62,10 @@ le titre de la tâche, et **ce titre suit la tâche** quand elle est renommée.
 
 **Créer une tâche depuis une branche.** Pour une branche libre, « Créer une tâche depuis cette branche » propose de créer
 la tâche dans le projet : choisissez son type, puis « Créer la tâche et relier la branche ». Le libellé de la branche
-devient le titre de la tâche. Deux opérations se suivent : la tâche est créée, puis le schéma est enregistré avec son
-lien (et avec vos changements en cours). Elles ne forment pas un tout : si l’enregistrement du schéma est refusé, **la
-tâche existe quand même** ; l’écran le dit, montre la branche reliée et vous laisse enregistrer de nouveau.
+devient le titre de la tâche. La tâche est créée et le schéma enregistré avec son lien (et avec vos changements
+en cours) en une seule fois : si l’un des deux échoue, **rien n’est écrit** et l’écran le dit.
+
+**Ouvrir la tâche** : une fois un nœud relié, ce bouton ouvre la fiche de la tâche.
 
 ## Dessiner une procédure
 
@@ -76,7 +77,8 @@ Une procédure se lit par ses liens, dans le sens des flèches.
 - Une décision a plusieurs sorties : reliez-la à chaque suite (« Relier à »), puis donnez un libellé à chaque lien
   (« Oui », « Non »). Un lien peut revenir à une étape précédente.
 - **Couloirs** : ajoutez un couloir par acteur dans le panneau « Couloirs », puis rangez chaque étape dans le sien
-  (« Couloir (acteur) »). Retirer un couloir garde ses étapes, sans couloir.
+  (« Couloir (acteur) »). Deux couloirs ne portent jamais le même nom. Un couloir sans étape se dessine
+  vide, sous les autres. Retirer un couloir garde ses étapes, sans couloir.
 - **Disposer automatiquement** range la procédure de gauche à droite et chaque couloir en bande.
 
 Le plan numérote les étapes dans l’ordre de lecture et écrit les décisions en clair : « 7. Décision : Avis favorable ?
@@ -100,7 +102,7 @@ contre, effort et effet. Elles se changent librement.
 - **Flèche** : un clic sur un élément, puis sur un autre.
 - **Crayon** : un tracé à main levée, à la souris, au stylet ou au doigt, avec la couleur et l’épaisseur choisies
   (fin, moyen, épais). Un tracé très long est coupé et l’écran le dit sous le dessin.
-- **Gomme** : un clic sur un tracé le retire entier.
+- **Gomme** : un clic sur un tracé, ou un glisser en travers, le retire entier.
 - **Vote** : un clic sur une note ajoute un vote, Maj + clic en retire un.
 
 À droite, le **plan du tableau blanc** : les textes des éléments de haut en bas, puis de gauche à droite, hors section

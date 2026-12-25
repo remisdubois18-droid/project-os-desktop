@@ -4,14 +4,16 @@ import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import type { LabelRecord } from '../../../../core/domain/labels';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
-import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { conflictsAfterDeletion } from '../removal-conflicts';
+import { RepeatNotice } from '../status-repeat/RepeatNotice';
+import { TimerNotice } from '../time/StopTimer';
 import { deleteChildrenText } from '../wbs/wbs-messages';
 import { FieldInput } from '../../../components/FieldInput';
 import { MenuButton, type MenuEntry } from '../../../components/Menu';
 import { plural } from '../../../components/text';
 import { Button, FormField, Modal } from '../../../components/ui';
-import { fieldPatch, rolePatch, sharedFields, shiftDue } from './list-edit';
+import { dueShifted, fieldPatch, roleKey, rolePatch, sharedFields, shiftDue } from './list-edit';
 import type { TaskGestures } from './use-task-gestures';
 
 type Kind = 'state' | 'assignee' | 'due' | 'label' | 'field' | 'phase' | 'parent' | 'delete';
@@ -34,7 +36,7 @@ export function ListBulkBar(p: ListBulkBarProps) {
   const { def, items } = p;
   const [kind, setKind] = useState<Kind | null>(null);
   const types = [...new Set(items.map((i) => i.typeKey))].flatMap((k) => findType(def, k) ?? []);
-  const has = (role: 'assignee' | 'due') => types.some((t) => t.roles?.[role]);
+  const has = (role: 'assignee' | 'due') => types.some((t) => roleKey(def, t.key, role));
   const go = (k: Kind) => () => setKind(k);
   const more: MenuEntry[] = [
     ...(p.labels.length > 0 ? [{ key: 'label', label: 'Étiqueter…', onSelect: go('label') }] : []),
@@ -75,7 +77,7 @@ function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose 
   const [mode, setMode] = useState<'set' | 'shift' | 'remove'>('set');
   const [days, setDays] = useState('1');
   const fields = sharedFields(def, items);
-  const roles = (role: 'assignee' | 'due') => new Set(items.map((i) => findType(def, i.typeKey)?.roles?.[role]));
+  const roles = (role: 'assignee' | 'due') => new Set(items.map((i) => roleKey(def, i.typeKey, role)));
   const others = fields.filter((f) => !roles('assignee').has(f.key) && !roles('due').has(f.key));
   const [fieldKey, setFieldKey] = useState(others[0]?.key ?? '');
   const field = kind === 'field' ? others.find((f) => f.key === fieldKey) : kind === 'assignee' ? fields.find((f) => roles('assignee').has(f.key)) : kind === 'due' ? fields.find((f) => roles('due').has(f.key)) : undefined;
@@ -94,8 +96,7 @@ function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose 
   // Mêmes avertissements que la fiche avant une suppression.
   const orphans = kind === 'delete' ? all.filter((i) => i.parentId && chosen.has(i.parentId) && !chosen.has(i.id) && !i.deletedAt).length : 0;
   const projectId = items[0]?.projectId;
-  const links = useQuery(() => (kind === 'delete' && projectId ? call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }) : Promise.resolve([])), [kind, projectId], () => false);
-  const awaited = (links.data ?? []).filter((l) => chosen.has(l.toId) && !chosen.has(l.fromId)).length;
+  const awaited = useQuery(() => (kind === 'delete' && projectId ? conflictsAfterDeletion(projectId, [...chosen]) : Promise.resolve(0)), [kind, projectId], () => false).data ?? 0;
   const text = typeof value === 'string' ? value : '';
   const shift = Number(days);
   const takesField = kind === 'assignee' || kind === 'due' || kind === 'field';
@@ -106,7 +107,7 @@ function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose 
   const run = async (): Promise<boolean> => {
     if (kind === 'state') return gestures.status(items, text);
     if (kind === 'assignee') return gestures.values(items, rolePatch(def, 'assignee', written), written ? `responsable : ${text}` : 'plus de responsable');
-    if (kind === 'due') return mode === 'shift' ? gestures.values(items, shiftDue(def, shift), `échéance décalée de ${plural(shift, 'jour', 'jours')}`) : gestures.values(items, rolePatch(def, 'due', written), written ? 'échéance changée' : 'échéance retirée');
+    if (kind === 'due') return mode === 'shift' ? gestures.values(items, shiftDue(def, shift), dueShifted(shift)) : gestures.values(items, rolePatch(def, 'due', written), written ? 'échéance changée' : 'échéance retirée');
     if (kind === 'label') {
       const label = labels.find((l) => l.id === text);
       return !!label && gestures.label(items, label, mode !== 'remove');
@@ -156,6 +157,8 @@ function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose 
         </>
       }
     >
+      {kind === 'delete' && <TimerNotice scope={{ itemIds: items.map((i) => i.id) }} once="ces éléments supprimés" />}
+      {kind === 'delete' && projectId && <RepeatNotice projectId={projectId} itemIds={items.map((i) => i.id)} />}
       <form id="list-bulk-form" className="list-bulk-form" onSubmit={submit}>
         <p className="muted">{plural(items.length, 'ligne choisie', 'lignes choisies')} : {items.slice(0, 5).map((i) => i.ref).join(', ')}{items.length > 5 ? '…' : '.'}</p>
         {kind === 'state' && select('Nouveau statut', states.map((s) => ({ value: s, label: s })), null)}

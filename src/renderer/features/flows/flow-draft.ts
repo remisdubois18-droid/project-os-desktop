@@ -1,8 +1,8 @@
 /** Saisie d'un automatisme (D-603), sans React : choix permis par le type d'élément, valeurs de départ, contrôle avant enregistrement. */
-import { FlowSpecSchema, type FlowAction, type FlowCondition, type FlowSpec, type FlowTrigger } from '../../../core/contracts/api/flows';
+import { FlowSpecSchema, type FlowAction, type FlowCondition, type FlowRecord, type FlowSpec, type FlowTrigger } from '../../../core/contracts/api/flows';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import { creatableTypes, dateFields, decidedByPeople, flowProblem, hasDue, personFields, triggerFields, valueFields, watchableFields } from '../../../core/domain/flows';
+import { creatableTypes, dateFields, decidedByPeople, flowProblem, flowSentence, hasDue, personFields, triggerFields, valueFields, watchableFields } from '../../../core/domain/flows';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 
 export interface Choice<K extends string> {
@@ -99,4 +99,16 @@ export function checkSpec(draft: FlowSpec, def: MethodDefinition): { ok: true; s
   if (!parsed.success || !findType(def, draft.typeKey)) return { ok: false, message: TO_COMPLETE };
   const problem = flowProblem(parsed.data, def);
   return problem ? { ok: false, message: problem } : { ok: true, spec: parsed.data };
+}
+
+/** Même contenu, quel que soit l'ordre des clés. */
+export const shapeOf = (spec: FlowSpec): string => JSON.stringify(FlowSpecSchema.parse(spec));
+
+/** Refus d'une version dépassée : `null` si le contenu n'a pas bougé (mis en pause, repris par un autre ordinateur), sinon ce qu'il faut savoir avant d'enregistrer encore. */
+export function changedElsewhere(opened: FlowRecord, latest: FlowRecord | undefined, def: MethodDefinition): string | null {
+  if (!latest) return 'Cet automatisme a été supprimé ailleurs. Enregistrez encore pour le recréer, ou annulez.';
+  if (latest.name === opened.name && latest.spec && opened.spec && shapeOf(latest.spec) === shapeOf(opened.spec)) return null;
+  const said = latest.spec && flowSentence(latest.spec, def);
+  const now = said ? ` Il dit maintenant : « ${said.when}${said.only ? `, si ${said.only}` : ''}, ${said.then.join(', puis ')} ».` : '';
+  return `Cet automatisme a changé ailleurs.${now} Enregistrez encore pour garder votre version, ou annulez pour garder l’autre.`;
 }

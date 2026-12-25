@@ -60,12 +60,13 @@ describe('relevé des tableaux des méthodes fournies (fiche : « Par colonne »
     const counts = Object.fromEntries(methods.map((m) => [m.key, m.views.filter((v) => v.kind === 'kanban').length]));
     expect(counts).toMatchObject({ 'pret.agile': 2, 'pret.cycle_v': 2, 'pret.hybride': 2, 'pret.iterations_courtes': 2, 'pret.services': 3, 'pret.cinq_temps': 1, 'pret.etapes': 1, 'pret.flux': 1 });
   });
-  it('« Par colonne » : plusieurs tableaux = inactif avec sa raison ; un seul tableau qui couvre les éléments du Planning = actif', () => {
+  it('« Par colonne » : plusieurs tableaux = inactif avec sa raison ; un seul tableau qui a des éléments du Planning = actif', () => {
     const verdicts = Object.fromEntries(methods.map((m) => [m.key, m.views.filter((v) => v.kind === 'timeline').map((v) => columnsSource(m, v)).map((r) => (r.ok ? 'ok' : r.reason))]));
     for (const key of ['pret.agile', 'pret.cycle_v', 'pret.hybride', 'pret.iterations_courtes', 'pret.services']) expect(verdicts[key], key).toEqual(['several']);
-    for (const key of ['pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok' || v === 'partial'), key).toBe(true);
+    // coherence-7 : un Planning qui montre aussi des jalons absents du tableau se regroupe ; ils vont « Dans aucune colonne ».
+    for (const key of ['builtin.simple', 'pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok'), key).toBe(true);
   });
-  it('sans tableau, avec les seuls tableaux ajoutés au projet, ou avec un tableau qui ne montre pas tous les types : chaque cas a sa raison', () => {
+  it('sans tableau, avec les seuls tableaux ajoutés au projet, ou sans élément commun avec le tableau : chaque cas a sa raison', () => {
     const m = structuredClone(methods.find((x) => x.key === 'pret.flux')!);
     const kanban = m.views.find((v) => v.kind === 'kanban')!;
     expect(columnsSource(m, { typeKeys: kanban.typeKeys })).toMatchObject({ ok: true });
@@ -73,8 +74,9 @@ describe('relevé des tableaux des méthodes fournies (fiche : « Par colonne »
     expect(columnsSource(bare, { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'none' });
     const added = { id: 'b1', viewKey: 'ajoute', name: 'Suivi', typeKeys: kanban.typeKeys, labelId: null, retiredAt: null } as unknown as ProjectBoard;
     expect(columnsSource(withProjectBoards(bare, [added]), { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'added' });
-    expect(columnsSource(m, { typeKeys: [...kanban.typeKeys, 'inconnu'] })).toEqual({ ok: false, reason: 'partial' });
-    expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'partial' });
+    // coherence-7 : le projet a un tableau, mais aucun élément commun avec la vue.
+    expect(columnsSource(m, { typeKeys: [...kanban.typeKeys, 'inconnu'] })).toMatchObject({ ok: true });
+    expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'mixed' });
   });
 });
 

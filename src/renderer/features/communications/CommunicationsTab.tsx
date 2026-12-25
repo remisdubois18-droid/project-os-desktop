@@ -168,7 +168,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
           <Button size="sm" disabled={busy || !writable} onClick={() => void addStandard()}>
             Ajouter ce standard
           </Button>
-          <Button size="sm" disabled={busy || !writable} onClick={() => void create()}>
+          <Button size="sm" data-shortcut={planConfig?.plan ? undefined : 'new'} disabled={busy || !writable} onClick={() => void create()}>
             Nouvelle communication
           </Button>
           <ChannelSend projectId={projectId} choices={[{ key: 'progress', label: 'Point d’avancement', content: { kind: 'progress' } }, { key: 'text', label: 'Texte libre', content: null }]} />
@@ -209,7 +209,7 @@ function ChosenPointBanner({ chosen, hasCopy }: { chosen: ChosenPointState; hasC
       ) : chosen.found && chosen.point.reportDate ? (
         <>
           <strong>Rapport du point du {formatDateFr(chosen.point.reportDate)}</strong>
-          <span className="small"> — les valeurs du texte sont celles de ce point, et de lui seul. Ouvert directement, l’onglet reprend le dernier point.</span>
+          <span className="small"> — les valeurs du texte sont celles de ce point, et de lui seul. Ouverte directement, la rubrique reprend le dernier point.</span>
         </>
       ) : (
         <>

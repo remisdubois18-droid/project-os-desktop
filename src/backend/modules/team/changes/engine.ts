@@ -24,6 +24,7 @@ import { fieldIssues } from '../../core/items';
 import { teamHere } from '../rights/port';
 import { ADMINS, ADMIN_TABLES, erasedProjectRow, erasedProjects, isErasureToTell, projectOwners } from './admin-scope';
 import { Arranger, NO_METHOD, type FieldReader, type Place } from './arrange';
+import { arrive, isArriving, settleArrival } from './arrival';
 import { Capture, openAs, partsOf, type Captured } from './capture';
 import { doubtReceived } from '../files/provenance';
 import type { Catalog, ExchangedTable, Row } from './catalog';
@@ -423,6 +424,10 @@ export class TeamChanges {
   }
   isTeamCard(person: string): boolean {
     return isTeamCard(this.register, person);
+  }
+  /** Fin de l'entrée dans l'équipe d'un Espace de travail déjà rempli. */
+  settleArrival(): void {
+    settleArrival(this.s, this.register, this.mine());
   }
   /** Date qu'aurait une saisie faite maintenant : après tout ce qui est reçu ici. */
   stampNow(): string {
@@ -1038,6 +1043,7 @@ export class TeamChanges {
     let settled = false;
     this.asReceiver(() => {
       const places: Place[] = [];
+      const arriving = isArriving(this.s.db, this.requireWriter().deviceId);
       /** Lots de la version retenue d'un ordinateur, arrivés après d'autres qui les citaient déjà. */
       const late: { scope: string; ref: OpRef }[] = [];
       for (let moved = true; moved && judged < limit; ) {
@@ -1058,6 +1064,7 @@ export class TeamChanges {
           }
         }
       }
+      if (arriving && judged > 0) arrive(this.s);
       places.push(...this.rejudge(late.flatMap((x) => this.leaners(x.scope, x.ref))));
       if (places.length === 0) return;
       // Une fois par ouverture, tout : une version plus récente de l'application lit peut-être ce que l'ancienne avait mis de côté.

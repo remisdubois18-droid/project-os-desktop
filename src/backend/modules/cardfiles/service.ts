@@ -40,6 +40,7 @@ import { PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { COVER_IMAGE_MAX_BYTES, COVER_TOO_BIG, isCoverImage } from '../../../core/domain/board-look';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
+import { cardFileFollowers } from '../../util/card-file-removed';
 import { removeQuietly } from '../../util/files';
 import { rethrowSilence } from '../../util/temp-files';
 import { absentAttachment, isUnproven } from '../../workspace/awaited-contents';
@@ -70,7 +71,7 @@ export interface CardFileRefCall {
 }
 
 /** Refus du contenu absent du magasin de ce poste — le seul message d'un refus par empreinte (présent ou non : même texte). */
-const CARD_FILE_CONTENT_ABSENT_MESSAGE = 'Le contenu de la pièce jointe n’est pas sur ce poste : ajoutez le fichier depuis la carte.';
+const CARD_FILE_CONTENT_ABSENT_MESSAGE = 'Le contenu de la pièce jointe n’est pas sur ce poste : ajoutez le fichier depuis la fiche.';
 
 export class CardFileService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -231,7 +232,7 @@ export class CardFileService {
   }
 
   private async addFromRef(c: { item: Item; project: Project }, ref: FileRef, projectId: string | undefined): Promise<CardFileList> {
-    if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la carte : pièce refusée.');
+    if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de l’élément : pièce refusée.');
     const fileName = cardFileName(ref.fileName);
     if (!isAttachable(ref.fileName) || !isAttachable(fileName)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
     if (isRefusedCardFileType(ref.fileName) || isRefusedCardFileType(fileName)) throw new PosError('VALIDATION', CARD_FILE_TYPE_REFUSAL); // ATQ-03 (décision du 21/12)
@@ -254,7 +255,7 @@ export class CardFileService {
           placed = true;
         } catch (e) {
           // Rien n'est posé, rien n'est enregistré.
-          throw new PosError('INTERNAL', `La copie du fichier dans l’Espace de travail a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la carte.`, { cause: ioCode(e) });
+          throw new PosError('INTERNAL', `La copie du fichier dans l’Espace de travail a échoué (${copyFailureReason(e)}) ; rien n’a été joint.`, { cause: ioCode(e) });
         }
       } else {
         throw new PosError('NOT_FOUND', CARD_FILE_CONTENT_ABSENT_MESSAGE);
@@ -289,6 +290,7 @@ export class CardFileService {
       const c = this.writable(row.item_id);
       projectFoldersOf(this.s.db)?.discard(row.relative_path, row.sha256);
       this.s.db.run('DELETE FROM card_files WHERE id = ?', id);
+      for (const follow of cardFileFollowers(this.s).values()) follow(id);
       this.record(c, 'removed', `Pièce jointe retirée de ${c.item.ref} : ${row.file_name}`, id, row.file_name);
     });
     // Un fichier verrouillé par une autre application est toléré : la ligne est retirée, le fichier reste sur le disque.

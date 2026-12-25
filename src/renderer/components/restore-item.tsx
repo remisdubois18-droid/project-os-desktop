@@ -15,7 +15,7 @@ import { Button, formatDateTime } from './ui';
 export function restoreBlockedReason(project: Pick<Project, 'status'> & { deletedAt?: string | null | undefined }): string | null {
   if (project.deletedAt) return 'Ce projet est supprimé : restaurez-le d’abord pour restaurer cet élément.';
   if (project.status === 'closed') return 'Ce projet est clôturé : rouvrez-le pour restaurer cet élément.';
-  if (project.status === 'archived') return 'Ce projet est archivé : désarchivez-le pour restaurer cet élément.';
+  if (project.status === 'archived') return 'Ce projet est archivé : sortez-le des archives, puis rouvrez-le pour restaurer cet élément.';
   return null;
 }
 

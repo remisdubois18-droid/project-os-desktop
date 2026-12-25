@@ -41,10 +41,10 @@ describe('bloc « Pièces jointes »', () => {
     expect(plain(html)).toContain('Pièces jointes');
     expect(html).toMatch(/data-testid="files-counter"[^>]*>6 pièces jointes</);
     expect(html).toContain('Ajouter un fichier…');
-    expect(plain(html)).toContain('128 Mo au plus par fichier, 20 fichiers au plus par carte.');
+    expect(plain(html)).toContain('128 Mo au plus par fichier, 20 fichiers au plus par élément.');
   });
   it('état vide : la phrase de la fiche', () => {
-    expect(plain(render(model({ list: { itemId: 'i1', files: [] } })))).toContain('Aucune pièce jointe. Ajoutez un fichier (PDF, image, document…) pour le garder avec la carte.');
+    expect(plain(render(model({ list: { itemId: 'i1', files: [] } })))).toContain('Aucune pièce jointe. Ajoutez un fichier (PDF, image, document…) pour le garder avec l’élément.');
   });
   it('par pièce : nom, taille en mots (formatSize), « ajouté par … le … », « Ouvrir » et « Retirer » ; jamais « Voir »', () => {
     const html = render(model());
@@ -87,7 +87,7 @@ describe('bloc « Pièces jointes »', () => {
   });
   it('confirmation sur place avant de retirer, avec le nom du fichier', () => {
     const html = plain(render(model({ confirming: 'f1' })));
-    expect(html).toContain('Retirer « plan.pdf » de la carte ? Le fichier est retiré de la carte ; une trace reste dans l’historique. L’original n’est pas touché.');
+    expect(html).toContain('Retirer « plan.pdf » de l’élément ? Une trace reste dans l’historique. L’original n’est pas touché.');
   });
   it('sans droit d’écriture, carte supprimée ou projet clos : ni « Ajouter » ni « Retirer », la raison est dite ; « Ouvrir » reste', () => {
     for (const note of [null, text.CARD_FILES_CARD_DELETED, text.CARD_FILES_PROJECT_CLOSED]) {

@@ -14,7 +14,7 @@ import { formatDateFr, isIsoDate, toIsoDate } from '../../../core/domain/dates';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount } from '../../../core/finance/format';
-import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitEstimatesText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
+import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitEstimatesText, otherUnitText, lateItemsText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
@@ -24,6 +24,7 @@ import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates, type ReplanEntry } from './replan';
+import { HeldCells } from './HeldCells';
 import { NoteField } from './NoteField';
 import { ReplanView } from './ReplanView';
 import { lockedDays, refusalText } from './review';
@@ -40,6 +41,7 @@ import {
   draftChanges,
   entryAccess,
   FOOTER_WORDS,
+  heldCells,
   minePlannedText,
   nextEnabledRow,
   otherUnitGridText,
@@ -49,6 +51,7 @@ import {
   quantityText,
   rowTotal,
   splitRows,
+  typeCell,
   varianceText,
   type Draft,
   type NoteDraft,
@@ -93,6 +96,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const [closedOpen, setClosedOpen] = useState(() => closedGroupOpenByDefault(groups.closed));
   const closedGroupId = `timesheets-closed-group-${useId()}`;
   const changes = useMemo(() => draftChanges(week, draft, notes), [week, draft, notes]);
+  const held = useMemo(() => heldCells(week, draft, notes), [week, draft, notes]);
   // RCI-05 (audit du 21/12/2026) : heures ou notes tapées et non enregistrées : quitter la rubrique, changer de semaine ou de
   // personne demande confirmation (la grille est remontée à chaque semaine, la saisie serait perdue).
   useDirtyGuard(changes.entries.length + changes.invalid.length + changes.invalidNotes.length + changes.noteWithoutTime.length > 0);
@@ -104,12 +108,6 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   // Signalement, jamais un refus : cases remplies (enregistrées ou en cours de saisie) un jour non travaillé de la personne.
   const offNotes = week.days.filter((d) => offDays.has(d) && week.rows.some((r) => (parseQuantity(cellText(r, d, draft)) || 0) !== 0)).map((d) => nonWorkedText(calendar, d, person.name)!);
 
-  const type = (itemId: string, day: string, text: string) =>
-    setDraft((prev) => {
-      const next = new Map(prev);
-      next.set(cellKey(itemId, day), text);
-      return next;
-    });
   const typeNote = (itemId: string, day: string, text: string) =>
     setNotes((prev) => {
       const next = new Map(prev);
@@ -120,7 +118,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const activeKey = active ? cellKey(active.itemId, active.day) : null;
   const noteError = activeKey === null ? null : changes.noteWithoutTime.includes(activeKey) ? NOTE_NEEDS_TIME : changes.invalidNotes.includes(activeKey) ? NOTE_ONE_LINE : null;
   const savedNotes = ordered.flatMap((row) => row.cells.flatMap((c) => (c.note ? [{ row, day: c.day, note: c.note }] : [])));
-  const blocked = changes.invalid.length > 0 || changes.invalidNotes.length > 0 || changes.noteWithoutTime.length > 0;
+  const blocked = held.some((c) => c.why === 'changed') || changes.invalid.length > 0 || changes.invalidNotes.length > 0 || changes.noteWithoutTime.length > 0;
   /**
    * Flèches haut et bas : la même colonne, à la case active la plus proche (une case désactivée est sautée, elle ne prend pas le
    * curseur) ; Tab et Maj+Tab parcourent les cases dans l'ordre de lecture.
@@ -148,7 +146,10 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       toast.success(`Temps de la semaine enregistrés (${r.written + r.removed} case${r.written + r.removed > 1 ? 's' : ''} modifiée${r.written + r.removed > 1 ? 's' : ''})`);
       onSaved();
     } catch (err) {
-      setError(toApiError(err));
+      const refused = toApiError(err);
+      setError(refused);
+      // Un temps a changé entre la lecture et l'envoi : la feuille relue montre lequel, et le choix.
+      if (refused.code === 'CONFLICT') onSaved();
     } finally {
       setBusy(false);
     }
@@ -173,13 +174,14 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
               inputMode="decimal"
               className="timesheets-cell"
               value={text}
-              onChange={(e) => type(r.itemId, d, e.target.value)}
+              onChange={(e) => setDraft((prev) => typeCell(prev, r, d, e.target.value))}
               onKeyDown={(e) => move(e, i, k)}
               onFocus={() => setActive({ itemId: r.itemId, day: d })}
               disabled={!writable || busy || locks.has(d)}
               aria-label={`${r.ref} ${r.title}${r.status === 'open' ? '' : r.status === 'done' ? ' (terminé)' : ' (annulé)'}, ${dayLongName(d)}, temps en ${unit}${hasNote ? ', avec une note' : ''}`}
               aria-describedby={[access.reason ? reasonId : null, locks.has(d) ? lockId : null, writable ? noteId : null].filter(Boolean).join(' ') || undefined}
               aria-invalid={invalid ? true : undefined}
+              data-cell={cellKey(r.itemId, d)}
               data-row={i}
               data-day={k}
               maxLength={12}
@@ -207,7 +209,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       <ErrorBanner error={error} title="Temps non enregistrés." />
       <div className="table-wrap">
         <table className="table timesheets-grid" ref={table} data-timesheets="grille">
-          <caption>
+          <caption className="sr-only">
             Temps de {person.name}, en {unit} — {weekTitle(week.days[0]!)}
           </caption>
           <thead>
@@ -253,6 +255,15 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
           </tfoot>
         </table>
       </div>
+      <HeldCells
+        groups={[{ id: week.projectId, unit, draft, cells: held }]}
+        table={table}
+        disabled={busy}
+        onDraft={(_, next) => {
+          setDraft(next);
+          setError(null);
+        }}
+      />
       {locks.size > 0 && (
         <p className="timesheets-note" role="note" id={lockId} data-timesheets="verrou">
           {[...new Set(locks.values())].join(' ')} Jours verrouillés : {[...locks.keys()].map((d) => dayLongName(d)).join(', ')}. La réestimation du reste à faire reste possible.
@@ -260,7 +271,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       )}
       {(week.review?.refusals ?? []).map((r) => (
         <p key={`${r.start}|${r.end}`} className="timesheets-note" role="note" data-timesheets="refus">
-          {refusalText(r)}
+          {refusalText(r, own ? null : person.name)}
         </p>
       ))}
       <div id={noteId} className="timesheets-note-zone">
@@ -380,7 +391,8 @@ export function ReplanSection({ data, ctx }: { data: Pick<Loaded, 'summary' | 'c
         : null,
     [loaded, ctx.method.definition, data.summary, data.calendars, shares.data],
   );
-  if (!q.data || list === null || list.text === null) return null;
+  const entries = list?.entries.filter((e) => !dismissed.has(e.itemId)) ?? [];
+  if (!q.data || list === null || entries.length === 0) return null;
   const apply = async (e: ReplanEntry, date: string) => {
     if (!e.endKey) return;
     setBusy(true);
@@ -395,8 +407,8 @@ export function ReplanSection({ data, ctx }: { data: Pick<Loaded, 'summary' | 'c
   return (
     <ReplanView
       ids={ids}
-      text={list.text}
-      entries={list.entries.filter((e) => !dismissed.has(e.itemId))}
+      text={lateItemsText(entries.length) ?? ''}
+      entries={entries}
       canApply={projectWritable(ctx.project, 'taches')}
       unit={data.summary.unit ?? ''}
       asOf={data.summary.asOf}
@@ -476,7 +488,7 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
       <h2 id="timesheets-summary-title">Prévu, réalisé, reste à faire et écart par élément</h2>
       <p className="muted small">
         Prévu : la charge saisie sur l’élément. Réalisé : la somme des temps saisis, toutes personnes confondues. Reste à faire : prévu moins réalisé, jamais
-        négatif, tant qu’il n’est pas réestimé par la personne en charge de l’élément ou par un responsable du projet. Écart : réalisé plus reste à faire, moins
+        négatif, tant qu’il n’est pas réestimé. Écart : réalisé plus reste à faire, moins
         prévu. Un élément terminé compte dans la charge totale et la charge réalisée, pas dans la charge restante (reste nul). Un élément annulé est retiré
         du prévu : son prévu reste écrit sur sa ligne sans entrer dans la charge totale, ses temps restent dans la charge réalisée ; il n’a ni reste ni écart.
       </p>
@@ -677,7 +689,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
         <h2 id={`${ids}-title`}>Feuille de temps de la semaine</h2>
         <p className="timesheets-purpose" role="note" data-timesheets="usage">
           Les temps servent à suivre l’avancement et le reste à faire des éléments, pas à évaluer les personnes.{' '}
-          Vous saisissez les temps de toute personne de la liste.{' '}
+          {projectWritable(ctx.project, 'temps') && 'Vous saisissez les temps de toute personne de la liste. '}
           Si le projet est partagé avec votre équipe, ses membres reçoivent ces temps. Une note se lit par la personne et par qui gère les temps, pas par les autres.
         </p>
         {data.calendars === null && <p className="timesheets-note" role="note" data-timesheets="jours-non-lus">{WORKDAYS_UNREAD}</p>}
@@ -725,6 +737,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
         <p className="timesheets-week" aria-live="polite" data-timesheets="titre-semaine">
           <strong>{weekTitle(week.days[0]!)}</strong>
           {shown ? ` — ${shown.name}` : ''}
+          {shown && week.unit ? `, temps en ${week.unit}` : ''}
         </p>
         {shown ? (
           <Grid key={`${shown.id}:${week.days[0]}`} data={data} ctx={ctx} onSaved={reload} />

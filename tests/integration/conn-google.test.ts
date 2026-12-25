@@ -8,9 +8,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { googleAgendaPort } from '../../src/backend/modules/connectors/google/agenda-port';
-import { AgendaConflictError, AgendaUnknownOutcomeError, type AgendaDraft, type AgendaPort } from '../../src/core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaDraft, type AgendaPort } from '../../src/core/connectors/agenda/port';
 import { GOOGLE_SCOPES, type GoogleUses } from '../../src/core/connectors/google/config';
 import type { GoogleAccount } from '../../src/core/contracts/api/connectors-google';
+import type { ChangeNotice } from '../../src/core/contracts/entities';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedGoogle, type SimulatedGoogle } from '../helpers/simulated/google-server';
 
@@ -166,6 +167,21 @@ describe('Compte Google', () => {
     expect((await settle(a.id)).state).toBe('connected');
   });
 
+  it('accès retiré chez Google : l’écran en est averti, sans ligne au Journal ; un renouvellement réussi ne dit rien', async () => {
+    const a = await connected();
+    const notices: ChangeNotice[] = [];
+    app.onChange((n) => notices.push(...n));
+    sim.valid.clear();
+    await app.call('connectors.googleCalendars', { id: a.id });
+    expect(notices).toEqual([]);
+    const before = journal();
+    sim.valid.clear();
+    sim.refreshFails = 'invalid_grant';
+    await expect(app.call('connectors.googleCalendars', { id: a.id })).rejects.toThrow(/Reconnexion nécessaire/);
+    expect(notices).toEqual([{ entityKind: 'google_account', entityId: a.id, projectId: null, action: 'updated' }]);
+    expect(journal()).toEqual(before);
+  });
+
   it('panne passagère du service de jetons : la connexion reste valable', async () => {
     const a = await connected();
     sim.valid.clear();
@@ -282,8 +298,11 @@ describe('Google Agenda : port', () => {
     sim.fail = { match: 'POST /calendar', reset: true };
     await expect(port.create({ calendarId: CAL, draft: DRAFT })).rejects.toBeInstanceOf(AgendaUnknownOutcomeError);
     expect(sim.events.get(CAL)).toHaveLength(1);
+    // Un second envoi reconnaît l'événement par sa clé, au lieu d'en écrire un autre.
+    await expect(port.create({ calendarId: CAL, draft: DRAFT })).rejects.toBeInstanceOf(AgendaExistsError);
+    expect(sim.events.get(CAL)).toHaveLength(1);
     sim.fail = { match: 'POST /calendar', status: 503 };
-    await expect(port.create({ calendarId: CAL, draft: DRAFT })).rejects.toBeInstanceOf(AgendaUnknownOutcomeError);
+    await expect(port.create({ calendarId: CAL, draft: { ...DRAFT, ownKey: 'autre@project-os' } })).rejects.toBeInstanceOf(AgendaUnknownOutcomeError);
     expect(sim.calls('POST', '/calendar')).toHaveLength(2);
   });
 
@@ -448,6 +467,76 @@ describe('Google Drive', () => {
 });
 
 describe('agenda dans les deux sens avec un compte Google', () => {
+  const TEAM = 'equipe@group.calendar.google.com';
+  const settings = { include: { actions: true, meetings: true, milestones: true }, proposeNew: true, backDays: 7, aheadDays: 90 };
+  async function linked() {
+    clockAt = '2026-11-02T08:00:00.000Z';
+    sim.calendars = [{ id: TEAM, summary: 'Équipe', accessRole: 'owner' }];
+    sim.events.set(TEAM, []);
+    const a = await connected();
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'Relire', fields: { echeance: '2026-11-12' } });
+    const c = await app.call('connectors.agendaCreate', { projectId, provider: 'google', accountId: a.id, calendarId: TEAM, label: 'Agenda commun', ...settings });
+    const send = await app.call('connectors.agendaAnalyse', { id: c.id });
+    await app.call('connectors.agendaApply', { id: c.id, fingerprint: send.fingerprint, choices: {}, consent: true });
+    return { a, c: (await app.call('connectors.agendaConnections'))[0]! };
+  }
+
+  it('agenda relié de nouveau, événement hors de la période : aucun second événement', async () => {
+    const { a, c } = await linked();
+    const [event] = sim.events.get(TEAM)!;
+    Object.assign(event!, { start: { date: '2027-09-01' }, end: { date: '2027-09-02' }, etag: '"deplace"' });
+    await app.call('connectors.agendaArchive', { id: c.id, rev: c.rev });
+    const again = await app.call('connectors.agendaCreate', { projectId, provider: 'google', accountId: a.id, calendarId: TEAM, label: 'Agenda commun', ...settings });
+    const send = await app.call('connectors.agendaAnalyse', { id: again.id });
+    const run = await app.call('connectors.agendaApply', { id: again.id, fingerprint: send.fingerprint, choices: {}, consent: true });
+    expect([run.lines[0]!.outcome, sim.events.get(TEAM)!.length]).toEqual(['changed', 1]);
+    expect((await app.call('connectors.agendaAnalyse', { id: again.id })).rows).toMatchObject([{ kind: 'linked', changes: [{ direction: 'conflict', agenda: '01/09/2027' }] }]);
+  });
+
+  it('un compte dit ce qui se sert de lui : agendas, et ce que Google annulerait avec lui', async () => {
+    const { a } = await linked();
+    const agenda = { kind: 'agenda', label: 'Agenda commun', project: { name: 'Refonte intranet', trashed: false } };
+    expect((await account(a.id)).usedBy).toEqual([agenda]);
+    const other = await connected();
+    // Google annule l'accès de toute l'application pour cette adresse : l'autre compte et la messagerie seraient coupés aussi.
+    const server = { host: 'imap.gmail.com', port: 993, security: 'tls' as const, username: sim.email, mailbox: 'INBOX' };
+    await app.call('connectors.mailCreate', { projectId, label: 'Boîte du projet', imap: server, login: { provider: 'google', clientId: sim.clientId } });
+    await app.call('connectors.mailCreate', { projectId, label: 'Autre adresse', imap: { ...server, username: 'autre@exemple.org' }, login: { provider: 'google', clientId: sim.clientId } });
+    const mail = { kind: 'mail', label: 'Boîte du projet', project: agenda.project };
+    expect((await account(a.id)).usedBy).toEqual([agenda, mail, { kind: 'account', label: other.label, project: null }]);
+    await app.call('connectors.googleDisconnect', { id: a.id });
+    expect((await account(a.id)).usedBy).toEqual([agenda]);
+    const { rev } = (await app.call('projects.get', { id: projectId })).project;
+    await app.call('projects.delete', { id: projectId, rev });
+    expect((await account(a.id)).usedBy).toEqual([{ ...agenda, project: { name: 'Refonte intranet', trashed: true } }]);
+  });
+
+  it('autre compte qui voit le même agenda : liens gardés, et l’ancien compte se retire sans rien perdre', async () => {
+    const { a, c } = await linked();
+    const other = await connected();
+    const next = await app.call('connectors.agendaUpdate', { id: c.id, rev: c.rev, label: c.label, ...settings, accountId: other.id });
+    expect(next).toMatchObject({ accountId: other.id, account: { label: other.label, removed: false }, linked: 1, rev: c.rev + 1 });
+    expect((await account(a.id)).usedBy.filter((u) => u.kind === 'agenda')).toEqual([]);
+    expect(await app.call('connectors.agendaAnalyse', { id: c.id })).toMatchObject({ rows: [], unchanged: 1 });
+    expect(sim.events.get(TEAM)).toHaveLength(1);
+    expectNoSecretIn(next, journal());
+  });
+
+  it('autre compte qui ne voit pas cet agenda, retiré, ou déjà relié ici : refus clair, rien de changé', async () => {
+    const { a, c } = await linked();
+    const other = await connected();
+    const change = (accountId: string) => app.call('connectors.agendaUpdate', { id: c.id, rev: c.rev, label: 'Autre nom', ...settings, accountId });
+    const kept = { accountId: a.id, label: c.label, rev: c.rev, linked: 1 };
+    sim.calendars = [{ id: 'autre@group.calendar.google.com', summary: 'Autre', accessRole: 'owner' }];
+    await expect(change(other.id)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ne voit pas l’agenda « Équipe ».*Rien n’a été changé/) });
+    sim.calendars = [{ id: TEAM, summary: 'Équipe', accessRole: 'owner' }];
+    await app.call('connectors.agendaCreate', { projectId, provider: 'google', accountId: other.id, calendarId: TEAM, label: 'En double', ...settings });
+    await expect(change(other.id)).rejects.toThrow(/déjà relié.*« En double »/);
+    await app.call('connectors.googleArchive', { id: other.id, rev: (await account(other.id)).rev });
+    await expect(change(other.id)).rejects.toThrow(/retiré/);
+    expect((await app.call('connectors.agendaConnections')).find((x) => x.id === c.id)).toMatchObject(kept);
+  });
+
   it('envoie une échéance dans Google, puis reprend dans le projet la date changée dans Google', async () => {
     clockAt = '2026-11-02T08:00:00.000Z';
     sim.calendars = [{ id: 'equipe@group.calendar.google.com', summary: 'Équipe', accessRole: 'owner' }];

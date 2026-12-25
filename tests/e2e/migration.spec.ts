@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { chantier, sans } from '../fixtures/chantier-type';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod, noteMethodRenamed } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
@@ -160,5 +161,57 @@ test('usage retiré d’un type utilisé : signalé sans blocage, éléments con
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Réunions');
   await ongletProjet(page, 'Registre des réunions');
   await expect(page.getByText('Point d’étape')).toBeVisible();
+  await app.close();
+});
+
+test('ce que la nouvelle version arrête et retire se lit avant d’accepter ; une personne retirée revient au retour', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Passage');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Passage'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Passage');
+  const api = <T,>(method: string, params: unknown) =>
+    page.evaluate(
+      async ({ method, params }) => {
+        const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(method as never, params as never);
+        if (!r.ok) throw new Error(r.error.message);
+        return r.data as unknown;
+      },
+      { method, params },
+    ) as Promise<T>;
+  await api('methods.importDefinition', { definition: chantier('1.0.0') });
+  const p = await api<{ id: string }>('projects.create', { name: 'Résidence', methodKey: 'essai.chantier' });
+  const lot = await api<{ id: string; ref: string }>('items.create', { projectId: p.id, typeKey: 'lot', title: 'Gros œuvre' });
+  await api('items.create', { projectId: p.id, typeKey: 'action', title: 'Couler la dalle', fields: { lot: lot.id, cause: 'usure', relecteur: 'Yann Seul' } });
+  await api('flow.save', { projectId: p.id, name: 'Signaler un blocage', spec: { typeKey: 'action', when: { kind: 'state', to: 'bloquee' }, only: [], then: [{ kind: 'comment', text: 'Vu' }] } });
+  await api('methods.importDefinition', { definition: chantier('1.1.0', { champs: sans('lot', 'cause', 'relecteur'), bloquee: false }) });
+
+  await ouvrirProjet(page, 'Résidence');
+  await ongletProjet(page, 'Fiche projet');
+  await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('[data-migration="arrets"] li')).toHaveText(['L’automatisme « Signaler un blocage » n’agira plus : un statut choisi n’existe pas pour ce type d’élément.']);
+  await expect(dialog).toContainText(`A-1 — Lot : ${lot.ref} — Gros œuvre`);
+  await expect(dialog).toContainText('A-1 — Cause : Usure normale');
+  await dialog.getByRole('checkbox', { name: /J’accepte le retrait/ }).check();
+  await dialog.getByRole('button', { name: 'Passer à la version 1.1.0' }).click();
+  await expect(dialog).toBeHidden();
+
+  // La personne n'est plus citée : elle se retire de la liste ; le retour arrière l'annonce, puis la rend.
+  const { people } = await api<{ people: { id: string; name: string }[] }>('people.list', {});
+  await api('people.remove', { id: people.find((x) => x.name === 'Yann Seul')!.id });
+  await ongletProjet(page, 'Historique');
+  await ongletProjet(page, 'Fiche projet');
+  await page.getByRole('button', { name: 'Annuler le changement de version' }).click();
+  const back = page.getByRole('dialog', { name: 'Annuler le changement de version ?' });
+  await expect(back).toContainText('« Yann Seul » n’est plus dans la liste des personnes : cette personne y reviendra.');
+  await back.getByRole('button', { name: 'Annuler le changement de version' }).click();
+  await expect(page.locator('.migration-history')).toContainText('annulée le');
+  const names = await api<{ people: { name: string }[] }>('people.list', {});
+  expect(names.people.map((x) => x.name)).toContain('Yann Seul');
   await app.close();
 });

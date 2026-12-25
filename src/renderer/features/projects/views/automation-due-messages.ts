@@ -31,7 +31,7 @@ export const DUE_STOP = 'Ne plus répéter';
 export const DUE_PAUSE = 'Mettre cette répétition en pause';
 export const DUE_RESUME = 'Reprendre cette répétition';
 export const DUE_PAUSED_NOTE = 'Cette répétition est en pause : cocher « Terminé » n’avance rien.';
-export const DUE_PROJECT_PAUSED_NOTE = 'Les automatisations du projet sont en pause : cocher « Terminé » n’avance rien.';
+export const DUE_PROJECT_PAUSED_NOTE = 'Les automatismes du projet sont en pause : cocher « Terminé » n’avance rien.';
 export const DUE_NEEDS_DATE = 'Donnez d’abord une échéance à la carte : la répétition part de cette date.';
 export const DUE_NO_DATE = 'L’échéance de la carte est vide ou invalide : l’échéance n’avance pas.';
 export const DUE_NOT_ON_BOARD = 'Cette carte n’a pas d’échéance qui se répète sur le tableau.';
@@ -106,6 +106,8 @@ export function dueOffNote(ctx: Pick<ButtonContext, 'def' | 'dueDays'>, next: It
 /** Message après l'avance : où est passée l'occurrence, quelle est la date suivante, « Annuler » reste affiché à côté. */
 export const dueAdvanced = (due: string, skipped: number, archived: boolean, offNote = '', counted?: { every: number; origin: string }): string =>
   `${archived ? 'Occurrence rangée telle quelle. ' : ''}Échéance avancée au ${formatDateFr(due)}${counted ? ` (${plural(counted.every, 'jour', 'jours')} de travail après la précédente, ${counted.origin})` : ''}.${dueSkipped(skipped)}${offNote ? ` ${offNote}` : ''}`;
+/** La carte propre d'une avance annulée était revenue sur le tableau : aucune autre n'est créée (D-564). */
+export const dueReused = (ref: string, archived: boolean): string => `${archived ? 'Occurrence rangée telle quelle. ' : ''}La carte ${ref}, revenue sur le tableau, prend la suite.`;
 /** Phrases du geste « Changer la façon de compter… » d'une échéance qui se répète (CAL-l, D-184 QL-3). */
 export const dueModeNext = (target: 'workday' | 'calendar', origin: string | null, dueOn: string): string =>
   `La prochaine échéance comptera en ${target === 'workday' ? `jours de travail${origin ? ` (${origin})` : ''}` : 'jours du calendrier'}, à partir de l’échéance de cette carte, le ${formatDateFr(dueOn)}, qui ne bouge pas.`;

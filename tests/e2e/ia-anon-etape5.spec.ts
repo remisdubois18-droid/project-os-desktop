@@ -85,7 +85,7 @@ test('formule proposée par l’assistant : structure seule envoyée, formule va
     const insert = page.locator('[data-formula-by-assistant]');
     await insert.getByText('Formule proposée par l’assistant').click();
     await expect(insert).toContainText('aucune valeur, aucun élément');
-    await insert.getByLabel('Type d’objet').selectOption('ligne_budgetaire');
+    await insert.getByLabel('Type d’élément').selectOption('ligne_budgetaire');
     await insert.getByLabel('Champ à calculer').selectOption('montant_realise');
     await insert.getByLabel('Ce que le champ doit calculer').fill('Le reste à engager : prévu moins engagé.');
     await insert.getByRole('button', { name: 'Voir ce qui serait envoyé' }).click();
@@ -100,7 +100,7 @@ test('formule proposée par l’assistant : structure seule envoyée, formule va
     await preview.getByRole('button', { name: /^Demander la formule à / }).click();
     const proposal = insert.locator('[data-formula-proposal="valide"]');
     await expect(proposal).toBeVisible();
-    await expect(proposal.locator('[data-formula-json]')).toContainText('"op":"sub"');
+    await expect(proposal.locator('[data-formula-text]')).toHaveText('(Montant prévu − Montant engagé)');
     expect(server.bodies).toHaveLength(1);
     for (const secret of ['918273', '271828', 'ZXQ', 'Refonte']) expect(server.bodies[0]!, secret).not.toContain(secret);
     await shot(page, 'ia-anon-11-formule-proposee');

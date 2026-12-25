@@ -15,6 +15,7 @@ import { STARTER_MODULE_ID, type FieldDef, type FieldType, type MethodDefinition
 import { canonicalJson } from '../../../core/domain/canonical';
 import { MINUTES_KIND_LABELS } from '../../../core/meetings/config';
 import { move } from '../../../core/studio/editing';
+import { linkChoices } from '../../../core/studio/link-choices';
 import {
   fieldsOfType,
   MODULE_LABELS,
@@ -192,10 +193,10 @@ function ModuleCard({
   );
 }
 
-function Unrecognized({ block }: { block: unknown }) {
+function Unrecognized() {
   return (
     <p className="banner banner-warning">
-      Bloc de forme inattendue : il est conservé tel quel ({JSON.stringify(block).slice(0, 200)}). Retirez-le pour repartir de l’exemple.
+      Ce réglage ne peut pas être lu ici : il est gardé tel quel. Retirez-le pour repartir de l’exemple.
     </p>
   );
 }
@@ -563,7 +564,7 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                 <input id={fid(...base, 'budget', 'currency')} value={budget.currency ?? ''} maxLength={8} placeholder="€" onChange={(e) => setPart('budget', withOptional(budget, 'currency', e.target.value))} />
               </div>
               <div className="studio-label">
-                <label htmlFor={fid(...base, 'budget', 'warningRatio')}>Seuil d’alerte (% de l’enveloppe ou du prévu)</label>
+                <label htmlFor={fid(...base, 'budget', 'warningRatio')}>Seuil d’alerte (% du prévu)</label>
                 <input
                   id={fid(...base, 'budget', 'warningRatio')}
                   type="number"
@@ -644,10 +645,6 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                 <label htmlFor={fid(...base, 'workload', 'unit')}>Unité de charge</label>
                 <input id={fid(...base, 'workload', 'unit')} value={workload.unit} maxLength={20} onChange={(e) => setPart('workload', { ...workload, unit: e.target.value })} />
               </div>
-              <label className="checkbox studio-check">
-                <input type="checkbox" checked={workload.includeDone === true} onChange={(e) => setPart('workload', withOptional(workload, 'includeDone', e.target.checked || undefined))} />
-                Compter aussi les éléments terminés
-              </label>
             </div>
             <Button size="sm" variant="danger" onClick={() => setPart('workload', undefined)}>
               Ne plus suivre la charge
@@ -701,8 +698,15 @@ function ItemsOptions({ def, section, id, label, onChange }: { def: MethodDefini
         ))}
       </fieldset>
       <div className="studio-label">
-        <label htmlFor={`${id}-link`}>Genre de lien (facultatif ; vide : éléments de l’ordre du jour)</label>
-        <input id={`${id}-link`} value={opts.linkKind ?? ''} maxLength={80} onChange={(e) => set({ linkKind: e.target.value.trim() })} />
+        <label htmlFor={`${id}-link`}>Éléments listés</label>
+        <select id={`${id}-link`} value={opts.linkKind ?? ''} onChange={(e) => set({ linkKind: e.target.value })}>
+          <option value="">Ceux de l’ordre du jour</option>
+          {linkChoices(opts.linkKind).map((k) => (
+            <option key={k.kind} value={k.kind}>
+              Reliés à la réunion : {k.label}
+            </option>
+          ))}
+        </select>
       </div>
     </div>
   );
@@ -865,7 +869,7 @@ export function ModulesEditor({
   return (
     <div className="studio-panel">
       <p className="muted">
-        Configuration des modules pour cette méthode, sans écrire de JSON. Les configurations d’exemple sont génériques : échelles, seuils,
+        Réglages des modules pour cette méthode. Les configurations d’exemple sont génériques : échelles, seuils,
         catégories et unités sont à valider par un responsable métier.
       </p>
       <ModuleCard
@@ -880,7 +884,7 @@ export function ModulesEditor({
         {isRecord(risks) && Array.isArray(risks.types) && Array.isArray(risks.levels) ? (
           <RisksEditor def={def} block={risks as unknown as RisksConfig} onBlock={(b) => onChange(setModuleBlock(def, 'risks', b))} />
         ) : (
-          <Unrecognized block={risks} />
+          <Unrecognized />
         )}
       </ModuleCard>
       <ModuleCard
@@ -894,7 +898,7 @@ export function ModulesEditor({
         {isRecord(finance) && (finance.budget === undefined || isRecord(finance.budget)) && (finance.workload === undefined || isRecord(finance.workload)) ? (
           <FinanceEditor def={def} block={finance as FinanceConfig} onBlock={(b) => onChange(setModuleBlock(def, 'finance', b))} />
         ) : (
-          <Unrecognized block={finance} />
+          <Unrecognized />
         )}
       </ModuleCard>
       <ModuleCard
@@ -908,7 +912,7 @@ export function ModulesEditor({
         {isRecord(meetings) && Array.isArray(meetings.meetingTypes) ? (
           <MeetingsEditor def={def} block={meetings as unknown as MeetingsConfig} onBlock={(b) => onChange(setModuleBlock(def, 'meetings', b))} />
         ) : (
-          <Unrecognized block={meetings} />
+          <Unrecognized />
         )}
       </ModuleCard>
       <StarterItemsEditor def={def} onChange={onChange} onNavigate={onNavigate} />

@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { PersonalReminder } from '../../../core/contracts/api/reminders';
-import { lineRef } from '../../../core/domain/qualified-ref';
+import { codedRef } from '../../../core/domain/qualified-ref';
 import { REMINDER_COUNT_MAX } from '../../../core/contracts/api/shell';
 import { call } from '../../api/client';
 import type { QueryState } from '../../api/hooks';
@@ -86,7 +86,7 @@ export function PersonalSection({ reminders, onOpen }: { reminders: PersonalRemi
             const route = routeOfReminder(r);
             const text = (
               <>
-                {r.ref && <span className="ref">{lineRef(r, r.ref)}</span>} {r.title ?? r.note}
+                {r.ref && <span className="ref">{codedRef(r, r.ref)}</span>} {r.title ?? r.note}
                 <span className="reminders-meta">
                   {due.includes(r) && <strong>Maintenant · </strong>}
                   {[momentOf(r), r.projectName, r.title ? r.note : ''].filter(Boolean).join(' · ')}

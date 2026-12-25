@@ -114,13 +114,16 @@ function oracleMilestone(
   project: Project,
   phases: PortfolioPhasesView | null,
   next: CockpitEntry | null,
+  passed: CockpitEntry | null,
   noMilestoneType: boolean,
   today: string,
 ): Indicator<PortfolioMilestone | null> {
   if (phases && phases.current && phases.milestoneLabel) {
     const date = phases.phases.find((p) => p.key === phases.current)?.plannedEnd ?? null;
-    return oOk({ label: phases.milestoneLabel, date, late: !!date && date < today && project.status === 'active', item: null, source: 'phase' });
+    const late = !!date && date < today && project.status === 'active';
+    if (late || !passed) return oOk({ label: phases.milestoneLabel, date, late, item: null, source: 'phase' });
   }
+  if (passed) return oOk({ label: passed.title, date: passed.date, late: true, item: oRefOf(passed), source: 'item' });
   if (!noMilestoneType) return oOk(next ? { label: next.title, date: next.date, late: false, item: oRefOf(next), source: 'item' } : null);
   if (def.phases.length > 0) return oOk(null);
   return oNa('Sans objet : la méthode n’a pas de jalons.');
@@ -200,6 +203,8 @@ function oracleRow(input: ProjectInput, today: string): PortfolioProjectRow {
   const hasDue = def.objectTypes.some((t) => t.workflow && t.roles?.due);
   const hasBlocked = def.workflows.some((w) => w.states.some((s) => s.blocked));
   const hasDecision = def.objectTypes.some((t) => t.traits.includes('decision'));
+  const passed = project.status === 'active' ? (cockpit.lateMilestones[0] ?? null) : null;
+  const milestone = oracleMilestone(def, project, input.phases, cockpit.nextMilestone, passed, cockpit.noMilestoneType, today);
   return {
     projectId: project.id,
     code: project.code,
@@ -211,7 +216,7 @@ function oracleRow(input: ProjectInput, today: string): PortfolioProjectRow {
     methodName: input.methodName,
     methodVersion: project.methodVersion,
     phase: oraclePhase(def, input.phases),
-    nextMilestone: oracleMilestone(def, project, input.phases, cockpit.nextMilestone, cockpit.noMilestoneType, today),
+    nextMilestone: milestone,
     progress: oracleProgress(cockpit, def),
     overdue: hasDue ? oOk(cockpit.overdue.map(oRefOf)) : oNa('Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
     blocked: hasBlocked ? oOk(cockpit.blocked.map(oRefOf)) : oNa('Sans objet : la méthode n’a pas d’état « bloqué ».'),
@@ -222,7 +227,7 @@ function oracleRow(input: ProjectInput, today: string): PortfolioProjectRow {
     lastActivity: input.lastEvent ? { at: input.lastEvent.at, actorName: input.lastEvent.actorName, summary: input.lastEventSummary ?? input.lastEvent.action } : null,
     tabs: {
       phase: 'phases',
-      nextMilestone: def.phases.length > 0 ? 'phases' : 'cockpit',
+      nextMilestone: def.phases.length > 0 && !(milestone.applicable && milestone.value?.source === 'item') ? 'phases' : 'cockpit',
       progress: 'cockpit',
       overdue: 'cockpit',
       blocked: 'cockpit',

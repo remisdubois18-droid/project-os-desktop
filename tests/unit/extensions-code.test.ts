@@ -110,7 +110,7 @@ describe('sonde de l’isolation (processus principal)', () => {
 
   it('description de « Proposer des écritures » : dit que la révision doit avoir été lue pendant l’exécution (LN3-1, LN4-5)', async () => {
     const { permissionDef } = await import('../../src/core/extensions/permissions');
-    expect(permissionDef('data.write')!.description).toMatch(/révision de l’objet lue par l’extension pendant l’exécution.*« Lire des données »/);
+    expect(permissionDef('data.write')!.description).toMatch(/révision de l’élément lue par l’extension pendant l’exécution.*« Lire des données »/);
   });
 
   it('raison d’indisponibilité par plateforme : toujours « aucun repli » (recette Windows et macOS, e2e « Exécution impossible : … aucun repli »)', () => {

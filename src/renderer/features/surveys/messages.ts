@@ -42,7 +42,11 @@ export const URN_CODE_WRONG = 'Ce n’est pas le code de l’urne.';
 /** Délai après un code faux : aucun code n'est accepté avant. */
 export const urnRetryNotice = (seconds: number) => `Nouvel essai possible dans ${Math.max(1, seconds)} s.`;
 export const URN_WINDOW_CLOSE = 'L’urne est ouverte : fermez-la avec son code avant de fermer l’application.';
-export const URN_ELSEWHERE_NOTE = 'Les bulletins de ce sondage sont tenus sur le poste qui l’a ouvert : l’urne, la recopie et la clôture se font sur ce poste-là.';
+export const URN_ELSEWHERE_NOTE =
+  'Les bulletins de ce sondage sont tenus sur le poste qui l’a ouvert : l’urne, la recopie et la synthèse se font sur ce poste-là. S’il est perdu, le sondage peut être clos ici, sans résultat.';
+/** Clôture là où l'urne n'est pas (G-reunions-6) : ce qui est perdu, et ce qu'il vaut mieux faire si l'autre poste marche. */
+export const CLOSE_WITHOUT_RESULTS =
+  'Aucune synthèse ne sera montrée. Les bulletins restés sur le poste qui a ouvert le sondage y seront supprimés sans être comptés. Si ce poste fonctionne encore, faites la clôture là-bas. Un sondage anonyme clos ne se rouvre pas.';
 export const OTHER_STATION_NOTE = 'Répondre depuis un autre poste : par fichier de réponse (sondage nominatif).';
 
 /* Projet partagé avec une équipe : chacun répond depuis son ordinateur, sauf aux sondages anonymes (D-258 : l'urne ne voyage pas). */
@@ -50,10 +54,10 @@ export const SHARED_ANONYMOUS_NOTE =
   'Ce projet est partagé : on ne vote que sur l’ordinateur qui ouvre le sondage. Vos collègues ne pourront pas voter depuis le leur. Pour que chacun réponde depuis son ordinateur, choisissez « Nominatif ».';
 export const SHARED_NAMED_NOTE = 'Ce projet est partagé : toute personne qui y a accès lira les réponses, avec les noms.';
 /** Ajoutée à la confirmation d'ouverture d'un sondage anonyme. */
-export const SHARED_OPEN_ANONYMOUS = 'Ce projet est partagé : vos collègues devront voter sur cet ordinateur. Le sondage ne pourra être clos que d’ici.';
+export const SHARED_OPEN_ANONYMOUS = 'Ce projet est partagé : vos collègues devront voter sur cet ordinateur. Sa synthèse ne pourra se faire que d’ici.';
 export const SHARED_URN_HERE_NOTE = 'Vos collègues voient ce sondage, mais ils ne peuvent voter que sur cet ordinateur.';
 export const sharedUrnElsewhere = (openedBy: string): string =>
-  `${openedBy} a ouvert ce sondage sur son ordinateur. C’est là que l’on vote, et là qu’il se clôt. La synthèse arrivera ici après la clôture.`;
+  `${openedBy} a ouvert ce sondage sur son ordinateur. C’est là que l’on vote, et là qu’il se clôt avec sa synthèse. Elle arrivera ici après la clôture.`;
 export const SHARED_ANSWER_NOTE =
   'Vos collègues répondent ici depuis leur ordinateur, s’ils peuvent modifier quelque chose dans ce projet. Les autres répondent par un fichier de réponse. Toute personne qui a accès au projet lit les réponses, avec les noms.';
 export const SHARED_READER_NOTE = 'Ce projet vous est ouvert en Lecture. Pour répondre, demandez le fichier du questionnaire, puis cliquez sur « Répondre à un questionnaire reçu ».';
@@ -75,7 +79,7 @@ export interface OpenSurveyView {
 }
 /** Phrases d'un sondage ouvert : `top` près du compteur ou de l'urne, `bottom` en fin de bloc ; `null` : rien à dire. */
 export function openNotes(v: OpenSurveyView): { top: string | null; bottom: string | null } {
-  if (!v.shared) return { top: v.urn === 'elsewhere' ? URN_ELSEWHERE_NOTE : null, bottom: OTHER_STATION_NOTE };
+  if (!v.shared) return { top: v.urn === 'elsewhere' ? URN_ELSEWHERE_NOTE : null, bottom: v.mode === 'named' ? OTHER_STATION_NOTE : null };
   if (v.mode === 'anonymous') return { top: v.urn === 'here' ? SHARED_URN_HERE_NOTE : sharedUrnElsewhere(v.openedBy), bottom: null };
   if (v.reader) return { top: SHARED_READER_NOTE, bottom: null };
   return { top: null, bottom: v.mayAnswer ? SHARED_ANSWER_NOTE : null };
@@ -93,3 +97,22 @@ export const BACKUP_OPEN_NOTE =
   'Tant que ce sondage est ouvert, une sauvegarde complète de l’Espace de travail faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’Espace de travail ne les contient pas.';
 /** Retrait d'un sondage anonyme ouvert (D-326) : ses bulletins le suivent en corbeille, effacés seulement par la suppression définitive. */
 export const REMOVE_OPEN_ANONYMOUS = 'Les bulletins déjà déposés le suivent dans la corbeille ; ils ne sont effacés qu’à sa suppression définitive.';
+/** Même geste, là où l'urne n'est pas. */
+export const REMOVE_OPEN_ELSEWHERE = 'Les bulletins déjà déposés restent sur le poste qui a ouvert le sondage ; ils ne sont effacés qu’à sa suppression définitive.';
+/** Réponses nominatives une à une : pour qui peut modifier le projet (même règle que leur export). */
+export const READ_RESPONSE_NOTE = 'Lire une réponse demande de pouvoir modifier ce projet.';
+
+/** Question posée avant l'ouverture : elle parle du mode qui est à l'écran. */
+export const openSurveyMessage = (mode: SurveyMode, unsaved: boolean, shared = false): string =>
+  `${unsaved ? 'Vos modifications seront enregistrées d’abord. ' : ''}${
+    mode === 'anonymous'
+      ? `Une fois ouvert, le questionnaire, le mode et le seuil ne changent plus. Ce poste devient le poste de l’urne : les bulletins y restent jusqu’à la clôture. Un sondage anonyme clos ne se rouvre pas.${shared ? ` ${SHARED_OPEN_ANONYMOUS}` : ''}`
+      : 'Une fois ouvert, le questionnaire et le mode ne changent plus.'
+  }`;
+
+/** Brouillon enregistré par quelqu'un d'autre pendant la saisie (G-reunions-8) : rien n'est effacé, la personne choisit. */
+export const DRAFT_KEEP_MINE = 'Garder ma saisie';
+export const DRAFT_TAKE_SAVED = 'Prendre la version à jour';
+export const DRAFT_CHOICE_HINT = 'Si vous gardez votre saisie, elle remplacera cette version à l’enregistrement. Si vous prenez la version à jour, votre saisie sera effacée.';
+export const DRAFT_OPENED_NOTE = 'Ce sondage a été ouvert pendant votre saisie : son questionnaire ne se modifie plus.';
+export const DRAFT_KEEP_AS_NEW = 'Garder ma saisie dans un nouveau brouillon';

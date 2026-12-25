@@ -1,0 +1,24 @@
+@layer ecrans {
+/* Enregistrement en cours, en tête de tout écran : il reste en vue quand la page défile. La page lui réserve sa hauteur, en marge
+   intérieure : un en-tête collant de l'écran (tableau, éditeur) se colle sous le bandeau, jamais dessous. */
+.content:has(> .module-banners > .recording-banner) { --recording-banner: 52px; padding-top: var(--recording-banner); }
+.module-banners:has(> .recording-banner) { display: contents; }
+.recording-banner {
+  position: sticky; top: calc(-1 * var(--recording-banner, 0px)); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; box-sizing: border-box;
+  min-height: var(--recording-banner, 0px); margin-top: calc(-1 * var(--recording-banner, 0px)); padding: 6px 36px;
+  border-bottom: 2px solid var(--danger); background: var(--surface); color: var(--text);
+}
+.recording-banner > .sign-recording { color: var(--danger); }
+.recording-banner-quiet, .recording-banner-ended { border-bottom-color: var(--border-strong); }
+.recording-banner > * { flex: none; }
+.recording-banner > strong { font-weight: var(--weight-strong); }
+.recording-banner-clock { min-width: 5ch; font-variant-numeric: tabular-nums; }
+.recording-banner > .recording-banner-title { flex: 1 1 8ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.recording-banner > .recording-banner-error { flex: 1 0 100%; color: var(--danger-text); }
+.recording-banner-ended > span { flex: 1 1 200px; min-width: 0; }
+@media (max-width: 1000px) {
+  .content:has(> .module-banners > .recording-banner) { --recording-banner: 88px; }
+  .recording-banner { padding: 6px 12px; }
+}
+@media (forced-colors: active) { .recording-banner { border: 1px solid CanvasText; } }
+}

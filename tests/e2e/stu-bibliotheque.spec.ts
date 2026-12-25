@@ -42,7 +42,9 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(page.getByRole('button', { name: /^Utiliser la version 1\.0\.0 de « (Scrum : itérations courtes|Cycle en V) »/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
+  // Une carte par méthode, la plus récente (G-studio-1) ; les versions plus anciennes sont repliées dessous.
+  await expect(dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' }).locator('[data-library]')).toHaveCount(10);
+  const list = dialog;
   await expect(list.locator('[data-library]')).toHaveCount(56); // dix versions de la suite de STU-08, huit 1.0.0, six 2.0.0 (SM-31, SM-32), AgilePM et SAFe (SM-36), dix versions « Registre des documents » (D-265), dix versions « mots du budget » (D-271, METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS) et dix versions « Réserve » (D-294) : les assertions par clé visent la carte de la 1.0.0
   await expect(carte(list, 'pret.services', '1.0.0')).toContainText('Services et changements (inspirée d’ITIL®)');
   await expect(carte(list, 'pret.etapes', '1.0.0')).toContainText('Étapes contrôlées (inspirée de PRINCE2®)');

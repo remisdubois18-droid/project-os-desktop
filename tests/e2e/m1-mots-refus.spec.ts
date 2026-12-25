@@ -164,7 +164,7 @@ test('l’essai d’une méthode : la raison du moteur dit « élément », aucu
   expect(raisons.some((r) => r.includes('élément'))).toBe(true);
   expect(await texte(dialog)).not.toMatch(MOTS);
   await shot(page, 'm1-04-essai-refus');
-  await dialog.locator('button.btn', { hasText: /^Fermer$/ }).click();
+  await dialog.getByRole('button', { name: 'Fermer', exact: true }).click();
   await expect(dialog).toBeHidden();
 
   const faits = await calls(app);

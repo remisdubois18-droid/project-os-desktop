@@ -39,4 +39,6 @@ export const sortFailed = (column: string, reason: string): string => `La colonn
 /** Annulation faite ; les cartes qui ne sont plus dans la colonne ne sont pas remises, et la phrase le dit. */
 export const undoDone = (column: string, skipped: number): string =>
   `Ordre d’avant rétabli dans la colonne « ${cutColumnName(column)} ».${skipped > 0 ? ` ${plural(skipped, 'carte n’est plus dans la colonne : elle n’a pas été remise', 'cartes ne sont plus dans la colonne : elles n’ont pas été remises')}.` : ''}`;
+/** Plus aucune carte du tri dans la colonne : déplacées, archivées ou supprimées depuis. */
+export const sortGone = (column: string): string => `aucune des cartes triées n’est encore dans la colonne « ${cutColumnName(column)} ».`;
 export const undoFailed = (reason: string): string => `Rien n’a été annulé : ${reason}`;

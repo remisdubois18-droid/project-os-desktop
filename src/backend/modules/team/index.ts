@@ -4,8 +4,10 @@
  */
 import { PORTFOLIO_SHARING_SERVICE, TEAM_CRITERIA_SERVICE, type PortfolioSharingOf, type TeamCriteriaOf } from '../../../core/portfolio/sharing';
 import { TEAM_PLACES_SERVICE, type TeamPlacesOf } from '../../../core/team/places';
+import { TEAM_DOUBLE_SERVICE, type TeamDouble } from '../../../core/domain/team-double';
 import { owned } from '../../util/purge-rows';
 import type { BackendModule } from '../types';
+import { arrivalMigrations } from './changes/arrival';
 import { changesMigrations, CHANGES_STATION_TABLES } from './changes/migrations';
 import { filesMigrations, FILES_STATION_TABLES } from './files/migrations';
 import { connectTeam, openTeam } from './here';
@@ -17,6 +19,7 @@ import { membersMigrations } from './members/migrations';
 import { portfolioSharing, teamCriteria } from './portfolio-sharing';
 import { createReviewHandlers } from './review/handlers';
 import { REVIEW_STATION_TABLES, reviewMigrations } from './review/migrations';
+import { doublesOf } from './rights/doubles';
 import { myRights, namesOf, placesOf } from './rights/gate';
 import { createRightsHandlers } from './rights/handlers';
 import { lastExchangeAt, settleTeamExchange } from './transport/exchange';
@@ -25,10 +28,11 @@ import { createTransportHandlers } from './transport/handlers';
 
 export const teamModule: BackendModule = {
   id: 'team',
-  migrations: [...changesMigrations, ...membersMigrations, ...reviewMigrations, ...filesMigrations, ...lifeMigrations, ...sealedMigrations],
+  migrations: [...changesMigrations, ...arrivalMigrations, ...membersMigrations, ...reviewMigrations, ...filesMigrations, ...lifeMigrations, ...sealedMigrations],
   onSessionStart: (session, modules) => {
     openTeam(session, modules);
     session.service<TeamPlacesOf>(TEAM_PLACES_SERVICE, (s) => (projectId) => placesOf(s, projectId, lastExchangeAt(s)));
+    session.service<TeamDouble>(TEAM_DOUBLE_SERVICE, (s) => (projectId) => doublesOf(s).some((d) => d.projectId === projectId));
     session.service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, (s) => () => portfolioSharing(s));
     session.service<TeamCriteriaOf>(TEAM_CRITERIA_SERVICE, (s) => () => teamCriteria(s));
   },

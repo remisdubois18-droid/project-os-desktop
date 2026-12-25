@@ -42,8 +42,9 @@ export function LanesPanel({ model, readOnly, apply }: { model: DiagramModel; re
   const lanes = model.lanes ?? [];
   const add = () => {
     if (cleanLabel(name) === '') return;
-    apply(addLane(model, name));
-    setName('');
+    const op = addLane(model, name);
+    apply(op);
+    if (op.ok) setName('');
   };
   return (
     <section className="diagrams-panel" aria-labelledby="diagrams-lanes-title" data-testid="diagram-lanes">
@@ -56,7 +57,20 @@ export function LanesPanel({ model, readOnly, apply }: { model: DiagramModel; re
           {lanes.map((l) => (
             <li key={l.id} data-lane={l.id}>
               <span className="diagrams-row-inline">
-                <input aria-label={`Nom du couloir ${displayLabel(l.label)}`} defaultValue={l.label} maxLength={DIAGRAM_LIMITS.labelChars} readOnly={readOnly} onBlur={(e) => cleanLabel(e.target.value) !== l.label && apply(renameLane(model, l.id, e.target.value))} />
+                <input
+                  key={l.label}
+                  aria-label={`Nom du couloir ${displayLabel(l.label)}`}
+                  defaultValue={l.label}
+                  maxLength={DIAGRAM_LIMITS.labelChars}
+                  readOnly={readOnly}
+                  onBlur={(e) => {
+                    if (cleanLabel(e.target.value) === l.label) return;
+                    const op = renameLane(model, l.id, e.target.value);
+                    // Nom refusé : la case reprend celui du couloir, la raison est dite au-dessus du dessin.
+                    if (!op.ok) e.target.value = l.label;
+                    apply(op);
+                  }}
+                />
                 {!readOnly && (
                   <Button size="sm" onClick={() => apply(removeLane(model, l.id))} aria-label={`Retirer le couloir ${displayLabel(l.label)}`}>
                     Retirer

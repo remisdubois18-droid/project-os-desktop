@@ -85,9 +85,12 @@ const DECLARED_EXCEPTIONS = [
   // D-485 : une suite préférée à celle d'ici retire de l'historique affiché les lignes de l'autre, par la même levée des protections que
   // l'effacement définitif.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/purge.ts', names: ['purgeableFile', 'withProtectionsLifted'] },
+  // D-559 (G-planning-1) : annuler un import retire la référence du planning qu'il a créée, par la même levée des protections.
+  { from: 'backend/modules/core/baselines.ts', to: 'backend/modules/trash/purge.ts', names: ['withProtectionsLifted'] },
   // D-485 : les fichiers d'un élément supprimé pour de bon dans la suite reprise partent par la liste d'effacement de la corbeille.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
+  { from: 'backend/modules/projectfile/take.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
   { from: 'backend/modules/projectcopy/versions.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
@@ -95,6 +98,9 @@ const DECLARED_EXCEPTIONS = [
   // CAL-d (D-132 (1), D-158) : `rule.claimFired` compte les jours de travail avec le calendrier que le serveur résout lui-même, par le lecteur
   // unique des jours de travail ; jamais celui de l'écran. Passage accordé le 2026-11-05 par ORCH (Demande 19, P-6).
   { from: 'backend/modules/rules/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // Les jours de travail notés sous une autre écriture suivent la personne renommée ou fusionnée : leur lecteur unique lit la liste par le lecteur unique
+  // de celle-ci, qui rend une liste vide si elle ne se lit pas.
+  { from: 'backend/modules/workcal/read.ts', to: 'backend/modules/people/read.ts', names: ['readPeopleDirectory'] },
   // CAL-l (D-136 Q1, D-158, D-183 (1), D-184 QL-1, D-185) : une carte qui se répète « tous les N jours de travail » est contrôlée à l'origine avec le calendrier que le
   // serveur résout lui-même par le lecteur unique (`readCalendarOf`) ; jamais un calendrier de l'écran. Le changement de la façon de compter ne lit aucun calendrier.
   { from: 'backend/modules/automations/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
@@ -117,6 +123,9 @@ const DECLARED_EXCEPTIONS = [
   // SM-33 (D-132 (2), D-136 (1), D-145, D-195) : la date proposée d'une étape d'une méthode « en jours de travail » compte avec le calendrier de la
   // personne nommée, sinon de l'équipe, que le serveur lit lui-même par le lecteur unique ; jamais celui de l'écran. Passage accordé le 2026-11-11 par ORCH (P-6).
   { from: 'backend/modules/core/phases.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // Relecture des réunions (reunions-15) : une série « chaque jour de travail » compte ses dates avec le calendrier que le serveur lit lui-même
+  // par le lecteur unique, comme les rythmes et les échéances ci-dessus ; jamais celui de l'écran.
+  { from: 'backend/modules/meetings/service-series.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
   // SM-35 (D-211, ADR-0030) : la signature facultative du fichier de méthode se sert de la clé du poste, de la signature et du jugement du
   // signataire du fichier de projet (F1B), sans les recopier : jamais un second mécanisme. Passage demandé à ORCH (P-6) ; le registre et
   // CTRL-5 sont archivés depuis le 2026-12-15 (US-023) : l'exception reste parce qu'elle est empruntée (contrôlé ci-dessous).
@@ -169,6 +178,8 @@ const DECLARED_EXCEPTIONS = [
   // D-532 : les tables échangées dans une équipe suivent le classement et l'ordre du fichier du projet (portées déclarées des modules), et les
   // projets d'une ligne se trouvent de la même façon. Rien n'est recopié.
   { from: 'backend/modules/team/changes/ownership.ts', to: 'backend/modules/projectfile/scopes.ts', names: ['resolveProjectPath'] },
+  // D-619 : à l'entrée dans une équipe, les jours de travail d'ici sont dits au Journal avec les mots de leur module.
+  { from: 'backend/modules/team/changes/arrival.ts', to: 'backend/modules/workcal/service.ts', names: ['dropTeamDays', 'teamDayLines'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/select.ts', names: ['classifyTables', 'orderByDependencies'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/schema-info.ts', names: ['primaryKeyOf', 'readSchema', 'ForeignKeyInfo'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/station-data.ts', names: ['isStationHistory', 'stationDataOf'] },
@@ -189,6 +200,12 @@ function guideTextAllowed(layer, fromFile, spec, file) {
   if (layer !== 'renderer' || !fromFile.startsWith('renderer/features/help/') || !spec.endsWith('?raw')) return false;
   const target = resolve(dirname(file), spec.slice(0, -'?raw'.length));
   return dirname(target) === GUIDE_DIR && target.endsWith('.md');
+}
+// `import.meta.glob` (Vite) importe par motif, sans nom de fichier : permis seulement pour les chapitres du guide, texte seul.
+const GLOB_RE = /\bimport\.meta\.glob\b[^(]*\(([^)]*)\)/g;
+function guideGlobAllowed(layer, fromFile, args, file) {
+  const m = /^\s*'([^']+)'\s*,\s*\{[^}]*\bquery:\s*'\?raw'/.exec(args);
+  return m !== null && guideTextAllowed(layer, fromFile, `${m[1]}?raw`, file);
 }
 const NAMED_IMPORT = /^\s*import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]+['"]/;
 /** Noms réellement importés par exception (`from → to` → noms) : une exception ou un nom jamais servi est signalé. */
@@ -251,6 +268,9 @@ for (const file of walk(ROOT)) {
   const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   if (layer === 'core') {
     for (const g of CORE_FORBIDDEN_GLOBALS) if (g.test(code)) errors.push(`${relative('.', file)} : le noyau pur ne doit pas utiliser ${g}`);
+  }
+  for (const m of code.matchAll(GLOB_RE)) {
+    if (!guideGlobAllowed(layer, segments(file).join('/'), m[1], file)) errors.push(`${relative('.', file)} : \`import.meta.glob\` n'est permis que dans l'Aide, pour les chapitres du guide (texte seul)`);
   }
   for (const m of code.matchAll(IMPORT_RE)) {
     const spec = m[1] ?? m[2] ?? m[3] ?? m[4];

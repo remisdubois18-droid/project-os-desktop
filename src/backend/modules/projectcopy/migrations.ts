@@ -194,4 +194,14 @@ export const projectcopyMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'projectcopy.0007_structure',
+    description: 'Copie d’un projet : structure de la base qui l’a faite, pour la refaire après une mise à jour de Project OS (D-619)',
+    up(db) {
+      db.exec(`
+        -- Empreinte des évolutions de la base que la copie annonce ; NULL : copie posée avant cette colonne, donc avant une mise à jour.
+        ALTER TABLE project_copies ADD COLUMN structure TEXT;
+      `);
+    },
+  },
 ];

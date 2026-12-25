@@ -108,7 +108,7 @@ describe('F1A — famille A : fichiers abîmés', () => {
   });
   it('un format plus récent', async () => {
     const { header, bodyText } = splitFile(good);
-    await refused(put(joinFile({ ...header, formatVersion: 3 }, bodyText)), 'too_new');
+    await refused(put(joinFile({ ...header, formatVersion: 4 }, bodyText)), 'too_new');
   });
 });
 
@@ -136,7 +136,7 @@ describe('F1A — source du fichier', () => {
 describe('F1A — famille B : bien formés mais forgés', () => {
   it('migrations inconnues ou manquantes', async () => {
     await refused(put(forge(good, (_b, h) => h.schema.migrations.push('core.9999_futur'))), 'schema_differs');
-    await refused(put(forge(good, (_b, h) => h.schema.migrations.pop())), 'schema_differs');
+    await refused(put(forge(good, (_b, h) => h.schema.migrations.shift())), 'schema_differs');
     await refused(put(forge(good, (_b, h) => h.schema.migrations.splice(0, 1, 'core.9998_autre'))), 'schema_differs');
   });
   it.each(['access_accounts', 'actors', 'sqlite_master', 'x" WHERE 1=1;--'])('table inconnue ou du poste « %s »', async (name) => {

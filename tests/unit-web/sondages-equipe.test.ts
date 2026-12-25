@@ -24,7 +24,7 @@ const m = await import('../../src/renderer/features/surveys/messages');
 const { AnonymityNotice } = await import('../../src/renderer/features/surveys/AnonymityNotice');
 const { FilePanel } = await import('../../src/renderer/features/surveys/FileResponses');
 const { MeetingNewSurveyDialog } = await import('../../src/renderer/features/surveys/MeetingSurveysPanel');
-const { QuestionsEditor } = await import('../../src/renderer/features/surveys/QuestionsEditor');
+const { DraftPanel } = await import('../../src/renderer/features/surveys/QuestionsEditor');
 const { NewSurveyDialog } = await import('../../src/renderer/features/surveys/SurveysTab');
 
 const noop = () => undefined;
@@ -56,7 +56,7 @@ describe('avant l’ouverture', () => {
   });
 
   it('brouillon : la phrase suit le mode choisi', () => {
-    const editor = (mode: Survey['mode'], shared: boolean) => draw(createElement(QuestionsEditor, { survey: survey({ mode }), shared, busy: false, onSave: async () => true }));
+    const editor = (mode: Survey['mode'], shared: boolean) => draw(createElement(DraftPanel, { survey: survey({ mode }), shared, writable: true, busy: false, onSave: async () => null, onOpen: async () => null, onKeepAsNew: async () => null, onTyping: noop, children: null }));
     for (const shared of [true, false]) {
       expect(editor('named', shared).includes(m.SHARED_NAMED_NOTE)).toBe(shared);
       expect(editor('anonymous', shared).includes(m.SHARED_ANONYMOUS_NOTE)).toBe(shared);
@@ -68,9 +68,10 @@ describe('avant l’ouverture', () => {
   it('les écrans regardent si le projet est partagé, et la confirmation d’ouverture aussi', () => {
     expect(tabSource).toMatch(/<NewSurveyDialog\s+projectId=\{projectId\}\s+shared=\{isShared\(ctx\.project\)\}/);
     expect(panelSource).toContain('shared={isShared(ctx.project.project)}');
-    expect(tabSource).toMatch(/<QuestionsEditor [^>]*shared=\{shared\}/);
+    expect(tabSource).toMatch(/<DraftPanel [^>]*shared=\{shared\}/);
     expect(tabSource).toMatch(/<FilePanel [^>]*shared=\{shared\}/);
-    expect(tabSource).toContain("ne se rouvre pas.${shared ? ` ${SHARED_OPEN_ANONYMOUS}` : ''}`");
+    expect(m.openSurveyMessage('anonymous', false, true)).toContain(m.SHARED_OPEN_ANONYMOUS);
+    expect(m.openSurveyMessage('anonymous', false, false)).not.toContain(m.SHARED_OPEN_ANONYMOUS);
   });
 });
 
@@ -80,8 +81,8 @@ describe('sondage ouvert : une phrase par cas', () => {
   it('projet non partagé : les phrases d’avant', () => {
     const alone = { ...view, shared: false };
     expect(m.openNotes(alone)).toEqual({ top: null, bottom: m.OTHER_STATION_NOTE });
-    expect(m.openNotes({ ...alone, mode: 'anonymous', urn: 'here' })).toEqual({ top: null, bottom: m.OTHER_STATION_NOTE });
-    expect(m.openNotes({ ...alone, mode: 'anonymous', urn: 'elsewhere' })).toEqual({ top: m.URN_ELSEWHERE_NOTE, bottom: m.OTHER_STATION_NOTE });
+    expect(m.openNotes({ ...alone, mode: 'anonymous', urn: 'here' })).toEqual({ top: null, bottom: null });
+    expect(m.openNotes({ ...alone, mode: 'anonymous', urn: 'elsewhere' })).toEqual({ top: m.URN_ELSEWHERE_NOTE, bottom: null });
   });
 
   it('anonyme et partagé : ici, les collègues viennent voter ; ailleurs, l’écran nomme la personne qui l’a ouvert', () => {

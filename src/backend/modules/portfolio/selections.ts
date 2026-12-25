@@ -7,8 +7,8 @@ import type { PortfolioSelection, PortfolioSelections, SelectionCandidate, Selec
 import { SELECTION_MAX } from '../../../core/contracts/api/portfolio-selection';
 import type { ArbitrationSelection } from '../../../core/contracts/api/portfolio-demand';
 import { PosError } from '../../../core/contracts/errors';
+import { nameTaken } from '../../../core/portfolio/names';
 import { solveSelection } from '../../../core/portfolio/selection';
-import { detailWithoutProjects } from '../../../core/portfolio/shared-rows';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { listRequests } from './demand';
@@ -18,6 +18,7 @@ import type { PortfolioService } from './service';
 export const SELECTION_RULES: readonly string[] = [
   'L’essai retient l’ensemble qui a le plus fort total de scores sans dépasser le budget ni les jours disponibles.',
   'Un projet dont le budget est vide n’a pas de coût connu : saisissez-le dans l’essai.',
+  'Un projet né d’une demande garde les jours de la demande, et son coût tant que son budget est vide.',
   'Un projet compte pour son budget prévu, une demande pour son coût prévu. Un coût saisi dans l’essai ne change ni l’un ni l’autre.',
   'Ce que vous retenez passe avant le calcul et prend sa part du budget ; ce que vous écartez n’est jamais repris.',
   'Un élément sans note complète, sans coût ou dans une autre devise n’est jamais retenu par le calcul : la raison est écrite.',
@@ -64,9 +65,15 @@ const OPEN_REQUESTS: ReadonlySet<string> = new Set(['new', 'qualifying', 'postpo
 function candidatesOf(s: WorkspaceSession, svc: PortfolioService, today: string): SelectionCandidate[] {
   const priorities = new Map(portfolioPriorities(s, svc, false).rows.map((r) => [r.projectId, r]));
   const programs = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM portfolio_programs').map((p) => [p.id, p.name]));
+  const all = listRequests(s).requests;
+  const origins = new Map(all.flatMap((r) => (r.projectId ? [[r.projectId, r] as const] : [])));
   const projects = svc.overview(today, false).rows.map((r): SelectionCandidate => {
     const p = priorities.get(r.projectId);
     const budget = r.budget.applicable ? r.budget.value : null;
+    const origin = origins.get(r.projectId);
+    // Rien de prévu au budget : le coût n'est pas connu. Le compter pour zéro retiendrait le projet comme s'il était gratuit.
+    const planned = budget?.planned || null;
+    const asked = planned === null ? (origin?.cost ?? null) : null;
     return {
       kind: 'project',
       id: r.projectId,
@@ -76,14 +83,14 @@ function candidatesOf(s: WorkspaceSession, svc: PortfolioService, today: string)
       direction: r.direction,
       score: p?.score ?? null,
       scores: p?.scores ?? {},
-      // Rien de prévu au budget : le coût n'est pas connu. Le compter pour zéro retiendrait le projet comme s'il était gratuit.
-      cost: budget?.planned || null,
-      currency: budget?.currency ?? '€',
-      loadDays: null,
+      cost: planned ?? asked,
+      currency: asked !== null ? origin!.currency : (budget?.currency ?? '€'),
+      loadDays: origin?.loadDays ?? null,
+      ...(asked !== null ? { costFrom: origin!.ref } : {}),
     };
   });
-  const requests = listRequests(s)
-    .requests.filter((r) => OPEN_REQUESTS.has(r.status))
+  const requests = all
+    .filter((r) => OPEN_REQUESTS.has(r.status))
     .map((r): SelectionCandidate => ({
       kind: 'request',
       id: r.id,
@@ -109,6 +116,11 @@ export function listSelections(s: WorkspaceSession, svc: PortfolioService, today
   };
 }
 
+function checkName(s: WorkspaceSession, name: string, exceptId: string | null): void {
+  const refused = nameTaken('Un essai', name, s.db.all<{ id: string; name: string }>('SELECT id, name FROM portfolio_selections WHERE archived_at IS NULL'), exceptId);
+  if (refused) throw new PosError('VALIDATION', refused);
+}
+
 type SelectionInput = {
   id?: string | undefined;
   rev?: number | undefined;
@@ -131,6 +143,7 @@ export function saveSelection(s: WorkspaceSession, p: SelectionInput): Portfolio
     if (!p.id) {
       const n = s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM portfolio_selections WHERE archived_at IS NULL')!.n;
       if (n >= SELECTION_MAX) throw new PosError('VALIDATION', `Au plus ${SELECTION_MAX} essais en cours : mettez-en un de côté avant d’en créer un autre.`);
+      checkName(s, p.name, null);
       const id = s.newEntityId();
       s.db.run(
         `INSERT INTO portfolio_selections (id, name, budget, currency, load_days, note, entries, archived_at, created_at, created_by, updated_at, updated_by, rev)
@@ -152,6 +165,7 @@ export function saveSelection(s: WorkspaceSession, p: SelectionInput): Portfolio
       { field: 'entries', before: before.entries, after: entries },
     ].filter((c) => c.before !== c.after);
     if (changes.length === 0) return toSelection(before);
+    if (before.name !== p.name) checkName(s, p.name, p.id);
     s.db.run(
       'UPDATE portfolio_selections SET name = ?, budget = ?, currency = ?, load_days = ?, note = ?, entries = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
       p.name, p.budget, p.currency, p.loadDays, p.note ?? before.note, entries, at, by, p.id,
@@ -173,6 +187,7 @@ export function archiveSelection(s: WorkspaceSession, id: string, archived: bool
   return s.tx(() => {
     const before = selectionRow(s, id);
     if ((before.archived_at !== null) === archived) return toSelection(before);
+    if (!archived) checkName(s, before.name, id);
     const at = s.now();
     s.db.run('UPDATE portfolio_selections SET archived_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', archived ? at : null, at, s.actor.name, id);
     s.record({
@@ -192,12 +207,29 @@ export function frozenSelection(s: WorkspaceSession, svc: PortfolioService, id: 
   return { name: sel.name, budget: sel.budget, currency: sel.currency, loadDays: sel.loadDays, note: sel.note, outcome: solveSelection(sel, candidatesOf(s, svc, today)) };
 }
 
-/** Effacement définitif d'un projet (D-379) : il est retiré des choix de chaque essai. */
+/** Demande devenue projet : dans chaque essai, le choix et les chiffres saisis pour elle passent au projet, sans remplacer les siens. */
+export function followRequest(s: WorkspaceSession, request: { id: string; ref: string }, projectId: string): void {
+  for (const r of s.db.all<{ id: string; name: string; entries: string }>('SELECT id, name, entries FROM portfolio_selections WHERE instr(entries, ?) > 0', request.id)) {
+    const entries = parseJson<SelectionEntry[]>(r.entries, []);
+    const has = entries.some((e) => e.kind === 'project' && e.id === projectId);
+    const next = entries.flatMap((e): SelectionEntry[] => (e.kind !== 'request' || e.id !== request.id ? [e] : has ? [] : [{ ...e, kind: 'project', id: projectId }]));
+    s.db.run('UPDATE portfolio_selections SET entries = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', JSON.stringify(next), s.now(), s.actor.name, r.id);
+    s.record({ projectId: null, entityKind: 'portfolio_selection', entityId: r.id, action: 'portfolio.selection_updated', data: { summary: `Essai de choix « ${r.name} » : la demande ${request.ref} y est remplacée par son projet` } });
+  }
+}
+
+/**
+ * Effacement définitif d'un projet (D-379) : il est retiré des choix de chaque essai. Né d'une demande, qui redevient « acceptée », il lui
+ * rend le choix de la personne, sans les chiffres saisis pour lui. À appeler tant que la demande cite encore le projet.
+ */
 export function purgeSelections(s: WorkspaceSession, projectId: string): number {
   let n = 0;
+  const origin = s.db.get<{ id: string }>('SELECT id FROM portfolio_requests WHERE project_id = ?', projectId)?.id;
   for (const r of s.db.all<{ id: string; entries: string }>('SELECT id, entries FROM portfolio_selections WHERE instr(entries, ?) > 0', projectId)) {
-    const kept = detailWithoutProjects('portfolio_selections', 'entries', r.entries, new Set([projectId]));
-    n += s.db.run('UPDATE portfolio_selections SET entries = ?, rev = rev + 1 WHERE id = ?', kept, r.id).changes;
+    const entries = parseJson<SelectionEntry[]>(r.entries, []);
+    const back = origin !== undefined && !entries.some((e) => e.id === origin) ? origin : null;
+    const kept = entries.flatMap((e): SelectionEntry[] => (e.id !== projectId ? [e] : back !== null && e.mode !== 'auto' ? [{ kind: 'request', id: back, mode: e.mode, cost: null, loadDays: null }] : []));
+    n += s.db.run('UPDATE portfolio_selections SET entries = ?, rev = rev + 1 WHERE id = ?', JSON.stringify(kept), r.id).changes;
   }
   return n;
 }

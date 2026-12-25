@@ -13,8 +13,8 @@
  * https://developers.google.com/calendar/api/v3/reference/calendarList/list et
  * https://developers.google.com/workspace/calendar/api/guides/version-resources.
  */
-import { AgendaConflictError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
-import { googleEventBody, readGoogleCalendar, readGoogleEvent, touches, type GoogleEventRead } from '../../../../core/connectors/google/events';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
+import { GOOGLE_KEY_PROPERTY, googleEventBody, readGoogleCalendar, readGoogleEvent, touches, type GoogleEventRead } from '../../../../core/connectors/google/events';
 import { PosError } from '../../../../core/contracts/errors';
 import { addDays } from '../../../../core/domain/dates';
 import type { BoundedResponse } from '../../../../core/providers/transport';
@@ -144,6 +144,9 @@ export function googleAgendaPort(session: WorkspaceSession, secrets: SecretStore
 
     async create(p: { calendarId: string; draft: AgendaDraft }): Promise<AgendaWritten> {
       await accounts.using(accountId, 'agenda-write');
+      const { items } = await readPages(accounts, accountId, eventsPath(p.calendarId), { privateExtendedProperty: `${GOOGLE_KEY_PROPERTY}=${p.draft.ownKey}`, maxResults: '10' }, 'Lecture de l’agenda');
+      const there = items.map((raw) => readGoogleEvent(raw, 'UTC')?.event).find((e) => e && !e.cancelled);
+      if (there) throw new AgendaExistsError(there);
       return written(await write({ method: 'POST', target: `${eventsPath(p.calendarId)}?sendUpdates=none`, headers: { 'content-type': 'application/json' }, body: JSON.stringify(googleEventBody(p.draft)) }, 'Création de l’événement'));
     },
 

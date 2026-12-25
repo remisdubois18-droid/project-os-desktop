@@ -168,7 +168,7 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
               <RateForm key={JSON.stringify(card.rate)} card={card} projectId={projectId} rate={card.rate} unit={unit} currency={currency} onSaved={q.reload} />
             )}
 
-            <h3>Capacités et jours de travail (lecture)</h3>
+            <h3>Capacités et jours de travail</h3>
             <Capacities card={card} projectId={projectId} projectName={projectName} />
 
             <h3>Charge et coût prévus par projet</h3>

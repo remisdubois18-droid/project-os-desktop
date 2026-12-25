@@ -69,7 +69,7 @@ describe('aide « préavis du marché »', () => {
     expect(d.map((x) => x.item.ref)).toEqual(['MA-1']); // 22/11 = J+3 ; 23/11 = J+4
   });
 
-  it('dans le centre « Rappels » : groupe « Échéances des modules », compté en jours de travail ; un marché déjà placé n’y revient pas', () => {
+  it('dans le centre « Rappels » : groupe « Risques, marchés et décisions à revoir », compté en jours de travail ; un marché déjà placé n’y revient pas', () => {
     const r = computeReminders([project()], TODAY);
     expect(modules(r).map((l) => l.ref)).toEqual(['MA-2', 'MA-1']);
     const [late, soon] = modules(r);

@@ -34,6 +34,11 @@ export function normalizeLabel(value: string): string {
     .trim();
 }
 
+/** Raisons réunies en une phrase (« a ; b. ») : celle qui finit par un point ne le garde qu'à la fin. */
+export function joinReasons(reasons: readonly string[]): string {
+  return reasons.map((r, i) => (i < reasons.length - 1 ? r.trim().replace(/(?<!\.)\.$/, '') : r.trim())).join(' ; ');
+}
+
 /**
  * Accord d'un nombre pour les textes rendus par le noyau (U-8, LIV-20261005-1430-R) : « 1 projet », « 3 projets » ;
  * `zero` (facultatif) pour 0. Même règle que `plural()` de l'interface (`src/renderer/components/text.ts`, que le
@@ -42,6 +47,14 @@ export function normalizeLabel(value: string): string {
 export function plural(n: number, one: string, many: string, zero?: string): string {
   if (n === 0 && zero !== undefined) return zero;
   return `${n} ${n > 1 ? many : one}`;
+}
+
+/**
+ * « de » devant un nom de personne : « d’Inès », « de Paul ». Le h, muet ou non, garde « de » ; le y ne s'élide que devant une consonne
+ * (« d’Yves », « de Yasmine »).
+ */
+export function ofName(name: string): string {
+  return /^(?:[aeiouœæ]|y[b-df-hj-np-tv-xz])/.test(foldText(name.trimStart())) ? `d’${name}` : `de ${name}`;
 }
 
 /** Taille d'un fichier en mots : « 512 o », « 1,5 Ko », « 20 Mo » ; seule règle du logiciel (RCI-09). */

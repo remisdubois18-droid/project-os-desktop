@@ -25,7 +25,9 @@ function lonely(text: string, file = 'x.tsx'): string[] {
   const walk = (n: Node, merge: boolean): void => {
     if (n.type === 'ObjectExpression') {
       const keys = keysOf(n);
-      out.push(...keys.filter((k) => PAIRS[k] && (merge || !MERGE_ONLY.has(k)) && !keys.includes(PAIRS[k])));
+      // Copie d'une saisie (`ui.keepDraft`, `subjectId`) : le numéro sert à la nommer, l'identifiant est dans son contenu.
+      const named = keys.includes('subjectId') ? new Set(['baseVersion']) : new Set<string>();
+      out.push(...keys.filter((k) => PAIRS[k] && !named.has(k) && (merge || !MERGE_ONLY.has(k)) && !keys.includes(PAIRS[k])));
     }
     for (const [name, v] of Object.entries(n)) {
       if (name === 'typeAnnotation' || name === 'typeArguments') continue;

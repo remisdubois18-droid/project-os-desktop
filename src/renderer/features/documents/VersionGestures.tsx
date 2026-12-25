@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import type { DocumentVersion } from '../../../core/contracts/api/documents';
 import { officeExportsFor, type OfficeExportFormat } from '../../../core/documents/office-exports';
+import { isDiagramFileName } from '../../../core/diagrams';
 import { packageFormatOf } from '../../../core/documents/package-diff';
 import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
@@ -40,11 +41,13 @@ export function VersionGestures({ target, v, shown, native, defaultOpen, onView,
   // Le format d'export choisi reste proposé d'une ouverture à l'autre de la fenêtre.
   const [format, setFormat] = useState<OfficeExportFormat>(officeExportsFor(fileName)[0] ?? 'doc');
   const close = () => setDialog(null);
+  // Un schéma se lit et s'exporte en PDF dans « Schémas » : ni visionneuse, ni texte, ni PDF ici.
+  const diagram = isDiagramFileName(fileName);
   const altered = v.intact ? {} : { disabled: ALTERED };
 
-  const read: MenuEntry[] = [{ key: 'consult', label: `Consulter la version ${version}`, onSelect: onConsult, ...whileBusy(runner.busy), ...altered }];
+  const read: MenuEntry[] = diagram ? [] : [{ key: 'consult', label: `Consulter la version ${version}`, onSelect: onConsult, ...whileBusy(runner.busy), ...altered }];
   if (v.intact && native) read.push({ key: 'native', label: `Lire la version ${version} dans Project OS`, onSelect: onReadNative });
-  if (v.intact) read.push({ key: 'text', label: 'Aperçu du texte', testId: 'document-preview-text', onSelect: () => setDialog('text') });
+  if (v.intact && !diagram) read.push({ key: 'text', label: 'Aperçu du texte', testId: 'document-preview-text', onSelect: () => setDialog('text') });
 
   const compare: MenuEntry[] = [];
   if (v.intact && version > 1 && packageFormatOf(fileName)) {
@@ -67,14 +70,16 @@ export function VersionGestures({ target, v, shown, native, defaultOpen, onView,
       ...whileBusy(runner.busy),
     });
   }
-  if (v.intact) exports.push(...pdfEntries(target));
+  if (v.intact && !diagram) exports.push(...pdfEntries(target));
   if (v.intact && isPlanningFile(fileName)) exports.push(projectXmlEntry(target), planningPdfEntry(target));
 
   return (
     <div className="documents-version-gestures">
-      <Button size="sm" disabled={!v.intact} onClick={onView} aria-label={`Voir la version ${version} dans l’application`}>
-        Voir
-      </Button>
+      {!diagram && (
+        <Button size="sm" disabled={!v.intact} onClick={onView} aria-label={`Voir la version ${version} dans l’application`}>
+          Voir
+        </Button>
+      )}
       <MenuButton
         bare
         floating
@@ -82,7 +87,7 @@ export function VersionGestures({ target, v, shown, native, defaultOpen, onView,
         label={<Sign kind="more" />}
         ariaLabel={`Autres gestes de la version ${version}`}
         testId="document-version-menu"
-        entries={[read, compare, exports].flatMap((group, i) => group.map((entry, k) => (i > 0 && k === 0 ? { ...entry, separatorBefore: true } : entry)))}
+        entries={[read, compare, exports].filter((group) => group.length > 0).flatMap((group, i) => group.map((entry, k) => (i > 0 && k === 0 ? { ...entry, separatorBefore: true } : entry)))}
         {...(defaultOpen ? { defaultOpen } : {})}
       />
       {dialog === 'text' && <PreviewDialog documentId={documentId} versionId={versionId} version={version} onClose={close} />}

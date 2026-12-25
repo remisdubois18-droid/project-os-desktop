@@ -1,6 +1,6 @@
 /**
  * W4-4 (D-222) — les confirmations de gestes sont la fenêtre de l'application, jamais la boîte du système (`window.confirm` :
- * titre, boutons et langue du système). Preuve par le code (chaque geste appelle `askConfirm` avec son titre et ses deux boutons
+ * titre, boutons et langue du système). Preuve par le code (chaque geste ouvre `askConfirm` ou `ConfirmDialog`, avec son titre et ses deux boutons
  * nommés par le geste, plus aucun `window.confirm`) et par le rendu de la fenêtre (rôle `dialog`, boutons en français, bouton
  * sûr au focus, bouton dangereux en style « danger »). Le comportement de bout en bout (refuser ne fait rien) est prouvé par
  * l'essai e2e `w4-4-confirmations`.
@@ -8,6 +8,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ConfirmDialog } from '../../src/renderer/components/confirm-dialog';
+import { LEAVE_TITLE } from '../../src/renderer/components/window-typing';
 
 // Lecture des sources (le projet web n'a pas les types de Node : import par nom variable, comme les autres essais).
 const nodeFs = 'node:fs';
@@ -49,9 +50,10 @@ const GESTES: { geste: string; fichier: string; titre: string; confirmer: string
 
 describe('W4-4 — chaque geste confirme dans la fenêtre de l’application', () => {
   for (const g of GESTES) {
-    it(`${g.geste} : titre, bouton du geste et bouton « ${g.garder} » en français, par askConfirm`, () => {
-      const code = src(g.fichier);
-      expect(code, g.fichier).toMatch(/askConfirm\(/);
+    it(`${g.geste} : titre, bouton du geste et bouton « ${g.garder} » en français, dans la fenêtre commune`, () => {
+      // Titre commun de la question de sortie : une seule constante, la fenêtre commune la reconnaît (`window-typing.ts`).
+      const code = src(g.fichier).replace('title: LEAVE_TITLE', `title: '${LEAVE_TITLE}'`);
+      expect(code, g.fichier).toMatch(/askConfirm\(|<ConfirmDialog /);
       for (const mot of [g.titre, g.confirmer, g.garder]) expect(code, `${g.fichier} : « ${mot} »`).toContain(`'${mot}'`);
     });
   }
@@ -59,7 +61,7 @@ describe('W4-4 — chaque geste confirme dans la fenêtre de l’application', (
   it('l’éditeur de méthode confirme sa sortie par le registre commun (useDirtyGuard, afterLeaveGuards), sans fenêtre propre', () => {
     const code = src('features/studio/DraftEditor.tsx');
     expect(code).toMatch(/useDirtyGuard\(\(\) => dirtyRef\.current\)/);
-    expect(code).toMatch(/afterLeaveGuards\(onBack\)/);
+    expect(code).toMatch(/afterLeaveGuards\(\(\) => \{\s*copy\.drop\(\);\s*onBack\(\);/);
     expect(code).toMatch(/<Button onClick=\{back\}>Retour aux méthodes<\/Button>/);
     expect(code).not.toMatch(/askConfirm\(/);
     expect(code).not.toContain('Quitter l’éditeur sans enregistrer');

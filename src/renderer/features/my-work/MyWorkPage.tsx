@@ -5,8 +5,8 @@
  * restent affichés (jamais masqués, R-51). Au-delà de douze éléments, « Voir les N éléments » ouvre la liste complète
  * de la catégorie (UI-09, `MyWorkFullList`) — le treizième élément est atteignable comme le premier.
  *
- * « Ce qui me concerne » d'abord (tranche PIL-M, REV-PI-5 c) : à chaque ouverture, l'écran montre ce qui concerne la personne
- * (`scopeWork`) ; « Tous mes projets » montre tout. Aucun choix mémorisé. Si rien ne la concerne, le premier affichage montre tous
+ * « Ce qui me concerne » d'abord (tranche PIL-M, REV-PI-5 c) : à l'ouverture, l'écran montre ce qui concerne la personne
+ * (`scopeWork`) ; « Tous mes projets » montre tout. Le choix est gardé tant que l'application est ouverte (`keepScope`). Si rien ne la concerne, le premier affichage montre tous
  * ses projets avec une note ; le bouton « Ce qui me concerne » reste disponible.
  *
  * Extension F (tranche X-F1, mandat D-288) : « Décisions à prendre » commence par la fin d'étape à décider de chaque projet à étapes
@@ -30,6 +30,8 @@ import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { RetentionLine } from '../../components/RetentionReminder';
 import { dayInWords } from '../../components/dates';
+import { MeetingTime } from '../../components/MeetingTime';
+import { usePeopleChanged } from '../../components/people-context';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
 import { Button, DashboardCard, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
@@ -48,6 +50,8 @@ import {
   hasDeciding,
   hasMine,
   hasWatching,
+  keepScope,
+  keptScope,
   loadMyWork,
   mineIncomplete,
   myWorkEncarts,
@@ -81,7 +85,7 @@ import { BlockedSection } from './MyWorkBlocked';
 import { HANDED_TITLE, HandedOver, useHandedOver } from './MyWorkHanded';
 import { MyProjects } from './MyWorkProjects';
 import { TodaySection } from './MyWorkToday';
-import { weekOf, WeekStrip } from './MyWorkWeek';
+import { weekMeetings, weekOf, WeekStrip } from './MyWorkWeek';
 import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
 import { lazyScreen } from '../../components/lazy-screen';
 import './my-work-today.css';
@@ -236,7 +240,7 @@ export function firstNameOf(name: string | undefined): string {
   return words.find((x) => x.length > 1 && x !== x.toLocaleUpperCase('fr')) ?? words[0] ?? '';
 }
 
-const RELOAD_KINDS = /^(project|item|link|meeting.*|proposal|workspace|method)$/;
+const RELOAD_KINDS = /^(project|item|board|link|meeting.*|proposal|workspace|method)$/;
 
 export function MyWorkPage() {
   const { navigate } = useNavigation();
@@ -259,7 +263,8 @@ export function MyWorkPage() {
   }, [shownDay, reload]);
   // Plan du jour (D-563), et noms pour « @ » dans l'ajout rapide.
   const day = useMyDay();
-  const people = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind.startsWith('people')));
+  const people = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
+  usePeopleChanged(people.reload);
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
@@ -268,17 +273,20 @@ export function MyWorkPage() {
   const encarts = home ? visibleEncarts(home) : [...myWorkEncarts()];
   // Fiche ouverte depuis « Mon travail » (suites-v2, S33) : sa fermeture y ramène (`returnTo`) ; une sortie d'étape (onglet) n'en a pas.
   const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId, returnTo: 'my-work' });
-  // Mode (PIL-M) : choix de la personne pendant cette visite, sinon mode par défaut figé au premier chargement de cette personne
+  // Mode (PIL-M) : choix de la personne depuis l'ouverture de l'application, sinon mode par défaut figé au premier chargement de cette personne
   // qui a des projets ; jamais changé seul par une relecture ; remis à zéro quand la personne change (`nextScopeMemory`).
   const loaded: MyWork | undefined = data.data;
-  const [memory, setMemory] = useState<ScopeMemory | null>(null);
+  const [memory, setMemory] = useState<ScopeMemory | null>(keptScope);
   const nextMemory = nextScopeMemory(memory, loaded, encarts);
   useEffect(() => {
     if (nextMemory !== memory) setMemory(nextMemory);
   }, [nextMemory, memory]);
   const scope: MyWorkScope = scopeOf(nextMemory, loaded, encarts);
-  const setChosenScope = (chosen: MyWorkScope) =>
-    setMemory({ person: (loaded && personKeyOf(loaded)) ?? '', initial: nextMemory?.initial ?? null, chosen });
+  const setChosenScope = (chosen: MyWorkScope) => {
+    const next = { person: (loaded && personKeyOf(loaded)) ?? '', initial: nextMemory?.initial ?? null, chosen };
+    keepScope(next);
+    setMemory(next);
+  };
   // Note de repli (G2) : seulement quand, sur les données du moment, rien de ce qui est affiché ne concerne la personne.
   const fallback =
     !!loaded && scope === 'all' && nextMemory?.chosen == null && loaded.activeCount > 0 && !hasMine(loaded, encarts) && !hasDeciding(loaded, encarts) && !hasWatching(loaded, encarts);
@@ -322,7 +330,7 @@ export function MyWorkPage() {
       </TodaySection>
     ),
     'meetings-week': () => {
-      const rows = (w?.projects.flatMap((p) => p.meetings.map((m) => ({ p, m }))) ?? []).sort((a, b) => (a.m.date! < b.m.date! ? -1 : 1));
+      const rows = w ? weekMeetings(w) : [];
       return (
         <DashboardCard title="Réunions de la semaine" count={rows.length} testId="my-work-meetings">
           {rows.length === 0 ? (
@@ -340,6 +348,7 @@ export function MyWorkPage() {
                     className="link-button"
                     onClick={() => openMeeting(p.project.id, m.item.id)}
                   >
+                    <MeetingTime hours={m.hours} />
                     <span className="ref">{qualifiedRef(p.project, m.item.ref)}</span> {m.item.title}
                   </button>
                   {w?.today === m.date && <strong className="my-work-when">Aujourd’hui</strong>}
@@ -564,7 +573,7 @@ export function MyWorkPage() {
           title={otherExist ? 'Aucun projet actif pour l’instant' : 'Aucun projet pour l’instant'}
           action={
             <>
-              <Button variant="primary" onClick={() => setCreating(true)}>
+              <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
                 {otherExist ? 'Créer un projet' : 'Créer mon premier projet'}
               </Button>
               {otherExist && <Button onClick={() => navigate({ kind: 'projects', filter: 'all' })}>Voir mes projets clôturés ou archivés</Button>}

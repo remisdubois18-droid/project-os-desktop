@@ -7,6 +7,7 @@
 import { call } from '../../api/client';
 import type { FeatureModule } from '../types';
 import { decodeAudioToWav } from './decodeAudio';
+import { RecordingBanner } from './RecordingBanner';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const MeetingPreparationChecks = lazyScreen(() => import('./MeetingPreparationChecks'), 'MeetingPreparationChecks');
 const RecordingsPage = lazyScreen(() => import('./RecordingsPage'), 'RecordingsPage');
@@ -21,6 +22,8 @@ export const recordingsFeature: FeatureModule = {
   id: 'recordings',
   sections: [{ key: 'recordings', label: 'Enregistrements', order: 17, render: () => <RecordingsPage /> }],
   projectTabs: [],
+  // Témoin de l'enregistrement sur tout écran (G-reunions-1) : jamais chargé à la demande, rien ne s'enregistre sans lui.
+  moduleBanners: [{ key: 'recording-live', order: 1, render: () => <RecordingBanner /> }],
   // Panneau « Transcription » : prend la place de l'ancien panneau « Enregistrement » (même clé, même ordre) ; la capture du
   // micro en est l'étape « Source » (variante intégrée de `MeetingRecordingPanel`).
   meetingPanels: [{ key: 'recordings', order: 10, render: (ctx) => <TranscriptionPanel ctx={ctx} /> }],

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { takeOpenRequest } from '../../components/diagram/open-request';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
-import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
+import { Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DiagramEditor } from './DiagramEditor';
 import { editorExtras } from './extras';
@@ -40,7 +40,7 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
     <div data-testid="diagrams-tab">
       {writable && (
         <div className="diagrams-toolbar">
-          <Button variant="primary" onClick={() => setCreating(true)} data-testid="diagram-new">
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)} data-testid="diagram-new">
             Nouveau schéma
           </Button>
         </div>
@@ -62,7 +62,6 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
                   {d.typeLabel}
                   {d.currentVersion !== null ? ` · version ${d.currentVersion}` : ''} · modifié le {formatDateTime(d.updatedAt)}
                 </span>
-                {d.archived && <Badge tone="muted">Archivé</Badge>}
               </button>
             </li>
           ))}

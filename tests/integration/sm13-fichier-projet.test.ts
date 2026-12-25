@@ -64,12 +64,12 @@ const etat = (s: SignStation) => {
 };
 
 describe('SM-13 — ARBITRAGE (11) : projet sur une méthode v2 donné puis repris', () => {
-  it('même empreinte de méthode chez Marie ; le fichier du projet est au format 2', async () => {
+  it('même empreinte de méthode chez Marie ; le fichier du projet est au format 3', async () => {
     const def = v2('user.sm13_donne');
     const r = await call(kit.paul.app, 'methods.importDefinition', { definition: def });
     const id = await projet(kit.paul, def.key);
     const path = await donner(id);
-    expect(headerOf(path).formatVersion).toBe(2);
+    expect(headerOf(path).formatVersion).toBe(3);
     const insp = await call(kit.marie.app, 'projectfile.inspect', { filePath: path });
     expect(insp.blockers ?? []).toEqual([]);
     expect(JSON.stringify(insp.warnings ?? [])).not.toMatch(/à vérifier/);

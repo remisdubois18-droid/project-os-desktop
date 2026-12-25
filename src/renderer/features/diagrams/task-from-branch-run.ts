@@ -56,14 +56,20 @@ export function branchTaskTypes(method: MethodDefinition): { key: string; label:
   return method.objectTypes.filter((t) => !t.traits.includes('document') && !t.traits.includes('meeting')).map((t) => ({ key: t.key, label: t.label }));
 }
 
+/** Mot de la personne pour un nœud : une étape dans une procédure, une branche dans une carte d'idées. */
+export type NodeWord = 'branche' | 'étape';
+export const nodeWord = (model: Pick<DiagramModel, 'kind'>): NodeWord => (model.kind === 'procedure' ? 'étape' : 'branche');
+export const theNode = (word: NodeWord) => (word === 'étape' ? 'l’étape' : 'la branche');
+
 export async function runTaskFromBranch(call: BranchCall, p: TaskFromBranchParams): Promise<TaskFromBranchResult> {
   const result: TaskFromBranchResult = { item: null, linked: false, version: null, versionId: null, model: null, failures: [] };
   const stop = (message: string): TaskFromBranchResult => ({ ...result, failures: [{ stage: 'create', message, code: null }] });
   const node = p.model.nodes.find((n) => n.id === p.nodeId);
-  if (!node) return stop('Branche introuvable dans le schéma.');
-  if (node.itemId !== undefined) return stop('Cette branche est déjà reliée à une tâche.');
+  const word = nodeWord(p.model);
+  if (!node) return stop(`${word === 'étape' ? 'Étape' : 'Branche'} introuvable dans le schéma.`);
+  if (node.itemId !== undefined) return stop(`Cette ${word} est déjà reliée à une tâche.`);
   const title = node.label.trim();
-  if (title === '') return stop('Donnez d’abord un libellé à la branche : il devient le titre de la tâche.');
+  if (title === '') return stop(`Donnez d’abord un libellé à ${theNode(word)} : il devient le titre de la tâche.`);
 
   let made: { id: string; ref: string; title: string };
   try {
@@ -96,10 +102,10 @@ export async function runTaskFromBranch(call: BranchCall, p: TaskFromBranchParam
 }
 
 /** Phrase dite à la personne : ce qui a été fait, ce qui ne l'a pas été. */
-export function taskFromBranchSentence(r: TaskFromBranchResult): string {
+export function taskFromBranchSentence(r: TaskFromBranchResult, word: NodeWord = 'branche'): string {
   const failure = r.failures[0];
-  if (r.item && r.linked) return `Tâche ${r.item.ref} créée et reliée à la branche ; version ${r.version} du schéma enregistrée.`;
-  if (r.item) return `La tâche ${r.item.ref} a été créée, mais le schéma n’a pas pu être enregistré avec son lien : ${failure?.message ?? 'échec inattendu.'} La tâche existe dans le projet ; la branche est reliée à l’écran seulement.`;
+  if (r.item && r.linked) return `Tâche ${r.item.ref} créée et reliée à ${theNode(word)} ; version ${r.version} du schéma enregistrée.`;
+  if (r.item) return `La tâche ${r.item.ref} a été créée, mais le schéma n’a pas pu être enregistré avec son lien : ${failure?.message ?? 'échec inattendu.'} La tâche existe dans le projet ; ${theNode(word)} est reliée à l’écran seulement.`;
   if (failure?.stage === 'save') return `Rien n’a été écrit : le schéma n’a pas pu être enregistré avec le lien de la tâche (${failure.message.replace(/[.\s]+$/, '')}). La tâche n’a pas été créée ; le schéma n’a pas changé.`;
   return `La tâche n’a pas été créée : ${failure?.message ?? 'échec inattendu.'} Le schéma n’a pas changé.`;
 }
