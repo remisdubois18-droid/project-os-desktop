@@ -633,7 +633,7 @@ export function computeWorkloadDetailed(
   const fallbackText = workloadFallbackText(calendarFallback);
   const unusableText = workloadUnusableDatesText(unusableDates);
   const lateText = asOf !== null ? workloadLateRemainingText(lateRemaining, asOf) : null;
-  const doneText = `éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`;
+  const doneText = `éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`;
   const remainingRule = asOf !== null ? `Un élément non terminé qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire, réparti à partir du ${formatDateFr(asOf)} inclus jusqu’à sa fin` : null;
   const summary: WorkloadSummary = {
     configured: true,

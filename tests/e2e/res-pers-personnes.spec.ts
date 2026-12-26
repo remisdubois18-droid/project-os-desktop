@@ -93,7 +93,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await proposals.getByRole('button', { name: 'Fusionner « J. Martin » et « Jean Martin »…' }).click();
   await expect(dialog.getByRole('heading', { name: 'Fusionner ces deux écritures ?' })).toBeVisible();
   await expect(dialog.getByRole('radio', { name: 'Jean Martin', exact: true })).toBeChecked();
-  await expect(dialog.locator('[data-people="texte-fusion"]')).toContainText('Seule l’écriture « J. Martin » est déplacée : elle deviendra une autre écriture de « Jean Martin ». « J. Martin » quittera la liste des personnes. Les champs « personne » des projets qui citent « J. Martin » prendront le nom « Jean Martin ».');
+  await expect(dialog.locator('[data-people="texte-fusion"]')).toContainText('Seule l’écriture « J. Martin » est déplacée : elle deviendra une autre écriture de « Jean Martin ». « J. Martin » quittera la liste des personnes. Les champs « personne » des projets qui citent « J. Martin » prendront le nom « Jean Martin », et défaire la fusion n’y remettra pas l’ancien nom.');
   await expect(dialog.locator('[data-people="texte-fusion"]')).toContainText('« J. Martin » redeviendra un nom à part');
   await shot(page, 'res-pers-02-confirmation');
   await dialog.getByRole('button', { name: 'Ne rien fusionner' }).click();

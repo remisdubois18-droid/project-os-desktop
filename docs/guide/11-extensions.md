@@ -85,6 +85,9 @@ collègue, changez ce réglage :
 
 Vous pouvez ensuite recocher la case : les méthodes et les modèles installés restent utilisables.
 
+Pour une extension à code, décocher la case ne suffit pas toujours. Dès qu’un éditeur est approuvé, le code doit être signé par un
+éditeur approuvé.
+
 La même partie liste les **Éditeurs approuvés** :
 
 - Pour approuver une clé à l’avance, remplissez **Empreinte de la clé** et **Nom de l’éditeur**. Cliquez ensuite sur
@@ -156,7 +159,8 @@ sur ce poste ». Vous pouvez la désactiver ou la désinstaller, mais pas l’ex
 
 1. Lancez l’installation comme pour une extension de contenu. Le rapport liste les permissions demandées.
 2. Sous **Accord explicite**, cochez celles que vous accordez. Aucune n’est cochée d’avance.
-3. Précisez chaque accord. Selon la permission, c’est une **Portée** (un projet, par exemple), des adresses ou un intervalle.
+3. Précisez chaque accord. Selon la permission, c’est une **Portée**, des adresses ou un intervalle. La portée se choisit dans une
+   liste : un projet, un type d’élément, un élément ou tout l’Espace de travail.
 4. Pour une extension non signée, cochez aussi « J’accepte d’installer cette extension non signée ». Elle restera marquée **Non vérifiée**.
 5. Cliquez sur **Installer l’extension**. Le bouton reste grisé tant qu’un choix manque.
 
@@ -187,7 +191,9 @@ Vous pouvez changer d’avis dans **Détails** :
 - **Réseau** : le réseau local demande une case de plus.
 - **Panneaux** : la portée est un projet ou tout l’Espace de travail.
 - **Planification** : tapez l’intervalle en minutes. Rien ne s’exécute quand l’application est fermée, et rien n’est rattrapé.
-- Une planification ne tourne que sous le profil qui l’a accordée. Sur un autre poste, retirez-la, puis accordez-la de nouveau.
+- Une planification ne tourne que sous le profil qui l’a accordée.
+- Un accord ne vaut que sur le poste où il a été donné. Sur un autre poste, il est marqué **À redonner** et n’ouvre rien. Dans
+  **Détails**, cliquez sur **Redonner sur ce poste**.
 
 ### Extension qui lit vos données et joint Internet
 

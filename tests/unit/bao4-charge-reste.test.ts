@@ -121,7 +121,7 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
     expect({ ...none, explanations: [] }).toEqual({ ...before, explanations: [] });
     expect(none.explanations.some((e) => e.includes('pas de « reste à faire » calculé'))).toBe(false);
     expect(none.explanations).toContain(
-      'Un élément non terminé qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire, réparti à partir du 06/10/2026 inclus jusqu’à sa fin ; les autres éléments non terminés comptent pour leur charge saisie, en entier : éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire.',
+      'Un élément non terminé qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire, réparti à partir du 06/10/2026 inclus jusqu’à sa fin ; les autres éléments non terminés comptent pour leur charge saisie, en entier : éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire.',
     );
     // Jour du serveur illisible : le reste n'est pas appliqué (aucune date inventée).
     expect(computeWorkload(def, state, [a], {}, undefined, people, null, { asOf: 'demain', byItem: new Map([[a.id, 1]]) })).toEqual(before);

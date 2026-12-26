@@ -96,8 +96,8 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
     const state = schedule.getByTestId('backup-schedule-state');
     await expect(state).toContainText('Programmée');
     await schedule.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
-    await expect(state.getByTestId('backup-folders-taken')).toContainText('École : les fichiers de son dossier sont sauvegardés.');
-    await expect(state.getByTestId('backup-folders-taken')).toContainText('Piscine : les fichiers de son dossier sont sauvegardés.');
+    await expect(state.getByTestId('backup-folders-taken')).toContainText('École : les documents et les pièces jointes de son dossier sont sauvegardés.');
+    await expect(state.getByTestId('backup-folders-taken')).toContainText('Piscine : les documents et les pièces jointes de son dossier sont sauvegardés.');
     await expect(state.getByTestId('backup-folders-missing')).toHaveCount(0);
     const [complete] = readdirSync(usb) as [string];
 
@@ -105,7 +105,7 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
     renameSync(folderOf('École'), `${folderOf('École')}-parti`);
     await schedule.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
     await expect(state.getByTestId('backup-folders-missing')).toContainText('École : les fichiers de son dossier ne sont pas dans cette sauvegarde.');
-    await expect(state.getByTestId('backup-folders-taken')).toContainText('Piscine : les fichiers de son dossier sont sauvegardés.');
+    await expect(state.getByTestId('backup-folders-taken')).toContainText('Piscine : les documents et les pièces jointes de son dossier sont sauvegardés.');
     await expect(state.getByTestId('backup-schedule-held')).toContainText('C’est la dernière qui contient les fichiers du projet « École »');
     await expect(state.getByTestId('backup-schedule-held')).toContainText(complete);
     await state.evaluate((e) => e.scrollIntoView());
