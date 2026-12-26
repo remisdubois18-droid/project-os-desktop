@@ -17,6 +17,8 @@ import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, isTemplateFile, TEMPLATE_EXTENSIONS, TEMPLATE_FILTERS, withoutTemplateExtension } from './common';
 import { TemplateView } from './TemplateView';
 import { CreateTemplateDialog } from './template-editor/CreateTemplateDialog';
+import { CreateMessageDialog, MessageTemplateEditor, MessageTemplatesList, useMessageTemplates } from '../communications/MessageTemplates';
+import type { MessageTemplate } from '../../../core/contracts/api/communications';
 import { TemplateEditor } from './template-editor/TemplateEditor';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useExtensionOrigins } from '../projects/extension-origins';
@@ -388,7 +390,11 @@ export function TemplatesPage() {
   const any = useQuery(() => call('documents.listTemplates', { includeArchived: true }), [], concernsDocuments(null));
   const templates = list.data ?? [];
   const showList = templates.length > 0 || (any.data?.length ?? 0) > 0;
-  const [creating, setCreating] = useState<CreatedFormat | null>(null);
+  const [creating, setCreating] = useState<CreatedFormat | 'message' | null>(null);
+  /** Documents (fichiers) ou messages : deux listes, une à la fois. */
+  const [view, setView] = useState<'documents' | 'messages'>('documents');
+  const [message, setMessage] = useState<MessageTemplate | null>(null);
+  const messages = useMessageTemplates();
   /** Modèle en cours d'écriture : il prend la place de la page. */
   const [writing, setWriting] = useState<Writing | null>(null);
   const route = useContext(NavigationContext)?.route;
@@ -410,6 +416,7 @@ export function TemplatesPage() {
    * sous la ligne de flottaison, sous le panneau des exemples) ; le message de réussite est celui du geste.
    */
   const show = (id: string) => {
+    setView('documents');
     setArchived(false);
     setFilter('all');
     setSelected(id);
@@ -426,6 +433,18 @@ export function TemplatesPage() {
     newRef.current.open = true;
   }, [noTemplate]);
 
+  if (message) {
+    return (
+      <MessageTemplateEditor
+        key={message.id}
+        template={message}
+        onClose={() => {
+          setMessage(null);
+          setView('messages');
+        }}
+      />
+    );
+  }
   if (writing) {
     return (
       <TemplateEditor
@@ -463,6 +482,10 @@ export function TemplatesPage() {
               <span className="small muted">{CREATE_CARDS[f].hint}</span>
             </button>
           ))}
+          <button type="button" className="template-create-card" data-create="message" onClick={() => setCreating('message')}>
+            <strong>Message</strong>
+            <span className="small muted">Mail, Teams, relance, invitation</span>
+          </button>
         </div>
       </section>
       {/* Audit de simplicité (S4, D-449) : un seul bouton « Ajouter un modèle… », qui propose ensuite d'où il vient. */}
@@ -486,6 +509,12 @@ export function TemplatesPage() {
           <LibraryPanel onAdded={show} />
         </div>
       </details>
+      <div className="template-views" role="group" aria-label="Modèles à montrer">
+        <Button size="sm" aria-pressed={view === 'documents'} onClick={() => setView('documents')}>Documents{any.data ? ` (${any.data.filter((t) => !t.archived).length})` : ''}</Button>
+        <Button size="sm" aria-pressed={view === 'messages'} onClick={() => setView('messages')}>Messages{messages.data ? ` (${messages.data.length})` : ''}</Button>
+      </div>
+      {view === 'messages' && <MessageTemplatesList onOpen={setMessage} />}
+      {view === 'documents' && (
       <div className={showList ? 'documents-layout' : 'documents-layout documents-layout-single'}>
         {showList && (
         <nav className="documents-list" aria-label="Modèles de documents">
@@ -541,7 +570,17 @@ export function TemplatesPage() {
           )}
         </section>
       </div>
-      {creating && (
+      )}
+      {creating === 'message' && (
+        <CreateMessageDialog
+          onClose={() => setCreating(null)}
+          onCreated={(t) => {
+            setCreating(null);
+            setMessage(t);
+          }}
+        />
+      )}
+      {creating && creating !== 'message' && (
         <CreateTemplateDialog
           format={creating}
           onClose={() => setCreating(null)}

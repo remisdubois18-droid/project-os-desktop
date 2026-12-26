@@ -11,6 +11,7 @@
  *   communications portées par un projet ;
  * - les valeurs (retards, décisions…) sont résolues et mises en forme par le noyau, à l'écran ; ce module ne stocke que
  *   les modèles ;
+ * - les modèles de messages (D-624) appartiennent à l'espace : chaque projet en prend une copie, ensuite indépendante ;
  * - la copie dans le presse-papiers est faite par le processus principal (`communications.copy`) : le moteur de rendu
  *   n'a pas la permission du navigateur, et ne doit pas l'avoir.
  */
@@ -42,6 +43,18 @@ export interface CommunicationRecord {
   rev: number;
 }
 
+/** Modèle de message de l'espace, proposé dans tous les projets (D-624). */
+export interface MessageTemplate {
+  id: string;
+  title: string;
+  subject: string;
+  body: string;
+  archived: boolean;
+  updatedAt: Timestamp;
+  updatedBy: string;
+  rev: number;
+}
+
 const title = z.string().trim().min(1, 'Le titre est obligatoire.').max(COMMUNICATION_TITLE_MAX);
 const subject = z.string().max(COMMUNICATION_SUBJECT_MAX);
 const body = z.string().max(COMMUNICATION_BODY_MAX);
@@ -55,6 +68,13 @@ export const communicationsParams = {
   /** Modifie une communication ; `rev` (révision lue) évite d'écraser une modification plus récente. */
   'communications.update': z.strictObject({ projectId: idSchema, id: idSchema, title, subject, body, rev: revSchema.optional() }),
   'communications.archive': z.strictObject({ projectId: idSchema, id: idSchema, archived: z.boolean() }),
+  /** Modèles de messages de l'espace, par nom (les archivés seulement sur demande). */
+  'communications.listTemplates': z.strictObject({ includeArchived: z.boolean().optional() }),
+  'communications.createTemplate': z.strictObject({ title, subject, body }),
+  'communications.updateTemplate': z.strictObject({ id: idSchema, title, subject, body, rev: revSchema }),
+  'communications.archiveTemplate': z.strictObject({ id: idSchema, archived: z.boolean() }),
+  /** Copie un modèle de l'espace dans un projet. */
+  'communications.copyTemplate': z.strictObject({ projectId: idSchema, templateId: idSchema }),
   /**
    * Place le texte (et, pour le format riche, le HTML) dans le presse-papiers du poste. Réalisée par le processus
    * principal ; indisponible hors de l'application de bureau (`UNSUPPORTED`). Le projet désigne la portée du droit.
@@ -72,6 +92,11 @@ export interface CommunicationsResults {
   'communications.copyStandard': CommunicationRecord;
   'communications.update': CommunicationRecord;
   'communications.archive': CommunicationRecord;
+  'communications.listTemplates': MessageTemplate[];
+  'communications.createTemplate': MessageTemplate;
+  'communications.updateTemplate': MessageTemplate;
+  'communications.archiveTemplate': MessageTemplate;
+  'communications.copyTemplate': CommunicationRecord;
   'communications.copy': { copied: true; withHtml: boolean };
 }
 

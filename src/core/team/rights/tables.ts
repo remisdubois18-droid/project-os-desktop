@@ -238,6 +238,7 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   document_templates: { key: byId, who: 'add', shared: ['name', 'description', 'updated_at', 'updated_by'] },
   document_template_versions: { key: byId, who: 'add', published: ['template_id', 'version', 'relative_path', 'size', 'sha256', 'slots', 'bindings'] },
   document_template_links: { key: ['method_key', 'deliverable_id'], who: 'choice' },
+  message_templates: { key: byId, who: 'add', shared: ['title', 'subject', 'body', 'updated_at', 'updated_by'] },
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },

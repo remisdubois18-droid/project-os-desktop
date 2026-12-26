@@ -1,0 +1,221 @@
+/**
+ * Modèles de messages de l'Espace de travail (D-624) : mail, Teams ou texte, écrits une fois et proposés dans l'onglet
+ * « Communications » de chaque projet. Le projet en prend une copie ; changer le modèle ne change pas les messages déjà pris.
+ */
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { COMMUNICATION_FORMAT_LABELS, COMMUNICATION_FORMATS, COMMUNICATION_VARIABLES, EXAMPLE_CONTEXT, renderCommunication, STANDARD_COMMUNICATIONS, type CommunicationFormat } from '../../../core/communications';
+import type { MessageTemplate } from '../../../core/contracts/api/communications';
+import { COMMUNICATION_BODY_MAX, COMMUNICATION_SUBJECT_MAX, COMMUNICATION_TITLE_MAX } from '../../../core/contracts/api/communications';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { formatDateTime } from '../../components/dates';
+import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { useRunner } from '../../components/use-runner';
+
+export const useMessageTemplates = (includeArchived = false) => useQuery(() => call('communications.listTemplates', includeArchived ? { includeArchived } : {}), [includeArchived], (n) => n.some((x) => x.entityKind === 'message_template'));
+
+const EMPTY = 'vide';
+
+export function CreateMessageDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (t: MessageTemplate) => void }) {
+  const [title, setTitle] = useState('');
+  const [starter, setStarter] = useState(EMPTY);
+  const { run, error, busy } = useRunner({ once: true });
+  const standard = STANDARD_COMMUNICATIONS.find((s) => s.key === starter);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const made = await run(() => call('communications.createTemplate', { title: title.trim(), subject: standard?.subject ?? '', body: standard?.body ?? '' }), 'Modèle créé');
+    if (made) onCreated(made);
+  };
+  return (
+    <Modal
+      title="Créer un modèle de message"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit" form="message-new" disabled={busy || !title.trim()}>Créer et écrire</Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <form id="message-new" onSubmit={submit}>
+        <FormField label="Nom du modèle" htmlFor="message-new-name" required>
+          <input id="message-new-name" value={title} maxLength={COMMUNICATION_TITLE_MAX} onChange={(e) => setTitle(e.target.value)} />
+        </FormField>
+        <FormField label="Point de départ" htmlFor="message-new-starter" hint={standard?.purpose}>
+          <select id="message-new-starter" value={starter} onChange={(e) => setStarter(e.target.value)}>
+            <option value={EMPTY}>Message vide</option>
+            <optgroup label="Exemples fournis">
+              {STANDARD_COMMUNICATIONS.map((s) => <option key={s.key} value={s.key}>{s.title}</option>)}
+            </optgroup>
+          </select>
+        </FormField>
+        <p className="muted small">Le modèle sera proposé dans l’onglet « Communications » de chaque projet.</p>
+      </form>
+    </Modal>
+  );
+}
+
+export function MessageTemplatesList({ onOpen }: { onOpen: (t: MessageTemplate) => void }) {
+  const [archived, setArchived] = useState(false);
+  const list = useMessageTemplates(archived);
+  const { run, error, busy } = useRunner();
+  const rows = list.data ?? [];
+  return (
+    <section aria-label="Modèles de messages" data-testid="message-templates">
+      <ErrorBanner error={list.error ?? error} />
+      {!list.data && list.loading && <Spinner />}
+      {list.data && rows.length === 0 && <EmptyState title="Aucun modèle de message">Choisissez « Message » ci-dessus pour écrire le premier.</EmptyState>}
+      {rows.length > 0 && (
+        <ul className="documents-rows message-rows">
+          {rows.map((t) => (
+            <li key={t.id} data-message={t.title}>
+              <button type="button" className="documents-row" onClick={() => onOpen(t)} disabled={t.archived}>
+                <span className="documents-row-title">{t.title} {t.archived && <Badge tone="muted">Archivé</Badge>}</span>
+                <span className="documents-row-meta small">{t.subject ? `Objet : ${t.subject}` : 'Sans objet'} · modifié le {formatDateTime(t.updatedAt)}, {t.updatedBy}</span>
+              </button>
+              <Button size="sm" disabled={busy} aria-label={`${t.archived ? 'Restaurer' : 'Archiver'} ${t.title}`} onClick={() => void run(() => call('communications.archiveTemplate', { id: t.id, archived: !t.archived }), t.archived ? 'Modèle restauré' : 'Modèle archivé')}>
+                {t.archived ? 'Restaurer' : 'Archiver'}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <label className="checkbox small">
+        <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les modèles archivés
+      </label>
+    </section>
+  );
+}
+
+type Text = Pick<MessageTemplate, 'title' | 'subject' | 'body'>;
+
+export function MessageTemplateEditor({ template, onClose }: { template: MessageTemplate; onClose: () => void }) {
+  const [saved, setSaved] = useState(template);
+  const [draft, setDraft] = useState<Text>({ title: template.title, subject: template.subject, body: template.body });
+  const [format, setFormat] = useState<CommunicationFormat>('mail');
+  const { run, error, busy } = useRunner();
+  const dirty = draft.title !== saved.title || draft.subject !== saved.subject || draft.body !== saved.body;
+  const latest = useRef({ draft, saved, dirty });
+  latest.current = { draft, saved, dirty };
+  const save = async (): Promise<boolean> => {
+    const { draft: sent, saved: base } = latest.current;
+    const done = await run(() => call('communications.updateTemplate', { id: base.id, ...sent, rev: base.rev }), 'Modèle enregistré');
+    if (!done) return false;
+    setSaved(done);
+    // Les espaces autour du nom sont retirés par le service ; ce qui s'est tapé pendant l'envoi reste.
+    setDraft((d) => (d.title === sent.title ? { ...d, title: done.title } : d));
+    return true;
+  };
+  useDirtyGuard(dirty, save, 'save');
+  const quick = useRef(save);
+  quick.current = save;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat || e.key.toLowerCase() !== 's' || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (latest.current.dirty) void quick.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
+  /* Une valeur se pose dans l'objet ou dans le corps, selon le dernier champ touché. */
+  const subject = useRef<HTMLInputElement>(null);
+  const body = useRef<HTMLTextAreaElement>(null);
+  const [into, setInto] = useState<'subject' | 'body'>('body');
+  const put = (where: 'subject' | 'body', change: (value: string, from: number, to: number) => { value: string; at: number }) => {
+    const el = where === 'subject' ? subject.current : body.current;
+    if (!el) return;
+    const next = change(draft[where], el.selectionStart ?? draft[where].length, el.selectionEnd ?? draft[where].length);
+    setDraft((d) => ({ ...d, [where]: next.value }));
+    window.setTimeout(() => {
+      el.focus();
+      el.setSelectionRange(next.at, next.at);
+    }, 0);
+  };
+  const insert = (text: string) => put(into, (v, from, to) => ({ value: v.slice(0, from) + text + v.slice(to), at: from + text.length }));
+  /** Met « ## » ou « - » devant chaque ligne choisie, ou l'enlève si toutes l'ont déjà. */
+  const mark = (sign: string) =>
+    put('body', (v, from, to) => {
+      const start = v.lastIndexOf('\n', from - 1) + 1;
+      const end = v.indexOf('\n', to) < 0 ? v.length : v.indexOf('\n', to);
+      const lines = v.slice(start, end).split('\n');
+      const all = lines.every((l) => l.startsWith(sign));
+      const text = lines.map((l) => (all ? l.slice(sign.length) : l.startsWith(sign) ? l : sign + l)).join('\n');
+      return { value: v.slice(0, start) + text + v.slice(end), at: start + text.length };
+    });
+  const shown = useMemo(() => renderCommunication(draft, EXAMPLE_CONTEXT, format), [draft, format]);
+  const back = async () => {
+    if (!dirty || (await confirmLeaveGuards())) onClose();
+  };
+
+  return (
+    <div className="page template-editor" data-testid="message-editor">
+      <header className="template-editor-head">
+        <Button variant="ghost" onClick={() => void back()}>Retour aux modèles</Button>
+        <h1>{saved.title}</h1>
+        <span className="small muted" role="status">{dirty ? 'Modifications non enregistrées' : 'Tout est enregistré'}</span>
+      </header>
+      <div className="template-editor-body">
+        <div className="template-canvas message-canvas">
+          <FormField label="Nom du modèle" htmlFor="message-title" required>
+            <input id="message-title" value={draft.title} maxLength={COMMUNICATION_TITLE_MAX} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+          </FormField>
+          <FormField label="Objet" htmlFor="message-subject">
+            <input id="message-subject" ref={subject} value={draft.subject} maxLength={COMMUNICATION_SUBJECT_MAX} onFocus={() => setInto('subject')} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
+          </FormField>
+          <div className="message-marks" role="group" aria-label="Mise en forme du message">
+            <Button size="sm" onClick={() => mark('## ')}>Intertitre</Button>
+            <Button size="sm" onClick={() => mark('- ')}>Liste à puces</Button>
+          </div>
+          <FormField label="Message" htmlFor="message-body">
+            <textarea id="message-body" ref={body} rows={14} value={draft.body} maxLength={COMMUNICATION_BODY_MAX} onFocus={() => setInto('body')} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+          </FormField>
+          <section aria-labelledby="message-preview-title">
+            <h2 id="message-preview-title">Aperçu, avec un projet imaginaire</h2>
+            <div className="message-marks" role="group" aria-label="Format de l’aperçu">
+              {COMMUNICATION_FORMATS.map((f) => (
+                <Button key={f} size="sm" aria-pressed={f === format} onClick={() => setFormat(f)}>{COMMUNICATION_FORMAT_LABELS[f]}</Button>
+              ))}
+            </div>
+            {shown.unknown.length > 0 && <p className="comm-missing small" role="note">Valeur inconnue : {shown.unknown.map((u) => `« ${u} »`).join(', ')}. Choisissez-la dans la liste à droite.</p>}
+            <div className="comm-preview" data-testid="message-preview">
+              {shown.html !== null ? (
+                // HTML produit par le noyau : tout texte y est échappé, aucune balise active.
+                <div dangerouslySetInnerHTML={{ __html: shown.html }} />
+              ) : (
+                <>
+                  {format === 'mail' && shown.subject && <p className="comm-subject">Objet : {shown.subject}</p>}
+                  <pre>{format === 'teams' ? shown.text : shown.body}</pre>
+                </>
+              )}
+            </div>
+          </section>
+        </div>
+        <div className="template-side">
+          <aside className="template-data" aria-label="Insérer une donnée">
+            <h2>Insérer une donnée</h2>
+            <p className="small muted">Cliquez dans l’objet ou le message, puis sur la donnée. Elle sera remplie pour chaque projet.</p>
+            <ul>
+              {COMMUNICATION_VARIABLES.map((v) => (
+                <li key={v.name}>
+                  <button type="button" className="template-value" title={v.description} aria-label={`Placer : ${v.label}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(`{{${v.name}}}`)}>
+                    {v.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        </div>
+      </div>
+      <div className="native-save-bar">
+        <div className="native-messages"><ErrorBanner error={error} /></div>
+        <Button data-shortcut="save" disabled={busy || !dirty || !draft.title.trim()} onClick={() => void save()}>Enregistrer</Button>
+        <Button variant="primary" disabled={busy || !draft.title.trim()} onClick={() => void (async () => { if (!latest.current.dirty || (await save())) onClose(); })()}>{dirty ? 'Enregistrer et terminer' : 'Terminer'}</Button>
+      </div>
+    </div>
+  );
+}

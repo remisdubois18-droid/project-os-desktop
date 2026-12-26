@@ -123,6 +123,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   recording_share_gap: 'Écart avec le point',
   element_pack: 'Ensemble d’éléments réutilisables',
   ui_template: 'Modèle d’équipe',
+  message_template: 'Modèle de message',
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
   connector_channel: 'Canal de discussion',
