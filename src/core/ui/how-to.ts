@@ -181,6 +181,19 @@ export const HOW_TO: readonly HowTo[] = [
     ],
   },
   {
+    id: 'creer-modele',
+    title: 'Créer un modèle Word, Excel, PowerPoint ou de message',
+    words: 'modele template word excel powerpoint mail message courriel document creer ecrire studio',
+    entry: 'studio-home',
+    from: ['studio-home', 'documents'],
+    steps: [
+      'Dans la partie « Studio », ouvrez « Créer », puis cliquez ce que vous voulez créer.',
+      'Donnez un nom, choisissez un point de départ, puis cliquez « Créer et écrire ».',
+      'Pour une donnée du projet, cliquez à l’endroit voulu, puis sur la donnée, à droite.',
+      'Cliquez « Publier » : le modèle est proposé dans les projets. Un modèle de message l’est dès qu’il est enregistré.',
+    ],
+  },
+  {
     id: 'corbeille',
     title: 'Retrouver un élément supprimé (corbeille)',
     words: 'corbeille supprime efface restaurer recuperer annuler perdu',

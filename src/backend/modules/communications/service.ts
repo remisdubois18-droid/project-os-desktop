@@ -233,6 +233,7 @@ export class CommunicationsService {
 
   copyTemplate(projectId: string, templateId: string): CommunicationRecord {
     const t = this.templateRow(templateId);
+    if (t.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce modèle de message est archivé : restaurez-le dans « Modèles de documents » pour l’ajouter à un projet.');
     return this.create(projectId, { title: t.title, subject: t.subject, body: t.body }, null, 'copiée depuis un modèle de l’Espace de travail');
   }
 }

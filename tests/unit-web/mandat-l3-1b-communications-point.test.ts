@@ -4,7 +4,7 @@
  * (`useChosenPoint`) sont remplacés par des valeurs données ; `loadChosenPoint` (lecture du point) et le passage
  * le paramètre d'ouverture de l'onglet (`showTab('communications', { reportId })`) est gardé par lecture des sources.
  * - ouvert sur un point : la copie du projet du standard « rapport_comite » non archivée est sélectionnée, et le bandeau dit
- *   « Rapport du point du JJ/MM/AAAA » ; sans copie, « Modèle standard » est déjà réglé sur ce standard (« Ajouter ce standard ») ;
+ *   « Rapport du point du JJ/MM/AAAA » ; sans copie, « Partir d’un modèle » est déjà réglé sur ce standard (« Ajouter ce standard ») ;
  * - point disparu ou illisible (panne) : le bandeau le dit, aucune date, et `report.latest` n'est jamais appelé ;
  * - ouvert directement : comportement d'avant (aucun bandeau, aucune sélection, premier standard).
  * Le parcours réel (bouton « Préparer le rapport », point supprimé pendant la préparation) : `tests/e2e/mandat-l3-1b-communications.spec.ts`.
@@ -80,7 +80,7 @@ const found = (reportDate: string) => ({ reportId: 'r1', loading: false, found: 
 const missing = { reportId: 'r1', loading: false, found: false, point: { reportDate: null, context: null, frozen: null, snapshot: [] } };
 /** Titre du bouton de la liste marqué comme sélectionné, ou `null`. */
 const current = (html: string) => /aria-current="true"[^>]*>([^<]*)/.exec(html)?.[1]?.trim() ?? null;
-/** Valeur affichée du champ « Modèle standard » (option sélectionnée). */
+/** Valeur affichée du champ « Partir d’un modèle » (option sélectionnée). */
 const standardShown = (html: string) => /<option[^>]*selected=""[^>]*>([^<]*)<\/option>/.exec(html)?.[1] ?? null;
 
 beforeEach(() => {
@@ -107,7 +107,7 @@ describe('mandat-l3-1b — « Communications » ouvert sur le point choisi (L3.8
     expect(state.contextCalls.at(-1)).toBe(state.chosen);
   });
 
-  it('aucune copie du standard : « Modèle standard » déjà réglé sur lui, « Ajouter ce standard » proposé, rien de sélectionné', () => {
+  it('aucune copie du standard : « Partir d’un modèle » déjà réglé sur lui, « Ajouter ce standard » proposé, rien de sélectionné', () => {
     state.records = state.records.filter((r) => (r as { id: string }).id === 'b');
     state.chosen = found('2026-11-19');
     const html = tab({ reportId: 'r1' });

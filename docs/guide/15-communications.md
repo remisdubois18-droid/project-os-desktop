@@ -18,8 +18,8 @@ Aucun message ne part sans votre accord.
 ## Préparer un message
 
 1. Ouvrez la rubrique **Communications** du projet.
-2. Choisissez un texte dans **Modèle standard**. L’écran dit à quoi il sert.
-3. Cliquez sur **Ajouter ce standard**. Une copie s’ajoute à **Vos communications** et s’ouvre.
+2. Choisissez un texte dans **Partir d’un modèle**. L’écran dit à quoi il sert.
+3. Cliquez sur **Ajouter ce standard**, ou **Ajouter ce modèle** pour l’un des vôtres. Une copie s’ajoute à **Vos communications** et s’ouvre.
 4. Adaptez l’**Objet** et le **Corps du message**, puis cliquez sur **Enregistrer**.
 5. Relisez l’aperçu : il montre le texte avec les valeurs du jour.
 6. Choisissez le **Format de copie**, puis cliquez sur **Copier**.
@@ -34,6 +34,15 @@ Ces 17 textes sont des points de départ, à adapter :
 | Alerter ou relancer | Relance d’éléments en retard, Alerte de retard, Alerte de risque, Changement de planning, Escalade |
 | Demander | Demande de décision, Demande d’information |
 | Les grandes étapes | Lancement de projet, Clôture d’étape, Clôture de projet, Remerciements et fin de mission |
+
+### Vos propres modèles
+
+Un texte qui sert dans plusieurs projets devient un modèle, proposé en tête de la liste **Partir d’un modèle**, sous « Vos modèles ».
+
+- Depuis un message du projet, cliquez sur **Proposer dans tous les projets**.
+- Ou écrivez-le dans la partie **Studio** : voir [Documents et modèles](08-documents-modeles.md).
+
+Chaque projet reçoit une copie : changer le modèle ne change pas les messages déjà ajoutés.
 
 **À savoir :**
 

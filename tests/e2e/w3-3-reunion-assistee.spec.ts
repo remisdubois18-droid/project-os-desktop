@@ -482,7 +482,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
 
     // 13. Partager : communication « Compte rendu de réunion », texte à copier (rien n’est envoyé).
     await ongletProjet(page, 'Communications');
-    await page.getByLabel('Modèle standard').selectOption({ label: 'Compte rendu de réunion' });
+    await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Compte rendu de réunion' });
     await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
     await expect(page.getByLabel('Réunion du compte rendu')).toContainText('Comité de suivi');
     const apercu = page.locator('[data-comm="apercu"]');

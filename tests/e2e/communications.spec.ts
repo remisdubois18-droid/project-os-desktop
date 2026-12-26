@@ -89,7 +89,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   await expect(page.getByText('Aucune communication pour ce projet')).toBeVisible();
 
   // Alerte de retard (standard) : les retards réels, jamais l'action à venir.
-  await page.getByLabel('Modèle standard').selectOption({ label: 'Alerte de retard' });
+  await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Alerte de retard' });
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   const preview = page.locator('[data-comm="apercu"]');
   await expect(preview).toContainText('A-1 — Relancer le fournisseur');
@@ -124,7 +124,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   expect(clip.html).not.toMatch(/<script/i);
 
   // Relance : un responsable choisi et ses seuls éléments en retard ; format mail (objet + corps).
-  await page.getByLabel('Modèle standard').selectOption({ label: 'Relance d’éléments en retard' });
+  await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Relance d’éléments en retard' });
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   await expect(page.locator('[data-comm="a-completer"]')).toContainText('Responsable');
   await page.getByLabel('Responsable à relancer').selectOption('Alice');
@@ -157,7 +157,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
       if (!r.ok) throw new Error(`${method} : ${r.error.message}`);
     }
   }, addDays(today, -2));
-  await page.getByLabel('Modèle standard').selectOption({ label: 'Compte rendu de réunion' });
+  await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Compte rendu de réunion' });
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   await expect(preview).toContainText('Comité de suivi');
   await expect(preview).toContainText('version 1 publiée le');
