@@ -7,7 +7,7 @@ import { missingParticipants } from '../../../core/meetings/participant-names';
 import { directoryOf } from '../../../core/people';
 import { atomicWhy, call, withBatch } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
-import { afterLeaveGuards, sendsDone, trackSend, useDirtyGuard } from '../../components/leave-guard';
+import { afterLeaveGuards, askLeaveForm, sendsDone, trackSend, useDirtyGuard } from '../../components/leave-guard';
 import { allSettled, inOrder, readAndAdopt, type LocalCopy } from '../../components/old-meeting-notes';
 
 export type { LocalCopy };
@@ -115,10 +115,13 @@ export function useStepGuard(dirty: boolean | (() => boolean)): void {
 /** Change d'étape ; la question n'est posée que si l'étape a une saisie à perdre (un enregistrement en cours, lui, continue). */
 export function leaveStep(go: () => void): void {
   const dirty = () => [...stepForms].some((form) => form());
-  const leave = () => (dirty() ? afterLeaveGuards(go) : go());
-  const sending = dirty() ? sendsDone() : null;
-  if (sending) void sending.then(leave);
-  else leave();
+  if (!dirty()) return go();
+  const sending = sendsDone();
+  if (!sending) return afterLeaveGuards(go);
+  // Déjà attendu une fois : la question vient tout de suite si l'espace n'a pas répondu.
+  void sending.then(async () => {
+    if (!dirty() || (await askLeaveForm())) go();
+  });
 }
 
 /* ------------------------------------------------------------------ Saisies non enregistrées */

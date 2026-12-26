@@ -38,6 +38,7 @@ vi.mock('../../src/renderer/features/reminders/PersonalSection', async (orig) =>
 
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 (globalThis as unknown as { document: object }).document = { activeElement: null, body: null, addEventListener: () => undefined, removeEventListener: () => undefined, querySelector: () => null };
+const { SENDS_WAIT_MS } = await import('../../src/renderer/components/leave-guard');
 const { leaveStep } = await import('../../src/renderer/features/meetings/common');
 const { AgendaEditor } = await import('../../src/renderer/features/meetings/AgendaEditor');
 const { PreparationPanel } = await import('../../src/renderer/features/meetings/PreparationPanel');
@@ -68,7 +69,7 @@ beforeEach(() => {
   S.asked = 0;
 });
 
-// L'écran du second essai garde un texte refusé : cet ordre compte (les gardes sont communes à l'application).
+// L'écran du dernier essai garde un texte refusé : cet ordre compte (les gardes sont communes à l'application).
 describe('changer d’étape pendant qu’un point s’ajoute', () => {
   const typed = async () => {
     const s = playScreen(AgendaEditor, { detail, ctx, carry: null }, []);
@@ -88,6 +89,19 @@ describe('changer d’étape pendant qu’un point s’ajoute', () => {
     last('meetings.addAgendaPoint').done({});
     await settle(s);
     expect([gone, S.asked]).toEqual([['Tenue'], 0]);
+  });
+
+  it('l’espace ne répond pas : la question vient après cinq secondes, pas dix', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { s, gone } = await typed();
+      await vi.advanceTimersByTimeAsync(SENDS_WAIT_MS);
+      expect([gone, S.asked]).toEqual([[], 1]);
+      last('meetings.addAgendaPoint').done({});
+      await settle(s);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('point refusé : le texte serait perdu, la question est posée', async () => {
