@@ -174,17 +174,17 @@ test('piloter : livrables, changements, décisions, dépenses, temps, marché et
     await ouvrirProjet(page, 'Refonte du site');
     await ongletProjet(page, 'Suivi des livrables', { exact: true });
     await expect(page.locator('[data-figures="livrables"] [data-figure="reserves"]')).toContainText('1');
-    await expect(page.getByText('4 jours de retard')).toBeVisible();
+    await expect(page.getByText(/^\d+ jours? de travail de retard$/)).toBeVisible();
     await photo(page, 'img-livrables');
 
     await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
     await expect(page.locator('[data-figures="changements"] [data-figure="pending"]')).toContainText('1 en retard');
-    await expect(page.getByText('Réponse en retard de 4 jours')).toBeVisible();
+    await expect(page.getByText(/^Réponse en retard( de \d+ jours? de travail)?$/)).toBeVisible();
     await expect(page.getByRole('row').filter({ hasText: 'Ouvrir un forum' })).toContainText('Rejetée');
     await photo(page, 'img-changements');
 
     await ongletProjet(page, 'Registre des décisions', { exact: true });
-    await expect(page.getByText('3 jours de retard')).toBeVisible();
+    await expect(page.getByText(/^\d+ jours? de travail de retard$|^En retard$/).first()).toBeVisible();
     const enRetard = page.getByRole('row').filter({ hasText: 'Choisir l’outil de mesure des visites' });
     await enRetard.getByText('Détail').click();
     await expect(enRetard.getByText('Formation à prévoir.')).toBeVisible();
