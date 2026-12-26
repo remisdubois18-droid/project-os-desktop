@@ -63,8 +63,12 @@ test('deux ordinateurs s’échangent un projet par un vrai petit serveur', asyn
     await entrer.getByLabel('Nom de cet ordinateur').fill('Ordinateur de Nadia');
     await entrer.getByRole('radio', { name: 'Un petit serveur' }).check();
     await entrer.getByLabel('Adresse du serveur').fill(adresse);
-    await entrer.getByRole('button', { name: 'Demander à entrer' }).click();
-    await expect(b.page.getByTestId('team-joining')).toBeVisible();
+    // L'invitation part au serveur au prochain échange : tant qu'elle n'y est pas, l'écran dit d'attendre et de recommencer.
+    await expect(async () => {
+      const demander = entrer.getByRole('button', { name: 'Demander à entrer' });
+      if (await demander.isVisible()) await demander.click({ timeout: 2_000 });
+      await expect(b.page.getByTestId('team-joining')).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
 
     const demande = a.page.locator('[data-request="Nadia Leroy"]');
     await expect(demande).toBeVisible({ timeout: 60_000 });

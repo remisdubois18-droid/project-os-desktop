@@ -189,7 +189,7 @@ describe('pause, reprise et arrêt, d’où qu’ils soient demandés', () => {
     await recording();
     refuse['recordings.stopCapture'] = new Error('Ce projet est clôturé.');
     await expect(capture.finish(true)).rejects.toThrow('Ce projet est clôturé.');
-    expect(names().slice(-2)).toEqual(['stopCapture', 'pauseCapture']);
+    expect(names().filter((n) => n !== 'captures').slice(-2)).toEqual(['stopCapture', 'pauseCapture']);
     expect([micOpen, capture.isOpen()]).toEqual([false, false]);
   });
 

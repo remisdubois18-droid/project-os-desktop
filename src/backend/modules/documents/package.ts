@@ -709,8 +709,24 @@ export function packageRemarks(activeContent: string[], identifying: string[], i
 /** Refus nommé d'un relevé de préservation (paquet hostile, hors bornes ou illisible) : jamais un gel, jamais une exception. */
 export class PackageDigestRefusal extends Error {}
 
+/** Repères de session de Word : attributs d'une balise, et réglages du document. */
+const WORD_MARK_ATTRIBUTES = / (?:w:rsid[A-Za-z]*|w14:(?:paraId|textId))="[0-9A-Fa-f]*"/g;
+const WORD_MARK_SETTINGS = /<w:rsids>(?:<w:rsid(?:Root)? w:val="[0-9A-Fa-f]*"\/>)*<\/w:rsids>|<w1[45]:docId w1[45]:val="[^"<>]*"\/>/g;
+
 /**
- * D-288 (Doc-F) — empreintes des parties d'un paquet Office (nom, taille, SHA-256 des octets décompressés), pour le relevé de
+ * Partie de Word sans les repères tirés au hasard à chaque enregistrement (`w:rsid…`, `w14:paraId`, `w14:docId`…) : deux conversions
+ * du même `.doc` ne diffèrent que par eux (recette du 26/12/2026), et le texte n'a pas changé pour autant. Remplacés dans les balises
+ * seulement, jamais dans le texte ; une partie en UTF-16 reste comparée telle quelle.
+ */
+function withoutWordMarks(name: string, data: Buffer): Buffer {
+  if (!/^word\/[^/]+\.xml$/.test(name) || !(data.includes('w:rsid') || data.includes('w14:'))) return data;
+  // latin1 : un caractère par octet, rien n'est perdu à l'aller ni au retour.
+  const kept = data.toString('latin1').replace(WORD_MARK_SETTINGS, '').replace(/<[^<>]*>/g, (tag) => tag.replace(WORD_MARK_ATTRIBUTES, ''));
+  return Buffer.from(kept, 'latin1');
+}
+
+/**
+ * D-288 (Doc-F) — empreintes des parties d'un paquet Office (nom, taille, SHA-256 des octets décompressés, hors repères de session de Word), pour le relevé de
  * préservation (`core/documents/package-diff.ts`). Lecture seule et bornée avant toute décompression (`limits`) : taille du
  * fichier, nombre de parties, total **déclaré** décompressé (la décompression est elle-même bornée à la taille déclarée et le
  * CRC contrôlé, `ZipReader.read`) ; échéance `deadline` (horloge `now`) relevée entre deux parties. Aucun XML n'est analysé.
@@ -758,7 +774,8 @@ export function packageDigests(
         rethrowSilence(e, path);
         throw new PackageDigestRefusal(`la partie ${entry.name.slice(0, 200)} est illisible (${PosError.is(e) ? String((e.details as { detail?: unknown } | undefined)?.detail ?? e.message) : 'archive endommagée'})`);
       }
-      out.push({ name: entry.name, size: data.length, digest: sha256(data) });
+      const compared = withoutWordMarks(key, data);
+      out.push({ name: entry.name, size: compared.length, digest: sha256(compared) });
     }
     if (!seen.has('[content_types].xml')) throw new PackageDigestRefusal('la partie [Content_Types].xml manque : ce n’est pas un paquet Office');
     return out;

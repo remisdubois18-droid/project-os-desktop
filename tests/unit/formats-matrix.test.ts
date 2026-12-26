@@ -446,7 +446,10 @@ describe('matrice commitée et corpus reproductible (formats:matrice)', () => {
   it('chaque fichier du corpus commité a le contenu que produit le script de génération', () => {
     for (const f of CORPUS) {
       const committed = join(CORPUS_DIR, f.file);
-      if (process.env.UPDATE_FORMATS_CORPUS === '1') buildCorpusFile(f, committed);
+      if (process.env.UPDATE_FORMATS_CORPUS === '1') {
+        rmSync(committed, { force: true });
+        buildCorpusFile(f, committed);
+      }
       const fresh = buildCorpusFile(f, join(tmp, f.file));
       expect(existsSync(committed), f.file).toBe(true);
       expect(corpusContent(committed), f.file).toBe(corpusContent(fresh));

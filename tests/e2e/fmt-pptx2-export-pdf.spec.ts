@@ -112,7 +112,7 @@ test('présentation générée : « Exporter en PDF… » écrit un PDF sans rep
     await stubSaveDialog(app, target);
     const doc = page.locator(`.documents-document[data-document-ref="${ref}"]`);
     await gesteVersion(doc, 1, 'Exporter en PDF…');
-    await expect(page.getByText(/Version 1 exportée en PDF par LibreOffice/)).toBeVisible({ timeout: 180_000 });
+    await expect(page.getByText(/Version 1 exportée en PDF par (LibreOffice|Microsoft Office)/)).toBeVisible({ timeout: 180_000 });
 
     expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     const text = await pdfText(target);

@@ -18,6 +18,9 @@ import { captureLifecycle, openCaptureStream, reportDevicePanne, stillCollecting
 const CHUNK_MAX = 1024 * 1024;
 /** Attente au plus des dernières données de l'enregistreur avant une pause. */
 const FLUSH_MS = 2000;
+/** Cause d'une capture en train de finir côté espace : relue au plus ce nombre de fois, à cet intervalle. */
+const ENDING_READS = 10;
+const ENDING_WAIT_MS = 100;
 
 export interface CaptureMeeting {
   meetingId: string;
@@ -125,6 +128,26 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
     if (ended.note && view.incident?.meeting.meetingId === cut.meeting.meetingId) incident(cut.meeting, new Error(`Capture arrêtée : ${ended.note}.`));
     cut = null;
   };
+
+  /**
+   * Geste refusé parce que l'espace vient de terminer la capture (accord retiré pendant que la pause se notait) : la cause exacte
+   * est dite, pas « Cette capture n'est pas en cours », qui la cacherait.
+   */
+  const exactCause = async (l: Live, refusal: unknown): Promise<unknown> => {
+    let c: CaptureSummary | undefined;
+    // « interrupted » : fin en cours côté espace, la cause s'écrit dans l'instant qui suit.
+    for (let read = 0; read < ENDING_READS; read++) {
+      if (read > 0) await new Promise((r) => setTimeout(r, ENDING_WAIT_MS));
+      const captures = await deps.call('recordings.captures', { meetingId: l.meeting.meetingId }).catch(() => null);
+      c = captures?.find((x) => x.id === l.captureId);
+      if (c?.status !== 'interrupted') break;
+    }
+    return c?.note && !stillCollecting(c.status) && c.status !== 'interrupted' ? new Error(`Capture arrêtée : ${c.note}.`) : refusal;
+  };
+  const orEnded = <T>(l: Live, gesture: Promise<T>): Promise<T> =>
+    gesture.catch(async (e: unknown) => {
+      throw await exactCause(l, e);
+    });
 
   const send = (l: Live, blob: Blob) => {
     l.chain = l.chain.then(async () => {
@@ -318,8 +341,8 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
       // Le micro est coupé : l'écran le dit même si l'espace refuse ensuite de noter la pause.
       if (live === l) patch((r) => ({ activeMs: r.activeMs + Math.max(0, at - r.startedMs), paused: true }));
       l.pauseUnsaid = true;
-      await l.chain;
-      await deps.call('recordings.pauseCapture', { captureId: l.captureId });
+      await orEnded(l, l.chain);
+      await orEnded(l, deps.call('recordings.pauseCapture', { captureId: l.captureId }));
       l.pauseUnsaid = false;
     },
 
@@ -328,10 +351,10 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
       if (!l || l.finishing || l.recorder.state !== 'paused') return;
       set({ incident: null });
       if (l.pauseUnsaid) {
-        await deps.call('recordings.pauseCapture', { captureId: l.captureId });
+        await orEnded(l, deps.call('recordings.pauseCapture', { captureId: l.captureId }));
         l.pauseUnsaid = false;
       }
-      await deps.call('recordings.resumeCapture', { captureId: l.captureId });
+      await orEnded(l, deps.call('recordings.resumeCapture', { captureId: l.captureId }));
       if (l.recorder.state !== 'paused') return;
       l.media.setEnabled(true);
       l.recorder.resume();
@@ -357,7 +380,7 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
           await deps.call(keep ? 'recordings.stopCapture' : 'recordings.abortCapture', { captureId: l.captureId }).catch(async (e: unknown) => {
             // Refusé (projet clôturé entre-temps…) : le micro est rendu, la capture n'est pas laissée « en cours ».
             await deps.call('recordings.pauseCapture', { captureId: l.captureId }).catch(() => undefined);
-            throw e;
+            throw await exactCause(l, e);
           });
           set({ endedId: l.captureId });
         } finally {

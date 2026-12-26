@@ -80,12 +80,32 @@ export function askLeaveForm(): Promise<boolean> {
   return leaving;
 }
 
+/** Ajouts partis et pas encore confirmés : ils ne sont pas une saisie à perdre, la sortie les attend au lieu de poser la question. */
+const sends = new Set<Promise<unknown>>();
+/** Au-delà, la question est posée : l'espace ne répond pas. */
+export const SENDS_WAIT_MS = 5_000;
+
+export function trackSend(sent: Promise<unknown>): void {
+  sends.add(sent);
+  const done = () => void sends.delete(sent);
+  sent.then(done, done);
+}
+
+/** Attend les ajouts en cours ; `null` s'il n'y en a aucun. */
+export function sendsDone(): Promise<unknown> | null {
+  if (sends.size === 0) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([Promise.allSettled([...sends]), new Promise((r) => (timer = setTimeout(r, SENDS_WAIT_MS)))]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Confirmation de sortie, dans la fenêtre de l'application (W5-1) : aucune fenêtre quand rien n'est à perdre. `true` = quitter,
  * `false` = continuer.
  */
 export function confirmLeaveGuards(): Promise<boolean> {
-  return dirtyGuards().length === 0 ? Promise.resolve(true) : askLeaveForm();
+  if (dirtyGuards().length === 0) return Promise.resolve(true);
+  const sending = sendsDone();
+  return sending ? sending.then(() => dirtyGuards().length === 0 || askLeaveForm()) : askLeaveForm();
 }
 
 /** Fait `go` seulement si la personne accepte de quitter (ou si rien n'est à perdre) ; sinon l'écran et la saisie restent intacts. */

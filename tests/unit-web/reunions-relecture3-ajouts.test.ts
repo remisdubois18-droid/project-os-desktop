@@ -52,7 +52,10 @@ const said = (s: Screen) =>
     .map((e) => String(e.props.children))
     .join(' ');
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Ajouts laissés sans réponse par l'essai précédent : la sortie d'un écran les attendrait.
+  for (const c of S.calls.splice(0)) c.done({});
+  await new Promise((r) => setTimeout(r, 0));
   S.calls.length = 0;
   S.asked = 0;
 });
