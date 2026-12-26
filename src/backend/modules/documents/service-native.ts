@@ -39,16 +39,23 @@ const emptyFile = () => new PosError('VALIDATION', 'Ce fichier est vide.');
 /** Octets nuls sans être de l'UTF-16 : une image ou un programme renommé, jamais du texte. */
 const decodedAsBinary = (bytes: Buffer): boolean => !(bytes[0] === 0xff && bytes[1] === 0xfe) && !(bytes[0] === 0xfe && bytes[1] === 0xff) && detectUtf16WithoutBom(bytes) === null && hasNulBytes(bytes);
 
-/** Couche de l'édition native du service des documents (voir `service.ts`). */
+export interface WordPackage {
+  entries: Entry[];
+  main: Entry;
+  doc: XmlDocument;
+  body: NativeBody;
+}
+
 const invalidOdt = invalidPackage('un texte OpenDocument (.odt)');
 
+/** Couche de l'édition native du service des documents (voir `service.ts`). */
 export abstract class DocumentNative extends DocumentSync {
   /**
    * Paquet et corps lus d'une version Word (`.docx`) pour l'éditeur natif : empreinte contrôlée (`versionFile`), taille bornée
    * (`NATIVE_LIMITS.fileBytes`) avant toute lecture, type de la partie principale « document Word ». Un refus est rendu comme
    * raison (`refusal`) : la page montre pourquoi la version n'est pas modifiable ici, sans erreur.
    */
-  protected nativeSource(documentId: string, versionId?: string): { file: { path: string; version: number; fileName: string; id: string }; package?: { entries: Entry[]; main: Entry; doc: XmlDocument; body: NativeBody }; refusal: string | null } {
+  protected nativeSource(documentId: string, versionId?: string): { file: { path: string; version: number; fileName: string; id: string }; package?: WordPackage; refusal: string | null } {
     const rows = this.versionRows(documentId);
     const row = versionId ? rows.find((r) => r.id === versionId) : rows[rows.length - 1];
     const v = this.versionFile(documentId, versionId);
@@ -57,20 +64,35 @@ export abstract class DocumentNative extends DocumentSync {
     const size = statSync(v.path).size;
     if (size > NATIVE_LIMITS.fileBytes) return { file, refusal: `Ce document dépasse ${NATIVE_LIMITS.fileBytes / 1024 / 1024} Mio : il se modifie dans l’éditeur du poste (« Ouvrir pour modifier »).` };
     try {
-      const invalid = invalidPackage('un document Word (.docx)');
-      const entries = readPackageEntries(v.path, invalid, ['[Content_Types].xml', NATIVE_MAIN_PART]);
-      checkMainType(entries, NATIVE_MAIN_PART, [NATIVE_DOCUMENT_MAIN], 'un document Word (.docx)', 'document Word sans macros', invalid);
-      const main = entries.find((e) => e.name === NATIVE_MAIN_PART)!;
-      const doc = parsePackagePart(main, invalid);
-      return { file, package: { entries, main, doc, body: readNativeBody(doc, this.nativeParts(entries, invalid)) }, refusal: null };
+      return { file, package: this.wordPackage(v.path), refusal: null };
     } catch (e) {
       if (!PosError.is(e)) throw e;
       return { file, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}` };
     }
   }
 
+  /** Paquet et corps d'un fichier Word sans macros ; `PosError` s'il ne se lit pas. */
+  protected wordPackage(path: string): WordPackage {
+    const invalid = invalidPackage('un document Word (.docx)');
+    const entries = readPackageEntries(path, invalid, ['[Content_Types].xml', NATIVE_MAIN_PART]);
+    checkMainType(entries, NATIVE_MAIN_PART, [NATIVE_DOCUMENT_MAIN], 'un document Word (.docx)', 'document Word sans macros', invalid);
+    const main = entries.find((e) => e.name === NATIVE_MAIN_PART)!;
+    const doc = parsePackagePart(main, invalid);
+    return { entries, main, doc, body: readNativeBody(doc, this.nativeParts(entries, invalid)) };
+  }
+
+  /** Page neuve faite des blocs donnés. */
+  protected newWordPage(blocks: readonly NativeEditBlock[]): Buffer {
+    const entries = blankPageParts().map((x): Entry => ({ name: x.name, data: Buffer.from(x.text, 'utf8') }));
+    const invalid = invalidPackage('un document Word (.docx)');
+    const main = entryByPartName(entries, NATIVE_MAIN_PART)!;
+    const doc = parsePackagePart(main, invalid);
+    const body = readNativeBody(doc, this.nativeParts(entries, invalid));
+    return this.nativePackage({ entries, main, body }, nativeDocumentXml(doc, body, applyNativeEdits(body, blocks)));
+  }
+
   /** D-590 : styles, listes et liens du paquet. Une partie est lue par le lecteur borné du module ; illisible, elle est nommée. */
-  private nativeParts(entries: Entry[], invalid: InvalidPackage): NativeParts {
+  protected nativeParts(entries: Entry[], invalid: InvalidPackage): NativeParts {
     return new NativeParts((name) => {
       const entry = entryByPartName(entries, name);
       return entry ? serializeXml(parsePackagePart(entry, invalid)) : null;
@@ -78,7 +100,7 @@ export abstract class DocumentNative extends DocumentSync {
   }
 
   /** D-590 : paquet dont la partie principale est réécrite, complété des listes et liens nouveaux. D-608 : ses images ajoutées (`offered`) ou retirées. */
-  private nativePackage(pkg: { entries: Entry[]; main: Entry; body: NativeBody }, xml: string, offered: readonly Entry[] = []): Buffer {
+  protected nativePackage(pkg: { entries: Entry[]; main: Entry; body: NativeBody }, xml: string, offered: readonly Entry[] = []): Buffer {
     const dropped = pkg.body.parts.dropPictures(xml);
     const changes = new Map(pkg.body.parts.changes().map((c) => [c.name, c.text]));
     const entries = pkg.entries.map((e) => {
@@ -318,13 +340,7 @@ export abstract class DocumentNative extends DocumentSync {
   createPage(p: { projectId: string; typeKey: string; title: string; fields?: FieldValues | undefined; blocks?: NativeEditBlock[] | undefined; folderId?: string | undefined }): DocumentDetail {
     const written: string[] = [];
     try {
-      const entries = blankPageParts().map((x): Entry => ({ name: x.name, data: Buffer.from(x.text, 'utf8') }));
-      const invalid = invalidPackage('un document Word (.docx)');
-      const main = entryByPartName(entries, NATIVE_MAIN_PART)!;
-      const doc = parsePackagePart(main, invalid);
-      const body = readNativeBody(doc, this.nativeParts(entries, invalid));
-      const blocks: NativeEditBlock[] = [{ kind: 'title', text: p.title }, ...(p.blocks ?? [{ kind: 'text', text: '' }])];
-      const content = this.nativePackage({ entries, main, body }, nativeDocumentXml(doc, body, applyNativeEdits(body, blocks)));
+      const content = this.newWordPage([{ kind: 'title', text: p.title }, ...(p.blocks ?? [{ kind: 'text' as const, text: '' }])]);
       const text = this.nativeText(content, PAGE_EXTENSION);
       const id = this.inOneInstant(() => {
         const project = this.s.projects.get(p.projectId);

@@ -57,12 +57,14 @@ import type {
   SearchHit,
 } from './documents-versions';
 import type { ImportedPage } from '../../documents/page-import';
+import { CREATED_FORMATS, templateDesignSchema, type TemplateContent } from './documents-template-editor';
 import { NATIVE_LIMITS, NATIVE_EXPORT_FORMATS, type NativeExportFormat, type NativeDocument, type VersionChanges, nativeEditBlockSchema, nativePicturesSchema } from './documents-native';
 
 export * from './documents-sources';
 export * from './documents-templates';
 export * from './documents-versions';
 export * from './documents-native';
+export * from './documents-template-editor';
 
 /* ------------------------------------------------------------------ Paramètres */
 
@@ -152,6 +154,17 @@ export const templateVersionRecordSchema = z
     fileRefs: z.array(fileRefSchema).max(1),
   })
   .refine((p) => p.version.contentIndex === undefined || p.fileRefs.length > 0, CONTENT_OUT_OF_RANGE);
+
+/** Changements envoyés pour une présentation ou un classeur venus d'ailleurs, d'un document comme d'un modèle. */
+const slideTextEdits = z
+  .array(z.strictObject({ part: z.string().min(1).max(200), paragraph: z.number().int().min(0).max(1_000_000), text: z.string().max(NATIVE_LIMITS.text, `Un paragraphe dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
+  .max(NATIVE_LIMITS.paragraphs, `Au plus ${NATIVE_LIMITS.paragraphs} paragraphes par enregistrement.`)
+  .optional();
+const slideOrderEdit = z.array(z.string().min(1).max(200)).min(1, 'Une présentation garde au moins une diapositive.').max(500, 'Au plus 500 diapositives.').optional();
+const cellEditsList = z
+  .array(z.strictObject({ sheet: z.string().min(1).max(100), ref: z.string().regex(/^[A-Z]{1,3}[1-9]\d{0,6}$/, 'Référence de cellule illisible.'), value: z.string().max(NATIVE_LIMITS.text, `Une cellule dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
+  .max(NATIVE_LIMITS.cells, `Au plus ${NATIVE_LIMITS.cells.toLocaleString('fr-FR')} cellules par enregistrement.`)
+  .optional();
 
 export const documentsParams = {
   /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */
@@ -434,10 +447,7 @@ export const documentsParams = {
      * D-288 (Doc-G, ajout) — présentation PowerPoint (`.pptx`) : paragraphes réécrits (partie et rang lus par `readNative`).
      * `blocks` est alors vide. Un paragraphe verrouillé, inconnu ou visé deux fois : `VALIDATION`, rien d'écrit.
      */
-    slides: z
-      .array(z.strictObject({ part: z.string().min(1).max(200), paragraph: z.number().int().min(0).max(1_000_000), text: z.string().max(NATIVE_LIMITS.text, `Un paragraphe dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
-      .max(NATIVE_LIMITS.paragraphs, `Au plus ${NATIVE_LIMITS.paragraphs} paragraphes par enregistrement.`)
-      .optional(),
+    slides: slideTextEdits,
     /**
      * D-288 (b3-editeur, ajout) — présentation PowerPoint (`.pptx`) : **liste finale** des diapositives, chacune nommée par sa
      * partie lue par `readNative` (`NativeSlide.part`). Une partie absente est retirée, une partie répétée est dupliquée (copie
@@ -445,15 +455,12 @@ export const documentsParams = {
      * verrouillée (`copyLock`), section coupée, diapositive retirée encore visée par un lien ou paragraphe modifié d'une diapositive
      * retirée : `VALIDATION`, rien d'écrit.
      */
-    slideOrder: z.array(z.string().min(1).max(200)).min(1, 'Une présentation garde au moins une diapositive.').max(500, 'Au plus 500 diapositives.').optional(),
+    slideOrder: slideOrderEdit,
     /**
      * D-288 (Doc-G, ajout) — classeur Excel (`.xlsx`) : valeurs de cellules (feuille, référence, texte saisi à la française).
      * `blocks` est alors vide. Une cellule calculée ou verrouillée : `VALIDATION`, rien d'écrit.
      */
-    cells: z
-      .array(z.strictObject({ sheet: z.string().min(1).max(100), ref: z.string().regex(/^[A-Z]{1,3}[1-9]\d{0,6}$/, 'Référence de cellule illisible.'), value: z.string().max(NATIVE_LIMITS.text, `Une cellule dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
-      .max(NATIVE_LIMITS.cells, `Au plus ${NATIVE_LIMITS.cells.toLocaleString('fr-FR')} cellules par enregistrement.`)
-      .optional(),
+    cells: cellEditsList,
     /**
      * D-288 (doc-h2, ajout) — fusion de deux versions **déjà enregistrées** (document Word seulement) : la version de départ
      * (`sourceVersion`, gardée à l'octet) et la version `other`, comparées depuis leur version commune `common`. Provenance gardée
@@ -611,6 +618,40 @@ export const documentsParams = {
     name: text(200).min(1).optional(),
     description: text(2000).optional(),
     archived: z.boolean().optional(),
+  }),
+  /**
+   * D-622 (ajout) — crée un modèle dans Project OS : un vrai fichier, en brouillon. `blocks` (Word) ou `design` (Excel, PowerPoint)
+   * donnent son contenu de départ, `bindings` ses données déjà reliées. Rattachement facultatif, comme à l'import.
+   */
+  'documents.createTemplate': z
+    .strictObject({
+      format: z.enum(CREATED_FORMATS),
+      name: text(200).min(1, 'Donnez un nom au modèle.'),
+      description: text(2000).optional(),
+      methodKey: z.string().min(1).max(120).optional(),
+      typeKey: z.string().min(1).max(80).optional(),
+      blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks).optional(),
+      design: templateDesignSchema.optional(),
+      bindings: z.array(bindingSchema).max(500).optional(),
+    })
+    .refine((p) => !!p.methodKey === !!p.typeKey, 'Indiquez la méthode et le type de document ensemble, ou aucun des deux.')
+    .refine((p) => (p.format === 'docx' ? p.design === undefined : p.blocks === undefined && p.design?.kind === p.format), 'Le contenu ne correspond pas au format du modèle.'),
+  /** D-622 (ajout) — contenu d'une version de modèle pour l'éditeur. Lecture seule. */
+  'documents.readTemplateContent': z.strictObject({ versionId: idSchema }),
+  /**
+   * D-622 (ajout) — enregistre le contenu d'un modèle. Un brouillon est réécrit ; depuis une version publiée, le brouillon suivant est
+   * créé. `baseSha256` : fichier que l'écran a lu ; s'il a changé, rien n'est écrit (`CONFLICT`). Une seule forme de contenu à la fois.
+   */
+  'documents.saveTemplateContent': z.strictObject({
+    versionId: idSchema,
+    baseSha256: z.string().regex(/^[0-9a-f]{64}$/),
+    blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks, `Un modèle compte au plus ${NATIVE_LIMITS.blocks} blocs.`).optional(),
+    pictures: nativePicturesSchema.optional(),
+    design: templateDesignSchema.optional(),
+    slides: slideTextEdits,
+    slideOrder: slideOrderEdit,
+    cells: cellEditsList,
+    bindings: z.array(bindingSchema).max(500),
   }),
   'documents.setBindings': z.strictObject({ versionId: idSchema, bindings: z.array(bindingSchema).max(500) }),
   /** Valide les correspondances d'une version contre une version de méthode (dernière publiée par défaut). */
@@ -829,6 +870,9 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.setDeliverableTemplate': { methodKey: string; deliverableId: string; templateId: string | null };
   'documents.importTemplateVersion': TemplateDetail;
   'documents.updateTemplate': TemplateDetail;
+  'documents.createTemplate': TemplateDetail;
+  'documents.readTemplateContent': TemplateContent;
+  'documents.saveTemplateContent': TemplateContent;
   'documents.setBindings': TemplateVersion;
   'documents.validateBindings': BindingValidation;
   'documents.checkMethodVersion': { templateId: string; templateName: string; version: number; issues: BindingIssue[] }[];

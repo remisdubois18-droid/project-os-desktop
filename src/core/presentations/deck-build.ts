@@ -65,6 +65,8 @@ export type DeckSlide = Notes &
     | { kind: 'table'; title: string; columns: readonly string[]; rows: readonly (readonly string[])[]; empty?: string | undefined }
     /** KPI daté (L2bis-B3) : `measuredOn` AAAA-MM-JJ, `null` si inconnue (dit sur la diapositive). */
     | { kind: 'kpi'; title: string; value: string; unit?: string | undefined; detail?: string | undefined; measuredOn: string | null; source: string }
+    /** Chiffre clé d'un modèle (D-623) : la valeur est une donnée à remplir, sa date vient du projet. */
+    | { kind: 'figure'; title: string; value: string; detail?: string | undefined }
     /** Image (L2bis-B4, B5, B6, B8) : octets PNG ou JPEG ré-encodés ; `alt` : texte de remplacement (lecteur d'écran). */
     | { kind: 'image'; title: string; image: Uint8Array; alt: string; caption?: string | undefined }
     /**
@@ -124,6 +126,13 @@ const NS_P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
 const NS_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const CT = 'application/vnd.openxmlformats-officedocument';
+/** Aspect d'un modèle composé dans Project OS (D-623) : titres, trait et en-têtes de tableau prennent la couleur principale du thème. */
+export interface DeckLook {
+  /** Six chiffres hexadécimaux. */
+  accent: string;
+}
+type Ink = 'accent1' | 'lt1';
+
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const FONT = 'Arial';
 /** Diapositive 16:9 (EMU). */
@@ -136,10 +145,11 @@ const clip = (t: string) => {
   const one = stripMarkers(t).replace(/\s+/g, ' ').trim();
   return one.length > DECK_TEXT_MAX ? `${one.slice(0, DECK_TEXT_MAX - 1)}…` : one;
 };
-const rPr = (size: number, bold = false) => `<a:rPr lang="fr-FR" sz="${size}"${bold ? ' b="1"' : ''} dirty="0"><a:latin typeface="${FONT}"/><a:cs typeface="${FONT}"/></a:rPr>`;
-const run = (text: string, size: number, bold = false) => `<a:r>${rPr(size, bold)}<a:t>${escapeXml(clip(text))}</a:t></a:r>`;
-const para = (text: string, size: number, opts: { bold?: boolean; bullet?: boolean } = {}) =>
-  `<a:p>${opts.bullet ? `<a:pPr marL="342900" indent="-342900"><a:buFont typeface="${FONT}"/><a:buChar char="•"/></a:pPr>` : ''}${run(text, size, opts.bold)}</a:p>`;
+const fillOf = (ink: Ink) => `<a:solidFill><a:schemeClr val="${ink}"/></a:solidFill>`;
+const rPr = (size: number, bold = false, ink?: Ink) => `<a:rPr lang="fr-FR" sz="${size}"${bold ? ' b="1"' : ''} dirty="0">${ink ? fillOf(ink) : ''}<a:latin typeface="${FONT}"/><a:cs typeface="${FONT}"/></a:rPr>`;
+const run = (text: string, size: number, bold = false, ink?: Ink) => `<a:r>${rPr(size, bold, ink)}<a:t>${escapeXml(clip(text))}</a:t></a:r>`;
+const para = (text: string, size: number, opts: { bold?: boolean; bullet?: boolean; ink?: Ink | undefined } = {}) =>
+  `<a:p>${opts.bullet ? `<a:pPr marL="342900" indent="-342900"><a:buFont typeface="${FONT}"/><a:buChar char="•"/></a:pPr>` : ''}${run(text, size, opts.bold, opts.ink)}</a:p>`;
 
 function textBox(id: number, name: string, x: number, y: number, cx: number, cy: number, paragraphs: string): string {
   return (
@@ -152,12 +162,12 @@ function textBox(id: number, name: string, x: number, y: number, cx: number, cy:
 const line = (side: string) => `<a:${side} w="6350"><a:solidFill><a:srgbClr val="808080"/></a:solidFill></a:${side}>`;
 const BORDERS = ['lnL', 'lnR', 'lnT', 'lnB'].map(line).join('');
 
-function table(id: number, columns: readonly string[], rows: readonly (readonly string[])[], y: number): string {
+function table(id: number, columns: readonly string[], rows: readonly (readonly string[])[], y: number, look?: DeckLook): string {
   const n = Math.max(1, columns.length);
   const width = W - 2 * MARGIN;
   const col = Math.floor(width / n);
   const rowH = 370840;
-  const cell = (t: string, bold: boolean) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${para(t, 1400, { bold })}</a:txBody><a:tcPr>${BORDERS}</a:tcPr></a:tc>`;
+  const cell = (t: string, bold: boolean) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${para(t, 1400, { bold, ink: look && bold ? 'lt1' : undefined })}</a:txBody><a:tcPr>${BORDERS}${look && bold ? fillOf('accent1') : ''}</a:tcPr></a:tc>`;
   const tr = (cells: readonly string[], bold: boolean) => `<a:tr h="${rowH}">${Array.from({ length: n }, (_, i) => cell(cells[i] ?? '', bold)).join('')}</a:tr>`;
   return (
     `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Tableau"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
@@ -189,7 +199,10 @@ function titleShape(x: number, y: number, cx: number, cy: number, paragraph: str
     `<p:txBody><a:bodyPr wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paragraph}</p:txBody></p:sp>`
   );
 }
-const heading = (title: string) => titleShape(MARGIN, TITLE_Y, W - 2 * MARGIN, TITLE_H, para(title, 2800, { bold: true }));
+/** Trait de couleur sous un titre (`DeckLook`). */
+const rule = (y: number, cx: number) =>
+  `<p:sp><p:nvSpPr><p:cNvPr id="9" name="Trait"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${MARGIN}" y="${y}"/><a:ext cx="${cx}" cy="45720"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fillOf('accent1')}<a:ln><a:noFill/></a:ln></p:spPr></p:sp>`;
+const heading = (title: string, look?: DeckLook) => titleShape(MARGIN, TITLE_Y, W - 2 * MARGIN, TITLE_H, para(title, 2800, { bold: true, ink: look ? 'accent1' : undefined })) + (look ? rule(TITLE_Y + TITLE_H - 45720, W - 2 * MARGIN) : '');
 
 /** Date de mesure dite sur la tuile : « Arrêté au JJ/MM/AAAA », ou ce qui manque. */
 export function kpiDateLine(measuredOn: string | null): string {
@@ -226,33 +239,36 @@ interface PlacedImage {
   height: number;
 }
 
-function slideShapes(s: DeckSlide, img: PlacedImage | null): string {
+function slideShapes(s: DeckSlide, img: PlacedImage | null, look?: DeckLook): string {
   switch (s.kind) {
     case 'title':
       return (
-        titleShape(MARGIN, Math.floor(H / 3), W - 2 * MARGIN, 1371600, para(s.title, 4000, { bold: true })) +
+        titleShape(MARGIN, Math.floor(H / 3), W - 2 * MARGIN, 1371600, para(s.title, 4000, { bold: true, ink: look ? 'accent1' : undefined })) +
+        (look ? rule(Math.floor(H / 3) + 1394460, 1828800) : '') +
         (s.subtitle ? textBox(3, 'Sous-titre', MARGIN, Math.floor(H / 3) + 1463040, W - 2 * MARGIN, 914400, para(s.subtitle, 2000)) : '')
       );
     case 'bullets':
-      return heading(s.title) + textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, s.items.length ? s.items.map((i) => para(i, 1800, { bullet: true })).join('') : para(s.empty ?? '', 1800));
+      return heading(s.title, look) + textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, s.items.length ? s.items.map((i) => para(i, 1800, { bullet: true })).join('') : para(s.empty ?? '', 1800));
     case 'table':
-      return heading(s.title) + (s.rows.length ? table(3, s.columns, s.rows, BODY_Y) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
+      return heading(s.title, look) + (s.rows.length ? table(3, s.columns, s.rows, BODY_Y, look) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
     case 'decision': {
       const rows = [...s.decisions.map(decisionRow), ...(s.more?.trim() ? [['…', s.more, '', '', '']] : [])];
-      return heading(s.title) + (rows.length ? table(3, DECK_DECISION_COLUMNS, rows, BODY_Y) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
+      return heading(s.title, look) + (rows.length ? table(3, DECK_DECISION_COLUMNS, rows, BODY_Y) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
     }
     case 'kpi': {
       const value = s.value.trim() ? s.value : MISSING;
       const unit = s.unit?.trim() ? ` ${s.unit.trim()}` : '';
       const lines = [para(`${value}${unit}`, 6000, { bold: true }), ...(s.detail?.trim() ? [para(s.detail, 2000)] : []), para(kpiDateLine(s.measuredOn), 2000, { bold: true }), para(`Source : ${s.source.trim() || MISSING}`, 1400)];
-      return heading(s.title) + textBox(3, 'Indicateur', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, lines.join(''));
+      return heading(s.title, look) + textBox(3, 'Indicateur', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, lines.join(''));
     }
+    case 'figure':
+      return heading(s.title, look) + textBox(3, 'Chiffre clé', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.value, 6000, { bold: true, ink: look ? 'accent1' : undefined }) + (s.detail?.trim() ? para(s.detail, 2000) : ''));
     case 'milestones':
-      return heading(s.title) + frise(s);
+      return heading(s.title, look) + frise(s);
     case 'image': {
       const caption = s.caption?.trim() ? s.caption : '';
       return (
-        heading(s.title) +
+        heading(s.title, look) +
         (img ? picture(3, img.relId, img, s.alt, !!caption) : '') +
         (caption ? textBox(4, 'Légende', MARGIN, BODY_Y + BODY_H - CAPTION_H, W - 2 * MARGIN, CAPTION_H, para(caption, 1400)) : '')
       );
@@ -383,7 +399,8 @@ function checkedImage(s: { title: string; image: Uint8Array }): { mime: 'image/p
  * Parties du paquet PowerPoint (`.pptx`) des diapositives données (paginées), types de contenu en tête ; images en parties
  * binaires (`ppt/media/`). Une image refusée, ou plus de `DECK_IMAGES_MAX` images : refus, aucune partie rendue.
  */
-export function buildDeckParts(input: readonly DeckSlide[]): (DeckPart | DeckMediaPart)[] {
+export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (DeckPart | DeckMediaPart)[] {
+  const theme = look ? THEME.replaceAll('2B5797', look.accent) : THEME;
   const slides = paginateDeck(input.length ? input : [{ kind: 'title', title: '' }]);
   const slideNames = slides.map((_, i) => `ppt/slides/slide${i + 1}.xml`);
   // Images : contrôlées avant toute écriture ; une partie média par diapositive « image ».
@@ -441,12 +458,12 @@ export function buildDeckParts(input: readonly DeckSlide[]): (DeckPart | DeckMed
     },
     { name: 'ppt/slideLayouts/slideLayout1.xml', text: LAYOUT },
     { name: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels', text: rels([{ id: 'rId1', type: 'slideMaster', target: '../slideMasters/slideMaster1.xml' }]) },
-    { name: 'ppt/theme/theme1.xml', text: THEME },
+    { name: 'ppt/theme/theme1.xml', text: theme },
     ...(withNotes
       ? [
           { name: 'ppt/notesMasters/notesMaster1.xml', text: NOTES_MASTER },
           { name: 'ppt/notesMasters/_rels/notesMaster1.xml.rels', text: rels([{ id: 'rId1', type: 'theme', target: '../theme/theme2.xml' }]) },
-          { name: 'ppt/theme/theme2.xml', text: THEME },
+          { name: 'ppt/theme/theme2.xml', text: theme },
         ]
       : []),
   ];
@@ -456,7 +473,7 @@ export function buildDeckParts(input: readonly DeckSlide[]): (DeckPart | DeckMed
     const placed = m ? { relId: 'rId2', width: m.width, height: m.height } : null;
     if (m) slideRels.push({ id: 'rId2', type: 'image', target: `../media/${m.part.slice('ppt/media/'.length)}` });
     if (notes[i]!.length) slideRels.push({ id: `rId${slideRels.length + 1}`, type: 'notesSlide', target: `../notesSlides/notesSlide${i + 1}.xml` });
-    parts.push({ name: slideNames[i]!, text: slideXml(slideShapes(s, placed)) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
+    parts.push({ name: slideNames[i]!, text: slideXml(slideShapes(s, placed, look)) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
     if (notes[i]!.length) {
       parts.push(
         { name: `ppt/notesSlides/notesSlide${i + 1}.xml`, text: notesXml(notes[i]!) },
