@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sealEntry, openEntry, entryRef, drawNonce, commitmentOf, digestOf } from '../../src/backend/modules/team/members/entry-blobs';
 import { deviceCard, isDeviceCard, readEnvelope } from '../../src/backend/modules/team/keys/envelope';
+import { OFFER_WAIT } from '../../src/backend/modules/team/members/entrance';
 import { signBytes } from '../../src/backend/modules/team/keys/curves';
 import { drawIdentity } from '../../src/backend/modules/team/keys/identity';
 import { MemorySecretStore, vaultLockedError } from '../../src/backend/app/secrets';
@@ -74,7 +75,9 @@ describe('entrer', () => {
     const bo = await post('bo');
     await expect(bo.call('team.join', { code: 'ABCD', deviceLabel: 'F', folderPath: at })).rejects.toThrow(/faute de frappe/);
     const { code, invitation } = await ana.call('team.invite', { who: newcomer('Bo') });
-    await expect(bo.call('team.join', { code, deviceLabel: 'F', folderPath: at })).rejects.toThrow(/Aucune invitation/);
+    const { forMs } = OFFER_WAIT;
+    OFFER_WAIT.forMs = 0;
+    await expect(bo.call('team.join', { code, deviceLabel: 'F', folderPath: at })).rejects.toThrow(/Aucune invitation/).finally(() => (OFFER_WAIT.forMs = forMs));
     await ana.pass();
     await ana.call('team.cancelInvitation', { invitationId: invitation.id });
     await ana.pass();
