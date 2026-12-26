@@ -126,6 +126,18 @@ it('pause que l’espace ne note pas : l’écran dit « en pause », et reprend
   expect(recorder.state).toBe('recording');
 });
 
+it('accord retiré pendant que la pause se note : la cause exacte est dite, pas « Cette capture n’est pas en cours »', async () => {
+  await recording();
+  status = 'discarded';
+  note = 'accord d’enregistrement retiré ; capture arrêtée, rien n’est conservé';
+  refuse['recordings.pauseCapture'] = new Error('Cette capture n’est pas en cours.');
+  await expect(capture.pause()).rejects.toThrow('Capture arrêtée : accord d’enregistrement retiré');
+  // Même chose à l'arrêt demandé après coup.
+  refuse['recordings.stopCapture'] = new Error('Cette capture n’est pas en cours.');
+  await expect(capture.finish(true)).rejects.toThrow('Capture arrêtée : accord d’enregistrement retiré');
+  expect(capture.isOpen()).toBe(false);
+});
+
 it('accord retiré pendant l’envoi : le refus d’un morceau est remplacé par la cause exacte dès qu’elle est connue', async () => {
   await recording();
   status = 'interrupted';

@@ -126,6 +126,20 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
     cut = null;
   };
 
+  /**
+   * Geste refusé parce que l'espace vient de terminer la capture (accord retiré pendant que la pause se notait) : la cause exacte
+   * est dite, pas « Cette capture n'est pas en cours », qui la cacherait.
+   */
+  const exactCause = async (l: Live, refusal: unknown): Promise<unknown> => {
+    const captures = await deps.call('recordings.captures', { meetingId: l.meeting.meetingId }).catch(() => null);
+    const c = captures?.find((x) => x.id === l.captureId);
+    return c?.note && !stillCollecting(c.status) && c.status !== 'interrupted' ? new Error(`Capture arrêtée : ${c.note}.`) : refusal;
+  };
+  const orEnded = <T>(l: Live, gesture: Promise<T>): Promise<T> =>
+    gesture.catch(async (e: unknown) => {
+      throw await exactCause(l, e);
+    });
+
   const send = (l: Live, blob: Blob) => {
     l.chain = l.chain.then(async () => {
       const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -319,7 +333,7 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
       if (live === l) patch((r) => ({ activeMs: r.activeMs + Math.max(0, at - r.startedMs), paused: true }));
       l.pauseUnsaid = true;
       await l.chain;
-      await deps.call('recordings.pauseCapture', { captureId: l.captureId });
+      await orEnded(l, deps.call('recordings.pauseCapture', { captureId: l.captureId }));
       l.pauseUnsaid = false;
     },
 
@@ -328,10 +342,10 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
       if (!l || l.finishing || l.recorder.state !== 'paused') return;
       set({ incident: null });
       if (l.pauseUnsaid) {
-        await deps.call('recordings.pauseCapture', { captureId: l.captureId });
+        await orEnded(l, deps.call('recordings.pauseCapture', { captureId: l.captureId }));
         l.pauseUnsaid = false;
       }
-      await deps.call('recordings.resumeCapture', { captureId: l.captureId });
+      await orEnded(l, deps.call('recordings.resumeCapture', { captureId: l.captureId }));
       if (l.recorder.state !== 'paused') return;
       l.media.setEnabled(true);
       l.recorder.resume();
@@ -357,7 +371,7 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
           await deps.call(keep ? 'recordings.stopCapture' : 'recordings.abortCapture', { captureId: l.captureId }).catch(async (e: unknown) => {
             // Refusé (projet clôturé entre-temps…) : le micro est rendu, la capture n'est pas laissée « en cours ».
             await deps.call('recordings.pauseCapture', { captureId: l.captureId }).catch(() => undefined);
-            throw e;
+            throw await exactCause(l, e);
           });
           set({ endedId: l.captureId });
         } finally {

@@ -7,7 +7,7 @@ import { missingParticipants } from '../../../core/meetings/participant-names';
 import { directoryOf } from '../../../core/people';
 import { atomicWhy, call, withBatch } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
-import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { afterLeaveGuards, sendsDone, trackSend, useDirtyGuard } from '../../components/leave-guard';
 import { allSettled, inOrder, readAndAdopt, type LocalCopy } from '../../components/old-meeting-notes';
 
 export type { LocalCopy };
@@ -63,22 +63,31 @@ export async function takeParticipants(meetingId: string, people: readonly Parti
 export function useAddQueue<T extends { text: string }>(send: (sent: T) => Promise<boolean>, giveBack: (sent: T) => boolean): { add: (sent: T) => Promise<void>; refused: string[] } {
   const tail = useRef<Promise<void>>(Promise.resolve());
   const [refused, setRefused] = useState<string[]>([]);
-  const [waiting, setWaiting] = useState(0);
-  // Quitter l'étape pendant l'envoi, ou avec un texte refusé, ferait perdre un ajout sans le dire ; la fermeture attend la file.
-  useStepGuard(waiting > 0 || refused.length > 0);
+  // Quitter l'étape avec un ajout parti ou refusé le ferait perdre sans le dire. La sortie attend d'abord la réponse (`trackSend`),
+  // d'où un compte tenu hors de l'affichage : il est juste dès la réponse. `back` : texte rendu au champ, pas encore affiché.
+  const held = useRef({ waiting: 0, back: false });
+  const [, show] = useState(0);
+  useEffect(() => void (held.current.back = false));
+  const lost = useRef<string[]>([]);
+  const refuse = (next: (r: string[]) => string[]) => setRefused((lost.current = next(lost.current)));
+  useStepGuard(() => held.current.waiting > 0 || held.current.back || lost.current.length > 0);
   useEffect(() => registerBeforeClose(() => tail.current), []);
   const latest = useRef({ send, giveBack });
   latest.current = { send, giveBack };
   const add = (sent: T) => {
-    setRefused((r) => r.filter((t) => t !== sent.text));
-    setWaiting((n) => n + 1);
+    refuse((r) => r.filter((t) => t !== sent.text));
+    held.current.waiting += 1;
     tail.current = tail.current.then(async () => {
       try {
-        if (!(await latest.current.send(sent)) && !latest.current.giveBack(sent)) setRefused((r) => [...r, sent.text]);
+        if (await latest.current.send(sent)) return;
+        if (latest.current.giveBack(sent)) held.current.back = true;
+        else refuse((r) => [...r, sent.text]);
       } finally {
-        setWaiting((n) => n - 1);
+        held.current.waiting -= 1;
+        show((n) => n + 1);
       }
     });
+    trackSend(tail.current);
     return tail.current;
   };
   return { add, refused };
@@ -92,12 +101,12 @@ export const refusedWords = (refused: readonly string[]): string => `Pas ajouté
 const stepForms = new Set<() => boolean>();
 
 /** Garde de sortie d'un formulaire sans copie de secours : la question ordinaire (`useDirtyGuard`), posée aussi au changement d'étape. */
-export function useStepGuard(dirty: boolean): void {
+export function useStepGuard(dirty: boolean | (() => boolean)): void {
   useDirtyGuard(dirty);
   const now = useRef(dirty);
   now.current = dirty;
   useEffect(() => {
-    const form = () => now.current;
+    const form = () => (typeof now.current === 'function' ? now.current() : now.current);
     stepForms.add(form);
     return () => void stepForms.delete(form);
   }, []);
@@ -105,8 +114,11 @@ export function useStepGuard(dirty: boolean): void {
 
 /** Change d'étape ; la question n'est posée que si l'étape a une saisie à perdre (un enregistrement en cours, lui, continue). */
 export function leaveStep(go: () => void): void {
-  if ([...stepForms].some((dirty) => dirty())) afterLeaveGuards(go);
-  else go();
+  const dirty = () => [...stepForms].some((form) => form());
+  const leave = () => (dirty() ? afterLeaveGuards(go) : go());
+  const sending = dirty() ? sendsDone() : null;
+  if (sending) void sending.then(leave);
+  else leave();
 }
 
 /* ------------------------------------------------------------------ Saisies non enregistrées */
