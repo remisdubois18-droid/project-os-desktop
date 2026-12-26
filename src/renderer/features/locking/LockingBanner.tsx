@@ -340,6 +340,10 @@ function InterruptedDrafts() {
   const shown = useWaitingDrafts().drafts.filter((d) => !closedNotices.has(d.id));
   const open = (d: (typeof shown)[number]) =>
     afterLeaveGuards(() => {
+      if (d.kind === 'template') {
+        nav?.navigate({ kind: 'section', key: 'documents', anchor: `modele-${d.subjectId}` });
+        return;
+      }
       if (d.projectId === null) {
         nav?.navigate({ kind: 'section', key: 'studio', anchor: d.subjectId });
         return;
@@ -361,7 +365,7 @@ function InterruptedDrafts() {
           <p className="unsaved-copy-actions">
             {nav && (
               <Button size="sm" onClick={() => open(d)}>
-                {d.kind === 'method' ? 'Ouvrir la méthode' : 'Ouvrir le document'}
+                {d.kind === 'method' ? 'Ouvrir la méthode' : d.kind === 'template' ? 'Ouvrir le modèle' : 'Ouvrir le document'}
               </Button>
             )}
             <Button

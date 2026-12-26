@@ -4,6 +4,7 @@ import { WordHelp } from '../../components/word-help';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Binding, BindingIssue, ListFilter, SourceCatalog, TemplateDetail, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
 import { LIST_FILTERS } from '../../../core/contracts/api/documents';
+import { CREATED_HERE } from '../../../core/contracts/api/documents-template-editor';
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -510,7 +511,7 @@ function AssociatePanel({ t }: { t: TemplateDetail }) {
   );
 }
 
-export function TemplateView({ templateId, onCopied, minutesIntent = false }: { templateId: string; onCopied?: (id: string) => void; minutesIntent?: boolean }) {
+export function TemplateView({ templateId, onCopied, minutesIntent = false, onWrite }: { templateId: string; onCopied?: (id: string) => void; minutesIntent?: boolean; /** « Modifier dans Project OS » (D-622). */ onWrite?: (versionId: string, minutes: boolean) => void }) {
   const detail = useQuery(() => call('documents.getTemplate', { templateId }), [templateId], concernsDocuments(null));
   const t: TemplateDetail | undefined = detail.data;
   const [versionId, setVersionId] = useState<string | null>(null);
@@ -543,6 +544,9 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
   if (!t || !version) return <Spinner />;
   const editable = version.status === 'draft' && !t.archived;
   const v = validation.data;
+  /** Le brouillon s'il y en a un, sinon la dernière version publiée (elle donnera un nouveau brouillon). */
+  const last = t.versions.at(-1)!;
+  const writable = !t.archived && /\.(docx|xlsx|pptx)$/i.test(last.fileName);
   const errors = v?.issues.filter((i) => i.severity === 'error') ?? [];
 
   const importVersion = async (acceptActiveContent = false) => {
@@ -578,6 +582,7 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
           <div className="project-meta">
             <span>{t.methodKey ? `${t.typeLabel ?? t.typeKey} · méthode ${t.methodName ?? t.methodKey}` : MOTS.sansMethode}</span>
             {t.origin === 'library' && <Badge tone="info">Bibliothèque générique ({t.originRef})</Badge>}
+            {t.originRef === CREATED_HERE && <Badge tone="neutral">{CREATED_HERE}</Badge>}
             {t.origin === 'copy' && <Badge tone="neutral">Copie de « {t.originRef} »</Badge>}
             {t.scope === 'library' && <Badge tone="info">Bibliothèque générique de l’Espace de travail</Badge>}
             {t.publishedVersion !== null ? <Badge tone="success">Publiée v{t.publishedVersion}</Badge> : <Badge tone="warning">Non publiée</Badge>}
@@ -586,6 +591,9 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
           {t.description && <p className="muted">{t.description}</p>}
         </div>
         <div className="documents-actions">
+          {writable && onWrite && (
+            <Button onClick={() => onWrite(last.id, minutes)} data-testid="template-write">Modifier dans Project OS</Button>
+          )}
           <Button onClick={() => setCopying(true)}>Copier…</Button>
           <RenameTemplate t={t} runner={runner} />
           {t.methodKey && t.publishedVersion === null && t.draftVersion !== null && (
