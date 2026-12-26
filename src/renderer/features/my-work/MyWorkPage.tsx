@@ -251,7 +251,7 @@ export function MyWorkPage() {
   const toast = useToast();
   // Écran quitté : le chargement en cours cesse d'appeler le noyau (LIV-20261006-0735-U).
   useEffect(() => () => cancelMyWork(), []);
-  // Inscrit avant `useQuery` : un changement périme ce qui était gardé, puis la relecture part (D-620).
+  // Inscrit avant `useQuery` : un changement périme ce qui était gardé, puis la relecture part (D-621).
   const [cache] = useState(() => new WorkCache<ProjectWork>());
   useEffect(() => onAppEvent('data.changed', (notices) => cache.changed(notices)), [cache]);
   const forget = useCallback(() => cache.forgetAll(), [cache]);

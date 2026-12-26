@@ -1,4 +1,4 @@
-/** D-620 : « Mon travail » ne relit, après une écriture, que le projet touché et ceux qui dépendent de lui. */
+/** D-621 : « Mon travail » ne relit, après une écriture, que le projet touché et ceux qui dépendent de lui. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls = vi.hoisted(() => ({ made: [] as { method: string; projectId?: string }[], failing: null as string | null, self: 'Lou' }));

@@ -144,7 +144,7 @@ export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () =
       let week: TimesheetWeek;
       try {
         const read = () => call('timesheets.week', { projectId: project.id, weekOf });
-        // Seul le projet touché par une écriture est relu (D-620).
+        // Seul le projet touché par une écriture est relu (D-621).
         week = await (cache ? cache.get(project.id, read, { key: known ?? '' }) : read());
       } catch (e) {
         // Projet devenu introuvable entre les deux lectures : omis, sans être compté.

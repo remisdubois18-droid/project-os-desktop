@@ -214,7 +214,7 @@ Linux à 4 cœurs partagés (médianes) :
 | Grosse méthode chargée dans le Studio (copie, brouillon validé et simulé) | 542 ms | 939 ms |
 | Projet de 200 éléments ouvert depuis la liste | 203 ms | 142 ms |
 
-Gros espace (D-620) : 60 projets de 500 éléments et un de 3 000. `node scripts/build.mjs`, puis
+Gros espace (D-621) : 60 projets de 500 éléments et un de 3 000. `node scripts/build.mjs`, puis
 `MESURE_ESPACE=<dossier neuf> node scripts/run-e2e.mjs gros-espace --config tests/qualite/playwright.config.ts --trace off` :
 2 min pour fabriquer l'espace la première fois, puis 4 min ; `MESURE_SEULEMENT` ne garde que quelques écrans. Un passage avant et un
 après le 2026-12-26, session Linux à 4 cœurs ; à quelques dixièmes de seconde près d'un passage à l'autre :
