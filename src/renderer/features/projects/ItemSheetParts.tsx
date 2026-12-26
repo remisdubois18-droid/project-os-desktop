@@ -4,7 +4,7 @@ import type { LabelState } from '../../../core/contracts/api/labels';
 import type { HistoryEvent, Item, ProjectTeamRights } from '../../../core/contracts/entities';
 import { dayNumber, toIsoDate } from '../../../core/domain/dates';
 import type { WorkflowStateDef } from '../../../core/contracts/method';
-import { stayText, staysTooLong } from '../../../core/domain/state-stay';
+import { advisedDays, stayText, staysTooLong } from '../../../core/domain/state-stay';
 import { labelsOfItem } from '../../../core/domain/labels';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -45,7 +45,8 @@ export function ItemBlockedBox({ item, events }: { item: Item; events: readonly 
 
 /** Consigne du statut et temps passé dedans (D-632). `whole` : l'historique est entier, donc un élément jamais déplacé date de sa création. */
 export function ItemStateAdvice({ item, state, events, whole }: { item: Item; state: WorkflowStateDef; events: readonly HistoryEvent[] | undefined; whole: boolean }) {
-  if (!state.description && !state.maxDays) return null;
+  const advised = advisedDays(state);
+  if (!state.description && !advised) return null;
   const today = toIsoDate(new Date());
   const moved = events?.some((e) => e.action === 'transitioned' && e.entityId === item.id);
   const days = blockedReason(item, events ?? [], today).days ?? (events && whole && !moved ? Math.max(0, dayNumber(today) - dayNumber(toIsoDate(new Date(item.createdAt)))) : null);
@@ -53,9 +54,9 @@ export function ItemStateAdvice({ item, state, events, whole }: { item: Item; st
   return (
     <div className="item-state-advice" data-testid="item-state-advice">
       {state.description && <p>{state.description}</p>}
-      {state.maxDays && days !== null && (
+      {advised && days !== null && (
         <p className={late ? 'item-stay is-late' : 'item-stay'}>
-          {late && <Sign kind="warning" />} {stayText(days, state.maxDays)}
+          {late && <Sign kind="warning" />} {stayText(days, advised)}
         </p>
       )}
     </div>

@@ -55,6 +55,9 @@ export function workflowEdges(w: WorkflowDef): GraphEdge[] {
 /** Passages d'une case du tableau : ceux qui partent de ce statut lui-même, ou de « Tout statut » pour sa propre ligne. */
 export const passagesBetween = (w: WorkflowDef, from: string, to: string): number[] => (w.transitions ?? []).flatMap((t, i) => (t.to === to && covers(t, from) ? [i] : []));
 
+/** Passages permis de `from` à `to` parce qu'ils partent de tout statut. */
+export const passagesFromAny = (w: WorkflowDef, to: string): number[] => passagesBetween(w, ANY_STATE, to);
+
 /** Ce que l'on peut faire depuis un statut : les passages qui le citent, puis ceux de tout statut. */
 export const passagesFrom = (w: WorkflowDef, from: string): number[] =>
   (w.transitions ?? []).flatMap((t, i) => (covers(t, from) ? [i] : [])).concat(from === ANY_STATE ? [] : (w.transitions ?? []).flatMap((t, i) => (t.from === '*' && t.to !== from ? [i] : [])));

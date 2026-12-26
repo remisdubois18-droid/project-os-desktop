@@ -31,11 +31,13 @@ export function walkStates({ workflow, type, title, from, path, fields, linked, 
   const way = from === workflow.initial ? 'Associez une colonne à chaque champ demandé, ou ce statut reçu à un autre statut.' : 'Remplissez ce qui manque dans la fiche, puis recommencez.';
   let state = from;
   let values = fields;
-  for (const step of path) {
-    const check = checkTransition(workflow, { title, state, fields: values, category: findState(workflow, state)?.category ?? null }, step, type.fields, type.key, linked, who);
+  for (const [i, step] of path.entries()) {
+    // Dès le deuxième changement, la personne précédente est celle qui écrit (D-631).
+    const judge: PassageWho | undefined = who && ((t) => who(t, i > 0));
+    const check = checkTransition(workflow, { title, state, fields: values, category: findState(workflow, state)?.category ?? null }, step, type.fields, type.key, linked, judge);
     if (!check.allowed) return { errors: [`Passage de « ${label(state)} » à « ${label(step)} » impossible : ${joinReasons(check.reasons)} ${way}`], fields: values };
     // Champs demandés, mises à jour automatiques et contrôles du type : la décision du service, avec le commentaire de l'import.
-    const decision = decideTransition({ workflow, type, item: { title, state, fields: values }, to: step, comment: 'Import', linked, today, me: 'Import', who });
+    const decision = decideTransition({ workflow, type, item: { title, state, fields: values }, to: step, comment: 'Import', linked, today, me: 'Import', who: judge });
     if (!decision.allowed) return { errors: [`Passage à « ${label(step)} » impossible : ${joinReasons(decision.reasons)} ${way}`], fields: values };
     values = decision.values ?? values;
     state = step;

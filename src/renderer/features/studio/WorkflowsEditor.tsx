@@ -4,13 +4,13 @@
  * workflow est partagé : écart EC-11).
  */
 import { useState, type FormEvent } from 'react';
-import { STATE_CATEGORIES, type LinkedCondition, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef } from '../../../core/contracts/method';
+import { STATE_CATEGORIES, type LinkedCondition, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef, type WorkflowStateDef } from '../../../core/contracts/method';
 import { declareAllTransitions, makeFree, move, removeState, removeWorkflow, uniqueKey } from '../../../core/studio/editing';
 import { BLANK_WORKFLOW_MODEL_ID, LINKED_REQUIRE_LABELS, WORKFLOW_MODELS, joinLinked, newLinkedCondition, splitLinked, withLinkedRequire, workflowFromModel, workflowModel } from '../../../core/studio/workflow-models';
 import { addPassage, duplicatePassage, duplicateWorkflow } from '../../../core/studio/workflow-graph';
 import { reservationWords } from '../../../core/domain/passage-who';
 import { linkChoices } from '../../../core/studio/link-choices';
-import { openPassage } from '../../../core/domain/workflow';
+import { openPassage, reserveGaps } from '../../../core/domain/workflow';
 import { Button } from '../../components/ui';
 import { plural } from '../../components/text';
 import { ConditionsEditor } from './ConditionsEditor';
@@ -326,7 +326,7 @@ function TransitionCard({
           </div>
         )}
       </div>
-      <PassageReserve t={t} def={def} idBase={[...base]} onChange={onChange} />
+      <PassageReserve t={t} def={def} workflow={workflow} idBase={[...base]} onChange={onChange} />
       {open && (
         <p className="banner banner-warning" data-open-passage>
           {t.conditions?.length ? 'Ces conditions n’ont pas d’effet' : 'Cette réserve n’a pas d’effet'} : la ligne « {transitionLine(open, workflow, def.projectRoles).title} » laisse déjà passer sans condition. Retirez cette ligne, ou limitez-la aux autres
@@ -346,8 +346,15 @@ function TransitionCard({
   );
 }
 
+/** Un statut qui clôt l'élément n'a plus de durée conseillée (D-632). */
+function withCategory(s: WorkflowStateDef, category: StateCategory): WorkflowStateDef {
+  const { maxDays, ...rest } = s;
+  return { ...rest, category, ...(maxDays && category !== 'done' && category !== 'cancelled' ? { maxDays } : {}) };
+}
+
 /** À qui ce passage est réservé (D-631). */
-function PassageReserve({ t, def, idBase, onChange }: { t: TransitionDef; def: MethodDefinition; idBase: (string | number)[]; onChange: (t: TransitionDef) => void }) {
+function PassageReserve({ t, def, workflow, idBase, onChange }: { t: TransitionDef; def: MethodDefinition; workflow: WorkflowDef; idBase: (string | number)[]; onChange: (t: TransitionDef) => void }) {
+  const gaps = openPassage(workflow, t) ? [] : reserveGaps(workflow, t);
   const { roles: own = [], ...open } = t;
   const roles = def.projectRoles ?? [];
   // Un rôle retiré de la méthode reste montré : sa case se décoche.
@@ -389,6 +396,11 @@ function PassageReserve({ t, def, idBase, onChange }: { t: TransitionDef; def: M
       <p className="muted small">
         {own.length === 0 && !t.otherPerson ? 'Rien de coché : tout le monde peut le faire. ' : ''}Dans un projet partagé avec une équipe, le passage est refusé aux autres. Sur un ordinateur seul, il reste permis et le Journal le note.
       </p>
+      {gaps.length > 0 && (
+        <p className="banner banner-warning" data-reserve-gaps>
+          Un autre passage vers ce statut reste ouvert à tous depuis {gaps.map((k) => `« ${workflow.states.find((s) => s.key === k)?.label ?? k} »`).join(', ')}. Retirez-le, ou réservez-le aussi.
+        </p>
+      )}
     </div>
   );
 }
@@ -497,7 +509,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
                   aria-label={`Catégorie du statut ${s.label}`}
                   value={s.category}
                   onChange={(e) =>
-                    setWf({ ...workflow, states: workflow.states.map((x, j) => (j === i ? { ...x, category: e.target.value as StateCategory } : x)) })
+                    setWf({ ...workflow, states: workflow.states.map((x, j) => (j === i ? withCategory(x, e.target.value as StateCategory) : x)) })
                   }
                 >
                   {STATE_CATEGORIES.map((c) => (

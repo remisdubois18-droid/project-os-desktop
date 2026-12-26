@@ -211,7 +211,7 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
       const data = ev.data as { comment?: string; derogation?: { reason: string }; reserved?: string } | null;
       // Champs demandés ou remplis par le passage (D-596), après le statut.
       const filled = ev.changes.slice(1).map((x) => ` ; ${label(x.field)} : ${value(x.field, x.before)} → ${value(x.field, x.after)}`).join('');
-      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — exception justifiée : « ${data.derogation.reason} »${filled}`;
+      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — exception justifiée : « ${data.derogation.reason} »${filled}${data.reserved ? ` ; ${data.reserved}` : ''}`;
       return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${data?.comment ? ` — « ${data.comment} »` : ''}${filled}${data?.reserved ? ` ; ${data.reserved}` : ''}`;
     }
     case 'updated':

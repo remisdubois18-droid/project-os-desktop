@@ -2,6 +2,7 @@
  * Mots français du contenu d'une méthode : libellés des notions du format et phrases qui décrivent un champ ou une mise à jour. Une
  * seule source pour le Studio, la page d'une version et la fiche imprimée (D-598).
  */
+import { advisedDays } from '../domain/state-stay';
 import type { FieldValue } from '../contracts/entities';
 import type { FieldDef, FieldType, MethodDefinition, RoleKey, RollupDef, StateCategory, TransitionEffect, ViewDef, ViewKind, WorkflowStateDef } from '../contracts/method';
 import { displayValue } from '../domain/fields';
@@ -60,7 +61,7 @@ export const EFFECT_LABELS: Record<TransitionEffect['to'], string> = {
 };
 
 /** Consigne et durée conseillée d'un statut (D-632), en phrases. */
-export const stateAdvice = (s: Pick<WorkflowStateDef, 'description' | 'maxDays'>): string[] => [...(s.description ? [s.description] : []), ...(s.maxDays ? [`Durée conseillée : ${plural(s.maxDays, 'jour', 'jours')}.`] : [])];
+export const stateAdvice = (s: Pick<WorkflowStateDef, 'category' | 'description' | 'maxDays'>): string[] => [...(s.description ? [s.description] : []), ...(advisedDays(s) ? [`Durée conseillée : ${plural(advisedDays(s)!, 'jour', 'jours')}.`] : [])];
 
 export function describeEffect(e: TransitionEffect, fields: readonly FieldDef[]): string {
   const f = fields.find((x) => x.key === e.field);
