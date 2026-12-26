@@ -287,6 +287,10 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
       if (main) focusZone(main);
     }
   };
+  const clearAll = (e: { detail: number }) => {
+    giveBack(e);
+    onClear();
+  };
   return (
     <div
       className="toasts"
@@ -297,7 +301,7 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
       }}
     >
       {toasts.length > 1 && (
-        <button type="button" className="toasts-clear" onClick={(e) => { giveBack(e); onClear(); }}>
+        <button type="button" className="toasts-clear" onClick={clearAll}>
           Tout fermer
         </button>
       )}
