@@ -125,8 +125,8 @@ test('grand zoom : rien ne dépasse, le contenu paraît sur le premier écran, l
   await zoom(app, page, 150);
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('.sidebar')).toBeHidden();
-  const colonnes = await page.evaluate(`[...document.querySelectorAll('.kanban-cards')].filter((c) => c.getBoundingClientRect().right <= innerWidth).length`);
-  expect(colonnes).toBeGreaterThanOrEqual(3);
+  // Le menu vient de se replier : les colonnes prennent sa place au rendu suivant.
+  await expect.poll(() => page.evaluate(`[...document.querySelectorAll('.kanban-cards')].filter((c) => c.getBoundingClientRect().right <= innerWidth).length`)).toBeGreaterThanOrEqual(3);
   // Le clavier était dans le menu quand il se replie : il passe au bouton « Menu », jamais perdu.
   await zoom(app, page, 100);
   // La page connaît sa nouvelle largeur avant que le menu ne reparaisse : tant qu'il est caché, il ne prend pas le focus.

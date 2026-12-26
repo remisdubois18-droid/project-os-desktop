@@ -394,20 +394,33 @@ export function ReminderCenter() {
     };
   }, []);
 
-  const readSettings = () =>
-    call('shell.getReminderSettings').then(
-      (s) => setSettings(viewOf(s)),
-      () => setSettings(UNAVAILABLE),
+  // Choix changés à la suite (flèches du clavier) : seule la réponse au dernier geste s'affiche. Une réponse plus ancienne, ou une
+  // relecture partie avant ce geste, ferait revenir le choix en arrière.
+  const settingsTurn = useRef(0);
+  const leadTurn = useRef(0);
+  const enabledTurn = useRef(0);
+  const ifLast = (turn: { current: number }, mine: number, show: () => void) => {
+    if (turn.current === mine) show();
+  };
+
+  const readSettings = () => {
+    const mine = settingsTurn.current;
+    return call('shell.getReminderSettings').then(
+      (s) => ifLast(settingsTurn, mine, () => setSettings(viewOf(s))),
+      () => ifLast(settingsTurn, mine, () => setSettings(UNAVAILABLE)),
     );
+  };
   // « Me prévenir » : réglage du poste, relu avec les autres ; non pris en charge (hors application de bureau) : 3 jours.
-  const readLead = () =>
-    call('shell.getBoardReminderSettings').then(
+  const readLead = () => {
+    const [lead, enabled] = [leadTurn.current, enabledTurn.current];
+    return call('shell.getBoardReminderSettings').then(
       (s) => {
-        setLead(s.leadDays);
-        setBoardEnabled(s.enabled);
+        ifLast(leadTurn, lead, () => setLead(s.leadDays));
+        ifLast(enabledTurn, enabled, () => setBoardEnabled(s.enabled));
       },
-      () => setLead(DEFAULT_LEAD),
+      () => ifLast(leadTurn, lead, () => setLead(DEFAULT_LEAD)),
     );
+  };
   useEffect(() => {
     void readSettings();
     void readLead();
@@ -416,9 +429,10 @@ export function ReminderCenter() {
   // Le changement s'applique tout de suite à l'écran ; la valeur écrite par le poste le confirme, une erreur est dite et le réglage relu.
   const change = (patch: Partial<ReminderSettings>) => {
     setSettingsError(null);
+    const mine = ++settingsTurn.current;
     setSettings((prev) => ({ ...prev, ...patch }));
     call('shell.setReminderSettings', patch).then(
-      (s) => setSettings(viewOf(s)),
+      (s) => ifLast(settingsTurn, mine, () => setSettings(viewOf(s))),
       (e) => {
         setSettingsError(toApiError(e));
         void readSettings();
@@ -429,9 +443,10 @@ export function ReminderCenter() {
   // Le délai s'applique aux cartes déjà chargées : rien n'est relu.
   const changeLead = (leadDays: BoardLeadDays) => {
     setSettingsError(null);
+    const mine = ++leadTurn.current;
     setLead(leadDays);
     call('shell.setBoardReminderSettings', { leadDays }).then(
-      (s) => setLead(s.leadDays),
+      (s) => ifLast(leadTurn, mine, () => setLead(s.leadDays)),
       (e) => {
         setSettingsError(toApiError(e));
         void readLead();
@@ -441,9 +456,10 @@ export function ReminderCenter() {
   // La notification des cartes : le changement s'applique à l'écran, la valeur écrite par le poste le confirme.
   const changeBoardEnabled = (enabled: boolean) => {
     setSettingsError(null);
+    const mine = ++enabledTurn.current;
     setBoardEnabled(enabled);
     call('shell.setBoardReminderSettings', { enabled }).then(
-      (s) => setBoardEnabled(s.enabled),
+      (s) => ifLast(enabledTurn, mine, () => setBoardEnabled(s.enabled)),
       (e) => {
         setSettingsError(toApiError(e));
         void readLead();
