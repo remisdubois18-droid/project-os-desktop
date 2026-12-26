@@ -28,6 +28,7 @@ import {
   type TrialProject,
   type TrialScenario,
 } from '../../../core/studio/trial';
+import { tied } from '../../../core/domain/spacing';
 
 export const TRIAL_INTRO = 'Ceci est un projet d’essai : il n’existe qu’à l’écran. Rien n’est enregistré et aucun projet n’est créé.';
 export const TRIAL_RULES_NOTE =
@@ -160,7 +161,7 @@ export function diffSentences(lines: readonly ScenarioDiffLine[], nameA: string,
     const why = l.because.length === 0 ? '' : ` ${l.because.length > 1 ? 'Règles' : 'Règle'} de la méthode : ${l.because.map((r) => `« ${r} »`).join(', ')}.`;
     // Tranche l3-2 : un point présent d'un seul côté dit qui en décide ; un point sans rôle ne dit rien de plus (comportement d'avant).
     const who = l.kind === 'point' && l.decider ? ` ${deciderWords(l.decider)}.` : '';
-    return head + body + why + who;
+    return tied(head + body + why + who);
   });
 }
 

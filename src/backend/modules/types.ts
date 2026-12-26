@@ -197,6 +197,8 @@ export interface ManagedFilesDeclaration {
    * contenu est gardé par l'application, sans fichier à montrer (`workspace/kept-contents.ts`).
    */
   locate?: (session: WorkspaceSession, relativePath: string, sha256: string, id: string) => string | null;
+  /** Place du fichier dans le dossier commun de l'entreprise réglé sur ce poste, même quand l'application en garde aussi le contenu ; `null` : pas de dossier commun. */
+  sharedPlace?: (session: WorkspaceSession, relativePath: string) => string | null;
 }
 
 /**

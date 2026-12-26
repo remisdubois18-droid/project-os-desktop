@@ -834,7 +834,8 @@ transcription en ligne, cochez « J’accepte que ces données soient envoyées 
 - Sous **Connexions de l’Espace de travail**, vous pouvez aussi régler, désactiver ou retirer un service.
 - La transcription livrée avec Project OS travaille sur ce poste, sans adresse ni clé. Le bouton s’appelle alors **Vérifier le moteur**.
 - Un service marqué « Conçu » ne peut pas être activé.
-- Pour un service marqué « Testé sur serveur simulé », contrôlez la liaison avec votre propre compte par **Tester la connexion**.
+- « À essayer avec votre compte » ou « À essayer sur ce poste » : ce service n’a pas encore été vérifié en vrai. Contrôlez la liaison par
+  **Tester la connexion**, puis faites un essai avant de compter dessus.
 - Les clés restent dans le coffre de ce poste, jamais dans l’Espace de travail.
 
 ## Assistant « Réunion — actions »
@@ -846,20 +847,23 @@ Il se trouve dans la rubrique **Assistant IA** du projet, volet **Fiche projet**
 2. Collez ou relisez le **Compte rendu (texte envoyé)**.
 3. Cliquez sur **Voir les données envoyées** : l’aperçu montre la destination et le contenu exact.
 4. Cliquez sur **Envoyer à …**. La réponse devient des propositions, et rien n’est encore créé.
-5. Sur chaque proposition, choisissez **Valider** ou **Rejeter**.
+5. Sur chaque proposition, choisissez **Accepter** ou **Rejeter**. S’il manque un champ obligatoire, remplissez-le d’abord sur la carte.
 
-![Propositions tirées d’un compte rendu, à valider ou à rejeter](images/img-ia-propositions.webp)
+![Propositions tirées d’un compte rendu, à accepter ou à rejeter](images/img-ia-propositions.webp)
 
 **À savoir :**
 
-- Si une proposition ressemble à un élément existant ou le contredit, **Valider** demande une confirmation. Vérifiez, puis cliquez
+- Si une proposition ressemble à un élément existant ou le contredit, **Accepter** demande une confirmation. Vérifiez, puis cliquez
   sur **J’ai vérifié : accepter**.
-- Si un point n’a pas été arrêté en séance, il est marqué « À confirmer ». Après **Valider**, cliquez sur **Je confirme : accepter**.
+- Si un point n’a pas été arrêté en séance, il est marqué « À confirmer ». Après **Accepter**, cliquez sur **Je confirme : accepter**.
+- La date de la réunion choisie part avec le texte. Sans réunion, ou si l’accord ne la prévoit pas encore, c’est la date
+  du jour.
 - Avec une réunion source, vous pouvez aussi traiter les propositions dans l’onglet **Propositions** de la réunion, point par point.
   Voir le [chapitre 9](09-reunions-enregistrements.md).
 - Les éléments créés paraissent ensuite dans ce même onglet, sous « Éléments produits par cette réunion ».
 - Si la méthode a plusieurs types d’action, choisissez celui à créer dans **Type des propositions**.
-- Le tableau **Envois** garde la date, la destination et le résultat de chaque demande.
+- Le tableau **Envois** réunit les questions, les résumés et les demandes « Réunion — actions » du projet. Il garde la date, la destination
+  et le résultat, jamais le contenu. **Tous mes projets** a sa propre liste, dans la rubrique **Assistant IA**.
 - La méthode du projet doit avoir un type d’action.
 
 ## Les cinq assistants : à quoi sert chacun
@@ -901,8 +905,9 @@ L’aperçu montre ce qui part, avant l’envoi. Selon l’assistant, vous y lis
 Cliquez ensuite sur **Envoyer à …**. Un aperçu sert pour un seul envoi, pendant quinze minutes. Si les données ont changé entre-temps,
 l’envoi est refusé : refaites l’aperçu.
 
-Dans une conversation, l’aperçu s’affiche à la première question. Les questions suivantes partent directement. L’aperçu revient si vous
-changez de connexion ou de modèle, ou si vous ouvrez une nouvelle conversation.
+Dans une conversation, l’aperçu s’affiche à la première question. Les questions suivantes partent directement, tant que la connexion, le
+modèle et les données jointes restent les mêmes. Sinon, l’aperçu revient avec « Ce qui part a changé ». La conversation reste là quand vous
+changez de rubrique, jusqu’à la fermeture de l’Espace de travail.
 
 ### Retrouver ses réponses et sa consommation
 
@@ -910,7 +915,8 @@ Vos questions et les réponses sont gardées sur ce poste, et dans ses sauvegard
 conversation.
 
 - **Reposer cette question** remet la question dans le champ. Rien ne part tout seul.
-- **Effacer cette réponse** efface la question et la réponse, après confirmation. La trace de l’envoi reste, sans contenu.
+- **Effacer cette réponse** efface la question et la réponse, après confirmation. La trace de l’envoi reste, sans contenu. Si une
+  conversation ouverte montre cette réponse, elle se ferme.
 - **Arrêter**, **Copier la réponse** et **Reprendre la conversation** sont expliqués plus haut, dans « Arrêter, copier, reprendre ».
 
 La consommation du mois s’affiche dans **Assistant IA**, sous la connexion, dès la première demande. Elle compte les demandes et les
@@ -955,15 +961,17 @@ Par défaut, l’assistant « Projet » n’envoie que le minimum :
 
 - votre question, et les échanges précédents de la même conversation ;
 - le nom du projet et son étape ;
-- pour chaque élément : sa référence, son type, son titre, son état, son étape et ses dates.
+- pour chaque élément : sa référence, son type, son titre, son statut, son étape et ses dates.
 
 Le cadre **Données envoyées à l’IA**, dans **Services d’IA**, ajoute ce que vous cochez :
 
 | Case | Ce qui part en plus |
 |---|---|
-| **Textes longs** | Le contenu des champs de texte long, comme la description, coupé à 1 500 caractères par champ |
+| **Textes longs** | Le contenu des champs de texte long, comme la description, coupé à 1 500 caractères par champ. Avec « Tous les projets » : de courts extraits |
 | **Personnes** | Les noms saisis dans les champs « personne » : responsable, demandeur… |
-| **Montants** | Les montants prévu, commandé et payé des lignes budgétaires, et les autres montants du budget et des risques |
+| **Montants** | Les montants prévu, commandé et payé des lignes budgétaires, et les autres montants du budget, des virements et des risques. Avec « Tous les projets » : les seuls totaux de chaque projet |
+
+Les cases montrent le réglage en place. Il est commun à toutes les connexions.
 
 1. Cochez les données voulues, puis cliquez sur **Enregistrer le réglage**.
 2. Sous « Accord de chaque connexion pour ces données », cochez l’accord de chaque connexion.
@@ -1018,7 +1026,7 @@ remise en clair sur ce poste, avec les vrais noms.
 | « Secret 1 » | Un mot de passe ou une clé annoncés |
 
 Les noms connus sont le vôtre et ceux de la **Liste des personnes**, avec leurs autres écritures. S’y ajoutent les noms du projet : champs
-« personne » et auteurs des éléments.
+« personne » et auteurs des éléments. Les participants et les intervenants des réunions sont remplacés par leur nom entier seulement.
 
 ### Relire ce qui part
 

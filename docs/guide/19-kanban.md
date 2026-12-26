@@ -851,7 +851,7 @@ Depuis le tableau, le message « Carte archivée » propose **Annuler**.
 La carte revient à sa place. Si sa colonne n’est plus là, l’écran dit où la carte est revenue.
 Si la colonne dépasse alors sa limite, l’écran le signale sans bloquer.
 
-Vous pouvez aussi passer par la recherche. Cochez **Chercher aussi dans les éléments archivés** et ouvrez la carte.
+Vous pouvez aussi passer par la recherche. Cochez **Chercher aussi dans les éléments archivés et les projets clôturés** et ouvrez la carte.
 Puis cliquez sur **Restaurer** dans sa fiche.
 
 **À savoir :**

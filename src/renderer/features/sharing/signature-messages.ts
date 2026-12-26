@@ -60,6 +60,7 @@ export type PreviewAction = { kind: 'resume' } | { kind: 'recognize'; label: str
 export function previewAction(state: SignerState): PreviewAction {
   if (canResume(state)) return { kind: 'resume' };
   if (state === 'unknown') return { kind: 'recognize', label: 'Reconnaître cette personne' };
+  if (state === 'retired') return { kind: 'recognize', label: 'Reconnaître de nouveau cette personne' };
   return { kind: 'none', reason: signatureAdvice(state) ?? '' };
 }
 
@@ -106,12 +107,15 @@ export function retireConfirm(label: string): { title: string; body: string[]; c
   };
 }
 
-/** Texte de la fenêtre « Reconnaître cette personne » : le nom écrit dans le fichier (non vérifié) et le repère de son ordinateur. */
-export function recognizeView(sig: Pick<ProjectFileSignature, 'name' | 'short'>): { title: string; lines: string[]; nameLabel: string; confirm: string; short: string } {
+/** Texte de la fenêtre « Reconnaître cette personne » : le nom écrit dans le fichier (non vérifié), ou celui donné ici autrefois, et le repère de son ordinateur. */
+export function recognizeView(sig: Pick<ProjectFileSignature, 'name' | 'short' | 'state'>): { title: string; lines: string[]; nameLabel: string; confirm: string; short: string } {
+  const again = sig.state === 'retired';
   return {
-    title: 'Reconnaître cette personne',
+    title: again ? 'Reconnaître de nouveau cette personne' : 'Reconnaître cette personne',
     lines: [
-      'Ce fichier est signé par un ordinateur que le vôtre ne connaît pas. Le nom ci-dessous est celui qui est écrit dans le fichier : il n’est pas vérifié.',
+      again
+        ? 'Vous aviez choisi de ne plus reconnaître l’ordinateur qui a signé ce fichier. Si vous continuez, tous ses fichiers seront de nouveau acceptés. Le nom ci-dessous est celui sous lequel vous le reconnaissiez.'
+        : 'Ce fichier est signé par un ordinateur que le vôtre ne connaît pas. Le nom ci-dessous est celui qui est écrit dans le fichier : il n’est pas vérifié.',
       'Demandez à la personne, de vive voix ou par un message que vous avez reçu d’elle, le repère de son ordinateur (dans « Partage de projets », « Le repère de mon ordinateur »). Cliquez sur « C’est bien cette personne » seulement si c’est le même que celui-ci. Ne le demandez pas en le lisant dans le fichier.',
     ],
     nameLabel: 'Le nom sous lequel vous la reconnaissez',

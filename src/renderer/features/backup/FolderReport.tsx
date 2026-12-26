@@ -8,6 +8,10 @@ import { plural } from '../../components/text';
 const NAMES_SHOWN = 5;
 const namesOf = (names: readonly string[]) => `${names.slice(0, NAMES_SHOWN).join(', ')}${names.length > NAMES_SHOWN ? ` et ${plural(names.length - NAMES_SHOWN, 'autre', 'autres')}` : ''}`;
 
+/** Ce que la sauvegarde ne prend pas dans un dossier de projet : dit à chaque fois, pour que personne ne compte dessus. */
+export const OTHER_FILES_NOTE =
+  'Les autres fichiers que vous avez posés vous-même dans un dossier de projet n’y sont pas : ajoutez-les au projet, ou copiez-les ailleurs. Le texte des comptes rendus est sauvegardé, mais pas leurs fichiers Word du dossier « Comptes rendus ».';
+
 /** Une phrase par projet qui a son dossier, puis une pour tous les autres. `others` : projets rangés dans l'Espace de travail. */
 export function FolderReport({ folders, others }: { folders: readonly ProjectFolderBackupReport[]; others: number }) {
   if (folders.length === 0) return null;
@@ -16,7 +20,7 @@ export function FolderReport({ folders, others }: { folders: readonly ProjectFol
     ...(f.missing.length > 0 ? [`${f.name} : ${f.missing.length === 1 ? 'un fichier n’est pas' : 'des fichiers ne sont pas'} dans cette sauvegarde : ${namesOf(f.missing)}.${f.message === null ? '' : ` ${f.message}`} Le reste est sauvegardé.`] : []),
   ]);
   const right = [
-    ...folders.filter((f) => f.taken && f.missing.length === 0).map((f) => `${f.name} : les fichiers de son dossier sont sauvegardés.`),
+    ...folders.filter((f) => f.taken && f.missing.length === 0).map((f) => `${f.name} : les documents et les pièces jointes de son dossier sont sauvegardés.`),
     ...(others > 0 ? [`${others === 1 ? 'L’autre projet est rangé' : `Les ${others} autres projets sont rangés`} dans l’Espace de travail : ${others === 1 ? 'ses' : 'leurs'} fichiers sont sauvegardés.`] : []),
   ];
   return (
@@ -36,6 +40,11 @@ export function FolderReport({ folders, others }: { folders: readonly ProjectFol
             <li key={n}>{n}</li>
           ))}
         </ul>
+      )}
+      {folders.length > 0 && (
+        <p className="muted small" data-testid="backup-folders-others">
+          {OTHER_FILES_NOTE}
+        </p>
       )}
     </>
   );
