@@ -1,8 +1,10 @@
 /** Petites suites de lots réunies dans une plus large (D-534) : mêmes lots, bien moins de fichiers, et jamais un lot perdu en route. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FOLDER_LIMITS, GROUP_LOTS, HEAD_FILE, parseRunName, runName, runsOf, toGroup } from '../../src/backend/modules/team/transport/folder/layout';
+import { FOLDER_LIMITS, GROUP_LOTS, HEAD_FILE, openContainer, packContainer, packSmaller, parseRunName, runName, runsOf, toGroup, UNPACKED_BYTES } from '../../src/backend/modules/team/transport/folder/layout';
 import { FolderTransport, GROUP_RULES, TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
 import { sharedFolders, SharedFolders } from '../../src/backend/shared/folders';
 import { openFile } from '../../src/backend/shared/files-io';
@@ -181,7 +183,7 @@ describe('réunies dans le dossier', () => {
     await reunir(a);
     const grande = e.dossier(a.deviceId, projet, large(a)!);
     GROUP_RULES.keepMs = -Infinity;
-    for (const taille of [0, 5_000]) {
+    for (const taille of [0, 1_000]) {
       truncateSync(grande, taille);
       const encore = e.poste(a.deviceId);
       await encore.transport.heads(jamais);
@@ -193,11 +195,83 @@ describe('réunies dans le dossier', () => {
       GROUP_RULES.keepMs = regles.keepMs;
       await reunir(encore);
       GROUP_RULES.keepMs = -Infinity;
-      expect(readFileSync(grande).length).toBeGreaterThan(5_000);
+      expect(readFileSync(grande).length).toBeGreaterThan(1_000);
     }
     await reunir(a);
     expect(suites(a)).toHaveLength(11);
     expect(textes(await toutLire(b, a))).toEqual(textes(lots(1, 60)));
+  });
+});
+
+describe('réunies et compressées', () => {
+  /** Comme un vrai lot : le contenu est chiffré, donc sans répétition. */
+  const vrai = (n: number, taille = 1_800): Uint8Array => Buffer.from(JSON.stringify({ ...(JSON.parse(Buffer.from(lot(n)).toString('utf8')) as object), data: randomBytes(taille).toString('base64') }));
+  const lire = (p: Poste, nom: string) => openContainer({ teamId: e.teamId, deviceId: p.deviceId, scope: projet, name: nom }, readFileSync(e.dossier(p.deviceId, projet, nom)));
+
+  it('un tiers de place en moins, et chaque lot rendu octet pour octet', async () => {
+    const [a, b] = [e.poste(), e.poste()];
+    const envois = Array.from({ length: 60 }, (_, i) => vrai(i + 1));
+    for (const [i, x] of envois.entries()) await a.transport.append(projet, i + 1, [x], jamais);
+    const taille = () => suites(a).reduce((n, f) => n + readFileSync(e.dossier(a.deviceId, projet, f)).length, 0);
+    const avant = taille();
+    await reunir(a);
+    expect(suites(a)).toHaveLength(11);
+    const grande = readFileSync(e.dossier(a.deviceId, projet, large(a)!)).length;
+    expect(grande).toBeLessThan((avant * 50) / 60 * 0.7);
+    expect((await toutLire(b, a)).map(octets)).toEqual(envois.map(octets));
+  });
+
+  it('coupée ou changée n’importe où : aucun lot faux n’en sort, et les petites suffisent encore', { timeout: 60_000 }, async () => {
+    GROUP_RULES.keepMs = regles.keepMs;
+    const a = e.poste();
+    const envois = Array.from({ length: 55 }, (_, i) => vrai(i + 1, 200));
+    for (const [i, x] of envois.entries()) await a.transport.append(projet, i + 1, [x], jamais);
+    await a.transport.group(jamais);
+    const chemin = e.dossier(a.deviceId, projet, large(a)!);
+    const bon = readFileSync(chemin);
+    for (let i = 0; i < 40; i++) {
+      const ou = Math.floor((bon.length * i) / 40);
+      const change = Buffer.from(bon);
+      change[ou]! ^= 0x5a;
+      for (const faux of [change, bon.subarray(0, ou)]) {
+        writeFileSync(chemin, faux);
+        for (const [n, part] of (lire(a, large(a)!) ?? []).entries()) if (part !== null) expect(octets(part)).toBe(octets(envois[n]!));
+        if (i % 10 === 0) expect((await toutLire(e.poste(), a)).map(octets)).toEqual(envois.map(octets));
+      }
+    }
+  });
+
+  it('un fichier qui se développerait sans fin compte comme abîmé', () => {
+    const de = { teamId: e.teamId, deviceId: e.teamId, scope: projet, name: runName(1, 2) };
+    const [tete] = [Buffer.from('{"format":"project-os/team-container","version":2}\n')];
+    expect(openContainer(de, Buffer.concat([tete, gzipSync(Buffer.alloc(UNPACKED_BYTES + 1, 'a'))]))).toBeNull();
+  });
+
+  it('une suite réunie avant la compression se relit toujours, et se réunit aux autres', async () => {
+    const a = e.poste();
+    await a.transport.append(projet, 1, lots(1, 130), jamais);
+    await a.transport.append(projet, 131, lots(131, 260), jamais);
+    await unParUn(a, 261, 262);
+    const nom = runName(1, 130);
+    expect(readFileSync(e.dossier(a.deviceId, projet, nom))).toEqual(Buffer.concat(packContainer({ teamId: e.teamId, deviceId: a.deviceId, scope: projet, name: nom }, lots(1, 130))));
+    await reunir(a);
+    expect(suites(a)[0]).toBe(runName(1, 260));
+    expect(textes(await toutLire(e.poste(), a))).toEqual(textes(lots(1, 262)));
+  });
+
+  it('des suites qui ne se rouvriraient plus ensemble restent chacune à part', { timeout: 60_000 }, async () => {
+    const a = e.poste();
+    // Très compressibles : le fichier est petit, ses lots ne le sont pas.
+    const gros = Array.from({ length: 60 }, (_, i) => lot(i + 1, 'a', 400 * 1024));
+    for (let de = 1; de <= 60; de += 10) {
+      const nom = runName(de, de + 9);
+      await a.transport.append(projet, de, gros.slice(de - 1, de + 9), jamais);
+      writeFileSync(e.dossier(a.deviceId, projet, nom), Buffer.concat(await packSmaller({ teamId: e.teamId, deviceId: a.deviceId, scope: projet, name: nom }, gros.slice(de - 1, de + 9))));
+    }
+    const avant = suites(a);
+    for (let i = 0; i < 3; i++) await a.transport.group(jamais);
+    expect(suites(a)).toEqual(avant);
+    expect((await toutLire(e.poste(), a)).map(octets)).toEqual(gros.map(octets));
   });
 });
 
