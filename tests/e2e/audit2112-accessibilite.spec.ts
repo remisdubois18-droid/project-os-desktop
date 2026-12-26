@@ -217,8 +217,7 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   await ongletProjet(page, 'Kanban', { exact: true });
   const ouvrir = page.locator('.kanban-card-open');
   const tabulables = page.locator('.kanban-card-open:not([tabindex="-1"])');
-  const total = await ouvrir.count();
-  expect(total).toBeGreaterThan(5);
+  await expect.poll(() => ouvrir.count()).toBeGreaterThan(5);
   const groupes = await page.locator('.kanban-cards:has(.kanban-card)').count();
   await expect(tabulables).toHaveCount(groupes);
   await tabulables.first().focus();
