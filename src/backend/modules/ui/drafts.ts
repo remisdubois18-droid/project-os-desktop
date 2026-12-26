@@ -22,12 +22,17 @@ interface Subject {
   subjectId: string;
 }
 
-/** Projet de ce qui s'écrit (`null` : une méthode), ou le refus d'écrire. */
+/** Projet de ce qui s'écrit (`null` : une méthode ou un modèle), ou le refus d'écrire. */
 function projectOf(s: WorkspaceSession, p: Subject): string | null {
   if (p.kind === 'method') {
     const cut = p.subjectId.lastIndexOf('@');
     const m = s.db.get<{ status: string }>('SELECT status FROM method_versions WHERE method_key = ? AND version = ?', p.subjectId.slice(0, cut), p.subjectId.slice(cut + 1));
     if (m?.status !== 'draft') throw new PosError('FORBIDDEN', 'Cette version de la méthode n’est plus un brouillon.');
+    return null;
+  }
+  if (p.kind === 'template') {
+    const t = s.db.get<{ archived_at: string | null }>('SELECT t.archived_at FROM document_template_versions v JOIN document_templates t ON t.id = v.template_id WHERE v.id = ?', p.subjectId);
+    if (!t || t.archived_at) throw new PosError('FORBIDDEN', t ? 'Ce modèle est archivé.' : 'Ce modèle a été supprimé.');
     return null;
   }
   const item = s.items.get(p.subjectId);
@@ -73,11 +78,13 @@ export function keepDraft(s: WorkspaceSession, p: Subject & { id?: string | unde
 export function waitingDrafts(s: WorkspaceSession, of: Subject | undefined): WaitingDraft[] {
   return s.db
     .all<{ id: string; kind: DraftKind; subject_id: string; project_id: string | null; ref: string; title: string; base_version: number; open: number; updated_at: string }>(
-      `SELECT d.id, d.kind, d.subject_id, d.project_id, COALESCE(i.ref, m.version) AS ref, COALESCE(i.title, m.name) AS title, d.base_version, d.open, d.updated_at
+      `SELECT d.id, d.kind, d.subject_id, d.project_id, COALESCE(i.ref, m.version, 'v' || v.version) AS ref, COALESCE(i.title, m.name, t.name) AS title, d.base_version, d.open, d.updated_at
        FROM ui_drafts d
        LEFT JOIN items i ON d.kind = 'document' AND i.id = d.subject_id AND i.deleted_at IS NULL
        LEFT JOIN method_versions m ON d.kind = 'method' AND m.method_key || '@' || m.version = d.subject_id AND m.status = 'draft'
-       WHERE d.kept_by = ? AND (i.id IS NOT NULL OR m.method_key IS NOT NULL) AND ${of ? 'd.kind = ? AND d.subject_id = ?' : 'd.open = 1'}
+       LEFT JOIN document_template_versions v ON d.kind = 'template' AND v.id = d.subject_id
+       LEFT JOIN document_templates t ON t.id = v.template_id AND t.archived_at IS NULL
+       WHERE d.kept_by = ? AND (i.id IS NOT NULL OR m.method_key IS NOT NULL OR t.id IS NOT NULL) AND ${of ? 'd.kind = ? AND d.subject_id = ?' : 'd.open = 1'}
        ORDER BY d.updated_at DESC, d.rowid DESC`,
       ...[s.actor.id, ...(of ? [of.kind, of.subjectId] : [])],
     )
