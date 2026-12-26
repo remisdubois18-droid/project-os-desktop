@@ -112,6 +112,50 @@ export const WORKFLOW_MODELS: readonly WorkflowModel[] = [
       ],
     },
   },
+  {
+    id: 'double-controle',
+    label: 'Double contrôle : préparé puis contrôlé par une autre personne',
+    description: 'À préparer, à contrôler, à reprendre, contrôlé ; le contrôle revient à une autre personne que celle qui a préparé.',
+    workflow: {
+      initial: 'a_preparer',
+      states: [
+        { key: 'a_preparer', label: 'À préparer', category: 'todo' },
+        { key: 'a_controler', label: 'À contrôler', category: 'active', description: 'Une autre personne relit le travail avant de le déclarer contrôlé.' },
+        { key: 'a_reprendre', label: 'À reprendre', category: 'active' },
+        { key: 'controle', label: 'Contrôlé', category: 'done' },
+        { key: 'abandonne', label: 'Abandonné', category: 'cancelled' },
+      ],
+      transitions: [
+        { from: ['a_preparer', 'a_reprendre'], to: 'a_controler', label: 'Remettre au contrôle' },
+        { from: ['a_controler'], to: 'controle', label: 'Déclarer contrôlé', otherPerson: true },
+        { from: ['a_controler'], to: 'a_reprendre', label: 'Demander une reprise', commentRequired: true },
+        { from: ['controle'], to: 'a_reprendre', label: 'Rouvrir', commentRequired: true },
+        { from: ['a_preparer', 'a_controler', 'a_reprendre'], to: 'abandonne', label: 'Abandonner', commentRequired: true },
+      ],
+    },
+  },
+  {
+    id: 'anomalie',
+    label: 'Anomalie : signalée, en correction, à vérifier, corrigée',
+    description: 'Signalée, en correction, à vérifier, corrigée, écartée ; écarter ou rouvrir demande un commentaire.',
+    workflow: {
+      initial: 'signalee',
+      states: [
+        { key: 'signalee', label: 'Signalée', category: 'todo' },
+        { key: 'en_correction', label: 'En correction', category: 'active' },
+        { key: 'a_verifier', label: 'À vérifier', category: 'active' },
+        { key: 'corrigee', label: 'Corrigée', category: 'done' },
+        { key: 'ecartee', label: 'Écartée', category: 'cancelled' },
+      ],
+      transitions: [
+        { from: ['signalee'], to: 'en_correction', label: 'Prendre en charge' },
+        { from: ['en_correction'], to: 'a_verifier', label: 'Proposer la correction' },
+        { from: ['a_verifier'], to: 'corrigee', label: 'Confirmer la correction' },
+        { from: ['a_verifier', 'corrigee'], to: 'en_correction', label: 'Rouvrir', commentRequired: true },
+        { from: ['signalee', 'en_correction'], to: 'ecartee', label: 'Écarter', commentRequired: true },
+      ],
+    },
+  },
 ];
 
 /** Modèle par identifiant ; `undefined` si inconnu. */

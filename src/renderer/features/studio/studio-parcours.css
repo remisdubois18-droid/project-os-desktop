@@ -1,0 +1,52 @@
+/* Parcours des statuts (D-630) et réglages des statuts (D-632). Couleurs : jetons `--diagram-…`, comme les schémas. */
+@layer ecrans {
+.parcours { margin: var(--space-4) 0; }
+.parcours-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.parcours-shapes { display: flex; gap: var(--space-1); }
+.parcours-frame { overflow: auto; max-height: 640px; margin: var(--space-2) 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.parcours-canvas { position: relative; margin: 0 auto; }
+.parcours-canvas svg { position: absolute; inset: 0; }
+.parcours-line { fill: none; stroke: var(--diagram-line); stroke-width: 1.5; }
+.parcours-line.is-any { stroke-dasharray: 5 4; }
+.parcours-line[data-lit] { stroke: var(--primary); stroke-width: 2.5; }
+.parcours-tip { fill: context-stroke; }
+.parcours-state { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-1) var(--space-2); border: 1.5px solid var(--diagram-neutral-border); border-radius: var(--radius); background: var(--diagram-neutral-bg); color: var(--diagram-ink); font: inherit; line-height: 1.25; text-align: center; overflow: hidden; }
+.parcours-state[data-category='active'] { border-color: var(--diagram-blue-border); background: var(--diagram-blue-bg); }
+.parcours-state[data-category='done'] { border-color: var(--diagram-green-border); background: var(--diagram-green-bg); }
+.parcours-state[data-category='blocked'] { border-color: var(--diagram-red-border); background: var(--diagram-red-bg); }
+.parcours-state.is-any { border-style: dashed; background: var(--surface); }
+button.parcours-state { cursor: pointer; }
+button.parcours-state:hover { box-shadow: var(--shadow-pop); }
+button.parcours-state[aria-pressed='true'] { outline: 2px solid var(--primary); outline-offset: 2px; }
+.parcours-name { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.parcours-note { font-size: var(--size-small); }
+.parcours-passage { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 var(--space-1); border: 1px solid transparent; border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; line-height: 1.3; white-space: nowrap; }
+.parcours-passage .parcours-note { max-width: 100%; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+button.parcours-passage { border-color: var(--border); cursor: pointer; }
+button.parcours-passage:hover { border-color: var(--primary); }
+.parcours-label { display: flex; gap: var(--space-1); max-width: 100%; }
+.parcours-label > span { overflow: hidden; text-overflow: ellipsis; }
+.parcours-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--diagram-line); }
+.parcours-from { padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--surface-2); }
+.parcours-from h4 { margin: 0 0 var(--space-2); }
+.parcours-from ul { margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+.parcours-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.parcours-add select { width: auto; max-width: 100%; }
+.parcours-table { width: auto; margin: 0; }
+.parcours-table :is(th, td) { min-width: 124px; padding: var(--space-1) var(--space-2); }
+.parcours-same { background: var(--surface-2); }
+.parcours-cell { width: 100%; min-height: 32px; padding: var(--space-1) var(--space-2); border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
+.parcours-cell.is-on { border-style: solid; border-color: var(--diagram-green-border); background: var(--diagram-green-bg); color: var(--diagram-ink); }
+.parcours-cell:hover { border-color: var(--primary); }
+.parcours-cell .parcours-note { display: block; }
+.studio-state-advice { display: grid; grid-template-columns: minmax(0, 1fr) 160px 190px; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.studio-state-advice > strong { grid-column: 1 / -1; }
+.studio-later { display: inline-flex; align-items: center; gap: var(--space-1); }
+.studio-days { width: 5em; }
+.studio-checks { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.studio-state-color { display: flex; align-items: center; gap: var(--space-2); }
+.studio-state-color input { width: 44px; height: 32px; padding: 2px; }
+@media (max-width: 900px) {
+  .studio-state-advice { grid-template-columns: minmax(0, 1fr); }
+}
+}

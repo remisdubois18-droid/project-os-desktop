@@ -3,6 +3,8 @@ import { useState, type KeyboardEvent } from 'react';
 import type { LabelState } from '../../../core/contracts/api/labels';
 import type { HistoryEvent, Item, ProjectTeamRights } from '../../../core/contracts/entities';
 import { dayNumber, toIsoDate } from '../../../core/domain/dates';
+import type { WorkflowStateDef } from '../../../core/contracts/method';
+import { stayText, staysTooLong } from '../../../core/domain/state-stay';
 import { labelsOfItem } from '../../../core/domain/labels';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -13,6 +15,7 @@ import { lateDaysText } from '../../components/overdue';
 import { KanbanLabelChips } from './views/KanbanLabelChips';
 import { KanbanLabelsDialog } from './views/KanbanLabelsDialog';
 import { blockedReason } from './views/use-blocked-since';
+import './state-advice.css';
 
 export { blockedReason };
 
@@ -36,6 +39,25 @@ export function ItemBlockedBox({ item, events }: { item: Item; events: readonly 
         {at !== null && days !== null && <span className="item-blocked-since">{days === 0 ? 'depuis aujourd’hui' : `depuis ${plural(days, 'jour', 'jours')}, le ${shortDay(toIsoDate(new Date(at)))}`}</span>}
       </h3>
       {at !== null && <p>{text ?? 'Aucun motif écrit. Vous pouvez le noter dans un commentaire.'}</p>}
+    </div>
+  );
+}
+
+/** Consigne du statut et temps passé dedans (D-632). `whole` : l'historique est entier, donc un élément jamais déplacé date de sa création. */
+export function ItemStateAdvice({ item, state, events, whole }: { item: Item; state: WorkflowStateDef; events: readonly HistoryEvent[] | undefined; whole: boolean }) {
+  if (!state.description && !state.maxDays) return null;
+  const today = toIsoDate(new Date());
+  const moved = events?.some((e) => e.action === 'transitioned' && e.entityId === item.id);
+  const days = blockedReason(item, events ?? [], today).days ?? (events && whole && !moved ? Math.max(0, dayNumber(today) - dayNumber(toIsoDate(new Date(item.createdAt)))) : null);
+  const late = staysTooLong(state, days);
+  return (
+    <div className="item-state-advice" data-testid="item-state-advice">
+      {state.description && <p>{state.description}</p>}
+      {state.maxDays && days !== null && (
+        <p className={late ? 'item-stay is-late' : 'item-stay'}>
+          {late && <Sign kind="warning" />} {stayText(days, state.maxDays)}
+        </p>
+      )}
     </div>
   );
 }

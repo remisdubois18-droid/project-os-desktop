@@ -8,6 +8,7 @@
  *   un séparateur (`;`, `,`, `|`) : elle est écrite par sa clé ;
  * - référence à un objet → référence lisible de l'objet (`A-12`).
  */
+import type { PassageWho } from '../domain/passage-who';
 import type { ImportTargetOption } from '../contracts/api/imports';
 import type { FieldValue, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
@@ -62,6 +63,8 @@ export interface ValueContext {
   valueMappings?: Record<string, Record<string, string>> | undefined;
   /** Jour local, pour les mises à jour automatiques d'un changement de statut (D-596). */
   today?: string | undefined;
+  /** Passages réservés d'un élément, ou d'un élément à créer (D-631). */
+  who?: ((item: Item | null) => PassageWho) | undefined;
   /** Liste des personnes : une autre écriture lue vaut le nom de la fiche, comme à l'écriture (D-319). */
   people?: PersonResolver | undefined;
 }

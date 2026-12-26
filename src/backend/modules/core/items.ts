@@ -34,6 +34,7 @@ import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { budgetToolFields, budgetToolReadFields, paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
+import { passageWhoOf } from './passage-who';
 import { ownPersonName, settlePersonFields } from './person-names';
 
 /** Délai pour annuler un changement de statut (D-605). */
@@ -485,7 +486,7 @@ export class ItemService {
     const { def, type } = this.context(item.projectId, item.typeKey);
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
-    return transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item));
+    return transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item), passageWhoOf(this.s, def, item.projectId, () => this.lastStateAuthor(item)));
   }
 
   /** L'élément à écrire, sa révision vérifiée. Pour une annulation, les modules ont d'abord défait ce qu'ils avaient fait à cause du geste. */
@@ -531,6 +532,7 @@ export class ItemService {
         references: (v) => this.checkReferences(type, project.id, v, current.id),
         today: toIsoDate(new Date(this.s.now())),
         me: ownPersonName(this.s),
+        who: passageWhoOf(this.s, def, project.id, () => this.lastStateAuthor(current)),
       });
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });
       const { comment, derogation } = decision;
@@ -555,7 +557,7 @@ export class ItemService {
         action: 'transitioned',
         // Le statut d'abord : les lectures du Journal prennent la première ligne.
         changes: [{ field: 'state', before: current.state, after: params.to }, ...diffRecords(current.fields, values, 'fields.')],
-        data: { ref: current.ref, comment, ...(undo ? { undo } : {}), ...(derogation ? { derogation } : {}), ...Object.assign({}, ...this.s.itemTransitionFacts.map((facts) => facts(this.s, current) ?? {})) },
+        data: { ref: current.ref, comment, ...(undo ? { undo } : {}), ...(derogation ? { derogation } : {}), ...(decision.reserved ? { reserved: decision.reserved } : {}), ...Object.assign({}, ...this.s.itemTransitionFacts.map((facts) => facts(this.s, current) ?? {})) },
         correlationId: params.correlationId ?? null,
       });
       const updated = this.get(current.id);
@@ -614,6 +616,12 @@ export class ItemService {
       });
       return this.get(current.id);
     });
+  }
+
+  /** Qui a fait le changement de statut qui tient encore, sinon qui a créé l'élément (D-631). */
+  lastStateAuthor(item: Pick<Item, 'id' | 'projectId' | 'createdBy'>): { name: string; created: boolean } {
+    const last = this.lastTransition(item.projectId, item.id);
+    return last?.actor_name ? { name: last.actor_name, created: last.action === 'created' } : { name: item.createdBy, created: true };
   }
 
   /** Dernier changement de statut qui tient encore : un passage déjà annulé est sauté avec son annulation. */

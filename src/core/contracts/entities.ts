@@ -560,6 +560,8 @@ export interface TransitionOption {
    * sont vides. Une condition qui lit l'un d'eux n'est jugée qu'avec la réponse. Absent : rien à demander.
    */
   ask?: { field: string; required: boolean }[];
+  /** À qui la méthode réserve ce passage, dit sans bloquer (D-631) ; un refus est dans `reasons`. */
+  reserved?: string;
 }
 
 /* ------------------------------------------------------- Phases et jalons */

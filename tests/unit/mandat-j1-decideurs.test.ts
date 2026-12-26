@@ -68,7 +68,7 @@ describe('Rôle cité seulement par un point ou par la clôture (retouche de la 
   it('le rôle n’est plus « jamais cité » et reste compté comme utilisé (bouton « Retirer » désactivé)', () => {
     const base = methode();
     expect(projectRoleUsed(base, 'sponsor')).toBe(false);
-    expect(jamaisCite(base)).toContain('Le rôle de projet « Sponsor » n’est cité par aucune étape ni aucun jalon.');
+    expect(jamaisCite(base)).toContain('Le rôle de projet « Sponsor » n’est cité par aucune étape, aucun jalon ni aucun passage.');
     const parPoint = ok(withPointDeciderRole(base, stepKey, 'pt_revue', 'sponsor'));
     expect(projectRoleUsed(parPoint, 'sponsor')).toBe(true);
     expect(jamaisCite(parPoint).some((m) => m.includes('« Sponsor »'))).toBe(false);
