@@ -26,14 +26,18 @@ function presentationsOf(def: MethodDefinition): ReadonlyMap<string, Shown> {
   const budget = finance === undefined ? undefined : validateFinanceConfig(finance).config?.budget;
   const currency = budget?.currency ?? DEFAULT_CURRENCY;
   const add = (typeKey: string, keys: readonly (string | undefined)[], unit = currency) => keys.forEach((k) => k && out.set(`${typeKey} ${k}`, { format: 'amount', unit }));
+  // Même mot court que « Délai accepté » en tête des changements.
+  const delay = (typeKey: string, key: string | undefined) => key && out.set(`${typeKey} ${key}`, { unit: 'j' });
   const buying = procurement === undefined ? null : validateProcurementConfig(procurement).config;
   for (const c of buying?.contracts ?? []) add(c.typeKey, [c.initialAmountField, c.ceilingField], buying?.currency);
   for (const c of [...(buying?.amendments ?? []), ...(buying?.pieces ?? [])]) add(c.typeKey, [c.amountField], buying?.currency);
-  for (const t of (risks === undefined ? null : validateRisksConfig(risks).config)?.types ?? []) add(t.typeKey, RISK_AMOUNT_FIELDS.map((f) => t[f]));
+  for (const t of (risks === undefined ? null : validateRisksConfig(risks).config)?.types ?? []) {
+    add(t.typeKey, RISK_AMOUNT_FIELDS.map((f) => t[f]));
+    delay(t.typeKey, t.delayField);
+  }
   for (const t of (changes === undefined ? null : validateChangesConfig(changes).config)?.types ?? []) {
     add(t.typeKey, [t.costField]);
-    // Même mot court que « Délai accepté » en tête des changements.
-    if (t.delayField) out.set(`${t.typeKey} ${t.delayField}`, { unit: 'j' });
+    delay(t.typeKey, t.delayField);
   }
   if (budget?.transfers) add(budget.transfers.typeKey, [budget.transfers.amountField]);
   for (const t of budget?.types ?? []) add(t.typeKey, BUDGET_AMOUNT_FIELDS.map((f) => t[f]));

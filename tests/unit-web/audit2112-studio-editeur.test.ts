@@ -377,13 +377,17 @@ describe('ERG-01, STU-03 : un champ tient sur une ligne', () => {
     (lignes(tree)[0]!.props.onToggle as () => void)();
     tree = rendre(FieldsEditor, props());
     expect(lignes(tree).map((l) => l.props.open)).toEqual([true, false, false]);
-    // Ajout : le champ neuf est déplié.
+    // Ajout : le champ neuf est déplié, le curseur dans son libellé.
+    const vise: string[] = [];
+    vi.stubGlobal('document', { getElementById: (id: string) => ({ focus: () => vise.push(id) }) });
     (findAll(tree, (e) => e.type === 'input' && e.props.id === 'studio-projectFields-new-label')[0]!.props.onChange as (e: unknown) => void)({ target: { value: 'Échéance' } });
     tree = rendre(FieldsEditor, props());
     (findAll(tree, (e) => e.type === 'form')[0]!.props.onSubmit as (e: unknown) => void)({ preventDefault: () => undefined });
     expect(fields).toHaveLength(4);
     tree = rendre(FieldsEditor, props());
     expect(lignes(tree).map((l) => l.props.open)).toEqual([false, false, false, true]);
+    expect(vise).toEqual(['studio-projectFields-3-label']);
+    vi.unstubAllGlobals();
   });
 
   it('STU-03 : le refus est écrit sous la ligne du bon champ, en `role="alert"`, avec le lien vers la règle de la méthode', () => {

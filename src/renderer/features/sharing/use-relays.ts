@@ -12,5 +12,17 @@ export function useRelays(): QueryState<ProjectRelayView[]> {
   const unit = useLateUnit();
   // Le service écrit l'échéance en jours de travail ; la personne peut compter ses retards en jours du calendrier (D-620).
   const data = useMemo(() => q.data?.map((r) => ({ ...r, due: { ...r.due, text: relayDueText(r, toIsoDate(new Date()), unit) } })), [q.data, unit]);
-  return { ...q, data };
+  // `error` et `status` restent des accesseurs : les lire ici dirait qu'un écran montre l'erreur, et l'encart commun se tairait.
+  return {
+    data,
+    loading: q.loading,
+    failed: q.failed,
+    reload: q.reload,
+    get error() {
+      return q.error;
+    },
+    get status() {
+      return q.status;
+    },
+  };
 }

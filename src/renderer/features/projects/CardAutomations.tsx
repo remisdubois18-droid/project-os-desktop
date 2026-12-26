@@ -19,6 +19,7 @@ import { DueRepeatSection } from './DueRepeatSection';
 import { PreviewDialog, RunMessage, type RunNote } from './views/AutomationsDialog';
 import { useAutomations, type PreviewState } from './views/use-automations';
 import type { ButtonContext } from './views/automation-run';
+import { DUE_PAUSED_NOTE, DUE_PROJECT_PAUSED_NOTE } from './views/automation-due-messages';
 import { RepeatRead } from './status-repeat/RepeatRead';
 import { BUTTON_NEW_CARD, BUTTON_PRESS, BUTTON_READ_ONLY, CARD_NONE, CARD_SECTION, runDone, runRefused, undoSentence } from './views/automation-messages';
 import './views/automation.css';
@@ -39,7 +40,7 @@ export function CardAutomations({ item, def, projectId, assignments, readOnly = 
   const message = useRef<HTMLDivElement>(null);
   const focusMessage = () => window.setTimeout(() => message.current?.focus(), 30);
   if (!applicable || ui.hidden || !ui.ready || ui.state === null) return null;
-  if (readOnly) return <RepeatRead itemId={item.id} state={ui.state} />;
+  if (readOnly) return <RepeatRead itemId={item.id} state={ui.state} notes={{ repeatPaused: DUE_PAUSED_NOTE, projectPaused: DUE_PROJECT_PAUSED_NOTE }} />;
 
   // Boutons de tous les tableaux où est la carte, tableaux ajoutés au projet compris (D-606).
   const boards = new Set(def.views.filter((v) => v.kind === 'kanban' && boardHolds(v, labelledCards(v, assignments))(item)).map((v) => v.key));

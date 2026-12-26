@@ -414,7 +414,7 @@ Cette mention est un repère pour vous, pas un retard du projet :
 
 Deux endroits vous signalent quand même la carte, tant qu’elle n’est pas terminée :
 
-- **Toutes les tâches** écrit son retard, par exemple « 4 jours de retard ».
+- **Toutes les tâches** écrit son retard, par exemple « 4 jours de travail de retard ».
 - **Rappels** la montre dans un groupe à part, décrit juste après.
 
 ## La case « Terminé » d’une carte
@@ -486,7 +486,7 @@ Une carte montre l’essentiel, sans ouvrir sa fiche. Vous y lisez, de haut en b
 
 - un bandeau rouge si la tâche est bloquée, avec le nombre de jours ;
 - les étiquettes, puis le titre ;
-- la date. Une date dépassée devient jaune et dit « 3 jours de retard ». Une carte sans statut porte la mention « Échéance dépassée » ;
+- la date. Une date dépassée devient jaune et dit « 3 jours de travail de retard ». Une carte sans statut porte la mention « Échéance dépassée » ;
 - la priorité, sauf « Normale » et « Basse », qui ne s’affichent pas ;
 - des icônes pour la description, les cases cochées (« 2/5 »), les commentaires et les pièces jointes ;
 - en bas à droite, les initiales du responsable.
