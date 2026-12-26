@@ -115,7 +115,7 @@ export function JoinDialog({ onClose }: { onClose: () => void }) {
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <DialogNote sending={runner.busy ? 'Envoi en cours. Cela peut prendre quelques secondes.' : null} missing={named && place === null ? kind : null} />
+          <DialogNote sending={runner.busy ? 'Recherche de l’invitation, puis envoi. Cela peut prendre une demi-minute.' : null} missing={named && place === null ? kind : null} />
           <Button aria-disabled={runner.busy} onClick={runner.busy ? stay : onClose}>
             Annuler
           </Button>
