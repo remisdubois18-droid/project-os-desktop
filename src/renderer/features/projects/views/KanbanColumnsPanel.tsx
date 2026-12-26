@@ -231,10 +231,10 @@ function ColumnsPanel({ projectId, columns, allColumns, onMove, placements = [],
               </form>
             ) : (
               <div className="kanban-columns-actions">
-                <Button size="sm" data-col-action="up" disabled={index === 0} aria-label={`${COLUMN_UP} « ${c.label} »`} onClick={() => move(c.id, -1)}>
+                <Button size="sm" data-col-action="up" atEdge={index === 0} aria-label={`${COLUMN_UP} « ${c.label} »`} onClick={() => move(c.id, -1)}>
                   {COLUMN_UP}
                 </Button>
-                <Button size="sm" data-col-action="down" disabled={index === sorted.length - 1} aria-label={`${COLUMN_DOWN} « ${c.label} »`} onClick={() => move(c.id, 1)}>
+                <Button size="sm" data-col-action="down" atEdge={index === sorted.length - 1} aria-label={`${COLUMN_DOWN} « ${c.label} »`} onClick={() => move(c.id, 1)}>
                   {COLUMN_DOWN}
                 </Button>
                 <Button size="sm" data-col-action="rename" aria-label={`${COLUMN_RENAME} « ${c.label} »`} onClick={() => startRename(c)}>

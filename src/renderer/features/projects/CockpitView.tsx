@@ -375,10 +375,10 @@ function DashboardPersonalization({
                   {label(x.id)}
                   {applied.added.includes(x.id) && <span className="badge badge-info"> Nouveau dans la méthode</span>}
                 </label>
-                <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter « ${label(x.id)} »`}>
+                <Button size="sm" variant="ghost" atEdge={i === 0} onClick={() => move(i, -1)} aria-label={`Monter « ${label(x.id)} »`}>
                   ↑
                 </Button>
-                <Button size="sm" variant="ghost" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre « ${label(x.id)} »`}>
+                <Button size="sm" variant="ghost" atEdge={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre « ${label(x.id)} »`}>
                   ↓
                 </Button>
               </li>

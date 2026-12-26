@@ -2,7 +2,7 @@
  * « Mon plan du jour » (D-563, UC-16) : ce que la personne choisit de faire aujourd'hui, dans son ordre, avec la durée prévue. Un élément de
  * projet y reste un élément du projet (le cocher le termine) ; une tâche personnelle ne vit que là. Ce qui n'est pas fait suit au lendemain.
  */
-import { useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { dayView, placesBack, reordered, type DayLine } from '../../../core/domain/day-plan';
 import { addDays } from '../../../core/domain/dates';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -11,6 +11,7 @@ import { minutesText, readDuration, readMinutes, TOO_LONG } from '../../../core/
 import { tracksTime } from '../../../core/timesheets/convert';
 import { call, toApiError } from '../../api/client';
 import { nearDay } from '../../components/dates';
+import { focusNeighbourRow } from '../../components/gesture-focus';
 import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { plural } from '../../components/text';
@@ -19,7 +20,7 @@ import { writeMyDay } from '../projects/time/my-day-store';
 import type { MyDay, OwnTask } from '../../../core/contracts/api/myday';
 import { tickable, type MyWork } from './data';
 import { DayDialog, OwnTaskDialog } from './DayDialogs';
-import { ItemCheck } from './ItemGestures';
+import { ItemCheck, MENU } from './ItemGestures';
 import { QuickAdd } from './QuickAdd';
 import './day-plan.css';
 
@@ -47,6 +48,13 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
   const view = dayView(data, today);
   const defOf = (projectId: string): MethodDefinition | null => work.projects.find((p) => p.project.id === projectId)?.def ?? null;
   const act = (fn: () => Promise<unknown>, failed: string) => void fn().catch((e: unknown) => toast.error(failed, [toApiError(e).message]));
+  /** Ligne d'où part un geste de menu : le bouton « … » a le focus à ce moment, avant toute fenêtre. */
+  const from = useRef<Element | null>(null);
+  const leaving = (fn: () => void) => () => {
+    from.current = document.activeElement;
+    focusNeighbourRow(from.current, MENU);
+    fn();
+  };
   const planFor = (l: DayLine, day: string) => act(() => writeMyDay('myday.plan', { day, targets: [refOf(l)] }), 'Votre plan n’a pas changé');
   const order = (next: DayLine[] | null) => {
     if (!next) return;
@@ -70,15 +78,15 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
     const at = list.indexOf(l);
     const timed = l.item && !l.done && tracksTime(defOf(l.item.projectId) ?? NO_METHOD, l.item.typeKey);
     return [
-      ...(inPlan ? [] : [{ key: 'today', label: 'Faire aujourd’hui', onSelect: () => planFor(l, today) }]),
-      ...(l.done ? [] : [{ key: 'tomorrow', label: 'Faire demain', onSelect: () => planFor(l, addDays(today, 1)) }, { key: 'day', label: 'Choisir un jour…', onSelect: () => setMoving(l) }]),
+      ...(inPlan ? [] : [{ key: 'today', label: 'Faire aujourd’hui', onSelect: leaving(() => planFor(l, today)) }]),
+      ...(l.done ? [] : [{ key: 'tomorrow', label: 'Faire demain', onSelect: leaving(() => planFor(l, addDays(today, 1))) }, { key: 'day', label: 'Choisir un jour…', onSelect: leaving(() => setMoving(l)) }]),
       ...(timed ? [{ key: 'timer', label: 'Démarrer le minuteur', onSelect: () => act(() => writeMyDay('myday.startTimer', { itemId: l.id }), 'Le minuteur n’a pas démarré') }] : []),
       ...(inPlan && at > 0 ? [{ key: 'up', label: 'Monter', separatorBefore: true, onSelect: () => order(reordered(list, l.id, list[at - 1]!.id)) }] : []),
       ...(inPlan && at < list.length - 1 ? [{ key: 'down', label: 'Descendre', separatorBefore: at === 0, onSelect: () => order(reordered(list, l.id, list[at + 1]!.id)) }] : []),
       ...(l.own ? [{ key: 'edit', label: 'Modifier…', separatorBefore: true, onSelect: () => setEditing(l) }] : []),
       // À son échéance, une tâche personnelle revient d'elle-même dans le plan : la retirer ne ferait rien, « Faire demain » la déplace.
-      ...(l.day !== null && !(l.own && inPlan && l.dueOn !== null && l.dueOn <= today) ? [{ key: 'out', label: 'Retirer du plan', separatorBefore: !l.own, onSelect: () => act(() => writeMyDay('myday.unplan', refOf(l)), 'Votre plan n’a pas changé') }] : []),
-      ...(l.own ? [{ key: 'remove', label: 'Supprimer', onSelect: () => remove(l, list) }] : []),
+      ...(l.day !== null && !(l.own && inPlan && l.dueOn !== null && l.dueOn <= today) ? [{ key: 'out', label: 'Retirer du plan', separatorBefore: !l.own, onSelect: leaving(() => act(() => writeMyDay('myday.unplan', refOf(l)), 'Votre plan n’a pas changé')) }] : []),
+      ...(l.own ? [{ key: 'remove', label: 'Supprimer', onSelect: leaving(() => remove(l, list)) }] : []),
     ];
   };
   /** Dans un projet partagé, une case ne se montre que si la personne peut terminer l'élément. */
@@ -144,7 +152,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
           {l.own?.high && !l.done && <strong className="day-line-high">Priorité haute{notes.length > 0 ? ' · ' : ''}</strong>}
           {notes.join(' · ')}
         </span>
-        {l.done ? <span className="small muted day-line-minutes">{l.minutes === null ? '' : minutesText(l.minutes)}</span> : <MinutesField key={l.minutes ?? 0} line={l} />}
+        {l.done ? <span className="small muted day-line-minutes">{l.minutes === null ? '' : minutesText(l.minutes)}</span> : <MinutesField line={l} />}
         <MenuButton size="sm" bare floating label={<Sign kind="more" />} ariaLabel={`Actions pour « ${l.title} »`} entries={entriesOf(l, list, inPlan)} />
       </li>
     );
@@ -176,7 +184,10 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
           <ul className="day-lines">{view.done.map((l) => row(l, view.done, false))}</ul>
         </details>
       )}
-      {moving && <DayDialog title="Quel jour ?" subject={moving.title} from={today} confirm="Placer ce jour-là" onPick={(day) => planFor(moving, day)} onClose={() => setMoving(null)} />}
+      {moving && <DayDialog title="Quel jour ?" subject={moving.title} from={today} confirm="Placer ce jour-là" onPick={(day) => {
+            focusNeighbourRow(from.current, MENU);
+            planFor(moving, day);
+          }} onClose={() => setMoving(null)} />}
       {editing?.own && <OwnTaskDialog task={editing.own} onClose={() => setEditing(null)} />}
     </section>
   );
@@ -187,11 +198,14 @@ const NO_METHOD = { modules: undefined } as unknown as MethodDefinition;
 /** Durée prévue, écrite sur place : « 45 min », « 1 h 30 » ; vide, elle s'efface. */
 function MinutesField({ line }: { line: DayLine }) {
   const toast = useToast();
-  const [text, setText] = useState(line.minutes === null ? '' : minutesText(line.minutes));
+  const kept = line.minutes === null ? '' : minutesText(line.minutes);
+  const [text, setText] = useState(kept);
+  // Enregistrée ici ou ailleurs, la durée relue remplace le texte sans refaire le champ, qui garde donc le focus.
+  useEffect(() => setText(kept), [kept]);
   const save = () => {
     const minutes = text.trim() === '' ? null : readMinutes(text);
     if (text.trim() !== '' && minutes === null) {
-      setText(line.minutes === null ? '' : minutesText(line.minutes));
+      setText(kept);
       return readDuration(text) === null ? toast.error('Durée illisible', ['Écrivez par exemple 45 min ou 1 h 30.']) : toast.error('La durée n’a pas changé', [TOO_LONG]);
     }
     if (minutes === line.minutes) return setText(minutes === null ? '' : minutesText(minutes));
@@ -208,8 +222,8 @@ function MinutesField({ line }: { line: DayLine }) {
       onChange={(e) => setText(e.target.value)}
       onBlur={save}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') setText(line.minutes === null ? '' : minutesText(line.minutes));
+        if (e.key === 'Enter') save();
+        if (e.key === 'Escape') setText(kept);
       }}
     />
   );

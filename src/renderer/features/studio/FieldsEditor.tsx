@@ -12,6 +12,8 @@ import { COMPUTABLE_TYPES } from '../../../core/domain/expressions';
 import { initialFormula } from '../../../core/studio/expression-editing';
 import { changeFieldType, move, newField, uniqueKey, withoutField } from '../../../core/studio/editing';
 import { FieldInput } from '../../components/FieldInput';
+import { focusWhenReady } from '../../components/focus-when-ready';
+import { focusNeighbourRow } from '../../components/gesture-focus';
 import { Button } from '../../components/ui';
 import { CriticalityEditor } from './CriticalityEditor';
 import { DependentListEditor, FieldWhenEditors, PresentationEditor } from './FieldRulesEditor';
@@ -49,10 +51,10 @@ function OptionsEditor({ field, onChange, idBase }: { field: FieldDef; onChange:
               onChange={(e) => onChange({ ...field, options: options.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
             />
             <code className="studio-key" title={MOTS.shortName}>{o.key}</code>
-            <Button size="sm" variant="ghost" aria-label={`Monter l’option ${o.label}`} disabled={i === 0} onClick={() => onChange({ ...field, options: move(options, i, -1) })}>
+            <Button size="sm" variant="ghost" aria-label={`Monter l’option ${o.label}`} atEdge={i === 0} onClick={() => onChange({ ...field, options: move(options, i, -1) })}>
               ↑
             </Button>
-            <Button size="sm" variant="ghost" aria-label={`Descendre l’option ${o.label}`} disabled={i === options.length - 1} onClick={() => onChange({ ...field, options: move(options, i, 1) })}>
+            <Button size="sm" variant="ghost" aria-label={`Descendre l’option ${o.label}`} atEdge={i === options.length - 1} onClick={() => onChange({ ...field, options: move(options, i, 1) })}>
               ↓
             </Button>
             <label className="checkbox">
@@ -152,13 +154,13 @@ function FieldCard({
         <Button size="sm" aria-expanded={open} aria-controls={open ? detailsId : undefined} aria-label={`${open ? 'Replier' : 'Modifier'} le champ ${field.label}`} onClick={onToggle}>
           {open ? 'Replier' : 'Modifier'}
         </Button>
-        <Button size="sm" variant="ghost" aria-label={`Monter le champ ${field.label}`} disabled={index === 0} onClick={() => onMove(-1)}>
+        <Button size="sm" variant="ghost" aria-label={`Monter le champ ${field.label}`} atEdge={index === 0} onClick={() => onMove(-1)}>
           ↑
         </Button>
-        <Button size="sm" variant="ghost" aria-label={`Descendre le champ ${field.label}`} disabled={index === count - 1} onClick={() => onMove(1)}>
+        <Button size="sm" variant="ghost" aria-label={`Descendre le champ ${field.label}`} atEdge={index === count - 1} onClick={() => onMove(1)}>
           ↓
         </Button>
-        <Button size="sm" variant="danger" aria-label={`Retirer le champ ${field.label}`} onClick={onRemove}>
+        <Button size="sm" variant="danger" aria-label={`Retirer le champ ${field.label}`} data-remove="" onClick={(e) => { focusNeighbourRow(e.currentTarget, '[data-remove]', '.studio-field'); onRemove(); }}>
           Retirer
         </Button>
       </div>
@@ -341,6 +343,7 @@ export function FieldsEditor({
     onChange([...fields, created]);
     // Le champ neuf s'ouvre : on vient de l'ajouter pour le régler.
     setOpenKey(created.key);
+    focusWhenReady(() => document.getElementById(fid(...idBase, fields.length, 'label')));
     setLabel('');
     setType('text');
   };

@@ -15,8 +15,8 @@ export const FOLD_HELP = 'Replier ne change rien aux nombres ni au projet.';
 /** Un repli n'est pas un filtre : les cartes d'une colonne repliée existent, elles ne sont seulement pas dessinées. */
 export const FOLD_NOT_FILTER = 'Les cartes d’une colonne repliée ne sont pas masquées par le filtre : elles sont seulement repliées.';
 
-/** Nom accessible de la bande : entier, avec le nombre de cartes. */
-export const unfoldName = (column: string, cards: number): string => `Déplier la colonne « ${cutColumnName(column)} » (${plural(cards, 'carte', 'cartes')})`;
+/** Nom accessible de la bande : ce qu'elle montre d'abord (nom, nombre), pour que la commande vocale la trouve, puis son geste. */
+export const unfoldName = (column: string, cards: number): string => `${cutColumnName(column)} ${plural(cards, 'carte', 'cartes')} : déplier la colonne`;
 /** État de la limite écrit en mots sur la bande (jamais la couleur seule) ; `null` : pas de limite. */
 export const foldedLimitWords = (counted: number, limit: number | null, done: number): string | null => (limit === null ? null : limitHeader(counted, limit, done));
 

@@ -81,6 +81,7 @@ import { call } from '../../api/client';
 import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
 import { useMyDay } from '../projects/time/my-day-store';
 import { DayPlan } from './DayPlan';
+import { keepPlace, useReturnToPlace } from './return-place';
 import { BlockedSection } from './MyWorkBlocked';
 import { HANDED_TITLE, HandedOver, useHandedOver } from './MyWorkHanded';
 import { MyProjects } from './MyWorkProjects';
@@ -211,10 +212,10 @@ function Customizer({ home, handed, onSave, onReset, onClose, canSave, reason }:
               <input type="checkbox" checked={!e.hidden} onChange={(ev) => setList(list.map((x) => (x.key === e.key ? { ...x, hidden: !ev.target.checked } : x)))} />
               {ENCART_LABELS[e.key]}
             </label>
-            <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter « ${ENCART_LABELS[e.key]} »`}>
+            <Button size="sm" variant="ghost" atEdge={i === 0} onClick={() => move(i, -1)} aria-label={`Monter « ${ENCART_LABELS[e.key]} »`}>
               ↑
             </Button>
-            <Button size="sm" variant="ghost" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre « ${ENCART_LABELS[e.key]} »`}>
+            <Button size="sm" variant="ghost" atEdge={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre « ${ENCART_LABELS[e.key]} »`}>
               ↓
             </Button>
           </li>
@@ -244,7 +245,7 @@ export function firstNameOf(name: string | undefined): string {
 const RELOAD_KINDS = /^(project|item|board|link|meeting.*|proposal|workspace|method)$/;
 
 export function MyWorkPage() {
-  const { navigate } = useNavigation();
+  const { navigate, route } = useNavigation();
   const prefs = usePrefs();
   const toast = useToast();
   // Écran quitté : le chargement en cours cesse d'appeler le noyau (LIV-20261006-0735-U).
@@ -274,7 +275,11 @@ export function MyWorkPage() {
   const home = prefs?.home;
   const encarts = home ? visibleEncarts(home) : [...myWorkEncarts()];
   // Fiche ouverte depuis « Mon travail » (suites-v2, S33) : sa fermeture y ramène (`returnTo`) ; une sortie d'étape (onglet) n'en a pas.
-  const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId, returnTo: 'my-work' });
+  const openItem = (projectId: string, itemId: string) => {
+    keepPlace(itemId);
+    navigate({ kind: 'project', projectId, itemId, returnTo: 'my-work' });
+  };
+  useReturnToPlace(route.kind === 'my-work' ? route.anchor : undefined, !!data.data && (!!day.data || day.failed));
   // Mode (PIL-M) : choix de la personne depuis l'ouverture de l'application, sinon mode par défaut figé au premier chargement de cette personne
   // qui a des projets ; jamais changé seul par une relecture ; remis à zéro quand la personne change (`nextScopeMemory`).
   const loaded: MyWork | undefined = data.data;

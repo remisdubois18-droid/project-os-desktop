@@ -54,6 +54,8 @@ export const cardFilesBadge = (n: number): string => plural(n, 'pièce jointe', 
 /* ------------------------------------------------------------------------------------------------ Pièces jointes */
 export const CARD_FILES_TITLE = 'Pièces jointes';
 export const cardFilesCount = (n: number): string => plural(n, 'pièce jointe', 'pièces jointes');
+/** En consultation : rien à ajouter. */
+export const CARD_FILES_EMPTY_READ = 'Aucune pièce jointe.';
 export const CARD_FILES_EMPTY = 'Aucune pièce jointe. Ajoutez un fichier (PDF, image, document…) pour le garder avec l’élément.';
 export const CARD_FILES_ADD = 'Ajouter un fichier…';
 export const CARD_FILES_ADD_TITLE = 'Joindre un fichier à l’élément';

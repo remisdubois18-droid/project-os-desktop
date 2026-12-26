@@ -1,5 +1,5 @@
 /** Fenêtre « Affichage » (D-551) : regroupements, contenu des cartes, et affichages gardés sous un nom. Chaque choix se voit aussitôt. */
-import { useId, useState } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { BoardSavedView, BoardViewConfig } from '../../../../core/contracts/api/boards';
 import type { AxisChoice } from '../../../../core/domain/board-axes';
 import { CARD_DETAILS, EXTRA_FIELDS_MAX, sameDisplay, type BoardDisplay, type CardDetail, type FieldChoice } from '../../../../core/domain/board-display';
@@ -146,6 +146,25 @@ function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, on
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const box = useRef<HTMLElement>(null);
+  /** Le bouton pressé vient d'être remplacé : le focus va à ce qui prend sa place dans la ligne, sinon au bas de la partie. */
+  const goTo = (viewId: string, target: string) =>
+    requestAnimationFrame(() => (box.current?.querySelector<HTMLElement>(`[data-view-id="${viewId}"] ${target}`) ?? box.current?.querySelector<HTMLElement>('ul button, input'))?.focus());
+  const endEdit = (viewId: string) => {
+    setEditing(null);
+    goTo(viewId, '[data-gesture="rename"]');
+  };
+  const keep = (viewId: string) => {
+    setRemoving(null);
+    goTo(viewId, '[data-gesture="remove"]');
+  };
+  /** Échap ne quitte que le renommage ou la question, pas la fenêtre. */
+  const onEscape = (leave: () => void) => (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    leave();
+  };
   const run = async (write: () => Promise<unknown>, after?: () => void) => {
     setBusy(true);
     setError('');
@@ -164,18 +183,18 @@ function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, on
     if (!check.ok) return setError(check.message);
     void run(
       () => call('board.saveView', { projectId, viewKey, ...(view ? { id: view.id } : {}), name: check.name, config: view ? view.config : config }),
-      () => (view ? setEditing(null) : setName('')),
+      () => (view ? endEdit(view.id) : setName('')),
     );
   };
   const start = views.find((v) => v.isDefault)?.id ?? '';
   return (
-    <section className="kanban-views-edit" aria-labelledby={`${id}-title`}>
+    <section ref={box} className="kanban-views-edit" aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>Vues enregistrées</h3>
       <p className="small muted">Une vue enregistrée retient aussi le filtre en cours.</p>
       {views.length > 0 && (
         <ul>
           {views.map((v) => (
-            <li key={v.id} data-view-id={v.id}>
+            <li key={v.id} data-view-id={v.id} {...(editing?.id === v.id ? { onKeyDown: onEscape(() => endEdit(v.id)) } : removing === v.id ? { onKeyDown: onEscape(() => keep(v.id)) } : {})}>
               {editing?.id === v.id ? (
                 <input aria-label={`Nouveau nom de « ${v.name} »`} value={editing.name} maxLength={VIEW_NAME_MAX} autoFocus onChange={(e) => setEditing({ id: v.id, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && save(editing.name, v)} />
               ) : (
@@ -187,20 +206,20 @@ function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, on
                     <Button size="sm" variant="primary" disabled={busy} onClick={() => save(editing.name, v)}>
                       Enregistrer
                     </Button>
-                    <Button size="sm" onClick={() => setEditing(null)}>
+                    <Button size="sm" onClick={() => endEdit(v.id)}>
                       Annuler
                     </Button>
                   </>
                 ) : removing === v.id ? (
-                  <>
+                  <span className="kanban-views-actions" role="group" aria-label="Supprimer cette vue ?" tabIndex={-1} data-gesture="confirm">
                     <span className="small">Supprimer cette vue ?</span>
-                    <Button size="sm" variant="danger" disabled={busy} data-testid="kanban-view-remove-confirm" onClick={() => void run(() => call('board.removeView', { projectId, viewKey, id: v.id }), () => setRemoving(null))}>
+                    <Button size="sm" variant="danger" disabled={busy} data-testid="kanban-view-remove-confirm" onClick={() => void run(() => call('board.removeView', { projectId, viewKey, id: v.id }), () => keep(v.id))}>
                       Supprimer
                     </Button>
-                    <Button size="sm" onClick={() => setRemoving(null)}>
+                    <Button size="sm" onClick={() => keep(v.id)}>
                       Annuler
                     </Button>
-                  </>
+                  </span>
                 ) : (
                   <>
                     <Button size="sm" aria-label={`Afficher « ${v.name} »`} onClick={() => onApply(v)}>
@@ -211,10 +230,10 @@ function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, on
                         <Button size="sm" variant="ghost" disabled={busy} aria-label={`Remplacer « ${v.name} » par ce qui est à l’écran`} onClick={() => void run(() => call('board.saveView', { projectId, viewKey, id: v.id, name: v.name, config }))}>
                           Remplacer
                         </Button>
-                        <Button size="sm" variant="ghost" aria-label={`Renommer « ${v.name} »`} onClick={() => setEditing({ id: v.id, name: v.name })}>
+                        <Button size="sm" variant="ghost" data-gesture="rename" aria-label={`Renommer « ${v.name} »`} onClick={() => setEditing({ id: v.id, name: v.name })}>
                           Renommer
                         </Button>
-                        <Button size="sm" variant="ghost" disabled={!!removeNote} title={removeNote ?? undefined} aria-label={`Supprimer « ${v.name} »`} onClick={() => setRemoving(v.id)}>
+                        <Button size="sm" variant="ghost" disabled={!!removeNote} title={removeNote ?? undefined} data-gesture="remove" aria-label={`Supprimer « ${v.name} »`} onClick={() => { setRemoving(v.id); goTo(v.id, '[data-gesture="confirm"]'); }}>
                           Supprimer
                         </Button>
                       </>

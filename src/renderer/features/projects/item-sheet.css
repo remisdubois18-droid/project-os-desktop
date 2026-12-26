@@ -70,9 +70,7 @@
 .item-content .input-row + .input-row { margin-top: 8px; }
 .item-content .input-row > .btn { flex: none; }
 .item-content > * { margin-top: 24px; }
-.item-content .item-read-only-frame > * { margin-top: 24px; }
-.editor-side > :not(:first-child, :empty, .item-read-only-frame),
-.editor-side > .item-read-only-frame > :not(:empty) { margin-top: 26px; padding-top: 0; border-top: 0; }
+.editor-side > :not(:first-child, :empty) { margin-top: 26px; padding-top: 0; border-top: 0; }
 .editor-side .card-comment { border-color: transparent; border-radius: 4px 12px 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
 
 @media (max-width: 1000px) {

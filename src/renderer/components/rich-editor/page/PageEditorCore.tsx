@@ -491,13 +491,14 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
   };
 
   const shown = BLOCK_CHOICES.filter((c) => c.shape);
+  const shape = shown.find((c) => c.key === bar.choice)?.label ?? (bar.choice === 'title' ? 'Titre du document' : 'Forme');
   const list = 'page-slash';
   const words = wordsIn(current.map((d) => d.block));
   const formats = bar.formats.split(' ');
   return (
     <div className="page-editor">
       <div className="page-editor-bar">
-        <MenuButton size="sm" ariaLabel="Forme du bloc" label={shown.find((c) => c.key === bar.choice)?.label ?? (bar.choice === 'title' ? 'Titre du document' : 'Forme')} testId="page-shape" entries={shown.map((c) => ({ key: c.key, label: c.label, onSelect: () => act(() => $toggleShape(c.shape!)) }))} />
+        <MenuButton size="sm" ariaLabel={`${shape} : forme du bloc`} label={shape} testId="page-shape" entries={shown.map((c) => ({ key: c.key, label: c.label, onSelect: () => act(() => $toggleShape(c.shape!)) }))} />
         <RichEditorBar
           label={label}
           items={[

@@ -185,7 +185,7 @@ describe('suites-v2 — « Mon travail » : « dans N jours de travail » à par
 
   it('garde de source : le libellé est rendu à part, après `watchMeta`, sans seconde règle', () => {
     const page = source('features/my-work/MyWorkPage.tsx');
-    expect(page.indexOf('watchDue(l)')).toBeGreaterThan(page.indexOf('{watchMeta(l)}'));
+    expect(page.indexOf('watchDue(l, lateUnit)')).toBeGreaterThan(page.indexOf('{watchMeta(l)}'));
     expect(page).toContain('data-milestone-due');
     const data = source('features/my-work/data.ts');
     expect(data).toContain("from '../../../core/reminders/due-label'");
@@ -206,7 +206,7 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
     const route: Route = { kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'team-review' };
     expect(myWorkReturnOf(route, 'p1')).toBe('i1');
     expect(screenBehind(route)).toEqual({ kind: 'section', key: 'team', anchor: 'a-verifier' });
-    expect(screenBehind({ ...route, returnTo: 'my-work' })).toEqual({ kind: 'my-work' });
+    expect(screenBehind({ ...route, returnTo: 'my-work' })).toEqual({ kind: 'my-work', anchor: 'i1' });
   });
 
   it('règle pure `myWorkReturnOf` : l’élément de la route seulement si elle vient de « Mon travail », pour ce projet, avec un élément', () => {
@@ -234,7 +234,7 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
     expect(closesToMyWork(null, 'i1')).toBe(false);
   });
   it('la fiche ramène à l’écran d’où elle vient', () => {
-    expect(screenBehind({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'my-work' })).toEqual({ kind: 'my-work' });
+    expect(screenBehind({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'my-work' })).toEqual({ kind: 'my-work', anchor: 'i1' });
     expect(screenBehind({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'all-tasks' })).toEqual({ kind: 'section', key: 'all-tasks', anchor: 'i1' });
   });
 
@@ -242,7 +242,7 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
   // modifications », « Enregistrer et fermer », « Enregistrer », passage à une autre fiche, fiche ouverte depuis le projet).
   it('garde de source : « Mon travail » pose `returnTo` à l’ouverture d’une fiche, jamais sur une sortie d’étape', () => {
     const page = source('features/my-work/MyWorkPage.tsx');
-    expect(page).toContain("const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId, returnTo: 'my-work' });");
+    expect(page).toMatch(/const openItem = \(projectId: string, itemId: string\) => \{\s+keepPlace\(itemId\);\s+navigate\(\{ kind: 'project', projectId, itemId, returnTo: 'my-work' \}\);/);
     const projectRoutes = page.match(/navigate\(\{ kind: 'project'[^}]*\}\)/g) ?? [];
     expect(projectRoutes.length).toBeGreaterThan(3);
     for (const r of projectRoutes) if (r.includes("tab: 'phases'") || !r.includes('itemId')) expect(r).not.toContain('returnTo');
