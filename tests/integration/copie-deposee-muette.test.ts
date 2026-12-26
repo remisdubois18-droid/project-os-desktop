@@ -176,15 +176,20 @@ it.each<GestureName>(['listAppFiles', 'readStart', 'stageAppFile', 'publishAppFi
 
 it('copie publiée après coup par un geste abandonné : suivie de nouveau, puis retirée avec ce qui est effacé pour de bon', async () => {
   const { id } = await work('SECRET-A-OUBLIER');
-  Object.assign(SHARED_FOLDER_RULES, { probeMs: 300, gestureMs: 300, chunkMs: 300, unreachableForMs: 0, reachableForMs: 0 });
+  Object.assign(SHARED_FOLDER_RULES, { unreachableForMs: 0, reachableForMs: 0 });
+  // Machine chargée : attente courte pour la seule publication (un geste lent d'avant passerait pour le silence attendu), et chaque
+  // passage est attendu jusqu'au bout.
+  Object.assign(COPY_TIMES, { answerMs: 60_000 });
+  partage.attenteCourte(300);
+  partage.muetA = 'publishAppFile';
   const kept = join(env.root, 'en-retard');
   let late = '';
   before('publishAppFile', ({ dir, temp, name }) => {
     copyFileSync(join(dir, temp), kept);
     late = name;
-    partage.muet = true;
   });
   expect(await update()).toMatchObject({ status: 'waiting' });
+  expect(late).not.toBe('');
   sharedFolders.useProgram(partage.launch);
   await back();
   // Le passage suivant voit le dossier avant que le serveur n'ait fini : la ligne est oubliée, puis le fichier apparaît.
