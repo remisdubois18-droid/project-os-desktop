@@ -18,7 +18,7 @@ import { plural } from '../../../core/domain/text';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import type { ModuleContext } from '../types';
-import { portfolioSharingOf, screenExportTarget, writeScreenExport } from './bao16-common';
+import { lateCounterOf, portfolioSharingOf, screenExportTarget, writeScreenExport } from './bao16-common';
 
 type Params = ApiParams<'documents.exportRegister'>;
 interface Content {
@@ -46,7 +46,7 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
     const { entries: all } = await ctx.app.call('decisions.register', { projectId });
     const shared = (session.teamRightsOf?.(session, projectId) ?? null) !== null;
     const entries = shared ? all.filter((e) => !FROM_PORTFOLIO.has(e.source)) : all;
-    return { rows: entries.length, summary: `${plural(entries.length, 'décision', 'décisions')}.`, tables: decisionsTables(entries, today), ...(entries.length < all.length ? { portfolio: true } : {}) };
+    return { rows: entries.length, summary: `${plural(entries.length, 'décision', 'décisions')}.`, tables: decisionsTables(entries, today, await lateCounterOf(ctx, today)), ...(entries.length < all.length ? { portfolio: true } : {}) };
   }
   const project = session.projects.get(projectId);
   const def = session.methods.get(project.methodKey, project.methodVersion).definition;
@@ -83,11 +83,13 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
       effect,
       envelope: typeof envelope === 'number' ? envelopeOutlook(impacts, envelope, reported, targets, new Set((budget?.types ?? []).map((t) => t.typeKey))) : null,
       currency,
+      today,
+      count: await lateCounterOf(ctx, today, projectId),
     });
     return { rows: impacts.rows.length, summary: `${plural(impacts.rows.length, 'demande', 'demandes')}, ${effect.pending} à décider.`, tables: config ? tables : tables.slice(-1) };
   }
   const rows = deliverableRows(def, resolveDeliverablesConfig(def).config, items, links(DELIVERABLE_LINK_KIND, RESERVE_LINK_KIND), today);
-  return { rows: rows.length, summary: `${deliverablesSummary(rows)}.`, tables: deliverablesTables(rows) };
+  return { rows: rows.length, summary: `${deliverablesSummary(rows)}.`, tables: deliverablesTables(rows, today, await lateCounterOf(ctx, today, projectId)) };
 }
 
 export async function exportRegister(ctx: ModuleContext, p: Params): Promise<ApiResult<'documents.exportRegister'>> {

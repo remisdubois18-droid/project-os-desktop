@@ -8,11 +8,12 @@ import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dayNumber, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
+import type { Late, LateCounter } from '../domain/late-days';
 import { findType, roleDate, stateCategory } from '../domain/method-model';
 import { resolveRaidConfig, type RaidConfig, type RaidDecisionConfig } from '../raid/config';
 import { actionTypeKeys, CHAIN_LINK_KIND, firstDraft, linkedDraft, linksByItem, type ItemDraft } from '../raid/treatments';
 import type { ModuleDeadline } from '../reminders/module-deadlines';
-import { SOON_DAYS, type CalendarOfPerson } from '../reminders/work';
+import { assigneeOf, SOON_DAYS, type CalendarOfPerson } from '../reminders/work';
 import type { DecisionEntry, DecisionMeeting } from './index';
 
 /** Lien « remplace » : de la nouvelle décision vers l'ancienne. */
@@ -22,6 +23,8 @@ export type DecisionRef = DecisionMeeting;
 
 export interface DecisionFollowUp {
   due: string | null;
+  /** Responsable de la décision : ses jours de travail comptent son retard. */
+  owner: string | null;
   review: string | null;
   options: string | null;
   consequences: string | null;
@@ -61,6 +64,7 @@ export function decisionFollowUps(def: MethodDefinition, raid: RaidConfig | null
     };
     const f: DecisionFollowUp = {
       due: decisionDue(findType(def, it.typeKey), it, cfg),
+      owner: assigneeOf(def, it),
       review: dateIn(it, cfg?.reviewField),
       options: text(cfg?.optionsField),
       consequences: text(cfg?.consequencesField),
@@ -120,6 +124,10 @@ export function decisionAlert(e: Pick<DecisionEntry, 'outcome' | 'followUp' | 'c
   if (e.outcome === 'taken' && f.review && f.review <= today && f.replacedBy.length === 0) return { kind: 'review', days: dayNumber(today) - dayNumber(f.review) };
   return null;
 }
+
+/** Retard d'une décision à prendre, comme le compte la personne (D-620). */
+export const decisionLate = (e: Pick<DecisionEntry, 'followUp' | 'projectIds'>, today: string, count: LateCounter): Late =>
+  count(e.followUp?.due ?? today, today, e.followUp?.owner, e.projectIds.length === 1 ? e.projectIds[0] : null);
 
 export interface DecisionCounts {
   pending: number;

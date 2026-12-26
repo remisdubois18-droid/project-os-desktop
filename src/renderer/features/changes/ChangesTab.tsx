@@ -277,7 +277,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
                       <button type="button" className="link-button" onClick={() => ctx.openItem(row.id)}>
                         <span className="ref">{row.ref}</span> {row.title}
                       </button>
-                      <ChangeSigns row={row} follow={follow.get(row.id)} onOpenItem={ctx.openItem} />
+                      <ChangeSigns row={row} follow={follow.get(row.id)} today={toIsoDate(new Date())} onOpenItem={ctx.openItem} />
                       {writable && row.status === 'approved' && actionLinks.data && <ChangeAction project={ctx.project} def={def} row={row} offered={!follow.get(row.id)?.actions.length} onOpenItem={ctx.openItem} />}
                     </td>
                     <StatusCell ctx={ctx} row={row} />

@@ -9,6 +9,7 @@ import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { DecisionDetails, DecisionSigns, type DecisionProject } from './DecisionFollow';
 import { plural } from '../../components/text';
+import { MoreButton, useSlices } from '../../components/slices';
 import { Badge, FormField } from '../../components/ui';
 
 const TONES: Readonly<Record<DecisionOutcome, string>> = {
@@ -80,6 +81,9 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
       }),
     [register.entries, text, source, outcome, projectId, from, to, inMeeting, alert, today],
   );
+  // Affichage par tranches ; le compte, le tri et les filtres portent sur toute la liste.
+  const slices = useSlices();
+  const rows = shown.slice(0, slices.limitOf('decisions'));
   const filtered = shown.length !== register.entries.length;
   const reset = () => {
     setText('');
@@ -192,7 +196,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
               </tr>
             </thead>
             <tbody>
-              {shown.map((e) => (
+              {rows.map((e) => (
                 <tr key={e.key} data-decision={e.key} data-decision-source={e.source} data-item-ref={e.ref ?? undefined}>
                   <td>{e.date ? formatDateFr(e.date) : <span className="muted">{e.outcome === 'pending' && e.followUp?.due ? `À décider avant le ${formatDateFr(e.followUp.due)}` : 'Non datée'}</span>}</td>
                   {workspace && (
@@ -249,6 +253,13 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                   <td>{e.meetings.length === 0 ? <span className="muted">—</span> : e.meetings.map((m) => `${refIn(e, m.ref)} ${m.title}`).join(', ')}</td>
                 </tr>
               ))}
+              {shown.length > rows.length && (
+                <tr>
+                  <td colSpan={workspace ? 8 : 7}>
+                    <MoreButton what="décisions" rest={shown.length - rows.length} onMore={() => slices.more('decisions')} />
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

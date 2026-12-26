@@ -43,7 +43,7 @@ export function progressSummary(p: ActualProgress, done: boolean): string {
   return [`${p.percentComplete} %`, p.actualStart ? `commencée le ${formatDateFr(p.actualStart)}` : null, p.actualEnd ? `finie le ${formatDateFr(p.actualEnd)}` : null].filter(Boolean).join(', ') + '.';
 }
 
-export function ItemProgressSection({ item, def, items }: { item: Item; def: MethodDefinition; items: readonly Item[] }) {
+export function ItemProgressSection({ item, def, items, readOnly = false }: { item: Item; def: MethodDefinition; items: readonly Item[]; /** Fiche en consultation : la valeur seule. */ readOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
@@ -76,12 +76,12 @@ export function ItemProgressSection({ item, def, items }: { item: Item; def: Met
           <p className="small" data-testid="item-progress-value">
             {progressSummary(progressOf(item), isDone(def, item))}
           </p>
-          {!item.deletedAt && !open && (
+          {!item.deletedAt && !readOnly && !open && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)} disabled={busy} data-testid="item-progress-open">
               {PROGRESS_SECTION_EDIT}
             </button>
           )}
-          {open && (
+          {open && !readOnly && (
             <GanttProgressForm
               refText={item.ref}
               initial={draftOf(progressOf(item))}

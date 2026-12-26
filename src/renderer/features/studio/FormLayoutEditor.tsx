@@ -157,14 +157,14 @@ export function FormLayoutEditor({
                       <code className="studio-key" title={MOTS.shortNameStable}>
                         {s.key}
                       </code>
-                      <Button size="sm" variant="ghost" aria-label={`Monter la section ${s.label}`} disabled={j === 0} onClick={() => onChange(moveSection(type, s.key, -1))}>
+                      <Button size="sm" variant="ghost" aria-label={`Monter la section ${s.label}`} atEdge={j === 0} onClick={() => onChange(moveSection(type, s.key, -1))}>
                         ↑
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         aria-label={`Descendre la section ${s.label}`}
-                        disabled={j === sections.length - 1}
+                        atEdge={j === sections.length - 1}
                         onClick={() => onChange(moveSection(type, s.key, 1))}
                       >
                         ↓
@@ -198,14 +198,14 @@ export function FormLayoutEditor({
                           <span className="studio-grow">
                             {fieldLabel(k)} {!type.fields.some((f) => f.key === k) && <span className="muted small">(champ absent)</span>}
                           </span>
-                          <Button size="sm" variant="ghost" aria-label={`Monter le champ ${fieldLabel(k)} dans la section`} disabled={n === 0} onClick={() => onChange(moveFieldInSection(type, s.key, k, -1))}>
+                          <Button size="sm" variant="ghost" aria-label={`Monter le champ ${fieldLabel(k)} dans la section`} atEdge={n === 0} onClick={() => onChange(moveFieldInSection(type, s.key, k, -1))}>
                             ↑
                           </Button>
                           <Button
                             size="sm"
                             variant="ghost"
                             aria-label={`Descendre le champ ${fieldLabel(k)} dans la section`}
-                            disabled={n === s.fields.length - 1}
+                            atEdge={n === s.fields.length - 1}
                             onClick={() => onChange(moveFieldInSection(type, s.key, k, 1))}
                           >
                             ↓

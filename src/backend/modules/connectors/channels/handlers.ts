@@ -3,6 +3,7 @@ import type { ConnectorsApi } from '../../../../core/contracts/api';
 import type { ConnectorsCanauxResults } from '../../../../core/contracts/api/connectors-canaux';
 import { calendarsForProject } from '../../../../core/domain/workcal-lent';
 import { calendarFor } from '../../../../core/domain/workcal-resolve';
+import { lateUnitOf } from '../../../../core/ui/layout';
 import type { Handlers, ModuleContext } from '../../types';
 import { ChannelService } from './service';
 
@@ -17,6 +18,8 @@ export function channelHandlers(ctx: ModuleContext): Handlers<ChannelMethod> {
           meeting: (meetingId) => ctx.app.call('meetings.get', { meetingId }),
           calendarOf: async (projectId, today) => {
             try {
+              // Au choix de la personne (D-620) ; `null` : jours du calendrier.
+              if (lateUnitOf((await ctx.app.call('ui.getPreferences')).entries) === 'calendar') return null;
               const calendars = calendarsForProject(await ctx.app.call('workcal.get'), projectId);
               return (who) => calendarFor(who, calendars, { asOf: today }).calendar;
             } catch {

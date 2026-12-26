@@ -7,7 +7,9 @@
 import { useMemo, type CSSProperties } from 'react';
 import type { CockpitEntry } from '../../../core/domain/cockpit';
 import { dayNumber, formatDateFr } from '../../../core/domain/dates';
+import { lateText, type LateCounter } from '../../../core/domain/late-days';
 import { shortDay } from '../../components/dates';
+import { useLateCount } from '../../components/late-days';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
 import { axisMarks, friseWindow, frisePlace, type FriseSpan, type FriseWindow } from './frise-window';
@@ -43,10 +45,10 @@ const place = (w: FriseWindow, from: string, to: string, untilMorning = false): 
   return { left: `${left}%`, width: `${Math.max(frisePlace(w, to, !untilMorning) - left, 1)}%` };
 };
 
-function dueText(row: FriseRow, today: string): { text: string; late: boolean } {
+function dueText(row: FriseRow, today: string, count: LateCounter): { text: string; late: boolean } {
   if (!row.span) return { text: 'Sans échéance', late: false };
   const days = dayNumber(row.span.due) - dayNumber(today);
-  if (days < 0) return { text: `${plural(-days, 'jour', 'jours')} de retard`, late: true };
+  if (days < 0) return { text: lateText(count(row.span.due, today, row.entry.assignee)), late: true };
   return { text: days === 0 ? 'Aujourd’hui' : days === 1 ? 'Demain' : `Dans ${days} jours`, late: false };
 }
 
@@ -67,12 +69,13 @@ export function FriseAxis({ w, today }: { w: FriseWindow; today: string }) {
 }
 
 export function FriseList({ rows, total, w, today, ctx, empty }: { rows: readonly FriseRow[]; total: number; w: FriseWindow; today: string; ctx: ProjectContext; empty: string }) {
+  const count = useLateCount();
   if (rows.length === 0) return <p className="muted small">{empty}</p>;
   return (
     <ul className="cockpit-list frise-list">
       {rows.map((row) => {
         const { entry: e, span, blocked } = row;
-        const due = dueText(row, today);
+        const due = dueText(row, today, count);
         return (
           <li key={e.id} className={`cockpit-entry frise-row${blocked ? ' is-blocked' : due.late ? ' is-late' : ''}`} data-item-ref={e.ref}>
             <div className="frise-name">

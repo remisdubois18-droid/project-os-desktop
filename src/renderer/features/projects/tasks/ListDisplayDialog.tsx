@@ -84,10 +84,10 @@ export function ListDisplayDialog({ def, view, columns, display, state, withLabe
                   {label}
                 </label>
                 <span className="list-columns-move">
-                  <Button size="sm" variant="ghost" aria-label={`Avancer ${label}`} disabled={at === 0} onClick={() => swap(at, -1)}>
+                  <Button size="sm" variant="ghost" aria-label={`Avancer ${label}`} atEdge={at === 0} onClick={() => swap(at, -1)}>
                     <Sign kind="up" />
                   </Button>
-                  <Button size="sm" variant="ghost" aria-label={`Reculer ${label}`} disabled={at === columns.length - 1} onClick={() => swap(at, 1)}>
+                  <Button size="sm" variant="ghost" aria-label={`Reculer ${label}`} atEdge={at === columns.length - 1} onClick={() => swap(at, 1)}>
                     <Sign kind="down" />
                   </Button>
                 </span>

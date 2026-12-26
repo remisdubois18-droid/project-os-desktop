@@ -44,7 +44,7 @@ describe('ordre des diapositives : rendu', () => {
     const html = render(null);
     for (const n of [1, 2, 3]) for (const g of ['Monter', 'Descendre', 'Dupliquer', 'Retirer']) expect(html).toContain(`aria-label="${g} la diapositive ${n}"`);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Ne se duplique pas dans Project OS : graphique \(partie propre à la diapositive\)"[^>]*aria-label="Dupliquer la diapositive 2"/);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Monter la diapositive 1"/);
+    expect(html).toMatch(/<button[^>]*aria-label="Monter la diapositive 1"[^>]*aria-disabled="true"/);
     expect(html).toContain('verrouillée pour la duplication : graphique (partie propre à la diapositive)');
   });
   it('ordre changé : rang affiché, copie annoncée (texte non modifiable avant l’enregistrement), retirée listée avec « Remettre »', () => {
