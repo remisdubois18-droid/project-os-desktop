@@ -166,8 +166,8 @@ describe('SM-14 (1) — deux points par étape, deux niveaux écrits en toutes l
     expect((recu.at(-1)!.phases[0] as Souple).points.map((p: Souple) => p.id)).toEqual(['pt_revue', 'pt_info']);
     (boutons(tree, 'Retirer')[1]!.props.onClick as () => void)();
     expect((recu.at(-1)!.phases[0] as Souple).points.map((p: Souple) => p.id)).toEqual(['pt_info']);
-    expect(boutons(tree, 'Monter')[0]!.props.disabled).toBe(true);
-    expect(boutons(tree, 'Descendre')[1]!.props.disabled).toBe(true);
+    expect(boutons(tree, 'Monter')[0]!.props.atEdge).toBe(true);
+    expect(boutons(tree, 'Descendre')[1]!.props.atEdge).toBe(true);
   });
 });
 

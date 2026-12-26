@@ -41,10 +41,10 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
       <legend>Vue {view.label || '(sans libellé)'}</legend>
       <div className="studio-card-actions">
         <code className="studio-key">{view.key}</code>
-        <Button size="sm" variant="ghost" aria-label={`Monter la vue ${view.label}`} disabled={vi === 0} onClick={() => onChange({ ...def, views: move(def.views, vi, -1) })}>
+        <Button size="sm" variant="ghost" aria-label={`Monter la vue ${view.label}`} atEdge={vi === 0} onClick={() => onChange({ ...def, views: move(def.views, vi, -1) })}>
           ↑
         </Button>
-        <Button size="sm" variant="ghost" aria-label={`Descendre la vue ${view.label}`} disabled={vi === def.views.length - 1} onClick={() => onChange({ ...def, views: move(def.views, vi, 1) })}>
+        <Button size="sm" variant="ghost" aria-label={`Descendre la vue ${view.label}`} atEdge={vi === def.views.length - 1} onClick={() => onChange({ ...def, views: move(def.views, vi, 1) })}>
           ↓
         </Button>
         <Button
@@ -113,14 +113,14 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
               {columns.map((c, i) => (
                 <li key={c} className="studio-row">
                   <span className="studio-grow">{available[c] ?? `${c} (inconnue)`}</span>
-                  <Button size="sm" variant="ghost" aria-label={`Monter la colonne ${available[c] ?? c}`} disabled={i === 0} onClick={() => setView({ ...view, columns: move(columns, i, -1) })}>
+                  <Button size="sm" variant="ghost" aria-label={`Monter la colonne ${available[c] ?? c}`} atEdge={i === 0} onClick={() => setView({ ...view, columns: move(columns, i, -1) })}>
                     ↑
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
                     aria-label={`Descendre la colonne ${available[c] ?? c}`}
-                    disabled={i === columns.length - 1}
+                    atEdge={i === columns.length - 1}
                     onClick={() => setView({ ...view, columns: move(columns, i, 1) })}
                   >
                     ↓
@@ -520,10 +520,10 @@ export function PhasesEditor({
             />
             <div className="studio-card-actions">
               <code className="studio-key">{p.key}</code>
-              <Button size="sm" variant="ghost" aria-label={`Monter l’étape ${p.label}`} disabled={i === 0} onClick={() => moveShown(-1)}>
+              <Button size="sm" variant="ghost" aria-label={`Monter l’étape ${p.label}`} atEdge={i === 0} onClick={() => moveShown(-1)}>
                 ↑
               </Button>
-              <Button size="sm" variant="ghost" aria-label={`Descendre l’étape ${p.label}`} disabled={i === def.phases.length - 1} onClick={() => moveShown(1)}>
+              <Button size="sm" variant="ghost" aria-label={`Descendre l’étape ${p.label}`} atEdge={i === def.phases.length - 1} onClick={() => moveShown(1)}>
                 ↓
               </Button>
               <Button size="sm" variant="danger" aria-label={`Retirer l’étape ${p.label}`} onClick={removeShown}>

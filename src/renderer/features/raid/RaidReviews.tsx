@@ -7,21 +7,25 @@ import { useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { markReviewedFields, residualText, suggestNextReview, type RiskReviewRow, type RiskReviews } from '../../../core/raid';
+import type { LateUnit } from '../../../core/domain/late-days';
+import { useLateUnit } from '../../components/late-days';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { markReviewed } from './raid-data';
 
-export function reviewStatusText(r: RiskReviewRow): string {
+/** `unit` : comment la personne compte ses retards (D-620). */
+export function reviewStatusText(r: RiskReviewRow, unit: LateUnit): string {
   if (r.status === 'unplanned') return 'À planifier';
   const n = r.work ? plural(r.work.count, 'jour de travail', 'jours de travail') : plural(Math.abs(r.days ?? 0), 'jour', 'jours');
+  if (r.status === 'late' && unit === 'calendar') return `En retard (${plural(Math.abs(r.days ?? 0), 'jour', 'jours')})`;
   if (r.status === 'late') return r.work && r.work.count === 0 ? 'En retard' : `En retard (${n})`;
   if (r.status === 'due') return r.days === 0 ? 'À faire aujourd’hui' : `À faire (${r.work ? `dans ${plural(r.work.after, 'jour de travail', 'jours de travail')}` : `dans ${n}`})`;
   return 'Prévue';
 }
 
-function calendarText(r: RiskReviewRow): string | null {
-  if (!r.calendar) return null;
+function calendarText(r: RiskReviewRow, unit: LateUnit): string | null {
+  if (!r.calendar || (r.status === 'late' && unit === 'calendar')) return null;
   return r.calendar === 'person' && r.assignee ? `jours de travail de ${r.assignee}` : 'jours de travail de l’équipe';
 }
 
@@ -58,6 +62,7 @@ export function ReviewForm({ row, item, today, onDone }: { row: RiskReviewRow; i
 
 export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectContext; reviews: RiskReviews; today: string; writable: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
+  const unit = useLateUnit();
   const residual = reviews.rows.some((r) => r.residual.status !== 'not-configured');
   return (
     <div className="raid-reviews" data-raid="revues">
@@ -86,7 +91,7 @@ export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectCon
             <tbody>
               {reviews.rows.map((r) => {
                 const item = ctx.items.find((i) => i.id === r.id);
-                const cal = calendarText(r);
+                const cal = calendarText(r, unit);
                 return (
                   <tr key={r.id} data-review-ref={r.ref} data-review-status={r.status}>
                     <td className="ref">
@@ -99,7 +104,7 @@ export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectCon
                     <td>{r.last ? formatDateFr(r.last) : <span className="muted">—</span>}</td>
                     <td>{r.next ? formatDateFr(r.next) : <span className="muted">—</span>}</td>
                     <td>
-                      <span className={r.status === 'late' ? 'badge badge-late' : r.status === 'due' ? 'raid-soon' : undefined}>{reviewStatusText(r)}</span>
+                      <span className={r.status === 'late' ? 'badge badge-late' : r.status === 'due' ? 'raid-soon' : undefined}>{reviewStatusText(r, unit)}</span>
                       {cal && <span className="small muted"> ({cal})</span>}
                     </td>
                     {residual && <td>{residualText(r.residual) || <span className="muted">—</span>}</td>}

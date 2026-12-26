@@ -29,6 +29,8 @@ import { SharingNote } from '../SharingNote';
 import '../demand-frise.css';
 import '../reports/reports-frise.css';
 import './programs-frise.css';
+import { lateBy } from '../../../../core/domain/late-days';
+import { useLateCount } from '../../../components/late-days';
 
 function DirectionTotals({ rows }: { rows: readonly PortfolioProjectRow[] }) {
   return (
@@ -150,6 +152,7 @@ function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; program
 
 function ProgramCard({ program: p, rows, goals, today, onOpen }: { program: PortfolioProgram; rows: readonly PortfolioProjectRow[]; goals: readonly PortfolioGoal[]; today: string; onOpen: () => void }) {
   const f = programFigures(p, rows, goals, today);
+  const countLate = useLateCount();
   const t = f.totals;
   return (
     <li className="program-card" data-programme={p.name}>
@@ -171,7 +174,7 @@ function ProgramCard({ program: p, rows, goals, today, onOpen }: { program: Port
             </span>
           )}
           {t.overdue > 0 && <span className="report-late">{`${t.overdue} en retard`}</span>}
-          {f.lateDays > 0 && <span className="report-late">{`Fin dépassée de ${plural(f.lateDays, 'jour', 'jours')}`}</span>}
+          {f.lateDays > 0 && <span className="report-late">{lateBy('Fin dépassée', countLate(p.endsOn!, today, p.owner))}</span>}
           {f.over !== null && <span className="program-over">{`Enveloppe dépassée de ${money(f.over, p.currency)}`}</span>}
         </span>
       )}

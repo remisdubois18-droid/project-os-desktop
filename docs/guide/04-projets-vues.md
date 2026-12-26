@@ -218,7 +218,7 @@ Une vue montre les mêmes éléments d’une autre façon. Une action garde part
 
 **À savoir :**
 
-- Un élément dont l’échéance est passée est **En retard**. Chaque vue écrit le nombre de jours en jaune, par exemple « 5 jours de retard ».
+- Un élément dont l’échéance est passée est **En retard**. Chaque vue écrit le nombre de jours en jaune, par exemple « 5 jours de travail de retard ».
 - Un élément bloqué porte une main et le mot de son statut, en rouge.
 - La Liste montre d’abord 200 lignes et le Kanban 200 cartes par colonne. La suite s’affiche quand vous descendez,
   ou avec le bouton placé à la fin. Les comptes, le tri, le filtre et l’export portent sur tout.
@@ -229,6 +229,7 @@ La liste se remplit et se corrige sans ouvrir de fiche.
 
 - **Terminer** : cochez la case ronde devant le titre. **Annuler** rend le statut précédent.
 - **Modifier** : cliquez dans une case et changez la valeur, puis **Entrée** ou un clic ailleurs. **Échap** garde l’ancienne valeur.
+  Si la valeur a changé ailleurs pendant ce temps, la case le dit : **Entrée** la remplace, **Échap** la garde.
 - **Ajouter** : cliquez **Ajouter une ligne** sous la liste, tapez un titre, puis **Entrée**.
   Collez plusieurs lignes pour créer plusieurs éléments, 200 au plus. **Annuler** les retire.
 - **Trier** : cliquez un en-tête de colonne. Un second clic inverse l’ordre.

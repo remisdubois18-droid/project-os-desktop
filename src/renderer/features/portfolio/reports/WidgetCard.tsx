@@ -2,6 +2,7 @@
 import { REPORT_DIM_LABELS, type ReportWidget, type ReportWidgetResult } from '../../../../core/contracts/api/portfolio-reports';
 import { widgetNotes } from '../../../../core/portfolio/reporting';
 import { Chart } from '../../../components/chart/Chart';
+import { focusNeighbourRow } from '../../../components/gesture-focus';
 import { Sign } from '../../../components/icons';
 import { Button } from '../../../components/ui';
 import { chartHeight, chartModel, valueLabel } from './report-view';
@@ -38,13 +39,13 @@ export function WidgetCard({ widget: w, result: r, currency, preview = false, on
             <Button size="sm" onClick={edit.onSettings} aria-label={`Régler ${r.title}`}>
               Régler
             </Button>
-            <Button size="sm" variant="ghost" disabled={edit.first} onClick={() => edit.onMove(-1)} aria-label={`Avancer ${r.title}`} title="Avancer">
+            <Button size="sm" variant="ghost" atEdge={edit.first} onClick={() => edit.onMove(-1)} aria-label={`Avancer ${r.title}`} title="Avancer">
               ←
             </Button>
-            <Button size="sm" variant="ghost" disabled={edit.last} onClick={() => edit.onMove(1)} aria-label={`Reculer ${r.title}`} title="Reculer">
+            <Button size="sm" variant="ghost" atEdge={edit.last} onClick={() => edit.onMove(1)} aria-label={`Reculer ${r.title}`} title="Reculer">
               →
             </Button>
-            <Button size="sm" variant="ghost" onClick={edit.onRemove} aria-label={`Retirer ${r.title}`}>
+            <Button size="sm" variant="ghost" onClick={(e) => { focusNeighbourRow(e.currentTarget, '[data-remove]', '.report-card'); edit.onRemove(); }} data-remove="" aria-label={`Retirer ${r.title}`}>
               Retirer
             </Button>
           </span>

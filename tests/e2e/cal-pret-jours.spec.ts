@@ -111,7 +111,7 @@ test('un projet prêté se compte avec les jours portés par le prêt : dates mo
     const preview = p.locator('#relay-give-preview');
     await expect(preview).toContainText('les jours et le rythme de travail de Claire');
     await expect(preview).toContainText('dates seules, sans motif');
-    await expect(preview).toContainText('toute personne qui lit le dossier partagé peut les lire');
+    await expect(preview).toContainText('Toute personne qui lit le dossier partagé peut lire ces jours');
     const dates = preview.locator('details.sharing-dates');
     // Le produit pose le focus sur l’aperçu un instant après l’avoir affiché : le parcours au clavier part de l’aperçu, une fois ce focus posé.
     await expect(preview).toBeFocused();

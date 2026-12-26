@@ -1,5 +1,5 @@
 /** Gestes sur un élément de projet depuis « Mon travail » (D-563) : le terminer, le reporter, le mettre dans le plan du jour. */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { cardHasDoneBox, doneAnnouncement } from '../../../core/domain/board-done';
@@ -8,6 +8,7 @@ import { dueKey } from '../../../core/domain/work-due';
 import { call, toApiError } from '../../api/client';
 import { refusalText } from '../../api/refusal';
 import { formatDayOf } from '../../components/dates';
+import { focusNeighbourRow } from '../../components/gesture-focus';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
 import { useToast } from '../../components/toast';
@@ -55,17 +56,13 @@ export function ItemCheck({ projectId, def, itemId, checkable, name, checked, on
     return true;
   };
   const check = async (box: HTMLInputElement, done: boolean) => {
-    // La ligne terminée quitte la liste : le clavier passe à la case voisine au lieu de se perdre.
-    const line = box.closest('li');
-    const near = [line?.nextElementSibling, line?.previousElementSibling].map((x) => x?.querySelector<HTMLElement>('.task-check')).find(Boolean) ?? line?.closest('section')?.querySelector<HTMLElement>('button, input') ?? null;
     try {
       const item = await call('items.get', { id: itemId });
       const changed = cardHasDoneBox(def, item.typeKey) ? await mark(item, done) : await gestures.check([item], done);
       if (!changed || !done) return;
+      // La ligne terminée quitte la liste : le clavier passe à la case voisine au lieu de se perdre.
+      focusNeighbourRow(box, '.task-check');
       await onDone?.();
-      setTimeout(() => {
-        if (!box.isConnected && document.activeElement === document.body) near?.focus();
-      }, 900);
     } catch (e) {
       toast.error('Rien n’a changé', [refusalText(toApiError(e))]);
     }
@@ -93,6 +90,9 @@ export async function postpone(gestures: TaskGestures, rows: readonly MyWorkRow[
   );
 }
 
+/** Bouton « … » d'une ligne : la cible du focus après un geste de ce menu. */
+export const MENU = 'button[aria-haspopup="menu"]';
+
 export function RowMenu({ row, today }: { row: MyWorkRow; today: string }) {
   return row.p.def ? <DefinedRowMenu row={row} def={row.p.def} today={today} /> : null;
 }
@@ -101,11 +101,15 @@ function DefinedRowMenu({ row, def, today }: { row: MyWorkRow; def: MethodDefini
   const gestures = useTaskGestures(row.p.project.id, def);
   const toast = useToast();
   const [asking, setAsking] = useState(false);
-  const run = (fn: () => Promise<unknown>) => void fn().catch((e: unknown) => toast.error('Rien n’a changé', [refusalText(toApiError(e))]));
+  const menu = useRef<HTMLSpanElement>(null);
+  const run = (fn: () => Promise<unknown>) => {
+    focusNeighbourRow(menu.current, MENU);
+    void fn().catch((e: unknown) => toast.error('Rien n’a changé', [refusalText(toApiError(e))]));
+  };
   const to = (day: string) => run(() => postpone(gestures, [row], day));
   const writable = row.p.writable?.has(row.e.id) ?? true;
   return (
-    <span className="my-work-row-menu">
+    <span className="my-work-row-menu" ref={menu}>
       <MenuButton
         size="sm"
         bare

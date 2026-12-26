@@ -16,4 +16,6 @@
 .workdays-problem { color: var(--danger); margin: 0; }
 .workdays-page h1:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .workdays-team { margin-top: 28px; }
+.workdays-late { display: grid; gap: 10px; margin: 0; }
+.workdays-late small { display: block; padding-left: 22px; }
 }

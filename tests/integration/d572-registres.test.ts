@@ -34,8 +34,8 @@ afterEach(() => env.cleanup());
 
 const creer = (typeKey: string, title: string, fields: FieldValues = {}): Promise<Item> => app.call('items.create', { projectId, typeKey, title, fields });
 const passer = (i: Item, to: string, comment?: string): Promise<Item> => app.call('items.transition', { id: i.id, rev: i.rev, to, ...(comment ? { comment } : {}) });
-const exporter = (register: 'risks' | 'decisions' | 'changes' | 'deliverables', format: 'pdf' | 'xlsx' = 'pdf') =>
-  app.call('documents.exportRegister', { projectId, register, today: TODAY, format, targetPath: join(env.root, `${register}.${format}`) });
+const exporter = (register: 'risks' | 'decisions' | 'changes' | 'deliverables', format: 'pdf' | 'xlsx' = 'pdf', overwrite = false) =>
+  app.call('documents.exportRegister', { projectId, register, today: TODAY, format, targetPath: join(env.root, `${register}.${format}`), overwrite });
 const html = () => printer.calls.at(-1)!.html;
 
 describe('décision remplacée', () => {
@@ -108,11 +108,18 @@ describe('export d’un registre', () => {
     expect(html()).toContain('Registre des risques : SITE — Nouveau site');
     expect(html()).toMatch(/5\s000,00 €/);
     await exporter('decisions');
-    expect(html()).toContain('en retard de 3 jours');
+    expect(html()).toContain('en retard de 2 jours de travail');
     expect(html()).toContain('Interne ou externe');
     await exporter('changes');
     expect(html()).toMatch(/12\s500,00 €/);
-    expect(html()).toContain('en retard de 1 jour');
+    // Demandée pour le vendredi, lue le samedi : aucun jour de travail n'est passé.
+    expect(html()).toContain('(en retard)');
+    // D-620 : la même personne compte en jours du calendrier.
+    await app.call('ui.setPreferences', { scope: 'late', data: { format: 'project-os/ui-late', version: 1, unit: 'calendar' } });
+    await exporter('decisions', 'pdf', true);
+    expect(html()).toContain('en retard de 3 jours)');
+    await exporter('changes', 'pdf', true);
+    expect(html()).toContain('en retard de 1 jour)');
     const x = await exporter('changes', 'xlsx');
     expect(readFileSync(x.path).subarray(0, 2).toString('latin1')).toBe('PK');
   });

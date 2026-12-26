@@ -1,6 +1,6 @@
 /**
- * Service de la liste des personnes (RES-PERS ; UC-18, UC-16). Toute écriture : une transaction ; **aucun événement** au Journal (la
- * liste vit hors des projets : ses noms n'entrent pas dans l'historique, qui part avec un projet exporté) ; la trace
+ * Service de la liste des personnes (RES-PERS ; UC-18, UC-16). Toute écriture : une transaction ; **aucun nom** au Journal (la
+ * liste vit hors des projets : ses noms n'entrent pas dans l'historique, qui part avec un projet exporté), où seul un retrait s'inscrit ; la trace
  * d'une fusion est sur l'alias lui-même (qui a confirmé, quand). Le nom est réécrit partout où la personne est choisie, par le noyau et par les
  * porteurs inscrits (D-319, D-328) ; les capacités et les jours de travail ne le sont pas : leurs lectures suivent l'alias.
  * Les temps passés suivent par le port du module des temps (BAO-4, demande D4, D-274).
@@ -238,6 +238,8 @@ export class PeopleService implements PeopleFollow {
         throw new PosError('VALIDATION', `« ${person.name} » est citée dans ${where}${under} : choisissez d’abord une autre personne à ces endroits, ou fusionnez cette fiche avec une autre.`, used);
       }
       removeCard(this.s, id);
+      // Qui l'a retirée et quand, sans dire de qui il s'agit : cette ligne ne doit pas garder le nom que la personne vient de faire disparaître.
+      this.s.record({ projectId: null, entityKind: 'workspace', entityId: this.s.info.id, action: 'people.removed', data: { summary: 'Une personne a été retirée de la liste des personnes' } });
       return this.list();
     });
   }

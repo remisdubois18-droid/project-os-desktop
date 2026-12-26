@@ -144,6 +144,10 @@
   gap: 8px;
   align-items: center;
 }
+.backup-schedule-form .input-row select,
+.backup-schedule-form .input-row input[type='time'] {
+  width: auto;
+}
 .backup-schedule-form #backup-schedule-dir {
   flex: 1;
   min-width: 220px;

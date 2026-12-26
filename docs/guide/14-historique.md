@@ -43,6 +43,7 @@ extensions, jours de travail.
 
 ![Journal filtré : échéance, priorité et responsable, avant et après](images/img-journal.webp)
 
+- Sous ce tableau, **Détails techniques** donne les données brutes de l’événement et ses identifiants, utiles à un contrôle informatique.
 - La liste montre 25 lignes par page. **Précédent** et **Suivant** tournent les pages.
 - **Réinitialiser les filtres** remontre tout.
 - Dans **Projet**, le choix **Hors projet (Espace de travail, méthodes)** garde seulement ce qui ne touche aucun projet.

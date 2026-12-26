@@ -104,7 +104,7 @@ describe('fusion : textes et nom gardé proposé', () => {
     expect(text).toContain('Seule l’écriture « J. Martin » est déplacée : elle deviendra une autre écriture de « Jean Martin ».');
     // D-319 : une écriture hors liste n'est citée par aucun champ « personne » ; seule une fiche absorbée y est réécrite.
     expect(text).toContain('Ce qui est encore noté sous « J. Martin » sera compté avec « Jean Martin »');
-    expect(mergeConfirmText('Jean Martin', 'J. Martin', { keepListed: true, absorbListed: true })).toContain('Les champs « personne » des projets qui citent « J. Martin » prendront le nom « Jean Martin ».');
+    expect(mergeConfirmText('Jean Martin', 'J. Martin', { keepListed: true, absorbListed: true })).toContain('Les champs « personne » des projets qui citent « J. Martin » prendront le nom « Jean Martin », et défaire la fusion n’y remettra pas l’ancien nom.');
     expect(text).toContain('Vous pourrez défaire cette fusion');
     expect(proposalText({ names: ['J. Martin', 'Jean Martin'], reason: 'initial' })).toBe('« J. Martin » et « Jean Martin » : écritures voisines (une initiale à la place d’un prénom).');
     expect(proposalText({ names: ['Zoe', 'Zoé'], reason: 'writing' })).toBe('« Zoe » et « Zoé » : écritures voisines (casse, accents, ponctuation ou espaces).');

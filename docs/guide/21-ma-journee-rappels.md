@@ -244,7 +244,7 @@ Cliquez sur **Rappels**. Le panneau **Rappels du jour** range les éléments par
 | **Réunions** | Les réunions d’aujourd’hui et du prochain jour de travail, sauf si elles sont tenues ou annulées |
 | **Échéances proches** | Ce qui est à rendre aujourd’hui ou dans les trois jours de travail suivants |
 | **Décisions à prendre** | Les décisions encore ouvertes |
-| **Échéances des modules** | Les revues de risques, les décisions à relire et les préavis de marchés ([chapitre 6](06-risques-budget.md)) |
+| **Risques, marchés et décisions à revoir** | Les revues de risques, les décisions à relire et les préavis de marchés ([chapitre 6](06-risques-budget.md)) |
 
 - Un clic sur une ligne ouvre l’élément. **Échap** ferme le panneau.
 - À partir d’**En retard**, un élément paraît une seule fois, dans le premier groupe qui le concerne.

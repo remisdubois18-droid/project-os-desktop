@@ -211,10 +211,10 @@ function TransitionCard({
         Transition {fromText} → {label(t.to)}
       </legend>
       <div className="studio-card-actions">
-        <Button size="sm" variant="ghost" aria-label={`Monter la transition ${fromText} → ${label(t.to)}`} disabled={ti === 0} onClick={() => onMove(-1)}>
+        <Button size="sm" variant="ghost" aria-label={`Monter la transition ${fromText} → ${label(t.to)}`} atEdge={ti === 0} onClick={() => onMove(-1)}>
           ↑
         </Button>
-        <Button size="sm" variant="ghost" aria-label={`Descendre la transition ${fromText} → ${label(t.to)}`} disabled={ti === count - 1} onClick={() => onMove(1)}>
+        <Button size="sm" variant="ghost" aria-label={`Descendre la transition ${fromText} → ${label(t.to)}`} atEdge={ti === count - 1} onClick={() => onMove(1)}>
           ↓
         </Button>
         <Button size="sm" variant="ghost" aria-label={`Dupliquer la transition ${fromText} → ${label(t.to)}`} onClick={onDuplicate}>
@@ -547,14 +547,14 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
                 {s.key === workflow.initial && <span className="muted small"> (initial)</span>}
               </td>
               <td className="nowrap studio-table-gestures">
-                <Button size="sm" variant="ghost" aria-label={`Monter le statut ${s.label}`} disabled={i === 0} onClick={() => setWf({ ...workflow, states: move(workflow.states, i, -1) })}>
+                <Button size="sm" variant="ghost" aria-label={`Monter le statut ${s.label}`} atEdge={i === 0} onClick={() => setWf({ ...workflow, states: move(workflow.states, i, -1) })}>
                   ↑
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
                   aria-label={`Descendre le statut ${s.label}`}
-                  disabled={i === workflow.states.length - 1}
+                  atEdge={i === workflow.states.length - 1}
                   onClick={() => setWf({ ...workflow, states: move(workflow.states, i, 1) })}
                 >
                   ↓

@@ -14,10 +14,12 @@ import { isRollupColumn, rollupColumn } from '../../../../core/domain/rollups';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { viewCellText } from '../../../../core/domain/view-table';
-import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
+import { formatDateFr } from '../../../../core/domain/dates';
+import { lateText } from '../../../../core/domain/late-days';
 import { nearDay } from '../../../components/dates';
 import { Sign } from '../../../components/icons';
-import { lateDaysText, OverdueTag } from '../../../components/overdue';
+import { useLateCount } from '../../../components/late-days';
+import { OverdueTag } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import { dateOf, roleOf } from './common';
 import { KanbanArchiveButton } from './KanbanArchivePanel';
@@ -93,6 +95,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
+  const countLate = useLateCount();
   const priorityField = type?.roles?.priority ? type.fields.find((f) => f.key === type.roles?.priority) : undefined;
   const priority = priorityField ? i.fields[priorityField.key] : undefined;
   const descriptionKey = type?.roles?.description;
@@ -191,7 +194,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
         {due && show('due') ? (
           <span className={`kanban-card-due${overdue && !blocked ? ' is-late' : ''}`} title={`Échéance ${formatDateFr(due)}`}>
             <Sign kind="late" />
-            <span aria-hidden="true">{overdue && !blocked ? lateDaysText(dayNumber(today) - dayNumber(due)) : nearDay(due, today)}</span>
+            <span aria-hidden="true">{overdue && !blocked ? lateText(countLate(due, today, assignee ? String(assignee) : null, i.projectId)) : nearDay(due, today)}</span>
             <span className="sr-only">Échéance {formatDateFr(due)}</span>
           </span>
         ) : null}

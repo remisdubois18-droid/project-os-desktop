@@ -6,6 +6,7 @@ import type { LabelRecord } from '../../../../core/domain/labels';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { dueDate } from '../../../../core/domain/work-due';
+import { assigneeOf } from '../../../../core/reminders/compute';
 import { viewCellText } from '../../../../core/domain/view-table';
 import { Avatar } from '../../../components/Avatar';
 import { OverdueTag } from '../../../components/overdue';
@@ -105,7 +106,7 @@ export const ListRow = memo(function ListRow(p: ListRowProps) {
           ) : (
             cell(c)
           )}
-          {c === lateColumn && <> <OverdueTag compact due={dueDate(def, i) ?? undefined} /></>}
+          {c === lateColumn && <> <OverdueTag compact due={dueDate(def, i) ?? undefined} who={assigneeOf(def, i)} /></>}
         </td>
       ))}
       {labels && <ListLabelsCell labels={labels} />}

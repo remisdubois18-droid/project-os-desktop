@@ -26,6 +26,7 @@ import { useCockpitMeetings } from '../../api/meeting-hours';
 import { exceptProjectContent } from '../../api/refresh';
 import { loadCalendarsFor } from '../../api/workcal';
 import type { ProjectContext } from '../types';
+import { useLateUnit } from '../../components/late-days';
 
 const isMeetingNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'meeting' || x.entityKind.startsWith('meeting_') || x.entityKind === 'item');
 
@@ -196,7 +197,9 @@ export function useCommunicationContext(
   const point: ChosenPoint | null = chosen ? chosen.point : null;
 
   // Pendant la lecture : le départ (lundi à vendredi) ; lecture en échec : les jours du calendrier (`null`).
-  const calendars = workdays.data ? workdays.data.calendars : workdays.failed ? null : undefined;
+  // Retards en jours du calendrier, au choix de la personne (D-620) : aucun jour de travail à compter.
+  const lateUnit = useLateUnit();
+  const calendars = lateUnit === 'calendar' ? null : workdays.data ? workdays.data.calendars : workdays.failed ? null : undefined;
   const calendarOf = useMemo(() => (calendars === undefined ? undefined : calendars ? (who: string | null) => calendarFor(who, calendars, { asOf: today }).calendar : null), [calendars, today]);
 
   const context: CommunicationContext = useMemo(() => {

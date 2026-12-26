@@ -404,6 +404,7 @@ export function ChecklistPanel({
   itemId,
   projectId,
   deleted,
+  readOnly = false,
   convert,
   today: todayProp,
   template,
@@ -413,6 +414,8 @@ export function ChecklistPanel({
   itemId: string;
   projectId: string;
   deleted: boolean;
+  /** Fiche en consultation : les cases se lisent, sans leurs commandes ; la raison est dite une fois, en tête de la fiche. */
+  readOnly?: boolean;
   /** La carte, la méthode et les cartes du projet : nécessaires pour « Créer une carte » ; absent, aucune conversion. */
   convert?: { item: Item; def: MethodDefinition; items: Item[]; onOpenItem?: ((id: string) => void) | undefined } | undefined;
   /** Date du jour AAAA-MM-JJ ; absente, celle du poste (les essais passent une date fixe). */
@@ -430,11 +433,11 @@ export function ChecklistPanel({
   const [busy, setBusy] = useState(false);
   const pendingFocus = useRef<FocusTarget | null>(null);
   const stopFocus = useRef<() => void>(() => undefined);
-  const editable = !deleted;
+  const editable = !deleted && !readOnly;
   const today = todayProp ?? toIsoDate(new Date());
   const [converting, setConverting] = useState<ChecklistEntry | null>(null);
   const [convertMessage, setConvertMessage] = useState('');
-  const canConvert = !!convert && !deleted;
+  const canConvert = !!convert && editable;
   const onConvertDone = (entry: ChecklistEntry, result: ConvertResult) => {
     setConverting(null);
     setConvertMessage(convertOutcome({ itemRef: result.item?.ref ?? null, placed: result.placed, marked: result.marked, failures: result.failures }));
