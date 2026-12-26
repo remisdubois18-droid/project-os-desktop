@@ -529,7 +529,7 @@ export class PhaseService {
   }
 
   /** Rôles tenus (personne attribuée) : la lecture de toujours ; un rôle vidé qui ne garde que ses absences n'y figure pas. */
-  private assignments(projectId: string): Record<string, RoleAssignment> {
+  assignments(projectId: string): Record<string, RoleAssignment> {
     return Object.fromEntries(Object.entries(this.storedRoles(projectId)).filter((e): e is [string, RoleAssignment] => typeof e[1].person === 'string' && e[1].person !== ''));
   }
 

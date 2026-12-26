@@ -466,6 +466,8 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
       setError(toApiError(e));
     }
   };
+  // D-631 : passages réservés à un rôle.
+  const passages = def.workflows.some((w) => w.transitions?.some((t) => t.roles?.length));
   // Ce que le rôle pilote et décide (jalons-suites, EXT-A-10) : sorties d'étape, points, clôture, et leur approbation réservée.
   const reservedTail = (reserved: boolean | undefined) => (reserved ? ' (approbation réservée)' : '');
   const uses = (r: ProjectRoleView) =>
@@ -476,7 +478,9 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
   return (
     <section className="card" aria-labelledby="project-roles-title" data-phases="roles">
       <h2 id="project-roles-title">Rôles du projet</h2>
-      <p className="small muted">Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.</p>
+      <p className="small muted">
+        {passages ? 'Rôles prévus par la méthode. Ils ne donnent aucun droit, mais certains changements de statut leur sont réservés.' : 'Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.'}
+      </p>
       <ErrorBanner error={error} />
       <div className="table-wrap">
         <table aria-label="Rôles du projet" className="table">

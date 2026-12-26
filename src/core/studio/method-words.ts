@@ -3,8 +3,9 @@
  * seule source pour le Studio, la page d'une version et la fiche imprimée (D-598).
  */
 import type { FieldValue } from '../contracts/entities';
-import type { FieldDef, FieldType, MethodDefinition, RoleKey, RollupDef, StateCategory, TransitionEffect, ViewDef, ViewKind } from '../contracts/method';
+import type { FieldDef, FieldType, MethodDefinition, RoleKey, RollupDef, StateCategory, TransitionEffect, ViewDef, ViewKind, WorkflowStateDef } from '../contracts/method';
 import { displayValue } from '../domain/fields';
+import { plural } from '../domain/text';
 import { FORMAT_LABELS } from '../domain/number-format';
 import { rollupWords } from '../domain/rollups';
 import { scopeWords, startGroups } from '../domain/view-start';
@@ -58,10 +59,14 @@ export const EFFECT_LABELS: Record<TransitionEffect['to'], string> = {
   clear: 'est vidé',
 };
 
+/** Consigne et durée conseillée d'un statut (D-632), en phrases. */
+export const stateAdvice = (s: Pick<WorkflowStateDef, 'description' | 'maxDays'>): string[] => [...(s.description ? [s.description] : []), ...(s.maxDays ? [`Durée conseillée : ${plural(s.maxDays, 'jour', 'jours')}.`] : [])];
+
 export function describeEffect(e: TransitionEffect, fields: readonly FieldDef[]): string {
   const f = fields.find((x) => x.key === e.field);
   const value = e.to === 'value' ? ` « ${f ? displayValue(f, (e.value ?? null) as FieldValue) : String(e.value)} »` : '';
-  return `${f?.label ?? e.field} ${EFFECT_LABELS[e.to]}${value}${e.onlyIfEmpty ? ' s’il est vide' : ''}`;
+  const later = e.days ? ` plus ${plural(e.days, 'jour', 'jours')}` : '';
+  return `${f?.label ?? e.field} ${EFFECT_LABELS[e.to]}${later}${value}${e.onlyIfEmpty ? ' s’il est vide' : ''}`;
 }
 
 /** Ce que D-595 ajoute à un champ, en quelques mots : ligne repliée de l'éditeur et lecture d'une méthode. */

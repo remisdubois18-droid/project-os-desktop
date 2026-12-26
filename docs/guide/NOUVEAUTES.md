@@ -153,6 +153,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une vue peut s’ouvrir triée, et ne montrer que certains éléments ou une période. Dans le projet, « Tout montrer » lève cette limite.
 - L’onglet « Totaux » d’un type additionne ou compte les éléments liés. Le total se lit dans les fiches, les listes, les cartes et les exports.
 - Un changement de statut peut demander des champs, ou en remplir seul, comme la date du jour.
+- Dans l’onglet « Statuts », « Parcours » dessine les statuts et leurs passages. Un clic sur le dessin ou sur le tableau en ajoute un.
+- Un passage peut être réservé à un rôle du projet, ou à une autre personne que la précédente.
+- Un statut peut porter une consigne et une durée conseillée. La fiche et la carte signalent un élément resté trop longtemps.
+- Une méthode peut proposer des automatismes. Chaque projet choisit de les ajouter.
 - « Éléments réutilisables » garde des formulaires et des statuts pour d’autres méthodes. Une méthode exportée peut être signée.
 
 ### Recherche, rappels et automatismes

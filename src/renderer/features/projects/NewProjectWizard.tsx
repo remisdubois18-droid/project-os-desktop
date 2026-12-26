@@ -8,6 +8,7 @@
  * chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
  */
 import { shortText } from '../../../core/ui/lexique';
+import { offeredFlows } from '../../../core/domain/method-flows';
 import { sameNameProjects } from '../../../core/domain/project-homonyms';
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, FieldValues, MethodVersionRecord } from '../../../core/contracts/entities';
@@ -539,6 +540,8 @@ export function NewProjectWizard({
   /** « Créer le projet et fermer » proposé seulement à l'étape des informations, formulaire valide (UI-02) —
    *  tous les champs obligatoires de la méthode choisie renseignés, pas seulement le nom (UI-07). */
   const starters = useMemo(() => (chosen ? starterItems(chosen.definition) : []), [chosen]);
+  const offered = useMemo(() => (chosen ? offeredFlows(chosen.definition) : []), [chosen]);
+  const [withFlows, setWithFlows] = useState(false);
   const totalSteps = starters.length > 0 ? 3 : 2;
   // « Créer le projet et fermer » (garde de sortie) sauterait l'étape des éléments de départ : non proposé si la méthode
   // en a (stu-T7) ; la garde ne propose alors que de rester ou d'abandonner.
@@ -566,10 +569,13 @@ export function NewProjectWizard({
         fields,
       };
       const link = fromRequest?.link;
-      const p = link
+      const added = withFlows ? offered : [];
+      const p = link || added.length > 0
         ? await withBatch(async (inBatch) => {
             const created = await inBatch('projects.create', params);
-            await link(inBatch, created.id);
+            if (link) await link(inBatch, created.id);
+            // Automatismes de la méthode (D-634) : créés avec le projet, ou rien n'est créé.
+            for (const f of added) await inBatch('flow.save', { projectId: created.id, name: f.name, spec: f.spec });
             return created;
           })
         : await call('projects.create', params);
@@ -803,6 +809,17 @@ export function NewProjectWizard({
                 <WizardProjectField key={f.key} def={f} value={fields[f.key]} siblings={fields} onChange={(v) => setField(f.key, v)} error={fieldIssues.get(`fields.${f.key}`)} />
               ))}
           </details>
+          {offered.length > 0 && (
+            <div className="wizard-flows" data-testid="wizard-flows">
+              <label className="checkbox">
+                <input type="checkbox" checked={withFlows} aria-describedby="np-flows" onChange={(e) => setWithFlows(e.target.checked)} />
+                {offered.length > 1 ? `Ajouter les ${offered.length} automatismes proposés par la méthode` : 'Ajouter l’automatisme proposé par la méthode'}
+              </label>
+              <p className="muted small" id="np-flows">
+                {offered.map((f) => f.name).join(' ; ')}. Vous pourrez aussi les ajouter plus tard, dans « Automatismes ».
+              </p>
+            </div>
+          )}
           <button type="button" className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
             <Sign kind={advanced ? 'open' : 'closed'} /> Paramètres avancés
           </button>

@@ -4,6 +4,7 @@
  */
 import type { FlowsApi } from '../../../core/contracts/api';
 import { STOPPED_FLOWS_SERVICE, type StoppedFlows } from '../../../core/domain/flows';
+import { validateFlowsBlock } from '../../../core/domain/method-flows';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -32,6 +33,7 @@ export const flowsModule: BackendModule = {
   id: 'flows',
   migrations: flowsMigrations,
   createHandlers: createFlowHandlers,
+  validateMethodBlock: (block, definition) => validateFlowsBlock(block, definition),
   onSessionOpen: (session) => {
     session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('flows', new FlowPersonNames(session));
     flowsOf(session).memory.open();
