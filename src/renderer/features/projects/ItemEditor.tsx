@@ -77,6 +77,7 @@ import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemTitleField, LateDays,
 import { isWideField } from '../../../core/domain/fields';
 import './item-editor-lead.css';
 import './item-sheet.css';
+import { assigneeOf } from '../../../core/reminders/compute';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
 
@@ -726,7 +727,7 @@ export function ItemEditor({
         )}
       </FormField>
       {person && <Avatar name={person} />}
-      {tile && late && f.key === type.roles?.due && typeof item.fields[f.key] === 'string' && <LateDays due={String(item.fields[f.key])} />}
+      {tile && late && f.key === type.roles?.due && typeof item.fields[f.key] === 'string' && <LateDays due={String(item.fields[f.key])} who={assigneeOf(method.definition, item)} />}
       {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
       {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
     </div>
@@ -978,30 +979,24 @@ export function ItemEditor({
           <div className="item-content">
             <ItemRollups item={item} type={type} projectId={projectId} />
             {(type.traits.includes('action') || checklistTemplateOf(method.definition, type.key)) && (
-              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-                <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />
-              </fieldset>
+              <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} readOnly={!!readOnly} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />
             )}
             {/* Relecture du 21/12 : parent et sous-éléments restent visibles (une information, pas un geste rare). */}
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <ItemLinksSection key={`links:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} writable={writable} onOpenItem={onOpenItem} />
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} onUnlink={writable ? (links, other) => void unlink(links, other) : undefined} />
-            {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} typeKey={item.typeKey} deleted={!!item.deletedAt} />}
+            {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} typeKey={item.typeKey} deleted={!!item.deletedAt} said={!!readOnly} />}
           </div>
         )}
         </div>
         {item && (
           <aside className="editor-side" aria-label="Commentaires et historique">
-            <CardComments itemId={item.id} projectId={projectId} typeKey={item.typeKey} deleted={!!item.deletedAt} />
-            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-              <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
-              <ItemSchedulingSection key={`scheduling:${item.id}`} item={item} def={method.definition} items={items} />
-            </fieldset>
+            <CardComments itemId={item.id} projectId={projectId} typeKey={item.typeKey} deleted={!!item.deletedAt} said={!!readOnly} />
+            <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} readOnly={!!readOnly} />
+            <ItemSchedulingSection key={`scheduling:${item.id}`} item={item} def={method.definition} items={items} readOnly={!!readOnly} />
             <ItemTimeSection key={`time:${item.id}`} item={item} def={method.definition} projectId={projectId} writable={writable} />
             {/* D-564 : la répétition se voit sans ouvrir « Plus d'options ». */}
-            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-              <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-            </fieldset>
+            <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} readOnly={!!readOnly} />
             {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
             {marks(undefined)}
             <section>
@@ -1017,6 +1012,7 @@ export function ItemEditor({
               inKanban={kanbanView?.typeKeys.includes(item.typeKey) === true}
               projectId={projectId}
               copy={false}
+              said={!!readOnly}
               // Archiver ferme la fiche : la question vient avant le geste.
               beforeArchive={leaveOthers}
               onArchived={() => {
@@ -1062,16 +1058,16 @@ export function ItemEditor({
               <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
             </section>
             {/* NOV-17, ERG-03 (audit du 21/12) : gestes rares sous un seul « Plus d'options », replié — copier, garder comme modèle,
-                automatismes, répétition. En dernier dans la colonne. */}
-            <details className="item-more" data-testid="item-more">
-              <summary>Plus d’options</summary>
-              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+                automatismes, répétition. En dernier dans la colonne. En consultation, il n'en reste que la répétition, si elle existe. */}
+            {readOnly ? (
+              <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} assignments={itemLabels.state?.assignments ?? []} readOnly />
+            ) : (
+              <details className="item-more" data-testid="item-more">
+                <summary>Plus d’options</summary>
                 <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
-              </fieldset>
-              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
                 <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} assignments={itemLabels.state?.assignments ?? []} />
-              </fieldset>
-            </details>
+              </details>
+            )}
           </aside>
         )}
       </div>

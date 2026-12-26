@@ -80,7 +80,7 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
 }
 .btn:hover:not(:disabled) { background: var(--surface-2); }
-.btn:disabled { cursor: not-allowed; }
+.btn:disabled, .btn[data-edge] { cursor: not-allowed; }
 .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--primary); }

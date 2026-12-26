@@ -4,6 +4,8 @@ import type { ChangeRow } from '../../../core/changes/impacts';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { call } from '../../api/client';
+import { useLateCount } from '../../components/late-days';
+import { lateBy } from '../../../core/domain/late-days';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { LinkedCreate, linkedRights, type LinkedCall } from '../../components/linked-create';
 import { plural } from '../../components/text';
@@ -32,13 +34,14 @@ export function ChangeFigures(p: Parameters<typeof changeFigures>[0]) {
   return <KeyFigures figures={changeFigures(p)} label="Changements en bref" testId="changements" />;
 }
 
-export function ChangeSigns({ row, follow, onOpenItem }: { row: ChangeRow; follow: ChangeFollowUp | undefined; onOpenItem(id: string): void }) {
+export function ChangeSigns({ row, follow, today, onOpenItem }: { row: ChangeRow; follow: ChangeFollowUp | undefined; today: string; onOpenItem(id: string): void }) {
+  const count = useLateCount();
   if (!follow) return null;
   const pending = row.status === 'pending';
   const done = follow.actions.filter((a) => a.done).length;
   return (
     <div className="changes-signs small">
-      {pending && follow.late > 0 && <Badge tone="warning">Réponse en retard de {plural(follow.late, 'jour', 'jours')}</Badge>}
+      {pending && follow.late > 0 && <Badge tone="warning">{lateBy('Réponse en retard', count(follow.due!, today, follow.owner))}</Badge>}
       {pending && follow.soon !== null && <Badge tone="neutral">{follow.soon === 0 ? 'Réponse attendue aujourd’hui' : `Réponse attendue dans ${plural(follow.soon, 'jour', 'jours')}`}</Badge>}
       {pending && follow.urgency && (follow.urgency.top ? <strong>Urgence : {follow.urgency.label.toLocaleLowerCase('fr')}</strong> : <span className="muted">Urgence : {follow.urgency.label.toLocaleLowerCase('fr')}</span>)}
       {follow.decider && <span className="muted">Décide : {follow.decider}</span>}

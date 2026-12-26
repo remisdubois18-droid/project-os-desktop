@@ -18,7 +18,8 @@ import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { plural } from '../../components/text';
-import { lateDaysText } from '../../components/overdue';
+import { useLateCount } from '../../components/late-days';
+import { lateText } from '../../../core/domain/late-days';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
@@ -144,6 +145,7 @@ function Details({ ctx, row, cfg }: { ctx: ProjectContext; row: DeliverableRow; 
 type Show = '' | 'submitted' | 'late' | 'reserves';
 
 export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
+  const countLate = useLateCount();
   const def = ctx.method.definition;
   const state = resolveDeliverablesConfig(def);
   const projectId = ctx.project.id;
@@ -257,7 +259,7 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
                       </td>
                       <td>
                         {row.due ? formatDate(row.due) : <span className="muted">—</span>}
-                        {row.late > 0 && <div className="small deliverables-late">{lateDaysText(row.late)}</div>}
+                        {row.late > 0 && <div className="small deliverables-late">{lateText(countLate(row.due!, toIsoDate(new Date()), row.owner))}</div>}
                       </td>
                       <td>
                         <Badge tone={TONES[row.status]}>{row.stateLabel}</Badge>

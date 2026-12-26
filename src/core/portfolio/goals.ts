@@ -6,6 +6,7 @@ import type { PortfolioProjectRow } from '../contracts/api/portfolio';
 import type { PortfolioProgram } from '../contracts/api/portfolio-demand';
 import type { GoalMeasure, PortfolioGoal } from '../contracts/api/portfolio-goals';
 import { dayNumber } from '../domain/dates';
+import { calendarLate, lateBy, type LateCounter } from '../domain/late-days';
 import { plural } from '../domain/text';
 import { formatAmount, roundAmount, sumAmounts } from '../finance/format';
 import { groupTotals, type PortfolioGroupTotal } from './programs';
@@ -24,10 +25,12 @@ export interface GoalStatus {
   last: GoalMeasure | null;
   /** Part du chemin faite (0 à 1), du départ à la cible ; null sans mesure. */
   progress: number | null;
+  /** En jours du calendrier, pour trier et compter ; `label` dit le retard comme la personne le compte. */
   lateDays: number;
 }
 
-export function goalStatus(g: Pick<PortfolioGoal, 'kind' | 'start' | 'target' | 'startsOn' | 'dueOn' | 'measures'>, today: string): GoalStatus {
+/** `count` : comment la personne compte un retard (D-620). */
+export function goalStatus(g: Pick<PortfolioGoal, 'kind' | 'start' | 'target' | 'startsOn' | 'dueOn' | 'measures' | 'owner'>, today: string, count: LateCounter = calendarLate): GoalStatus {
   const last = g.measures.filter((m) => m.on <= today).at(-1) ?? null;
   const [start, target] = g.kind === 'fact' ? [0, 1] : [g.start, g.target];
   // Atteint se juge sur les valeurs telles qu'elles s'écrivent : « 100 % sur 100 % » est atteint.
@@ -35,7 +38,7 @@ export function goalStatus(g: Pick<PortfolioGoal, 'kind' | 'start' | 'target' | 
   const lateDays = g.dueOn && g.dueOn < today ? dayNumber(today) - dayNumber(g.dueOn) : 0;
   const done = (state: GoalState, label: string): GoalStatus => ({ state, label, last, progress, lateDays: state === 'late' ? lateDays : 0 });
   if (progress === 1) return done('reached', 'Atteint');
-  if (lateDays > 0) return done('late', `En retard de ${plural(lateDays, 'jour', 'jours')}`);
+  if (lateDays > 0) return done('late', lateBy('En retard', count(g.dueOn!, today, g.owner)));
   if (progress === null) return done('unmeasured', 'Pas encore mesuré');
   if (g.kind === 'number' && g.startsOn && g.dueOn && g.startsOn < g.dueOn && today > g.startsOn) {
     const elapsed = (dayNumber(today) - dayNumber(g.startsOn)) / (dayNumber(g.dueOn) - dayNumber(g.startsOn));

@@ -249,7 +249,7 @@ Chaque décision concernée porte une mention sous son titre :
 
 | Mention | Ce que cela veut dire |
 |---|---|
-| « En retard de 3 jours » | La date limite est passée |
+| « En retard de 3 jours de travail » | La date limite est passée |
 | « À prendre dans 2 jours » | La date limite est dans 3 jours ou moins |
 | « À relire » | La date de relecture est arrivée |
 

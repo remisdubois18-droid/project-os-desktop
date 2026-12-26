@@ -51,6 +51,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Tous mes éléments ouverts » donne la liste entière. « Mes projets » montre où en est chaque projet.
 - Si la méthode du projet suit les temps passés, un minuteur se lance depuis le plan du jour ou une fiche. Il reste visible partout.
 - « Personnaliser » choisit les cadres de la page et leur ordre.
+- Un retard se compte en jours de travail ou en jours du calendrier. « Compter un retard », en bas de « Mes jours de travail », règle ce choix.
+- Une fiche ouverte depuis cette page se referme sur la même ligne.
 
 ### Tâches, listes et fiches
 
@@ -233,7 +235,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Quitter une page non enregistrée demande confirmation. Une note de réunion tapée juste avant la fermeture est gardée.
 - Archiver ou supprimer une fiche prévient si un commentaire commencé n’est pas publié. Si un collègue la supprime, vous pouvez copier votre texte.
 - Un long texte s’enregistre au moins toutes les vingt secondes. Si la Fiche projet change ailleurs, votre saisie reste à l’écran.
-- Au clavier, après un geste dans une fiche ou une fenêtre, vous restez où vous étiez.
+- Au clavier, après un geste dans une fiche, une liste ou une fenêtre, vous restez où vous étiez. La touche F8 mène au dernier message affiché.
+- Une fiche ouverte en lecture ne montre plus de boutons sans effet. « Pourquoi cette date ? » y répond quand même.
+- Les montants des listes et des cartes s’écrivent avec leur devise.
 - Un total du budget est toujours la somme des montants affichés. L’avancement compte les actions, les livrables, les jalons et les documents.
 - Un Gantt qui commence dans le futur s’ouvre toujours avec ses dates et ses flèches.
 - Quand un antivirus ou une sauvegarde tient un fichier de l’équipe, l’écran le dit, et l’échange reprend tout seul.
@@ -241,6 +245,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un fichier provisoire tenu par l’antivirus ne fait plus échouer une opération réussie sur un document.
 - Une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
 - Les grands projets s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez.
+- Avec beaucoup de projets, « Mon travail », le Journal et les dépendances s’affichent nettement plus vite.
 - La désinstallation garde vos réglages, sauf si vous cochez la case qui les efface. Elle ne touche jamais vos Espaces de travail.
 - Un enregistrement arrêté par le retrait d’un accord dit pourquoi, même si vous cliquez sur « Pause » au même moment.
 - Un réglage de « Me prévenir » changé deux fois de suite garde votre dernier choix.

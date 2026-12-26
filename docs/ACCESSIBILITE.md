@@ -82,7 +82,7 @@ NVDA est un lecteur d'écran gratuit pour Windows. Compter une heure, sur un esp
 3. Éteindre l'écran ou se tourner : le but est d'entendre, pas de voir.
 4. Touches utiles : Tab avance, Maj + Tab recule, H va au titre suivant, T au tableau suivant, Inser + F7 liste les titres et les
    boutons, Inser + T lit le titre de la fenêtre, Ctrl fait taire la voix.
-5. Dans l'application, laisser décochée la case « Touches f et x » de la fenêtre « Filtrer » : ces lettres servent à NVDA.
+5. Dans l'application, laisser décochée la case « Touches f, x, e, d et l » de la fenêtre « Filtrer » : ces lettres servent à NVDA.
 
 ### Les gestes
 

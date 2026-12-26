@@ -38,6 +38,18 @@ const OBJECTS_SQL = `SELECT type, name, sql FROM sqlite_master WHERE lower(subst
  * contrôle de schéma doit alors refuser, jamais conclure à vide.
  */
 export function expectedSchemaObjects(modules: readonly MigrationsModule[], applied: readonly string[]): ExpectedSchema {
+  const key = JSON.stringify(applied);
+  const last = lastExpected.get(modules);
+  if (last?.key === key) return { error: null, objects: new Map(last.objects) };
+  const made = replaySchema(modules, applied);
+  if (made.error === null) lastExpected.set(modules, { key, objects: made.objects });
+  return { error: made.error, objects: new Map(made.objects) };
+}
+
+/** Dernier catalogue produit pour ces modules : les mêmes migrations donnent le même, et le Journal le demande à chaque lecture. */
+const lastExpected = new WeakMap<readonly MigrationsModule[], { key: string; objects: Map<string, SchemaObject> }>();
+
+function replaySchema(modules: readonly MigrationsModule[], applied: readonly string[]): ExpectedSchema {
   const db = new SqliteDb(':memory:');
   try {
     appliedMigrations(db); // `_migrations`, créée comme sur un vrai espace

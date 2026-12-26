@@ -13,8 +13,8 @@ interface Shortcut {
   does: string;
 }
 
-/** Même case que « f » et « x » (D-554). */
-const CARD_KEYS_ON = ', quand la case « Touches f et x » de la fenêtre « Filtrer » est cochée.';
+/** Une seule case du filtre pour ces cinq touches (D-554). */
+const CARD_KEYS_ON = ', quand la case « Touches f, x, e, d et l » de la fenêtre « Filtrer » est cochée.';
 
 export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[] }[] = [
   {
@@ -26,6 +26,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       ...SPACES.map((s, i) => ({ keys: `Ctrl + ${i + 1}`, does: `Ouvrir la partie « ${s.label} ».` })),
       { keys: 'Ctrl + Maj + 1 à 8', does: 'Dans un projet : ouvrir un des huit volets de son menu, dans l’ordre.' },
       { keys: 'Ctrl + /', does: 'Voir tous les raccourcis. Sur un clavier français : Ctrl + Maj + : ou la touche / du pavé numérique.' },
+      { keys: 'F8', does: 'Aller au dernier avis affiché, par exemple pour choisir « Annuler ».' },
       { keys: 'Tab, Maj + Tab', does: 'Passer à la commande suivante ou précédente.' },
       { keys: 'Échap', does: 'Fermer la fenêtre ou le menu ouvert.' },
     ],
@@ -48,7 +49,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Sur le titre d’une colonne : la déplacer.' },
       { keys: 'E', does: `Modifier la carte${CARD_KEYS_ON}` },
       { keys: 'D', does: `Déplacer la carte${CARD_KEYS_ON}` },
-      { keys: 'L', does: `Ouvrir les étiquettes de la carte${CARD_KEYS_ON}` },
+      { keys: 'L', does: `Ouvrir ses étiquettes${CARD_KEYS_ON}` },
       { keys: 'Ctrl + Z', does: 'Annuler le dernier déplacement.' },
       { keys: 'Échap', does: 'Quitter « Choisir des cartes ».' },
     ],
@@ -56,7 +57,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
   {
     title: 'Listes, Kanban, calendrier et planning',
     rows: [
-      { keys: 'F', does: 'Ouvrir le filtre, quand la case « Touches f et x » de la fenêtre « Filtrer » est cochée.' },
+      { keys: 'F', does: 'Ouvrir le filtre, quand la case « Touches f, x, e, d et l » de la fenêtre « Filtrer » est cochée.' },
       { keys: 'X', does: 'Effacer le filtre, avec la même case cochée.' },
     ],
   },
@@ -131,6 +132,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     rows: [
       { keys: '/', does: 'Ajouter un titre, une liste, un tableau ou une image.' },
       { keys: 'Alt + flèche haut ou bas', does: 'Déplacer le bloc.' },
+      { keys: 'F8', does: 'Aller au dernier avis affiché, par exemple pour choisir « Annuler ».' },
       { keys: 'Tab, Maj + Tab', does: 'Décaler un élément de liste.' },
       { keys: 'Ctrl + Entrée', does: 'Cocher ou décocher une case.' },
       { keys: 'Ctrl + Z, Ctrl + Y', does: 'Annuler, rétablir.' },

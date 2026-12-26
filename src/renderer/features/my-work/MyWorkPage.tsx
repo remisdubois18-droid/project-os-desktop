@@ -22,10 +22,11 @@
  * D-516 (apparence « Frise ») : le jour et trois nombres en tête, les sept jours, ce qui est bloqué (`MyWorkBlocked.tsx`), puis deux colonnes :
  * à gauche « À faire aujourd’hui », à droite les autres encarts dans l’ordre choisi et « Mes projets ».
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { lineRef, qualifiedRef } from '../../../core/domain/qualified-ref';
 import type { HomeLayout } from '../../../core/ui/layout';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { onAppEvent } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { RetentionLine } from '../../components/RetentionReminder';
@@ -73,14 +74,17 @@ import {
   type MyWork,
   type MyWorkListKind,
   type MyWorkScope,
+  type ProjectWork,
   type ScopeMemory,
 } from './data';
+import { WorkCache } from './work-cache';
 import { MyWorkFullList } from './MyWorkFullList';
 import { dayView } from '../../../core/domain/day-plan';
 import { call } from '../../api/client';
 import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
 import { useMyDay } from '../projects/time/my-day-store';
 import { DayPlan } from './DayPlan';
+import { keepPlace, useReturnToPlace } from './return-place';
 import { BlockedSection } from './MyWorkBlocked';
 import { HANDED_TITLE, HandedOver, useHandedOver } from './MyWorkHanded';
 import { MyProjects } from './MyWorkProjects';
@@ -90,6 +94,7 @@ import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
 import { lazyScreen } from '../../components/lazy-screen';
 import './my-work-today.css';
 import './my-work-frise.css';
+import { useLateUnit } from '../../components/late-days';
 
 const ENCART_LABELS: Record<string, string> = {
   overdue: 'À faire aujourd’hui : bloqué et en retard',
@@ -210,10 +215,10 @@ function Customizer({ home, handed, onSave, onReset, onClose, canSave, reason }:
               <input type="checkbox" checked={!e.hidden} onChange={(ev) => setList(list.map((x) => (x.key === e.key ? { ...x, hidden: !ev.target.checked } : x)))} />
               {ENCART_LABELS[e.key]}
             </label>
-            <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter « ${ENCART_LABELS[e.key]} »`}>
+            <Button size="sm" variant="ghost" atEdge={i === 0} onClick={() => move(i, -1)} aria-label={`Monter « ${ENCART_LABELS[e.key]} »`}>
               ↑
             </Button>
-            <Button size="sm" variant="ghost" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre « ${ENCART_LABELS[e.key]} »`}>
+            <Button size="sm" variant="ghost" atEdge={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre « ${ENCART_LABELS[e.key]} »`}>
               ↓
             </Button>
           </li>
@@ -243,14 +248,19 @@ export function firstNameOf(name: string | undefined): string {
 const RELOAD_KINDS = /^(project|item|board|link|meeting.*|proposal|workspace|method)$/;
 
 export function MyWorkPage() {
-  const { navigate } = useNavigation();
+  const { navigate, route } = useNavigation();
   const prefs = usePrefs();
   const toast = useToast();
   // Écran quitté : le chargement en cours cesse d'appeler le noyau (LIV-20261006-0735-U).
   useEffect(() => () => cancelMyWork(), []);
+  // Inscrit avant `useQuery` : un changement périme ce qui était gardé, puis la relecture part (D-621).
+  const [cache] = useState(() => new WorkCache<ProjectWork>());
+  useEffect(() => onAppEvent('data.changed', (notices) => cache.changed(notices)), [cache]);
+  const forget = useCallback(() => cache.forgetAll(), [cache]);
+  usePeopleChanged(forget);
   // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
-  const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)), { everyMs: 500 });
+  const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true, cache }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)), { everyMs: 500 });
   // Minuit, écran resté ouvert : le jour change, et « demain » avec lui.
   const shownDay = data.data?.today;
   const { reload } = data;
@@ -265,6 +275,7 @@ export function MyWorkPage() {
   const day = useMyDay();
   const people = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   usePeopleChanged(people.reload);
+  const lateUnit = useLateUnit();
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
@@ -272,7 +283,11 @@ export function MyWorkPage() {
   const home = prefs?.home;
   const encarts = home ? visibleEncarts(home) : [...myWorkEncarts()];
   // Fiche ouverte depuis « Mon travail » (suites-v2, S33) : sa fermeture y ramène (`returnTo`) ; une sortie d'étape (onglet) n'en a pas.
-  const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId, returnTo: 'my-work' });
+  const openItem = (projectId: string, itemId: string) => {
+    keepPlace(itemId);
+    navigate({ kind: 'project', projectId, itemId, returnTo: 'my-work' });
+  };
+  useReturnToPlace(route.kind === 'my-work' ? route.anchor : undefined, !!data.data && (!!day.data || day.failed));
   // Mode (PIL-M) : choix de la personne depuis l'ouverture de l'application, sinon mode par défaut figé au premier chargement de cette personne
   // qui a des projets ; jamais changé seul par une relecture ; remis à zéro quand la personne change (`nextScopeMemory`).
   const loaded: MyWork | undefined = data.data;
@@ -436,9 +451,9 @@ export function MyWorkPage() {
                   </button>
                   <span className="small muted">{watchMeta(l)}</span>
                   {/* Échéance à part (suites-v2, EXT-F-3) : jours de travail de la personne responsable, sinon de l'équipe ; non lus, jours du calendrier. */}
-                  {watchDue(l) !== null && (
+                  {watchDue(l, lateUnit) !== null && (
                     <span className="small muted" data-milestone-due="">
-                      {watchDue(l)}
+                      {watchDue(l, lateUnit)}
                     </span>
                   )}
                   {l.threats.length > 0 && (

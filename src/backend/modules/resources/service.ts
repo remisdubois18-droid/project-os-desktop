@@ -227,11 +227,12 @@ export class ResourcesService {
   keepRates(projectId: string): void {
     const dir = this.directory();
     const resolve = this.resolver(dir);
-    // Une fiche absorbée suit la personne gardée ; de deux taux, le dernier saisi. Une personne hors de la liste garde le sien sous son identifiant.
+    // Une fiche absorbée suit la personne gardée ; de deux taux, le dernier saisi. Une personne retirée de la liste n'y ramène pas le
+    // sien : aucun écran ne le montrerait ni ne l'effacerait (`personRemoved`).
     const listed = new Set(this.rateRows().map((r) => resolve(r.person_id) ?? r.person_id));
     for (const r of this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, updated_at, updated_by FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL ORDER BY updated_at DESC, person_id', projectId)) {
-      const id = resolve(r.person_id) ?? r.person_id;
-      if (listed.has(id)) continue;
+      const id = resolve(r.person_id);
+      if (id === null || listed.has(id)) continue;
       listed.add(id);
       this.s.db.run('INSERT INTO resources_rates (person_id, amount, currency, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)', id, r.amount, r.currency, r.unit, r.updated_at, r.updated_by);
     }

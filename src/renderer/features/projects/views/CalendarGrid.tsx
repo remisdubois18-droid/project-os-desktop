@@ -232,7 +232,7 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
                   {blocked.has(i.id) && <span className="blocked-word" data-blocked="true"><Sign kind="blocked" />{blocked.get(i.id)} </span>}
                   {late.has(i.id) && (
                     <span className={blocked.has(i.id) ? 'sr-only' : 'overdue-word'} data-overdue="true">
-                      <LateWords due={iso} today={today} />{' '}
+                      <LateWords due={iso} who={assigneeOf(def, i)} today={today} />{' '}
                     </span>
                   )}
                   <MilestoneWord def={def} typeKey={i.typeKey} />

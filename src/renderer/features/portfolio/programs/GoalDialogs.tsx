@@ -10,6 +10,7 @@ import { Chart } from '../../../components/chart/Chart';
 import type { ChartModel } from '../../../components/chart/model';
 import { askConfirm } from '../../../components/confirm-dialog';
 import { useFormDraft } from '../../../components/leave-guard';
+import { useLateCount } from '../../../components/late-days';
 import { usePeople } from '../../../components/people-context';
 import { PersonInput } from '../../../components/PersonInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
@@ -204,7 +205,7 @@ export function goalChart(g: PortfolioGoal): ChartModel {
 }
 
 export function GoalDialog({ goal: g, today, projects, onEdit, onClose }: { goal: PortfolioGoal; today: string; projects: readonly ProjectChoice[]; onEdit: () => void; onClose: () => void }) {
-  const s = goalStatus(g, today);
+  const s = goalStatus(g, today, useLateCount());
   const { run, error, busy } = useRunner({ once: true });
   /** Ce que porte déjà ce jour : le noter de nouveau le corrige, sans perdre la remarque. */
   const known = (day: string) => {

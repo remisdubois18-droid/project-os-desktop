@@ -177,7 +177,7 @@ const citationsCode = [
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'onClick={() => void add(open.key)}> Ajouter à mes modèles', null, 'Ajouter à mes modèles'],
   // Lot U1 du chantier U (MC71) : libellés visibles décrits par le guide.
   ['01-installer-demarrer.md', 'src/renderer/features/projects/CockpitView.tsx', '<h2 id="cockpit-start-h">Commencez par</h2>', null, '**Commencez par**'],
-  ['01-installer-demarrer.md', 'src/renderer/components/toast.tsx', 'onClick={onClear}> Tout fermer', null, '**Tout fermer**'],
+  ['01-installer-demarrer.md', 'src/renderer/components/toast.tsx', 'onClick={clearAll}> Tout fermer', null, '**Tout fermer**'],
   ['01-installer-demarrer.md', 'src/renderer/features/projects/NewProjectWizard.tsx', '<FormField label="Description" htmlFor="np-desc"', null, '**Description**'],
   ['04-projets-vues.md', 'src/renderer/features/projects/ProjectPage.tsx', 'label={<>Autre…<span className="sr-only">', null, '**Autre…**'],
   // Fiche qui s'enregistre seule (ERG-07) : la phrase du bas et le bouton de retour en arrière.

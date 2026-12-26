@@ -13,7 +13,7 @@ import { Fragment, useContext, useEffect, useMemo, useRef, useState, type FormEv
 import type { FieldValue, FieldValues, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { choiceOrigin, methodToUse } from '../../../core/studio/gallery';
-import { libraryChoices } from '../../../core/studio/library';
+import { libraryChoices, libraryEntry } from '../../../core/studio/library';
 import { findStarterMeeting, isStarterMeeting, starterCheckedByDefault, starterFailureUncertain, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { changeField } from '../../../core/domain/field-rules';
@@ -91,6 +91,14 @@ export function isKeyField(f: FieldDef): boolean {
 export function firstSentence(text: string): { head: string; rest: string } {
   // STU-21 : 25 mots visibles au plus, même règle que dans « Méthodes ».
   return shortText(text);
+}
+
+/** Une méthode fournie garde l'explication lue avant son premier usage ; les droits, seuls dans sa description, passent dans le détail. */
+export function methodWords(m: { key: string; version: string; description: string }): { head: string; rest: string } {
+  const entry = libraryEntry(m.key, m.version);
+  if (!entry || entry.definition.description !== m.description) return firstSentence(m.description);
+  const { head, rest } = firstSentence(entry.idea);
+  return { head, rest: [rest, m.description].filter(Boolean).join(' ') };
 }
 
 /** NOV-09 : sous la méthode choisie, la suite de sa description, son contenu, ses vues et ses étapes, repliés sous « Voir le détail ». */
@@ -731,11 +739,11 @@ export function NewProjectWizard({
                     {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
                   </span>
                   {/* NOV-09 : une phrase par méthode ; la suite sous « Voir le détail » de la méthode choisie. Version : dans « Paramètres avancés ». */}
-                  <span className="muted">{firstSentence(m.description).head}</span>
+                  <span className="muted">{methodWords(m).head}</span>
                 </span>
               </label>
               {/* Hors du libellé du bouton radio : le détail déplié n'entre pas dans son nom lu. */}
-              {m.key === selectedKey && !libraryPick && <MethodSummary definition={chosen?.definition} rest={firstSentence(m.description).rest} />}
+              {m.key === selectedKey && !libraryPick && <MethodSummary definition={chosen?.definition} rest={methodWords(m).rest} />}
             </Fragment>
           ))}
         </fieldset>
