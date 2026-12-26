@@ -135,7 +135,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     const report = await api<{ snapshot: { ref: string; due: string | null }[] }>(page, 'report.get', { id: listed.id });
     expect(report.snapshot.find((x) => x.ref === 'J-1')!.due).toBe(FERME);
     await tab.getByRole('button', { name: /Préparer le rapport du point/ }).click();
-    await page.getByLabel('Modèle standard').selectOption({ label: 'Rapport d’avancement ou de comité' });
+    await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Rapport d’avancement ou de comité' });
     await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
     const apercu = page.locator('[data-comm="apercu"]');
     await expect(apercu).toContainText('Échéance : J-1 — Livraison du fournisseur, du 01/03/2027 au 03/03/2027 (+1 jour de travail), référence n° 1');

@@ -7,5 +7,5 @@ const StudioHomePage = lazyScreen(() => import('./StudioHomePage'), 'StudioHomeP
 
 export const studioHomeFeature: FeatureModule = {
   id: 'studio-home',
-  sections: [{ key: 'studio-home', label: 'Accueil du Studio', order: 9, render: () => <StudioHomePage /> }],
+  sections: [{ key: 'studio-home', label: 'Créer', order: 9, render: () => <StudioHomePage /> }],
 };

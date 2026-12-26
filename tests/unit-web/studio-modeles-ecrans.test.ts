@@ -1,0 +1,99 @@
+/** D-622 à D-625 — règles des écrans du Studio : reprise, méthode proposée, brouillon gardé, aperçu d'un message, listes posées. */
+import { describe, expect, it } from 'vitest';
+import { COMMUNICATION_VARIABLES, EXAMPLE_CONTEXT, renderCommunication, STANDARD_COMMUNICATIONS } from '../../src/core/communications';
+import type { MessageTemplate } from '../../src/core/contracts/api/communications';
+import type { TemplateSummary } from '../../src/core/contracts/api/documents';
+import type { MethodVersionSummary } from '../../src/core/contracts/entities';
+import { addSheet, columnAdded, columnRemoved, isListRow, placeListInDeck, placeListInWorkbook, rowAdded, rowMoved, rowRemoved, sheetName } from '../../src/core/documents/template-compose';
+import { starterContent } from '../../src/core/documents/template-starters';
+import { mostUsed } from '../../src/renderer/features/documents/AssociationFields';
+import { readable } from '../../src/renderer/features/documents/MessageTemplates';
+import { resumedTemplate } from '../../src/renderer/features/documents/template-editor/TemplateEditor';
+import { recentItems } from '../../src/renderer/features/studio-home/recent';
+
+const template = (over: Partial<TemplateSummary>) => ({ id: 't', name: 'Fiche', format: 'docx', archived: false, publishedVersion: 1, draftVersion: null, updatedAt: '2027-01-02T00:00:00.000Z', ...over }) as TemplateSummary;
+const message = (over: Partial<MessageTemplate>) => ({ id: 'm', title: 'Relance', archived: false, updatedAt: '2027-01-03T00:00:00.000Z', ...over }) as MessageTemplate;
+const method = (over: Partial<MethodVersionSummary>) => ({ key: 'k', version: '1.0.0', name: 'Ma méthode', status: 'draft', createdAt: '2027-01-01T00:00:00.000Z', ...over }) as MethodVersionSummary;
+
+describe('accueil du Studio', () => {
+  it('range du plus récent au plus ancien, sans archive ni méthode publiée, et conduit au bon endroit', () => {
+    const list = recentItems([template({}), template({ id: 'x', archived: true })], [message({}), message({ id: 'y', archived: true })], [method({}), method({ version: '0.9.0', status: 'published' })]);
+    expect(list.map((r) => [r.title, r.kind, r.draft])).toEqual([['Relance', 'Modèle de message', false], ['Fiche', 'Modèle Word', false], ['Ma méthode v1.0.0', 'Méthode', true]]);
+    expect(list.map((r) => ('anchor' in r.route ? r.route.anchor : null))).toEqual(['message-m', 'fiche-t', 'k@1.0.0']);
+  });
+  it('un modèle jamais publié ou en brouillon est à finir ; la liste est bornée', () => {
+    expect(recentItems([template({ publishedVersion: null, draftVersion: 1 }), template({ id: 'b', draftVersion: 2 })], [], []).every((r) => r.draft)).toBe(true);
+    expect(recentItems(Array.from({ length: 20 }, (_, i) => template({ id: `t${i}` })), [], [])).toHaveLength(8);
+  });
+});
+
+it('la méthode proposée est celle du plus grand nombre de projets, aucune sans projet', () => {
+  expect(mostUsed([{ projectCount: 1 }, { projectCount: 3 }, { projectCount: 2 }])).toEqual({ projectCount: 3 });
+  expect(mostUsed([{ projectCount: 0 }])).toBeNull();
+});
+
+describe('brouillon gardé d’un modèle', () => {
+  const kept = { v: 1, sha256: 'a', draft: [{ key: 'b0', from: 0, dirty: false, block: { kind: 'text', text: '' } }], pictures: {}, design: null, slideDraft: {}, slideOrder: null, cellDraft: {}, bindings: [] };
+  it('se reprend sur le même fichier', () => {
+    expect(resumedTemplate({ id: 'c', content: JSON.stringify(kept) }, { sha256: 'a' })).toMatchObject({ id: 'c', draft: [{ key: 'r:b0' }] });
+  });
+  it('est refusé, avec sa raison, si le fichier a changé ou s’il est abîmé', () => {
+    expect(resumedTemplate({ id: 'c', content: JSON.stringify(kept) }, { sha256: 'autre' })).toMatch(/a changé depuis/);
+    for (const content of ['{', 'null', '{"v":2}']) expect(resumedTemplate({ id: 'c', content }, { sha256: 'a' })).toMatch(/ne peut pas être repris/);
+  });
+  it('une composition se reprend même si le fichier a changé', () => {
+    const design = starterContent('xlsx', 'vide', 'Suivi', null).design!;
+    expect(resumedTemplate({ id: 'c', content: JSON.stringify({ ...kept, design }) }, { sha256: 'autre', design })).toMatchObject({ design });
+  });
+});
+
+describe('messages', () => {
+  it('l’exemple remplit toutes les valeurs de tous les textes fournis', () => {
+    expect(Object.keys(EXAMPLE_CONTEXT).sort()).toEqual(COMMUNICATION_VARIABLES.map((v) => v.name).sort());
+    for (const s of STANDARD_COMMUNICATIONS) {
+      const out = renderCommunication(s, EXAMPLE_CONTEXT, 'mail');
+      expect(out.unknown, s.key).toEqual([]);
+      expect(out.subject + out.body, s.key).not.toContain('{{');
+    }
+  });
+  it('l’objet se lit par ses mots, une valeur inconnue reste telle quelle', () => {
+    expect(readable('{{projet}} : {{inconnue}}')).toBe('[Projet] : {{inconnue}}');
+  });
+});
+
+describe('composer', () => {
+  const workbook = () => {
+    const d = starterContent('xlsx', 'vide', 'Suivi', null).design!;
+    if (d.kind !== 'xlsx') throw new Error('classeur attendu');
+    return d;
+  };
+  const list = { label: 'Risques', header: ['Titre', 'État'], row: ['{{risques.titre}}', '{{risques.etat}}'] };
+  it('ajoute, déplace et retire lignes et colonnes sans désaligner les largeurs', () => {
+    const s = workbook().sheets[0]!;
+    const n = s.rows.length;
+    const more = rowAdded(s, 0);
+    expect(more.rows).toHaveLength(n + 1);
+    expect(rowRemoved(more, 0).rows).toHaveLength(n);
+    expect(rowMoved(more, 0, -1).rows).toEqual(more.rows);
+    const wide = columnAdded(s, 0);
+    expect(wide.widths).toHaveLength(s.widths.length + 1);
+    expect(columnRemoved(wide, 0).widths).toHaveLength(s.widths.length);
+  });
+  it('un nom de feuille reste valable et unique', () => {
+    expect(sheetName('Suivi', ['Suivi'], 'Feuille')).not.toBe('Suivi');
+    expect(sheetName('a/b:c', [], 'Feuille')).not.toMatch(/[/:]/);
+    expect(new Set(addSheet(workbook()).sheets.map((s) => s.name)).size).toBe(2);
+  });
+  it('une liste posée finit la feuille ; la suivante va sur une autre feuille', () => {
+    const one = placeListInWorkbook(workbook(), 0, list)!;
+    expect(isListRow(one.design.sheets[one.sheet]!.rows.at(-1))).toBe(true);
+    const two = placeListInWorkbook(one.design, one.sheet, list)!;
+    expect(two.sheet).not.toBe(one.sheet);
+  });
+  it('une liste posée dans une présentation donne un tableau', () => {
+    const d = starterContent('pptx', 'vide', 'Point', null).design!;
+    if (d.kind !== 'pptx') throw new Error('présentation attendue');
+    const done = placeListInDeck(d, 0, list)!;
+    expect(done.design.slides[done.slide]!.kind).toBe('table');
+  });
+});

@@ -19,6 +19,7 @@ export function rowAdded(s: SheetDesign, at: number): SheetDesign {
 }
 export const rowRemoved = (s: SheetDesign, at: number): SheetDesign => ({ ...s, rows: s.rows.filter((_, i) => i !== at) });
 export function rowMoved(s: SheetDesign, at: number, by: -1 | 1): SheetDesign {
+  if (!s.rows[at + by]) return s;
   const rows = [...s.rows];
   [rows[at], rows[at + by]] = [rows[at + by]!, rows[at]!];
   return { ...s, rows };

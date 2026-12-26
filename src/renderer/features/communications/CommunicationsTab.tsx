@@ -6,7 +6,7 @@
  *
  * MANDAT-AUTONOMIE, tranche l3-1b (L3.8-a ; Demande BAO-7-D6) : ouvert par « Préparer le rapport » d'un point (`ctx.opening`),
  * l'onglet sélectionne la copie du projet du standard « Rapport d'avancement ou de comité » (non archivée), ou, s'il n'y en a pas,
- * règle « Modèle standard » sur lui pour « Ajouter ce standard » ; un bandeau dit « Rapport du point du JJ/MM/AAAA ». Point
+ * règle « Partir d’un modèle » sur lui pour « Ajouter ce standard » ; un bandeau dit « Rapport du point du JJ/MM/AAAA ». Point
  * disparu ou illisible : le bandeau le dit et les valeurs restent « à compléter », jamais le dernier point à sa place. Ouvert
  * directement, l'onglet garde son comportement d'avant (aucune sélection, premier standard, dernier point).
  *
@@ -80,7 +80,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
   // rubrique demande confirmation.
   // Seulement les communications encore dans la liste : un brouillon d'une communication archivée puis masquée ne bloque pas.
   useDirtyGuard(Object.keys(drafts).some((id) => list.data?.some((r) => r.id === id) ?? true));
-  // Ouvert sur un point choisi : « Modèle standard » réglé d'avance sur « Rapport d'avancement ou de comité ».
+  // Ouvert sur un point choisi : « Partir d’un modèle » réglé d'avance sur « Rapport d'avancement ou de comité ».
   const [standardChoice, setStandardKey] = useState<string | null>(null);
   const standardKey = standardChoice ?? (chosen ? REPORT_STANDARD_KEY : STANDARD_COMMUNICATIONS[0]!.key);
   /** Modèles de messages de l'Espace de travail (D-624), proposés avant ceux qui sont fournis ; valeur du choix : « modele:<id> ». */
@@ -160,7 +160,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Afficher les archivées
         </label>
         <div className="comm-field">
-          <label htmlFor={standardId}>Modèle standard</label>
+          <label htmlFor={standardId}>Partir d’un modèle</label>
           <select id={standardId} value={standardKey} onChange={(e) => setStandardKey(e.target.value)}>
             {(own.data?.length ?? 0) > 0 && (
               <optgroup label="Vos modèles">
@@ -234,7 +234,7 @@ function ChosenPointBanner({ chosen, hasCopy }: { chosen: ChosenPointState; hasC
           <span className="small"> Les valeurs du rapport restent « à compléter » ; le dernier point n’est pas repris à sa place.</span>
         </>
       )}
-      {!hasCopy && <p className="small" data-comm="point-sans-texte">Ajoutez le standard « Rapport d’avancement ou de comité » (déjà choisi dans « Modèle standard ») pour préparer ce rapport.</p>}
+      {!hasCopy && <p className="small" data-comm="point-sans-texte">Ajoutez le standard « Rapport d’avancement ou de comité » (déjà choisi dans « Partir d’un modèle ») pour préparer ce rapport.</p>}
     </div>
   );
 }

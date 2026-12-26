@@ -122,7 +122,7 @@ test('Q26 et Q13 : point diffusé hors de l’avancement ; point de juin avec «
   // 3. « Préparer le rapport » sur ce point : relance de Marie Martin proposée.
   await tab.getByRole('button', { name: 'Préparer le rapport du point du 15/06/2027' }).click();
   await expect(page.locator('[data-comm="point-choisi"]')).toContainText('Rapport du point du 15/06/2027');
-  await page.getByLabel('Modèle standard').selectOption('relance');
+  await page.getByLabel('Partir d’un modèle').selectOption('relance');
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   const relance = page.getByLabel('Responsable à relancer');
   await expect(relance.locator('option', { hasText: 'Marie Martin' })).toHaveCount(1);

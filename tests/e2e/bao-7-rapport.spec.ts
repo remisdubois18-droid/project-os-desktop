@@ -93,7 +93,7 @@ test('rapport d’un point : préparé dans « Communications », exporté en Wo
   // Préparer le rapport : l'onglet « Communications » s'ouvre ; le texte fourni y montre la météo du serveur.
   await tab.getByRole('button', { name: /Préparer le rapport du point/ }).click();
   await expect(rubriqueProjet(page, 'Communications').and(page.locator('[aria-current="page"]'))).toBeVisible();
-  await page.getByLabel('Modèle standard').selectOption({ label: 'Rapport d’avancement ou de comité' });
+  await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Rapport d’avancement ou de comité' });
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   const apercu = page.locator('[data-comm="apercu"]');
   await expect(apercu).toContainText('⛅ À surveiller');

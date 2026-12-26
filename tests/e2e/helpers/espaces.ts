@@ -32,6 +32,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
   Équipe: 'Portefeuille',
   Réunions: 'Portefeuille',
   Enregistrements: 'Portefeuille',
+  Créer: 'Studio',
   Méthodes: 'Studio',
   'Modèles de documents': 'Studio',
   'Services d’IA': 'Paramètres',

@@ -122,6 +122,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Choix selon le budget (branche `version-2`) : essais sous un budget et des jours disponibles, projets imposés ou écartés, comparaison, courbe, décision gardée comme arbitrage, export PDF et Excel | D-576 |
 | — | Rapports sur tous les projets (branche `version-2`) : trois modèles, cadres à composer, filtres reliés, lignes d’origine de chaque valeur, export PDF et Excel | D-577 |
 | — | Programmes et objectifs (branche `version-2`) : fiche d’un programme, enveloppe face aux budgets, objectifs mesurés dans le temps, calendrier de ses projets, export PDF et Excel | D-578 |
+| — | Studio (branche `version-2`) : accueil « Créer », modèles Word, Excel et PowerPoint écrits et publiés dans Project OS, modèles de messages communs à tous les projets | D-622 à D-625 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
