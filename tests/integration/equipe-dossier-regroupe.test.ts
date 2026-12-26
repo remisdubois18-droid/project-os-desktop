@@ -259,10 +259,10 @@ describe('réunies et compressées', () => {
     expect(textes(await toutLire(e.poste(), a))).toEqual(textes(lots(1, 262)));
   });
 
-  it('des suites qui ne se rouvriraient plus ensemble restent chacune à part', { timeout: 60_000 }, async () => {
+  it('des suites compressées qui feraient ensemble plus d’un fichier plein restent chacune à part', { timeout: 60_000 }, async () => {
     const a = e.poste();
     // Très compressibles : le fichier est petit, ses lots ne le sont pas.
-    const gros = Array.from({ length: 60 }, (_, i) => lot(i + 1, 'a', 400 * 1024));
+    const gros = Array.from({ length: 60 }, (_, i) => lot(i + 1, 'a', 150 * 1024));
     for (let de = 1; de <= 60; de += 10) {
       const nom = runName(de, de + 9);
       await a.transport.append(projet, de, gros.slice(de - 1, de + 9), jamais);

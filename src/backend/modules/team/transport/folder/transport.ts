@@ -20,7 +20,7 @@ import { deviceIdOf } from '../../keys/envelope';
 import { isOneDevice, teamFolderCause, TeamFolderAway } from './causes';
 import {
   BLOB_DIRS, blobFile, blobNameOf, coveredRuns, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lengthOf, openContainer, packContainer, packSmaller, parseHead, parsePulse, parseReceived,
-  payloadSize, pulseText, receivedText, runName, runsOf, sealDigest, stretchOf, TEAM_DIR, toGroup, UNPACKED_BYTES, type Head, type HeadScope, type Received, type Run, type SheetKind,
+  payloadSize, pulseText, receivedText, runName, runsOf, sealDigest, stretchOf, TEAM_DIR, toGroup, type Head, type HeadScope, type Received, type Run, type SheetKind,
 } from './layout';
 
 /** Rythme de l'écoute ; les essais le raccourcissent. */
@@ -444,8 +444,8 @@ export class FolderTransport implements TeamTransport {
       const [from, to] = [fitting[0]!.from, fitting.at(-1)!.to];
       left.opened -= fitting.length;
       const { envelopes, damaged } = await this.collect(deviceId, scope, fitting, from, to, signal);
-      // Compressées, elles disaient moins que leurs lots : ensemble, elles ne se rouvriraient pas. Chacune reste seule.
-      if (envelopes.reduce((n, e) => n + e.length, 0) > UNPACKED_BYTES - FOLDER_LIMITS.containerHeaderBytes) {
+      // Compressées, elles disaient moins que leurs lots. Une suite tient dans `runBytes` une fois rouverte, pour qui la lit et pour le petit serveur : chacune reste seule.
+      if (envelopes.reduce((n, e) => n + e.length, 0) > FOLDER_LIMITS.runBytes) {
         for (const { name } of fitting) this.heavy.add(`${scope}/${name}`);
         continue;
       }
