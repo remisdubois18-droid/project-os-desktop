@@ -156,7 +156,8 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   await expect(table.locator('tr[data-category="headersFooters"]')).toHaveAttribute('data-status', 'modified');
   await expect(table.locator('tr[data-category="headersFooters"]')).toContainText('En-têtes et pieds de page');
   await expect(table.locator('tr[data-category="headersFooters"]')).toContainText('modifiée');
-  await expect(table.locator('tr[data-category="headersFooters"]')).toContainText('word/header1.xml : modifiée');
+  // LibreOffice écrit un en-tête ; Word en écrit trois (pages paires, courant, première page).
+  await expect(table.locator('tr[data-category="headersFooters"]')).toContainText(/word\/header\d+\.xml : modifiée/);
   for (const c of ['text', 'styles', 'comments', 'media']) await expect(table.locator(`tr[data-category="${c}"]`)).toHaveAttribute('data-status', 'identical');
   await expect(modal.getByTestId('version-changes-original')).toContainText('« cadrage.doc »');
   await expect(modal).not.toContainText('Marie Martin');

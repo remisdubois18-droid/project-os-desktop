@@ -710,7 +710,8 @@ export function packageRemarks(activeContent: string[], identifying: string[], i
 export class PackageDigestRefusal extends Error {}
 
 /** Repères de session de Word : attributs d'une balise, et réglages du document. */
-const WORD_MARK_ATTRIBUTES = / (?:w:rsid[A-Za-z]*|w14:(?:paraId|textId))="[0-9A-Fa-f]*"/g;
+const WORD_MARK_ATTRIBUTES = / (?:w:rsid[A-Za-z]*|w14:(?:paraId|textId|anchorId)|w15:paraId)="[0-9A-Fa-f]*"/g;
+const WORD_MARK_PARENT = / w15:paraIdParent="[0-9A-Fa-f]*"/g;
 const WORD_MARK_SETTINGS = /<w:rsids>(?:<w:rsid(?:Root)? w:val="[0-9A-Fa-f]*"\/>)*<\/w:rsids>|<w1[45]:docId w1[45]:val="[^"<>]*"\/>/g;
 
 /**
@@ -719,9 +720,12 @@ const WORD_MARK_SETTINGS = /<w:rsids>(?:<w:rsid(?:Root)? w:val="[0-9A-Fa-f]*"\/>
  * seulement, jamais dans le texte ; une partie en UTF-16 reste comparée telle quelle.
  */
 function withoutWordMarks(name: string, data: Buffer): Buffer {
-  if (!/^word\/[^/]+\.xml$/.test(name) || !(data.includes('w:rsid') || data.includes('w14:'))) return data;
+  if (!/^word\/[^/]+\.xml$/.test(name) || !['w:rsid', 'w14:', 'w15:'].some((mark) => data.includes(mark))) return data;
   // latin1 : un caractère par octet, rien n'est perdu à l'aller ni au retour.
-  const kept = data.toString('latin1').replace(WORD_MARK_SETTINGS, '').replace(/<[^<>]*>/g, (tag) => tag.replace(WORD_MARK_ATTRIBUTES, ''));
+  const kept = data.toString('latin1').replace(WORD_MARK_SETTINGS, '').replace(/<[^<>]*>/g, (tag) =>
+    // Commentaire répondant à un autre : le lien reste vu, sans son repère.
+    tag.replace(WORD_MARK_ATTRIBUTES, '').replace(WORD_MARK_PARENT, ' w15:paraIdParent=""'),
+  );
   return Buffer.from(kept, 'latin1');
 }
 
