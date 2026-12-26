@@ -98,6 +98,8 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
   const [draft, setDraft] = useState<Text>({ title: template.title, subject: template.subject, body: template.body });
   const [format, setFormat] = useState<CommunicationFormat>('mail');
   const { run, error, busy } = useRunner();
+  /** Dernier enregistrement avant de fermer : rien ne s'écrit pendant ce temps, ce serait perdu. */
+  const [ending, setEnding] = useState(false);
   const dirty = draft.title !== saved.title || draft.subject !== saved.subject || draft.body !== saved.body;
   const latest = useRef({ draft, saved, dirty });
   latest.current = { draft, saved, dirty };
@@ -150,6 +152,11 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
       return { value: v.slice(0, start) + text + v.slice(end), at: start + text.length };
     });
   const shown = useMemo(() => renderCommunication(draft, EXAMPLE_CONTEXT, format), [draft, format]);
+  const finish = async () => {
+    setEnding(true);
+    if (!latest.current.dirty || (await save())) onClose();
+    else setEnding(false);
+  };
   const back = async () => {
     if (!dirty || (await confirmLeaveGuards())) onClose();
   };
@@ -161,7 +168,7 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
         <h1>{saved.title}</h1>
         <span className="small muted" role="status">{dirty ? 'Modifications non enregistrées' : 'Tout est enregistré'}</span>
       </header>
-      <div className="template-editor-body">
+      <div className="template-editor-body" inert={ending}>
         <div className="template-canvas message-canvas">
           <FormField label="Nom du modèle" htmlFor="message-title" required>
             <input id="message-title" value={draft.title} maxLength={COMMUNICATION_TITLE_MAX} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
@@ -216,7 +223,7 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
       <div className="native-save-bar">
         <div className="native-messages"><ErrorBanner error={error} /></div>
         <Button data-shortcut="save" disabled={busy || !dirty || !draft.title.trim()} onClick={() => void save()}>Enregistrer</Button>
-        <Button variant="primary" disabled={busy || !draft.title.trim()} onClick={() => void (async () => { if (!latest.current.dirty || (await save())) onClose(); })()}>{dirty ? 'Enregistrer et terminer' : 'Terminer'}</Button>
+        <Button variant="primary" disabled={busy || !draft.title.trim()} onClick={() => void finish()}>{dirty ? 'Enregistrer et terminer' : 'Terminer'}</Button>
       </div>
     </div>
   );

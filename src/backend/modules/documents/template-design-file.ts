@@ -3,7 +3,7 @@
  * parties, relue seulement si elles n'ont pas changé, retirée de tout document produit.
  */
 import type { TemplateDesign } from '../../../core/contracts/api/documents-template-editor';
-import { DESIGN_PART, designParts, designRelsPart, designXml, readDesignXml, withDesignRelation, withoutDesignRelation } from '../../../core/documents/template-design';
+import { DESIGN_NS, DESIGN_PART, designParts, designRelsPart, designXml, readDesignXml, withDesignRelation, withoutDesignRelation } from '../../../core/documents/template-design';
 import { sha256 } from '../../util/hash';
 import { encodeLike, packageBytes, partText, type Entry } from './package';
 
@@ -37,9 +37,11 @@ export function designOf(entries: readonly Entry[]): TemplateDesign | null {
 
 /** Paquet sans la composition : un document produit n'en porte jamais la trace. */
 export function withoutDesign(entries: Entry[]): Entry[] {
-  if (!entries.some((e) => e.name === DESIGN_PART)) return entries;
+  if (!entries.some((e) => e.name.startsWith('customXml/'))) return entries;
   return entries.flatMap((e) => {
     if (e.name === DESIGN_PART) return [];
+    // Un logiciel qui réenregistre le fichier peut donner un autre nom à cette partie : elle est vidée sur place, ses liens restent valables.
+    if (/^customXml\/[^/]+\.xml$/.test(e.name) && partText(e)?.includes(DESIGN_NS)) return [{ name: e.name, data: Buffer.from('<?xml version="1.0" encoding="UTF-8"?><vide/>', 'utf8') }];
     const text = /^(xl|ppt)\/_rels\/[^/]+\.rels$/.test(e.name) ? partText(e) : undefined;
     return [text === undefined ? e : { name: e.name, data: encodeLike(e, withoutDesignRelation(text)) }];
   });

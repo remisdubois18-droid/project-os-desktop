@@ -22,7 +22,7 @@ const MENUS: Record<'Ma journée' | 'Portefeuille' | 'Studio' | 'Paramètres', s
   'Ma journée': ['Mon travail', 'Assistant IA'],
   // NOV-13 (audit du 21/12, choix du propriétaire) : la synthèse, « Vue d’ensemble », en tête.
   Portefeuille: ['Vue d’ensemble', 'Toutes les tâches', 'Projets', 'Demandes', 'Rapports', 'Registre des décisions', 'Liste des personnes', 'Équipe', 'Réunions', 'Enregistrements'],
-  Studio: ['Méthodes', 'Modèles de documents'],
+  Studio: ['Créer', 'Méthodes', 'Modèles de documents'],
   Paramètres: [
     'Sauvegarde et restauration',
     'Apparence',

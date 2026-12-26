@@ -14,8 +14,9 @@ import { sharedFolders } from '../../src/backend/shared/folders';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { zoneMarkIo } from '../../src/backend/util/zone-mark';
 import type { ApiMethod, ApiParams, ApiResult } from '../../src/core/contracts/api';
-import type { Binding } from '../../src/core/contracts/api/documents';
+import { CREATED_FORMATS, type Binding } from '../../src/core/contracts/api/documents';
 import { GUARDED_PATH_PARAMS } from '../../src/core/contracts/path-access';
+import { starterContent } from '../../src/core/documents/template-starters';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
@@ -77,6 +78,12 @@ async function projet() {
   const versionId = modele.versions[0]!.id;
   await ecran('documents.setBindings', { versionId, bindings: NOTE_BINDINGS as unknown as Binding[] });
   await ecran('documents.publishTemplateVersion', { versionId });
+  for (const format of CREATED_FORMATS) {
+    const ecrit = await ecran('documents.createTemplate', { format, name: `Écrit ${format}`, ...starterContent(format, 'vide', 'Écrit', null) });
+    const lu = await ecran('documents.readTemplateContent', { versionId: ecrit.versions[0]!.id });
+    const contenu = lu.design ? { design: { ...lu.design, accent: '2E7D32' } as typeof lu.design } : { blocks: [{ kind: 'text' as const, text: 'Autre texte' }] };
+    await ecran('documents.saveTemplateContent', { versionId: lu.versionId, baseSha256: lu.sha256, ...contenu, bindings: [] });
+  }
   const itemId = (await ecran('items.create', { projectId, typeKey: 'action', title: 'Choisir le lieu' })).id;
   const meetingId = (await ecran('meetings.schedule', { projectId, title: 'Revue', date: '2026-10-10' })).meeting.id;
   return { projectId, templateId: modele.id, versionId, itemId, meetingId };
