@@ -100,6 +100,14 @@ describe('Relevé sur des paires de paquets « façon Word »', () => {
     expect(statuses(quoted('01'), quoted('02'))).toMatchObject({ text: 'modified' });
   });
 
+  it('table des polices : une police mieux décrite par le poste n’est pas un changement ; une police ajoutée en est un', () => {
+    const fonts = (name: string, body: string) => zip(name, [['[Content_Types].xml', '<Types/>'], ['word/fontTable.xml', `<w:fonts>${body}</w:fonts>`]]);
+    const unknown = fonts('pol1.docx', '<w:font w:name="Aptos"><w:panose1 w:val="00000000000000000000"/><w:notTrueType/><w:pitch w:val="default"/></w:font>');
+    const known = '<w:font w:name="Aptos"><w:panose1 w:val="020B0004020202020204"/><w:charset w:val="00"/><w:pitch w:val="variable"/><w:sig w:usb0="20000287"/></w:font>';
+    expect(statuses(unknown, fonts('pol2.docx', known))).toMatchObject({ styles: 'identical' });
+    expect(statuses(unknown, fonts('pol3.docx', `${known}<w:font w:name="Arial"/>`))).toMatchObject({ styles: 'modified' });
+  });
+
   it('en-tête seul changé : « En-têtes et pieds » modifiée (header1 modifiée, footer1 identique), le reste identique', () => {
     const v2 = writeWordLikeDocx(join(dir, 'header.docx'), { header: 'Portail agents — version relue' });
     const r = byCategory(v1, v2);
