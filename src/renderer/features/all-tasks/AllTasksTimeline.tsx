@@ -20,6 +20,7 @@ import '../projects/views/timeline-scale.css';
 import type { CommonViewProps } from './AllTasksPage';
 import type { ProjectTasks, Task } from './data';
 import { useTeamDays } from './team-days';
+import { assigneeOf } from '../../../core/reminders/compute';
 
 /** Colonne des noms, en pixels : la même que dans le Planning d'un projet. */
 const NAMES_WIDTH = 320;
@@ -252,7 +253,7 @@ const TaskRow = memo(function TaskRow({ row, owner, frame, onOpen }: { row: Plan
     <li className="timeline-row" data-item-id={item.id}>
       <div className="timeline-label-col">
         {blocked !== null && <BlockedTag label={blocked} />}
-        {late && <OverdueTag compact due={task.due ?? end} />}
+        {late && <OverdueTag compact due={task.due ?? end} who={assigneeOf(owner.def, item)} projectId={owner.project.id} />}
         <button {...press} className="link-button">
           <span className="ref">{item.ref}</span> {item.title}
         </button>

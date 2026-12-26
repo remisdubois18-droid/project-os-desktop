@@ -4,6 +4,7 @@
  * (mandat D-288, tranche suites-v2, EXT-F-3). Déplacée à l'identique depuis le centre de rappels : aucun mot ni aucune règle changés.
  * Pure : aucun calendrier lu ici ; le compte en jours de travail (`ReminderWork`) est fait par `computeReminders` / `computeMilestoneWatch`.
  */
+import { DEFAULT_LATE_UNIT, type LateUnit } from '../domain/late-days';
 import { plural } from '../domain/text';
 import type { ReminderLine } from './compute';
 
@@ -20,11 +21,12 @@ export function dueLabel(days: number | null): string {
  * Échéance en toutes lettres **en jours de travail** (CAL-e, D-132 (1), Q4 (a)) : « en retard » (aucun jour travaillé depuis l'échéance : aucun
  * nombre), « en retard de 3 jours de travail », « aujourd’hui », « demain » (le lendemain civil, s'il est travaillé), « au prochain jour de travail »,
  * « tombe un jour non travaillé », « dans 3 jours de travail » (jours de travail d'aujourd'hui à l'échéance, les deux compris). Une ligne sans compte
- * (jours de travail non lus) garde les jours du calendrier. La date n'est jamais déplacée : elle est dite à côté.
+ * (jours de travail non lus) garde les jours du calendrier. La date n'est jamais déplacée : elle est dite à côté. `late` : comment la personne
+ * compte un retard (D-620) ; les jours qui restent se comptent toujours en jours de travail.
  */
-export function lineDueLabel(line: Pick<ReminderLine, 'days' | 'work'>): string {
+export function lineDueLabel(line: Pick<ReminderLine, 'days' | 'work'>, late: LateUnit = DEFAULT_LATE_UNIT): string {
   const w = line.work;
-  if (!w || line.days === null) return dueLabel(line.days);
+  if (!w || line.days === null || (w.late && late === 'calendar')) return dueLabel(line.days);
   if (w.late) return w.count > 0 ? `en retard de ${plural(w.count, 'jour de travail', 'jours de travail')}` : 'en retard';
   if (line.days === 0) return 'aujourd’hui';
   if (w.off) return 'tombe un jour non travaillé';

@@ -44,6 +44,7 @@ import { isWorkday } from '../../../core/domain/workdays';
 import { searchFold } from '../../../core/domain/search-text';
 import { holderAbsenceText } from '../../../core/domain/role-absence';
 import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
+import type { LateUnit } from '../../../core/domain/late-days';
 import { lineDueLabel } from '../../../core/reminders/due-label';
 import { call } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
@@ -441,11 +442,11 @@ export function watchMeta(l: WatchLine): string {
 /**
  * Échéance d'un jalon à surveiller en toutes lettres (mandat D-288, tranche suites-v2, EXT-F-3) : « dans 3 jours de travail », « en retard de
  * 2 jours de travail », « demain »… — la règle du centre de rappels (`lineDueLabel`, noyau), sur le compte que `computeMilestoneWatch` a fait
- * avec les jours de la personne responsable (sinon de l'équipe). Jours de travail non lus : jours du calendrier (l'encart le dit). `null` pour
+ * avec les jours de la personne responsable (sinon de l'équipe). Jours de travail non lus : jours du calendrier (l'encart le dit). `late` : comment la personne compte un retard (D-620). `null` pour
  * une ligne sans date (elle dit déjà « date non planifiée »).
  */
-export function watchDue(l: WatchLine): string | null {
-  return l.date === null ? null : lineDueLabel(l);
+export function watchDue(l: WatchLine, late?: LateUnit): string | null {
+  return l.date === null ? null : lineDueLabel(l, late);
 }
 
 /** Ce que l'encart « Jalons à surveiller » n'a pas pu lire (X-F2) : nombre de projets sans dépendances lues ; jours de travail. */

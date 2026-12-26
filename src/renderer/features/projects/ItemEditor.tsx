@@ -77,6 +77,7 @@ import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemTitleField, LateDays,
 import { isWideField } from '../../../core/domain/fields';
 import './item-editor-lead.css';
 import './item-sheet.css';
+import { assigneeOf } from '../../../core/reminders/compute';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
 
@@ -726,7 +727,7 @@ export function ItemEditor({
         )}
       </FormField>
       {person && <Avatar name={person} />}
-      {tile && late && f.key === type.roles?.due && typeof item.fields[f.key] === 'string' && <LateDays due={String(item.fields[f.key])} />}
+      {tile && late && f.key === type.roles?.due && typeof item.fields[f.key] === 'string' && <LateDays due={String(item.fields[f.key])} who={assigneeOf(method.definition, item)} />}
       {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
       {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
     </div>

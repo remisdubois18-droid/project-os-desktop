@@ -3,6 +3,7 @@ import type { PortfolioProjectRow, PortfolioRoadmap } from '../contracts/api/por
 import type { PortfolioProgram } from '../contracts/api/portfolio-demand';
 import type { PortfolioGoal } from '../contracts/api/portfolio-goals';
 import { formatDateFr } from '../domain/dates';
+import { calendarLate, lateBy, type LateCounter } from '../domain/late-days';
 import { plural } from '../domain/text';
 import { formatMoney } from '../finance/format';
 import { goalStatus, goalValue, programFigures, sortGoals } from '../portfolio/goals';
@@ -10,7 +11,7 @@ import { NO_VALUE } from './dashboard-print';
 import { STATUS_LABELS as PROJECT_STATUS_WORDS } from './portfolio-print';
 import type { PrintDocument } from './print-html';
 
-export function programPrintDocument({ program: p, rows, roadmap, goals, today, footer }: { program: PortfolioProgram; rows: readonly PortfolioProjectRow[]; roadmap: PortfolioRoadmap; goals: readonly PortfolioGoal[]; today: string; footer: string }): PrintDocument {
+export function programPrintDocument({ program: p, rows, roadmap, goals, today, count = calendarLate, footer }: { program: PortfolioProgram; rows: readonly PortfolioProjectRow[]; roadmap: PortfolioRoadmap; goals: readonly PortfolioGoal[]; today: string; count?: LateCounter; footer: string }): PrintDocument {
   const f = programFigures(p, rows, goals, today);
   const money = (v: number | null) => (v === null ? NO_VALUE : `${formatMoney(v)} ${p.currency}`);
   const percent = (v: number | null) => (v === null ? NO_VALUE : `${Math.round(v * 100)} %`);
@@ -22,7 +23,7 @@ export function programPrintDocument({ program: p, rows, roadmap, goals, today, 
     ['Commanditaire', p.sponsor],
     ['Responsable', p.owner],
     ['Début', formatDateFr(p.startsOn)],
-    ['Fin prévue', p.endsOn ? `${formatDateFr(p.endsOn)}${f.lateDays ? `, dépassée de ${plural(f.lateDays, 'jour', 'jours')}` : ''}` : ''],
+    ['Fin prévue', p.endsOn ? `${formatDateFr(p.endsOn)}${f.lateDays ? `, ${lateBy('dépassée', count(p.endsOn, today, p.owner))}` : ''}` : ''],
     ['Avancement', percent(f.totals.ratio)],
     ['Éléments bloqués', String(f.totals.blocked)],
     ['Éléments en retard', String(f.totals.overdue)],
@@ -40,7 +41,7 @@ export function programPrintDocument({ program: p, rows, roadmap, goals, today, 
         heading: 'Objectifs',
         columns: ['Objectif', 'État', 'Dernière mesure', 'Date de la mesure', 'À atteindre', 'Échéance', 'Responsable'],
         rows: own.map((g) => {
-          const s = goalStatus(g, today);
+          const s = goalStatus(g, today, count);
           return [g.title, s.label, s.last ? goalValue(g, s.last.value) : NO_VALUE, s.last ? formatDateFr(s.last.on) : NO_VALUE, goalValue(g, g.target), g.dueOn ? formatDateFr(g.dueOn) : NO_VALUE, g.owner || NO_VALUE];
         }),
       },

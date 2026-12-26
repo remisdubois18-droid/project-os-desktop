@@ -15,7 +15,7 @@ import { selectionPrintDocument } from '../../../core/documents/selection-print'
 import { filterLabel } from '../../../core/portfolio/reporting';
 import { solveSelection, uncountedProjects } from '../../../core/portfolio/selection';
 import type { ModuleContext } from '../types';
-import { portfolioSharingOf, screenExportTarget, writeScreenExport } from './bao16-common';
+import { lateCounterOf, portfolioSharingOf, screenExportTarget, writeScreenExport } from './bao16-common';
 
 interface SheetContent {
   doc: PrintDocument;
@@ -34,7 +34,7 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       // Ordre de l'écran ; un identifiant inconnu ou en double est ignoré.
       const shown = [...new Set(sheet.ids)].flatMap((id) => byId.get(id) ?? []);
       if (shown.length === 0) throw new PosError('VALIDATION', 'Aucune demande à exporter.');
-      return { doc: requestsPrintDocument({ requests: shown, total: requests.length, today, footer: printedBy(new Date()) }), count: shown.length };
+      return { doc: requestsPrintDocument({ requests: shown, total: requests.length, today, count: await lateCounterOf(ctx, today), footer: printedBy(new Date()) }), count: shown.length };
     },
   },
   selection: {
@@ -61,7 +61,7 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const goals = await ctx.app.call('portfolio.goals', undefined);
       const mine = new Set(rows.filter((r) => r.program?.id === program.id).map((r) => r.projectId));
       const lost = unreadable?.filter((u) => mine.has(u.projectId));
-      return { doc: withUncounted(programPrintDocument({ program, rows, roadmap, goals, today, footer: printedBy(new Date()) }), lost), count: mine.size };
+      return { doc: withUncounted(programPrintDocument({ program, rows, roadmap, goals, today, count: await lateCounterOf(ctx, today), footer: printedBy(new Date()) }), lost), count: mine.size };
     },
   },
   report: {
