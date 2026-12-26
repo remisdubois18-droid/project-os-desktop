@@ -8,12 +8,14 @@
  *         ou-j-en-suis.json          premier et dernier lots gardés de chaque portée
  *         recu.json                  ce qu'il a reçu des autres
  *         ici.json                   son signe passager : fermé, remplacé, jamais gardé (D-540)
- *         <portée>/lots-<de>-<à>.lots          suite de lots, jamais réécrite ; les petites sont réunies dans une plus large
+ *         <portée>/lots-<de>-<à>.lots          suite de lots, jamais réécrite ; les petites sont réunies dans une plus large, compressée
  *         <portée>/contenus/c-<nom>.bin        contenu chiffré ; de même dans « instantanes » et « entrees »
  *
  * Rien n'y est lisible : identifiants au hasard, numéros, tailles, empreintes de contenus chiffrés.
  */
 import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { gunzipSync, gzip } from 'node:zlib';
 import { z } from 'zod';
 import { TEAM_LIMITS, TEAM_SCOPE_KEY_PATTERN, teamSealSchema, teamSealText, teamSeenSchema, type TeamBlobRef, type TeamSeen } from '../../../../../core/contracts/team';
 import { UUID_PATTERN } from '../../../../../core/domain/ids';
@@ -169,6 +171,12 @@ export function cut(from: number, envelopes: readonly Uint8Array[]): { from: num
 
 /* ------------------------------------------------------------------ Contenant : une ligne qui dit tailles et empreintes, puis les octets */
 
+/** Un contenant, sans sa compression, ne dépasse pas cette taille : ce qui en ferait plus n'est pas développé. */
+export const UNPACKED_BYTES = FOLDER_LIMITS.runBytes + FOLDER_LIMITS.envelopeBytes + FOLDER_LIMITS.containerHeaderBytes;
+/** Première ligne d'un contenant compressé ; le contenant entier suit. */
+const PACKED = Buffer.from(`${JSON.stringify({ format: 'project-os/team-container', version: 2 })}\n`);
+const zip = promisify(gzip);
+
 const containerSchema = z.strictObject({
   format: z.literal('project-os/team-container'),
   version: z.literal(1),
@@ -190,6 +198,17 @@ const containerHead = ({ teamId, deviceId, scope: at, name }: ContainerOf, parts
   Buffer.from(`${JSON.stringify({ format: 'project-os/team-container', version: 1, teamId, deviceId, scope: at, name, parts })}\n`);
 export const packContainer = (of: ContainerOf, parts: readonly Uint8Array[]): Uint8Array[] => [containerHead(of, parts.map((p) => [p.length, digest(p)] as const)), ...parts];
 
+/** Le même, compressé : les lots, chiffrés puis écrits en lettres, prennent un tiers de place en moins. Rouverts, ils sont les mêmes, octet pour octet. */
+export const packSmaller = async (of: ContainerOf, parts: readonly Uint8Array[]): Promise<Uint8Array[]> => [PACKED, await zip(Buffer.concat(packContainer(of, parts)))];
+function unpacked(bytes: Uint8Array): Uint8Array | null {
+  if (!PACKED.equals(bytes.subarray(0, PACKED.length))) return bytes;
+  try {
+    return gunzipSync(bytes.subarray(PACKED.length), { maxOutputLength: UNPACKED_BYTES });
+  } catch {
+    return null;
+  }
+}
+
 /** Taille du contenu d'un contenant d'un seul morceau, d'après celle du fichier ; `null` : trop petit pour en être un. */
 export function payloadSize(of: ContainerOf, fileSize: number): number | null {
   const bare = containerHead(of, [[0, digest(new Uint8Array())]]).length - 1;
@@ -201,7 +220,9 @@ export function payloadSize(of: ContainerOf, fileSize: number): number | null {
 }
 
 /** Morceaux d'un contenant, `null` à la place de chacun de ceux qui sont abîmés ; `null` : ce n'est pas le contenant attendu. */
-export function openContainer(of: ContainerOf, bytes: Uint8Array): (Uint8Array | null)[] | null {
+export function openContainer(of: ContainerOf, file: Uint8Array): (Uint8Array | null)[] | null {
+  const bytes = unpacked(file);
+  if (bytes === null) return null;
   const end = bytes.subarray(0, FOLDER_LIMITS.containerHeaderBytes).indexOf(0x0a);
   if (end < 0) return null;
   const { data } = containerSchema.safeParse(jsonOf(Buffer.from(bytes.subarray(0, end)).toString('utf8')));
