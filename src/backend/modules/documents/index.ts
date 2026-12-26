@@ -40,7 +40,7 @@ import { checkFileName } from './export-board';
 import { MINUTES_RENDER_SERVICE, type MinutesRenderService } from '../../../core/documents/minutes-sources';
 import { join } from 'node:path';
 import { keptDocument, originalContents } from '../../workspace/document-contents';
-import { documentPath, placeNow } from '../../workspace/integrity';
+import { documentPath, documentsFolderOf, placeNow, resolveDocumentPath, sharedDocumentPath } from '../../workspace/integrity';
 import { realFileToOpen } from '../../workspace/kept-contents';
 import { viewVersion } from './view';
 import { receivedDocuments } from './received';
@@ -527,6 +527,13 @@ const documentPlace =
     return keptDocument(session.db, content) === null ? documentPath(session.db, session.info.directory, content) : null;
   };
 
+/** Place dans le dossier commun de l'entreprise ; `null` : aucun dossier commun, ou projet rangé dans son propre dossier. */
+const documentSharedPlace = (session: WorkspaceSession, rel: string): string | null => {
+  if (documentsFolderOf(session.db) === null) return null;
+  const place = resolveDocumentPath(session.db, session.info.directory, rel);
+  return place === sharedDocumentPath(session.db, session.info.directory, rel) ? place : null;
+};
+
 export const documentsModule: BackendModule = {
   id: 'documents',
   /** Suppression définitive (D-326) : fiche, versions (fichiers et contenus rangés) et copie de travail d'un document effacé. */
@@ -584,6 +591,7 @@ export const documentsModule: BackendModule = {
         sizeColumn: 'size',
         projectColumn: 'project_id',
         locate: documentPlace('document_versions'),
+        sharedPlace: documentSharedPlace,
       },
       // DOC-2 : fichiers des versions de modèles — de portée **espace** (aucune colonne de projet : contenu d'espace au point,
       // clé = empreinte seule) ; même `locate` (le « Dossier des documents » range aussi `files/documents/modeles/`).
@@ -593,6 +601,7 @@ export const documentsModule: BackendModule = {
         sha256Column: 'sha256',
         sizeColumn: 'size',
         locate: documentPlace('document_template_versions'),
+        sharedPlace: documentSharedPlace,
       },
     ],
     received: receivedDocuments,

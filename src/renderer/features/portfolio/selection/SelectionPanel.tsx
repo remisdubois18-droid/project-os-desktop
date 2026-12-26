@@ -27,6 +27,7 @@ import { optionalNumber } from '../requests/RequestForm';
 import { Rules, useOpenProject } from '../shared';
 import { SharingNote, usePortfolioSharing } from '../SharingNote';
 import { CompareSelections } from './CompareSelections';
+import { percentText, withUnit } from '../../../../core/domain/spacing';
 import './selection.css';
 
 /** Nombre facultatif, enregistré en quittant le champ ou par Entrée ; illisible : la phrase sous le champ, rien n'est enregistré. */
@@ -136,7 +137,7 @@ function Summary({ selection: s, outcome: o, showLoad }: { selection: PortfolioS
       )}
       {share !== null && (
         <p>
-          <strong>{Math.round(share * 100)} %</strong> du score total
+          <strong>{percentText(share * 100)}</strong> du score total
         </p>
       )}
     </div>
@@ -157,16 +158,16 @@ function CandidateRow({ row: r, candidate, currency, showLoad, onEntry, onOpen }
         </button>
         <span className="demand-from">{[r.kind === 'request' ? 'Demande' : 'Projet', r.ref, candidate?.program ?? candidate?.direction].filter(Boolean).join(' · ')}</span>
       </th>
-      <td>{r.score === null ? '—' : `${Math.round(r.score)} %`}</td>
+      <td>{r.score === null ? '—' : percentText(r.score)}</td>
       <td className="selection-number">
         {typeCost ? (
           <>
             <NumberField compact id={`${id}-cost`} label={`Coût de ${r.name} (${currency})`} value={r.costTyped ? r.cost : null} onCommit={(n) => onEntry({ cost: n })} />
-            {r.foreign && <span className="muted small">{`${formatMoney(r.foreign.cost)} ${r.foreign.currency}`}</span>}
+            {r.foreign && <span className="muted small">{withUnit(formatMoney(r.foreign.cost), r.foreign.currency)}</span>}
           </>
         ) : (
           <>
-            {`${formatMoney(cost)} ${currency}`}
+            {withUnit(formatMoney(cost), currency)}
             {r.costFrom && <span className="muted small">{` d’après ${r.costFrom}`}</span>}
           </>
         )}

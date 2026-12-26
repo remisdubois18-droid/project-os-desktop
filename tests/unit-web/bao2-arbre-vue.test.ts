@@ -87,7 +87,7 @@ describe('BAO-2 — modèle de l’arbre', () => {
       loadFlag: 'propre : 9 j',
       dates: '02/03/2026 → 10/03/2026',
       datesFlag: '',
-      progress: '1/2 (50 %) ; pondéré : 100 %',
+      progress: '1/2 (50\u00a0%) ; pondéré : 100\u00a0%',
     });
     expect(rollupTexts(m.rollups.byId.get('t1'), 'j')).toEqual({ load: '', loadFlag: '', dates: '', datesFlag: '', progress: '' });
   });

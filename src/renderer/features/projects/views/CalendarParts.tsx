@@ -143,7 +143,7 @@ export function CalendarList({ days, later, defOf, colorOf, before, late, blocke
             {i.title} <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span>
           </span>
           {period !== null && <span className="muted">{period}</span>}
-          {blocked.has(i.id) ? <BlockedTag label={blocked.get(i.id)!} /> : late.has(i.id) ? <OverdueTag due={end} /> : <span className="muted">{state?.label}</span>}
+          {blocked.has(i.id) ? <BlockedTag label={blocked.get(i.id)!} /> : late.has(i.id) ? <OverdueTag due={end} who={person} projectId={i.projectId} /> : <span className="muted">{state?.label}</span>}
         </button>
       </li>
     );

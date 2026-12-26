@@ -6,6 +6,7 @@ import type { ReminderGroupKey, ReminderLine, Reminders } from '../../../core/re
 import { plural } from '../../components/text';
 import type { Route } from '../../shell/navigation';
 import { remindersNow } from '../../../core/reminders/personal';
+import type { LateUnit } from '../../../core/domain/late-days';
 import { lineDueLabel } from '../../../core/reminders/due-label';
 import { formatDate } from '../../components/dates';
 
@@ -43,9 +44,9 @@ export function badgeName(total: number | null): string {
   return total === null ? 'Rappels du jour' : `Rappels du jour : ${total === 0 ? 'aucun' : total}`;
 }
 
-/** Ligne secondaire : projet, échéance en toutes lettres (en jours de travail) et date. */
-export function lineMeta(line: ReminderLine): string {
-  const label = lineDueLabel(line);
+/** Ligne secondaire : projet, échéance en toutes lettres et date ; `late` : comment la personne compte un retard (D-620). */
+export function lineMeta(line: ReminderLine, late?: LateUnit): string {
+  const label = lineDueLabel(line, late);
   return [line.projectName, line.date ? `${label} (${formatDate(line.date)})` : label].join(' · ');
 }
 

@@ -14,7 +14,7 @@ export type Route =
   /** `anchor` (D-332) : repère de la ligne à montrer à l'arrivée dans la rubrique (`useSectionAnchor`) ; sans lui, la rubrique s'ouvre en tête. */
   | { kind: 'section'; key: string; anchor?: string | undefined }
   /** Entrées propres au cadre de l'espace (chantier U, lot U3 ; ajouts) : « Mon travail », « Réunions », « Aide ». */
-  | { kind: 'my-work' }
+  | { kind: 'my-work'; /** Élément dont la fiche vient d'être fermée : sa ligne revient à l'écran avec le focus (`return-place.ts`). */ anchor?: string | undefined }
   | { kind: 'meetings' }
   | { kind: 'help' }
   /** Espace « Projet » sans projet choisi (D-348) : liste des projets actifs à ouvrir. */

@@ -161,8 +161,8 @@ La colonne **Résiduel** donne la criticité et le niveau après traitement. Ell
 **À savoir :**
 
 - Les jours de travail sont ceux de la personne en charge, sinon ceux de l’équipe.
-- Les revues en retard et à faire paraissent dans les [Rappels](21-ma-journee-rappels.md), sous « Échéances des modules ». Un risque déjà
-  rappelé pour une autre raison n’y est pas répété.
+- Les revues en retard et à faire paraissent dans les [Rappels](21-ma-journee-rappels.md), sous « Risques, marchés et décisions
+  à revoir ». Un risque déjà rappelé pour une autre raison n’y est pas répété.
 - La notification de bureau donne seulement un nombre, jamais le titre d’un risque.
 
 ## RAID : tout ce qui peut bloquer le projet
@@ -249,7 +249,7 @@ Chaque décision concernée porte une mention sous son titre :
 
 | Mention | Ce que cela veut dire |
 |---|---|
-| « En retard de 3 jours » | La date limite est passée |
+| « En retard de 3 jours de travail » | La date limite est passée |
 | « À prendre dans 2 jours » | La date limite est dans 3 jours ou moins |
 | « À relire » | La date de relecture est arrivée |
 
@@ -730,7 +730,7 @@ Quand les chiffres manquent, une phrase dit pourquoi :
 |---|---|
 | « Valeur acquise non calculée : la méthode de ce projet ne configure pas à la fois le budget et la charge. » | Réglez les deux dans le Studio |
 | « Valeur acquise non calculée : une lecture a échoué (ce n’est pas un montant nul). » | Rouvrez la rubrique |
-| « Valeur acquise non lue : sa lecture a échoué. Rouvrez l’onglet Budget pour la relire. » | Rouvrez la rubrique |
+| « Valeur acquise non lue : sa lecture a échoué. Rouvrez la rubrique « Budget » pour la relire. » | Rouvrez la rubrique |
 
 ## Charge et capacité
 
@@ -917,6 +917,7 @@ La liste garde toutes les personnes que vous citez dans vos projets : une person
   porte le nom de votre profil.
 - **Retirer** enlève la personne de la liste, après confirmation. Si elle est encore choisie quelque part, le retrait est refusé et l’écran dit où.
   Il dit aussi sous quel nom, si c’est un ancien. Un projet que vous avez rendu n’empêche pas le retrait.
+  Le Journal note le retrait, sans le nom.
 - **Tout ce qui la concerne** cherche une personne dans tout l’Espace de travail (voir plus bas).
 
 **À savoir :**
@@ -1344,7 +1345,7 @@ en jours du calendrier. L’écran dit aussi combien de jours de travail il vous
 Deux dates d’un marché ouvert arrivent dans les [Rappels](21-ma-journee-rappels.md) :
 
 - la **date de fin** paraît dans **Échéances proches**, puis dans **En retard** ;
-- la **date limite de préavis** paraît dans **Échéances des modules**, à partir de 3 jours de travail avant.
+- la **date limite de préavis** paraît dans **Risques, marchés et décisions à revoir**, à partir de 3 jours de travail avant.
 
 Un marché n’y est montré qu’une fois. Si sa date de fin est proche ou passée, son préavis n’est pas répété.
 

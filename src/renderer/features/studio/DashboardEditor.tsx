@@ -206,10 +206,10 @@ export function DashboardEditor({ def, onChange }: { def: MethodDefinition; onCh
                 <span className="studio-grow">
                   {label} <span className="muted small">({KIND_LABELS[card.kind]})</span>
                 </span>
-                <Button size="sm" variant="ghost" aria-label={`Monter l’encart ${label}`} disabled={i === 0} onClick={() => setCards(move(cards, i, -1))}>
+                <Button size="sm" variant="ghost" aria-label={`Monter l’encart ${label}`} atEdge={i === 0} onClick={() => setCards(move(cards, i, -1))}>
                   ↑
                 </Button>
-                <Button size="sm" variant="ghost" aria-label={`Descendre l’encart ${label}`} disabled={i === cards.length - 1} onClick={() => setCards(move(cards, i, 1))}>
+                <Button size="sm" variant="ghost" aria-label={`Descendre l’encart ${label}`} atEdge={i === cards.length - 1} onClick={() => setCards(move(cards, i, 1))}>
                   ↓
                 </Button>
                 <Button

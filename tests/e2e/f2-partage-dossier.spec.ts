@@ -231,7 +231,7 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     await expect(entries.first()).toContainText('Autre chantier');
     await expect(entries.nth(1)).toContainText('Déménagement');
     await expect(entries.nth(1)).toContainText('enregistré par Paul le');
-    await expect(entries.nth(1)).toContainText('4 éléments, 0 réunion, 1 document');
+    await expect(entries.nth(1)).toContainText('4 éléments, 1 document');
     await expect(openRegion).toContainText('Rien reçu pour l’instant ? Un dossier partagé peut mettre un moment à montrer un nouveau fichier.');
     await openRegion.getByRole('button', { name: 'Actualiser' }).click();
     await expect(entries).toHaveCount(2);

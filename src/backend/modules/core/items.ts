@@ -227,15 +227,16 @@ export class ItemService {
   private rowsOf<T>(params: ListParams, read: (row: ItemRow, definition: MethodDefinition) => T[]): T[] {
     const project = this.s.projects.get(params.projectId);
     const definition = this.s.projects.methodOf(project);
+    const { typeKeys } = params;
+    const ids = params.ids && new Set(params.ids);
+    // Les types demandés sont choisis par la base : les autres fiches ne sont pas lues pour rien sur un gros projet.
     const rows = this.s.db.all<ItemRow>(
-      `SELECT * FROM items WHERE project_id = ? AND (? = 1 OR deleted_at IS NULL) ORDER BY type_key, seq`,
+      `SELECT * FROM items WHERE project_id = ? AND (? = 1 OR deleted_at IS NULL)${typeKeys ? ' AND type_key IN (SELECT value FROM json_each(?))' : ''} ORDER BY type_key, seq`,
       params.projectId,
       params.includeDeleted ? 1 : 0,
+      ...(typeKeys ? [JSON.stringify(typeKeys)] : []),
     );
-    return rows
-      .filter((r) => !params.typeKeys || params.typeKeys.includes(r.type_key))
-      .filter((r) => !params.ids || params.ids.includes(r.id))
-      .flatMap((row) => read(row, definition));
+    return rows.filter((r) => !ids || ids.has(r.id)).flatMap((row) => read(row, definition));
   }
 
   private readListed(row: ItemRow, definition: MethodDefinition): Item[] {

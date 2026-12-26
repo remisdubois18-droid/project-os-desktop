@@ -814,7 +814,6 @@ export class PortfolioService {
     if (projectId) {
       this.s.projects.get(projectId);
       const links = this.s.links.list({ projectId, kind: DEPENDENCY_KIND, includeIncoming: true });
-      cache.preloadItems([projectId]);
       ends = links.flatMap((l) => [l.fromId, l.toId]);
       cache.ensureItems(ends);
       edges = buildEdges(links, this.edgeContext(cache, today), today);

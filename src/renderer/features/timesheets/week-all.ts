@@ -6,12 +6,14 @@
  * rien et ne saisit jamais pour une autre personne (`timesheets.set` n'a pas de paramètre de personne).
  */
 import type { TimesheetPerson, TimesheetWeek, TimesheetWeekRow } from '../../../core/contracts/api/timesheets';
+import { toIsoDate } from '../../../core/domain/dates';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { weekDays } from '../../../core/timesheets';
 import { call, toApiError } from '../../api/client';
 import { ensureLatest } from '../../api/load-generations';
+import type { ProjectCache } from '../../api/project-cache';
 import { loadCalendarsByProject } from '../../api/workcal';
 import { dayTotal, draftChanges, entryAccess, rowTotal, type Draft, type DraftChanges } from './model';
 
@@ -125,20 +127,26 @@ export function somethingToSay(data: Pick<WeekAll, 'projects' | 'failed'>): bool
  * travail »), **un** `timesheets.week` par projet, puis **un seul** `workcal.get` pour tout le panneau. `isLatest` arrête un chargement
  * dépassé avant tout autre appel.
  */
-export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () => true): Promise<WeekAll> {
+export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () => true, cache?: ProjectCache<TimesheetWeek>): Promise<WeekAll> {
   ensureLatest(isLatest);
   // F3D : une copie rendue sort de « Mon travail » (même règle que ses encarts) ; elle n'est ni lue ni comptée.
   // Ordre de lecture stable : par nom (l'ordre de `projects.list` suit la dernière modification, il changerait à chaque saisie).
   const listed = (await call('projects.list', { status: ['active'] }))
     .filter((p) => p.handedBack === undefined)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }) || (a.id < b.id ? -1 : 1));
+  ensureLatest(isLatest);
+  // La liste des personnes n'annonce pas ses changements : elle entre dans ce qui décide de relire (« moi », noms, « en charge »).
+  const known = cache && JSON.stringify([weekOf, toIsoDate(new Date()), await Promise.all([call('people.list', undefined), call('profile.get')]).catch(() => cache.forgetAll())]);
+  ensureLatest(isLatest);
   type Read = { kind: 'shown'; value: Omit<ProjectWeek, 'calendars'> } | { kind: 'omitted' | 'failed' | 'untracked' };
   const read = await Promise.all(
     listed.map(async (project): Promise<Read> => {
       ensureLatest(isLatest);
       let week: TimesheetWeek;
       try {
-        week = await call('timesheets.week', { projectId: project.id, weekOf });
+        const read = () => call('timesheets.week', { projectId: project.id, weekOf });
+        // Seul le projet touché par une écriture est relu (D-621).
+        week = await (cache ? cache.get(project.id, read, { key: known ?? '' }) : read());
       } catch (e) {
         // Projet devenu introuvable entre les deux lectures : omis, sans être compté.
         return { kind: toApiError(e).code === 'NOT_FOUND' ? 'omitted' : 'failed' };

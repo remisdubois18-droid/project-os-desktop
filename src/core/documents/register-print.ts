@@ -10,9 +10,10 @@ import type { Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { displayValue } from '../domain/fields';
 import { findState, findWorkflow, roleField } from '../domain/method-model';
-import { decisionAlert, type DecisionEntry } from '../decisions';
+import { decisionAlert, decisionLate, type DecisionEntry } from '../decisions';
 import { deliverableCounts, type DeliverableRow } from '../deliverables/follow-up';
 import { formatDateFr } from '../domain/dates';
+import { calendarLate, lateBy, type LateCounter } from '../domain/late-days';
 import { plural } from '../domain/text';
 import { formatMoney } from '../finance/format';
 import { NO_VALUE } from './dashboard-print';
@@ -62,10 +63,10 @@ export function plainRisksTable(def: MethodDefinition, type: ObjectTypeDef, item
   };
 }
 
-export function decisionsTables(entries: readonly DecisionEntry[], today: string): PrintTable[] {
+export function decisionsTables(entries: readonly DecisionEntry[], today: string, count: LateCounter = calendarLate): PrintTable[] {
   const late = (e: DecisionEntry) => {
     const a = decisionAlert(e, today);
-    return a?.kind === 'late' ? ` (en retard de ${plural(a.days, 'jour', 'jours')})` : a?.kind === 'review' ? ' (à relire)' : '';
+    return a?.kind === 'late' ? ` (${lateBy('en retard', decisionLate(e, today, count))})` : a?.kind === 'review' ? ' (à relire)' : '';
   };
   return [
     {
@@ -106,11 +107,13 @@ export interface ChangesPrintInput {
   effect: ChangeEffect;
   envelope: EnvelopeOutlook | null;
   currency: string;
+  today: string;
+  count?: LateCounter | undefined;
 }
 
 const axis = (label: string, a: AxisEffect | null, unit: string): string[][] => (a ? [[label, signed(a.approved, unit), signed(a.pending, unit), signed(a.approved + a.pending, unit), String(a.unrated)]] : []);
 
-export function changesTables({ def, rows, follow, effect, envelope, currency }: ChangesPrintInput): PrintTable[] {
+export function changesTables({ def, rows, follow, effect, envelope, currency, today, count = calendarLate }: ChangesPrintInput): PrintTable[] {
   return [
     {
       heading: 'Effet des demandes',
@@ -145,7 +148,7 @@ export function changesTables({ def, rows, follow, effect, envelope, currency }:
           r.title,
           status.note ? `${status.label} (${status.note})` : status.label,
           or(f?.urgency?.label),
-          f?.late ? `${date(f.due)} (en retard de ${plural(f.late, 'jour', 'jours')})` : date(f?.due),
+          f?.late ? `${date(f.due)} (${lateBy('en retard', count(f.due!, today, f.owner))})` : date(f?.due),
           or(f?.decider),
           impact(r.cost, currency),
           impact(r.delay, 'j'),
@@ -156,7 +159,7 @@ export function changesTables({ def, rows, follow, effect, envelope, currency }:
   ];
 }
 
-export function deliverablesTables(rows: readonly DeliverableRow[]): PrintTable[] {
+export function deliverablesTables(rows: readonly DeliverableRow[], today: string, count: LateCounter = calendarLate): PrintTable[] {
   return [
     {
       columns: ['Réf.', 'Livrable', 'Produit par', 'Qui valide', 'Échéance', 'Statut', 'Critères de validation', 'Documents', 'Réserves'],
@@ -165,7 +168,7 @@ export function deliverablesTables(rows: readonly DeliverableRow[]): PrintTable[
         r.title,
         or(r.owner),
         or(r.acceptor),
-        r.late > 0 ? `${date(r.due)} (en retard de ${plural(r.late, 'jour', 'jours')})` : date(r.due),
+        r.late > 0 ? `${date(r.due)} (${lateBy('en retard', count(r.due!, today, r.owner))})` : date(r.due),
         r.stateLabel,
         or(r.criteria),
         or(refs(r.documents)),

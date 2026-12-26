@@ -6,13 +6,14 @@
  * pour les deux listes ensemble ; le surplus de chaque famille s'ouvre en entier (UI-09). Données déjà chargées par `data.ts`.
  */
 import type { ReactNode } from 'react';
-import { dayNumber } from '../../../core/domain/dates';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { weekdayOf } from '../../components/dates';
 import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
 import { ItemCheck, PostponeLate, RowMenu } from './ItemGestures';
 import { rowMeta, type MyWorkRow } from './data';
+import { useLateCount } from '../../components/late-days';
+import { lateText } from '../../../core/domain/late-days';
 
 /** Nombre de lignes montrées, les deux listes ensemble. */
 const SHOWN = 12;
@@ -60,12 +61,14 @@ export function TodaySection({
   const later = free.filter(({ e }) => e.date !== today);
   const lateRows = [...overdue].sort(byDate); // le plus ancien retard d'abord, tous projets réunis
   const now: Line[] = [...lateRows.map((row) => ({ kind: 'overdue' as const, row })), ...dueToday.map((row) => ({ kind: 'week' as const, row }))];
-  const lateDays = (date: string | null) => (today && date ? dayNumber(today) - dayNumber(date) : 0);
+  const countLate = useLateCount();
   const shownNow = now.slice(0, SHOWN);
   const shownLater = later.slice(0, SHOWN - shownNow.length);
   const moreOverdue = lateRows.length > SHOWN;
   const moreWeek = shownNow.length - Math.min(lateRows.length, SHOWN) + shownLater.length < free.length;
-  const line = ({ kind, row }: Line) => (
+  const line = ({ kind, row }: Line) => {
+    const late = today && row.e.date ? countLate(row.e.date, today, row.e.assignee, row.p.project.id) : null;
+    return (
     <li key={row.e.id} className={`cockpit-entry${row.p.def ? ' has-gestures' : ''}`} data-item-ref={row.e.ref} data-today={kind}>
       {row.p.def && <ItemCheck projectId={row.p.project.id} def={row.p.def} itemId={row.e.id} checkable={row.p.checkable?.has(row.e.id) ?? false} name={qualifiedRef(row.p.project, row.e.ref)} checked={false} />}
       <button type="button" className="link-button" onClick={() => onOpen(row.p.project.id, row.e.id)}>
@@ -73,15 +76,16 @@ export function TodaySection({
       </button>
       {kind === 'overdue' && (
         <strong className="my-work-late">
-          {lateDays(row.e.date) > 0 && <span>{plural(lateDays(row.e.date), 'jour', 'jours')} de retard</span>}
-          <span className={lateDays(row.e.date) > 0 ? 'sr-only' : undefined}>En retard · </span>
+          {late && late.days > 0 && <span>{lateText(late)}</span>}
+          <span className={late && late.days > 0 ? 'sr-only' : undefined}>En retard · </span>
         </strong>
       )}
       {kind === 'week' && row.e.date && <strong className="my-work-when">{row.e.date === today ? 'Aujourd’hui' : weekdayOf(row.e.date)}</strong>}
       <span className="small muted my-work-meta">{rowMeta(kind, row)}</span>
       {today && <RowMenu row={row} today={today} />}
     </li>
-  );
+    );
+  };
   const weekButton = moreWeek && (
     <li className="cockpit-entry">
       <Button variant="ghost" size="sm" onClick={() => onFull('week')}>

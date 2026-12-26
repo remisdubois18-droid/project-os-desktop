@@ -71,22 +71,22 @@ describe('CAL-i : « Voir ce qui voyage » (`givePreviewView`)', () => {
     const t = text(v);
     expect(t).toContain('Avec ce prêt voyagent, en lecture seule, les jours de travail de votre équipe et les jours et le rythme de travail de Claire');
     expect(t).toContain('dates seules, sans motif');
-    expect(t).toContain('Marie, à qui le prêt est adressé, compte avec eux et ne peut pas les modifier ; ils restent dans sa copie après le retour');
-    expect(t).toContain('toute personne qui lit le dossier partagé peut les lire');
+    expect(t).toContain('Marie, à qui le prêt est adressé, compte avec ces jours et ne peut pas les modifier ; ils restent dans sa copie après le retour');
+    expect(t).toContain('Toute personne qui lit le dossier partagé peut lire ces jours.');
   });
   it('point (k) : prêt adressé à Marie, une autre personne qui le reprend sans accord compte avec ses propres jours', () => {
     const t = text(givePreviewView(preview(copy()), { lend: true, to: 'Marie' }));
-    expect(t).toContain('Une personne à qui le prêt n’est pas adressé peut le reprendre sans votre accord, en donnant un motif : elle compte alors avec ses propres jours, pas avec ceux-ci.');
-    expect(t).not.toContain('La personne qui le reçoit compte avec eux');
+    expect(t).toContain('Une autre personne peut le reprendre sans votre accord, en donnant un motif : elle compte alors avec ses propres jours, pas avec ceux-ci.');
+    expect(t).not.toContain('La personne qui le reçoit');
   });
   it('point (k) : prêt sans destinataire (vide ou blancs), la phrase ne promet pas que quelqu’un compte avec ces jours', () => {
     for (const to of [null, '', '   ']) {
       const t = text(givePreviewView(preview(copy()), { lend: true, to }));
       expect(t, String(to)).toContain('Ce prêt n’est adressé à personne : qui le reprend le fait sans votre accord, en donnant un motif, et compte avec ses propres jours, pas avec ceux-ci');
-      expect(t, String(to)).not.toContain('compte avec eux');
+      expect(t, String(to)).not.toContain('compte avec ces jours');
       expect(t, String(to)).not.toContain('La personne qui le reçoit');
       expect(t, String(to)).toContain('dates seules, sans motif');
-      expect(t, String(to)).toContain('toute personne qui lit le dossier partagé peut les lire');
+      expect(t, String(to)).toContain('Toute personne qui lit le dossier partagé peut lire ces jours.');
     }
   });
   it('la liste repliable « Dates qui voyagent » donne les dates de l’équipe et de chaque personne', () => {

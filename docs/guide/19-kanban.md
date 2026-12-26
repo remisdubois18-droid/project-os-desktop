@@ -414,7 +414,7 @@ Cette mention est un repère pour vous, pas un retard du projet :
 
 Deux endroits vous signalent quand même la carte, tant qu’elle n’est pas terminée :
 
-- **Toutes les tâches** écrit son retard, par exemple « 4 jours de retard ».
+- **Toutes les tâches** écrit son retard, par exemple « 4 jours de travail de retard ».
 - **Rappels** la montre dans un groupe à part, décrit juste après.
 
 ## La case « Terminé » d’une carte
@@ -486,7 +486,7 @@ Une carte montre l’essentiel, sans ouvrir sa fiche. Vous y lisez, de haut en b
 
 - un bandeau rouge si la tâche est bloquée, avec le nombre de jours ;
 - les étiquettes, puis le titre ;
-- la date. Une date dépassée devient jaune et dit « 3 jours de retard ». Une carte sans statut porte la mention « Échéance dépassée » ;
+- la date. Une date dépassée devient jaune et dit « 3 jours de travail de retard ». Une carte sans statut porte la mention « Échéance dépassée » ;
 - la priorité, sauf « Normale » et « Basse », qui ne s’affichent pas ;
 - des icônes pour la description, les cases cochées (« 2/5 »), les commentaires et les pièces jointes ;
 - en bas à droite, les initiales du responsable.
@@ -590,7 +590,7 @@ Si le filtre cache la carte que vous venez de créer ou de modifier, l’écran 
 ### Couper les touches du tableau
 
 Les touches **f** et **x** peuvent gêner un lecteur d’écran ou une dictée vocale.
-Dans la fenêtre du filtre, décochez **Touches f et x**. Ce réglage vaut pour ce poste et coupe aussi **e**, **d** et **l**.
+Dans la fenêtre du filtre, décochez **Touches f, x, e, d et l**. Ce réglage vaut pour ce poste.
 Ces touches agissent quand vous êtes dans le tableau, jamais quand vous écrivez dans un champ.
 
 ## Ranger le tableau en lignes
@@ -851,7 +851,7 @@ Depuis le tableau, le message « Carte archivée » propose **Annuler**.
 La carte revient à sa place. Si sa colonne n’est plus là, l’écran dit où la carte est revenue.
 Si la colonne dépasse alors sa limite, l’écran le signale sans bloquer.
 
-Vous pouvez aussi passer par la recherche. Cochez **Chercher aussi dans les éléments archivés** et ouvrez la carte.
+Vous pouvez aussi passer par la recherche. Cochez **Chercher aussi dans les éléments archivés et les projets clôturés** et ouvrez la carte.
 Puis cliquez sur **Restaurer** dans sa fiche.
 
 **À savoir :**

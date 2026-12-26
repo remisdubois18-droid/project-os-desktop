@@ -43,7 +43,7 @@ vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ succe
 vi.mock('../../src/renderer/features/my-work/MyWorkHanded', () => ({ HANDED_TITLE: '', HandedOver: () => null, useHandedOver: () => [] }));
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({ usePrefs: () => null }));
 vi.mock('../../src/renderer/features/projects/time/my-day-store', () => ({ useMyDay: () => ({ data: undefined }), writeMyDay: () => Promise.resolve() }));
-vi.mock('../../src/renderer/shell/navigation', () => ({ useNavigation: () => ({ navigate: () => undefined }) }));
+vi.mock('../../src/renderer/shell/navigation', () => ({ useNavigation: () => ({ route: { kind: 'my-work' }, navigate: () => undefined }) }));
 vi.mock('../../src/renderer/features/projects/module-panels', () => ({ ModulePanels: () => null }));
 vi.mock('../../src/renderer/features/projects/NewProjectWizard', () => ({ NewProjectWizard: () => null }));
 /** Boutons du dernier rendu, par leur texte : leur geste se joue sans navigateur. */

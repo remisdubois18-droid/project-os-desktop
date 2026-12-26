@@ -6,6 +6,7 @@ import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useNavigation } from '../../shell/navigation';
 import { Sign } from '../../components/icons';
+import { MoreButton, useSlices } from '../../components/slices';
 
 export const todayIso = (): string => toIsoDate(new Date());
 
@@ -123,6 +124,9 @@ export function DependencyTable({
   caption: string;
   testId: string;
 }) {
+  // Des milliers de dépendances bloquaient l'écran : elles s'affichent par tranches, comme les autres longues listes.
+  const slices = useSlices();
+  const shown = edges.slice(0, slices.limitOf(testId));
   return (
     <div className="table-wrap">
       <table className="table portfolio-deps" data-portfolio={testId}>
@@ -136,7 +140,7 @@ export function DependencyTable({
           </tr>
         </thead>
         <tbody>
-          {edges.map((e) => (
+          {shown.map((e) => (
             <tr key={e.linkId} data-link={e.linkId} data-dependency={`${e.downstream.ref}->${e.upstream.ref}`} className={e.conflicts.length ? 'portfolio-conflict-row' : ''}>
               <td>
                 <EndCell end={e.downstream} currentProjectId={currentProjectId} onItem={onItem} />
@@ -162,6 +166,13 @@ export function DependencyTable({
               {actions && <td>{actions(e)}</td>}
             </tr>
           ))}
+          {edges.length > shown.length && (
+            <tr>
+              <td colSpan={actions ? 4 : 3}>
+                <MoreButton what="dépendances" rest={edges.length - shown.length} onMore={() => slices.more(testId)} />
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
