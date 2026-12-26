@@ -77,7 +77,7 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
     await partie(page, nom);
     await expect(entrees(page)).toHaveText(attendu);
     await expect(page.locator('.sidebar-bottom').getByRole('button', { name: 'Aide', exact: true })).toBeVisible();
-    if (nom === 'Studio') await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
+    if (nom === 'Studio') await expect(page.getByRole('heading', { name: 'Que voulez-vous créer ?', exact: true })).toBeVisible();
     if (nom !== 'Ma journée') await shot(page, `d348-02-${nom === 'Paramètres' ? 'parametres' : nom.toLowerCase()}`, { hideNotifications: true });
   }
 
