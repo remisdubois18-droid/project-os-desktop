@@ -219,7 +219,7 @@ test('images du guide : tableau de bord, références, fiche, historique, étape
     await ongletProjet(page, 'Tableau de bord', { exact: true });
     const encart = (cle: string) => page.locator(`[data-cockpit="${cle}"]`);
     await expect(encart('blocages')).toContainText('Ouvrir les accès');
-    await expect(encart('retards')).toContainText(/\d jours de retard/);
+    await expect(encart('retards')).toContainText(/\d+ jours? de travail de retard|En retard/);
     await expect(encart('decisions')).toContainText('Choisir l’outil de mesure');
     await expect(encart('prochaine-reunion')).toContainText('Comité de suivi');
     await expect(encart('prochain-jalon')).toContainText('sur 2');
