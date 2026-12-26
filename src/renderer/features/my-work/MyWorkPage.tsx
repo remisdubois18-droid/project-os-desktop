@@ -22,10 +22,11 @@
  * D-516 (apparence « Frise ») : le jour et trois nombres en tête, les sept jours, ce qui est bloqué (`MyWorkBlocked.tsx`), puis deux colonnes :
  * à gauche « À faire aujourd’hui », à droite les autres encarts dans l’ordre choisi et « Mes projets ».
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { lineRef, qualifiedRef } from '../../../core/domain/qualified-ref';
 import type { HomeLayout } from '../../../core/ui/layout';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { onAppEvent } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { RetentionLine } from '../../components/RetentionReminder';
@@ -73,8 +74,10 @@ import {
   type MyWork,
   type MyWorkListKind,
   type MyWorkScope,
+  type ProjectWork,
   type ScopeMemory,
 } from './data';
+import { WorkCache } from './work-cache';
 import { MyWorkFullList } from './MyWorkFullList';
 import { dayView } from '../../../core/domain/day-plan';
 import { call } from '../../api/client';
@@ -248,9 +251,14 @@ export function MyWorkPage() {
   const toast = useToast();
   // Écran quitté : le chargement en cours cesse d'appeler le noyau (LIV-20261006-0735-U).
   useEffect(() => () => cancelMyWork(), []);
+  // Inscrit avant `useQuery` : un changement périme ce qui était gardé, puis la relecture part (D-620).
+  const [cache] = useState(() => new WorkCache<ProjectWork>());
+  useEffect(() => onAppEvent('data.changed', (notices) => cache.changed(notices)), [cache]);
+  const forget = useCallback(() => cache.forgetAll(), [cache]);
+  usePeopleChanged(forget);
   // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
-  const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)), { everyMs: 500 });
+  const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true, cache }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)), { everyMs: 500 });
   // Minuit, écran resté ouvert : le jour change, et « demain » avec lui.
   const shownDay = data.data?.today;
   const { reload } = data;

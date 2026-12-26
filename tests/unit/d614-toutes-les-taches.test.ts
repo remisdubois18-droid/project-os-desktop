@@ -6,7 +6,7 @@ import { columnOfState, columnOfTask, columnsFor, compareTasks, dueMatches, plan
 import { findWorkflow, typesWithTrait } from '../../src/core/domain/method-model';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
-import { ProjectCache } from '../../src/renderer/features/all-tasks/project-cache';
+import { ProjectCache } from '../../src/renderer/api/project-cache';
 
 const latest = (key: string): MethodDefinition => [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition)].filter((d) => d.key === key).at(-1)!;
 const simple = latest('builtin.simple');
@@ -45,10 +45,10 @@ describe('Ce qui est gardé de chaque projet', () => {
     await all();
     await all();
     expect(read).toEqual(['p', 'q']);
-    cache.changed([{ projectId: 'p' }]);
+    cache.changed([{ projectId: 'p', entityKind: 'item' }]);
     await all();
     expect(read).toEqual(['p', 'q', 'p']);
-    cache.changed([{ projectId: null }]);
+    cache.changed([{ projectId: null, entityKind: 'item' }]);
     await all();
     expect(read).toEqual(['p', 'q', 'p', 'p', 'q']);
   });
@@ -56,7 +56,7 @@ describe('Ce qui est gardé de chaque projet', () => {
     const cache = new ProjectCache<string>();
     let finish: (value: string) => void = () => {};
     const slow = cache.get('p', () => new Promise((r) => (finish = r)));
-    cache.changed([{ projectId: 'p' }]);
+    cache.changed([{ projectId: 'p', entityKind: 'item' }]);
     finish('avant');
     expect(await slow).toBe('avant');
     expect(await cache.get('p', async () => 'après')).toBe('après');
