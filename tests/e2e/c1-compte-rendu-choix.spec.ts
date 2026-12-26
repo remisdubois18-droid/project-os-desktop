@@ -182,7 +182,7 @@ test('résumé par une IA (assistant simulé) : accord par assistant, aperçu ex
     let r1 = await openMinutes(page, nav);
     await expect(r1.getByLabel('Un résumé rédigé par une IA')).toBeDisabled();
     await expect(r1.locator('[data-minutes-mode]')).toContainText('Aucun service d’IA n’est activé pour les résumés');
-    await expect(r1.locator('[data-minutes-mode]')).toContainText('désactivez-la puis réactivez-la');
+    await expect(r1.locator('[data-minutes-mode]')).toContainText('choisissez « Modifier l’accord », puis cochez « Réunion — résumé »');
     await shot(page, 'c1-05-resume-grise-sans-ia');
 
     // Connexion Ollama (serveur simulé) activée avec « Réunion — résumé » (accord par assistant, jamais coché d'avance).

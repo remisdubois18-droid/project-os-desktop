@@ -241,6 +241,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
 - Les grands projets s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez.
 - La désinstallation garde vos réglages, sauf si vous cochez la case qui les efface. Elle ne touche jamais vos Espaces de travail.
+- Un enregistrement arrêté par le retrait d’un accord dit pourquoi, même si vous cliquez sur « Pause » au même moment.
+- Un réglage de « Me prévenir » changé deux fois de suite garde votre dernier choix.
+- Dans la préparation d’une réunion, joindre un document propose toujours les versions du document choisi.
+- Passer à « Tenue » juste après un ajout ne demande plus de quitter sans enregistrer.
+- « Ce qui a changé » n’annonce plus un texte modifié quand Word a seulement enregistré le document de nouveau.
 
 ## 0.9.0
 

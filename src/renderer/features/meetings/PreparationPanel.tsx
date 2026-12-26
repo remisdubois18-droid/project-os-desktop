@@ -264,9 +264,11 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
   const doc = useQuery<DocumentDetail | null>(() => (docId ? call('documents.get', { documentId: docId }) : Promise.resolve(null)), [docId]);
   const [versionId, setVersionId] = useState('');
   const agendaItemIds = detail.agenda.map((p) => p.itemId).filter((x): x is string => !!x);
-  const r = report.data ?? null;
+  // Autre point ou autre document choisi : ce qui est encore affiché de l'ancien ne se joint pas (la lecture précédente est gardée
+  // jusqu'à la suivante).
+  const r = report.data?.id === reportId ? report.data : null;
   const pending = r ? decisionsToAdd(r, agendaItemIds) : [];
-  const versions = [...(doc.data?.versions ?? [])].sort((a, b) => b.version - a.version);
+  const versions = [...(doc.data?.item.id === docId ? doc.data.versions : [])].sort((a, b) => b.version - a.version);
   const version = versions.find((v) => v.id === versionId) ?? versions[0];
 
   const addDecisions = () =>
