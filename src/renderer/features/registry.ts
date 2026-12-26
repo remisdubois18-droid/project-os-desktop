@@ -2,6 +2,7 @@
 import { backupFeature } from './backup';
 import { historyFeature } from './history';
 import { meetingsFeature } from './meetings';
+import { studioHomeFeature } from './studio-home';
 import { studioFeature } from './studio';
 import { documentsFeature } from './documents';
 import { diagramsFeature } from './diagrams';
@@ -54,6 +55,7 @@ import { remindersFeature } from './reminders';
 import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
+  studioHomeFeature,
   studioFeature,
   meetingsFeature,
   documentsFeature,

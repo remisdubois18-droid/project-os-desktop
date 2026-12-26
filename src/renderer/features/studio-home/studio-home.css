@@ -1,0 +1,13 @@
+@layer ecrans {
+.studio-home h2 { margin: 26px 0 8px; font-size: var(--size-lead); }
+.studio-home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.studio-home-cards .template-create-card { padding: 16px; }
+.studio-home-recent { margin: 0; padding: 0; list-style: none; }
+.studio-home-recent li { border-top: 1px solid var(--border); }
+.studio-home-recent button { display: grid; grid-template-columns: minmax(0, 1fr) 190px 80px 90px; gap: 12px; align-items: center; width: 100%; padding: 10px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.studio-home-recent button:hover { background: var(--primary-soft); }
+.studio-home-title { overflow-wrap: anywhere; font-weight: var(--weight-strong); }
+@media (max-width: 720px) {
+  .studio-home-recent button { grid-template-columns: minmax(0, 1fr) auto; }
+}
+}

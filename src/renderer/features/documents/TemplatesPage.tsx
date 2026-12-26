@@ -15,11 +15,13 @@ import { MOTS } from './mots-modeles';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, isTemplateFile, TEMPLATE_EXTENSIONS, TEMPLATE_FILTERS, withoutTemplateExtension } from './common';
+import { CreateCard } from '../../components/CreateCard';
 import { TemplateView } from './TemplateView';
 import { CreateTemplateDialog } from './template-editor/CreateTemplateDialog';
-import { CreateMessageDialog, MessageTemplateEditor, MessageTemplatesList, useMessageTemplates } from '../communications/MessageTemplates';
+import { CreateMessageDialog, MessageTemplateEditor, MessageTemplatesList } from './MessageTemplates';
 import type { MessageTemplate } from '../../../core/contracts/api/communications';
 import { TemplateEditor } from './template-editor/TemplateEditor';
+import { useMessageTemplates } from '../../components/message-templates';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useExtensionOrigins } from '../projects/extension-origins';
 import { useRunner } from '../../components/use-runner';
@@ -40,7 +42,8 @@ const CREATE_CARDS: Record<CreatedFormat, { label: string; hint: string }> = {
 };
 
 /** Version à écrire, demandée par la route (« Ouvrir le modèle » d'un brouillon gardé). */
-const askedVersion = (anchor: string | null): string | null => (anchor?.startsWith('modele-') ? anchor.slice('modele-'.length) : null);
+const askedVersion = (anchor: string | null): string | null => after(anchor, 'modele-');
+const after = (anchor: string | null, prefix: string): string | null => (anchor?.startsWith(prefix) ? anchor.slice(prefix.length) : null);
 
 interface Writing {
   templateId: string;
@@ -406,6 +409,25 @@ export function TemplatesPage() {
       () => undefined,
     );
   }, [route, wanted]);
+  // Demandes de l'accueil du Studio (D-625) : créer un modèle, ouvrir une fiche ou un message.
+  useEffect(() => {
+    const anchor = route ? sectionAnchorOf(route, 'documents') : null;
+    const kind = after(anchor, 'creer-');
+    const card = after(anchor, 'fiche-');
+    const text = after(anchor, 'message-');
+    if (!kind && !card && !text) return;
+    afterLeaveGuards(() => {
+      setWriting(null);
+      setMessage(null);
+      if (kind === 'message' || CREATED_FORMATS.some((f) => f === kind)) setCreating(kind as CreatedFormat | 'message');
+      if (card) show(card);
+      if (text) {
+        setView('messages');
+        void call('communications.listTemplates', {}).then((all) => setMessage(all.find((t) => t.id === text) ?? null), () => undefined);
+      }
+    });
+    // Une demande vaut une fois, à l'arrivée ; `show` est la même à chaque rendu.
+  }, [route]);
   const minutesIds = new Set(minutesTemplates.all.map((m) => m.id));
   const current = templates.some((t) => t.id === selected) ? selected : null;
   /** Exemples fournis (bibliothèque) : leur nombre est dit quand l'espace n'a encore aucun modèle (STU-14). */
@@ -464,7 +486,7 @@ export function TemplatesPage() {
       <header className="page-header">
         <div>
           <h1>Modèles de documents</h1>
-          <p className="muted">Les modèles de l’Espace de travail servent à générer les documents des projets.</p>
+          <p className="muted">Écrits une fois, ils servent dans tous les projets.</p>
           <MoreHelp>
             <p>
               Importés, ajoutés depuis la bibliothèque ou copiés, ils sont conservés même sans méthode, et ne sont jamais supprimés
@@ -477,15 +499,9 @@ export function TemplatesPage() {
         <h2 id="template-create-title">Créer un modèle</h2>
         <div className="template-create-cards">
           {CREATED_FORMATS.map((f) => (
-            <button key={f} type="button" className="template-create-card" data-create={f} onClick={() => setCreating(f)}>
-              <strong>{CREATE_CARDS[f].label}</strong>
-              <span className="small muted">{CREATE_CARDS[f].hint}</span>
-            </button>
+            <CreateCard key={f} kind={f} {...CREATE_CARDS[f]} onClick={() => setCreating(f)} />
           ))}
-          <button type="button" className="template-create-card" data-create="message" onClick={() => setCreating('message')}>
-            <strong>Message</strong>
-            <span className="small muted">Mail, Teams, relance, invitation</span>
-          </button>
+          <CreateCard kind="message" label="Message" hint="Mail, Teams, relance, invitation" onClick={() => setCreating('message')} />
         </div>
       </section>
       {/* Audit de simplicité (S4, D-449) : un seul bouton « Ajouter un modèle… », qui propose ensuite d'où il vient. */}

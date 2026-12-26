@@ -39,7 +39,7 @@ import { SendByMail } from '../../components/send-by-mail/SendByMail';
 // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu réglée pour ce projet.
 import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
 import type { ProjectContext } from '../types';
-import { useMessageTemplates } from './MessageTemplates';
+import { useMessageTemplates } from '../../components/message-templates';
 import { CommunicationPlanView } from './CommunicationPlan';
 import { REPORT_STANDARD_KEY, reportStandardCopy, useChosenPoint, useCommunicationContext, type ChosenPointState } from './data';
 
