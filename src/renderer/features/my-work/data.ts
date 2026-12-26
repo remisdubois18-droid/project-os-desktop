@@ -521,7 +521,7 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   const rows = await Promise.all(
     projects.map((project) => {
       const read = () => loadProject(project, isLatest, today, weekEnd, me, exits, watchCtx);
-      // Tout ce dont la lecture dépend en plus du contenu du projet (D-620).
+      // Tout ce dont la lecture dépend en plus du contenu du projet (D-621).
       const key = JSON.stringify([project, today, me, exits, watch, calendars?.common, calendars?.byProject.has(project.id) ? calendars.byProject.get(project.id) : 'communs']);
       return opts.cache ? opts.cache.get(project.id, key, read) : read().then((r) => r.value);
     }),

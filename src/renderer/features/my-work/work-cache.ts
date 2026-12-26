@@ -1,5 +1,5 @@
 /**
- * Ce que « Mon travail » a lu de chaque projet (D-620) : après une écriture, seul le projet touché est relu, avec ceux dont un élément
+ * Ce que « Mon travail » a lu de chaque projet (D-621) : après une écriture, seul le projet touché est relu, avec ceux dont un élément
  * dépend de lui. Même règle que « Toutes les tâches » (D-614) : la mémoire vit avec l'écran, jamais d'une visite à l'autre.
  */
 import type { ChangeNotice } from '../../../core/contracts/entities';

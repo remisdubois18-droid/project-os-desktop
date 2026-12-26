@@ -34,7 +34,7 @@ export function WeekAllLoader({ openItem }: { openItem: ModulePanelContext['open
   // Un chargement dépassé (autre semaine, relecture) ou un écran quitté n'appelle plus rien.
   const generations = useRef(loadGenerations()).current;
   useEffect(() => () => generations.cancel(), [generations]);
-  // Inscrit avant `useQuery` : un changement périme ce qui était gardé, puis la relecture part (D-620).
+  // Inscrit avant `useQuery` : un changement périme ce qui était gardé, puis la relecture part (D-621).
   const [cache] = useState(() => new ProjectCache<TimesheetWeek>());
   useEffect(() => onAppEvent('data.changed', (notices) => cache.changed(notices)), [cache]);
   const q = useQuery(() => loadWeekAll(weekOf, generations.start(), cache), [weekOf], undefined, { everyMs: 500 });
