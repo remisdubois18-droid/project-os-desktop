@@ -19,15 +19,17 @@ export interface ForeignLock {
   account: boolean;
   /** Verrou posé sur ce poste même (DATA-N02). */
   sameHost: boolean;
+  /** Une reprise vient d'être refusée : le verrou a changé depuis son affichage. Le message du refus reste à montrer. */
+  changed: boolean;
 }
 
 /** Verrou d'un autre poste décrit par une erreur d'ouverture, sinon `null`. */
 export function foreignLockOf(error: ApiError | PosErrorData | null, directory: string | null): ForeignLock | null {
   if (!error || !directory || error.code !== 'WORKSPACE_LOCKED') return null;
-  const d = error.details as { host?: unknown; since?: unknown; user?: unknown; account?: unknown; otherHost?: unknown; canTakeOver?: unknown } | undefined;
+  const d = error.details as { host?: unknown; since?: unknown; user?: unknown; account?: unknown; otherHost?: unknown; canTakeOver?: unknown; changed?: unknown } | undefined;
   if (!d || typeof d.host !== 'string' || typeof d.since !== 'string') return null;
   if (d.otherHost !== true && !(d.otherHost === false && d.canTakeOver === true)) return null;
-  return { directory, host: d.host, since: d.since, user: typeof d.user === 'string' ? d.user : null, account: d.account === true, sameHost: d.otherHost !== true };
+  return { directory, host: d.host, since: d.since, user: typeof d.user === 'string' ? d.user : null, account: d.account === true, sameHost: d.otherHost !== true, changed: d.changed === true };
 }
 
 /** « par le compte « X » » (compte du système), « par « X » » (verrou d'une version antérieure : nom du profil), ou rien. */

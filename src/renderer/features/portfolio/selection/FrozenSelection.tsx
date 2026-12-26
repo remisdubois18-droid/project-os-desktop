@@ -3,14 +3,15 @@ import type { ArbitrationSelection } from '../../../../core/contracts/api/portfo
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
 import { displayOrder, SELECTION_REASON_LABELS } from '../../../../core/portfolio/selection';
 import { plural } from '../../../components/text';
+import { percentText, withUnit } from '../../../../core/domain/spacing';
 
 export function FrozenSelection({ selection: s }: { selection: ArbitrationSelection }) {
   const o = s.outcome;
   return (
     <div data-arbitrage-essai="">
       <p>
-        Essai joint : « {s.name} » — {plural(o.kept, 'élément retenu', 'éléments retenus')} sur {o.rows.length}, {formatMoney(o.cost)} {s.currency}
-        {s.budget !== null && ` pour un budget de ${formatMoney(s.budget)} ${s.currency}`}
+        Essai joint : « {s.name} » — {plural(o.kept, 'élément retenu', 'éléments retenus')} sur {o.rows.length}, {withUnit(formatMoney(o.cost), s.currency)}
+        {s.budget !== null && ` pour un budget de ${withUnit(formatMoney(s.budget), s.currency)}`}
         {s.loadDays !== null && `, ${formatAmount(o.loadDays)} j sur ${formatAmount(s.loadDays)}`}.
       </p>
       {o.overBudget && <p>Le budget était dépassé.</p>}
@@ -34,8 +35,8 @@ export function FrozenSelection({ selection: s }: { selection: ArbitrationSelect
               <tr key={`${r.kind}:${r.id}`}>
                 <td>{r.kept ? 'Oui' : 'Non'}</td>
                 <th scope="row">{r.name}</th>
-                <td>{r.score === null ? '—' : `${Math.round(r.score)} %`}</td>
-                <td className="portfolio-num">{r.cost !== null ? `${formatMoney(r.cost)} ${s.currency}${r.costFrom ? ` (d’après ${r.costFrom})` : ''}` : r.foreign ? `${formatMoney(r.foreign.cost)} ${r.foreign.currency}` : '—'}</td>
+                <td>{r.score === null ? '—' : percentText(r.score)}</td>
+                <td className="portfolio-num">{r.cost !== null ? `${withUnit(formatMoney(r.cost), s.currency)}${r.costFrom ? ` (d’après ${r.costFrom})` : ''}` : r.foreign ? withUnit(formatMoney(r.foreign.cost), r.foreign.currency) : '—'}</td>
                 <td>{SELECTION_REASON_LABELS[r.reason]}</td>
               </tr>
             ))}

@@ -20,7 +20,7 @@ import {
   type ProjectFileLimits,
 } from '../../../core/contracts/project-file';
 import { isWindowsReservedName } from '../../../core/domain/archive-paths';
-import { parseProjectFileBody, projectFileName } from '../../../core/domain/project-file';
+import { displayText, parseProjectFileBody, projectFileName } from '../../../core/domain/project-file';
 import { RELAY_OFFER_VERSION, type RelayOffer } from '../../../core/contracts/project-relay';
 import { isProgramFile } from '../../../core/documents/program-files';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -93,7 +93,7 @@ const OWNER_COLUMNS = ['item_id', 'document_id', 'meeting_id'];
 type ManagedFiles = NonNullable<NonNullable<BackendModule['replication']>['managedFiles']>[number];
 
 /** Fichier désigné par une ligne reprise, où le trouver, et la ligne de l'élément qui le porte. Le disque n'est pas touché. */
-export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: readonly string[], row: readonly unknown[]): { entry: ProjectFileInventoryEntry; absolute: string | null; owner: string | null } {
+export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: readonly string[], row: readonly unknown[]): { entry: ProjectFileInventoryEntry; absolute: string | null; shared: string | null; owner: string | null } {
   const at = (col: string): unknown => row[columns.indexOf(col)];
   const relative = String(at(d.pathColumn));
   const absolute = d.locate ? d.locate(session, relative, String(at(d.sha256Column)), String(at('id'))) : join(session.info.directory, ...relative.split('/'));
@@ -111,13 +111,15 @@ export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: r
       presentAtOrigin: 'unreachable',
     },
     absolute,
+    // Contenu gardé par l'application : le fichier est peut-être aussi dans le dossier commun, où la personne qui reprend le lira.
+    shared: absolute === null ? (d.sharedPlace?.(session, relative) ?? null) : null,
     owner: owner ? String(at(owner)) : null,
   };
 }
 
 /** Fichiers désignés par les lignes reprises (déclarations `managedFiles` des tables reprises), sans en lire le contenu. */
 async function inventoryOf(session: WorkspaceSession, modules: readonly BackendModule[], c: Collected): Promise<ProjectFileInventoryEntry[]> {
-  const out: { entry: ProjectFileInventoryEntry; absolute: string | null }[] = [];
+  const out: { entry: ProjectFileInventoryEntry; absolute: string | null; shared: string | null }[] = [];
   const items = c.tables.find((t) => t.name === 'items');
   const refOf = new Map<string, string>();
   if (items) {
@@ -130,29 +132,48 @@ async function inventoryOf(session: WorkspaceSession, modules: readonly BackendM
       const t = c.tables.find((x) => x.name === d.table);
       if (!t) continue;
       for (const r of t.rows) {
-        const { entry, absolute, owner } = fileOfRow(session, d, t.columns, r);
+        const { entry, absolute, shared, owner } = fileOfRow(session, d, t.columns, r);
         entry.itemRef = owner === null ? null : (refOf.get(owner) ?? null);
-        out.push({ entry, absolute });
+        out.push({ entry, absolute, shared });
       }
     }
   }
   const states = await fileStatesOf(session, out.map(({ entry, absolute }) => ({ path: absolute, size: entry.size })));
-  return out.map(({ entry }, i) => ({ ...entry, presentAtOrigin: states[i]! }));
+  const copies = out.flatMap(({ entry, shared }, i) => (shared === null ? [] : [{ i, path: shared, size: entry.size }]));
+  const seen = await fileStatesOf(session, copies);
+  const inShared = new Set(copies.filter((_, n) => seen[n] === 'found').map((c) => c.i));
+  return out.map(({ entry }, i) => ({ ...entry, ...(inShared.has(i) ? { location: 'shared' as const } : {}), presentAtOrigin: states[i]! }));
+}
+
+/** Titre de chaque élément repris, par sa référence. */
+function titlesOf(c: Collected): Map<string, string> {
+  const items = c.tables.find((t) => t.name === 'items');
+  if (!items) return new Map();
+  const ref = items.columns.indexOf('ref');
+  const title = items.columns.indexOf('title');
+  return new Map(items.rows.map((r) => [String(r[ref]), displayText(String(r[title]))]));
 }
 
 /** Tables dont les fichiers sont des **documents** : seuls ceux-là peuvent être rangés dans le Dossier des documents partagé (conseil réalisable). */
 const isDocumentTable = (table: string): boolean => table.startsWith('document_');
 
-const namesOf = (files: readonly ProjectFileInventoryEntry[]): string => files.slice(0, 5).map((f) => f.name).join(', ') + (files.length > 5 ? '…' : '');
+const listOf = (names: readonly string[]): string => names.slice(0, 5).join(', ') + (names.length > 5 ? '…' : '');
+const namesOf = (files: readonly ProjectFileInventoryEntry[]): string => listOf(files.map((f) => f.name));
 
-export function warningsOf(files: readonly ProjectFileInventoryEntry[]): string[] {
+/** `titles` : titre de chaque élément du projet, par sa référence ; un document est nommé ainsi, jamais par le nom de son fichier. */
+export function warningsOf(files: readonly ProjectFileInventoryEntry[], titles: ReadonlyMap<string, string> = new Map()): string[] {
   const out: string[] = [];
   const local = files.filter((f) => f.location === 'workspace');
-  // Documents : le conseil est réalisable (les ranger dans le Dossier des documents partagé).
-  const documents = local.filter((f) => isDocumentTable(f.table));
+  // Documents : le conseil est réalisable (les ranger dans le Dossier des documents partagé). Un document compte une fois, quel que soit
+  // le nombre de ses versions.
+  const documents = [...new Set(local.filter((f) => isDocumentTable(f.table)).map((f) => (f.itemRef === null ? f.name : [f.itemRef, titles.get(f.itemRef)].filter(Boolean).join(' '))))];
   if (documents.length > 0) {
-    const subject = documents.length === 1 ? '1 document n’est que sur ce poste' : `${documents.length} documents ne sont que sur ce poste`;
-    out.push(`${subject} (dans l’Espace de travail : ${namesOf(documents)}) : la personne qui reprendra le projet ne les retrouvera pas ; rangez-les dans le Dossier des documents partagé.`);
+    const where = `(dans l’Espace de travail : ${listOf(documents)}) : la personne qui reprendra le projet ne`;
+    out.push(
+      documents.length === 1
+        ? `1 document n’est que sur ce poste ${where} le retrouvera pas ; rangez-le dans le Dossier des documents partagé.`
+        : `${documents.length} documents ne sont que sur ce poste ${where} les retrouvera pas ; rangez-les dans le Dossier des documents partagé.`,
+    );
   }
   // Pièces jointes de réunions et de cartes : elles sont toujours dans l'espace, aucun conseil n'est réalisable pour elles.
   const attachments = local.filter((f) => !isDocumentTable(f.table));
@@ -336,7 +357,7 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
     counts,
     head: collected.head,
     events: collected.eventIds.length,
-    warnings: warningsOf(files),
+    warnings: warningsOf(files, titlesOf(collected)),
     notCarried: collected.notCarried,
     files,
     relay,

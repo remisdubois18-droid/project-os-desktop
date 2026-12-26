@@ -17,6 +17,7 @@ import { plural } from '../../components/text';
 import { changeLabel, changesLink, changeValue, shownChanges, type JournalMethod } from './journal-labels';
 import { KIND_LABELS } from '../../../core/journal/kind-labels';
 import { WORKSPACE_PASSWORD_MIN, newPasswordBlocker, secretPasswordProblem } from '../../../core/domain/workspace-password';
+import { tied } from '../../../core/domain/spacing';
 
 const PAGE_SIZE = 25;
 
@@ -310,7 +311,7 @@ export function JournalPage() {
                     <td>{ev.projectName ?? <span className="muted">Espace de travail</span>}</td>
                     <td>
                       <span className="muted small">{KIND_LABELS[ev.entityKind] ?? ev.entityKind} · </span>
-                      {ev.subject}
+                      {tied(ev.subject)}
                     </td>
                     <td>{journalEventText(ev)}</td>
                     <td>
@@ -403,16 +404,18 @@ function EventDetail({ ev, method }: { ev: AuditEvent; method: JournalMethod | n
       ) : (
         <p className="muted">Aucune valeur avant/après pour cet événement.</p>
       )}
-      {data !== null && (
-        <>
-          <h3>Données de l’événement</h3>
-          <pre className="history-audit-json">{JSON.stringify(data, null, 2)}</pre>
-        </>
-      )}
-      <p className="muted small">
-        Identifiant de l’élément : {ev.entityId} · Événement {ev.id}
-        {ev.correlationId ? ` · Corrélation ${ev.correlationId}` : ''}
-      </p>
+      <MoreHelp label="Détails techniques" testId="journal-technique">
+        {data !== null && (
+          <>
+            <h3>Données de l’événement</h3>
+            <pre className="history-audit-json">{JSON.stringify(data, null, 2)}</pre>
+          </>
+        )}
+        <p className="muted small">
+          Identifiant de l’élément : {ev.entityId} · Événement {ev.id}
+          {ev.correlationId ? ` · Corrélation ${ev.correlationId}` : ''}
+        </p>
+      </MoreHelp>
     </div>
   );
 }

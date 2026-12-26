@@ -119,9 +119,9 @@ describe('trial-view : fonctions pures', () => {
   });
   it('la phrase d’écart d’un point présent d’un seul côté', () => {
     const s = view.diffSentences([{ kind: 'point', key: 'pt', label: 'Revue intermédiaire', stepLabel: 'Étude', a: 'required', b: 'absent', because: [] }], 'Scénario 1', 'Scénario 2');
-    expect(s).toEqual(['Point « Revue intermédiaire » : obligatoire seulement dans Scénario 1 (absent dans Scénario 2).']);
+    expect(s).toEqual(['Point «\u00a0Revue intermédiaire\u00a0» : obligatoire seulement dans Scénario 1 (absent dans Scénario 2).']);
     const t = view.diffSentences([{ kind: 'document', key: 'd', label: 'Plan', stepLabel: 'Étude', a: 'absent', b: 'optional', because: ['R'] }], 'A', 'B');
-    expect(t).toEqual(['Document « Plan » : présent seulement dans B. Règle de la méthode : « R ».']);
+    expect(t).toEqual(['Document «\u00a0Plan\u00a0» : présent seulement dans B. Règle de la méthode : «\u00a0R\u00a0».']);
   });
 });
 

@@ -67,7 +67,7 @@ describe('F1A — documents et pièces signalés', () => {
   it('documents dans l’espace de l’auteur : avertissement avec les noms ; « introuvable » chez le receveur, documents « manquants » sans erreur', async () => {
     const w = await world({ sharedForAuthor: false });
     // F2 (constat 9) : deux phrases distinctes ; seul le conseil sur les documents est réalisable.
-    expect(w.built.warnings.join(' ')).toMatch(/2 documents ne sont que sur ce poste \(dans l’Espace de travail : .*Plan du camion.*\) : .*rangez-les dans le Dossier des documents partagé/);
+    expect(w.built.warnings.join(' ')).toMatch(/1 document n’est que sur ce poste \(dans l’Espace de travail : DOC-1 Plan du camion\) : .*ne le retrouvera pas ; rangez-le dans le Dossier des documents partagé/);
     expect(w.built.warnings.join(' ')).toMatch(/2 pièces jointes restent sur ce poste/);
     const insp = await call(w.b, 'projectfile.inspect', { filePath: w.file });
     expect(insp.files.map((f: any) => f.state)).toEqual(['missing', 'missing', 'missing', 'missing']);
@@ -81,6 +81,19 @@ describe('F1A — documents et pièces signalés', () => {
     await call(w.b, 'workspace.close');
     await call(w.b, 'workspace.open', { directory: w.dirB });
     expect((await call(w.b, 'projects.get', { id: w.project.id })).project.name).toBe('Déménagement');
+  });
+
+  it('document ajouté avant le choix du dossier partagé : gardé par l’application et présent dans le dossier, aucun avertissement ; retiré du dossier, l’avertissement revient', async () => {
+    const w = await world({ sharedForAuthor: false });
+    await call(w.a, 'documents.setFolder', { folderPath: w.shared });
+    const again = await call(w.a, 'projectfile.build', { projectId: w.project.id, filePath: join(env.root, 'apres.posprojet'), plain: true });
+    expect(again.warnings.join(' ')).not.toMatch(/rangez/);
+    const insp = await call(w.b, 'projectfile.inspect', { filePath: join(env.root, 'apres.posprojet') });
+    const versions = insp.files.filter((f: any) => f.table === 'document_versions');
+    expect(versions.map((f: any) => [f.location, f.state])).toEqual([['shared', 'found'], ['shared', 'found']]);
+    for (const name of readdirSync(w.shared)) rmSync(join(w.shared, name), { recursive: true });
+    const without = await call(w.a, 'projectfile.build', { projectId: w.project.id, filePath: join(env.root, 'sans.posprojet'), plain: true });
+    expect(without.warnings.join(' ')).toMatch(/1 document n’est que sur ce poste/);
   });
 
   it('Dossier des documents du receveur injoignable : « dossier injoignable », jamais « introuvable »', async () => {
