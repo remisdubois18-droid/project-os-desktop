@@ -10,7 +10,7 @@ import { PACKAGE_CATEGORIES, PACKAGE_DIFF_LIMITS, type PackageCategory, type Pac
 /** Formats couverts par le relevé. */
 export type PackageFormat = 'docx' | 'xlsx' | 'pptx';
 
-/** Empreinte d'une partie, relevée sur ses octets décompressés. */
+/** Empreinte d'une partie, relevée sur ses octets décompressés (sans les repères que Word tire au hasard à chaque enregistrement). */
 export interface PartDigest {
   name: string;
   size: number;
