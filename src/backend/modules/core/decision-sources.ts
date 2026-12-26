@@ -14,10 +14,16 @@ export function readCoreDecisions(s: WorkspaceSession, scope: { projectIds: read
   for (const projectId of scope.projectIds) {
     const project = s.projects.get(projectId);
     const def = s.projects.methodOf(project);
-    // Seuls servent les décisions, les réunions où elles ont été prises et les actions qui les appliquent (D-572).
-    const typeKeys = def.objectTypes.some((t) => t.traits.includes('decision')) ? def.objectTypes.filter((t) => (['decision', 'meeting', 'action'] as const).some((x) => t.traits.includes(x))).map((t) => t.key) : [];
-    const items = typeKeys.length ? s.items.listReadable({ projectId, typeKeys }) : [];
-    const links = typeKeys.length ? [DECIDED_IN, SUPERSEDES_LINK_KIND, CHAIN_LINK_KIND].flatMap((kind) => s.links.list({ projectId, kind })) : [];
+    // Seuls servent les décisions, et les réunions où elles ont été prises ou les actions qui les appliquent (D-572) : ces deux-là ne se
+    // trouvent que par un lien, donc une réunion ou une action sans aucun de ces liens n'est pas lue.
+    const typesOf = (...traits: ('decision' | 'meeting' | 'action')[]) => def.objectTypes.filter((t) => traits.some((x) => t.traits.includes(x))).map((t) => t.key);
+    const decisionTypes = typesOf('decision');
+    const links = decisionTypes.length ? [DECIDED_IN, SUPERSEDES_LINK_KIND, CHAIN_LINK_KIND].flatMap((kind) => s.links.list({ projectId, kind })) : [];
+    const decided = decisionTypes.length
+      ? s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL AND type_key IN (SELECT value FROM json_each(?))', projectId, JSON.stringify(decisionTypes))
+      : [];
+    const ids = [...decided.map((r) => r.id), ...links.flatMap((l) => [l.fromId, l.toId])];
+    const items = decided.length ? s.items.listReadable({ projectId, typeKeys: typesOf('decision', 'meeting', 'action'), ids }) : [];
     out.push(...itemDecisionEntries(def, projectId, items, links));
     out.push(...milestoneDecisionEntries(def, projectId, s.phases.listDecisions(projectId)));
     // FUN-N30 : réouvertures du projet (motif obligatoire, gardé dans l'historique), entre ses clôtures.

@@ -14,7 +14,7 @@ import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { call, onAppEvent } from '../../api/client';
 import { useQuery, type QueryState } from '../../api/hooks';
-import { ProjectCache } from './project-cache';
+import { ProjectCache } from '../../api/project-cache';
 
 export interface Task {
   item: Item;
