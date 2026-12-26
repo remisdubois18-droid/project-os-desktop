@@ -14,8 +14,8 @@ describe('phrases du repli', () => {
     expect(fold.FOLD_HELP).toBe('Replier ne change rien aux nombres ni au projet.');
   });
   it('le nom du bouton de la bande et les annonces', () => {
-    expect(fold.unfoldName('Revue', 4)).toBe('Déplier la colonne « Revue » (4 cartes)');
-    expect(fold.unfoldName('Revue', 1)).toBe('Déplier la colonne « Revue » (1 carte)');
+    expect(fold.unfoldName('Revue', 4)).toBe('Revue 4 cartes : déplier la colonne');
+    expect(fold.unfoldName('Revue', 1)).toBe('Revue 1 carte : déplier la colonne');
     expect(fold.columnFolded('Revue')).toBe('Colonne « Revue » repliée.');
     expect(fold.columnUnfolded('Revue')).toBe('Colonne « Revue » dépliée.');
     expect(fold.ALL_FOLDED).toBe('Toutes les colonnes sont repliées, sauf la première.');

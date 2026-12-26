@@ -32,6 +32,7 @@ import { REPEAT_MODE_BUTTON, REPEAT_MODE_HELP_CALENDAR, REPEAT_MODE_HELP_WORKDAY
 import { loadDueDays, useAutomations, type AutomationsUi } from '../views/use-automations';
 import '../views/automation.css';
 import { claimRepeat, subscribeStatusReached } from './status-events';
+import { RepeatRead } from './RepeatRead';
 import { advanceStatus, undoStatus, type StatusNote } from './status-repeat-screen';
 import { STATUS_CREATE_NEXT, STATUS_ELSEWHERE, STATUS_HELP, STATUS_HELP_TOGGLE, STATUS_NEEDS_DATE, STATUS_OFFER, STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_READ_ONLY } from './status-repeat-messages';
 
@@ -217,7 +218,7 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
 }
 
 /** La section, branchée : état (`useAutomations`), geste « statut terminé » de la fiche, « Créer l'action suivante », « Annuler ». */
-export function StatusRepeatSection({ item, def, projectId }: { item: Item; def: MethodDefinition; projectId: string }) {
+export function StatusRepeatSection({ item, def, projectId, readOnly = false }: { item: Item; def: MethodDefinition; projectId: string; /** Fiche en consultation. */ readOnly?: boolean }) {
   const applies = statusRepeatApplies(def, item.typeKey);
   const project = useQuery(() => (applies.ok ? call('projects.get', { id: projectId }).then((d) => d?.project ?? null) : Promise.resolve(null)), [projectId, applies.ok]);
   const applicable = applies.ok && project.data != null;
@@ -264,6 +265,7 @@ export function StatusRepeatSection({ item, def, projectId }: { item: Item; def:
   useEffect(() => (shown ? claimRepeat(item.id) : undefined), [shown, item.id]);
 
   if (!shown || ui.state === null) return null;
+  if (readOnly) return <RepeatRead itemId={item.id} state={ui.state} />;
   const undo = async () => {
     const info = note?.undo;
     if (!info) return;

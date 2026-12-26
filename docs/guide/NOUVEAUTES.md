@@ -51,6 +51,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Tous mes éléments ouverts » donne la liste entière. « Mes projets » montre où en est chaque projet.
 - Si la méthode du projet suit les temps passés, un minuteur se lance depuis le plan du jour ou une fiche. Il reste visible partout.
 - « Personnaliser » choisit les cadres de la page et leur ordre.
+- Un retard se compte en jours de travail ou en jours du calendrier. « Compter un retard », en bas de « Mes jours de travail », règle ce choix.
+- Une fiche ouverte depuis cette page se referme sur la même ligne.
 
 ### Tâches, listes et fiches
 
@@ -233,7 +235,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Quitter une page non enregistrée demande confirmation. Une note de réunion tapée juste avant la fermeture est gardée.
 - Archiver ou supprimer une fiche prévient si un commentaire commencé n’est pas publié. Si un collègue la supprime, vous pouvez copier votre texte.
 - Un long texte s’enregistre au moins toutes les vingt secondes. Si la Fiche projet change ailleurs, votre saisie reste à l’écran.
-- Au clavier, après un geste dans une fiche ou une fenêtre, vous restez où vous étiez.
+- Au clavier, après un geste dans une fiche, une liste ou une fenêtre, vous restez où vous étiez. La touche F8 mène au dernier message affiché.
+- Une fiche ouverte en lecture ne montre plus de boutons sans effet. « Pourquoi cette date ? » y répond quand même.
+- Les montants des listes et des cartes s’écrivent avec leur devise.
 - Un total du budget est toujours la somme des montants affichés. L’avancement compte les actions, les livrables, les jalons et les documents.
 - Un Gantt qui commence dans le futur s’ouvre toujours avec ses dates et ses flèches.
 - Quand un antivirus ou une sauvegarde tient un fichier de l’équipe, l’écran le dit, et l’échange reprend tout seul.

@@ -277,3 +277,4 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-617 | Certificats installés dans Windows acceptés pour les échanges avec un serveur | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-617.md) |
 | D-618 | Équipe : avis de ce qu'un collègue a ouvert, changé ou arrêté pour la personne d'ici | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-618.md) |
 | D-619 | Un Espace de travail, un prêt ou un fichier de projet de la version 0.9.1 s'ouvre en version 2 sans rien perdre | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-619.md) |
+| D-620 | Retard compté en jours de travail ou du calendrier, au choix de la personne | Demande du propriétaire (un réglage), choix de départ pris par la session, réversible, 2026-12-26. [détail](decisions/D-620.md) |

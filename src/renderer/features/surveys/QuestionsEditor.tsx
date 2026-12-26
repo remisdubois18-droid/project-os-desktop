@@ -56,10 +56,10 @@ function QuestionRow({ q, index, count, onChange, onMove, onRemove }: { q: Surve
       <div className="survey-edit-head">
         <strong>Question {index + 1}</strong>
         <span className="survey-edit-tools">
-          <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => onMove(-1)} aria-label={`Monter la question ${index + 1}`}>
+          <Button size="sm" variant="ghost" atEdge={index === 0} onClick={() => onMove(-1)} aria-label={`Monter la question ${index + 1}`}>
             Monter
           </Button>
-          <Button size="sm" variant="ghost" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={`Descendre la question ${index + 1}`}>
+          <Button size="sm" variant="ghost" atEdge={index === count - 1} onClick={() => onMove(1)} aria-label={`Descendre la question ${index + 1}`}>
             Descendre
           </Button>
           <Button size="sm" variant="ghost" disabled={count <= 1} onClick={onRemove} aria-label={`Retirer la question ${index + 1}`}>

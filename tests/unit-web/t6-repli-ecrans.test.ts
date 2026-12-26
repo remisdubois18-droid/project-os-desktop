@@ -16,7 +16,7 @@ const bande = (over: Partial<Parameters<typeof KanbanFoldedColumn>[0]> = {}) =>
 describe('la bande repliée', () => {
   it('un bouton au nom accessible entier : le nom de la colonne et le nombre de cartes', () => {
     const html = bande();
-    expect(html).toContain('aria-label="Déplier la colonne « En cours » (3 cartes)"');
+    expect(html).toContain('aria-label="En cours 3 cartes : déplier la colonne"');
     expect(html).toContain('data-testid="kanban-fold-open"');
     expect(html).toContain('data-folded=""');
   });
@@ -26,8 +26,8 @@ describe('la bande repliée', () => {
     expect(html).toMatch(/kanban-fold-count">3</);
   });
   it('au singulier avec une carte, et une colonne vide dit « 0 carte »', () => {
-    expect(bande({ cards: 1, counted: 1 })).toContain('(1 carte)');
-    expect(bande({ cards: 0, counted: 0 })).toContain('(0 carte)');
+    expect(bande({ cards: 1, counted: 1 })).toContain('1 carte : ');
+    expect(bande({ cards: 0, counted: 0 })).toContain('0 carte : ');
   });
   it('la limite est écrite en mots, jamais la couleur seule', () => {
     expect(bande({ limit: 5, counted: 3 })).toContain('3 cartes sur 5');
@@ -38,7 +38,7 @@ describe('la bande repliée', () => {
   it('un nom très long est coupé par la règle des noms de colonne, pas à la main (idempotent)', () => {
     const long = 'é'.repeat(80);
     const html = bande({ label: long });
-    const name = /aria-label="Déplier la colonne « ([^»]*) »/.exec(html)![1]!;
+    const name = /aria-label="([^"]*) \d+ cartes? : déplier la colonne"/.exec(html)![1]!;
     expect(name.length).toBeLessThanOrEqual(60);
   });
   it('l’aide est reliée au bouton', () => {

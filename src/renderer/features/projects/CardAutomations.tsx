@@ -19,12 +19,13 @@ import { DueRepeatSection } from './DueRepeatSection';
 import { PreviewDialog, RunMessage, type RunNote } from './views/AutomationsDialog';
 import { useAutomations, type PreviewState } from './views/use-automations';
 import type { ButtonContext } from './views/automation-run';
+import { RepeatRead } from './status-repeat/RepeatRead';
 import { BUTTON_NEW_CARD, BUTTON_PRESS, BUTTON_READ_ONLY, CARD_NONE, CARD_SECTION, runDone, runRefused, undoSentence } from './views/automation-messages';
 import './views/automation.css';
 import { boardHolds, labelledCards } from '../../../core/domain/project-boards';
 import { itemWritable } from '../../../core/domain/project-writable';
 
-export function CardAutomations({ item, def, projectId, assignments }: { item: Item; def: MethodDefinition; projectId: string; assignments: LabelState['assignments'] }) {
+export function CardAutomations({ item, def, projectId, assignments, readOnly = false }: { /** Fiche en consultation : la répétition seule. */ readOnly?: boolean; item: Item; def: MethodDefinition; projectId: string; assignments: LabelState['assignments'] }) {
   const type = def.objectTypes.find((t) => t.key === item.typeKey);
   const view = def.views.find((v) => v.kind === 'kanban' && v.typeKeys.includes(item.typeKey));
   const project = useQuery(() => call('projects.get', { id: projectId }).then((d) => d?.project ?? null), [projectId]);
@@ -38,6 +39,7 @@ export function CardAutomations({ item, def, projectId, assignments }: { item: I
   const message = useRef<HTMLDivElement>(null);
   const focusMessage = () => window.setTimeout(() => message.current?.focus(), 30);
   if (!applicable || ui.hidden || !ui.ready || ui.state === null) return null;
+  if (readOnly) return <RepeatRead itemId={item.id} state={ui.state} />;
 
   // Boutons de tous les tableaux où est la carte, tableaux ajoutés au projet compris (D-606).
   const boards = new Set(def.views.filter((v) => v.kind === 'kanban' && boardHolds(v, labelledCards(v, assignments))(item)).map((v) => v.key));

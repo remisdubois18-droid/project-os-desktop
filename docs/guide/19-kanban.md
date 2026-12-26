@@ -590,7 +590,7 @@ Si le filtre cache la carte que vous venez de créer ou de modifier, l’écran 
 ### Couper les touches du tableau
 
 Les touches **f** et **x** peuvent gêner un lecteur d’écran ou une dictée vocale.
-Dans la fenêtre du filtre, décochez **Touches f et x**. Ce réglage vaut pour ce poste et coupe aussi **e**, **d** et **l**.
+Dans la fenêtre du filtre, décochez **Touches f, x, e, d et l**. Ce réglage vaut pour ce poste.
 Ces touches agissent quand vous êtes dans le tableau, jamais quand vous écrivez dans un champ.
 
 ## Ranger le tableau en lignes

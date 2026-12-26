@@ -22,7 +22,8 @@ const notYet: LateCounter = () => ({ days: 0, unit: 'work' });
 /** `unit` : le choix gardé ; `undefined` tant qu'il n'est pas lu. */
 export function LateDaysProvider({ unit, children }: { unit: LateUnit | undefined; children: ReactNode }) {
   // Un projet reçu, rendu ou repris change aussi les jours portés.
-  const { data, failed } = useQuery(() => call('workcal.get', {}), [], (n) => n.some((x) => x.action.startsWith('workcal.') || x.entityKind === 'workspace' || x.entityKind === 'project'));
+  const days = useQuery(() => call('workcal.get', {}), [], (n) => n.some((x) => x.action.startsWith('workcal.') || x.entityKind === 'workspace' || x.entityKind === 'project'));
+  const { data, failed } = days;
   const today = toIsoDate(new Date());
   const value = useMemo((): LateSetting => {
     const reading = unit === undefined || (unit === 'work' && !data && !failed);
