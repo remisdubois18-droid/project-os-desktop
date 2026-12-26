@@ -48,8 +48,9 @@ import { wbsKeyAction } from './wbs-keys';
 import { lostParents, moveTarget, wbsModel, type TreeSort, type WbsRow } from './wbs-model';
 import { undoParentMove, type ParentMove } from './wbs-undo';
 import { Sign } from '../../../components/icons';
+import { percentText } from '../../../../core/domain/spacing';
 
-const pct = (r: number | null): string => (r === null ? '' : `${Math.round(r * 100)} %`);
+const pct = (r: number | null): string => (r === null ? '' : percentText(r * 100));
 const num = (n: number): string => (Number.isInteger(n) ? String(n) : n.toLocaleString('fr-FR', { maximumFractionDigits: 2 }));
 
 /** Texte des cumuls d'une ligne (vide pour une feuille). */

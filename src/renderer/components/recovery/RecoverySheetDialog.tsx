@@ -1,11 +1,19 @@
 /** Créer ou refaire la clé de secours à imprimer (D-485, question 4) : la feuille se montre, s'imprime et se recopie dans `SheetDialog`. */
 import { useId, useState } from 'react';
 import type { ApiResult } from '../../../core/contracts/api';
+import { tied } from '../../../core/domain/spacing';
 import { call, toApiError } from '../../api/client';
 import { useToast } from '../toast';
 import { ProjectKeysNotice } from './ProjectKeys';
 import { SheetDialog } from './SheetDialog';
 import { OLD_SHEET_TRUTH, RECOVERY_PDF_WARNING, RECOVERY_UNDERSTAND, sheetDay } from './texts';
+
+const FORGOTTEN = tied(
+  'Mot de passe oublié : ouvrez l’Espace de travail dans Project OS, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours ». Recopiez les mots dans l’ordre et choisissez un nouveau mot de passe.',
+);
+const LOST_COMPUTER = tied(
+  'Ordinateur perdu : dans Project OS, choisissez « Restaurer une sauvegarde », puis « Mot de passe oublié ? ». Cette feuille ouvre les sauvegardes faites après sa création.',
+);
 
 type Sheet = ApiResult<'workspace.recoveryPrepare'>;
 
@@ -45,14 +53,8 @@ export function RecoverySheetDialog({ replacing, onClose, onRenewed }: { replaci
       ]}
       howTo={
         <>
-          <p>
-            Mot de passe oublié : ouvrez l’Espace de travail dans Project OS, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours ». Recopiez les mots dans
-            l’ordre et choisissez un nouveau mot de passe.
-          </p>
-          <p>
-            Ordinateur perdu : dans Project OS, choisissez « Restaurer une sauvegarde », puis « Mot de passe oublié ? ». Cette feuille ouvre les sauvegardes
-            faites après sa création.
-          </p>
+          <p>{FORGOTTEN}</p>
+          <p>{LOST_COMPUTER}</p>
           <p>Cette feuille ouvre tout l’Espace de travail et ses sauvegardes : rangez-la comme la clé d’un coffre, loin d’elles.</p>
         </>
       }

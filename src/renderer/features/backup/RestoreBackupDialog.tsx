@@ -488,15 +488,11 @@ export function RestoreBackupDialog({ initialPath, onClose, freshStation = false
               <p>
                 <strong>Sauvegarde valide.</strong>
               </p>
-              <InspectionSummary info={inspection} />
+              <InspectionSummary info={inspection} showFile={false} />
             </section>
             <RestoreModeSection info={inspection} asCopy={asCopy} name={name} onMode={setAsCopy} onName={setName} />
-            <FormField
-              label="Dossier du nouvel Espace de travail"
-              htmlFor={dirId}
-              required
-              hint="Dossier inexistant ou vide. Aucun Espace de travail existant n’est jamais remplacé."
-            >
+            <p>Aucun Espace de travail existant n’est jamais remplacé.</p>
+            <FormField label="Dossier du nouvel Espace de travail" htmlFor={dirId} required hint="Dossier inexistant ou vide.">
               <div className="input-row">
                 <input id={dirId} value={directory} onChange={(e) => setDirectory(e.target.value)} required />
                 <Button onClick={() => void chooseDirectory()} disabled={!!busy}>

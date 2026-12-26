@@ -9,6 +9,7 @@
 import { useId, useState } from 'react';
 import type { DataClassAccordState, DataClassesState } from '../../../core/contracts/api/assistantSettings';
 import { classNouns, DATA_SETTINGS_NEVER, DATA_SETTINGS_SCOPE, type DataClassKey } from '../../../core/providers/data-classes';
+import { tied } from '../../../core/domain/spacing';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
@@ -142,7 +143,7 @@ export function DataSettingsPanel() {
                 <label className="providers-check" htmlFor={`${uid}-${c.key}`}>
                   <input id={`${uid}-${c.key}`} type="checkbox" data-class={c.key} checked={chosen.includes(c.key)} onChange={(e) => toggle(c.key, e.target.checked)} />
                   <span>
-                    <strong>{c.label}</strong> — {c.description}.
+                    <strong>{c.label}</strong> — {tied(c.description)}.
                   </span>
                 </label>
               </div>

@@ -69,12 +69,12 @@ describe('R-a — onglet « Charge » : un élément terminé ne compte jamais (
     }
   });
 
-  it('une seule phrase des terminés, que la case soit cochée ou non : « l’onglet montre le travail qui reste à faire »', () => {
+  it('une seule phrase des terminés, que la case soit cochée ou non : « la rubrique montre le travail qui reste à faire »', () => {
     const done = action({ responsable: 'Marie Durand', charge: 8, echeance: '2026-10-09' }, { state: stateOf('done') });
     for (const s of [state, withDone]) {
       for (const remaining of [undefined, { asOf: '2026-10-06', byItem: new Map<string, number>() }]) {
         const text = computeWorkload(def, s, [done], {}, undefined, people, null, remaining).explanations.join(' ');
-        expect(text).toContain('éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire (1 élément terminé ignoré).');
+        expect(text).toContain('éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire (1 élément terminé ignoré).');
         expect(text).not.toContain('réglage de la méthode');
       }
     }
