@@ -62,6 +62,7 @@ import { SearchWindow } from './SearchWindow';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
 import { ErrorBoundary } from '../components/error-boundary';
+import { LateDaysProvider, ProjectLateDays } from '../components/late-days';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Fermeture de la fenêtre (V2-6, D-9 d'AUD-8) : une saisie non enregistrée gardée par `dirtyGuards()` pose la question
@@ -401,6 +402,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   return (
     <NavigationContext.Provider value={nav}>
       <PreferencesContext.Provider value={prefs}>
+      <LateDaysProvider unit={prefs.lateUnit}>
       <ProjectMenuSlotContext.Provider value={projectMenuSlot}>
       <div className={`${navOpen ? 'layout nav-open' : 'layout'}${!small && !navShown ? ' nav-hidden' : ''}`}>
         <button
@@ -603,7 +605,11 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             {route.kind === 'my-work' && <MyWorkPage />}
             {route.kind === 'meetings' && <AllMeetingsPage />}
             {route.kind === 'projects' && <ProjectsPage />}
-            {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} initialAnchor={route.anchor} />}
+            {route.kind === 'project' && (
+              <ProjectLateDays projectId={route.projectId}>
+                <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} initialAnchor={route.anchor} />
+              </ProjectLateDays>
+            )}
             {route.kind === 'section' && current && PEOPLE_SECTIONS.has(current.key) && current.render()}
             </PeopleListProvider>
           </PeopleContext.Provider>
@@ -638,6 +644,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         />
       )}
       </ProjectMenuSlotContext.Provider>
+      </LateDaysProvider>
       </PreferencesContext.Provider>
     </NavigationContext.Provider>
   );

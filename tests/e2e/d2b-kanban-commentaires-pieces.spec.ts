@@ -174,7 +174,9 @@ test('carte supprimée et projet clos : le fil est lu, jamais écrit', async () 
   await card(page, 'A-2').locator('.kanban-card-open').click();
   const block = page.getByRole('dialog').getByTestId('comments-block');
   await expect(block).toContainText('Avant la clôture');
-  await expect(block).toContainText('Ce projet n’est plus actif : ses commentaires sont en lecture seule.');
+  // La raison se lit une fois, en tête de la fiche ; le bloc ne la répète pas.
+  await expect(page.getByRole('dialog').getByTestId('item-read-only')).toContainText('Consultation seule.');
+  await expect(block).not.toContainText('en lecture seule');
   await expect(block.getByLabel('Votre commentaire')).toHaveCount(0);
   await expect(block.getByRole('button', { name: /Modifier le commentaire/ })).toHaveCount(0);
   await app.close();
@@ -310,7 +312,9 @@ test('pièces jointes : la vingt et unième est refusée en français ; carte à
   // Projet clos : les pièces se lisent, aucune commande d'écriture.
   const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
   await api(page, 'projects.close', { id: projectId, rev: detail.project.rev, kind: 'approved', comment: 'Projet terminé, bilan établi.' });
-  await expect(block).toContainText('Ce projet n’est plus actif : ses pièces jointes sont en lecture seule.');
+  // La raison se lit une fois, en tête de la fiche ; le bloc ne la répète pas.
+  await expect(dialog.getByTestId('item-read-only')).toContainText('Consultation seule.');
+  await expect(block).not.toContainText('en lecture seule');
   await expect(block.getByRole('button', { name: 'Ajouter un fichier…' })).toHaveCount(0);
   await expect(block.getByRole('button', { name: /^Retirer / })).toHaveCount(0);
   await expect(block.getByRole('button', { name: /^Ouvrir / }).first()).toBeVisible();

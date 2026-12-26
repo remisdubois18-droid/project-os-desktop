@@ -137,10 +137,10 @@ function StarterItemCard({
         Proposé coché à la création d’un projet
       </label>
       <div className="studio-row">
-        <Button size="sm" disabled={index === 0} aria-label={`Monter « ${item.title} »`} onClick={() => onMove(-1)}>
+        <Button size="sm" atEdge={index === 0} aria-label={`Monter « ${item.title} »`} onClick={() => onMove(-1)}>
           ↑
         </Button>
-        <Button size="sm" disabled={index === count - 1} aria-label={`Descendre « ${item.title} »`} onClick={() => onMove(1)}>
+        <Button size="sm" atEdge={index === count - 1} aria-label={`Descendre « ${item.title} »`} onClick={() => onMove(1)}>
           ↓
         </Button>
         <Button size="sm" variant="danger" aria-label={`Retirer « ${item.title} »`} onClick={onRemove}>

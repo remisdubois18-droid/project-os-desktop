@@ -10,6 +10,7 @@ import { SEARCH_DUES, SEARCH_PERSON_MAX, SEARCH_STATUSES, SEARCH_TYPE_MAX } from
 import { SEARCH_SORTS } from '../domain/search-rank';
 import { SAVED_SEARCHES_MAX, savedSearchKey } from '../domain/saved-searches';
 import { FAVORITES_MAX, RECENT_MAX } from '../domain/project-marks';
+import { DEFAULT_LATE_UNIT, LATE_UNITS, type LateUnit } from '../domain/late-days';
 
 /** Libellé saisi par la personne (nom de groupe, de modèle). */
 export const uiLabel = z.string().trim().min(1).max(80);
@@ -21,7 +22,9 @@ const METHOD_KEY_SOURCE = METHOD_KEY_PATTERN.source.replace(/^\^/, '').replace(/
 export const DASHBOARD_SCOPE_PATTERN = new RegExp(`^dashboard:(${METHOD_KEY_SOURCE})$`);
 /** Affichage des listes d'un projet (D-561) : `lists:<identifiant du projet>`. */
 export const LISTS_SCOPE_PATTERN = new RegExp(`^lists:(${UUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '')})$`, UUID_PATTERN.flags);
-export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('searches'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(LISTS_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
+/** Comment compter un retard (D-620). */
+export const LATE_SCOPE = 'late';
+export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('searches'), z.literal(LATE_SCOPE), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(LISTS_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */
@@ -160,7 +163,11 @@ export const SavedSearchesSchema = z.strictObject({
 });
 export type SavedSearches = z.infer<typeof SavedSearchesSchema>;
 
-export const UiDocumentSchema = z.discriminatedUnion('format', [ListsLayoutSchema, MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema, SavedSearchesSchema]);
+/** Compte d'un retard choisi par la personne (portée `late`, D-620) : jours de travail ou jours du calendrier. */
+export const LateCountSchema = z.strictObject({ format: z.literal('project-os/ui-late'), version: z.literal(1), unit: z.enum(LATE_UNITS) });
+export type LateCount = z.infer<typeof LateCountSchema>;
+
+export const UiDocumentSchema = z.discriminatedUnion('format', [ListsLayoutSchema, MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema, SavedSearchesSchema, LateCountSchema]);
 export type UiDocument = z.infer<typeof UiDocumentSchema>;
 
 /** Taille maximale d'un document enregistré (64 Kio). */
@@ -173,6 +180,7 @@ export function documentFitsScope(scope: string, doc: UiDocument): boolean {
   if (scope === 'projects') return doc.format === 'project-os/ui-projects';
   if (scope === 'analyses') return doc.format === 'project-os/ui-analyses';
   if (scope === 'searches') return doc.format === 'project-os/ui-searches';
+  if (scope === LATE_SCOPE) return doc.format === 'project-os/ui-late';
   const list = LISTS_SCOPE_PATTERN.exec(scope);
   if (list) return doc.format === 'project-os/ui-lists' && doc.projectId === list[1];
   const m = DASHBOARD_SCOPE_PATTERN.exec(scope);
@@ -187,4 +195,10 @@ export function readDocument(scope: string, json: string): UiDocument | null {
   } catch {
     return null;
   }
+}
+
+/** Choix gardé, sinon celui de départ. */
+export function lateUnitOf(entries: readonly { scope: string; data: unknown }[] | undefined): LateUnit {
+  const read = LateCountSchema.safeParse(entries?.find((e) => e.scope === LATE_SCOPE)?.data);
+  return read.success ? read.data.unit : DEFAULT_LATE_UNIT;
 }

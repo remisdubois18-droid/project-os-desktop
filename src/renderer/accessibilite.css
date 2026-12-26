@@ -259,6 +259,17 @@ main.content,
   .small-group-body {
     display: none;
   }
+  /* Une fenêtre ouverte depuis le groupe reste à l'écran quand il se replie (fenêtre rétrécie, zoom) ; le reste du groupe est caché sans prendre de place. */
+  .small-group:not(.is-open) .small-group-body:has(.modal-backdrop) {
+    display: block;
+    position: absolute;
+    width: 0;
+    height: 0;
+    visibility: hidden;
+  }
+  .small-group:not(.is-open) .small-group-body .modal-backdrop {
+    visibility: visible;
+  }
   .small-group.is-open .small-group-body {
     display: flex;
     flex-wrap: wrap;

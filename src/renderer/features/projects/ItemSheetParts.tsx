@@ -2,14 +2,15 @@
 import { useState, type KeyboardEvent } from 'react';
 import type { LabelState } from '../../../core/contracts/api/labels';
 import type { HistoryEvent, Item, ProjectTeamRights } from '../../../core/contracts/entities';
-import { dayNumber, toIsoDate } from '../../../core/domain/dates';
+import { toIsoDate } from '../../../core/domain/dates';
 import { labelsOfItem } from '../../../core/domain/labels';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { shortDay } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
-import { lateDaysText } from '../../components/overdue';
+import { useLateCount } from '../../components/late-days';
+import { lateText } from '../../../core/domain/late-days';
 import { KanbanLabelChips } from './views/KanbanLabelChips';
 import { KanbanLabelsDialog } from './views/KanbanLabelsDialog';
 import { blockedReason } from './views/use-blocked-since';
@@ -40,9 +41,9 @@ export function ItemBlockedBox({ item, events }: { item: Item; events: readonly 
   );
 }
 
-/** « 12 jours de retard », sous l'échéance. */
-export function LateDays({ due }: { due: string }) {
-  return <p className="item-late">{lateDaysText(dayNumber(toIsoDate(new Date())) - dayNumber(due))}</p>;
+/** « 12 jours de travail de retard », sous l'échéance. */
+export function LateDays({ due, who }: { due: string; who: string | null }) {
+  return <p className="item-late">{lateText(useLateCount()(due, toIsoDate(new Date()), who))}</p>;
 }
 
 const LABELS = 'Étiquettes';

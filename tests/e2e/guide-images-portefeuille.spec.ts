@@ -168,7 +168,7 @@ test('images du portefeuille : tâches, demandes, programmes, rapport, choix sel
     await rubrique(page, 'Toutes les tâches');
     const colonne = (nom: string) => contenu.getByRole('region', { name: `Colonne ${nom}`, exact: true });
     await expect(colonne('Bloqué')).toContainText('Commander le mobilier');
-    await expect(colonne('En cours')).toContainText('3 jours de retard');
+    await expect(colonne('En cours')).toContainText(/\d+ jours? de travail de retard|En retard/);
     await expect(colonne('Terminé')).toContainText('Recenser les besoins');
     await ecarter();
     await photoGuide(page, 'img-toutes-taches');
@@ -194,7 +194,7 @@ test('images du portefeuille : tâches, demandes, programmes, rapport, choix sel
     const menu = page.getByRole('button', { name: 'Menu', exact: true });
     await menu.click();
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
-    await expect(contenu.getByRole('region', { name: 'Reçues', exact: true })).toContainText('4 jours de retard');
+    await expect(contenu.getByRole('region', { name: 'Reçues', exact: true })).toContainText(/\d+ jours? de travail de retard|En retard/);
     await expect(contenu.getByRole('region', { name: 'Terminées', exact: true })).toContainText('Écran d’affichage à l’entrée');
     await menu.blur();
     await ecarter();

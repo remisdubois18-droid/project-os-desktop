@@ -124,10 +124,10 @@ export function StepPoints({ def, stepKey, onChange }: { def: MethodDefinition; 
               }}
             />
             <div className="studio-card-actions" role="group" aria-label={`Actions du point « ${pt.label} »`}>
-              <Button size="sm" disabled={j === 0} aria-label={`Monter le point « ${pt.label} »`} onClick={() => apply(movePoint(def, stepKey, pt.id, -1))}>
+              <Button size="sm" atEdge={j === 0} aria-label={`Monter le point « ${pt.label} »`} onClick={() => apply(movePoint(def, stepKey, pt.id, -1))}>
                 Monter
               </Button>
-              <Button size="sm" disabled={j === points.length - 1} aria-label={`Descendre le point « ${pt.label} »`} onClick={() => apply(movePoint(def, stepKey, pt.id, 1))}>
+              <Button size="sm" atEdge={j === points.length - 1} aria-label={`Descendre le point « ${pt.label} »`} onClick={() => apply(movePoint(def, stepKey, pt.id, 1))}>
                 Descendre
               </Button>
               <Button

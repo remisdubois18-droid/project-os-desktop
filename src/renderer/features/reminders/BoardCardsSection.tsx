@@ -10,8 +10,10 @@ import type { Route } from '../../shell/navigation';
 import { boardGroups, boardSectionTitle, CASE_GROUP_LABEL, caseLineMeta } from './board-cards-model';
 import { lineMeta, lineRoute } from './reminders-model';
 import './board-cards.css';
+import { useLateUnit } from '../../components/late-days';
 
 export const BoardCardsSection = forwardRef<HTMLHeadingElement, { board: BoardCardReminders; cases?: CaseReminders; onOpen: (route: Route) => void }>(function BoardCardsSection({ board, cases, onOpen }, titleRef) {
+  const lateUnit = useLateUnit();
   return (
     <section className="reminders-group board-cards" aria-label="Cartes du tableau" data-testid="board-cards-section">
       <h3 ref={titleRef} tabIndex={-1}>
@@ -28,7 +30,7 @@ export const BoardCardsSection = forwardRef<HTMLHeadingElement, { board: BoardCa
                 <button type="button" className="reminders-line" data-board-ref={l.ref ?? undefined} onClick={() => onOpen(lineRoute(l))}>
                   {l.ref && <span className="ref">{codedRef(l, l.ref)}</span>}
                   {l.title}
-                  <span className="reminders-meta">{lineMeta(l)}</span>
+                  <span className="reminders-meta">{lineMeta(l, lateUnit)}</span>
                 </button>
               </li>
             ))}

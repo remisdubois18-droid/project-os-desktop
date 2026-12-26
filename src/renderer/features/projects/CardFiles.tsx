@@ -20,6 +20,7 @@ import {
   CARD_FILES_CARD_DELETED,
   CARD_FILES_COPY_NOTE,
   CARD_FILES_EMPTY,
+  CARD_FILES_EMPTY_READ,
   CARD_FILES_PROJECT_CLOSED,
   CARD_FILES_TITLE,
   FILE_ABSENT_HELP,
@@ -148,9 +149,9 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
 }
 
 /** Bloc « Pièces jointes » de la fiche d'une carte (chargé). */
-export function CardFiles({ itemId, projectId, typeKey, deleted }: { itemId: string; projectId: string; typeKey?: string; deleted: boolean }) {
+export function CardFiles({ itemId, projectId, typeKey, deleted, said = false }: { itemId: string; projectId: string; typeKey?: string; deleted: boolean; /** La fiche dit déjà, en tête, pourquoi rien ne s'y modifie. */ said?: boolean }) {
   const model = useCardFiles(itemId, projectId, deleted, typeKey);
-  return <CardFilesPanel model={model} />;
+  return <CardFilesPanel model={said ? { ...model, readOnlyNote: null } : model} />;
 }
 
 /** Phrase d'état d'une pièce : tirée de l'état, jamais du détail technique de l'état du fichier. */
@@ -179,7 +180,7 @@ export function CardFilesPanel({ model }: { model: CardFilesModel }) {
         )}
       </h3>
       <ErrorBanner error={model.error} />
-      {list && list.files.length === 0 && <p className="small muted card-comments-note">{CARD_FILES_EMPTY}</p>}
+      {list && list.files.length === 0 && <p className="small muted card-comments-note">{model.canWrite ? CARD_FILES_EMPTY : CARD_FILES_EMPTY_READ}</p>}
       {list && list.files.length > 0 && (
         <ul className="card-files-list">
           {list.files.map((f) => {
