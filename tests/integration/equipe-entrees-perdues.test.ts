@@ -1,15 +1,66 @@
 /** Entrée dans l'équipe et textes longs, quand le dossier partagé perd un fichier ou répond entre deux lectures. */
 import { cpSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { BOOK_TIMES } from '../../src/backend/modules/team/changes/book';
+import { OFFER_WAIT } from '../../src/backend/modules/team/members/entrance';
 import { entryRef } from '../../src/backend/modules/team/members/entry-blobs';
 import { readInvitationCode } from '../../src/backend/modules/team/members/invitation-code';
+import { TeamFolderAway } from '../../src/backend/modules/team/transport/folder/causes';
 import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import { ana, dossier, equipeAssemblee, ordinateur, projetPartage, renomme, tour } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
+const ATTENTE = { ...OFFER_WAIT };
+afterEach(() => void Object.assign(OFFER_WAIT, ATTENTE));
+
+/** L'invitation d'Ana ne se voit pas dans le dossier, ou y est tenue, pendant les `lectures` premières recherches. */
+async function invitationEnRetard(lectures: number, tenue = false) {
+  const { code } = await ana.call('team.invite', { who: { kind: 'new', name: 'Bo', personId: null, admin: false } });
+  await ana.echange();
+  const [vrai, invitation] = [FolderTransport.prototype.getBlob, entryRef(readInvitationCode(code), 'offer').name];
+  const vues = { absentes: 0 };
+  const lecture = vi.spyOn(FolderTransport.prototype, 'getBlob').mockImplementation(function (this: FolderTransport, ...args) {
+    if (args[0].name !== invitation || vues.absentes >= lectures) return vrai.apply(this, args);
+    vues.absentes += 1;
+    return tenue ? Promise.reject(new TeamFolderAway('busy')) : Promise.resolve(null);
+  });
+  return { code, vues, revient: () => lecture.mockRestore() };
+}
+
+it.each([['ne se voie dans le dossier', false], ['ne se lise, tenue par un antivirus', true]])('code saisi avant que l’invitation %s : la demande l’attend, puis part', async (_quoi, tenue) => {
+  OFFER_WAIT.everyMs = 20;
+  const bo = await ordinateur('Bo');
+  const { code, vues, revient } = await invitationEnRetard(3, tenue);
+  await bo.call('team.join', { code, deviceLabel: 'Poste Bo', folderPath: dossier }).finally(revient);
+  expect(vues.absentes).toBe(3);
+  await tour(bo, ana, bo);
+  expect(await bo.call('team.overview')).toMatchObject({ kind: 'joining', refused: null, controlWord: (await ana.equipe()).requests[0]!.controlWord });
+}, 60_000);
+
+it('aucune invitation à cet endroit : la demande cesse d’attendre et le dit, sans rien laisser ici', async () => {
+  Object.assign(OFFER_WAIT, { forMs: 100, everyMs: 20 });
+  const bo = await ordinateur('Bo');
+  const { code, vues, revient } = await invitationEnRetard(Infinity);
+  await expect(bo.call('team.join', { code, deviceLabel: 'Poste Bo', folderPath: dossier })).rejects.toThrow(/Aucune invitation ne correspond/).finally(revient);
+  expect(vues.absentes).toBeGreaterThan(1);
+  expect([(await bo.call('team.overview')).kind, bo.coffre.keys().filter((k) => k.includes('team/'))]).toEqual(['none', []]);
+  await bo.call('team.join', { code, deviceLabel: 'Poste Bo', folderPath: dossier });
+  expect((await bo.call('team.overview')).kind).toBe('joining');
+}, 60_000);
+
+it('Espace de travail fermé pendant l’attente : elle cesse', async () => {
+  OFFER_WAIT.everyMs = 20;
+  const bo = await ordinateur('Bo');
+  const { code, vues, revient } = await invitationEnRetard(Infinity);
+  const demande = bo.call('team.join', { code, deviceLabel: 'Poste Bo', folderPath: dossier }).then(() => 'partie', (e: Error) => e.message);
+  await vi.waitFor(() => expect(vues.absentes).toBeGreaterThan(1));
+  await bo.app.call('workspace.close');
+  const ferme = performance.now();
+  expect(await demande.finally(revient)).toMatch(/est fermé/);
+  expect(performance.now() - ferme).toBeLessThan(OFFER_WAIT.forMs / 2);
+}, 60_000);
 
 it.each(['invitation', 'demande', 'mots', 'réponse'] as const)('dossier ramené à une copie d’avant l’étape « %s » : l’entrée va au bout', async (perdu) => {
   const copie = `${dossier}-copie`;
