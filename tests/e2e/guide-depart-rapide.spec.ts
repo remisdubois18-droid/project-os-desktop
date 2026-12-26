@@ -155,6 +155,8 @@ test('départ rapide, à plusieurs : créer une équipe, inviter une collègue, 
     await choisirDossier(nadia);
     await photo(n, 'eq-03-rejoindre');
     await rejoindre.getByRole('button', { name: 'Demander à entrer' }).click();
+    // Un refus laisserait la fenêtre ouverte : le voir ici, pas une minute plus tard chez Camille.
+    await expect(rejoindre).toBeHidden(ATTENTE);
 
     // 4. Les mêmes mots des deux côtés, puis faire entrer.
     const demande = c.locator('[data-request="Nadia Leroy"]');
