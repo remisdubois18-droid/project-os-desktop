@@ -18,6 +18,9 @@ Chaque projet a sa liste de réunions. Une autre liste réunit celles de tous vo
 - Tant qu’aucune réunion n’est ouverte, la **Prochaine réunion** est montrée à droite. Cliquez sur **Ouvrir cette réunion**.
 - Une réunion passée, mais encore planifiée, est marquée **À clore**. Cliquez sur **Marquer tenue** ou **Annuler**.
 
+**Suites des réunions**, au-dessus de la liste, réunit les actions, les décisions et les autres éléments nés en réunion, avec leur
+responsable, leur échéance et leur réunion. Cochez **Montrer aussi les suites terminées** pour tout voir.
+
 Selon la méthode du projet, l’écran a deux onglets. **Suivi des réunions** est celui décrit ici. **Registre des réunions** montre les
 mêmes réunions en tableau, à trier, imprimer ou exporter.
 
@@ -463,7 +466,7 @@ Puis, dans les deux cas :
 
 1. Affichez les données envoyées et relisez-les, puis cliquez sur **Envoyer à …**.
 2. Dans l’onglet **Propositions** de la réunion, descendez à **Propositions de l’assistant, point par point**.
-3. Traitez chaque carte : **Accepter**, **Corriger puis accepter** ou **Écarter**, avec un motif facultatif.
+3. Traitez chaque carte : **Accepter**, **Corriger puis accepter** ou **Rejeter**, avec un motif facultatif.
 
 Les cartes sont rangées sous le point de l’ordre du jour d’où elles viennent, ou sous « Hors ordre du jour ». Il y a quatre sortes de
 cartes : action, décision, réserve et question. Une question acceptée devient une action : y répondre.
@@ -483,7 +486,7 @@ second clic, **Je confirme : accepter**.
 
 **À savoir :**
 
-- Vous pouvez aussi traiter ces propositions dans la rubrique **Assistant IA**, avec **Valider** et **Rejeter**. Une seule fois suffit.
+- Vous pouvez aussi traiter ces propositions dans la rubrique **Assistant IA**, avec **Accepter** et **Rejeter**. Une seule fois suffit.
 - Si une carte ressemble à un élément existant, une alerte le dit et **Accepter** demande aussi un second clic.
 - Après une date remplacée, vérifiez l’échéance proposée avant d’accepter.
 - Tant qu’elle n’est pas acceptée, une carte « À confirmer » n’est jamais parmi les décisions du compte rendu. Elle va avec les
@@ -1186,6 +1189,8 @@ le brouillon, jamais descendre sous 5.
 
 - Si le sondage reste sous le seuil, l’écran dit qu’il n’y a pas assez de réponses. Aucun résultat n’est gardé.
 - Le seuil vaut aussi pour chaque question : une question trop peu remplie n’a pas de résultat.
+- Un sondage anonyme se clôt sur le poste qui l’a ouvert. Ailleurs, l’écran propose seulement **Clore sans résultat** : aucune synthèse
+  n’est montrée, et les bulletins restés sur le premier poste y sont supprimés sans être comptés.
 
 ### Ce que l’anonymat garantit, et ses limites
 

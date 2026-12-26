@@ -66,6 +66,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'backup.auto_pruned': 'Anciennes sauvegardes de sécurité retirées',
   'backup.auto_deleted': 'Sauvegarde de sécurité supprimée',
   // FDP-08 et FDP-09 (D-469) : recherche d'une personne exportée ; règle de conservation des projets clos, gels et rappels.
+  'people.removed': 'Personne retirée de la liste',
   'people.everything_exported': 'Export de tout ce qui concerne une personne',
   'retention.rule_set': 'Durée de conservation des projets clos réglée',
   'retention.rule_cleared': 'Durée de conservation des projets clos retirée',

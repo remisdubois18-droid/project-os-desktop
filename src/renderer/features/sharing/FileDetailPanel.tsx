@@ -88,7 +88,7 @@ export function FileDetailPanel({ entry, name, confirmName, onBack, onCreated, o
   };
 
   const recognize = async (newName: string) => {
-    if (recognizeBusy || state !== 'unknown') return;
+    if (recognizeBusy || action.kind !== 'recognize') return;
     setRecognizeBusy(true);
     setRecognizeError(null);
     try {

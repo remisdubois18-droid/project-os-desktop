@@ -79,7 +79,7 @@ describe('F2 — liste : le texte de chaque état', () => {
     expect(entryExplanation(e)).toBeNull();
     expect(entryOpenable(e)).toBe(true);
     expect(entryDetail(e)).toBe('enregistré par Paul le 29/10/2026 · 7 éléments, 1 réunion, 2 documents');
-    expect(countsLine({ items: 1, meeting_details: 0, document_details: 1, milestone_decisions: 2 })).toBe('1 élément, 0 réunion, 1 document, 2 décisions de jalon');
+    expect(countsLine({ items: 1, meeting_details: 0, document_details: 1, milestone_decisions: 2 })).toBe('1 élément, 1 document, 2 décisions de jalon');
   });
   it('« Déjà sur ce poste », « autre version », « incomplet » : un mot, jamais la couleur seule, et la phrase qui l’explique', () => {
     expect(entryWord(entry({ alreadyHere: true }))).toBe('Déjà sur ce poste');
@@ -203,7 +203,7 @@ describe('F2 — dépôt, création, refus', () => {
     expect(depositResultView({ fileName: 'b.posprojet', unchanged: true, warnings: [] }, 'X').headline).toBe('Ce projet est déjà enregistré tel quel dans le fichier b.posprojet : rien n’a été écrit.');
   });
   it('création : le projet est créé avec ses décomptes', () => {
-    expect(createResultView({ name: 'Déménagement', counts: { items: 3 }, warnings: ['w'] })).toEqual({ headline: 'Le projet « Déménagement » est créé sur ce poste (3 éléments, 0 réunion, 0 document).', lines: ['w'] });
+    expect(createResultView({ name: 'Déménagement', counts: { items: 3 }, warnings: ['w'] })).toEqual({ headline: 'Le projet « Déménagement » est créé sur ce poste (3 éléments, 0 document).', lines: ['w'] });
   });
   it('un refus de l’API est dit par la table du noyau, avec son côté ; sinon le message du serveur', () => {
     expect(refusalMessage({ message: 'x', details: { reason: 'schema_differs', side: 'here-newer' } })).toContain('version plus ancienne de Project OS que la vôtre');

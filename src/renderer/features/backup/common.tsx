@@ -23,12 +23,12 @@ export function defaultBackupName(workspaceName: string, ext = 'posbackup', labe
   return `${safe} - ${label} ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}h${pad(d.getMinutes())}.${ext}`;
 }
 
+/** De quoi reconnaître une sauvegarde : ses projets, ses éléments, ses fichiers. */
 export function SummaryLine({ summary }: { summary: BackupSummary }) {
   return (
     <span>
-      {plural(summary.projects, 'projet', 'projets')}, {plural(summary.items, 'élément', 'éléments')}, {plural(summary.links, 'lien', 'liens')},{' '}
-      {plural(summary.proposals, 'proposition', 'propositions')}, {plural(summary.methods, 'version de méthode', 'versions de méthodes')},{' '}
-      {plural(summary.events, 'événement', 'événements')}, {plural(summary.files, 'fichier', 'fichiers')}
+      {plural(summary.projects, 'projet', 'projets')}, {plural(summary.items, 'élément', 'éléments')}
+      {summary.files > 0 && `, ${plural(summary.files, 'fichier', 'fichiers')}`}
     </span>
   );
 }
@@ -38,7 +38,8 @@ export function checksSentence(n: number): string {
   return `Fichier vérifié : ${plural(n, 'contrôle réussi', 'contrôles réussis')}, la sauvegarde peut être restaurée.`;
 }
 
-export function InspectionSummary({ info }: { info: BackupInspection }) {
+/** `showFile` : faux quand l'écran montre déjà le chemin du fichier. */
+export function InspectionSummary({ info, showFile = true }: { info: BackupInspection; showFile?: boolean }) {
   return (
     <div className="backup-inspection">
       <dl className="backup-facts">
@@ -55,8 +56,12 @@ export function InspectionSummary({ info }: { info: BackupInspection }) {
         <dd>
           <SummaryLine summary={info.summary} />
         </dd>
-        <dt>Fichier</dt>
-        <dd className="backup-path">{info.path}</dd>
+        {showFile && (
+          <>
+            <dt>Fichier</dt>
+            <dd className="backup-path">{info.path}</dd>
+          </>
+        )}
       </dl>
       {/* UX-N09 : le détail technique des contrôles est replié derrière « Détails » ; la phrase d'usage reste visible. */}
       <MoreHelp lead={checksSentence(info.checks.length)} label="Détails des contrôles" testId="backup-checks-details">

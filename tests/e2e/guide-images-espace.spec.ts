@@ -223,11 +223,8 @@ test('images du guide : l’Espace de travail', async () => {
     await restaurer.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await expect(restaurer.getByText('Sauvegarde valide.')).toBeVisible();
     await expect(restaurer.getByRole('radio', { name: 'À l’identique' })).toBeChecked();
-    // Le vrai chemin, plus long, tient sur deux lignes : remplacé d'abord, puis la fenêtre descend jusqu'à la phrase sous le dernier champ.
     const fichier = copie.replace(...CLE_USB);
-    await restaurer.getByText(copie, { exact: true }).evaluate((el, t) => {
-      (el as unknown as { textContent: string }).textContent = t;
-    }, fichier);
+    // La fenêtre descend jusqu'au dernier champ : la phrase qui rassure se lit juste au-dessus.
     await restaurer.getByText('Dossier inexistant ou vide.').evaluate((el) => (el as unknown as { scrollIntoView(o: { block: 'end' }): void }).scrollIntoView({ block: 'end' }));
     await photo('img-restauration', [CLE_USB], [
       [restaurer.getByLabel('Fichier de sauvegarde'), fichier],

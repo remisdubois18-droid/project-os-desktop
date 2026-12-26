@@ -746,7 +746,6 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         {openCard}
         {(hasRecent || prompting) && createCard}
       </div>
-      <WelcomeActionList actions={welcomeActions()} />
     </details>
   );
 
@@ -774,7 +773,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             {!error && restoreAdvised(startupError) && <RestoreAdvice busy={busy} onRestore={() => setRestoring(true)} />}
           </>
         ))}
-      <ErrorBanner error={error} />
+      {/* Ouverture refusée, Espace de travail tenu ailleurs : le panneau de reprise le dit déjà. Une reprise refusée, elle, s'explique ici. */}
+      {(!foreignLock || foreignLock.changed) && <ErrorBanner error={error} />}
       {leaving && <UpdateWithoutFiles count={leaving.count} busy={busy} onUpdate={() => updateWithoutFiles(leaving.list)} />}
       {restoreAdvised(error) && <RestoreAdvice busy={busy} onRestore={() => setRestoring(true)} />}
       {settingsRepaired && <SettingsRepairedNotice repaired={settingsRepaired} canBrowse={info.data?.desktop ?? false} busy={busy} onReopen={browseOpen} />}
@@ -965,6 +965,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         </p>
       )}
       {recentDone && others}
+      {/* À part, sous un nom qui ne change pas : qui a reçu une archive de projet l'ouvre d'ici, avec ou sans Espace de travail. */}
+      {recentDone && <WelcomeActionList actions={welcomeActions()} />}
       </div>
       {/* « À l'identique » proposé seulement sur un poste réellement sans espace : liste lue et vide, aucune question en cours. */}
       {restoring && <RestoreBackupDialog freshStation={!hasRecent && !prompting && !recent.failed && !startupDirectory} onClose={() => setRestoring(false)} />}

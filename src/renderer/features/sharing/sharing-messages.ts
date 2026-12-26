@@ -93,9 +93,11 @@ export function entryTitle(e: ProjectFileListEntry): string {
 export function countsLine(counts: Record<string, number>): string {
   const parts = [
     plural(counts.items ?? 0, 'élément', 'éléments'),
-    plural(counts.meeting_details ?? 0, 'réunion', 'réunions'),
     plural(counts.document_details ?? 0, 'document', 'documents'),
   ];
+  // Une réunion sans ordre du jour ni notes n'est comptée qu'avec les éléments : jamais « 0 réunion ».
+  const meetings = counts.meeting_details ?? 0;
+  if (meetings > 0) parts.splice(1, 0, plural(meetings, 'réunion', 'réunions'));
   const decisions = counts.milestone_decisions ?? 0;
   if (decisions > 0) parts.push(plural(decisions, 'décision de jalon', 'décisions de jalon'));
   return parts.join(', ');
