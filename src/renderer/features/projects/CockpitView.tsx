@@ -82,7 +82,7 @@ function EntryLine({ e, ctx, dateLabel, late = false }: { e: CockpitEntry; ctx: 
       </span>
       {late && (
         <strong className="cockpit-entry-late">
-          <LateWords due={e.date ?? undefined} />
+          <LateWords due={e.date ?? undefined} who={e.assignee} />
         </strong>
       )}
     </li>

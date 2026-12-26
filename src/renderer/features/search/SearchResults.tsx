@@ -11,12 +11,12 @@ import type { Gesture } from './gestures';
 import { GESTURES_HEAD, KIND_LABEL, KIND_ORDER, PROJECT_STATE_LABEL, STATE_LABEL } from './search-messages';
 
 /** À droite d'un élément : ce qui bloque, puis le retard (les deux s'il y a lieu), sinon le statut ; la date ; le responsable. */
-function Facts({ facts }: { facts: NonNullable<SearchHit['facts']> }) {
+function Facts({ facts, projectId }: { facts: NonNullable<SearchHit['facts']>; projectId: string }) {
   const { blocked, late, stateLabel, due, assignee } = facts;
   return (
     <span className="search-facts">
       {blocked && <BlockedTag label={stateLabel ?? 'Bloqué'} />}
-      {late && <OverdueTag due={due ?? undefined} />}
+      {late && <OverdueTag due={due ?? undefined} who={assignee} projectId={projectId} />}
       {!blocked && !late && stateLabel && <span>{stateLabel}</span>}
       {due && <span>{formatDate(due)}</span>}
       {assignee && (
@@ -113,7 +113,7 @@ export function SearchResults({
                   {h.state && <span className="badge search-state">{STATE_LABEL[h.state]}</span>}
                   {h.projectState && <span className="badge search-state">{PROJECT_STATE_LABEL[h.projectState]}</span>}
                 </span>
-                {h.facts && <Facts facts={h.facts} />}
+                {h.facts && <Facts facts={h.facts} projectId={h.projectId} />}
                 </span>
                 <span className="small muted search-option-meta">
                   {[h.kind === 'card' || h.kind === 'meeting' || h.kind === 'document' || h.kind === 'file' ? h.typeLabel : '', h.kind === 'comment' || h.kind === 'case' ? `sur l’élément « ${h.title} »` : '', h.kind === 'project' ? '' : h.projectName ?? '']

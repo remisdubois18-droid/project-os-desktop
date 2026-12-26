@@ -60,7 +60,7 @@ export function FollowUps({ ctx, today, onOpenMeeting }: { ctx: ProjectContext; 
                 </td>
                 <td>{f.assignee ?? <span className="muted">À désigner</span>}</td>
                 <td>
-                  {f.due ? formatDate(f.due) : <span className="muted">Sans échéance</span>} {f.due && f.due < today && isOpenFollowUp(f) && <OverdueTag due={f.due} />}
+                  {f.due ? formatDate(f.due) : <span className="muted">Sans échéance</span>} {f.due && f.due < today && isOpenFollowUp(f) && <OverdueTag due={f.due} who={f.assignee} />}
                 </td>
                 <td>{f.stateLabel ?? f.typeLabel}</td>
                 <td>

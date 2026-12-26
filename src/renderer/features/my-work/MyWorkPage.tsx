@@ -90,6 +90,7 @@ import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
 import { lazyScreen } from '../../components/lazy-screen';
 import './my-work-today.css';
 import './my-work-frise.css';
+import { useLateUnit } from '../../components/late-days';
 
 const ENCART_LABELS: Record<string, string> = {
   overdue: 'À faire aujourd’hui : bloqué et en retard',
@@ -265,6 +266,7 @@ export function MyWorkPage() {
   const day = useMyDay();
   const people = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   usePeopleChanged(people.reload);
+  const lateUnit = useLateUnit();
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
@@ -436,9 +438,9 @@ export function MyWorkPage() {
                   </button>
                   <span className="small muted">{watchMeta(l)}</span>
                   {/* Échéance à part (suites-v2, EXT-F-3) : jours de travail de la personne responsable, sinon de l'équipe ; non lus, jours du calendrier. */}
-                  {watchDue(l) !== null && (
+                  {watchDue(l, lateUnit) !== null && (
                     <span className="small muted" data-milestone-due="">
-                      {watchDue(l)}
+                      {watchDue(l, lateUnit)}
                     </span>
                   )}
                   {l.threats.length > 0 && (
