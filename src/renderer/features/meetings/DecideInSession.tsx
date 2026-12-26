@@ -83,11 +83,11 @@ function DecideDialog({ decision, meetingId, ctx, meetingDate, onClose, onDone }
   const { run, error, busy } = useRunner();
   const chosen = targets.find((t) => t.to === to) ?? targets[0];
   const typeFields = findType(def, decision.typeKey)?.fields ?? [];
-  const asked = chosen ? fieldsToAsk(def, decision, chosen.to, dateField?.key, extra) : [];
+  const asked = chosen ? fieldsToAsk(def, decision, chosen.to, dateField?.key, extra, chosen.unmet) : [];
   const values: FieldValues = { ...(dateField && date ? { [dateField.key]: date } : {}), ...Object.fromEntries(asked.filter((f) => !isEmpty(extra[f.key])).map((f) => [f.key, extra[f.key] ?? null])) };
-  const remaining = chosen ? remainingReasons(def, decision, chosen.to, values) : [];
+  const remaining = chosen ? remainingReasons(def, decision, chosen.to, values, chosen.unmet) : [];
   // Refus que le dialogue ne peut pas lever (autre condition que les champs demandés) : la fiche est proposée.
-  const blocked = chosen ? remainingReasons(def, decision, chosen.to, { ...values, ...Object.fromEntries(asked.map((f) => [f.key, isEmpty(values[f.key]) ? '…' : values[f.key] ?? null])) }) : [];
+  const blocked = chosen ? remainingReasons(def, decision, chosen.to, { ...values, ...Object.fromEntries(asked.map((f) => [f.key, isEmpty(values[f.key]) ? '…' : values[f.key] ?? null])) }, chosen.unmet) : [];
   const save = async () => {
     if (!chosen) return;
     const ok = await run(async () => {

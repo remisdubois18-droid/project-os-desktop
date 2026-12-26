@@ -4,8 +4,9 @@
  */
 import { useEffect, useId, useState } from 'react';
 import type { WorkflowDef } from '../../../core/contracts/method';
+import { advisedDays } from '../../../core/domain/state-stay';
 import { CATEGORY_LABELS } from '../../../core/studio/method-words';
-import { ANY_STATE, passageMarks, passagesBetween, passagesFrom, passageText, workflowEdges, type GraphEdge } from '../../../core/studio/workflow-graph';
+import { ANY_STATE, passageMarks, passagesBetween, passagesFrom, passagesFromAny, passageText, workflowEdges, type GraphEdge } from '../../../core/studio/workflow-graph';
 import type { StateArrow, StateBox, StateLayout } from '../../components/diagram/state-layout';
 import { Sign } from '../../components/icons';
 import { Button } from '../../components/ui';
@@ -47,7 +48,7 @@ export function schemaOf(w: WorkflowDef): { boxes: StateBox[]; arrows: StateArro
 
 function noteOf(w: WorkflowDef, key: string): string {
   const s = w.states.find((x) => x.key === key)!;
-  return [CATEGORY_LABELS[s.category], ...(s.key === w.initial ? ['au départ'] : []), ...(s.maxDays ? [`${s.maxDays} j`] : [])].join(' · ');
+  return [CATEGORY_LABELS[s.category], ...(s.key === w.initial ? ['au départ'] : []), ...(advisedDays(s) ? [`${advisedDays(s)} j`] : [])].join(' · ');
 }
 
 /** Lecture entière d'une flèche, dite au lecteur d'écran et montrée au survol. */
@@ -146,7 +147,7 @@ function FromState({ workflow: w, roles, from, edit }: { workflow: WorkflowDef; 
   const id = useId();
   const [to, setTo] = useState('');
   const label = w.states.find((s) => s.key === from)?.label ?? ANY_LABEL;
-  const targets = w.states.filter((s) => s.key !== from && passagesBetween(w, from, s.key).length === 0);
+  const targets = w.states.filter((s) => s.key !== from && passagesBetween(w, from, s.key).length === 0 && passagesFromAny(w, s.key).length === 0);
   const chosen = targets.some((s) => s.key === to) ? to : (targets[0]?.key ?? '');
   const own = passagesFrom(w, from);
   return (
@@ -185,7 +186,7 @@ function FromState({ workflow: w, roles, from, edit }: { workflow: WorkflowDef; 
 }
 
 /** Tableau des passages : départs en lignes, arrivées en colonnes. */
-export function WorkflowMatrix({ workflow: w, edit }: { workflow: WorkflowDef; edit: SchemaEdit }) {
+export function WorkflowMatrix({ workflow: w, roles, edit }: { workflow: WorkflowDef; roles: Roles; edit: SchemaEdit }) {
   const rows = [...w.states.map((s) => ({ key: s.key, label: s.label })), { key: ANY_STATE, label: ANY_LABEL }];
   return (
     <div className="parcours-frame" tabIndex={0} role="group" aria-label={`Tableau des passages « ${w.label} »`}>
@@ -207,15 +208,18 @@ export function WorkflowMatrix({ workflow: w, edit }: { workflow: WorkflowDef; e
               <th scope="row">{r.label}</th>
               {w.states.map((s) => {
                 if (s.key === r.key) return <td key={s.key} className="parcours-same" aria-label="Même statut" />;
-                const own = passagesBetween(w, r.key, s.key);
+                const direct = passagesBetween(w, r.key, s.key);
+                // Déjà permis depuis tout statut : le dire, plutôt que d'en ajouter un qui lèverait ses conditions.
+                const own = direct.length ? direct : passagesFromAny(w, s.key);
                 const t = own.length ? w.transitions![own[0]!]! : null;
+                const marks = t ? [...(direct.length ? [] : ['depuis tout statut']), ...passageMarks(t)] : [];
                 return (
                   <td key={s.key}>
                     {t ? (
-                      <button type="button" className="parcours-cell is-on" data-cell={`${r.key}>${s.key}`} aria-label={`Régler le passage de « ${r.label} » vers « ${s.label} »`} onClick={() => edit.onOpen(own[0]!)}>
+                      <button type="button" className="parcours-cell is-on" data-cell={`${r.key}>${s.key}`} aria-label={`Régler le passage de « ${r.label} » vers « ${s.label} » : ${own.map((i) => passageText(w, w.transitions![i]!, roles)).join(' ; ')}`} onClick={() => edit.onOpen(own[0]!)}>
                         <Sign kind="yes" /> {t.label ?? 'Permis'}
                         {own.length > 1 && ` ×${own.length}`}
-                        {passageMarks(t).length > 0 && <span className="parcours-note">{passageMarks(t).join(', ')}</span>}
+                        {marks.length > 0 && <span className="parcours-note">{marks.join(', ')}</span>}
                       </button>
                     ) : (
                       <button type="button" className="parcours-cell" data-cell={`${r.key}>${s.key}`} aria-label={`Permettre le passage de « ${r.label} » vers « ${s.label} »`} onClick={() => edit.onAdd(r.key, s.key)}>
@@ -259,7 +263,7 @@ export function WorkflowSchema({ workflow: w, roles, edit }: { workflow: Workflo
       </div>
       {!declared && <p className="muted small">Statuts libres : on passe de l’un à l’autre sans règle.</p>}
       {declared && shape === 'matrix' ? (
-        <WorkflowMatrix workflow={w} edit={edit} />
+        <WorkflowMatrix workflow={w} roles={roles} edit={edit} />
       ) : (
         <WorkflowDrawing workflow={w} roles={roles} edit={declared ? edit : undefined} picked={from} {...(declared ? { onPick: (key: string) => setPicked((k) => (k === key ? null : key)) } : {})} />
       )}

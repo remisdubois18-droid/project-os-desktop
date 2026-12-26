@@ -13,8 +13,8 @@ export interface PassageReserve {
   /** Vrai : refusé à cette personne. */
   blocks: boolean;
 }
-/** Rend la réserve d'un passage que cette personne ne remplit pas, sinon `null`. */
-export type PassageWho = (t: TransitionDef) => PassageReserve | null;
+/** Rend la réserve d'un passage que cette personne ne remplit pas, sinon `null`. `again` : elle vient de faire elle-même le changement précédent. */
+export type PassageWho = (t: TransitionDef, again?: boolean) => PassageReserve | null;
 
 const joinOr = (parts: readonly string[]): string => parts.join(' ou ');
 
@@ -33,7 +33,7 @@ export const reservationOf = (t: Pick<TransitionDef, 'roles' | 'otherPerson'>): 
 
 export function passageWho(facts: PassageFacts): PassageWho {
   let last: { name: string; created: boolean } | undefined;
-  return (t) => {
+  return (t, again) => {
     const said: string[] = [];
     if (t.roles?.length) {
       const holders = t.roles.map((key) => ({ label: facts.roleLabel(key), person: facts.holderOf(key) }));
@@ -45,7 +45,7 @@ export function passageWho(facts: PassageFacts): PassageWho {
     }
     if (t.otherPerson) {
       last ??= facts.lastAuthor();
-      if (facts.isMe(last.name)) said.push(`Ce passage revient à une autre personne : vous avez ${last.created ? 'créé cet élément' : 'fait le changement de statut précédent'}.`);
+      if (again || facts.isMe(last.name)) said.push(`Ce passage revient à une autre personne : vous avez ${last.created && !again ? 'créé cet élément' : 'fait le changement de statut précédent'}.`);
     }
     return said.length ? { text: said.join(' '), blocks: facts.shared } : null;
   };

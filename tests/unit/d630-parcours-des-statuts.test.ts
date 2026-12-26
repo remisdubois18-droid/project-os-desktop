@@ -8,8 +8,12 @@ import { methodFlows, offeredFlows, validateFlowsBlock, withMethodFlows } from '
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { passageWho, reservationWords, type PassageFacts } from '../../src/core/domain/passage-who';
 import { staysTooLong, stayText } from '../../src/core/domain/state-stay';
-import { openPassage, transitionOptions } from '../../src/core/domain/workflow';
+import { asksWithAnswers, checkTransition, openPassage, reserveGaps, transitionOptions } from '../../src/core/domain/workflow';
 import { simpleMethod } from '../../src/core/methods/builtin';
+import { compareWorkflow, completeWorkflow, insertWorkflow } from '../../src/core/packs/insert';
+import { workflowElement } from '../../src/core/packs/elements';
+import { walkStates } from '../../src/core/connectors/state-walk';
+import { stateAdvice } from '../../src/core/studio/method-words';
 import { WORKFLOW_MODELS } from '../../src/core/studio';
 import { addPassage, ANY_STATE, duplicatePassage, duplicateWorkflow, passagesBetween, passagesFrom, passageText, workflowEdges } from '../../src/core/studio/workflow-graph';
 import { layoutStates } from '../../src/renderer/components/diagram/state-layout';
@@ -133,6 +137,59 @@ describe('passages réservés (D-631)', () => {
     const issues = (roles: string[]) => validateMethodDefinition(put(roles)).issues.filter((i) => i.path?.includes('.roles')).length;
     expect([issues(['chef']), issues(['parti']), issues(['chef', 'chef'])]).toEqual([0, 1, 1]);
     expect(reservationWords({ otherPerson: true }, ROLES)).toEqual(['par une autre personne que la précédente']);
+  });
+});
+
+describe('passages réservés : relecture du 26/12', () => {
+  const item = { title: 'x', state: 'en_cours', fields: {} };
+  it('un passage ouvert à tous qui lève une partie de la réserve est signalé', () => {
+    const w = withTransitions([{ from: '*', to: 'vise', roles: ['chef'] }, { from: ['a_faire'], to: 'vise' }]);
+    expect(reserveGaps(w, w.transitions![0]!)).toEqual(['a_faire']);
+    expect(reserveGaps(w, w.transitions![1]!)).toEqual([]);
+  });
+  it('ordinateur seul : un passage dont la réserve est remplie passe avant un passage réservé à un autre', () => {
+    const w = withTransitions([{ from: ['en_cours'], to: 'vise', roles: ['chef'] }, { from: ['en_cours'], to: 'vise', otherPerson: true }]);
+    const who = passageWho(facts({ shared: false }));
+    expect(checkTransition(w, item, 'vise', [], undefined, undefined, who).transition).toBe(w.transitions![1]);
+    expect(transitionOptions(w, item, [], undefined, undefined, who)[0]).not.toHaveProperty('reserved');
+  });
+  it('l’écran ne demande que les champs du passage que la personne peut faire', () => {
+    const w = withTransitions([{ from: ['en_cours'], to: 'vise', roles: ['chef'], ask: [{ field: 'x', required: true }] }, { from: ['en_cours'], to: 'vise', ask: [{ field: 'y', required: true }] }]);
+    const fields = ['x', 'y'].map((key) => ({ key, label: key, type: 'text' as const }));
+    const [option] = transitionOptions(w, item, fields, undefined, undefined, passageWho(facts()));
+    expect(option).toMatchObject({ allowed: true, unmet: { passages: [0], blocks: true } });
+    expect(asksWithAnswers(w, { key: 'a', fields }, item, option!, { y: 'ok' }).map((a) => a.field)).toEqual(['y']);
+  });
+  it('classeur relié : au deuxième changement, la personne précédente est celle qui écrit', () => {
+    const w = withTransitions([{ from: ['a_faire'], to: 'en_cours' }, { from: ['en_cours'], to: 'vise', otherPerson: true }]);
+    const walk = (path: string[]) => walkStates({ workflow: w, type: { ...TYPE_INCIDENT, fields: [] }, title: 'x', from: 'a_faire', path, fields: {}, linked: () => ({ objects: [], typeLabel: '', pluralLabel: '', stateLabels: {}, fields: [] }), today: undefined, who: passageWho(facts()) });
+    expect(walk(['en_cours']).errors).toEqual([]);
+    expect(walk(['en_cours', 'vise']).errors[0]).toContain('une autre personne');
+  });
+  it('un ensemble réutilisable emporte le rôle : repris par son nom, sinon ajouté', () => {
+    const source = { ...simpleMethod, projectRoles: ROLES, workflows: [FLUX, ...simpleMethod.workflows] };
+    const element = workflowElement(source, 'visa');
+    expect(element.roles).toEqual(ROLES);
+    const bare: MethodDefinition = { ...simpleMethod, projectRoles: [{ key: 'chef', label: 'Chef de service' }] };
+    const added = insertWorkflow(bare, element, { label: 'Visa' });
+    expect(added.issues).toEqual([]);
+    const roles = added.definition!.projectRoles!;
+    expect(roles.map((r) => r.label)).toEqual(['Chef de service', 'Chef de projet']);
+    expect(added.definition!.workflows.at(-1)!.transitions![1]!.roles).toEqual([roles[1]!.key]);
+    const named = insertWorkflow({ ...simpleMethod, projectRoles: [{ key: 'cp', label: 'Chef de projet' }] }, element, { label: 'Visa' });
+    expect(named.definition!.projectRoles).toHaveLength(1);
+    expect(named.definition!.workflows.at(-1)!.transitions![1]!.roles).toEqual(['cp']);
+
+    const partial = { ...simpleMethod, workflows: [{ ...FLUX, transitions: [FLUX.transitions![0]!] }, ...simpleMethod.workflows] };
+    const cmp = compareWorkflow(partial.workflows[0]!, element);
+    expect(cmp.missingTransitions[0]!.description).toContain('réservé au rôle « Chef de projet »');
+    const done = completeWorkflow(partial, 'visa', element, { states: [], transitions: [cmp.missingTransitions[0]!.id] });
+    expect(done.issues).toEqual([]);
+    expect(done.definition!.projectRoles).toEqual(ROLES);
+  });
+  it('un statut qui clôt l’élément ne dit plus de durée', () => {
+    expect(stateAdvice({ category: 'done', maxDays: 5 })).toEqual([]);
+    expect(stateAdvice({ category: 'active', maxDays: 5 })).toEqual(['Durée conseillée : 5 jours.']);
   });
 });
 

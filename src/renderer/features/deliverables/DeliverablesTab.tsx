@@ -9,7 +9,7 @@ import { deliverableConfigOf, reserveTypeKey, deliverableCounts, deliverableMove
 import type { Item } from '../../../core/contracts/entities';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { toIsoDate } from '../../../core/domain/dates';
-import { typesWithTrait } from '../../../core/domain/method-model';
+import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { hasItemRight, itemWritable, typesWritable } from '../../../core/domain/project-writable';
 import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -173,14 +173,19 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
     const move = deliverableMove(def, item, answerState(cfg, kind));
     if (move === 'none' || (kind === 'reserves' && !reservable)) return null;
     // Une condition de la méthode n'est pas remplie : la fiche la dit et permet de la remplir.
-    const act = (button: HTMLElement) => {
+    const act = async (button: HTMLElement) => {
       if (move === 'sheet') return ctx.openItem(row.id);
+      // Passage réservé (D-631) : la partie locale sait à qui ; refusé, la fiche dit pourquoi, avant toute saisie.
+      if (findWorkflow(def, item.typeKey)?.transitions?.some((t) => t.roles?.length || t.otherPerson)) {
+        const options = await call('items.availableTransitions', { id: item.id }).catch(() => null); // illisible : l'écriture dira pourquoi
+        if (options?.find((o) => o.to === answerState(cfg, kind))?.allowed === false) return ctx.openItem(row.id);
+      }
       const end = rowGestureFocus(button);
       if (kind !== 'submit' || move !== 'direct') return setAnswer({ id: row.id, kind, end });
       void run(() => call('items.transition', { id: item.id, rev: item.rev, to: cfg.submittedState }), `${row.ref} est remis, à valider.`).then((done) => end(!!done));
     };
     return (
-      <Button key={kind} size="sm" variant={kind === 'submit' || kind === 'accept' ? 'secondary' : 'ghost'} disabled={busy} aria-label={ANSWERS[kind].aria(row.ref)} title={move === 'sheet' ? 'Une condition de la méthode n’est pas remplie : la fiche la montre.' : undefined} onClick={(e) => act(e.currentTarget)}>
+      <Button key={kind} size="sm" variant={kind === 'submit' || kind === 'accept' ? 'secondary' : 'ghost'} disabled={busy} aria-label={ANSWERS[kind].aria(row.ref)} title={move === 'sheet' ? 'Une condition de la méthode n’est pas remplie : la fiche la montre.' : undefined} onClick={(e) => void act(e.currentTarget)}>
         {ANSWERS[kind].button}
       </Button>
     );

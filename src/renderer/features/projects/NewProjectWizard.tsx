@@ -541,7 +541,10 @@ export function NewProjectWizard({
    *  tous les champs obligatoires de la méthode choisie renseignés, pas seulement le nom (UI-07). */
   const starters = useMemo(() => (chosen ? starterItems(chosen.definition) : []), [chosen]);
   const offered = useMemo(() => (chosen ? offeredFlows(chosen.definition) : []), [chosen]);
-  const [withFlows, setWithFlows] = useState(false);
+  // Le choix vaut pour cette méthode et cette version : une autre repart d'une case décochée.
+  const [flowsOf, setFlowsOf] = useState<string | null>(null);
+  const flowsKey = `${selectedKey}@${selectedVersion}`;
+  const withFlows = flowsOf === flowsKey;
   const totalSteps = starters.length > 0 ? 3 : 2;
   // « Créer le projet et fermer » (garde de sortie) sauterait l'étape des éléments de départ : non proposé si la méthode
   // en a (stu-T7) ; la garde ne propose alors que de rester ou d'abandonner.
@@ -812,7 +815,7 @@ export function NewProjectWizard({
           {offered.length > 0 && (
             <div className="wizard-flows" data-testid="wizard-flows">
               <label className="checkbox">
-                <input type="checkbox" checked={withFlows} aria-describedby="np-flows" onChange={(e) => setWithFlows(e.target.checked)} />
+                <input type="checkbox" checked={withFlows} aria-describedby="np-flows" onChange={(e) => setFlowsOf(e.target.checked ? flowsKey : null)} />
                 {offered.length > 1 ? `Ajouter les ${offered.length} automatismes proposés par la méthode` : 'Ajouter l’automatisme proposé par la méthode'}
               </label>
               <p className="muted small" id="np-flows">

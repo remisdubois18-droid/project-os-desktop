@@ -620,15 +620,16 @@ export class ItemService {
 
   /** Qui a fait le changement de statut qui tient encore, sinon qui a créé l'élément (D-631). */
   lastStateAuthor(item: Pick<Item, 'id' | 'projectId' | 'createdBy'>): { name: string; created: boolean } {
-    const last = this.lastTransition(item.projectId, item.id);
+    // Un changement de version de la méthode renomme un statut : personne n'a fait avancer l'élément.
+    const last = this.lastTransition(item.projectId, item.id, "AND action IN ('transitioned', 'created')");
     return last?.actor_name ? { name: last.actor_name, created: last.action === 'created' } : { name: item.createdBy, created: true };
   }
 
   /** Dernier changement de statut qui tient encore : un passage déjà annulé est sauté avec son annulation. */
-  private lastTransition(projectId: string, itemId: string): Omit<StateEvent, 'data'> | undefined {
+  private lastTransition(projectId: string, itemId: string, only = ''): Omit<StateEvent, 'data'> | undefined {
     const events = this.s.db.all<StateEvent>(
       `SELECT seq, action, at, actor_id, actor_name, changes, data, correlation_id FROM events
-       WHERE project_id = ? AND entity_kind = 'item' AND entity_id = ? AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 100`,
+       WHERE project_id = ? AND entity_kind = 'item' AND entity_id = ? AND changes LIKE '%"state"%' ${only} AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 100`,
       projectId,
       itemId,
     );
