@@ -138,6 +138,20 @@ it('accord retiré pendant que la pause se note : la cause exacte est dite, pas 
   expect(capture.isOpen()).toBe(false);
 });
 
+it('accord retiré avant l’envoi du dernier morceau de la pause : la cause exacte est dite, même si l’espace finit à peine d’arrêter', async () => {
+  await recording();
+  status = 'interrupted';
+  note = null;
+  refuse['recordings.appendCapture'] = new Error('Cette capture n’est pas en cours.');
+  recorder.pending = 'suite ';
+  const paused = capture.pause();
+  setTimeout(() => {
+    status = 'discarded';
+    note = 'accord d’enregistrement retiré ; capture arrêtée, rien n’est conservé';
+  }, 150);
+  await expect(paused).rejects.toThrow('Capture arrêtée : accord d’enregistrement retiré');
+});
+
 it('accord retiré pendant l’envoi : le refus d’un morceau est remplacé par la cause exacte dès qu’elle est connue', async () => {
   await recording();
   status = 'interrupted';
