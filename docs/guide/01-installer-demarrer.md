@@ -218,6 +218,7 @@ L’application vous répond par de petits messages, en bas à droite.
 - Une erreur reste affichée jusqu’à ce que vous la fermiez.
 - Une réussite disparaît seule. Si elle porte un bouton **Annuler**, elle reste au moins dix secondes.
 - Dès deux messages, **Tout fermer** les ferme ensemble.
+- Au clavier, **F8** mène au dernier message, par exemple pour choisir **Annuler**.
 
 ### Thème et taille du texte
 
@@ -242,6 +243,7 @@ Pour agrandir toute la fenêtre, utilisez **Ctrl** et **+**, ou **Ctrl** et **-*
 | Ctrl + 1 à 5 | Ouvrir **Ma journée**, **Portefeuille**, **Projet**, **Studio** ou **Paramètres** |
 | Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir un des huit volets, dans l’ordre du menu |
 | Ctrl + / | Voir et chercher tous les raccourcis, sans quitter l’écran |
+| F8 | Aller au dernier message affiché |
 | Échap | Fermer la fenêtre ou le menu ouvert |
 
 **À savoir :** sur un clavier français, **Ctrl + /** se fait avec **Ctrl + Maj + :** ou avec la touche **/** du pavé numérique.
