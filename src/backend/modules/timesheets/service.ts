@@ -23,7 +23,7 @@ import { hasTeamRight } from '../../../core/domain/project-writable';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
-import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, keeperOf, personResolver, selfEntryOf, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry } from '../../../core/people';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, keeperOf, personResolver, selfEntryOf, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry, type PersonResolver } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, NO_RATES_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_RATES_SERVICE, type ResourceAssignmentsSource, type ResourceRatesSource } from '../../../core/resources';
 import { rateContextOf } from '../../../core/resources/cost';
 import {
@@ -113,8 +113,8 @@ interface Scope {
   project: Project;
   def: MethodDefinition;
   workload: WorkloadConfig | null;
-  /** Éléments vivants du projet. */
-  items: Item[];
+  /** Éléments vivants du projet, de ces types seulement s'ils sont donnés ; lus à la demande, une fois par appel. */
+  items: (typeKeys?: string[]) => Item[];
 }
 
 const unknownItem = (): PosError => new PosError('NOT_FOUND', UNKNOWN_ITEM);
@@ -127,6 +127,8 @@ const NO_PERSON =
 const idsOf = (p: PersonEntry): string[] => [p.id, ...(p.absorbed ?? [])];
 const toEntry = (r: EntryRow): TimeEntry => ({ itemId: r.item_id, personId: r.person_id, day: r.day, quantity: r.quantity, unit: r.unit });
 const toEstimate = (r: RemainingRow): RemainingEstimate => ({ itemId: r.item_id, remaining: r.remaining, unit: r.unit, estimatedAt: r.updated_at, estimatedBy: r.updated_by });
+/** Même ordre que `localeCompare(…, 'fr', { numeric: true })`, collateur créé une fois. */
+const BY_REF = new Intl.Collator('fr', { numeric: true });
 const byName = (a: TimesheetPerson, b: TimesheetPerson): number => a.name.localeCompare(b.name, 'fr') || (a.id < b.id ? -1 : 1);
 
 export class TimesheetsService {
@@ -140,20 +142,23 @@ export class TimesheetsService {
     return selfEntryOf(dir.people, this.s.actor.name);
   }
 
-  /** Projet et ses éléments vivants. Chaque ligne est relue une à une (`readRow`) : un élément illisible est écarté sans bloquer les autres. */
+  /** Projet et ses éléments vivants. Un élément dont les champs ne se relisent plus est écarté sans bloquer les autres (même règle que `readRow`). */
   private scope(projectId: string): Scope {
     const row = this.s.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', projectId);
     if (!row || row.deleted_at) throw unknownProject();
-    const readIds = this.s.db
-      .all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId)
-      .filter((x) => {
-        const r = readRow(this.s, x.id);
-        return r !== null && !r.deleted && r.projectId === projectId;
-      })
-      .map((x) => x.id);
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
-    const items = readIds.length > 0 ? this.s.items.listReadable({ projectId, ids: readIds }) : [];
+    const items = (typeKeys?: string[]): Item[] => {
+      const damaged = new Set(
+        this.s.db
+          .all<{ id: string }>(
+            `SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL AND CASE WHEN fields IS NULL THEN 0 WHEN json_valid(fields) THEN json_type(fields) <> 'object' ELSE 1 END`,
+            projectId,
+          )
+          .map((x) => x.id),
+      );
+      return this.s.items.listReadable({ projectId, typeKeys }).filter((i) => !damaged.has(i.id));
+    };
     return { project, def, workload: resolveFinanceConfig(def).config?.workload ?? null, items };
   }
 
@@ -175,23 +180,23 @@ export class TimesheetsService {
   }
 
   /** Nom canonique de la personne en charge de l'élément (champ de ressource du bloc `workload`, résolu par la liste : nom ou alias) ; `null` : aucune. */
-  private chargeName(def: MethodDefinition, workload: WorkloadConfig, item: Pick<Item, 'typeKey' | 'fields'>, dir: PeopleDirectory): string | null {
+  private chargeName(def: MethodDefinition, workload: WorkloadConfig, item: Pick<Item, 'typeKey' | 'fields'>, people: PersonResolver): string | null {
     const cfg = workload.types.find((t) => t.typeKey === item.typeKey);
     const key = cfg?.resourceField ?? findType(def, item.typeKey)?.roles?.assignee;
     const value = key ? item.fields[key] : null;
     if (typeof value !== 'string' || normalizeName(value) === '') return null;
-    return personResolver(dir).canonical(value);
+    return people.canonical(value);
   }
 
   /** Cette personne est-elle en charge de l'élément ? */
-  private inCharge(def: MethodDefinition, workload: WorkloadConfig, item: Pick<Item, 'typeKey' | 'fields'>, self: PersonEntry | null, dir: PeopleDirectory): boolean {
+  private inCharge(def: MethodDefinition, workload: WorkloadConfig, item: Pick<Item, 'typeKey' | 'fields'>, self: PersonEntry | null, people: PersonResolver): boolean {
     if (!self) return false;
-    return this.chargeName(def, workload, item, dir) === normalizeName(self.name);
+    return this.chargeName(def, workload, item, people) === normalizeName(self.name);
   }
 
   /** La personne de la liste en charge de l'élément ; `null` : aucune, ou un nom hors liste. */
   private ownerOf(def: MethodDefinition, workload: WorkloadConfig, item: Pick<Item, 'typeKey' | 'fields'>, dir: PeopleDirectory): PersonEntry | null {
-    const name = this.chargeName(def, workload, item, dir);
+    const name = this.chargeName(def, workload, item, personResolver(dir));
     return name === null ? null : dir.people.find((p) => normalizeName(p.name) === name) ?? null;
   }
 
@@ -294,6 +299,7 @@ export class TimesheetsService {
     if (!sc.workload) return { ...base, configured: false, unit: null, rows: [], otherUnitEntries: 0 };
     const unit = sc.workload.unit;
     const types = new Map(sc.workload.types.map((t, i) => [t.typeKey, i]));
+    const resolver = personResolver(dir);
     // R-b (D-265, question 16) : la note est lue pour la personne affichée.
     const withNotes = person !== null;
     const entries = person
@@ -308,12 +314,14 @@ export class TimesheetsService {
           person.id,
         )
       : [];
+    const entriesOf = new Map<string, typeof entries>();
+    for (const e of entries) entriesOf.set(e.item_id, [...(entriesOf.get(e.item_id) ?? []), e]);
     let otherUnitEntries = 0;
-    const rows = sc.items
-      .filter((i) => types.has(i.typeKey))
-      .sort((a, b) => types.get(a.typeKey)! - types.get(b.typeKey)! || a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : 1))
+    const rows = sc
+      .items([...types.keys()])
+      .sort((a, b) => types.get(a.typeKey)! - types.get(b.typeKey)! || BY_REF.compare(a.ref, b.ref) || (a.id < b.id ? -1 : 1))
       .flatMap((i) => {
-        const mine = entries.filter((e) => e.item_id === i.id);
+        const mine = entriesOf.get(i.id) ?? [];
         // Un temps d'une autre unité n'est ni affiché ni compté : sa note non plus (m11).
         const cells = mine.filter((e) => e.unit === unit).map((e) => ({ day: e.day, quantity: e.quantity, ...(withNotes && e.note !== null ? { note: e.note } : {}) }));
         otherUnitEntries += mine.length - cells.length;
@@ -322,7 +330,7 @@ export class TimesheetsService {
         // R-a (D-264, question 9 : « Autorisé ») : un élément terminé ou annulé est rendu même sans temps de la semaine — un temps s'y saisit
         // (saisie tardive) ; l'écran le range dans un groupe replié.
         // Étape 3 (D-274) : la personne **affichée** est-elle en charge de cet élément ? Sert au dépliage de la feuille tous projets.
-        const charge = this.inCharge(sc.def, sc.workload!, i, person, dir) ? { inCharge: true as const } : {};
+        const charge = this.inCharge(sc.def, sc.workload!, i, person, resolver) ? { inCharge: true as const } : {};
         return [{ itemId: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, status, cells, ...charge }];
       });
     const out: TimesheetWeek = { ...base, configured: true, unit, rows, otherUnitEntries };
@@ -359,7 +367,8 @@ export class TimesheetsService {
     }
     const dir = this.directory();
     const self = this.selfOf(dir);
-    const read = new Set(sc.items.map((i) => i.id));
+    const items = sc.items();
+    const read = new Set(items.map((i) => i.id));
     const keeper = keeperOf(dir);
     const written = this.s.db
       .all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ?', projectId)
@@ -370,11 +379,11 @@ export class TimesheetsService {
       .all<RemainingRow>('SELECT item_id, remaining, unit, updated_at, updated_by FROM timesheets_remaining WHERE project_id = ?', projectId)
       .filter((e) => read.has(e.item_id))
       .map(toEstimate);
-    const core = summarize(sc.def, sc.workload, sc.items, entries, estimates);
+    const core = summarize(sc.def, sc.workload, items, entries, estimates);
     // Temps d'une autre unité : un **nombre de saisies** (personne × jour).
     const otherUnit = (itemId?: string): number => entries.filter((e) => e.unit !== sc.workload!.unit && (itemId === undefined || e.itemId === itemId)).length;
     const nameOf = new Map(dir.people.map((p) => [p.id, p.name]));
-    const itemOf = new Map(sc.items.map((i) => [i.id, i]));
+    const itemOf = new Map(items.map((i) => [i.id, i]));
     // Étape 2 — prévu par personne d'après les affectations de BAO-5 (part × charge), lues par la clé de service du module `resources`
     // (des noms et des parts, ni taux ni coût) ; sans module ou sans affectation : tout le prévu à la personne en charge de l'élément.
     // Une part sans personne de la liste n'est rendue sous aucun nom.
@@ -428,8 +437,7 @@ export class TimesheetsService {
     const { workload, items } = this.scope(projectId);
     const person = this.directory().people.find((p) => p.id === personId);
     if (!workload || !person) return cells.map(() => null);
-    const loadTypes = new Set(workload.types.map((t) => t.typeKey));
-    const open = new Set(items.filter((i) => loadTypes.has(i.typeKey)).map((i) => i.id));
+    const open = new Set(items(workload.types.map((t) => t.typeKey)).map((i) => i.id));
     const people = idsOf(person);
     const visas = this.reviewOf(projectId).mode === 'visa' ? people.flatMap((id) => this.visasOf(projectId, id)).map((v) => this.visaLine(v)) : [];
     return cells.map(({ itemId, day }) => {
@@ -796,7 +804,7 @@ export class TimesheetsService {
       return r;
     };
     for (const v of visas) rowFor(v.person_id, { start: v.period_start, end: v.period_end }, v);
-    for (const e of this.reviewEntries(projectId, sc.items)) {
+    for (const e of this.reviewEntries(projectId, sc.items())) {
       // Un jour couvert par un visa ou un refus posé reste dans sa période ; sinon, la période du réglage courant.
       const v = visas.find((x) => x.person_id === e.person_id && x.period_start <= e.day && e.day <= x.period_end) ?? null;
       const r = rowFor(e.person_id, v ? { start: v.period_start, end: v.period_end } : periodBounds(settings.period, e.day), v);
@@ -875,7 +883,7 @@ export class TimesheetsService {
       }
       if (range.end >= this.today()) throw new PosError('VALIDATION', 'Cette période n’est pas finie : elle se vise après sa fin.');
       // Proposition appliquée en attendant : une période sans aucun temps n'est pas visable.
-      if (this.reviewEntries(projectId, sc.items, range, personId).length === 0) throw new PosError('VALIDATION', 'Cette période ne porte aucun temps de cette personne : rien à viser.');
+      if (this.reviewEntries(projectId, sc.items(), range, personId).length === 0) throw new PosError('VALIDATION', 'Cette période ne porte aucun temps de cette personne : rien à viser.');
       const reason = decision === 'refused' ? cleanReason(reasonIn ?? '') : null;
       if (decision === 'refused' && reason === null) throw new PosError('VALIDATION', 'Le motif du refus est obligatoire.', [{ path: 'reason', message: 'Motif vide.' }]);
       const covered = JSON.stringify(Object.fromEntries(this.coverOf(projectId, personId, range)));
