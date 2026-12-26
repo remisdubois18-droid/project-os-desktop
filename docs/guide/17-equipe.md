@@ -700,7 +700,8 @@ pas. Un projet que vous avez rendu à un collègue ne se partage pas non plus.
 **Personne ne répond à ma demande d’entrée.** Appelez la personne qui vous a invité. Project OS doit être ouvert chez elle, sur l’ordinateur où elle a
 créé le code.
 
-**Mon code est refusé.** Il a peut-être servi, ou dépassé sept jours. S’il vient d’être créé, attendez une minute et réessayez.
+**Mon code est refusé.** Il a peut-être servi, ou dépassé sept jours. S’il vient d’être créé, Project OS le cherche
+pendant vingt secondes. Au-delà, vérifiez l’endroit choisi, attendez une minute et réessayez.
 
 **Faut-il que tout le monde soit connecté en même temps ?** Non. Chacun envoie ses modifications quand il peut, et reçoit celles des autres.
 
