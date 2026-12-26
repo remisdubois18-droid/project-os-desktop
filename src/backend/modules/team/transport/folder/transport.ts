@@ -19,8 +19,8 @@ import { withPassage } from '../../../../workspace/passage';
 import { deviceIdOf } from '../../keys/envelope';
 import { isOneDevice, teamFolderCause, TeamFolderAway } from './causes';
 import {
-  BLOB_DIRS, blobFile, blobNameOf, coveredRuns, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lengthOf, openContainer, packContainer, parseHead, parsePulse, parseReceived,
-  payloadSize, pulseText, receivedText, runName, runsOf, sealDigest, stretchOf, TEAM_DIR, toGroup, type Head, type HeadScope, type Received, type Run, type SheetKind,
+  BLOB_DIRS, blobFile, blobNameOf, coveredRuns, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lengthOf, openContainer, packContainer, packSmaller, parseHead, parsePulse, parseReceived,
+  payloadSize, pulseText, receivedText, runName, runsOf, sealDigest, stretchOf, TEAM_DIR, toGroup, UNPACKED_BYTES, type Head, type HeadScope, type Received, type Run, type SheetKind,
 } from './layout';
 
 /** Rythme de l'écoute ; les essais le raccourcissent. */
@@ -444,13 +444,18 @@ export class FolderTransport implements TeamTransport {
       const [from, to] = [fitting[0]!.from, fitting.at(-1)!.to];
       left.opened -= fitting.length;
       const { envelopes, damaged } = await this.collect(deviceId, scope, fitting, from, to, signal);
+      // Compressées, elles disaient moins que leurs lots : ensemble, elles ne se rouvriraient pas. Chacune reste seule.
+      if (envelopes.reduce((n, e) => n + e.length, 0) > UNPACKED_BYTES - FOLDER_LIMITS.containerHeaderBytes) {
+        for (const { name } of fitting) this.heavy.add(`${scope}/${name}`);
+        continue;
+      }
       const missing = from + envelopes.length;
       if (missing <= to && !damaged) return;
       if (missing <= to) {
         this.damaged.add(`${scope}/${fitting.find((r) => r.to >= missing)!.name}`);
         return;
       }
-      await this.yielding((aside) => this.placeRun(scope, { from, to, envelopes }, aside), signal);
+      await this.yielding((aside) => this.placeRun(scope, { from, to, envelopes }, aside, packSmaller), signal);
       return;
     }
   }
@@ -494,9 +499,9 @@ export class FolderTransport implements TeamTransport {
     }
   }
 
-  private async placeRun(scope: string, run: { from: number; to: number; envelopes: Uint8Array[] }, signal: AbortSignal): Promise<void> {
+  private async placeRun(scope: string, run: { from: number; to: number; envelopes: Uint8Array[] }, signal: AbortSignal, pack: typeof packContainer | typeof packSmaller = packContainer): Promise<void> {
     const name = runName(run.from, run.to);
-    const parts = packContainer({ teamId: this.o.teamId, deviceId: this.o.deviceId, scope, name }, run.envelopes);
+    const parts = await pack({ teamId: this.o.teamId, deviceId: this.o.deviceId, scope, name }, run.envelopes);
     if ((await this.placeFile([scope], name, parts, false, signal)) !== 'taken') return;
     // Ce nom a déjà un autre contenu : un envoi arrivé après coup, ou un fichier abîmé, le seul qui se remplace.
     const { envelopes } = await this.collect(this.o.deviceId, scope, [{ name, from: run.from, to: run.to }], run.from, run.to, signal);
