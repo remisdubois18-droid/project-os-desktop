@@ -3,6 +3,7 @@ import type { PortfolioSelection, SelectionCandidate } from '../../../../core/co
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
 import { lacking, scoreShare, selectionKey, solveSelection, uncountedProjects } from '../../../../core/portfolio/selection';
 import { Sign } from '../../../components/icons';
+import { percentText, withUnit } from '../../../../core/domain/spacing';
 
 export function CompareSelections({ selections, candidates, isShared }: { selections: readonly PortfolioSelection[]; candidates: readonly SelectionCandidate[]; isShared: boolean }) {
   const results = selections.map((s) => {
@@ -10,15 +11,15 @@ export function CompareSelections({ selections, candidates, isShared }: { select
     return { s, outcome, kept: new Set(outcome.rows.filter((r) => r.kept).map(selectionKey)) };
   });
   const measures: { label: string; cell: (r: (typeof results)[number]) => string }[] = [
-    { label: 'Budget', cell: ({ s }) => (s.budget === null ? 'Sans limite' : `${formatMoney(s.budget)} ${s.currency}`) },
-    { label: 'Coût retenu', cell: ({ s, outcome: o }) => `${formatMoney(o.cost)} ${s.currency}${lacking(o.keptWithoutCost, 'coût')}${o.overBudget ? ' (dépassé)' : ''}` },
+    { label: 'Budget', cell: ({ s }) => (s.budget === null ? 'Sans limite' : withUnit(formatMoney(s.budget), s.currency)) },
+    { label: 'Coût retenu', cell: ({ s, outcome: o }) => `${withUnit(formatMoney(o.cost), s.currency)}${lacking(o.keptWithoutCost, 'coût')}${o.overBudget ? ' (dépassé)' : ''}` },
     { label: 'Jours', cell: ({ s, outcome: o }) => `${formatAmount(o.loadDays)} j${s.loadDays === null ? '' : lacking(o.keptWithoutLoad, 'charge')}${s.loadDays === null ? '' : ` sur ${formatAmount(s.loadDays)}`}${o.overLoad ? ' (dépassé)' : ''}` },
     { label: 'Retenus', cell: ({ outcome: o }) => `${o.kept} sur ${o.rows.length}` },
     {
       label: 'Part du score total',
       cell: ({ outcome }) => {
         const share = scoreShare(outcome);
-        return share === null ? '—' : `${Math.round(share * 100)} %`;
+        return share === null ? '—' : percentText(share * 100);
       },
     },
     ...(isShared && selections.some((s) => uncountedProjects(s.entries, candidates) > 0)

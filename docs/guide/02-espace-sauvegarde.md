@@ -367,6 +367,9 @@ Chaque sauvegarde prend aussi les documents et les pièces jointes rangés dans 
 ensuite, projet par projet, ce qui est sauvegardé, ce qui ne l’est pas, et pourquoi.
 
 **Vos autres fichiers posés dans ce dossier ne sont dans aucune sauvegarde de Project OS.** Ajoutez-les au projet, ou copiez-les vous-même ailleurs.
+L’écran le rappelle après chaque sauvegarde qui concerne un tel dossier.
+
+**Les fichiers Word du sous-dossier « Comptes rendus » n’y sont pas non plus**, mais le texte des comptes rendus est sauvegardé avec l’Espace de travail.
 
 - **Dossier absent ou trop lent.** Le projet est nommé et la sauvegarde continue avec les autres. Un dossier qui met plus de 30 minutes est laissé de
   côté pour cette fois.
@@ -736,7 +739,7 @@ Vous avez reçu une archive ? Project OS la déchiffre et vérifie que ses pièc
 Espace de travail.
 
 1. Dans **Paramètres**, ouvrez **Sauvegarde et restauration**, dépliez **Autres gestes**, puis cliquez sur **Ouvrir une archive de projet…**.
-   Sans Espace de travail ouvert, le même bouton est à l’accueil. Dépliez la dernière ligne de la page, puis **Autres façons de commencer**.
+   Sans Espace de travail ouvert, le même bouton est à l’accueil : dépliez **Autres façons de commencer**, en bas de la page.
 2. Cliquez sur **Choisir le fichier de l’archive…** et prenez le fichier `.posdossier` ou `.zip`. Pour une archive chiffrée, saisissez le
    **Mot de passe de l’archive**.
 3. Sous **Que faire de l’archive ?**, faites votre choix (tableau ci-dessous).
@@ -768,7 +771,8 @@ Il rappelle aussi les pièces déjà absentes au moment de l’export. Un fichie
 
 Relisez un export `.posexport` : les données, le Journal ou « Tout ce qui la concerne ». Aucun Espace de travail n’est modifié.
 
-1. Dans **Sauvegarde et restauration**, sous **Autres gestes**, ouvrez **Ouvrir un export chiffré**. L’accueil le propose aussi.
+1. Dans **Sauvegarde et restauration**, sous **Autres gestes**, ouvrez **Ouvrir un export chiffré**. L’accueil le propose aussi,
+   sous **Autres façons de commencer**.
 2. Cliquez sur **Choisir le fichier…**, puis saisissez le mot de passe de l’export.
 3. Cliquez sur **Ouvrir**. L’écran dit ce que le fichier contient.
 4. Pour en garder une copie lisible, cliquez sur **Enregistrer en clair…**. Toute personne qui obtient cette copie peut la lire.

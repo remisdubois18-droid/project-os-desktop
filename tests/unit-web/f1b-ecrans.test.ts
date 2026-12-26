@@ -112,8 +112,17 @@ describe('F1B — le bouton principal de l’aperçu', () => {
     expect(previewAction('recognized')).toEqual({ kind: 'resume' });
   });
   it('« Reconnaître cette personne » pour un inconnu', () => expect(previewAction('unknown')).toEqual({ kind: 'recognize', label: 'Reconnaître cette personne' }));
+  it('« Reconnaître de nouveau » pour une personne retirée : la fenêtre dit que c’était un choix, et d’où vient le nom', () => {
+    expect(previewAction('retired')).toEqual({ kind: 'recognize', label: 'Reconnaître de nouveau cette personne' });
+    const again = recognizeView({ name: 'Paul', short: 'ab12', state: 'retired' });
+    expect(again.title).toBe('Reconnaître de nouveau cette personne');
+    expect(again.lines.join(' ')).toContain('Vous aviez choisi de ne plus reconnaître');
+    expect(again.lines.join(' ')).toContain('celui sous lequel vous le reconnaissiez');
+    expect(again.lines.join(' ')).not.toContain('écrit dans le fichier');
+    expect(recognizeView({ name: 'Paul', short: 'ab12', state: 'unknown' }).lines.join(' ')).not.toContain('Vous aviez choisi');
+  });
   it('rien pour les autres, avec la raison écrite à côté', () => {
-    for (const s of ['unsigned', 'invalid', 'retired'] as const) {
+    for (const s of ['unsigned', 'invalid'] as const) {
       const a = previewAction(s);
       expect(a.kind).toBe('none');
       expect((a as { reason: string }).reason.length).toBeGreaterThan(20);

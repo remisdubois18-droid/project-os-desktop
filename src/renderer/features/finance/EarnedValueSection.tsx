@@ -26,7 +26,7 @@ import { OutlookAmount } from './BudgetOutlookSection';
 const METHOD = 'finance.earnedValue';
 
 /** Phrase fixe d'une relecture en échec (côté écran) : ne dit ni la cause ni le texte de l'erreur. */
-export const EARNED_VALUE_FAILED = 'Valeur acquise non lue : sa lecture a échoué. Rouvrez l’onglet Budget pour la relire.';
+export const EARNED_VALUE_FAILED = 'Valeur acquise non lue : sa lecture a échoué. Rouvrez la rubrique « Budget » pour la relire.';
 
 /** Ce que la section a lu : pour quel projet, et la réponse. */
 export interface EarnedValueLoad {

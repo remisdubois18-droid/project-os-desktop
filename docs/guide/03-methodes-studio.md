@@ -931,6 +931,7 @@ Pour revenir plus tard au brouillon, cliquez sur **Reprendre le brouillon 1.1.0*
 Cliquez sur **Enregistrer le brouillon** avant de partir. Une erreur, comme un nom vide, empêche l’enregistrement : corrigez-la d’abord.
 
 - **Retour aux méthodes** quitte l’éditeur. S’il reste des modifications, l’application demande une confirmation.
+- Si l’ordinateur s’arrête d’un coup, vos dernières modifications vous sont proposées à la réouverture du brouillon.
 - Fermer l’application avec un brouillon modifié propose **Enregistrer**, **Quitter sans enregistrer** ou **Annuler**.
 
 Si le brouillon a changé ailleurs entre-temps, la fenêtre **Brouillon modifié ailleurs** s’ouvre et rien n’est écrasé.

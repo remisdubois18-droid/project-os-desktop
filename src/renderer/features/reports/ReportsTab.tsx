@@ -986,14 +986,13 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                   {r.weatherNote && <p className="weather-note">{r.weatherNote}</p>}
                   <div className="reports-actions">
                     {writable && (
-                      <Button size="sm" variant="ghost" onClick={() => setEditing(r.id)} aria-label={`Modifier la météo du point du ${formatDateFr(r.reportDate)}`}>
+                      <Button size="sm" onClick={() => setEditing(r.id)} aria-label={`Modifier la météo du point du ${formatDateFr(r.reportDate)}`}>
                         Modifier la météo
                       </Button>
                     )}
                     {/* Tranches l3-1 et l3-1b (L3.8-a) : sur chaque point ; « Communications » s'ouvre sur ce point, et sur lui seul. */}
                     <Button
                       size="sm"
-                      variant="ghost"
                       onClick={() => ctx.showTab('communications', { reportId: r.id })}
                       aria-label={`Préparer le rapport du point du ${formatDateFr(r.reportDate)}`}
                     >

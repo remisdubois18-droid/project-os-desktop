@@ -205,19 +205,25 @@ export function datesView(summary: LentCopySummary, title: string): DatesView {
 const namesText = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`);
 
 /**
- * Phrase du prêt. Point (k) de la fiche : seule la personne à qui le prêt est adressé le reprend avec votre accord et compte avec ces jours ; qui le reprend
- * sans accord (prêt adressé à personne, ou à un autre nom : un motif est demandé) compte avec ses propres jours. La phrase ne promet donc rien d'autre.
+ * Lignes du prêt. Point (k) de la fiche : seule la personne à qui le prêt est adressé le reprend avec votre accord et compte avec ces jours ; qui le reprend
+ * sans accord (prêt adressé à personne, ou à un autre nom : un motif est demandé) compte avec ses propres jours. Le texte ne promet donc rien d'autre.
  */
-function lendSentence(w: WorkcalProjectCalendar, to: string | null): string {
+function lendLines(w: WorkcalProjectCalendar, to: string | null): string[] {
   const team = w.team.source === 'default' ? 'les jours de travail de votre équipe (lundi à vendredi, fériés de métropole)' : 'les jours de travail de votre équipe';
   const names = w.people.map((p) => p.name);
   const who = names.length > 0 ? ` et les jours et le rythme de travail de ${namesText(names)}, nommés dans le projet` : '';
   const none = names.length > 0 ? '' : ' Aucune personne nommée dans le projet n’a de jours notés.';
-  const start = `Avec ce prêt voyagent, en lecture seule, ${team}${who} : dates seules, sans motif.${none}`;
-  const shared = 'toute personne qui lit le dossier partagé peut les lire.';
   const name = displayText(to ?? '');
-  if (name === '') return `${start} Ce prêt n’est adressé à personne : qui le reprend le fait sans votre accord, en donnant un motif, et compte avec ses propres jours, pas avec ceux-ci ; ${shared}`;
-  return `${start} ${name}, à qui le prêt est adressé, compte avec eux et ne peut pas les modifier ; ils restent dans sa copie après le retour ; ${shared} Une personne à qui le prêt n’est pas adressé peut le reprendre sans votre accord, en donnant un motif : elle compte alors avec ses propres jours, pas avec ceux-ci.`;
+  return [
+    `Avec ce prêt voyagent, en lecture seule, ${team}${who} : dates seules, sans motif.${none}`,
+    'Toute personne qui lit le dossier partagé peut lire ces jours.',
+    ...(name === ''
+      ? ['Ce prêt n’est adressé à personne : qui le reprend le fait sans votre accord, en donnant un motif, et compte avec ses propres jours, pas avec ceux-ci.']
+      : [
+          `${name}, à qui le prêt est adressé, compte avec ces jours et ne peut pas les modifier ; ils restent dans sa copie après le retour.`,
+          'Une autre personne peut le reprendre sans votre accord, en donnant un motif : elle compte alors avec ses propres jours, pas avec ceux-ci.',
+        ]),
+  ];
 }
 
 /**
@@ -232,7 +238,7 @@ export function givePreviewView(p: ProjectFileGivePreview, options?: { lend: boo
   let dates: DatesView | undefined;
   if (options && p.workdays) {
     if (options.lend) {
-      lines.push(lendSentence(p.workdays, options.to));
+      lines.push(...lendLines(p.workdays, options.to));
       dates = datesView(lentCopySummary(p.workdays), DATES_TITLE);
     } else lines.push(WORKDAYS_NO_GIFT);
   }

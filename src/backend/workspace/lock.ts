@@ -300,7 +300,7 @@ export class WorkspaceLock {
               : !otherHost
                 ? 'Cet Espace de travail est déjà ouvert par une autre fenêtre ou instance du logiciel.'
                 : `Cet Espace de travail est ouvert sur un autre poste${by}.`,
-            { host: current.host, since: current.since, user: current.user ?? null, account: current.account === true, otherHost, canTakeOver });
+            { host: current.host, since: current.since, user: current.user ?? null, account: current.account === true, otherHost, canTakeOver, ...(opts.takeOver && canTakeOver ? { changed: true } : {}) });
           }
           if (confirmed) {
             takenOver = current;

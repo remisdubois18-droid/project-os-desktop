@@ -297,7 +297,7 @@ fonctionnent même sans taper un mot.
 - Le responsable peut être **Moi**, **Sans responsable** ou une personne.
 - **Plus de critères**, après les résultats, ajoute **Projet** et **Sans les mots**.
 - **Ordre des résultats**, au même endroit, range par utilité, date, projet, titre ou échéance.
-- Au même endroit, cochez **Chercher aussi dans les éléments archivés** ou **Chercher aussi dans la corbeille**.
+- Au même endroit, cochez **Chercher aussi dans les éléments archivés et les projets clôturés** ou **Chercher aussi dans la corbeille**.
   Ouvrir un tel résultat ne le restaure pas.
 - **Tout effacer** retire tous les critères. **Voir la suite**, en bas, montre les résultats suivants.
 

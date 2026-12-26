@@ -54,6 +54,10 @@ describe('RES-PERS : la liste des personnes', () => {
     expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin' }))).toEqual([['Jean Martin', ['Jean Martin-Dupont']]]);
     expect(counts(a)).toMatchObject({ people: 1, aliases: 1 });
     expect(await a.call('people.remove', { id: jean!.id })).toEqual({ people: [], distinct: [] });
+    // Le Journal dit qu'une personne a été retirée, et par qui, sans la nommer.
+    const removed = a.requireSession().db.all<{ data: string }>("SELECT data FROM events WHERE action = 'people.removed'");
+    expect(removed).toHaveLength(1);
+    expect(removed[0]!.data).not.toContain('Jean');
     expect(counts(a)).toMatchObject({ people: 0, aliases: 0 });
     await expect(a.call('people.remove', { id: jean!.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });

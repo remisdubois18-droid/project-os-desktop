@@ -229,6 +229,7 @@ La liste se remplit et se corrige sans ouvrir de fiche.
 
 - **Terminer** : cochez la case ronde devant le titre. **Annuler** rend le statut précédent.
 - **Modifier** : cliquez dans une case et changez la valeur, puis **Entrée** ou un clic ailleurs. **Échap** garde l’ancienne valeur.
+  Si la valeur a changé ailleurs pendant ce temps, la case le dit : **Entrée** la remplace, **Échap** la garde.
 - **Ajouter** : cliquez **Ajouter une ligne** sous la liste, tapez un titre, puis **Entrée**.
   Collez plusieurs lignes pour créer plusieurs éléments, 200 au plus. **Annuler** les retire.
 - **Trier** : cliquez un en-tête de colonne. Un second clic inverse l’ordre.

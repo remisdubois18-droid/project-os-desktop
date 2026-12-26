@@ -79,7 +79,8 @@ prêt : elle n’a pas le bouton **Rendre le projet**.
 **À savoir :**
 
 - **Le fichier est en clair.** Toute personne qui a accès au dossier partagé peut lire tout le projet.
-- La personne retrouve les documents s’ils sont rangés dans le dossier partagé. Le résumé dit combien ne sont que sur votre ordinateur.
+- La personne retrouve les documents s’ils sont rangés dans le dossier partagé. Le résumé compte ceux qui ne sont que sur votre ordinateur
+  et nomme les cinq premiers.
 - Un projet qui a son propre dossier y garde ses documents. Donnez aussi à la personne l’accès à ce dossier : elle les ouvrira avec l’Explorateur.
 - La date de fin va d’aujourd’hui à trois ans.
 - Un projet déjà prêté ou donné ne se donne pas une seconde fois : reprenez d’abord la main.
@@ -268,13 +269,15 @@ votre geste reprend ensuite. S’il n’est pas réglé, ouvrez **Paramètres**,
 - Un nouvel ordinateur a un nouveau repère : il faut le reconnaître à son tour.
 - **Ne plus reconnaître**, sous **Personnes reconnues**, refuse tous les fichiers de cet ordinateur, même les anciens.
   Ne le faites que s’il est perdu ou volé.
+- **Vous l’avez fait par erreur ?** Ouvrez un de ses fichiers et cliquez sur **Reconnaître de nouveau cette personne**. Comparez les deux repères,
+  comme la première fois : tous ses fichiers seront de nouveau acceptés.
 - La signature ne cache pas le contenu : le fichier reste en clair.
 
 | Ce que dit la ligne du fichier | Que faire |
 |---|---|
 | « Signé par vous », ou « Signé par … — reconnu » | Rien : vous pouvez le reprendre |
 | « Signature d’une personne que cet ordinateur ne connaît pas » | Reconnaissez la personne, comme ci-dessus |
-| « Personne que vous ne reconnaissez plus » | Le fichier est refusé, comme vous l’avez choisi |
+| « Personne que vous ne reconnaissez plus » | Le fichier est refusé, comme vous l’avez choisi. Si c’était une erreur, reconnaissez-la de nouveau |
 | « Sans signature : fait avant la signature » | Demandez à la personne d’enregistrer de nouveau le projet |
 | « Signature fausse » | N’utilisez pas ce fichier et demandez-en un autre |
 

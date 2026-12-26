@@ -245,6 +245,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un total du budget est toujours la somme des montants affichés. L’avancement compte les actions, les livrables, les jalons et les documents.
 - Un Gantt qui commence dans le futur s’ouvre toujours avec ses dates et ses flèches.
 - Quand un antivirus ou une sauvegarde tient un fichier de l’équipe, l’écran le dit, et l’échange reprend tout seul.
+- Un code d’invitation saisi aussitôt n’est plus refusé : Project OS cherche l’invitation pendant vingt secondes.
 - Un fichier provisoire tenu par l’antivirus ne fait plus échouer une opération réussie sur un document.
 - Une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
 - Les grands projets s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez.
@@ -254,6 +255,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Dans la préparation d’une réunion, joindre un document propose toujours les versions du document choisi.
 - Passer à « Tenue » juste après un ajout ne demande plus de quitter sans enregistrer.
 - « Ce qui a changé » n’annonce plus un texte modifié quand Word a seulement enregistré le document de nouveau.
+- Après une sauvegarde, l’écran dit que les fichiers posés à la main dans le dossier d’un projet n’y sont pas.
+- Une personne que vous aviez cessé de reconnaître se reconnaît de nouveau, depuis un de ses fichiers.
+- « Autres façons de commencer », à l’accueil, se voit tout de suite : vous y ouvrez une archive de projet reçue.
+- « Voir ce qui voyage » nomme les documents par leur titre, et ne signale plus ceux qui sont déjà dans le dossier partagé.
+- Le Journal note le retrait d’une personne de la liste, sans la nommer. Ses données brutes sont sous « Détails techniques ».
 
 ## 0.9.0
 
