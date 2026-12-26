@@ -4,7 +4,7 @@
  * refaire : `MESURE_ESPACE=<dossier>` (créé au premier passage, réutilisé ensuite).
  */
 import { expect, type Page } from '@playwright/test';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { rubrique } from '../e2e/helpers/espaces';
@@ -19,9 +19,9 @@ export const GRAND_PROJET = 'Grand projet';
 export async function grosEspace(): Promise<Sandbox> {
   const root = process.env.MESURE_ESPACE;
   const s: Sandbox = root ? { root, userData: join(root, 'userData'), workspaces: join(root, 'workspaces'), profile: join(root, 'profile') } : sandbox();
-  const pret = join(s.root, 'pret');
-  if (existsSync(pret)) return s;
   mkdirSync(s.workspaces, { recursive: true });
+  // Témoin posé une seule fois, à la fin : un espace inachevé n'est jamais pris pour un espace rempli.
+  if (readdirSync(s.root).includes('pret')) return s;
   const { app, page } = await launch(s);
   await createWorkspace(page, s, 'Gros espace');
   await rubrique(page, 'Apparence');
@@ -33,7 +33,7 @@ export async function grosEspace(): Promise<Sandbox> {
   process.stderr.write(`\nMESURE | espace rempli en ${Math.round((Date.now() - t0) / 1000)} s\n`);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Gros espace');
   await app.close();
-  writeFileSync(pret, new Date().toISOString());
+  writeFileSync(join(s.root, 'pret'), new Date().toISOString(), { flag: 'wx' });
   return s;
 }
 
