@@ -153,6 +153,10 @@ describe('canaux de discussion (D-588)', () => {
     expect(progress).toContain('Point d’avancement — Refonte intranet');
     expect(progress).toMatch(/En retard \(1\)\n• .*Livrer la maquette/);
     expect(progress).toContain('Prochains jalons');
+    // D-620 : le retard suit le choix de la personne.
+    expect(progress).toContain('17 jours de travail de retard');
+    await app.call('ui.setPreferences', { scope: 'late', data: { format: 'project-os/ui-late', version: 1, unit: 'calendar' } });
+    expect((await app.call('connectors.channelPreview', { id: c.id, content: { kind: 'progress' } })).readable).toContain('23 jours de retard');
 
     const meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-12-20' })).meeting.id;
     const content: ChannelContent = { kind: 'minutes', meetingId, version: 1 };

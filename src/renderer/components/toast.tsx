@@ -7,7 +7,9 @@
  * ferme la notification. Sans geste : comportement inchangé.
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { focusZone } from './focus-back';
 import { Sign, StatusIcon } from './icons';
+import { modalOpen, restoreFocus } from './ui';
 import './toast-actions.css';
 
 /** Geste porté par une notification (NOV-19, ERG-05). */
@@ -264,10 +266,42 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
   const shown = toasts.filter((t) => !hiddenErrors.has(t.id));
   const zone = useRef<HTMLDivElement | null>(null);
   useClearOfDialog(zone, toasts.length > 0);
+  // F8 mène au dernier avis ; le geste fait au clavier rend le focus à l'endroit d'avant, l'avis partant avec son bouton.
+  const origin = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'F8' || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || modalOpen()) return;
+      const last = [...(zone.current?.querySelectorAll('.toast') ?? [])].at(-1);
+      if (!last) return;
+      e.preventDefault();
+      last.querySelector<HTMLElement>('button')?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  const giveBack = (e: { detail: number }) => {
+    if (e.detail !== 0) return; // à la souris, rien à rendre
+    if (origin.current?.isConnected) restoreFocus(origin.current);
+    else {
+      const main = document.querySelector<HTMLElement>('main');
+      if (main) focusZone(main);
+    }
+  };
+  const clearAll = (e: { detail: number }) => {
+    giveBack(e);
+    onClear();
+  };
   return (
-    <div className="toasts" aria-live="polite" ref={zone}>
+    <div
+      className="toasts"
+      aria-live="polite"
+      ref={zone}
+      onFocus={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) origin.current = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null;
+      }}
+    >
       {toasts.length > 1 && (
-        <button type="button" className="toasts-clear" onClick={onClear}>
+        <button type="button" className="toasts-clear" onClick={clearAll}>
           Tout fermer
         </button>
       )}
@@ -277,14 +311,14 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
         </p>
       )}
       {shown.map((t) => (
-        <ToastCard key={t.id} toast={t} onClose={onClose} />
+        <ToastCard key={t.id} toast={t} onClose={onClose} onLeave={giveBack} />
       ))}
     </div>
   );
 }
 
 /** Une notification : succès et informations se ferment seules, en pause au survol et au focus clavier. */
-function ToastCard({ toast: t, onClose }: { toast: Toast; onClose: (id: number) => void }) {
+function ToastCard({ toast: t, onClose, onLeave }: { toast: Toast; onClose: (id: number) => void; /** Un bouton de l'avis va disparaître avec lui. */ onLeave: (e: { detail: number }) => void }) {
   const timer = useRef<ReturnType<typeof createDismissTimer> | null>(null);
   const delay = toastDelayMs(t);
   useEffect(() => {
@@ -317,7 +351,8 @@ function ToastCard({ toast: t, onClose }: { toast: Toast; onClose: (id: number) 
               key={a.label}
               type="button"
               className="toast-action link-button"
-              onClick={() => {
+              onClick={(e) => {
+                onLeave(e);
                 onClose(t.id);
                 a.run();
               }}
@@ -327,7 +362,7 @@ function ToastCard({ toast: t, onClose }: { toast: Toast; onClose: (id: number) 
           ))}
         </div>
       )}
-      <button type="button" className="toast-close" aria-label="Fermer la notification" onClick={() => onClose(t.id)}>
+      <button type="button" className="toast-close" aria-label="Fermer la notification" onClick={(e) => { onLeave(e); onClose(t.id); }}>
         <Sign kind="no" />
       </button>
     </div>

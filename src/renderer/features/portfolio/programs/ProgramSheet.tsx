@@ -19,12 +19,15 @@ import { useOpenProject } from '../shared';
 import { GoalList } from './GoalList';
 import { ProgramFormDialog } from './ProgramForm';
 import { money, periodText, timeline } from './program-text';
+import { lateBy } from '../../../../core/domain/late-days';
+import { useLateCount } from '../../../components/late-days';
 
 export function ProgramSheet({ program: p, rows, goals, today, onBack, onGoal, onNewGoal }: { program: PortfolioProgram; rows: readonly PortfolioProjectRow[]; goals: readonly PortfolioGoal[]; today: string; onBack: () => void; onGoal: (g: PortfolioGoal) => void; onNewGoal: () => void }) {
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState('');
   const { run, error, busy } = useRunner({ once: true });
   const f = programFigures(p, rows, goals, today);
+  const countLate = useLateCount();
   const mine = rows.filter((r) => r.program?.id === p.id).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
   const free = rows.filter((r) => r.program === null && r.status === 'active');
   const chosen = free.find((r) => r.projectId === picked);
@@ -81,7 +84,7 @@ export function ProgramSheet({ program: p, rows, goals, today, onBack, onGoal, o
         <div data-alerte={f.lateDays ? 'late' : undefined}>
           <dt>Fin prévue</dt>
           <dd>{p.endsOn ? formatDateFr(p.endsOn) : '—'}</dd>
-          {f.lateDays > 0 && <small>{`Dépassée de ${plural(f.lateDays, 'jour', 'jours')}`}</small>}
+          {f.lateDays > 0 && <small>{lateBy('Dépassée', countLate(p.endsOn!, today, p.owner))}</small>}
         </div>
         <div data-alerte={f.over ? 'blocked' : undefined} className="is-wide">
           <dt>Budget</dt>

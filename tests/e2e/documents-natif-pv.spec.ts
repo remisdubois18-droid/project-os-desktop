@@ -177,6 +177,8 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await sheet.getByLabel('Votre commentaire').fill('Décision à présenter au comité du 14/10/2031.');
   await sheet.getByRole('button', { name: 'Publier' }).click();
   await expect(sheet.getByTestId('comments-block')).toContainText('Décision à présenter au comité du 14/10/2031.');
+  // Le commentaire paraît avant la fin de l'enregistrement ; le champ se vide à la fin.
+  await expect(sheet.getByLabel('Votre commentaire')).toHaveValue('');
   // Le visa reste sur la version 1.
   await expect(sheet.getByTestId('visa-panel')).toContainText('version 1');
   await page.keyboard.press('Escape');

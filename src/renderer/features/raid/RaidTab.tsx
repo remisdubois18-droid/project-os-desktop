@@ -97,13 +97,13 @@ function Rows({ section, ctx, columns, shown, late, ownerUnderTitle = false }: {
               </td>
               <td className="raid-title">
                 {r.title}
-                {late.has(r.id) && !shown.has('date') && <> <OverdueTag compact due={r.date ?? undefined} /></>}
+                {late.has(r.id) && !shown.has('date') && <> <OverdueTag compact due={r.date ?? undefined} who={r.assignee} /></>}
                 {ownerUnderTitle && !shown.has('assignee') && <span className="raid-owner">{r.assignee ?? 'Sans responsable'}</span>}
               </td>
               {visible.map((c) => (
                 <td key={c.key}>
                   {c.cell(r, shown)}
-                  {c.key === 'date' && late.has(r.id) && <> <OverdueTag compact due={r.date ?? undefined} /></>}
+                  {c.key === 'date' && late.has(r.id) && <> <OverdueTag compact due={r.date ?? undefined} who={r.assignee} /></>}
                 </td>
               ))}
             </tr>

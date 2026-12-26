@@ -171,10 +171,10 @@ function OrderButtons({ s, at, order, onOrder }: { s: EditableSlide; at: number;
   const lock = s.copyLock === undefined ? 'motif inconnu (version lue sans ce renseignement)' : s.copyLock;
   return (
     <span className="native-slide-order" style={{ display: 'inline-flex', gap: 4, marginLeft: 'auto' }}>
-      <Button size="sm" variant="ghost" disabled={at === 0} onClick={() => onOrder(moveSlide(order, at, -1))} aria-label={`Monter la diapositive ${n}`}>
+      <Button size="sm" variant="ghost" atEdge={at === 0} onClick={() => onOrder(moveSlide(order, at, -1))} aria-label={`Monter la diapositive ${n}`}>
         Monter
       </Button>
-      <Button size="sm" variant="ghost" disabled={at === order.length - 1} onClick={() => onOrder(moveSlide(order, at, 1))} aria-label={`Descendre la diapositive ${n}`}>
+      <Button size="sm" variant="ghost" atEdge={at === order.length - 1} onClick={() => onOrder(moveSlide(order, at, 1))} aria-label={`Descendre la diapositive ${n}`}>
         Descendre
       </Button>
       <Button size="sm" variant="ghost" disabled={lock !== null} title={lock !== null ? `Ne se duplique pas dans Project OS : ${lock}` : undefined} onClick={() => onOrder(duplicateSlide(order, at))} aria-label={`Dupliquer la diapositive ${n}`}>

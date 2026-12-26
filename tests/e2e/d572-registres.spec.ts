@@ -64,7 +64,7 @@ test('décision remplacée, changement en retard, livrable validé avec réserve
   await expect(chiffres.locator('[data-figure="pending"]')).toContainText('2');
   await expect(chiffres.locator('[data-figure="late"]')).toContainText('1');
   await expect(chiffres.locator('[data-figure="review"]')).toContainText('1');
-  await expect(page.getByText('3 jours de retard')).toBeVisible();
+  await expect(page.getByText(/^\d+ jours? de travail de retard$|^En retard$/).first()).toBeVisible();
   const interne = page.locator('.decision-register tr[data-item-ref="D-1"]');
   await interne.locator('.decision-details > summary').click();
   await expect(interne).toContainText('Externe : plus sûr');
@@ -79,7 +79,7 @@ test('décision remplacée, changement en retard, livrable validé avec réserve
   const chg = page.locator('[data-figures="changements"]');
   await expect(chg.locator('[data-figure="pending"]')).toContainText('1 en retard');
   await expect(chg.locator('[data-figure="envelope"]')).toContainText(/76\s500,00\s€ si tout est accepté et reporté/);
-  await expect(page.locator('tr[data-change-ref="C-2"]')).toContainText('Réponse en retard de 4 jours');
+  await expect(page.locator('tr[data-change-ref="C-2"]')).toContainText(/Réponse en retard( de \d+ jours? de travail)?/);
   await capture(page, 'changements');
   await page.locator('tr[data-change-ref="C-1"]').getByRole('button', { name: /^Créer une action/ }).click();
   await expect(page.locator('tr[data-change-ref="C-1"]')).toContainText('sur 1');

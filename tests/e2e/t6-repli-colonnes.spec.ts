@@ -40,7 +40,7 @@ test('replier, déplier, tout replier, tout déplier : nombres inchangés, large
   await page.getByRole('menuitem', { name: 'Replier la colonne' }).click();
   const band = col(page, doing).getByTestId('kanban-fold-open');
   await expect(band).toBeVisible();
-  await expect(band).toHaveAccessibleName('Déplier la colonne « En cours » (2 cartes)');
+  await expect(band).toHaveAccessibleName('En cours 2 cartes : déplier la colonne');
   await expect(band).toBeFocused();
   await expect(live(page)).toHaveText('Colonne « En cours » repliée.');
   await expect(band).toContainText('2 cartes sur 2 : limite atteinte');

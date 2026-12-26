@@ -379,10 +379,10 @@ function RisksEditor({ def, block, onBlock }: { def: MethodDefinition; block: Ri
                   <input id={fid(...lb, 'color')} aria-label={`Couleur du niveau ${l.label}`} value={l.color ?? ''} placeholder="#b91c1c" maxLength={32} onChange={(e) => setLevel(i, withOptional(l, 'color', e.target.value))} />
                 </td>
                 <td className="studio-row">
-                  <Button size="sm" variant="ghost" aria-label={`Monter le niveau ${l.label}`} disabled={i === 0} onClick={() => onBlock({ ...block, levels: move(block.levels, i, -1) })}>
+                  <Button size="sm" variant="ghost" aria-label={`Monter le niveau ${l.label}`} atEdge={i === 0} onClick={() => onBlock({ ...block, levels: move(block.levels, i, -1) })}>
                     ↑
                   </Button>
-                  <Button size="sm" variant="ghost" aria-label={`Descendre le niveau ${l.label}`} disabled={i === block.levels.length - 1} onClick={() => onBlock({ ...block, levels: move(block.levels, i, 1) })}>
+                  <Button size="sm" variant="ghost" aria-label={`Descendre le niveau ${l.label}`} atEdge={i === block.levels.length - 1} onClick={() => onBlock({ ...block, levels: move(block.levels, i, 1) })}>
                     ↓
                   </Button>
                   <Button size="sm" variant="danger" aria-label={`Retirer le niveau ${l.label}`} disabled={block.levels.length <= 1} onClick={() => onBlock({ ...block, levels: block.levels.filter((_, j) => j !== i) })}>
@@ -761,10 +761,10 @@ function MeetingTypeCard({ def, type, index, count, onChange, onRemove }: { def:
                 </option>
               ))}
             </select>
-            <Button size="sm" variant="ghost" aria-label={`Monter la section ${s.title}`} disabled={j === 0} onClick={() => onChange({ ...type, sections: move(type.sections, j, -1) })}>
+            <Button size="sm" variant="ghost" aria-label={`Monter la section ${s.title}`} atEdge={j === 0} onClick={() => onChange({ ...type, sections: move(type.sections, j, -1) })}>
               ↑
             </Button>
-            <Button size="sm" variant="ghost" aria-label={`Descendre la section ${s.title}`} disabled={j === type.sections.length - 1} onClick={() => onChange({ ...type, sections: move(type.sections, j, 1) })}>
+            <Button size="sm" variant="ghost" aria-label={`Descendre la section ${s.title}`} atEdge={j === type.sections.length - 1} onClick={() => onChange({ ...type, sections: move(type.sections, j, 1) })}>
               ↓
             </Button>
             <Button size="sm" variant="danger" aria-label={`Retirer la section ${s.title}`} disabled={type.sections.length <= 1} onClick={() => onChange({ ...type, sections: type.sections.filter((_, k) => k !== j) })}>

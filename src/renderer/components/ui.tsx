@@ -11,13 +11,15 @@ import { leaveAnswered, leaveField, typingWatch, watchWindow } from './window-ty
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
+/** `atEdge` : bouton de rangement arrivé au bord de la liste. Il est grisé et ne fait rien, mais garde le focus, que `disabled` perdrait. */
 export function Button({
   variant = 'secondary',
   size,
   className,
+  atEdge = false,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' }) {
-  return <button type="button" className={['btn', `btn-${variant}`, size === 'sm' ? 'btn-sm' : '', className ?? ''].join(' ').trim()} {...rest} />;
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm'; atEdge?: boolean }) {
+  return <button type="button" className={['btn', `btn-${variant}`, size === 'sm' ? 'btn-sm' : '', className ?? ''].join(' ').trim()} {...rest} {...(atEdge ? { 'aria-disabled': true, 'data-edge': '', onClick: undefined } : {})} />;
 }
 
 export function Badge({ children, tone, title }: { children: ReactNode; tone?: string; title?: string }) {

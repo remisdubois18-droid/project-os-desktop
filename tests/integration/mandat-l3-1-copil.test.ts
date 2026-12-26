@@ -167,6 +167,9 @@ describe('mandat-l3-1 — rapport d’un point choisi, données figées', () => 
     expect(n).toBe(11); // 12 jours ouvrés (11 novembre férié), moins le jeudi 5 fermé par l'équipe
     const line = `échéance 02/11/2026, ${n} jours de travail de retard`;
     expect(await word(w, point.id, 'r4.docx')).toContain(line);
+    // D-620 : en jours du calendrier, si la personne l'a choisi.
+    await w.app.call('ui.setPreferences', { scope: 'late', data: { format: 'project-os/ui-late', version: 1, unit: 'calendar' } });
+    expect(await word(w, point.id, 'r4-calendrier.docx')).toContain('échéance 02/11/2026, 17 jours de retard');
   }, 60_000);
 
   it('panne : point supprimé entre le choix et la préparation : `report.get` le dit introuvable (l’écran ne prend jamais un autre point)', async () => {
