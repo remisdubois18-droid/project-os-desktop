@@ -8,10 +8,14 @@
  *   formule matricielle, cellules fusionnées, liste de validation, objet « Tableau », booléen, erreur, deux feuilles
  *   modifiables, une feuille protégée, une feuille masquée.
  * Variantes : `.pptm` et `.xlsm` (type principal « avec macros »), et une présentation de plus de 16 Mio.
+ * La présentation suit le format d'assez près pour que le vrai PowerPoint l'ouvre (recette du 26/12/2026).
  * Des fichiers écrits par PowerPoint et Excel eux-mêmes restent à jouer en recette Windows (Q12).
  */
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { PNG_1X1, writeZip } from './odf-builder';
+import { FORMAT_STYLES } from './pptx-builder';
 
 const DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
@@ -93,14 +97,14 @@ export function recuSlide3(): string {
 export function recuNotes(lines: string[]): string {
   const image = '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Image de la diapositive 1"/><p:cNvSpPr/><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp>';
   const body = shape(3, 'Espace réservé des notes 2', 'type="body" idx="1"', lines.map((l) => pp(r(l))).join(''));
-  const num = shape(4, 'Espace réservé du numéro 3', 'type="sldNum" idx="5"', '<a:p><a:fld id="{1}" type="slidenum"><a:rPr lang="fr-FR"/><a:t>1</a:t></a:fld></a:p>');
+  const num = shape(4, 'Espace réservé du numéro 3', 'type="sldNum" idx="5"', '<a:p><a:fld id="{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}" type="slidenum"><a:rPr lang="fr-FR"/><a:t>1</a:t></a:fld></a:p>');
   return `${DECL}<p:notes ${NS}><p:cSld>${spTree(image + body + num)}</p:cSld></p:notes>`;
 }
 
 const LAYOUT = `${DECL}<p:sldLayout ${NS} type="obj" preserve="1"><p:cSld name="Titre et contenu">${spTree(shape(2, 'Titre 1', 'type="title"', pp(r('Modifiez le style du titre'))))}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
 const MASTER = `${DECL}<p:sldMaster ${NS}><p:cSld>${spTree(shape(2, 'Pied de page', 'type="ftr" idx="11"', pp(r('Pied fixe du masque'))))}</p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`;
-const THEME = `${DECL}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Thème du partenaire"><a:themeElements><a:clrScheme name="P"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="44546A"/></a:dk2><a:lt2><a:srgbClr val="E7E6E6"/></a:lt2><a:accent1><a:srgbClr val="4472C4"/></a:accent1><a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3><a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5><a:accent6><a:srgbClr val="70AD47"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="P"><a:majorFont><a:latin typeface="${DECLARED_FONT}"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="P"><a:fillStyleLst/><a:lnStyleLst/><a:effectStyleLst/><a:bgFillStyleLst/></a:fmtScheme></a:themeElements></a:theme>`;
-const CHART = `${DECL}<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${R}"><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>Charge par lot</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:barChart><c:barDir val="col"/><c:ser><c:idx val="0"/><c:order val="0"/><c:val><c:numRef><c:f>Feuil1!$B$2:$B$3</c:f></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart><c:externalData r:id="rId1"/></c:chartSpace>`;
+const THEME = `${DECL}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Thème du partenaire"><a:themeElements><a:clrScheme name="P"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="44546A"/></a:dk2><a:lt2><a:srgbClr val="E7E6E6"/></a:lt2><a:accent1><a:srgbClr val="4472C4"/></a:accent1><a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3><a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5><a:accent6><a:srgbClr val="70AD47"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="P"><a:majorFont><a:latin typeface="${DECLARED_FONT}"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="P">${FORMAT_STYLES}</a:fmtScheme></a:themeElements></a:theme>`;
+const CHART = `${DECL}<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${R}"><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>Charge par lot</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:barChart><c:barDir val="col"/><c:ser><c:idx val="0"/><c:order val="0"/><c:val><c:numRef><c:f>Feuil1!$B$2:$B$3</c:f></c:numRef></c:val></c:ser><c:axId val="111111111"/><c:axId val="222222222"/></c:barChart><c:catAx><c:axId val="111111111"/><c:scaling/><c:delete val="0"/><c:axPos val="b"/><c:crossAx val="222222222"/></c:catAx><c:valAx><c:axId val="222222222"/><c:scaling/><c:delete val="0"/><c:axPos val="l"/><c:crossAx val="111111111"/></c:valAx></c:plotArea></c:chart><c:externalData r:id="rId1"/></c:chartSpace>`;
 
 export interface RecuPptxOptions {
   main?: string;
@@ -141,8 +145,8 @@ export function recuPptxEntries(o: RecuPptxOptions = {}): Part[] {
     text('ppt/notesSlides/_rels/notesSlide2.xml.rels', rels([['rId1', 'slide', '../slides/slide1.xml']])),
     text('ppt/charts/chart1.xml', CHART),
     text('ppt/charts/_rels/chart1.xml.rels', rels([['rId1', 'package', '../embeddings/Classeur_Microsoft_Excel.xlsx']])),
-    // Classeur du graphique : octets fixes (jamais réécrits ni analysés).
-    text('ppt/embeddings/Classeur_Microsoft_Excel.xlsx', Buffer.from('504b0304' + 'ab'.repeat(64), 'hex')),
+    // Classeur du graphique : un vrai classeur (PowerPoint l'exige), octets fixes, jamais réécrits ni analysés.
+    text('ppt/embeddings/Classeur_Microsoft_Excel.xlsx', readFileSync(join(__dirname, 'tableur', 'note.xlsx'))),
     text('ppt/media/image1.png', PNG_1X1),
     ...(o.bigMedia ? [text('ppt/media/gros.bin', randomBytes(o.bigMedia))] : []),
     text('ppt/slideLayouts/slideLayout1.xml', LAYOUT),

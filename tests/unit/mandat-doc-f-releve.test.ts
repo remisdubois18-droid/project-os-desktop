@@ -82,18 +82,30 @@ describe('Relevé sur des paires de paquets « façon Word »', () => {
   });
 
   it('repères de session de Word (nouveaux à chaque conversion) : rien n’est « modifié » ; un vrai changement, ou les mêmes mots dans le texte, le restent', () => {
-    const word = (name: string, o: { mark: string; ids: boolean; text: string }) =>
+    const word = (name: string, o: { mark: string; ids: boolean; text: string; reply?: boolean }) =>
       zip(name, [
         ['[Content_Types].xml', '<Types/>'],
-        ['word/document.xml', `<w:document><w:p w:rsidR="${o.mark}" w:rsidRDefault="${o.mark}"${o.ids ? ` w14:paraId="${o.mark}" w14:textId="77777777"` : ''}><w:r><w:t>${o.text}</w:t></w:r></w:p></w:document>`],
+        ['word/document.xml', `<w:document><w:p w:rsidR="${o.mark}" w:rsidRDefault="${o.mark}"${o.ids ? ` w14:paraId="${o.mark}" w14:textId="77777777"` : ''}><w:r><w:pict${o.ids ? ` w14:anchorId="${o.mark}"` : ''}/><w:t>${o.text}</w:t></w:r></w:p></w:document>`],
+        ['word/commentsExtended.xml', `<w15:commentsEx><w15:commentEx w15:paraId="${o.mark}" w15:done="0"/>${o.reply ? `<w15:commentEx w15:paraId="${o.mark}" w15:paraIdParent="${o.mark}" w15:done="0"/>` : ''}</w15:commentsEx>`],
         ['word/settings.xml', `<w:settings><w:zoom w:percent="100"/><w:rsids><w:rsidRoot w:val="${o.mark}"/><w:rsid w:val="${o.mark}"/></w:rsids>${o.ids ? `<w14:docId w14:val="${o.mark}"/>` : ''}<w15:docId w15:val="{${o.mark}-0000}"/></w:settings>`],
       ]);
     const first = word('mot1.docx', { mark: '00A1B2C3', ids: true, text: 'Réunion à préparer' });
     const again = word('mot2.docx', { mark: '00D4E5F6', ids: false, text: 'Réunion à préparer' });
-    expect(statuses(first, again)).toMatchObject({ text: 'identical', structure: 'identical' });
+    expect(statuses(first, again)).toMatchObject({ text: 'identical', comments: 'identical', structure: 'identical' });
+    const replied = (name: string, mark: string) => word(name, { mark, ids: true, text: 'Réunion à préparer', reply: true });
+    expect(statuses(replied('rep1.docx', '00A1B2C3'), replied('rep2.docx', '00D4E5F6'))).toMatchObject({ comments: 'identical' });
+    expect(statuses(first, replied('rep3.docx', '00A1B2C3'))).toMatchObject({ comments: 'modified' });
     expect(statuses(first, word('mot3.docx', { mark: '00D4E5F6', ids: false, text: 'Réunion à reporter' }))).toMatchObject({ text: 'modified', structure: 'identical' });
     const quoted = (mark: string) => word(`cite-${mark}.docx`, { mark: '00A1B2C3', ids: true, text: `voir w:rsidR="${mark}"` });
     expect(statuses(quoted('01'), quoted('02'))).toMatchObject({ text: 'modified' });
+  });
+
+  it('table des polices : une police mieux décrite par le poste n’est pas un changement ; une police ajoutée en est un', () => {
+    const fonts = (name: string, body: string) => zip(name, [['[Content_Types].xml', '<Types/>'], ['word/fontTable.xml', `<w:fonts>${body}</w:fonts>`]]);
+    const unknown = fonts('pol1.docx', '<w:font w:name="Aptos"><w:panose1 w:val="00000000000000000000"/><w:notTrueType/><w:pitch w:val="default"/></w:font>');
+    const known = '<w:font w:name="Aptos"><w:panose1 w:val="020B0004020202020204"/><w:charset w:val="00"/><w:pitch w:val="variable"/><w:sig w:usb0="20000287"/></w:font>';
+    expect(statuses(unknown, fonts('pol2.docx', known))).toMatchObject({ styles: 'identical' });
+    expect(statuses(unknown, fonts('pol3.docx', `${known}<w:font w:name="Arial"/>`))).toMatchObject({ styles: 'modified' });
   });
 
   it('en-tête seul changé : « En-têtes et pieds » modifiée (header1 modifiée, footer1 identique), le reste identique', () => {
