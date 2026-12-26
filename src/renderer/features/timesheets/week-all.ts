@@ -134,6 +134,7 @@ export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () =
   const listed = (await call('projects.list', { status: ['active'] }))
     .filter((p) => p.handedBack === undefined)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }) || (a.id < b.id ? -1 : 1));
+  ensureLatest(isLatest);
   // La liste des personnes n'annonce pas ses changements : elle entre dans ce qui décide de relire (« moi », noms, « en charge »).
   const known = cache && JSON.stringify([weekOf, toIsoDate(new Date()), await Promise.all([call('people.list', undefined), call('profile.get')]).catch(() => cache.forgetAll())]);
   ensureLatest(isLatest);
