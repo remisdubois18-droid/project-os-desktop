@@ -79,6 +79,8 @@ export function TemplateEditor(props: TemplateEditorProps) {
   const read = useQuery(() => call('documents.readTemplateContent', { versionId }), [versionId], () => false);
   const [resumed, setResumed] = useState<Resumed | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  /** Une fois enregistré, un ancien brouillon ne se rapporte plus au contenu lu : il reste gardé et se propose à la réouverture. */
+  const [written, setWritten] = useState(false);
   const content = read.data;
   if (!content) return <div className="page">{read.error ? <ErrorBanner error={read.error} /> : <Spinner />}</div>;
   if (!content.editable) {
@@ -92,19 +94,19 @@ export function TemplateEditor(props: TemplateEditorProps) {
   return (
     <div className="page template-editor" data-testid="template-editor">
       {refused && <ErrorBanner error={{ message: refused }} />}
-      {!resumed && (
+      {!resumed && !written && (
         <WaitingDrafts kind="template" subjectId={versionId} onResume={(copy) => {
           const found = resumedTemplate(copy, content);
           if (typeof found === 'string') setRefused(found);
           else setResumed(found);
         }} />
       )}
-      <Body key={resumed?.id ?? 'new'} {...props} start={content} resumed={resumed} />
+      <Body key={resumed?.id ?? 'new'} {...props} start={content} resumed={resumed} onSaved={() => setWritten(true)} />
     </div>
   );
 }
 
-function Body({ templateId, minutes = false, onClose, start, resumed }: TemplateEditorProps & { start: TemplateContent; resumed: Resumed | null }) {
+function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }: TemplateEditorProps & { start: TemplateContent; resumed: Resumed | null; onSaved: () => void }) {
   const runner = useRunner();
   const { run, busy, error } = runner;
   const detail = useQuery(() => call('documents.getTemplate', { templateId }), [templateId], concernsDocuments(null));
@@ -128,6 +130,8 @@ function Body({ templateId, minutes = false, onClose, start, resumed }: Template
   const [slideOrder, setSlideOrder] = useState<string[] | null>(resumed?.slideOrder ?? null);
   const [cellDraft, setCellDraft] = useState<Record<string, string>>(resumed?.cellDraft ?? {});
   const [saving, setSaving] = useState(false);
+  /** Dernier enregistrement avant de fermer : rien ne s'écrit pendant ce temps, ce serait perdu. */
+  const [ending, setEnding] = useState(false);
 
   const word = start.format === 'docx';
   const latest = useRef({ draft, pictures, design, bindings });
@@ -161,8 +165,10 @@ function Body({ templateId, minutes = false, onClose, start, resumed }: Template
     stamp,
     read: () => {
       const { draft: blocks, pictures: known, design: composed, bindings: linked } = latest.current;
+      const own = word ? ranked(blocks) : [];
       const added = newPictures(blocks.map((x) => x.block), known);
-      const kept: Kept = { v: 1, sha256: saved.sha256, draft: word ? (ranked(blocks) ?? blocks) : [], pictures: Object.fromEntries(added.map((x) => [x.id, known[x.id]!])), design: composed, slideDraft, slideOrder, cellDraft, bindings: linked };
+      // Sans rangs sûrs, l'empreinte vide fait refuser la reprise : mieux vaut cela que des blocs mélangés.
+      const kept: Kept = { v: 1, sha256: own ? saved.sha256 : '', draft: own ?? blocks, pictures: Object.fromEntries(added.map((x) => [x.id, known[x.id]!])), design: composed, slideDraft, slideOrder, cellDraft, bindings: linked };
       return JSON.stringify(kept);
     },
     adopted: resumed?.id,
@@ -190,7 +196,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed }: Template
 
   const saveOnce = async (): Promise<string | null> => {
     await page.current?.settled();
-    const sent = latest.current;
+    const sent = { ...latest.current };
     // Texte ou cellules d'un fichier venu d'ailleurs : rien ne s'y écrit pendant l'envoi, la réponse les remplace.
     const hold = !word && !design;
     const at = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -204,6 +210,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed }: Template
       if (at) window.setTimeout(() => at.isConnected && at.focus({ preventScroll: true }), 0);
     }
     if (!done) return null;
+    onSaved();
     // Brouillon suivant d'une version publiée : la copie de l'ancien n'a plus lieu d'être.
     if (done.versionId !== saved.versionId) copy.drop();
     setSaved(done);
@@ -255,26 +262,27 @@ function Body({ templateId, minutes = false, onClose, start, resumed }: Template
     copy.drop();
     onClose(saved.versionId);
   };
-  const finish = async () => {
-    const id = unsaved ? await save() : saved.versionId;
-    if (!id) return;
+  /** Mène un geste qui ferme l'écriture ; s'il échoue, l'écriture reprend. */
+  const ended = async (step: () => Promise<string | null>) => {
+    setEnding(true);
+    const id = await step();
+    if (!id) return setEnding(false);
     copy.drop();
     onClose(id);
   };
+  const finish = () => ended(async () => (unsaved ? save() : saved.versionId));
 
   /** Publier d'ici : la version enregistrée devient utilisable dans les projets. Un refus dit ce qui manque et laisse l'écriture ouverte. */
-  const publish = async () => {
+  const publish = () => ended(async () => {
     const id = unsaved ? await save() : saved.versionId;
-    if (!id) return;
+    if (!id) return null;
     const done = await run(async () => {
       const check = await call('documents.validateBindings', { versionId: id });
       if (!check.valid) throw new ApiError('VALIDATION', `Le modèle est enregistré, mais pas encore publié. ${check.issues.find((i) => i.severity === 'error')?.message ?? ''}`.trim());
       return call('documents.publishTemplateVersion', { versionId: id });
     }, 'Modèle publié : il est proposé dans les projets');
-    if (!done) return;
-    copy.drop();
-    onClose(id);
-  };
+    return done ? id : null;
+  });
 
   /* ---------------------------------------------------------------- Données */
   const t = detail.data;
@@ -339,7 +347,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed }: Template
           <ul>{saved.losses.map((l, i) => <li key={i}>{l}</li>)}</ul>
         </div>
       )}
-      <div className="template-editor-body">
+      <div className="template-editor-body" inert={ending}>
         <div className="template-canvas" onFocusCapture={field.onFocus} inert={saving}>
           {word && (
             <PagePictures pictures={pictures}>

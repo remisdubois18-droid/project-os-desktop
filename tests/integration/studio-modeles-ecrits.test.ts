@@ -128,6 +128,34 @@ describe('modifier un modèle', () => {
     expect(saved.sheets![0]!.rows[0]!.cells[0]!.text).toBe('Corrigé ici');
   });
 
+  it('la composition renommée par un autre logiciel ne passe pas dans le fichier modifié', async () => {
+    const t = await create('xlsx', 'suivi');
+    const exported = join(env.root, 'modele.xlsx');
+    await app.call('documents.exportTemplateFile', { versionId: t.versions[0]!.id, targetPath: exported });
+    const renamed = join(env.root, 'renomme.xlsx');
+    const moved = (text: string) => text.replaceAll(DESIGN_PART.split('/').at(-1)!, 'item1.xml');
+    writeFileSync(renamed, packageBytes(entriesOf(exported).map((e) => (e.name === DESIGN_PART ? { name: 'customXml/item1.xml', data: e.data } : /\.(rels|xml)$/.test(e.name) ? { name: e.name, data: Buffer.from(moved(e.data.toString('utf8'))) } : e)), ['[Content_Types].xml']));
+    const other = await app.call('documents.importTemplate', { sourcePath: renamed, name: 'Renommé', methodKey, typeKey });
+    const c = await open(other);
+    const saved = await app.call('documents.saveTemplateContent', { versionId: c.versionId, baseSha256: c.sha256, bindings: [], cells: [{ sheet: c.sheets![0]!.name, ref: 'A1', value: 'Ici' }] });
+    const out = join(env.root, 'sortie.xlsx');
+    await app.call('documents.exportTemplateFile', { versionId: saved.versionId, targetPath: out });
+    expect(entriesOf(out).map((e) => e.data.toString('utf8')).join('\n')).not.toContain('urn:project-os:template-design');
+  });
+
+  it('les longues notes de l’orateur sont écrites en entier, champ final compris ; trop de lignes sont refusées', async () => {
+    const t = await create('pptx', 'vide');
+    const c = await open(t);
+    const design = structuredClone(c.design!);
+    const put = insertScalar([], new Set(), catalog.scalars.find((s) => s.source === 'project.code')!);
+    if (design.kind === 'pptx') design.slides[0]!.notes = `${'mot '.repeat(500)}fin ${put.text}`;
+    const saved = await app.call('documents.saveTemplateContent', { versionId: c.versionId, baseSha256: c.sha256, bindings: put.bindings, design });
+    expect(saved.bindings).toEqual(put.bindings);
+    const many = structuredClone(design);
+    if (many.kind === 'pptx') many.slides[0]!.notes = 'ligne\n'.repeat(70);
+    await expect(app.call('documents.saveTemplateContent', { versionId: c.versionId, baseSha256: saved.sha256, bindings: [], design: many })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
   it('un contenu qui n’est pas celui du format est refusé', async () => {
     const c = await open(await create('docx', 'vide'));
     await expect(app.call('documents.saveTemplateContent', { versionId: c.versionId, baseSha256: c.sha256, bindings: [], cells: [] })).rejects.toMatchObject({ code: 'VALIDATION' });

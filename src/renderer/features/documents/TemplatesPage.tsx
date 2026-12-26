@@ -405,7 +405,12 @@ export function TemplatesPage() {
   useEffect(() => {
     if (!wanted) return;
     void call('documents.readTemplateContent', { versionId: wanted }).then(
-      (c) => afterLeaveGuards(() => setWriting({ templateId: c.templateId, versionId: c.versionId, minutes: false })),
+      (c) =>
+        afterLeaveGuards(() => {
+          setMessage(null);
+          setCreating(null);
+          setWriting({ templateId: c.templateId, versionId: c.versionId, minutes: false });
+        }),
       () => undefined,
     );
   }, [route, wanted]);

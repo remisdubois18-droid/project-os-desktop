@@ -372,12 +372,29 @@ const NOTES_MASTER =
   `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="fr-FR"/></a:p></p:txBody></p:sp>` +
   `</p:spTree></p:cSld>${CLR_MAP}</p:notesMaster>`;
 
+/** Paragraphe trop long pour une ligne : coupé entre deux mots, jamais dans un champ `{{…}}`, sans rien perdre. */
+function shortLines(line: string): string[] {
+  const out: string[] = [];
+  let rest = line;
+  while (rest.length > DECK_TEXT_MAX) {
+    const head = rest.slice(0, DECK_TEXT_MAX);
+    const open = head.lastIndexOf('{{');
+    const limit = open > head.lastIndexOf('}}') && open > 0 ? open : DECK_TEXT_MAX;
+    const space = rest.lastIndexOf(' ', limit);
+    const at = space > 0 ? space : limit;
+    out.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  return [...out, rest];
+}
+
 /** Lignes des notes : une par paragraphe, chacune ramenée à une ligne et bornée ; au plus `DECK_NOTES_LINES_MAX`. */
 function notesLines(notes: string): string[] {
   const lines = notes
     .split(/\r?\n/)
     .map((l) => l.replace(/\s+/g, ' ').trim())
-    .filter((l) => l !== '');
+    .filter((l) => l !== '')
+    .flatMap(shortLines);
   return lines.length > DECK_NOTES_LINES_MAX ? [...lines.slice(0, DECK_NOTES_LINES_MAX - 1), '…'] : lines;
 }
 

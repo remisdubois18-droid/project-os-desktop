@@ -41,8 +41,9 @@ export const columnRemoved = (s: SheetDesign, at: number): SheetDesign => ({ ...
 
 /** Nom de feuille accepté par Excel et libre dans ce classeur ; `otherwise` si rien n'en reste. */
 export function sheetName(wanted: string, taken: readonly string[], otherwise: string): string {
-  const clean = wanted.replace(/[[\]:*?/\\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^'+|'+$/g, '').slice(0, 31).trim() || otherwise;
-  const used = new Set(taken.map((t) => t.toLowerCase()));
+  const clean = wanted.replace(/[[\]:*?/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31).replace(/^[' ]+|[' ]+$/g, '') || otherwise;
+  // « History » est un nom réservé par Excel.
+  const used = new Set(['history', ...taken.map((t) => t.toLowerCase())]);
   if (!used.has(clean.toLowerCase())) return clean;
   for (let n = 2; ; n++) {
     const next = `${clean.slice(0, 31 - String(n).length - 1).trim()} ${n}`;

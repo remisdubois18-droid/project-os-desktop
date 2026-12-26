@@ -82,6 +82,8 @@ describe('composer', () => {
   it('un nom de feuille reste valable et unique', () => {
     expect(sheetName('Suivi', ['Suivi'], 'Feuille')).not.toBe('Suivi');
     expect(sheetName('a/b:c', [], 'Feuille')).not.toMatch(/[/:]/);
+    expect(sheetName("abcdefghijklmnopqrstuvwxyz1234'abc", [], 'Feuille')).toBe('abcdefghijklmnopqrstuvwxyz1234');
+    expect(sheetName('History', [], 'Feuille')).toBe('History 2');
     expect(new Set(addSheet(workbook()).sheets.map((s) => s.name)).size).toBe(2);
   });
   it('une liste posée finit la feuille ; la suivante va sur une autre feuille', () => {

@@ -104,7 +104,7 @@ export const designParts = (d: TemplateDesign): DesignPart[] => (d.kind === 'xls
 /* ------------------------------------------------------------------ Composition gardée dans le fichier */
 
 export const DESIGN_PART = 'customXml/projectos-design.xml';
-const DESIGN_NS = 'urn:project-os:template-design';
+export const DESIGN_NS = 'urn:project-os:template-design';
 const DESIGN_REL_ID = 'rIdProjectOsDesign';
 /** Partie principale et ses relations : la composition y est rattachée, sinon Office la jugerait perdue. */
 export const designRelsPart = (kind: TemplateDesign['kind']): string => (kind === 'xlsx' ? 'xl/_rels/workbook.xml.rels' : 'ppt/_rels/presentation.xml.rels');

@@ -15,7 +15,7 @@ export type CreatedFormat = (typeof CREATED_FORMATS)[number];
 /** Origine écrite d'un modèle créé ici (`originRef`), pour le distinguer d'un fichier importé. */
 export const CREATED_HERE = 'Créé dans Project OS';
 
-export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000 } as const;
+export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50 } as const;
 const L = TEMPLATE_DESIGN_LIMITS;
 
 const plain = (max: number) => z.string().max(max, `Un texte dépasse ${max.toLocaleString('fr-FR')} caractères.`);
@@ -40,7 +40,9 @@ const sheetSchema = z.strictObject({
 });
 
 const title = cellText;
-const notes = plain(L.notes).optional();
+const notes = plain(L.notes)
+  .refine((t) => t.split('\n').filter((l) => l.trim()).length <= L.notesLines, `Les notes d’une diapositive comptent au plus ${L.notesLines} lignes.`)
+  .optional();
 const slideSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('title'), title, subtitle: cellText.optional(), notes }),
   z.strictObject({ kind: z.literal('bullets'), title, items: z.array(cellText).max(L.bullets, `Une diapositive compte au plus ${L.bullets} lignes de texte.`), notes }),
