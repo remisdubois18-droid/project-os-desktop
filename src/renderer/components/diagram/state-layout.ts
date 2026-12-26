@@ -35,7 +35,7 @@ export function layoutStates(boxes: readonly StateBox[], arrows: readonly StateA
 
 function place(boxes: readonly StateBox[], arrows: readonly StateArrow[], rankdir: 'LR' | 'TB'): StateLayout {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir, nodesep: 28, ranksep: 34, edgesep: 14, marginx: MARGIN, marginy: MARGIN });
+  g.setGraph({ rankdir, nodesep: 28, ranksep: 24, edgesep: 14, marginx: MARGIN, marginy: MARGIN });
   g.setDefaultEdgeLabel(() => ({}));
   for (const b of boxes) g.setNode(b.id, { width: b.w, height: b.h });
   for (const a of arrows) g.setEdge(a.from, a.to, { width: a.w, height: a.h, labelpos: 'c' });
