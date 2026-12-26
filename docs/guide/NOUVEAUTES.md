@@ -241,6 +241,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un total du budget est toujours la somme des montants affichés. L’avancement compte les actions, les livrables, les jalons et les documents.
 - Un Gantt qui commence dans le futur s’ouvre toujours avec ses dates et ses flèches.
 - Quand un antivirus ou une sauvegarde tient un fichier de l’équipe, l’écran le dit, et l’échange reprend tout seul.
+- Un code d’invitation saisi aussitôt n’est plus refusé : Project OS cherche l’invitation pendant vingt secondes.
 - Un fichier provisoire tenu par l’antivirus ne fait plus échouer une opération réussie sur un document.
 - Une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
 - Les grands projets s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez.
