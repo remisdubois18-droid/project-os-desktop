@@ -1,0 +1,65 @@
+/**
+ * Accueil du Studio (D-625) : un geste par chose à créer, puis les derniers modèles et brouillons. Les gestes s'ouvrent dans
+ * leur propre page (« Modèles de documents », « Méthodes ») : rien n'est créé ici.
+ */
+import { useContext } from 'react';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { formatDayOf } from '../../components/dates';
+import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { NavigationContext, type Route } from '../../shell/navigation';
+import { useMessageTemplates } from '../../components/message-templates';
+import { CreateCard } from '../../components/CreateCard';
+import { recentItems } from './recent';
+
+const create = (what: string): Route => ({ kind: 'section', key: 'documents', anchor: `creer-${what}` });
+
+const CARDS: readonly { key: string; label: string; hint: string; route: Route }[] = [
+  { key: 'docx', label: 'Modèle Word', hint: 'Note, fiche, procédure, compte rendu', route: create('docx') },
+  { key: 'xlsx', label: 'Modèle Excel', hint: 'Tableau de suivi, grille à remplir', route: create('xlsx') },
+  { key: 'pptx', label: 'Modèle PowerPoint', hint: 'Point d’avancement, demande de décision', route: create('pptx') },
+  { key: 'message', label: 'Modèle de message', hint: 'Mail, Teams, relance, invitation', route: create('message') },
+  { key: 'method', label: 'Méthode de projet', hint: 'Étapes, champs, statuts et règles', route: { kind: 'section', key: 'studio' } },
+];
+
+export function StudioHomePage() {
+  const navigate = useContext(NavigationContext)?.navigate;
+  const templates = useQuery(() => call('documents.listTemplates', {}), [], (n) => n.some((x) => x.entityKind === 'document_template'));
+  const messages = useMessageTemplates();
+  const methods = useQuery(() => call('methods.list'), [], (n) => n.some((x) => x.entityKind === 'method'));
+  const error = templates.error ?? messages.error ?? methods.error;
+  const loaded = !!templates.data && !!messages.data && !!methods.data;
+  const recent = recentItems(templates.data ?? [], messages.data ?? [], methods.data ?? []);
+  return (
+    <div className="page studio-home">
+      <header className="page-header">
+        <h1>Que voulez-vous créer ?</h1>
+      </header>
+      <div className="studio-home-cards">
+        {CARDS.map((c) => (
+          <CreateCard key={c.key} kind={c.key} label={c.label} hint={c.hint} onClick={() => navigate?.(c.route)} />
+        ))}
+      </div>
+      <section aria-labelledby="studio-home-recent">
+        <h2 id="studio-home-recent">Modifiés récemment</h2>
+        <ErrorBanner error={error} />
+        {!loaded && !error && <Spinner />}
+        {loaded && recent.length === 0 && <EmptyState title="Rien à reprendre pour l’instant">Vos modèles et vos brouillons de méthode s’afficheront ici.</EmptyState>}
+        {recent.length > 0 && (
+          <ul className="studio-home-recent">
+            {recent.map((r) => (
+              <li key={r.id}>
+                <button type="button" onClick={() => navigate?.(r.route)}>
+                  <span className="studio-home-title">{r.title}</span>
+                  <span className="small muted">{r.kind}</span>
+                  <span>{r.draft && <Badge tone="info">À finir</Badge>}</span>
+                  <span className="small muted">{formatDayOf(r.at)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -18,6 +18,7 @@ export function useReferenceMethods() {
   return useQuery(async () => {
     const all = await call('methods.list');
     const byKey = new Map<string, MethodVersionSummary>();
+    const projects = new Map<string, number>();
     for (const m of all) {
       const cur = byKey.get(m.key);
       const better =
@@ -25,9 +26,15 @@ export function useReferenceMethods() {
         (m.status === 'published' && cur.status !== 'published') ||
         (m.status === cur.status && compareSemver(m.version, cur.version) > 0);
       if (better) byKey.set(m.key, m);
+      projects.set(m.key, (projects.get(m.key) ?? 0) + m.projectCount);
     }
-    return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    return [...byKey.values()].map((m) => ({ ...m, projectCount: projects.get(m.key) ?? 0 })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   }, [], exceptProjectContent);
+}
+
+/** Méthode qui sert au plus grand nombre de projets ; `null` si aucun projet n'existe encore. */
+export function mostUsed<T extends Pick<MethodVersionSummary, 'projectCount'>>(methods: readonly T[]): T | null {
+  return methods.reduce<T | null>((best, m) => (m.projectCount > (best?.projectCount ?? 0) ? m : best), null);
 }
 
 export interface Association {

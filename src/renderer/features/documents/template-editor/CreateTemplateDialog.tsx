@@ -1,12 +1,12 @@
 /** « Créer un modèle » (D-622, D-623) : un nom, un point de départ, une méthode facultative ; l'écriture s'ouvre ensuite. */
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { TemplateDetail } from '../../../../core/contracts/api/documents';
 import type { CreatedFormat } from '../../../../core/contracts/api/documents-template-editor';
 import { starterContent, TEMPLATE_STARTERS } from '../../../../core/documents/template-starters';
 import { call } from '../../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { AssociationFields, type Association } from '../AssociationFields';
+import { AssociationFields, mostUsed, useReferenceMethods, type Association } from '../AssociationFields';
 
 export const KIND_NAMES: Record<CreatedFormat, { title: string; file: string }> = {
   docx: { title: 'Créer un modèle Word', file: 'un vrai fichier Word' },
@@ -20,6 +20,15 @@ export function CreateTemplateDialog({ format, onClose, onCreated }: { format: C
   const [starter, setStarter] = useState(starters[0]!.key);
   const [association, setAssociation] = useState<Association | null>(null);
   const { run, error, busy } = useRunner();
+  // Méthode déjà choisie : celle du plus grand nombre de projets. Sans elle, le modèle ne peut ni recevoir de données ni être publié.
+  const methods = useReferenceMethods();
+  const chosen = useRef(false);
+  useEffect(() => {
+    if (chosen.current || !methods.data) return;
+    chosen.current = true;
+    const most = mostUsed(methods.data);
+    if (most) setAssociation({ methodKey: most.key, typeKey: '' });
+  }, [methods.data]);
   const submitting = useRef(false);
   const id = `template-new-${format}`;
 
@@ -70,7 +79,15 @@ export function CreateTemplateDialog({ format, onClose, onCreated }: { format: C
             </label>
           ))}
         </fieldset>
-        <AssociationFields idPrefix={id} value={association} onChange={setAssociation} allowNone />
+        <AssociationFields
+          idPrefix={id}
+          value={association}
+          onChange={(next) => {
+            chosen.current = true;
+            setAssociation(next);
+          }}
+          allowNone
+        />
         <p className="muted small">Le modèle est {KIND_NAMES[format].file} : il s’ouvre aussi sans Project OS.</p>
       </form>
     </Modal>

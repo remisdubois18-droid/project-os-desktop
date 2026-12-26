@@ -7,15 +7,17 @@ import { COMMUNICATION_FORMAT_LABELS, COMMUNICATION_FORMATS, COMMUNICATION_VARIA
 import type { MessageTemplate } from '../../../core/contracts/api/communications';
 import { COMMUNICATION_BODY_MAX, COMMUNICATION_SUBJECT_MAX, COMMUNICATION_TITLE_MAX } from '../../../core/contracts/api/communications';
 import { call } from '../../api/client';
-import { useQuery } from '../../api/hooks';
+import { useMessageTemplates } from '../../components/message-templates';
 import { formatDateTime } from '../../components/dates';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 
-export const useMessageTemplates = (includeArchived = false) => useQuery(() => call('communications.listTemplates', includeArchived ? { includeArchived } : {}), [includeArchived], (n) => n.some((x) => x.entityKind === 'message_template'));
 
 const EMPTY = 'vide';
+
+/** Objet tel qu'on le lit : « {{projet}} » devient « [Projet] ». */
+export const readable = (text: string) => text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (whole, name: string) => { const v = COMMUNICATION_VARIABLES.find((x) => x.name === name); return v ? `[${v.label}]` : whole; });
 
 export function CreateMessageDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (t: MessageTemplate) => void }) {
   const [title, setTitle] = useState('');
@@ -73,7 +75,7 @@ export function MessageTemplatesList({ onOpen }: { onOpen: (t: MessageTemplate) 
             <li key={t.id} data-message={t.title}>
               <button type="button" className="documents-row" onClick={() => onOpen(t)} disabled={t.archived}>
                 <span className="documents-row-title">{t.title} {t.archived && <Badge tone="muted">Archivé</Badge>}</span>
-                <span className="documents-row-meta small">{t.subject ? `Objet : ${t.subject}` : 'Sans objet'} · modifié le {formatDateTime(t.updatedAt)}, {t.updatedBy}</span>
+                <span className="documents-row-meta small">{t.subject ? `Objet : ${readable(t.subject)}` : 'Sans objet'} · modifié le {formatDateTime(t.updatedAt)}, {t.updatedBy}</span>
               </button>
               <Button size="sm" disabled={busy} aria-label={`${t.archived ? 'Restaurer' : 'Archiver'} ${t.title}`} onClick={() => void run(() => call('communications.archiveTemplate', { id: t.id, archived: !t.archived }), t.archived ? 'Modèle restauré' : 'Modèle archivé')}>
                 {t.archived ? 'Restaurer' : 'Archiver'}

@@ -262,6 +262,20 @@ function Body({ templateId, minutes = false, onClose, start, resumed }: Template
     onClose(id);
   };
 
+  /** Publier d'ici : la version enregistrée devient utilisable dans les projets. Un refus dit ce qui manque et laisse l'écriture ouverte. */
+  const publish = async () => {
+    const id = unsaved ? await save() : saved.versionId;
+    if (!id) return;
+    const done = await run(async () => {
+      const check = await call('documents.validateBindings', { versionId: id });
+      if (!check.valid) throw new ApiError('VALIDATION', `Le modèle est enregistré, mais pas encore publié. ${check.issues.find((i) => i.severity === 'error')?.message ?? ''}`.trim());
+      return call('documents.publishTemplateVersion', { versionId: id });
+    }, 'Modèle publié : il est proposé dans les projets');
+    if (!done) return;
+    copy.drop();
+    onClose(id);
+  };
+
   /* ---------------------------------------------------------------- Données */
   const t = detail.data;
   const [asMinutes, setAsMinutes] = useState(minutes || isMinutesTemplate(null, start.bindings));
@@ -380,6 +394,9 @@ function Body({ templateId, minutes = false, onClose, start, resumed }: Template
         </div>
         <DraftNotKept copy={copy} />
         <Button data-shortcut="save" disabled={busy || !unsaved} onClick={() => void save()} data-testid="template-save">Enregistrer</Button>
+        {t && (t.methodKey || minutesHere) && (saved.status === 'draft' || unsaved) && (
+          <Button disabled={busy} onClick={() => void publish()} data-testid="template-publish">{unsaved ? 'Enregistrer et publier' : 'Publier'}</Button>
+        )}
         <Button variant="primary" disabled={busy} onClick={() => void finish()} data-testid="template-finish">{unsaved ? 'Enregistrer et terminer' : 'Terminer'}</Button>
       </div>
     </div>
