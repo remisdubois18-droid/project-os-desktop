@@ -245,6 +245,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un réglage de « Me prévenir » changé deux fois de suite garde votre dernier choix.
 - Dans la préparation d’une réunion, joindre un document propose toujours les versions du document choisi.
 - Passer à « Tenue » juste après un ajout ne demande plus de quitter sans enregistrer.
+- « Ce qui a changé » n’annonce plus un texte modifié quand Word a seulement enregistré le document de nouveau.
 
 ## 0.9.0
 

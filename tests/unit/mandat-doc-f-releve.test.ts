@@ -81,6 +81,21 @@ describe('Relevé sur des paires de paquets « façon Word »', () => {
     expect(r.find((c) => c.category === 'properties')!.counts.identical).toBe(4);
   });
 
+  it('repères de session de Word (nouveaux à chaque conversion) : rien n’est « modifié » ; un vrai changement, ou les mêmes mots dans le texte, le restent', () => {
+    const word = (name: string, o: { mark: string; ids: boolean; text: string }) =>
+      zip(name, [
+        ['[Content_Types].xml', '<Types/>'],
+        ['word/document.xml', `<w:document><w:p w:rsidR="${o.mark}" w:rsidRDefault="${o.mark}"${o.ids ? ` w14:paraId="${o.mark}" w14:textId="77777777"` : ''}><w:r><w:t>${o.text}</w:t></w:r></w:p></w:document>`],
+        ['word/settings.xml', `<w:settings><w:zoom w:percent="100"/><w:rsids><w:rsidRoot w:val="${o.mark}"/><w:rsid w:val="${o.mark}"/></w:rsids>${o.ids ? `<w14:docId w14:val="${o.mark}"/>` : ''}<w15:docId w15:val="{${o.mark}-0000}"/></w:settings>`],
+      ]);
+    const first = word('mot1.docx', { mark: '00A1B2C3', ids: true, text: 'Réunion à préparer' });
+    const again = word('mot2.docx', { mark: '00D4E5F6', ids: false, text: 'Réunion à préparer' });
+    expect(statuses(first, again)).toMatchObject({ text: 'identical', structure: 'identical' });
+    expect(statuses(first, word('mot3.docx', { mark: '00D4E5F6', ids: false, text: 'Réunion à reporter' }))).toMatchObject({ text: 'modified', structure: 'identical' });
+    const quoted = (mark: string) => word(`cite-${mark}.docx`, { mark: '00A1B2C3', ids: true, text: `voir w:rsidR="${mark}"` });
+    expect(statuses(quoted('01'), quoted('02'))).toMatchObject({ text: 'modified' });
+  });
+
   it('en-tête seul changé : « En-têtes et pieds » modifiée (header1 modifiée, footer1 identique), le reste identique', () => {
     const v2 = writeWordLikeDocx(join(dir, 'header.docx'), { header: 'Portail agents — version relue' });
     const r = byCategory(v1, v2);

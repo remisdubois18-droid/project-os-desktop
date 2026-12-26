@@ -276,7 +276,10 @@ test('images du guide : tableau de bord, références, fiche, historique, étape
     await ongletProjet(page, 'Étapes et jalons', { exact: true });
     const etape = page.getByRole('region', { name: /^Étape en cours/ });
     await expect(etape.getByText(/^Non rempli/)).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Utiliser la date suggérée pour le jalon « Fin de réalisation »' })).toBeInViewport({ ratio: 1 });
+    // Sous Windows, les lettres sont un peu plus hautes : le bouton peut commencer sous le bas de la fenêtre.
+    const suggeree = page.getByRole('button', { name: 'Utiliser la date suggérée pour le jalon « Fin de réalisation »' });
+    await suggeree.scrollIntoViewIfNeeded();
+    await expect(suggeree).toBeInViewport({ ratio: 1 });
     await photo('img-etapes');
 
     // Tout est rempli : le jalon se décide, avec une réserve.
