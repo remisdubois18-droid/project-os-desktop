@@ -22,7 +22,7 @@ import {
 } from './entry-blobs';
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
 import { lineOf } from '../rights/journal';
-import { eachApart } from '../transport/folder/causes';
+import { eachApart, isOneDevice } from '../transport/folder/causes';
 import { placeSchema, SENIOR_DEVICE, type Membership } from './membership';
 import { teamCards, teamPort } from './ports';
 import { forgetOnceKept, onceKept, quietTx } from './quiet';
@@ -31,6 +31,11 @@ const DAYS = 7;
 const DAY_MS = 24 * 60 * 60_000;
 /** Une réponse faite juste avant la fin du code reste à prendre : l'ordinateur accepté est déjà inscrit dans l'équipe. */
 const ANSWER_DAYS = 30;
+/**
+ * Le code s'affiche avant que l'invitation ne soit dans le dossier : elle part au passage suivant, et un partage peut la montrer plus tard encore. Celui
+ * qui saisit le code aussitôt l'attend, au lieu d'être refusé. Les essais raccourcissent ces durées.
+ */
+export const OFFER_WAIT = { forMs: 20_000, everyMs: 1_000 };
 
 interface InvitationRow {
   id: string;
@@ -225,10 +230,20 @@ export class Entrance {
     };
     const bytes = await awayFromQueue(async () => {
       const transport = await places.open(folderPath, 'team', { teamId: null, deviceId: null });
-      const offer = await transport.getBlob(entryRef(code, 'offer'), signal, isOffer);
-      if (offer === null) seen.ended = (await readEntry(transport, code, 'end', () => true, signal)) !== null;
-      return offer;
+      for (const until = performance.now() + OFFER_WAIT.forMs; ; ) {
+        const isLast = this.s.isClosed || performance.now() + OFFER_WAIT.everyMs > until;
+        try {
+          const offer = await transport.getBlob(entryRef(code, 'offer'), signal, isOffer);
+          if (offer === null) seen.ended = (await readEntry(transport, code, 'end', () => true, signal)) !== null;
+          if (offer !== null || seen.ended || seen.broken || isLast) return offer;
+        } catch (e) {
+          // Tenue un instant par un antivirus, juste après son dépôt : elle se lira à la recherche suivante.
+          if (!isOneDevice(e) || isLast) throw e;
+        }
+        await new Promise((done) => setTimeout(done, OFFER_WAIT.everyMs));
+      }
     });
+    if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');
     const offer = bytes && openEntry(code, 'offer', bytes);
     if (!offer && seen.broken) throw new PosError('VALIDATION', 'Cette invitation est abîmée. Demandez un nouveau code.', { reason: 'teamBadOffer' });
     if (!offer) throw new PosError('NOT_FOUND', seen.ended ? 'Ce code a déjà servi, ou l’invitation a été annulée. Demandez un nouveau code.' : 'Aucune invitation ne correspond à ce code ici. S’il vient d’être fait, attendez une minute et réessayez. Sinon, vérifiez l’endroit choisi, ou demandez un nouveau code : celui-ci a peut-être déjà servi.', { reason: 'teamNoOffer' });
