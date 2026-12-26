@@ -25,7 +25,7 @@ import { MAX_DOCUMENT_BYTES } from './package';
 import { stripOutboundCopy } from './pptx-outbound';
 import { noteTemplateOrigin, templateZone } from './origin-mark';
 import { readZoneId } from '../../util/zone-mark';
-import { templateRecordSchema, templateVersionRecordSchema } from '../../../core/contracts/api/documents';
+import { CREATED_HERE, templateRecordSchema, templateVersionRecordSchema } from '../../../core/contracts/api/documents';
 import type { FileRef } from '../../../core/contracts/capture';
 import { keptBindings } from '../../../core/documents/auto-bindings';
 import { minutesSourceCatalog, reservedMinutesIssues, validateMinutesBindings } from '../../../core/documents/minutes-sources';
@@ -229,6 +229,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       expected?: { sha256: string; version: number };
       /** ATQ-02 : zone relevée par le gestionnaire sur le fichier choisi (`undefined` : relevée ici sur `sourcePath`). */
       sourceZone?: number | null | undefined;
+      /** Nom à part dans le dossier du modèle (D-622) : un brouillon réécrit ne remplace jamais le fichier que sa ligne cite encore. */
+      mark?: string;
     } = {},
   ) {
     const adapter = adapterFor(opts.fileName ?? sourcePath);
@@ -248,7 +250,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     }
     const sourceSize = fileSize(chosenPath);
     const fileName = opts.fileName ?? safeFileName(basename(sourcePath), `modele${adapter.extensions[0]}`);
-    const relativePath = `files/documents/modeles/${templateId}/v${version}-${fileName}`;
+    const relativePath = `files/documents/modeles/${templateId}/v${version}-${opts.mark ? `${opts.mark}-` : ''}${fileName}`;
     // Rangé dans le magasin (D-500), ou en clair dans le dossier commun des documents.
     const kept = this.stores(null);
     const target = kept ? null : this.absWrite(relativePath);
@@ -330,7 +332,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   }
 
   /** Geste qui enregistre un modèle : mené d'un trait, avec un dossier de travail privé retiré ensuite. */
-  private templateGesture<T>(work: (directory: string) => T): Promise<T> {
+  protected templateGesture<T>(work: (directory: string) => T): Promise<T> {
     return this.inPrivateDirectory(async (directory) => onShares(this.s, () => work(directory)));
   }
 
@@ -770,7 +772,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   }
 
   /** Le fichier de cette version est dans le magasin, et rien n'est resté en clair à son ancienne place. */
-  private onlyKept(v: TemplateVersionRow): boolean {
+  protected onlyKept(v: TemplateVersionRow): boolean {
     return keptDocument(this.s.db, { rel: v.relative_path, sha256: v.sha256, by: { source: 'document_template_versions', owner: v.id } }) !== null && lstatSync(this.abs(v.relative_path), { throwIfNoEntry: false }) === undefined;
   }
 
@@ -962,6 +964,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
         libraryKey: m?.[1] ?? p.originRef ?? null,
         libraryVersion: m ? Number(m[2]) : null,
       });
+    } else if (p.originRef === CREATED_HERE) {
+      this.record(null, TEMPLATE_ENTITY, p.templateId, 'template_created', `Modèle « ${p.name} » créé dans Project OS (${where})`, { name: p.name, methodKey: p.methodKey, typeKey: p.typeKey, format: p.format });
     } else if (p.origin === 'copy') {
       const m = /^(.*) v(\d+)$/s.exec(p.originRef ?? '');
       this.record(null, TEMPLATE_ENTITY, p.templateId, 'template_copied', `Modèle « ${p.name} » créé par copie de ${m ? `« ${m[1]} » v${m[2]}` : (p.originRef ?? 'un autre modèle')}${p.methodKey ? '' : ' (sans association)'}${removed.length ? ' — métadonnées identifiantes retirées' : ''}`, {
@@ -993,7 +997,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
    * Nouvelle version (brouillon) d'un modèle existant. La règle de l'import est refaite : modèle présent et non archivé,
    * aucun brouillon en cours, numéro = suivant.
    */
-  protected applyTemplateVersionRecord(p: RecordTemplateVersionParams): { templateId: string; versionId: string } {
+  protected applyTemplateVersionRecord(p: RecordTemplateVersionParams, writtenHere = false): { templateId: string; versionId: string } {
     if (!UUID_PATTERN.test(p.templateId) || !UUID_PATTERN.test(p.version.versionId)) throw new PosError('VALIDATION', 'Identifiant de modèle ou de version invalide : rien n’a été appliqué.');
     const t = this.templateRow(p.templateId);
     const file = this.recordedTemplateFile(p.templateId, p.version, p.fileRefs);
@@ -1014,7 +1018,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     if (p.version.number !== (last ? Number(last.version) : 0) + 1) throw new PosError('CONFLICT', 'La version indiquée ne suit pas la dernière version du modèle.', { templateId: t.id });
     this.insertRecordedTemplateVersion(t.id, p.version, file);
     this.touchTemplate(t.id);
-    this.record(null, TEMPLATE_ENTITY, t.id, 'template_version_imported', `Modèle « ${t.name} » : version ${p.version.number} importée (brouillon)`, { version: p.version.number, fileName: p.version.fileName });
+    this.record(null, TEMPLATE_ENTITY, t.id, writtenHere ? 'template_version_written' : 'template_version_imported', `Modèle « ${t.name} » : version ${p.version.number} ${writtenHere ? 'écrite dans Project OS' : 'importée'} (brouillon)`, { version: p.version.number, fileName: p.version.fileName });
     return { templateId: t.id, versionId: p.version.versionId };
   }
 }
