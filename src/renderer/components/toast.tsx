@@ -268,7 +268,7 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
   useClearOfDialog(zone, toasts.length > 0);
   // F8 mène au dernier avis ; le geste fait au clavier rend le focus à l'endroit d'avant, l'avis partant avec son bouton.
   const origin = useRef<HTMLElement | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'F8' || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || modalOpen()) return;
       const last = [...(zone.current?.querySelectorAll('.toast') ?? [])].at(-1);

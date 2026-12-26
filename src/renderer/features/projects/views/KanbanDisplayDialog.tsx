@@ -158,6 +158,14 @@ function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, on
     setRemoving(null);
     goTo(viewId, '[data-gesture="remove"]');
   };
+  /** Vue supprimée : sa ligne part à la relecture ; le focus va à une autre vue, sinon au nom à donner. */
+  const afterRemove = (viewId: string) => {
+    setRemoving(null);
+    const at = views.findIndex((v) => v.id === viewId);
+    const near = views[at + 1] ?? views[at - 1];
+    if (near) goTo(near.id, '[data-gesture="remove"]');
+    else requestAnimationFrame(() => box.current?.querySelector<HTMLElement>('input[type="text"]')?.focus());
+  };
   /** Échap ne quitte que le renommage ou la question, pas la fenêtre. */
   const onEscape = (leave: () => void) => (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
@@ -213,7 +221,7 @@ function SavedViews({ projectId, viewKey, views, config, canSave, removeNote, on
                 ) : removing === v.id ? (
                   <span className="kanban-views-actions" role="group" aria-label="Supprimer cette vue ?" tabIndex={-1} data-gesture="confirm">
                     <span className="small">Supprimer cette vue ?</span>
-                    <Button size="sm" variant="danger" disabled={busy} data-testid="kanban-view-remove-confirm" onClick={() => void run(() => call('board.removeView', { projectId, viewKey, id: v.id }), () => keep(v.id))}>
+                    <Button size="sm" variant="danger" disabled={busy} data-testid="kanban-view-remove-confirm" onClick={() => void run(() => call('board.removeView', { projectId, viewKey, id: v.id }), () => afterRemove(v.id))}>
                       Supprimer
                     </Button>
                     <Button size="sm" onClick={() => keep(v.id)}>

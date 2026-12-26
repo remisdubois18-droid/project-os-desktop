@@ -265,7 +265,7 @@ export function StatusRepeatSection({ item, def, projectId, readOnly = false }: 
   useEffect(() => (shown ? claimRepeat(item.id) : undefined), [shown, item.id]);
 
   if (!shown || ui.state === null) return null;
-  if (readOnly) return <RepeatRead itemId={item.id} state={ui.state} />;
+  if (readOnly) return <RepeatRead itemId={item.id} state={ui.state} notes={{ repeatPaused: STATUS_PAUSED_NOTE, projectPaused: STATUS_PROJECT_PAUSED_NOTE }} />;
   const undo = async () => {
     const info = note?.undo;
     if (!info) return;

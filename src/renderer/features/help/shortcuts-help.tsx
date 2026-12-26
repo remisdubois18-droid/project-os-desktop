@@ -49,7 +49,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Sur le titre d’une colonne : la déplacer.' },
       { keys: 'E', does: `Modifier la carte${CARD_KEYS_ON}` },
       { keys: 'D', does: `Déplacer la carte${CARD_KEYS_ON}` },
-      { keys: 'L', does: `Ouvrir les étiquettes de la carte${CARD_KEYS_ON}` },
+      { keys: 'L', does: `Ouvrir ses étiquettes${CARD_KEYS_ON}` },
       { keys: 'Ctrl + Z', does: 'Annuler le dernier déplacement.' },
       { keys: 'Échap', does: 'Quitter « Choisir des cartes ».' },
     ],
