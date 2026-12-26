@@ -77,6 +77,15 @@ button.page-starter:hover:not(:disabled) { background: var(--surface-2); }
 button.page-starter > .icon { flex: none; margin-top: 2px; color: var(--muted); }
 .page-starter-other { margin: -4px 0 12px; }
 .page-starter:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+/* Documents ou messages : une liste à la fois. */
+.template-views { display: flex; gap: 6px; margin-bottom: 12px; }
+.template-views .btn[aria-pressed='true'], .message-marks .btn[aria-pressed='true'] { border-color: var(--primary); background: var(--primary-soft); font-weight: var(--weight-strong); }
+.message-rows { margin-bottom: 12px; }
+.message-rows > li { display: flex; align-items: center; gap: 12px; padding: 4px 0; border-top: 1px solid var(--border); }
+.message-marks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.message-canvas { padding-top: 16px; }
+.message-canvas h2 { margin: 18px 0 8px; font-size: var(--size-lead); }
+.message-canvas textarea { width: 100%; }
 /* « Créer un modèle » : une carte par sorte de fichier. */
 .template-create { margin-bottom: 18px; }
 .template-create h2 { margin: 0 0 8px; font-size: var(--size-lead); }

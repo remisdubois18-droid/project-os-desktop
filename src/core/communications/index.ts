@@ -5,3 +5,4 @@ export * from './render';
 export * from './library';
 export * from './decision-request';
 export * from './handover-message';
+export * from './example';

@@ -25,4 +25,24 @@ export const communicationsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'communications.0002_message_templates',
+    description: 'Modèles de messages de l’espace, communs à tous les projets (D-624)',
+    up(db) {
+      db.exec(`
+        CREATE TABLE message_templates (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          subject TEXT NOT NULL,
+          body TEXT NOT NULL,
+          archived_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+      `);
+    },
+  },
 ];
