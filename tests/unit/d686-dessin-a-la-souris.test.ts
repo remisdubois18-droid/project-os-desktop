@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { WorkflowSchema as WorkflowContract, type WorkflowDef } from '../../src/core/contracts/method';
 import { diffMethods } from '../../src/core/domain/method-diff';
 import { simpleMethod } from '../../src/core/methods/builtin';
+import { workflowElement } from '../../src/core/packs/elements';
 import { completeWorkflow } from '../../src/core/packs/insert';
 import { ANY_STATE, chainPassages, isPlaced, placeStates, snapPlace, unplaceStates } from '../../src/core/studio/workflow-graph';
 import { layoutStates, type StateLayout } from '../../src/renderer/components/diagram/state-layout';
@@ -65,6 +66,11 @@ describe('places gardées dans la méthode', () => {
     const target = { ...simpleMethod, workflows: [{ ...FLUX, states: FLUX.states.slice(0, 2), transitions: [FLUX.transitions![0]!] }, ...simpleMethod.workflows] };
     const done = completeWorkflow(target, 'visa', element, { states: ['vise'], transitions: [] });
     expect(done.definition!.workflows[0]!.states.at(-1)).toEqual({ key: 'vise', label: 'Visé', category: 'done' });
+  });
+  it('un ensemble de statuts exporté ne porte aucune place : une version plus ancienne le lit encore', () => {
+    const def = { ...simpleMethod, workflows: [placeStates(FLUX, PLACES), ...simpleMethod.workflows] };
+    expect(workflowElement(def, 'visa').workflow).toEqual(FLUX);
+    expect(isPlaced(def.workflows[0]!)).toBe(true);
   });
   it('dessiner des statuts libres : chacun mène au suivant, un statut annulé se prend depuis tout statut', () => {
     const { transitions: _t, ...free } = FLUX;
