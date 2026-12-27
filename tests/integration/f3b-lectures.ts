@@ -150,6 +150,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.sources',
   'documents.validateBindings',
   'documents.versionChanges',
+  'documents.viewTemplate',
   'documents.viewVersion',
   'extensions.activity',
   'extensions.get',

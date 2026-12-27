@@ -101,6 +101,10 @@ export abstract class DocumentNative extends DocumentSync {
 
   /** D-590 : paquet dont la partie principale est réécrite, complété des listes et liens nouveaux. D-608 : ses images ajoutées (`offered`) ou retirées. */
   protected nativePackage(pkg: { entries: Entry[]; main: Entry; body: NativeBody }, xml: string, offered: readonly Entry[] = []): Buffer {
+    return packageBytes(this.nativeEntries(pkg, xml, offered), ['[Content_Types].xml']);
+  }
+
+  protected nativeEntries(pkg: { entries: Entry[]; main: Entry; body: NativeBody }, xml: string, offered: readonly Entry[]): Entry[] {
     const dropped = pkg.body.parts.dropPictures(xml);
     const changes = new Map(pkg.body.parts.changes().map((c) => [c.name, c.text]));
     const entries = pkg.entries.map((e) => {
@@ -111,7 +115,7 @@ export abstract class DocumentNative extends DocumentSync {
       return { name: e.name, data: encodeLike(e, text) };
     });
     const written = [...entries, ...[...changes].map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') }))];
-    return packageBytes(settlePictures(written, pkg.body.parts, offered, dropped), ['[Content_Types].xml']);
+    return settlePictures(written, pkg.body.parts, offered, dropped);
   }
 
   /**

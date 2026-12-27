@@ -2,15 +2,17 @@
  * Bloc d'une page qui ne s'écrit pas au fil du texte (D-590) : champ, valeur reliée à une donnée du projet, tableau, trait, passage
  * verrouillé. Chaque changement est rendu à l'éditeur, qui l'inscrit dans l'historique (annuler, rétablir).
  */
-import { type KeyboardEvent } from 'react';
+import { useContext, type KeyboardEvent } from 'react';
 import type { NativeAlign, NativeBlock, NativeLink } from '../../../core/contracts/api/documents';
 import { NATIVE_LIMITS } from '../../../core/contracts/api/documents-native';
+import { readableText } from '../../../core/documents/template-slots';
 import { sectionsToWrite } from '../../../core/documents/sources';
 import { Sign } from '../../components/icons';
 import { Badge, Button, FormField } from '../../components/ui';
 import { PagePicture } from '../../components/page-picture';
 import { PAGE_WIDTH, sizedTo } from '../../components/rich-editor/page/picture';
 import { isMarker, LockedBlock } from './NativeCompare';
+import { PlacedData, SlotArea, SlotInput } from './template-editor/SlotInput';
 import type { TableBlock, TableRanks } from '../../../core/documents/native-draft';
 
 export interface PageWidgetProps extends TableRanks {
@@ -34,7 +36,8 @@ function LinkedBadge({ links }: { links: readonly NativeLink[] }) {
 }
 
 export function PageWidget({ block: b, id, index, onChange, onBelow, rowsFrom, columnsFrom }: PageWidgetProps) {
-  if (b.kind === 'locked') return <LockedBlock block={b} />;
+  const placed = useContext(PlacedData);
+  if (b.kind === 'locked') return <LockedBlock block={{ ...b, preview: readableText(b.preview, placed) }} />;
   if (b.kind === 'divider') return b.page ? <p className="page-break small muted">Saut de page</p> : <hr />;
   if (b.kind === 'image') return <ImageWidget block={b} id={id} index={index} onChange={onChange} onBelow={onBelow} />;
   if (b.kind === 'table') return <TableWidget block={b} id={id} index={index} onChange={onChange} onBelow={onBelow} {...(rowsFrom ? { rowsFrom } : {})} {...(columnsFrom ? { columnsFrom } : {})} />;
@@ -51,7 +54,7 @@ export function PageWidget({ block: b, id, index, onChange, onBelow, rowsFrom, c
     return (
       <FormField label={b.kind === 'title' ? 'Titre du document' : `Intertitre (bloc ${index + 1})`} htmlFor={id}>
         <div className="input-row">
-          <input id={id} className="page-widget-heading" value={b.text} onChange={(e) => onText(e.target.value)} onKeyDown={onKeyDown} />
+          <SlotInput id={id} className="page-widget-heading" value={b.text} onChange={(e) => onText(e.target.value)} onKeyDown={onKeyDown} />
           <LinkedBadge links={b.links} />
         </div>
       </FormField>
@@ -61,7 +64,7 @@ export function PageWidget({ block: b, id, index, onChange, onBelow, rowsFrom, c
     return (
       <FormField label={b.label} htmlFor={id} hint={marker ? 'À saisir par une personne : Project OS ne remplit jamais cette valeur.' : undefined}>
         <div className="input-row">
-          <input id={id} value={marker ? '' : b.text} placeholder={marker ? b.text : undefined} onChange={(e) => onText(e.target.value)} onKeyDown={onKeyDown} data-native-field={b.label} />
+          <SlotInput id={id} value={marker ? '' : b.text} placeholder={marker ? b.text : undefined} onChange={(e) => onText(e.target.value)} onKeyDown={onKeyDown} data-native-field={b.label} />
           <LinkedBadge links={b.links} />
         </div>
       </FormField>
@@ -73,7 +76,7 @@ export function PageWidget({ block: b, id, index, onChange, onBelow, rowsFrom, c
   return (
     <FormField label={`Paragraphe ${index + 1}${toWrite ? ' (à rédiger)' : b.links.length ? ' (valeur reliée)' : ''}`} htmlFor={id}>
       <div className="input-row">
-        <textarea id={id} rows={Math.min(8, Math.max(2, b.text.split('\n').length))} value={marker ? '' : b.text} placeholder={marker ? b.text : undefined} onChange={(e) => onText(e.target.value)} />
+        <SlotArea id={id} rows={Math.min(8, Math.max(2, b.text.split('\n').length))} value={marker ? '' : b.text} placeholder={marker ? b.text : undefined} onChange={(e) => onText(e.target.value)} />
         {!toWrite && <LinkedBadge links={b.links} />}
       </div>
     </FormField>
@@ -143,7 +146,7 @@ function TableWidget({ block: b, id, index, onChange, rowsFrom, columnsFrom }: P
               {b.columns.map((c, m) => (
                 <th key={m} scope="col">
                   <div className="page-table-head">
-                    <input aria-label={`Nom de la colonne ${m + 1} du tableau ${index + 1}`} value={c} onChange={(e) => change({ ...b, columns: b.columns.map((x, n) => (n === m ? e.target.value : x)) })} />
+                    <SlotInput aria-label={`Nom de la colonne ${m + 1} du tableau ${index + 1}`} value={c} onChange={(e) => change({ ...b, columns: b.columns.map((x, n) => (n === m ? e.target.value : x)) })} />
                     {b.columns.length > 1 && (
                       <Button size="sm" variant="ghost" onClick={() => removeColumn(m)} aria-label={`Supprimer la colonne ${c || m + 1} du tableau ${index + 1}`} title="Supprimer cette colonne">
                         <Sign kind="no" />
@@ -160,7 +163,7 @@ function TableWidget({ block: b, id, index, onChange, rowsFrom, columnsFrom }: P
               <tr key={n}>
                 {r.cells.map((c, m) => (
                   <td key={m}>
-                    <textarea id={cellId(n, m)} rows={1} aria-label={`${b.columns[m] || `Colonne ${m + 1}`} — ligne ${n + 1} du tableau ${index + 1}`} value={c} onChange={(e) => setCell(n, m, e.target.value)} onKeyDown={(e) => onEnter(e, n, m)} title={r.links[m]?.length ? 'Valeur reliée à une donnée du projet' : undefined} />
+                    <SlotArea id={cellId(n, m)} rows={1} aria-label={`${b.columns[m] || `Colonne ${m + 1}`} — ligne ${n + 1} du tableau ${index + 1}`} value={c} onChange={(e) => setCell(n, m, e.target.value)} onKeyDown={(e) => onEnter(e, n, m)} title={r.links[m]?.length ? 'Valeur reliée à une donnée du projet' : undefined} />
                   </td>
                 ))}
                 <td className="page-table-end">

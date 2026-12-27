@@ -7,9 +7,23 @@
 import { useState } from 'react';
 import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/api/documents';
 import { LIBREOFFICE_DOWNLOAD_URL, LIBREOFFICE_MISSING, OFFICE_CONVERTER_NAME, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
-import { call } from '../../api/client';
+import { ApiError, call } from '../../api/client';
 import { Button } from '../ui';
 import './viewer.css';
+
+/** LibreOffice absent ou incomplet : l'aide remplace le message (`details` du refus `UNSUPPORTED` du backend). */
+export interface HelpNeeded {
+  state: 'absent' | 'incomplete';
+  family: ConverterFamily;
+}
+
+export function helpNeeded(e: unknown): HelpNeeded | undefined {
+  if (!(e instanceof ApiError) || e.code !== 'UNSUPPORTED') return undefined;
+  const d = e.details as { converter?: unknown; family?: unknown } | undefined;
+  const family = d?.family;
+  if ((d?.converter !== 'absent' && d?.converter !== 'incomplete') || (family !== 'text' && family !== 'spreadsheet' && family !== 'presentation' && family !== 'drawing')) return undefined;
+  return { state: d.converter, family };
+}
 
 export const LIBREOFFICE_STILL_ABSENT = 'LibreOffice n’est toujours pas trouvé sur ce poste. S’il vient d’être installé, vérifiez qu’il l’est dans le dossier habituel (Program Files).';
 
