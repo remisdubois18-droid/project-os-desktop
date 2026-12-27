@@ -12,7 +12,7 @@ import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { AssistantConversation, STARTERS } from '../../src/renderer/features/providers/AssistantConversation';
 import { AskChooser } from '../../src/renderer/features/providers/AssistantPage';
-import { PortfolioConversation } from '../../src/renderer/features/providers/PortfolioConversation';
+import { PORTFOLIO_REFUSAL, PortfolioConversation } from '../../src/renderer/features/providers/PortfolioConversation';
 import { NavigationContext, type NavigationApi } from '../../src/renderer/shell/navigation';
 import { requestAssistantQuestion, takeAssistantQuestion } from '../../src/renderer/shell/menu/assistant-request';
 import { Ecran, ecran, plusTard, PontEssai } from './ecran-vivant';
@@ -53,6 +53,7 @@ const service = {
   classes: [] as string[],
   gardees: [] as ProviderAnswer[],
   propositions: [] as Proposal[],
+  effacementRefuse: false,
   repond: (_p: Demande): AskResult | Promise<AskResult> => reponse('r1', 'Une action reste ouverte.'),
 };
 const pont = new PontEssai((method, params) => {
@@ -61,6 +62,7 @@ const pont = new PontEssai((method, params) => {
   if (method === 'providers.ask') return service.repond(p);
   if (method === 'providers.answers') return service.gardees;
   if (method === 'providers.deleteAnswer') {
+    if (service.effacementRefuse) throw new Error('Effacement impossible.');
     service.gardees = service.gardees.filter((a) => a.id !== p.id);
     return { id: p.id };
   }
@@ -108,6 +110,7 @@ beforeEach(() => {
   service.classes = [];
   service.gardees = [];
   service.propositions = [];
+  service.effacementRefuse = false;
   service.repond = () => reponse('r1', 'Une action reste ouverte.');
   pont.appels.length = 0;
   takeAssistantQuestion();
@@ -274,6 +277,56 @@ describe.each([
     e.quitter();
     const retour = await ouvrir(montrer());
     expect(retour.texte()).not.toContain('Question secrète');
+  });
+
+  it('ce qui part nomme la bonne demande et la bonne portée, pour une question proposée comme pour une question libre', async () => {
+    const commun = assistant === 'project' ? { assistant, projectId: 'p1', perimeter: { typeKeys: ['action'] } } : { assistant };
+    const e = await ouvrir(montrer());
+    await e.clic(assistant === 'project' ? 'Faire le point sur le projet' : 'Faire le point sur tous les projets');
+    await e.clic('Annuler');
+    await poser(e, 'Question libre');
+    const [proposee, libre] = pont.de('providers.askPreview') as Demande[];
+    expect(proposee).toMatchObject({ ...commun, task: assistant === 'project' ? 'project.status' : 'portfolio.question' });
+    expect(libre).toMatchObject({ ...commun, task: `${assistant}.question`, question: 'Question libre' });
+    if (assistant === 'portfolio') expect(libre).not.toHaveProperty('projectId');
+  });
+
+  it('réponse sans source vérifiée : refusée dans la conversation, relue telle quelle parmi les réponses gardées', async () => {
+    const sansSource = { text: 'Réponse sans appui.', sources: [], notices: [] };
+    service.repond = () => reponse('r1', '', { answer: sansSource } as unknown as Partial<AskResult>);
+    const e = await ouvrir(montrer());
+    service.gardees = [gardee('g1', { runId: 'r1', assistant, answer: sansSource } as Partial<ProviderAnswer>)];
+    await poser(e, 'Et ensuite ?');
+    const refus = e.avec('data-unsourced-refusal');
+    expect(refus).toHaveLength(1);
+    expect(e.texte(refus[0]!) === PORTFOLIO_REFUSAL).toBe(assistant === 'portfolio');
+    const relue = e.avec('data-kept-answer', 'g1')[0]!;
+    expect(e.texte(relue)).toContain('Réponse sans appui.');
+    expect(e.avec('data-unsourced-refusal', undefined, relue)).toHaveLength(0);
+  });
+
+  it('réponse gardée qui n’est plus lisible : la raison est dite, et elle s’efface', async () => {
+    service.gardees = [gardee('g1', { assistant, masked: true, maskedReason: 'Un élément cité a été supprimé.', question: null, answer: null })];
+    const e = await ouvrir(montrer());
+    expect(e.texte(e.avec('data-kept-answer', 'g1')[0]!)).toContain('Un élément cité a été supprimé.');
+    expect(e.boutons('Reprendre la conversation')).toHaveLength(0);
+    await e.clic('Effacer cette réponse');
+    await e.clic('Confirmer l’effacement');
+    expect(e.avec('data-kept-answer')).toHaveLength(0);
+  });
+
+  it('effacement refusé : l’écran le dit, la réponse reste ; un second essai réussi retire le message', async () => {
+    service.gardees = [gardee('g1', { assistant }), gardee('g2', { assistant })];
+    const e = await ouvrir(montrer());
+    service.effacementRefuse = true;
+    await e.clic('Effacer cette réponse', e.avec('data-kept-answer', 'g1')[0]!);
+    await e.clic('Confirmer l’effacement');
+    expect(e.texte()).toContain('Effacement impossible.');
+    expect(e.avec('data-kept-answer')).toHaveLength(2);
+    service.effacementRefuse = false;
+    await e.clic('Confirmer l’effacement');
+    expect(e.texte()).not.toContain('Effacement impossible.');
+    expect(e.avec('data-kept-answer')).toHaveLength(1);
   });
 
   it('question de plus de 4 000 signes : rien n’est coupé, le compte est dit, rien ne part (Ctrl + Entrée compris)', async () => {
