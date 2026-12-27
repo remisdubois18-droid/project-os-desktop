@@ -4,7 +4,11 @@
 import { UUID_PATTERN } from '../../../core/domain/ids';
 
 /** Une valeur entière a la forme d'une adresse (un seul mot avec « @ ») : elle devient une adresse fictive, pas « Personne N ». */
-export const addressShaped = (v: string): boolean => /^\S+@\S+$/.test(v.trim());
+export const addressShaped = (v: string): boolean => {
+  const t = v.trim();
+  const at = t.indexOf('@', 1);
+  return at > 0 && at < t.length - 1 && !/\s/.test(t);
+};
 /** Clé d'une adresse dans la table de correspondance : forme composée, sans la casse. */
 export const addressKey = (v: string): string => v.trim().normalize('NFC').toLowerCase();
 export const escapeRegExp = (v: string): string => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -26,7 +30,7 @@ export const columnOnlyWord = (v: string): boolean => {
 };
 
 /** Valeur faite de chiffres (et de signes de nombre) : matricule, téléphone, année servant de libellé. */
-export const NUMERIC = /^[\p{N}\s.,+\-]*\p{N}[\p{N}\s.,+\-]*$/u;
+export const NUMERIC = /^(?=\P{N}*\p{N})[\p{N}\s.,+\-]+$/u;
 /** Borne de début de mot : ni lettre, ni chiffre, ni « _ », apostrophe ou trait d'union juste avant. */
 export const WORD_BEFORE = String.raw`(?<![\p{L}\p{N}_'’\-])`;
 /** Borne de fin de mot. */
@@ -218,8 +222,12 @@ export function jsonSegments(value: string): [number, number][] {
 
 /** Extrait d'une proposition venue d'un message (`connectors/mail-service.ts`) : « Message de <expéditeur>[ du <date>], objet « … ». */
 export const SENDER_EXCERPT = /^Message de (.+?)(?: du \d{4}-\d{2}-\d{2})?, objet «/s;
-/** Expéditeur « Nom <adresse> » entier. */
-export const NAMED_ADDRESS = /^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/s;
+/** Expéditeur « Nom <adresse> » entier (nom vide admis), `null` s'il n'a pas cette forme. */
+export function namedAddress(sender: string): { name: string; address: string } | null {
+  const open = sender.endsWith('>') ? sender.lastIndexOf('<') : -1;
+  const address = open < 0 ? '' : sender.slice(open + 1, -1);
+  return address.includes('>') || address !== address.trim() || !addressShaped(address) ? null : { name: sender.slice(0, open).trimEnd(), address };
+}
 /**
  * Forme « Nom <adresse> » dans un texte : un nom entre guillemets, ou deux à quatre mots à majuscule initiale, juste
  * devant une adresse entre chevrons. Dans un JSON rangé en texte le guillemet est écrit `\"` : la barre oblique n'entre

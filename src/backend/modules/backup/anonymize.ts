@@ -146,7 +146,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 import { type TableDumpLike, PERSON_NAME_COLUMNS, PERSON_NAME_TABLE_COLUMNS, PERSON_NAME_JSON_COLUMNS, jsonPathValues, eventPersonNames, speakerLabel, PERSON_ID_COLUMN, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, WITHHELD_COLUMNS, fictitiousAddress, pseudonym, numberOf, ID_NAME_BINDINGS, NON_PERSON_LABELS, norm, isIdentityId, tableExists, personFieldValues } from './anonymize-columns';
-import { addressShaped, addressKey, escapeRegExp, columnOnlyWord, NUMERIC, NAME_AFTER, PROTECTED_AFTER, NAME_BEFORE, PROTECTED_BEFORE, AFTER_ESCAPE, multiWord, gapped, foldKey, CASE_UNSAFE, loweredForNames, wordIn, portAt, partOfDateOrAmount, jsonStrings, jsonSegments, SENDER_EXCERPT, NAMED_ADDRESS, NAME_BEFORE_ADDRESS, LOCAL_CHAR, HOST_CHAR, parseStored, eachText, type Span } from './anonymize-text';
+import { addressShaped, addressKey, escapeRegExp, columnOnlyWord, NUMERIC, NAME_AFTER, PROTECTED_AFTER, NAME_BEFORE, PROTECTED_BEFORE, AFTER_ESCAPE, multiWord, gapped, foldKey, CASE_UNSAFE, loweredForNames, wordIn, portAt, partOfDateOrAmount, jsonStrings, jsonSegments, SENDER_EXCERPT, namedAddress, NAME_BEFORE_ADDRESS, LOCAL_CHAR, HOST_CHAR, parseStored, eachText, type Span } from './anonymize-text';
 import { isPersonField, NAME_SEPARATOR } from '../../../core/domain/fields';
 
 export interface ExportAnonymizer {
@@ -314,8 +314,8 @@ export function buildExportAnonymizer(
     const excerpt = p.sourceExcerpt.includes('@') ? p.sourceExcerpt.normalize('NFC') : p.sourceExcerpt;
     const sender = SENDER_EXCERPT.exec(excerpt)?.[1]?.trim();
     if (!sender || sender === '(expéditeur inconnu)') continue;
-    const named = NAMED_ADDRESS.exec(sender);
-    if (named) registerSender(named[1]!, named[2]!);
+    const named = namedAddress(sender);
+    if (named) registerSender(named.name, named.address);
     else if (addressShaped(sender)) registerAddress(sender);
     else registerSender(sender, null);
   }
