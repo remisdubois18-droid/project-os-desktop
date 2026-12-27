@@ -191,7 +191,7 @@ export function WorkflowSchema({ workflow: w, roles, edit }: { workflow: Workflo
           <p className="small parcours-said" role="status">
             {said}
           </p>
-          <p className="muted small">Glissez une case pour la déplacer. Pour ajouter un passage, tirez le rond à droite d’une case jusqu’à un autre statut. Cliquez sur une case ou une flèche pour la régler. Au clavier, Alt et une flèche déplacent la case choisie.</p>
+          <p className="muted small">Glissez une case pour la déplacer (au clavier : Alt et une flèche). Tirez son rond vers un autre statut pour ajouter un passage. Cliquez pour régler.</p>
         </>
       )}
       {shape === 'drawing' && from && <FromState key={from} workflow={w} roles={roles} from={from} edit={edit} />}

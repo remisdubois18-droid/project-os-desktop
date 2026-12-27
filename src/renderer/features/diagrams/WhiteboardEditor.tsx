@@ -427,11 +427,10 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   };
 
   const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
-    if (isInDialog(e.target)) return;
     const data = e.clipboardData;
     if (isWhiteboardImageTransfer(data)) {
       e.preventDefault();
-      void receiveImage('paste', data, null);
+      if (!isInDialog(e.target)) void receiveImage('paste', data, null);
       return;
     }
     const types = Array.from(data.types);

@@ -373,7 +373,6 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
 
   // Aucune image, aucun fichier, aucun HTML n'entre dans un schéma. D'un contenu mis en forme, seul le texte simple est gardé.
   const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
-    if (isInDialog(e.target)) return;
     // TABLEAU-BLANC (TB-7) : un seul fichier, dans un tableau blanc, passe à son éditeur, qui juge les octets (et la lecture seule).
     if (whiteboard && isWhiteboardImageTransfer(e.clipboardData)) return;
     const data = e.clipboardData;
