@@ -948,8 +948,8 @@ Il faut un service d’IA branché, avec votre accord pour l’assistant « Admi
 
 | Pour | Où trouver **Décrire et laisser l’IA proposer…** |
 |---|---|
-| Un plan de projet | **Projets**, **Autres façons de créer** ; ou **Studio**, **Modèles de projet**, carte **Avec l’IA** |
-| Un schéma | La fenêtre **Nouveau schéma**, dans un projet ; ou **Studio**, **Modèles de schémas** |
+| Un plan de projet | **Projets**, **Autres façons de créer** ; ou **Studio**, **Modèles**, **Projet**, carte **Avec l’IA** |
+| Un schéma | La fenêtre **Nouveau schéma**, dans un projet ; ou **Studio**, **Modèles**, **Schéma** |
 | Une méthode | **Studio**, **Méthodes**, **Nouvelle méthode** |
 
 1. Écrivez votre besoin : le résultat attendu, les délais, les métiers concernés. Pour un plan, choisissez la méthode.

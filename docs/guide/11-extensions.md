@@ -36,7 +36,7 @@ Aucun encadré « Bloquant » ? Il reste une case à cocher : voir « Approuver 
 ### Se servir de ce qu’elle apporte
 
 - **Une méthode** : choisissez-la dans l’assistant **Nouveau projet**, comme les autres. Elle porte la mention « issue de l’extension ».
-- **Un modèle** : ouvrez **Studio**, rubrique **Modèles de documents**. Pour l’utiliser dans vos projets, cliquez sur **Copier…** et
+- **Un modèle** : ouvrez **Studio**, **Modèles**, puis **Modèles de documents**. Pour l’utiliser dans vos projets, cliquez sur **Copier…** et
   choisissez une méthode. Voir [Documents et modèles](08-documents-modeles.md).
 - **Un ensemble d’éléments réutilisables** : ouvrez **Studio**, rubrique **Méthodes**. En bas, dépliez **Autres gestes**, puis cliquez
   sur **Éléments réutilisables**. Voir [Méthodes et Studio](03-methodes-studio.md).

@@ -43,7 +43,7 @@ test('D-693, D-694 : poser, déplacer, relier et produire une diapositive libre'
   const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Accueil des nouveaux', code: 'ACC', methodKey: methode!.key });
   await api(page, 'documents.createDiagramTemplate', { title: 'Parcours d’accueil', content: emptyDiagram('mindmap', 'Accueil') });
 
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await page.locator('main [data-create="pptx"]').click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom du modèle').fill('Point libre');

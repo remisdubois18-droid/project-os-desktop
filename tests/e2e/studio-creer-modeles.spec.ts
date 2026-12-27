@@ -22,7 +22,7 @@ const api = <T>(page: Page, method: string, params: unknown): Promise<T> =>
   );
 
 async function creer(page: Page, carte: string, nom: string, depart: string) {
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await page.locator(`main [data-create="${carte}"]`).click();
   const fenetre = page.getByRole('dialog', { name: /^Créer un modèle/ });
   await fenetre.getByLabel(/^Nom du modèle/).fill(nom);
@@ -52,7 +52,7 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
 
   // Le Studio s'ouvre sur son accueil.
   await partie(page, 'Studio');
-  await expect(page.getByRole('heading', { name: 'Que voulez-vous créer ?', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Modèles', level: 1 })).toBeVisible();
 
   // Word : une donnée placée au curseur, enregistrée, puis publiée d'ici.
   await creer(page, 'docx', 'Fiche maison', 'Page vide');
@@ -115,7 +115,7 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
   }
 
   // Message : écrit une fois, proposé dans le projet.
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await page.locator('main [data-create="message"]').click();
   await page.getByLabel(/^Nom du modèle/).fill('Point du lundi');
   await page.getByRole('button', { name: 'Créer et écrire' }).click();
@@ -128,7 +128,7 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
   await expect(page.locator('[data-message="Point du lundi"]')).toContainText('Point : [Projet]');
 
   // L'accueil les reprend, le plus récent d'abord.
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await expect(page.locator('.studio-home-title')).toHaveText(['Point du lundi', 'Point maison', 'Suivi maison', 'Fiche maison']);
 
   // Dans le projet : le document généré porte le nom du projet, le message se copie.

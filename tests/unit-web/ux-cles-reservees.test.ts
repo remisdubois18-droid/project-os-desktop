@@ -4,7 +4,7 @@
  * partie (« Aide » à part, toujours en bas) ; seules les rubriques inconnues du rangement vont dans « Autres rubriques ».
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SPACE, SPACES, spaceMenu, spaceOfEntry } from '../../src/core/ui/spaces';
+import { DEFAULT_SPACE, isInnerPage, menuEntryOf, SPACES, spaceMenu, spaceOfEntry } from '../../src/core/ui/spaces';
 import { SHELL_KEYS } from '../../src/core/ui/templates';
 import { workspaceSections } from '../../src/renderer/features/registry';
 import { keyOfRoute, routeOf, routeToRemember, SHELL_ENTRIES, spaceLandingRoute, spaceOfRoute } from '../../src/renderer/shell/menu/model';
@@ -35,7 +35,9 @@ describe('D-348 : cinq parties', () => {
   it('chaque rubrique réelle est rangée une seule fois, sans « Autres rubriques »', () => {
     const placed = SPACES.filter((s) => s.key !== 'projet').flatMap((s) => spaceMenu(s.key, available()).flatMap((g) => g.entries.map((e) => e.key)));
     expect(new Set(placed).size).toBe(placed.length);
-    for (const e of available()) if (!help.has(e.key)) expect(placed, e.key).toContain(e.key);
+    // D-735 : une page ouverte depuis une autre rubrique n'a pas d'entrée à elle, mais marque celle qui la porte.
+    for (const e of available()) if (!help.has(e.key)) expect(placed, e.key).toContain(menuEntryOf(e.key));
+    expect(available().filter((e) => isInnerPage(e.key)).map((e) => spaceOfEntry(e.key))).toEqual(['studio', 'studio', 'studio', 'studio']);
     expect(spaceMenu('parametres', available()).find((g) => g.key === 'autres')).toBeUndefined();
   });
 
@@ -44,7 +46,7 @@ describe('D-348 : cinq parties', () => {
     expect(keys('journee')).toEqual([SHELL_KEYS.myWork, 'assistant-ia']);
     // NOV-13 (audit du 21/12, choix du propriétaire) : la partie s'ouvre sur la synthèse, « Vue d'ensemble ».
     expect(keys('portefeuille')).toEqual(['portfolio', 'all-tasks', SHELL_KEYS.projects, 'requests', 'reports', 'decisions', 'all-risks', 'people', 'team', SHELL_KEYS.meetings, 'recordings']);
-    expect(keys('studio')).toEqual(['studio-home', 'studio', 'documents', 'diagram-templates', 'project-templates', 'work-templates', 'charter']);
+    expect(keys('studio')).toEqual(['studio-home', 'studio', 'charter']);
     expect(keys('parametres')).toEqual(expect.arrayContaining(['providers', 'connectors', 'imports', 'vault', 'backup', 'journal', 'workdays', 'extensions', 'sharing']));
     expect(spaceMenu('projet', available())).toEqual([]);
   });

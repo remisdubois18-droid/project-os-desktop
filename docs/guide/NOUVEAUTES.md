@@ -2,7 +2,18 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.3 — en préparation
+## 0.10.4 — en préparation
+
+### Studio
+
+- Tous vos modèles sont au même endroit : ouvrez « Studio », puis « Modèles ». En haut, choisissez quoi créer. Dessous, cherchez, triez et ouvrez vos modèles.
+- Créez un modèle de page, de rapport, de sondage ou de tâche sans partir d’un projet, et corrigez-le quand vous voulez.
+- « Versions précédentes… » montre ce qu’un modèle contenait avant, et permet d’y revenir.
+- Dupliquez un modèle, ou exportez-le dans un fichier. « Importer un modèle… » le reprend sur un autre ordinateur.
+- Un modèle de page garde ses images.
+- Dans un modèle de projet, rangez un élément sous un autre, changez l’ordre et ajoutez un délai.
+
+## 0.10.3
 
 ### Assistant IA
 

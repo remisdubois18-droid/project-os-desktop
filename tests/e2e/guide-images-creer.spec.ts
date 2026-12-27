@@ -16,7 +16,7 @@ test('images du guide : créer un modèle Word, un message, accueil du Studio', 
     await creerMesProjets(page);
     await appelPont(page, 'projects.create', { name: 'Refonte du site', code: 'SITE', methodKey: 'builtin.simple', fields: { date_debut: jour(-20), date_fin: jour(90) } });
 
-    await rubrique(page, 'Créer');
+    await rubrique(page, 'Modèles');
     await page.locator('main [data-create="docx"]').click();
     const fenetre = page.getByRole('dialog', { name: /^Créer un modèle/ });
     await fenetre.getByLabel(/^Nom du modèle/).fill('Note de lancement');
@@ -34,7 +34,7 @@ test('images du guide : créer un modèle Word, un message, accueil du Studio', 
     await page.getByTestId('template-publish').click();
     await expect(page.locator('button[data-template="Note de lancement"]')).toContainText('Publiée v1');
 
-    await rubrique(page, 'Créer');
+    await rubrique(page, 'Modèles');
     await page.locator('main [data-create="message"]').click();
     await page.getByLabel(/^Nom du modèle/).fill('Point du lundi');
     await page.getByRole('button', { name: 'Créer et écrire' }).click();
@@ -47,7 +47,7 @@ test('images du guide : créer un modèle Word, un message, accueil du Studio', 
     await page.getByRole('button', { name: 'Enregistrer et terminer' }).click();
     await expect(page.locator('[data-message="Point du lundi"]')).toBeVisible();
 
-    await rubrique(page, 'Créer');
+    await rubrique(page, 'Modèles');
     await expect(page.locator('.studio-home-title')).toHaveText(['Point du lundi', 'Note de lancement']);
     await reposer(page);
     await photoGuide(page, 'img-creer');

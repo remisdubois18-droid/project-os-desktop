@@ -15,8 +15,8 @@ Tout part de la rubrique **Documents** du projet :
 | Remplir un de vos modèles | **Générer un document** |
 | Faire un document par ligne d’une liste | Le menu « … » au-dessus de la liste, puis **Générer depuis une liste…** |
 
-Vos modèles se créent dans la partie **Studio** du menu : **Créer** propose Word, Excel, PowerPoint et message.
-**Modèles de documents** les réunit tous.
+Vos modèles se créent et se rangent dans la partie **Studio** du menu, rubrique **Modèles** :
+voir [Tous vos modèles au même endroit](#tous-vos-modèles-au-même-endroit).
 
 **À savoir :** la rubrique **Documents** paraît si la méthode du projet a un type de document. Parmi les méthodes fournies, seul
 « Tableau libre » n’en a pas. Un projet resté sur une ancienne version de sa méthode peut aussi ne pas en avoir.
@@ -300,6 +300,46 @@ Il faut d’abord un modèle : voir « Préparer un modèle », plus bas.
 - Une cellule vide est signalée dans le document. Si le champ est aussi relié au projet, la donnée du projet est gardée.
 - Une liste a 500 lignes au plus. Tous les documents sont créés, ou aucun.
 
+## Tous vos modèles au même endroit
+
+La page **Modèles** de la partie **Studio** crée et range tout ce que vous réutilisez d’un projet à l’autre.
+
+![Page « Modèles » : ce qu’on peut créer, puis la liste de tous les modèles](images/img-creer.webp)
+
+**En haut**, cliquez sur ce que vous voulez créer :
+
+| Carte | Pour | Où en lire plus |
+|---|---|---|
+| **Word**, **Excel**, **PowerPoint** | Un document à trous, rempli par le projet | [Créer un modèle dans Project OS](#créer-un-modèle-dans-project-os) |
+| **Message** | Un mail ou un message Teams | [Créer un modèle de message](#créer-un-modèle-de-message) |
+| **Projet** | Les tâches, les durées et les rôles d’un futur projet | [Chapitre 4](04-projets-vues.md#partir-dun-modèle-de-projet) |
+| **Schéma** | Une carte d’idées, une procédure, un organigramme, un tableau blanc | [Chapitre 18](18-schemas.md#préparer-des-modèles-de-schémas) |
+| **Page**, **Rapport**, **Sondage**, **Tâche** | Un point de départ pour chaque projet | [Plus bas](#modèles-de-page-de-rapport-de-sondage-et-de-tâche) |
+
+**Dessous**, tous vos modèles sont dans une seule liste. Cherchez un mot, cliquez sur une sorte, ou rangez-les par nom.
+Un clic sur un modèle l’ouvre. Son menu **…** propose :
+
+| Geste | Ce qu’il fait |
+|---|---|
+| **Renommer…** | Change son nom |
+| **Dupliquer** | Ajoute une copie à la liste |
+| **Versions précédentes…** | Montre ce qu’il contenait avant. **Reprendre cette version** y revient |
+| **Exporter…** | Écrit le modèle dans un fichier, pour un autre ordinateur |
+| **Proposer à l’équipe…** | Le donne à vos collègues, si vous travaillez en équipe |
+| **Archiver** | Le retire des choix, sans l’effacer. **Afficher les modèles archivés** permet de le restaurer |
+
+**Pour reprendre un modèle venu d’un autre ordinateur :**
+
+1. Cliquez sur **Importer un modèle…**, puis sur **Un modèle de Project OS…**.
+2. Choisissez le fichier `.posmodele`.
+3. Lisez ce qu’il contient, puis cliquez sur **Garder ce modèle**.
+
+**À savoir :**
+
+- Les vingt dernières versions d’un modèle sont gardées, sur cet ordinateur seulement.
+- Pour Word, Excel et PowerPoint, les versions et l’export du fichier sont dans la fiche du modèle.
+- Un modèle de projet ou de tâche a besoin de sa méthode. Si elle manque sur l’autre ordinateur, Project OS le dit.
+
 ## Préparer un modèle
 
 Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa méthode.
@@ -310,14 +350,12 @@ Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa m�
 
 ### Créer un modèle dans Project OS
 
-1. Dans la partie **Studio**, ouvrez **Créer** et cliquez sur **Modèle Word**, **Modèle Excel** ou **Modèle PowerPoint**.
+1. Dans la partie **Studio**, ouvrez **Modèles** et cliquez sur **Word**, **Excel** ou **PowerPoint**.
 2. Donnez le **Nom du modèle** et choisissez un **Point de départ**. La méthode de la plupart de vos projets est déjà choisie.
 3. Cliquez sur **Créer et écrire**, puis écrivez le modèle.
 4. Pour une donnée du projet, cliquez à l’endroit voulu, puis sur la donnée dans **Insérer une donnée**.
 5. Cliquez sur **Aperçu** pour voir les pages du modèle rempli, avec des données d’exemple ou celles d’un projet.
 6. Cliquez sur **Publier**. Le modèle est proposé dans les projets de sa méthode, et des méthodes copiées d’elle.
-
-![Page « Créer » du Studio : ce qu’on peut créer, puis les derniers modèles](images/img-creer.webp)
 
 | Modèle | Ce que vous composez |
 |---|---|
@@ -375,7 +413,7 @@ Sur une diapositive libre, vous placez chaque bloc où vous voulez.
 | **Tableau** | Un tableau que vous remplissez |
 | **Graphique du projet** | Les risques, les actions ou une autre liste, comptés par statut, par responsable… |
 | **Frise des étapes** | Les étapes et leurs dates, sur une ligne |
-| **Schéma…** | Un de vos **Modèles de schémas**, sous forme d’image |
+| **Schéma…** | Un de vos modèles de schéma, sous forme d’image |
 
 Le graphique et la frise se remplissent avec le projet, à chaque création du document. À l’écran, vous en voyez un exemple.
 
@@ -474,7 +512,7 @@ C’est un vrai graphique Excel : changez un nombre dans le fichier, il se redes
 ![Modèle de message : l’objet, le texte et les données à placer](images/img-modele-message.webp)
 
 Le modèle est proposé dans la rubrique **Communications** de chaque projet : voir [Communications](15-communications.md).
-Pour le retrouver, cliquez sur **Messages** dans **Modèles de documents**.
+Pour le retrouver, ouvrez **Modèles** dans la partie **Studio**.
 
 Dans une équipe, il reste sur votre ordinateur tant que vous n’avez pas cliqué sur **Proposer à l’équipe…**.
 
@@ -488,7 +526,7 @@ La fenêtre **Générer un document** s’ouvre ensuite : il ne reste qu’à g�
 
 ### Partir d’un modèle fourni
 
-1. Dans **Modèles de documents**, cliquez sur **Partir d’un fichier ou d’un exemple…**.
+1. Dans **Modèles**, ouvrez **Modèles de documents**, puis cliquez sur **Partir d’un fichier ou d’un exemple…**.
 2. Sous **Partir d’un exemple fourni**, regardez un modèle avec **Aperçu**.
 3. Cliquez sur **Ajouter à mes modèles**. Vous obtenez une copie à vous, sans méthode.
 4. Sous **Méthode du modèle**, désignez la méthode et cliquez sur **Choisir la méthode**. Reliez ensuite ses champs.
@@ -519,7 +557,7 @@ La fenêtre **Générer un document** s’ouvre ensuite : il ne reste qu’à g�
 Dans Word ou LibreOffice, écrivez le nom d’un champ entre doubles accolades là où une donnée doit venir, par exemple `Projet : {{projet}}`.
 Pour une liste, écrivez `{{actions.titre}}` et `{{actions.echeance}}` dans une ligne de tableau : elle se répète pour chaque action.
 
-1. Dans **Modèles de documents**, cliquez sur **Partir d’un fichier ou d’un exemple…**, puis **Importer un modèle…**.
+1. Dans **Modèles**, ouvrez **Modèles de documents**, puis cliquez sur **Partir d’un fichier ou d’un exemple…**, puis **Importer un modèle…**.
 2. Choisissez le fichier et vérifiez le **Nom du modèle**.
 3. Choisissez la **Méthode** et le **Type de document**, ou laissez ce choix pour plus tard.
 4. Cliquez sur **Importer**.
@@ -651,15 +689,24 @@ Vous y gardez des modèles neutres, prêts à copier pour n’importe quelle mé
 - Pour la retrouver, réglez le champ **Afficher** de la liste, à « Bibliothèque générique de l’Espace de travail ».
 - Pour l’utiliser, copiez-la, puis choisissez une méthode pour la copie.
 
-## Autres modèles : page, rapport, sondage, tâche
+## Modèles de page, de rapport, de sondage et de tâche
 
-Une page, un rapport, un sondage ou une tâche déjà faits peuvent resservir dans tous vos projets. Gardez-les comme modèles.
+### Créer un modèle
 
-### Garder un modèle
+1. Dans la partie **Studio**, ouvrez **Modèles**.
+2. Cliquez sur **Page**, **Rapport**, **Sondage** ou **Tâche**.
+3. Donnez un nom et choisissez un point de départ. Pour une tâche, choisissez sa méthode.
+4. Écrivez le modèle, puis cliquez sur **Enregistrer** ou tapez Ctrl + S.
+
+![Modèle de tâche : la tâche, ce qui est rangé dessous, les jours et les rôles](images/img-modele-tache.webp)
+
+### Garder ce qui est déjà fait
+
+Une page, un rapport, un sondage ou une tâche d’un projet peut aussi devenir un modèle.
 
 | Quoi | Où cliquer | Ce qui reste de côté |
 |---|---|---|
-| Une page | Ouvrez-la dans Project OS, menu **…**, **Garder comme modèle…** | Les valeurs du projet, les images, le style propre à Word |
+| Une page | Ouvrez-la dans Project OS, menu **…**, **Garder comme modèle…** | Les valeurs du projet, le style propre à Word |
 | Un rapport | **Modifier**, puis **Autres gestes** et **Garder comme modèle…** | Les filtres sur un projet, un programme ou un service |
 | Un sondage | **Garder comme modèle…**, à côté de **Copier** | Les réponses, le mode et le seuil |
 | Une tâche | Sa fiche, **Plus d’options**, **Garder pour tous les projets…** | Les statuts, commentaires, fichiers et temps passés |
@@ -680,18 +727,17 @@ Un nom, une date ou un montant écrit dans un texte y reste. Relisez avant de ga
 
 La tâche arrive avec ses sous-tâches, leurs dates et leur ordre. Si quelque chose bloque, rien n’est créé.
 
-### Corriger ou ranger un modèle
+**À savoir :**
 
-- Pour changer son contenu, corrigez l’original. Gardez-le de nouveau et choisissez **À la place de « … »** sous **Garder dans**.
-- **Studio**, rubrique **Autres modèles** : regardez, renommez ou archivez un modèle.
-- En équipe, un modèle reste sur votre ordinateur jusqu’à **Proposer à l’équipe…**.
-- Changer un modèle ne change pas ce qui en a déjà été tiré.
+- Pour corriger un modèle, ouvrez-le dans la page **Modèles**. Ce qui en a déjà été tiré ne change pas.
+- Une page garde ses images. Un modèle de page pèse 8 Mio au plus, les autres 2 Mio.
+- Une liste ou un graphique du projet se place dans une page du projet, pas dans un modèle vide. Gardez ensuite cette page comme modèle.
 
 ## Modèle de compte rendu de réunion
 
 Vos comptes rendus publiés peuvent prendre la présentation de votre organisation.
 
-1. Dans **Modèles de documents**, cliquez sur **Partir d’un fichier ou d’un exemple…**.
+1. Dans **Modèles**, ouvrez **Modèles de documents**, puis cliquez sur **Partir d’un fichier ou d’un exemple…**.
 2. Sous **Compte rendu de réunion**, cliquez sur **Ajouter le modèle neutre de compte rendu** ou sur
    **Importer un modèle de compte rendu…**.
 3. Pour un modèle importé, reliez les champs aux données de la réunion, puis enregistrez les liens. Le modèle neutre est déjà relié.
