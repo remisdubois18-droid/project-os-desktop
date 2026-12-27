@@ -20,7 +20,7 @@ const FAR = '2031-03-14';
 const PAST = '2020-01-03';
 const MON = '2026-11-16';
 const TUE = '2026-11-17';
-const RULE = 'compte pour son reste à faire, réparti à partir du';
+const RULE = 'compte pour son reste à faire. Ce reste (rubrique « Temps ») est réparti à partir du';
 const LATE = 'ce reste est compté « non planifié », il n’est reporté sur aucune date.';
 
 let env: TestEnv | undefined;

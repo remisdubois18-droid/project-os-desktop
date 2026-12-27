@@ -112,6 +112,10 @@ test('favoris et récents : mettre, retirer, relancer, ordre, vider, supprimer e
   await favorites(page).getByRole('button', { name: 'Retirer des favoris : Gamma' }).click();
   await expect(favorites(page)).toHaveCount(0);
 
+  // D-644 : « Récents » paraît avec le champ de recherche, à partir de six projets actifs (il en reste six après une suppression).
+  for (const nom of ['Delta', 'Epsilon', 'Zêta', 'Thêta']) await create(page, nom);
+  await rubrique(page, 'Vue d’ensemble');
+  await goProjects(page);
   // Récents : trois projets ouverts, le dernier ouvert en tête ; rouvrir le premier n'écrit rien.
   await open(page, 'Alpha');
   await goProjects(page);
