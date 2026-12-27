@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { simpleMethod_1_0_0 } from '../../src/core/methods/builtin';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { brouillon } from '../helpers/sm24-non-vide';
 
@@ -57,6 +59,17 @@ describe('méthodes fournies et choix de méthode (UC-04)', () => {
     const db = app.requireSession().db;
     expect(() => db.run(`UPDATE method_versions SET definition = '{}' WHERE method_key = 'builtin.simple'`)).toThrow(/IMMUTABLE/);
     expect(() => db.run(`DELETE FROM method_versions WHERE method_key = 'builtin.simple'`)).toThrow(/IMMUTABLE/);
+  });
+
+  it('réouverture : une version déjà là n’est ni contrôlée ni refaite ; une version absente et invalide est refusée en entier (D-668)', () => {
+    const { methods, db } = app.requireSession();
+    const compte = () => [db.get('SELECT count(*) AS n FROM method_versions')!.n, db.get(`SELECT count(*) AS n FROM events WHERE action = 'installed'`)!.n];
+    const avant = compte();
+    expect(methods.installBuiltins()).toEqual([]);
+    const abimee = { ...simpleMethod_1_0_0, objectTypes: null } as unknown as MethodDefinition;
+    expect(methods.installBuiltins([abimee])).toEqual([]);
+    expect(() => methods.installBuiltins([{ ...simpleMethod_1_0_0, version: '0.9.0' }, { ...abimee, version: '0.9.1' }])).toThrow(/Méthode fournie invalide builtin\.simple@0\.9\.1/);
+    expect(compte()).toEqual(avant);
   });
 
   it('associe la méthode et sa version au projet ; la méthode vierge reste utilisable', async () => {
