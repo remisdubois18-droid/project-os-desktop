@@ -8,7 +8,7 @@ import { formPage } from '../../src/backend/util/form-files/page';
 import { readReceivedResponse } from '../../src/backend/util/form-files/read';
 import { formWorkbook } from '../../src/backend/util/form-files/workbook';
 import type { FieldDef } from '../../src/core/contracts/method';
-import { answersFromCells, choiceLabels, draftFrom, fits, FORM_MORE_PLACE, itemSlots, placesFor, REQUEST_SLOTS, sendingMessage, slotsOf, starterForm, validateForm, type FormDefinition } from '../../src/core/forms';
+import { answersFromCells, choiceLabels, draftFrom, fits, FORM_MORE_PLACE, itemSlots, parseFormDefinition, placesFor, questionFor, REQUEST_SLOTS, sendingMessage, slotsOf, starterForm, validateForm, type FormDefinition } from '../../src/core/forms';
 import type { SurveyQuestion } from '../../src/core/surveys';
 import { filledWorkbook, pageResponse, withParts } from '../helpers/reponse-recue';
 
@@ -77,9 +77,29 @@ describe('formulaire', () => {
     const d = start();
     const title = d.questionnaire.questions[0]!.field.key;
     const answers = { [title]: 'Retard', description: 'Long.', niveau: 'haut', montant: 12.5, zones: ['a', 'b'] };
-    expect(draftFrom(d, SLOTS, 'Ana', answers)).toEqual({ title: 'Retard', fields: { description: expect.stringMatching(/^Long\.\s+Transmis par Ana$/), niveau: 'haut', montant: 12.5, zones: ['a', 'b'] } });
+    expect(draftFrom(d, SLOTS, 'Ana', answers)).toEqual({ title: 'Retard', fields: { description: expect.stringMatching(/^Long\.\s+Transmis par Ana$/), niveau: 'haut', montant: 12.5, zones: ['a', 'b'] }, unplaced: [] });
     const without = { ...SLOTS, fields: SLOTS.fields.filter((f) => f.key !== 'niveau') };
     expect(draftFrom(d, without, 'Ana', answers).fields.description).toContain('Niveau : Haut');
+  });
+
+  it('sans texte principal, une réponse sans rubrique est dite à part', () => {
+    const type = { label: 'Fiche', fields: [{ key: 'niveau', label: 'Niveau', type: 'number' }, { key: 'constructor', label: 'Ville', type: 'text' }] as FieldDef[] };
+    const d = starterForm(TARGET, itemSlots(type));
+    const title = d.questionnaire.questions[0]!.field.key;
+    const slots = itemSlots({ ...type, fields: type.fields.slice(0, 1) });
+    expect(draftFrom(d, slots, 'Ana', { [title]: 'T', niveau: 3, constructor: 'Lyon' } as never)).toEqual({ title: 'T', fields: { niveau: 3 }, unplaced: ['Ville : Lyon'] });
+    expect(draftFrom(d, itemSlots(type), 'Ana', { [title]: 'T' })).toEqual({ title: 'T', fields: {}, unplaced: [] });
+  });
+
+  it('un champ demandé sous condition ne devient pas une question obligatoire', () => {
+    expect(questionFor({ key: 'x', label: 'X', type: 'text', required: true, visibleWhen: { op: 'eq' } as never }).field.required).toBeUndefined();
+  });
+
+  it('une forme reçue hors des bornes d’un questionnaire ne sert pas', () => {
+    const d = start();
+    const huge = { field: { key: 'n', label: 'N', type: 'number', min: 0, max: 3_000_000 }, display: 'scale' };
+    expect(parseFormDefinition(d)).toEqual(d);
+    expect(parseFormDefinition({ ...d, questionnaire: { ...d.questionnaire, questions: [...d.questionnaire.questions, huge] } })).toBeNull();
   });
 
   it('le message d’envoi ne parle pas de Project OS', () => {
@@ -122,7 +142,7 @@ describe('page à ouvrir dans un navigateur', () => {
   it('la réponse qu’elle enregistre se relit', () => {
     const r = readReceivedResponse(written('r.posreponse', pageResponse(page, 'Ana', { le: '2027-03-15' })));
     expect(r).toMatchObject({ formKey: KEY, respondentName: 'Ana' });
-    expect(r.answersTo([])).toEqual({ le: '2027-03-15' });
+    expect(r.answersTo(start().questionnaire.questions)).toEqual({ answers: { le: '2027-03-15' }, unknown: 0 });
   });
 });
 
@@ -135,12 +155,12 @@ describe('classeur Excel', () => {
   it('se relit une fois rempli, chaque réponse à sa question', () => {
     const r = readReceivedResponse(written('plein.xlsx', filledWorkbook(blank, full)));
     expect(r).toMatchObject({ formKey: KEY, respondentName: 'Ana Durand', nonce: null });
-    expect(r.answersTo(questions)).toEqual({ [title]: '=1+1', description: 'Une\nou deux', niveau: 'haut', zones: ['b'], montant: 12.5, le: '2027-03-15', sur: false });
+    expect(r.answersTo(questions)).toEqual({ unknown: 0, answers: { [title]: '=1+1', description: 'Une\nou deux', niveau: 'haut', zones: ['b'], montant: 12.5, le: '2027-03-15', sur: false } });
   });
 
   it('lit une date rangée par Excel comme un nombre', () => {
     // 46461 : 15 mars 2027, dans une case au format de date.
-    expect(readReceivedResponse(written('date.xlsx', filledWorkbook(blank, { ...full, le: 46461 }))).answersTo(questions)).toMatchObject({ le: '2027-03-15' });
+    expect(readReceivedResponse(written('date.xlsx', filledWorkbook(blank, { ...full, le: 46461 }))).answersTo(questions).answers).toMatchObject({ le: '2027-03-15' });
   });
 
   it('garde un texte hostile comme du texte, et n’a ni formule, ni macro, ni lien', () => {
@@ -150,6 +170,12 @@ describe('classeur Excel', () => {
     expect(seen.join('')).not.toMatch(/<f>|<script|<img|hyperlink/);
     expect(bytes.includes('vbaProject')).toBe(false);
     expect(readReceivedResponse(written('h.xlsx', filledWorkbook(bytes, { '@nom': 'Ana' }))).respondentName).toBe('Ana');
+  });
+
+  it('compte les réponses à des questions que le formulaire n’a plus, et met sur une ligne ce qui est court', () => {
+    const r = readReceivedResponse(written('r2.xlsx', filledWorkbook(blank, { ...full, [title]: 'Deux\nlignes', '@nom': 'Ana\nDurand' })));
+    expect(r.respondentName).toBe('Ana Durand');
+    expect(r.answersTo(questions.filter((q) => q.field.key !== 'description'))).toMatchObject({ unknown: 1, answers: { [title]: 'Deux lignes' } });
   });
 
   it('dit quand le nom manque', () => {
@@ -189,7 +215,7 @@ describe('fichier reçu hostile : la même phrase, sans rien de ce qu’il conti
     const page = formPage({ formKey: KEY, questionnaire: start().questionnaire });
     expect(readReceivedResponse(written('g.xlsx', filledWorkbook(blank, { '@nom': 'Ana\u202Efdp' }))).respondentName).toBe('Anafdp');
     const r = readReceivedResponse(written('g.posreponse', pageResponse(page, 'A\u202Ena', { description: 'x\u2066y\nz' })));
-    expect([r.respondentName, r.answersTo([])]).toEqual(['Ana', { description: 'xy\nz' }]);
+    expect([r.respondentName, r.answersTo(start().questionnaire.questions).answers]).toEqual(['Ana', { description: 'xy\nz' }]);
     expect(refusal(written('g2.posreponse', pageResponse(page, '\u202E', {})))).toContain(GENERIC);
   });
 

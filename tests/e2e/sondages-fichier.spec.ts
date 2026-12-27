@@ -37,7 +37,7 @@ test('questionnaire exporté, réponse écrite sur un autre poste, importée ; s
   await org.page.locator('[data-survey="liste"] button', { hasText: 'Réunion de mai' }).click();
   const detail = org.page.locator('[data-survey="detail"]');
   const panel = detail.locator('[data-survey="fichier"]');
-  await panel.locator('summary').click();
+  await panel.locator('summary', { hasText: 'Réponse par fichier' }).click();
   await expect(panel.locator('[data-survey="invitation"]')).toHaveValue(/Objet : Sondage : Réunion de mai/);
   await expect(panel.locator('[data-survey="invitation"]')).toHaveValue(/Répondre à un questionnaire reçu/);
   await panel.getByLabel('Invitation prête à copier — format').selectOption('text');

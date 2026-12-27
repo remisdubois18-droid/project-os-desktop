@@ -118,6 +118,8 @@ describe('réponse reçue', () => {
     const made = await app.call('form.acceptResponse', { formId: form.id, filePath: book, digest: p.digest, title: p.title, fields: p.fields });
     const { requests } = await app.call('portfolio.requests');
     expect(requests).toEqual([expect.objectContaining({ id: made.id, title: 'Un nouvel accueil', requester: 'Ana Durand', need: 'Recevoir le public', desiredDate: '2027-03-15', status: 'new' })]);
+    const issue = await rejected(app.call('form.acceptResponse', { formId: form.id, filePath: book, digest: p.digest, title: 'Deux\nlignes', fields: {}, again: true }), 'VALIDATION');
+    expect(issue.details).toEqual([expect.objectContaining({ path: 'title' })]);
     const bad = { formId: form.id, filePath: book, digest: p.digest, title: 'x', again: true as const };
     await rejected(app.call('form.acceptResponse', { ...bad, fields: { status: 'accepted' } }), 'VALIDATION');
     await rejected(app.call('form.acceptResponse', { ...bad, fields: { need: 'a'.repeat(20_000) } }), 'VALIDATION');
@@ -129,11 +131,27 @@ describe('réponse reçue', () => {
     const form = await app.call('form.save', { projectId: null, definition: request });
     const page = readFileSync(await sent(app, form, dir, 'page'), 'utf8');
     const reply = join(dir, 'r.posreponse');
-    writeFileSync(reply, pageResponse(page, 'Ana', { [REQUEST_TITLE]: 'Titre', need: 'Besoin', urgency: 'SECRET', desired_date: 'SECRET', status: 'accepted' }));
+    writeFileSync(reply, pageResponse(page, 'Ana', { [REQUEST_TITLE]: 'Titre', need: 'Besoin', urgency: 'SECRET', desired_date: 'SECRET', status: 'accepted', 'SECRET <b>': 'x' }));
     const p = await app.call('form.readResponse', { projectId: null, filePath: reply });
     expect(p.fields).toEqual({ need: 'Besoin' });
-    expect(p.setAside.length).toBeGreaterThanOrEqual(2);
+    expect(p.setAside).toHaveLength(2);
+    expect(p.unknown).toBe(2);
     expect(JSON.stringify(p.setAside)).not.toContain('SECRET');
+  });
+
+  it('la forme envoyée fait foi, même si l’équipe change le formulaire au même moment', async () => {
+    const { app, project, dir } = await space();
+    const { form, definition, title, type } = await itemForm(app, project.id);
+    const text = itemSlots(type).text!;
+    const blank = await sent(app, form, dir, 'workbook');
+    // Ce qu'un collègue pas encore à jour écrit : une question de moins.
+    const { [text]: _gone, ...places } = definition.places;
+    const theirs = { ...definition, places, questionnaire: { ...definition.questionnaire, questions: definition.questionnaire.questions.filter((q) => q.field.key !== text) } };
+    app.requireSession().db.run('UPDATE form_defs SET definition = ? WHERE id = ?', JSON.stringify(theirs), form.id);
+    const book = fillWorkbookFile(blank, join(dir, 'r.xlsx'), { '@nom': 'Ana', [title]: 'Un', [text]: 'RÉPONSE IMPORTANTE' });
+    const p = await app.call('form.readResponse', { projectId: project.id, filePath: book });
+    expect(p).toMatchObject({ unknown: 0, setAside: [], unplaced: [] });
+    expect(p.fields[text]).toContain('RÉPONSE IMPORTANTE');
   });
 
   it('fichier changé après la relecture, autre projet, formulaire supprimé, projet clos : rien n’est créé', async () => {
@@ -156,6 +174,7 @@ describe('réponse reçue', () => {
     const { rev } = (await app.call('form.list', { projectId: project.id }))[0]!;
     await app.call('form.remove', { id: form.id, rev });
     await rejected(app.call('form.acceptResponse', accept), 'NOT_FOUND');
+    expect((await rejected(app.call('form.readResponse', { projectId: project.id, filePath: reply }), 'VALIDATION')).details).toMatchObject({ reason: 'form_removed', formId: form.id });
     await app.call('form.restore', { id: form.id });
     app.requireSession().db.run("UPDATE projects SET status = 'archived' WHERE id = ?", project.id);
     await expect(app.call('form.acceptResponse', accept)).rejects.toThrow();

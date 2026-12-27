@@ -107,6 +107,12 @@ export function answersFromCells(questions: readonly SurveyQuestion[], cells: Re
   return answers;
 }
 
+/** Lignes remplies qu'aucune question ne connaît : la réponse a été donnée à un autre état du formulaire. */
+export function unknownRows(questions: readonly SurveyQuestion[], cells: ReadonlyMap<string, string>): number {
+  const known = new Set(sheetRows(questions).map((r) => r.id));
+  return [...cells].filter(([id, text]) => text.trim() !== '' && !known.has(id)).length;
+}
+
 const valueOr = <T>(read: { ok: true; value: T } | { ok: false; error: string }, text: string): T | string => (read.ok ? read.value : text);
 const isYes = (text: string): boolean => ['oui', 'vrai', 'x', '1'].includes(text.trim().toLowerCase());
 const isNo = (text: string): boolean => ['non', 'faux', '0'].includes(text.trim().toLowerCase());

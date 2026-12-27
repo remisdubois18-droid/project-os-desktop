@@ -3,6 +3,7 @@
  *
  * - Un formulaire crée une demande du portefeuille (`projectId` nul) ou un élément d'un projet. Une fois un fichier à envoyer enregistré, il ne se
  *   modifie plus : les réponses qui reviennent doivent se lire. Une copie reste possible.
+ *   La forme envoyée est gardée à part : les réponses se lisent avec elle seule.
  * - La réponse vient de l'extérieur. `form.readResponse` la lit sans rien écrire ; `form.acceptResponse` crée la fiche que la personne a relue, et
  *   refuse si le fichier a changé depuis (`digest`). Le contenu créé passe par les contrôles ordinaires des demandes et des éléments.
  */
@@ -46,6 +47,10 @@ export interface FormResponsePreview {
   fields: FieldValues;
   /** Réponses mises de côté parce qu'elles ne conviennent pas à leur question. */
   setAside: Issue[];
+  /** Réponses qu'aucun champ de la fiche ne reçoit, à recopier si la personne y tient. */
+  unplaced: string[];
+  /** Réponses que le fichier porte pour des questions que le formulaire n'a pas. */
+  unknown: number;
   /** Le même contenu a déjà été classé, le jour dit. */
   alreadyAt: Timestamp | null;
 }

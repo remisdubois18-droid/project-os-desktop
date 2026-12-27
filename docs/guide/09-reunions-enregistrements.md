@@ -1363,7 +1363,7 @@ Un formulaire fait remplir un risque, une action ou un autre élément par quelq
 4. Enregistrez la page ou le classeur, et joignez-le à votre message.
 5. Quand la réponse revient, cliquez sur **Importer une réponse**. Relisez-la, puis créez la fiche.
 
-Le nom de la personne s’ajoute au texte de la fiche : « Transmis par… ».
+Le nom de la personne s’ajoute au texte de la fiche.
 
 **À savoir :**
 

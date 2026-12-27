@@ -620,7 +620,8 @@ export class SurveyService {
     if (row.mode !== 'named') throw new PosError('VALIDATION', NO_FILE_ANONYMOUS);
     const { formKey, respondentName } = received;
     if (!row.form_key || formKey !== row.form_key) throw new PosError('VALIDATION', 'Ce fichier répond à un autre sondage.');
-    const answers = received.answersTo(this.questionsOf(row));
+    const { answers, unknown } = received.answersTo(this.questionsOf(row));
+    if (unknown > 0) throw new PosError('VALIDATION', 'Ce fichier contient des réponses à des questions que ce sondage n’a pas. Demandez à la personne de répondre avec le fichier que vous avez envoyé.');
     // Un classeur n'a pas de valeur à usage unique : l'empreinte de son contenu en tient lieu.
     const nonce = received.nonce ?? responseDigest(formKey, respondentName, answers);
     const params = surveyParams['survey.answer'].parse({ surveyId: row.id, respondentName, answers, nonce, ...(p.onDuplicate ? { onDuplicate: p.onDuplicate } : {}) });

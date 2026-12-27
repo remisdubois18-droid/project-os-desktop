@@ -63,7 +63,7 @@ export const SHARED_ANSWER_NOTE =
 export const SHARED_READER_NOTE = 'Ce projet vous est ouvert en Lecture. Pour répondre, demandez le fichier du questionnaire, puis cliquez sur « Répondre à un questionnaire reçu ».';
 /** Bloc « Réponse par fichier ». */
 export const FILE_NOTE =
-  'Pour une personne qui a Project OS sur un autre poste : remettez-lui le fichier de questionnaire (courriel, clé, dossier partagé) ; elle répond dans son application et vous renvoie un fichier de réponse, que vous importez ici. La réponse est nominative. Rien n’est envoyé par l’application.';
+  'Pour une personne qui a aussi Project OS : remettez-lui le fichier de questionnaire (courriel, clé, dossier partagé) ; elle répond dans son application et vous renvoie un fichier de réponse, que vous importez ici. La réponse est nominative. Rien n’est envoyé par l’application.';
 export const SHARED_FILE_NOTE =
   'Pour une personne qui a Project OS sans accès au projet, ou en Lecture : remettez-lui le fichier du questionnaire. Elle répond dans son application et vous renvoie un fichier de réponse, que vous importez ici. La réponse porte son nom. L’application n’envoie pas ces fichiers.';
 

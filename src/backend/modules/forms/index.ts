@@ -24,7 +24,7 @@ export const formsModule: BackendModule = {
   id: 'forms',
   migrations: formsMigrations,
   createHandlers: createFormHandlers,
-  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'form_receipts', 'entity', itemIds)),
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'form_receipts', 'item', itemIds)),
   replication: { replicatedTables: ['form_defs', 'form_receipts'] },
   tableScopes: { form_defs: scope, form_receipts: scope },
 };

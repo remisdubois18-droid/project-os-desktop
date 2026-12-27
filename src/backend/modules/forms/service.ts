@@ -9,7 +9,7 @@ import { FORM_FILE_EXTENSIONS, FORMS_PER_PLACE_MAX, type FormRecord, type FormRe
 import { portfolioDemandParams } from '../../../core/contracts/api/portfolio-demand';
 import type { FieldValues } from '../../../core/contracts/entities';
 import { PosError, type Issue } from '../../../core/contracts/errors';
-import { draftFrom, FormDefinitionSchema, slotsOf, validateForm, type FormDefinition, type FormSlots } from '../../../core/forms';
+import { draftFrom, parseFormDefinition, slotsOf, validateForm, type FormDefinition, type FormSlots } from '../../../core/forms';
 import { checkAnswers } from '../../../core/surveys';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { formPage } from '../../util/form-files/page';
@@ -25,6 +25,8 @@ interface FormRow {
   definition: string;
   form_key: string;
   sent_at: string | null;
+  /** Forme envoyée, une fois le fichier enregistré. */
+  sent: string | null;
   rev: number;
   updated_at: string;
   removed_at: string | null;
@@ -36,13 +38,14 @@ const FROZEN = 'Ce formulaire a déjà été enregistré pour être envoyé : il
 const UNREADABLE = 'Ce formulaire ne se lit plus. Créez-en un autre.';
 const NO_TYPE = 'La méthode du projet n’a plus ce type d’élément. Créez un autre formulaire.';
 const OTHER_FORM = 'Ce fichier répond à un formulaire qui n’est pas ici. Ouvrez le projet, ou la page des demandes, d’où vous l’avez envoyé.';
+const REMOVED = 'Le formulaire de cette réponse a été supprimé. Remettez-le pour la classer.';
 const CHANGED = 'Ce fichier a changé depuis que vous l’avez ouvert. Importez-le de nouveau.';
 const ALREADY = 'Cette réponse est déjà classée.';
 
+/** Ce que lisent les réponses : la forme envoyée dès qu'elle existe. */
 function readDefinition(row: FormRow): FormDefinition | null {
   try {
-    const read = FormDefinitionSchema.safeParse(JSON.parse(row.definition));
-    return read.success ? read.data : null;
+    return parseFormDefinition(JSON.parse(row.sent ?? row.definition));
   } catch {
     return null;
   }
@@ -121,7 +124,7 @@ export class FormService {
     const sheet = { formKey: row.form_key, questionnaire };
     const written = writeExportFile(target, p.kind === 'page' ? formPage(sheet) : formWorkbook(sheet), 'Le formulaire n’a pas pu être écrit à cet emplacement.');
     this.s.tx(() => {
-      if (row.sent_at === null) this.s.db.run('UPDATE form_defs SET sent_at = ?, rev = rev + 1 WHERE id = ?', this.s.now(), row.id);
+      if (row.sent_at === null) this.s.db.run('UPDATE form_defs SET sent_at = ?, sent = ?, rev = rev + 1 WHERE id = ?', this.s.now(), row.definition, row.id);
       this.record(row.project_id, row.id, 'forms.exported', 'Formulaire enregistré pour être envoyé', row.title);
     });
     return { path: written.path, replaced: written.replaced };
@@ -143,8 +146,9 @@ export class FormService {
     return this.s.tx(() => {
       this.writable(projectId);
       const { definition } = this.usable(read.row);
-      const made = definition.target.kind === 'request' ? this.makeRequest(p, read.respondentName) : this.s.items.create({ projectId: projectId!, typeKey: definition.target.typeKey, title: p.title, fields: p.fields });
-      this.s.db.run('INSERT INTO form_receipts (id, project_id, form, digest, entity, at) VALUES (?, ?, ?, ?, ?, ?)', this.s.newEntityId(), projectId, read.row.id, read.digest, made.id, this.s.now());
+      const item = definition.target.kind === 'item';
+      const made = !item ? this.makeRequest(p, read.respondentName) : this.s.items.create({ projectId: projectId!, typeKey: (definition.target as { typeKey: string }).typeKey, title: p.title, fields: p.fields });
+      this.s.db.run('INSERT INTO form_receipts (id, project_id, form, digest, item, respondent_name, at) VALUES (?, ?, ?, ?, ?, ?, ?)', this.s.newEntityId(), projectId, read.row.id, read.digest, item ? made.id : null, item ? read.respondentName : null, this.s.now());
       this.record(projectId, read.row.id, 'forms.answered', 'Réponse à un formulaire classée', read.row.title, made.ref);
       return { id: made.id, ref: made.ref };
     });
@@ -153,17 +157,18 @@ export class FormService {
   private makeRequest(p: ApiParsedParams<'form.acceptResponse'>, requester: string) {
     // Les mêmes bornes et les mêmes champs que la saisie à l'écran : une rubrique inconnue est refusée.
     const parsed = portfolioDemandParams['portfolio.createRequest'].safeParse({ ...withoutEmpty(p.fields), title: p.title, requester });
-    if (!parsed.success) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', parsed.error.issues.map((i) => ({ path: `fields.${i.path.join('.')}`, message: 'Cette valeur est trop longue ou n’est pas acceptée ici.' })));
+    if (!parsed.success) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', parsed.error.issues.map((i) => ({ path: i.path[0] === 'title' ? 'title' : `fields.${i.path.join('.')}`, message: 'Cette valeur est trop longue ou n’est pas acceptée ici.' })));
     return createRequest(this.s, parsed.data);
   }
 
   private read(filePath: string, projectId: string | null): Omit<FormResponsePreview, 'formId' | 'formTitle'> & { row: FormRow } {
     const received = readReceivedResponse(filePath);
-    const row = this.s.db.get<FormRow>('SELECT * FROM form_defs WHERE form_key = ? AND project_id IS ? AND removed_at IS NULL', received.formKey, projectId);
+    const row = this.s.db.get<FormRow>('SELECT * FROM form_defs WHERE form_key = ? AND project_id IS ?', received.formKey, projectId);
     if (!row) throw new PosError('VALIDATION', OTHER_FORM);
+    if (row.removed_at !== null) throw new PosError('VALIDATION', REMOVED, { reason: 'form_removed', formId: row.id });
     const { definition, slots } = this.usable(row);
     const { questions } = definition.questionnaire;
-    const given = received.answersTo(questions);
+    const { answers: given, unknown } = received.answersTo(questions);
     const { values, issues } = checkAnswers(questions, given);
     const answers: FieldValues = { ...values };
     const setAside: Issue[] = [];
@@ -174,7 +179,7 @@ export class FormService {
     }
     const digest = responseDigest(received.formKey, received.respondentName, given);
     const already = this.s.db.get<{ at: string }>('SELECT at FROM form_receipts WHERE form = ? AND digest = ? ORDER BY at DESC LIMIT 1', row.id, digest);
-    return { row, digest, respondentName: received.respondentName, ...draftFrom(definition, slots, received.respondentName, answers), setAside, alreadyAt: already?.at ?? null };
+    return { row, digest, respondentName: received.respondentName, ...draftFrom(definition, slots, received.respondentName, answers), setAside, unknown, alreadyAt: already?.at ?? null };
   }
 
   /* ------------------------------------------------------------------ Lectures */
@@ -189,7 +194,7 @@ export class FormService {
     const definition = readDefinition(row);
     const { n } = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM form_receipts WHERE form = ?', row.id)!;
     const problem = definition === null ? UNREADABLE : this.slotsOrNull(row.project_id, definition) === null ? NO_TYPE : null;
-    return { id: row.id, projectId: row.project_id, title: row.title, definition, problem, sentAt: row.sent_at, received: n, rev: row.rev, updatedAt: row.updated_at };
+    return { id: row.id, projectId: row.project_id, title: definition?.questionnaire.title ?? row.title, definition, problem, sentAt: row.sent_at, received: n, rev: row.rev, updatedAt: row.updated_at };
   }
 
   /** Formulaire lisible, dont la destination existe encore. */

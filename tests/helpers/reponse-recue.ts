@@ -1,5 +1,9 @@
 /** Réponses à un formulaire comme une personne sans Project OS les renvoie : classeur rempli, ou fichier de la page. */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { itemSlots, starterForm } from '../../src/core/forms';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { escapeXml } from '../../src/core/documents/xml';
 
@@ -36,6 +40,20 @@ export function filledWorkbook(bytes: Uint8Array, answers: Record<string, string
 export function fillWorkbookFile(path: string, to: string, answers: Record<string, string | number>): string {
   writeFileSync(to, filledWorkbook(readFileSync(path), answers));
   return to;
+}
+
+/** Un formulaire du projet, rempli par cette personne puis classé, par l'API réelle. */
+export async function fileAnswer(app: BackendApp, projectId: string, typeKey: string, respondentName: string): Promise<string> {
+  const dir = mkdtempSync(join(tmpdir(), 'reponse-'));
+  const { method } = await app.call('projects.get', { id: projectId });
+  const definition = starterForm({ kind: 'item', typeKey }, itemSlots(method.definition.objectTypes.find((t) => t.key === typeKey)!));
+  const form = await app.call('form.save', { projectId, definition });
+  const { path } = await app.call('form.exportFile', { id: form.id, kind: 'page', targetPath: join(dir, 'f') });
+  const filePath = join(dir, 'r.posreponse');
+  writeFileSync(filePath, pageResponse(readFileSync(path, 'utf8'), respondentName, { [definition.questionnaire.questions[0]!.field.key]: 'Prévenir' }));
+  const p = await app.call('form.readResponse', { projectId, filePath });
+  await app.call('form.acceptResponse', { formId: form.id, filePath, digest: p.digest, title: p.title, fields: p.fields });
+  return form.id;
 }
 
 /** Clé écrite dans la page, et fichier que son script enregistre. */

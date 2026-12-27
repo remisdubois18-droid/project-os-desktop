@@ -13,6 +13,7 @@ import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { ReadFailed } from '../query-state';
 import { plural } from '../text';
+import { askConfirm } from '../confirm-dialog';
 import { useToast } from '../toast';
 import { Button, Modal, Spinner } from '../ui';
 import { FormEditor, startOf } from './FormEditor';
@@ -77,12 +78,22 @@ export function FormsPanel({
     attempt('La réponse n’a pas pu être lue.', async () => {
       const filePath = await call('shell.chooseFile', { title: 'Choisir la réponse reçue', filters: RESPONSE_FILTER });
       if (!filePath) return;
-      const preview = await call('form.readResponse', { projectId, filePath });
+      const read = () => call('form.readResponse', { projectId, filePath });
+      const preview = await read().catch(async (e: unknown) => {
+        const { details, message } = toApiError(e);
+        const removed = details as { reason?: string; formId?: string } | undefined;
+        if (removed?.reason !== 'form_removed' || !writable) throw e;
+        if (!(await askConfirm({ title: 'Remettre le formulaire ?', message, confirmLabel: 'Remettre le formulaire', cancelLabel: 'Annuler', danger: false }))) return null;
+        await call('form.restore', { id: removed.formId! });
+        return read();
+      });
+      if (!preview) return;
       const definition = (await call('form.list', { projectId })).find((f) => f.id === preview.formId)?.definition;
       if (definition) setOpen({ kind: 'review', preview, filePath, definition });
     });
   const remove = (f: FormRecord) =>
     attempt('Le formulaire n’a pas pu être supprimé.', async () => {
+      if (f.sentAt && !(await askConfirm({ title: `Supprimer « ${f.title} » ?`, message: 'Il a déjà été enregistré pour l’envoi. Si une réponse revient, Project OS proposera de le remettre.', confirmLabel: 'Supprimer', cancelLabel: 'Annuler' }))) return;
       await call('form.remove', { id: f.id, rev: f.rev });
       const undo = () => void attempt('Le formulaire n’a pas pu être remis.', async () => void (await call('form.restore', { id: f.id })));
       toast.success('Formulaire supprimé', { actions: [{ label: 'Annuler', run: undo }] });

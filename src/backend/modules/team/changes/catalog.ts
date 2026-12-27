@@ -55,6 +55,7 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   checklist_items: [['done', 'done_at', 'done_by']],
   links: [['dep_type', 'lag_days']],
   board_card_covers: [['color', 'file_id']],
+  form_defs: [['title', 'definition'], ['sent_at', 'sent']],
   meeting_minutes_drafts: [['day_items', 'day_items_at']],
   meeting_details: [['start_time', 'end_time', 'time_zone']],
   doc_review_circuits: [['state', 'ended_at', 'ended_by_actor_id']],

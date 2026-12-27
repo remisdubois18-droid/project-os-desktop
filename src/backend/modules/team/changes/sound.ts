@@ -4,6 +4,7 @@
  */
 import { isBaselineSnapshot } from '../../../../core/domain/baselines';
 import { validateMethodDefinition } from '../../../../core/domain/method-validation';
+import { parseFormDefinition } from '../../../../core/forms';
 import { validateQuestionnaire } from '../../../../core/surveys';
 import { checksumOf } from '../../../util/hash';
 import { isReadablePortfolioRow } from '../../../../core/portfolio/shared-rows';
@@ -30,7 +31,7 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Shape>>>> = {
   project_baselines: { snapshot: 'object' },
   survey_defs: { questions: 'array', layout: 'object', results: 'object' },
   survey_responses: { answers: 'object' },
-  form_defs: { definition: 'object' },
+  form_defs: { definition: 'object', sent: 'object' },
 };
 
 const parse = (text: Value | undefined): unknown => {
@@ -69,6 +70,7 @@ export function isReadable(table: ExchangedTable, row: Row): boolean {
     const { title, intro, info } = row;
     return validateQuestionnaire({ title, intro, info, questions: parse(row.questions), ...(row.layout == null ? {} : { layout: parse(row.layout) }) }).ok;
   }
+  if (table.name === 'form_defs') return parseFormDefinition(parse(row.definition)) !== null && (row.sent == null || parseFormDefinition(parse(row.sent)) !== null);
   return true;
 }
 

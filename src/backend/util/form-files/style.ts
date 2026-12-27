@@ -28,10 +28,11 @@ textarea{display:block;resize:vertical}
 .choice input{flex:none;width:1.15rem;height:1.15rem;margin:.18rem 0 0;accent-color:var(--primary)}
 .line{display:flex;flex-wrap:wrap;gap:.25rem 1rem}
 .scale{display:flex;flex-wrap:wrap;gap:.375rem}
-.scale .choice{position:relative;justify-content:center;min-width:2.75rem;min-height:2.75rem;align-items:center;border:1px solid var(--strong)}
+.scale .choice{position:relative;justify-content:center;min-width:2.75rem;min-height:2.75rem;padding:0;align-items:stretch}
 .scale input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
-.scale .choice:has(:checked){background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:650}
-.scale .choice:has(:focus-visible),input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.scale span{display:grid;place-content:center;width:100%;padding:.45rem .5rem;border:1px solid var(--strong);border-radius:8px}
+.scale input:checked+span{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:650}
+.scale input:focus-visible+span,input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
 .error,.summary{color:var(--danger);font-weight:600}
 .error{margin-top:.375rem;font-size:.9rem}
 .wrong input,.wrong textarea,.wrong select{border-color:var(--danger)}
