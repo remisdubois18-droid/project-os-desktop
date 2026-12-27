@@ -5,12 +5,15 @@ import { newSlide } from '../../../../core/documents/template-compose';
 import { MenuButton } from '../../../components/Menu';
 import { Button, FormField } from '../../../components/ui';
 import { readableText } from '../../../../core/documents/template-slots';
+import { inkOn } from '../../../../core/documents/ink';
 import { AccentPicker } from './AccentPicker';
 import { designFonts } from './design-fonts';
+import type { FreeData } from './free-layouts';
+import { FreeSlide } from './FreeSlide';
 import { KnownPictures, PictureShown, SlidePicture, usePictureChoice } from './SlidePicture';
 import { PlacedData, SlotInput } from './SlotInput';
 
-const KINDS: readonly [SlideDesign['kind'], string][] = [['bullets', 'Titre et texte'], ['image', 'Image'], ['table', 'Tableau'], ['figure', 'Chiffre à retenir'], ['title', 'Page de titre']];
+const KINDS: readonly [SlideDesign['kind'], string][] = [['bullets', 'Titre et texte'], ['image', 'Image'], ['table', 'Tableau'], ['figure', 'Chiffre à retenir'], ['free', 'Diapositive libre'], ['title', 'Page de titre']];
 
 type Edit = (next: SlideDesign, field?: string) => void;
 
@@ -79,7 +82,7 @@ function Table({ slide, edit }: { slide: Extract<SlideDesign, { kind: 'table' }>
 
 const withFooter = ({ footer: _was, ...rest }: DeckDesign, footer: string): DeckDesign => (footer ? { ...rest, footer } : rest);
 
-export function DeckComposer({ design, onChange, current, onCurrent }: { design: DeckDesign; onChange: (next: DeckDesign, field?: string) => void; /** Diapositive montrée. */ current: number; onCurrent: (slide: number) => void }) {
+export function DeckComposer({ design, onChange, current, onCurrent, data }: { /** Données de la méthode, pour les graphiques et les frises. */ data: FreeData; design: DeckDesign; onChange: (next: DeckDesign, field?: string) => void; /** Diapositive montrée. */ current: number; onCurrent: (slide: number) => void }) {
   const at = Math.min(current, design.slides.length - 1);
   const slide = design.slides[at]!;
   const { slides } = design;
@@ -106,8 +109,15 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
   };
   const full = slides.length >= LIMITS.slides ? `Une présentation compte au plus ${LIMITS.slides} diapositives.` : undefined;
   const line = (label: string, value: string, field: string, change: (v: string) => SlideDesign, className: string, placeholder: string) => <SlotInput className={className} aria-label={label} placeholder={placeholder} value={value} maxLength={LIMITS.text} onChange={(e) => edit(change(e.target.value), field)} />;
+  /** Ce que le masque montre sur la diapositive. */
+  const edges = (
+    <>
+      {shownLogo && <PictureShown picture={shownLogo} className="template-slide-logo" />}
+      {design.footer && slide.kind !== 'title' && <p className="template-slide-footer">{readableText(design.footer, placed)}</p>}
+    </>
+  );
   return (
-    <div className="template-deck" data-testid="template-deck" inert={preparing} style={{ ['--template-accent' as string]: `#${design.accent}`, ...designFonts(design.fonts) }}>
+    <div className="template-deck" data-testid="template-deck" inert={preparing} style={{ ['--template-accent' as string]: `#${design.accent}`, ['--template-on-accent' as string]: `#${inkOn(design.accent)}`, ...(design.second ? { ['--template-second' as string]: `#${design.second}` } : {}), ...designFonts(design.fonts) }}>
       <div className="template-tools">
         <MenuButton size="sm" label="Ajouter une diapositive" testId="template-add-slide" entries={KINDS.map(([kind, label]) => ({ key: kind, label, onSelect: () => add(newSlide(kind)), ...(full ? { disabled: full } : {}) }))} />
         <Button size="sm" disabled={at === 0} onClick={() => move(-1)}>Monter</Button>
@@ -139,7 +149,7 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
           ))}
         </ol>
         <div key={at}>
-          <div className="template-slide" data-kind={slide.kind} role="group" aria-label={`Diapositive ${at + 1}`}>
+          {slide.kind === 'free' ? <FreeSlide slide={slide} edit={edit} data={data}>{edges}</FreeSlide> : <div className="template-slide" data-kind={slide.kind} role="group" aria-label={`Diapositive ${at + 1}`}>
             {line('Titre de la diapositive', slide.title, 't', (title) => ({ ...slide, title }), 'template-slide-title', 'Titre')}
             {slide.kind === 'title' && line('Sous-titre', slide.subtitle ?? '', 's', (subtitle) => ({ ...slide, subtitle }), 'template-slide-sub', 'Sous-titre')}
             {slide.kind === 'bullets' && !slide.picture && <Bullets slide={slide} edit={edit} />}
@@ -162,9 +172,8 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
                 {line('Ce que dit ce chiffre', slide.detail ?? '', 'd', (detail) => ({ ...slide, detail }), 'template-slide-sub', 'Ce que dit ce chiffre')}
               </>
             )}
-            {shownLogo && <PictureShown picture={shownLogo} className="template-slide-logo" />}
-            {design.footer && slide.kind !== 'title' && <p className="template-slide-footer">{readableText(design.footer, placed)}</p>}
-          </div>
+            {edges}
+          </div>}
           <FormField label="Notes de l’orateur" htmlFor="template-notes" hint="Lues par la personne qui présente, jamais montrées à l’écran.">
             <textarea id="template-notes" rows={3} value={slide.notes ?? ''} maxLength={LIMITS.notes} onChange={(e) => edit({ ...slide, notes: e.target.value }, 'n')} />
           </FormField>

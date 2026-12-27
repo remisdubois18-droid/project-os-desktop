@@ -44,7 +44,10 @@ describe('blocs', () => {
   const bloc = { kind: 'text', x: 120, y: 200, w: 400, h: 100, text: '', size: 18 } as const;
   it('un second bloc ne cache pas le premier, et aucun ne sort de la diapositive', () => {
     const deux = withBlock(withBlock(vide, bloc), bloc);
-    expect(deux.blocks.map((b) => [b.x, b.y])).toEqual([[120, 200], [160, 240]]);
+    expect(deux.blocks.map((b) => [b.x, b.y])).toEqual([[120, 200], [540, 190]]);
+    // Plus de place : dessus, décalé.
+    const pleine = withBlock(vide, { ...bloc, x: 0, y: 0, w: 1600, h: 900 });
+    expect(withBlock(pleine, { ...bloc, x: 0, y: 0 }).blocks[1]).toMatchObject({ x: 40, y: 40, w: 400, h: 100 });
     expect(blockRaised(deux, 0, 1).blocks[1]).toBe(deux.blocks[0]);
     expect(heldFrame({ x: 1500, y: -20, w: 400, h: 10 })).toEqual({ x: 1200, y: 0, w: 400, h: 40 });
   });

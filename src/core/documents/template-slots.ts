@@ -76,6 +76,31 @@ export function insertList(bindings: readonly Binding[], used: ReadonlySet<strin
   return { header: choice.columns.map((c) => c.label), row: columns.map((c) => placeholder(slot, c.column)), bindings: [...bindings, list] };
 }
 
+/**
+ * Colonnes d'une liste pour un graphique ou une frise (D-694) : la même liste sert de nouveau si elle est déjà reliée avec le même choix de
+ * lignes, et prend les colonnes qui lui manquent. `row` : un emplacement par colonne demandée, dans l'ordre.
+ */
+export function linkColumns(bindings: readonly Binding[], used: ReadonlySet<string>, choice: ListChoice): { row: string[]; bindings: Binding[] } {
+  const known = bindings.find((b): b is ListBinding => b.kind === 'list' && b.typeKey === choice.typeKey && b.filter === choice.filter);
+  if (!known) return insertList(bindings, used, choice);
+  const columns = [...known.columns];
+  const row = choice.columns.map((c) => {
+    let found = columns.find((x) => x.source === c.source);
+    if (!found) columns.push((found = { column: free(slotNameFrom(c.label), new Set(columns.map((x) => x.column))), source: c.source, label: c.label }));
+    return placeholder(known.slot, found.column);
+  });
+  return { row, bindings: bindings.map((b) => (b === known ? { ...known, columns } : b)) };
+}
+
+/** Liste et colonne que désigne un emplacement `{{liste.colonne}}` ; `null` : il n'est relié à rien. */
+export function linkedColumn(text: string, bindings: readonly Binding[]): { list: ListBinding; source: string; label: string } | null {
+  const p = /^\{\{([^{}]*)\}\}$/.exec(text);
+  const name = p && parsePlaceholder(p[1]!);
+  const list = name && bindings.find((b): b is ListBinding => b.kind === 'list' && b.slot === name.slot);
+  const column = list && list.columns.find((c) => c.column === name.column);
+  return list && column ? { list, source: column.source, label: column.label } : null;
+}
+
 /** Liaisons gardées à l'enregistrement : celles des emplacements encore écrits, sans les colonnes retirées. */
 export function writtenBindings(bindings: readonly Binding[], slots: readonly TemplateSlot[]): Binding[] {
   return keptBindings(bindings, slots).map((b) => {
