@@ -55,6 +55,9 @@ import {
   type DossierVersion,
 } from '../../../core/backup/dossier';
 import { dossierElements } from '../../../core/backup/dossier-elements';
+import { dossierTracking } from '../../../core/backup/dossier-tracking';
+import { toIsoDate } from '../../../core/domain/dates';
+import { DIAGRAM_DRAWING_EXTENSION, DIAGRAM_FILE_EXTENSION, DIAGRAM_LIMITS, isDiagramFileName, readableDrawing } from '../../../core/diagrams';
 import { folderPaths, folderTree } from '../../../core/documents/shelves';
 import { CIRCUIT_STATES, type CircuitState } from '../../../core/doc-reviews';
 import { lstatOrNull } from '../../util/ancestry';
@@ -118,6 +121,8 @@ interface PlannedPiece {
   state: DossierPieceState;
   /** s36a2 : empreinte du contenu écrit dans l'archive (égale à `sha256` pour `copied`, autre pour `altered-copied`). */
   archiveSha256?: string;
+  /** Dessin d'un schéma, écrit à côté de lui (D-658). */
+  drawing?: { entry: string; size: number; sha256: string };
 }
 
 /**
@@ -473,9 +478,13 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           continue;
         }
         const hash = createHash('sha256');
+        const diagram: Buffer[] | null = p.attachment === undefined && isDiagramFileName(p.fileName) && p.size <= DIAGRAM_LIMITS.maxBytes ? [] : null;
         try {
           const source: EntrySource = p.kept === undefined ? { kind: 'file', path: from!, size: p.size } : { kind: 'blocks', size: p.size, read: () => contents!.blocks(p.kept!) };
-          await drive(p.entry, source, (c) => hash.update(c));
+          await drive(p.entry, source, (c) => {
+            hash.update(c);
+            diagram?.push(Buffer.from(c));
+          });
         } catch (e) {
           // Panne de la destination (disque plein, clé retirée) : l'erreur reste celle de l'écriture, dite plus bas.
           if (!isPieceReadError(e)) throw e;
@@ -489,6 +498,12 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         // Même taille, autre empreinte (vue à l'écriture) : copiée, marquée ; ne vaut pas preuve.
         p.archiveSha256 = hash.digest('hex');
         p.state = p.archiveSha256 === p.sha256 ? 'copied' : 'altered-copied';
+        const drawing = diagram && p.state === 'copied' ? readableDrawing(Buffer.concat(diagram), str(items.get(p.documentId)?.title) ?? p.fileName) : null;
+        if (drawing) {
+          const entry = p.entry.slice(0, -DIAGRAM_FILE_EXTENSION.length) + DIAGRAM_DRAWING_EXTENSION;
+          await drive(entry, { kind: 'buffer', data: Buffer.from(drawing) });
+          p.drawing = { entry, size: drawing.length, sha256: createHash('sha256').update(drawing).digest('hex') };
+        }
       }
       throwIfAborted(ctl);
 
@@ -526,6 +541,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
               size: p.size,
               sha256: p.sha256,
               entry: p.entry,
+              ...(p.drawing ? { drawing: p.drawing.entry } : {}),
               state: p.state,
             };
           });
@@ -566,6 +582,14 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           participants: rowsOf(tables, 'meeting_participants'),
           minutes: rowsOf(tables, 'meeting_minutes'),
         }),
+        tracking: dossierTracking({
+          day: toIsoDate(now),
+          analyses: rowsOf(tables, 'analyses'),
+          reports: rowsOf(tables, 'progress_reports'),
+          communications: rowsOf(tables, 'communications'),
+          surveys: rowsOf(tables, 'survey_defs'),
+          responses: rowsOf(tables, 'survey_responses'),
+        }),
         documents: dossierDocs,
         attachments: attachmentPieces.map((p) => ({
           kind: p.attachment!.kind,
@@ -603,6 +627,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           ...(pieceCopied(p.state) ? { archiveSha256: p.archiveSha256 } : {}),
           state: p.state,
         })),
+        // D-658 : dessins des schémas, lisibles sans Project OS, contrôlés à la relecture comme les pièces.
+        drawings: pieces.flatMap((p) => (p.drawing ? [{ versionId: p.versionId, version: p.version, fileName: p.fileName, ...p.drawing }] : [])),
         // s36a2 : pièces jointes des cartes et des réunions, mêmes champs et mêmes états que les versions.
         attachments: attachmentPieces.map((p) => ({
           kind: p.attachment!.kind,

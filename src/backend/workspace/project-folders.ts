@@ -141,6 +141,8 @@ export interface ProjectFolderSources {
   minutesContent?: (id: string) => Buffer;
   /** Le même compte rendu tel qu'une version précédente l'écrivait : reconnu, jamais écrit. */
   minutesOlderContent?: (id: string) => Buffer;
+  /** Dessin (SVG) d'une version d'un schéma (D-658) ; `null` : ce n'est pas un schéma lisible. */
+  drawing?: (documentId: string, versionId: string) => Uint8Array | null;
   /** Dossier tenu à plusieurs : note de quelle version part chaque copie du dossier ; `refresh` : remet aussi à jour celles qu'un collègue a dépassées. */
   followCopies?: (projectId: string, refresh: boolean) => Promise<void>;
 }

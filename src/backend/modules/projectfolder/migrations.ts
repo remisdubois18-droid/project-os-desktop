@@ -135,4 +135,20 @@ export const projectfolderMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'projectfolder.0005_drawings',
+    description: 'Dessins des schémas écrits dans le dossier de leur projet',
+    up: (db) => {
+      db.exec(`
+        -- Dessin (SVG) de la dernière version de chaque schéma, écrit à côté de lui dans le dossier du projet : un par document.
+        CREATE TABLE project_folder_drawings (
+          document_id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+          version_id TEXT NOT NULL,
+          file_name TEXT NOT NULL,
+          sha256 TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

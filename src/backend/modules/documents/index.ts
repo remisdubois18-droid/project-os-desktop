@@ -48,7 +48,7 @@ import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/p
 import { exportBoard } from './export-board';
 import { exportTimeline } from './timeline-pdf';
 // SCHEMAS (ajout) : lecture et exports d'un schéma (fichiers `diagram-*.ts` du chantier).
-import { listDiagrams, readDiagram } from './diagram-store';
+import { listDiagrams, readDiagram, storedDrawing } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
 import { exportRegister } from './export-register';
@@ -630,7 +630,7 @@ export const documentsModule: BackendModule = {
   // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
   onSessionOpen: (session) => {
     void checkFolderAtOpen(session.db);
-    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId), followCopies: (projectId, refresh) => followCopies(session, projectId, refresh) });
+    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId), followCopies: (projectId, refresh) => followCopies(session, projectId, refresh), drawing: (documentId, versionId) => storedDrawing(session, documentId, versionId) });
     // CR-MODELE (point 7) : service interne de rendu d'un compte rendu avec un modèle, retrouvé par sa clé (aucune méthode d'API).
     session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, (s) => minutesRenderService(s));
   },

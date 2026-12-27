@@ -14,7 +14,7 @@ appartient. Elle permet de reconnaître le dossier après un déplacement ou un 
 ```
 <dossier choisi>/
   projet-project-os.json      la fiche
-  Documents/                  documents du projet, lisibles
+  Documents/                  documents du projet, lisibles ; à côté d'un schéma « .posschema », son dessin « .svg »
   Comptes rendus/             comptes rendus validés, lisibles
   Pièces jointes/             pièces des cartes et des réunions, lisibles, sous le nom de l'élément ou de la réunion
   .project-os/                réservé à l'application
@@ -118,6 +118,19 @@ correction validée ajoute un fichier ; l'ancien reste. Ceux validés avant le c
   dossier… » à un autre emplacement réécrit ceux qui n'y sont sous aucun nom : ce peut être une copie plus ancienne.
   Au retour dans l'Espace de travail, un fichier modifié reste dans le dossier. À l'effacement définitif, il est retiré,
   sauf s'il a changé de nom.
+
+## Dessins des schémas
+
+Un schéma ou un tableau blanc est un fichier « .posschema », que seule l'application ouvre. Son dessin est donc écrit à côté, sous le
+même nom, en SVG : un navigateur l'affiche (D-658).
+
+- **Un dessin par document**, celui de la dernière version. Il est refait après chaque version, et disparaît avec le document
+  effacé pour de bon.
+- **Dessin modifié par la personne** : il est gardé, et le nouveau prend un nom libre, comme « Réseau (2).svg ». Effacé, il ne revient
+  qu'à la version suivante.
+- **Dossier absent** : les dessins attendent le prochain contrôle qui trouve le dossier revenu.
+- **Projet tenu par plusieurs personnes** : seul l'ordinateur qui tient le dossier écrit les dessins.
+- **Jamais écrits** : ceux d'un document archivé ou à la corbeille.
 
 ## Fichier introuvable
 

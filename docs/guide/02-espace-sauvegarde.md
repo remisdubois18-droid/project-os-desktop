@@ -704,8 +704,9 @@ Vous pouvez aussi partir de **Paramètres**, **Sauvegarde et restauration**, **A
 - les documents et toutes leurs versions, y compris ceux du dossier partagé de l’entreprise ;
 - les pièces jointes des cartes et des réunions ;
 - les visas et le journal du projet ;
+- le dessin de chaque schéma et de chaque tableau blanc, à côté du fichier `.posschema` ;
 - un index, `index.html`, qui se lit dans un navigateur sans connexion ;
-- les autres données du projet, comme les actions et les risques, dans `dossier.json`, un fichier fait pour un logiciel.
+- toutes les données du projet dans `dossier.json`, un fichier fait pour un logiciel.
 
 **Pas dans l’archive :**
 
@@ -718,9 +719,12 @@ L’index le rappelle, avec les nombres, sous « Ce qui n’est pas dans cette a
 
 **Lire une archive en clair.** Sous Windows, faites un clic droit sur le fichier et choisissez « Extraire tout ». Ouvrez ensuite `index.html`.
 
-- Vous y trouvez le projet, ses documents, les visas et les pièces jointes. Le lien « Ouvrir la pièce » ouvre chaque fichier.
+- Vous y trouvez les actions, les risques et les autres éléments, les réunions, les points d’avancement, les analyses, les communications et
+  les sondages. Un sondage anonyme n’y est que par sa synthèse.
+- Vous y trouvez aussi les documents, les visas et les pièces jointes. « Ouvrir la pièce » ouvre chaque fichier, « Voir le dessin » montre un
+  schéma.
 - Le journal, `journal.csv`, s’ouvre dans un tableur.
-- Les listes d’actions ou de risques ne sont pas dans l’index. Pour les remettre aussi, exportez leur vue ([chapitre 4](04-projets-vues.md)).
+- Pour remettre une liste dans un tableur, exportez sa vue ([chapitre 4](04-projets-vues.md)).
 
 **À savoir :**
 
