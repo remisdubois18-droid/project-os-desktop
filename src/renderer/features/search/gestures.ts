@@ -126,6 +126,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Voir qui fait quoi (rapport)', words: 'qui fait quoi responsable repartition personne rapport', entry: 'reports' },
   { label: 'Changer le mot de passe de l’Espace de travail', words: 'changer mot passe modifier chiffrement cle secours', entry: 'vault' },
   { label: 'Gérer les mots de passe (coffre)', words: 'coffre mot passe secret identifiant', entry: 'vault' },
+  { label: 'S’identifier auprès du proxy du réseau', words: 'proxy reseau identification identifiant mot passe internet bloque', entry: 'vault' },
   { label: 'Mettre à jour l’application', words: 'mise jour version update nouveaute', entry: 'updates' },
   { label: 'Brancher un connecteur (GLPI, Microsoft 365…)', words: 'connecteur glpi microsoft 365 teams outlook sharepoint planner', entry: 'connectors' },
 ];

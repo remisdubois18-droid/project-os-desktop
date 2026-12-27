@@ -226,6 +226,7 @@ describe('partie locale servie à part, vue du processus principal', () => {
       defaultUserName: 'Testeur',
       packaged: false,
       sqliteBinding: null,
+      windowsLogin: null,
       techLogDir: null,
       stationKey: new Uint8Array(STATION_KEY_BYTES).fill(9),
       noKeyring: false,

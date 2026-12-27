@@ -2,7 +2,13 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.3 — en préparation
+## 0.10.4 — en préparation
+
+### Connecteurs et réseau
+
+- Le proxy de votre réseau demande qui vous êtes ? Votre compte Windows répond, ou vous donnez un identifiant, gardé dans le coffre de votre poste.
+
+## 0.10.3
 
 ### Assistant IA
 

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { componentsList, declaredPaths, nativeNotices, type CycloneDxList } from '../../scripts/composants-livres.mjs';
-import { EXPECTED_FUSES, RECETTE_FUSES, inspectComponentsList, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectMppComponent, MPP_LIBRARY_HASHES, inspectSherpaLibrary, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
+import { EXPECTED_FUSES, RECETTE_FUSES, inspectComponentsList, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectKoffiComponent, inspectMppComponent, MPP_LIBRARY_HASHES, inspectSherpaLibrary, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
 // @ts-expect-error Script de préparation hors ligne en JavaScript.
 import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
 import { PINNED_FOLDERS, PINS_FILE, deliveredPins } from '../../scripts/empreintes-composants.mjs';
@@ -94,6 +94,12 @@ function unpacked(opts: Opts = {}): string {
     const name = opts.win ? 'win32-x64.node' : 'linux-x64.node';
     mkdirSync(join(dir, 'resources', 'sqlite'), { recursive: true });
     cpSync(join(root, 'node_modules/better-sqlite3-multiple-ciphers/prebuilds', name), join(dir, 'resources', 'sqlite', name));
+  }
+  // Identification de Windows (D-749) : comparée au paquet npm seulement quand il est installé (Windows).
+  if (opts.win) {
+    const source = join(root, 'node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node');
+    mkdirSync(join(dir, 'resources', 'koffi'), { recursive: true });
+    writeFileSync(join(dir, 'resources', 'koffi', 'win32-x64.node'), existsSync(source) ? readFileSync(source) : 'koffi');
   }
   // Composants de formats d'un paquet Windows (D-341) : runtime Java factice conforme, lecteur Access s'il est préparé.
   if (opts.win && opts.components !== false) {
@@ -435,6 +441,18 @@ describe('décision 3B (2026-10-15) et audit SEC-02 (2026-12-11) : fusibles Elec
     expect(inspectUnpacked(sans, prints)).toContainEqual(expect.stringContaining('resources/sqlite : dossier absent'));
     const essai = unpacked({ sqlite: false });
     expect(inspectSqliteComponent(join(essai, 'resources', 'sqlite'), 'linux-x64.node', false)).toEqual([]);
+  });
+
+  it('D-749 : module koffi exigé dans un paquet Windows, seul, et refusé ailleurs', () => {
+    const koffi = join(unpacked({ win: true, real: true }), 'resources', 'koffi');
+    expect(inspectKoffiComponent(koffi, true)).toEqual([]);
+    expect(inspectKoffiComponent(koffi, false)).toEqual([expect.stringContaining('inattendu hors d’un paquet Windows')]);
+    writeFileSync(join(koffi, 'autre.node'), 'x');
+    expect(inspectKoffiComponent(koffi, true)).toEqual([expect.stringContaining('autre.node : fichier inattendu')]);
+    rmSync(join(koffi, 'win32-x64.node'));
+    expect(inspectKoffiComponent(koffi, true)).toContainEqual(expect.stringContaining('module absent'));
+    expect(inspectKoffiComponent(join(koffi, 'rien'), true)).toEqual([expect.stringContaining('dossier absent')]);
+    expect(inspectKoffiComponent(join(koffi, 'rien'), false)).toEqual([]);
   });
 
   it('electron-builder.yml déclare exactement les fusibles contrôlés', async () => {

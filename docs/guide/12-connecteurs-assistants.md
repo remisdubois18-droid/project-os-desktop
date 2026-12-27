@@ -1538,9 +1538,20 @@ transcription. Les serveurs que Windows laisse sans proxy sont joints directemen
 
 **Quand le proxy ne laisse pas passer**, rien n’a été envoyé et le message en donne la raison :
 
-- « demande une identification » : Project OS ne sait pas s’identifier auprès d’un proxy. Demandez au service informatique d’autoriser ces
-  adresses sans identification ;
+- « demande une identification » ou « a refusé votre identification » : voyez ci-dessous ;
 - « refuse cette adresse » : demandez au service informatique d’autoriser l’adresse ;
 - « ne répond pas » : vous êtes peut-être hors du réseau de l’organisation, par exemple sans le VPN.
+
+**Quand le proxy demande une identification.** Le plus souvent, votre compte Windows répond tout seul et vous ne voyez rien. Sinon, un
+bandeau apparaît en haut de l’écran. Choisissez « S’identifier… », puis :
+
+- « Utiliser mon compte Windows », le plus simple. Project OS ne voit pas votre mot de passe ;
+- ou l’identifiant et le mot de passe donnés par votre organisation. Ils sont essayés une fois, puis gardés dans le coffre de votre poste.
+
+Ne répondez que si vous reconnaissez le réseau. Certains proxys ne savent recevoir le mot de passe que lisible sur le réseau : une case vous
+demande alors votre accord.
+
+**Mot de passe changé ?** Le proxy le refuse, et Project OS ne le renvoie pas, pour ne pas bloquer votre compte. Donnez le nouveau dans
+Paramètres, « Coffre à mots de passe », carte « Proxy de votre réseau ». Cette carte permet aussi d’essayer de nouveau ou d’oublier votre choix.
 
 Les extensions et le serveur d’équipe ne passent pas par le proxy.
