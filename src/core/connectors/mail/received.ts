@@ -3,6 +3,7 @@
  * refus. Un fichier reçu suit les règles de D-377 : un programme n'entre pas dans l'espace, le reste y entre marqué « venu
  * d'Internet ». Fonctions pures.
  */
+import { trimEndOf } from '../../domain/linear-text';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../documents/program-files';
 
 /** Pièce reprise au plus (octets décodés). */
@@ -35,12 +36,12 @@ export interface ReceivedPart {
 
 /** Nom de fichier sûr : dernier segment, sans caractère de contrôle ni marque de sens de lecture, ni nom réservé de Windows. */
 export function receivedFileName(raw: string, fallback: string): string {
-  const base = (raw.split(/[\\/]/).pop() ?? '')
+  const named = (raw.split(/[\\/]/).pop() ?? '')
     .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/[<>:"|?*]/g, '_')
     .trim()
-    .replace(/^\.+/, '')
-    .replace(/[. ]+$/, '');
+    .replace(/^\.+/, '');
+  const base = trimEndOf(named, '. ');
   if (!base) return fallback;
   const safe = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(base) ? `_${base}` : base;
   if (safe.length <= 120) return safe;

@@ -119,7 +119,7 @@ export const designRelsPart = (kind: TemplateDesign['kind']): string => (kind ==
 
 export const designXml = (d: TemplateDesign, seal: string): string => `${HEAD}<design xmlns="${DESIGN_NS}" v="1" seal="${seal}">${escapeXml(JSON.stringify(d))}</design>`;
 export const withDesignRelation = (rels: string): string => rels.replace('</Relationships>', `<Relationship Id="${DESIGN_REL_ID}" Type="${REL}/customXml" Target="../${DESIGN_PART}"/></Relationships>`);
-export const withoutDesignRelation = (rels: string): string => rels.replace(/<Relationship\b[^>]*projectos-design\.xml"[^>]*\/>/, '');
+export const withoutDesignRelation = (rels: string): string => rels.replace(/<Relationship\b[^<>]*\/>/g, (r) => (r.includes('projectos-design.xml"') ? '' : r));
 
 /** Composition lue dans un fichier, avec l'empreinte qu'elle attend ; `null` : illisible ou d'une autre version. */
 export function readDesignXml(text: string): { design: TemplateDesign; seal: string } | null {
