@@ -35,6 +35,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un champ qui désigne un autre élément, comme le sprint, se change dans une liste, et sur plusieurs lignes à la fois.
 - « Fusionner les deux… » réunit deux tâches ou deux risques en double : l’un reste, complété par l’autre. Le bouton est dans la liste et dans la fiche.
 
+### Documents
+
+- « Commenter un endroit » pose un repère numéroté sur un PDF ou une image. Le commentaire se retrouve aussi dans « Commentaires », avec « Voir l’endroit ».
+
 ### Réunions
 
 - Une réunion d’une série tombe un jour férié ou fermé ? Gardez la date, passez au jour de travail suivant, ou ne la créez pas.
