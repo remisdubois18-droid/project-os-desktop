@@ -11,7 +11,8 @@ import type { FieldValues } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { isRequiredNow } from '../domain/field-rules';
 import { applyFormulas } from '../domain/expressions';
-import { initialFieldValues, isEmpty, isPersonField, normalizeFieldValue } from '../domain/fields';
+import { initialFieldValues, isEmpty, isPersonField, normalizeFieldValue, splitNames } from '../domain/fields';
+import { sameName } from '../domain/workcal-resolve';
 import { decideCreation } from '../domain/item-decisions';
 import { interpretMethod } from '../domain/method-reader';
 import { findWorkflow } from '../domain/method-model';
@@ -21,7 +22,9 @@ import type { TaskScheduling } from '../domain/task-constraint';
 import type { DetailedCopyList } from '../domain/card-copy';
 import type { WorkCalendar } from '../domain/workdays';
 import { isLinkField } from '../domain/link-fields';
+import { closeNames } from '../people';
 import { dateOf, isProjectStart, onWorkday } from './days';
+import { heldBy } from './edit';
 import type { ProjectTemplateContent, ProjectTemplateItem } from './model';
 
 /* ------------------------------------------------------------------------------------------- Le modèle et sa méthode */
@@ -269,6 +272,24 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
   const told = applyFormulas(def.projectFields, initialFieldValues(def.projectFields, plan.projectFields).values, '');
   const missing = def.projectFields.filter((f) => isEmpty(told[f.key]) && isRequiredNow(f, def.projectFields, told));
   return { ok: true, plan, methodRoles, start, finish, obstacles, missing };
+}
+
+/**
+ * Rôles laissés « À pourvoir plus tard » (D-728) : le profil à pourvoir du même nom les tient, déjà inscrit ou à inscrire (`profiles`). Un rôle qui
+ * porte le nom d'une personne, même écrit autrement, reste vide : un profil ne prend jamais sa place. Un nom qui se lirait comme plusieurs aussi. `known` : les personnes et profils proposés, soi-même compris ;
+ * `null`, pas encore lus : aucun profil.
+ */
+export function openRoles(content: ProjectTemplateContent, people: ReadonlyMap<string, string>, known: readonly { name: string; aliases?: readonly string[]; profile?: boolean }[] | null): { people: Map<string, string>; profiles: string[] } {
+  const held = new Map(people);
+  const profiles = new Set<string>();
+  for (const { key, label } of known === null ? [] : content.roles) {
+    if (held.get(key)?.trim() || heldBy(content, key) === 0 || splitNames(label).length !== 1) continue;
+    const same = known!.filter((k) => [k.name, ...(k.aliases ?? [])].some((n) => sameName(n, label) || closeNames(n, label) === 'writing'));
+    if (same.some((k) => !k.profile)) continue;
+    held.set(key, same[0]?.name ?? label);
+    if (same.length === 0) profiles.add(label);
+  }
+  return { people: held, profiles: [...profiles] };
 }
 
 /** Rôles sans lesquels un élément du modèle ne peut pas être créé. */
