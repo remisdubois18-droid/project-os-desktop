@@ -8,8 +8,7 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
 import { api } from '../fixtures/sondages/e2e';
 import { fillWorkbookFile } from '../helpers/reponse-recue';
 import { launch, sandbox, shot } from './app';
-import { autresGestes } from './helpers/autres-gestes';
-import { rubrique } from './helpers/espaces';
+import { partie, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 /** Les fenêtres de fichiers du système répondent le chemin donné. */
@@ -130,10 +129,11 @@ test('un élément puis une demande naissent d’un formulaire rempli sans Proje
   await expect(dialog).toContainText('Cette réponse a déjà été classée');
   await dialog.getByRole('button', { name: 'Ne pas classer' }).click();
 
-  // 4. Dans les demandes, avec le classeur Excel.
-  await rubrique(page, 'Demandes');
-  await autresGestes(page, 'Faire remplir une demande');
-  await page.getByRole('button', { name: 'Nouveau formulaire' }).click();
+  // 4. Depuis l'accueil du Studio : une demande, avec le classeur Excel.
+  await partie(page, 'Studio');
+  await shot(page, 'formulaires-07-studio');
+  await page.locator('main [data-create="form"]').click();
+  await expect(dialog.getByLabel('Titre du formulaire')).toHaveValue('Demande de projet');
   await dialog.getByRole('button', { name: 'Enregistrer le formulaire' }).click();
   const demande = contenu.locator('[data-form="Demande de projet"]');
   await demande.getByRole('button', { name: /^Envoyer/ }).click();
