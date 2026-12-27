@@ -39,6 +39,11 @@ Le schéma garde les textes, les liens, les places, les couloirs et des couleurs
 - Une forme inconnue devient une étape.
 - Un fichier de l’ancien format .vsd est refusé : enregistrez-le d’abord en .vsdx dans Visio.
 
+### Décrire et laisser l’IA proposer
+
+Un service d’IA peut dessiner la première version, à partir de quelques phrases. La marche à suivre est au
+[chapitre 12](12-connecteurs-assistants.md).
+
 ### Retrouver un schéma
 
 La rubrique **Schémas** montre la liste. Cliquez sur une ligne pour ouvrir le schéma.

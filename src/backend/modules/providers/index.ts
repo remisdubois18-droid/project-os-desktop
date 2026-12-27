@@ -10,7 +10,7 @@
  * `assistants-projet-admin`) : trois gestionnaires branchés sur le moteur des questions (`ask-service.ts`), qui passe par
  * le registre des envois de `ProviderService` (`runLedger()`).
  */
-import type { AssistantFillApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
+import type { AssistantFillApi, AssistantProposeApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -27,6 +27,7 @@ import { purgeItemAnswers, purgeProjectAnswers } from './answers-purge';
 import { DataClassStore } from './data-classes';
 import { FillService } from './fill';
 import { FormulaService } from './formula';
+import { ProposeService } from './propose';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 // Le coffre (vue du module) est passé par le contexte ; la session ne le connaît pas.
@@ -50,6 +51,10 @@ const fillService = (s: WorkspaceSession, ask: AskService, call: NonNullable<Con
 const formulaService = (s: WorkspaceSession, ask: AskService, call: NonNullable<ConstructorParameters<typeof ProviderService>[2]>) =>
   s.service('providers.formula', (x) => new FormulaService(x, ask.ledger, call as never));
 
+/** Plan de projet, schéma ou méthode proposés à partir d'un besoin décrit (D-719) : rien n'est écrit. */
+const proposeService = (s: WorkspaceSession, ask: AskService, call: NonNullable<ConstructorParameters<typeof ProviderService>[2]>) =>
+  s.service('providers.propose', (x) => new ProposeService(x, ask.ledger, call as never));
+
 export const providersModule: BackendModule = {
   id: 'providers',
   /** Suppression définitive (D-326, D-655) : traces des remplissages d'un élément effacé, et réponses gardées qui le citent. */
@@ -66,7 +71,7 @@ export const providersModule: BackendModule = {
   },
   // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.
   hasProjectData: (session, projectId) => hasAssistantData(session, projectId),
-  createHandlers: (ctx): Handlers<(keyof ProvidersApi | keyof AssistantSettingsApi | keyof AssistantFillApi) & string> => {
+  createHandlers: (ctx): Handlers<(keyof ProvidersApi | keyof AssistantSettingsApi | keyof AssistantFillApi | keyof AssistantProposeApi) & string> => {
     // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
     const call: NonNullable<ConstructorParameters<typeof ProviderService>[2]> = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
     const svc = () => service(ctx.requireSession(), ctx.secrets, call);
@@ -91,6 +96,7 @@ export const providersModule: BackendModule = {
     const dataClasses = () => dataClassStore(ctx.requireSession());
     const fills = () => fillService(ctx.requireSession(), ask(), call);
     const formulas = () => formulaService(ctx.requireSession(), ask(), call);
+    const proposals = () => proposeService(ctx.requireSession(), ask(), call);
     const dataClassesState = () => dataClasses().state(svc().list({}));
     return {
       'assistantSettings.dataClasses': () => dataClassesState(),
@@ -106,6 +112,10 @@ export const providersModule: BackendModule = {
       'assistantFill.formulaPreview': (p) => formulas().preview(p),
       'assistantFill.formula': (p) => formulas().propose(p),
       'assistantFill.formulaRuns': (p) => formulas().runs(p ?? {}),
+      'assistantPropose.preview': (p) => proposals().preview(p),
+      'assistantPropose.propose': (p) => proposals().propose(p),
+      'assistantPropose.cancel': (p) => proposals().cancel(p),
+      'assistantPropose.runs': () => proposals().runs(),
       'assistantFill.preview': (p) => fills().preview(p),
       'assistantFill.fill': (p) => fills().fill(p),
       'assistantFill.marks': (p) => fills().marks(p),

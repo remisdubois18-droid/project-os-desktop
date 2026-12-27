@@ -311,6 +311,7 @@ describe('chemins de création', () => {
       ['adapt', 'Adapter une méthode existante (recommandé)', 'Partez d’une méthode proche de la vôtre ; l’originale ne change pas.'],
       ['project', 'Partir d’un projet', 'La méthode d’un projet, avec ses éléments proposés d’office aux suivants.'],
       ['assistant', 'Créer avec un assistant', 'Quelques questions simples, puis un brouillon à essayer.'],
+      ['describe', 'Décrire et laisser l’IA proposer', 'Quelques phrases sur vos projets, puis un brouillon à relire.'],
       ['import', 'Importer un fichier', 'Une méthode exportée depuis Project OS.'],
       ['blank', 'Créer une méthode vide', 'Pour les personnes habituées.'],
     ]);

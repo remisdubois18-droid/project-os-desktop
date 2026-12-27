@@ -1,4 +1,5 @@
 /** Liste des projets de l'espace et création (UC-04, UC-05). */
+import { PROPOSE_ENTRY, useHasAssistant } from '../../components/ai-propose/use-proposal';
 import { lateCounts, workCountsLine } from './progress-counts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectSummary } from '../../../core/contracts/entities';
@@ -13,6 +14,7 @@ import { ModulePanels } from './module-panels';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const NewProjectWizard = lazyScreen(() => import('./NewProjectWizard'), 'NewProjectWizard');
 // Modèles de projet (D-696).
+const ProposePlanDialog = lazyScreen(() => import('./project-templates/ProposePlanDialog'), 'ProposePlanDialog');
 const CreateFromTemplateDialog = lazyScreen(() => import('./project-templates/CreateFromTemplateDialog'), 'CreateFromTemplateDialog');
 import { FROM_TEMPLATE_ENTRY } from './project-templates/template-texts';
 import { TrashedProjects, ProjectsNoticeRegion, takeProjectsNotice } from './TrashedProjects';
@@ -75,6 +77,9 @@ export function ProjectsPage() {
   const [duplicating, setDuplicating] = useState(false);
   // D-696 : partir d'un modèle de projet, d'ici ou de « Nouveau projet ».
   const [fromTemplate, setFromTemplate] = useState(false);
+  // D-720 : décrire son projet et relire le plan proposé par l'IA ; sans service branché, rien ne paraît.
+  const [describing, setDescribing] = useState(false);
+  const hasAssistant = useHasAssistant();
   const templates = useQuery(() => call('projecttemplate.list', {}), [], (n) => n.some((x) => x.entityKind === 'project_template'));
   const boardTrigger = useRef<HTMLElement | null>(null);
   const openNewBoard = (e: { currentTarget: HTMLElement }) => {
@@ -178,6 +183,7 @@ export function ProjectsPage() {
           <Button onClick={() => setFromTemplate(true)} data-testid="from-template-open-dialog">
             {FROM_TEMPLATE_ENTRY}
           </Button>
+          {hasAssistant && <Button onClick={() => setDescribing(true)}>{PROPOSE_ENTRY}</Button>}
           <Button onClick={openNewBoard}>{NEW_BOARD}</Button>
           <Button onClick={() => setFromModel(true)} data-testid="from-model-open">
             {FROM_MODEL_ENTRY}
@@ -208,6 +214,19 @@ export function ProjectsPage() {
           onManage={() => {
             setFromTemplate(false);
             navigate({ kind: 'section', key: 'project-templates', anchor: 'creer' });
+          }}
+        />
+      )}
+      {describing && (
+        <ProposePlanDialog
+          onClose={() => setDescribing(false)}
+          onOpen={(id) => {
+            setDescribing(false);
+            navigate({ kind: 'project', projectId: id });
+          }}
+          onKept={(t) => {
+            setDescribing(false);
+            navigate({ kind: 'section', key: 'project-templates', anchor: `modele-${t.id}` });
           }}
         />
       )}
