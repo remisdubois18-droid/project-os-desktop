@@ -1,6 +1,6 @@
 /** Images d'une page Word (D-608) : octets lus dans le paquet, contrôlés avant tout affichage, ajoutés ou retirés à l'enregistrement. */
 import type { NativePictureInput, NativePictures } from '../../../core/contracts/api/documents-native';
-import { picturesIn, type TemplateDesign, type TemplateRunning, type TemplateRunningEdit } from '../../../core/contracts/api/documents-template-editor';
+import { picturesIn, type TemplateDesign, type TemplatePage, type TemplateRunning, type TemplateRunningEdit } from '../../../core/contracts/api/documents-template-editor';
 import { PosError } from '../../../core/contracts/errors';
 import { inspectWhiteboardImage, whiteboardImageBytes } from '../../../core/diagrams/whiteboard-image';
 import { sha256 } from '../../util/hash';
@@ -8,6 +8,9 @@ import { NATIVE_LIMITS } from '../../../core/contracts/api/documents';
 import type { NativeBody } from '../../../core/documents/wordml';
 import type { PageLogo } from '../../../core/documents/charter';
 import type { NativeParts, PictureReader } from '../../../core/documents/wordml-parts';
+import { MAIN_PART_NAME } from '../../../core/documents/wordml-build';
+import { editPage, readPage } from '../../../core/documents/wordml-page';
+import { parseXml, serializeXml } from '../../../core/documents/xml';
 import { editRunning, readRunning, runningLogo, type LogoFile } from '../../../core/documents/wordml-running';
 import { encodeLike, entryByPartName, isRelsPart, partText, type Entry } from './package';
 import { IMAGE_MAX_PIXELS, imageDimensions, sniffImage } from './view';
@@ -171,6 +174,19 @@ export function withRunning(entries: Entry[], edit: TemplateRunningEdit, sent: r
   const citedNow = mediaNames(written);
   return written.filter((e) => !(citedBefore.has(baseOf(e.name)) && !citedNow.has(baseOf(e.name)) && /^word\/media\//i.test(e.name)));
 }
+
+/** Paquet avec cette page. Les places d'un en-tête et d'un pied écrits ici suivent la largeur du texte. */
+export function withPage(entries: Entry[], page: TemplatePage): Entry[] {
+  const { running } = runningOf(entries);
+  const main = entryByPartName(entries, MAIN_PART_NAME)!;
+  const doc = parseXml(partText(main) ?? '');
+  editPage(doc, page);
+  const placed = entries.map((e) => (e === main ? { name: e.name, data: encodeLike(e, serializeXml(doc)) } : e));
+  const own = { ...(running.header ? { header: running.header } : {}), ...(running.footer ? { footer: running.footer } : {}) };
+  return running.refusal || Object.keys(own).length === 0 ? placed : withRunning(placed, { ...own, skipFirst: running.skipFirst }, [], placed);
+}
+/** Page d'un paquet Word ; `null` : plusieurs parties, chacune avec la sienne. */
+export const pageOf = (entries: Entry[]): TemplatePage | null => readPage(parseXml(partText(entryByPartName(entries, MAIN_PART_NAME)!) ?? ''));
 const baseOf = (name: string): string => name.slice(name.lastIndexOf('/') + 1).toLowerCase();
 /** Noms des images que citent les relations du paquet. */
 const mediaNames = (entries: Entry[]): Set<string> => new Set(entries.filter((e) => isRelsPart(e.name)).flatMap((e) => [...(partText(e) ?? '').matchAll(/Target="([^"]*media\/[^"]+)"/gi)].map((m) => baseOf(m[1]!))));
