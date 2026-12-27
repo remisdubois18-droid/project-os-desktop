@@ -46,7 +46,7 @@ const TABLES_FIGEES = [
   'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_unsaved_copies', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'message_templates', 'method_draft_archive',
   'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_cited', 'people_distinct', 'people_skills',
   'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'project_templates', 'work_templates', 'projects', 'proposals',
-  'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
+  'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs', 'provider_reading_access', 'provider_reading_log',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
   'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies', 'ui_drafts',
@@ -868,6 +868,23 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     outcome: ETAT,
     error_kind: ETAT,
     at: DATE,
+  },
+  // Lecture par Claude ou ChatGPT (D-740) : choix et trace, sans aucun contenu lu.
+  provider_reading_access: {
+    app: ETAT,
+    projects: technique('identifiants de projets (JSON)'),
+    classes: technique('données ouvertes (JSON, liste fermée)'),
+    at: DATE,
+  },
+  provider_reading_log: {
+    id: ID,
+    at: DATE,
+    app: ETAT,
+    tool: ETAT,
+    projects: technique('identifiants de projets (JSON)'),
+    items: NOMBRE,
+    chars: NOMBRE,
+    outcome: ETAT,
   },
   // Vérification complète d'une connexion d'assistant (US-043, D-346) : contrôles en textes fixes, jamais la réponse du fournisseur.
   provider_verifications: {

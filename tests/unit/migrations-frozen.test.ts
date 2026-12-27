@@ -565,6 +565,8 @@ const INTEGRATED: Record<string, string> = {
   'team.0901_sealed': '39c1a7e8781834661f2fc44567557b8586f6754be333edeb8b0368d180803c85',
   // D-719 : ce qui était demandé à l'IA, sur la trace des envois ; colonne remplie par sa valeur de départ, aucune lecture.
   'providers.0013_trace_des_propositions': 'ba0f71957e8362ab0406c8247d33ee7e92eff548338dabedc7fa0048b7addf25',
+  // D-740 à D-743 : lecture par une application, sur la branche version-2.
+  'providers.0014_lecture_par_une_application': 'eef2b81ea01dbb51077d64b5afed7855a376b6bd966ea3f35624a34a7ab4279c',
 };
 
 /**

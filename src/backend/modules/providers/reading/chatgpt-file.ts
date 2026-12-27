@@ -1,0 +1,85 @@
+/**
+ * Fichier de réglages de ChatGPT sur ce poste (D-742) : `config.toml`, dans `.codex` du dossier personnel, ou dans le dossier que `CODEX_HOME` désigne,
+ * comme ChatGPT le lit lui-même. Écrit seulement sur le geste de la personne. Un dossier absent, un raccourci ou un fichier illisible : rien n'est écrit.
+ */
+import { existsSync, lstatSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import { PosError } from '../../../../core/contracts/errors';
+import { withCodexBlock, withoutCodexBlock, type ConfigRefusal } from '../../../../core/providers/reading/codex-config';
+import { readBoundedFile } from '../../../util/bounded-file';
+import { writePrivateFileDurable } from '../../../util/files';
+import { isNetworkPath } from '../../../util/paths';
+
+const FILE_MAX = 1024 * 1024;
+const BY_HAND = 'Choisissez « Copier le texte » et ajoutez-le vous-même.';
+const REFUSALS: Readonly<Record<ConfigRefusal, string>> = {
+  marks: `Le passage de Project OS a été modifié dans les réglages de ChatGPT. Rien n’a été écrit. ${BY_HAND}`,
+  taken: `Les réglages de ChatGPT parlent déjà de « project_os ». Rien n’a été écrit. ${BY_HAND}`,
+  inline: `Les réglages de ChatGPT sont écrits d’une façon que Project OS ne complète pas. Rien n’a été écrit. ${BY_HAND}`,
+};
+
+function folder(): string {
+  const set = process.env.CODEX_HOME;
+  return set && isAbsolute(set) && !isNetworkPath(set) ? set : join(homedir(), '.codex');
+}
+const isPlain = (path: string, kind: 'isFile' | 'isDirectory'): boolean => {
+  try {
+    return lstatSync(path)[kind]();
+  } catch {
+    return false;
+  }
+};
+
+export const chatGptFound = (): boolean => isPlain(folder(), 'isDirectory');
+
+/** Texte du fichier ; `''` s'il n'existe pas encore. */
+function current(file: string): string {
+  if (!existsSync(file) && !isPlain(file, 'isFile')) {
+    // Raccourci cassé : `existsSync` le dit absent, mais écrire le suivrait ou le remplacerait.
+    try {
+      lstatSync(file);
+    } catch {
+      return '';
+    }
+  }
+  if (!isPlain(file, 'isFile')) throw new PosError('VALIDATION', `Les réglages de ChatGPT sont un raccourci. Rien n’a été écrit. ${BY_HAND}`);
+  try {
+    // `ignoreBOM` : la marque de début est gardée telle quelle.
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readBoundedFile(file, FILE_MAX, 'Le fichier de réglages de ChatGPT', { noFollow: true }));
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    throw new PosError('VALIDATION', `Les réglages de ChatGPT ne se lisent pas. Rien n’a été écrit. ${BY_HAND}`);
+  }
+}
+
+function write(file: string, text: string): void {
+  try {
+    writePrivateFileDurable(file, text);
+  } catch {
+    throw new PosError('CONFLICT', `Les réglages de ChatGPT n’ont pas pu être écrits. ${BY_HAND}`);
+  }
+}
+
+export function addToChatGpt(port: number, code: string): string {
+  if (!chatGptFound()) throw new PosError('NOT_FOUND', 'ChatGPT n’a pas encore de réglages sur ce poste. Installez son application, ouvrez-la une fois, puis recommencez.');
+  const file = join(folder(), 'config.toml');
+  const next = withCodexBlock(current(file), port, code);
+  if ('refusal' in next) throw new PosError('CONFLICT', REFUSALS[next.refusal]);
+  write(file, next.text);
+  return file;
+}
+
+/** Retire le passage de Project OS, s'il y est. Faux : il est resté. */
+export function removeFromChatGpt(): boolean {
+  try {
+    if (!chatGptFound()) return true;
+    const file = join(folder(), 'config.toml');
+    const rest = withoutCodexBlock(current(file));
+    if ('refusal' in rest) return false;
+    if (rest.found) write(file, rest.text);
+    return true;
+  } catch {
+    return false;
+  }
+}
