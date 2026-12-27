@@ -291,7 +291,7 @@ Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa m�
 | Modèle | Ce que vous composez |
 |---|---|
 | Word | Une page, avec les mêmes blocs que **Écrire une page**, un en-tête et un pied de page |
-| Excel | Des feuilles, des lignes et des colonnes, avec l’aspect de chaque case |
+| Excel | Des feuilles, des lignes et des colonnes, avec l’aspect de chaque case, des calculs, des couleurs et des graphiques |
 | PowerPoint | Des diapositives : titre, texte, tableau, image, grand chiffre ou diapositive libre, et un logo |
 
 Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donnée**, cochez ses colonnes, puis cliquez sur
@@ -393,10 +393,44 @@ modèle créé dans Project OS.
 Les nombres, les montants, les pourcentages et les dates du projet arrivent dans Excel comme de vraies valeurs : ils se trient et s’additionnent.
 
 1. Choisissez une case au-dessus de la liste, ou sous des nombres.
-2. Cliquez sur **Total de la colonne**, ou écrivez le calcul : `=SOMME(C6:C6)`. Dans une liste, il compte toutes les lignes ajoutées.
+2. Cliquez sur **Calcul**, puis sur **Total de la colonne**, ou écrivez le calcul : `=SOMME(C6:C6)`. Dans une liste, il compte toutes les
+   lignes ajoutées.
+3. Dans **Écriture du résultat**, choisissez au besoin un montant, un pourcentage ou une date.
 
-Cinq calculs sont acceptés : `SOMME`, `MOYENNE`, `NB`, `MIN` et `MAX`, sur une seule plage de cases. Une autre formule reste du texte, et l’écran
-vous le dit. Ajoutez-la dans Excel, puis importez le fichier. Un tableau copié d’Excel se colle case par case.
+| Vous voulez | Écrivez |
+|---|---|
+| L’écart entre deux colonnes | `=B6-C6` |
+| La part d’un total | `=B6/SOMME(B6:B6)` |
+| Un mot selon la valeur | `=SI(C6>B6;"Dépassé";"")` |
+| Le nombre de lignes terminées | `=NB.SI(D6:D6;"Terminé")` |
+| Le montant d’une seule catégorie | `=SOMME.SI(A6:A6;"Matériel";B6:B6)` |
+
+Dans la ligne d’une liste, le calcul se refait sur chaque ligne. Les fonctions acceptées sont `SOMME`, `MOYENNE`, `NB`, `NBVAL`, `MIN`, `MAX`,
+`NB.SI`, `SOMME.SI`, `MOYENNE.SI`, `SI`, `ET`, `OU`, `ARRONDI` et `ABS`. Une autre formule reste du texte, et l’écran vous le dit. Ajoutez-la
+dans Excel, puis importez le fichier. Un tableau copié d’Excel se colle case par case.
+
+### Colorer des cases selon leur valeur
+
+1. Dans un modèle Excel, choisissez une case de la colonne, puis cliquez sur **Ajouter une couleur**.
+2. Dans **Quand la valeur**, choisissez la condition : au-dessus d’un nombre, égale à un mot, date dépassée, et d’autres.
+3. Écrivez la **Valeur**. Une case fonctionne aussi : `=B6` compare chaque ligne à sa colonne B.
+4. Choisissez la **Couleur**. Cochez **Toute la ligne** pour colorer la ligne entière.
+
+Un dégradé ou une barre montre d’un coup d’œil les plus grandes valeurs. Quand deux couleurs conviennent, la première de la liste l’emporte.
+
+### Ajouter un graphique dans un modèle Excel
+
+1. Choisissez une case de la colonne à montrer, puis cliquez sur **Ajouter un graphique**.
+2. Choisissez sa **Forme** : colonnes, barres, courbe ou secteurs. Donnez-lui un **Titre**.
+3. Vérifiez **Cases des noms** et **Cases des valeurs**. Pour comparer deux colonnes voisines, citez-les ensemble, comme `B6:C6`.
+4. Cliquez sur **Enregistrer et voir l’aperçu**.
+
+C’est un vrai graphique Excel : changez un nombre dans le fichier, il se redessine. Dans une liste, il montre toutes les lignes ajoutées.
+
+**À savoir :**
+
+- Un calcul, une couleur ou un graphique ne lit que sa propre feuille.
+- Une date est dépassée par rapport au jour où le fichier est ouvert.
 
 ### Créer un modèle de message
 

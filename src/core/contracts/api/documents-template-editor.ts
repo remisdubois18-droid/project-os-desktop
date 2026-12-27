@@ -16,7 +16,7 @@ export type CreatedFormat = (typeof CREATED_FORMATS)[number];
 /** Origine écrite d'un modèle créé ici (`originRef`), pour le distinguer d'un fichier importé. */
 export const CREATED_HERE = 'Créé dans Project OS';
 
-export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50, pictures: 20, blocks: 12 } as const;
+export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50, pictures: 20, blocks: 12, rules: 20, charts: 6 } as const;
 const L = TEMPLATE_DESIGN_LIMITS;
 
 const plain = (max: number) => z.string().max(max, `Un texte dépasse ${max.toLocaleString('fr-FR')} caractères.`);
@@ -27,7 +27,34 @@ export const SHEET_LOOKS = ['title', 'header', 'cell', 'strong', 'note'] as cons
 export type SheetLook = (typeof SHEET_LOOKS)[number];
 export const SHEET_ALIGNS = ['center', 'right'] as const;
 
-const sheetCellSchema = z.strictObject({ text: cellText, look: z.enum(SHEET_LOOKS).optional(), align: z.enum(SHEET_ALIGNS).optional() });
+/** Écriture du résultat d'un calcul (D-711) ; absente : celle des cases qu'il compte. */
+export const CALC_FORMATS = ['integer', 'decimal', 'euro', 'percent', 'date'] as const;
+export type CalcFormat = (typeof CALC_FORMATS)[number];
+
+const sheetCellSchema = z.strictObject({ text: cellText, look: z.enum(SHEET_LOOKS).optional(), align: z.enum(SHEET_ALIGNS).optional(), format: z.enum(CALC_FORMATS).optional() });
+
+/** Plage tapée dans un réglage ; une plage illisible se corrige à l'écran, elle n'empêche pas d'enregistrer. */
+const zoneText = plain(40);
+export const RULE_KINDS = ['above', 'below', 'equal', 'different', 'contains', 'past', 'scaleUp', 'scaleDown', 'bars'] as const;
+export type RuleKind = (typeof RULE_KINDS)[number];
+export const RULE_TONES = ['red', 'orange', 'green', 'blue', 'gray'] as const;
+export type RuleTone = (typeof RULE_TONES)[number];
+/** Couleur selon la valeur (D-712). `value` : un nombre, une date, un texte, ou un calcul qui commence par « = ». `row` : toute la ligne prend la couleur. */
+const sheetRuleSchema = z.strictObject({ on: zoneText, when: z.enum(RULE_KINDS), value: plain(200).optional(), tone: z.enum(RULE_TONES).optional(), row: z.boolean().optional() });
+
+export const CHART_FORMS = ['column', 'bar', 'line', 'pie'] as const;
+export type ChartForm = (typeof CHART_FORMS)[number];
+export const SHEET_CHART_SIZES = ['small', 'medium', 'wide'] as const;
+export type SheetChartSize = (typeof SHEET_CHART_SIZES)[number];
+/** Graphique d'une feuille (D-713), lié à ses cases : une série par colonne de `values`. `at` : sa case en haut à gauche. */
+const sheetChartSchema = z.strictObject({
+  form: z.enum(CHART_FORMS),
+  title: plain(200).refine((t) => !t.includes('{{'), 'Le titre d’un graphique ne reçoit pas de donnée du projet : placez-la dans une case.'),
+  names: zoneText,
+  values: zoneText,
+  at: zoneText,
+  size: z.enum(SHEET_CHART_SIZES),
+});
 const sheetSchema = z.strictObject({
   name: z
     .string()
@@ -38,6 +65,8 @@ const sheetSchema = z.strictObject({
   /** Largeur de chaque colonne, en caractères. */
   widths: z.array(z.number().int().min(4).max(120)).min(1).max(L.columns, `Une feuille compte au plus ${L.columns} colonnes.`),
   rows: z.array(z.array(sheetCellSchema).max(L.columns)).max(L.rows, `Une feuille compte au plus ${L.rows} lignes.`),
+  rules: z.array(sheetRuleSchema).max(L.rules, `Une feuille compte au plus ${L.rules} couleurs selon la valeur.`).optional(),
+  charts: z.array(sheetChartSchema).max(L.charts, `Une feuille compte au plus ${L.charts} graphiques.`).optional(),
 });
 
 const title = cellText;
@@ -54,8 +83,6 @@ export const FREE_GRID = { width: 1600, height: 900 } as const;
 /** Plus petit côté d'un bloc, assez grand pour être repris à la souris. */
 export const FREE_MIN = { w: 60, h: 40 } as const;
 export const FREE_SIZES = [12, 14, 18, 24, 32, 48] as const;
-export const CHART_FORMS = ['column', 'bar', 'line', 'pie'] as const;
-export type ChartForm = (typeof CHART_FORMS)[number];
 
 const place = {
   x: z.number().int().min(0).max(FREE_GRID.width - FREE_MIN.w),
@@ -118,6 +145,8 @@ export const templateDesignSchema = z.union([workbookDesignSchema, deckDesignSch
 export type PictureDesign = z.infer<typeof pictureSchema>;
 export type SheetCellDesign = z.infer<typeof sheetCellSchema>;
 export type SheetDesign = z.infer<typeof sheetSchema>;
+export type SheetRuleDesign = z.infer<typeof sheetRuleSchema>;
+export type SheetChartDesign = z.infer<typeof sheetChartSchema>;
 export type FreeBlock = z.infer<typeof freeBlockSchema>;
 export type SlideDesign = z.infer<typeof slideSchema>;
 export type WorkbookDesign = z.infer<typeof workbookDesignSchema>;

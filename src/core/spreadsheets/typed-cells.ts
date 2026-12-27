@@ -1,20 +1,17 @@
 /**
- * Nombres, dates et calculs d'un modèle de classeur (D-670). Une donnée du projet seule dans sa case devient un vrai nombre ou une vraie
- * date, avec le format qui l'écrit comme à l'écran. Un calcul ne vient que de ce que la personne a tapé dans son modèle, parmi cinq
- * formes connues : un texte venu d'une donnée reste toujours un texte. Logique pure.
+ * Nombres et dates d'un modèle de classeur (D-670). Une donnée du projet seule dans sa case devient un vrai nombre ou une vraie date, avec
+ * le format qui l'écrit comme à l'écran. Un calcul ne vient que de ce que la personne a tapé dans son modèle (`calc.ts`) : un texte venu
+ * d'une donnée reste toujours un texte. Logique pure.
  */
 import { el, elements, escapeXml, parseXml, rootElement, serializeXml, type XmlElement } from '../documents/xml';
-import { columnLetters, dateToSerial, parseRange } from '../connectors/xlsx-sheet';
+import { dateToSerial } from '../connectors/xlsx-sheet';
 import { formatDateFr, isIsoDate } from '../domain/dates';
-import { serialToIso } from '../imports/xlsx';
 import { numberFormatStyles } from './sheet-cells';
 
 /** Valeur d'une case et format du tableur ; `code` nul : format général. Un pourcentage garde ici sa valeur affichée (12,5 pour 12,5 %). */
 export type TypedCell = { kind: 'number' | 'percent'; value: number; code: string | null } | { kind: 'date'; iso: string; code: string };
 
 const DATE_CODE = 'dd/mm/yyyy';
-/** Dernière ligne d'une feuille : une liste se répète jusque-là. */
-const LAST_LINE = 1_048_576;
 const WRITTEN = /^(-?)(\d[\d\s]*)(?:,(\d+))?(?:\s*(%)|\s+(\D.*))?$/u;
 
 interface Written {
@@ -168,138 +165,4 @@ export class CellStyles {
   xml(): string {
     return this.changed ? serializeXml(this.doc) : this.source;
   }
-}
-
-/* ------------------------------------------------------------------ Calculs tapés dans un modèle */
-
-const CALCS = { SOMME: 'SUM', MOYENNE: 'AVERAGE', NB: 'COUNT', MIN: 'MIN', MAX: 'MAX' } as const;
-type CalcName = keyof typeof CALCS;
-export const CALC_HELP = '=SOMME(B2:B10), =MOYENNE(…), =NB(…), =MIN(…) ou =MAX(…)';
-
-export interface Calc {
-  name: CalcName;
-  c1: number;
-  r1: number;
-  c2: number;
-  r2: number;
-}
-
-/** Calcul reconnu ; `null` : ce texte n'en est pas un. */
-export function readCalc(text: string): Calc | null {
-  const m = /^=\s*([A-Z]+)\s*\(\s*([A-Z]{1,3}[1-9]\d{0,6}(?:\s*:\s*[A-Z]{1,3}[1-9]\d{0,6})?)\s*\)\s*$/i.exec(text.trim());
-  const name = m?.[1]!.toUpperCase();
-  const range = m ? parseRange(m[2]!.replace(/\s/g, '')) : null;
-  return range && name && name in CALCS ? { name: name as CalcName, ...range } : null;
-}
-
-export const writeCalc = (c: Calc): string => `=${c.name}(${columnLetters(c.c1)}${c.r1}:${columnLetters(c.c2)}${c.r2})`;
-
-/** Pourquoi un texte qui commence par « = » ne calculera pas ; `null` : tout va bien. `line` et `col` : sa case (ligne à partir de 1). */
-export function calcIssue(text: string, line: number, col: number, listLine: number | null): string | null {
-  if (!text.trim().startsWith('=')) return null;
-  const c = readCalc(text);
-  if (!c) return `Ce calcul restera du texte. Calculs possibles ici : ${CALC_HELP}. Les autres s’ajoutent dans Excel.`;
-  const end = listLine !== null && c.r2 >= listLine ? LAST_LINE : c.r2;
-  return line >= c.r1 && line <= end && col >= c.c1 && col <= c.c2 ? 'Ce calcul se compte lui-même : il restera du texte. Placez-le hors des cases qu’il additionne.' : null;
-}
-
-/** Case d'un calcul qui, par d'autres calculs, revient à se compter elle-même. */
-export function loopedCalcs(cells: readonly { line: number; col: number; text: string }[]): Set<string> {
-  const calcs = cells.flatMap((c) => { const calc = readCalc(c.text); return calc ? [{ id: `${c.line}:${c.col}`, ...c, calc }] : []; });
-  const reads = new Map(calcs.map((c) => [c.id, calcs.filter((x) => x.line >= c.calc.r1 && x.line <= c.calc.r2 && x.col >= c.calc.c1 && x.col <= c.calc.c2).map((x) => x.id)]));
-  const looped = new Set<string>();
-  for (const { id } of calcs) {
-    const seen = new Set<string>();
-    const todo = [...reads.get(id)!];
-    while (todo.length > 0) {
-      const at = todo.pop()!;
-      if (at === id) { looped.add(id); break; }
-      if (!seen.has(at)) { seen.add(at); todo.push(...reads.get(at)!); }
-    }
-  }
-  return looped;
-}
-
-/** Formule du fichier ; une plage qui touche la ligne d'une liste va jusqu'au bas de la feuille, avec toutes les lignes ajoutées. */
-export function calcFormula(text: string, line: number, col: number, listLine: number | null): string | null {
-  const c = readCalc(text);
-  if (!c || calcIssue(text, line, col, listLine)) return null;
-  const range = `${columnLetters(c.c1)}${c.r1}:${columnLetters(c.c2)}${listLine !== null && c.r2 >= listLine ? LAST_LINE : c.r2}`;
-  return c.name === 'MOYENNE' ? `IF(COUNT(${range})=0,"",AVERAGE(${range}))` : `${CALCS[c.name]}(${range})`;
-}
-
-/** Calcul après l'ajout (`by` 1) ou le retrait (-1) de la ligne ou de la colonne `at` (à partir de 0). */
-export function shiftCalc(text: string, axis: 'row' | 'column', at: number, by: 1 | -1): string {
-  const c = readCalc(text);
-  if (!c) return text;
-  const [from, to] = axis === 'row' ? [c.r1 - 1, c.r2 - 1] : [c.c1, c.c2];
-  const start = by === 1 ? (from >= at ? from + 1 : from) : from > at ? from - 1 : from;
-  const end = by === 1 ? (to >= at ? to + 1 : to) : to >= at ? to - 1 : to;
-  if (end < start) return '';
-  return writeCalc(axis === 'row' ? { ...c, r1: start + 1, r2: end + 1 } : { ...c, c1: start, c2: end });
-}
-
-const CELL_CALC = /^(?:IF\(COUNT\([A-Z0-9:]+\)=0,"",)?(SUM|AVERAGE|COUNT|MIN|MAX)\(([A-Z]+\d+:[A-Z]+\d+)\)\)?$/;
-
-/**
- * Résultat des calculs d'une feuille produite, écrit à côté de leur formule : un aperçu ou un lecteur sans calcul le montre aussi. Un
- * total prend le format de la première case qu'il compte. Rend l'XML et ce que montre chaque total (« ligne:colonne »).
- */
-export function withResults(sheetXml: string, styles: CellStyles, date1904 = false): { xml: string; shown: Map<string, string> } {
-  const shown = new Map<string, string>();
-  const doc = parseXml(sheetXml);
-  const data = elements(rootElement(doc)).find((e) => local(e) === 'sheetData');
-  if (!data) return { xml: sheetXml, shown };
-  interface Cell { e: XmlElement; line: number; col: number; value: number | null; range: ReturnType<typeof parseRange>; name: string; state: 0 | 1 | 2; sure: boolean; had: boolean }
-  const cells: Cell[] = [];
-  for (const row of elements(data)) {
-    for (const e of elements(row)) {
-      const at = parseRange(attr(e, 'r') ?? '');
-      if (!at) continue;
-      const inner = (name: string) => elements(e).find((x) => local(x) === name)?.children.map((x) => (x.type === 'text' ? x.raw : '')).join('') ?? '';
-      const f = CELL_CALC.exec(inner('f').replace(/&quot;/g, '"'));
-      const v = inner('v');
-      // Un total déjà calculé dans le modèle date d'avant les données : il se refait. Une formule sur plusieurs cases reste telle quelle.
-      const calc = f && (elements(e).find((x) => local(x) === 'f')?.attrs.length ?? 0) === 0;
-      const other = !calc && inner('f') !== '';
-      cells.push({ e, line: at.r1, col: at.c1, value: !calc && v !== '' && (attr(e, 't') ?? 'n') === 'n' && Number.isFinite(Number(v)) ? Number(v) : null, range: calc ? parseRange(f[2]!) : null, name: calc ? f[1]! : '', state: calc ? 0 : 2, sure: !other, had: v !== '' });
-    }
-  }
-  const calcs = cells.filter((c) => c.range);
-  if (calcs.length === 0) return { xml: sheetXml, shown };
-  const solve = (c: Cell): void => {
-    if (c.state !== 0) return;
-    c.state = 1;
-    const g = c.range!;
-    const counted = cells.filter((x) => x !== c && x.line >= g.r1 && x.line <= g.r2 && x.col >= g.c1 && x.col <= g.c2);
-    for (const x of counted) solve(x);
-    // Une case comptée vient d'une formule que l'on ne sait pas refaire : le tableur calculera tout à l'ouverture.
-    if (counted.some((x) => !x.sure)) {
-      c.state = 2;
-      c.sure = false;
-      return;
-    }
-    const known = counted.filter((x) => x.value !== null);
-    const n = known.map((x) => x.value!);
-    const sum = n.reduce((a, b) => a + b, 0);
-    const result = c.name === 'COUNT' ? n.length : c.name === 'SUM' ? sum : n.length === 0 ? (c.name === 'AVERAGE' ? null : 0) : c.name === 'AVERAGE' ? sum / n.length : c.name === 'MIN' ? n.reduce((a, b) => Math.min(a, b)) : n.reduce((a, b) => Math.max(a, b));
-    c.state = 2;
-    // Quinze chiffres, comme le tableur : 0,1 + 0,2 donne 0,3.
-    c.value = result === null ? null : Number(result.toPrecision(15));
-    const own = Number(attr(c.e, 's') ?? 0);
-    const like = c.name === 'COUNT' || c.had || styles.formatId(own) !== 0 ? null : known.map((x) => styles.codeAt(Number(attr(x.e, 's') ?? 0))).find((x) => x !== null) ?? null;
-    const code = like && c.name === 'AVERAGE' && !like.includes('.') && !like.includes('yy') ? like.replace(/0(?!.*0)/, '0.00') : like;
-    const style = code ? styles.withFormat(own, code) : null;
-    if (style !== null) c.e.attrs = [...c.e.attrs.filter((a) => a.name !== 's'), { name: 's', raw: String(style) }];
-    if (c.value === null) return;
-    if (c.had) {
-      c.e.children = c.e.children.filter((x) => !(x.type === 'element' && local(x) === 'v'));
-      c.e.attrs = c.e.attrs.filter((a) => a.name !== 't');
-    }
-    c.e.children.push(el(c.e.name.replace(/c$/, 'v'), {}, [{ type: 'text', raw: String(c.value) }]));
-    const written = code ?? styles.codeAt(own);
-    shown.set(`${c.line}:${c.col}`, written?.includes('yy') ? formatDateFr(serialToIso(c.value, date1904).slice(0, 10)) : shownNumber(c.value, written));
-  };
-  for (const c of calcs) solve(c);
-  return { xml: serializeXml(doc), shown };
 }

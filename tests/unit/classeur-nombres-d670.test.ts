@@ -4,7 +4,9 @@ import type { SheetDesign, WorkbookDesign } from '../../src/core/contracts/api/d
 import { calcIssues, columnAdded, columnRemoved, pasted, rowAdded, rowRemoved } from '../../src/core/documents/template-compose';
 import { DEFAULT_ACCENT, designParts } from '../../src/core/documents/template-design';
 import { dateStyles } from '../../src/core/imports/xlsx';
-import { calcFormula, calcIssue, CellStyles, readCalc, restated, shiftCalc, shownNumber, typedData, typedText, withResults } from '../../src/core/spreadsheets/typed-cells';
+import { calcFormula, calcIssue, readCalc, shiftCalc } from '../../src/core/spreadsheets/calc';
+import { withResults } from '../../src/core/spreadsheets/calc-results';
+import { CellStyles, restated, shownNumber, typedData, typedText } from '../../src/core/spreadsheets/typed-cells';
 import { readTemplateSheets, readXlsxControls, renderXlsxTemplate } from '../../src/core/spreadsheets/xlsx-template';
 
 const cell = (text: string) => ({ text });
@@ -51,7 +53,7 @@ describe('calculs', () => {
     expect(calcFormula('=somme( c6 )', 2, 2, 6)).toBe('SUM(C6:C1048576)');
     expect(calcFormula('=MOYENNE(B2:B4)', 5, 1, null)).toBe('IF(COUNT(B2:B4)=0,"",AVERAGE(B2:B4))');
   });
-  it.each(['=1+1', '=SOMME(B2:B4;C1)', '=HYPERLINK("http://x")', "=SOMME('A'!B2)", '=cmd|x!A1'])('« %s » n’est pas un calcul et le dit', (t) => {
+  it.each(['=1+', '=SOMME(B2:B4,C1)', '=HYPERLINK("http://x")', "=SOMME('A'!B2)", '=cmd|x!A1'])('« %s » n’est pas un calcul et le dit', (t) => {
     expect(readCalc(t)).toBeNull();
     expect(calcFormula(t, 1, 0, null)).toBeNull();
     expect(calcIssue(t, 1, 0, null)).toContain('restera du texte');
@@ -61,14 +63,14 @@ describe('calculs', () => {
     expect(calcFormula('=SOMME(B2:B4)', 9, 1, 4)).toBeNull();
   });
   it('toute la feuille est contrôlée, calculs croisés compris', () => {
-    expect(calcIssues(sheetOf([['=SOMME(B1:B1)', '=SOMME(A1:A1)', '3'], ['=1+1', '=SOMME(C1:C1)', '']])).map((x) => x.cell)).toEqual(['A1', 'B1', 'A2']);
+    expect(calcIssues(sheetOf([['=SOMME(B1:B1)', '=SOMME(A1:A1)', '3'], ['=1+', '=SOMME(C1:C1)', '']])).map((x) => x.cell)).toEqual(['A1', 'B1', 'A2']);
   });
   it('un total déjà calculé dans le modèle se refait ; une formule inconnue laisse le total à Excel', () => {
     const styles = () => new CellStyles(partsOf(book([['a']]))['xl/styles.xml']!);
     const sheet = (rows: string) => `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows}</sheetData></worksheet>`;
     const total = '<row r="3"><c r="A3"><f>SUM(A1:A2)</f><v>0</v></c></row>';
     expect(withResults(sheet(`<row r="1"><c r="A1"><v>1000.5</v></c></row><row r="2"><c r="A2"><v>2</v></c></row>${total}`), styles()).xml).toContain('<f>SUM(A1:A2)</f><v>1002.5</v>');
-    expect(withResults(sheet(`<row r="1"><c r="A1"><v>1000.5</v></c></row><row r="2"><c r="A2"><f>A1*2</f><v>5</v></c></row>${total}`), styles()).xml).toContain('<f>SUM(A1:A2)</f><v>0</v>');
+    expect(withResults(sheet(`<row r="1"><c r="A1"><v>1000.5</v></c></row><row r="2"><c r="A2"><f>VLOOKUP(A1,C1:D9,2)</f><v>5</v></c></row>${total}`), styles()).xml).toContain('<f>SUM(A1:A2)</f><v>0</v>');
   });
   it('les calculs suivent les lignes et les colonnes', () => {
     expect(shiftCalc('=SOMME(B2:B4)', 'row', 2, 1)).toBe('=SOMME(B2:B5)');
