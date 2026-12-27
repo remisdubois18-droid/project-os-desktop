@@ -37,6 +37,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
   Méthodes: 'Studio',
   'Modèles de documents': 'Studio',
   'Services d’IA': 'Paramètres',
+  'Lecture par Claude et ChatGPT': 'Paramètres',
   Connecteurs: 'Paramètres',
   Extensions: 'Paramètres',
   Import: 'Paramètres',

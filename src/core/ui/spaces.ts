@@ -54,7 +54,7 @@ export const SPACES: readonly SpaceDef[] = [
     // plus sur Services d'IA, la page la plus lourde) ; les rubriques rares sont rangées en dernier, sous « Avancé ».
     groups: [
       { key: 'application', label: 'Application', entries: ['backup', 'apparence', 'workdays', 'vault', 'updates'] },
-      { key: 'branchements', label: 'Services branchés', entries: ['providers', 'connectors', 'imports'] },
+      { key: 'branchements', label: 'Services branchés', entries: ['providers', 'lecture-ia', 'connectors', 'imports'] },
       { key: 'avance', label: 'Avancé', entries: ['extensions', 'sharing', 'documents-folder', 'disques-montes', 'documents-formats', 'conservation', 'journal'] },
     ],
   },

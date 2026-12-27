@@ -266,6 +266,11 @@ export const ACTION_LABELS: Record<string, string> = {
   'flows.restored': 'Automatisme remis',
   'flows.fired': 'Un automatisme a agi',
   'flows.failed': 'Un automatisme n’a pas pu agir',
+  // Lecture par l'application Claude ou ChatGPT du poste (D-740).
+  'providers.reading_opened': 'Lecture par une application ouverte',
+  'providers.reading_changed': 'Lecture par une application modifiée',
+  'providers.reading_code': 'Nouveau code de lecture donné',
+  'providers.reading_closed': 'Lecture par une application coupée',
   'forms.saved': 'Formulaire enregistré',
   'forms.removed': 'Formulaire supprimé',
   'forms.restored': 'Formulaire remis',
