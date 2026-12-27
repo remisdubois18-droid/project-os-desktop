@@ -56,6 +56,7 @@ import type {
   DivergenceReport,
   SearchHit,
 } from './documents-versions';
+import { liveDataParams, type LiveResult } from './documents-live';
 import type { ImportedPage } from '../../documents/page-import';
 import { charterSchema, type CharterRead } from './documents-charter';
 import { CREATED_FORMATS, templateDesignSchema, templateRunningSchema, type TemplateContent } from './documents-template-editor';
@@ -433,6 +434,8 @@ export const documentsParams = {
    * fichier d'origine gardé de la version (`original`). Lecture seule, non captée.
    */
   'documents.versionChanges': z.strictObject({ documentId: idSchema, versionId: idSchema }),
+  /** D-717, D-718 — données du moment des listes et graphiques du projet d'une page, une réponse par demande. Lecture seule. */
+  'documents.liveData': liveDataParams,
   /**
    * D-288 (Doc-F, ajout) — **exporte à l'identique le fichier d'origine** d'une version importée par conversion (`.doc`, `.xls`,
    * `.ppt`…, D-305) : octets relus et comparés à l'empreinte gardée à l'import. Destination : mêmes refus que
@@ -892,6 +895,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.readVisioFile': { fileName: string; pages: { name: string; shapes: number; links: number; /** Pourquoi cette page ne se reprend pas (trop de formes, trop de liens). */ problem?: string }[]; page: number; content: DiagramModel; losses: string[] };
   /** D-288 (Doc-F, ajout) : relevé de préservation d'une version ; fichier d'origine écrit (`identical` : toujours vrai). */
   'documents.versionChanges': VersionChanges;
+  'documents.liveData': LiveResult[];
   'documents.exportOriginal': { path: string; version: number; fileName: string; sha256: string; size: number; replaced: boolean; identical: true };
   'documents.saveNativeVersion': DocumentDetail;
   /**

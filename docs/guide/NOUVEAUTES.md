@@ -24,6 +24,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Documents
 
+- Placez dans une page une liste ou un graphique du projet : « Insérer », puis « Liste du projet ». La page montre toujours les données du moment, et le fichier Word se lit sans Project OS.
 - « Commenter un endroit » pose un repère numéroté sur un PDF ou une image. Le commentaire se retrouve aussi dans « Commentaires », avec « Voir l’endroit ».
 
 ### Demandes, projets et sondages

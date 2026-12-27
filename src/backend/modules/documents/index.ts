@@ -11,6 +11,8 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { documentsMigrations } from './migrations';
 import { changeFolder, checkFolderAtOpen, folderState } from './folder';
 import { exportView } from './export-view';
+import { liveData, liveWrite } from './live-data';
+import { liveSourcesIn } from './service-native';
 import { converterStatus } from './converter';
 import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
 import { exportPlanningPdf, exportProjectPlanXml, exportProjectXml } from './planning-export';
@@ -286,7 +288,11 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.exportTimelinePdf': (p) => exportTimeline(ctx, p),
     // SCHEMAS (ajout) : créer, enregistrer une version, lire et exporter un schéma.
     'documents.createDiagram': (p) => d().createDiagram(p),
-    'documents.createPage': (p) => d().createPage(p),
+    'documents.createPage': (p) => {
+      const documents = d();
+      const sources = liveSourcesIn(p.blocks ?? []);
+      return sources.length ? liveWrite(ctx, p.projectId, sources).then((live) => documents.createPage(p, live)) : documents.createPage(p);
+    },
     'documents.saveDiagramVersion': (p) => d().saveDiagramVersion(p),
     'documents.readDiagram': (p) => readDiagram(ctx.requireSession(), p),
     // D-288 (Doc-A, ajout) : édition en blocs d'un document Word, export sans programme tiers.
@@ -299,9 +305,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
         const recorded = await releveFirst(p.documentId);
         const last = recorded[recorded.length - 1];
         if (last) throw await documents.nativeExternalConflict(p.documentId, p.baseVersion, last.version);
-        return documents.saveNativeVersion(p);
+        // D-717 : les données du projet se lisent d'abord ; l'enregistrement, lui, ne s'interrompt pas.
+        const { projectId, sources } = await documents.liveSources(p);
+        return documents.saveNativeVersion(p, sources.length ? await liveWrite(ctx, projectId, sources) : null);
       })();
     },
+    'documents.liveData': (p) => liveData(ctx, p),
     'documents.exportNative': (p) => exportNative(ctx, d(), p),
     // D-288 (Doc-F, ajout) : relevé de préservation (lecture seule) et export à l'identique du fichier d'origine gardé.
     'documents.versionChanges': (p) => d().versionChanges(p),

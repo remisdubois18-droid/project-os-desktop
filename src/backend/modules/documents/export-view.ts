@@ -1,33 +1,24 @@
 /**
  * Export d'une vue de la méthode en `.xlsx`, `.ods` ou `.csv` (mission 3 de L, point 4 ; UC-16, fin de FMT-2 ; D3-5).
- * Aucune seconde logique de vue : la table vient de la règle unique du noyau (`core/domain/view-table.ts`, celle que
- * consomme l'écran), sur les objets et les valeurs des colonnes calculées obtenus par le dispatcher (`ctx.app.call`,
- * sous le contrôle d'accès). Écrivains réutilisés : primitives des classeurs des connecteurs (`core/connectors/xlsx-sheet.ts`,
+ * La table est lue par `view-data.ts`. Écrivains réutilisés : primitives des classeurs des connecteurs (`core/connectors/xlsx-sheet.ts`,
  * chantier M, lecture seule), écrivain ODF de L (`core/spreadsheets/ods-write.ts`), écrivain CSV commun
  * (`core/domain/csv.ts`). Toute valeur est écrite comme du texte (jamais une formule).
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
-import type { Item, ModuleColumnValues } from '../../../core/contracts/entities';
 import { editSheetXml, minimalWorkbook } from '../../../core/connectors/xlsx-sheet';
 import { csvVerbatim, toCsv } from '../../../core/domain/csv';
-import { toIsoDate } from '../../../core/domain/dates';
-import { groupList } from '../../../core/domain/list-display';
-import { isModuleColumn } from '../../../core/domain/view-columns';
-import { rollsDates } from '../../../core/domain/view-role-columns';
-import { DEFAULT_VIEW_TABLE_OPTIONS, isLinkColumn, viewColumnKeys, viewTable } from '../../../core/domain/view-table';
-import { shownSpans, spanTypeKeys } from '../../../core/domain/wbs-rollup';
-import { itemNames } from '../../../core/domain/fields';
+import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { MAX_CELL_CHARS } from '../../../core/spreadsheets/ods';
 import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { printedBy, printHtml, viewPrintDocument } from '../../../core/documents/print-html';
 import { cutAt, sheetNameOf } from '../../../core/documents/print-workbook';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
-import { withProjectBoards } from '../../../core/domain/project-boards';
 import type { ModuleContext } from '../types';
 import { ODF_WRITE } from './odt';
 import { packageBytes } from './package';
 import { charterPrint } from './charter';
+import { projectDefinition, readViewTable, viewOf } from './view-data';
 
 // BAO-16 (D2) : `sheetNameOf` et `cutAt` déplacés dans la brique commune du noyau ; réexportés pour les appelants.
 export { sheetNameOf, cutAt } from '../../../core/documents/print-workbook';
@@ -44,9 +35,6 @@ export const MAX_EXPORT_CELLS = 1_000_000;
  * que l'API applique le contrôle sans écrire un million de cellules. Le produit ne la change jamais.
  */
 export const exportViewLimits = { maxCells: MAX_EXPORT_CELLS };
-
-/** Colonnes calculées demandées par appel (`projects.columnValues` en accepte 20). */
-const COLUMN_BATCH = 20;
 
 /**
  * Borne de l'export, contrôle pur (R1-L-9) : au plus `MAX_EXPORT_CELLS` cellules (lignes × colonnes, en-tête compris) ;
@@ -72,43 +60,10 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le fichier de la vue exportée', example: `C:\\Users\\vous\\Documents\\vue.${p.format}` });
 
   const detail = await ctx.app.call('projects.get', { id: p.projectId });
-  const def = withProjectBoards(detail.method.definition, detail.boards);
-  const view = def.views.find((v) => v.key === p.viewKey);
-  if (!view) throw new PosError('NOT_FOUND', `La vue « ${p.viewKey} » n’existe pas dans la méthode du projet.`, { viewKey: p.viewKey });
-  const options = p.options ?? DEFAULT_VIEW_TABLE_OPTIONS;
-  const holds = session.projects.boardHolds(p.projectId, view);
-  session.items.requireWhole(p.projectId);
-  const listed = (await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: view.typeKeys })).filter(holds);
-  // Éléments affichés (TL3B) : croisement en mémoire avec ce que le compte lit ; un identifiant inconnu, d'un autre projet, supprimé ou
-  // illisible n'est pas dans `listed` et disparaît sans le dire. Avant `viewTable` : le tri stable garde l'ordre relatif de l'écran.
-  const shown = p.itemIds ? new Set<string>(p.itemIds) : null;
-  const items = shown ? listed.filter((i) => shown.has(i.id)) : listed;
-  if (shown && items.length === 0) throw new PosError('VALIDATION', 'Aucune ligne à exporter.');
-  const columns = viewColumnKeys(def, view, options.columns);
-  const wanted = [...new Set([...columns, options.sort.key])];
-  // Un élément lié est souvent d'un autre type que la vue : son nom se lit dans tout le projet.
-  const names = itemNames(wanted.some((k) => isLinkColumn(def, view, k)) ? await ctx.app.call('items.list', { projectId: p.projectId }) : []);
-  // Valeurs des colonnes calculées affichées, et de la colonne de tri si elle est calculée.
-  const keys = wanted.filter(isModuleColumn);
-  const cells: ModuleColumnValues = {};
-  for (let i = 0; i < keys.length; i += COLUMN_BATCH) {
-    Object.assign(cells, await ctx.app.call('projects.columnValues', { projectId: p.projectId, keys: keys.slice(i, i + COLUMN_BATCH) }));
-  }
-  // Dates d'un élément qui a des sous-éléments : tout l'arbre est lu, même si seul le parent est exporté.
-  const spanTypes = spanTypeKeys(def, view);
-  const spans = rollsDates(view, columns) ? shownSpans(def, await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: [...spanTypes] }), spanTypes) : undefined;
-  // Regroupement de l'écran : même ordre de lignes, chaque élément une seule fois (il peut porter deux étiquettes).
-  const by = options.groupBy ?? 'none';
-  const tags = by === 'label' ? await ctx.app.call('label.get', { projectId: p.projectId }) : null;
-  const tagById = new Map((tags?.labels ?? []).map((l) => [l.id, l]));
-  const today = toIsoDate(new Date());
-  const labelsOf = (id: string) => (tags?.assignments ?? []).flatMap((a) => (a.itemId === id ? (tagById.get(a.labelId) ?? []) : []));
-  const arrange = (sorted: Item[]): Item[] => {
-    const groups = groupList({ def, view, items: sorted, by, today, labels: tags?.labels ?? [], labelsOf });
-    return groups ? [...new Set(groups.flatMap((g) => g.items))] : sorted;
-  };
+  const def = projectDefinition(detail);
+  const view = viewOf(def, p.viewKey);
   // Un PDF se lit : mêmes textes qu'à l'écran. Un classeur ou un CSV garde les nombres exacts (D-595).
-  const table = viewTable(def, view, items, options, cells, { arrange, names, exact: p.format !== 'pdf', spans });
+  const table = await readViewTable(ctx, p.projectId, def, view, p.options ?? DEFAULT_VIEW_TABLE_OPTIONS, { itemIds: p.itemIds, exact: p.format !== 'pdf' });
   const header = table.columns.map((c) => c.label);
   let rows = table.rows.map((r) => r.cells);
   checkExportCells(rows.length, header.length, exportViewLimits.maxCells);

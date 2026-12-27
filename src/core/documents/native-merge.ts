@@ -122,13 +122,18 @@ function bodyOf(b: NativeBlock): string {
       return STRUCT + JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells)]);
     case 'image':
       return STRUCT + JSON.stringify([b.kind, b.picture, b.alt, b.width, b.height, ...alignKey(b)]);
+    // Les données suivent le projet : une fusion ne départage que les réglages.
+    case 'live':
+      return STRUCT + JSON.stringify([b.kind, b.source ?? b.data, !!b.elsewhere]);
     case 'locked':
       return STRUCT + JSON.stringify([b.kind, b.reason, b.preview]);
   }
 }
+/** Deux versions à lire l'une contre l'autre : des données qui ont changé se voient ; l'heure de leur lecture ne compte pas. */
+const readBodyOf = (b: NativeBlock): string => bodyOf(b) + (b.kind === 'live' ? JSON.stringify({ ...b.data, asOf: null }) : '');
 
 /** Valeurs absentes d'un bloc, avec leur texte. */
-const missingLinks = (b: NativeBlock) => (b.kind === 'locked' || b.kind === 'divider' || b.kind === 'image' ? [] : b.kind === 'table' ? b.rows.flatMap((r) => r.links.flat()) : b.links).filter((l) => l.missing);
+const missingLinks = (b: NativeBlock) => (b.kind === 'locked' || b.kind === 'divider' || b.kind === 'image' || b.kind === 'live' ? [] : b.kind === 'table' ? b.rows.flatMap((r) => r.links.flat()) : b.links).filter((l) => l.missing);
 
 /**
  * NOV-01, point 5 : le repère d'une valeur absente se dit autrement depuis la version 0.9.1. Des versions à comparer qui n'emploient
@@ -143,7 +148,7 @@ function markersMixed(sides: readonly (readonly NativeBlock[])[]): boolean {
 
 function withModernMarkers(b: NativeBlock): NativeBlock {
   const old = missingLinks(b).filter((l) => modernMarker(l.text) !== l.text);
-  if (old.length === 0 || b.kind === 'locked' || b.kind === 'divider' || b.kind === 'image') return b;
+  if (old.length === 0 || b.kind === 'locked' || b.kind === 'divider' || b.kind === 'image' || b.kind === 'live') return b;
   const text = (t: string) => old.reduce((s, l) => s.replace(l.text, () => modernMarker(l.text)), t);
   const link = <T extends { text: string; missing: boolean }>(l: T): T => (l.missing ? { ...l, text: modernMarker(l.text) } : l);
   if (b.kind === 'table') return { ...b, rows: b.rows.map((r) => ({ ...r, cells: r.cells.map(text), links: r.links.map((ls) => ls.map(link)) })) };
@@ -154,7 +159,7 @@ function withModernMarkers(b: NativeBlock): NativeBlock {
 /** Famille d'appariement : deux blocs ne s'apparient que s'ils sont du même genre (et, pour un champ, du même libellé). */
 const familyOf = (b: NativeBlock) => (b.kind === 'field' ? `field:${b.label}` : b.kind);
 const textOf = (b: NativeBlock): string =>
-  b.kind === 'table' ? [b.columns, ...b.rows.map((r) => r.cells)].flat().join('\t') : b.kind === 'locked' ? b.preview : b.kind === 'divider' ? '' : b.kind === 'image' ? `${b.picture} ${b.alt}` : b.text;
+  b.kind === 'table' ? [b.columns, ...b.rows.map((r) => r.cells)].flat().join('\t') : b.kind === 'locked' ? b.preview : b.kind === 'divider' ? '' : b.kind === 'image' ? `${b.picture} ${b.alt}` : b.kind === 'live' ? JSON.stringify(b.source ?? b.data.title) : b.text;
 
 /** Proximité de deux textes dans [0, 1) : part commune en tête et en queue. */
 function closeness(a: string, b: string): number {
@@ -490,8 +495,8 @@ export function compareNativeVersions(beforeRead: readonly NativeBlock[], afterR
   const mixed = markersMixed([beforeRead, afterRead]);
   const before = mixed ? beforeRead.map(withModernMarkers) : beforeRead;
   const after = mixed ? afterRead.map(withModernMarkers) : afterRead;
-  const bBodies = before.map(bodyOf);
-  const aBodies = after.map(bodyOf);
+  const bBodies = before.map(readBodyOf);
+  const aBodies = after.map(readBodyOf);
   const afterFrom = alignToBase(bBodies, aBodies, (side, i) => familyOf(side === 0 ? before[i]! : after[i]!), (side, i) => textOf(side === 0 ? before[i]! : after[i]!));
   const pieces: NativeComparePiece[] = [];
   for (const slot of slotsOf(before.length, before.map((_, i) => i), afterFrom)) {

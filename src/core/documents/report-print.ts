@@ -2,7 +2,7 @@
 import { REPORT_DIM_LABELS, REPORT_MEASURE_DEFS, type ReportDefinition, type ReportMeasure, type ReportRun, type ReportWidget, type ReportWidgetResult } from '../contracts/api/portfolio-reports';
 import { formatDateFr } from '../domain/dates';
 import { widgetNotes } from '../portfolio/reporting';
-import { formatAmount, formatMoney } from '../finance/format';
+import { unitText } from '../portfolio/chart-look';
 import type { PrintDocument, PrintTable } from './print-html';
 
 /** Valeur absente écrite dans un document (jamais 0 ni une case vide qui se lirait comme une valeur). */
@@ -10,13 +10,7 @@ export const NO_VALUE = '—';
 
 type Counted = Pick<ReportWidget, 'kind' | 'measures' | 'group' | 'split'>;
 
-function cellOf(currency: string) {
-  return (v: number | null | undefined, m: ReportMeasure): string => {
-    if (v === null || v === undefined) return NO_VALUE;
-    const unit = REPORT_MEASURE_DEFS[m].unit;
-    return unit === 'amount' ? `${formatMoney(v)} ${currency}` : unit === 'percent' ? `${Math.round(v)} %` : unit === 'days' ? `${formatAmount(v)} j` : formatAmount(v);
-  };
-}
+const cellOf = (currency: string) => (v: number | null | undefined, m: ReportMeasure): string => unitText(v, REPORT_MEASURE_DEFS[m].unit, currency);
 
 /** Nombres seuls, réunis en un tableau. */
 export function numbersTable(heading: string, list: readonly { w: Counted; r: ReportWidgetResult }[], currency: string): PrintTable {
