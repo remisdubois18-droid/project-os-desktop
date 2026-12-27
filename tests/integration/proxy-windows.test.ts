@@ -44,6 +44,12 @@ async function ecoute<T extends Server>(s: T): Promise<number> {
 const repond: Parameters<typeof createServer>[1] = (req, res) => {
   const morceaux: Buffer[] = [];
   if (req.url?.startsWith('/refus')) return void res.writeHead(413).end('trop gros');
+  // Réponse commencée avant la fin de l'envoi, terminée après.
+  if (req.url?.startsWith('/tot')) {
+    let n = 0;
+    res.writeHead(200).write('recu ');
+    return void req.on('data', (d: Buffer) => (n += d.length)).on('end', () => res.end(String(n)));
+  }
   req.on('data', (d: Buffer) => morceaux.push(d));
   req.on('end', () => {
     recues.push({ methode: req.method ?? '', chemin: req.url ?? '', entetes: req.headers, corps: Buffer.concat(morceaux).toString() });
@@ -53,6 +59,7 @@ const repond: Parameters<typeof createServer>[1] = (req, res) => {
     if (chemin.startsWith('/vide')) return void res.writeHead(204).end();
     if (chemin.startsWith('/muet')) return;
     if (chemin.startsWith('/coupe')) return void res.writeHead(200, { 'content-length': '100' }).write('debut', () => res.destroy());
+    if (chemin.startsWith('/zip-vide')) return void res.writeHead(200, { 'content-encoding': 'gzip' }).end();
     if (chemin.startsWith('/zip')) return void res.writeHead(200, { 'content-encoding': 'gzip' }).end(gzipSync('comprime'));
     res.writeHead(200, { etag: '"v1"' }).end('{"bonjour":true}');
   });
@@ -157,6 +164,7 @@ describe('passage par le proxy', () => {
     setTimeout(() => arret.abort(), 100);
     await expect(lit('/muet', undefined, arret.signal)).rejects.toMatchObject({ kind: 'cancelled' });
     expect(new TextDecoder().decode((await lit('/zip')).body)).toBe('comprime');
+    expect(await lit('/zip-vide')).toMatchObject({ status: 200, body: new Uint8Array() });
   });
 
   it('en-tête impossible : refusé avant toute liaison, comme sans proxy', async () => {
@@ -167,6 +175,11 @@ describe('passage par le proxy', () => {
   it('aucune liaison ne reste ouverte après les réponses', async () => {
     for (const chemin of ['/a', '/vide', '/ailleurs', '/zip']) await exchangeTyped(fichier(`${WEB}${chemin}`), null, 'GET');
     await expect.poll(() => proxy.open()).toBe(0);
+  });
+
+  it('réponse favorable commencée avant la fin de l’envoi : tout est envoyé', async () => {
+    const r = await exchange(fichier(`${WEB}/tot`), null, 'PUT', {}, new Uint8Array(20 * 1024 * 1024));
+    expect(new TextDecoder().decode(r.body)).toBe(`recu ${20 * 1024 * 1024}`);
   });
 
   it('gros envoi refusé avant la fin : la réponse du serveur est rendue sans attendre', async () => {

@@ -34,43 +34,63 @@ export function proxyFinder(ports: ProxyPorts): (origin: unknown) => Promise<str
   const kept = new Map<string, { answer: Promise<string>; at: number }>();
   let network: string | null = null;
   let reloadAt = 0;
-  /** Windows n'a pas répondu à temps : liaison directe sans attendre, jusqu'à cette heure. */
-  let silentUntil = 0;
-  let loading: Promise<void> = Promise.resolve();
+  /** Adresses pour lesquelles Windows n'a pas répondu à temps : liaison directe sans attendre, jusqu'à cette heure. */
+  const silent = new Map<string, number>();
+  /** Aucune réponse depuis la dernière relecture : c'est le réglage entier qui ne répond pas. */
+  let answered = false;
+  let allSilentUntil = 0;
+  /** Relecture en cours ; `null` : à lancer. Elle part pendant que les noms sont ouverts, car elle télécharge le script. */
+  let loading: Promise<void> | null = null;
+  let reading = 0;
 
   /** Recherche de noms ouverte pendant `work`, au plus `waitMs` : elle ne reste jamais ouverte derrière une réponse qui ne vient pas. */
-  const bounded = <T>(work: () => Promise<T>): Promise<T> =>
-    ports.withNames(() => {
+  const bounded = (origin: string, work: () => Promise<string>): Promise<string> => {
+    const mine = reading;
+    return ports.withNames(() => {
       let timer: NodeJS.Timeout | undefined;
       const late = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
-          silentUntil = now() + KEEP_MS;
-          reloadAt = Math.min(reloadAt, now() + RETRY_MS);
+          // Attente d'avant un changement de réseau : elle ne dit rien du réglage actuel.
+          if (mine === reading) {
+            if (silent.size >= MAX_KEPT) silent.clear();
+            silent.set(origin, now() + KEEP_MS);
+            if (!answered) {
+              allSilentUntil = now() + KEEP_MS;
+              reloadAt = Math.min(reloadAt, now() + RETRY_MS);
+            }
+          }
           reject(new Error('Réglage du proxy : pas de réponse à temps.'));
         }, waitMs);
       });
-      return Promise.race([work(), late]).finally(() => clearTimeout(timer));
+      return Promise.race([
+        work().then((found) => {
+          if (mine === reading) answered = true;
+          return found;
+        }),
+        late,
+      ]).finally(() => clearTimeout(timer));
     });
+  };
 
   return async (origin) => {
     const u = new URL(String(origin));
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return 'DIRECT';
     const current = ports.network();
-    let first = false;
     if (current !== network || now() >= reloadAt) {
-      first = true;
+      reading++;
       network = current;
       reloadAt = now() + RELOAD_MS;
-      silentUntil = 0;
+      silent.clear();
+      answered = false;
+      allSilentUntil = 0;
       kept.clear();
-      loading = ports.reload().catch(() => undefined);
+      loading = null;
     }
-    if (!first && now() < silentUntil) return 'DIRECT';
     const known = kept.get(u.origin);
     if (known && now() - known.at < KEEP_MS) return known.answer;
-    const ready = loading;
-    const answer = bounded(async () => {
-      await ready;
+    if (now() < Math.max(silent.get(u.origin) ?? 0, answered ? 0 : allSilentUntil)) return 'DIRECT';
+    const answer = bounded(u.origin, async () => {
+      await (loading ??= ports.reload().catch(() => undefined));
       return ports.resolve(u.origin);
     });
     if (kept.size >= MAX_KEPT) kept.clear();
