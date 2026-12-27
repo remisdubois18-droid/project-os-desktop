@@ -30,11 +30,16 @@ const OWN_LINES: readonly RegExp[] = [
   /^startup_timeout_sec = 10$/,
   /^tool_timeout_sec = 60$/,
 ];
+/** Réglage qui porte déjà ce nom de service : titre de table, clé pointée ou clé de `[mcp_servers]`. Un dossier du même nom n'en est pas un. */
+const SAME_NAME = /^(?:\[+\s*)?(?:["']?mcp_servers["']?\s*\.\s*)?["']?project_os["']?\s*[.=\]]/;
+/** Table que ChatGPT range sous ce service (accord donné à une lecture, par exemple). */
+const UNDER_OURS = /^\s*\[+\s*["']?mcp_servers["']?\s*\.\s*["']?project_os["']?\s*\./;
 const isRemark = (line: string): boolean => /^\s*(?:#|$)/.test(line);
 
 /**
  * Le fichier sans le passage de Project OS. Seules les lignes que Project OS a écrites sont retirées, une par une : ChatGPT, qui réécrit ce fichier,
- * peut avoir rangé d'autres réglages juste après. Lignes changées, réglage ajouté dans le passage ou ailleurs sous ce nom : refus, rien n'est retiré.
+ * peut avoir rangé d'autres réglages juste après. Les tables
+ * rangées sous ce service partent avec lui. Lignes changées, ou réglage ajouté dans le passage : refus, rien n'est retiré.
  */
 export function withoutCodexBlock(text: string): { text: string; port: number | null } | { refusal: ConfigRefusal } {
   const lines = text.split('\n');
@@ -49,17 +54,20 @@ export function withoutCodexBlock(text: string): { text: string; port: number | 
   // Un réglage sans titre de table appartenait à ce passage : retiré du sien, il changerait de sens.
   if (next !== undefined && !next.trimStart().startsWith('[')) return { refusal: 'marks' };
   const rest = [...lines.slice(0, from), ...after];
-  if (rest.some((l) => !isRemark(l) && l.includes(NAME))) return { refusal: 'marks' };
-  return { text: rest.join('\n'), port: Number(OWN_LINES[1]!.exec(plain(from + 2))![1]) };
+  let under = false;
+  const kept = rest.filter((l) => {
+    if (l.trimStart().startsWith('[')) under = UNDER_OURS.test(l);
+    return !under;
+  });
+  return { text: kept.join('\n'), port: Number(OWN_LINES[1]!.exec(plain(from + 2))![1]) };
 }
 
 export function withCodexBlock(text: string, port: number, code: string): { text: string } | { refusal: ConfigRefusal } {
   const rest = withoutCodexBlock(text);
   if ('refusal' in rest) return rest;
   for (const line of rest.text.split('\n')) {
-    if (line.trimStart().startsWith('#')) continue;
     // Un réglage du même nom, ou une table écrite sur une ligne, rendrait le fichier entier illisible pour ChatGPT.
-    if (line.includes(NAME)) return { refusal: 'taken' };
+    if (SAME_NAME.test(line.trimStart())) return { refusal: 'taken' };
     if (/^\s*["']?mcp_servers["']?\s*=/.test(line)) return { refusal: 'inline' };
   }
   const eol = text.includes('\r\n') ? '\r\n' : '\n';

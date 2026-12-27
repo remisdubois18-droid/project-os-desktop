@@ -381,7 +381,7 @@ export class ReadingService {
     const data = await knownData(this.s, this.call, projectIds);
     // Un nom annoncé par « M. » ou « Mme » dans un élément est masqué aussi là où il est écrit sans.
     const said = new Set(data.wholeNames);
-    for (const id of projectIds) for (const item of this.s.items.list({ projectId: id })) for (const v of [item.title, ...Object.values(item.fields)]) if (typeof v === 'string') for (const n of civilityNames(v)) said.add(n);
+    for (const id of projectIds) for (const item of this.s.items.list({ projectId: id })) for (const v of [item.title, ...Object.values(item.fields)]) if (typeof v === 'string') for (const n of civilityNames(plainText(v))) said.add(n);
     // Mêmes signes que dans le texte où ils sont cherchés.
     const plain = (names: Iterable<string>) => [...new Set([...names].map(plainText))].filter(Boolean);
     const full = { ...data, people: data.people.map(plain).filter((g) => g.length > 0), wholeNames: plain(said) };

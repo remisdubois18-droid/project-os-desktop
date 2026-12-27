@@ -20,12 +20,17 @@ const WORDS: Readonly<Record<string, MaskKind>> = { Personne: 'person', Courriel
  */
 export function plainText(v: string): string {
   return v
+    // Une puissance ou une fraction garde son sens : « 10² » n'est pas « 102 ».
+    .replace(/[\u00B2\u00B3\u00B9\u2070\u2074-\u2079]+/g, '^$&')
+    .replace(/[\u00BC-\u00BE\u2150-\u215E]/g, (f) => ` ${f.normalize('NFKC').replace('\u2044', '/')}`)
     .normalize('NFKC')
     .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
     .replace(/[\p{Cf}\u034F\u115F\u1160\u3164\uFE00-\uFE0F]/gu, '')
     .replace(/\p{Zs}+/gu, ' ')
     .replace(/[\u2010-\u2015\u2212]/g, '-')
     .replace(/(?<!\d)0[1-9](?:\/\d{2}){4}(?!\d)/g, (n) => n.replaceAll('/', ' '))
+    // Un signe retiré peut réunir une lettre et son accent : le texte doit rester tel que `maskText` le lit.
+    .normalize('NFC')
     .trim();
 }
 /** Entre deux valeurs : aucune donnée reconnue ne peut l'enjamber. */
@@ -39,6 +44,8 @@ export class StableMask {
   apply(values: readonly string[], known: KnownData, shown: Shown): string[] {
     const clean = values.map(plainText);
     const text = clean.join(BREAK);
+    // `maskText` compte ses positions dans la forme composée : ailleurs, elles tomberaient à côté.
+    if (text !== text.normalize('NFC')) throw new Error('Texte non composé.');
     const mask = maskText(text, known);
     const out: string[] = [];
     let start = 0;

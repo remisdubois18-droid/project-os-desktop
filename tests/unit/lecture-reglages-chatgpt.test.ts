@@ -25,12 +25,16 @@ describe('réglages de ChatGPT', () => {
     const ajout = '\n[mcp_servers.autre]\nurl = "https://exemple.test"\n\n[projects."/travail"]\ntrust_level = "trusted"\n';
     expect(withoutCodexBlock(ajoute('model = "x"\n') + ajout)).toEqual({ text: `model = "x"\n\n${ajout}`, port: 23_456 });
   });
+  it('retire ce que ChatGPT a rangé sous Project OS ; un dossier du même nom ne gêne pas', () => {
+    const dossier = '[projects."/travail/project_os"]\ntrust_level = "trusted"\n';
+    const avec = ajoute(dossier) + '\n[mcp_servers.project_os.tools.projets]\napproval_mode = "approve"\n\n[tui]\nx = 1\n';
+    expect(withoutCodexBlock(avec)).toEqual({ text: `${dossier}\n\n[tui]\nx = 1\n`, port: 23_456 });
+  });
   it('refuse ce qu’il ne peut pas compléter sans risque', () => {
     expect(withCodexBlock('[mcp_servers.project_os]\nurl = "x"\n', 23_456, CODE)).toEqual({ refusal: 'taken' });
     expect(withCodexBlock('mcp_servers = { a = { url = "x" } }\n', 23_456, CODE)).toEqual({ refusal: 'inline' });
     expect(withoutCodexBlock(`${BLOCK_START}\nurl = "x"\n`)).toEqual({ refusal: 'marks' });
     expect(withoutCodexBlock(ajoute('') + 'enabled = false\n')).toEqual({ refusal: 'marks' });
-    expect(withoutCodexBlock(ajoute('') + '[mcp_servers.project_os.tools.projets]\nx = 1\n')).toEqual({ refusal: 'marks' });
     expect(() => codexBlock(80, CODE)).toThrow();
     expect(() => codexBlock(23_456, 'a"\n[x]')).toThrow();
   });
