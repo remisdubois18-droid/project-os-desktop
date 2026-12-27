@@ -115,7 +115,7 @@ describe('SCHEMAS T0 — refus nommés, sans aucune écriture', () => {
   it.each([
     ['champ inconnu', () => ({ ...sampleMindmap(), html: '<b>x</b>' }), /champ inconnu « html »/],
     ['champ inconnu dans un nœud', () => ({ ...sampleMindmap(), nodes: [{ id: 'n1', label: 'A', x: 0, y: 0, style: 'color:red' }], edges: [] }), /Nœud : champ inconnu « style »/],
-    ['version de format inconnue', () => ({ ...sampleMindmap(), schemaVersion: 2 }), /Version de format inconnue/],
+    ['version de format inconnue', () => ({ ...sampleMindmap(), schemaVersion: 2 }), /Version de format inattendue/],
     ['borne dépassée (nœuds)', () => ({ ...sampleMindmap(), edges: [], nodes: Array.from({ length: DIAGRAM_LIMITS.nodes + 1 }, (_, k) => ({ id: `n${k}`, label: '', x: 0, y: 0 })) }), /plus de 2000 nœuds/],
     ['borne dépassée (libellé)', () => ({ ...sampleMindmap(), edges: [], nodes: [{ id: 'n1', label: 'x'.repeat(301), x: 0, y: 0 }] }), /plus de 300 caractères/],
     ['position hors bornes', () => ({ ...sampleMindmap(), edges: [], nodes: [{ id: 'n1', label: 'A', x: 1e6, y: 0 }] }), /position hors des bornes/],

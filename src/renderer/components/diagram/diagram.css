@@ -128,6 +128,69 @@
   outline-offset: 2px;
 }
 
+/* Formes ajoutées (D-722) : contour dessiné par le noyau, le même que dans l'export. */
+.diagram-node__drawing {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.diagram-node__drawing path {
+  fill: var(--diagram-bg);
+  stroke: var(--diagram-border);
+  stroke-width: 1.5;
+}
+.diagram-node__drawing .diagram-node__lines {
+  fill: none;
+}
+.diagram-node--drawn.is-selected {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.diagram-node--person .diagram-node__label {
+  font-weight: var(--weight-strong);
+  -webkit-line-clamp: 1;
+}
+.diagram-node__detail {
+  font-size: var(--size-small);
+  line-height: 14px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* Données de la tâche (D-723) : sous la forme, sans changer sa taille. */
+.diagram-node__facts {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 4px;
+  width: max-content;
+  max-width: 240px;
+  pointer-events: none;
+}
+.diagram-node__fact {
+  max-width: 230px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--size-small);
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.diagram-node__fact.is-late {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 .diagram-color--neutral { --diagram-bg: var(--diagram-neutral-bg); --diagram-border: var(--diagram-neutral-border); }
 .diagram-color--blue { --diagram-bg: var(--diagram-blue-bg); --diagram-border: var(--diagram-blue-border); }
 .diagram-color--green { --diagram-bg: var(--diagram-green-bg); --diagram-border: var(--diagram-green-border); }

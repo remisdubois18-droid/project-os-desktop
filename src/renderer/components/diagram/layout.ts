@@ -1,15 +1,17 @@
 /**
  * Disposition automatique d'un schéma (chantier SCHEMAS) par dagre, de gauche à droite : arbre de la carte d'idées, flux de
- * la procédure. dagre est déterministe : les positions calculées sont **rangées dans le modèle** (`x`, `y`), pour que l'export
+ * la procédure ; de haut en bas pour un organigramme. dagre est déterministe : les positions calculées sont **rangées dans le modèle** (`x`, `y`), pour que l'export
  * du noyau dessine ce que l'écran montre. Couloirs d'une procédure : l'abscisse vient de dagre (l'ordre du flux), l'ordonnée
  * est recalculée pour que chaque couloir soit une bande horizontale, dans l'ordre des couloirs, sans chevauchement.
  * Seul ce dossier importe dagre (`scripts/dependency-scopes.mjs`).
  */
 import dagre from '@dagrejs/dagre';
-import { LANE_PADDING, nodeBox, type DiagramModel } from '../../../core/diagrams';
+import { isTreeKind, LANE_PADDING, nodeBox, type DiagramModel } from '../../../core/diagrams';
 
 const NODE_SEP = 24;
 const RANK_SEP = 80;
+/** Organigramme : entre un responsable et son équipe. */
+const LEVEL_SEP = 56;
 const STACK_GAP = 16;
 /** Clé du groupe des nœuds sans couloir (aucun identifiant de couloir ne peut valoir une chaîne vide). */
 const NO_LANE = '';
@@ -17,14 +19,14 @@ const NO_LANE = '';
 export function layoutDiagram(model: DiagramModel): DiagramModel {
   if (model.nodes.length === 0) return model;
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: 'LR', nodesep: NODE_SEP, ranksep: RANK_SEP, marginx: 0, marginy: 0 });
+  g.setGraph({ rankdir: model.kind === 'orgchart' ? 'TB' : 'LR', nodesep: NODE_SEP, ranksep: model.kind === 'orgchart' ? LEVEL_SEP : RANK_SEP, marginx: 0, marginy: 0 });
   g.setDefaultEdgeLabel(() => ({}));
   const ids = new Set(model.nodes.map((n) => n.id));
   for (const n of model.nodes) {
     const b = nodeBox(model, n);
     g.setNode(n.id, { width: b.w, height: b.h });
   }
-  if (model.kind === 'mindmap') {
+  if (isTreeKind(model.kind)) {
     // L'arbre seul décide de la disposition ; les liens libres ne la déforment pas.
     for (const n of model.nodes) if (n.parent !== undefined && ids.has(n.parent)) g.setEdge(n.parent, n.id);
   } else {

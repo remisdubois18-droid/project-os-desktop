@@ -13,12 +13,19 @@ import { depositFileName } from '../../src/core/connectors/microsoft/files';
 import { readListing } from '../../src/core/connectors/storage/webdav';
 import { normalizedExtension } from '../../src/core/documents/program-files';
 import { withoutDesignRelation } from '../../src/core/documents/template-design';
+import { diagramFromVisio, peopleFromTable } from '../../src/core/diagrams';
+import { parseXml, rootElement } from '../../src/core/documents/xml';
 import { elementContent, elementContents, passagesBetween, trimEndOf, withoutCdata } from '../../src/core/domain/linear-text';
 import { isDateFormat } from '../../src/core/imports/xlsx';
 import { extractJsonObject } from '../../src/core/providers/assistants';
 import { parseTranscriptFile } from '../../src/core/recordings/transcript-import';
 import { numberFormatStyles } from '../../src/core/spreadsheets/sheet-cells';
 
+const visioPage = (s: string) => {
+  const texte = s.replace(/[<&"]/g, '[');
+  const content = rootElement(parseXml(`<PageContents><Shapes><Shape ID="1" NameU="${texte}"><Cell N="PinX" V="${texte}"/><Text>${texte}</Text></Shape></Shapes></PageContents>`));
+  return diagramFromVisio({ content, sheet: undefined, masters: new Map() });
+};
 const TAILLE = 400_000;
 const PLAFOND_MS = 1_000;
 const SUITES = ['<', '>', '[', ' ', '.', '. ', '1', '@', 'a@', '`', '```', '<v ', '<v a', '<!--', '<a ', '<![CDATA[', '<d:response>', '<d:href>', '<response ', '<Relationship ', '<d:multistatus ', '<d:status ', '<d:getetag ', '<d:resourcetype ', '<d:propstat ', '<v.a', 'A.', 'BEGIN:VEVENT\n', '"', '{', '\n'];
@@ -44,6 +51,8 @@ const LECTURES: Record<string, (s: string) => unknown> = {
   'extrait d’un message HTML': (s) => snippetOf(new Map([['content-type', 'text/html']]), Buffer.from(s)),
   'expéditeur d’un message': (s) => [namedAddress(`a${s}b`), namedAddress(`${s}>`), addressShaped(`${s} b`)],
   'expéditeurs dans un texte': (s) => [`${s}`, `"Al" <${s}`].map((t) => [...t.matchAll(NAME_BEFORE_ADDRESS)].length),
+  'page d’un fichier Visio': (s) => visioPage(s),
+  'tableau de personnes collé': (s) => [peopleFromTable(s), peopleFromTable(`Nom;Fonction\n${s};${s}`)],
   'libellé fait de chiffres': (s) => multiWord(`1 ${s}x`),
 };
 
