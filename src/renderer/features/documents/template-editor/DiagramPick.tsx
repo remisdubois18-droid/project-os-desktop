@@ -1,11 +1,11 @@
 /** Choisir un modèle de schéma du Studio pour le poser en image sur une diapositive libre (D-694). L'image ne suit pas le modèle s'il change. */
 import { useState } from 'react';
+import { DIAGRAM_KIND_LABELS } from '../../../../core/diagrams';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { drawDiagramPng } from '../../../components/diagram/png-export';
 import { Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { DIAGRAM_KIND_LABELS } from '../../diagrams/kinds';
 
 export function DiagramPick({ onClose, onPicked }: { onClose: () => void; onPicked: (file: File, title: string) => void }) {
   const list = useQuery(() => call('documents.listDiagramTemplates', {}), []);
