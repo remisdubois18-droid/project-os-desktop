@@ -16,7 +16,7 @@ import { ScreenExportButton } from '../../../components/print/ScreenExportDialog
 import { plural } from '../../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { sectionAnchorOf, useNavigation } from '../../../shell/navigation';
+import { NEW_FORM_ANCHOR, sectionAnchorOf, useNavigation } from '../../../shell/navigation';
 import { SharingNote } from '../SharingNote';
 import { Rules, todayIso } from '../shared';
 import { AnswerTag, costLabel, scoreLabel, StatusTag } from './request-text';
@@ -78,9 +78,11 @@ export function RequestsPage() {
   const moves = useRunner({ once: true });
   // D-332 : arrivée depuis le registre des décisions (suite donnée à une demande) → la fiche de la demande s'ouvre d'emblée.
   const { route } = useNavigation();
+  // Accueil du Studio : l'ancre demande un nouveau formulaire, pas une fiche.
+  const [newForm] = useState(() => sectionAnchorOf(route, 'requests') === NEW_FORM_ANCHOR);
   const [opening, setOpening] = useState<{ id: string; deciding?: RequestOutcome | boolean } | null>(() => {
     const id = sectionAnchorOf(route, 'requests');
-    return id ? { id } : null;
+    return id && id !== NEW_FORM_ANCHOR ? { id } : null;
   });
   const all = useMemo(() => requests.data?.requests ?? [], [requests.data]);
   // Le tableau montre toutes les colonnes : seul le filtre « en retard » et la recherche y comptent.
@@ -192,8 +194,8 @@ export function RequestsPage() {
           <Rules rules={requests.data.rules} />
         </>
       )}
-      <OtherActions label="Faire remplir une demande par quelqu’un qui n’a pas Project OS" testId="demand-forms">
-        <FormsPanel projectId={null} onMade={(id) => setOpening({ id })} />
+      <OtherActions label="Faire remplir une demande par quelqu’un qui n’a pas Project OS" testId="demand-forms" openWhen={newForm}>
+        <FormsPanel projectId={null} startNew={newForm} onMade={(id) => setOpening({ id })} />
       </OtherActions>
       {creating && (
         <RequestFormDialog

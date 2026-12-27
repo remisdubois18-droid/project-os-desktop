@@ -20,6 +20,8 @@ import { PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX, type Proje
 export interface FromProjectInput {
   source: Omit<ProjectCopyInput, 'typeKeys' | 'dates'>;
   method: { key: string; version: string; name: string };
+  /** Profils à pourvoir (D-728) : pas des personnes, leur nom devient celui du rôle. Une autre écriture peut être un nom de personne : elle n'est jamais gardée. */
+  profiles?: readonly { name: string; aliases: readonly string[] }[];
   methodRoles: readonly Pick<ProjectRoleView, 'key' | 'label' | 'person' | 'inMethod'>[];
   /** Jours de travail de l'équipe. */
   calendar: WorkCalendar;
@@ -41,6 +43,8 @@ export interface ProposedRole {
   person: string;
   /** Éléments et cases que cette personne tient. */
   held: number;
+  /** Un profil à pourvoir, pas une personne. */
+  profile?: true;
 }
 
 export interface FromProjectLosses extends PlanSkipped {
@@ -85,19 +89,29 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
     labels.add(label.toLocaleLowerCase('fr'));
     return label;
   };
+  const profiles = new Map((a.profiles ?? []).flatMap((p) => [p.name, ...p.aliases].map((n) => [normalizeName(n), p.name] as const)));
+  const personOf = (name: string): string => normalizeName(profiles.get(normalizeName(name)) ?? name);
+  /** Le rôle d'un profil porte son nom exact : un rôle déjà nommé ainsi en change. */
+  const profileLabel = (name: string): string => {
+    const label = unique(name);
+    const taken = roles.find((r) => !r.profile && r.label === name);
+    if (!taken) return label;
+    taken.label = label;
+    return name;
+  };
   const roleOf = (name: string, label?: string): string => {
-    const person = normalizeName(name);
+    const person = personOf(name);
     const known = byPerson.get(person);
     if (known) return known.key;
     const n = roles.length + 1;
-    const role: ProposedRole = { key: `r${n}`, label: unique(label ?? `Intervenant ${n}`), person, held: 0 };
+    const role: ProposedRole = { key: `r${n}`, label: profiles.has(person) ? profileLabel(person) : unique(label ?? `Intervenant ${n}`), person, held: 0, ...(profiles.has(person) ? { profile: true as const } : {}) };
     byPerson.set(person, role);
     roles.push(role);
     return role.key;
   };
   const hold = (name: string): string => {
     const key = roleOf(name);
-    byPerson.get(normalizeName(name))!.held += 1;
+    byPerson.get(personOf(name))!.held += 1;
     return key;
   };
 
@@ -201,7 +215,7 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
     items,
     links,
   };
-  const said = roles.map((r) => cites(r.person));
+  const said = [...roles.filter((r) => !r.profile).map((r) => r.person), ...(a.profiles ?? []).flatMap((p) => p.aliases)].map(cites);
   const names = (value: unknown): boolean => (typeof value === 'string' ? said.some((s) => s(value)) : typeof value === 'object' && value !== null && Object.values(value).some(names));
   const named = [...(names(content.description) || names(projectFields) ? ['Fiche du projet'] : []), ...items.filter((i) => names([i.title, i.fields, i.labels, i.lists.map((l) => [l.title, l.entries.map((e) => e.text)])])).map((i) => i.title)];
   return { ok: true, content, roles, named, lost: { ...plan.skipped, projectRefsCleared: a.withSheet ? plan.skipped.projectRefsCleared : 0, datesDropped } };

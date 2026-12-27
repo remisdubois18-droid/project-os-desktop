@@ -60,6 +60,9 @@ export function sectionAnchorOf(route: Route, key: string): string | null {
 /** Repère de « Ouvrir un export chiffré » (rubrique Sauvegarde), où le Journal conduit aussi. */
 export const ENCRYPTED_EXPORT_ANCHOR = 'backup-export-open';
 
+/** Repère de « Demandes » : l'accueil du Studio y ouvre un nouveau formulaire à remplir (D-702). */
+export const NEW_FORM_ANCHOR = 'nouveau-formulaire';
+
 export const NavigationContext = createContext<NavigationApi | null>(null);
 
 export function useNavigation(): NavigationApi {
