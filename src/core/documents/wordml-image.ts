@@ -126,11 +126,17 @@ export function drawingIds(nodes: readonly XmlNode[]): () => number {
   };
 }
 
-/** Paragraphe d'une image nouvelle. `relation` : relation de ses octets ; `id` : numéro libre. */
-export function imageParagraphXml(want: Wanted, relation: string, id: number, parts: NativeParts): string {
+const DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006';
+/** Dessin au fil du texte. `relation` : relation de ses octets ; `id` : numéro libre. Taille en millimètres. */
+export function drawingXml(want: { width: number; height: number; alt: string }, relation: string, id: number): string {
+  const main = DRAWING_NS;
   const size = `cx="${toEmu(want.width)}" cy="${toEmu(want.height)}"`;
   const names = `id="${id}" name="Image ${id}" descr="${escapeXml(want.alt)}"`;
+  return `<w:drawing><wp:inline xmlns:wp="${main}/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr ${names}/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="${main}/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="${main}/main"><a:graphicData uri="${main}/picture"><pic:pic xmlns:pic="${main}/picture"><pic:nvPicPr><pic:cNvPr ${names}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${relation}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+}
+
+/** Paragraphe d'une image nouvelle. `relation` : relation de ses octets ; `id` : numéro libre. */
+export function imageParagraphXml(want: Wanted, relation: string, id: number, parts: NativeParts): string {
   const jc = want.align !== alignment([], parts).now ? `<w:pPr><w:jc w:val="${jcOfAlign(want.align)}"/></w:pPr>` : '';
-  const main = 'http://schemas.openxmlformats.org/drawingml/2006';
-  return `<w:p>${jc}<w:r><w:drawing><wp:inline xmlns:wp="${main}/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr ${names}/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="${main}/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="${main}/main"><a:graphicData uri="${main}/picture"><pic:pic xmlns:pic="${main}/picture"><pic:nvPicPr><pic:cNvPr ${names}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${relation}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  return `<w:p>${jc}<w:r>${drawingXml(want, relation, id)}</w:r></w:p>`;
 }

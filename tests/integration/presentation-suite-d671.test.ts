@@ -26,7 +26,7 @@ const design: DeckDesign = {
 const produce = (n: number, name = (i: number) => `Action n° ${i}.`, y?: number) => {
   const template = join(dir, 'modele.pptx');
   const out = join(dir, 'produit.pptx');
-  writeFileSync(template, packageBytes(designParts(design).map((p) => ({ name: p.name, data: Buffer.from(y === undefined ? p.text : p.text.replace(/(<p:graphicFrame>.*?<a:off x="\d+" y=")\d+/s, `$1${y}`)) })), ['[Content_Types].xml']));
+  writeFileSync(template, packageBytes(designParts(design).map((p) => ({ name: p.name, data: Buffer.from(!('text' in p) ? '' : y === undefined ? p.text : p.text.replace(/(<p:graphicFrame>.*?<a:off x="\d+" y=")\d+/s, `$1${y}`)) })), ['[Content_Types].xml']));
   const report = pptxAdapter.render(template, { scalars: { projet: { text: 'Paie', label: 'Projet' } }, lists: { l: { label: 'Actions', rows: Array.from({ length: n }, (_, i) => ({ key: `ACT-${i + 1}`, cells: { nom: { text: name(i + 1), label: 'Nom' }, fin: { text: 'Mardi', label: 'Fin' } } })) } } }, out);
   const entries = readEntries(out, (d) => new Error(d) as never, []);
   const text = (part: string) => entries.find((e) => e.name === part)!.data.toString('utf8');

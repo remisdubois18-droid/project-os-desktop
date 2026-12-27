@@ -35,7 +35,7 @@ describe('enveloppe', () => {
     ['un premier lot avec un précédent', { previous: 'b'.repeat(64) }],
     ['ses propres lots dans « seen »', { seen: { [id(3)]: head(1) } }],
     ['la date logique d’un autre ordinateur', { stamp: stamp(id(4)) }],
-    ['une version plus récente', { version: 2 }],
+    ['une version plus récente', { version: 3 }],
     ['un identifiant en majuscules', { teamId: 'ABCDEFAB-0000-7000-8000-000000000001' }],
   ])('refuse %s', (_what, header) => {
     expect(teamEnvelopeSchema.safeParse(envelope(header)).success).toBe(false);

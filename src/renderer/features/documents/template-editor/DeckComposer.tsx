@@ -1,14 +1,15 @@
 /** Composer une présentation (D-623) : la liste des diapositives, et la diapositive choisie, écrite là où son texte paraîtra. */
 import { useContext, useRef } from 'react';
-import { TEMPLATE_DESIGN_LIMITS as LIMITS, type DeckDesign, type SlideDesign } from '../../../../core/contracts/api/documents-template-editor';
+import { TEMPLATE_DESIGN_LIMITS as LIMITS, type DeckDesign, type PictureDesign, type SlideDesign } from '../../../../core/contracts/api/documents-template-editor';
 import { newSlide } from '../../../../core/documents/template-compose';
 import { MenuButton } from '../../../components/Menu';
 import { Button, FormField } from '../../../components/ui';
 import { readableText } from '../../../../core/documents/template-slots';
 import { AccentPicker } from './AccentPicker';
+import { KnownPictures, PictureShown, SlidePicture, usePictureChoice } from './SlidePicture';
 import { PlacedData, SlotInput } from './SlotInput';
 
-const KINDS: readonly [SlideDesign['kind'], string][] = [['bullets', 'Titre et texte'], ['table', 'Tableau'], ['figure', 'Chiffre à retenir'], ['title', 'Page de titre']];
+const KINDS: readonly [SlideDesign['kind'], string][] = [['bullets', 'Titre et texte'], ['image', 'Image'], ['table', 'Tableau'], ['figure', 'Chiffre à retenir'], ['title', 'Page de titre']];
 
 type Edit = (next: SlideDesign, field?: string) => void;
 
@@ -16,6 +17,7 @@ function Bullets({ slide, edit }: { slide: Extract<SlideDesign, { kind: 'bullets
   const list = useRef<HTMLUListElement>(null);
   const focus = (i: number) => window.setTimeout(() => list.current?.querySelectorAll('input')[i]?.focus(), 0);
   const items = slide.items.length ? slide.items : [''];
+  const beside = usePictureChoice('Image à côté du texte', (id) => edit({ ...slide, picture: { id, alt: '' } }));
   return (
     <>
       <ul ref={list} className="template-bullets">
@@ -36,9 +38,14 @@ function Bullets({ slide, edit }: { slide: Extract<SlideDesign, { kind: 'bullets
           </li>
         ))}
       </ul>
-      <Button size="sm" variant="ghost" disabled={items.length >= LIMITS.bullets} onClick={() => { edit({ ...slide, items: [...items, ''] }); focus(items.length); }}>
-        Ajouter une ligne
-      </Button>
+      <div className="documents-actions">
+        <Button size="sm" variant="ghost" disabled={items.length >= LIMITS.bullets} onClick={() => { edit({ ...slide, items: [...items, ''] }); focus(items.length); }}>
+          Ajouter une ligne
+        </Button>
+        {!slide.picture && <Button size="sm" variant="ghost" disabled={beside.busy} onClick={beside.pick}>Ajouter une image à côté</Button>}
+      </div>
+      {beside.field}
+      {beside.problem && <p className="banner banner-warning small" role="alert">{beside.problem}</p>}
     </>
   );
 }
@@ -74,6 +81,15 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
   const slide = design.slides[at]!;
   const { slides } = design;
   const placed = useContext(PlacedData);
+  // Une image se prépare : la composition ne change pas sous elle.
+  const preparing = useContext(KnownPictures).busy;
+  const logo = usePictureChoice('Logo de la présentation', (id) => onChange({ ...design, logo: { id, alt: 'Logo' } }));
+  const { logo: shownLogo, ...withoutLogo } = design;
+  /** Même diapositive, avec cette image ou sans aucune. */
+  const withPicture = <T extends Extract<SlideDesign, { kind: 'image' | 'bullets' }>>(s: T, picture: PictureDesign | undefined): T => {
+    const { picture: _was, ...rest } = s;
+    return { ...rest, ...(picture ? { picture } : {}) } as T;
+  };
   const edit: Edit = (next, field) => onChange({ ...design, slides: slides.map((s, i) => (i === at ? next : s)) }, field && `${at}:${field}`);
   const move = (by: -1 | 1) => {
     const next = [...slides];
@@ -88,7 +104,7 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
   const full = slides.length >= LIMITS.slides ? `Une présentation compte au plus ${LIMITS.slides} diapositives.` : undefined;
   const line = (label: string, value: string, field: string, change: (v: string) => SlideDesign, className: string, placeholder: string) => <SlotInput className={className} aria-label={label} placeholder={placeholder} value={value} maxLength={LIMITS.text} onChange={(e) => edit(change(e.target.value), field)} />;
   return (
-    <div className="template-deck" data-testid="template-deck" style={{ ['--template-accent' as string]: `#${design.accent}` }}>
+    <div className="template-deck" data-testid="template-deck" inert={preparing} style={{ ['--template-accent' as string]: `#${design.accent}` }}>
       <div className="template-tools">
         <MenuButton size="sm" label="Ajouter une diapositive" testId="template-add-slide" entries={KINDS.map(([kind, label]) => ({ key: kind, label, onSelect: () => add(newSlide(kind)), ...(full ? { disabled: full } : {}) }))} />
         <Button size="sm" disabled={at === 0} onClick={() => move(-1)}>Monter</Button>
@@ -96,7 +112,12 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
         <Button size="sm" disabled={!!full} onClick={() => add(structuredClone(slide))}>Dupliquer</Button>
         <Button size="sm" variant="ghost" disabled={slides.length <= 1} onClick={() => { onChange({ ...design, slides: slides.filter((_, i) => i !== at) }); onCurrent(Math.max(0, at - 1)); }}>Supprimer</Button>
         <AccentPicker value={design.accent} onChange={(accent) => onChange({ ...design, accent })} />
+        {shownLogo ? (
+          <MenuButton size="sm" label="Logo" testId="template-logo" entries={[{ key: 'change', label: 'Changer le logo', onSelect: logo.pick }, { key: 'remove', label: 'Retirer le logo', onSelect: () => onChange(withoutLogo) }]} />
+        ) : <Button size="sm" disabled={logo.busy} onClick={logo.pick} data-testid="template-logo-add">Ajouter un logo</Button>}
+        {logo.field}
       </div>
+      {logo.problem && <p className="banner banner-warning small" role="alert">{logo.problem}</p>}
       <div className="template-deck-body">
         <ol className="template-slides" aria-label="Diapositives">
           {slides.map((s, i) => (
@@ -115,7 +136,19 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
           <div className="template-slide" data-kind={slide.kind} role="group" aria-label={`Diapositive ${at + 1}`}>
             {line('Titre de la diapositive', slide.title, 't', (title) => ({ ...slide, title }), 'template-slide-title', 'Titre')}
             {slide.kind === 'title' && line('Sous-titre', slide.subtitle ?? '', 's', (subtitle) => ({ ...slide, subtitle }), 'template-slide-sub', 'Sous-titre')}
-            {slide.kind === 'bullets' && <Bullets slide={slide} edit={edit} />}
+            {slide.kind === 'bullets' && !slide.picture && <Bullets slide={slide} edit={edit} />}
+            {slide.kind === 'bullets' && slide.picture && (
+              <div className="template-slide-beside">
+                <div><Bullets slide={slide} edit={edit} /></div>
+                <SlidePicture picture={slide.picture} onChange={(p, field) => edit(withPicture(slide, p), field)} />
+              </div>
+            )}
+            {slide.kind === 'image' && (
+              <>
+                <SlidePicture picture={slide.picture} onChange={(p, field) => edit(withPicture(slide, p), field)} />
+                {line('Légende', slide.caption ?? '', 'c', (caption) => ({ ...slide, caption }), 'template-slide-sub', 'Légende (facultative)')}
+              </>
+            )}
             {slide.kind === 'table' && <Table slide={slide} edit={edit} />}
             {slide.kind === 'figure' && (
               <>
@@ -123,6 +156,7 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
                 {line('Ce que dit ce chiffre', slide.detail ?? '', 'd', (detail) => ({ ...slide, detail }), 'template-slide-sub', 'Ce que dit ce chiffre')}
               </>
             )}
+            {shownLogo && <PictureShown picture={shownLogo} className="template-slide-logo" />}
           </div>
           <FormField label="Notes de l’orateur" htmlFor="template-notes" hint="Lues par la personne qui présente, jamais montrées à l’écran.">
             <textarea id="template-notes" rows={3} value={slide.notes ?? ''} maxLength={LIMITS.notes} onChange={(e) => edit({ ...slide, notes: e.target.value }, 'n')} />

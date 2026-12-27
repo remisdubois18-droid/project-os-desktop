@@ -10,6 +10,7 @@
 import { $applyNodeReplacement, DecoratorNode, ParagraphNode, type EditorConfig, type Klass, type LexicalEditor, type LexicalNode, type LexicalNodeReplacement, type NodeKey, type RangeSelection, type SerializedLexicalNode } from 'lexical';
 import type { NativeAlign, NativeBlock, NativeLevel, NativeRole } from '../../../../core/contracts/api/documents';
 import { RichLinkNode } from '../RichLinkNode';
+import { SlotNode } from '../SlotNode';
 import type { TableRanks } from '../../../../core/documents/native-draft';
 
 /** Forme d'un bloc de texte. `level` absent sur un intertitre : intertitre des modèles, montré comme un niveau 1. */
@@ -212,5 +213,6 @@ export const PAGE_NODES: ReadonlyArray<Klass<LexicalNode> | LexicalNodeReplaceme
   PageTextNode,
   PageWidgetNode,
   RichLinkNode,
+  SlotNode,
   { replace: ParagraphNode, with: () => new PageTextNode(), withKlass: PageTextNode },
 ];

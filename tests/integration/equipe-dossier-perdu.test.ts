@@ -256,7 +256,9 @@ describe('dossier perdu', () => {
     await rejoint(cy, neuf);
     await ecrit(bo, projet, 'Dans l’ancien');
     await ecrit(ana, projet, 'Dans le neuf');
-    await tour(bo, ana, cy);
+    // Son geste part quand même, et l'écran lui dit que les autres sont ailleurs.
+    expect((await bo.call('team.exchangeNow')).problem?.message).toContain('échange maintenant à un autre endroit');
+    await tour(ana, cy);
     await rejoint(bo, neuf);
     await pareils(ana, bo, cy);
     // L'ancien dossier revient à sa place, avec moins que le neuf : personne ne s'en sert plus.

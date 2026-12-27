@@ -4,9 +4,10 @@
  * retouché dans Excel ou PowerPoint ne correspond plus, il se modifie alors cellule par cellule ou texte par texte. Les documents
  * produits ne portent jamais cette partie. Logique pure.
  */
-import { SHEET_ALIGNS, SHEET_LOOKS, templateDesignSchema, type DeckDesign, type SheetCellDesign, type SheetDesign, type TemplateDesign, type WorkbookDesign } from '../contracts/api/documents-template-editor';
+import { SHEET_ALIGNS, SHEET_LOOKS, templateDesignSchema, type DeckDesign, type PictureDesign, type SheetCellDesign, type SheetDesign, type TemplateDesign, type WorkbookDesign } from '../contracts/api/documents-template-editor';
+import { PosError } from '../contracts/errors';
 import { columnLetters, minimalWorkbook } from '../connectors/xlsx-sheet';
-import { buildDeckParts, type DeckSlide } from '../presentations/deck-build';
+import { buildDeckParts, type DeckMediaPart, type DeckPart, type DeckSlide } from '../presentations/deck-build';
 import { calcFormula, cellNumber, CellStyles, typedText } from '../spreadsheets/typed-cells';
 import { listLineOf } from './template-compose';
 import { decodeXml, escapeXml } from './xml';
@@ -21,11 +22,6 @@ export const ACCENTS: readonly { value: string; label: string }[] = [
   { value: '0F6A73', label: 'Turquoise' },
   { value: '404B5A', label: 'Gris' },
 ];
-
-export interface DesignPart {
-  name: string;
-  text: string;
-}
 
 /* ------------------------------------------------------------------ Classeur */
 
@@ -79,7 +75,7 @@ function sheetXml(s: SheetDesign, styles: CellStyles): string {
   return `${HEAD}<worksheet xmlns="${MAIN}" xmlns:r="${REL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${columnLetters(Math.max(0, s.widths.length - 1))}${Math.max(1, s.rows.length)}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${rows}</sheetData><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>`;
 }
 
-function workbookParts(d: WorkbookDesign): DesignPart[] {
+function workbookParts(d: WorkbookDesign): DeckPart[] {
   const base = minimalWorkbook(d.sheets[0]!.name);
   const n = d.sheets.length;
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
@@ -100,14 +96,30 @@ function workbookParts(d: WorkbookDesign): DesignPart[] {
 
 /* ------------------------------------------------------------------ Présentation */
 
-function deckParts(d: DeckDesign): DesignPart[] {
-  const slides = d.slides.map((s): DeckSlide => (s.kind === 'bullets' ? { ...s, items: s.items.filter((x) => x.trim() !== '') } : s));
-  // Aucune image dans une composition : toutes les parties sont du texte.
-  return buildDeckParts(slides, { accent: d.accent }).filter((p): p is DesignPart => 'text' in p);
+/** Octets des images d'une composition, par empreinte. */
+export type DesignPictures = ReadonlyMap<string, Uint8Array>;
+
+function deckParts(d: DeckDesign, pictures: DesignPictures): (DeckPart | DeckMediaPart)[] {
+  const read = (p: PictureDesign | undefined) => {
+    if (!p) return undefined;
+    const image = pictures.get(p.id);
+    if (!image) throw new PosError('VALIDATION', 'Une image de la présentation est introuvable : choisissez-la de nouveau. Rien n’a été enregistré.');
+    return { image, alt: p.alt };
+  };
+  const slides = d.slides.map((s): DeckSlide => {
+    if (s.kind === 'image') return { kind: 'image', title: s.title, caption: s.caption, notes: s.notes, alt: '', ...read(s.picture) };
+    if (s.kind === 'bullets') return { ...s, items: s.items.filter((x) => x.trim() !== ''), picture: read(s.picture) };
+    return s;
+  });
+  return buildDeckParts(slides, { accent: d.accent, logo: read(d.logo) });
 }
 
 /** Parties du fichier d'une composition, sans la composition elle-même. */
-export const designParts = (d: TemplateDesign): DesignPart[] => (d.kind === 'xlsx' ? workbookParts(d) : deckParts(d));
+export function designParts(d: WorkbookDesign): DeckPart[];
+export function designParts(d: TemplateDesign, pictures?: DesignPictures): (DeckPart | DeckMediaPart)[];
+export function designParts(d: TemplateDesign, pictures: DesignPictures = new Map()): (DeckPart | DeckMediaPart)[] {
+  return d.kind === 'xlsx' ? workbookParts(d) : deckParts(d, pictures);
+}
 
 /* ------------------------------------------------------------------ Composition gardée dans le fichier */
 

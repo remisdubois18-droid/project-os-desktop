@@ -110,6 +110,8 @@ export interface TeamLedger {
   localNames?(): ReadonlySet<string>;
   /** Personne qui a laissé un tel mot à la place d'ici ; `null` : aucune. */
   gone?(): string | null;
+  /** La personne demande un échange : le prochain passage relit ces mots, sans attendre leur heure. */
+  lookAgain?(): void;
   /** Après un passage : contenus reçus à prendre, demandes d'entrée, instantanés, ménage (`housekeeping.ts`). Mêmes règles. */
   tend?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
 }

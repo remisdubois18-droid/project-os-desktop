@@ -283,16 +283,16 @@ Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa m�
 2. Donnez le **Nom du modèle** et choisissez un **Point de départ**. La méthode de la plupart de vos projets est déjà choisie.
 3. Cliquez sur **Créer et écrire**, puis écrivez le modèle.
 4. Pour une donnée du projet, cliquez à l’endroit voulu, puis sur la donnée dans **Insérer une donnée**.
-5. Cliquez sur **Aperçu** pour lire le modèle rempli, avec des données d’exemple ou celles d’un projet.
+5. Cliquez sur **Aperçu** pour voir les pages du modèle rempli, avec des données d’exemple ou celles d’un projet.
 6. Cliquez sur **Publier**. Le modèle est proposé dans les projets de sa méthode, et des méthodes copiées d’elle.
 
 ![Page « Créer » du Studio : ce qu’on peut créer, puis les derniers modèles](images/img-creer.webp)
 
 | Modèle | Ce que vous composez |
 |---|---|
-| Word | Une page, avec les mêmes blocs que **Écrire une page** |
+| Word | Une page, avec les mêmes blocs que **Écrire une page**, un en-tête et un pied de page |
 | Excel | Des feuilles, des lignes et des colonnes, avec l’aspect de chaque case |
-| PowerPoint | Des diapositives : titre, texte, tableau ou grand chiffre |
+| PowerPoint | Des diapositives : titre, texte, tableau, image ou grand chiffre, et un logo |
 
 Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donnée**, cochez ses colonnes, puis cliquez sur
 **Placer ce tableau**. La ligne se répète pour chaque élément.
@@ -305,9 +305,28 @@ Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donn�
 - Pour corriger un modèle, cliquez sur **Modifier dans Project OS** sur sa fiche. Une version publiée ne change pas : un brouillon la suit.
 - L’application s’est arrêtée pendant que vous écriviez ? Rouvrez le modèle, puis cliquez sur **Reprendre ce texte**.
 - Le modèle est un vrai fichier : il s’ouvre aussi sans Project OS.
-- Les images d’une présentation s’ajoutent dans PowerPoint. Importez ensuite le fichier.
+- L’aperçu a besoin de LibreOffice ou d’Office pour montrer les pages. Sans eux, il montre le texte rempli.
 - Une longue liste continue sur les diapositives suivantes, avec son en-tête. Chaque diapositive porte son numéro.
 - Un modèle Word, Excel ou PowerPoint importé se modifie aussi ici : son texte et ses cases, pas toute sa mise en page.
+
+### Ajouter un logo, un en-tête ou des images
+
+**Dans un modèle Word :**
+
+1. Au-dessus de la page, cliquez sur **Ajouter un en-tête**. Au-dessous, cliquez sur **Ajouter un pied de page**.
+2. Écrivez à gauche, au centre ou à droite. Une donnée du projet s’y place comme dans la page.
+3. **Numéro de page** ajoute le numéro, seul ou sous la forme « Page … sur … ». **Ajouter un logo** pose une image à gauche.
+
+**Dans un modèle PowerPoint :**
+
+- **Ajouter un logo** le met sur toutes les diapositives.
+- **Ajouter une diapositive**, puis **Image**, donne une diapositive avec une image et sa légende.
+- **Ajouter une image à côté** pose une image près du texte.
+
+**À savoir :**
+
+- Une image est en PNG ou en JPEG. Une présentation en compte 20 au plus, logo compris.
+- Un en-tête venu de Word reste tel quel tant que vous ne cliquez pas sur **Le remplacer par un texte écrit ici**.
 
 ### Calculer dans un modèle Excel
 
@@ -458,7 +477,7 @@ Il le montre aussi avant le changement de version d’un projet.
 
 ### Publier
 
-1. Sous **Données de l’aperçu**, gardez les données d’exemple ou choisissez un projet, puis relisez le texte.
+1. Sous **Données de l’aperçu**, gardez les données d’exemple ou choisissez un projet, puis relisez le texte. **Voir la mise en page** montre les pages.
 2. Cliquez sur **Publier la version 1**.
 
 Le modèle est maintenant proposé dans les projets de sa méthode. Une version publiée ne change plus : pour la corriger, importez une

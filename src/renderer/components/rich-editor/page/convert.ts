@@ -7,6 +7,8 @@ import type { NativeBlock, NativeFormat, NativeSpan } from '../../../../core/con
 import { paintOf, spanFormats, spanOf, type Paint } from '../../../../core/documents/native-spans';
 import { safeRichLink } from '../../../../core/domain/rich-text-links';
 import { $createRichLinkNode, $isRichLinkNode } from '../RichLinkNode';
+import { $createSlotNode, $isSlotNode } from '../SlotNode';
+import { PLACEHOLDER_RE } from '../../../../core/documents/wordml-slots';
 import { differs, flowSpans, type DraftBlock } from '../../../../core/documents/native-draft';
 import { $createPageTextNode, $createPageWidgetNode, $isPageNode, $isPageTextNode, type Origin, type PageNode, type TextShape, type WidgetData } from './nodes';
 
@@ -64,6 +66,37 @@ export function $loadPage(draft: readonly DraftBlock[]): void {
 
 const formatsOf = (node: TextNode): NativeFormat[] => FORMATS.filter(([f]) => node.hasFormat(f)).map(([, f]) => f);
 
+/** Nom d'une donnée d'après son repère `{{…}}` ; le repère lui-même : elle n'est pas reliée, il reste écrit. */
+export type NameOf = (raw: string) => string;
+
+/** Chaque repère relié d'un texte devient le nom de sa donnée (D-677). */
+export function $nameSlots(node: TextNode, nameOf: NameOf): void {
+  if ($isSlotNode(node) || node.isComposing()) return;
+  const text = node.getTextContent();
+  for (const m of text.matchAll(PLACEHOLDER_RE)) {
+    const name = nameOf(m[0]);
+    if (name === m[0]) continue;
+    const end = m.index + m[0].length;
+    const target = node.splitText(...[m.index, end].filter((x) => x > 0 && x < text.length)).at(m.index > 0 ? 1 : 0)!;
+    target.replace($createSlotNode(name, m[0], target));
+    return; // Ce qui suit est un autre nœud, relu à son tour.
+  }
+}
+
+/** Les liaisons ont changé : noms remis à jour, repères reliés depuis, repères qui ne le sont plus. */
+export function $renameSlots(nameOf: NameOf): void {
+  for (const node of $getRoot().getAllTextNodes()) {
+    if (!$isSlotNode(node)) {
+      $nameSlots(node, nameOf);
+      continue;
+    }
+    const raw = node.getRaw();
+    const name = nameOf(raw);
+    if (name === raw) node.replace($createTextNode(raw).setFormat(node.getFormat()).setStyle(node.getStyle()));
+    else if (name !== node.getTextContent()) node.setTextContent(name);
+  }
+}
+
 /** Part d'un nœud de feuille à lire : tout le texte, une tranche, ou rien (`null`). */
 export type Pick = (node: LexicalNode, text: string) => string | null;
 const WHOLE: Pick = (_node, text) => text;
@@ -71,6 +104,8 @@ const WHOLE: Pick = (_node, text) => text;
 export function $spansOf(element: ElementNode, pick: Pick = WHOLE, href?: string): NativeSpan[] {
   const out = element.getChildren().flatMap((child): NativeSpan[] => {
     if ($isLineBreakNode(child)) return pick(child, '\n') === null ? [] : [spanOf('\n', [], href)];
+    // Une donnée placée se lit par son repère, entière dès qu'un bout en est pris.
+    if ($isSlotNode(child)) return [spanOf(pick(child, child.getTextContent()) ? child.getRaw() : '', formatsOf(child), href, paintOfStyle(child.getStyle()))];
     if ($isTextNode(child)) return [spanOf(pick(child, child.getTextContent()) ?? '', formatsOf(child), href, paintOfStyle(child.getStyle()))];
     // L'adresse est rejugée à l'écriture : jamais une adresse non sûre n'est écrite comme un lien.
     if ($isRichLinkNode(child)) return $spansOf(child, pick, safeRichLink(child.getAddress())?.href);

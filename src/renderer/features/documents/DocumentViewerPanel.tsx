@@ -8,30 +8,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { viewKindOf } from '../../../core/documents/view-formats';
 import type { ApiResult } from '../../../core/contracts/api';
-import type { ConverterFamily } from '../../../core/contracts/api/documents';
-import { ApiError, call } from '../../api/client';
+import { call } from '../../api/client';
 import { Button } from '../../components/ui';
 import { ViewerContentView, ViewerFrame } from '../../components/viewer/DocumentViewer';
-import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
+import { helpNeeded, LibreOfficeHelp, type HelpNeeded } from '../../components/viewer/LibreOfficeHelp';
 import { isPresentationName, savedVersionNote, TEXT_PREVIEW_HINT, VIEWER_WAIT, VIEWER_WAIT_CONVERTED, viewerTitle } from '../../components/viewer/viewer-text';
 
 type View = ApiResult<'documents.viewVersion'>;
 
-/** LibreOffice absent ou incomplet : l'aide remplace le message (`details` du refus `UNSUPPORTED` du backend). */
-interface HelpNeeded {
-  state: 'absent' | 'incomplete';
-  family: ConverterFamily;
-}
-
 type State = { kind: 'loading' } | { kind: 'ready'; view: View } | { kind: 'error'; message: string; help?: HelpNeeded };
-
-function helpNeeded(e: unknown): HelpNeeded | undefined {
-  if (!(e instanceof ApiError) || e.code !== 'UNSUPPORTED') return undefined;
-  const d = e.details as { converter?: unknown; family?: unknown } | undefined;
-  const family = d?.family;
-  if ((d?.converter !== 'absent' && d?.converter !== 'incomplete') || (family !== 'text' && family !== 'spreadsheet' && family !== 'presentation' && family !== 'drawing')) return undefined;
-  return { state: d.converter, family };
-}
 
 export function DocumentViewerPanel({
   documentId,
