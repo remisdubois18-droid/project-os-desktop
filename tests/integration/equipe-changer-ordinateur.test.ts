@@ -28,9 +28,13 @@ describe('sauvegarde remise sur un autre ordinateur', () => {
     expect([(await bo.equipe()).relink, vue.relink, vue.members.flatMap((m) => m.devices).filter((d) => d.here)]).toEqual([null, 'missing', []]);
     // Le travail continue en attendant le code, puis part.
     await renomme(neuf, fiche, 'Relu sur le nouvel ordinateur');
+    await enCommun(neuf, 'avant');
     await admet(ana, neuf, false, (await membre(bo)).id);
     await tour(neuf, ana, bo, neuf);
     const apres = await neuf.equipe();
+    // Une méthode publiée avant l'inscription part aussi, et rien n'attend dans « À vérifier ».
+    for (const o of [neuf, ana]) expect(o.s.db.get("SELECT status FROM method_versions WHERE method_key = 'essai.avant'")).toEqual({ status: 'published' });
+    expect(neuf.s.db.all('SELECT n FROM team_unsent')).toEqual([]);
     expect([apres.relink, (await membre(neuf)).devices.map((d) => [d.label, d.here])]).toEqual([null, [['Poste Bo', false], ['Poste Neuf', true]]]);
     expect(await neuf.fiches(projet)).toEqual(['Relu sur le nouvel ordinateur']);
     expect([await ana.fiches(projet), await bo.fiches(projet)]).toEqual([['Relu sur le nouvel ordinateur'], ['Relu sur le nouvel ordinateur']]);
@@ -200,3 +204,25 @@ it('entrée acceptée mais jamais confirmée, puis abandonnée : l’Espace de t
   await enCommun(cy, 'ensuite');
   expect(cy.s.db.all('SELECT * FROM team_writer')).toEqual([]);
 });
+
+it('même texte de l’équipe changé avant l’inscription et par un collègue : celui du collègue reste, l’autre attend dans « À vérifier »', async () => {
+  const { bo } = await projetPartage();
+  const m = await ana.call('communications.createTemplate', { title: 'Relance', subject: '', body: 'départ' });
+  await ana.call('communications.shareTemplate', { id: m.id });
+  await tour(ana, bo);
+  const neuf = await remise(bo, 'Neuf');
+  const ecrit = async (o: Ordinateur, body: string) => {
+    const [t] = await o.call('communications.listTemplates', {});
+    await o.call('communications.updateTemplate', { id: m.id, title: 'Relance', subject: '', body, rev: t!.rev });
+  };
+  await ecrit(neuf, 'de Bo');
+  await ecrit(ana, 'd’Ana');
+  await admet(ana, neuf, false, (await membre(bo)).id);
+  await tour(neuf, ana, neuf);
+  const texte = (o: Ordinateur) => o.s.db.get<{ body: string }>('SELECT body FROM message_templates WHERE id = ?', m.id)!.body;
+  expect([texte(ana), texte(neuf)]).toEqual(['d’Ana', 'd’Ana']);
+  const [garde, ...reste] = neuf.s.db.all<{ op: string; reason: string | null }>('SELECT op, reason FROM team_unsent');
+  expect(reste).toEqual([]);
+  expect(garde!.op).toContain('de Bo');
+  expect(garde!.reason).toContain('Un collègue a changé la même ligne');
+}, 90_000);

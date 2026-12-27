@@ -23,6 +23,7 @@ import { doublesOf } from './rights/doubles';
 import { myRights, namesOf, placesOf } from './rights/gate';
 import { createRightsHandlers } from './rights/handlers';
 import { lastExchangeAt, settleTeamExchange } from './transport/exchange';
+import { teamHere } from './rights/port';
 import { SEALED_STATION_TABLES, sealedMigrations } from './sealed/migrations';
 import { createTransportHandlers } from './transport/handlers';
 
@@ -42,6 +43,11 @@ export const teamModule: BackendModule = {
   },
   teamRightsOf: myRights,
   teamNamesOf: namesOf,
+  teamIdOf: (session) => {
+    const here = teamHere(session);
+    const isIn = here?.state.listDevices().some((d) => d.device.id === here.deviceId && !d.removed);
+    return isIn ? (session.db.get<{ id: string }>("SELECT team_id AS id FROM team_self WHERE status = 'active'")?.id ?? null) : null;
+  },
   purgeItemData: (session, { projectId, itemIds }) => {
     for (const table of ['sealed_notes', 'team_shown_notes']) for (const id of itemIds) session.db.run(`DELETE FROM ${table} WHERE project_id = ? AND item_id = ?`, projectId, id);
     return owned();

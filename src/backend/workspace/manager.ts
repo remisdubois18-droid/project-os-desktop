@@ -290,6 +290,10 @@ export class WorkspaceManager {
         const provider = this.opts.modules.find((m) => m.teamRightsOf);
         return provider ? provider.teamRightsOf!.bind(provider) : null;
       })(),
+      teamIdOf: (() => {
+        const provider = this.opts.modules.find((m) => m.teamIdOf);
+        return provider ? provider.teamIdOf!.bind(provider) : null;
+      })(),
       teamNamesOf: (() => {
         const provider = this.opts.modules.find((m) => m.teamNamesOf);
         return provider ? provider.teamNamesOf!.bind(provider) : null;

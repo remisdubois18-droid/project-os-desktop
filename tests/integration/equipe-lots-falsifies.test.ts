@@ -95,8 +95,11 @@ describe('chemin d’un fichier', () => {
   it('faux dans un modèle : la version ne se montre pas, l’Espace de travail se rouvre', async () => {
     const { a, b } = await equipe({ taches: 'edit' });
     b.changes.useLaw(regles());
+    b.changes.forAdding(() => true);
     const t = idDe(b);
     b.s.tx(() => b.s.db.run("INSERT INTO document_templates (id, name, method_key, type_key, format, created_at, created_by, updated_at, updated_by) VALUES (?, 'M', 'builtin.simple', 'document', 'docx', ?, 'Bao', ?, 'Bao')", t, quand, quand));
+    // Un modèle part avec ce qui le cite (D-660).
+    b.s.tx(() => b.s.db.run("INSERT INTO document_template_links (method_key, deliverable_id, template_id, linked_at, linked_by) VALUES ('builtin.simple', 'essai', ?, ?, 'Bao')", t, quand));
     const lot = b.envoyer().find((e) => e.header.scope.kind === 'team' && e.op.rows.some((r) => r.table === 'document_templates'))!;
     const version = (n: number, relative_path: string): TeamRow => plein(b, 'document_template_versions', { id: idDe(b), template_id: t, version: n, status: 'published', file_name: 'x.docx', relative_path, size: 1, sha256: 'a'.repeat(64), slots: '[]', problems: '[]', bindings: '[]', created_at: quand, created_by: 'Bao', published_at: quand, published_by: 'Bao', notices: '[]' });
     a.recevoir([{ ...lot, op: { ...lot.op, rows: [...lot.op.rows, version(1, '../../x.docx'), version(2, `files/documents/modeles/${t}/v2-x.docx`)] } }]);
