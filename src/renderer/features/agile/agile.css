@@ -6,6 +6,30 @@
 .agile-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .agile-sprint-items { margin-top: 6px; }
 .agile-items { margin: 6px 0 0; padding-left: 20px; }
+.agile-close-items { max-height: 200px; overflow-y: auto; }
+.agile-close-where { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding: 0; border: 0; }
+.agile-close-where > legend { margin-bottom: 6px; padding: 0; font-weight: var(--weight-strong); }
+.agile-close-where > .form-field, .agile-close-new { margin: 0 0 4px 26px; }
+.agile-close-new { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.agile-close-new > .form-field:first-child { grid-column: 1 / -1; }
+.agile-plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; align-items: start; }
+.agile-plan > section { min-width: 0; min-height: 260px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.agile-plan > section[data-drop-target] { outline: 2px solid var(--primary); outline-offset: -2px; }
+.agile-plan h3 { margin: 0 0 8px; font-size: var(--size-body); }
+.agile-plan-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.agile-plan-tools > select { width: auto; max-width: 100%; }
+.agile-plan-tools > input[type='search'] { flex: 1 1 180px; width: auto; min-width: 0; }
+.agile-plan-bulk { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.agile-plan-list { margin: 0; padding: 0; list-style: none; }
+.agile-plan-list > li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 4px; border-top: 1px solid var(--border); }
+.agile-plan-list > li:hover { background: var(--row-hover); }
+.agile-plan-list > li[draggable='true'] { cursor: grab; }
+.agile-plan-list > li > :not(.agile-plan-name) { flex: none; }
+.agile-plan-list .list-cell { margin: 0; }
+.agile-plan-name { flex: 1 1 auto; min-width: 0; }
+.agile-plan-name > .link-button { text-align: left; overflow-wrap: anywhere; }
+.agile-plan-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.agile-plan-over { color: var(--warning); font-weight: var(--weight-medium); }
 @media print {
   .agile-sprint-items { display: block; }
   .agile-sprint-items > summary { list-style: none; }

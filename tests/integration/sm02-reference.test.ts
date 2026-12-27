@@ -20,7 +20,7 @@ import { calculerReference, methodesFournies, nomFichier, serialiser } from '../
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'studio-reference');
 
-/** Les 89 méthodes fournies à ce jour (dont AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265, les dix versions « mots du budget » de D-271 et les dix versions « Réserve » de D-294, plus builtin.phases 1.4.0, builtin.simple 1.7.0 et builtin.phases 1.5.0, puis builtin.simple 1.8.0 et builtin.phases 1.6.0 de D-335, puis builtin.simple 1.9.0 et builtin.phases 1.7.0 de D-352, puis builtin.simple 1.10.0 et builtin.phases 1.8.0 de D-362, puis builtin.simple 1.11.0 et builtin.phases 1.9.0 du chantier F3, puis builtin.simple 1.12.0 et builtin.phases 1.10.0 du chantier C7, puis builtin.simple 1.13.0 et builtin.phases 1.11.0 du lot S6, puis STU-08 et sa suite, puis builtin.simple 1.15.0 et builtin.phases 1.13.0 de mots-finaux, puis builtin.simple 1.16.0 et builtin.phases 1.14.0 de D-674) : une entrée de plus ou de moins impose de revoir la référence (et `ECARTS.md`). */
+/** Les 92 méthodes fournies à ce jour (dont AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265, les dix versions « mots du budget » de D-271 et les dix versions « Réserve » de D-294, plus builtin.phases 1.4.0, builtin.simple 1.7.0 et builtin.phases 1.5.0, puis builtin.simple 1.8.0 et builtin.phases 1.6.0 de D-335, puis builtin.simple 1.9.0 et builtin.phases 1.7.0 de D-352, puis builtin.simple 1.10.0 et builtin.phases 1.8.0 de D-362, puis builtin.simple 1.11.0 et builtin.phases 1.9.0 du chantier F3, puis builtin.simple 1.12.0 et builtin.phases 1.10.0 du chantier C7, puis builtin.simple 1.13.0 et builtin.phases 1.11.0 du lot S6, puis STU-08 et sa suite, puis builtin.simple 1.15.0 et builtin.phases 1.13.0 de mots-finaux, puis builtin.simple 1.16.0 et builtin.phases 1.14.0 de D-674, puis Scrum 2.5.0, Agile itératif 1.5.0 et Hybride 1.5.0 de D-709) : une entrée de plus ou de moins impose de revoir la référence (et `ECARTS.md`). */
 const ATTENDUES = [
   'builtin.simple@1.16.0', 'builtin.simple@1.15.0', 'builtin.simple@1.14.0', 'builtin.simple@1.13.0', 'builtin.simple@1.12.0', 'builtin.simple@1.11.0', 'builtin.simple@1.10.0', 'builtin.simple@1.9.0', 'builtin.simple@1.8.0', 'builtin.simple@1.7.0', 'builtin.simple@1.6.0', 'builtin.simple@1.3.0', 'builtin.simple@1.2.0', 'builtin.simple@1.1.0', 'builtin.simple@1.0.0',
   'builtin.phases@1.14.0', 'builtin.phases@1.13.0', 'builtin.phases@1.12.0', 'builtin.phases@1.11.0', 'builtin.phases@1.10.0', 'builtin.phases@1.9.0', 'builtin.phases@1.8.0', 'builtin.phases@1.7.0', 'builtin.phases@1.6.0', 'builtin.phases@1.5.0', 'builtin.phases@1.4.0', 'builtin.phases@1.3.0', 'builtin.phases@1.0.0',
@@ -43,12 +43,14 @@ const ATTENDUES = [
   // Suite de STU-08 (choix du propriétaire du 2026-12-23) : rubriques du procès-verbal de mise en production et du dossier d'exploitation
   'pret.etapes@2.4.0', 'pret.cinq_temps@2.4.0', 'pret.iterations_courtes@2.4.0', 'pret.flux@2.4.0', 'pret.cycle_v@2.4.0', 'pret.services@2.4.0',
   'pret.agile@1.4.0', 'pret.agilepm@1.4.0', 'pret.safe@1.4.0', 'pret.hybride@1.4.0',
+  // D-709 : trois versions nouvelles, « Suivi des sprints » réglé d'avance
+  'pret.iterations_courtes@2.5.0', 'pret.agile@1.5.0', 'pret.hybride@1.5.0',
 ];
 
 describe('SM-02 — référence des 58 méthodes fournies', () => {
   it('le catalogue compte exactement les 58 méthodes attendues (clé@version)', () => {
     const vues = methodesFournies().map((m) => `${m.definition.key}@${m.definition.version}`);
-    expect(vues).toHaveLength(89); // + simple 1.16.0 et phases 1.14.0 (D-674) ; + simple 1.15.0 et phases 1.13.0 (mots-finaux) ; + dix versions de la bibliothèque et builtin.blank 1.2.0 (suite de STU-08) ; + phases 1.12.0 (STU-08) + simple 1.14.0 (STU-08) ; 47 + onze versions de D-294 + simple 1.7.0 et phases 1.5.0 (FUN-01) + simple 1.8.0 et phases 1.6.0 (D-335) + simple 1.9.0 et phases 1.7.0 (D-352) + simple 1.10.0 et phases 1.8.0 (D-362) + simple 1.11.0 et phases 1.9.0 (F3) + simple 1.12.0 et phases 1.10.0 (C7) + simple 1.13.0 et phases 1.11.0 (S6)
+    expect(vues).toHaveLength(92); // + Scrum 2.5.0, Agile itératif 1.5.0 et Hybride 1.5.0 (D-709) ; + simple 1.16.0 et phases 1.14.0 (D-674) ; + simple 1.15.0 et phases 1.13.0 (mots-finaux) ; + dix versions de la bibliothèque et builtin.blank 1.2.0 (suite de STU-08) ; + phases 1.12.0 (STU-08) + simple 1.14.0 (STU-08) ; 47 + onze versions de D-294 + simple 1.7.0 et phases 1.5.0 (FUN-01) + simple 1.8.0 et phases 1.6.0 (D-335) + simple 1.9.0 et phases 1.7.0 (D-352) + simple 1.10.0 et phases 1.8.0 (D-362) + simple 1.11.0 et phases 1.9.0 (F3) + simple 1.12.0 et phases 1.10.0 (C7) + simple 1.13.0 et phases 1.11.0 (S6)
     expect([...vues].sort()).toEqual([...ATTENDUES].sort());
   });
 
@@ -56,7 +58,7 @@ describe('SM-02 — référence des 58 méthodes fournies', () => {
     const premiere = await calculerReference();
     const seconde = await calculerReference();
     const noms = Object.keys(premiere).sort();
-    expect(noms).toHaveLength(89); // + simple 1.16.0 et phases 1.14.0 (D-674) ; + simple 1.15.0 et phases 1.13.0 (mots-finaux) ; + dix versions de la bibliothèque et builtin.blank 1.2.0 (suite de STU-08) ; + phases 1.12.0 (STU-08) + simple 1.14.0 (STU-08) ; 47 + onze versions de D-294 + simple 1.7.0 et phases 1.5.0 (FUN-01) + simple 1.8.0 et phases 1.6.0 (D-335) + simple 1.9.0 et phases 1.7.0 (D-352) + simple 1.10.0 et phases 1.8.0 (D-362) + simple 1.11.0 et phases 1.9.0 (F3) + simple 1.12.0 et phases 1.10.0 (C7) + simple 1.13.0 et phases 1.11.0 (S6)
+    expect(noms).toHaveLength(92); // + Scrum 2.5.0, Agile itératif 1.5.0 et Hybride 1.5.0 (D-709) ; + simple 1.16.0 et phases 1.14.0 (D-674) ; + simple 1.15.0 et phases 1.13.0 (mots-finaux) ; + dix versions de la bibliothèque et builtin.blank 1.2.0 (suite de STU-08) ; + phases 1.12.0 (STU-08) + simple 1.14.0 (STU-08) ; 47 + onze versions de D-294 + simple 1.7.0 et phases 1.5.0 (FUN-01) + simple 1.8.0 et phases 1.6.0 (D-335) + simple 1.9.0 et phases 1.7.0 (D-352) + simple 1.10.0 et phases 1.8.0 (D-362) + simple 1.11.0 et phases 1.9.0 (F3) + simple 1.12.0 et phases 1.10.0 (C7) + simple 1.13.0 et phases 1.11.0 (S6)
     // (1) deux calculs successifs : mêmes octets.
     for (const nom of noms) expect(serialiser(seconde[nom]), nom).toBe(serialiser(premiere[nom]));
 

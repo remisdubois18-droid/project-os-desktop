@@ -9,7 +9,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { displayValue } from '../../../../core/domain/fields';
 import { findState, findWorkflow } from '../../../../core/domain/method-model';
 import { useDirtyGuard } from '../../../components/leave-guard';
-import { FieldInput } from '../../../components/FieldInput';
+import { FieldInput, type ReferenceOption } from '../../../components/FieldInput';
 import { usePeople } from '../../../components/people-context';
 import { editableField } from './list-edit';
 
@@ -25,12 +25,14 @@ export interface ListCellEditorProps {
   item: Item;
   def: MethodDefinition;
   column: string;
+  /** Éléments que propose un champ « lien vers un élément ». */
+  references: (item: Item, refType: string | undefined) => ReferenceOption[];
   onSave: (item: Item, edit: CellEdit) => Promise<boolean>;
   /** `refocus` : la main revient à la case (clavier) ; sinon la personne est déjà ailleurs. */
   onDone: (refocus: boolean) => void;
 }
 
-export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEditorProps) {
+export function ListCellEditor({ item, def, column, references, onSave, onDone }: ListCellEditorProps) {
   const id = useId();
   const frame = useRef<HTMLSpanElement>(null);
   const field = editableField(def, item, column);
@@ -48,7 +50,7 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
   const [wasRefused, setWasRefused] = useState(false);
   const changed = wasRefused && field !== null && (now ?? '') !== (start ?? '');
   const people = usePeople();
-  const picks = column === 'state' || column === 'phase' || field?.type === 'enum' || (field?.type === 'person' && people !== null) || field?.type === 'boolean';
+  const picks = column === 'state' || column === 'phase' || field?.type === 'enum' || field?.type === 'reference' || (field?.type === 'person' && people !== null) || field?.type === 'boolean';
   const dirty = (draft ?? '') !== (start ?? '');
   const save = async (value: FieldValue, refocus: boolean): Promise<boolean> => {
     if (over.current) return true;
@@ -112,7 +114,7 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
         {field?.label ?? (column === 'state' ? 'Statut' : 'Étape')} de {item.ref}
       </label>
       {field ? (
-        <FieldInput id={id} def={field} value={draft} siblings={item.fields} onChange={picks ? pick : setDraft} />
+        <FieldInput id={id} def={field} value={draft} siblings={item.fields} {...(field.type === 'reference' ? { referenceOptions: references(item, field.refType) } : {})} onChange={picks ? pick : setDraft} />
       ) : (
         <select id={id} value={typeof draft === 'string' ? draft : ''} onChange={(e) => pick(e.target.value || null)}>
           {options.map((o) => (

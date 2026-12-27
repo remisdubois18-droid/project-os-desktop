@@ -4,6 +4,7 @@
  * par `loadBurndownData` : sur une copie partielle, une phrase le dit et rien n'est appelé.
  */
 import { useMemo } from 'react';
+import type { CarriedItem } from '../../../core/agile/carried';
 import type { AgileConfig } from '../../../core/agile/config';
 import { computeBurndown, type BurndownResult } from '../../../core/agile/burndown';
 import type { Item } from '../../../core/contracts/entities';
@@ -53,14 +54,14 @@ export function burndownChartModel(r: BurndownResult, name: string, unit: string
   };
 }
 
-export function Burndown({ projectId, copy, def, config, sprint, items, name }: { projectId: string; copy: boolean; def: MethodDefinition; config: AgileConfig; sprint: Item; items: readonly Item[]; name: string }) {
+export function Burndown({ projectId, copy, def, config, sprint, items, carried, name }: { projectId: string; copy: boolean; def: MethodDefinition; config: AgileConfig; sprint: Item; items: readonly Item[]; carried?: readonly CarriedItem[] | undefined; name: string }) {
   const probe = computeBurndown({ def, config, sprint, items, events: [], today: toIsoDate(new Date()), isWorkday: null });
   const start = probe.start;
   const data = useQuery(() => fetchBurndown(projectId, copy, start, probe.status), [projectId, copy, start, probe.status], burndownRefresh(projectId));
   const result = useMemo(() => {
     const d = data.data;
-    return d && d.kind === 'ok' ? computeBurndown({ def, config, sprint, items, events: d.events, today: toIsoDate(new Date()), isWorkday: d.isWorkday }) : null;
-  }, [data.data, def, config, sprint, items]);
+    return d && d.kind === 'ok' ? computeBurndown({ def, config, sprint, items, ...(carried ? { carried } : {}), events: d.events, today: toIsoDate(new Date()), isWorkday: d.isWorkday }) : null;
+  }, [data.data, def, config, sprint, items, carried]);
 
   if (probe.status === 'no-dates') return <p className="muted" data-agile="burndown-phrase">Burndown indisponible : le sprint n’a pas de date de début ou de fin.</p>;
   if (probe.status === 'invalid-dates') return <p className="muted" data-agile="burndown-phrase">Burndown indisponible : la fin du sprint précède son début.</p>;
