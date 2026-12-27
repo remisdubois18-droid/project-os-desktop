@@ -12,7 +12,7 @@ import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { AssistantConversation, STARTERS } from '../../src/renderer/features/providers/AssistantConversation';
 import { AskChooser } from '../../src/renderer/features/providers/AssistantPage';
-import { PortfolioConversation } from '../../src/renderer/features/providers/PortfolioConversation';
+import { PORTFOLIO_REFUSAL, PortfolioConversation } from '../../src/renderer/features/providers/PortfolioConversation';
 import { NavigationContext, type NavigationApi } from '../../src/renderer/shell/navigation';
 import { requestAssistantQuestion, takeAssistantQuestion } from '../../src/renderer/shell/menu/assistant-request';
 import { Ecran, ecran, plusTard, PontEssai } from './ecran-vivant';
@@ -277,6 +277,32 @@ describe.each([
     e.quitter();
     const retour = await ouvrir(montrer());
     expect(retour.texte()).not.toContain('Question secrète');
+  });
+
+  it('ce qui part nomme la bonne demande et la bonne portée, pour une question proposée comme pour une question libre', async () => {
+    const commun = assistant === 'project' ? { assistant, projectId: 'p1', perimeter: { typeKeys: ['action'] } } : { assistant };
+    const e = await ouvrir(montrer());
+    await e.clic(assistant === 'project' ? 'Faire le point sur le projet' : 'Faire le point sur tous les projets');
+    await e.clic('Annuler');
+    await poser(e, 'Question libre');
+    const [proposee, libre] = pont.de('providers.askPreview') as Demande[];
+    expect(proposee).toMatchObject({ ...commun, task: assistant === 'project' ? 'project.status' : 'portfolio.question' });
+    expect(libre).toMatchObject({ ...commun, task: `${assistant}.question`, question: 'Question libre' });
+    if (assistant === 'portfolio') expect(libre).not.toHaveProperty('projectId');
+  });
+
+  it('réponse sans source vérifiée : refusée dans la conversation, relue telle quelle parmi les réponses gardées', async () => {
+    const sansSource = { text: 'Réponse sans appui.', sources: [], notices: [] };
+    service.repond = () => reponse('r1', '', { answer: sansSource } as unknown as Partial<AskResult>);
+    const e = await ouvrir(montrer());
+    service.gardees = [gardee('g1', { runId: 'r1', assistant, answer: sansSource } as Partial<ProviderAnswer>)];
+    await poser(e, 'Et ensuite ?');
+    const refus = e.avec('data-unsourced-refusal');
+    expect(refus).toHaveLength(1);
+    expect(e.texte(refus[0]!) === PORTFOLIO_REFUSAL).toBe(assistant === 'portfolio');
+    const relue = e.avec('data-kept-answer', 'g1')[0]!;
+    expect(e.texte(relue)).toContain('Réponse sans appui.');
+    expect(e.avec('data-unsourced-refusal', undefined, relue)).toHaveLength(0);
   });
 
   it('réponse gardée qui n’est plus lisible : la raison est dite, et elle s’efface', async () => {

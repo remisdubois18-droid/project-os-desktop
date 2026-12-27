@@ -3,13 +3,8 @@
  * sur le moteur de l'assistant « Projet », UC-41). Utilisée dans l'onglet « Assistant IA » d'un projet et dans la
  * rubrique « Assistant IA ».
  *
- * - **Conversation** : chaque question part avec les échanges précédents de la conversation (le serveur les borne et les
- *   neutralise) ; « Nouvelle conversation » repart de zéro.
- * - **Aperçu une fois par conversation** (choix du propriétaire, 2026-12-14) : la première question montre l'aperçu
- *   exact de ce qui part et attend « Envoyer à … » ; les suivantes partent directement, chacune avec « Voir ce qui est
- *   parti », tant que la connexion et les données jointes restent les mêmes. Le serveur exige toujours l'empreinte de
- *   l'aperçu : le corps envoyé est celui de l'aperçu.
- * - **Gardée hors de l'écran** (`conversation-store.ts`) : quitter la rubrique et y revenir retrouve la conversation.
+ * La conduite d'une conversation (aperçu une fois, garde hors de l'écran, réponses gardées) est celle de `ConversationCard`. Propre à cet écran :
+ *
  * - **Réponse citée ou refusée** : les sources vérifiées ouvrent la fiche ; une réponse sans source vérifiée est
  *   refusée à l'écran, son texte reste consultable sous un dépli (`AnswerView`, `refuseUnsourced`).
  * - **Changements proposés** (D-324) : l'assistant peut proposer de créer une action, une décision ou un risque, de

@@ -244,4 +244,4 @@ Lectures de la base (D-665, D-666), même espace, un passage avant et un après 
 Mémoire, même espace, avant D-665 : aucune fuite sur huit tours de tous les écrans ; 1,1 Go environ pour tous les processus, dont 300 à 390 Mo
 pour la partie locale et 340 à 520 Mo pour l'écran. Au repos, 2 % d'un cœur au plus par processus. D-665 ajoute quelques dizaines de Mo au plus. Non mesuré sous Windows.
 
-Ouvrir un espace neuf par la partie locale (D-668, médiane de 11 ouvertures, trois passages avant et trois après) : 94 ms, puis 41 ms.
+Rouvrir un petit espace par la partie locale (D-668, médiane de 11 ouvertures, trois passages avant et trois après) : 94 ms, puis 41 ms.
