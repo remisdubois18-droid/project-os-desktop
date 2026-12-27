@@ -2,6 +2,7 @@
 import { $createNodeSelection, $createTextNode, $getRoot, $getSelection, $isElementNode, $isNodeSelection, $isRangeSelection, $isRootNode, $isTextNode, $setSelection, type LexicalNode } from 'lexical';
 import { NATIVE_DEPTH_MAX, NATIVE_LIMITS, type NativeAlign, type NativeBlock } from '../../../../core/contracts/api/documents';
 import { imageText, numberMark, paintOf, type Paint } from '../../../../core/documents/native-spans';
+import { $wholeSlots, $writtenText } from '../SlotNode';
 import { $createRichLinkNode } from '../RichLinkNode';
 import { $blockOf, $nodeOf, inkStyle, isWritten, paintOfStyle, type Pick, type Placed } from './convert';
 import { $createPageTextNode, alignedAs, $isPageNode, $isPageTextNode, isListed, PLAIN, type PageNode, type PageTextNode, type TextShape } from './nodes';
@@ -121,6 +122,7 @@ export function $setPaint(change: Paint): boolean {
     selection.setStyle(next(selection.style));
     return true;
   }
+  $wholeSlots(selection);
   const words = selection.extract().filter($isTextNode).filter(takes);
   for (const w of words) w.setStyle(next(w.getStyle()));
   return words.length > 0;
@@ -358,7 +360,7 @@ export function $readSelection(): { placed: Placed[]; inline: boolean } {
     const { from, like } = node.getOrigin();
     if (!$isPageTextNode(node)) return { ...node.getWidget(), from, like };
     const block = $blockOf(node, pick);
-    const whole = 'text' in block && block.text === node.getTextContent();
+    const whole = 'text' in block && block.text === $writtenText(node.getTextContent(), node.getAllTextNodes());
     return { block, from: whole ? from : null, like: from ?? like };
   });
   return { placed, inline: blocks.length === 1 && $isPageTextNode(blocks[0]) };
@@ -524,7 +526,8 @@ export function $pasteLink(raw: string): boolean {
   if (!link || !$isRangeSelection(selection)) return false;
   const block = $pageNodeOf(selection.anchor.getNode());
   if (!$isPageTextNode(block) || block.getShape().kind !== 'text' || block.getShape().role === 'code' || !$pageNodeOf(selection.focus.getNode())?.is(block)) return false;
-  const words = selection.isCollapsed() ? '' : selection.getTextContent();
+  $wholeSlots(selection);
+  const words = selection.isCollapsed() ? '' : $writtenText(selection.getTextContent(), selection.getNodes());
   link.append($createTextNode(words && !words.includes('\n') ? words : address));
   selection.insertNodes([link]);
   return true;

@@ -136,5 +136,6 @@ export function newSlide(kind: SlideDesign['kind']): SlideDesign {
   if (kind === 'title') return { kind, title: '', subtitle: '' };
   if (kind === 'bullets') return { kind, title: '', items: [''] };
   if (kind === 'table') return { kind, title: '', columns: ['', '', ''], rows: [['', '', ''], ['', '', '']] };
+  if (kind === 'image') return { kind, title: '', caption: '' };
   return { kind, title: '', value: '', detail: '' };
 }

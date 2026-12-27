@@ -1,12 +1,15 @@
 /** Aperçu d'une version de modèle, avec des données d'exemple, un projet que le modèle sert ou une réunion : sur sa fiche et dans l'éditeur. */
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { TemplateVersion } from '../../../core/contracts/api/documents';
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import { servedProjects } from '../../../core/documents/template-serving';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
-import { ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { ViewerContentView } from '../../components/viewer/DocumentViewer';
+import { helpNeeded, LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
+import { isPresentationName, VIEWER_WAIT, VIEWER_WAIT_CONVERTED } from '../../components/viewer/viewer-text';
 import { MOTS } from './mots-modeles';
 
 export interface MeetingsRead {
@@ -30,10 +33,46 @@ export function useMeetings(enabled: boolean) {
 
 export const unreadProjects = (failed: number) => `Réunions non lues dans ${plural(failed, 'projet', 'projets')} : elles manquent dans cette liste.`;
 
-/** `version` : ses correspondances suffisent ; une autre valeur relit l'aperçu. */
-export function PreviewPanel({ version, methodKey, minutes = false, meetings }: { version: Pick<TemplateVersion, 'id' | 'bindings'>; methodKey: string | null; minutes?: boolean; meetings: { data: MeetingsRead | undefined; loading: boolean } }) {
+interface Source {
+  versionId: string;
+  projectId?: string;
+  meetingId?: string;
+}
+
+/** Pages du document rempli, telles qu'il s'imprimera (D-675) ; `onMissing` : elles ne peuvent pas être montrées, le texte prend leur place. */
+function TemplatePages({ source, bindings, onMissing }: { source: Source; bindings: TemplateVersion['bindings']; onMissing: (missing: boolean) => void }) {
+  const [unreadable, setUnreadable] = useState<string | null>(null);
+  const view = useQuery(() => call('documents.viewTemplate', source), [source, bindings], () => false, { long: true });
+  const { error } = view;
+  const help = helpNeeded(error);
+  const missing = error !== null || unreadable !== null;
+  useEffect(() => onMissing(missing), [missing, onMissing]);
+  if (help) return <LibreOfficeHelp state={help.state} family={help.family} onFound={view.reload} />;
+  if (missing) return <ErrorBanner error={error ?? { message: unreadable! }} />;
+  if (view.loading || !view.data) {
+    return (
+      <div role="status" aria-live="polite" data-template-pages-loading>
+        <p>{VIEWER_WAIT}</p>
+        <p className="small muted">{VIEWER_WAIT_CONVERTED}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="template-pages" data-testid="template-pages">
+      <ViewerContentView content={{ kind: 'pdf', ...view.data }} presentation={isPresentationName(view.data.fileName)} alt="Aperçu du modèle" onError={setUnreadable} />
+    </div>
+  );
+}
+
+/**
+ * `version` : ses correspondances suffisent ; une autre valeur relit l'aperçu. `pages` : les pages se montrent d'elles-mêmes ; sinon un
+ * bouton les demande, leur préparation prenant quelques secondes.
+ */
+export function PreviewPanel({ version, methodKey, minutes = false, pages = false, meetings }: { pages?: boolean; version: Pick<TemplateVersion, 'id' | 'bindings'>; methodKey: string | null; minutes?: boolean; meetings: { data: MeetingsRead | undefined; loading: boolean } }) {
   const [projectId, setProjectId] = useState('');
   const [meetingId, setMeetingId] = useState('');
+  const [asPages, setAsPages] = useState(pages);
+  const [noPages, setNoPages] = useState(false);
   // Seulement les projets que ce modèle sert (sa méthode et ses copies) : les autres seraient refusés à l'aperçu (D-672).
   const projects = useQuery(async () => {
     if (!methodKey) return [];
@@ -41,10 +80,14 @@ export function PreviewPanel({ version, methodKey, minutes = false, meetings }: 
     return servedProjects(methodKey, all, methods);
   }, [methodKey]);
   const published = (meetings.data?.rows ?? []).filter((m) => m.minutesVersion !== null);
+  const source = useMemo(
+    (): Source | null => (minutes ? (meetingId ? { versionId: version.id, meetingId } : null) : { versionId: version.id, ...(projectId ? { projectId } : {}) }),
+    [version.id, projectId, meetingId, minutes],
+  );
   // Modèle de compte rendu : aperçu sur une réunion dont le compte rendu est publié (jamais sur un projet ni des données d'exemple).
   const preview = useQuery(
-    () => (minutes ? (meetingId ? call('documents.previewTemplate', { versionId: version.id, meetingId }) : Promise.resolve(null)) : call('documents.previewTemplate', { versionId: version.id, ...(projectId ? { projectId } : {}) })),
-    [version.id, projectId, meetingId, minutes, version.bindings],
+    () => (source ? call('documents.previewTemplate', source) : Promise.resolve(null)),
+    [source, version.bindings],
   );
   const p = preview.data;
   return (
@@ -83,11 +126,16 @@ export function PreviewPanel({ version, methodKey, minutes = false, meetings }: 
             </div>
           )}
           {MOTS.partiesCachees(p.report.parts ?? []) && <p className="small" data-hidden-parts>{MOTS.partiesCachees(p.report.parts ?? [])}</p>}
-          <div className="documents-preview" aria-label="Texte du document rendu">
-            {p.paragraphs.map((t, i) => (
-              <p key={i}>{t || ' '}</p>
-            ))}
-          </div>
+          {asPages && source && <TemplatePages key={JSON.stringify(source)} source={source} bindings={version.bindings} onMissing={setNoPages} />}
+          {!asPages && <Button size="sm" onClick={() => setAsPages(true)} data-testid="template-see-pages">Voir la mise en page</Button>}
+          {asPages && noPages && <p className="small muted">En attendant, voici le texte du document rempli.</p>}
+          {(!asPages || noPages) && (
+            <div className="documents-preview" aria-label="Texte du document rendu">
+              {p.paragraphs.map((t, i) => (
+                <p key={i}>{t || ' '}</p>
+              ))}
+            </div>
+          )}
         </>
       )}
     </section>

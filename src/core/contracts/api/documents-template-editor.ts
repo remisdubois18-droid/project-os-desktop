@@ -15,7 +15,7 @@ export type CreatedFormat = (typeof CREATED_FORMATS)[number];
 /** Origine écrite d'un modèle créé ici (`originRef`), pour le distinguer d'un fichier importé. */
 export const CREATED_HERE = 'Créé dans Project OS';
 
-export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50 } as const;
+export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50, pictures: 20 } as const;
 const L = TEMPLATE_DESIGN_LIMITS;
 
 const plain = (max: number) => z.string().max(max, `Un texte dépasse ${max.toLocaleString('fr-FR')} caractères.`);
@@ -43,9 +43,12 @@ const title = cellText;
 const notes = plain(L.notes)
   .refine((t) => t.split('\n').filter((l) => l.trim()).length <= L.notesLines, `Les notes d’une diapositive comptent au plus ${L.notesLines} lignes.`)
   .optional();
+/** Image de la composition (D-676) : l'empreinte de ses octets, qui voyagent à part (`pictures`), et ce qu'elle montre. */
+const pictureSchema = z.strictObject({ id: z.string().regex(/^[0-9a-f]{64}$/, 'Image inconnue.'), alt: cellText });
 const slideSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('title'), title, subtitle: cellText.optional(), notes }),
-  z.strictObject({ kind: z.literal('bullets'), title, items: z.array(cellText).max(L.bullets, `Une diapositive compte au plus ${L.bullets} lignes de texte.`), notes }),
+  z.strictObject({ kind: z.literal('bullets'), title, items: z.array(cellText).max(L.bullets, `Une diapositive compte au plus ${L.bullets} lignes de texte.`), picture: pictureSchema.optional(), notes }),
+  z.strictObject({ kind: z.literal('image'), title, /** Absente : à choisir plus tard. */ picture: pictureSchema.optional(), caption: cellText.optional(), notes }),
   z
     .strictObject({
       kind: z.literal('table'),
@@ -64,15 +67,41 @@ const accent = z.string().regex(/^[0-9A-F]{6}$/, 'Couleur invalide.');
 export const workbookDesignSchema = z
   .strictObject({ kind: z.literal('xlsx'), accent, sheets: z.array(sheetSchema).min(1, 'Un classeur compte au moins une feuille.').max(L.sheets, `Un classeur compte au plus ${L.sheets} feuilles.`) })
   .refine((d) => new Set(d.sheets.map((s) => s.name.toLowerCase())).size === d.sheets.length, 'Deux feuilles portent le même nom.');
-export const deckDesignSchema = z.strictObject({ kind: z.literal('pptx'), accent, slides: z.array(slideSchema).min(1, 'Une présentation compte au moins une diapositive.').max(L.slides, `Une présentation compte au plus ${L.slides} diapositives.`) });
+/** Images d'une composition, logo compris, une fois par place. */
+export const picturesIn = (d: { kind: string; logo?: PictureDesign | undefined; slides?: readonly { kind: string; picture?: PictureDesign | undefined }[] }): PictureDesign[] => [d.logo, ...(d.slides ?? []).map((s) => s.picture)].filter((x) => x !== undefined);
+export const deckDesignSchema = z.strictObject({ kind: z.literal('pptx'), accent, logo: pictureSchema.optional(), slides: z.array(slideSchema).min(1, 'Une présentation compte au moins une diapositive.').max(L.slides, `Une présentation compte au plus ${L.slides} diapositives.`) }).refine((d) => picturesIn(d).length <= L.pictures, `Une présentation compte au plus ${L.pictures} images.`);
 export const templateDesignSchema = z.union([workbookDesignSchema, deckDesignSchema]);
 
+export type PictureDesign = z.infer<typeof pictureSchema>;
 export type SheetCellDesign = z.infer<typeof sheetCellSchema>;
 export type SheetDesign = z.infer<typeof sheetSchema>;
 export type SlideDesign = z.infer<typeof slideSchema>;
 export type WorkbookDesign = z.infer<typeof workbookDesignSchema>;
 export type DeckDesign = z.infer<typeof deckDesignSchema>;
 export type TemplateDesign = WorkbookDesign | DeckDesign;
+
+/* ------------------------------------------------------------------ En-tête et pied de page Word (D-678) */
+
+/** Écrits dans le texte d'un en-tête ou d'un pied : Word y met le numéro de la page et le nombre de pages. */
+export const RUNNING_PAGE = '‹Numéro de page›';
+export const RUNNING_PAGES = '‹Nombre de pages›';
+export const RUNNING_TEXT_MAX = 200;
+const runningText = plain(RUNNING_TEXT_MAX).refine((t) => !/[\n\r\t]/.test(t), 'Un en-tête ou un pied de page tient sur une ligne.');
+const runningZoneSchema = z.strictObject({ left: runningText, center: runningText, right: runningText, /** Logo, avant le texte de gauche : empreinte de ses octets. */ logo: z.string().regex(/^[0-9a-f]{64}$/, 'Image inconnue.').optional() });
+/** Une clé absente ne change rien ; `null` retire l'en-tête ou le pied, même venu d'ailleurs. `skipFirst` : ni l'un ni l'autre en première page. */
+export const templateRunningSchema = z.strictObject({ header: runningZoneSchema.nullable().optional(), footer: runningZoneSchema.nullable().optional(), skipFirst: z.boolean() });
+export type RunningZone = z.infer<typeof runningZoneSchema>;
+export type TemplateRunningEdit = z.infer<typeof templateRunningSchema>;
+/** En-tête et pied lus dans un modèle Word ; `null` : absent, ou écrit ailleurs (son texte est alors dans `…Elsewhere`). */
+export interface TemplateRunning {
+  header: RunningZone | null;
+  footer: RunningZone | null;
+  headerElsewhere?: string;
+  footerElsewhere?: string;
+  skipFirst: boolean;
+  /** Pourquoi ils ne se modifient pas ici ; `null` : ils se modifient. */
+  refusal: string | null;
+}
 
 /** Contenu d'une version de modèle, lu pour l'éditeur (`documents.readTemplateContent`). */
 export interface TemplateContent {
@@ -89,7 +118,9 @@ export interface TemplateContent {
   refusal: string | null;
   /** Word. */
   blocks: NativeBlock[];
+  /** Images d'une page Word ou d'une présentation composée, par repère. */
   pictures?: NativePictures;
+  running?: TemplateRunning;
   /** Classeur ou présentation composés dans Project OS et inchangés depuis. */
   design?: TemplateDesign;
   /** Présentation ou classeur venus d'ailleurs. */

@@ -49,7 +49,7 @@ const xmlDocument = (text: string): XmlDocument => parseXml(text);
 const val = (e: XmlElement | undefined) => (e ? (attr(e, 'w:val') ?? null) : null);
 
 /** Nom de partie visé par une relation de la partie principale. */
-function targetPart(target: string): string {
+export function targetPart(target: string): string {
   if (target.startsWith('/')) return target.slice(1);
   const path = [...MAIN_FOLDER.split('/').filter(Boolean)];
   for (const step of target.split('/')) {
@@ -302,7 +302,7 @@ export class NativeParts {
 }
 
 /** Préfixe des balises d'une partie (`ct:`) : ce qu'on y ajoute porte le même, sinon Word ne le reconnaît pas. */
-const prefixOf = (root: XmlElement): string => root.name.slice(0, root.name.indexOf(':') + 1);
+export const prefixOf = (root: XmlElement): string => root.name.slice(0, root.name.indexOf(':') + 1);
 
 const BULLETS = ['•', '–', '▪'];
 const NUMBER_FORMATS = ['decimal', 'lowerLetter', 'lowerRoman'];

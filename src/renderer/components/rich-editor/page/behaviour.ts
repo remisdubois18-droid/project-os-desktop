@@ -8,14 +8,15 @@
 import {
   $addUpdateTag, $createRangeSelection, $getNearestNodeFromDOMNode, $getRoot, $getSelection, $isEventFromEmbeddedInput, $isNodeSelection, $isRangeSelection, $isTextNode, $setSelection,
   COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, CONTROLLED_TEXT_INSERTION_COMMAND, COPY_COMMAND, CUT_COMMAND, DELETE_CHARACTER_COMMAND, DELETE_LINE_COMMAND, DELETE_WORD_COMMAND, DRAGOVER_COMMAND, DRAGSTART_COMMAND, DROP_COMMAND, FORMAT_ELEMENT_COMMAND, FORMAT_TEXT_COMMAND,
-  HISTORY_MERGE_TAG, INDENT_CONTENT_COMMAND, INSERT_TAB_COMMAND, KEY_DOWN_COMMAND, KEY_ENTER_COMMAND, KEY_SPACE_COMMAND, KEY_TAB_COMMAND, OUTDENT_CONTENT_COMMAND, PASTE_COMMAND, PASTE_TAG,
-  REDO_COMMAND, RootNode, SET_TEXT_FORMAT_COMMAND, TEXT_TYPE_TO_FORMAT, TextNode, UNDO_COMMAND, mergeRegister,
+  HISTORY_MERGE_TAG, INDENT_CONTENT_COMMAND, INSERT_LINE_BREAK_COMMAND, INSERT_PARAGRAPH_COMMAND, INSERT_TAB_COMMAND, KEY_DOWN_COMMAND, KEY_ENTER_COMMAND, KEY_SPACE_COMMAND, KEY_TAB_COMMAND, OUTDENT_CONTENT_COMMAND, PASTE_COMMAND, PASTE_TAG,
+  REDO_COMMAND, RootNode, SELECTION_CHANGE_COMMAND, SET_TEXT_FORMAT_COMMAND, TEXT_TYPE_TO_FORMAT, TextNode, UNDO_COMMAND, mergeRegister,
   type LexicalEditor, type TextFormatType,
 } from 'lexical';
 import { NATIVE_LIMITS, type NativeBlock, type NativePicture, type NativePictures } from '../../../../core/contracts/api/documents';
 import { safeRichLink } from '../../../../core/domain/rich-text-links';
 import { RichLinkNode } from '../RichLinkNode';
-import { FORMATS, $nodeOf, inkStyle, paintOfStyle, type Placed } from './convert';
+import { $crossSlot, $isSlotNode, $wholeSlots, SlotNode } from '../SlotNode';
+import { $nameSlots, FORMATS, $nodeOf, inkStyle, paintOfStyle, type NameOf, type Placed } from './convert';
 import { newPictureId, pictureFilesOf, reusable } from './picture';
 import { plural } from '../../text';
 import { $isPageTextNode, PageTextNode } from './nodes';
@@ -87,6 +88,7 @@ function plainTextOf(event: unknown): string {
 export function $pasteText(editor: LexicalEditor, raw: string, images: PageImages): void {
   const text = raw.replace(/\r\n?/g, '\n');
   if (!text) return;
+  $wholeSlots();
   const selection = $getSelection();
   const here = $isRangeSelection(selection) ? $pageNodeOf(selection.anchor.getNode()) : null;
   const inCode = $isPageTextNode(here) && here.getShape().role === 'code';
@@ -182,7 +184,8 @@ function $cleanText(node: TextNode): void {
   const style = titled ? '' : inkStyle(paintOfStyle(node.getStyle()));
   if (node.getFormat() !== kept) node.setFormat(kept);
   if (node.getStyle() !== style) node.setStyle(style);
-  if (node.getMode() !== 'normal') node.setMode('normal');
+  // Une donnée placée reste d'un seul tenant.
+  if (node.getMode() !== 'normal' && !$isSlotNode(node)) node.setMode('normal');
 }
 
 /** Lien : adresse sûre, dans un paragraphe, jamais dans un autre lien ; sinon son texte reste, sans adresse. */
@@ -198,6 +201,8 @@ export interface PageBehaviour {
   /** Blocs de la version de départ. */
   blocks: readonly NativeBlock[];
   images: PageImages;
+  /** Noms des données placées ; absent : un repère reste écrit tel quel. */
+  nameOf?: NameOf;
   /** Fichiers d'image collés ou déposés, à poser à la sélection. */
   onPictures(files: readonly File[]): void;
   /** Ctrl+K. */
@@ -208,13 +213,22 @@ export interface PageBehaviour {
   onTied(): void;
 }
 
-export function registerPage(editor: LexicalEditor, { blocks, images, onPictures, onLink, onLockedKept, onTied }: PageBehaviour): () => void {
+export function registerPage(editor: LexicalEditor, { blocks, images, nameOf, onPictures, onLink, onLockedKept, onTied }: PageBehaviour): () => void {
   const refuse = () => true;
   const locked = blocks.flatMap((b, i) => (b.kind === 'locked' ? [i] : []));
   let loaded = false;
   /** Événement d'un champ de tableau ou de formulaire : il se traite dans ce champ, Lexical n'y touche pas. */
   const embedded = (event: unknown) => !!event && $isEventFromEmbeddedInput(event as Event);
+  /** Aucun geste ne coupe un nom de donnée : la sélection en sort avant lui. */
+  const whole = () => { $crossSlot(); return false; };
   return mergeRegister(
+    editor.registerCommand(SELECTION_CHANGE_COMMAND, () => {
+      $crossSlot();
+      return false;
+    }, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(KEY_ENTER_COMMAND, whole, COMMAND_PRIORITY_CRITICAL),
+    ...[INSERT_PARAGRAPH_COMMAND, INSERT_LINE_BREAK_COMMAND, FORMAT_TEXT_COMMAND, CONTROLLED_TEXT_INSERTION_COMMAND].map((command) => editor.registerCommand(command as typeof INSERT_PARAGRAPH_COMMAND, whole, COMMAND_PRIORITY_CRITICAL)),
+    ...[DELETE_CHARACTER_COMMAND, DELETE_WORD_COMMAND, DELETE_LINE_COMMAND].map((command) => editor.registerCommand(command, whole, COMMAND_PRIORITY_CRITICAL)),
     editor.registerCommand(KEY_DOWN_COMMAND, (event) => {
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
@@ -329,7 +343,11 @@ export function registerPage(editor: LexicalEditor, { blocks, images, onPictures
       if (!embedded(event) && $copy(editor, event, images)) $cut();
       return true;
     }, COMMAND_PRIORITY_CRITICAL),
-    editor.registerNodeTransform(TextNode, $cleanText),
+    editor.registerNodeTransform(TextNode, (node) => {
+      $cleanText(node);
+      if (nameOf) $nameSlots(node, nameOf);
+    }),
+    editor.registerNodeTransform(SlotNode, $cleanText),
     editor.registerNodeTransform(RichLinkNode, $cleanLink),
     // Un bloc devenu titre : ses passages sont relus par les deux gardes ci-dessus.
     editor.registerNodeTransform(PageTextNode, (node) => {

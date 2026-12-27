@@ -57,7 +57,7 @@ import type {
   SearchHit,
 } from './documents-versions';
 import type { ImportedPage } from '../../documents/page-import';
-import { CREATED_FORMATS, templateDesignSchema, type TemplateContent } from './documents-template-editor';
+import { CREATED_FORMATS, templateDesignSchema, templateRunningSchema, type TemplateContent } from './documents-template-editor';
 import { NATIVE_LIMITS, NATIVE_EXPORT_FORMATS, type NativeExportFormat, type NativeDocument, type VersionChanges, nativeEditBlockSchema, nativePicturesSchema } from './documents-native';
 
 export * from './documents-sources';
@@ -165,6 +165,11 @@ const cellEditsList = z
   .array(z.strictObject({ sheet: z.string().min(1).max(100), ref: z.string().regex(/^[A-Z]{1,3}[1-9]\d{0,6}$/, 'Référence de cellule illisible.'), value: z.string().max(NATIVE_LIMITS.text, `Une cellule dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
   .max(NATIVE_LIMITS.cells, `Au plus ${NATIVE_LIMITS.cells.toLocaleString('fr-FR')} cellules par enregistrement.`)
   .optional();
+
+const templatePreviewParams = z
+  .strictObject({ versionId: idSchema, projectId: idSchema.optional(), meetingId: idSchema.optional(), minutesVersion: z.number().int().min(1).optional() })
+  .refine((p) => p.projectId === undefined || p.meetingId === undefined, { message: 'Aperçu sur un projet ou sur une réunion, pas les deux.', path: ['meetingId'] })
+  .refine((p) => p.minutesVersion === undefined || p.meetingId !== undefined, { message: 'Une version de compte rendu se choisit avec sa réunion.', path: ['minutesVersion'] });
 
 export const documentsParams = {
   /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */
@@ -647,6 +652,8 @@ export const documentsParams = {
     baseSha256: z.string().regex(/^[0-9a-f]{64}$/),
     blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks, `Un modèle compte au plus ${NATIVE_LIMITS.blocks} blocs.`).optional(),
     pictures: nativePicturesSchema.optional(),
+    /** D-678 (ajout) : en-tête et pied d'un modèle Word, envoyés avec ses blocs. */
+    running: templateRunningSchema.optional(),
     design: templateDesignSchema.optional(),
     slides: slideTextEdits,
     slideOrder: slideOrderEdit,
@@ -668,10 +675,12 @@ export const documentsParams = {
    * Aperçu : exemple, projet (`projectId`) ou, pour un modèle de compte rendu (CR-MODELE, point 5), réunion (`meetingId`) et version **publiée** de son compte rendu (`minutesVersion`, la dernière par défaut) ;
    * `meetingId` et `projectId` s'excluent, `minutesVersion` exige `meetingId`.
    */
-  'documents.previewTemplate': z
-    .strictObject({ versionId: idSchema, projectId: idSchema.optional(), meetingId: idSchema.optional(), minutesVersion: z.number().int().min(1).optional() })
-    .refine((p) => p.projectId === undefined || p.meetingId === undefined, { message: 'Aperçu sur un projet ou sur une réunion, pas les deux.', path: ['meetingId'] })
-    .refine((p) => p.minutesVersion === undefined || p.meetingId !== undefined, { message: 'Une version de compte rendu se choisit avec sa réunion.', path: ['minutesVersion'] }),
+  'documents.previewTemplate': templatePreviewParams,
+  /**
+   * D-675 (ajout) — les pages de ce même aperçu : le document rempli, mis en PDF par LibreOffice ou Office du poste (`UNSUPPORTED` avec
+   * `details.converter` sans eux). Rien n'est écrit dans l'espace. `notes` : notes de l'orateur d'une présentation.
+   */
+  'documents.viewTemplate': templatePreviewParams,
 
   'documents.list': z.strictObject({ projectId: idSchema, includeArchived: z.boolean().optional() }),
   'documents.get': z.strictObject({ documentId: idSchema }),
@@ -879,6 +888,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.publishTemplateVersion': TemplateDetail;
   'documents.discardTemplateDraft': null;
   'documents.previewTemplate': TemplatePreview;
+  'documents.viewTemplate': { fileName: string; converter: string; dataBase64: string; notes?: Array<string | null> };
   'documents.list': DocumentSummary[];
   'documents.get': DocumentDetail;
   'documents.generate': { document: DocumentDetail; version: DocumentVersion; report: GenerationReport };

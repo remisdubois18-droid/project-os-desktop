@@ -6,13 +6,16 @@
 import { closeSync, fstatSync, openSync, readSync } from '../../util/fs';
 import { extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
+import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import { PosError } from '../../../core/contracts/errors';
 import { isDiagramFileName } from '../../../core/diagrams';
 import { derivePdf, notesOf } from './conversions';
 import { DIAGRAM_ELSEWHERE, previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
 import type { Documents } from './on-shares';
 import { viewKindOf, type ViewKind } from '../../../core/documents/view-formats';
+import { removeWorkDirectory } from '../../util/files';
 import { sha256 as sha256Hex } from '../../util/hash';
+import { temporaryFolder } from '../../util/private-dir';
 
 type ImageType = 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
 
@@ -131,6 +134,19 @@ export async function viewVersion(d: Documents, p: ApiParams<'documents.viewVers
   const checked = verifiedPdfOrImage(v.path, v.sha256, v.fileName, kind, (d) => `Cette image est trop grande pour être affichée (plus de 100 millions de pixels : ${d.width} × ${d.height}). Le document est conservé en entier ; ouvrez-le dans l’éditeur du poste.`);
   if (checked.kind === 'pdf') return { ...base, kind: 'pdf', converted: false, dataBase64: checked.bytes.toString('base64') };
   return { ...base, kind: 'image', imageType: checked.imageType, converted: false, dataBase64: checked.bytes.toString('base64') };
+}
+
+/** D-675 : pages d'un aperçu de modèle. Le document rempli et son PDF ne vivent que dans un dossier temporaire, retiré à la fin. */
+export async function viewTemplate(d: Documents, p: ApiParams<'documents.viewTemplate'>, meeting?: MeetingDetail): Promise<ApiResult<'documents.viewTemplate'>> {
+  const dir = temporaryFolder('project-os-apercu-modele-');
+  try {
+    const file = await d.previewFileOf(p.versionId, { projectId: p.projectId, ...(meeting ? { meeting, minutesVersion: p.minutesVersion } : {}) }, dir);
+    const { pdf, converter } = await derivePdf(file, 'Aperçu du modèle');
+    const notes = notesOf(file);
+    return { fileName: file.fileName, converter, dataBase64: pdf.toString('base64'), ...(notes ? { notes } : {}) };
+  } finally {
+    await removeWorkDirectory(dir);
+  }
 }
 
 /**

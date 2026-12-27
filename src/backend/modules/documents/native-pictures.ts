@@ -1,12 +1,14 @@
 /** Images d'une page Word (D-608) : octets lus dans le paquet, contrôlés avant tout affichage, ajoutés ou retirés à l'enregistrement. */
 import type { NativePictureInput, NativePictures } from '../../../core/contracts/api/documents-native';
+import { picturesIn, type TemplateDesign, type TemplateRunning, type TemplateRunningEdit } from '../../../core/contracts/api/documents-template-editor';
 import { PosError } from '../../../core/contracts/errors';
 import { inspectWhiteboardImage, whiteboardImageBytes } from '../../../core/diagrams/whiteboard-image';
 import { sha256 } from '../../util/hash';
 import { NATIVE_LIMITS } from '../../../core/contracts/api/documents';
 import type { NativeBody } from '../../../core/documents/wordml';
 import type { NativeParts, PictureReader } from '../../../core/documents/wordml-parts';
-import { entryByPartName, isRelsPart, partText, type Entry } from './package';
+import { editRunning, readRunning, type LogoFile } from '../../../core/documents/wordml-running';
+import { encodeLike, entryByPartName, isRelsPart, partText, type Entry } from './package';
 import { IMAGE_MAX_PIXELS, imageDimensions, sniffImage } from './view';
 
 /** Au-delà, une image reste un passage verrouillé : la page garderait trop d'octets en mémoire. */
@@ -51,12 +53,37 @@ function mediaOf(entries: Entry[], wanted: ReadonlySet<string>): Map<string, Fou
   return out;
 }
 
+const apiPictures = (found: ReadonlyMap<string, Found>): NativePictures => Object.fromEntries([...found].map(([id, p]) => [id, { mime: p.mime, data: p.data.toString('base64') }]));
 const cited = (blocks: readonly { kind: string; picture?: string }[]) => new Set(blocks.flatMap((b) => (b.kind === 'image' && b.picture !== undefined ? [b.picture] : [])));
 
 /** Octets des images que la page montre ; rien s'il n'y en a pas. */
 export function shownPictures(entries: Entry[], body: NativeBody): { pictures?: NativePictures } {
   const found = mediaOf(entries, cited(body.blocks.map((b) => b.parsed)));
-  return found.size === 0 ? {} : { pictures: Object.fromEntries([...found].map(([id, p]) => [id, { mime: p.mime, data: p.data.toString('base64') }])) };
+  return found.size === 0 ? {} : { pictures: apiPictures(found) };
+}
+
+const REFUSED = (problem: string) => new PosError('VALIDATION', `Une image n’est pas acceptée : ${problem} Rien n’a été enregistré.`);
+
+/** D-676 : images d'une présentation composée, lues dans son fichier. */
+export function designPictures(entries: Entry[], d: TemplateDesign): NativePictures {
+  return apiPictures(mediaOf(entries, new Set(picturesIn(d).map((p) => p.id))));
+}
+
+/** D-676 : octets des images que cite une composition, envoyés par l'écran (contrôlés de nouveau) ou déjà dans son fichier. */
+export function designBytes(d: TemplateDesign, sent: readonly NativePictureInput[], entries: Entry[]): Map<string, Uint8Array> {
+  return knownBytes(new Set(picturesIn(d).map((p) => p.id)), sent, entries);
+}
+
+function knownBytes(wanted: ReadonlySet<string>, sent: readonly NativePictureInput[], entries: Entry[]): Map<string, Uint8Array> {
+  const out = new Map<string, Uint8Array>([...mediaOf(entries, wanted)].map(([id, p]) => [id, p.data]));
+  for (const { id, data } of sent) {
+    if (!wanted.has(id) || out.has(id)) continue;
+    const read = whiteboardImageBytes(data);
+    if (!read.ok) throw REFUSED(read.problem);
+    if (sha256(read.bytes) !== id) throw REFUSED('son contenu ne correspond pas à son empreinte.');
+    out.set(id, read.bytes);
+  }
+  return out;
 }
 
 /**
@@ -74,7 +101,7 @@ export function offerPictures(parts: NativeParts, blocks: readonly { kind: strin
   for (const { id, data } of sent) {
     const read = whiteboardImageBytes(data);
     const verdict = read.ok ? inspectWhiteboardImage(read.bytes, 'stored') : read;
-    if (!read.ok || !verdict.ok) throw new PosError('VALIDATION', `Une image n’est pas acceptée : ${verdict.ok ? '' : verdict.problem} Rien n’a été enregistré.`);
+    if (!read.ok || !verdict.ok) throw REFUSED(verdict.ok ? '' : verdict.problem);
     if (wanted.delete(id)) offer(id, { id: sha256(read.bytes), mime: verdict.mime, data: Buffer.from(read.bytes) });
   }
   for (const id of wanted) if (parts.shows(id)) wanted.delete(id);
@@ -102,3 +129,46 @@ export function settlePictures(entries: Entry[], parts: NativeParts, offered: re
 export function assertPageSize(content: Buffer): void {
   if (content.length > NATIVE_LIMITS.fileBytes) throw new PosError('VALIDATION', `Avec ses images, ce document dépasserait ${NATIVE_LIMITS.fileBytes / 1024 / 1024} Mio et ne s’ouvrirait plus ici. Retirez une image ; rien n’a été enregistré.`);
 }
+
+/* ------------------------------------------------------------------ En-tête et pied de page (D-678) */
+
+const readerOf = (entries: Entry[]) => (name: string) => {
+  const e = entryByPartName(entries, name);
+  return e ? (partText(e) ?? null) : null;
+};
+function logoFile(id: string, bytes: Uint8Array): LogoFile | null {
+  const verdict = inspectWhiteboardImage(bytes, 'stored');
+  return verdict.ok ? { id, part: partName(id, verdict.mime), mime: verdict.mime, width: verdict.width, height: verdict.height } : null;
+}
+
+/** En-tête et pied d'un modèle Word, et le logo qu'ils montrent. */
+export function runningOf(entries: Entry[]): { running: TemplateRunning; pictures: NativePictures } {
+  const running = readRunning(readerOf(entries), (part) => {
+    const found = pictureIn(entryByPartName(entries, part));
+    return found && logoFile(found.id, found.data);
+  });
+  const logos = new Set([running.header?.logo, running.footer?.logo].filter((x) => x !== undefined));
+  return { running, pictures: apiPictures(mediaOf(entries, logos)) };
+}
+
+/** Paquet avec cet en-tête et ce pied ; ce que l'ancien était seul à citer part avec lui. `before` : paquet d'avant la page, une image qui la quitte peut devenir le logo. */
+export function withRunning(entries: Entry[], edit: TemplateRunningEdit, sent: readonly NativePictureInput[], before: Entry[]): Entry[] {
+  const known = knownBytes(new Set([edit.header?.logo, edit.footer?.logo].filter((x) => x !== undefined)), sent, before);
+  const logos = new Map([...known].map(([id, bytes]) => [id, { file: logoFile(id, bytes), bytes }]));
+  const changes = editRunning(readerOf(entries), entries.map((e) => e.name), edit, (id) => logos.get(id)?.file ?? null);
+  const citedBefore = mediaNames(entries);
+  const kept = entries.flatMap((e) => {
+    const name = [...changes.keys()].find((n) => entryByPartName(entries, n) === e);
+    if (name === undefined) return [e];
+    const text = changes.get(name)!;
+    changes.delete(name);
+    return text === null ? [] : [{ name: e.name, data: encodeLike(e, text) }];
+  });
+  const written = [...kept, ...[...changes].flatMap(([name, text]) => (text === null ? [] : [{ name, data: Buffer.from(text, 'utf8') }]))];
+  for (const { file, bytes } of logos.values()) if (file && !entryByPartName(written, file.part)) written.push({ name: file.part, data: Buffer.from(bytes) });
+  const citedNow = mediaNames(written);
+  return written.filter((e) => !(citedBefore.has(baseOf(e.name)) && !citedNow.has(baseOf(e.name)) && /^word\/media\//i.test(e.name)));
+}
+const baseOf = (name: string): string => name.slice(name.lastIndexOf('/') + 1).toLowerCase();
+/** Noms des images que citent les relations du paquet. */
+const mediaNames = (entries: Entry[]): Set<string> => new Set(entries.filter((e) => isRelsPart(e.name)).flatMap((e) => [...(partText(e) ?? '').matchAll(/Target="([^"]*media\/[^"]+)"/gi)].map((m) => baseOf(m[1]!))));

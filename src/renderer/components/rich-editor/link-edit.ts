@@ -4,6 +4,7 @@
  */
 import { $createTextNode, $getSelection, $isRangeSelection, type LexicalNode } from 'lexical';
 import { $createRichLinkNode, $isRichLinkNode, type RichLinkNode } from './RichLinkNode';
+import { $wholeSelectedText, $wholeSlots, $writtenText } from './SlotNode';
 
 function $linkOf(node: LexicalNode | null): RichLinkNode | null {
   for (let n: LexicalNode | null = node; n; n = n.getParent()) if ($isRichLinkNode(n)) return n;
@@ -24,7 +25,7 @@ export function $linkDraft(): { text: string; address: string; existing: boolean
   const link = $selectedLink();
   if (link) return { text: link.getTextContent(), address: link.getAddress(), existing: true };
   const selection = $getSelection();
-  return { text: $isRangeSelection(selection) ? selection.getTextContent() : '', address: '', existing: false };
+  return { text: $isRangeSelection(selection) ? $wholeSelectedText(selection) : '', address: '', existing: false };
 }
 
 /** Le texte d'un lien : non vide, sur une ligne, sans crochet fermant (la grammaire n'a pas d'échappement). */
@@ -35,19 +36,21 @@ export function $applyLink(text: string, address: string): boolean {
   if (!linkTextAllowed(text)) return false;
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return false;
+  $wholeSlots(selection);
   const fresh = $createRichLinkNode(address);
   if (!fresh) return false;
   const existing = $selectedLink();
   if (existing) {
     existing.setAddress(fresh.getAddress());
     if (existing.getTextContent() !== text) {
+      const written = $writtenText(text, existing.getAllTextNodes());
       existing.clear();
-      existing.append($createTextNode(text));
+      existing.append($createTextNode(written));
     }
     existing.selectEnd();
     return true;
   }
-  fresh.append($createTextNode(text));
+  fresh.append($createTextNode($writtenText(text, selection.getNodes())));
   selection.insertNodes([fresh]);
   return true;
 }

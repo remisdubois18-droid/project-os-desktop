@@ -3,15 +3,15 @@
  * droite. Un classeur ou une présentation composés ici se recomposent librement ; un fichier venu d'ailleurs se modifie cellule par
  * cellule ou texte par texte. Enregistrer réécrit le brouillon du modèle ; depuis une version publiée, un nouveau brouillon est créé.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiParams, ApiResult } from '../../../../core/contracts/api';
-import type { Binding, NativePictures, TemplateContent, TemplateDetail } from '../../../../core/contracts/api/documents';
-import { TEMPLATE_DESIGN_LIMITS, type TemplateDesign } from '../../../../core/contracts/api/documents-template-editor';
+import type { Binding, NativePicture, NativePictureInput, NativePictures, TemplateContent, TemplateDetail } from '../../../../core/contracts/api/documents';
+import { picturesIn, TEMPLATE_DESIGN_LIMITS, type TemplateDesign, type TemplateRunning } from '../../../../core/contracts/api/documents-template-editor';
 import { isMinutesTemplate } from '../../../../core/documents/minutes-sources';
 import { draftChanged, initialDraft, nativeEdits, rebaseDraft, type DraftBlock } from '../../../../core/documents/native-draft';
 import { pageTooLong } from '../../../../core/documents/page-import';
 import { placeListInDeck, placeListInWorkbook } from '../../../../core/documents/template-compose';
-import { insertList, insertScalar, slotsIn, type DataChoice, type ListChoice } from '../../../../core/documents/template-slots';
+import { insertList, insertScalar, readableText, slotsIn, type DataChoice, type ListChoice } from '../../../../core/documents/template-slots';
 import { ApiError, call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../../components/draft-copy';
@@ -30,6 +30,9 @@ import { slideEdits, slideOrderChange, SlideTextEditor } from '../SlideTextEdito
 import { PreviewPanel, useMeetings } from '../TemplatePreview';
 import { DataPanel } from './DataPanel';
 import { DeckComposer } from './DeckComposer';
+import { jsonEqual } from '../../../../core/domain/canonical';
+import { RunningEditor, runningEdit } from './RunningEditor';
+import { KnownPictures } from './SlidePicture';
 import { useLastField } from './last-field';
 import { SheetComposer } from './SheetComposer';
 import { PlacedData } from './SlotInput';
@@ -42,6 +45,8 @@ interface Kept {
   sha256: string;
   draft: DraftBlock[];
   pictures: NativePictures;
+  /** Absent d'un brouillon gardé avant la 0.10.2. */
+  running?: TemplateRunning;
   design: TemplateDesign | null;
   slideDraft: Record<string, string>;
   slideOrder: string[] | null;
@@ -65,6 +70,9 @@ export function resumedTemplate(copy: Pick<DraftCopy, 'id' | 'content'>, content
   if (kept.sha256 !== content.sha256 && !(kept.design && content.design)) return 'Ce brouillon ne peut pas être repris : le fichier du modèle a changé depuis. Le modèle reste tel quel.';
   return { ...(kept as Kept), draft: kept.draft.map((x) => ({ ...x, key: `r:${x.key}` })), id: copy.id };
 }
+
+const designIds = (d: TemplateDesign): string[] => (d.kind === 'pptx' ? picturesIn(d).map((p) => p.id) : []);
+const logosOf = (r: TemplateRunning | undefined): string[] => [r?.header?.logo, r?.footer?.logo].filter((x) => x !== undefined);
 
 export interface TemplateEditorProps {
   templateId: string;
@@ -123,6 +131,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
   const [pictures, setPictures] = useState<NativePictures>(() => ({ ...start.pictures, ...resumed?.pictures }));
   const [preparing, setPreparing] = useState(false);
   const page = useRef<PageEditorApi | null>(null);
+  const [running, setRunning] = useState<TemplateRunning | undefined>(resumed?.running ?? start.running);
   /* Composition. */
   const steps = useSteps<TemplateDesign | null>(resumed?.design ?? start.design ?? null);
   const design = steps.value;
@@ -136,29 +145,51 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
   const [ending, setEnding] = useState(false);
 
   const word = start.format === 'docx';
-  const latest = useRef({ draft, pictures, design, bindings });
-  latest.current = { draft, pictures, design, bindings };
+  const latest = useRef({ draft, pictures, running, design, bindings });
+  latest.current = { draft, pictures, running, design, bindings };
 
   /** Le texte de la page tel que le fichier enregistré le connaît ; `null` : il ne se retrouve pas, la page doit être relue. */
   const ranked = (blocks: readonly DraftBlock[]): DraftBlock[] | null => (written ? rebaseDraft(blocks, written, saved.blocks) : [...blocks]);
 
   const contentChanged = useMemo(() => {
+    if (word && runningEdit(running, saved.running)) return true;
     if (word) return written ? draft !== written && (rebaseDraft(draft, written, saved.blocks)?.some((d, i) => d.dirty || d.from !== i) ?? true) || draft.length !== written.length : draftChanged(draft, start.blocks);
-    if (design) return JSON.stringify(design) !== JSON.stringify(saved.design);
+    // L'ordre des champs diffère entre l'écran et le fichier relu : il ne compte pas.
+    if (design) return !jsonEqual(design, saved.design);
     if (saved.slides) return slideEdits(saved.slides, slideDraft, slideOrder).length > 0 || slideOrderChange(saved.slides, slideOrder) !== undefined;
     return saved.sheets ? cellEdits(saved.sheets, cellDraft).length > 0 : false;
-  }, [word, draft, written, saved, start.blocks, design, slideDraft, slideOrder, cellDraft]);
-  const dirty = contentChanged || preparing;
+  }, [word, running, draft, written, saved, start.blocks, design, slideDraft, slideOrder, cellDraft]);
+  /** Logos et images de diapositive en préparation. */
+  const waiting = useRef(new Set<Promise<void>>());
+  const [choosing, setChoosing] = useState(false);
+  const track = useCallback((work: Promise<void>) => {
+    const settled: Promise<void> = work.catch(() => undefined).then(() => {
+      waiting.current.delete(settled);
+      setChoosing(waiting.current.size > 0);
+    });
+    waiting.current.add(settled);
+    setChoosing(true);
+  }, []);
+  const dirty = contentChanged || preparing || choosing;
+
+  const addPicture = useCallback((id: string, picture: NativePicture) => {
+    latest.current.pictures = { ...latest.current.pictures, [id]: picture };
+    setPictures((x) => ({ ...x, [id]: picture }));
+  }, []);
+  const nameOf = useCallback((text: string) => readableText(text, bindings), [bindings]);
+  const knownPictures = useMemo(() => ({ known: pictures, add: addPicture, busy: choosing, track }), [pictures, addPicture, choosing, track]);
+  /** Parmi ces images, citées par leur empreinte, celles que le fichier enregistré n'a pas encore. */
+  const unsavedPictures = (ids: readonly string[], known: NativePictures): NativePictureInput[] => [...new Set(ids)].flatMap((id) => (known[id] && !saved.pictures?.[id] ? [{ id, data: known[id].data }] : []));
 
   /** Champs écrits dans le modèle, relus du texte à l'écran. */
   const slots = useMemo(() => {
-    const text = word ? JSON.stringify(draft.map((d) => d.block)) : design ? JSON.stringify(design) : JSON.stringify([saved.slides, saved.sheets, slideDraft, cellDraft]);
+    const text = word ? JSON.stringify([draft.map((d) => d.block), running]) : design ? JSON.stringify(design) : JSON.stringify([saved.slides, saved.sheets, slideDraft, cellDraft]);
     return slotsIn(text);
-  }, [word, draft, design, saved.slides, saved.sheets, slideDraft, cellDraft]);
+  }, [word, draft, running, design, saved.slides, saved.sheets, slideDraft, cellDraft]);
   const placed = bindings.filter((b) => slots.has(b.slot));
   const unlinked = [...slots].filter((s) => !bindings.some((b) => b.slot === s));
 
-  const stamp = useMemo(() => ({ draft, pictures, design, slideDraft, slideOrder, cellDraft, bindings }), [draft, pictures, design, slideDraft, slideOrder, cellDraft, bindings]);
+  const stamp = useMemo(() => ({ draft, pictures, running, design, slideDraft, slideOrder, cellDraft, bindings }), [draft, pictures, running, design, slideDraft, slideOrder, cellDraft, bindings]);
   const copy = useDraftCopy({
     kind: 'template',
     subjectId: saved.versionId,
@@ -166,29 +197,33 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
     dirty,
     stamp,
     read: () => {
-      const { draft: blocks, pictures: known, design: composed, bindings: linked } = latest.current;
+      const { draft: blocks, pictures: known, running: edges, design: composed, bindings: linked } = latest.current;
       const own = word ? ranked(blocks) : [];
-      const added = newPictures(blocks.map((x) => x.block), known);
+      const added = word ? [...newPictures(blocks.map((x) => x.block), known), ...unsavedPictures(logosOf(edges), known)] : composed ? unsavedPictures(designIds(composed), known) : [];
       // Sans rangs sûrs, l'empreinte vide fait refuser la reprise : mieux vaut cela que des blocs mélangés.
-      const kept: Kept = { v: 1, sha256: own ? saved.sha256 : '', draft: own ?? blocks, pictures: Object.fromEntries(added.map((x) => [x.id, known[x.id]!])), design: composed, slideDraft, slideOrder, cellDraft, bindings: linked };
+      const kept: Kept = { v: 1, sha256: own ? saved.sha256 : '', draft: own ?? blocks, pictures: Object.fromEntries(added.map((x) => [x.id, known[x.id]!])), ...(edges ? { running: edges } : {}), design: composed, slideDraft, slideOrder, cellDraft, bindings: linked };
       return JSON.stringify(kept);
     },
     adopted: resumed?.id,
   });
 
-  type Content = Pick<ApiParams<'documents.saveTemplateContent'>, 'blocks' | 'pictures' | 'design' | 'slides' | 'slideOrder' | 'cells'>;
+  type Content = Pick<ApiParams<'documents.saveTemplateContent'>, 'blocks' | 'pictures' | 'running' | 'design' | 'slides' | 'slideOrder' | 'cells'>;
   const contentToSend = (): Content => {
-    const { draft: blocks, pictures: known } = latest.current;
+    const { draft: blocks, pictures: known, running: edges, design: composed } = latest.current;
     if (word) {
       const own = ranked(blocks);
       if (!own) throw new ApiError('CONFLICT', 'Ce modèle ne peut pas être enregistré d’ici. Copiez votre texte, fermez, puis rouvrez-le. Rien n’a été enregistré.');
       const edits = nativeEdits(own);
       const refusal = pageTooLong(edits, 'page');
       if (refusal) throw new ApiError('VALIDATION', `${refusal} Rien n’a été enregistré.`);
-      const added = newPictures(own.map((x) => x.block), known);
-      return { blocks: edits, ...(added.length ? { pictures: added } : {}) };
+      const change = runningEdit(edges, saved.running);
+      const added = [...newPictures(own.map((x) => x.block), known), ...(change ? unsavedPictures(logosOf(edges), known) : [])];
+      return { blocks: edits, ...(change ? { running: change } : {}), ...(added.length ? { pictures: added } : {}) };
     }
-    if (design) return { design };
+    if (composed) {
+      const added = unsavedPictures(designIds(composed), known);
+      return { design: composed, ...(added.length ? { pictures: added } : {}) };
+    }
     if (saved.slides) {
       const order = slideOrderChange(saved.slides, slideOrder);
       return { slides: slideEdits(saved.slides, slideDraft, slideOrder), ...(order ? { slideOrder: order } : {}) };
@@ -198,6 +233,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
 
   const saveOnce = async (): Promise<string | null> => {
     await page.current?.settled();
+    await Promise.all(waiting.current);
     const sent = { ...latest.current };
     // Texte ou cellules d'un fichier venu d'ailleurs : rien ne s'y écrit pendant l'envoi, la réponse les remplace.
     const hold = !word && !design;
@@ -218,6 +254,8 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
     setSaved(done);
     setSavedBindings(sent.bindings);
     if (word) setWritten(sent.draft);
+    // Le fichier a pu écarter un caractère que Word n'accepte pas.
+    if (done.running && latest.current.running === sent.running) setRunning(done.running);
     if (hold) {
       setSlideDraft({});
       setSlideOrder(null);
@@ -359,17 +397,18 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
       )}
       <div className="template-editor-body" inert={ending}>
         <div className="template-canvas" onFocusCapture={field.onFocus} inert={saving}>
+          <PlacedData value={bindings}>
           {word && (
+            <KnownPictures value={knownPictures}>
+            {running && <RunningEditor kind="header" value={running} saved={saved.running} onChange={setRunning} />}
             <PagePictures pictures={pictures}>
               <PageEditor
                 renderWidget={(view) => <PageWidget {...view} />}
                 draft={draft}
                 blocks={start.blocks}
                 pictures={pictures}
-                onPicture={(id, picture) => {
-                  latest.current.pictures = { ...latest.current.pictures, [id]: picture };
-                  setPictures((x) => ({ ...x, [id]: picture }));
-                }}
+                onPicture={addPicture}
+                nameOf={nameOf}
                 onPreparing={setPreparing}
                 onChange={(next) => {
                   latest.current.draft = next;
@@ -380,6 +419,8 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
                 autoFocus
               />
             </PagePictures>
+            {running && <RunningEditor kind="footer" value={running} saved={saved.running} onChange={setRunning} />}
+            </KnownPictures>
           )}
           {design && (
             <div className="template-steps">
@@ -387,9 +428,12 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
               <Button size="sm" variant="ghost" disabled={!steps.redo} onClick={() => steps.redo?.()}>Rétablir</Button>
             </div>
           )}
-          <PlacedData value={bindings}>
           {design?.kind === 'xlsx' && <SheetComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} />}
-          {design?.kind === 'pptx' && <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} />}
+          {design?.kind === 'pptx' && (
+            <KnownPictures value={knownPictures}>
+              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} />
+            </KnownPictures>
+          )}
           </PlacedData>
           {!design && saved.slides && <SlideTextEditor slides={saved.slides} draft={slideDraft} editing onChange={(k, v) => setSlideDraft((x) => ({ ...x, [k]: v }))} order={slideOrder} onOrder={setSlideOrder} />}
           {!design && saved.sheets && <SheetCellEditor sheets={saved.sheets} draft={cellDraft} editing onChange={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} />}
@@ -422,8 +466,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
       </div>
       {seen && (
         <Modal title="Aperçu du modèle" wide onClose={() => setSeen(null)} footer={<Button variant="primary" onClick={() => setSeen(null)}>Fermer</Button>}>
-          <p className="small muted">Le texte du document rempli. Sa mise en page se voit dans le fichier.</p>
-          <PreviewPanel version={{ id: seen, bindings: savedBindings }} methodKey={t?.methodKey ?? null} minutes={minutesHere} meetings={meetings} />
+          <PreviewPanel pages version={{ id: seen, bindings: savedBindings }} methodKey={t?.methodKey ?? null} minutes={minutesHere} meetings={meetings} />
         </Modal>
       )}
     </div>

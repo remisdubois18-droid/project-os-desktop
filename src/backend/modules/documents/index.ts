@@ -42,7 +42,7 @@ import { join } from 'node:path';
 import { keptDocument, originalContents } from '../../workspace/document-contents';
 import { documentPath, documentsFolderOf, placeNow, resolveDocumentPath, sharedDocumentPath } from '../../workspace/integrity';
 import { realFileToOpen } from '../../workspace/kept-contents';
-import { viewVersion } from './view';
+import { viewTemplate, viewVersion } from './view';
 import { receivedDocuments } from './received';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { exportBoard } from './export-board';
@@ -332,6 +332,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d();
       return documents.previewMinutes(p.versionId, await ctx.app.call('meetings.get', { meetingId: p.meetingId }), p.minutesVersion);
     },
+    'documents.viewTemplate': async (p) => viewTemplate(d(), p, p.meetingId === undefined ? undefined : await ctx.app.call('meetings.get', { meetingId: p.meetingId })),
     'documents.list': (p) => d().list(p.projectId, p.includeArchived),
     'documents.get': (p) => d().get(p.documentId),
     'documents.generate': (p) => d().generate(p),
