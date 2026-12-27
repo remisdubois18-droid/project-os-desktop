@@ -313,7 +313,10 @@ export function PeopleList() {
   const add = async (e: FormEvent) => {
     e.preventDefault();
     const done = asProfile ? `« ${name.trim()} » est dans la liste comme profil à pourvoir` : `« ${name.trim()} » est dans la liste des personnes`;
-    if (await run(() => call(asProfile ? 'people.ensureProfile' : 'people.add', { name }), done)) setName('');
+    if (await run(() => call(asProfile ? 'people.ensureProfile' : 'people.add', { name }), done)) {
+      setName('');
+      setAsProfile(false);
+    }
   };
   const askMerge = (e: FormEvent) => {
     e.preventDefault();
@@ -351,7 +354,7 @@ export function PeopleList() {
                 <input type="checkbox" checked={asProfile} disabled={busy} onChange={(e) => setAsProfile(e.target.checked)} /> {PROFILE_CHECK}
               </label>
             </form>
-            {people.length > SEARCH_FROM && (
+            {people.length >= SEARCH_FROM && (
               <div className="people-form" role="search">
                 <div>
                   <label htmlFor="people-search">Chercher un nom ou une compétence</label>
