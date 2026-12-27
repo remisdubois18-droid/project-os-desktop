@@ -14,8 +14,6 @@ import { citedPeople, withoutField } from './people-groups';
 import { moduleColumnsFor } from './view-columns';
 import { dueDate, dueKey } from './work-due';
 
-/** Regroupements qui ne dépendent pas d'un champ ; les autres s'écrivent `field:<clé>`. */
-export const FIXED_GROUPS = ['none', 'state', 'phase', 'due', 'label'] as const;
 const FIELD_GROUP = 'field:';
 
 const fieldsOf = (def: MethodDefinition, view: ViewDef): FieldDef[] => {

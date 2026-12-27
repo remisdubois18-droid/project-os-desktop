@@ -18,19 +18,23 @@ export const historyRefresh =
 /** Borne d'une page de l'historique (le contrat accepte au plus 1000). */
 export const HISTORY_PAGE = 1000;
 
+/** Éléments demandés en une lecture (borne du contrat). */
+const ITEMS_PER_READ = 5000;
+
 /**
- * Événements des éléments donnés, lus **élément par élément** (`entityId`) et page par page (`beforeSeq`) : la borne
- * par défaut de l'historique (200) ne coupe rien.
+ * Événements des éléments donnés, lus **ensemble** (`entityIds`, D-666) et page par page (`beforeSeq`) : la borne par défaut de
+ * l'historique (200) ne coupe rien.
  */
 export async function loadItemEvents(projectId: string, itemIds: readonly string[]): Promise<ActualEndEvent[]> {
   const out: ActualEndEvent[] = [];
-  for (const entityId of itemIds) {
+  for (let from = 0; from < itemIds.length; from += ITEMS_PER_READ) {
+    const entityIds = itemIds.slice(from, from + ITEMS_PER_READ);
     let beforeSeq: number | undefined;
     for (;;) {
-      const page = await call('history.list', { projectId, entityId, kinds: ['item'], limit: HISTORY_PAGE, ...(beforeSeq !== undefined ? { beforeSeq } : {}) });
+      const page = await call('history.list', { projectId, entityIds, kinds: ['item'], limit: HISTORY_PAGE, ...(beforeSeq !== undefined ? { beforeSeq } : {}) });
       out.push(...page);
       if (page.length < HISTORY_PAGE) break;
-      beforeSeq = Math.min(...page.map((e) => e.seq));
+      beforeSeq = page.at(-1)!.seq;
     }
   }
   return out;

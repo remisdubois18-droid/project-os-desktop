@@ -17,7 +17,6 @@ export const COMMENT_MAX_PER_ITEM = 500;
 export const COMMENT_EMPTY_MESSAGE = 'Le commentaire est vide : écrivez quelques mots avant de le publier.';
 export const COMMENT_DELETED_MESSAGE = 'Ce commentaire a été supprimé : il ne peut plus être modifié.';
 export const COMMENT_NOT_AUTHOR_MESSAGE = 'Ce commentaire a été écrit sous un autre profil de ce poste : seul son auteur peut le modifier.';
-export const COMMENT_NOT_AUTHOR_TEAM_MESSAGE = 'Seul l’auteur d’un commentaire peut le modifier ou le supprimer.';
 export const COMMENT_CARD_DELETED_MESSAGE = 'Cet élément a été supprimé : restaurez-le avant de modifier ses commentaires.';
 
 export const commentTooLongMessage = (): string => `Le commentaire est trop long : ${COMMENT_TEXT_MAX.toLocaleString('fr-FR')} caractères au plus.`;
@@ -41,7 +40,6 @@ export function validateCommentText(raw: string): CommentTextCheck {
 
 /** Seul l'auteur modifie ou supprime son commentaire (aucune modération). Un auteur inconnu ne change rien. */
 export const canChangeComment = (authorId: string, actorId: string): boolean => authorId !== '' && authorId === actorId;
-
 
 /* ------------------------------------------------------------------------------------------------ Pièces jointes */
 
