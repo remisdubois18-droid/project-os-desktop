@@ -1499,7 +1499,17 @@ de passer outre. Le certificat peut :
 - porter le nom d’un autre serveur ;
 - ne pas être fait pour cet usage.
 
-**Proxy.** Certaines organisations font passer Internet par un serveur intermédiaire, le proxy. Project OS **ne lit pas** le proxy réglé dans
-Windows. Si votre réseau l’impose, Google, Microsoft 365, les canaux de discussion et les services d’IA en ligne restent injoignables, alors
-qu’ils s’ouvrent dans le navigateur. Demandez au service informatique un accès direct à ces adresses. Les serveurs internes joints sans proxy ne
-sont pas concernés.
+**Proxy.** Certaines organisations font passer Internet par un serveur intermédiaire, le proxy. Project OS suit le proxy réglé dans Windows,
+comme Edge ou Chrome. Il n’y a rien à régler. Cela vaut pour les connecteurs, les services d’IA en ligne et le téléchargement du modèle de
+transcription. Les serveurs que Windows laisse sans proxy sont joints directement.
+
+**Messagerie.** Elle passe par le proxy s’il l’accepte, et sinon directement.
+
+**Quand le proxy ne laisse pas passer**, rien n’a été envoyé et le message en donne la raison :
+
+- « demande une identification » : Project OS ne sait pas s’identifier auprès d’un proxy. Demandez au service informatique d’autoriser ces
+  adresses sans identification ;
+- « refuse cette adresse » : demandez au service informatique d’autoriser l’adresse ;
+- « ne répond pas » : vous êtes peut-être hors du réseau de l’organisation, par exemple sans le VPN.
+
+Les extensions et le serveur d’équipe ne passent pas par le proxy.

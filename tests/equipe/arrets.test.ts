@@ -184,7 +184,8 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       await Promise.all([ana, cleo].map((p) => p.demarre()));
       // Coupé avant d'être enregistré : la personne le voit et le refait.
       if (await idDe(ana)) await ana.call('team.removeMember', { memberId: id });
-      // Bo rouvre après : encore membre, il enverrait à bon droit ce qu'il gardait, dès son ouverture.
+      // Bo rouvre une fois le retrait parti : encore membre, il enverrait à bon droit ce qu'il gardait, dès son ouverture.
+      await ana.echange();
       await bo.demarre();
       await tour(ana, cleo, ana, cleo);
       await cleo.cree(projet, 'Sans Bo');

@@ -23,6 +23,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { OUTCOME_UNKNOWN } from '../../../core/connectors/send-choice';
 import { isCertificateRefusal } from '../../util/certificate';
+import { alsoRefused, mailRoute, openedTransport, type MailRoute } from './mail-route';
 
 export type MailSecurity = 'tls' | 'starttls' | 'none';
 
@@ -147,8 +148,14 @@ const bareHost = (s: MailServer) => s.host.trim().replace(/^\[|\]$/g, '');
  */
 const tlsCheck = (host: string) => ({ host, rejectUnauthorized: true, ...(isIP(host) ? {} : { servername: host }) });
 
-async function open(s: MailServer, deadline: number): Promise<Wire> {
+async function open(s: MailServer, deadline: number, through: Socket | null): Promise<Wire> {
   const host = bareHost(s);
+  if (through) {
+    const wire = new Wire(through);
+    // Liaison rendue en pause par le proxy : les premiers octets du serveur attendaient un lecteur.
+    through.resume();
+    return wire;
+  }
   const socket = await new Promise<Socket | TLSSocket>((resolve, reject) => {
     const sock = s.security === 'tls' ? tlsConnect({ ...tlsCheck(host), port: s.port }) : netConnect({ host, port: s.port });
     sock.once(s.security === 'tls' ? 'secureConnect' : 'connect', () => resolve(sock));
@@ -171,11 +178,13 @@ async function upgrade(wire: Wire, s: MailServer): Promise<void> {
 async function session<T>(s: MailServer, what: string, fn: (w: Wire, deadline: number) => Promise<T>, timeoutMs = MAIL_TIMEOUT_MS): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   let wire: Wire | null = null;
+  let route: MailRoute | null = null;
   let timer: NodeJS.Timeout | undefined;
   try {
     return await Promise.race([
       (async () => {
-        wire = await open(s, deadline);
+        route = await mailRoute(bareHost(s), s.port, s.security === 'tls', timeoutMs);
+        wire = await open(s, deadline, route.socket);
         return fn(wire, deadline);
       })(),
       new Promise<never>((_, reject) => {
@@ -190,10 +199,11 @@ async function session<T>(s: MailServer, what: string, fn: (w: Wire, deadline: n
     if (isCertificateRefusal(code ?? null)) {
       throw new PosError('CONFLICT', `${what} « ${s.host} » : certificat du serveur non reconnu (${code}) : rien n’a été envoyé.`);
     }
-    throw new PosError('CONFLICT', `${what} « ${s.host} » : ${code ? `injoignable (${code})` : m}. Rien n’a été modifié.`);
+    throw new PosError('CONFLICT', `${what} « ${s.host} » : ${code ? `injoignable (${code})` : m}${alsoRefused(route)}. Rien n’a été modifié.`);
   } finally {
     clearTimeout(timer);
     (wire as Wire | null)?.socket.destroy();
+    (route as MailRoute | null)?.socket?.destroy();
   }
 }
 
@@ -263,7 +273,9 @@ export async function imapSession<T>(s: MailServer, password: MailAuth, fn: (c: 
   // Contrôles du serveur rejoués à chaque appel (MC86-M-7) : la ligne enregistrée n'est pas crue sur parole.
   const problems = mailServerProblems(s, 'Serveur IMAP');
   if (problems.length) throw new PosError('VALIDATION', `${problems.join(' ')} Rien n’a été envoyé.`);
-  const client = new ImapFlow(imapClientOptions(s, password, timeoutMs));
+  const host = bareHost(s);
+  const route = await mailRoute(host, s.port, s.security === 'tls', timeoutMs);
+  const client = new ImapFlow({ ...imapClientOptions(s, password, timeoutMs), ...(route.socket ? { transport: openedTransport(route.socket, tlsCheck(host)) } : {}) });
   // Erreur de la liaison (ex. réponse trop grande) : gardée pour nommer la cause ; l'appel en cours ne rend souvent
   // qu'une liaison fermée (`NoConnection`). L'événement seul ne doit pas arrêter le processus.
   let linkError: { code?: string } | null = null;
@@ -321,11 +333,12 @@ export async function imapSession<T>(s: MailServer, password: MailAuth, fn: (c: 
     // Fermeture par un serveur qui a répondu (codes `Closed…`, `NoConnection` d'imapflow) : jamais « injoignable » (MC88-M-7).
     const closed = code !== undefined && /^(Closed|NoConnection)/.test(code);
     const cause = err.message === TIMEOUT ? TIMEOUT : closed ? `liaison fermée par le serveur (${code})` : code ? `injoignable (${code})` : 'échange interrompu (aucune cause donnée)';
-    throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : ${cause}. Rien n’a été modifié.`);
+    throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : ${cause}${closed ? '' : alsoRefused(route)}. Rien n’a été modifié.`);
   } finally {
     clearTimeout(timer);
     clearInterval(watch);
     client.close();
+    route.socket?.destroy();
   }
 }
 
