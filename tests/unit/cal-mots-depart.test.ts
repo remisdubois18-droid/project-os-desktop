@@ -59,7 +59,7 @@ describe('CAL-l 6 — mots du calendrier de départ', () => {
     expect(dueText(retard, null)).toBe(`En retard de 2 jours de travail (${FORMULE})`);
     expect(dueText({ state: 'later', days: 1, counted: 'workdays', origin: 'default', off: true }, '2026-08-08')).toBe(`À rendre le 08/08/2026 : tombe un jour non travaillé (${FORMULE})`);
     expect(workloadDaysLabel({ origin: 'default', person: null })).toBe(FORMULE);
-    expect(WORKLOAD_DAYS_TEXT).toContain(`sinon ${FORMULE} ;`);
+    expect(WORKLOAD_DAYS_TEXT).toContain(`Sans les uns ni les autres : ${FORMULE}.`);
     expect(dueCountedNote(DEPARTURE_DAYS)).toBe(`Échéance comptée en jours de travail (${FORMULE}).`);
     // Les autres origines gardent leur phrase mot pour mot.
     expect(dueCountedNote('jours de l’équipe')).toBe('Échéance comptée avec les jours de l’équipe.');

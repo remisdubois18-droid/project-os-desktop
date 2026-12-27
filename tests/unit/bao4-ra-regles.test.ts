@@ -74,7 +74,7 @@ describe('R-a — onglet « Charge » : un élément terminé ne compte jamais (
     for (const s of [state, withDone]) {
       for (const remaining of [undefined, { asOf: '2026-10-06', byItem: new Map<string, number>() }]) {
         const text = computeWorkload(def, s, [done], {}, undefined, people, null, remaining).explanations.join(' ');
-        expect(text).toContain('éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire (1 élément terminé ignoré).');
+        expect(text).toContain('Éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire (1 élément terminé ignoré).');
         expect(text).not.toContain('réglage de la méthode');
       }
     }
@@ -86,7 +86,7 @@ describe('R-a — le reste à faire part d’aujourd’hui inclus (D-264, questi
     const a = action({ responsable: 'Marie Durand', charge: 10, debut: '2026-10-01', echeance: '2026-10-13' });
     const w = computeWorkload(def, state, [a], {}, undefined, people, null, { asOf: '2026-10-09', byItem: new Map([[a.id, 6]]) });
     expect(cellsOf(w, 'Marie Durand')).toEqual({ [W1]: 2, [W2]: 4 });
-    expect(w.explanations.join(' ')).toContain('réparti à partir du 09/10/2026 inclus jusqu’à sa fin');
+    expect(w.explanations.join(' ')).toContain('réparti à partir du 09/10/2026 inclus jusqu’à la fin de l’élément');
     expect(w.explanations.join(' ')).not.toContain('lendemain');
   });
 

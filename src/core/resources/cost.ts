@@ -220,8 +220,8 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
     notApplied,
     explanations: [
       `Coût prévu d’une personne = charge de ses éléments × sa part × son taux (en ${ctx.currency} par ${ctx.unit}). Sans affectation, la charge entière d’un élément est comptée à la personne de son champ « personne ».`,
-      `Un taux n’est appliqué que s’il est saisi en ${ctx.currency} par ${ctx.unit} (devise du budget et unité de charge de la méthode du projet) : sinon il n’est ni appliqué ni converti. Deux taux pour une même personne après une fusion : aucun n’est appliqué tant qu’un seul n’est pas choisi.`,
-      'La charge sans taux appliqué (personne sans taux, hors de la liste des personnes, retirée de la liste, ou non attribuée) n’entre dans aucun coût : le coût affiché porte sur la seule charge qui a un taux.',
+      `Un taux n’est appliqué que s’il est saisi en ${ctx.currency} par ${ctx.unit} : la devise du budget et l’unité de charge de la méthode. Sinon, il n’est ni appliqué ni converti. Deux taux pour une même personne après une fusion : aucun n’est appliqué tant qu’un seul n’est pas choisi.`,
+      'La charge sans taux appliqué n’entre dans aucun coût. C’est le cas d’une personne sans taux, hors de la liste des personnes ou retirée de la liste, et d’une charge non attribuée. Le coût affiché porte sur la seule charge qui a un taux.',
       'Coût total : éléments terminés compris ; coût restant : éléments non terminés seulement ; éléments annulés exclus des deux. Le taux est le taux actuel : il n’a pas de date d’effet.',
     ],
   };

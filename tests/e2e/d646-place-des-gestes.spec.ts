@@ -67,7 +67,8 @@ test('geste principal à droite du titre, seul et au même endroit ; fenêtre ou
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect.poll(fond).toBe(WINDOW_BACKGROUND.dark);
-    const fichier = join(s.userData, 'window-state.json');
+    // Dossier lu de l'application : installée, elle ne prend pas celui de l'essai.
+    const fichier = join(await app.evaluate(({ app: a }) => a.getPath('userData')), 'window-state.json');
     await expect.poll(() => (existsSync(fichier) ? (JSON.parse(readFileSync(fichier, 'utf8')) as { background?: string }).background : null)).toBe(WINDOW_BACKGROUND.dark);
     await app.close();
     ({ app, page } = await launch(s));

@@ -150,6 +150,8 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await page.getByRole('button', { name: 'Créer avec un assistant' }).click();
     const dialog = page.getByRole('dialog', { name: 'Créer ma méthode' });
     await dialog.getByLabel('Nom de la méthode').fill(NOM);
+    // Sans réunions au départ (cochées par défaut depuis la 0.10.1) : la 1.1.0 ajoute ce type elle-même.
+    await dialog.getByRole('checkbox', { name: 'Les réunions' }).uncheck();
     await dialog.getByRole('button', { name: 'Suivant' }).click();
     await dialog.getByLabel('Vos étapes, une par ligne').fill('Cadrage\nÉtudes\nTravaux\nRéception');
     await expect(dialog).toContainText('Aperçu : Cadrage → Études → Travaux → Réception (4 étapes)');
@@ -429,8 +431,8 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await sansDefilementHorizontal(page);
     await essai.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(essai).toBeHidden();
-    // Lectures de fond de l'application (dont `checklist.counts` et `team.review`) : seule une écriture compterait (comme `mandat-l3-2-migration.spec.ts`).
-    const lecture = (m: string) => /\.(get|list|status|progress|myPermissions|validate|overview|counts|review)$/.test(m);
+    // Lectures de fond de l'application (dont `checklist.counts`, `team.review` et `team.notices`) : seule une écriture compterait (comme `mandat-l3-2-migration.spec.ts`).
+    const lecture = (m: string) => /\.(get|list|status|progress|myPermissions|validate|overview|counts|review|notices)$/.test(m);
     const vus = await appels(etat.app!);
     expect(vus).toContain('projects.list'); // la lecture témoin : l'espion est bien branché sur le canal
     expect(vus.filter((m) => !lecture(m))).toEqual([]);

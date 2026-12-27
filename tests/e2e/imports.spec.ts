@@ -76,8 +76,8 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await expect(page.getByLabel('Destination de la colonne « Échéance »')).toHaveValue('field:echeance');
   await expect(page.getByLabel('Destination de la colonne « Statut »')).toHaveValue('state');
   await expect(page.getByLabel('Destination de la colonne « N° »')).toHaveValue('ref');
-  // Aucun champ ne correspond à « Charge (j) » dans cette méthode : colonne non importée, sauf choix contraire.
-  await expect(page.getByLabel('Destination de la colonne « Charge (j) »')).toHaveValue('');
+  // « Charge (j) » rejoint le champ « Charge » de la Méthode simple (1.17.0, D-674).
+  await expect(page.getByLabel('Destination de la colonne « Charge (j) »')).toHaveValue('field:charge');
   // Modifiable : le responsable n'est pas importé, puis la correspondance est rétablie.
   await page.getByLabel('Destination de la colonne « Responsable »').selectOption('');
   await expect(page.getByLabel('Destination de la colonne « Responsable »')).toHaveValue('');
@@ -326,8 +326,9 @@ test('décisions déjà prises : signalées, confirmation distincte obligatoire,
 
 test('dates à barre oblique ambiguës : avertissement non bloquant dans l’aperçu, règle jour/mois gardée (D-47)', async () => {
   const s = sandbox();
+  // Aucune autre date à barre oblique : « 25/09/2026 » prouverait l'ordre jour/mois, et rien ne serait à signaler (D-655).
   const csv = join(s.root, 'export-americain.csv');
-  writeFileSync(csv, 'Titre;Échéance\nCommander les postes;10/09/2026\nInstaller les postes;25/09/2026\n', 'utf8');
+  writeFileSync(csv, 'Titre;Échéance\nCommander les postes;10/09/2026\nInstaller les postes;2026-09-25\n', 'utf8');
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’Espace de travail').fill('Espace dates');
   await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace dates'));
