@@ -56,6 +56,7 @@ const TABLES_FIGEES = [
   'connector_channels', 'connector_channel_sends',
   // Vagues D-258 et D-259 (intégration D-260).
   'flows', 'flow_runs', 'flow_due', // D-603
+  'form_defs', 'form_receipts', // D-702 : formulaires à remplir sans Project OS.
   'personal_reminders', // D-602 : rappels posés par la personne ; note retirée de l'export.
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
   'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
@@ -504,6 +505,26 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     undone_at: DATE,
   },
   // D-603 : automatismes (`spec` : personnes citées, constante de l'aide ; textes repris par le remplacement général).
+  form_defs: {
+    id: ID,
+    project_id: ID,
+    title: libre('titre du formulaire, saisi'),
+    definition: libre('JSON du questionnaire (libellés saisis) et de sa destination'),
+    sent: libre('la même forme, telle qu’envoyée'),
+    form_key: technique('clé du formulaire envoyé en fichier'),
+    sent_at: DATE,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    removed_at: DATE,
+  },
+  form_receipts: {
+    id: ID,
+    project_id: ID,
+    form: ID,
+    item: ID,
+    at: DATE,
+  },
   flows: {
     id: ID,
     project_id: ID,

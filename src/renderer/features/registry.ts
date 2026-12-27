@@ -27,6 +27,7 @@ import { appearanceFeature } from './appearance';
 import { retentionFeature } from './retention';
 import { peopleFeature } from './people';
 import { surveysFeature } from './surveys';
+import { formsFeature } from './forms';
 import { timesheetsFeature } from './timesheets';
 import { resourcesFeature } from './resources';
 import { reportsFeature } from './reports';
@@ -84,6 +85,7 @@ export const FEATURES: FeatureModule[] = [
   retentionFeature,
   peopleFeature,
   surveysFeature,
+  formsFeature,
   timesheetsFeature,
   resourcesFeature,
   reportsFeature,

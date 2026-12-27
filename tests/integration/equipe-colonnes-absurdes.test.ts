@@ -10,6 +10,7 @@ import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { PosError } from '../../src/core/contracts/errors';
 import { TEAM_LIMITS, type TeamProjectScope, type TeamRow } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
+import { REQUEST_SLOTS, starterForm } from '../../src/core/forms';
 import { fromTemplate } from '../../src/core/surveys';
 import type { ExchangedTable } from '../../src/backend/modules/team/changes/catalog';
 import { sha256 } from '../../src/backend/util/hash';
@@ -57,6 +58,7 @@ const PRECISIONS: Readonly<Record<string, (v: Ligne) => Ligne>> = {
   card_files: (v) => ({ file_name: 'x.txt', relative_path: `files/cards/${v.item_id}/${v.id}-x.txt` }),
   document_details: (v) => ({ working_path: `files/documents/${v.document_id}/x.docx` }),
   document_versions: (v) => ({ file_name: 'v1-x.docx', relative_path: `files/documents/${v.document_id}/versions/v1-x.docx`, bindings: '[]', reference_values: null, report: null }),
+  form_defs: () => ({ definition: JSON.stringify(starterForm({ kind: 'item', typeKey: 'action' }, REQUEST_SLOTS)), removed_at: null }),
   import_batches: () => ({ settings: '{}', counts: '{}' }),
   import_mappings: () => ({ entries: '[]', value_mappings: '{}' }),
   meeting_attachments: (v) => ({ file_name: 'x.txt', relative_path: `files/meetings/${v.meeting_id}/${v.id}-x.txt` }),

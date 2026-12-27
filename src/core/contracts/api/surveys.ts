@@ -27,6 +27,7 @@ import { z } from 'zod';
 import type { FieldValues, Timestamp } from '../entities';
 import type { FormLayoutDef } from '../method';
 import { QuestionnaireSchema, SurveyFormFileSchema, SURVEY_MAX_THRESHOLD, SURVEY_MIN_THRESHOLD, SURVEY_MODES, type SurveyFormFile, type SurveyMode, type SurveyQuestion, type SurveyState, type SurveySummary } from '../../surveys';
+import { FORM_FILE_KINDS } from './forms';
 import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common';
 
 /** Nombre maximal de réponses nominatives ou de bulletins d'un sondage : très au-delà de l'usage, borne contre une entrée fabriquée. */
@@ -140,7 +141,8 @@ export const surveyParams = {
   'survey.exportResponses': z.strictObject({ surveyId: idSchema, format: z.enum(SURVEY_EXPORT_FORMATS), pseudonyms: z.boolean().optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   // Réponse par fichier — sondages NOMINATIFS seulement (chemins locaux : jamais captés). `exportForm`, `readForm` et
   // `writeResponseFile` n'écrivent que des fichiers ; `importResponse` lit un fichier de réponse et se journalise sous `survey.answer`.
-  'survey.exportForm': z.strictObject({ id: idSchema, targetPath: pathParam, overwrite: z.boolean().optional() }),
+  // `kind` (D-703) : absent, le questionnaire à ouvrir dans Project OS ; `page` ou `workbook` : pour quelqu'un qui n'a pas l'application.
+  'survey.exportForm': z.strictObject({ id: idSchema, kind: z.enum(FORM_FILE_KINDS).optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   'survey.readForm': z.strictObject({ filePath: pathParam }),
   'survey.writeResponseFile': z.strictObject({ form: SurveyFormFileSchema, respondentName, answers: fieldValuesSchema, targetPath: pathParam, overwrite: z.boolean().optional() }),
   'survey.importResponse': z.strictObject({ surveyId: idSchema, filePath: pathParam, onDuplicate: z.enum(['replace', 'keep']).optional() }),

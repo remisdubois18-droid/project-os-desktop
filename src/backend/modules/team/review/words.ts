@@ -95,6 +95,8 @@ export const ROW_WORDS: Readonly<Record<string, string>> = {
   sealed_keys: 'Clé de lecture',
   sealed_notes: 'Note d’un temps passé',
   sealed_rates: 'Taux d’une personne',
+  form_defs: 'Formulaire',
+  form_receipts: 'Réponse classée d’un formulaire',
   survey_defs: 'Sondage',
   survey_responses: 'Réponse à un sondage',
   timesheets_entries: 'Temps passé',

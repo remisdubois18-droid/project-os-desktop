@@ -1,4 +1,5 @@
 /** D-548 : prendre la copie de l'équipe quand une autre est déjà ici. Vraie équipe, vrai dossier partagé, projet garni de tout ce qu'un essai sait y mettre. */
+import { fileAnswer } from '../helpers/reponse-recue';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -72,6 +73,7 @@ async function garnit(o: Ordinateur, projet: string, seed: Seed): Promise<void> 
   for (const gestes of [GESTES_DU_PROJET, GESTES_DE_TEMPS]) for (const g of gestes) for (let i = 0; i < 4; i++) await faireGeste(o, h, projet, g);
   await o.call('resources.assign', { projectId: projet, itemId: seed.items.a1!, parts: [{ personId: people.find((p) => p.name === 'Cléo')!.id, percent: 50 }] });
   await o.call('projects.update', { id: projet, rev: o.s.projects.get(projet).rev, name: 'Déménagement' });
+  await fileAnswer(o.app, projet, 'action', 'Ana Durand');
   o.marque();
   const { batchId } = await seedExtras(o.app, seed);
   mkdirSync(join(o.espace, 'files', 'imports', batchId), { recursive: true });
@@ -87,7 +89,7 @@ describe('prendre celle de l’équipe', () => {
     const { classes } = classifyTables(bo.app.modules, schema);
     const garnies = planProject(bo.s.db, bo.app.modules, projet).tables.filter((t) => bo.s.db.get(`SELECT 1 AS x FROM ${t.from}`, ...t.params)).map((t) => t.name);
     // L'essai ne vaut que par ce qu'il met dans le projet.
-    for (const t of ['items', 'links', 'card_comments', 'project_baselines', 'document_versions', 'card_files', 'meeting_minutes', 'import_rows', 'label_assignments', 'trash_purges', 'progress_reports']) expect(garnies).toContain(t);
+    for (const t of ['items', 'links', 'card_comments', 'project_baselines', 'document_versions', 'card_files', 'meeting_minutes', 'import_rows', 'label_assignments', 'trash_purges', 'progress_reports', 'form_defs', 'form_receipts']) expect(garnies).toContain(t);
     for (const t of ['timesheets_entries', 'resources_assignments', 'recordings', 'connector_mail_accounts']) expect(bo.s.db.get(`SELECT 1 AS x FROM ${t} WHERE project_id = ?`, projet), t).toBeDefined();
     const [avant, journal, disque] = [contenu(bo), evenements(bo, projet), fichiers(bo)];
     const chezAna = contenu(ana);
@@ -148,6 +150,8 @@ describe('prendre celle de l’équipe', () => {
 
     await tour(bo, ana, bo, ana, bo);
     expect((await bo.equipe()).projects).toMatchObject([{ id: projet, name: 'Déménagement', here: true }]);
+    // La clé d'un formulaire est unique dans l'Espace de travail : celui de l'équipe doit trouver sa place à côté du mien.
+    expect((await bo.call('form.list', { projectId: projet })).length).toBe((await ana.call('form.list', { projectId: projet })).length);
     expect((await bo.equipe()).projects[0]!.notice).toBeUndefined();
     expect(await bo.fiches(projet)).toEqual(await ana.fiches(projet));
     for (const table of ['items', 'card_comments', 'card_files', 'document_versions', 'labels', 'meeting_details', 'board_columns', 'checklist_items']) {

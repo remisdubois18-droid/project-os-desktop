@@ -14,10 +14,11 @@ import { readListing } from '../../src/core/connectors/storage/webdav';
 import { normalizedExtension } from '../../src/core/documents/program-files';
 import { withoutDesignRelation } from '../../src/core/documents/template-design';
 import { elementContent, elementContents, passagesBetween, trimEndOf, withoutCdata } from '../../src/core/domain/linear-text';
-import { isDateFormat } from '../../src/core/imports/xlsx';
+import { isDateFormat, readSheet, sharedStrings, workbookSheets } from '../../src/core/imports/xlsx';
 import { extractJsonObject } from '../../src/core/providers/assistants';
 import { parseTranscriptFile } from '../../src/core/recordings/transcript-import';
 import { numberFormatStyles } from '../../src/core/spreadsheets/sheet-cells';
+import { parseResponseFile } from '../../src/core/surveys';
 
 const TAILLE = 400_000;
 const PLAFOND_MS = 1_000;
@@ -45,6 +46,7 @@ const LECTURES: Record<string, (s: string) => unknown> = {
   'expéditeur d’un message': (s) => [namedAddress(`a${s}b`), namedAddress(`${s}>`), addressShaped(`${s} b`)],
   'expéditeurs dans un texte': (s) => [`${s}`, `"Al" <${s}`].map((t) => [...t.matchAll(NAME_BEFORE_ADDRESS)].length),
   'libellé fait de chiffres': (s) => multiWord(`1 ${s}x`),
+  'réponse à un formulaire': (s) => [parseResponseFile(s), readSheet(`<worksheet><sheetData><row r="1">${s}</row></sheetData></worksheet>`, [], new Set(), false, { maxRows: 2000, maxCells: 50_000 }), sharedStrings(`<sst>${s}</sst>`), workbookSheets(s, s)],
 };
 
 function duree(f: () => unknown): number {

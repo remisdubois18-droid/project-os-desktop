@@ -14,7 +14,7 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 | **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Temps |
 | **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Références, Dépendances, Charge, Ressources, Lissage |
 | **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Suivi des changements, Changements |
-| **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Sondages |
+| **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Sondages, Formulaires |
 | **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats |
 | **Documents** | Ranger et produire les documents. | Documents, Suivi des livrables, Schémas, Recette, Imports, Mises en production |
 | **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
