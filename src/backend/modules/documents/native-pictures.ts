@@ -120,8 +120,9 @@ export function offerPictures(parts: NativeParts, blocks: readonly { kind: strin
 /** Parties du paquet après l'écriture de la page : images citées ajoutées, images que plus rien ne cite retirées. */
 export function settlePictures(entries: Entry[], parts: NativeParts, offered: readonly Entry[], dropped: readonly string[]): Entry[] {
   const base = (name: string) => name.slice(name.lastIndexOf('/') + 1);
-  const relations = entries.filter((e) => isRelsPart(e.name) && !/^word\/_rels\/document\.xml\.rels$/i.test(e.name)).map((e) => partText(e) ?? '');
-  const gone = new Set(dropped.flatMap((name) => (relations.some((r) => r.includes(base(name))) ? [] : [entryByPartName(entries, name)])));
+  const leaving = new Set(dropped.map((name) => entryByPartName(entries, name)));
+  const relations = entries.filter((e) => isRelsPart(e.name) && !leaving.has(e) && !/^word\/_rels\/document\.xml\.rels$/i.test(e.name)).map((e) => partText(e) ?? '');
+  const gone = new Set(dropped.flatMap((name) => (!isRelsPart(name) && relations.some((r) => r.includes(base(name))) ? [] : [entryByPartName(entries, name)])));
   const kept = entries.filter((e) => !gone.has(e));
   const added = new Set(parts.newPictures().map((p) => p.part));
   return [...kept, ...[...added].flatMap((name) => (entryByPartName(kept, name) ? [] : offered.filter((o) => o.name === name).slice(0, 1)))];
