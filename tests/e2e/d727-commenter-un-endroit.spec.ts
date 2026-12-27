@@ -87,6 +87,13 @@ test('commenter un endroit d’un PDF puis d’une image, à la souris et au cla
     await cliquer(page, 0.7, 0.3);
     await expect(champ(page)).toBeFocused();
     await champ(page).fill('Le chiffre 2 est faux : voir le relevé de lundi.');
+    // Thème sombre : le cadre d'écriture, collé en bas d'une fenêtre étroite, n'est pas une feuille claire.
+    const racine = page.locator('html');
+    const theme = await racine.getAttribute('data-theme');
+    await racine.evaluate((e) => e.setAttribute('data-theme', 'dark'));
+    const fond = await colonne(page).locator('.viewer-places-write').evaluate((e) => String((e as unknown as { computedStyleMap(): Map<string, unknown> }).computedStyleMap().get('background-color')));
+    await racine.evaluate((e, t) => (t === null ? e.removeAttribute('data-theme') : e.setAttribute('data-theme', t)), theme);
+    expect(fond).not.toBe('rgb(255, 255, 255)');
     await colonne(page).getByRole('button', { name: 'Publier' }).click();
     await expect(reperes(page)).toHaveCount(1);
     await expect(champ(page)).toHaveCount(0);
