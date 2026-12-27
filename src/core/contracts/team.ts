@@ -11,7 +11,8 @@ import { HLC_PATTERN } from '../team/hlc';
 import { TEAM_CELL_RIGHTS, TEAM_RUBRICS } from '../team/profiles';
 
 export const TEAM_ENVELOPE_FORMAT = 'project-os/team-op';
-export const TEAM_ENVELOPE_VERSION = 1;
+/** Version écrite aujourd'hui. 2 : le corps est réduit avant d'être chiffré (D-683). Les lots de la version 1 se relisent toujours. */
+export const TEAM_ENVELOPE_VERSION = 2;
 
 export const TEAM_LIMITS = {
   /** Un geste plus gros part en plusieurs morceaux, appliqués ensemble (`part`). */
@@ -71,7 +72,7 @@ export const TEAM_SCOPE_KEY_PATTERN = new RegExp(`^(?:team|admins|(?:project|tim
 /** En-tête lisible par le transport : ni nom, ni titre, ni méthode. Tout est couvert par la signature et par le chiffrement. */
 export const teamHeaderSchema = z.strictObject({
   format: z.literal(TEAM_ENVELOPE_FORMAT),
-  version: z.literal(TEAM_ENVELOPE_VERSION),
+  version: z.union([z.literal(1), z.literal(TEAM_ENVELOPE_VERSION)]),
   teamId: uuid,
   scope: teamScopeSchema,
   deviceId: uuid,
@@ -97,7 +98,7 @@ export const teamEnvelopeSchema = z
     header: teamHeaderSchema,
     iv: b64(12),
     tag: b64(16),
-    /** Corps chiffré (`TeamOp` en JSON), base64. */
+    /** Corps chiffré (`TeamOp` en JSON, réduit à partir de la version 2), base64. */
     data: z
       .string()
       .min(4)

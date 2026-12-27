@@ -319,3 +319,5 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-672 | Studio : un modèle suit la méthode, sa copie et une autre méthode | Demande du propriétaire (audit par thème et chantier), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-672.md) |
 | D-673 | Studio : écrire un modèle sans perdre son texte ni le chercher | Demande du propriétaire (audit par thème et chantier), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-673.md) |
 | D-674 | Méthodes : des méthodes complètes au départ | Demande du propriétaire (audit par thème et chantier), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-674.md) |
+| D-683 | Équipe : chaque envoi est réduit avant d'être chiffré | Choix de la session, réversible, 2026-12-27. [détail](decisions/D-683.md) |
+| D-684 | Équipe : aucun envoi ne quitte le dossier partagé, même après un effacement définitif | Choix de la session, réversible, 2026-12-27. [détail](decisions/D-684.md) |
