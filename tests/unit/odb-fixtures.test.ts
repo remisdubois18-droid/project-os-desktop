@@ -262,12 +262,15 @@ describe('installationLauncherArguments : arguments du lanceur, racine injectée
 
   it('ne monte pas un /workspace absent et monte le dépôt courant en écriture', async () => {
     const { installation } = await load();
-    const hostRoot = hostTree(false);
+    const hostRoot = hostTree(false); fs.mkdirSync(join(hostRoot, 'tmp', 'passage'));
     const args = installation.installationLauncherArguments({ hostRoot, repository: '/home/user/project-os-desktop',
       mirror: join(tree.root, 'mirror'), mirrored: new Set(['/usr']) });
     expect(args.some((arg) => arg === '/workspace' || arg.endsWith('workspace'))).toBe(false);
     expect(pairs(args, '--bind')).toContainEqual([join(hostRoot, '/home/user/project-os-desktop'), '/home/user/project-os-desktop']);
-    expect(pairs(args, '--bind')).toContainEqual([join(hostRoot, '/tmp'), '/tmp']);
+    // /tmp neuf, au compte de l'essai, avec ce que contient celui de l'hôte : l'application refuse d'écrire sous un dossier d'un tiers.
+    expect(pairs(args, '--tmpfs').map(([target]) => target)).toEqual(['/', '/tmp']);
+    expect(pairs(args, '--bind-try')).toEqual([[join(hostRoot, 'tmp', 'passage'), '/tmp/passage']]);
+    expect(args.indexOf('/tmp/passage')).toBeGreaterThan(args.indexOf('/tmp'));
     expect(pairs(args, '--ro-bind')).toContainEqual([join(tree.root, 'mirror', '/usr'), '/usr']);
     expect(pairs(args, '--ro-bind')).toContainEqual([join(hostRoot, '/etc'), '/etc']);
     expect(pairs(args, '--ro-bind')).toContainEqual([hostRoot, '/test-host']);
