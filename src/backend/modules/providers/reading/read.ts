@@ -12,7 +12,7 @@ import { z } from 'zod';
 import type { PortfolioOverview } from '../../../../core/contracts/api/portfolio';
 import type { Item, Project, ProjectDetail } from '../../../../core/contracts/entities';
 import { PosError } from '../../../../core/contracts/errors';
-import type { MethodDefinition } from '../../../../core/contracts/method';
+import type { MethodDefinition, ObjectTypeDef } from '../../../../core/contracts/method';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import { searchFacts } from '../../../../core/domain/search-filters';
 import { matchText } from '../../../../core/domain/search-text';
@@ -20,7 +20,7 @@ import { cutText, normalizeLabel } from '../../../../core/domain/text';
 import { isClosedItem } from '../../../../core/domain/work-due';
 import type { KnownData } from '../../../../core/providers/anonymize';
 import { classNouns, DATA_CLASS_KEYS, type DataClassKey } from '../../../../core/providers/data-classes';
-import type { StableMask } from '../../../../core/providers/reading/stable-mask';
+import { plainText, type StableMask } from '../../../../core/providers/reading/stable-mask';
 import { FOUND_MAX, PAGE_MAX, PAGE_SIZE, QUERY_MAX, READER_LABELS, type ReaderApp, type ReadToolName } from '../../../../core/providers/reading/tools';
 import { boardMarks } from '../../../workspace/board-marks';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -34,8 +34,9 @@ const LONG_MAX = 6_000;
 const SHORT_MAX = 400;
 export const ANSWER_MAX = 60_000;
 const SEARCH_WORDS_MAX = 10;
-/** Éléments masqués d'un coup pendant une recherche. */
-const SEARCH_BATCH = 200;
+/** Éléments masqués d'un coup pendant une recherche ; la main est rendue à l'application entre deux. */
+const SEARCH_BATCH = 40;
+const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 const STATUS = { active: 'en cours', closed: 'clôturé', archived: 'archivé' } as const;
 export const UNKNOWN_PROJECT = 'Aucun projet ouvert à cette application ne porte cet identifiant. Appelez « projets » pour voir ceux qui le sont.';
@@ -75,6 +76,8 @@ export function openingRefusal(s: WorkspaceSession, p: Project): string | null {
   if (team && !team.owner) return 'Projet partagé : seule la personne responsable du projet peut l’ouvrir.';
   return null;
 }
+
+const said = (v: { label: string; value: string }): string => `${v.label} : ${v.value}`;
 
 /** Texte en cours d'écriture : les mots de la réponse d'un côté, les valeurs à masquer de l'autre. */
 class Draft {
@@ -193,18 +196,21 @@ export class ProjectReading {
     const p = await this.#required(projectId);
     const overview = (await this.call('portfolio.overview', { today: this.#today })) as PortfolioOverview;
     const row = overview.rows.find((r) => r.projectId === projectId);
+    const items = this.#itemsOf(p);
     const d = new Draft();
     this.#heading(d, p);
     d.say(`\nDate du jour : ${this.#today}. ${this.#classesLine()}`);
     if (row) {
+      const readable = new Set(items.map((i) => i.id));
+      const count = (list: readonly { id: string }[]) => list.filter((i) => readable.has(i.id)).length;
       if (row.progress.applicable) d.say(`\nAvancement : ${row.progress.value.done} terminés sur ${row.progress.value.counted}`);
-      if (row.nextMilestone.applicable && row.nextMilestone.value) {
+      if (row.nextMilestone.applicable && row.nextMilestone.value && (row.nextMilestone.value.item === null || readable.has(row.nextMilestone.value.item.id))) {
         const m = row.nextMilestone.value;
         d.say('\nProchain jalon : ').value(m.label).say(m.date ? ` le ${m.date}${m.late ? ', date dépassée' : ''}` : ', non daté');
       }
-      if (row.overdue.applicable) d.say(`\nÉléments en retard : ${row.overdue.value.length}`);
-      if (row.blocked.applicable) d.say(`\nÉléments bloqués : ${row.blocked.value.length}`);
-      if (row.pendingDecisions.applicable) d.say(`\nDécisions en attente : ${row.pendingDecisions.value.length}`);
+      if (row.overdue.applicable) d.say(`\nÉléments en retard : ${count(row.overdue.value)}`);
+      if (row.blocked.applicable) d.say(`\nÉléments bloqués : ${count(row.blocked.value)}`);
+      if (row.pendingDecisions.applicable) d.say(`\nDécisions en attente : ${count(row.pendingDecisions.value)}`);
       if (row.risks.applicable) d.say(`\nRisques ouverts : ${row.risks.value.open}`);
       // Les totaux, et le seul fait d'un dépassement, ne partent qu'avec les montants.
       if (row.budget.applicable && this.scope.classes.includes('project.amounts')) {
@@ -213,10 +219,9 @@ export class ProjectReading {
         d.say(`\nBudget : prévu ${money(b.planned)}, commandé ${money(b.committed)}, payé ${money(b.actual)}${b.overrun ? ' ; dépassé' : ''}`);
       }
     }
-    const items = this.#itemsOf(p);
     const marks = boardMarks(this.s, p.project);
     d.say('\nTypes d’éléments :');
-    for (const type of p.method.objectTypes) {
+    for (const type of this.#typesOf(p)) {
       const own = items.filter((i) => i.typeKey === type.key);
       if (own.length === 0) continue;
       d.say('\n- ').value(type.label).say(` : ${own.length}, dont ${own.filter((i) => !isClosedItem(p.method, i, marks.done.has(i.id))).length} ouverts`);
@@ -225,9 +230,14 @@ export class ProjectReading {
     return { text: d.render(this.#mask), projectIds: [projectId], items: 0 };
   }
 
-  /** Hors corbeille ; une fiche abîmée ne ferme pas la lecture des autres. */
+  /** Types qui se lisent : une réunion est un élément comme un autre pour la méthode, mais n'est jamais lue ici. */
+  #typesOf(p: OpenProject): ObjectTypeDef[] {
+    return p.method.objectTypes.filter((t) => !t.traits.includes('meeting'));
+  }
+  /** Éléments qui se lisent, hors corbeille. Un élément d'un type que la méthode ne connaît plus n'en est pas. */
   #itemsOf(p: OpenProject): Item[] {
-    return this.s.items.listReadable({ projectId: p.project.id }).filter((i) => i.deletedAt === null);
+    const types = new Set(this.#typesOf(p).map((t) => t.key));
+    return this.s.items.list({ projectId: p.project.id }).filter((i) => i.deletedAt === null && types.has(i.typeKey));
   }
 
   #facts(p: OpenProject): (item: Item) => Facts {
@@ -252,7 +262,7 @@ export class ProjectReading {
     let types: ReadonlySet<string> | null = null;
     if (a.type) {
       const wanted = normalizeLabel(a.type);
-      types = new Set(p.method.objectTypes.filter((t) => normalizeLabel(t.label) === wanted || t.key === a.type).map((t) => t.key));
+      types = new Set(this.#typesOf(p).filter((t) => normalizeLabel(t.label) === wanted || t.key === a.type).map((t) => t.key));
       if (types.size === 0) throw new ReadRefusal('Ce type d’élément n’existe pas dans ce projet. Appelez « projet » pour voir ses types.');
     }
     const factsOf = this.#facts(p);
@@ -277,7 +287,8 @@ export class ProjectReading {
   #values(d: Draft, p: OpenProject, item: Item, keys: readonly DataClassKey[], before: string): void {
     for (const v of classValuesOf(p.method, item.typeKey, item.fields)) {
       if (!keys.includes(v.key) || !this.scope.classes.includes(v.key) || !v.value.trim()) continue;
-      d.say(before).value(v.label).say(' : ').value(v.value, v.key === 'project.long-text' ? LONG_MAX : SHORT_MAX);
+      // Libellé et valeur masqués ensemble : « Mot de passe » ou « Date de naissance » dit ce qui le suit.
+      d.say(before).value(said(v), v.key === 'project.long-text' ? LONG_MAX : SHORT_MAX);
     }
   }
 
@@ -310,15 +321,17 @@ export class ProjectReading {
     };
     for (const p of open) {
       const candidates = this.#itemsOf(p).flatMap((item) => {
-        const values = [item.title, ...classValuesOf(p.method, item.typeKey, item.fields).filter((v) => this.scope.classes.includes(v.key)).map((v) => v.value)];
-        return holds([item.ref, ...values]) ? [{ item, values }] : [];
+        const own = classValuesOf(p.method, item.typeKey, item.fields).filter((v) => this.scope.classes.includes(v.key) && v.value.trim());
+        return holds([item.ref, item.title, ...own.map((v) => v.value)]) ? [{ item, values: [item.title, ...own.map(said)], heads: ['', ...own.map((v) => `${plainText(v.label)} : `)] }] : [];
       });
       for (let from = 0; from < candidates.length && !more; from += SEARCH_BATCH) {
+        await breathe();
         const batch = candidates.slice(from, from + SEARCH_BATCH);
         const masked = this.#mask(batch.flatMap((c) => c.values));
         let at = 0;
         for (const c of batch) {
-          const [title, ...rest] = masked.slice(at, (at += c.values.length));
+          // Le libellé d'un champ n'est pas un mot trouvé.
+          const [title, ...rest] = masked.slice(at, (at += c.values.length)).map((v, i) => (v.startsWith(c.heads[i]!) ? v.slice(c.heads[i]!.length) : v));
           if (!holds([c.item.ref, title!, ...rest])) continue;
           if (found.length === FOUND_MAX) {
             more = true;

@@ -173,6 +173,32 @@ describe('ce qui est lu', () => {
     for (const cache of ['maison.example', '06 12']) expect(text, cache).not.toContain(cache);
   });
 
+  it('une réunion n’est jamais lue, quelles que soient les données ouvertes', async () => {
+    const code = await ouvrir('claude', [paie], ['project.long-text', 'project.people', 'project.amounts']);
+    const r = await app.call('items.create', { projectId: paie, typeKey: 'reunion', title: 'Entretien QVX', fields: { date_reunion: '2020-01-11' } });
+    const lus = [await lire(code, 'projet', { projet: paie }), await lire(code, 'elements', { projet: paie, etat: 'tous' }), await lire(code, 'chercher', { texte: 'entretien' }), await lire(code, 'element', { projet: paie, reference: r.ref }), await lire(code, 'elements', { projet: paie, type: 'Réunion' })];
+    expect(lus.map((l) => l.isError)).toEqual([false, false, false, true, true]);
+    expect(lus.map((l) => l.text).join('\n')).not.toMatch(/QVX|Réunion/);
+  });
+
+  it('une personne ajoutée à la liste est masquée dès la lecture suivante', async () => {
+    const code = await ouvrir();
+    await app.call('items.create', { projectId: paie, typeKey: 'action', title: 'Voir Zoé Kerouac', fields: {} });
+    expect((await lire(code, 'elements', { projet: paie })).text).toContain('Kerouac');
+    await app.call('people.add', { name: 'Zoé Kerouac' });
+    expect((await lire(code, 'elements', { projet: paie })).text).not.toContain('Kerouac');
+  });
+
+  it('les signes particuliers de Word ou d’un PDF ne font passer ni numéro ni nom', async () => {
+    const code = await ouvrir('claude', [paie], ['project.long-text']);
+    const textes = ['06\u200912\u200934\u200956\u200978', '06\u201112\u201134\u201156\u201178', '06  12  34  56  78', '06/12/34/56/78', '０６１２３４５６７８', 'mia@mai\u200Bson.example', 'mia＠maison.example', 'Mia Du\u00ADrand', 'FR76\u20093000\u20096000\u20090112\u20093456\u20097890\u2009189', '12\u2009500 €'];
+    const item = await app.call('items.create', { projectId: paie, typeKey: 'action', title: 'Signes', fields: { description: textes.join(' ; ') } });
+    const { text } = await lire(code, 'element', { projet: paie, reference: item.ref });
+    const lu = /Description : (.*)/.exec(text)![1]!;
+    expect(lu.split(' ; ')).toHaveLength(textes.length);
+    for (const v of lu.split(' ; ')) expect(v).toMatch(/^(Téléphone|Courriel|Personne|IBAN|Montant) \d+$/);
+  });
+
   it('montants d’une ligne de budget et total : seulement avec l’accord', async () => {
     const ligne = await app.call('items.create', { projectId: paie, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 918273 } });
     let code = await ouvrir('claude', [paie], ['project.long-text', 'project.people']);
@@ -349,6 +375,14 @@ describe('arrêt et trace', () => {
     for (const mot of ['héliotrope', 'Appeler', site]) expect(brut).not.toContain(mot);
     const journal = db.all<{ action: string }>("SELECT action FROM events WHERE entity_id = 'lecture' ORDER BY seq").map((e) => e.action);
     expect(journal).toEqual(['providers.reading_opened', 'providers.reading_code']);
+  });
+
+  it('une suite de refus n’efface pas les lectures faites, et les demandes sont bornées', async () => {
+    const code = await ouvrir();
+    await lire(code, 'projets');
+    for (let i = 0; i < 119; i += 1) await lire(code, 'projet', { projet: 'inconnu' });
+    expect((await lire(code, 'projets')).text).toContain('Trop de lectures');
+    expect(app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM provider_reading_log WHERE outcome = 'read'")!.n).toBe(1);
   });
 
   it('sans trace possible, rien n’est rendu', async () => {

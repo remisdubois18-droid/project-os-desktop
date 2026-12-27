@@ -10,17 +10,18 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { ApiParsedParams } from '../../../../core/contracts/api';
 import type { ReadingState, ReadOutcome, ReadRecord } from '../../../../core/contracts/api/assistantReading';
-import type { ChangeNotice, Project, ProjectSummary } from '../../../../core/contracts/entities';
+import type { Project, ProjectSummary } from '../../../../core/contracts/entities';
 import { PosError } from '../../../../core/contracts/errors';
 import { newId } from '../../../../core/domain/ids';
 import { civilityNames } from '../../../../core/providers/anonymize';
 import { classNouns, readClasses, type DataClassKey } from '../../../../core/providers/data-classes';
 import { codexBlock } from '../../../../core/providers/reading/codex-config';
 import type { ReadAnswer } from '../../../../core/providers/reading/protocol';
-import { StableMask } from '../../../../core/providers/reading/stable-mask';
+import { plainText, StableMask } from '../../../../core/providers/reading/stable-mask';
 import { READER_APPS, READER_LABELS, type ReaderApp, type ReadToolName } from '../../../../core/providers/reading/tools';
 import type { BackendApp } from '../../../app/backend-app';
 import { prepareExportTarget, writeExportFile } from '../../../util/export-target';
+import { dbStamp } from '../../../db/sqlite';
 import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { knownData, type KnownForSend } from '../anonymize';
@@ -32,7 +33,10 @@ import { openingRefusal, ProjectReading, ReadRefusal, type ReadCall } from './re
 const ENTITY = 'provider';
 /** Identifiant des avis et des lignes du Journal de cette lecture. */
 export const READING_ENTITY = 'lecture';
-const LOG_MAX = 5_000;
+/** Refus et lectures sont bornés à part : une suite de refus n'efface pas la trace de ce qui a été lu. */
+const LOG_MAX = { read: 20_000, refused: 1_000 } as const;
+/** Lectures par minute, toutes applications ensemble. */
+const PER_MINUTE = 120;
 const LOG_SHOWN = 200;
 const PORTS = { from: 20_000, to: 40_000 };
 const PORT_TRIES = 20;
@@ -43,6 +47,7 @@ const RETRY_DOOR_MS = 30_000;
 
 const CUT = 'L’accès a été coupé ou modifié dans Project OS pendant la lecture. Rien n’est rendu.';
 const BUSY = 'Project OS enregistre des changements. Recommencez dans un instant.';
+const TOO_MANY = 'Trop de lectures en une minute. Attendez un instant, puis demandez moins de choses à la fois.';
 const FAILED = 'Project OS n’a pas pu faire cette lecture. Recommencez, puis regardez Project OS si cela continue.';
 
 interface AccessRow {
@@ -72,16 +77,14 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 export class ReadingService {
   readonly #door: ReadingDoor;
   #mask = new StableMask();
-  #known: { version: number; key: string; data: KnownForSend } | null = null;
-  /** Avance à chaque changement de données. */
-  #version = 0;
+  #known: { stamp: string; key: string; data: KnownForSend } | null = null;
+  #recent: number[] = [];
   /** Avance à chaque changement d'accès : une lecture commencée avant ne rend rien. */
   #accessTurn = 0;
   /** Accès coupés, même si l'écriture du réglage a échoué. */
   readonly #cut = new Set<ReaderApp>();
   #blocked = false;
   #disposed = false;
-  readonly #off: () => void;
   readonly #retry: NodeJS.Timeout;
 
   constructor(
@@ -90,10 +93,6 @@ export class ReadingService {
     private readonly call: ReadCall,
   ) {
     this.#door = new ReadingDoor({ hashOf: (a) => this.#hashOf(a) }, (a, tool, args) => this.#read(a, tool, args), app.opts.appVersion);
-    this.#off = app.onChange((notices: ChangeNotice[]) => {
-      // Ses propres traces ne changent aucune donnée lue.
-      if (notices.some((n) => n.entityKind !== ENTITY)) this.#version += 1;
-    });
     this.#retry = setInterval(() => {
       if (this.#blocked) void this.settle();
     }, RETRY_DOOR_MS);
@@ -104,7 +103,6 @@ export class ReadingService {
     this.#disposed = true;
     this.#accessTurn += 1;
     clearInterval(this.#retry);
-    this.#off();
     this.#door.close();
     this.#known = null;
     this.#mask = new StableMask();
@@ -291,9 +289,10 @@ export class ReadingService {
   /** Coupe d'abord, en mémoire ; les écritures suivent. */
   async close(app: ReaderApp | undefined): Promise<{ state: ReadingState; leftInChatGpt: boolean }> {
     const apps = (app ? [app] : READER_APPS).filter((a) => this.#row(a) || this.#station?.apps[a]);
+    const port = this.#station?.port;
     this.#accessTurn += 1;
     for (const a of apps) this.#cut.add(a);
-    const leftInChatGpt = apps.includes('chatgpt') && !removeFromChatGpt();
+    const leftInChatGpt = apps.includes('chatgpt') && port !== undefined && !removeFromChatGpt(port);
     try {
       // L'un ou l'autre suffit à couper : l'échec du premier n'empêche pas le second.
       try {
@@ -331,17 +330,22 @@ export class ReadingService {
   }
 
   async #readOnce(app: ReaderApp, tool: ReadToolName, args: unknown): Promise<ReadAnswer> {
+    const now = performance.now();
+    this.#recent = this.#recent.filter((t) => now - t < 60_000);
+    if (this.#recent.length >= PER_MINUTE) return { text: TOO_MANY, isError: true };
+    this.#recent.push(now);
     for (let i = 0; i < READ_TRIES; i += 1) {
       if (!(await this.#calm())) return { text: BUSY, isError: true };
       const turn = this.#accessTurn;
-      const version = this.#version;
+      // Toute écriture de la base change la marque, annoncée ou non : une personne ajoutée à la liste, par exemple.
+      const stamp = this.#stamp();
       const row = this.#access(app);
       if (this.#gone() || !row) return { text: CUT, isError: true };
       const scope = { app, projectIds: idsIn(row.projects), classes: readClasses(row.classes) };
       let answer: ReadAnswer;
       let trace: { projectIds: string[]; items: number };
       try {
-        const known = await this.#knownFor(scope.projectIds);
+        const known = await this.#knownFor(scope.projectIds, stamp);
         const r = await new ProjectReading(this.s, this.call, scope, known, this.#mask).run(tool, args);
         answer = { text: r.text, isError: false };
         trace = { projectIds: r.projectIds, items: r.items };
@@ -351,9 +355,11 @@ export class ReadingService {
         trace = { projectIds: [], items: 0 };
       }
       if (this.#gone() || turn !== this.#accessTurn) return { text: CUT, isError: true };
-      if (this.s.inBatch || version !== this.#version) continue;
+      if (this.s.inBatch || stamp !== this.#stamp()) continue;
       // La trace d'abord : sans elle, rien n'est rendu.
       this.#log(app, tool, trace, answer);
+      // Sa propre trace ne change aucune donnée lue.
+      if (this.#known?.stamp === stamp) this.#known.stamp = this.#stamp();
       return answer;
     }
     return { text: BUSY, isError: true };
@@ -365,17 +371,21 @@ export class ReadingService {
     return !this.#gone();
   }
 
-  async #knownFor(projectIds: readonly string[]): Promise<KnownForSend> {
+  #stamp(): string {
+    return `${dbStamp(this.s.db)}|${this.s.actor.name}`;
+  }
+  async #knownFor(projectIds: readonly string[], stamp: string): Promise<KnownForSend> {
     const key = projectIds.join();
-    if (this.#known?.version === this.#version && this.#known.key === key) return this.#known.data;
-    const version = this.#version;
+    if (this.#known?.stamp === stamp && this.#known.key === key) return this.#known.data;
     // Une liste, même d'un seul projet : les noms de tous les projets de l'Espace de travail sont reconnus.
     const data = await knownData(this.s, this.call, projectIds);
     // Un nom annoncé par « M. » ou « Mme » dans un élément est masqué aussi là où il est écrit sans.
     const said = new Set(data.wholeNames);
-    for (const id of projectIds) for (const item of this.s.items.listReadable({ projectId: id })) for (const v of [item.title, ...Object.values(item.fields)]) if (typeof v === 'string') for (const n of civilityNames(v)) said.add(n);
-    const full = { ...data, wholeNames: [...said] };
-    this.#known = { version, key, data: full };
+    for (const id of projectIds) for (const item of this.s.items.list({ projectId: id })) for (const v of [item.title, ...Object.values(item.fields)]) if (typeof v === 'string') for (const n of civilityNames(v)) said.add(n);
+    // Mêmes signes que dans le texte où ils sont cherchés.
+    const plain = (names: Iterable<string>) => [...new Set([...names].map(plainText))].filter(Boolean);
+    const full = { ...data, people: data.people.map(plain).filter((g) => g.length > 0), wholeNames: plain(said) };
+    this.#known = { stamp, key, data: full };
     return full;
   }
 
@@ -393,7 +403,8 @@ export class ReadingService {
         answer.text.length,
         answer.isError ? 'refused' : 'read',
       );
-      this.s.db.run('DELETE FROM provider_reading_log WHERE id IN (SELECT id FROM provider_reading_log ORDER BY at DESC, id DESC LIMIT -1 OFFSET ?)', LOG_MAX);
+      const outcome: ReadOutcome = answer.isError ? 'refused' : 'read';
+      this.s.db.run('DELETE FROM provider_reading_log WHERE id IN (SELECT id FROM provider_reading_log WHERE outcome = ? ORDER BY at DESC, id DESC LIMIT -1 OFFSET ?)', outcome, LOG_MAX[outcome]);
       this.s.notify({ entityKind: ENTITY, entityId: READING_ENTITY, projectId: null, action: 'providers.reading_read' });
     });
   }
