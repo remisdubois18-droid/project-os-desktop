@@ -1,6 +1,6 @@
 /**
  * Images `img-*` de la création de modèles (`docs/guide/08-documents-modeles.md`) : un modèle Word et un message en cours d'écriture,
- * puis l'accueil « Créer » qui les reprend.
+ * une diapositive libre et la charte des documents, puis l'accueil « Créer » qui reprend les deux premiers.
  */
 import { expect, test } from '@playwright/test';
 import { launch, sandbox } from './app';
@@ -51,6 +51,32 @@ test('images du guide : créer un modèle Word, un message, accueil du Studio', 
     await expect(page.locator('.studio-home-title')).toHaveText(['Point du lundi', 'Note de lancement']);
     await reposer(page);
     await photoGuide(page, 'img-creer');
+
+    // Après l'accueil : son image reste celle de deux modèles.
+    await page.locator('main [data-create="pptx"]').click();
+    await fenetre.getByLabel(/^Nom du modèle/).fill('Point au comité');
+    await fenetre.getByRole('button', { name: 'Créer et écrire' }).click();
+    await page.getByTestId('template-add-slide').click();
+    await page.getByRole('menuitem', { name: 'Diapositive libre' }).click();
+    await page.getByRole('button', { name: /^Messages et frise/ }).click();
+    await page.getByLabel('Titre de la diapositive').fill('Où en est le projet');
+    const blocs = page.locator('[data-free-block]');
+    for (const [i, texte] of ['Le calendrier tient', 'Deux décisions à prendre', 'Budget respecté'].entries()) {
+      await blocs.nth(i).click();
+      await blocs.nth(i).click();
+      await page.keyboard.type(texte);
+      await page.keyboard.press('Escape');
+    }
+    await reposer(page);
+    await photoGuide(page, 'img-diapositive-libre');
+    await page.keyboard.press('Control+s');
+    await expect(page.locator('.template-editor-head')).toContainText('Tout est enregistré');
+
+    await rubrique(page, 'Charte');
+    await page.getByRole('button', { name: 'Affirmé' }).click();
+    await page.getByRole('textbox', { name: 'Pied de page À gauche' }).fill('Service Projets');
+    await reposer(page);
+    await photoGuide(page, 'img-charte');
   } finally {
     await app.close();
   }

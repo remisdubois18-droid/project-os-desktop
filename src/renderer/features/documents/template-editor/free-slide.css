@@ -12,7 +12,7 @@
 .template-slide.free-canvas { display: block; container-type: inline-size; margin-bottom: 6px; padding: 0; overflow: hidden; border-top-width: 1px; }
 .free-canvas:focus { outline: none; }
 .free-title { position: absolute; top: 5.33%; left: 3.75%; width: 92.5%; }
-.template-slide .free-title :is(input, .slot-input-shown) { padding: 0.4em 0.35em; border-bottom: 0.13em solid var(--template-second, var(--template-accent)); border-radius: 0; font-size: inherit; }
+.template-slide .free-title .template-slide-title:is(input, .slot-input-shown) { padding: 0.4em 0.35em; border-bottom: 0.13em solid var(--template-second); border-radius: 0; font-size: inherit; }
 .free-canvas > .template-slide-logo { max-height: 5%; }
 
 [data-free-block] { position: absolute; display: block; cursor: move; touch-action: none; user-select: none; }
@@ -28,6 +28,7 @@
 .free-guide { position: absolute; z-index: 3; border-top: 1px dashed var(--template-accent); border-left: 1px dashed var(--template-accent); pointer-events: none; }
 
 .free-text, .free-text .slot-input, .free-text textarea { width: 100%; height: 100%; }
+.free-text[data-bold] { font-weight: var(--weight-strong); }
 .free-text :is(textarea, .slot-input-shown) { box-sizing: border-box; padding: 0.3em 0.6em; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; font-family: var(--template-text-font); line-height: 1.2; text-align: inherit; resize: none; }
 .free-text textarea::placeholder { color: inherit; opacity: 0.65; }
 /* Le calque cache le nom écrit dessous : il prend le fond du bloc. */
@@ -50,7 +51,7 @@
 .free-axis { fill: none; stroke: var(--sheet-ink-2); stroke-width: 0.6; }
 .free-line { fill: none; stroke: var(--template-accent); stroke-width: 1.8; }
 .free-timeline { position: relative; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; height: 100%; text-align: center; }
-.free-timeline::before { position: absolute; top: 38%; right: 0; left: 0; border-top: 3px solid var(--template-second, var(--template-accent)); content: ''; }
+.free-timeline::before { position: absolute; top: 38%; right: 0; left: 0; border-top: 3px solid var(--template-second); content: ''; }
 .free-timeline > div { position: relative; display: grid; grid-template-rows: 38% auto auto; align-content: start; overflow: hidden; }
 .free-timeline strong { align-self: end; padding-bottom: 1em; }
 .free-timeline .free-mark { position: absolute; top: 38%; left: 50%; width: 1.3em; height: 1.3em; border: 2px solid var(--paper); border-radius: 50%; background: var(--template-accent); translate: -50% -50%; }

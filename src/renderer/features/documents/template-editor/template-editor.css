@@ -3,7 +3,7 @@
 .template-editor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
 .template-editor-head h1 { margin: 0; font-size: var(--size-title); }
 .template-editor-body { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; align-items: start; }
-.template-canvas { --template-accent: var(--primary); --template-title-font: var(--font-ui); --template-text-font: var(--font-ui); min-width: 0; padding: 4px 18px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.template-canvas { --template-accent: var(--primary); --template-second: var(--primary); --template-on-accent: var(--paper); --template-title-font: var(--font-ui); --template-text-font: var(--font-ui); min-width: 0; padding: 4px 18px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .template-canvas .page-plan { display: none; }
 .template-side { position: sticky; top: 0; max-height: calc(100vh - 170px); overflow-y: auto; }
 .template-data { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
