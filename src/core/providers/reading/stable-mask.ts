@@ -25,7 +25,7 @@ export function plainText(v: string): string {
     .replace(/[\u00BC-\u00BE\u2150-\u215E]/g, (f) => ` ${f.normalize('NFKC').replace('\u2044', '/')}`)
     .normalize('NFKC')
     .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
-    .replace(/[\p{Cf}\u034F\u115F\u1160\u3164\uFE00-\uFE0F]/gu, '')
+    .replace(/[\p{Cf}\u115F\u1160\u3164]|\u034F|[\uFE00-\uFE0F]/gu, '')
     .replace(/\p{Zs}+/gu, ' ')
     .replace(/[\u2010-\u2015\u2212]/g, '-')
     .replace(/(?<!\d)0[1-9](?:\/\d{2}){4}(?!\d)/g, (n) => n.replaceAll('/', ' '))
