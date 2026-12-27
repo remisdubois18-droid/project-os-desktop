@@ -21,6 +21,7 @@ import { planProjectCopy, type ProjectCopyPlan, type SourceItem } from '../domai
 import type { TaskScheduling } from '../domain/task-constraint';
 import type { DetailedCopyList } from '../domain/card-copy';
 import type { WorkCalendar } from '../domain/workdays';
+import { isLinkField } from '../domain/link-fields';
 import { closeNames } from '../people';
 import { dateOf, isProjectStart, onWorkday } from './days';
 import { heldBy } from './edit';
@@ -52,7 +53,7 @@ function fitValues(defs: readonly FieldDef[], from: Kept, targets: ReadonlySet<s
   const out: Kept = { fields: {}, days: {}, people: {}, refs: {} };
   for (const [key, value] of Object.entries(from.fields)) {
     const def = byKey.get(key);
-    const isPlain = def !== undefined && def.type !== 'date' && def.type !== 'reference' && !isPersonField(def);
+    const isPlain = def !== undefined && def.type !== 'date' && !isLinkField(def) && def.type !== 'file' && !isPersonField(def);
     const read = isPlain ? normalizeFieldValue(def, value) : null;
     if (read && !read.issue && read.value !== null) out.fields[key] = read.value;
     else lost.values += 1;
@@ -71,8 +72,11 @@ function fitValues(defs: readonly FieldDef[], from: Kept, targets: ReadonlySet<s
     lost.values += roles.length - out.people[key].length;
   }
   for (const [key, target] of Object.entries(from.refs)) {
-    if (byKey.get(key)?.type === 'reference' && targets.has(target)) out.refs[key] = target;
-    else lost.values += 1;
+    const type = byKey.get(key)?.type;
+    const known = [target].flat().filter((t) => targets.has(t));
+    const kept = type === 'references' ? known : type === 'reference' ? known.slice(0, 1) : [];
+    if (kept.length > 0) out.refs[key] = type === 'references' ? kept : kept[0]!;
+    lost.values += [target].flat().length - kept.length;
   }
   return out;
 }
@@ -197,7 +201,7 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
   const place = (i: ProjectTemplateItem): void => {
     if (waiting.has(i.key)) return;
     waiting.add(i.key);
-    const cited = typeOf.get(i.typeKey)!.fields.flatMap((f) => (f.type === 'reference' && (f.required || f.requiredWhen) ? (i.refs[f.key] ?? []) : []));
+    const cited = typeOf.get(i.typeKey)!.fields.flatMap((f) => (isLinkField(f) && (f.required || f.requiredWhen) ? (i.refs[f.key] ?? []) : []));
     for (const k of [...(i.parent === undefined ? [] : [i.parent]), ...cited]) place(itemOf.get(k)!);
     inOrder.add(i);
   };

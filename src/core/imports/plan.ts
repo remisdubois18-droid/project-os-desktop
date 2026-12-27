@@ -26,6 +26,7 @@ import { formatCount, type CsvTable } from './csv';
 import { importTargets, planningRowNumber, statePath, suggestMapping } from './mapping';
 import { formatNumber } from '../domain/number-format';
 import { isAmbiguousSlashDate, isAmbiguousThousands, parseDate, parseNumber, slashDateOrder } from '../domain/values';
+import { isLinkField, linkedIds } from '../domain/link-fields';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
 import { followedPeriods, PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, planningReturn, returnedFields, type Period } from './planning-return';
 import { assignProgress, SUMMARY_HEADER } from './progress';
@@ -305,8 +306,7 @@ export function buildPlan(input: PlanInput): Plan {
     return it ? { id: it.id, typeKey: it.typeKey } : null;
   };
   const refLabel = (id: FieldValue | undefined): string => {
-    if (typeof id !== 'string') return '';
-    return input.existing.find((i) => i.id === id)?.ref ?? id;
+    return linkedIds(id).map((x) => input.existing.find((i) => i.id === x)?.ref ?? x).join(', ');
   };
 
   const dateMessages = ambiguousDateMessages(table, mapping, targetByKey);
@@ -385,7 +385,7 @@ export function buildPlan(input: PlanInput): Plan {
         // Date lisible dans les deux sens : lue jour/mois comme toujours, mais visible (canal d'avertissements existant ; non bloquant).
         if (!read.error && dateMessages.has(key) && isAmbiguousSlashDate(trimmed)) warn('method_rule', dateMessages.get(key)!);
         if (!read.error && numberMessages.has(key) && isAmbiguousThousands(trimmed)) warn('method_rule', numberMessages.get(key)!);
-        cells.push({ target: key, label: t.label, raw, display: fd.type === 'reference' ? refLabel(read.value) : read.display });
+        cells.push({ target: key, label: t.label, raw, display: isLinkField(fd) ? refLabel(read.value) : read.display });
       }
     });
 
@@ -524,7 +524,7 @@ export function buildPlan(input: PlanInput): Plan {
           continue;
         }
         const f = rowType.fields.find((x) => x.key === k);
-        const show = (x: FieldValue | undefined) => (f?.type === 'reference' ? refLabel(x) : displayValue(f, x ?? null));
+        const show = (x: FieldValue | undefined) => (f && isLinkField(f) ? refLabel(x) : displayValue(f, x ?? null));
         changes.push({ label: f?.label ?? k, before: show(current.fields[k]), after: show(v) });
       }
       // Choix qui ne va plus avec la liste dont il dépend (D-595) : l'écriture le videra, l'aperçu le dit.

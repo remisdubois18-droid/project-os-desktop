@@ -4,6 +4,7 @@ import { plural } from '../../../components/text';
 export const SWITCH_LABEL = 'Affichage de la liste';
 export const SWITCH_LIST = 'Liste';
 export const SWITCH_TREE = 'Arbre';
+export const SWITCH_GALLERY = 'Galerie';
 export const TREE_LABEL = 'Découpage du projet';
 export const COL_NUMBER = 'N°';
 export const COL_LOAD = 'Charge cumulée';

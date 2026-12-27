@@ -11,6 +11,7 @@ import { isIsoDate } from './dates';
 import { shownField } from './amount-fields';
 import { displayValue } from './fields';
 import { findState, findType, findWorkflow } from './method-model';
+import { isLinkField, linkedIds } from './link-fields';
 
 export const ROLLUP_MODULE = 'rollup';
 export const rollupColumn = (key: string): string => `${ROLLUP_MODULE}.${key}`;
@@ -84,7 +85,7 @@ function related(def: MethodDefinition, r: RollupDef, items: readonly Source[], 
       add(l.toId, counted.get(l.fromId));
     }
   } else {
-    for (const i of counted.values()) add(r.via === 'children' ? i.parentId : i.fields[r.via.reference], i);
+    for (const i of counted.values()) for (const owner of r.via === 'children' ? [i.parentId] : linkedIds(i.fields[r.via.reference])) add(owner, i);
   }
   return new Map([...out].map(([id, own]) => [id, [...own.values()]]));
 }
@@ -161,7 +162,7 @@ export function rollupProblems(def: MethodDefinition, r: RollupDef, owner?: Obje
     const { reference } = r.via;
     const f = type.fields.find((x) => x.key === reference);
     if (!f) out.push(`Le total « ${r.label} » passe par un champ absent du type « ${type.label} » : ${reference}.`);
-    else if (f.type !== 'reference') out.push(`Le total « ${r.label} » passe par « ${f.label} », qui n’est pas une référence.`);
+    else if (!isLinkField(f)) out.push(`Le total « ${r.label} » passe par « ${f.label} », qui n’est pas une référence.`);
     // Sinon le total resterait vide : ce champ ne désigne jamais un élément de ce type.
     else if (owner && f.refType !== owner.key) out.push(`Le total « ${r.label} » passe par « ${f.label} », qui ne mène pas au type « ${owner.label} ».`);
   }

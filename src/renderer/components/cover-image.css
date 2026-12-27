@@ -1,0 +1,5 @@
+@layer ecrans {
+/* Image jointe : couverture du Kanban (D-552), champ « Fichier ou image » (D-731), galerie (D-734). */
+.kanban-cover-image { display: block; width: 100%; height: 120px; overflow: hidden; background: var(--surface-2); }
+.kanban-cover-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+}

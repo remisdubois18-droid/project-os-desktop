@@ -14,6 +14,7 @@ import { availableColumns, groupChoices, type GroupChoice } from './list-display
 import { findType, findWorkflow } from './method-model';
 import { DEFAULT_VIEW_TABLE_OPTIONS, type ViewTableOptions } from './view-table';
 import type { ViewScope } from './view-scope';
+import { isLinkField } from './link-fields';
 import { describeCondition } from '../studio/condition-builder';
 
 export { inPeriod, viewShows, type ViewScope } from './view-scope';
@@ -72,14 +73,14 @@ export const scopeFor = (view: ViewScope, partialCopy: boolean): ViewScope => ({
 
 /** Regroupements que la méthode peut choisir : ceux de l'écran, sans l'étiquette, qui appartient au projet. Vide : ce genre de vue ne se regroupe pas. */
 export function startGroups(def: MethodDefinition, view: ViewDef): GroupChoice[] {
-  if (view.kind === 'list') return groupChoices(def, view, false).filter((g) => g.key !== 'none');
+  if (view.kind === 'list' || view.kind === 'gallery') return groupChoices(def, view, false).filter((g) => g.key !== 'none');
   if (view.kind === 'kanban') return axisChoices({ def, typeKeys: view.typeKeys, labels: [] });
   return [];
 }
 
 /** Colonnes sur lesquelles une liste peut être triée au départ ; une colonne de la vue dont le champ n'existe plus ne compte pas. */
 export function startSorts(def: MethodDefinition, view: ViewDef): string[] {
-  if (view.kind !== 'list') return [];
+  if (view.kind !== 'list' && view.kind !== 'gallery') return [];
   const { columns: _c, ...bare } = view;
   const known = new Set(['ref', 'title', 'state', 'phase', ...viewFields(def, view).map((f) => f.key), ...availableColumns(def, bare)]);
   return availableColumns(def, view).filter((c) => known.has(c));
@@ -115,7 +116,7 @@ function wanted(c: Condition): { field: string; value: string | number | boolean
 /** Le champ accepte-t-il cette valeur ? Un choix retiré de la liste, ou d'un autre genre, serait refusé à la création. */
 function accepts(f: FieldDef, value: string | number | boolean): boolean {
   // Un élément cité par une condition appartient à un autre projet, ou n'existe plus.
-  if (f.formula || f.type === 'reference' || f.options?.some((o) => o.key === value && o.retired)) return false;
+  if (f.formula || isLinkField(f) || f.type === 'file' || f.options?.some((o) => o.key === value && o.retired)) return false;
   return normalizeFieldValue(f, isListField(f) ? [value] : value).issue === undefined;
 }
 
@@ -143,12 +144,13 @@ export function startFields(def: MethodDefinition, view: ViewDef, typeKey: strin
 
 /** Réglages de départ sans ce que la vue ne propose plus (champ retiré, genre ou types changés) ; la condition, elle, reste à corriger. */
 export function withoutLostStart(def: MethodDefinition, view: ViewDef): ViewDef {
-  const { sort, groupBy, hideClosed, showPeriod, ...rest } = view;
+  const { sort, groupBy, hideClosed, showPeriod, imageField, ...rest } = view;
   return {
     ...rest,
     ...(showPeriod && periodFields(def, view).some((f) => f.key === showPeriod.field) ? { showPeriod } : {}),
+    ...(imageField && def.objectTypes.some((t) => view.typeKeys.includes(t.key) && t.fields.some((f) => f.key === imageField && f.type === 'file')) ? { imageField } : {}),
     ...(sort && startSorts(def, view).includes(sort.key) ? { sort } : {}),
     ...(groupBy && startGroups(def, view).some((g) => g.key === groupBy) ? { groupBy } : {}),
-    ...(hideClosed && view.kind === 'list' ? { hideClosed } : {}),
+    ...(hideClosed && (view.kind === 'list' || view.kind === 'gallery') ? { hideClosed } : {}),
   };
 }

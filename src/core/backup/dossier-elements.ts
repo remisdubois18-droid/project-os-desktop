@@ -12,6 +12,7 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import { renderPlain } from '../domain/rich-text';
 import { CONSTRAINT_LABELS, type ConstraintType } from '../domain/task-constraint';
 import { plural } from '../domain/text';
+import { isLinkField, linkedIds } from '../domain/link-fields';
 import { meetingTypeOf, resolveMeetingsConfig } from '../meetings/config';
 import { participantsBody } from '../meetings/minutes';
 import { escapeXml } from '../documents/xml';
@@ -76,7 +77,7 @@ export function dossierElements(input: DossierElementsInput): DossierElements {
   const value = (f: FieldDef, fields: FieldValues): string => {
     const v = fields[f.key];
     if (v === undefined || v === null || v === '') return '';
-    if (f.type === 'reference') return name(String(v)) || 'élément retiré';
+    if (isLinkField(f)) return linkedIds(v).map((id) => name(id) || 'élément retiré').join(', ');
     const text = displayValue(f, v);
     return f.type === 'longtext' ? renderPlain(text) : text;
   };

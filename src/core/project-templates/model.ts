@@ -21,6 +21,7 @@ import { LABEL_NAME_MAX } from '../domain/labels';
 import { LAG_MAX, LAG_MIN } from '../domain/link-timing';
 import { PROJECT_COPY_ITEMS_MAX } from '../domain/project-copy';
 import { CONSTRAINT_TYPES, needsDate } from '../domain/task-constraint';
+import { REFERENCES_MAX } from '../domain/link-fields';
 
 export const PROJECT_TEMPLATE_TITLE_MAX = 200;
 export const PROJECT_TEMPLATE_ITEMS_MAX = PROJECT_COPY_ITEMS_MAX;
@@ -48,7 +49,7 @@ export const projectTemplateItemSchema = z.strictObject({
   days: daysSchema,
   people: peopleSchema,
   /** Champs « lien vers un élément » : clé d'un autre élément du modèle. */
-  refs: z.record(methodKey, localKey),
+  refs: z.record(methodKey, z.union([localKey, z.array(localKey).min(1).max(REFERENCES_MAX)])),
   phase: methodKey.nullable(),
   methodElement: keySchema.max(64).optional(),
   parent: localKey.optional(),
@@ -104,7 +105,7 @@ function incoherence(t: ProjectTemplateContent): string | null {
       if (!items.has(i.parent)) return `« ${i.title} » est rangé dans un élément qui n’existe pas.`;
       parents.set(i.key, [i.parent]);
     }
-    if (Object.values(i.refs).some((k) => !items.has(k))) return `« ${i.title} » cite un élément qui n’existe pas.`;
+    if (Object.values(i.refs).flat().some((k) => !items.has(k))) return `« ${i.title} » cite un élément qui n’existe pas.`;
     if (i.labels.some((l) => !labels.has(l))) return `« ${i.title} » porte une étiquette qui n’existe pas.`;
     const c = i.scheduling?.constraint;
     if (c && needsDate(c.type) !== (c.day !== null)) return `la contrainte de « ${i.title} » n’est pas complète.`;

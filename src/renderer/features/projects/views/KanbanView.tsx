@@ -381,6 +381,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const axisCtx: AxisContext = {
     def, typeKeys: view.typeKeys, cards: shownColumns.flatMap((c) => c.cards), late, today, isWorkday: workdayOf,
     labels: (known ?? []).filter((l) => l.id !== boardLabel),
+    linkable: new Map(ctx.items.map((i) => [i.id, i])),
     labelIdsOf: (id) => filterEnv.labelIdsOf(id).filter((l) => l !== boardLabel),
   };
   const axes = axisChoices(axisCtx);

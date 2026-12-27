@@ -239,5 +239,19 @@ export function convertCell(def: FieldDef, raw: string, ctx: ConvertContext = {}
       if (def.refType && found.typeKey !== def.refType) return ko(`${label} : « ${text} » n’est pas du type attendu.`);
       return { value: found.id, display: text.toUpperCase(), error: null, unknown: [] };
     }
+    case 'references': {
+      const refs = [...new Set(text.split(/[,;|\r\n]/).map((x) => x.trim()).filter(Boolean))];
+      const ids: string[] = [];
+      for (const ref of refs) {
+        const found = ctx.lookupRef?.(ref) ?? null;
+        if (!found) return ko(`${label} : aucun élément de référence « ${ref} » dans le projet.`);
+        if (def.refType && found.typeKey !== def.refType) return ko(`${label} : « ${ref} » n’est pas du type attendu.`);
+        ids.push(found.id);
+      }
+      const read = ok(ids);
+      return read.error ? read : { ...read, display: refs.map((r) => r.toUpperCase()).join(', ') };
+    }
+    case 'file':
+      return ko(`${label} : un fichier se joint depuis la fiche de l’élément, pas depuis un tableau.`);
   }
 }

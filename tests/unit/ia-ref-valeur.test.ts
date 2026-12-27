@@ -35,8 +35,8 @@ const context = (over: Partial<Parameters<typeof buildFillContext>[0]> = {}) =>
   buildFillContext({ ref: 'T-1', typeLabel: 'Tâche', title: 'Écrire le courrier', stateLabel: null, fieldLabel: 'Élément du carnet', fieldType: 'reference', current: null, instruction: null, today: '2026-12-24', token: TOKEN, candidates: [{ ref: 'H-12', title: 'Refonte de l’accueil' }, { ref: 'H-13', title: 'Annuaire' }], ...over });
 
 describe('types remplissables', () => {
-  it('tous les types de champ, « référence » comprise, avec une consigne de forme chacun', () => {
-    expect([...FILLABLE_TYPES].sort()).toEqual([...FIELD_TYPES].sort());
+  it('tous les types de champ, « référence » comprise, avec une consigne de forme chacun ; ni fichier, ni plusieurs éléments (D-731, D-732)', () => {
+    expect([...FILLABLE_TYPES].sort()).toEqual(FIELD_TYPES.filter((t) => t !== 'file' && t !== 'references').sort());
     expect(FILL_TYPE_HINTS.reference).toContain('la référence d’un seul élément de la liste');
     expect(FILL_SYSTEM).toContain('référence recopiée de la liste');
     expect(FILL_LIST_MAX).toBe(200);

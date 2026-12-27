@@ -602,7 +602,8 @@ Les lignes répondent à une question précise : qui fait quoi, ou qu’est-ce q
 3. Cliquez sur **Fermer**.
 
 Vous pouvez ranger par responsable, priorité, échéance, étiquette, type ou étape.
-Les champs de votre méthode servent aussi : listes de choix, personnes, oui ou non.
+Les champs de votre méthode servent aussi : listes de choix, personnes, oui ou non, éléments reliés.
+Par exemple, un tableau rangé par sprint ou par lot a une ligne pour chacun.
 
 ![Un Kanban rangé par responsable : une ligne pour chaque personne](images/img-kanban-lignes.webp)
 
@@ -621,10 +622,12 @@ Au clavier, utilisez **Alt + Maj + ↑** ou **Alt + Maj + ↓**. Une carte ajout
 | Échéance | « Aujourd’hui » et « Demain » donnent ce jour. « Cette semaine » et « Semaine prochaine » donnent en général le vendredi |
 | Étiquette | L’étiquette de la nouvelle ligne remplace celle de la ligne quittée |
 | Champ à plusieurs personnes | La nouvelle personne remplace celle de la ligne quittée. Les autres personnes restent |
+| Champ qui relie un élément | La carte désigne l’élément de la nouvelle ligne. Si le champ en relie plusieurs, les autres restent |
 
 **À savoir :**
 
-- Une carte qui cite plusieurs personnes dans un même champ apparaît dans la ligne de chacune. Il en va de même pour ses étiquettes.
+- Une carte qui cite plusieurs personnes dans un même champ apparaît dans la ligne de chacune. Il en va de même pour ses étiquettes et ses éléments reliés.
+- Un champ qui peut désigner plus de 30 éléments ne montre que les lignes qui ont une carte.
 - « En retard », « Date passée » et « Plus tard » ne reçoivent pas de carte : changez plutôt la date dans la fiche.
 - Une carte à plusieurs étiquettes ne va pas dans « Sans étiquette » : retirez-les d’abord avec **Étiquettes…**.
 - Le type d’une carte ne se change pas en la déplaçant. Quand un déplacement est refusé, l’écran dit pourquoi.
