@@ -3,7 +3,7 @@
  * Aucune logique métier ici : elle vit dans src/backend et src/core.
  */
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, powerMonitor, protocol, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
-import { userInfo } from 'node:os';
+import { networkInterfaces, userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { BackendClient } from './backend-client';
 import { forkBackendProcess, type BackendProcess } from './backend-host';
@@ -30,7 +30,8 @@ import { cleanStalePrivateDirs } from '../backend/util/private-dir';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { CloseFlush } from './close-flush';
 import { LOCK_TICK_MS, ShelterRequest, WorkspaceLock } from './workspace-lock';
-import { cutNameLookups } from './name-lookups';
+import { cutNameLookups, withNameLookups } from './name-lookups';
+import { proxyFinder, PROXY_SESSION } from './proxy-finder';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, nativeModuleProblem, noNetworkProxy, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
 import { handleInterface, INTERFACE_SCHEME_PRIVILEGES, interfaceUrl } from './interface-protocol';
 import { adoptFileStorage, hasBrowserStorage } from './interface-storage';
@@ -855,6 +856,13 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       pdfTextReader: new ElectronPdfTextReader(),
       readOne: readOneInPage,
       convertXlsb: convertXlsbInPage,
+      // D-652 : session en mémoire, sans aucune page, qui suit le proxy du poste (celle de l'interface n'a pas de réseau).
+      findProxy: proxyFinder({
+        resolve: (url) => session.fromPartition(PROXY_SESSION, { cache: false }).resolveProxy(url),
+        reload: () => session.fromPartition(PROXY_SESSION, { cache: false }).forceReloadProxyConfig(),
+        network: () => JSON.stringify(Object.values(networkInterfaces()).flat().filter((a) => a && !a.internal).map((a) => a!.address).sort()),
+        withNames: withNameLookups,
+      }),
     });
     await started.start(
       {
