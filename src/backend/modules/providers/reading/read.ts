@@ -322,7 +322,7 @@ export class ProjectReading {
     for (const p of open) {
       const candidates = this.#itemsOf(p).flatMap((item) => {
         const own = classValuesOf(p.method, item.typeKey, item.fields).filter((v) => this.scope.classes.includes(v.key) && v.value.trim());
-        return holds([item.ref, item.title, ...own.map((v) => v.value)]) ? [{ item, values: [item.title, ...own.map(said)], heads: ['', ...own.map((v) => `${plainText(v.label)} : `)] }] : [];
+        return holds([item.ref, item.title, ...own.map((v) => v.value)].map(plainText)) ? [{ item, values: [item.title, ...own.map(said)], heads: ['', ...own.map((v) => `${plainText(v.label)} : `)] }] : [];
       });
       for (let from = 0; from < candidates.length && !more; from += SEARCH_BATCH) {
         await breathe();

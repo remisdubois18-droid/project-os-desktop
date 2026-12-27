@@ -2,6 +2,12 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
+## 0.10.4 — en préparation
+
+### Assistant IA
+
+- Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous ouvrez dans **Paramètres**, « Lecture par Claude et ChatGPT ». Coupé par défaut, lecture seule, chaque lecture est inscrite, et « Tout couper » arrête tout.
+
 ## 0.10.3 — en préparation
 
 ### Assistant IA

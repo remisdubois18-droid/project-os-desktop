@@ -838,6 +838,35 @@ transcription en ligne, cochez « J’accepte que ces données soient envoyées 
   **Tester la connexion**, puis faites un essai avant de compter dessus.
 - Les clés restent dans le coffre de ce poste, jamais dans l’Espace de travail.
 
+## Lire vos projets depuis Claude ou ChatGPT
+
+Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous avez ouverts. Elle ne peut
+rien modifier. Tout est coupé au départ.
+
+1. Ouvrez **Paramètres**, puis **Lecture par Claude et ChatGPT**.
+2. Cliquez sur **Ouvrir la lecture à Claude…** ou sur **Ouvrir la lecture à ChatGPT…**.
+3. Cochez les projets. Cochez en plus les textes longs, les personnes ou les montants, si vous le voulez.
+4. Cochez votre accord, puis cliquez sur **Ouvrir la lecture**.
+5. Reliez l’application, comme ci-dessous.
+
+| Application | Ce que vous faites |
+|---|---|
+| **Claude** | **Enregistrer le fichier…**, puis glissez ce fichier dans « Settings », « Extensions ». Claude demande un code : cliquez sur **Copier le code** et collez-le |
+| **ChatGPT** | **Ajouter à ChatGPT**, puis fermez et rouvrez ChatGPT |
+
+Posez ensuite votre question en citant Project OS : « Dans Project OS, quelles actions sont en retard ? ».
+
+**À savoir :**
+
+- Project OS et l’Espace de travail doivent être ouverts sur le même ordinateur. Les sites claude.ai et chatgpt.com ne peuvent pas lire Project OS.
+- Jamais lus : vos notes privées, les réunions, les commentaires, le contenu des documents, les clés et les mots de passe.
+- Les noms et les montants reconnus sont remplacés par « Personne 1 » ou « Montant 1 », sauf si vous cochez leur case. La reconnaissance
+  peut en manquer : n’ouvrez pas un projet sensible.
+- Ce que l’application a lu part chez Anthropic ou OpenAI. Couper l’accès ne le reprend pas.
+- **Dernières lectures** dit quand, par quelle application et dans quels projets. Le contenu n’est pas gardé.
+- **Tout couper** arrête aussitôt les deux applications.
+- Un seul Espace de travail à la fois : en ajouter un autre remplace le premier.
+
 ## Assistant « Réunion — actions »
 
 Cet assistant lit un compte rendu et propose les actions à créer. Il relève aussi les décisions, les réserves et les questions ouvertes.
