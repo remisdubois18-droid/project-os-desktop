@@ -77,13 +77,13 @@ function ProxyDialog({ proxy, onClose }: { proxy: ProxyEntry; onClose: () => voi
       <p>
         Votre réseau passe par le proxy <strong>{proxy.name}</strong>. Il demande qui vous êtes avant de laisser sortir les connecteurs et l’IA en ligne.
       </p>
-      <p className="muted">Ne répondez que si vous reconnaissez ce réseau, par exemple celui de votre organisation.</p>
+      <p className="muted">Ne répondez que si vous reconnaissez ce réseau, par exemple celui de votre organisation. Votre choix servira ensuite sans question pour ce proxy, jusqu’à « Oublier ».</p>
       {failure && (
         <div className="banner banner-error" role="alert">
           {failure}
         </div>
       )}
-      {proxy.windows && <p>Votre compte Windows suffit le plus souvent. Project OS ne voit pas son mot de passe.</p>}
+      {proxy.windows && <p>Votre compte Windows suffit le plus souvent. Project OS ne voit pas son mot de passe. Le proxy, lui, reçoit une preuve calculée à partir de ce mot de passe.</p>}
       {!proxy.windows && !proxy.typed && <p>Project OS ne sait pas répondre à ce genre d’identification. Voyez avec votre service informatique.</p>}
       {proxy.typed && (
         <form id="proxy-login" onSubmit={(e) => void submit(e)}>

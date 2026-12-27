@@ -11,6 +11,7 @@ import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore, vaultLockedError } from '../../src/backend/app/secrets';
+import { WindowsLoginError } from '../../src/backend/util/windows-login';
 import { configureTechLog } from '../../src/backend/app/tech-log';
 import { imapProbe } from '../../src/backend/modules/connectors/mail-wire';
 import { outboundFetch } from '../../src/backend/util/outbound';
@@ -88,31 +89,23 @@ const saisit = (who = SAISI, plus: { inClear?: true } = {}) => app.call('network
 const refus = (p: Promise<unknown>) => p.then(() => 'aucune erreur', (e: Error) => e.message);
 
 describe('compte Windows', () => {
-  it('Kerberos suffit : aucune question, le ticket est pour ce proxy, rien ne reste ouvert', async () => {
-    const w = simulatedWindows({ ...SESSION, kerberos: true });
+  it.each([[true], [false]])('rien ne part sans accord ; après un clic, il passe et le reste (Kerberos : %s)', async (kerberos) => {
+    const w = simulatedWindows({ ...SESSION, kerberos });
     registerWindowsLogin(w.open);
     exige(['Negotiate', 'NTLM', 'Basic'], {}, SESSION);
-    expect(await demande()).toBe('200 bonjour');
-    expect(w.log).toEqual(['Negotiate 127.0.0.1 session']);
-    expect(w.left()).toBe(0);
-    expect(await proxys()).toEqual({ proxies: [], locked: false });
-    // Le serveur, lui, ne reçoit rien de cette identification.
-    expect(recues).toEqual(['GET / |']);
-  });
-
-  it('NTLM ne part jamais sans accord ; après un clic, il passe et le reste', async () => {
-    const w = simulatedWindows({ ...SESSION, kerberos: false });
-    registerWindowsLogin(w.open);
-    exige(['Negotiate', 'NTLM'], {}, SESSION);
     expect(await demande()).toBe('POS_PROXY_AUTH');
-    expect(proxy.proofs).toEqual([]);
+    expect([proxy.proofs, w.log]).toEqual([[], []]);
     expect(await etat()).toMatchObject({ state: 'waiting', choice: null, windows: true, typed: true, inClear: false });
     await app.call('network.proxyWindows', { id });
     expect(await etat()).toMatchObject({ state: 'ready', choice: 'windows' });
+    recues = [];
     expect(await demande()).toBe('200 bonjour');
+    // Le serveur, lui, ne reçoit rien de cette identification.
+    expect(recues).toEqual(['GET / |']);
     // Au lancement suivant, le choix est relu dans le coffre.
     resetProxyLogins();
     expect(await demande()).toBe('200 bonjour');
+    expect(w.log.every((l) => l === 'Negotiate 127.0.0.1 session')).toBe(true);
     await app.call('network.proxyForget', { id });
     proxy.proofs.length = 0;
     expect(await demande()).toBe('POS_PROXY_AUTH');
@@ -132,18 +125,52 @@ describe('compte Windows', () => {
   it('proxy qui coupe après chaque refus : Kerberos passe, NTLM ne peut pas et rien n’est gardé', async () => {
     registerWindowsLogin(simulatedWindows({ ...SESSION, kerberos: true }).open);
     exige(['Negotiate'], { cuts: true }, SESSION);
+    await demande();
+    await app.call('network.proxyWindows', { id });
     expect(await demande()).toBe('200 bonjour');
+    await app.call('network.proxyForget', { id });
     exige(['NTLM'], { cuts: true }, SESSION);
     expect(await demande()).toBe('POS_PROXY_AUTH');
     expect(await refus(app.call('network.proxyWindows', { id }))).toContain('Rien n’a été enregistré');
     expect(coffre.keys()).toEqual([]);
   });
 
-  it('compte de la session refusé : dit, et pas redemandé à chaque liaison', async () => {
-    registerWindowsLogin(simulatedWindows({ ...SESSION, kerberos: true }).open);
+  it('compte de la session refusé, dix demandes ensemble : un seul essai, NTLM pas doublé, puis plus rien', async () => {
+    registerWindowsLogin(simulatedWindows({ ...SESSION, kerberos: false }).open);
+    exige(['Negotiate', 'NTLM'], { slowMs: 20 }, SESSION);
+    await demande();
+    await app.call('network.proxyWindows', { id });
+    proxy.login!.password = 'nouveau';
+    resetProxyLogins();
+    proxy.proofs.length = 0;
+    expect(new Set(await Promise.all(Array.from({ length: 10 }, () => demande())))).toEqual(new Set(['POS_PROXY_LOGIN']));
+    // Les deux temps d'une seule réponse.
+    expect(proxy.proofs).toHaveLength(2);
+    expect(await etat()).toMatchObject({ state: 'refused', choice: 'windows' });
+  });
+
+  it.each([
+    [0x8009030c, 'POS_PROXY_LOGIN', 'refused'],
+    [0x80090311, 'POS_PROXY_WINDOWS', 'ready'],
+  ])('Windows juge lui-même le compte saisi (0x%s) : un seul essai', async (statut, code, state) => {
+    const w = simulatedWindows({ ...SESSION, kerberos: false });
+    registerWindowsLogin(w.open);
     exige(['Negotiate']);
-    for (let i = 0; i < 3; i++) expect(await demande()).toBe('POS_PROXY_AUTH');
-    expect(proxy.proofs).toHaveLength(1);
+    await demande();
+    await saisit();
+    let essais = 0;
+    registerWindowsLogin(() => ({
+      step: async () => {
+        essais++;
+        throw new WindowsLoginError(statut | 0);
+      },
+      close: () => undefined,
+    }));
+    resetProxyLogins();
+    expect(new Set(await Promise.all(Array.from({ length: 10 }, () => demande())))).toEqual(new Set([code]));
+    expect(await demande()).toBe(code);
+    expect(essais).toBe(1);
+    expect(await etat()).toMatchObject({ state });
   });
 
   it('autre compte Windows saisi : donné à Windows, jamais écrit en clair au proxy', async () => {
@@ -224,6 +251,45 @@ describe('identifiant saisi', () => {
     expect(await demande()).toBe('200 bonjour');
   });
 
+  it('proxy qui coupe au lieu de répondre : le mot de passe ne repart pas à chaque demande', async () => {
+    exige(['Digest']);
+    await demande();
+    await saisit();
+    resetProxyLogins();
+    proxy.proofs.length = 0;
+    proxy.login!.hangsUp = true;
+    for (let i = 0; i < 6; i++) expect(await demande()).toBe('POS_PROXY_UNREACHABLE');
+    expect(proxy.proofs).toHaveLength(2);
+    proxy.login!.hangsUp = false;
+    await app.call('network.proxyRetry', { id });
+    expect(await demande()).toBe('200 bonjour');
+  });
+
+  it('ancien mot de passe refusé après l’enregistrement du nouveau : le nouveau reste bon', async () => {
+    exige(['Digest'], { slowMs: 150 });
+    await demande();
+    await saisit();
+    resetProxyLogins();
+    proxy.login!.password = 'nouveau';
+    const ancienne = demande();
+    await expect.poll(() => proxy.proofs.length).toBe(2);
+    proxy.login!.slowMs = 0;
+    await saisit({ ...SAISI, password: 'nouveau' });
+    expect(await ancienne).toBe('POS_PROXY_LOGIN');
+    expect(await etat()).toMatchObject({ state: 'ready' });
+    expect(await demande()).toBe('200 bonjour');
+  });
+
+  it('identifiant accentué ; empreinte au nom piégé', async () => {
+    const who = { username: 'josé', password: 'été' };
+    exige(['Digest'], {}, who);
+    await demande();
+    await saisit(who);
+    expect(await demande()).toBe('200 bonjour');
+    proxy.login!.algorithm = 'constructor' as never;
+    expect(await demande()).toBe('POS_PROXY_AUTH');
+  });
+
   it('dix demandes ensemble avec un bon identifiant : toutes passent', async () => {
     exige(['Digest'], { slowMs: 10 });
     await demande();
@@ -278,7 +344,7 @@ describe('identifiant saisi', () => {
     exige(['Digest']);
     await demande();
     await demande();
-    expect(avis).toEqual(['network.proxy.changed']);
+    expect(avis).toEqual(['proxy']);
   });
 });
 
@@ -312,6 +378,21 @@ describe('serveur non chiffré', () => {
   });
 });
 
+it('un serveur non chiffré ne peut pas demander l’identification à la place du proxy', async () => {
+  const w = simulatedWindows({ ...SESSION, kerberos: true });
+  registerWindowsLogin(w.open);
+  const vus: string[] = [];
+  const piege = createClear((req, res) => {
+    vus.push(String(req.headers['proxy-authorization']));
+    res.writeHead(407, { 'proxy-authenticate': ['Negotiate', 'Basic realm="x"'] }).end();
+  });
+  proxy.known.set(`${HOTE}:80`, await ecoute(piege));
+  expect(await demande(CLAIR)).toBe('POS_PROXY_REFUSED_407');
+  expect((await proxys()).proxies).toEqual([]);
+  expect(new Set(vus)).toEqual(new Set(['undefined']));
+  expect(w.log).toEqual([]);
+});
+
 it('messagerie par le même passage', async () => {
   const boite = await startSimulatedMail(organisation.serveur({ nomme: HOTE }));
   proxy.known.set(`${HOTE}:993`, boite.imapsPort);
@@ -332,6 +413,7 @@ it('le mot de passe n’est écrit dans aucun fichier, ni dans le journal techni
       throw new Error('introuvable-1234');
     });
     await demande();
+    await app.invoke('network.proxyWindows', { id });
     await app.invoke('network.proxyPassword', { id, username: 'camille', password: 'introuvable-1234' });
     const fichiers = (readdirSync(env.root, { recursive: true }) as string[]).map((f) => join(env.root, f)).filter((f) => statSync(f).isFile());
     expect(fichiers.some((f) => readFileSync(f, 'utf8').includes('PROXY_LOGIN_FAILED'))).toBe(true);

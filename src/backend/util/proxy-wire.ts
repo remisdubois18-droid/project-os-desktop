@@ -16,6 +16,8 @@ const REACH_TIMEOUT_MS = 10_000;
 const MAX_HEAD_BYTES = 96 * 1024;
 /** Page jointe à un refus : lue pour garder la liaison, jamais au-delà. */
 const MAX_PAGE_BYTES = 256 * 1024;
+/** Page envoyée par miettes : abandonnée. */
+const MAX_PAGE_READS = 500;
 
 /** Nom de serveur donné à TLS : une adresse IP n'en est pas un. */
 export const serverName = (host: string): { servername?: string } => (isIP(host) ? {} : { servername: host });
@@ -120,8 +122,13 @@ export function askProxy(socket: Socket, method: 'CONNECT' | 'HEAD', lines: stri
       }
       if (end >= 0) finish(body.subarray(end));
     };
+    let reads = 0;
     const read = (chunk: Buffer) => {
       got = Buffer.concat([got, chunk]);
+      if (reply && ++reads > MAX_PAGE_READS) {
+        reply.keep = false;
+        return finish(Buffer.alloc(0));
+      }
       if (reply) return page();
       const end = got.indexOf('\r\n\r\n');
       if (end < 0 ? got.length > MAX_HEAD_BYTES : end > MAX_HEAD_BYTES) return done(new ProxyFailure('POS_PROXY_UNREACHABLE'));
@@ -148,6 +155,7 @@ export function askProxy(socket: Socket, method: 'CONNECT' | 'HEAD', lines: stri
     socket.once('error', lost);
     socket.once('close', lost);
     socket.resume();
-    socket.write(lines);
+    // Octets latins : un nom accentué est déjà codé dans l'en-tête.
+    socket.write(lines, 'latin1');
   });
 }

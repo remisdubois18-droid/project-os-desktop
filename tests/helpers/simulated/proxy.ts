@@ -16,6 +16,8 @@ export interface SimulatedLogin {
   password: string;
   /** Coupe la liaison après chaque 407. */
   cuts?: boolean;
+  /** Coupe la liaison à la réception d'une réponse, sans la juger. */
+  hangsUp?: boolean;
   /** Temps mis à juger une réponse. */
   slowMs?: number;
   /** Empreinte Digest demandée. */
@@ -101,13 +103,18 @@ export async function startSimulatedProxy(tls?: { key: string; cert: string }): 
     if (!login) return null;
     if (proof) p.proofs.push(proof);
     if (identified.has(socket)) return null;
-    if (login.slowMs && proof) await new Promise((done) => setTimeout(done, login.slowMs));
+    if (proof && login.hangsUp) {
+      socket.destroy();
+      return [];
+    }
     const good = `${login.username}:${login.password}`;
+    const asked = { ...login };
+    if (login.slowMs && proof) await new Promise((done) => setTimeout(done, login.slowMs));
     const again = (scheme: string, more = '') => login.asks.map((a) => (a === scheme && more ? `${a} ${more}` : a === 'Digest' ? digestAsk(login) : a === 'Basic' ? 'Basic realm="Essai"' : a));
     const [scheme = '', value = ''] = [proof?.split(' ')[0], proof?.slice(proof.indexOf(' ') + 1)];
     if (!proof || !login.asks.includes(scheme)) return again('');
     if (scheme === 'Basic') return Buffer.from(value, 'base64').toString('utf8') === good ? null : again('');
-    if (scheme === 'Digest') return digestGood(login, method, uri, value) ? null : again('');
+    if (scheme === 'Digest') return digestGood(asked, method, uri, value) ? null : again('');
     if (login.accept) {
       const verdict = login.accept(socket, scheme, Buffer.from(value, 'base64'));
       if (verdict !== true) return again(scheme, verdict ? verdict.toString('base64') : '');

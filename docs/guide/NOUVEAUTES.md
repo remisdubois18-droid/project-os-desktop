@@ -6,7 +6,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Connecteurs et réseau
 
-- Le proxy de votre réseau demande qui vous êtes ? Votre compte Windows répond, ou vous donnez un identifiant, gardé dans le coffre de votre poste.
+- Le proxy de votre réseau demande qui vous êtes ? Répondez une fois, avec votre compte Windows ou un identifiant gardé dans le coffre de votre poste.
 
 ## 0.10.3
 

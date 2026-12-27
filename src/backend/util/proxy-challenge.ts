@@ -57,10 +57,12 @@ export const basicProof = (username: string, password: string): string => `Basic
 
 const quoted = (s: string): string => `"${s.replace(/[\\"]/g, '\\$&')}"`;
 
+const HASHES = new Map([['md5', 'md5'], ['sha-256', 'sha256']]);
+
 /** Réponse Digest ; `null` : forme non gérée (empreinte inconnue, `auth-int` seul). */
 export function digestProof(c: Challenge, who: { username: string; password: string }, ask: { method: string; uri: string }, count = 1, cnonce = randomBytes(16).toString('hex')): string | null {
   const { realm = '', nonce, opaque, qop, algorithm } = c.params;
-  const hash = { md5: 'md5', 'sha-256': 'sha256' }[(algorithm ?? 'MD5').toLowerCase()];
+  const hash = HASHES.get((algorithm ?? 'MD5').toLowerCase());
   if (nonce === undefined || hash === undefined) return null;
   if (qop !== undefined && !qop.split(',').some((q) => q.trim().toLowerCase() === 'auth')) return null;
   const h = (s: string | Buffer) => createHash(hash).update(s).digest('hex');

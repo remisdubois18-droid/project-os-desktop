@@ -1,20 +1,18 @@
 /**
- * Identification auprès du proxy (D-749, D-750). Un proxy qui en demande une reçoit, dans cet ordre :
+ * Identification auprès du proxy (D-749, D-750). Rien ne part sans un choix de la personne pour **ce** proxy (même nom, même port, même genre de
+ * liaison), car un réseau inconnu peut désigner lui-même un proxy : son compte Windows, ou un identifiant saisi, donné sous la seule forme
+ * acceptée à la saisie. Un proxy qui demande ensuite une forme moins sûre n'obtient rien.
  *
- * 1. ce que la personne a choisi pour **ce** proxy (même nom, même port, même genre de liaison) : son compte Windows, ou un identifiant saisi,
- *    donné sous la seule forme acceptée à la saisie. Un proxy qui demande ensuite une forme moins sûre n'obtient rien ;
- * 2. sans choix, un ticket Kerberos de la session Windows, valable pour ce seul proxy et inutilisable ailleurs. Une réponse NTLM porte une empreinte
- *    du mot de passe : elle ne part jamais sans l'accord de la personne, car un réseau inconnu peut désigner lui-même un proxy.
- *
- * Un mot de passe refusé n'est jamais renvoyé de lui-même : quelques refus suffisent à bloquer un compte d'organisation. Tant qu'un identifiant
- * n'a pas servi récemment, une seule demande l'essaie, les autres attendent son issue.
+ * Un mot de passe refusé n'est jamais renvoyé de lui-même : quelques refus suffisent à bloquer un compte d'organisation. Tant que le choix n'a pas
+ * servi récemment, une seule demande l'essaie, les autres attendent son issue. Ce qu'un essai apprend ne vaut que pour le compte essayé.
  */
+import { createHash } from 'node:crypto';
 import type { Socket } from 'node:net';
 import { errorFieldsOf, logTech } from '../app/tech-log';
 import { basicProof, digestProof, parseChallenges, type Challenge, type ProxyScheme } from './proxy-challenge';
-import { ProxyFailure } from './proxy-failure';
+import { ProxyFailure, type ProxyCode } from './proxy-failure';
 import { aborted, askProxy, dial, type ProxyHop, type ProxyReply } from './proxy-wire';
-import { carriesNtlm, type OpenWindowsLogin, type WindowsLogin } from './windows-login';
+import { carriesNtlm, WindowsLoginError, type OpenWindowsLogin, type WindowsLogin } from './windows-login';
 
 export type ProxyAccount = { mode: 'windows' } | { mode: 'typed'; scheme: ProxyScheme; username: string; password: string };
 
@@ -29,6 +27,7 @@ export interface ProxyTarget {
 export interface ProxyAccounts {
   /** `null` : rien de choisi ; `refused` : à ne plus envoyer. Lève si le coffre est fermé. */
   find(proxy: ProxyHop): { account: ProxyAccount; refused: boolean } | null;
+  /** Refus de ce compte par ce proxy. */
   refused(proxy: ProxyHop): void;
   /** Un proxy attend une réponse de la personne. */
   asked(): void;
@@ -44,8 +43,10 @@ export interface AskingProxy {
 }
 
 const PROVEN_MS = 5 * 60_000;
-/** Kerberos sans réponse (ordinateur hors du réseau) : pas redemandé à chaque liaison. */
+/** Windows sans réponse (ordinateur hors du réseau de l'organisation) : pas redemandé à chaque liaison. */
 const QUIET_MS = 5 * 60_000;
+/** Liaison coupée après l'envoi, deux fois de suite : pause, doublée à chaque nouvelle coupure. */
+const CUT_QUIET_MS = 10 * 60_000;
 const MAX_TURNS = 8;
 const MAX_KNOWN = 50;
 
@@ -55,12 +56,18 @@ let accounts: ProxyAccounts | null = null;
 let windows: OpenWindowsLogin | null = null;
 const asking = new Map<string, AskingProxy>();
 const proven = new Map<string, number>();
-const quiet = new Map<string, number>();
-/** Identifiants refusés depuis le lancement : retenus même si le coffre n'a pas pu le noter. */
-const dead = new Set<string>();
+/** Compte à ne pas renvoyer pour l'instant, et ce qui est dit pendant ce temps. */
+const quiet = new Map<string, { print: string; until: number; code: ProxyCode }>();
+/** Compte refusé depuis le lancement : retenu même si le coffre n'a pas pu le noter. */
+const dead = new Map<string, string>();
+/** Coupures de suite après l'envoi, sans réponse du proxy. */
+const cuts = new Map<string, { print: string; count: number }>();
 const trials = new Map<string, Promise<unknown>>();
 
 export const proxyKey = (h: ProxyHop): string => `${h.secure ? 'https' : 'http'}://${h.host.toLowerCase()}:${h.port}`;
+
+/** Repère d'un compte, pour ne pas confondre l'ancien et le nouveau. */
+const printOf = (a: ProxyAccount): string => createHash('sha256').update(JSON.stringify(a)).digest('hex');
 
 export function registerProxyAccounts(port: ProxyAccounts | null): void {
   accounts = port;
@@ -77,6 +84,7 @@ export function forgetProxyState(key: string): void {
   proven.delete(key);
   quiet.delete(key);
   dead.delete(key);
+  cuts.delete(key);
 }
 /** Identification vérifiée à l'instant : ce proxy n'attend plus rien. */
 export function noteAccepted(key: string): void {
@@ -86,7 +94,7 @@ export function noteAccepted(key: string): void {
 }
 /** Essais seulement. */
 export function resetProxyLogins(): void {
-  for (const m of [asking, proven, quiet, dead, trials]) m.clear();
+  for (const m of [asking, proven, quiet, dead, cuts, trials]) m.clear();
 }
 
 /** Réponse à une demande du proxy, pour une liaison. */
@@ -95,8 +103,12 @@ interface Proof {
   begin(offer: readonly Challenge[]): Promise<string | null>;
   /** Suite, sur la même liaison ; `null` : rien de plus à donner. */
   next(offer: readonly Challenge[], sameLink: boolean): Promise<string | null>;
-  /** Le proxy a jugé la réponse complète, et l'a refusée. */
+  /** Le proxy ou Windows a jugé le compte, et l'a refusé. */
   rejected(): boolean;
+  /** Mot de passe jugé faux : aucune autre forme n'est essayée. */
+  final(): boolean;
+  /** Windows n'a pas pu répondre, sans juger le compte. */
+  broken(): boolean;
   /** Pour une seconde demande sur la liaison acceptée ; `null` : la liaison elle-même est identifiée. */
   again(ask: { method: string; uri: string }): string | null;
   /** La liaison elle-même est identifiée : elle ne peut pas être remplacée. */
@@ -125,24 +137,33 @@ function passwordProof(who: { username: string; password: string }, scheme: 'bas
       return answer(c);
     },
     rejected: () => refused,
+    final: () => refused,
+    broken: () => false,
     again: (to) => answer(seen, to, 2),
     linked: false,
     close: () => undefined,
   };
 }
 
-/** `ntlm` : la personne a accepté qu'une réponse NTLM parte. */
-function windowsProof(hop: ProxyHop, scheme: 'negotiate' | 'ntlm', who: { username: string; password: string } | null, ntlm: boolean): Proof {
+/** Windows n'a trouvé ni serveur de l'organisation ni ce proxy : le mot de passe n'est pas en cause. Tout autre échec d'un compte saisi vaut refus. */
+const NOT_JUDGED = new Set([0x80090303, 0x80090304, 0x80090311, 0x80090322, 0x80090342]);
+
+function windowsProof(hop: ProxyHop, scheme: 'negotiate' | 'ntlm', who: { username: string; password: string } | null): Proof {
   let login: WindowsLogin | null = null;
   let refused = false;
+  let broken = false;
+  let ntlm = false;
   const word = scheme === 'ntlm' ? 'NTLM' : 'Negotiate';
   const step = async (challenge: Buffer | null) => {
     try {
       login ??= windows!(word, hop.host, who);
       const token = await login.step(challenge);
-      return !ntlm && carriesNtlm(token) ? null : `${word} ${token.toString('base64')}`;
+      ntlm ||= carriesNtlm(token);
+      return `${word} ${token.toString('base64')}`;
     } catch (e) {
       logTech({ code: 'PROXY_LOGIN_FAILED', process: 'backend', reason: word.toLowerCase(), ...errorFieldsOf(e) });
+      if (who && e instanceof WindowsLoginError && !NOT_JUDGED.has(e.status >>> 0)) refused = true;
+      else broken = true;
       return null;
     }
   };
@@ -150,23 +171,23 @@ function windowsProof(hop: ProxyHop, scheme: 'negotiate' | 'ntlm', who: { userna
     begin: async (offer) => (windows && offer.some((c) => c.scheme === scheme) ? step(null) : null),
     next: async (offer, sameLink) => {
       const token = offer.find((c) => c.scheme === scheme)?.token;
-      refused = !token;
+      if (!token) refused = true;
       return token && sameLink ? step(Buffer.from(token, 'base64')) : null;
     },
     rejected: () => refused,
+    // Ticket Kerberos refusé : NTLM peut encore servir. Mot de passe jugé : non.
+    final: () => refused && (ntlm || who !== null),
+    broken: () => broken,
     again: () => null,
     linked: true,
     close: () => login?.close(),
   };
 }
 
-function proofsFor(hop: ProxyHop, account: ProxyAccount | null, ask: { method: string; uri: string }): (() => Proof)[] {
-  if (account?.mode === 'typed') {
-    const { scheme } = account;
-    return [() => (scheme === 'basic' || scheme === 'digest' ? passwordProof(account, scheme, ask) : windowsProof(hop, scheme, account, true))];
-  }
-  if (account) return [() => windowsProof(hop, 'negotiate', null, true), () => windowsProof(hop, 'ntlm', null, true)];
-  return [() => windowsProof(hop, 'negotiate', null, false)];
+function proofsFor(hop: ProxyHop, account: ProxyAccount, ask: { method: string; uri: string }): (() => Proof)[] {
+  if (account.mode === 'windows') return [() => windowsProof(hop, 'negotiate', null), () => windowsProof(hop, 'ntlm', null)];
+  const { scheme } = account;
+  return [() => (scheme === 'basic' || scheme === 'digest' ? passwordProof(account, scheme, ask) : windowsProof(hop, scheme, account))];
 }
 
 export interface Passage {
@@ -182,9 +203,6 @@ function noteAsking(hop: ProxyHop, offer: readonly Challenge[], target: ProxyTar
   asking.set(key, { hop, schemes: [...new Set(offer.map((c) => c.scheme))], target, waiting: before?.waiting ?? false });
 }
 
-/** Demande refusée par un `407` reçu hors d'ici (serveur non chiffré) : retenue, pour s'identifier d'abord la fois suivante. */
-export const noteChallenge = (hop: ProxyHop, values: readonly string[], target: ProxyTarget): void => noteAsking(hop, parseChallenges(values), target);
-
 /** Ce proxy demande une identification : une demande vers un serveur non chiffré commence par elle. */
 export const mustLogIn = (hop: ProxyHop): boolean => asking.has(proxyKey(hop));
 
@@ -198,7 +216,7 @@ function setWaiting(hop: ProxyHop, waiting: boolean): void {
 const chosen = (hop: ProxyHop): { account: ProxyAccount; refused: boolean } | null => {
   try {
     const kept = accounts?.find(hop) ?? null;
-    return kept && dead.has(proxyKey(hop)) ? { ...kept, refused: true } : kept;
+    return kept && dead.get(proxyKey(hop)) === printOf(kept.account) ? { ...kept, refused: true } : kept;
   } catch {
     throw new ProxyFailure('POS_PROXY_VAULT');
   }
@@ -208,20 +226,27 @@ const chosen = (hop: ProxyHop): { account: ProxyAccount; refused: boolean } | nu
 function waitFor(work: Promise<unknown>, signal?: AbortSignal | null): Promise<void> {
   return new Promise((resolve, reject) => {
     const stop = () => reject(aborted());
-    if (signal?.aborted) return stop();
-    signal?.addEventListener('abort', stop, { once: true });
-    void work.finally(() => {
+    const over = () => {
       signal?.removeEventListener('abort', stop);
       resolve();
-    }).catch(() => undefined);
+    };
+    work.then(over, over);
+    if (signal?.aborted) return stop();
+    signal?.addEventListener('abort', stop, { once: true });
   });
 }
 
-/** Identifiant saisi pour ce proxy, encore bon à envoyer. Coffre fermé : dit seulement si le proxy le demande. */
-const hasTyped = (hop: ProxyHop): boolean => {
+/** Pause en cours pour ce compte. */
+const paused = (key: string, account: ProxyAccount) => {
+  const q = quiet.get(key);
+  return q && now() < q.until && q.print === printOf(account) ? q : null;
+};
+
+/** Le compte choisi pour ce proxy partirait à la demande suivante. Coffre fermé : dit seulement si le proxy le demande. */
+const wouldSend = (hop: ProxyHop): boolean => {
   try {
     const kept = chosen(hop);
-    return kept?.account.mode === 'typed' && !kept.refused;
+    return kept !== null && !kept.refused && !paused(proxyKey(hop), kept.account);
   } catch {
     return false;
   }
@@ -230,7 +255,7 @@ const hasTyped = (hop: ProxyHop): boolean => {
 /** Passage par `hop` vers `target`, identification comprise. */
 export async function passThrough(hop: ProxyHop, target: ProxyTarget, signal?: AbortSignal | null): Promise<Passage> {
   const key = proxyKey(hop);
-  while (now() - (proven.get(key) ?? -Infinity) >= PROVEN_MS && hasTyped(hop)) {
+  while (now() - (proven.get(key) ?? -Infinity) >= PROVEN_MS && wouldSend(hop)) {
     const other = trials.get(key);
     if (!other) {
       const mine = attempt(hop, target, signal);
@@ -247,6 +272,22 @@ export async function passThrough(hop: ProxyHop, target: ProxyTarget, signal?: A
     if (failure instanceof ProxyFailure && failure.code === 'POS_PROXY_UNREACHABLE') throw failure;
   }
   return attempt(hop, target, signal);
+}
+
+/**
+ * Serveur non chiffré : un `407` peut venir du serveur lui-même, transmis par un proxy qui ne demande rien. Un `CONNECT`, auquel seul le proxy
+ * peut répondre, le confirme avant que quoi que ce soit soit demandé à la personne ou envoyé.
+ */
+async function confirmed(hop: ProxyHop, target: ProxyTarget, signal?: AbortSignal | null): Promise<Challenge[]> {
+  const authority = `${target.authority.replace(/:\d+$/, '')}:443`;
+  const socket = await dial(hop, signal);
+  try {
+    const reply = await askProxy(socket, 'CONNECT', linesOf({ secure: true, authority }, null), signal);
+    if (reply.status !== 407) throw new ProxyFailure('POS_PROXY_REFUSED_407');
+    return parseChallenges(reply.challenges);
+  } finally {
+    socket.destroy();
+  }
 }
 
 /** Demande d'un passage telle que le proxy la lit ; `HEAD` : demande sans effet, pour s'identifier avant la vraie. */
@@ -269,15 +310,20 @@ export async function attempt(hop: ProxyHop, target: ProxyTarget, signal?: Abort
   let value: string | null = null;
   let sent = false;
   let rejected = false;
+  let broken = false;
   let passed = false;
   try {
     for (let turn = 0; turn < MAX_TURNS; turn++) {
       socket ??= await dial(hop, signal);
-      const reply: ProxyReply = await askProxy(socket, ask.method, linesOf(target, value), signal);
+      const reply: ProxyReply = await askProxy(socket, ask.method, linesOf(target, value), signal).catch((e: unknown) => {
+        if (value !== null && account && e instanceof ProxyFailure && e.code === 'POS_PROXY_UNREACHABLE') noteCut(key, account);
+        throw e;
+      });
       if (reply.status !== 407) {
         // Refus de l'adresse ou serveur introuvable : l'identification, elle, est passée.
         if (proof) {
           proven.set(key, now());
+          cuts.delete(key);
           setWaiting(hop, false);
         }
         if (target.secure && (reply.status < 200 || reply.status > 299)) throw new ProxyFailure(`POS_PROXY_REFUSED_${reply.status}`);
@@ -292,14 +338,15 @@ export async function attempt(hop: ProxyHop, target: ProxyTarget, signal?: Abort
       }
       const offer = parseChallenges(reply.challenges);
       if (!queue) {
-        noteAsking(hop, offer, target);
+        if (target.secure) noteAsking(hop, offer, target);
+        else if (!asking.has(key)) noteAsking(hop, await confirmed(hop, target, signal), target);
         if (!offer.length) throw new ProxyFailure('POS_PROXY_AUTH_KIND');
         const choice = forced ? { account: forced, refused: false } : chosen(hop);
-        if (choice?.refused) throw waitingFor(hop, 'POS_PROXY_LOGIN');
-        account = choice?.account ?? null;
-        // Compte de la session refusé, ou Kerberos sans réponse, il y a peu : pas redemandé à chaque liaison.
-        const silent = !forced && account?.mode !== 'typed' && now() < (quiet.get(key) ?? -Infinity);
-        if (silent) throw waitingFor(hop, account ? 'POS_PROXY_LOGIN' : 'POS_PROXY_AUTH');
+        if (!choice) throw waitingFor(hop, 'POS_PROXY_AUTH');
+        if (choice.refused) throw waitingFor(hop, 'POS_PROXY_LOGIN');
+        account = choice.account;
+        const pause = forced ? null : paused(key, account);
+        if (pause) throw new ProxyFailure(pause.code);
         queue = proofsFor(hop, account, ask);
       }
       if (!reply.keep) {
@@ -309,10 +356,12 @@ export async function attempt(hop: ProxyHop, target: ProxyTarget, signal?: Abort
       value = proof ? await within(proof.next(offer, socket !== null), signal) : null;
       while (value === null) {
         rejected ||= proof?.rejected() ?? false;
+        broken ||= proof?.broken() ?? false;
+        if (proof?.final()) queue = [];
         proof?.close();
         proof = null;
         const make = queue.shift();
-        if (!make) throw givenUp(hop, account, rejected, forced !== undefined);
+        if (!make) throw givenUp(hop, account!, rejected ? 'rejected' : broken ? 'broken' : 'unfit', forced !== undefined);
         // Une identification commencée ne se mélange pas à une autre sur la même liaison.
         if (sent) {
           socket?.destroy();
@@ -336,23 +385,41 @@ async function within<T>(work: Promise<T>, signal?: AbortSignal | null): Promise
   return work;
 }
 
-function waitingFor(hop: ProxyHop, code: 'POS_PROXY_AUTH' | 'POS_PROXY_LOGIN'): ProxyFailure {
+function waitingFor(hop: ProxyHop, code: ProxyCode): ProxyFailure {
   setWaiting(hop, true);
   return new ProxyFailure(code);
 }
 
-function givenUp(hop: ProxyHop, account: ProxyAccount | null, rejected: boolean, trial: boolean): ProxyFailure {
-  const key = proxyKey(hop);
+function noteCut(key: string, account: ProxyAccount): void {
+  const print = printOf(account);
+  const before = cuts.get(key);
+  const count = before?.print === print ? before.count + 1 : 1;
+  cuts.set(key, { print, count });
   proven.delete(key);
-  if (trial) return new ProxyFailure(rejected ? 'POS_PROXY_LOGIN' : 'POS_PROXY_AUTH_KIND');
-  if (account?.mode !== 'typed') quiet.set(key, now() + QUIET_MS);
-  else if (rejected) {
-    dead.add(key);
+  if (count > 1) quiet.set(key, { print, until: now() + CUT_QUIET_MS * 2 ** Math.min(count - 2, 6), code: 'POS_PROXY_UNREACHABLE' });
+}
+
+/** `unfit` : le proxy ne demande rien que ce compte sache donner ; rien n'est parti. */
+function givenUp(hop: ProxyHop, account: ProxyAccount, why: 'rejected' | 'broken' | 'unfit', trial: boolean): ProxyFailure {
+  const key = proxyKey(hop);
+  const code = why === 'rejected' ? 'POS_PROXY_LOGIN' : why === 'broken' ? 'POS_PROXY_WINDOWS' : trial ? 'POS_PROXY_AUTH_KIND' : 'POS_PROXY_AUTH';
+  if (trial) return new ProxyFailure(code);
+  const print = printOf(account);
+  const kept = chosen(hop);
+  // Choix changé pendant l'essai : l'ancien compte ne condamne pas le nouveau.
+  if (!kept || printOf(kept.account) !== print) return new ProxyFailure(code);
+  proven.delete(key);
+  if (why === 'broken') {
+    quiet.set(key, { print, until: now() + QUIET_MS, code });
+    return new ProxyFailure(code);
+  }
+  if (why === 'rejected') {
+    dead.set(key, print);
     try {
       accounts?.refused(hop);
     } catch (e) {
       logTech({ code: 'PROXY_LOGIN_FAILED', process: 'backend', reason: 'refusal-not-kept', ...errorFieldsOf(e) });
     }
   }
-  return waitingFor(hop, account && rejected ? 'POS_PROXY_LOGIN' : 'POS_PROXY_AUTH');
+  return waitingFor(hop, code);
 }
