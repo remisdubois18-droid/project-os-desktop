@@ -5,13 +5,15 @@
 import type { MethodDefinition } from '../contracts/method';
 import { copyableTypes, type ProjectCopyInput } from '../domain/project-copy';
 import type { WorkCalendar } from '../domain/workdays';
-import { fitTemplate, planFromTemplate, templateFromProject, type FromProjectResult, type FromTemplateInput, type FromTemplateResult, type ProjectTemplateContent, type TemplateLosses } from '../project-templates';
+import { fitTemplate, planFromTemplate, templateFromProject, type FromProjectInput, type FromProjectResult, type FromTemplateInput, type FromTemplateResult, type ProjectTemplateContent, type TemplateLosses } from '../project-templates';
 import { withDescendants } from '../transfer/project-transfer';
 
 export interface FromTaskInput {
   source: Omit<ProjectCopyInput, 'typeKeys' | 'dates'>;
   method: { key: string; version: string; name: string };
   calendar: WorkCalendar;
+  /** Profils à pourvoir : leur nom devient celui du rôle (D-728). */
+  profiles?: FromProjectInput['profiles'];
   rootId: string;
 }
 
@@ -20,7 +22,7 @@ export const TASK_GONE = 'Cette tâche n’est plus dans le projet : rien à gar
 /** `below` : sous-éléments laissés, parce qu'ils sont archivés, d'une sorte qu'un modèle ne garde pas, ou rangés sous l'un d'eux. */
 export type FromTaskResult = (Extract<FromProjectResult, { ok: true }> & { below: number }) | Extract<FromProjectResult, { ok: false }>;
 
-export function taskTemplateFrom({ source, method, calendar, rootId }: FromTaskInput): FromTaskResult {
+export function taskTemplateFrom({ source, method, calendar, profiles = [], rootId }: FromTaskInput): FromTaskResult {
   const usable = new Set(copyableTypes(source.types).map((t) => t.key));
   // Sous un élément écarté, rien n'est repris : ses sous-éléments n'auraient plus leur place.
   const skipped = new Set(source.items.filter((i) => source.archivedItemIds.has(i.id) || !usable.has(i.typeKey)).map((i) => i.id));
@@ -32,6 +34,7 @@ export function taskTemplateFrom({ source, method, calendar, rootId }: FromTaskI
     source: { ...source, description: '', projectFields: [], projectValues: {}, phases: [], items, links: source.links.filter((l) => ids.has(l.fromId) || ids.has(l.toId)) },
     method,
     methodRoles: [],
+    profiles,
     calendar,
     typeKeys: [...new Set(items.map((i) => i.typeKey))],
     withSheet: false,

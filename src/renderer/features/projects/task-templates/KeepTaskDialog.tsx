@@ -42,7 +42,7 @@ export function KeepTaskDialog({ item, onClose }: { item: Item; onClose: () => v
                 {made.roles.map((r) => (
                   <li key={r.key}>
                     <label htmlFor={`keep-task-${r.key}`}>
-                      {r.person} <span className="small muted">({plural(r.held, 'tâche ou case', 'tâches ou cases')})</span>
+                      {r.person} {r.profile && <span className="small muted">(profil à pourvoir)</span>} <span className="small muted">({plural(r.held, 'tâche ou case', 'tâches ou cases')})</span>
                     </label>
                     <input id={`keep-task-${r.key}`} value={labels.get(r.key) ?? r.label} maxLength={PROJECT_TEMPLATE_ROLE_LABEL_MAX} placeholder="Sans rôle" onChange={(e) => setLabels(new Map(labels).set(r.key, e.target.value))} />
                   </li>

@@ -10,6 +10,7 @@ import { fitTask, pageTemplateFrom, planTask, reportTemplateFrom } from '../../s
 import { emptyReport, REPORT_TEMPLATES } from '../../src/core/portfolio/report-templates';
 import { fromTemplate } from '../../src/core/surveys';
 import type { CopyCall } from '../../src/renderer/features/projects/project-copy/project-copy-run';
+import { openRoles } from '../../src/core/project-templates';
 import { createTaskFromTemplate, readTaskTarget, readTaskTemplate } from '../../src/renderer/features/projects/task-templates/task-template-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { admet, ana, equipeAssemblee, membre, ordinateur, profil, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
@@ -123,6 +124,25 @@ describe('sur un ordinateur', () => {
     expect(labels.labels.map((l) => l.name)).toEqual(['arrivée']);
     expect(labels.assignments.map((a) => a.itemId)).toEqual([by('Préparer le poste').id]);
     expect((await app.call('checklist.list', { itemId: by('Préparer le poste').id })).lists[0]!.entries).toMatchObject([{ text: 'Badge', done: false }]);
+  });
+
+  it('un rôle laissé vide devient un profil à pourvoir, et ce profil redonne le nom du rôle (D-728)', async () => {
+    const id = await garder();
+    const cible = await projet('Cible');
+    const { content } = await app.call('worktemplate.read', { id });
+    if (content.kind !== 'task') throw new Error('sorte');
+    const target = await readTaskTarget(callOf(app), cible.id);
+    const known = (await app.call('people.list')).people.map((p) => ({ name: p.name, profile: !!p.profile }));
+    const open = openRoles(content.task, new Map(), known);
+    expect(open.profiles).toEqual(['Intervenant 1', 'Intervenant 2']);
+    const planned = planTask({ content: content.task, def: target.method.definition, startsOn: '2026-04-30', calendar: target.calendar, people: open.people });
+    if (!planned.ok) throw new Error(planned.message);
+    const r = await createTaskFromTemplate(callOf(app), target, planned, await lotOf(app), open.profiles);
+    expect(r).toMatchObject({ complete: true, peopleLeftOut: [] });
+    expect((await app.call('people.list')).people.filter((p) => p.profile).map((p) => p.name).sort()).toEqual(['Intervenant 1', 'Intervenant 2']);
+    const again = await readTaskTemplate(callOf(app), cible.id, r.rootId!);
+    if (!again.ok) throw new Error(again.message);
+    expect(again.roles.map((x) => [x.label, x.profile])).toEqual([['Intervenant 1', true], ['Intervenant 2', true]]);
   });
 
   it('un refus en cours de route ne laisse aucun élément', async () => {
