@@ -124,8 +124,9 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   for (const nom of REFERENCES) {
     await expect(carte(page, nom)).toBeVisible();
     await expect(carte(page, nom)).toContainText('Pas encore dans l’Espace de travail');
-    await expect(carte(page, nom)).toContainText('version 2.4.0');
-    await expect(bouton(carte(page, nom), `Utiliser la version 2.4.0 de « ${nom} »`)).toHaveCount(0);
+    const version = nom.startsWith('Scrum') ? '2.5.0' : '2.4.0'; // « Suivi des sprints » (D-709)
+    await expect(carte(page, nom)).toContainText(`version ${version}`);
+    await expect(bouton(carte(page, nom), `Utiliser la version ${version} de « ${nom} »`)).toHaveCount(0);
   }
   await expect(carte(page, 'Cycle en V')).toContainText('7 étapes : Exigences → Conception générale');
   await expect(carte(page, 'Méthode par phases')).toContainText('3 étapes : Cadrage → Réalisation → Clôture');
