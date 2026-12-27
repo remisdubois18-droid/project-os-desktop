@@ -149,9 +149,14 @@ export abstract class LoginKeeper<T extends { id: string }> {
     this.cancel(t.id);
     this.lastError.delete(t.id);
     const record = this.read(t);
-    const provider = this.provider(t);
+    let provider: OAuthProvider | null = null;
+    try {
+      provider = this.provider(t);
+    } catch {
+      /* secret d'application à ressaisir : l'effacement du poste a lieu quand même, sans retrait chez le fournisseur */
+    }
     this.secrets.delete(this.tokenKey(t.id));
-    if (record) await revokeToken(provider, record.refreshToken ?? record.accessToken);
+    if (record && provider) await revokeToken(provider, record.refreshToken ?? record.accessToken);
   }
 
   /** Effacement local seulement (compte retiré). */

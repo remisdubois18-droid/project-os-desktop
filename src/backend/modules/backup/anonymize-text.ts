@@ -233,8 +233,9 @@ export function namedAddress(sender: string): { name: string; address: string } 
  * devant une adresse entre chevrons. Dans un JSON rangé en texte le guillemet est écrit `\"` : la barre oblique n'entre
  * jamais dans le nom (sinon le remplacement emporterait l'échappement et le JSON ne se relirait plus).
  */
-export const NAME_WORD = String.raw`\p{Lu}[\p{L}\p{M}'’.\-]*`;
-export const NAME_BEFORE_ADDRESS = new RegExp(String.raw`(?:\\?"([^"<>\n\\]{1,80})\\?"|(?<![\p{L}\p{N}_'’\-])(${NAME_WORD}(?:[ \u00A0]${NAME_WORD}){1,3}))[ \u00A0]?<([^<>\s"]+@[^<>\s"]+)>`, 'gu');
+export const NAME_WORD = String.raw`\p{Lu}[\p{L}\p{M}'’.\-]{0,80}`;
+/** Ce qui est entre chevrons reste à vérifier par `addressShaped`. */
+export const NAME_BEFORE_ADDRESS = new RegExp(String.raw`(?:\\?"([^"<>\n\\]{1,80})\\?"|(?<![\p{L}\p{N}_'’\-])(${NAME_WORD}(?:[ \u00A0]${NAME_WORD}){1,3}))[ \u00A0]?<([^<>\s"]+)>`, 'gu');
 /** Signes d'une adresse autour d'une adresse enregistrée (jamais l'apostrophe : « d'alice@… » est une élision). */
 export const LOCAL_CHAR = /[\p{L}\p{N}._+&\-]/u;
 export const HOST_CHAR = /[\p{L}\p{N}\-]/u;

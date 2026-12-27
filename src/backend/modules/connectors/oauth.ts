@@ -133,6 +133,8 @@ async function tokenRequest(p: OAuthProvider, form: Record<string, string>, secr
   assertEndpoint(p.tokenEndpoint, 'Point de jetons');
   // Les paramètres propres au fournisseur ne remplacent jamais ceux du protocole (grant_type, client_id, code_verifier…).
   form = { ...(p.extraTokenParams ?? {}), ...form };
+  // Un service peut répéter le secret de l'application dans son refus : masqué comme les autres.
+  if (form.client_secret) secrets = [...secrets, form.client_secret];
   let res;
   try {
     res = await boundedFetch(

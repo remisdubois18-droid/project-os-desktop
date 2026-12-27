@@ -6,8 +6,9 @@
  * - Les jetons sont liés à l'application, au service de connexion et aux serveurs de messagerie : lus pour d'autres, ils ne
  *   sont jamais rendus.
  */
+import { PosError } from '../../../../core/contracts/errors';
 import { mailLoginEndpoints, mailLoginScopes, type MailLogin } from '../../../../core/connectors/mail/login';
-import { bindSecret, rawSecret, readBoundSecret } from '../../../../core/providers/secret-binding';
+import { bindSecret, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../../core/providers/secret-binding';
 import type { MailLoginSummary } from '../../../../core/contracts/api/connectors-canaux';
 import { isVaultLockedError } from '../../../app/secrets';
 import { LoginKeeper } from '../login-keeper';
@@ -52,12 +53,16 @@ export class MailLogins extends LoginKeeper<LoginTarget> {
 
   /** Secret de l'application, rendu seulement pour le service et l'application pour lesquels il a été saisi (D-651). */
   private appSecret(t: LoginTarget): string | null {
+    let stored: string | null;
     try {
-      return readBoundSecret(this.secrets.get(appKey(t.id)), appOrigin(t), t.login.clientId).secret;
+      stored = this.secrets.get(appKey(t.id));
     } catch (e) {
       if (isVaultLockedError(e)) throw e;
       return null;
     }
+    const app = readBoundSecret(stored, appOrigin(t), t.login.clientId);
+    if (app.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
+    return app.secret;
   }
 
   protected binding(t: LoginTarget) {

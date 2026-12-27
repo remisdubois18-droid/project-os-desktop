@@ -324,7 +324,7 @@ export function buildExportAnonymizer(
   // précédé de la lettre de l'échappement dans le texte brut, et ne serait pas relevé.
   const senders = (raw: string, inner = false): void => {
     if (!raw.includes('<') || !raw.includes('@')) return;
-    for (const m of raw.normalize('NFC').matchAll(NAME_BEFORE_ADDRESS)) registerSender((m[1] ?? m[2])!, m[3]!);
+    for (const m of raw.normalize('NFC').matchAll(NAME_BEFORE_ADDRESS)) if (addressShaped(m[3]!)) registerSender((m[1] ?? m[2])!, m[3]!);
     if (inner || !/^\s*[{["]/.test(raw)) return;
     const stored = parseStored(raw);
     if (stored !== undefined) eachText(stored, (text) => senders(text, true));

@@ -56,7 +56,9 @@ interface DavEntry {
   props: string;
 }
 
-function entriesOf(xml: string): DavEntry[] {
+/** Éléments d'une réponse ; `null` si elle est coupée par un intermédiaire : refusée, jamais prise pour une liste plus courte. */
+export function davEntries(xml: string): DavEntry[] | null {
+  if (!/<\/(?:[\w-]+:)?multistatus>$/i.test(xml.trimEnd()) && !/<(?:[\w-]+:)?multistatus[^<>]*\/>$/i.test(xml.trimEnd())) return null;
   const out: DavEntry[] = [];
   for (const block of elementContents(xml, 'response')) {
     const href = elementContent(block, 'href');
@@ -100,9 +102,9 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
     const res = await exchange(remote, p.secret, method, { depth, 'content-type': 'application/xml; charset=utf-8' }, body, url);
     if (res.status !== 207) throw refused(res.status, what);
     const text = decoder.decode(res.body);
-    // Réponse coupée par un intermédiaire : refusée, jamais prise pour une liste plus courte.
-    if (!/<\/(?:[\w-]+:)?multistatus>\s*$/i.test(text) && !/<(?:[\w-]+:)?multistatus[^>]*\/>\s*$/i.test(text)) throw new PosError('CONFLICT', `${what} : réponse incomplète du serveur « ${host} ». Rien n’a été modifié.`);
-    return entriesOf(text);
+    const entries = davEntries(text);
+    if (!entries) throw new PosError('CONFLICT', `${what} : réponse incomplète du serveur « ${host} ». Rien n’a été modifié.`);
+    return entries;
   };
   const propfind = (url: string, depth: '0' | '1', what: string) =>
     dav(
