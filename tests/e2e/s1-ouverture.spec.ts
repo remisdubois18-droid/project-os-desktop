@@ -91,7 +91,9 @@ test('dossier proposé : il attend quand le curseur est déjà dans le champ, pu
       nom.dispatchEvent(new Event('input', { bubbles: true }));
       document.querySelector('#ws-dir').focus();
     }`);
-    await page.waitForTimeout(500);
+    // La demande de l'écran est partie avant celle-ci : quand celle-ci revient, l'autre est revenue et affichée.
+    await page.evaluate(`window.projectOs.invoke('workspace.suggestDirectory', { name: 'Espace rapide' })
+      .then(() => new Promise((fini) => requestAnimationFrame(() => requestAnimationFrame(() => fini(true)))))`);
     await expect(dossier).toBeFocused();
     expect(await dossier.inputValue()).toBe(avant);
     await page.getByLabel('Nom de l’Espace de travail').focus();
