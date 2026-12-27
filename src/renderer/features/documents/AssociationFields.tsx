@@ -2,7 +2,7 @@
  * Choix FACULTATIF d'une méthode et d'un type de document pour un modèle. « Aucune » laisse le modèle sans
  * association (bibliothèque, préparation) : il est conservé et pourra être associé plus tard.
  */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { MethodVersionSummary } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { typesWithTrait } from '../../../core/domain/method-model';
@@ -10,7 +10,9 @@ import { compareSemver } from '../../../core/domain/semver';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
-import { FormField } from '../../components/ui';
+import { Button, FormField } from '../../components/ui';
+import { afterLeaveGuards } from '../../components/leave-guard';
+import { NavigationContext } from '../../shell/navigation';
 import { MOTS } from './mots-modeles';
 
 /** Version de référence de chaque méthode : dernière en service, sinon dernière retirée (dépréciée). */
@@ -53,6 +55,7 @@ export function AssociationFields({
   onChange: (a: Association | null) => void;
   allowNone: boolean;
 }) {
+  const nav = useContext(NavigationContext);
   const methods = useReferenceMethods();
   const [def, setDef] = useState<MethodDefinition | null>(null);
   const method = methods.data?.find((m) => m.key === value?.methodKey);
@@ -100,7 +103,8 @@ export function AssociationFields({
       )}
       {value && def && docTypes.length === 0 && (
         <div className="banner banner-warning" role="status">
-          {MOTS.aucunTypeDocument}
+          {MOTS.aucunTypeDocument}{' '}
+          {nav && <Button size="sm" onClick={() => afterLeaveGuards(() => nav.navigate({ kind: 'section', key: 'studio' }))}>Ouvrir Méthodes</Button>}
         </div>
       )}
     </>

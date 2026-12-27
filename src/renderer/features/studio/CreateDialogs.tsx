@@ -18,6 +18,8 @@ import { GALLERY, sameNameWarning, sourceChoices } from '../../../core/studio/ga
 
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { MOTS } from './mots-methodes';
+import { useQuery } from '../../api/hooks';
+import { plural } from '../../components/text';
 
 /** `archivedKeys` : clés que ne portent plus que des brouillons archivés (SM-11) ; elles restent réservées, la clé calculée les saute. */
 export function uniqueMethodKey(name: string, methods: readonly Pick<MethodVersionSummary, 'key'>[], archivedKeys: readonly string[] = []): string {
@@ -103,6 +105,10 @@ export function CreateDialog({
   const newerReleased = maxSemver(newer.filter((m) => m.status !== 'draft').map((m) => m.version));
   /** Un brouillon plus ancien que la dernière version publiée ne se publie plus : il n'est pas conseillé. */
   const newerDraft = maxSemver(newer.filter((m) => m.status === 'draft' && (!newerReleased || compareSemver(m.version, newerReleased) > 0)).map((m) => m.version));
+
+  /** Modèles publiés qui serviront aussi aux projets de la copie (SM-19) : dit ici, sinon on les refait un par un. */
+  const copiedKey = request.kind === 'copy' ? from?.key : undefined;
+  const templates = useQuery(async () => (copiedKey ? (await call('documents.listTemplates', { methodKey: copiedKey })).filter((t) => t.publishedVersion !== null).length : 0), [copiedKey]);
 
   const title = forSigning ? `Préparer « ${(from ?? request.from)?.name ?? ''} » pour la signature` : request.kind === 'blank' ? 'Créer une méthode vide' : request.kind === 'copy' ? 'Adapter une méthode existante' : `Nouvelle version de « ${request.from.name} »`;
 
@@ -199,6 +205,11 @@ export function CreateDialog({
         {request.kind === 'copy' && from && (from.origin === 'builtin' || isLibraryKey(from.key)) && (
           <p className="muted">
             La méthode {from.origin === 'builtin' ? 'fournie' : 'prête à l’emploi'} reste intacte : la copie est une nouvelle méthode de l’Espace de travail, modifiable librement.
+          </p>
+        )}
+        {copiedKey && !!templates.data && (
+          <p className="muted" data-studio-copy-templates>
+            {plural(templates.data, 'modèle de document publié sert', 'modèles de documents publiés servent')} à cette méthode. Les projets de la copie s’en serviront aussi, sans rien refaire.
           </p>
         )}
         <FormField label="Nom de la méthode" htmlFor="studio-create-name" required>

@@ -225,7 +225,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                   </div>
                   {cmp && (
                     <div className="packs-compare-box" aria-label="Comparaison avec les statuts du brouillon">
-                      {cmp.missingStates.length + cmp.missingTransitions.length === 0 && <p className="muted small">Aucun statut ni transition à ajouter.</p>}
+                      {cmp.missingStates.length + cmp.missingTransitions.length === 0 && <p className="muted small">Aucun statut ni passage à ajouter.</p>}
                       {cmp.missingStates.map((s) => (
                         <label key={s.key} className="checkbox">
                           <input type="checkbox" checked={states.includes(s.key)} onChange={() => toggle(states, setStates, s.key)} />
@@ -235,7 +235,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                       {cmp.missingTransitions.map((t) => (
                         <label key={t.id} className="checkbox">
                           <input type="checkbox" checked={transitions.includes(t.id)} onChange={() => toggle(transitions, setTransitions, t.id)} />
-                          Ajouter la transition {t.description}
+                          Ajouter le passage {t.description}
                         </label>
                       ))}
                       {cmp.differingStates.map((d) => (
@@ -243,7 +243,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                           Statut « {d.target.label} » : dans l’ensemble « {d.pack.label} » ({CATEGORY_LABELS[d.pack.category]}) — conservé tel quel dans le brouillon.
                         </p>
                       ))}
-                      {cmp.targetIsFree && <p className="small muted">Ces statuts sont libres : des transitions déclarées les restreindraient, elles ne sont pas proposées.</p>}
+                      {cmp.targetIsFree && <p className="small muted">Ces statuts sont libres : des passages choisis les restreindraient, ils ne sont pas proposés.</p>}
                     </div>
                   )}
                 </>

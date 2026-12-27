@@ -113,7 +113,7 @@ test('images du guide : modèle, bibliothèque, document généré, écarts, ver
     await expect(champs).toContainText('2 champs reliés');
     await cadrer(champs);
     await reposer(page);
-    await photoGuide(page, 'img-modele-champs');
+    await photoGuide(page, 'img-modele-champs', { plis: false });
     await champs.getByRole('button', { name: 'Enregistrer les liens' }).click();
     await expect(champs).not.toContainText('Modifications non enregistrées');
 

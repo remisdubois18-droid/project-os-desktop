@@ -26,7 +26,7 @@ export const WORKFLOW_MODELS: readonly WorkflowModel[] = [
   {
     id: BLANK_WORKFLOW_MODEL_ID,
     label: 'Simple : à faire, en cours, terminé',
-    description: 'Trois statuts, toutes les transitions libres.',
+    description: 'Trois statuts, tous les passages libres.',
     workflow: {
       initial: 'a_faire',
       states: [
@@ -39,7 +39,7 @@ export const WORKFLOW_MODELS: readonly WorkflowModel[] = [
   {
     id: 'suivi-blocage',
     label: 'Suivi avec blocage et abandon',
-    description: 'À faire, en cours, bloqué (signalé au tableau de bord), terminé, abandonné ; transitions libres.',
+    description: 'À faire, en cours, bloqué (signalé au tableau de bord), terminé, abandonné ; passages libres.',
     workflow: {
       initial: 'a_faire',
       states: [

@@ -10,6 +10,7 @@
  * écrite comme le marqueur visible, jamais inventée. Limite : les valeurs ne sont pas repérées dans le fichier produit
  * (pas de relecture des divergences pour les présentations PowerPoint).
  */
+import type { GrownRows } from './table-pages';
 import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, missingMarker, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
 import { cloneNode, el, elements, firstElement, innerText, rootElement, textNode, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
 // FMT-PPTX (UC-28) : pose des repères de relecture autour des valeurs insérées (`core/documents/pptx-divergence.ts`).
@@ -198,6 +199,8 @@ export class DrawingRenderer {
    * encadrée de ses repères ; `null` : aucun repère.
    */
   markers: string | null = null;
+  /** Tableaux de la dernière partie remplie dont une liste a ajouté des lignes (D-671). */
+  grown: GrownRows[] = [];
   private readonly plan: RenderBudget;
 
   constructor(
@@ -263,7 +266,9 @@ export class DrawingRenderer {
       if (c.type === 'element' && c.name === 'a:tr') {
         const slots = rowListSlots(c);
         if (slots.length) {
-          out.push(...this.renderRow(c, slots[0]!));
+          const made = this.renderRow(c, slots[0]!);
+          if (made.length > 1 && container.name === 'a:tbl') this.grown.push({ table: container, from: out.filter((x) => x.type === 'element' && x.name === 'a:tr').length, count: made.length });
+          out.push(...made);
           continue;
         }
       }
@@ -310,6 +315,7 @@ export class DrawingRenderer {
   /** Remplit une partie DrawingML (modifiée en place). */
   renderPart(doc: XmlDocument): void {
     const root = rootElement(doc);
+    this.grown = [];
     planRender(root, this.model, this.markers === null ? DRAWING_PLAN : this.markedPlan(this.markers), this.plan);
     this.renderContainer(root);
     for (const p of paragraphsOf(root)) for (const x of placeholdersIn(drawingParagraphText(p))) if (!this.report.leftover.includes(x)) this.report.leftover.push(x);
