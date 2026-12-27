@@ -55,3 +55,11 @@ export const REPORT_TEMPLATES: readonly ReportTemplate[] = [
 ];
 
 export const emptyReport = (currency: string, list: readonly ReportWidget[] = []): ReportDefinition => ({ includeClosed: false, currency, filters: [], widgets: [...list] });
+
+/** Encart neuf d'un rapport, sous un repère libre. */
+export function newReportWidget(def: ReportDefinition): ReportWidget {
+  const taken = new Set(def.widgets.map((w) => w.id));
+  let n = def.widgets.length + 1;
+  while (taken.has(`c${n}`)) n += 1;
+  return { id: `c${n}`, title: '', kind: 'bar', source: 'items', measures: ['count'], group: 'project', split: null, filters: [], wide: false };
+}

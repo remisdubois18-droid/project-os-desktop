@@ -43,6 +43,7 @@ import { searchParams, type SearchApi } from './search';
 import { boardModelParams, type BoardModelApi } from './boardmodels';
 import { projectTemplateParams, type ProjectTemplateApi } from './projecttemplates';
 import { workTemplateParams, type WorkTemplateApi } from './worktemplates';
+import { templateParams, type TemplateApi } from './templates';
 import { ruleParams, type RulesApi } from './rules';
 import { workcalParams, type WorkcalApi } from './workcal';
 import { planningParams, type PlanningApi } from './planning';
@@ -78,7 +79,7 @@ import { teamParams, type TeamApi } from './team';
 import { teamLifeParams, type TeamLifeApi } from './team-life';
 import { teamReviewParams, type TeamReviewApi } from './team-review';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & DocumentsMergeApi & DocumentsFoldersApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & PortfolioGoalApi & PortfolioReportApi & PortfolioSelectionApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & AssistantProposeApi & SurveysApi & TimesheetsApi & MyDayApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi & RetentionApi & ProjectfolderApi & ProjectcopyApi & RemindersApi & FlowsApi & FormsApi & TeamApi & TeamLifeApi & TeamReviewApi & ProjectTemplateApi & WorkTemplateApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & DocumentsMergeApi & DocumentsFoldersApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & PortfolioGoalApi & PortfolioReportApi & PortfolioSelectionApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & AssistantProposeApi & SurveysApi & TimesheetsApi & MyDayApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi & RetentionApi & ProjectfolderApi & ProjectcopyApi & RemindersApi & FlowsApi & FormsApi & TeamApi & TeamLifeApi & TeamReviewApi & ProjectTemplateApi & WorkTemplateApi & TemplateApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -133,6 +134,8 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   projecttemplate: projectTemplateParams,
   // Modèles de page, de rapport, de sondage et de tâche (D-714, UC-16, UC-26) : module `worktemplates`.
   worktemplate: workTemplateParams,
+  // Versions précédentes et fichiers des modèles (D-738, D-739) : module `templates`.
+  template: templateParams,
   // Règles automatiques « Quand… alors… » du Kanban (T12, UC-37, UC-42) : module `rules`.
   rule: ruleParams,
   // Jours de travail de l'équipe et des personnes (CAL-b, D-132, D-136) : module `workcal`.
@@ -191,4 +194,4 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
 export const API_PARAM_SCHEMAS: ParamSchemas = Object.assign({}, ...Object.values(API_MODULE_PARAMS));
 
 export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, providersParams, recordingsParams, packsParams, uiParams, vaultParams, communicationsParams, checklistParams, boardParams, labelParams, commentParams, cardfileParams, automationParams, projectfileParams, searchParams, boardModelParams, ruleParams, workcalParams, planningParams, peopleParams, techlogParams, assistantSettingsParams, assistantFillParams, assistantProposeParams, surveyParams, timesheetsParams, mydayParams, resourcesParams, reportParams, procurementParams, activityParams, analysisParams, mailsendParams, docReviewParams, portfolioDemandParams, documentsMergeParams, documentsFoldersParams };
-export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, ProvidersApi, RecordingsApi, PacksApi, UiApi, VaultApi, CommunicationsApi, ChecklistApi, BoardApi, LabelApi, CommentApi, CardFileApi, AutomationApi, ProjectFileApi, SearchApi, BoardModelApi, RulesApi, WorkcalApi, PlanningApi, PeopleApi, TechlogApi, AssistantSettingsApi, AssistantFillApi, AssistantProposeApi, SurveysApi, TimesheetsApi, MyDayApi, ResourcesApi, ReportsApi, ProcurementApi, ActivityApi, FlowsApi, FormsApi, RemindersApi, AnalysesApi, MailsendApi, DocReviewsApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReportApi, PortfolioSelectionApi, DocumentsMergeApi, DocumentsFoldersApi, ProjectTemplateApi, WorkTemplateApi };
+export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, ProvidersApi, RecordingsApi, PacksApi, UiApi, VaultApi, CommunicationsApi, ChecklistApi, BoardApi, LabelApi, CommentApi, CardFileApi, AutomationApi, ProjectFileApi, SearchApi, BoardModelApi, RulesApi, WorkcalApi, PlanningApi, PeopleApi, TechlogApi, AssistantSettingsApi, AssistantFillApi, AssistantProposeApi, SurveysApi, TimesheetsApi, MyDayApi, ResourcesApi, ReportsApi, ProcurementApi, ActivityApi, FlowsApi, FormsApi, RemindersApi, AnalysesApi, MailsendApi, DocReviewsApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReportApi, PortfolioSelectionApi, DocumentsMergeApi, DocumentsFoldersApi, ProjectTemplateApi, WorkTemplateApi, TemplateApi };

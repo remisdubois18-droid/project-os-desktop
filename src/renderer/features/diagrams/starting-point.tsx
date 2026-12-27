@@ -9,8 +9,8 @@ import { DIAGRAM_KIND_CHOICES } from './kinds';
 const OWN = 'modele:';
 const EMPTY = WHITEBOARD_TEMPLATES[0]!.key;
 
-export const useDiagramTemplates = (includeArchived = false) =>
-  useQuery(() => call('documents.listDiagramTemplates', includeArchived ? { includeArchived } : {}), [includeArchived], (n) => n.some((x) => x.entityKind === 'diagram_template'));
+const useDiagramTemplates = () =>
+  useQuery(() => call('documents.listDiagramTemplates', {}), [], (n) => n.some((x) => x.entityKind === 'diagram_template'));
 
 export function useStartingPoint(kind: AnyDiagramKind) {
   const [chosen, setChosen] = useState<string>(EMPTY);

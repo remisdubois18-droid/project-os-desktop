@@ -17,6 +17,7 @@ import { FolderSettings } from './FolderSettings';
 const FormatsPage = lazyScreen(() => import('./FormatsPage'), 'FormatsPage');
 import { GenerateDialog } from './GenerateDialog';
 const TemplatesPage = lazyScreen(() => import('./TemplatesPage'), 'TemplatesPage');
+const PageTemplateEditor = lazyScreen(() => import('./page-template/PageTemplateEditor'), 'PageTemplateEditor');
 const CharterPage = lazyScreen(() => import('./charter/CharterPage'), 'CharterPage');
 import './documents.css';
 import { lazyScreen } from '../../components/lazy-screen';
@@ -57,6 +58,7 @@ export const documentsFeature: FeatureModule = {
       render: (ctx) => <DocumentsCockpitCard ctx={ctx} />,
     },
   ],
+  pageTemplateEditor: (props) => <PageTemplateEditor {...props} />,
   documentGenerator: {
     render: (ctx, request, close) => (
       <GenerateDialog ctx={ctx} templateId={request.templateId ?? null} restrictLists={request.restrictLists} restrictNotes={request.restrictNotes} onClose={close} onDone={() => close()} />

@@ -34,14 +34,14 @@ const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'M
 const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
 
 /** Rubriques où l'on choisit une personne (D-575) : responsable d'une demande, commanditaire d'un programme, rôles d'un projet neuf (D-696). */
-const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio', 'all-tasks', 'project-templates']);
+const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio', 'all-tasks', 'studio-home', 'project-templates', 'work-templates']);
 // Écran d'arrivée par défaut (« Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
 // premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
 preloadScreen(MyWorkPage);
 preloadScreen(ProjectsPage);
 preloadScreen(ProjectPage);
 import { SHELL_KEYS } from '../../core/ui/templates';
-import { DEFAULT_SPACE, SPACES, spaceMenu, type SpaceKey } from '../../core/ui/spaces';
+import { DEFAULT_SPACE, menuEntryOf, SPACES, spaceMenu, type SpaceKey } from '../../core/ui/spaces';
 import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, routeToRemember, spaceOfRoute, spaceRoute, type GuardedNavigator } from './menu/model';
 import { PreferencesContext, usePreferences } from './menu/usePreferences';
 import { ProjectMenuSlotContext } from './project-menu-slot';
@@ -317,6 +317,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   };
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
   const activeKey = keyOfRoute(route);
+  const markedKey = activeKey === null ? null : menuEntryOf(activeKey);
   // D-336 (RGAA 8.6, WCAG 2.4.2) : le titre de la fenêtre nomme l'écran affiché, puis l'espace.
   // Projet ouvert hors de la liste des actifs (clôturé, archivé, ouvert depuis « Récents ») : son nom est relu à part.
   const openProjectId = route.kind === 'project' ? route.projectId : null;
@@ -358,7 +359,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const lastEntryBeforeHelp = useRef<string | null>(null);
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
   const entryButton = (key: string, label: string) => (
-    <button type="button" className={activeKey === key ? 'nav-item active' : 'nav-item'} aria-current={activeKey === key ? 'page' : undefined} onClick={() => openEntry(key)}>
+    <button type="button" className={markedKey === key ? 'nav-item active' : 'nav-item'} aria-current={markedKey === key ? 'page' : undefined} onClick={() => openEntry(key)}>
       <MenuIcon entryKey={key} />
       <span className="nav-label">{label}</span>
     </button>

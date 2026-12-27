@@ -45,6 +45,7 @@ const SWALLOWED: Readonly<Record<string, string>> = {
   'features/timesheets/TimesheetTab.tsx#q': 'jours de travail non lus : dit au-dessus de la feuille',
   'features/timesheets/replan.ts#loadReplan': 'charge non lue : « reste non lu » dit sur la ligne',
   'features/timesheets/week-all.ts#loadWeekAll': 'projets et jours de travail non lus : dits au-dessus de la grille',
+  'features/studio-home/StudioHomePage.tsx#read': 'sorte de modèle illisible : l’erreur est dite au-dessus de la liste, les autres sortes restent montrées',
   'features/studio/MethodProjects.tsx#checks': 'projet non examiné : il est nommé dans la fenêtre avec la raison, et ne peut pas être passé',
 };
 /** `error` consulté sans être montré sur place. Clé : fichier#variable. */

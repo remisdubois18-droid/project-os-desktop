@@ -1,14 +1,17 @@
 /**
- * Tirer un modèle d'une page (D-715) : ses titres, ses textes, ses listes, ses tableaux et ses encadrés. Restent dans la page les valeurs qui viennent
- * du projet, les images et ce que Project OS ne sait pas réécrire. Noyau pur.
+ * Tirer un modèle d'une page (D-715) : ses titres, ses textes, ses listes, ses tableaux et ses encadrés, ses images (D-737). Restent dans la page les valeurs qui
+ * viennent du projet et ce que Project OS ne sait pas réécrire. Noyau pur.
  */
-import type { NativeBlock, NativeLink, NativeSpan } from '../contracts/api/documents-native';
+import type { NativeBlock, NativeLink, NativePictureInput, NativePictures, NativeSpan } from '../contracts/api/documents-native';
+import { inspectWhiteboardImage, whiteboardImageBytes } from '../diagrams/whiteboard-image';
+import { draftEdit, type DraftBlock } from '../documents/native-draft';
 import { addedBoardId } from '../domain/project-boards';
 import type { PageTemplateBlock, WorkTemplateOf } from './model';
 
 export interface PageLosses {
   /** Valeurs reliées au projet, vidées. */
   values: number;
+  /** Images qui ne se lisent pas ici. */
   images: number;
   /** Passages verrouillés, ou d'une sorte qu'un modèle ne garde pas. */
   passages: number;
@@ -72,10 +75,24 @@ function spansWithoutValues(text: string, spans: readonly NativeSpan[], links: r
   return out;
 }
 
+type Aligned = { align?: 'center' | 'right' | 'justify' };
 const align = (b: { align?: 'center' | 'right' | 'justify' }) => (b.align ? { align: b.align } : {});
 
-/** Le modèle d'une page lue ; `content` vaut `null` s'il ne reste rien à garder. */
-export function pageTemplateFrom(blocks: readonly NativeBlock[]): { content: WorkTemplateOf<'page'> | null; lost: PageLosses } {
+/** Word finit toute page par un paragraphe : vide, il s'ajouterait à chaque passage du modèle à la page. */
+function dropEmptyEnd(blocks: PageTemplateBlock[]): void {
+  while (blocks.at(-1)?.kind === 'text' && (blocks.at(-1) as { text: string }).text.trim() === '') blocks.pop();
+}
+const isWritten = (blocks: readonly PageTemplateBlock[]): boolean => blocks.some((b) => b.kind === 'table' || b.kind === 'field' || b.kind === 'live' || b.kind === 'image' || ('text' in b && b.text.trim() !== ''));
+
+/** Contenu d'un modèle de page, avec les seules images que ses blocs citent. */
+export function pageTemplateOf(blocks: PageTemplateBlock[], pictures: Readonly<Record<string, string>>): WorkTemplateOf<'page'> {
+  const cited = [...new Set(blocks.flatMap((b) => (b.kind === 'image' ? [b.picture] : [])))];
+  const kept = cited.flatMap((id): NativePictureInput[] => (Object.hasOwn(pictures, id) ? [{ id, data: pictures[id]! }] : []));
+  return { kind: 'page', blocks, ...(kept.length > 0 ? { pictures: kept } : {}) };
+}
+
+/** Le modèle d'une page lue ; `content` vaut `null` s'il ne reste rien à garder. `pictures` : octets des images qu'un modèle peut garder, par repère. */
+export function pageTemplateFrom(blocks: readonly NativeBlock[], pictures: Readonly<Record<string, string>> = {}): { content: WorkTemplateOf<'page'> | null; lost: PageLosses } {
   const lost: PageLosses = { values: 0, images: 0, passages: 0, boards: 0, queries: 0, styled: 0 };
   const clean = (text: string, links: readonly NativeLink[]): string => {
     lost.values += links.length;
@@ -111,8 +128,11 @@ export function pageTemplateFrom(blocks: readonly NativeBlock[]): { content: Wor
       case 'divider':
         return [{ kind: 'divider', ...(b.page ? { page: true as const } : {}) }];
       case 'image':
-        lost.images += 1;
-        return [];
+        if (!Object.hasOwn(pictures, b.picture)) {
+          lost.images += 1;
+          return [];
+        }
+        return [{ kind: 'image', picture: b.picture, alt: b.alt, width: b.width, height: b.height, ...align(b) }];
       case 'live':
         // D-717 : le modèle garde les réglages, jamais les données ; la page neuve lit celles de son projet.
         if (!b.source || b.elsewhere) {
@@ -131,8 +151,55 @@ export function pageTemplateFrom(blocks: readonly NativeBlock[]): { content: Wor
         return [];
     }
   });
-  // Word finit toute page par un paragraphe : vide, il s'ajouterait à chaque passage du modèle à la page.
-  while (kept.at(-1)?.kind === 'text' && (kept.at(-1) as { text: string }).text.trim() === '') kept.pop();
-  const hasText = kept.some((b) => b.kind === 'table' || b.kind === 'field' || b.kind === 'live' || ('text' in b && b.text.trim() !== ''));
-  return { content: hasText ? { kind: 'page', blocks: kept } : null, lost };
+  dropEmptyEnd(kept);
+  return { content: isWritten(kept) ? pageTemplateOf(kept, pictures) : null, lost };
+}
+
+/* ------------------------------------------------------------------------------------------ Un modèle ouvert dans l'éditeur (D-736) */
+
+const NO_DATA = 'Les données du projet s’afficheront ici.';
+
+/** Blocs d'un modèle tels que l'éditeur de page les montre. */
+export function pageBlocksOf(content: WorkTemplateOf<'page'>): NativeBlock[] {
+  return content.blocks.flatMap((b): NativeBlock[] => {
+    switch (b.kind) {
+      case 'heading':
+        return [{ kind: 'heading', text: b.text, links: [], ...(b.level ? { level: b.level } : {}), ...align(b as Aligned) }];
+      case 'field':
+        return [{ kind: 'field', label: b.label, text: b.text, links: [] }];
+      case 'text':
+        return [{ kind: 'text', text: b.text, links: [], spans: b.spans ?? (b.text ? [{ kind: 'text', text: b.text }] : []), ...(b.role ? { role: b.role } : {}), ...(b.depth ? { depth: b.depth } : {}), ...align(b as Aligned) }] as NativeBlock[];
+      case 'table':
+        return [{ kind: 'table', columns: b.columns, rows: b.rows.map((r) => ({ cells: r.cells, links: r.cells.map(() => []) })) }];
+      case 'divider':
+        return [{ kind: 'divider', ...(b.page ? { page: true } : {}) }];
+      case 'image':
+        return [{ kind: 'image', picture: b.picture, alt: b.alt, width: b.width, height: b.height, ...align(b as Aligned) }];
+      case 'live':
+        return [{ kind: 'live', source: b.source, data: { title: b.source.kind === 'list' ? b.source.title : b.source.chart.title, body: { kind: 'empty', text: NO_DATA }, notes: [], asOf: null } }];
+      default:
+        return [];
+    }
+  });
+}
+
+/** Images d'un modèle, avec leur type lu dans leurs octets. */
+export function pagePicturesOf(content: WorkTemplateOf<'page'>): NativePictures {
+  return Object.fromEntries((content.pictures ?? []).flatMap((p) => {
+    const read = whiteboardImageBytes(p.data);
+    const seen = read.ok ? inspectWhiteboardImage(read.bytes, 'stored') : null;
+    return seen?.ok ? [[p.id, { mime: seen.mime, data: p.data }] as const] : [];
+  }));
+}
+
+/** Modèle tiré de ce qui est écrit dans l'éditeur ; `null` : la page est vide. Un titre de document, collé d'ailleurs, devient un titre. */
+export function pageTemplateFromDraft(draft: readonly DraftBlock[], pictures: NativePictures): WorkTemplateOf<'page'> | null {
+  const blocks = draft.flatMap((d): PageTemplateBlock[] => {
+    if (d.block.kind === 'locked') return [];
+    const edit = draftEdit({ ...d, dirty: true }, null);
+    if (edit.kind === 'keep') return [];
+    return [edit.kind === 'title' ? { ...edit, kind: 'heading', level: 1 } : edit];
+  });
+  dropEmptyEnd(blocks);
+  return isWritten(blocks) ? pageTemplateOf(blocks, Object.fromEntries(Object.entries(pictures).map(([id, p]) => [id, p.data]))) : null;
 }

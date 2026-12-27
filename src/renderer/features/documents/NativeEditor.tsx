@@ -171,7 +171,7 @@ export function NativeEditor({ documentId, versionId, projectId, definition, tit
       {/* Une relecture en échec se dit au-dessus : l'éditeur ouvert garde ce qui y est écrit. */}
       <ErrorBanner error={doc.error} />
       <NativeEditorBody key={d.versionId} doc={d} projectId={projectId} definition={definition} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={(!!startInEdit && d.version === 1 && d.latestVersion === 1) || (!!write && first.current === d.versionId)} resumed={resumed?.sourceVersionId === d.versionId ? resumed : null} onWriting={onWriting} onKeep={() => setKeeping(true)} />
-      {keeping && <KeepPageDialog blocks={d.blocks} title={title} projectId={projectId} onClose={() => setKeeping(false)} />}
+      {keeping && <KeepPageDialog blocks={d.blocks} pictures={d.pictures ?? {}} title={title} projectId={projectId} onClose={() => setKeeping(false)} />}
     </>
   );
 }

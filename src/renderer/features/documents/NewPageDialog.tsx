@@ -1,7 +1,7 @@
 /** Fenêtre « Écrire une page » (D-590) : un titre et un point de départ, puis la page s'ouvre en écriture. C'est un vrai fichier Word. */
 import { useRef, useState, type FormEvent } from 'react';
 import { PAGE_STARTERS } from '../../../core/documents/page-docx';
-import type { NativeEditBlock } from '../../../core/contracts/api/documents-native';
+import type { NativeEditBlock, NativePictureInput } from '../../../core/contracts/api/documents-native';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { Sign } from '../../components/icons';
@@ -38,11 +38,11 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
   const folder = folders.some((f) => f.id === wantedFolder) ? wantedFolder : '';
   const { run, error, busy } = useRunner();
   const templates = useWorkTemplates('page');
-  const startingBlocks = async (): Promise<NativeEditBlock[] | undefined> => {
-    if (starter === FILE && file) return file.blocks.length ? file.blocks : undefined;
-    if (!starter.startsWith(OWN)) return PAGE_STARTERS.find((s) => s.key === starter)!.blocks;
+  const startingPage = async (): Promise<{ blocks?: NativeEditBlock[]; pictures?: NativePictureInput[] }> => {
+    if (starter === FILE && file) return file.blocks.length ? { blocks: file.blocks } : {};
+    if (!starter.startsWith(OWN)) return { blocks: PAGE_STARTERS.find((s) => s.key === starter)!.blocks };
     const { content } = await call('worktemplate.read', { id: starter.slice(OWN.length) });
-    return content.kind === 'page' ? content.blocks : undefined;
+    return content.kind === 'page' ? { blocks: content.blocks, ...(content.pictures ? { pictures: content.pictures } : {}) } : {};
   };
   // Un double clic (ou Entrée répétée) ne crée qu'une page.
   const submitting = useRef(false);
@@ -66,8 +66,8 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
     submitting.current = true;
     try {
       const doc = await run(async () => {
-        const blocks = await startingBlocks();
-        return call('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), ...(blocks ? { blocks } : {}), ...(folder ? { folderId: folder } : {}) });
+        const page = await startingPage();
+        return call('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), ...page, ...(folder ? { folderId: folder } : {}) });
       }, 'Page créée');
       if (doc) onDone(doc.item.id);
     } finally {
