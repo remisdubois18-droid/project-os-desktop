@@ -4,7 +4,7 @@ import type { ChecklistList } from '../../src/core/contracts/api/checklists';
 import type { FieldValues, Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { characterCount, COMMENT_TEXT_MAX } from '../../src/core/domain/card-notes';
-import { copiedComment, defaultKeep, dropRefusal, mergeableType, mergeDifferences, mergeLists, pairRefusal, planMerge, type MergeSide } from '../../src/core/merge/item-merge';
+import { copiedComment, defaultKeep, dropRefusal, mergeableType, mergeDifferences, mergeLists, pairRefusal, planMerge, replannedBy, type MergeSide } from '../../src/core/merge/item-merge';
 import { simpleMethod } from '../../src/core/methods/builtin';
 
 const def = simpleMethod as MethodDefinition;
@@ -93,6 +93,9 @@ describe('liens', () => {
     });
     expect(p.links).toEqual([{ projectId: 'p', fromId: 'a', toId: 'y', kind: 'depends_on', lagDays: 3 }]);
     expect(p.left.links).toBe(2);
+    expect(replannedBy(def, item('a'), p)).toEqual(['a', 'y']);
+    expect(replannedBy(def, item('a'), plan(side(item('a')), side(item('b', { responsable: 'Jeanne Martin' }))))).toEqual([]);
+    expect(replannedBy(def, item('a'), plan(side(item('a')), side(item('b', { echeance: '2027-02-01' }))))).toEqual(['a']);
   });
 });
 
