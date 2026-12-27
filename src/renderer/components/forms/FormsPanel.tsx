@@ -1,0 +1,206 @@
+/**
+ * Formulaires à faire remplir par quelqu'un qui n'a pas Project OS (D-702 à D-704) : ceux d'un projet, ou ceux des demandes (`projectId` nul).
+ * On règle un formulaire, on l'enregistre pour l'envoyer, puis on importe la réponse, que l'on relit avant de la classer.
+ */
+import { useRef, useState, type ReactNode } from 'react';
+import type { FormRecord, FormResponsePreview } from '../../../core/contracts/api/forms';
+import type { Item } from '../../../core/contracts/entities';
+import type { FieldDef, ObjectTypeDef } from '../../../core/contracts/method';
+import { formatDateFr } from '../../../core/domain/dates';
+import { REQUEST_SLOTS, type FormDefinition } from '../../../core/forms';
+import { SURVEY_RESPONSE_EXTENSION } from '../../../core/surveys';
+import { call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { ReadFailed } from '../query-state';
+import { plural } from '../text';
+import { askConfirm } from '../confirm-dialog';
+import { useToast } from '../toast';
+import { Button, Modal, Spinner } from '../ui';
+import { FormEditor, startOf } from './FormEditor';
+import { ResponseReview } from './ResponseReview';
+import { SendForm } from './SendForm';
+import './forms.css';
+
+/** Réponse à un formulaire : fichier de la page, ou classeur rempli. */
+export const RESPONSE_FILTER = [{ name: 'Réponse à un formulaire', extensions: [SURVEY_RESPONSE_EXTENSION, 'xlsx'] }];
+
+type Open = { kind: 'edit'; form: FormRecord | null; start: FormDefinition } | { kind: 'send'; form: FormRecord } | { kind: 'review'; preview: FormResponsePreview; filePath: string; definition: FormDefinition };
+
+export function FormsPanel({
+  projectId,
+  types = [],
+  items = [],
+  writable = true,
+  removable = writable,
+  canFile = true,
+  actions,
+  onMade,
+}: {
+  projectId: string | null;
+  /** Types d'élément que la personne peut créer ici ; vide pour les demandes. */
+  types?: readonly ObjectTypeDef[];
+  items?: readonly Item[];
+  /** Peut régler et envoyer un formulaire. */
+  writable?: boolean;
+  removable?: boolean;
+  /** Peut classer une réponse. */
+  canFile?: boolean;
+  /** Pose les boutons de tête ailleurs que sur la page (en-tête du projet). */
+  actions?: (buttons: ReactNode, empty: boolean) => ReactNode;
+  onMade: (id: string) => void;
+}) {
+  const toast = useToast();
+  const [open, setOpen] = useState<Open | null>(null);
+  const busy = useRef(false);
+  const q = useQuery<FormRecord[]>(() => call('form.list', { projectId }), [projectId], (notices) => notices.some((n) => n.entityKind === 'form'));
+  const request = projectId === null;
+  const typeOf = (d: FormDefinition | null): ObjectTypeDef | undefined => (d?.target.kind === 'item' ? types.find((t) => t.key === (d.target as { typeKey: string }).typeKey) : undefined);
+  const kindOf = (d: FormDefinition): string => (request ? REQUEST_SLOTS.label : (typeOf(d)?.label ?? 'Élément'));
+  const close = () => setOpen(null);
+
+  const attempt = async (what: string, run: () => Promise<void>) => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await run();
+    } catch (e) {
+      const { message, issues } = toApiError(e);
+      toast.error(what, [message, ...issues.map((i) => i.message)]);
+    } finally {
+      busy.current = false;
+    }
+  };
+  const create = () => {
+    const start = request ? startOf({ kind: 'request' }, []) : types[0] && startOf({ kind: 'item', typeKey: (types.find((t) => t.traits.includes('risk')) ?? types[0]).key }, types);
+    if (start) setOpen({ kind: 'edit', form: null, start });
+  };
+  const importResponse = () =>
+    attempt('La réponse n’a pas pu être lue.', async () => {
+      const filePath = await call('shell.chooseFile', { title: 'Choisir la réponse reçue', filters: RESPONSE_FILTER });
+      if (!filePath) return;
+      const read = () => call('form.readResponse', { projectId, filePath });
+      const preview = await read().catch(async (e: unknown) => {
+        const { details, message } = toApiError(e);
+        const removed = details as { reason?: string; formId?: string } | undefined;
+        if (removed?.reason !== 'form_removed' || !writable) throw e;
+        if (!(await askConfirm({ title: 'Remettre le formulaire ?', message, confirmLabel: 'Remettre le formulaire', cancelLabel: 'Annuler', danger: false }))) return null;
+        await call('form.restore', { id: removed.formId! });
+        return read();
+      });
+      if (!preview) return;
+      const definition = (await call('form.list', { projectId })).find((f) => f.id === preview.formId)?.definition;
+      if (definition) setOpen({ kind: 'review', preview, filePath, definition });
+    });
+  const remove = (f: FormRecord) =>
+    attempt('Le formulaire n’a pas pu être supprimé.', async () => {
+      if (f.sentAt && !(await askConfirm({ title: `Supprimer « ${f.title} » ?`, message: 'Il a déjà été enregistré pour l’envoi. Si une réponse revient, Project OS proposera de le remettre.', confirmLabel: 'Supprimer', cancelLabel: 'Annuler' }))) return;
+      await call('form.remove', { id: f.id, rev: f.rev });
+      const undo = () => void attempt('Le formulaire n’a pas pu être remis.', async () => void (await call('form.restore', { id: f.id })));
+      toast.success('Formulaire supprimé', { actions: [{ label: 'Annuler', run: undo }] });
+    });
+  const references = (def: FieldDef) => (def.type === 'reference' ? items.filter((i) => i.typeKey === def.refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` })) : []);
+
+  const forms = q.data;
+  if (!forms) return q.failed ? <ReadFailed what="les formulaires" error={q.error!} onRetry={q.reload} /> : <Spinner />;
+  const buttons = (
+    <>
+      {canFile && forms.length > 0 && <Button onClick={() => void importResponse()}>Importer une réponse</Button>}
+      {writable && (request || types.length > 0) && (
+        <Button {...(actions ? { variant: 'primary' as const, 'data-shortcut': 'new', 'aria-keyshortcuts': 'Control+N' } : {})} onClick={create}>
+          Nouveau formulaire
+        </Button>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <div className="forms-panel" data-testid="forms">
+        <p className="muted">
+          Pour quelqu’un qui n’a pas Project OS : il remplit une page ou un classeur Excel et vous renvoie sa réponse. {request ? 'Vous la relisez, puis elle devient une demande.' : 'Vous la relisez, puis elle rejoint le projet.'}
+        </p>
+        {q.failed && <ReadFailed what="les formulaires" error={q.error!} onRetry={q.reload} stale />}
+        {actions ? actions(buttons, forms.length === 0) : <div className="forms-buttons">{buttons}</div>}
+        {forms.length > 0 && (
+          <ul className="forms-list" aria-label="Formulaires">
+            {forms.map((f) => {
+              const def = f.definition;
+              return (
+                <li key={f.id} className="forms-row" data-form={f.title}>
+                  <div className="forms-body">
+                    <strong>{f.title}</strong>
+                    <span className="small muted">
+                      {[def && `Crée : ${kindOf(def).toLowerCase()}`, f.sentAt ? `enregistré pour l’envoi le ${formatDateFr(f.sentAt.slice(0, 10))}` : 'pas encore envoyé', plural(f.received, 'réponse classée', 'réponses classées', 'aucune réponse classée')].filter(Boolean).join(' · ')}
+                    </span>
+                    {f.problem && <span className="forms-problem">{f.problem}</span>}
+                  </div>
+                  {writable && (
+                    <div className="forms-gestures">
+                      {def && !f.problem && (
+                        <>
+                          <Button size="sm" aria-label={`Envoyer : ${f.title}`} onClick={() => setOpen({ kind: 'send', form: f })}>
+                            Envoyer
+                          </Button>
+                          {f.sentAt ? (
+                            <Button size="sm" variant="ghost" aria-label={`Copier : ${f.title}`} title="Déjà envoyé, il ne se modifie plus : la copie se modifie." onClick={() => setOpen({ kind: 'edit', form: null, start: def })}>
+                              Copier
+                            </Button>
+                          ) : (
+                            <Button size="sm" variant="ghost" aria-label={`Modifier : ${f.title}`} onClick={() => setOpen({ kind: 'edit', form: f, start: def })}>
+                              Modifier
+                            </Button>
+                          )}
+                        </>
+                      )}
+                      {removable && (
+                        <Button size="sm" variant="ghost" aria-label={`Supprimer : ${f.title}`} onClick={() => void remove(f)}>
+                          Supprimer
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      {open?.kind === 'edit' && (
+        <FormEditor
+          projectId={projectId}
+          types={types}
+          form={open.form}
+          start={open.start}
+          onClose={close}
+          onSaved={() => {
+            close();
+            q.reload();
+            toast.success('Formulaire enregistré');
+          }}
+        />
+      )}
+      {open?.kind === 'send' && (
+        <Modal title={`Envoyer « ${open.form.title} »`} onClose={close} footer={<Button onClick={close}>Fermer</Button>}>
+          <SendForm title={open.form.title} write={(kind, target) => call('form.exportFile', { id: open.form.id, kind, ...target })} onWritten={q.reload} />
+          <p className="small muted">Une fois enregistré pour l’envoi, le formulaire ne se modifie plus. Vous pourrez le copier.</p>
+        </Modal>
+      )}
+      {open?.kind === 'review' && (
+        <ResponseReview
+          preview={open.preview}
+          filePath={open.filePath}
+          kind={kindOf(open.definition)}
+          fields={request ? REQUEST_SLOTS.fields : (typeOf(open.definition)?.fields ?? [])}
+          references={references}
+          onClose={close}
+          onDone={(made) => {
+            close();
+            q.reload();
+            toast.success(`${made.ref} créé à partir de la réponse`);
+            onMade(made.id);
+          }}
+        />
+      )}
+    </>
+  );
+}

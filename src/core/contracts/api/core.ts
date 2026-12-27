@@ -116,6 +116,7 @@ export const HISTORY_KINDS = [
   'extension',
   'google_account',
   'flow',
+  'form',
   'import',
   'item',
   'label',

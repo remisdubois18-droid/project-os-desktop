@@ -27,8 +27,8 @@ type Cells = Record<string, string | number | null>;
 
 /** Ce que l'équipe échange pour tous, et ce qui n'appartient à aucun projet : l'écrire ici ferait un écart avec les autres ordinateurs. */
 const LEFT_ALONE: ReadonlySet<string> = new Set([...TEAM_TABLES, 'events', 'event_chain', '_migrations', 'trash_pending_files']);
-/** Identifiants qui ne sont pas la clé de leur ligne ; celui d'un questionnaire est unique dans tout l'Espace de travail. */
-const OTHER_IDS: Readonly<Record<string, readonly string[]>> = { events: ['id', 'correlation_id'], meeting_details: ['series_id'], survey_defs: ['form_key'] };
+/** Identifiants qui ne sont pas la clé de leur ligne ; celui d'un questionnaire ou d'un formulaire est unique dans tout l'Espace de travail. */
+const OTHER_IDS: Readonly<Record<string, readonly string[]>> = { events: ['id', 'correlation_id'], meeting_details: ['series_id'], survey_defs: ['form_key'], form_defs: ['form_key'] };
 /** Un identifiant, ou le même sans tirets : la clé d'un tableau ajouté en est tirée. */
 const IDS = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{32}/g;
 const BATCH = 1000;
