@@ -149,7 +149,7 @@ export function sameNameWarning(name: string, methods: readonly Pick<MethodVersi
 
 /* ----------------------------------------------------------------- Chemins */
 
-export type PathId = 'adapt' | 'project' | 'assistant' | 'import' | 'blank';
+export type PathId = 'adapt' | 'project' | 'assistant' | 'describe' | 'import' | 'blank';
 export interface GalleryPath {
   id: PathId;
   title: string;
@@ -161,6 +161,7 @@ export const GALLERY_PATHS: readonly GalleryPath[] = [
   { id: 'adapt', title: 'Adapter une méthode existante (recommandé)', text: 'Partez d’une méthode proche de la vôtre ; l’originale ne change pas.' },
   { id: 'project', title: 'Partir d’un projet', text: 'La méthode d’un projet, avec ses éléments proposés d’office aux suivants.' },
   { id: 'assistant', title: 'Créer avec un assistant', text: 'Quelques questions simples, puis un brouillon à essayer.' },
+  { id: 'describe', title: 'Décrire et laisser l’IA proposer', text: 'Quelques phrases sur vos projets, puis un brouillon à relire.' },
   { id: 'import', title: 'Importer un fichier', text: 'Une méthode exportée depuis Project OS.' },
   { id: 'blank', title: 'Créer une méthode vide', text: 'Pour les personnes habituées.' },
 ];

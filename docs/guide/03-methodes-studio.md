@@ -71,6 +71,7 @@ Cliquez sur **Nouvelle méthode**, en haut de la galerie, puis choisissez un che
 | **Adapter une méthode existante (recommandé)** | Une méthode vous convient presque |
 | **Partir d’un projet** | Un projet réussi doit servir d’exemple aux suivants |
 | **Créer avec un assistant** | Vous préférez répondre à des questions, page par page |
+| **Décrire et laisser l’IA proposer** | Vous préférez raconter votre façon de travailler ; un service d’IA est branché ([chapitre 12](12-connecteurs-assistants.md)) |
 | **Importer un fichier** | Vous avez reçu une méthode exportée depuis Project OS |
 | **Créer une méthode vide** | Vous voulez tout régler vous-même |
 
