@@ -23,15 +23,15 @@ describe('question à Windows', () => {
   const monte = () => {
     const suivi: string[] = [];
     let ouvert = 0;
-    const etat = { t: 0, reseau: 'bureau', rate: false, muet: false };
+    const etat = { t: 0, reseau: 'bureau', rate: false, muet: false, lente: '' };
     const cherche = proxyFinder({
       resolve: async (url) => {
         suivi.push(`${url} ${ouvert > 0 ? 'noms ouverts' : 'noms coupés'}`);
-        if (etat.muet) return new Promise<string>(() => undefined);
+        if (etat.muet || url === etat.lente) return new Promise<string>(() => undefined);
         if (etat.rate) throw new Error('illisible');
         return `PROXY ${etat.reseau}:80`;
       },
-      reload: async () => void suivi.push('relu'),
+      reload: async () => void suivi.push(ouvert > 0 ? 'relu' : 'relu, noms coupés'),
       network: () => etat.reseau,
       withNames: async (travail) => {
         ouvert++;
@@ -77,6 +77,22 @@ describe('question à Windows', () => {
     etat.reseau = 'retour';
     expect(await cherche('https://b.exemple.fr')).toBe('PROXY retour:80');
     expect(suivi.filter((s) => s === 'relu')).toHaveLength(2);
+  });
+  it('une adresse lente, ou une attente d’avant le changement de réseau, ne change rien aux autres', async () => {
+    const { etat, cherche } = monte();
+    expect(await cherche('https://a.exemple.fr')).toBe('PROXY bureau:80');
+    etat.lente = 'https://lente.exemple.fr';
+    await expect(cherche(etat.lente)).rejects.toThrow('pas de réponse à temps');
+    expect(await cherche(etat.lente)).toBe('DIRECT');
+    expect(await cherche('https://a.exemple.fr')).toBe('PROXY bureau:80');
+    expect(await cherche('https://b.exemple.fr')).toBe('PROXY bureau:80');
+
+    etat.reseau = 'maison';
+    const ancienne = cherche(etat.lente);
+    etat.reseau = 'vpn';
+    expect(await cherche('https://a.exemple.fr')).toBe('PROXY vpn:80');
+    await expect(ancienne).rejects.toThrow('pas de réponse à temps');
+    expect(await cherche('https://c.exemple.fr')).toBe('PROXY vpn:80');
   });
   it('un échec n’est pas gardé ; une adresse qui n’est pas du web ne pose aucune question', async () => {
     const { suivi, etat, cherche } = monte();

@@ -8,7 +8,7 @@ import { request as httpsRequest } from 'node:https';
 import type { Socket } from 'node:net';
 import { pipeline, Readable } from 'node:stream';
 import { connect as tlsConnect } from 'node:tls';
-import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
+import { constants, createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import { hopsTo, ProxyFailure, reachThrough, serverName, type Hop } from './proxy';
 
 export interface OutboundInit {
@@ -23,6 +23,8 @@ export interface OutboundInit {
 const MAX_REDIRECTS = 5;
 const PIECE_BYTES = 64 * 1024;
 const IDLE_MS = 300_000;
+/** Corps vide annoncé compressé (réponse à `HEAD`, par exemple) : lu comme vide, comme par `fetch`. */
+const LENIENT = { finishFlush: constants.Z_SYNC_FLUSH };
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 /** Réponses sans corps : `Response` refuse d'en recevoir un. */
 const BODYLESS = new Set([204, 205, 304]);
@@ -106,7 +108,7 @@ const failed = (cause: unknown): TypeError => new TypeError('fetch failed', { ca
  * pendant un gros envoi ; la liaison est fermée ici, la réponse une fois lue.
  */
 function headersOf(u: URL, { headers: given, body }: OutboundInit): Headers {
-  const headers = new Headers({ accept: '*/*', 'user-agent': 'node', 'accept-encoding': 'gzip, deflate', connection: 'keep-alive' });
+  const headers = new Headers({ accept: '*/*', 'user-agent': 'node', 'accept-encoding': 'gzip', connection: 'keep-alive' });
   for (const [name, value] of Object.entries(given ?? {})) headers.set(name, value);
   if (typeof body === 'string' && !headers.has('content-type')) headers.set('content-type', 'text/plain;charset=UTF-8');
   if (typeof body === 'string' || body instanceof Uint8Array) headers.set('content-length', String(Buffer.byteLength(body)));
@@ -134,9 +136,15 @@ function send(u: URL, secure: boolean, { body, method = 'GET', signal }: Outboun
     });
     const source = body instanceof ReadableStream ? Readable.fromWeb(body as never) : body === undefined || body.length === 0 ? null : Readable.from(pieces(body));
     req.once('response', (res) => {
-      source?.unpipe(req);
-      source?.destroy();
-      res.once('close', () => socket.destroy());
+      // Refus avant la fin de l'envoi : le reste ne sert plus. Une réponse favorable peut commencer plus tôt, l'envoi continue alors.
+      if ((res.statusCode ?? 0) >= 400) {
+        source?.unpipe(req);
+        source?.destroy();
+      }
+      res.once('close', () => {
+        source?.destroy();
+        socket.destroy();
+      });
       resolve(res);
     });
     req.on('error', (e) => {
@@ -159,7 +167,7 @@ function answered(res: IncomingMessage): Response {
     return new Response(null, { status, headers });
   }
   const packed = headers.get('content-encoding')?.trim().toLowerCase();
-  const unpack = packed === 'gzip' || packed === 'x-gzip' ? createGunzip() : packed === 'deflate' ? createInflate() : packed === 'br' ? createBrotliDecompress() : null;
+  const unpack = packed === 'gzip' || packed === 'x-gzip' ? createGunzip(LENIENT) : packed === 'deflate' ? createInflate(LENIENT) : packed === 'br' ? createBrotliDecompress({ finishFlush: constants.BROTLI_OPERATION_FLUSH }) : null;
   const body = unpack ? pipeline(res, unpack, () => undefined) : res;
   return new Response(Readable.toWeb(body) as unknown as ReadableStream<Uint8Array>, { status, headers });
 }
