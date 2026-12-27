@@ -64,6 +64,28 @@ describe('une fois pour le projet', () => {
     expect(await passer(m)).toMatchObject({ done: 1, failed: 0 });
   });
 
+  it('horloge reculée : un moment plus ancien ne se fait pas après le dernier ; refusé à la validation : dit une fois', async () => {
+    const m = await monde();
+    await m.regle({ when: { kind: 'schedule', every: { unit: 'week', days: [0, 1, 2, 3, 4, 5, 6] }, at: '09:00', each: false }, then: [{ kind: 'remind', text: 'Point' }] });
+    le(10, 9, 30);
+    expect(await passer(m)).toMatchObject({ done: 1 });
+    le(10, 8, 30);
+    expect(await passer(m)).toMatchObject(RIEN);
+    le(11, 9);
+    const s = m.app.requireSession();
+    const tx = s.tx.bind(s);
+    let coupe = true;
+    vi.spyOn(s, 'tx').mockImplementation(((run: () => unknown) => tx(() => {
+      const r = run();
+      if (coupe && r === 'done') { coupe = false; throw new Error('refusé'); }
+      return r;
+    })) as never);
+    expect(await passer(m)).toMatchObject({ done: 0, failed: 1 });
+    vi.restoreAllMocks();
+    expect(await passer(m)).toMatchObject(RIEN);
+    expect((await m.etat()).runs.map((r) => r.status)).toEqual(['failed', 'done']);
+  });
+
   it('nouvel horaire, arrêt puis remise en service : rien n’est rattrapé', async () => {
     const m = await monde();
     const s = await m.regle({ when: LUNDI(false), then: [{ kind: 'remind', text: 'Point' }] });
@@ -115,9 +137,13 @@ describe('pour chaque élément ouvert', () => {
     const m = await monde();
     for (let i = 0; i < FLOW_CAP + 5; i += 1) await m.action(`Action ${i}`);
     await m.regle({ when: LUNDI(true), then: [{ kind: 'comment', text: 'Lundi' }] });
+    await m.regle({ when: { ...LUNDI(false), at: '09:05' } as FlowSpec['when'], then: [MESSAGE] });
     le(4, 9);
     expect(await passer(m)).toMatchObject({ done: FLOW_CAP });
     expect(await passer(m)).toMatchObject(RIEN);
+    // Le plafond d'un automatisme ne retarde pas celui du projet.
+    le(4, 9, 5);
+    expect(await passer(m)).toMatchObject({ done: 1, next: '2027-01-11T09:00' });
     le(4, 10, 1);
     expect(await passer(m)).toMatchObject({ done: 5 });
     le(4, 11, 2);
@@ -138,6 +164,21 @@ describe('pour chaque élément ouvert', () => {
 });
 
 describe('après un geste', () => {
+  it('« sinon » ajouté à une échéance ne reprend pas les échéances déjà passées', async () => {
+    const m = await monde();
+    await m.action('Passée', { echeance: '2027-01-05' });
+    const spec: FlowSpec = { typeKey: 'action', when: { kind: 'due', days: 1 }, only: [{ kind: 'filled', is: true, field: 'responsable' }], then: [{ kind: 'comment', text: 'x' }] };
+    const f = (await m.regle(spec)).flows[0]!;
+    le(20, 9);
+    expect(await passer(m)).toEqual(RIEN);
+    const venir = await m.action('À venir', { echeance: '2027-01-21' });
+    await m.app.call('flow.save', { projectId: m.p.id, id: f.id, rev: f.rev, name: 'x', spec: { ...spec, otherwise: [{ kind: 'comment', text: 'Personne' }] } });
+    expect(await passer(m)).toEqual(RIEN);
+    le(22, 9);
+    expect(await passer(m)).toEqual({ ...RIEN, done: 1 });
+    expect(await commentaires(m, venir.id)).toEqual(['Personne']);
+  });
+
   it('« sinon » agit quand une condition manque, et cite une personne suivie à son renommage', async () => {
     const m = await monde();
     await m.regle({ when: { kind: 'created' }, only: [{ kind: 'filled', is: true, field: 'responsable' }], then: [{ kind: 'comment', text: 'Confiée' }], otherwise: [{ kind: 'person', field: 'responsable', name: 'Nadia Exemple' }] });
@@ -151,7 +192,7 @@ describe('après un geste', () => {
   it('message d’un élément : un titre ne peut pas y appeler une valeur du projet ; annuler le geste l’archive, sauf s’il a servi', async () => {
     const m = await monde();
     await m.regle({ when: { kind: 'state', to: 'en_cours' }, then: [{ kind: 'message', subject: '{référence} démarre', body: '{titre}, avant le {échéance}' }] }, 'Annoncer');
-    const it = await m.action('Lire {{budget}}', { echeance: '2027-02-01' });
+    const it = await m.action('Lire {{{budget}}', { echeance: '2027-02-01' });
     const lance = async () => {
       const cur = await m.lire(it.id);
       return m.app.call('items.transition', { id: it.id, rev: cur.rev, to: 'en_cours' });
@@ -159,7 +200,7 @@ describe('après un geste', () => {
     const annule = async () => m.app.call('items.undoTransition', { id: it.id, rev: (await m.lire(it.id)).rev });
     await lance();
     const [un] = await messages(m);
-    expect(un).toMatchObject({ title: `Annoncer · ${it.ref} · 01/01/2027`, subject: `${it.ref} démarre`, body: 'Lire { {budget}}, avant le 01/02/2027' });
+    expect(un).toMatchObject({ title: `Annoncer · ${it.ref} · 01/01/2027`, subject: `${it.ref} démarre`, body: 'Lire { { {budget}}, avant le 01/02/2027' });
     await annule();
     expect(await messages(m)).toEqual([]);
     expect(await messages(m, true)).toMatchObject([{ id: un!.id, archived: true }]);

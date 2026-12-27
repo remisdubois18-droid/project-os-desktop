@@ -47,7 +47,7 @@ export function DueFlows() {
       );
     check();
     const off = onAppEvent('data.changed', (notices) => {
-      if (!notices.some((n) => n.entityKind === 'flow')) return;
+      if (!notices.some((n) => n.entityKind === 'flow' || n.action === 'automation.project_resumed')) return;
       later(SETTLE_MS);
     });
     const every = setInterval(check, EVERY_MS);

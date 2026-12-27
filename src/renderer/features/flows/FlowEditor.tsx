@@ -15,7 +15,7 @@ import { Sign } from '../../components/icons';
 import { usePeople } from '../../components/people-context';
 import { PersonInput } from '../../components/PersonInput';
 import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
-import { actionChoices, checkSpec, conditionChoices, newAction, newCondition, newTrigger, refit, startValue, statesOf, triggerChoices, type Choice } from './flow-draft';
+import { actionChoices, checkSpec, conditionChoices, newAction, newCondition, newTrigger, refitter, startValue, statesOf, triggerChoices, type Choice } from './flow-draft';
 import { FlowMessage } from './FlowMessage';
 import { FlowSchedule } from './FlowSchedule';
 import { Pick } from './Pick';
@@ -231,10 +231,20 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onSave, onClo
   /** Élément sur lequel il agit. */
   const on = once ? null : (type ?? null);
   const lists = { def, type: on, choices: actionChoices(def, on).filter((c) => !forMethod || c.kind !== 'person'), onMoved: setMoved };
+  // Le départ quitté revient tel qu'il était réglé.
+  const [refitted] = useState(() => refitter(def));
+  const lastWhen = useRef<Partial<Record<'item' | 'schedule', FlowSpec['when']>>>({});
+  const switchStart = (to: string) => {
+    lastWhen.current[when.kind === 'schedule' ? 'schedule' : 'item'] = when;
+    if (to === 'item') return restart({ when: lastWhen.current.item ?? newTrigger('created') });
+    // Des conditions sont déjà écrites : elles ne valent que pour un élément.
+    const fixed = newTrigger('schedule');
+    return restart({ when: lastWhen.current.schedule ?? (fixed.kind === 'schedule' ? { ...fixed, each: spec.only.length > 0 } : fixed) });
+  };
   /** Un départ ou un type différent : ce qui n'est plus permis part. */
   const restart = (p: Partial<FlowSpec>) => {
     setError('');
-    setSpec((s) => refit({ ...s, ...p }, def));
+    setSpec(refitted(spec, p));
   };
   const typePick = <Pick label="Type d’élément" value={spec.typeKey} options={def.objectTypes} onChange={(typeKey) => restart({ typeKey })} />;
   return (
@@ -256,7 +266,7 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onSave, onClo
         <section className="flow-step" aria-labelledby={`${id}-when`}>
           <h3 id={`${id}-when`}>Quand</h3>
           <div className="flow-line-fields">
-            <Pick label="Ce qui le lance" value={when.kind === 'schedule' ? 'schedule' : 'item'} options={STARTS} onChange={(k) => restart({ when: newTrigger(k === 'item' ? 'created' : 'schedule') })} />
+            <Pick label="Ce qui le lance" value={when.kind === 'schedule' ? 'schedule' : 'item'} options={STARTS} onChange={switchStart} />
             {when.kind === 'schedule' ? (
               <>
                 <FlowSchedule when={when} onChange={(next) => (next.each === when.each ? patch({ when: next }) : restart({ when: next }))} />
