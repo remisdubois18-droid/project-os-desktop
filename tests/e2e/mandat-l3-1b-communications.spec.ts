@@ -1,7 +1,7 @@
 /**
  * MANDAT-AUTONOMIE, tranche l3-1b (D-288 ; L3.8-a, Demande BAO-7-D6) — application construite, geste du chef de projet : deux
  * points d'avancement. « Préparer le rapport » du premier ouvre « Communications » **sur ce point** : bandeau « Rapport du point
- * du 19/11/2026 », « Modèle standard » déjà réglé sur « Rapport d'avancement ou de comité » (le projet n'en a pas encore de copie) ;
+ * du 19/11/2026 », « Partir d’un modèle » déjà réglé sur « Rapport d'avancement ou de comité » (le projet n'en a pas encore de copie) ;
  * un clic sur « Ajouter ce standard » suffit, l'aperçu montre ce point. Pour le second point, la copie du projet est sélectionnée
  * d'elle-même (aucun choix dans la liste). Ouvert directement ensuite, l'onglet garde son comportement d'avant : aucun bandeau,
  * aucune sélection ; le texte choisi à la main reprend le dernier point.
@@ -81,7 +81,7 @@ test('COPIL : « Préparer le rapport » d’un point ouvre « Communications »
   await tab.getByRole('button', { name: 'Préparer le rapport du point du 19/11/2026' }).click();
   await expect(page.locator('[data-comm="racine"]')).toBeVisible();
   await expect(bandeau).toContainText('Rapport du point du 19/11/2026');
-  await expect(page.getByLabel('Modèle standard')).toHaveValue('rapport_comite');
+  await expect(page.getByLabel('Partir d’un modèle')).toHaveValue('rapport_comite');
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   await expect(liste.getByRole('button', { name: TEXTE })).toHaveAttribute('aria-current', 'true');
   await expect(apercu).toContainText('⛅ À surveiller (point du 19/11/2026)');
@@ -123,7 +123,7 @@ test('COPIL : « Préparer le rapport » d’un point ouvre « Communications »
   await expect(bandeau).toHaveCount(0);
   await expect(liste.getByRole('button', { name: TEXTE })).toHaveAttribute('aria-current', 'false');
   await expect(page.getByText('Choisissez une communication')).toBeVisible();
-  await expect(page.getByLabel('Modèle standard')).not.toHaveValue('rapport_comite');
+  await expect(page.getByLabel('Partir d’un modèle')).not.toHaveValue('rapport_comite');
   await liste.getByRole('button', { name: TEXTE }).click();
   await expect(apercu).toContainText('⛈ En difficulté (point du 03/12/2026)');
   expect(erreurs).toEqual([]);

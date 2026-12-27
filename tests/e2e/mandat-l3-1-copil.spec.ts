@@ -85,7 +85,7 @@ test('COPIL : préparer le rapport du premier de deux points, sans rien du secon
   // Préparer le rapport du premier point : l'onglet « Communications » s'ouvre sur lui.
   await tab.getByRole('button', { name: 'Préparer le rapport du point du 19/11/2026' }).click();
   await expect(page.locator('[data-comm="racine"]')).toBeVisible();
-  await page.getByLabel('Modèle standard').selectOption({ label: 'Rapport d’avancement ou de comité' });
+  await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Rapport d’avancement ou de comité' });
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   const apercu = page.locator('[data-comm="apercu"]');
   await expect(apercu).toContainText('⛅ À surveiller (point du 19/11/2026)');
@@ -132,7 +132,7 @@ test('COPIL, panne : point choisi supprimé pendant la préparation : « à comp
 
   await tab.getByRole('button', { name: 'Préparer le rapport du point du 19/11/2026' }).click();
   await expect(page.locator('[data-comm="racine"]')).toBeVisible();
-  await page.getByLabel('Modèle standard').selectOption({ label: 'Rapport d’avancement ou de comité' });
+  await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Rapport d’avancement ou de comité' });
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   const apercu = page.locator('[data-comm="apercu"]');
   await expect(apercu).toContainText('⛅ À surveiller (point du 19/11/2026)');

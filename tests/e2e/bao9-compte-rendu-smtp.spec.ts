@@ -155,7 +155,7 @@ test('compte rendu publié envoyé par la messagerie du projet : panneau de la r
 
     // 5. Depuis l'onglet « Communications » : la communication qui cite la réunion joint le compte rendu par la messagerie du projet.
     await ongletProjet(page, 'Communications');
-    await page.getByLabel('Modèle standard').selectOption({ label: 'Compte rendu de réunion' });
+    await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Compte rendu de réunion' });
     await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
     await expect(page.getByLabel('Réunion du compte rendu')).toContainText('Comité de suivi');
     await page.getByRole('button', { name: 'Envoyer par courriel' }).click();

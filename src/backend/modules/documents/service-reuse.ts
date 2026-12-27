@@ -17,14 +17,14 @@ import { checkOtherProjectSource, OTHER_PROJECT_NOTE, planFields, planSlots, REU
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
 import { type CarryOverParam, DOCUMENT_ENTITY, REUSE_SOURCE_LIMITS, type ReferenceValues, type TemplateRow, type TemplateVersionRow, projectDeletedAt, restrictionMap, storedRestriction, versionRead, type VersionRow } from './service-support';
-import { DocumentNative } from './service-native';
+import { DocumentTemplateEditor } from './service-template-editor';
 import { storedMerge } from '../../../core/documents/merge-list';
 
 /** Motif d'un total (D-611) : calculé sur les éléments reliés, il se lit et ne s'écrit pas. */
 const TOTAL_READ_ONLY = 'Un total se calcule : modifiez les éléments qu’il compte.';
 
 /** Couche de la reprise et des divergences du service des documents (voir `service.ts`). */
-export abstract class DocumentReuse extends DocumentNative {
+export abstract class DocumentReuse extends DocumentTemplateEditor {
   divergences(documentId: string, versionId?: string): DivergenceReport {
     return this.divergenceReport(documentId, versionId).report;
   }

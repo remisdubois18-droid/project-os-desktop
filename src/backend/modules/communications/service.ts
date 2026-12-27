@@ -2,8 +2,9 @@
  * Service du module Communications : modèles de communication d'un projet (créer, copier un standard, modifier,
  * archiver). Chaque écriture est atomique et tracée dans l'historique du projet. Les valeurs ne sont jamais stockées :
  * elles sont résolues à l'écran depuis les données réelles du projet.
+ * Les modèles de messages de l'espace (D-624) suivent les mêmes règles, sans projet.
  */
-import type { CommunicationRecord } from '../../../core/contracts/api/communications';
+import type { CommunicationRecord, MessageTemplate } from '../../../core/contracts/api/communications';
 import { PosError } from '../../../core/contracts/errors';
 import { standardCommunication } from '../../../core/communications';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -40,6 +41,21 @@ const toRecord = (r: Row): CommunicationRecord => ({
 
 const ENTITY = 'communication';
 
+interface TemplateRow {
+  id: string;
+  title: string;
+  subject: string;
+  body: string;
+  archived_at: string | null;
+  updated_at: string;
+  updated_by: string;
+  rev: number;
+}
+
+const toTemplate = (r: TemplateRow): MessageTemplate => ({ id: r.id, title: r.title, subject: r.subject, body: r.body, archived: r.archived_at !== null, updatedAt: r.updated_at, updatedBy: r.updated_by, rev: r.rev });
+
+const TEMPLATE_ENTITY = 'message_template';
+
 export class CommunicationsService {
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -60,7 +76,7 @@ export class CommunicationsService {
     return row;
   }
 
-  create(projectId: string, input: { title: string; subject: string; body: string }, standardKey: string | null = null): CommunicationRecord {
+  create(projectId: string, input: { title: string; subject: string; body: string }, standardKey: string | null = null, origin = standardKey ? 'copiée depuis un standard' : 'créée'): CommunicationRecord {
     return this.s.tx(() => {
       this.s.projects.assertWritable(this.s.projects.get(projectId));
       const id = this.s.newEntityId();
@@ -84,7 +100,7 @@ export class CommunicationsService {
         entityKind: ENTITY,
         entityId: id,
         action: 'communications.created',
-        data: { ref: 'Communication', title: input.title, summary: standardKey ? `Communication « ${input.title} » copiée depuis un standard` : `Communication « ${input.title} » créée` },
+        data: { ref: 'Communication', title: input.title, summary: `Communication « ${input.title} » ${origin}` },
       });
       return toRecord(this.row(projectId, id));
     });
@@ -151,5 +167,73 @@ export class CommunicationsService {
       });
       return toRecord(this.row(projectId, id));
     });
+  }
+
+  /* ---------------------------------------------------------------- Modèles de messages de l'espace (D-624) */
+
+  listTemplates(includeArchived = false): MessageTemplate[] {
+    return this.s.db
+      .all<TemplateRow>(`SELECT * FROM message_templates ${includeArchived ? '' : 'WHERE archived_at IS NULL'}`)
+      .map(toTemplate)
+      .sort((a, b) => a.title.localeCompare(b.title, 'fr') || a.id.localeCompare(b.id));
+  }
+
+  private templateRow(id: string): TemplateRow {
+    const row = this.s.db.get<TemplateRow>('SELECT * FROM message_templates WHERE id = ?', id);
+    if (!row) throw new PosError('NOT_FOUND', 'Ce modèle de message n’existe plus.');
+    return row;
+  }
+
+  private recordTemplate(id: string, title: string, action: string, said: string, changes: { field: string; before: unknown; after: unknown }[] = []): void {
+    this.s.record({ projectId: null, entityKind: TEMPLATE_ENTITY, entityId: id, action: `communications.template_${action}`, ...(changes.length ? { changes } : {}), data: { ref: 'Modèle de message', title, summary: `Modèle de message « ${title} » ${said}` } });
+  }
+
+  createTemplate(input: { title: string; subject: string; body: string }): MessageTemplate {
+    return this.s.tx(() => {
+      const id = this.s.newEntityId();
+      const now = this.s.now();
+      this.s.db.run(
+        'INSERT INTO message_templates (id, title, subject, body, archived_at, created_at, created_by, updated_at, updated_by, rev) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, 1)',
+        id,
+        input.title,
+        input.subject,
+        input.body,
+        now,
+        this.s.actor.name,
+        now,
+        this.s.actor.name,
+      );
+      this.recordTemplate(id, input.title, 'created', 'créé');
+      return toTemplate(this.templateRow(id));
+    });
+  }
+
+  updateTemplate(id: string, input: { title: string; subject: string; body: string }, rev: number): MessageTemplate {
+    return this.s.tx(() => {
+      const before = this.templateRow(id);
+      if (rev !== before.rev) throw new PosError('CONFLICT', 'Ce modèle a été modifié entre-temps. Rien n’a été enregistré.', { currentRev: before.rev });
+      const changes = (['title', 'subject', 'body'] as const).filter((f) => before[f] !== input[f]).map((f) => ({ field: f, before: before[f], after: input[f] }));
+      if (changes.length === 0) return toTemplate(before);
+      this.s.db.run('UPDATE message_templates SET title = ?, subject = ?, body = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', input.title, input.subject, input.body, this.s.now(), this.s.actor.name, id);
+      this.recordTemplate(id, input.title, 'updated', 'modifié', changes);
+      return toTemplate(this.templateRow(id));
+    });
+  }
+
+  archiveTemplate(id: string, archived: boolean): MessageTemplate {
+    return this.s.tx(() => {
+      const before = this.templateRow(id);
+      if ((before.archived_at !== null) === archived) return toTemplate(before);
+      const now = this.s.now();
+      this.s.db.run('UPDATE message_templates SET archived_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', archived ? now : null, now, this.s.actor.name, id);
+      this.recordTemplate(id, before.title, archived ? 'archived' : 'restored', archived ? 'archivé' : 'restauré');
+      return toTemplate(this.templateRow(id));
+    });
+  }
+
+  copyTemplate(projectId: string, templateId: string): CommunicationRecord {
+    const t = this.templateRow(templateId);
+    if (t.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce modèle de message est archivé : restaurez-le dans « Modèles de documents » pour l’ajouter à un projet.');
+    return this.create(projectId, { title: t.title, subject: t.subject, body: t.body }, null, 'copiée depuis un modèle de l’Espace de travail');
   }
 }

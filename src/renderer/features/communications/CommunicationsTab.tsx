@@ -6,7 +6,7 @@
  *
  * MANDAT-AUTONOMIE, tranche l3-1b (L3.8-a ; Demande BAO-7-D6) : ouvert par « Préparer le rapport » d'un point (`ctx.opening`),
  * l'onglet sélectionne la copie du projet du standard « Rapport d'avancement ou de comité » (non archivée), ou, s'il n'y en a pas,
- * règle « Modèle standard » sur lui pour « Ajouter ce standard » ; un bandeau dit « Rapport du point du JJ/MM/AAAA ». Point
+ * règle « Partir d’un modèle » sur lui pour « Ajouter ce standard » ; un bandeau dit « Rapport du point du JJ/MM/AAAA ». Point
  * disparu ou illisible : le bandeau le dit et les valeurs restent « à compléter », jamais le dernier point à sa place. Ouvert
  * directement, l'onglet garde son comportement d'avant (aucune sélection, premier standard, dernier point).
  *
@@ -39,8 +39,11 @@ import { SendByMail } from '../../components/send-by-mail/SendByMail';
 // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu réglée pour ce projet.
 import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
 import type { ProjectContext } from '../types';
+import { useMessageTemplates } from '../../components/message-templates';
 import { CommunicationPlanView } from './CommunicationPlan';
 import { REPORT_STANDARD_KEY, reportStandardCopy, useChosenPoint, useCommunicationContext, type ChosenPointState } from './data';
+
+const OWN = 'modele:';
 
 const variableLabel = (name: string) => COMMUNICATION_VARIABLES.find((v) => v.name === name)?.label ?? name;
 
@@ -77,9 +80,12 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
   // rubrique demande confirmation.
   // Seulement les communications encore dans la liste : un brouillon d'une communication archivée puis masquée ne bloque pas.
   useDirtyGuard(Object.keys(drafts).some((id) => list.data?.some((r) => r.id === id) ?? true));
-  // Ouvert sur un point choisi : « Modèle standard » réglé d'avance sur « Rapport d'avancement ou de comité ».
+  // Ouvert sur un point choisi : « Partir d’un modèle » réglé d'avance sur « Rapport d'avancement ou de comité ».
   const [standardChoice, setStandardKey] = useState<string | null>(null);
   const standardKey = standardChoice ?? (chosen ? REPORT_STANDARD_KEY : STANDARD_COMMUNICATIONS[0]!.key);
+  /** Modèles de messages de l'Espace de travail (D-624), proposés avant ceux qui sont fournis ; valeur du choix : « modele:<id> ». */
+  const own = useMessageTemplates();
+  const ownKey = standardKey.startsWith(OWN) ? standardKey.slice(OWN.length) : null;
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const standardId = useId();
@@ -114,7 +120,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
     if (r) setSelectedId(r.id);
   };
   const addStandard = async () => {
-    const r = await run(() => call('communications.copyStandard', { projectId, standardKey }));
+    const r = await run(() => (ownKey ? call('communications.copyTemplate', { projectId, templateId: ownKey }) : call('communications.copyStandard', { projectId, standardKey })));
     if (r) {
       setSelectedId(r.id);
       toast.success(`« ${r.title} » ajoutée à vos communications`);
@@ -154,19 +160,30 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Afficher les archivées
         </label>
         <div className="comm-field">
-          <label htmlFor={standardId}>Modèle standard</label>
+          <label htmlFor={standardId}>Partir d’un modèle</label>
           <select id={standardId} value={standardKey} onChange={(e) => setStandardKey(e.target.value)}>
-            {STANDARD_COMMUNICATIONS.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.title}
-              </option>
-            ))}
+            {(own.data?.length ?? 0) > 0 && (
+              <optgroup label="Vos modèles">
+                {own.data!.map((t) => (
+                  <option key={t.id} value={`${OWN}${t.id}`}>
+                    {t.title}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="Fournis avec Project OS">
+              {STANDARD_COMMUNICATIONS.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.title}
+                </option>
+              ))}
+            </optgroup>
           </select>
           {standard && <span className="small muted">{standard.purpose}</span>}
         </div>
         <div className="comm-row">
           <Button size="sm" disabled={busy || !writable} onClick={() => void addStandard()}>
-            Ajouter ce standard
+            {ownKey ? 'Ajouter ce modèle' : 'Ajouter ce standard'}
           </Button>
           <Button size="sm" data-shortcut={planConfig?.plan ? undefined : 'new'} disabled={busy || !writable} onClick={() => void create()}>
             Nouvelle communication
@@ -217,7 +234,7 @@ function ChosenPointBanner({ chosen, hasCopy }: { chosen: ChosenPointState; hasC
           <span className="small"> Les valeurs du rapport restent « à compléter » ; le dernier point n’est pas repris à sa place.</span>
         </>
       )}
-      {!hasCopy && <p className="small" data-comm="point-sans-texte">Ajoutez le standard « Rapport d’avancement ou de comité » (déjà choisi dans « Modèle standard ») pour préparer ce rapport.</p>}
+      {!hasCopy && <p className="small" data-comm="point-sans-texte">Ajoutez le standard « Rapport d’avancement ou de comité » (déjà choisi dans « Partir d’un modèle ») pour préparer ce rapport.</p>}
     </div>
   );
 }
@@ -277,6 +294,7 @@ function Editor({
     const r = await run(() => call('communications.archive', { projectId, id: record.id, archived: !record.archived }));
     if (r) onChanged(r);
   };
+  const share = () => run(() => call('communications.createTemplate', draft)).then((r) => r && toast.success(`« ${r.title} » est maintenant un modèle, proposé dans tous les projets`));
   const copy = async () => {
     onError(null);
     const r = await run(() => call('communications.copy', { projectId, text: rendered.text, ...(rendered.html ? { html: rendered.html } : {}) }));
@@ -327,6 +345,9 @@ function Editor({
         </Button>
         <Button size="sm" disabled={!projectWritable(ctx.project, 'pilotage', 'delete')} title={teamRightNote(ctx.project, 'pilotage', 'delete') ?? undefined} onClick={() => void archive()}>
           {record.archived ? 'Restaurer' : 'Archiver'}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={!draft.title.trim()} title="Crée un modèle de message dans le Studio, avec ce texte" onClick={() => void share()}>
+          Proposer dans tous les projets
         </Button>
       </div>
 

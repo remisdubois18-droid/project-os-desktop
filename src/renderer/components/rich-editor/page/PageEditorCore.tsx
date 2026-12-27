@@ -29,6 +29,10 @@ import './page-editor.css';
 export interface PageEditorApi {
   /** Change des blocs reliés aux données (`null` : inchangé) ; le texte écrit au fil de la page n'est jamais touché. */
   mapLinked(change: (block: NativeBlock) => NativeBlock | null): void;
+  /** Écrit un texte au curseur, comme une frappe ; sur un bloc qui ne s'écrit pas au fil du texte, le texte vient dessous. */
+  insertText(text: string): void;
+  /** Ajoute des blocs au curseur. */
+  insertBlocks(blocks: readonly NativeBlock[]): void;
   /** Attend que les images en préparation soient dans la page ; vrai s'il y en avait. */
   settled(): Promise<boolean>;
 }
@@ -279,8 +283,8 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
   const align = (to: NativeAlign | 'left'): void => act(() => { setNotice($setAlign(to === 'left' ? undefined : to) ? null : 'Un titre, un paragraphe ou une image s’aligne ; ce bloc garde sa place.'); });
 
   // Ce que les gestionnaires posés une seule fois doivent lire à jour.
-  const live = useRef({ open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture, onPreparing });
-  live.current = { open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture, onPreparing };
+  const live = useRef({ open, choices, slashAt, choose, openLink, addPictures, act, pictures, onPicture, onPreparing });
+  live.current = { act, open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture, onPreparing };
 
   useEffect(() => {
     const root = input.current;
@@ -379,6 +383,13 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
             if (next) n.setWidget({ ...data, block: next });
           }
         }, { discrete: true }),
+      insertText: (text) =>
+        live.current.act(() => {
+          const selection = $getSelection();
+          if ($isRangeSelection(selection)) selection.insertText(text);
+          else $insertPlaced([{ block: { kind: 'text', text, links: [], spans: [{ kind: 'text', text }] }, from: null, like: null }], false);
+        }),
+      insertBlocks: (added) => live.current.act(() => $insertPlaced(added.map((block) => ({ block, from: null, like: null })), false)),
       settled: async () => {
         const waited = preparing.current.size > 0;
         while (preparing.current.size > 0) await Promise.all(preparing.current);

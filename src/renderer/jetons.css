@@ -176,6 +176,10 @@
   /* Barres de la frise du tableau de bord. */
   --bar-planned: #d3d8f7;
   --bar-blocked-late: #f1b3a3;
+  /* Feuille ou diapositive d'un modèle (D-623) : le fichier produit est blanc dans les deux thèmes. */
+  --sheet-ink-2: #4a5361;
+  --sheet-head: #f1f4f8;
+  --sheet-line: #cfd5dd;
 }
 
 /* Thème sombre, posé par `shell/theme.ts` (data-theme). */
@@ -315,4 +319,8 @@
   --late-text: #fff3d6;
   --bar-planned: #3f4779;
   --bar-blocked-late: #7d3a2b;
+  /* Feuille ou diapositive d'un modèle (D-623) : le fichier produit est blanc dans les deux thèmes. */
+  --sheet-ink-2: #4a5361;
+  --sheet-head: #f1f4f8;
+  --sheet-line: #cfd5dd;
 }

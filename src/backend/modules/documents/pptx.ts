@@ -20,6 +20,7 @@ import { readPresentationMarkers, stripMarkers, stripPartMarkers } from '../../.
 import type { ReadControl } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
 import { anonymizedCopy, checkMainType, decodeXmlPart, encodeXmlPart, PACKAGE_EXPANDED_MAX_BYTES, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { withoutDesign } from './template-design-file';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const PRESENTATION = 'ppt/presentation.xml';
@@ -140,7 +141,7 @@ function slidesAdapter(v: SlidesVariant): DocumentFormatAdapter {
 
     render(template, model, out) {
       const r = render(readEntries(template), model, v, invalid, true);
-      writeEntries(out, r.entries);
+      writeEntries(out, withoutDesign(r.entries));
       return r.report;
     },
 
