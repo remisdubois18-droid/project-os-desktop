@@ -4,6 +4,14 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.2 — en préparation
 
+### Tâches, listes et fiches
+
+- « Fusionner les deux… » réunit deux tâches ou deux risques en double : l’un reste, complété par l’autre. Le bouton est dans la liste et dans la fiche.
+
+### Réunions
+
+- Une réunion d’une série tombe un jour férié ou fermé ? Gardez la date, passez au jour de travail suivant, ou ne la créez pas.
+
 ### Assistant IA
 
 - Dans « Tous mes projets », une réponse gardée qui n’est plus lisible s’efface aussi, comme dans l’assistant d’un projet.
