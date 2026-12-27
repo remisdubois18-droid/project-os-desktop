@@ -22,7 +22,7 @@ const CARDS: readonly { key: string; label: string; hint: string; route: Route }
   { key: 'xlsx', label: 'Modèle Excel', hint: 'Tableau de suivi, grille à remplir', route: create('xlsx') },
   { key: 'pptx', label: 'Modèle PowerPoint', hint: 'Point d’avancement, demande de décision', route: create('pptx') },
   { key: 'message', label: 'Modèle de message', hint: 'Mail, Teams, relance, invitation', route: create('message') },
-  { key: 'diagram', label: 'Modèle de schéma', hint: 'Carte d’idées, procédure, tableau blanc', route: { kind: 'section', key: 'diagram-templates', anchor: 'creer' } },
+  { key: 'diagram', label: 'Modèle de schéma', hint: 'Carte d’idées, procédure, organigramme, tableau blanc', route: { kind: 'section', key: 'diagram-templates', anchor: 'creer' } },
   { key: 'project-template', label: 'Modèle de projet', hint: 'Tâches, durées, enchaînements et rôles', route: { kind: 'section', key: 'project-templates', anchor: 'creer' } },
   { key: 'method', label: 'Méthode de projet', hint: 'Étapes, champs, statuts et règles', route: { kind: 'section', key: 'studio' } },
 ];

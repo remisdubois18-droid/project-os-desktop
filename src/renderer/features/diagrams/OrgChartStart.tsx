@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { peopleFromTable, samePerson, type OrgPerson } from '../../../core/diagrams';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { PROFILE_SUFFIX } from '../../components/profile-text';
 import { Button, FormField } from '../../components/ui';
 
 const names = (list: readonly string[]) => `${list.slice(0, 5).join(', ')}${list.length > 5 ? ` et ${list.length - 5} de plus` : ''}`;
@@ -63,6 +64,7 @@ export function OrgChartStart({ rows, onChange }: { rows: readonly OrgPerson[]; 
                     <td>
                       <label>
                         <input type="checkbox" checked={row !== undefined} onChange={(e) => toggle(name, e.target.checked)} /> {name}
+                        {people.some((p) => p.profile && samePerson(p.name, name)) && ` ${PROFILE_SUFFIX}`}
                       </label>
                     </td>
                     <td>{row && <input aria-label={`Fonction de ${name}`} value={row.job} maxLength={300} onChange={(e) => change(name, { job: e.target.value })} />}</td>

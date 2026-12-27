@@ -39,6 +39,8 @@ test('formes, données des tâches, organigramme et fichier Visio', async () => 
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   for (const name of ['Alix Morel', 'Sacha Petit', 'Noa Girard', 'Lou Fabre']) await api(page, 'people.add', { name });
+  const { people: fiches } = await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Développeur' });
+  await api(page, 'people.setProfile', { id: fiches.find((f) => f.name === 'Développeur')!.id, profile: true });
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -104,6 +106,8 @@ test('formes, données des tâches, organigramme et fichier Visio', async () => 
   // D-724 : depuis la liste des personnes.
   await create('Équipe projet', /Organigramme/);
   const people = dialog.getByTestId('diagram-orgchart-start');
+  // Un profil à pourvoir (D-728) se dit comme tel : un poste vacant a sa place ici, sans passer pour une personne.
+  await expect(people.getByRole('checkbox', { name: 'Développeur (profil à pourvoir)' })).toBeVisible();
   for (const name of ['Alix Morel', 'Sacha Petit', 'Noa Girard']) await people.getByRole('checkbox', { name }).check();
   await people.getByLabel('Fonction de Alix Morel').fill('Cheffe de projet');
   await people.getByLabel('Fonction de Sacha Petit').fill('Études');
