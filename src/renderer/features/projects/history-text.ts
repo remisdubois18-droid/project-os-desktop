@@ -208,11 +208,11 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
       return 'Création';
     case 'transitioned': {
       const c = ev.changes[0];
-      const data = ev.data as { comment?: string; derogation?: { reason: string } } | null;
+      const data = ev.data as { comment?: string; derogation?: { reason: string }; reserved?: string } | null;
       // Champs demandés ou remplis par le passage (D-596), après le statut.
       const filled = ev.changes.slice(1).map((x) => ` ; ${label(x.field)} : ${value(x.field, x.before)} → ${value(x.field, x.after)}`).join('');
-      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — exception justifiée : « ${data.derogation.reason} »${filled}`;
-      return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${data?.comment ? ` — « ${data.comment} »` : ''}${filled}`;
+      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — exception justifiée : « ${data.derogation.reason} »${filled}${data.reserved ? ` ; ${data.reserved}` : ''}`;
+      return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${data?.comment ? ` — « ${data.comment} »` : ''}${filled}${data?.reserved ? ` ; ${data.reserved}` : ''}`;
     }
     case 'updated':
       // BAO-2 : un changement de parent s'écrit avec les références de l'événement, jamais l'identifiant.
@@ -247,7 +247,7 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
     }
     return { subject: 'Projet', detail: ev.action === 'created' ? 'Création du projet' : ev.changes.map((c) => c.field).join(', ') };
   }
-  const data = (ev.data ?? {}) as { ref?: string; title?: string; comment?: string; derogation?: { reason: string; unmetConditions?: string[] }; fromId?: string; toId?: string; kind?: string; toEnd?: { ref?: string; title?: string } };
+  const data = (ev.data ?? {}) as { ref?: string; title?: string; comment?: string; derogation?: { reason: string; unmetConditions?: string[] }; reserved?: string; fromId?: string; toId?: string; kind?: string; toEnd?: { ref?: string; title?: string } };
   const item = itemsById.get(ev.entityId);
   if (ev.entityKind === 'link') {
     // Extrémités résolues à la lecture (lot L5-4) : objet détenu d'abord, sinon la charge servie par le lien
@@ -293,7 +293,8 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
           : data.comment
             ? ` — « ${data.comment} »`
             : '') +
-        ev.changes.slice(1).map((x) => ` ; ${changeText(x)}`).join(''),
+        ev.changes.slice(1).map((x) => ` ; ${changeText(x)}`).join('') +
+        (data.reserved ? ` ; ${data.reserved}` : ''),
     };
   }
   if (ev.action === 'updated') {

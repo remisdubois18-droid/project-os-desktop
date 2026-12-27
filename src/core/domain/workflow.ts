@@ -11,6 +11,8 @@ import { isEmpty } from './empty';
 import { applyFormulas } from './expressions';
 import { isRequiredNow, missingRequired } from './field-rules';
 import { applyFieldPatch } from './fields';
+import { addDays } from './dates';
+import { reservationOf, type PassageReserve, type PassageWho } from './passage-who';
 
 export interface TransitionCheck {
   allowed: boolean;
@@ -40,11 +42,13 @@ export function matchingTransitions(workflow: WorkflowDef, from: string | null, 
 }
 
 /**
- * Passage sans condition qui couvre déjà celui-ci et rend ses conditions sans aucun effet : il est essayé avant, ou il demande et écrit la même
+ * Passage sans condition, ni réserve de plus, qui couvre déjà celui-ci et rend ses conditions sans aucun effet : il est essayé avant, ou il demande et écrit la même
  * chose. Sinon la condition choisit au moins ce qui est demandé (commentaire, champs) : rien n'est signalé. `null` : aucun.
  */
 export function openPassage(workflow: WorkflowDef, t: TransitionDef): TransitionDef | null {
-  if (!t.conditions?.length) return null;
+  const limits = (u: TransitionDef) => canonicalJson(reservationOf(u));
+  const open = limits({ from: '*', to: t.to });
+  if (!t.conditions?.length && limits(t) === open) return null;
   const rank = workflow.transitions?.indexOf(t) ?? -1;
   const demands = (u: TransitionDef) => canonicalJson([u.commentRequired ?? false, u.ask ?? [], u.set ?? []]);
   const covers = (u: TransitionDef, i: number) =>
@@ -52,9 +56,22 @@ export function openPassage(workflow: WorkflowDef, t: TransitionDef): Transition
     (i < rank || demands(u) === demands(t)) &&
     u.to === t.to &&
     !u.conditions?.length &&
+    (limits(u) === open || (limits(u) === limits(t) && !!t.conditions?.length)) &&
     (u.from === '*' || (t.from !== '*' && t.from.every((k) => u.from.includes(k)))) &&
     (!u.typeKeys || (t.typeKeys?.every((k) => u.typeKeys!.includes(k)) ?? false));
   return workflow.transitions?.find(covers) ?? null;
+}
+
+/**
+ * Statuts de départ d'un passage réservé d'où un autre passage, ouvert à tous et sans condition, mène au même statut : la réserve n'y retient
+ * personne (D-631). Vide pour un passage non réservé.
+ */
+export function reserveGaps(workflow: WorkflowDef, t: TransitionDef): string[] {
+  const { roles, otherPerson } = reservationOf(t);
+  if (!roles.length && !otherPerson) return [];
+  const others = (workflow.transitions ?? []).filter((u) => u !== t && u.to === t.to && !u.conditions?.length && !u.roles?.length && !u.otherPerson && (!u.typeKeys || !t.typeKeys || u.typeKeys.some((k) => t.typeKeys!.includes(k))));
+  const covers = (u: TransitionDef, key: string) => u.from === '*' || u.from.includes(key);
+  return workflow.states.map((s) => s.key).filter((key) => key !== t.to && covers(t, key) && others.some((u) => covers(u, key)));
 }
 
 export function checkTransition(
@@ -65,6 +82,8 @@ export function checkTransition(
   typeKey?: string,
   /** Objets liés à l'objet évalué, pour les conditions `linked` (fournis par l'appelant). */
   linked?: LinkedResolver,
+  /** Qui fait le changement (D-631) ; absent : aucun passage n'est jugé réservé. */
+  who?: PassageWho,
 ): TransitionCheck {
   const labels = stateLabels(workflow);
   const target = workflow.states.find((s) => s.key === to);
@@ -87,17 +106,22 @@ export function checkTransition(
       derogable: false,
     };
   }
-  // Plusieurs transitions peuvent mener au même état : une seule suffit.
+  // Plusieurs transitions peuvent mener au même état : une seule suffit. Une réserve non remplie, même sans refus, passe après les autres (D-631).
+  let noted: TransitionDef | null = null;
   let firstFailure: string[] = [];
   let failed: TransitionDef | null = null;
   for (const t of candidates) {
-    const r = evaluateAll(t.conditions, subject, { fields, stateLabels: labels, ...(linked ? { linked } : {}) });
-    if (r.ok) return { allowed: true, reasons: [], transition: t, commentRequired: t.commentRequired ?? false, derogable: false };
-    if (firstFailure.length === 0) {
+    const judged = evaluateAll(t.conditions, subject, { fields, stateLabels: labels, ...(linked ? { linked } : {}) });
+    const reserved = who?.(t);
+    const r = reserved?.blocks ? { ok: false, reasons: [reserved.text, ...judged.reasons] } : judged;
+    if (r.ok && !reserved) return { allowed: true, reasons: [], transition: t, commentRequired: t.commentRequired ?? false, derogable: false };
+    if (r.ok) noted ??= t;
+    else if (firstFailure.length === 0) {
       firstFailure = r.reasons;
       failed = t;
     }
   }
+  if (noted) return { allowed: true, reasons: [], transition: noted, commentRequired: noted.commentRequired ?? false, derogable: false };
   const derogableTransition = candidates.find((t) => t.derogable) ?? null;
   return {
     allowed: false,
@@ -127,7 +151,7 @@ export function applyTransitionEffects(fields: readonly FieldDef[], transition: 
   for (const e of transition?.set ?? []) {
     if (!fields.some((f) => f.key === e.field && !f.formula)) continue;
     if (e.onlyIfEmpty && !isEmpty(values[e.field])) continue;
-    patch[e.field] = e.to === 'today' ? who.today! : e.to === 'me' ? who.me! : e.to === 'clear' ? null : e.value;
+    patch[e.field] = e.to === 'today' ? addDays(who.today!, e.days ?? 0) : e.to === 'me' ? who.me! : e.to === 'clear' ? null : e.value;
   }
   // Une valeur que le champ refuserait est écartée par `applyFieldPatch` : la validation de la méthode l'a déjà interdite.
   return Object.keys(patch).length ? applyFieldPatch([...fields], values, patch).values : values;
@@ -160,36 +184,45 @@ export function transitionAsks(t: TransitionDef | null, subject: ConditionSubjec
  * Champs à demander au fil de la saisie : ceux de l'option lue, puis ceux que les réponses rendent obligatoires. Les conditions sur les
  * éléments liés ne se jugent pas ici : la partie locale décide.
  */
-export function asksWithAnswers(workflow: WorkflowDef, type: { key: string; fields: FieldDef[] }, subject: ConditionSubject, option: Pick<TransitionOption, 'to' | 'ask'>, answers: Record<string, unknown>): NonNullable<TransitionOption['ask']> {
+export function asksWithAnswers(workflow: WorkflowDef, type: { key: string; fields: FieldDef[] }, subject: ConditionSubject, option: Pick<TransitionOption, 'to' | 'ask' | 'unmet'>, answers: Record<string, unknown>): NonNullable<TransitionOption['ask']> {
   const values = applyFieldPatch(type.fields, subject.fields, answers).values;
-  const { transition } = checkTransition(workflow, { ...subject, fields: values }, option.to, type.fields, type.key);
+  const { transition } = checkTransition(workflow, { ...subject, fields: values }, option.to, type.fields, type.key, undefined, unmetWho(workflow, option.unmet));
   const now = transitionAsks(transition, subject, option.to, type.fields, answers);
   const base = option.ask ?? [];
   return [...base, ...now.filter((a) => a.required && !base.some((b) => b.field === a.field))];
 }
 
+/** Les réserves déjà jugées par la partie locale, pour rejuger un passage à l'écran avec les réponses. */
+export function unmetWho(workflow: WorkflowDef, unmet: TransitionOption['unmet']): PassageWho | undefined {
+  if (!unmet) return undefined;
+  const said: PassageReserve = { text: '', blocks: unmet.blocks };
+  return (t) => (unmet.passages.includes(workflow.transitions?.indexOf(t) ?? -1) ? said : null);
+}
+
 /** Passage bloqué seulement par des conditions qui lisent un champ demandé : la réponse peut les remplir (D-596). */
-function answerable(candidates: readonly TransitionDef[], subject: ConditionSubject, ctx: Parameters<typeof evaluateAll>[2]): TransitionDef | null {
-  return (
-    candidates.find((t) => {
-      const asked = new Set(t.ask?.map((a) => a.field));
-      return asked.size > 0 && evaluateAll((t.conditions ?? []).filter((c) => !conditionFields(c).some((k) => asked.has(k))), subject, ctx).ok;
-    }) ?? null
-  );
+function answerable(candidates: readonly TransitionDef[], subject: ConditionSubject, ctx: Parameters<typeof evaluateAll>[2], who?: PassageWho): TransitionDef | null {
+  const open = candidates.filter((t) => {
+    const asked = new Set(t.ask?.map((a) => a.field));
+    return asked.size > 0 && !who?.(t)?.blocks && evaluateAll((t.conditions ?? []).filter((c) => !conditionFields(c).some((k) => asked.has(k))), subject, ctx).ok;
+  });
+  return open.find((t) => !who?.(t)) ?? open[0] ?? null;
 }
 
 /** Passage qui se fait d'un clic : permis, sans commentaire ni champ à demander. */
 export const isDirectTransition = (o: TransitionOption): boolean => o.allowed && !o.commentRequired && !o.ask?.length;
 
 /** Transitions présentées à l'utilisateur depuis l'état courant, autorisées ou non avec raisons. */
-export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubject, fields: FieldDef[] = [], typeKey?: string, linked?: LinkedResolver): TransitionOption[] {
+export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubject, fields: FieldDef[] = [], typeKey?: string, linked?: LinkedResolver, who?: PassageWho): TransitionOption[] {
   const options: TransitionOption[] = [];
   for (const state of workflow.states) {
     if (state.key === subject.state) continue;
     const declared = workflow.transitions ? matchingTransitions(workflow, subject.state, state.key, typeKey) : [];
     if (workflow.transitions && declared.length === 0) continue; // non prévu (pour ce type) : pas proposé
-    const check = checkTransition(workflow, subject, state.key, fields, typeKey, linked);
-    const open = check.allowed ? null : answerable(declared, subject, { fields, stateLabels: stateLabels(workflow), ...(linked ? { linked } : {}) });
+    const check = checkTransition(workflow, subject, state.key, fields, typeKey, linked, who);
+    const open = check.allowed ? null : answerable(declared, subject, { fields, stateLabels: stateLabels(workflow), ...(linked ? { linked } : {}) }, who);
+    const passage = open ?? (check.allowed ? check.transition : null);
+    const reserved = passage && who?.(passage);
+    const unmet = who ? declared.filter((t) => who(t)) : [];
     const ask = transitionAsks(open ?? check.transition, subject, state.key, fields);
     options.push({
       to: state.key,
@@ -199,6 +232,8 @@ export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubje
       reasons: open ? [] : check.reasons,
       derogable: check.derogable,
       ...(ask.length ? { ask } : {}),
+      ...(reserved ? { reserved: reserved.text } : {}),
+      ...(unmet.length ? { unmet: { passages: unmet.map((t) => workflow.transitions!.indexOf(t)), blocks: who!(unmet[0]!)!.blocks } } : {}),
     });
   }
   return options;

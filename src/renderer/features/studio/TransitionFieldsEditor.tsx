@@ -124,6 +124,27 @@ export function TransitionFieldsEditor({ t, fields, idBase, onChange }: { t: Tra
                     onChange={(v) => setAt({ ...e, value: (v ?? '') as NonNullable<TransitionEffect['value']> })}
                   />
                 )}
+                {e.to === 'today' && (
+                  // D-633 : aujourd'hui, ou plus tard.
+                  <label className="studio-later">
+                    plus
+                    <input
+                      type="number"
+                      min={0}
+                      max={3650}
+                      step={1}
+                      className="studio-days"
+                      aria-label={`${label(e.field)} : jours ajoutés à la date du jour`}
+                      value={e.days ?? 0}
+                      onChange={(ev) => {
+                        const n = Math.min(3650, Math.max(0, Math.floor(Number(ev.target.value)) || 0));
+                        const { days: _d, ...rest } = e;
+                        setAt(n > 0 ? { ...rest, days: n } : rest);
+                      }}
+                    />
+                    jours
+                  </label>
+                )}
                 {e.to !== 'clear' && (
                   <label className="checkbox">
                     <input

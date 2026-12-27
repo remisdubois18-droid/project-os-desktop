@@ -25,7 +25,9 @@ export function workflowElement(def: MethodDefinition, workflowKey: string): Wor
   const users = def.objectTypes.filter((t) => t.workflow === workflowKey);
   const pool = users.flatMap((t) => t.fields).filter((f, i, all) => all.findIndex((x) => x.key === f.key) === i);
   const keys = workflowFieldKeys(workflow, pool);
-  return { workflow, fields: structuredClone(fieldClosure(keys, pool)) };
+  const cited = new Set((workflow.transitions ?? []).flatMap((t) => t.roles ?? []));
+  const roles = (def.projectRoles ?? []).filter((r) => cited.has(r.key));
+  return { workflow, fields: structuredClone(fieldClosure(keys, pool)), ...(roles.length ? { roles: structuredClone(roles) } : {}) };
 }
 
 /** Mise en page d'un type comme élément de pack : sections et champs supposés (formules comprises). */
@@ -79,6 +81,7 @@ export function compareContents(before: ElementPackContent, after: ElementPackCo
       if (goneStates.length) d.push(`statuts retirés : ${goneStates.join(', ')}`);
       if (!same(x.workflow.transitions, y.workflow.transitions)) d.push('transitions modifiées');
       if (!same(x.fields, y.fields)) d.push('champs modifiés');
+      if (!same(x.roles, y.roles)) d.push('rôles modifiés');
       return d;
     },
   );

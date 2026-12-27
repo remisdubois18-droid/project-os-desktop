@@ -11,7 +11,9 @@ import type { Issue } from '../contracts/errors';
 import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef, WorkflowStateDef } from '../contracts/method';
 import { conditionFields } from '../domain/conditions';
 import { validateMethodDraft } from '../domain/method-validation';
+import { reservationWords } from '../domain/passage-who';
 import { plural } from '../domain/text';
+import { uniqueKey } from '../studio/editing';
 import { addSection, enableForm, placeField, updateSection } from '../studio/form-layout';
 import { workflowFromModel } from '../studio/workflow-models';
 import type { FormElement, WorkflowElement } from './format';
@@ -49,6 +51,31 @@ function planNotes(plan: FieldPlan, labelOf: (k: string) => string, typeLabel: s
 function withType(def: MethodDefinition, type: ObjectTypeDef): MethodDefinition {
   return { ...def, objectTypes: def.objectTypes.map((t) => (t.key === type.key ? type : t)) };
 }
+
+/**
+ * Rôles de projet à qui les passages insérés sont réservés (D-631) : celui de même nom est repris, sinon il est ajouté. Rend la méthode et les
+ * passages qui citent ses propres rôles.
+ */
+function withRoles(def: MethodDefinition, element: WorkflowElement, transitions: TransitionDef[], notes: string[]): { def: MethodDefinition; transitions: TransitionDef[] } {
+  const cited = new Set(transitions.flatMap((t) => t.roles ?? []));
+  const mine = [...(def.projectRoles ?? [])];
+  const map = new Map<string, string>();
+  const added: string[] = [];
+  for (const r of element.roles ?? []) {
+    if (!cited.has(r.key)) continue;
+    let own = mine.find((x) => sameLabel(x.label, r.label));
+    if (!own) {
+      own = { ...r, key: mine.some((x) => x.key === r.key) ? uniqueKey(r.label, mine.map((x) => x.key)) : r.key };
+      mine.push(own);
+      added.push(r.label);
+    }
+    map.set(r.key, own.key);
+  }
+  if (map.size === 0) return { def, transitions };
+  if (added.length) notes.push(`Rôles de projet ajoutés, car des passages leur sont réservés : ${added.join(', ')}.`);
+  return { def: { ...def, projectRoles: mine }, transitions: transitions.map((t) => (t.roles ? { ...t, roles: [...new Set(t.roles.map((k) => map.get(k) ?? k))] } : t)) };
+}
+const sameLabel = (a: string, b: string): boolean => a.trim().toLocaleLowerCase('fr') === b.trim().toLocaleLowerCase('fr');
 
 /* ------------------------------------------------------------------------------ Formulaire */
 
@@ -171,6 +198,10 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
   } else if (workflowFieldKeys(wf).length > 0) {
     notes.push('Ses conditions citent des champs : attribuez-le à un type qui les porte.');
   }
+  if (wf.transitions) {
+    const r = withRoles(def, element, wf.transitions, notes);
+    def = { ...r.def, workflows: r.def.workflows.map((w) => (w.key === wf.key ? { ...wf, transitions: r.transitions } : w)) };
+  }
   return finish(def, notes);
 }
 
@@ -204,7 +235,7 @@ export function compareWorkflow(target: WorkflowDef, element: WorkflowElement): 
         .map((t) => ({
           id: transitionId(t),
           transition: t,
-          description: `${t.from === '*' ? 'tout statut' : t.from.map(label).join(', ')} → ${label(t.to)}${t.label ? ` (« ${t.label} »)` : ''}${t.conditions?.length ? ', avec conditions' : ''}`,
+          description: `${t.from === '*' ? 'tout statut' : t.from.map(label).join(', ')} → ${label(t.to)}${t.label ? ` (« ${t.label} »)` : ''}${t.conditions?.length ? ', avec conditions' : ''}${reservationWords(t, element.roles ?? []).map((x) => `, ${x}`).join('')}`,
         }))
     : [];
   return { missingStates, differingStates, missingTransitions, targetIsFree: !target.transitions };
@@ -316,7 +347,9 @@ export function completeWorkflow(
   const addedStates = states.length - target.states.length;
   if (addedStates) notes.unshift(`Statuts ajoutés : ${states.slice(target.states.length).map((s) => s.label).join(', ')}.`);
   if (!addedStates && !added.length) notes.push('Aucun ajout fait : les statuts sont inchangés.');
-  const next: WorkflowDef = { ...target, states, ...(target.transitions ? { transitions: [...target.transitions, ...added] } : {}) };
+  const r = withRoles(def, element, added, notes);
+  def = r.def;
+  const next: WorkflowDef = { ...target, states, ...(target.transitions ? { transitions: [...target.transitions, ...r.transitions] } : {}) };
   def = { ...def, workflows: def.workflows.map((w) => (w.key === workflowKey ? next : w)) };
   return finish(def, notes);
 }
