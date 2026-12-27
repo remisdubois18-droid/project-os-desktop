@@ -11,7 +11,7 @@ import { isMinutesTemplate } from '../../../../core/documents/minutes-sources';
 import { draftChanged, initialDraft, nativeEdits, rebaseDraft, type DraftBlock } from '../../../../core/documents/native-draft';
 import { pageTooLong } from '../../../../core/documents/page-import';
 import { placeListInDeck, placeListInWorkbook } from '../../../../core/documents/template-compose';
-import { insertList, insertScalar, readableText, slotsIn, type DataChoice, type ListChoice } from '../../../../core/documents/template-slots';
+import { insertList, insertScalar, linkColumns, readableText, slotsIn, type DataChoice, type ListChoice } from '../../../../core/documents/template-slots';
 import { ApiError, call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useCharter } from '../../../components/charter';
@@ -370,6 +370,12 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved, o
     latest.current.bindings = next;
     setBindings(next);
   };
+  /** Colonnes d'un graphique ou d'une frise. */
+  const linkList = (choice: ListChoice): string[] => {
+    const made = linkColumns(latest.current.bindings, slots, choice);
+    link(made.bindings);
+    return made.row;
+  };
   const onValue = (choice: DataChoice) => {
     const made = insertScalar(latest.current.bindings, slots, choice);
     if (!field.insert(made.text)) {
@@ -394,7 +400,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved, o
         setPart(done.sheet);
       } else {
         const done = placeListInDeck(design, Math.min(part, design.slides.length - 1), list);
-        if (!done) return setHint('Cette présentation a déjà toutes ses diapositives : supprimez-en une avant d’ajouter cette liste.');
+        if (!done) return setHint(design.slides[part]?.kind === 'free' ? 'Cette diapositive a déjà tous ses blocs : supprimez-en un avant d’ajouter cette liste.' : 'Cette présentation a déjà toutes ses diapositives : supprimez-en une avant d’ajouter cette liste.');
         steps.change(done.design);
         setPart(done.slide);
       }
@@ -456,7 +462,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved, o
           {design?.kind === 'xlsx' && <SheetComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} />}
           {design?.kind === 'pptx' && (
             <KnownPictures value={knownPictures}>
-              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} />
+              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} data={{ catalog: catalog.data, link: linkList }} />
             </KnownPictures>
           )}
           </PlacedData>

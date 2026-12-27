@@ -1,7 +1,7 @@
 /**
  * Ishikawa dessinée (ANALYSES-DESSIN, étape AD-2) : une `<img>` dont la source est le SVG **écrit par le noyau**
  * (`ishikawaDrawing` → `checkDiagram` → `diagramSvg`), en `data:image/svg+xml` (politique `img-src 'self' data:`, même chemin que
- * `features/diagrams/png-export.ts`). Aucun `innerHTML`, aucun React Flow, aucun SVG écrit ici. Le plan textuel est affiché sous
+ * `components/diagram/png-export.ts`). Aucun `innerHTML`, aucun React Flow, aucun SVG écrit ici. Le plan textuel est affiché sous
  * l'image. Le dessin lit **seulement le contenu validé** : la saisie passe par le nettoyage de l'enregistrement
  * (`cleanIshikawa`) puis par le schéma strict de BAO-22 (`ishikawaSchema`) ; un contenu refusé n'est pas dessiné.
  */

@@ -185,7 +185,7 @@ function itemAttrLabel(type: ObjectTypeDef, key: string): string {
 export function itemColumnOptions(type: ObjectTypeDef): SourceOption[] {
   return [
     ...ITEM_ATTRS.map((a) => ({ source: a.key, label: itemAttrLabel(type, a.key), group: type.label })),
-    ...type.fields.map((f) => ({ source: `fields.${f.key}`, label: f.label, group: type.label })),
+    ...type.fields.map((f): SourceOption => ({ source: `fields.${f.key}`, label: f.label, group: type.label, ...(f.type === 'number' ? { measure: true } : {}) })),
   ];
 }
 

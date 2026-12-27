@@ -29,7 +29,7 @@
  * Mandat D-288, tranche seance-points :
  * - L2bis-D4 : les **schémas natifs** du projet (`documents.listDiagrams`) sont proposés sous « Schémas du projet » ;
  *   la version rangée est relue (`documents.readDiagram`), dessinée par le SVG **du noyau** (`diagramSvg`, le même que l'export
- *   PNG de `features/diagrams/png-export.ts`) et ouverte comme une image par la visionneuse de séance (`DeckSession.openImage`).
+ *   PNG de `components/diagram/png-export.ts`) et ouverte comme une image par la visionneuse de séance (`DeckSession.openImage`).
  * - L2bis-E1 : la pièce présentée garde aussi son nom (`presentedPiece`) pour la provenance d'un élément saisi pendant la
  *   projection (« Saisir un élément… », note écrite par `pieceText` de `ReviewPanel.tsx`, sans empreinte) ; `presentedNow` garde
  *   la forme envoyée à « Proposer… ».

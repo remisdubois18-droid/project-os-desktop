@@ -168,10 +168,24 @@ export function heldFrame(f: Frame): Frame {
   return { w, h, x: Math.round(clamp(f.x, 0, FREE_GRID.width - w)), y: Math.round(clamp(f.y, 0, FREE_GRID.height - h)) };
 }
 
-/** Un bloc de plus, dessus les autres, un peu décalé si la place est déjà prise. */
+const GAP = 20;
+/** Place libre pour un bloc de cette taille, de haut en bas puis de gauche à droite ; `null` : il en couvrirait un autre. */
+function freePlace(s: FreeSlideDesign, w: number, h: number): Frame | null {
+  const covers = (x: number, y: number) => s.blocks.some((b) => x < b.x + b.w + GAP && b.x < x + w + GAP && y < b.y + b.h + GAP && b.y < y + h + GAP);
+  for (let y = s.title.trim() || s.blocks.length ? 190 : 60; y + h <= FREE_GRID.height - 40; y += GAP) for (let x = 60; x + w <= FREE_GRID.width - 60; x += GAP) if (!covers(x, y)) return { x, y, w, h };
+  return null;
+}
+
+/** Un bloc de plus : là où il ne cache rien, plus petit s'il le faut ; sinon dessus les autres, un peu décalé. */
 export function withBlock(s: FreeSlideDesign, block: FreeBlock): FreeSlideDesign {
+  const covered = s.blocks.some((b) => block.x < b.x + b.w && b.x < block.x + block.w && block.y < b.y + b.h && b.y < block.y + block.h);
   let at = heldFrame(block);
-  for (let i = 0; i < s.blocks.length && s.blocks.some((b) => b.x === at.x && b.y === at.y); i++) at = heldFrame({ ...at, x: at.x + 40, y: at.y + 40 });
+  if (covered) {
+    const sizes = block.kind === 'table' ? [1] : [1, 0.75, 0.5];
+    const found = sizes.reduce<Frame | null>((f, k) => f ?? freePlace(s, Math.round(block.w * k), Math.round(block.h * k)), null);
+    if (found) at = heldFrame(found);
+    else for (let i = 0; i < s.blocks.length && s.blocks.some((b) => b.x === at.x && b.y === at.y); i++) at = heldFrame({ ...at, x: at.x + 40, y: at.y + 40 });
+  }
   return { ...s, blocks: [...s.blocks, { ...block, ...at }] };
 }
 
