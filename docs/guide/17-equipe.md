@@ -539,7 +539,8 @@ Ce geste sert quand le dossier a été déplacé, ou pour passer du dossier au s
    Si le dossier n’est plus à sa place, le bouton est déjà en haut de la page.
 2. Cliquez sur **Changer d’endroit…** et indiquez le nouvel endroit.
 3. Cliquez sur **Échanger à cet endroit**. S’il y a beaucoup à reprendre, attendez quelques minutes.
-4. Chaque personne refait ce choix sur chacun de ses ordinateurs. En attendant, les deux endroits ne se voient pas.
+4. Chaque personne refait ce choix sur chacun de ses ordinateurs. En attendant, les deux endroits ne se voient pas. L’écran dit
+   qu’une personne est partie, en cinq minutes au plus, ou tout de suite avec **Échanger maintenant**.
 
 | Votre cas | À faire d’abord |
 |---|---|

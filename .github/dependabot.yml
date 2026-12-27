@@ -26,6 +26,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Sa version fait partie du format des envois de l'équipe (D-683) : elle ne monte pas seule.
+      - dependency-name: "fflate"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
     groups:
       # Un paquet va dans le premier groupe dont un motif le désigne.
       electron:

@@ -31,6 +31,8 @@ export interface BackendClientDeps {
   nodeHost: NodeProcessHost;
   /** SAP-06 : lecteur du texte des PDF en bac à sable (`pdf-text-host.ts`) ; absent : la partie locale lit par son processus séparé. */
   pdfTextReader?: { read(bytes: Uint8Array): Promise<unknown> };
+  /** D-652 : proxy réglé dans Windows pour une origine (`proxy-finder.ts`) ; absent : liaison directe. */
+  findProxy?: (origin: unknown) => Promise<string>;
   /** SAP-06 : sections OneNote et export XLSB en bac à sable (`received-file-hosts.ts`) ; absents : la lecture est refusée. */
   readOne?: (input: OnePageInput, limits: { timeoutMs: number }) => Promise<SealedOutcome>;
   convertXlsb?: (input: XlsbPageInput) => Promise<SealedOutcome>;
@@ -74,6 +76,8 @@ export class BackendClient {
       return result;
     });
     peer.handle<{ html: string; options: PrintOptions }>('print', ({ html, options }) => deps.printer.htmlToPdf(html, options));
+    const { findProxy } = deps;
+    peer.handle<{ origin: unknown }>('proxy.find', ({ origin }) => (findProxy ? findProxy(origin) : 'DIRECT'));
     // SAP-06 : sans lecteur ici, la partie locale reçoit « illisible » plutôt qu'une lecture hors bac à sable cachée.
     const pdfTextReader = deps.pdfTextReader;
     peer.handle<{ bytes: Uint8Array }>('pdf.text', ({ bytes }) => (pdfTextReader ? pdfTextReader.read(Uint8Array.from(bytes)) : { ok: false, error: 'unreadable' }));

@@ -234,6 +234,7 @@ export class TeamExchange {
     if (this.transport !== null && !this.s.inBatch) await within(EXCHANGE_TIMES.answerMs, async () => {
       // Celui qui court a pu lire avant le dernier geste : un second le suit.
       await this.pass;
+      this.who?.ledger.lookAgain?.();
       await this.run();
     });
     return this.view();
@@ -295,7 +296,11 @@ export class TeamExchange {
     const { transport: left } = this;
     storeTeamPlace(this.settings, s.info.id, { ...place, lastOkAt: this.lastOkAt, seen: Object.fromEntries(this.signs) });
     // Qui reste à l'ancienne place y lit que cet ordinateur n'y passe plus. Déplacée ou en panne, il n'y a personne à prévenir.
-    if (left !== null && old !== null && !isSamePlace(old, place)) await within(LEAVE_MS, () => who.ledger.leave?.(left, AbortSignal.timeout(LEAVE_MS)).catch(() => undefined) ?? Promise.resolve());
+    // Son signe de présence part aussi : personne n'y est plus vu « là maintenant ».
+    if (left !== null && old !== null && !isSamePlace(old, place)) await within(LEAVE_MS, async () => {
+      const inTime = AbortSignal.timeout(LEAVE_MS);
+      await Promise.allSettled([who.ledger.leave?.(left, inTime), left.pulse(null, inTime)]);
+    });
     if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé entre-temps. Recommencez.');
     this.start(who, held);
     return { ...(await this.now()), carried };
