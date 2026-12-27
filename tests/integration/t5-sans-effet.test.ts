@@ -242,6 +242,8 @@ const WRITERS = [
   'src/core/domain/project-copy.ts',
   // D-637 : copie d'éléments vers un autre projet ; même recette de copie, écrite sur le projet d'arrivée.
   'src/core/transfer/project-transfer.ts',
+  // D-696 : projet créé depuis un modèle de projet ; seulement la forme de la recette de copie (type), écrite sur le projet neuf.
+  'src/core/project-templates/apply.ts',
   'src/renderer/features/projects/',
 ];
 const PATTERN = /board\.moveCards|label\.setOnCards|board-selection|card-copy/;
