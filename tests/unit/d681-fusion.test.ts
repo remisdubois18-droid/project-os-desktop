@@ -56,6 +56,36 @@ describe('informations', () => {
   });
 });
 
+describe('listes dépendantes', () => {
+  const f = (key: string, optionsFrom?: string, options: [string, string[]?][] = []) => ({ key, label: key.toUpperCase(), type: 'enum' as const, ...(optionsFrom ? { optionsFrom } : {}), options: options.map(([k, parents]) => ({ key: k, label: k, ...(parents ? { parents } : {}) })) });
+  const extra = [f('domaine', undefined, [['mat'], ['log']]), f('cause', 'domaine', [['panne', ['mat']], ['bogue', ['log']]]), f('detail', 'cause', [['d1', ['bogue']]])];
+  const method = { ...def, objectTypes: def.objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: [...t.fields, ...extra] } : t)) } as MethodDefinition;
+  it('le choix gardé qui ne va plus est vidé dans le plan, et nommé', () => {
+    const p = plan(side(item('a', { domaine: 'mat', cause: 'panne' })), side(item('b', { domaine: 'log' })), { method, picks: { domaine: 'drop' } });
+    expect(p.fields).toEqual({ domaine: 'log', cause: null });
+    expect(p.left.fields).toEqual(['CAUSE']);
+  });
+  it('un choix écarté écarte ceux qui en dépendent', () => {
+    const p = plan(side(item('a', { domaine: 'mat' })), side(item('b', { domaine: 'log', cause: 'bogue', detail: 'd1' })), { method });
+    expect(p.fields).toEqual({});
+    expect(p.left.fields).toEqual(['CAUSE', 'DETAIL']);
+  });
+});
+
+describe('ce que les deux ont déjà', () => {
+  it('se dit au lieu de se perdre : date limite, affectations, délai d’une dépendance', () => {
+    const constraint = { constraintType: 'snet' as const, constraintDate: '2027-01-10' };
+    const one = [{ personId: 'p1', name: 'P1', percent: 50 }];
+    const two = [{ personId: 'p2', name: 'P2', percent: 50 }];
+    const p = plan(side(item('a', {}, constraint), { parts: one }), side(item('b', {}, { deadline: '2027-03-01' }), { parts: two }), { links: [link('a', 'x'), link('b', 'x', { lagDays: 5 })] });
+    expect(p.scheduling).toEqual({ constraint: { type: 'snet', date: '2027-01-10' }, deadline: '2027-03-01' });
+    expect(p.parts).toEqual([]);
+    expect(p.left.other).toEqual(['délai ou type d’une dépendance déjà présente', 'personnes affectées']);
+    const q = plan(side(item('a', {}, { deadline: '2027-02-01' })), side(item('b', {}, { deadline: '2027-03-01' })));
+    expect([q.scheduling, q.left.other]).toEqual([null, ['date limite du 01/03/2027']]);
+  });
+});
+
 describe('liens', () => {
   it('ni vers lui-même, ni en double, ni en boucle, ni depuis un autre projet', () => {
     const p = plan(side(item('a')), side(item('b')), {
@@ -71,10 +101,18 @@ describe('listes et commentaires', () => {
     ({ id, title, entries: entries.map(([text, done], n) => ({ id: `${id}${n}`, position: n, text, done, assignee: null, dueOn: null, convertedItemId: null })) }) as unknown as ChecklistList;
   it('une liste du même nom se complète, une autre s’ajoute, une copie exacte ne change rien', () => {
     expect(mergeLists([list('k', 'Liste', ['Un', false])], [list('d', 'liste', ['un', true], ['Deux', false]), list('e', 'Autre', ['Trois', true])])).toEqual([
-      { title: 'liste', into: 'k', add: [{ text: 'Deux', done: false, assignee: null, dueOn: null, convertedItemId: null }], tick: ['k0'] },
-      { title: 'Autre', into: null, add: [{ text: 'Trois', done: true, assignee: null, dueOn: null, convertedItemId: null }], tick: [] },
+      { title: 'liste', into: 'k', add: [{ text: 'Deux', done: false, assignee: null, dueOn: null, convertedItemId: null }], tick: ['k0'], fill: [] },
+      { title: 'Autre', into: null, add: [{ text: 'Trois', done: true, assignee: null, dueOn: null, convertedItemId: null }], tick: [], fill: [] },
     ]);
     expect(mergeLists([list('k', 'Liste', ['Un', true])], [list('d', 'Liste', ['Un', false])])).toEqual([]);
+  });
+  it('une case déjà là reçoit le responsable qui lui manquait ; une échéance différente est nommée', () => {
+    const [k, d] = [list('k', 'Liste', ['Un', false]), list('d', 'Liste', ['Un', false])];
+    Object.assign(k.entries[0]!, { dueOn: '2027-01-01' });
+    Object.assign(d.entries[0]!, { assignee: 'Jeanne Martin', dueOn: '2027-02-01' });
+    const left: string[] = [];
+    expect(mergeLists([k], [d], left)[0]!.fill).toEqual([{ id: 'k0', assignee: 'Jeanne Martin', dueOn: '2027-01-01', was: { assignee: null, dueOn: '2027-01-01' } }]);
+    expect(left).toEqual(['case « Un » : échéance 01/02/2027']);
   });
   it('un commentaire au plafond se coupe sans rien perdre', () => {
     const text = 'x'.repeat(COMMENT_TEXT_MAX);

@@ -752,7 +752,7 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 
 - **Ce qui suit** : les informations qui manquaient, les étiquettes, les cases à cocher, les commentaires avec leur auteur et leur date,
   les pièces jointes, les personnes affectées, les liens et les sous-éléments.
-- **Ce qui reste** : l’historique, l’avancement, le reste à faire, les rappels et les points de réunion de l’élément retiré.
+- **Ce qui reste** : l’historique, l’avancement, le reste à faire, les rappels, la couverture et les points de réunion de l’élément retiré.
   Ils partent avec lui à la corbeille.
 - L’élément gardé conserve son statut.
 - Le temps passé ne change pas d’élément. L’application vous fait donc garder celui qui en a. Si les deux en ont, elle refuse et le dit.

@@ -42,3 +42,12 @@ it('rien n’est créé si toutes les suivantes tombent un jour non travaillé',
   await expect(weekly('skip', '2027-03-20')).rejects.toMatchObject({ code: 'VALIDATION' });
   expect((await app.call('items.list', { projectId })).filter((i) => i.title === 'Comité')).toEqual([]);
 });
+
+it('décalée d’un jour, la série garde son nouveau jour, même prolongée après un lundi férié', async () => {
+  const first = await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2027-03-15', repeat: { unit: 'week', interval: 1, count: 3 } });
+  await app.call('meetings.updateFollowing', { meetingId: first.meeting.id, shiftDays: 1 });
+  const last = (await meetings(first.meeting.id)).at(-1)!;
+  expect(last.date).toBe('2027-03-30');
+  await app.call('meetings.repeat', { meetingId: last.id, repeat: { unit: 'week', interval: 1, count: 3 } });
+  expect(await dates(last.id)).toEqual(['2027-03-15', '2027-03-23', '2027-03-30', '2027-04-06', '2027-04-13']);
+});

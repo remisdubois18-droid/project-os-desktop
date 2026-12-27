@@ -1,5 +1,5 @@
 /** D-681 : fusionner deux éléments en double, puis « Annuler ». Par l'API réelle et le lot de l'écran. */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -124,6 +124,35 @@ describe('fusionner', () => {
     const done = await merge(keep, drop);
     expect(done.plan.left.files).toEqual(['devis.txt']);
     expect((await app.call('cardfile.list', { itemId: keep.id })).files).toEqual([]);
+  });
+
+  it('modifiée à taille égale, une pièce n’est ni recopiée en silence, ni effacée par « Annuler »', async () => {
+    const { keep, drop } = await richPair();
+    const pathOf = async (i: Item) => (await app.call('cardfile.list', { itemId: i.id })).files[0]!.absolutePath!;
+    const text = 'Devis de la Société Exemple';
+    const edited = text.replace('Devis', 'Offre');
+    writeFileSync(await pathOf(drop), edited);
+    const first = await merge(keep, drop);
+    expect(first.filesLeft).toEqual(['devis.txt']);
+    expect(await undoMerge(call, atomic, first)).toBe(0);
+    writeFileSync(await pathOf(drop), text);
+    const done = await merge(keep, drop);
+    expect(done.filesLeft).toEqual([]);
+    const copy = await pathOf(keep);
+    writeFileSync(copy, edited);
+    expect(await undoMerge(call, atomic, done)).toBe(1);
+    expect(readFileSync(copy, 'utf8')).toBe(edited);
+    expect((await get(drop)).deletedAt).toBeNull();
+  });
+
+  it('« Annuler » défait aussi ce que les automatismes ont fait, sans les relancer', async () => {
+    await app.call('flow.save', { projectId, name: 'Relire', spec: { typeKey: 'action', only: [], when: { kind: 'field', field: 'priorite' }, then: [{ kind: 'create', typeKey: 'action', title: 'Vérifier : {titre}', days: null, samePerson: true, child: false }] } });
+    const [keep, drop] = [await make('A', { priorite: 'normale' }), await make('A', { priorite: 'haute' })];
+    const count = async () => (await app.call('items.list', { projectId })).filter((i) => !i.deletedAt && i.title.startsWith('Vérifier')).length;
+    const done = await merge(keep, drop, { priorite: 'drop' });
+    expect(await count()).toBe(1);
+    await undoMerge(call, atomic, done);
+    expect(await count()).toBe(0);
   });
 
   it('une pièce ne se recopie pas d’un projet à l’autre', async () => {

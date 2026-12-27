@@ -176,6 +176,13 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
       if (new Set(shifted.values()).size < new Set(next.filter((m) => shifted.has(m.id)).map((m) => m.date)).size) {
         throw new PosError('VALIDATION', 'Ce décalage placerait deux réunions le même jour : l’une d’elles tombe un jour non travaillé. Déplacez-la d’abord à la main.');
       }
+      // Le jour de la semaine se décale avec les dates : prolongée plus tard, la série garde son nouveau jour (D-680).
+      if (details.series_unit === 'week') {
+        for (const id of shifted.keys()) {
+          const origin = this.s.db.get<{ o: string | null }>('SELECT series_origin AS o FROM meeting_details WHERE meeting_id = ?', id)?.o;
+          if (isIsoDate(origin)) this.s.db.run('UPDATE meeting_details SET series_origin = ? WHERE meeting_id = ?', addDays(origin, p.shiftDays!), id);
+        }
+      }
       for (const m of next) {
         const item = this.s.items.get(m.id);
         const fields = dateKey && shifted.has(m.id) ? { [dateKey]: shifted.get(m.id)! } : undefined;
