@@ -20,6 +20,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - « Commenter un endroit » pose un repère numéroté sur un PDF ou une image. Le commentaire se retrouve aussi dans « Commentaires », avec « Voir l’endroit ».
 
+### Demandes, projets et sondages
+
+- Une personne sans Project OS remplit maintenant votre formulaire, dans une page de navigateur ou un classeur Excel.
+- Sa réponse devient une demande, un risque ou une autre fiche, après votre relecture. Un sondage nominatif se remplit de la même façon.
+
 ## 0.10.2
 
 ### Studio
