@@ -25,11 +25,11 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 
 const SEUIL = 0.8;
 
-/** Méthode vierge et bibliothèque : version d'avant et version courante (les deux dernières de chaque clé, ordre du catalogue). */
+/** Méthode vierge et bibliothèque : version d'avant et version de ce lot (les deux dernières de chaque clé, hors les trois de D-709, dont `d709-methodes-agiles` vérifie le type Document inchangé). */
 const AUTRES = [
   { avant: blankMethod_1_1_0, def: blankMethod },
   ...[...new Set(METHOD_LIBRARY.map((e) => e.definition.key))].map((key) => {
-    const [avant, def] = METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.key === key).slice(-2);
+    const [avant, def] = METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.key === key && !d.modules?.['agile']).slice(-2);
     return { avant: avant!, def: def! };
   }),
 ].map((x) => ({ ...x, nom: `${x.def.name} ${x.def.version}` }));

@@ -15,7 +15,7 @@ import { StateBadge } from '../StateBadge';
 import { ListLabelsCell } from '../views/ListLabelsCell';
 import { ModuleCellView } from '../views/module-columns';
 import { cellEditable } from './list-edit';
-import { ListCellEditor, type CellEdit } from './ListCellEditor';
+import { ListCellEditor, type CellEdit, type ListCellEditorProps } from './ListCellEditor';
 import { TaskCheck } from './TaskLine';
 
 export interface ListRowProps {
@@ -41,6 +41,7 @@ export interface ListRowProps {
   onSelect: (id: string, on: boolean, range: boolean) => void;
   onCheck: (item: Item, done: boolean) => void;
   onEdit: (rowKey: string, column: string) => void;
+  references: ListCellEditorProps['references'];
   onSave: (item: Item, edit: CellEdit) => Promise<boolean>;
   onDone: (rowKey: string, column: string, refocus: boolean) => void;
 }
@@ -76,7 +77,7 @@ export const ListRow = memo(function ListRow(p: ListRowProps) {
         </button>
       );
     if (!writable || !cellEditable(def, i, c)) return value(c);
-    if (p.editing === c) return <ListCellEditor item={i} def={def} column={c} onSave={p.onSave} onDone={(refocus) => p.onDone(p.rowKey, c, refocus)} />;
+    if (p.editing === c) return <ListCellEditor item={i} def={def} column={c} references={p.references} onSave={p.onSave} onDone={(refocus) => p.onDone(p.rowKey, c, refocus)} />;
     const shown = value(c);
     return (
       // Hors de l'ordre de Tab : on y va avec les flèches depuis le titre, une longue liste garde un seul arrêt par ligne.

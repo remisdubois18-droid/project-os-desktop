@@ -246,7 +246,7 @@ Pour changer plusieurs lignes d’un coup :
 ![Trois lignes cochées et, au-dessus, les boutons pour les changer ensemble](images/img-actions-lot.webp)
 
 **Changer l’échéance…** pose une nouvelle date, efface la date ou la décale d’un nombre de jours. Un nombre négatif l’avance.
-**Autres gestes** change une étiquette, l’étape, le parent ou une autre information, comme la priorité. Il met aussi à la corbeille.
+**Autres gestes** change une étiquette, l’étape, le parent ou une autre information, comme la priorité ou le sprint. Il met aussi à la corbeille.
 **Vers un autre projet…** y déplace ou y copie les lignes (voir [plus bas](#envoyer-un-élément-dans-un-autre-projet)).
 Avec deux lignes du même type, **Fusionner les deux…** en fait une seule (voir [plus bas](#fusionner-deux-éléments-en-double)).
 **Ne plus choisir** décoche toutes les lignes.

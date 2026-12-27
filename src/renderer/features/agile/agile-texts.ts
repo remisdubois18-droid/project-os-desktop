@@ -6,10 +6,32 @@ import { plural } from '../../components/text';
 
 /** « 12 points » ; l'unité vient de la méthode (bloc `modules.agile`). Même mise en forme que les graphiques (unité `count`). */
 export function pointsText(value: number, unit: string): string {
-  return valueText({ kind: 'count', label: unit }, value);
+  // « 1 point » : l'unité est un mot de la méthode, écrit au pluriel. « mois » ne change pas.
+  const label = value === 1 && unit.endsWith('s') && !/mois$/i.test(unit) ? unit.slice(0, -1) : unit;
+  return valueText({ kind: 'count', label }, value);
 }
 
+export const sprintName = (s: { ref: string; title: string }): string => `${s.ref} · ${s.title}`;
+
 export const SCOPE_NOTE = 'Totaux et vélocité d’après l’appartenance actuelle des éléments aux sprints et leurs points actuels.';
+/** Sprints terminés dont des éléments sont partis à la clôture (D-710). */
+export const CARRIED_NOTE = 'Un sprint terminé compte aussi, dans « Engagé », ce qu’il n’avait pas fini à sa clôture.';
+export const CARRIED_UNREAD = 'L’historique du projet est trop long pour être relu ici : « Engagé » ne compte pas ce qu’un sprint terminé a laissé.';
+
+export function closedSentence({ name, closed, moved, destination }: { name: string; closed: boolean; moved: number; destination: string }): string {
+  const reported = moved === 0 ? '' : `${plural(moved, 'élément non fini reporté', 'éléments non finis reportés')} dans ${destination}.`;
+  return [closed ? `« ${name} » est clos.` : '', reported].filter(Boolean).join(' ');
+}
+
+/** Ce que le sprint contient, comparé à ce que les derniers sprints ont fini. `over` : il en contient plus que d'habitude. */
+export function loadSentence(points: number, average: number | null, counted: number, unit: string): { text: string; over: boolean } {
+  if (average === null) return { text: 'Le premier sprint terminé donnera un repère pour les suivants.', over: false };
+  const usual = Math.round(average * 10) / 10;
+  const said = `D’habitude, un sprint en finit ${pointsText(usual, unit)} (${counted > 1 ? `moyenne des ${counted} derniers terminés` : 'd’après le dernier terminé'}).`;
+  const gap = Math.round((points - usual) * 10) / 10;
+  if (gap > 0) return { text: `${said} Celui-ci en a ${pointsText(gap, unit)} de plus.`, over: true };
+  return { text: gap === 0 ? said : `${said} Il reste de la place pour ${pointsText(-gap, unit)}.`, over: false };
+}
 export const COPY_SCOPE_NOTE = 'Copie partielle : les totaux ne portent que sur les éléments de cette copie ; d’autres éléments peuvent exister dans le projet.';
 
 export function cancelledNote(n: number): string {

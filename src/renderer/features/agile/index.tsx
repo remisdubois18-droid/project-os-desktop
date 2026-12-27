@@ -21,6 +21,10 @@ export const agileFeature: FeatureModule = {
       group: 'pilotage',
       isAvailable: (ctx) => resolveAgileConfig(ctx.method.definition).config !== null,
       render: (ctx) => <SprintsTab ctx={ctx} />,
+      createTypes: (ctx) => {
+        const { config } = resolveAgileConfig(ctx.method.definition);
+        return config ? [config.sprintType] : [];
+      },
     },
   ],
   studioInserts: [{ key: 'agile', target: 'types', order: 40, render: (ctx) => <AgileStudioInsert {...ctx} /> }],
