@@ -17,6 +17,7 @@ import { payableInvoiceTypes, paymentMention, piecesWithoutReadableContract } fr
 import { assigneeOf, reminderWork } from '../../../core/reminders/compute';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
+import { MoreHelp } from '../../components/MoreHelp';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
@@ -258,11 +259,9 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
         conversion HT ou TTC). Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».
         {!s.budgetLinked && ' Les montants ne sont pas comparés au budget : la méthode de ce projet ne relie pas les commandes et les factures à une ligne budgétaire.'}
       </p>
+      {s.alerts.length > 0 && (
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="procurement-alerts-title" data-procurement="alertes">
         <h2 id="procurement-alerts-title">Alertes ({s.alerts.length})</h2>
-        {s.alerts.length === 0 ? (
-          <p className="muted small">Aucune alerte.</p>
-        ) : (
           <ul className="finance-alerts">
             {s.alerts.map((a, k) => (
               <li key={k} className={`finance-alert-${a.level}`}>
@@ -273,8 +272,8 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
               </li>
             ))}
           </ul>
-        )}
       </section>
+      )}
       {s.contracts.length === 0 ? (
         <p className="muted">Aucun marché ni contrat dans ce projet.</p>
       ) : (
@@ -297,8 +296,8 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
         </section>
       )}
       {others.length > 0 && <p className="small muted">{plural(others.length, 'alerte porte', 'alertes portent')} sur une pièce : voir la liste des alertes.</p>}
-      <section className="finance-block" aria-labelledby="procurement-explain-title" data-procurement="explications">
-        <h2 id="procurement-explain-title">Comment ces résultats sont calculés</h2>
+      <section className="finance-block" data-procurement="explications">
+        <MoreHelp label="Comment ces résultats sont calculés">
         <ul className="finance-explain">
           {s.explanations.map((e) => (
             <li key={e.key}>
@@ -306,6 +305,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
             </li>
           ))}
         </ul>
+        </MoreHelp>
       </section>
     </div>
   );

@@ -36,6 +36,8 @@
 .meetings-guest-notes { white-space: pre-wrap; }
 .meetings-inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 10px; }
 .meetings-inline-form label { display: block; font-weight: var(--weight-medium); margin-bottom: 4px; }
+.meetings-part-more { flex-basis: 100%; }
+.meetings-part-more-fields { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 8px; }
 .meetings-participants { margin-bottom: 6px; }
 .meetings-points { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .meetings-point { display: grid; gap: 6px; }

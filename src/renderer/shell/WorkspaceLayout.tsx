@@ -34,7 +34,7 @@ const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'M
 const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
 
 /** Rubriques où l'on choisit une personne (D-575) : responsable d'une demande, commanditaire d'un programme. */
-const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio']);
+const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio', 'all-tasks']);
 // Écran d'arrivée par défaut (« Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
 // premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
 preloadScreen(MyWorkPage);
@@ -42,7 +42,7 @@ preloadScreen(ProjectsPage);
 preloadScreen(ProjectPage);
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { DEFAULT_SPACE, SPACES, spaceMenu, type SpaceKey } from '../../core/ui/spaces';
-import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, routeToRemember, spaceLandingRoute, spaceOfRoute, type GuardedNavigator } from './menu/model';
+import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, routeToRemember, spaceOfRoute, spaceRoute, type GuardedNavigator } from './menu/model';
 import { PreferencesContext, usePreferences } from './menu/usePreferences';
 import { ProjectMenuSlotContext } from './project-menu-slot';
 import { ProjectChoicePage } from './ProjectChoicePage';
@@ -177,7 +177,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const lastSpace = useRef<SpaceKey>(DEFAULT_SPACE);
   const space = spaceOfRoute(route) ?? lastSpace.current;
   lastSpace.current = space;
-  // Dernier écran vu dans chaque espace, pour la session : un espace se rouvre là où on l'a laissé.
+  // Dernier écran vu dans chaque espace, pour la session : un espace se rouvre là où on l'a laissé (sauf « Ma journée », `spaceRoute`).
   const lastRouteOf = useRef(new Map<SpaceKey, Route>());
   const routeSpace = spaceOfRoute(route);
   if (routeSpace) lastRouteOf.current.set(routeSpace, routeToRemember(route));
@@ -185,8 +185,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const help = available.find((e) => e.key === SHELL_KEYS.help);
   const openSpace = (target: SpaceKey) => {
     setPartsOpen(false);
-    const remembered = lastRouteOf.current.get(target);
-    go(remembered ?? spaceLandingRoute(target, spaceMenu(target, available)[0]?.entries[0]?.key));
+    go(spaceRoute(target, lastRouteOf.current.get(target), spaceMenu(target, available)[0]?.entries[0]?.key));
   };
   // Place du menu du projet dans la barre de gauche (espace « Projet ») : un état, pour que la page du projet s'y pose dès
   // qu'elle est en page.
@@ -610,10 +609,10 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} initialAnchor={route.anchor} />
               </ProjectLateDays>
             )}
+            {route.kind === 'project-choice' && <ProjectChoicePage projects={projects.data} error={projects.error} onOpen={(projectId) => go({ kind: 'project', projectId })} onAll={() => go({ kind: 'projects' })} />}
             {route.kind === 'section' && current && PEOPLE_SECTIONS.has(current.key) && current.render()}
             </PeopleListProvider>
           </PeopleContext.Provider>
-          {route.kind === 'project-choice' && <ProjectChoicePage projects={projects.data} error={projects.error} onOpen={(projectId) => go({ kind: 'project', projectId })} onAll={() => go({ kind: 'projects' })} />}
           {route.kind === 'help' && <HelpPage from={lastEntryBeforeHelp.current} />}
           {route.kind === 'section' && current && !PEOPLE_SECTIONS.has(current.key) && current.render()}
           </ErrorBoundary>

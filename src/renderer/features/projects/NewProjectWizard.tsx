@@ -25,6 +25,7 @@ import { ApiError, call, toApiError, withBatch, type CallFn } from '../../api/cl
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
 import { FieldInput } from '../../components/FieldInput';
+import { usePeople, withPeopleList, type PersonChoice } from '../../components/people-context';
 import { useShownFields } from '../../components/use-shown-fields';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
@@ -86,6 +87,17 @@ export function WizardProjectField({ def, value, siblings, onChange, error }: { 
  */
 export function isKeyField(f: FieldDef): boolean {
   return !!f.required || f.type === 'person' || (f.type === 'date' && /\bfin\b|_fin\b|\bend\b|_end\b/i.test(`${f.key} ${f.label}`));
+}
+
+/**
+ * D-644 : personne seule dans l'Espace de travail, son nom est proposé pour qui mène le projet (« Chef de projet »,
+ * « Responsable… »). Les autres rôles (commanditaire, demandeur) restent vides : ce choix ne se devine pas.
+ */
+export function ownRole(defs: readonly FieldDef[], people: readonly PersonChoice[] | null): Record<string, FieldValue> {
+  const me = people?.length === 1 && people[0]!.self ? people[0]!.name : null;
+  const named = (word: RegExp) => defs.find((f) => f.type === 'person' && word.test(f.label));
+  const role = me ? (named(/^chef\b/i) ?? named(/^responsable\b/i)) : undefined;
+  return me && role ? { [role.key]: me } : {};
 }
 
 /** NOV-09 (audit du 21/12/2026) : première phrase d'une description de méthode ; le reste va sous « Voir le détail ». */
@@ -486,7 +498,9 @@ export function NewProjectWizard({
   /** ERG-08 : bloc « Compléter le cadrage maintenant » déplié par la personne. */
   const [moreOpen, setMoreOpen] = useState(false);
   const [fields, setFields] = useState<Record<string, FieldValue>>({});
-  /** Valeurs proposées par la demande pour la méthode lue (FUN-N16) : elles ne comptent pas comme une saisie à protéger. */
+  const people = usePeople();
+  const peopleList = useQuery(() => call('people.list', undefined), []);
+  /** Valeurs proposées (demande, FUN-N16 ; soi-même, D-644) pour la méthode lue : elles ne comptent pas comme une saisie à protéger. */
   const suggested = useRef<Record<string, FieldValue>>({});
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -687,6 +701,17 @@ export function NewProjectWizard({
       ...Object.fromEntries(Object.entries(fs).filter(([k, v]) => known.has(k) && fieldDiffers(previous[k], v))),
     }));
   }, [chosen, selectedKey, selectedVersion, fromRequest]);
+
+  // Soi-même comme responsable (D-644), une fois par méthode et seulement quand la liste des personnes est vraiment lue : avant, tout
+  // espace paraît n'avoir qu'une personne. Une valeur déjà là, saisie ou reprise d'une demande, reste.
+  const ownFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!chosen || !peopleList.data || peopleList.failed || !people || ownFor.current === flowsKey) return;
+    ownFor.current = flowsKey;
+    const own = ownRole(chosen.definition.projectFields, withPeopleList(people, peopleList.data));
+    suggested.current = { ...own, ...suggested.current };
+    setFields((fs) => ({ ...own, ...fs }));
+  }, [chosen, flowsKey, people, peopleList.data, peopleList.failed]);
 
   if (startedProject) {
     return <StarterItemsStep def={startedProject.definition} projectId={startedProject.id} onDone={() => onCreated(startedProject.id)} />;

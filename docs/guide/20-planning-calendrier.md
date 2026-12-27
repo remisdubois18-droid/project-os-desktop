@@ -143,7 +143,7 @@ L’ajout se fait en **Mois** ou en **Semaine**.
 L’élément est créé à cette date. **Annuler**, sous le calendrier, le met à la corbeille.
 Avant **Entrée**, la touche **Échap** referme sans rien créer. Au clavier, **Tab** mène au bouton « + » du jour courant.
 
-Pour remplir toute la fiche dès le départ, utilisez plutôt les boutons en haut à droite, comme **+ Action** et **Autre…**.
+Pour remplir toute la fiche dès le départ, utilisez plutôt les boutons en haut à droite, comme **+ Action** et **Autre élément…**.
 
 ## Glisser une date dans le calendrier
 

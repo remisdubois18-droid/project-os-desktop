@@ -137,7 +137,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await expect(exporter.getByTestId('timeline-print-open')).toHaveCount(0);
     await exporter.getByRole('button', { name: 'Annuler' }).click();
     await expect(page.getByTestId('timeline-controls')).toHaveCount(0);
-    // Choix du propriétaire du 21/12 : « + Action » en haut du Planning, sans menu « Autre… ».
+    // Choix du propriétaire du 21/12 : « + Action » en haut du Planning, sans menu « Autre élément… ».
     await expect(page.locator('.project-header .create-group').getByRole('button', { name: '+ Action' })).toBeVisible();
     await expect(page.locator('.project-header .create-group').getByTestId('create-other')).toHaveCount(0);
 

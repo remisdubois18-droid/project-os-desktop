@@ -13,7 +13,7 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 | **Tableau de bord** | Voir ce qui demande votre attention. | Tableau de bord, Points d’avancement, Analyses, Propositions |
 | **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Temps |
 | **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Références, Dépendances, Charge, Ressources, Lissage |
-| **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Impacts et fins réelles, Changements |
+| **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Suivi des changements, Changements |
 | **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Sondages |
 | **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats |
 | **Documents** | Ranger et produire les documents. | Documents, Suivi des livrables, Schémas, Recette, Imports, Mises en production |
@@ -45,7 +45,7 @@ Une action est un travail à faire, avec une personne et une échéance.
 2. Donnez un titre. Ajoutez si vous voulez le responsable, le début, l’échéance et la priorité.
 3. Cliquez **Créer**. L’action reçoit une référence, par exemple A-1.
 
-Le bouton **Autre…**, juste à côté, crée une décision, une réunion, un livrable ou un autre type d’élément.
+Le bouton **Autre élément…**, juste à côté, crée une décision, une réunion, un livrable ou un autre type d’élément.
 
 **À savoir :** rien n’est enregistré avant **Créer**. Si ce bouton est grisé, la raison est écrite à côté, par exemple
 « Remplissez « Titre » ».
@@ -706,7 +706,7 @@ Trois raccourcis vous évitent de parcourir la liste :
 | Raccourci | Comment il marche |
 |---|---|
 | **Favoris** | Cliquez sur **Mettre en favori** sous un projet. Il reste en haut de la page, même clôturé ou archivé. |
-| **Récents** | Vos 8 derniers projets ouverts s’y rangent seuls, le dernier en tête. **Vider les récents** remet la liste à zéro. |
+| **Récents** | À partir de six projets. Vos 8 derniers projets ouverts s’y rangent seuls, le dernier en tête. **Vider les récents** remet la liste à zéro. |
 | **Chercher un projet** | Tapez des mots du nom ou du code, dans l’ordre que vous voulez. Le champ paraît dès que la liste compte 6 projets. |
 
 La page montre d’abord les projets actifs. Dès qu’un projet est clôturé, archivé ou supprimé, des boutons paraissent en haut : **Actifs**,

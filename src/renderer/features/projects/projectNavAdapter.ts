@@ -146,7 +146,7 @@ export interface ProjectNavInput {
   items: readonly Item[];
   /** Onglets de module déjà filtrés par `isAvailable` (registre trié) ; vide en copie partielle. */
   moduleTabs: readonly ProjectTab[];
-  /** La méthode porte un type « change » : l'onglet « Références » existe (`hasChangeType`). */
+  /** La méthode porte un type « change » : l'onglet « Références du planning » existe (`hasChangeType`). */
   baselines: boolean;
   /** Des propositions de module attendent une décision : l'onglet « Propositions » existe. */
   proposals: boolean;
@@ -203,7 +203,7 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   // Planning : frise et Gantt, étapes et jalons, références, dépendances, charge et ressources.
   pushViews('planning');
   if (!copy && def.phases.length > 0) push('planning', { key: 'phases', label: 'Étapes et jalons' });
-  if (!copy && input.baselines) push('planning', { key: 'baselines', label: 'Références' });
+  if (!copy && input.baselines) push('planning', { key: 'baselines', label: 'Références du planning' });
   pushModules('planning');
 
   // Risques et décisions, Réunions et communication, Budget et achats, Documents : modules d'abord, vues de la méthode ensuite.

@@ -10,7 +10,7 @@ import { dayNumber, formatDateFr } from '../../../core/domain/dates';
 import { lateText, type LateCounter } from '../../../core/domain/late-days';
 import { shortDay } from '../../components/dates';
 import { useLateCount } from '../../components/late-days';
-import { plural } from '../../components/text';
+import { useMoreRows } from '../../components/more-rows';
 import type { ProjectContext } from '../types';
 import { axisMarks, friseWindow, frisePlace, type FriseSpan, type FriseWindow } from './frise-window';
 import { dateOf } from './views/common';
@@ -27,7 +27,7 @@ export interface FriseRow {
 
 export function friseRows(ctx: ProjectContext, entries: readonly CockpitEntry[], blockedIds: ReadonlySet<string>): FriseRow[] {
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
-  return entries.slice(0, FRISE_ROWS).map((entry) => {
+  return entries.map((entry) => {
     const item = byId.get(entry.id);
     const due = item ? dateOf(ctx.method.definition, item, 'due') : null;
     const start = item ? dateOf(ctx.method.definition, item, 'start') : null;
@@ -68,12 +68,13 @@ export function FriseAxis({ w, today }: { w: FriseWindow; today: string }) {
   );
 }
 
-export function FriseList({ rows, total, w, today, ctx, empty }: { rows: readonly FriseRow[]; total: number; w: FriseWindow; today: string; ctx: ProjectContext; empty: string }) {
+export function FriseList({ rows, what, w, today, ctx, empty }: { rows: readonly FriseRow[]; /** Ce que la liste contient, dit par le bouton de la suite. */ what: string; w: FriseWindow; today: string; ctx: ProjectContext; empty: string }) {
   const count = useLateCount();
+  const { shown, more } = useMoreRows(rows, FRISE_ROWS, what);
   if (rows.length === 0) return <p className="muted small">{empty}</p>;
   return (
     <ul className="cockpit-list frise-list">
-      {rows.map((row) => {
+      {shown.map((row) => {
         const { entry: e, span, blocked } = row;
         const due = dueText(row, today, count);
         return (
@@ -96,7 +97,7 @@ export function FriseList({ rows, total, w, today, ctx, empty }: { rows: readonl
           </li>
         );
       })}
-      {total > rows.length && <li className="small muted">… et {plural(total - rows.length, 'autre', 'autres')}</li>}
+      {more}
     </ul>
   );
 }

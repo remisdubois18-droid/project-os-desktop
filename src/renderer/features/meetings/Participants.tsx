@@ -6,6 +6,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
 import { findType } from '../../../core/domain/method-model';
+import { toIsoDate } from '../../../core/domain/dates';
 import { ofName } from '../../../core/domain/text';
 import { notedNames, notedParticipants } from '../../../core/meetings/noted-participants';
 import { missingParticipants } from '../../../core/meetings/participant-names';
@@ -14,7 +15,7 @@ import { usePeople } from '../../components/people-context';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { ATTENDANCE_LABELS, refusedWords, takeParticipants, useAddQueue, useStepGuard } from './common';
+import { ATTENDANCE_LABELS, markAllPresent, refusedWords, takeParticipants, useAddQueue, useStepGuard } from './common';
 import { useRunner } from '../../components/use-runner';
 
 /** `inSession` : pendant la tenue, la personne qu'on ajoute est là ; avant, sa présence n'est pas encore connue. */
@@ -51,6 +52,15 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
     return run(() => takeParticipants(detail.meeting.id, names.map((n) => ({ name: n })), detail.participants), (n) => plural(n, 'participant ajouté', 'participants ajoutés', 'Aucun nom à reprendre'));
   };
 
+  // UX-03 (D-642) : tout le monde est là, le cas courant, se note d'un geste ; les absents se corrigent ensuite un par un.
+  const unknown = detail.participants.filter((p) => p.attendance === 'unknown').length;
+  const held = inSession || (!!detail.date && detail.date <= toIsoDate(new Date()));
+  /** Le bouton s'en va avec la dernière présence manquante : le focus va au titre du bloc, pas en haut de la page. */
+  const heading = useRef<HTMLHeadingElement>(null);
+  const noteAll = async () => {
+    const n = await run(() => markAllPresent(detail.participants), (k) => plural(k, 'présence notée', 'présences notées'));
+    if (n !== undefined) heading.current?.focus();
+  };
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -63,7 +73,9 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
   };
   return (
     <section className="meetings-block" aria-labelledby="meetings-participants-h">
-      <h3 id="meetings-participants-h">Participants</h3>
+      <h3 id="meetings-participants-h" ref={heading} tabIndex={-1}>
+        Participants
+      </h3>
       <ErrorBanner error={error} />
       {noted ? (
         <p data-noted-participants>
@@ -129,6 +141,13 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
           </tbody>
         </table>
       )}
+      {editable && held && unknown > 0 && (
+        <p>
+          <Button size="sm" disabled={busy} onClick={() => void noteAll()} data-all-present>
+            {unknown === detail.participants.length ? 'Tous présents' : unknown === 1 ? 'Noter présente la personne qui reste' : `Noter présentes les ${unknown} personnes qui restent`}
+          </Button>
+        </p>
+      )}
       {editable && (
         <form className="meetings-inline-form" onSubmit={add} data-add-participant>
           <div>
@@ -140,27 +159,32 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
               ))}
             </datalist>
           </div>
-          <div>
-            <label htmlFor="meetings-part-role">Rôle (facultatif)</label>
-            <input id="meetings-part-role" value={role} onChange={(e) => setRole(e.target.value)} maxLength={200} />
-          </div>
-          <div>
-            <label htmlFor="meetings-part-email">Adresse électronique (facultative)</label>
-            <input id="meetings-part-email" type="text" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={PARTICIPANT_EMAIL_MAX} autoComplete="off" />
-          </div>
-          <div>
-            <label htmlFor="meetings-part-att">Présence</label>
-            <select id="meetings-part-att" value={attendance} onChange={(e) => setAttendance(e.target.value as Attendance)}>
-              {ATTENDANCES.map((a) => (
-                <option key={a} value={a}>
-                  {ATTENDANCE_LABELS[a]}
-                </option>
-              ))}
-            </select>
-          </div>
           <Button type="submit" disabled={!name.trim()}>
             Ajouter le participant
           </Button>
+          <details className="meetings-part-more">
+            <summary>Rôle, adresse et présence</summary>
+            <div className="meetings-part-more-fields">
+              <div>
+                <label htmlFor="meetings-part-role">Rôle (facultatif)</label>
+                <input id="meetings-part-role" value={role} onChange={(e) => setRole(e.target.value)} maxLength={200} />
+              </div>
+              <div>
+                <label htmlFor="meetings-part-email">Adresse électronique (facultative)</label>
+                <input id="meetings-part-email" type="text" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={PARTICIPANT_EMAIL_MAX} autoComplete="off" />
+              </div>
+              <div>
+                <label htmlFor="meetings-part-att">Présence</label>
+                <select id="meetings-part-att" value={attendance} onChange={(e) => setAttendance(e.target.value as Attendance)}>
+                  {ATTENDANCES.map((a) => (
+                    <option key={a} value={a}>
+                      {ATTENDANCE_LABELS[a]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </details>
           <ErrorBanner error={adder.error} />
           {adds.refused.length > 0 && <p role="alert">{refusedWords(adds.refused)}</p>}
         </form>

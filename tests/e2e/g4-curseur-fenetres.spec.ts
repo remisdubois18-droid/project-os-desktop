@@ -1,7 +1,7 @@
 /**
  * Lot G4 de l'audit du 17/12/2026 (ACC-N08, ACC-R01) : à l'ouverture d'une fenêtre, le curseur du clavier est sur le premier
  * champ à remplir (jamais sur une aide ou un bouton d'import placés avant lui) ; à l'accueil, sur le nom de l'espace à créer ;
- * l'historique d'une fiche est atteignable au clavier ; le bouton « Autre… » se trouve par son texte visible.
+ * l'historique d'une fiche est atteignable au clavier ; le bouton « Autre élément… » se trouve par son texte visible.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ async function champDeLaFenetre(page: Page): Promise<string> {
   })()`)) as string;
 }
 
-test('curseur sur le premier champ : accueil, nouveau risque, planifier une réunion ; historique atteignable ; « Autre… » trouvé', async () => {
+test('curseur sur le premier champ : accueil, nouveau risque, planifier une réunion ; historique atteignable ; « Autre élément… » trouvé', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -41,10 +41,10 @@ test('curseur sur le premier champ : accueil, nouveau risque, planifier une réu
     await appelPont(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Rédiger la note', fields: {} });
     await ouvrirProjet(page, 'Projet curseur');
 
-    // « Autre… » : nom lu qui commence par le texte visible (ACC-R01), puis « Nouveau risque ».
+    // « Autre élément… » : nom lu qui commence par le texte visible (ACC-R01), puis « Nouveau risque ».
     await ongletProjet(page, 'Actions', { exact: true });
-    const autre = page.getByRole('button', { name: /^Autre…/ });
-    await expect(autre).toHaveAccessibleName('Autre… : créer un autre type d’élément');
+    const autre = page.getByRole('button', { name: /^Autre élément…/ });
+    await expect(autre).toHaveAccessibleName('Autre élément… : créer un autre type d’élément');
     await autre.click();
     await page.getByRole('menuitem', { name: 'Risque', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();

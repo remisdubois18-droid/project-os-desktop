@@ -238,7 +238,7 @@ main.content > .page, main.content > .app-content > .page { animation: apparence
 /* UX-N05 : élément tout juste créé, surligné deux secondes (contour, pas seulement la couleur de fond). */
 .just-created { outline: 2px solid var(--primary); outline-offset: -2px; background-color: color-mix(in srgb, var(--primary) 14%, transparent); }
 @media (prefers-reduced-motion: no-preference) { .just-created { transition: background-color 0.3s; } }
-/* UX-N07 : le menu « Autre… » de création tient dans la fenêtre (défilement interne au-delà). */
+/* UX-N07 : le menu « Autre élément… » de création tient dans la fenêtre (défilement interne au-delà). */
 .create-group .menu { max-height: calc(100vh - 220px); overflow-y: auto; }
 /* ==================== Relecture du design (D-375, D-376) ==================== */
 /* ---------- Apparence : le thème se choisit sur un aperçu, pas sur un simple bouton radio ---------- */

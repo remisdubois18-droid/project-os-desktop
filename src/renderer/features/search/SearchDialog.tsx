@@ -23,6 +23,7 @@ import { SaveSearch, SearchShelf, type SearchToRun } from './SavedSearches';
 import { SearchCriteriaBar } from './SearchCriteria';
 import { useSavedSearches } from './saved-searches';
 import { findGestures, type Gesture } from './gestures';
+import { readRecentNavs } from './recent-projects';
 import { SearchResults } from './SearchResults';
 import {
   SEARCH_ARCHIVED_LABEL,
@@ -97,7 +98,11 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   const hits = groupedHits(state.hits);
   // S8 (D-444) : gestes et pages trouvés sans IA, en tête de la liste ; les éléments viennent ensuite (indices décalés).
   const shownProject = useSyncExternalStore(subscribeProjectNav, currentProjectNav);
-  const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, routeOf }), [state.query, entries, shownProject]);
+  // UX-01 (D-640) : hors d'un projet, les gestes d'un projet sont proposés dans les derniers projets ouverts.
+  const recents = useQuery(() => (shownProject ? Promise.resolve([]) : readRecentNavs()), [shownProject === null], projectsChanged).data;
+  const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, recents: recents ?? [], routeOf }), [state.query, entries, shownProject, recents]);
+  // Les gestes des projets arrivent après l'ouverture, en tête : la ligne choisie ne glisse pas sur une autre.
+  useEffect(() => setActive(-1), [recents]);
   const total = gestures.length + hits.length;
   const activeIndex = Math.min(active, total - 1);
   const question = state.query.trim();

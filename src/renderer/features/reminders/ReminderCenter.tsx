@@ -4,6 +4,7 @@
  * réglages du poste s'écrivent (`shell.setReminderSettings`). Pas d'acquittement ni de report :
  * la liste du jour est recalculée à chaque lecture, au changement de données et à minuit.
  */
+import { usePeopleChanged } from '../../components/people-context';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { codedRef } from '../../../core/domain/qualified-ref';
 import { REMINDER_COUNT_MAX, REMINDER_HOUR_DEFAULT, type BoardLeadDays, type ReminderFrequency, type ReminderSettings } from '../../../core/contracts/api/shell';
@@ -21,6 +22,8 @@ import { cancelReminders, loadRemindersShared, localToday, type RemindersLoad } 
 import {
   NO_SKIPPED,
   REMINDERS_EMPTY,
+  REMINDERS_EMPTY_MINE,
+  OTHERS_TITLE,
   SETTINGS_NOTE,
   BACKGROUND_LABEL,
   BACKGROUND_NOTE,
@@ -69,6 +72,35 @@ const viewOf = (s: ReminderSettings): SettingsView => ({ available: true, enable
 /** Heures proposées pour le rappel quotidien. */
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
+/** Groupes non vides, une ligne par rappel. `level` : titre des groupes, sous celui de la partie qui les contient. */
+function ReminderGroups({ reminders, onOpen, level: Title = 'h3', others = false }: { reminders: Reminders; onOpen: (route: Route) => void; level?: 'h3' | 'h4'; others?: boolean }) {
+  const lateUnit = useLateUnit();
+  return (
+    <>
+      {centerGroups(reminders).map((g) => (
+        <section key={g.key} className="reminders-group" aria-label={g.label} data-group={others ? undefined : g.key} data-other-group={others ? g.key : undefined}>
+          <Title>
+            {g.label} ({g.lines.length})
+          </Title>
+          <ul className="reminders-list">
+            {g.lines.map((l) => (
+              <li key={`${l.group}:${l.itemId ?? l.phaseKey}`}>
+                <button type="button" className="reminders-line" data-reminder-ref={l.ref ?? undefined} onClick={() => onOpen(lineRoute(l))}>
+                  <MeetingTime hours={l.hours} />
+                  {l.ref && <span className="ref">{codedRef(l, l.ref)}</span>}
+                  {l.title}
+                  {l.blocked && <BlockedTag label="Bloqué" />}
+                  <span className="reminders-meta">{lineMeta(l, lateUnit)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
 /** Panneau (présentation seule, rendu statique testé). */
 export function ReminderPanel({
   reminders,
@@ -90,8 +122,13 @@ export function ReminderPanel({
   personalDue = 0,
   personalUnread = false,
   visas = [],
+  others,
+  everyone = false,
 }: {
   reminders: Reminders;
+  /** Rappels qui ne concernent pas la personne (UX-04, D-643) : à part, hors du nombre du bouton. */
+  others?: Reminders;
+  everyone?: boolean;
   today: string;
   settings: SettingsView;
   skipped: Skipped;
@@ -119,8 +156,6 @@ export function ReminderPanel({
   /** Visas attendus de la personne (D-535) : comptés dans le nombre du bouton. */
   visas?: readonly VisaToGive[];
 }) {
-  const lateUnit = useLateUnit();
-  const groups = centerGroups(reminders);
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
   const leadId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -136,7 +171,7 @@ export function ReminderPanel({
     }
   });
   const missing = skippedMessages(skipped);
-  const breakdown = totalBreakdown(reminders, personalDue, visas.length);
+  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone);
   const name = useId();
   const off = !settings.available;
   return (
@@ -170,7 +205,7 @@ export function ReminderPanel({
           {m}
         </div>
       ))}
-      {!breakdown && !personalUnread && missing.length === 0 && boardTotal === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
+      {!breakdown && !personalUnread && missing.length === 0 && boardTotal === 0 && <p role="status">{others && others.total > 0 ? REMINDERS_EMPTY_MINE : REMINDERS_EMPTY}</p>}
       {visas.length > 0 && (
         <section className="reminders-group" aria-label="Visas attendus de vous" data-testid="reminders-visas">
           <h3>Visas attendus de vous ({visas.length})</h3>
@@ -187,30 +222,19 @@ export function ReminderPanel({
           </ul>
         </section>
       )}
-      {groups.map((g) => (
-        <section key={g.key} className="reminders-group" aria-label={g.label} data-group={g.key}>
-          <h3>
-            {g.label} ({g.lines.length})
-          </h3>
-          <ul className="reminders-list">
-            {g.lines.map((l) => (
-              <li key={`${l.group}:${l.itemId ?? l.phaseKey}`}>
-                <button type="button" className="reminders-line" data-reminder-ref={l.ref ?? undefined} onClick={() => onOpen(lineRoute(l))}>
-                  <MeetingTime hours={l.hours} />
-                  {l.ref && <span className="ref">{codedRef(l, l.ref)}</span>}
-                  {l.title}
-                  {l.blocked && <BlockedTag label="Bloqué" />}
-                  <span className="reminders-meta">{lineMeta(l, lateUnit)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <ReminderGroups reminders={reminders} onOpen={onOpen} />
       {breakdown && (
         <p className="muted small" data-testid="reminders-breakdown">
           {breakdown}
         </p>
+      )}
+      {others && others.total > 0 && (
+        <details className="reminders-others" data-testid="reminders-others">
+          <summary>
+            {OTHERS_TITLE} ({others.total})
+          </summary>
+          <ReminderGroups reminders={others} onOpen={onOpen} level="h4" others />
+        </details>
       )}
       {board && boardTotal > 0 && <BoardCardsSection ref={boardTitle} board={board} cases={cases} onOpen={onOpen} />}
       {extra}
@@ -283,6 +307,8 @@ export function ReminderPanel({
 const EMPTY_LOAD: RemindersLoad = {
   today: '',
   reminders: { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0, modules: 0 }, total: 0 },
+  others: { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0, modules: 0 }, total: 0 },
+  everyone: true,
   skipped: NO_SKIPPED,
   boardProjects: [],
   caseProjects: [],
@@ -360,6 +386,10 @@ export function ReminderCenter() {
     );
   };
 
+  // Fiche « moi » changée ou fusionnée (D-643) : ce qui concerne la personne change, sans aucun événement des projets.
+  const reread = useRef<() => void>(() => undefined);
+  usePeopleChanged(useRef(() => reread.current()).current);
+
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -379,6 +409,7 @@ export function ReminderCenter() {
       );
     };
     read(false);
+    reread.current = () => read(true);
     const off = onAppEvent('data.changed', () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => read(true), 400);
@@ -389,6 +420,7 @@ export function ReminderCenter() {
     }, 30_000);
     return () => {
       live = false;
+      reread.current = () => undefined;
       off();
       clearInterval(midnight);
       if (timer) clearTimeout(timer);
@@ -536,6 +568,8 @@ export function ReminderCenter() {
           {shown ? (
             <ReminderPanel
               reminders={shown.reminders}
+              others={shown.others}
+              everyone={shown.everyone}
               today={shown.today}
               settings={settings}
               skipped={shown.skipped}
