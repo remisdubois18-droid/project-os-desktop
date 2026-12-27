@@ -92,12 +92,17 @@ function timing(line: string, seps: string, n: number): { startMs: number; endMs
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&nbsp;': ' ', '&lrm;': '', '&rlm;': '', '&quot;': '"', '&#39;': "'" };
 
+const TAG = /<[^>]*>?/g;
+const VOICE = /^<v(?:\.[^\s>]*)?\s([^>]+)>$/;
+
 /** Texte d'un passage WebVTT : balises retirées ; locuteur si toutes les balises `<v>` nomment la même personne. */
 function vttCue(raw: string): { text: string; speaker: string | null } {
-  const voices = [...raw.matchAll(/<v(?:\.[^\s>]*)?\s+([^>]+)>/g)].map((m) => m[1]!.trim()).filter(Boolean);
+  // Balises relevées en un seul passage ; un « < » jamais refermé est pris jusqu'au bout, une seule fois, et reste tel quel (D-650).
+  const tags = raw.match(TAG) ?? [];
+  const voices = tags.map((t) => VOICE.exec(t)?.[1]?.trim() ?? '').filter(Boolean);
   const speaker = voices.length > 0 && voices.every((v) => v === voices[0]) ? voices[0]! : null;
   const text = raw
-    .replace(/<[^>]*>/g, '')
+    .replace(TAG, (t) => (t.endsWith('>') ? '' : t))
     .replace(/&(?:amp|lt|gt|nbsp|lrm|rlm|quot|#39);/g, (e) => ENTITIES[e] ?? e)
     .split('\n')
     .map((l) => l.replace(/[ \t]+/g, ' ').trim())

@@ -7,6 +7,7 @@
  * Documentation lue le 2026-12-24 : https://docs.nextcloud.com/server/stable/developer_manual/client_apis/WebDAV/basic.html
  * (adresse `/remote.php/dav/files/<utilisateur>/`, propriétés, mot de passe d'application avec la double authentification).
  */
+import { elementContent, elementContents, withoutCdata } from '../../domain/linear-text';
 import { checkEndpoint } from '../../providers/endpoint';
 import { STORAGE_ROOT, type StorageEntry } from './files';
 
@@ -53,16 +54,13 @@ export function parentOf(id: string): string | null {
 export const lastName = (id: string): string => id.replace(/\/$/, '').split('/').at(-1) ?? id;
 
 const xmlText = (s: string) =>
-  s
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+  withoutCdata(s)
     .replace(/&#x([0-9a-f]{1,6});|&#(\d{1,7});|&(lt|gt|quot|apos|amp);/gi, (all, hex: string | undefined, dec: string | undefined, name: string | undefined) => {
       if (name) return { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }[name.toLowerCase()] ?? all;
       const n = hex ? parseInt(hex, 16) : Number(dec);
       return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : all;
     })
     .trim();
-
-const block = (name: string, flags = 'i') => new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^>]*)?(?<!/)>([\\s\\S]*?)</(?:[\\w.-]+:)?${name}\\s*>`, flags);
 
 export interface WebdavListing {
   /** Le dossier demandé figure dans la réponse ; `null` : absent ; sinon dossier ou fichier. */
@@ -78,9 +76,8 @@ export function readListing(xml: string, base: string, requested: string): Webda
   const rootPath = decodeURIComponent(root.pathname);
   const asked = decodeURIComponent(new URL(requested).pathname).replace(/\/$/, '');
   const out: WebdavListing = { self: null, entries: [], rejected: 0 };
-  for (const m of xml.matchAll(block('response', 'gi'))) {
-    const body = m[1]!;
-    const href = block('href').exec(body)?.[1];
+  for (const body of elementContents(xml, 'response')) {
+    const href = elementContent(body, 'href');
     let path: string;
     try {
       const u = new URL(xmlText(href ?? ''), requested);
@@ -91,8 +88,8 @@ export function readListing(xml: string, base: string, requested: string): Webda
       continue;
     }
     // Propriétés trouvées seulement : un bloc 404 liste celles que le serveur ne connaît pas.
-    const props = [...body.matchAll(block('propstat', 'gi'))].map((p) => p[1]!).filter((p) => / 2\d\d(\s|$)/.test(` ${xmlText(block('status').exec(p)?.[1] ?? 'HTTP/1.1 200')}`)).join('');
-    const folder = /<(?:[\w.-]+:)?collection[\s/>]/i.test(block('resourcetype').exec(props)?.[1] ?? '');
+    const props = elementContents(body, 'propstat').filter((p) => / 2\d\d(\s|$)/.test(` ${xmlText(elementContent(p, 'status') ?? 'HTTP/1.1 200')}`)).join('');
+    const folder = /<(?:[\w.-]+:)?collection[\s/>]/i.test(elementContent(props, 'resourcetype') ?? '');
     if (path.replace(/\/$/, '') === asked) {
       out.self = folder ? 'folder' : 'file';
       continue;
@@ -103,9 +100,10 @@ export function readListing(xml: string, base: string, requested: string): Webda
       out.rejected += 1;
       continue;
     }
-    const size = Number(xmlText(block('getcontentlength').exec(props)?.[1] ?? ''));
-    const modified = Date.parse(xmlText(block('getlastmodified').exec(props)?.[1] ?? ''));
-    out.entries.push({ id: folder ? `${id}/` : id, name: inside, folder, size: folder || !block('getcontentlength').test(props) || !Number.isFinite(size) ? null : size, modifiedAt: Number.isNaN(modified) ? null : new Date(modified).toISOString(), webUrl: null, exports: null });
+    const length = elementContent(props, 'getcontentlength');
+    const size = Number(xmlText(length ?? ''));
+    const modified = Date.parse(xmlText(elementContent(props, 'getlastmodified') ?? ''));
+    out.entries.push({ id: folder ? `${id}/` : id, name: inside, folder, size: folder || length === null || !Number.isFinite(size) ? null : size, modifiedAt: Number.isNaN(modified) ? null : new Date(modified).toISOString(), webUrl: null, exports: null });
   }
   return out;
 }

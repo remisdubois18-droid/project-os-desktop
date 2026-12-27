@@ -8,6 +8,7 @@
  * le système : `rapport.exe.`, `rapport.exe `), flux alterné (`rapport.exe:Zone.Identifier`), double extension
  * (`facture.pdf.exe` : seule la dernière compte). Comportement de Windows déduit de sa documentation, jamais exécuté ici.
  */
+import { trimEndOf } from '../domain/linear-text';
 
 /**
  * Extensions refusées (point compris, minuscules). Départ : liste d'A2. Ajouts justifiés par lecture : `.url`, `.scf`
@@ -69,7 +70,7 @@ export const NOT_OPENABLE_SHOWN =
 
 /** Dernière extension d'un nom (point compris, minuscules, points et espaces finaux retirés) ; vide si aucune. */
 function lastExtension(name: string): string {
-  const trimmed = name.replace(/[. ]+$/, '');
+  const trimmed = trimEndOf(name, '. ');
   const dot = trimmed.lastIndexOf('.');
   return dot > 0 ? trimmed.slice(dot).toLowerCase() : '';
 }

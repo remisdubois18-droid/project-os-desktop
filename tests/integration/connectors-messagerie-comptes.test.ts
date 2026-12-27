@@ -211,6 +211,17 @@ describe('connexion par compte', () => {
       sim.mode.xoauth2 = true;
       const listed = await app.call('connectors.mailMessages', { id: box.id });
       expectNowhere([token, appSecret], a, listed);
+      // D-651 : gardé avec son service et son application ; enregistré pour une autre application, il ne part pas.
+      const key = `connectors/mail-${box.id}-app`;
+      const kept = JSON.parse(secrets.get(key)!) as { origin: string; username: string };
+      expect(kept).toMatchObject({ origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, username: 'essai.apps' });
+      secrets.set(key, JSON.stringify({ ...kept, username: 'autre.apps' }));
+      const again = await app.call('connectors.mailConnect', { id: box.id });
+      const second = new URL((await rawGet(again.login!.pending!.authorizationUrl)).location);
+      await rawGet(second.toString(), second.host);
+      await settled(box.id);
+      expect(forms).toHaveLength(2);
+      expect(forms[1]!.has('client_secret')).toBe(false);
     } finally {
       await new Promise((r) => server.close(r));
     }
