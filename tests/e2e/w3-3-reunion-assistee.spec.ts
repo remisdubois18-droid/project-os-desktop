@@ -191,6 +191,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await r1.getByLabel('Nom du participant').press('Enter'); // clavier : Entrée ajoute le participant
     await expect(r1.locator('tr[data-participant="Alex"]')).toBeVisible();
     await r1.getByLabel('Nom du participant').fill('Dominique');
+    await r1.locator('.meetings-part-more').evaluate((d) => ((d as unknown as { open: boolean }).open = true));
     await r1.getByLabel('Présence', { exact: true }).selectOption('excused');
     await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
     await r1.getByLabel('Nom du participant').fill('Sam');
@@ -544,6 +545,7 @@ test('tenue : le formulaire d’ajout d’un participant revient à « Présent 
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await r1.getByRole('tab', { name: 'Tenue' }).click();
     await r1.getByLabel('Nom du participant').fill('Dominique');
+    await r1.locator('.meetings-part-more').evaluate((d) => ((d as unknown as { open: boolean }).open = true));
     await r1.getByLabel('Présence', { exact: true }).selectOption('excused');
     await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
     await expect(r1.locator('tr[data-participant="Dominique"]')).toBeVisible();

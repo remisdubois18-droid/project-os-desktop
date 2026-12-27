@@ -77,7 +77,7 @@ async function lireEspaces(page: Page): Promise<Lu[]> {
 /**
  * Ouvre la rubrique `nom` du menu du projet (en ouvrant d'abord son espace), puis attend qu'elle porte `aria-current="page"`.
  * `exact` : par défaut, le nom est cherché sans tenir compte de la casse, en partie. Échec rapide et nommé : menu absent, rubrique
- * absente (message avec les rubriques présentes), ou nom partiel qui en désigne plusieurs.
+ * absente (message avec les rubriques présentes), ou nom partiel qui en désigne plusieurs ; un nom entier passe avant.
  */
 export async function ongletProjet(page: Page, nom: string, options: { exact?: boolean; cle?: string } = {}): Promise<void> {
   const exact = options.exact ?? false;
@@ -91,7 +91,10 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
       await montrerMenu(page);
       if ((await menu(page).count()) === 0) throw new Error(`${cherche} : le menu du projet n’est pas (encore) affiché.`);
       const espaces = await lireEspaces(page);
-      const trouves = espaces.flatMap((e) => e.rubriques.filter((r) => correspond(r.label) && (!options.cle || r.key === options.cle)).map((r) => ({ ...r, espace: e.espace })));
+      const tous = espaces.flatMap((e) => e.rubriques.filter((r) => correspond(r.label) && (!options.cle || r.key === options.cle)).map((r) => ({ ...r, espace: e.espace })));
+      // Un nom entier l'emporte sur ceux qui le contiennent : « Planning » n'est pas « Références du planning ».
+      const entiers = tous.filter((t) => t.label === nom);
+      const trouves = entiers.length === 1 ? entiers : tous;
       if (trouves.length > 1) {
         const noms = trouves.map((t) => `« ${t.label} »`).join(', ');
         definitive = new ErreurDefinitive(`${cherche} : nom ambigu, ${trouves.length} rubriques du projet y répondent (${noms}) ; préciser le nom ou passer { exact: true }.`);
