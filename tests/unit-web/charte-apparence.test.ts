@@ -61,7 +61,8 @@ describe('charte — couches', () => {
   it('les composants externes entrent par la couche « tiers », jamais par un import de code', () => {
     for (const f of files.filter((x) => /\.tsx?$/.test(x))) {
       const ext = [...read(f).matchAll(/^import '(@?[\w-][^'.]*[^']*\.css|@fontsource[^']*)'/gm)].map((m) => m[1]);
-      if (f === 'main.tsx') expect(ext).toEqual(['@fontsource-variable/inter/wght.css']);
+      // Une police par page d'entrée : l'application et la petite fenêtre d'ajout (D-747).
+      if (f === 'main.tsx' || f === 'quick-add.tsx') expect(ext).toEqual(['@fontsource-variable/inter/wght.css']);
       else expect(ext, f).toEqual([]);
     }
   });

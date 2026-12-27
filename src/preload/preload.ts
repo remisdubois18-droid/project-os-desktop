@@ -97,3 +97,24 @@ contextBridge.exposeInMainWorld('projectOsClose', {
     };
   },
 });
+/**
+ * Petite fenêtre d'ajout (D-747) : le processus principal remet ici la phrase écrite ; l'écran la lit, crée la tâche et répond. Mêmes noms
+ * que dans `quick-window-host.ts`. `onAsk` dit aussi que l'écran est prêt.
+ */
+const QUICK_ASK_CHANNEL = 'pos:quick-add-ask';
+const QUICK_ANSWER_CHANNEL = 'pos:quick-add-answer';
+const QUICK_READY_CHANNEL = 'pos:quick-add-host-ready';
+const quickListeners = new Set<(message: unknown) => void>();
+ipcRenderer.on(QUICK_ASK_CHANNEL, (_event, message: unknown) => {
+  quickListeners.forEach((l) => l(message));
+});
+contextBridge.exposeInMainWorld('projectOsQuickAdd', {
+  onAsk(listener: (message: unknown) => void): () => void {
+    quickListeners.add(listener);
+    ipcRenderer.send(QUICK_READY_CHANNEL);
+    return () => void quickListeners.delete(listener);
+  },
+  answer(message: unknown): void {
+    ipcRenderer.send(QUICK_ANSWER_CHANNEL, message);
+  },
+});

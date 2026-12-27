@@ -134,14 +134,18 @@ describe('garde de fermeture : rien d’autre qu’une notification et une répo
   it('le préchargement n’ajoute qu’un envoi booléen et une écoute sans donnée', () => {
     // SAP-01 (course du 22/12/2026) : un second envoi, sans donnée, dit « écritures en attente terminées ».
     // FDP-04 (verrouillage de l'espace) : deux envois de plus, un numéro de demande et un mot, jamais une saisie.
-    expect(preloadSource.match(/ipcRenderer\.send\(/g)?.length).toBe(4);
+    expect(preloadSource.match(/ipcRenderer\.send\(/g)?.length).toBe(6);
+    // D-747 (petite fenêtre d'ajout) : deux envois de plus, « écran prêt » sans donnée, et une réponse que le principal contrôle.
+    expect(preloadSource).toMatch(/ipcRenderer\.send\(QUICK_READY_CHANNEL\);/);
+    expect(preloadSource).toMatch(/ipcRenderer\.send\(QUICK_ANSWER_CHANNEL, message\);/);
+    expect(preloadSource).toMatch(/exposeInMainWorld\('projectOsQuickAdd'/);
     expect(preloadSource).toMatch(/send\(SHELTER_ANSWER_CHANNEL, id, 'ok'\)/);
     expect(preloadSource).toMatch(/send\(SHELTER_ANSWER_CHANNEL, id, word\)/);
     expect(preloadSource).toMatch(/ipcRenderer\.send\(FLUSH_DONE_CHANNEL\)\)/);
     expect(preloadSource).toMatch(/ipcRenderer\.on\(FLUSH_REQUEST_CHANNEL, \(\) =>/);
     expect(preloadSource).toMatch(/exposeInMainWorld\('projectOsClose'/);
     expect(preloadSource).toMatch(/exposeInMainWorld\('projectOsLock'/);
-    expect(preloadSource.match(/exposeInMainWorld\(/g)?.length).toBe(3);
+    expect(preloadSource.match(/exposeInMainWorld\(/g)?.length).toBe(4);
     // L'objet d'événement d'Electron n'est jamais transmis à l'écran.
     expect(preloadSource).toMatch(/ipcRenderer\.on\(CLOSE_REQUEST_CHANNEL, \(\) =>/);
     expect(preloadSource).toMatch(/send\(CLOSE_ANSWER_CHANNEL, close === true\)/);
