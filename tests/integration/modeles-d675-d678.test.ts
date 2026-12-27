@@ -15,7 +15,7 @@ import { insertScalar } from '../../src/core/documents/template-slots';
 import { starterContent } from '../../src/core/documents/template-starters';
 import { makeGif, makeJpeg, makePng } from '../fixtures/visionneuse/image-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { estLibreOffice } from '../helpers/exigence-composants.mjs';
+import { estLibreOffice, exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -203,6 +203,7 @@ describe('D-678 — en-tête et pied de page', () => {
 
 const temporary = () => readdirSync(tmpdir()).filter((n) => n.startsWith('project-os-apercu-modele-'));
 const real = await converterStatus(true);
+const libreOffice = exigerLibreOffice(real.state === 'available' && estLibreOffice(real.path), real.detail);
 
 describe('D-675 — pages de l’aperçu', () => {
   it('sans LibreOffice : refus qui dit quoi faire, aucun fichier provisoire ne reste', async () => {
@@ -213,7 +214,7 @@ describe('D-675 — pages de l’aperçu', () => {
     expect(temporary()).toEqual([]);
   });
 
-  it.skipIf(!(real.state === 'available' && estLibreOffice(real.path)))('LibreOffice réel : Word, Excel et PowerPoint en PDF, sur un projet ou des données d’exemple, sans rien écrire', async () => {
+  it.skipIf(!libreOffice)('LibreOffice réel : Word, Excel et PowerPoint en PDF, sur un projet ou des données d’exemple, sans rien écrire', async () => {
     const rows = () => app.requireSession().db.all<{ n: number }>('SELECT (SELECT count(*) FROM events) + (SELECT count(*) FROM items) AS n')[0]!.n;
     for (const [format, starter] of [['docx', 'vide'], ['xlsx', 'grille'], ['pptx', 'avancement']] as const) {
       const t = await create(format, starter);
