@@ -103,6 +103,9 @@ describe('plafond du dépôt et poste d’essai', () => {
     expect(essais).toContain('PROJECT_OS_ODB_TEST_RUNTIME=/');
     expect(essais).toContain('node scripts/ci/essais-ignores.mjs vitest-rapport.json');
     expect(plafond[odb]).toBeUndefined();
+    // L'écran d'import est joué au même endroit : un parcours ignoré ou en échec y rend la tâche rouge.
+    expect(essais).toContain('run-e2e.mjs tests/e2e/imports-odb.spec.ts');
+    expect(essais).toContain("grep -Eq '^ *2 passed'");
   });
 
   it('droits Windows : chaque fichier ignoré par le contrôle Linux est compté, avec un minimum, par la recette Windows', () => {
