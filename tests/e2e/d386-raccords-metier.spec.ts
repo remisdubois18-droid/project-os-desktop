@@ -69,6 +69,8 @@ test('D-386 — dates de la fiche contrôlées, rappel de ce qui reste ouvert à
     const { project } = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projet.id });
     await api(page, 'projects.close', { id: projet.id, rev: project.rev, kind: 'approved', comment: 'Bilan fait.' });
     await rubrique(page, 'Projets');
+    // Un projet clôturé se retrouve par ce choix : « Récents » ne paraît qu'à partir de six projets actifs (D-644).
+    await page.getByRole('button', { name: 'Clôturés', exact: true }).click();
     await page.getByText('Portail usagers', { exact: true }).first().click();
     await ongletProjet(page, 'Actions');
     await page.locator('.view-list tbody').getByRole('button', { name: 'Rédiger le cahier des charges' }).click();

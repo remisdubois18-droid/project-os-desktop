@@ -93,11 +93,11 @@ test('diaporama de comité : KPI daté, sans note d’orateur, relu par un lecte
   expect(existsSync(out)).toBe(true);
 
   const notes = slideNotes(out);
-  expect(notes).toEqual(Array.from({ length: 10 }, () => null));
+  expect(notes).toEqual(Array.from({ length: 11 }, () => null));
   const bin = python();
   if (bin) {
     const slides = JSON.parse(execFileSync(bin, ['-I', '-c', READER, out], { encoding: 'utf8', timeout: 60_000 })) as { texts: string[]; notes: string | null }[];
-    expect(slides.map((x) => x.texts[0])).toEqual(['Tablettes — Rapport d’avancement', 'Météo', 'Fait depuis le dernier point', 'Avancement', 'Retards', 'Éléments bloqués', 'Écarts', 'Risques ouverts', 'Décisions attendues', 'Prochaines échéances']);
+    expect(slides.map((x) => x.texts[0])).toEqual(['Tablettes — Rapport d’avancement', 'Météo', 'Fait depuis le dernier point', 'Avancement', 'Indicateurs du comité', 'Retards', 'Éléments bloqués', 'Écarts', 'Risques ouverts', 'Décisions attendues', 'Prochaines échéances']);
     const kpi = slides[3]!.texts;
     expect(kpi.slice(0, 3)).toEqual(['Avancement', '0 %', '0 élément terminé sur 2']);
     expect([...days].map((d) => `Arrêté au ${d}`)).toContain(kpi[3]);

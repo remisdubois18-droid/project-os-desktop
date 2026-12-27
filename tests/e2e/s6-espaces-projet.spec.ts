@@ -40,7 +40,7 @@ test('S6 : huit espaces, seules les rubriques de l’espace ouvert', async () =>
     .poll(async () => (await ongletsProjet(page)).map((e) => e.famille))
     .toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
   const espaces = await ongletsProjet(page);
-  expect(espaces.find((e) => e.famille === 'Planning')!.onglets).toEqual(['Planning', 'Étapes et jalons', 'Références du planning', 'Dépendances']);
+  expect(espaces.find((e) => e.famille === 'Planning')!.onglets).toEqual(['Planning', 'Étapes et jalons', 'Références du planning', 'Dépendances', 'Charge', 'Ressources', 'Lissage']);
   // Arrivée : le tableau de bord ; seules ses rubriques sont montrées.
   await expect(rubriqueProjet(page, 'Tableau de bord', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(menu.locator('[data-tab]')).toHaveText(['Tableau de bord', 'Points d’avancement']);
@@ -50,7 +50,7 @@ test('S6 : huit espaces, seules les rubriques de l’espace ouvert', async () =>
   // sans menu « Autre élément… ».
   await espaceProjet(page, 'Planning').click();
   await expect(espaceProjet(page, 'Planning')).toHaveAttribute('aria-current', 'true');
-  await expect(menu.locator('[data-tab]')).toHaveText(['Planning', 'Étapes et jalons', 'Références du planning', 'Dépendances']);
+  await expect(menu.locator('[data-tab]')).toHaveText(['Planning', 'Étapes et jalons', 'Références du planning', 'Dépendances', 'Charge', 'Ressources', 'Lissage']);
   await expect(rubriqueProjet(page, 'Planning', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-project-panel="view:planning"]')).toBeVisible();
   await expect(page.locator('.project-header .create-group').getByRole('button', { name: '+ Action' })).toBeVisible();

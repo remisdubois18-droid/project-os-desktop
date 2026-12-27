@@ -230,7 +230,7 @@ describe('charge par ressource', () => {
     expect(w.alerts).toEqual([
       { resource: 'Alice', period: '2026-10-05', message: 'Surcharge : Alice — Semaine du 05/10/2026 : 6 j pour une capacité de 5 j (dépassement de 1 j).' },
     ]);
-    expect(w.explanations.join(' ')).toContain('éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire (1 élément terminé ignoré)');
+    expect(w.explanations.join(' ')).toContain('Éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire (1 élément terminé ignoré)');
   });
 
   it('la case `includeDone` est sans effet sur l’onglet « Charge »', () => {

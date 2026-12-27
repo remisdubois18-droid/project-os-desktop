@@ -171,7 +171,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await expect(page.getByLabel('Fichier d’échange (CSV ou Excel .xlsx)')).toHaveValue(sheet);
   await expect(page.getByLabel('Type d’élément synchronisé')).toHaveValue('action');
   await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
-  for (const label of ['Description', 'Début', 'Priorité', 'Responsable']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
+  for (const label of ['Description', 'Début', 'Priorité', 'Responsable', 'Charge (j)']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
   await page.getByLabel('Maître de « Échéance »').selectOption('file');
   await page.getByLabel('Maître de « Statut »').selectOption('file');
   await expect(page.getByLabel('Maître de « Titre »')).toHaveValue('project');
