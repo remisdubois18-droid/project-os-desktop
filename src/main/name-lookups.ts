@@ -5,8 +5,9 @@
  * des extensions, de l'impression et des PDF comprises : les noms ne sont demandés qu'à un serveur qui n'existe pas (port 9 de
  * la boucle locale), sans repli. La partie locale (connecteurs, assistant IA) cherche ses noms par Node : rien n'y change.
  *
- * Seule la mise à jour lit le réseau par Chromium : `withNameLookups` rouvre la recherche le temps d'obtenir la réponse. Pendant
- * ce court moment, une page pourrait faire chercher un nom.
+ * Deux usages lisent le réseau par Chromium : la mise à jour, et le proxy réglé dans Windows (D-652, `proxy-finder.ts`), dont le
+ * script se télécharge. `withNameLookups` rouvre la recherche le temps d'obtenir la réponse. Pendant ce court moment, une page
+ * pourrait faire chercher un nom.
  */
 import { app } from 'electron';
 
