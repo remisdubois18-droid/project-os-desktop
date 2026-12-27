@@ -19,6 +19,7 @@ const CARDS: readonly { key: string; label: string; hint: string; route: Route }
   { key: 'xlsx', label: 'Modèle Excel', hint: 'Tableau de suivi, grille à remplir', route: create('xlsx') },
   { key: 'pptx', label: 'Modèle PowerPoint', hint: 'Point d’avancement, demande de décision', route: create('pptx') },
   { key: 'message', label: 'Modèle de message', hint: 'Mail, Teams, relance, invitation', route: create('message') },
+  { key: 'diagram', label: 'Modèle de schéma', hint: 'Carte d’idées, procédure, tableau blanc', route: { kind: 'section', key: 'diagram-templates', anchor: 'creer' } },
   { key: 'method', label: 'Méthode de projet', hint: 'Étapes, champs, statuts et règles', route: { kind: 'section', key: 'studio' } },
 ];
 
@@ -26,10 +27,11 @@ export function StudioHomePage() {
   const navigate = useContext(NavigationContext)?.navigate;
   const templates = useQuery(() => call('documents.listTemplates', {}), [], (n) => n.some((x) => x.entityKind === 'document_template'));
   const messages = useMessageTemplates();
+  const diagrams = useQuery(() => call('documents.listDiagramTemplates', {}), [], (n) => n.some((x) => x.entityKind === 'diagram_template'));
   const methods = useQuery(() => call('methods.list'), [], (n) => n.some((x) => x.entityKind === 'method'));
-  const error = templates.error ?? messages.error ?? methods.error;
-  const loaded = !!templates.data && !!messages.data && !!methods.data;
-  const recent = recentItems(templates.data ?? [], messages.data ?? [], methods.data ?? []);
+  const error = templates.error ?? messages.error ?? diagrams.error ?? methods.error;
+  const loaded = !!templates.data && !!messages.data && !!diagrams.data && !!methods.data;
+  const recent = recentItems(templates.data ?? [], messages.data ?? [], methods.data ?? [], diagrams.data ?? []);
   return (
     <div className="page studio-home">
       <header className="page-header">

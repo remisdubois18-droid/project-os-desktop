@@ -26,11 +26,11 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import type { ApiResult } from '../../../core/contracts/api';
 import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, WHITEBOARD_LIMITS, WHITEBOARD_STROKE_WIDTHS, whiteboardNodeBox, whiteboardOutlineEntries, whiteboardWithGroups, type DiagramColor, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import type { WhiteboardView } from '../../components/diagram/whiteboard-canvas';
 import type { WhiteboardTool } from '../../components/diagram/whiteboard-flow';
-import { confirmOlderDraft, DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -38,6 +38,8 @@ import type { ProjectContext } from '../types';
 import { ExportActions, SERVICE_FORMATS } from './ExportActions';
 import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
 import { cleanLabel, MOVE_BIG_STEP, MOVE_STEP } from './model-ops';
+import { placeOf } from './diagram-place';
+import { KeepAsTemplate } from './KeepAsTemplate';
 import { olderOpenSentence, RESTART_LABEL } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
 import { IMAGE_ADDRESS, IMAGE_READ_ONLY, imageRefusal, isAddressTransfer, isWhiteboardImageTransfer, prepareWhiteboardImageFile, transferFile, type WhiteboardImageEngine, type WhiteboardTransfer } from './whiteboard-image-input';
@@ -62,7 +64,8 @@ export interface WhiteboardOpened {
 }
 
 export interface WhiteboardEditorProps {
-  ctx: ProjectContext;
+  /** Absent : un modèle du Studio (D-687). */
+  ctx: ProjectContext | null;
   documentId: string;
   opened: WhiteboardOpened;
   onClose(): void;
@@ -125,6 +128,7 @@ function freeSpot(model: WhiteboardModel): { x: number; y: number } {
 }
 
 export default function WhiteboardEditor({ ctx, documentId, opened, onClose, message, announce, imageEngine }: WhiteboardEditorProps) {
+  const place = placeOf(ctx);
   const toast = useToast();
   const [model, setModel] = useState<WhiteboardModel>(opened.read.content);
   const [loaded, setLoaded] = useState({ title: opened.read.title, baseVersion: opened.read.latestVersion, baseVersionId: opened.read.latestVersionId });
@@ -166,9 +170,9 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   latest.current = model;
   const imageBusy = useRef(false);
 
-  const mayEdit = opened.mayWrite && projectWritable(ctx.project, 'documents');
+  const mayEdit = opened.mayWrite && (!ctx || projectWritable(ctx.project, 'documents'));
   const readOnly = !mayEdit || (older !== null && !older.restarted);
-  const tasks = useMemo(() => linkableTasks(ctx.items, ctx.method.definition), [ctx.items, ctx.method.definition]);
+  const tasks = useMemo(() => (ctx ? linkableTasks(ctx.items, ctx.method.definition) : []), [ctx?.items, ctx?.method.definition]);
   const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);
   const entries = useMemo(() => whiteboardOutlineEntries(model), [model]);
   const elementEntries = entries.filter((e) => e.nodeId !== undefined && e.depth === 0);
@@ -257,14 +261,14 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     setBusy(true);
     setError(null);
     try {
-      const detail = await call('documents.saveDiagramVersion', { documentId, baseVersion: loaded.baseVersion, baseVersionId: loaded.baseVersionId, content });
-      const { version, id } = detail.versions[detail.versions.length - 1]!;
-      setLoaded({ title: detail.item.title, baseVersion: version, baseVersionId: id });
+      const done = await place.save(documentId, { baseVersion: loaded.baseVersion, baseVersionId: loaded.baseVersionId }, content);
+      setLoaded({ title: done.title, baseVersion: done.version, baseVersionId: done.versionId });
       setOlder(null);
       const changed = latest.current !== content;
       setDirty(changed);
-      announce(`Version ${version} du tableau blanc enregistrée.`);
-      toast.success(`Version ${version} du tableau blanc enregistrée`);
+      const said = place.saved(done.version, content);
+      announce(`${said}.`);
+      toast.success(said);
       return !changed;
     } catch (e) {
       const apiError = toApiError(e);
@@ -283,10 +287,10 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       (selectedSection !== null && textDraft?.id === selectedSection.id && cleanLabel(textDraft.text) !== selectedSection.label) ||
       arrowDraft !== null);
   useDirtyGuard(dirty || draftPending, readOnly ? undefined : save, 'save');
-  const copy = useDraftCopy({ kind: 'document', subjectId: documentId, baseVersion: loaded.baseVersion, dirty: dirty && !readOnly, stamp: model, read: () => JSON.stringify(latest.current) });
+  const copy = useDraftCopy({ kind: place.draftKind, subjectId: documentId, baseVersion: loaded.baseVersion, dirty: dirty && !readOnly, stamp: model, read: () => JSON.stringify(latest.current) });
   /** Reprend un brouillon gardé avant un arrêt ; « Annuler » rend la version ouverte. */
   const resume = async (kept: DraftCopy) => {
-    if (!(await confirmOlderDraft(kept, loaded.baseVersion))) return;
+    if (!(await place.confirmDraft(kept, loaded.baseVersion))) return;
     const next = JSON.parse(kept.content) as WhiteboardModel;
     if (next.kind !== 'whiteboard') throw new Error('Ce brouillon n’est pas un tableau blanc.');
     if (!apply({ ok: true, model: next, selected: null, message: 'Brouillon repris : il n’est pas encore enregistré.' })) return;
@@ -584,7 +588,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   const linesOf = (nodeId: string) => entries.filter((e) => e.nodeId === nodeId && e.depth > 0);
   const others = entries.filter((e) => e.nodeId === undefined);
 
-  const tasksFrom = readOnly ? null : (
+  const tasksFrom = readOnly || !ctx ? null : (
     <TasksFromNotes
       ctx={ctx}
       model={model}
@@ -671,7 +675,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
         <div className="diagrams-toolbar-name">
           <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
           <span className="muted small" data-testid="diagram-version">
-            {DIAGRAM_KIND_LABELS.whiteboard} · version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}
+            {DIAGRAM_KIND_LABELS.whiteboard} · {place.isTemplate ? 'modèle' : <>version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}</>}
             {dirty ? ' · modifié, non enregistré' : ''}
             {readOnly ? ' · lecture seule' : ''}
           </span>
@@ -694,12 +698,13 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
             {RESTART_LABEL}
           </Button>
         )}
-        {!older && <ExportActions documentId={documentId} title={loaded.title} version={loaded.baseVersion} versionId={loaded.baseVersionId} dirty={dirty} formats={FORMATS} />}
+        {ctx && !older && <ExportActions documentId={documentId} title={loaded.title} version={loaded.baseVersion} versionId={loaded.baseVersionId} dirty={dirty} formats={FORMATS} />}
+        <KeepAsTemplate title={loaded.title} isCopy={place.isTemplate} current={flushText} />
         <Button onClick={() => void close()} data-testid="diagram-close">
           Fermer
         </Button>
       </div>
-      {!readOnly && !dirty && <WaitingDrafts kind="document" subjectId={documentId} latestVersion={loaded.baseVersion} onResume={resume} />}
+      {!readOnly && !dirty && <WaitingDrafts kind={place.draftKind} subjectId={documentId} latestVersion={place.isTemplate ? undefined : loaded.baseVersion} onResume={resume} />}
       <DraftNotKept copy={copy} />
       {!readOnly && (
         <div className="diagrams-tools">
@@ -994,7 +999,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                   ))}
                 </select>
               </FormField>
-              {selected.shape === 'note' && (
+              {ctx && selected.shape === 'note' && (
                 <FormField label="Tâche reliée" htmlFor="whiteboard-element-task" hint="La note désigne une tâche du projet ; son titre suit la tâche. Seul un lien est rangé dans le tableau blanc.">
                   <select id="whiteboard-element-task" value={selected.itemId ?? ''} disabled={readOnly} onChange={(e) => apply(setNoteItem(model, selected.id, e.target.value === '' ? null : e.target.value))}>
                     <option value="">Aucune (note libre)</option>
@@ -1007,7 +1012,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                   </select>
                 </FormField>
               )}
-              {selected.itemId !== undefined && tasks.some((t) => t.id === selected.itemId) && (
+              {ctx && selected.itemId !== undefined && tasks.some((t) => t.id === selected.itemId) && (
                 <div className="diagrams-row-inline">
                   <Button size="sm" onClick={() => ctx.openItem(selected.itemId!)} data-testid="whiteboard-open-task">
                     Ouvrir la tâche

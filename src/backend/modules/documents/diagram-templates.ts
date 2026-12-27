@@ -75,7 +75,7 @@ export class DiagramTemplateService {
     return this.s.tx(() => {
       const before = this.row(id);
       if (before.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce modèle de schéma est archivé : restaurez-le avant de le modifier.');
-      if (rev !== before.rev) throw new PosError('CONFLICT', 'Ce modèle a été modifié entre-temps. Rien n’a été enregistré.', { currentRev: before.rev });
+      if (rev !== before.rev) throw new PosError('CONFLICT', 'Ce modèle a été modifié entre-temps. Rien n’a été enregistré : « Enregistrer une copie… » garde votre dessin.', { currentRev: before.rev });
       if (next && next.model.kind !== before.kind) throw new PosError('VALIDATION', 'Un modèle de schéma garde sa sorte : créez un autre modèle.');
       const title = input.title ?? before.title;
       const content = this.s.db.get<{ content: string }>('SELECT content FROM diagram_templates WHERE id = ?', id)!.content;
