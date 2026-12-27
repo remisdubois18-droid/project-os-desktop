@@ -34,7 +34,12 @@ export function installationLauncherArguments(host: InstallationLauncherHost): s
     else if (lstatSync(source(path)).isSymbolicLink()) args.push('--symlink', readlinkSync(source(path)), path);
     else args.push('--ro-bind', source(path), path);
   }
-  if (existsSync(source('/tmp'))) args.push('--bind', source('/tmp'), '/tmp');
+  // The host /tmp belongs to root, an account this user namespace does not map: it would show up as a third-party owner and the
+  // product rightly refuses to write below it. A fresh /tmp owned by the test account carries the host entries instead.
+  if (existsSync(source('/tmp'))) {
+    args.push('--perms', '1777', '--tmpfs', '/tmp');
+    for (const name of readdirSync(source('/tmp')).sort()) args.push('--bind-try', join(source('/tmp'), name), '/tmp/' + name);
+  }
   args.push('--proc', '/proc');
   if (existsSync(source('/dev'))) args.push('--dev-bind', source('/dev'), '/dev');
   // Last, so that this read-write mount covers the read-only binds above.
