@@ -104,19 +104,19 @@ export function SheetComposer({ design, onChange, current, onCurrent, value, typ
   /* ---------------------------------------------------------------- Blocs */
   const waiting = useRef('A1');
   const logo = usePictureChoice('Logo de la feuille', (id) => set({ ...sheet, logo: { id, alt: sheet.logo?.alt ?? 'Logo', at: sheet.logo?.at ?? waiting.current, height: sheet.logo?.height ?? 60 } }));
-  const make: Readonly<Record<string, (row: number, col: number) => void>> = {
+  const make: Readonly<Record<string, (row: number, col: number, dropped: boolean) => void>> = {
     title: (row, col) => { set(withCell(sheet, row, col, { ...(sheet.rows[row]?.[col] ?? { text: '' }), look: 'title' })); focusCell(row, col); },
     table: (row, col) => { const made = tableAdded(sheet, row, col); if (!made) return; set(made.sheet); focusCell(made.r, made.c); },
     sum: (row, col) => { const zone = countedZone(row, col); if (typeof zone === 'string') { set(withCell(sheet, row, col, { ...(sheet.rows[row]?.[col] ?? {}), text: `=SOMME(${zone})` })); focusCell(row, col); } else setSaid(zone.why); },
-    chart: (row, col) => {
-      set(addChart(sheet, row, col));
+    chart: (row, col, dropped) => {
+      set(addChart(sheet, row, col, dropped ? `${columnLetters(col)}${row + 1}` : undefined));
       const rank = sheet.charts?.length ?? 0;
       window.setTimeout(() => { const el = grid.current?.querySelector<HTMLElement>(`[data-chart="${rank}"]`); el?.focus(); el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, 0);
     },
     color: (row, col) => { set(addRule(sheet, row, col)); setVisual(true); },
     logo: (row, col) => { waiting.current = `${columnLetters(col)}${row + 1}`; logo.pick(); },
   };
-  const place = (key: string, row: number, col: number) => { setSaid(null); setCell({ r: row, c: col }); make[key]?.(row, col); };
+  const place = (key: string, row: number, col: number, dropped = false) => { setSaid(null); setCell({ r: row, c: col }); make[key]?.(row, col, dropped); };
   const palette = ([
     ['title', 'Titre', 'block-title', undefined],
     ['table', 'Tableau', 'block-table', fullRows],
@@ -138,7 +138,7 @@ export function SheetComposer({ design, onChange, current, onCurrent, value, typ
     e.stopPropagation();
     const spotted = cellUnder(e);
     const to = spotted ?? { r, c };
-    if (e.dataTransfer.types.includes(BLOCK_DRAG)) return place(e.dataTransfer.getData(BLOCK_DRAG), to.r, to.c);
+    if (e.dataTransfer.types.includes(BLOCK_DRAG)) return place(e.dataTransfer.getData(BLOCK_DRAG), to.r, to.c, !!spotted);
     const choice = droppedData(e.dataTransfer.getData(DATA_DRAG));
     if (!choice || !spotted) return;
     grid.current?.querySelectorAll('tbody tr')[to.r]?.querySelectorAll('input')[to.c]?.focus();
