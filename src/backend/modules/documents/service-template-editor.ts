@@ -6,9 +6,9 @@
 import { statSync, writeFileSync } from '../../util/fs';
 import { extname, join } from 'node:path';
 import type { ApiParams } from '../../../core/contracts/api';
-import { CREATED_HERE, NATIVE_LIMITS, templateDesignSchema, templateVersionRecordSchema, type Binding, type Charter, type NativeBlock, type NativeEditBlock, type TemplateContent, type TemplateDesign, type TemplateDetail } from '../../../core/contracts/api/documents';
+import { CREATED_HERE, NATIVE_LIMITS, templateDesignSchema, templateVersionRecordSchema, type Binding, type NativeBlock, type NativeEditBlock, type TemplateAspect, type TemplateContent, type TemplateDesign, type TemplateDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
-import { charterDesign, charterRunning, charterStylesXml, stylesWrittenHere } from '../../../core/documents/charter';
+import { charterDesign, charterRunning, charterStylesXml, stylesAspect, stylesWrittenHere } from '../../../core/documents/charter';
 import { slotsIn, writtenBindings } from '../../../core/documents/template-slots';
 import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, type NativeBody } from '../../../core/documents/wordml';
 import { dropIfUnused } from '../../workspace/keep-content';
@@ -33,9 +33,15 @@ const charteredBlock = (b: NativeBlock, from: number): NativeEditBlock =>
   (b.kind === 'title' || b.kind === 'heading') && !b.styled && b.links.length === 0 && b.text !== '' ? { kind: b.kind, text: b.text, from, ...(b.level ? { level: b.level } : {}), ...(b.align ? { align: b.align } : {}) } : { kind: 'keep', from };
 
 const STYLES_PART = 'word/styles.xml';
-const withCharterStyles = (entries: Entry[], c: Charter): Entry[] => {
+const withCharterStyles = (entries: Entry[], c: TemplateAspect): Entry[] => {
   const styles = entryByPartName(entries, STYLES_PART);
   return entries.map((e) => (e === styles ? { name: e.name, data: encodeLike(e, charterStylesXml(partText(e) ?? '', c)) } : e));
+};
+/** Polices et couleurs du fichier, quand il a des styles. */
+const aspectOf = (entries: Entry[]): Pick<TemplateContent, 'aspect'> => {
+  const styles = entryByPartName(entries, STYLES_PART);
+  const text = styles && partText(styles);
+  return text ? { aspect: stylesAspect(text) } : {};
 };
 /** Page Word à qui la charte se donne : modèle créé ici, et pas enregistré depuis par un autre logiciel. */
 const wordTakesCharter = (t: TemplateRow, entries: Entry[]): boolean => {
@@ -134,7 +140,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
       if (ext === '.docx') {
         const pkg = this.wordPackage(path);
         const { running, pictures } = runningOf(pkg.entries);
-        return { ...head, editable: true, refusal: null, takesCharter: wordTakesCharter(t, pkg.entries), blocks: nativeApiBlocks(pkg.body), page: pageOf(pkg.entries), running, pictures: { ...shownPictures(pkg.entries, pkg.body).pictures, ...pictures } };
+        return { ...head, editable: true, refusal: null, takesCharter: wordTakesCharter(t, pkg.entries), blocks: nativeApiBlocks(pkg.body), page: pageOf(pkg.entries), ...aspectOf(pkg.entries), running, pictures: { ...shownPictures(pkg.entries, pkg.body).pictures, ...pictures } };
       }
       const entries = this.officeEntries(path, ext);
       const design = designOf(entries);
@@ -155,7 +161,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
   async saveTemplateContent(p: ApiParams<'documents.saveTemplateContent'>): Promise<TemplateContent> {
     return this.templateGesture((work) => {
       const { v, t } = this.openedVersion(p);
-      return this.keepContent(work, t, v, this.editedContent(v, p), p.bindings);
+      return this.keepContent(work, t, v, this.editedContent(t, v, p), p.bindings);
     });
   }
 
@@ -180,11 +186,11 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
   }
 
   /** Octets du modèle modifié. */
-  private editedContent(v: TemplateVersionRow, p: ApiParams<'documents.saveTemplateContent'>): Buffer {
+  private editedContent(t: TemplateRow, v: TemplateVersionRow, p: ApiParams<'documents.saveTemplateContent'>): Buffer {
     const ext = extname(v.file_name).toLowerCase();
     const forms = { blocks: p.blocks !== undefined, design: p.design !== undefined, slides: p.slides !== undefined || p.slideOrder !== undefined, cells: p.cells !== undefined };
     const fits = ext === '.docx' ? forms.blocks : ext === '.pptx' ? forms.slides || p.design?.kind === 'pptx' : ext === '.xlsx' ? forms.cells || p.design?.kind === 'xlsx' : false;
-    if (!fits || Object.values(forms).filter(Boolean).length !== 1 || ((p.running !== undefined || p.page !== undefined) && ext !== '.docx') || (p.pictures !== undefined && ext !== '.docx' && p.design?.kind !== 'pptx')) throw new PosError('VALIDATION', `Le contenu envoyé ne correspond pas à ce modèle. ${NOTHING}`);
+    if (!fits || Object.values(forms).filter(Boolean).length !== 1 || ((p.running !== undefined || p.page !== undefined || p.aspect !== undefined) && ext !== '.docx') || (p.pictures !== undefined && ext !== '.docx' && p.design?.kind !== 'pptx')) throw new PosError('VALIDATION', `Le contenu envoyé ne correspond pas à ce modèle. ${NOTHING}`);
     if (p.design) {
       // Un fichier retouché dans Excel ou PowerPoint n'est jamais remplacé par une composition.
       const entries = this.officeEntries(this.templateFile(v), ext);
@@ -196,9 +202,17 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
     const path = this.templateFile(v);
     if (statSync(path).size > NATIVE_LIMITS.fileBytes) throw new PosError('VALIDATION', `Ce modèle est trop gros pour être modifié ici. ${NOTHING}`);
     if (ext === '.docx') {
-      const pkg = this.wordPackage(path);
-      const offered = offerPictures(pkg.body.parts, p.blocks!, p.pictures ?? [], () => []);
-      const written = this.nativeEntries(pkg, nativeDocumentXml(pkg.doc, pkg.body, applyNativeEdits(pkg.body, p.blocks!)), offered);
+      const read = this.wordPackage(path);
+      if (p.aspect && !wordTakesCharter(t, read.entries)) throw new PosError('UNSUPPORTED', `Ce modèle vient d’un autre logiciel, ou y a été modifié : ses couleurs et ses polices s’y changent. ${NOTHING}`);
+      const pkg = p.aspect ? this.wordPackageOf(withCharterStyles(read.entries, p.aspect)) : read;
+      let blocks = p.blocks!;
+      if (p.aspect) {
+        // Un titre gardé tel quel prend le style qui porte la couleur ; un titre réécrit le prend de lui-même.
+        const known = nativeApiBlocks(pkg.body);
+        blocks = blocks.map((b) => (b.kind === 'keep' && known[b.from] ? charteredBlock(known[b.from]!, b.from) : b));
+      }
+      const offered = offerPictures(pkg.body.parts, blocks, p.pictures ?? [], () => []);
+      const written = this.nativeEntries(pkg, nativeDocumentXml(pkg.doc, pkg.body, applyNativeEdits(pkg.body, blocks)), offered);
       const entries = p.page ? withPage(written, p.page) : written;
       const content = packageBytes(p.running ? withRunning(entries, p.running, p.pictures ?? [], pkg.entries) : entries, ['[Content_Types].xml']);
       if (p.pictures?.length) assertPageSize(content);

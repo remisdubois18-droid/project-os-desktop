@@ -15,9 +15,10 @@ function type(field: Field, text: string): void {
   const next = field.value.slice(0, from) + text + field.value.slice(to);
   const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(field, next);
-  field.dispatchEvent(new Event('input', { bubbles: true }));
   field.focus({ preventScroll: true });
   field.setSelectionRange(from + text.length, from + text.length);
+  // En dernier : une case qui montre le nom des données (`SlotInput`) replace elle-même le curseur après lui.
+  field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 export interface LastField {

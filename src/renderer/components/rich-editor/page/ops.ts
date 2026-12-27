@@ -57,6 +57,9 @@ export function findChoices(query: string, live = false): BlockChoice[] {
   return [...first, ...all.filter((c) => !first.includes(c) && plainWord(`${c.label} ${c.words}`).includes(q))];
 }
 
+/** Deux colonnes de texte côte à côte : un tableau sans traits, dont la première ligne est une ligne comme les autres. */
+export const COLUMNS_CHOICE: BlockChoice = { key: 'columns', label: 'Colonnes', hint: 'Deux textes côte à côte.', words: 'cote', block: { kind: 'table', columns: ['', ''], rows: [], look: { lines: 'none', plain: true } } };
+
 export const sameShape = (a: TextShape, b: TextShape): boolean => a.kind === b.kind && (a.level ?? 1) === (b.level ?? 1) && (a.role === b.role || (a.role === 'done' && b.role === 'todo'));
 export const choiceOf = (s: TextShape): string => BLOCK_CHOICES.find((c) => c.shape && sameShape(s, c.shape))?.key ?? (s.kind === 'title' ? 'title' : 'text');
 
@@ -179,6 +182,25 @@ export function $addChoice(after: PageNode, choice: BlockChoice): PageNode {
   if (!$isPageTextNode(node) && !$isPageTextNode(node.getNextSibling())) node.insertAfter($createPageTextNode());
   $focusBlock(choice.block?.kind === 'divider' ? (node.getNextSibling() as PageNode) : node, 'start');
   return node;
+}
+
+/** Pose un bloc de la palette à l'endroit où il a été lâché : devant `before`, ou à la fin. */
+export function $dropChoice(choice: BlockChoice, before: PageNode | null): void {
+  const above = before ? before.getPreviousSibling() : $getRoot().getLastChild();
+  const node = choice.shape ? $createPageTextNode(choice.shape, { from: null, like: $likeOf(above) }) : $nodeOf({ block: choice.block!, from: null, like: null });
+  if (before) before.insertBefore(node);
+  else $getRoot().append(node);
+  if (!$isPageTextNode(node) && !$isPageTextNode(node.getNextSibling())) node.insertAfter($createPageTextNode());
+  $focusBlock(choice.block?.kind === 'divider' ? (node.getNextSibling() as PageNode) : node, 'start');
+}
+
+/** Taille du texte choisi, en points : `null` si elle varie, absente si c'est celle du paragraphe. */
+export function $sizeOf(): number | null | undefined {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return undefined;
+  if (selection.isCollapsed()) return paintOfStyle(selection.style).size;
+  const sizes = new Set(selection.getNodes().filter($isTextNode).map((n) => paintOfStyle(n.getStyle()).size));
+  return sizes.size > 1 ? null : [...sizes][0];
 }
 
 /** Copie sans origine : un bloc copié prend la mise en forme du premier, jamais ses valeurs reliées. */

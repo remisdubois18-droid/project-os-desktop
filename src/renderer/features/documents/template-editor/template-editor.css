@@ -42,15 +42,15 @@
 .template-grid tbody th { position: static; }
 .template-grid td { padding: 0; border: 1px solid var(--sheet-line); }
 .template-grid td[data-current] { outline: 2px solid var(--template-accent); outline-offset: -2px; }
-.template-grid :is(input, .slot-input-shown), .template-slide :is(input, .slot-input-shown) { width: 100%; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--paper-text); font: inherit; }
-.template-grid :is(input, .slot-input-shown) { min-height: 30px; padding: 4px 8px; }
-.template-grid td[data-look='title'] :is(input, .slot-input-shown) { color: var(--template-accent); font-size: var(--size-lead); font-weight: var(--weight-strong); }
+.template-grid input, .template-slide input { width: 100%; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--paper-text); font: inherit; }
+.template-grid input { min-height: 30px; padding: 4px 8px; }
+.template-grid td[data-look='title'] input { color: var(--template-accent); font-size: var(--size-lead); font-weight: var(--weight-strong); }
 .template-grid td[data-look='header'] { background: var(--template-accent); }
-.template-grid td[data-look='header'] :is(input, .slot-input-shown) { color: var(--paper); font-weight: var(--weight-strong); }
+.template-grid td[data-look='header'] input { color: var(--paper); font-weight: var(--weight-strong); }
 .template-grid td[data-look='header'][data-current] { outline-color: var(--paper-text); }
 .template-grid td[data-look='cell'] { border-color: var(--sheet-line); }
-.template-grid td[data-look='strong'] :is(input, .slot-input-shown) { font-weight: var(--weight-strong); }
-.template-grid td[data-look='note'] :is(input, .slot-input-shown) { color: var(--sheet-ink-2); font-size: var(--size-small); font-style: italic; }
+.template-grid td[data-look='strong'] input { font-weight: var(--weight-strong); }
+.template-grid td[data-look='note'] input { color: var(--sheet-ink-2); font-size: var(--size-small); font-style: italic; }
 .template-grid tr[data-list-row] td { background: var(--sheet-head); }
 .template-grid td[data-spot] { box-shadow: inset 0 0 0 2px var(--template-accent); }
 .template-visuals { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
@@ -63,10 +63,6 @@
 .template-chart-sketch svg { display: block; width: 100%; }
 
 .template-slide .slot-input { width: 100%; }
-.template-grid .slot-input-shown { background: var(--slot-ground, var(--paper)); }
-.template-grid tr[data-list-row] td { --slot-ground: var(--sheet-head); }
-.template-grid td[data-look='header'], .template-slide-table th { --slot-ground: var(--template-accent); }
-.template-slide .slot-input-shown { background: var(--slot-ground, var(--paper)); }
 .template-deck-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: start; }
 .template-slides { display: grid; gap: 6px; max-height: 62vh; margin: 0; padding: 2px; overflow-y: auto; list-style: none; }
 .template-slides button { display: flex; gap: 8px; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -75,7 +71,7 @@
 .template-slide-rank { color: var(--text-2); font-size: var(--size-small); }
 .template-slide { display: flex; flex-direction: column; gap: 10px; aspect-ratio: 16 / 9; margin-bottom: 14px; padding: 5% 6%; border: 1px solid var(--border-strong); border-top: 6px solid var(--template-accent); border-radius: 6px; background: var(--paper); color: var(--paper-text); overflow: auto; }
 .template-slide[data-kind='title'], .template-slide[data-kind='figure'] { justify-content: center; }
-.template-slide :is(input, .slot-input-shown) { padding: 4px 6px; }
+.template-slide input { padding: 4px 6px; }
 .template-slide input::placeholder { color: var(--sheet-ink-2); }
 .template-slide input:hover { background: var(--sheet-head); }
 .template-slide .template-slide-title { color: var(--template-accent); font-size: var(--size-title); font-weight: var(--weight-strong); }
@@ -97,7 +93,7 @@
 .template-slide-table { width: 100%; border-collapse: collapse; }
 .template-slide-table th, .template-slide-table td { padding: 0; border: 1px solid var(--sheet-line); }
 .template-slide-table th { background: var(--template-accent); }
-.template-slide-table th :is(input, .slot-input-shown) { color: var(--paper); font-weight: var(--weight-strong); }
+.template-slide-table th input { color: var(--paper); font-weight: var(--weight-strong); }
 .template-slide-table th input:hover { background: transparent; }
 .template-running { margin: 10px 0; padding: 8px 10px; border: 1px dashed var(--border-strong); border-radius: 6px; }
 .template-running.is-empty { padding: 0; border: 0; }
@@ -106,10 +102,9 @@
 .template-running-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .template-running-line > div { display: flex; align-items: center; gap: 6px; }
 .template-running-line input { width: 100%; }
-.template-running-line :is(input, .slot-input-shown) { font-size: var(--size-small); }
-.template-running-line .slot-input-shown { inset: 1px; padding: 0 10px; border-radius: 5px; background: var(--surface); }
-.template-running-line [data-place='center'] :is(input, .slot-input-shown) { text-align: center; }
-.template-running-line [data-place='right'] :is(input, .slot-input-shown) { text-align: right; }
+.template-running-line input { font-size: var(--size-small); }
+.template-running-line [data-place='center'] input { text-align: center; }
+.template-running-line [data-place='right'] input { text-align: right; }
 .template-running-logo { max-width: 90px; max-height: 34px; object-fit: contain; }
 .template-running .checkbox { display: flex; gap: 6px; margin-top: 6px; }
 .template-grid table, .template-slide { font-family: var(--template-text-font); }
@@ -118,7 +113,6 @@
 .template-deck-footer { flex: 1; min-width: 180px; max-width: 320px; }
 .template-deck-footer .slot-input { width: 100%; }
 .template-deck-footer input { width: 100%; }
-.template-deck-footer .slot-input-shown { inset: 1px; padding: 0 10px; border-radius: 5px; background: var(--surface); line-height: 34px; }
 .template-warning { margin: 8px 0 0; padding: 8px; border-radius: 6px; background: var(--warning-soft); }
 @media (max-width: 1180px) {
   .template-editor-body, .template-deck-body { grid-template-columns: minmax(0, 1fr); }
