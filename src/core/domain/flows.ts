@@ -2,18 +2,27 @@
  * Automatismes d'un projet (D-603), en fonctions pures : ce qu'un automatisme peut citer, quand il agit, sa phrase, ses modèles. La forme est
  * fermée par `contracts/api/flows.ts` ; ici, on juge si la méthode du projet porte encore ce qu'il cite.
  */
-import type { FlowAction, FlowCondition, FlowSpec, FlowTrigger } from '../contracts/api/flows';
+import type { FlowAction, FlowCondition, FlowSpec } from '../contracts/api/flows';
 import type { FieldValue, FieldValues, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { standardCommunication } from '../communications/library';
 import { addDays, formatDateFr, toIsoDate } from './dates';
 import { displayValue, isEmpty, normalizeFieldValue } from './fields';
 import { decideCreation } from './item-decisions';
+import { rhythmText } from './flow-times';
 import { findState, findType, findWorkflow, roleDate, roleField, stateCategory } from './method-model';
 import { dueField, isClosedItem } from './work-due';
 import { plural } from './text';
 
 /** Exécutions par heure glissante et par projet : même plafond que les règles du Kanban (D-112). */
 export const FLOW_CAP = 100;
+
+/** Toutes les actions, « sinon » compris. */
+export const actionsOf = (spec: Pick<FlowSpec, 'then' | 'otherwise'>): FlowAction[] => [...spec.then, ...(spec.otherwise ?? [])];
+/** Agit une fois pour le projet, sans élément. */
+export const actsOnce = (spec: Pick<FlowSpec, 'when'>): boolean => spec.when.kind === 'schedule' && !spec.when.each;
+/** Attend une date ou une heure : un seul ordinateur d'une équipe s'en charge. */
+export const isTimed = (spec: Pick<FlowSpec, 'when'>): boolean => spec.when.kind === 'due' || spec.when.kind === 'schedule';
 
 /**
  * Une validation ou une décision appartient à une personne (CLAUDE.md) : pour ces sortes d'élément, un automatisme ne change ni le statut ni
@@ -52,9 +61,14 @@ const GONE_STATE = 'Un statut choisi n’existe pas pour ce type d’élément.'
 const GONE_FIELD = 'Un champ choisi n’existe pas pour ce type d’élément, ou ne se remplit pas ainsi.';
 export const BY_HAND = 'Le statut et les champs de ce type d’élément se changent à la main : une validation appartient à une personne.';
 const NO_DUE = 'Ce type d’élément n’a pas d’échéance.';
+const NO_CONDITION = '« Sinon » demande au moins une condition.';
+export const NO_ITEM = 'Sans élément, cet automatisme peut seulement vous prévenir, préparer un message ou créer un élément.';
+const NO_ITEM_MARK = '{titre}, {référence} et {échéance} demandent un élément : ici, seul {date} est remplacé.';
+const ITEM_MARK = /\{(?:titre|référence|échéance)\}/;
 
 /** Pourquoi cet automatisme ne peut pas agir avec cette méthode, sinon `null`. */
 export function flowProblem(spec: FlowSpec, def: MethodDefinition, today = toIsoDate(new Date())): string | null {
+  if (actsOnce(spec)) return onceProblem(spec, def, today);
   const type = findType(def, spec.typeKey);
   if (!type) return 'Le type d’élément choisi n’existe pas dans la méthode du projet.';
   const workflow = findWorkflow(def, type.key);
@@ -70,11 +84,12 @@ export function flowProblem(spec: FlowSpec, def: MethodDefinition, today = toIso
   if (when.kind === 'field' && among(triggerFields(type), when.field)) return GONE_FIELD;
   if (when.kind === 'due' && !hasDue(type)) return NO_DUE;
 
+  if (spec.otherwise && spec.only.length === 0) return NO_CONDITION;
   for (const c of spec.only) {
-    const why = c.kind === 'state' ? state(c.state) : c.kind === 'person' ? among(personFields(type), c.field) : c.kind === 'filled' ? among(watchableFields(type), c.field) : isEmpty(c.value) ? 'Choisissez la valeur à comparer.' : valued(c.field, c.value);
+    const why = c.kind === 'late' ? (hasDue(type) ? null : NO_DUE) : c.kind === 'state' ? state(c.state) : c.kind === 'person' ? among(personFields(type), c.field) : c.kind === 'filled' ? among(watchableFields(type), c.field) : isEmpty(c.value) ? 'Choisissez la valeur à comparer.' : valued(c.field, c.value);
     if (why) return why;
   }
-  for (const a of spec.then) {
+  for (const a of actionsOf(spec)) {
     const why = actionProblem(a, def, type, { state, among, valued }, today);
     if (why) return why;
   }
@@ -102,23 +117,41 @@ function actionProblem(a: FlowAction, def: MethodDefinition, type: ObjectTypeDef
       return decidedByPeople(type) ? BY_HAND : on.among(personFields(type), a.field);
     case 'date':
       return decidedByPeople(type) ? BY_HAND : on.among(dateFields(type), a.field);
-    case 'create': {
-      const made = findType(def, a.typeKey);
-      if (!made || made.traits.includes('meeting') || made.traits.includes('document')) return 'Le type d’élément à créer n’existe pas dans la méthode du projet, ou se crée par son propre écran.';
-      if (a.days !== null && !dueField(def, made.key)) return 'Le type d’élément à créer n’a pas d’échéance.';
-      const missing = refusedCreation(made, def, { person: a.samePerson && !!roleField(type, 'assignee'), due: a.days === null ? null : addDays(today, a.days) });
-      return missing && `Un élément « ${made.label} » ne peut pas être créé ainsi. ${missing}`;
-    }
+    case 'create':
+      return creationProblem(a, def, a.samePerson && !!roleField(type, 'assignee'), today);
     default:
       return null;
   }
+}
+
+function creationProblem(a: Extract<FlowAction, { kind: 'create' }>, def: MethodDefinition, person: boolean, today: string): string | null {
+  const made = findType(def, a.typeKey);
+  if (!made || made.traits.includes('meeting') || made.traits.includes('document')) return 'Le type d’élément à créer n’existe pas dans la méthode du projet, ou se crée par son propre écran.';
+  if (a.days !== null && !dueField(def, made.key)) return 'Le type d’élément à créer n’a pas d’échéance.';
+  const missing = refusedCreation(made, def, { person, due: a.days === null ? null : addDays(today, a.days) });
+  return missing && `Un élément « ${made.label} » ne peut pas être créé ainsi. ${missing}`;
+}
+
+/** Sans élément : rien à comparer, rien à modifier. */
+function onceProblem(spec: FlowSpec, def: MethodDefinition, today: string): string | null {
+  if (spec.only.length > 0 || spec.otherwise) return 'Sans élément, cet automatisme n’a ni condition ni « sinon ».';
+  for (const a of spec.then) {
+    if (a.kind !== 'remind' && a.kind !== 'message' && a.kind !== 'create') return NO_ITEM;
+    if (a.kind === 'create' && (a.child || a.samePerson)) return NO_ITEM;
+    if ((a.kind === 'create' ? [a.title] : a.kind === 'message' ? [a.subject, a.body] : [a.text]).some((t) => ITEM_MARK.test(t))) return NO_ITEM_MARK;
+    const why = a.kind === 'create' ? creationProblem(a, def, false, today) : null;
+    if (why) return why;
+  }
+  return null;
 }
 
 /* ------------------------------------------------------------------------------------------------ Quand agit-il ? */
 
 const same = (a: FieldValue | undefined, b: FieldValue): boolean => (Array.isArray(b) ? Array.isArray(a) && b.every((x) => a.includes(x)) : a === b);
 
-export function conditionHolds(c: FlowCondition, item: Pick<Item, 'state' | 'fields'>): boolean {
+/** `late` : l'échéance est dépassée et l'élément encore ouvert ; lu seulement si une condition le demande. */
+export function conditionHolds(c: FlowCondition, item: Pick<Item, 'state' | 'fields'>, late: () => boolean = () => false): boolean {
+  if (c.kind === 'late') return late() === c.is;
   if (c.kind === 'state') return (item.state === c.state) === c.is;
   const value = item.fields[c.field];
   if (c.kind === 'filled') return !isEmpty(value) === c.is;
@@ -142,10 +175,14 @@ export function dueReached(days: number, due: string, today: string, since: stri
   return day <= today && (days < 0 ? due >= today : day >= since);
 }
 
-/** `{titre}`, `{référence}` et `{échéance}` d'un texte, remplacés par ceux de l'élément, en une fois : un titre qui porte un repère reste tel quel. */
-export const fillText = (text: string, item: Pick<Item, 'title' | 'ref'>, due: string | null): string => {
-  const own: Record<string, string> = { '{titre}': item.title, '{référence}': item.ref, '{échéance}': due === null ? 'sans date' : formatDateFr(due) };
-  return text.replace(/\{(?:titre|référence|échéance)\}/g, (mark) => own[mark]!);
+/**
+ * `{titre}`, `{référence}`, `{échéance}` et `{date}` (le jour même) d'un texte, remplacés en une fois : un titre qui porte un repère reste tel
+ * quel. Sans élément, seul `{date}` l'est.
+ */
+export const fillText = (text: string, item: Pick<Item, 'title' | 'ref'> | null, due: string | null, today = toIsoDate(new Date())): string => {
+  // `{{date}}` est une valeur du projet, remplie par l'écran « Communications » : elle n'est pas touchée ici.
+  const own: Record<string, string> = { '{date}': formatDateFr(today), ...(item && { '{titre}': item.title, '{référence}': item.ref, '{échéance}': due === null ? 'sans date' : formatDateFr(due) }) };
+  return text.replace(/\{\{[^{}]*\}\}|\{(?:titre|référence|échéance|date)\}/g, (mark) => own[mark] ?? mark);
 };
 
 /* ------------------------------------------------------------------------------------------------ Phrases */
@@ -162,31 +199,53 @@ export function inDaysText(days: number): string {
   return days === 1 ? 'à demain' : days > 0 ? `dans ${days} jours` : `${plural(-days, 'jour', 'jours')} plus tôt`;
 }
 
-/** La phrase entière, telle que la liste la montre : le début (`when`), la condition, puis les actions, `then[0]` avec son mot de liaison. */
-export function flowSentence(spec: FlowSpec, def: MethodDefinition): { when: string; only: string; then: string[] } {
+/** Les parties d'une phrase : le début (`when`), la condition, puis les actions, `then[0]` avec son mot de liaison. */
+export interface FlowSentence {
+  when: string;
+  only: string;
+  then: string[];
+  /** Vide sans « sinon ». */
+  otherwise: string[];
+}
+/** La phrase entière, telle que la liste la montre. */
+export const sentenceText = (s: FlowSentence): string => `${s.when}${s.only ? `, si ${s.only}` : ''}, ${s.then.join(', puis ')}${s.otherwise.length > 0 ? ` ; sinon, ${s.otherwise.join(', puis ')}` : ''}.`;
+
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function flowSentence(spec: FlowSpec, def: MethodDefinition): FlowSentence {
   const type = findType(def, spec.typeKey);
   const typeName = type ? q(type.label) : 'd’un type qui n’existe plus';
   const field = (key: string) => q(type?.fields.find((f) => f.key === key)?.label ?? GONE);
   const state = (key: string) => q(findState(findWorkflow(def, spec.typeKey), key)?.label ?? GONE);
   const shown = (key: string, v: FieldValue) => q(displayValue(type?.fields.find((f) => f.key === key), v));
 
-  const w: FlowTrigger = spec.when;
-  const when = {
-    created: () => `Quand un élément ${typeName} est créé`,
-    state: () => (w.kind === 'state' && w.to !== null ? `Quand un élément ${typeName} passe à ${state(w.to)}` : `Quand un élément ${typeName} change de statut`),
-    field: () => `Quand le champ ${w.kind === 'field' ? field(w.field) : ''} d’un élément ${typeName} change`,
-    // « Quand arrive 3 jours avant l'échéance » se lisait mal : le moment ouvre la phrase.
-    due: () => (w.kind === 'due' ? `${dueText(w.days).replace(/^l/, 'L')} d’un élément ${typeName}` : ''),
-    children: () => `Quand tous les sous-éléments d’un élément ${typeName} sont terminés`,
-  }[w.kind]();
+  const w = spec.when;
+  const when = ((): string => {
+    switch (w.kind) {
+      case 'created':
+        return `Quand un élément ${typeName} est créé`;
+      case 'state':
+        return w.to !== null ? `Quand un élément ${typeName} passe à ${state(w.to)}` : `Quand un élément ${typeName} change de statut`;
+      case 'field':
+        return `Quand le champ ${field(w.field)} d’un élément ${typeName} change`;
+      case 'due':
+        // « Quand arrive 3 jours avant l'échéance » se lisait mal : le moment ouvre la phrase.
+        return `${capital(dueText(w.days))} d’un élément ${typeName}`;
+      case 'children':
+        return `Quand tous les sous-éléments d’un élément ${typeName} sont terminés`;
+      case 'schedule':
+        return `${capital(rhythmText(w.every, w.at))}${w.each ? `, pour chaque élément ${typeName} encore ouvert` : ''}`;
+    }
+  })();
 
   const only = spec.only.map((c) => {
+    if (c.kind === 'late') return `son échéance ${c.is ? 'est' : 'n’est pas'} dépassée`;
     if (c.kind === 'state') return `son statut ${c.is ? 'est' : 'n’est pas'} ${state(c.state)}`;
     if (c.kind === 'filled') return `${field(c.field)} ${c.is ? 'est rempli' : 'est vide'}`;
     return `${field(c.field)} ${c.is ? 'est' : 'n’est pas'} ${c.kind === 'person' ? q(c.name) : shown(c.field, c.value)}`;
   });
 
-  const then = spec.then.map((a) => {
+  const said = (a: FlowAction): string => {
     switch (a.kind) {
       case 'state':
         return `passer à ${state(a.to)}`;
@@ -202,9 +261,11 @@ export function flowSentence(spec: FlowSpec, def: MethodDefinition): { when: str
         return `me prévenir : ${q(a.text)}`;
       case 'create':
         return `créer ${q(a.title)} (${findType(def, a.typeKey)?.label ?? GONE})`;
+      case 'message':
+        return `préparer le message ${q(a.subject)}`;
     }
-  });
-  return { when, only: only.join(' et '), then: then.map((t, i) => (i === 0 && w.kind !== 'due' ? `alors ${t}` : t)) };
+  };
+  return { when, only: only.join(' et '), then: spec.then.map((a, i) => (i === 0 && !isTimed(spec) ? `alors ${said(a)}` : said(a))), otherwise: (spec.otherwise ?? []).map(said) };
 }
 
 /* ------------------------------------------------------------------------------------------------ Modèles prêts */
@@ -223,9 +284,20 @@ export function flowRecipes(def: MethodDefinition): FlowRecipe[] {
   const done = states.find((s) => s.category === 'done');
   const due = dueField(def, type.key);
   const base = { typeKey: type.key, only: [] };
+  const report = standardCommunication('avancement');
   const all: (FlowRecipe | false)[] = [
     hasDue(type) && { key: 'due-soon', label: 'Me prévenir 3 jours avant une échéance', spec: { ...base, when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: 'Échéance le {échéance} : {titre}' }] } },
     hasDue(type) && { key: 'late', label: 'Me prévenir le lendemain d’une échéance dépassée', spec: { ...base, when: { kind: 'due', days: 1 }, then: [{ kind: 'remind', text: 'En retard : {titre}' }] } },
+    hasDue(type) && {
+      key: 'weekly-late',
+      label: 'Me rappeler chaque lundi ce qui est en retard',
+      spec: { ...base, when: { kind: 'schedule', every: { unit: 'week', days: [0] }, at: '09:00', each: true }, only: [{ kind: 'late', is: true }], then: [{ kind: 'remind', text: 'Toujours en retard : {titre}' }] },
+    },
+    !!report && {
+      key: 'weekly-report',
+      label: 'Préparer le point d’avancement chaque vendredi',
+      spec: { ...base, when: { kind: 'schedule', every: { unit: 'week', days: [4] }, at: '14:00', each: false }, then: [{ kind: 'message', subject: report.subject, body: report.body }] },
+    },
     !!due && editable(due) && {
       key: 'default-due',
       label: 'Donner une échéance de 7 jours à ce qui n’en a pas',

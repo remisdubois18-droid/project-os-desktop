@@ -3,6 +3,7 @@
  * identifiants `comments.NNNN_nom`. Méthodes d'API : `comment.*` (contrat : src/core/contracts/api/comments.ts).
  */
 import type { CommentApi } from '../../../core/contracts/api';
+import { PosError } from '../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { commentsMigrations } from './migrations';
@@ -29,7 +30,10 @@ export const commentsModule: BackendModule = {
   /** Geste « commenter » des automatismes (D-603). */
   itemGestures: {
     comment: {
-      run: (session, e) => commentsOf(session).write(e.itemId, e.text),
+      run: (session, e) => {
+        if (e.itemId === null) throw new PosError('UNSUPPORTED', 'Un commentaire demande un élément.');
+        return commentsOf(session).write(e.itemId, e.text);
+      },
       undo: (session, id) => commentsOf(session).withdraw(id),
     },
   },

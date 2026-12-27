@@ -6,6 +6,7 @@
  */
 import type { CommunicationRecord, MessageTemplate } from '../../../core/contracts/api/communications';
 import { PosError } from '../../../core/contracts/errors';
+import { teamRightNote } from '../../../core/domain/project-writable';
 import { standardCommunication } from '../../../core/communications';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -167,6 +168,19 @@ export class CommunicationsService {
         data: { ref: 'Communication', title: before.title, summary: `Communication « ${before.title} » ${archived ? 'archivée' : 'restaurée'}` },
       });
       return toRecord(this.row(projectId, id));
+    });
+  }
+
+  /** Message préparé par un automatisme, dont le geste est annulé (D-707) : archivé, sauf s'il a servi depuis ou si la personne ne peut pas l'archiver. */
+  withdraw(id: string): void {
+    this.s.tx(() => {
+      const row = this.s.db.get<{ project_id: string | null; rev: number }>('SELECT project_id, rev FROM communications WHERE id = ?', id);
+      if (!row?.project_id) return;
+      if (row.rev > 1) throw new PosError('CONFLICT', 'Cette communication a été modifiée depuis.');
+      const teamRights = this.s.teamRightsOf?.(this.s, row.project_id);
+      const refusal = teamRights ? teamRightNote({ teamRights }, 'pilotage', 'delete') : null;
+      if (refusal) throw new PosError('FORBIDDEN', refusal);
+      this.archive(row.project_id, id, true);
     });
   }
 

@@ -6,6 +6,7 @@
  */
 import type { Item } from '../../../../core/contracts/entities';
 import { formatDateFr } from '../../../../core/domain/dates';
+import { WEEKDAYS } from '../../../../core/domain/flow-times';
 import { nthOf, weekdaysOf, type RepeatUnit } from '../../../../core/domain/automation-dates';
 import { NON_WORKDAY_PHRASE } from '../../../../core/domain/automation-steps';
 import { isWorkday } from '../../../../core/domain/workdays';
@@ -24,7 +25,7 @@ export const DUE_UNIT_LABEL: Record<RepeatUnit, string> = {
   day: DUE_UNIT_DAY, workday: DUE_UNIT_WORKDAY, week: DUE_UNIT_WEEK, weekdays: 'semaines, jours choisis', month: DUE_UNIT_MONTH, monthday: 'mois, un jour de la semaine', year: 'ans',
 };
 /** Jours de la semaine, le lundi d'abord, et rangs dans le mois (D-564). */
-export const WEEKDAY_WORDS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'] as const;
+export const WEEKDAY_WORDS = WEEKDAYS;
 export const NTH_WORDS = ['1er', '2e', '3e', '4e', 'dernier'] as const;
 export const DUE_SAVE = 'Enregistrer';
 export const DUE_STOP = 'Ne plus répéter';
