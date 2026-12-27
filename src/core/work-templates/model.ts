@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import { NATIVE_LIMITS, nativeEditBlockSchema, type NativeEditBlock } from '../contracts/api/documents-native';
+import type { LiveSource } from '../contracts/api/documents-live';
 import { REPORT_DIM_LABELS, REPORT_MEASURE_DEFS, REPORT_SOURCE_DEFS, reportDefinitionSchema, type ReportDim, type ReportFilter, type ReportWidget, type ReportWidgetKind } from '../contracts/api/portfolio-reports';
 import { PosError } from '../contracts/errors';
 import { REPORT_CATEGORY_LABELS, REPORT_SITUATION_LABELS, widgetTitle } from '../portfolio/reporting';
@@ -26,7 +27,7 @@ export const WORK_TEMPLATE_MAX_BYTES = 2 * 1024 * 1024;
 export const OWN_DIMS: readonly ReportDim[] = ['project', 'program', 'direction', 'person'];
 
 /** Blocs qu'un modèle de page garde ; une sorte de bloc ajoutée plus tard est refusée tant qu'elle n'est pas ici. */
-export const PAGE_TEMPLATE_BLOCKS = ['heading', 'field', 'text', 'divider', 'table'] as const;
+export const PAGE_TEMPLATE_BLOCKS = ['heading', 'field', 'text', 'divider', 'table', 'live'] as const;
 export type PageTemplateBlock = Exclude<NativeEditBlock, { kind: 'keep' } | { kind: 'image' }>;
 /** Un modèle ne reprend rien d'un fichier : aucun rang d'un bloc de départ. */
 const isLoose = (b: NativeEditBlock): boolean =>
@@ -102,11 +103,26 @@ function pageLook(b: NativeEditBlock): string {
   return said.length > 0 ? ` (${said.join(' ; ')})` : '';
 }
 
+/** Une liste ou un graphique du projet : ses réglages, pour que deux versions différentes ne paraissent pas identiques. */
+function liveLine(s: LiveSource): string {
+  if (s.kind === 'chart') return `Graphique du projet : ${widgetLine({ ...s.chart, wide: false })}`;
+  const said = [
+    `vue ${s.view}`,
+    s.columns && `colonnes ${s.columns.join(', ')}`,
+    `ordre ${s.sort.key}${s.sort.dir === -1 ? ' décroissant' : ''}`,
+    s.open && 'sans les éléments terminés',
+    s.query && `filtre « ${s.query} »`,
+    `${s.lines} lignes au plus`,
+  ];
+  return `Liste du projet : ${s.title || s.view} (${said.filter(Boolean).join(' ; ')})`;
+}
+
 const pageLine = (b: NativeEditBlock): string => {
   if (b.kind === 'heading') return `${'#'.repeat(b.level ?? 1)} ${b.text}${pageLook(b)}`;
   if (b.kind === 'field') return `${b.label} : ${b.text}`;
   if (b.kind === 'table') return [b.columns, ...b.rows.map((r) => r.cells)].map((r) => r.join(' | ')).join('\n');
   if (b.kind === 'divider') return b.page ? '— saut de page —' : '———';
+  if (b.kind === 'live') return liveLine(b.source);
   if (b.kind !== 'text') return '';
   const mark = { bullet: '• ', number: '1. ', todo: '☐ ', done: '☑ ', quote: '« ', callout: 'Encadré : ', code: 'Code : ' } as const;
   return `${'  '.repeat(b.depth ?? 0)}${b.role ? mark[b.role] : ''}${b.text}${pageLook(b)}`;

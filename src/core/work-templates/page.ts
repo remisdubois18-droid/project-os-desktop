@@ -108,6 +108,11 @@ export function pageTemplateFrom(blocks: readonly NativeBlock[]): { content: Wor
       case 'image':
         lost.images += 1;
         return [];
+      case 'live':
+        // D-717 : le modèle garde les réglages, jamais les données ; la page neuve lit celles de son projet.
+        if (b.source && !b.elsewhere) return [{ kind: 'live', source: b.source }];
+        lost.passages += 1;
+        return [];
       default:
         lost.passages += 1;
         return [];
@@ -115,6 +120,6 @@ export function pageTemplateFrom(blocks: readonly NativeBlock[]): { content: Wor
   });
   // Word finit toute page par un paragraphe : vide, il s'ajouterait à chaque passage du modèle à la page.
   while (kept.at(-1)?.kind === 'text' && (kept.at(-1) as { text: string }).text.trim() === '') kept.pop();
-  const hasText = kept.some((b) => b.kind === 'table' || b.kind === 'field' || ('text' in b && b.text.trim() !== ''));
+  const hasText = kept.some((b) => b.kind === 'table' || b.kind === 'field' || b.kind === 'live' || ('text' in b && b.text.trim() !== ''));
   return { content: hasText ? { kind: 'page', blocks: kept } : null, lost };
 }
