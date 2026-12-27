@@ -174,10 +174,11 @@ describe('connexion par compte', () => {
   });
 
   it('Google : retour sur 127.0.0.1, secret d’application au coffre et envoyé au seul service de jetons', async () => {
-    const appSecret = 'secret-application-ESSAI-simule';
+    const appSecret = 'code~ESSAI.simule'; // forme qu'aucune règle générale ne reconnaît comme une clé
     const token = `ya29.${randomBytes(12).toString('hex')}`;
     const forms: URLSearchParams[] = [];
     let asked: URL | null = null;
+    let refusal: string | null = null;
     const server: Server = createServer((req, res) => {
       const u = new URL(req.url ?? '/', 'http://x');
       if (u.pathname === '/o/oauth2/v2/auth') {
@@ -191,6 +192,7 @@ describe('connexion par compte', () => {
       req.on('data', (c: Buffer) => (body += c.toString()));
       req.on('end', () => {
         if (u.pathname === '/token') forms.push(new URLSearchParams(body));
+        if (refusal) return void res.writeHead(401, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'invalid_client', error_description: refusal }));
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ token_type: 'Bearer', access_token: token, refresh_token: `${token}-r`, expires_in: 3600, scope: 'https://mail.google.com/' }));
       });
     });
@@ -211,17 +213,24 @@ describe('connexion par compte', () => {
       sim.mode.xoauth2 = true;
       const listed = await app.call('connectors.mailMessages', { id: box.id });
       expectNowhere([token, appSecret], a, listed);
-      // D-651 : gardé avec son service et son application ; enregistré pour une autre application, il ne part pas.
+      // D-651 : gardé avec son service et son application ; enregistré pour une autre application, il ne part pas, et la personne le sait.
       const key = `connectors/mail-${box.id}-app`;
       const kept = JSON.parse(secrets.get(key)!) as { origin: string; username: string };
       expect(kept).toMatchObject({ origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, username: 'essai.apps' });
       secrets.set(key, JSON.stringify({ ...kept, username: 'autre.apps' }));
-      const again = await app.call('connectors.mailConnect', { id: box.id });
+      await expect(app.call('connectors.mailConnect', { id: box.id })).rejects.toThrow(/saisi pour une autre adresse ou un autre identifiant/);
+      expect(forms).toHaveLength(1);
+      // Se déconnecter reste possible : les jetons quittent le poste.
+      await app.call('connectors.mailDisconnect', { id: box.id });
+      expect((await account(box.id)).login!.state).toBe('disconnected');
+      // Le service répète le secret dans son refus : l'écran ne le montre pas.
+      refusal = `Bad client secret ${appSecret}`;
+      const again = await app.call('connectors.mailConnect', { id: box.id, appSecret });
       const second = new URL((await rawGet(again.login!.pending!.authorizationUrl)).location);
       await rawGet(second.toString(), second.host);
-      await settled(box.id);
+      await vi.waitFor(async () => expect((await account(box.id)).login!.lastError).toMatch(/Bad client secret/));
       expect(forms).toHaveLength(2);
-      expect(forms[1]!.has('client_secret')).toBe(false);
+      expectNowhere([appSecret], await account(box.id));
     } finally {
       await new Promise((r) => server.close(r));
     }

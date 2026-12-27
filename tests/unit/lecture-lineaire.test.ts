@@ -4,7 +4,8 @@
  * vérifié sur des formes ordinaires. Une lecture nouvelle s'ajoute à `LECTURES`.
  */
 import { describe, expect, it } from 'vitest';
-import { namedAddress, addressShaped, multiWord } from '../../src/backend/modules/backup/anonymize-text';
+import { NAME_BEFORE_ADDRESS, namedAddress, addressShaped, multiWord } from '../../src/backend/modules/backup/anonymize-text';
+import { davEntries } from '../../src/backend/modules/connectors/agenda/caldav-port';
 import { parseMultistatus } from '../../src/backend/modules/connectors/caldav';
 import { snippetOf } from '../../src/backend/modules/connectors/mail-wire';
 import { receivedFileName } from '../../src/core/connectors/mail/received';
@@ -16,10 +17,11 @@ import { elementContent, elementContents, passagesBetween, trimEndOf, withoutCda
 import { isDateFormat } from '../../src/core/imports/xlsx';
 import { extractJsonObject } from '../../src/core/providers/assistants';
 import { parseTranscriptFile } from '../../src/core/recordings/transcript-import';
+import { numberFormatStyles } from '../../src/core/spreadsheets/sheet-cells';
 
-const TAILLE = 200_000;
+const TAILLE = 400_000;
 const PLAFOND_MS = 1_000;
-const SUITES = ['<', '>', '[', ' ', '.', '. ', '1', '@', 'a@', '`', '```', '<v ', '<v a', '<!--', '<a ', '<![CDATA[', '<d:response>', '<d:href>', '<response ', '<Relationship ', 'BEGIN:VEVENT\n', '"', '{', '\n'];
+const SUITES = ['<', '>', '[', ' ', '.', '. ', '1', '@', 'a@', '`', '```', '<v ', '<v a', '<!--', '<a ', '<![CDATA[', '<d:response>', '<d:href>', '<response ', '<Relationship ', '<d:multistatus ', '<d:status ', '<d:getetag ', '<d:resourcetype ', '<d:propstat ', '<v.a', 'A.', 'BEGIN:VEVENT\n', '"', '{', '\n'];
 
 const octets = (s: string) => new TextEncoder().encode(s);
 const base = 'https://nuage.exemple/dav/';
@@ -33,12 +35,15 @@ const LECTURES: Record<string, (s: string) => unknown> = {
   'dossier WebDAV, adresse': (s) => readListing(`<d:response><d:href>${s}</d:href></d:response>`, base, base),
   'agenda CalDAV': (s) => parseMultistatus(s),
   'agenda CalDAV, éléments': (s) => parseMultistatus(`<d:response><d:href>/a.ics</d:href>${s}</d:response>`),
+  'agenda dans les deux sens': (s) => [davEntries(s), davEntries(`<d:response><d:href>/a.ics</d:href>${s}</d:response></d:multistatus>`)],
   'événements d’un agenda': (s) => passagesBetween(s, 'BEGIN:VEVENT', 'END:VEVENT'),
   'format de nombre': (s) => isDateFormat(s),
+  'styles d’un classeur': (s) => numberFormatStyles(`<styleSheet><numFmts><numFmt numFmtId="200" formatCode="${s.replace(/[<&"]/g, '[')}"/></numFmts><cellXfs><xf numFmtId="200"/></cellXfs></styleSheet>`),
   'réponse d’une IA': (s) => extractJsonObject(`\`\`\`${s}`),
   'relations d’un modèle': (s) => withoutDesignRelation(s),
   'extrait d’un message HTML': (s) => snippetOf(new Map([['content-type', 'text/html']]), Buffer.from(s)),
   'expéditeur d’un message': (s) => [namedAddress(`a${s}b`), namedAddress(`${s}>`), addressShaped(`${s} b`)],
+  'expéditeurs dans un texte': (s) => [`${s}`, `"Al" <${s}`].map((t) => [...t.matchAll(NAME_BEFORE_ADDRESS)].length),
   'libellé fait de chiffres': (s) => multiWord(`1 ${s}x`),
 };
 
@@ -110,5 +115,13 @@ describe('D-650 — résultats inchangés', () => {
     expect(withoutDesignRelation(`<Relationships>${autre}<Relationship Id="x" Target="../customXml/projectos-design.xml"/></Relationships>`)).toBe(`<Relationships>${autre}</Relationships>`);
     const lu = parseTranscriptFile('a.vtt', octets('WEBVTT\n\n00:00.000 --> 00:01.000\n<v.fort Alice Martin>Budget < 5 <i>validé</i></v>\n'));
     expect(lu).toMatchObject({ segments: [{ speaker: 'Alice Martin', text: 'Budget validé' }] });
+    // Un « < » isolé juste avant une balise ne change pas qui parle.
+    const locuteur = (texte: string) => {
+      const r = parseTranscriptFile('a.vtt', octets(`WEBVTT\n\n00:00.000 --> 00:01.000\n${texte}\n`));
+      return r.ok ? r.segments[0]!.speaker : r.message;
+    };
+    expect(locuteur('<v Alice>Budget < 5 et <v Bob>non')).toBeNull();
+    expect(locuteur('a < b <v Alice>c')).toBe('Alice');
+    expect(locuteur('<v.fort>seul')).toBeNull();
   });
 });
