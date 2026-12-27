@@ -30,6 +30,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Une personne sans Project OS remplit maintenant votre formulaire, dans une page de navigateur ou un classeur Excel.
 - Sa réponse devient une demande, un risque ou une autre fiche, après votre relecture. Un sondage nominatif se remplit de la même façon.
+- Dans le Studio, « Formulaire à remplir » en prépare un pour une demande.
 
 ### Tâches, listes et fiches
 
