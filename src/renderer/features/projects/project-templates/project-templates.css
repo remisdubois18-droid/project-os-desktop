@@ -16,6 +16,8 @@
 .project-template-head h2 { margin: 0; font-size: var(--size-lead); }
 .project-template-method-roles { max-width: 860px; margin-top: 14px; }
 .project-template-after { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.project-template-after input { width: 72px; }
+.project-template-order { white-space: nowrap; }
 .project-template-after > li { display: flex; align-items: center; gap: 4px; padding-left: 10px; border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
 .project-template-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
 .project-template-editor > section { display: grid; gap: 10px; }

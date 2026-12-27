@@ -1,29 +1,64 @@
 /** D-622 à D-625 — règles des écrans du Studio : reprise, méthode proposée, brouillon gardé, aperçu d'un message, listes posées. */
 import { describe, expect, it } from 'vitest';
 import { COMMUNICATION_VARIABLES, EXAMPLE_CONTEXT, renderCommunication, STANDARD_COMMUNICATIONS } from '../../src/core/communications';
-import type { MessageTemplate } from '../../src/core/contracts/api/communications';
 import type { TemplateSummary } from '../../src/core/contracts/api/documents';
-import type { MethodVersionSummary } from '../../src/core/contracts/entities';
 import { addSheet, columnAdded, columnRemoved, isListRow, placeListInDeck, placeListInWorkbook, rowAdded, rowMoved, rowRemoved, sheetName } from '../../src/core/documents/template-compose';
 import { starterContent } from '../../src/core/documents/template-starters';
 import { mostUsed } from '../../src/renderer/features/documents/AssociationFields';
 import { readable } from '../../src/renderer/features/documents/MessageTemplates';
 import { resumedTemplate } from '../../src/renderer/features/documents/template-editor/TemplateEditor';
-import { recentItems } from '../../src/renderer/features/studio-home/recent';
+import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
+import { encodeWorkTemplate, parseWorkTemplate } from '../../src/core/work-templates';
+import { kindCounts, shownTemplates, templateRows } from '../../src/renderer/features/studio-home/catalog';
+import { newTaskTemplate, STARTERS, taskTypes } from '../../src/renderer/features/studio-home/new-work-template';
 
-const template = (over: Partial<TemplateSummary>) => ({ id: 't', name: 'Fiche', format: 'docx', archived: false, publishedVersion: 1, draftVersion: null, updatedAt: '2027-01-02T00:00:00.000Z', ...over }) as TemplateSummary;
-const message = (over: Partial<MessageTemplate>) => ({ id: 'm', title: 'Relance', archived: false, updatedAt: '2027-01-03T00:00:00.000Z', ...over }) as MessageTemplate;
-const method = (over: Partial<MethodVersionSummary>) => ({ key: 'k', version: '1.0.0', name: 'Ma méthode', status: 'draft', createdAt: '2027-01-01T00:00:00.000Z', ...over }) as MethodVersionSummary;
+const file = (over: Partial<TemplateSummary>) => ({ id: 't', name: 'Fiche', format: 'docx', methodName: 'Méthode simple', archived: false, publishedVersion: 1, draftVersion: null, updatedAt: '2027-01-02T00:00:00.000Z', ...over }) as TemplateSummary;
+const kept = <T,>(over: object) => ({ id: 'm', title: 'Relance', archived: false, shared: false, rev: 3, updatedAt: '2027-01-03T00:00:00.000Z', updatedBy: 'Alex', ...over }) as T;
 
-describe('accueil du Studio', () => {
-  it('range du plus récent au plus ancien, sans archive ni méthode publiée, et conduit au bon endroit', () => {
-    const list = recentItems([template({}), template({ id: 'x', archived: true })], [message({}), message({ id: 'y', archived: true })], [method({}), method({ version: '0.9.0', status: 'published' })]);
-    expect(list.map((r) => [r.title, r.kind, r.draft])).toEqual([['Relance', 'Modèle de message', false], ['Fiche', 'Modèle Word', false], ['Ma méthode v1.0.0', 'Méthode', true]]);
-    expect(list.map((r) => ('anchor' in r.route ? r.route.anchor : null))).toEqual(['message-m', 'fiche-t', 'k@1.0.0']);
+describe('page « Modèles »', () => {
+  const rows = templateRows({
+    files: [file({}), file({ id: 'v', name: 'Diaporama', format: 'odp', publishedVersion: null, draftVersion: 1, updatedAt: '2027-01-01T00:00:00.000Z' })],
+    messages: [kept({})],
+    diagrams: [kept({ id: 's', title: 'Circuit', kind: 'procedure' })],
+    projects: [kept({ id: 'p', title: 'Déménagement', methodName: 'Méthode simple', items: 0 })],
+    others: [kept({ id: 'w', title: 'Satisfaction', kind: 'survey', archived: true })],
   });
-  it('un modèle jamais publié ou en brouillon est à finir ; la liste est bornée', () => {
-    expect(recentItems([template({ publishedVersion: null, draftVersion: 1 }), template({ id: 'b', draftVersion: 2 })], [], []).every((r) => r.draft)).toBe(true);
-    expect(recentItems(Array.from({ length: 20 }, (_, i) => template({ id: `t${i}` })), [], [])).toHaveLength(8);
+  const all = { query: '', kind: null, order: 'recent' as const };
+  it('réunit toutes les sortes et conduit chacune à son éditeur', () => {
+    expect(rows.map((r) => [r.title, r.kind, r.route.kind === 'section' ? `${r.route.key} ${r.route.anchor}` : null])).toEqual([
+      ['Fiche', 'docx', 'documents fiche-t'], ['Diaporama', 'pptx', 'documents fiche-v'], ['Relance', 'message', 'documents message-m'],
+      ['Déménagement', 'project', 'project-templates modele-p'], ['Circuit', 'diagram', 'diagram-templates modele-s'], ['Satisfaction', 'survey', 'work-templates modele-w'],
+    ]);
+    expect(rows.filter((r) => r.draft).map((r) => r.title)).toEqual(['Diaporama']);
+    expect(rows.filter((r) => !r.usable).map((r) => r.title)).toEqual(['Déménagement']);
+  });
+  it('se cherche par le nom, la sorte ou la méthode, sans accent ni ordre des mots', () => {
+    const titles = (query: string) => shownTemplates(rows, { ...all, query }).map((r) => r.title).sort();
+    expect(titles('schema')).toEqual(['Circuit']);
+    expect(titles('simple fiche')).toEqual(['Fiche']);
+    expect(titles('METHODE')).toEqual(['Diaporama', 'Déménagement', 'Fiche']);
+    expect(titles('rien')).toEqual([]);
+  });
+  it('se range par date ou par nom, et compte chaque sorte présente', () => {
+    expect(shownTemplates(rows, all).at(-1)!.title).toBe('Diaporama');
+    expect(shownTemplates(rows, { ...all, order: 'name' }).map((r) => r.title)).toEqual(['Circuit', 'Déménagement', 'Diaporama', 'Fiche', 'Relance', 'Satisfaction']);
+    expect(shownTemplates(rows, { ...all, kind: 'message' }).map((r) => r.title)).toEqual(['Relance']);
+    expect(kindCounts(rows).map((c) => `${c.kind} ${c.count}`)).toEqual(['docx 1', 'pptx 1', 'message 1', 'project 1', 'diagram 1', 'survey 1']);
+  });
+});
+
+describe('points de départ d’un modèle neuf', () => {
+  it.each(Object.entries(STARTERS).flatMap(([kind, list]) => list.map((s) => [kind, s.key, s] as const)))('%s « %s » se garde tel quel', (kind, _key, s) => {
+    const content = s.content('Essai');
+    expect(content.kind).toBe(kind);
+    expect(parseWorkTemplate(encodeWorkTemplate(content).text)).toEqual(content);
+  });
+  it('une tâche neuve se garde, dans chaque méthode fournie', () => {
+    for (const definition of BUILTIN_METHODS) {
+      const type = taskTypes(definition)[0]!;
+      expect(type.traits, definition.name).toContain('action');
+      expect(() => encodeWorkTemplate(newTaskTemplate({ key: definition.key, version: definition.version, name: definition.name, definition }, type.key, 'Accueillir')), definition.name).not.toThrow();
+    }
   });
 });
 

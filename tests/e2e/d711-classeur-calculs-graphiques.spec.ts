@@ -38,7 +38,7 @@ test('Studio : un classeur avec calculs, couleurs et graphique', async () => {
   await page.locator('[data-cockpit="retards"]').waitFor();
 
   await partie(page, 'Studio');
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await page.locator('main [data-create="xlsx"]').click();
   const fenetre = page.getByRole('dialog', { name: /^Créer un modèle/ });
   await fenetre.getByLabel(/^Nom du modèle/).fill('Budget maison');

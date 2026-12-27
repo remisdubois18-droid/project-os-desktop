@@ -247,6 +247,8 @@ export function addLink(content: ProjectTemplateContent, def: MethodDefinition, 
 /** Jours de travail entre les deux ; négatif : l'élément commence avant la fin de l'autre. Il est repoussé s'il le faut. */
 export function setLag(content: ProjectTemplateContent, def: MethodDefinition, from: string, to: string, lag: number): ProjectTemplateContent {
   const wanted = Math.max(LAG_MIN, Math.min(LAG_MAX, Math.trunc(lag)));
+  // Rien à poser : un élément placé à la main sur ce qu'il attend ne bouge pas.
+  if (!content.links.some((l) => l.from === from && l.to === to && (l.lag ?? 0) !== wanted)) return content;
   const links = content.links.map((l) => {
     if (l.from !== from || l.to !== to) return l;
     const { lag: _before, ...rest } = l;

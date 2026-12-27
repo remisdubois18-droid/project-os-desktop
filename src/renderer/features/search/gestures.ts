@@ -15,7 +15,7 @@
  * avant ceux trouvés par un mot voisin.
  */
 import { searchFold } from '../../../core/domain/search-text';
-import { spaceDef, spaceOfEntry } from '../../../core/ui/spaces';
+import { isInnerPage, spaceDef, spaceOfEntry } from '../../../core/ui/spaces';
 import { HOW_TO } from '../../../core/ui/how-to';
 import type { CurrentProjectNav } from '../projects/current-project-nav';
 import type { Route } from '../../shell/navigation';
@@ -114,7 +114,8 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Changer l’apparence (clair, sombre)', words: 'apparence theme sombre clair couleur police taille texte caractere police grand taille ecran', entry: 'apparence' },
   { label: 'Mes jours de travail et absences', words: 'jours travail conges vacances absence ferie temps partiel retard compter', entry: 'workdays' },
   { label: 'Créer ou modifier une méthode', words: 'methode statut workflow type champ studio', entry: 'studio' },
-  { label: 'Modèles de documents', words: 'modele document gabarit word note', entry: 'documents' },
+  { label: 'Créer ou retrouver un modèle', words: 'modele gabarit creer word excel powerpoint message mail projet tache page schema rapport sondage importer exporter version', entry: 'studio-home' },
+  { label: 'Modèles de documents', words: 'modele document gabarit word note exemple fichier', entry: 'documents' },
   { label: 'Importer un fichier (Excel, MS Project)', words: 'importer import excel csv ms project mpp tableur', entry: 'imports' },
   { label: 'Travailler en équipe : créer ou rejoindre', words: 'equipe creer rejoindre inviter code recu membre collegue plusieurs travailler ensemble', entry: 'team' },
   { label: 'Partager un projet avec l’équipe', words: 'partager ouvrir acces collegue inviter ensemble', entry: 'team' },
@@ -215,6 +216,8 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
     add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, score(words, g.label, g.words));
   }
   for (const e of sources.entries) {
+    // Une page sans entrée de menu s'ouvre depuis la sienne : seuls les gestes nommés y mènent.
+    if (isInnerPage(e.key)) continue;
     // L'Aide n'appartient à aucune partie : elle est proposée à part, avec ses mots voisins (NOV-16).
     if (e.key === HELP_ENTRY) {
       add({ id: `section:${e.key}`, label: `Ouvrir « ${e.label} »`, where: e.label, route: sources.routeOf(e.key) }, score(words, e.label, HELP_WORDS));

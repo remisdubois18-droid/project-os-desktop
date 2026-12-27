@@ -5,6 +5,7 @@ import { launch, sandbox, shot } from './app';
 import { graves, decrire, mesurerAccessibilite } from './helpers/accessibilite';
 import { autresGestes } from './helpers/autres-gestes';
 import { nouveauProjet, rubrique } from './helpers/espaces';
+import { geste } from './helpers/modeles';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { appelPont } from './helpers/pont';
@@ -37,12 +38,12 @@ test('D-695 à D-697 : du modèle au projet, et retour', async () => {
   await autresGestes(page, 'Autres façons de créer');
   await page.getByTestId('from-template-open-dialog').click();
   await dialog.getByRole('button', { name: 'Créer un modèle' }).click();
-  await expect(page.getByRole('heading', { name: 'Modèles de projet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nouveau modèle de projet' })).toBeVisible();
 
   // Composer, depuis l'accueil du Studio.
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await shot(page, 'd695-01-accueil');
-  await page.locator('[data-create="project-template"]').click();
+  await page.locator('[data-create="project"]').click();
   await page.locator('[data-create="from-method"]').click();
   await dialog.getByLabel('Nom du modèle').fill('Changement d’un logiciel');
   await dialog.getByRole('button', { name: 'Créer et composer' }).click();
@@ -66,7 +67,7 @@ test('D-695 à D-697 : du modèle au projet, et retour', async () => {
   const installer = page.locator('[data-template-item="Installer"]');
   await expect(installer).toContainText('Jour 4 à 7');
   // Une durée allongée repousse la suite.
-  await page.locator('[data-template-item="Préparer"]').getByRole('button').click();
+  await page.locator('[data-template-item="Préparer"]').getByRole('button', { name: 'Préparer', exact: true }).click();
   await dialog.getByLabel('Durée (jours de travail)').fill('5');
   await sain('fenêtre d’un élément');
   await dialog.getByRole('button', { name: 'Appliquer' }).click();
@@ -84,7 +85,7 @@ test('D-695 à D-697 : du modèle au projet, et retour', async () => {
   await sain('liste');
 
   // Un rôle laissé « À pourvoir plus tard » devient un profil à pourvoir.
-  await page.getByRole('button', { name: 'Créer un projet depuis Changement d’un logiciel…' }).click();
+  await geste(page, 'Changement d’un logiciel', 'Créer un projet…');
   await dialog.getByLabel('Nom du projet').fill('Sans équipe');
   await expect(dialog.getByText('devient un profil à pourvoir')).toBeVisible();
   await shot(page, 'd696-02-a-pourvoir');
@@ -93,10 +94,10 @@ test('D-695 à D-697 : du modèle au projet, et retour', async () => {
   await expect(dialog).toBeHidden({ timeout: 30_000 });
   const { people } = await appelPont<{ people: { name: string; profile?: boolean }[] }>(page, 'people.list', {});
   expect(people.find((p) => p.name === 'Technicien')).toMatchObject({ profile: true });
-  await rubrique(page, 'Modèles de projet');
+  await rubrique(page, 'Modèles');
 
   // Un projet : début un lundi, fin calculée en jours de travail.
-  await page.getByRole('button', { name: 'Créer un projet depuis Changement d’un logiciel…' }).click();
+  await geste(page, 'Changement d’un logiciel', 'Créer un projet…');
   await dialog.getByLabel('Nom du projet').fill('Nouvelle messagerie');
   await dialog.getByLabel('Date de début').fill('2027-03-01');
   await pickPerson(dialog.getByLabel('Technicien'), 'Camille Petit');
@@ -134,11 +135,11 @@ test('D-695 à D-697 : du modèle au projet, et retour', async () => {
   await dialog.locator('#pft-template').selectOption({ index: 2 });
   await expect(dialog.getByText('Intégrateur')).toBeVisible();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await page.getByRole('button', { name: /^Messagerie/ }).click();
   await expect(editeur).toContainText('Installer');
-  await rubrique(page, 'Modèles de projet');
-  await page.getByRole('button', { name: 'Archiver Messagerie' }).click();
-  await expect(page.locator('[data-project-template="Messagerie"]')).toHaveCount(0);
+  await rubrique(page, 'Modèles');
+  await geste(page, 'Messagerie', 'Archiver');
+  await expect(page.locator('[data-template="Messagerie"]')).toHaveCount(0);
   await app.close();
 });

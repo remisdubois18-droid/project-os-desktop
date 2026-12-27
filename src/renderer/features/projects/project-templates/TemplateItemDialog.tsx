@@ -8,10 +8,11 @@ import { CHECKLIST_TEXT_MAX } from '../../../../core/contracts/api/checklists';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import { changeField, isRequiredNow } from '../../../../core/domain/field-rules';
+import { isValidLag, LAG_MAX, LAG_MIN } from '../../../../core/domain/link-timing';
 import { findType } from '../../../../core/domain/method-model';
 import { CONSTRAINT_LABELS } from '../../../../core/domain/task-constraint';
 import { copyableTypes } from '../../../../core/domain/project-copy';
-import { addItem, addLink, dayLabel, followable, hasDates, hasDuration, PROJECT_TEMPLATE_DAY_MAX, removeLink, setItem, setSpan, spanOf, type ProjectTemplateContent } from '../../../../core/project-templates';
+import { addItem, addLink, dayLabel, followable, possibleParents, setLag, setParent, hasDates, hasDuration, PROJECT_TEMPLATE_DAY_MAX, removeLink, setItem, setSpan, spanOf, type ProjectTemplateContent } from '../../../../core/project-templates';
 import { FieldInput } from '../../../components/FieldInput';
 import { Button, FormField, Modal } from '../../../components/ui';
 import { isLinkField, linkedIds } from '../../../../core/domain/link-fields';
@@ -22,11 +23,15 @@ export function readDay(text: string): number | null {
   const n = Number(text);
   return /^-?\d+$/.test(text.trim()) && n !== 0 && Math.abs(n) <= PROJECT_TEMPLATE_DAY_MAX ? (n > 0 ? n - 1 : n) : null;
 }
+/** Jours entre deux éléments ; vide : aucun. */
+const readLag = (text: string | undefined): number => ((text ?? '').trim() === '' ? 0 : Number(text));
 const readLength = (text: string): number | null => (/^\d+$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= PROJECT_TEMPLATE_DAY_MAX ? Number(text) : null);
 
-export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, onClose }: {
+export function TemplateItemDialog({ content, def, single, itemKey, onApply, onRemove, onClose }: {
   content: ProjectTemplateContent;
   def: MethodDefinition;
+  /** Modèle de tâche : tout se range sous un seul élément, sans étape. */
+  single: boolean;
   /** `null` : un élément à ajouter. */
   itemKey: string | null;
   onApply: (next: ProjectTemplateContent, addAnother: boolean) => void;
@@ -39,17 +44,25 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
   const type = findType(def, typeKey);
   const span = item && spanOf(type, item);
   const [title, setTitle] = useState(item?.title ?? '');
-  const [phase, setPhase] = useState(item ? (item.phase ?? '') : (def.phases[0]?.key ?? ''));
+  const [phase, setPhase] = useState(single ? '' : item ? (item.phase ?? '') : (def.phases[0]?.key ?? ''));
+  const top = single ? content.items.find((i) => i.parent === undefined)?.key : undefined;
+  const isTop = item !== undefined && item.key === top;
+  const [parent, setParentKey] = useState(item ? (item.parent ?? '') : (top ?? ''));
   const [start, setStart] = useState(span ? shownDay(span.start) : item ? '' : '1');
   const [length, setLength] = useState(span ? String(span.end - span.start + 1) : '1');
   const [after, setAfter] = useState<string[]>(() => content.links.filter((l) => l.from === itemKey).map((l) => l.to));
+  const [lags, setLags] = useState<Record<string, string>>(() => Object.fromEntries(content.links.filter((l) => l.from === itemKey).map((l) => [l.to, String(l.lag ?? 0)])));
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [people, setPeople] = useState<Record<string, string[]>>(item?.people ?? {});
   const [fields, setFields] = useState<FieldValues>(item?.fields ?? {});
   const [days, setDays] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(item?.days ?? {}).map(([k, n]) => [k, shownDay(n)])));
   const [refs, setRefs] = useState<Record<string, string | string[]>>(item?.refs ?? {});
   const [lists, setLists] = useState(item?.lists ?? []);
   const [scheduling, setScheduling] = useState(item?.scheduling);
-  const candidates = useMemo(() => followable(content, itemKey), [content, itemKey]);
+  // Le modèle sans les attentes retirées ici : elles n'empêchent plus un autre rangement.
+  const freed = useMemo(() => content.links.reduce((c, l) => (l.from === itemKey && !after.includes(l.to) ? removeLink(c, l.from, l.to) : c), content), [content, itemKey, after]);
+  const parents = useMemo(() => possibleParents(freed, itemKey).filter((i) => !after.includes(i.key)), [freed, itemKey, after]);
+  const candidates = useMemo(() => followable(itemKey === null ? freed : setParent(freed, def, itemKey, parent || null), itemKey).filter((i) => i.key !== parent), [freed, def, itemKey, parent]);
   const titles = useMemo(() => new Map(content.items.map((i) => [i.key, i.title])), [content]);
 
   const isParent = content.items.some((i) => i.parent === itemKey && itemKey !== null);
@@ -69,7 +82,8 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
   const dayWrong = isDated && start.trim() !== '' && from === null;
   const lengthWrong = isDated && isLong && from !== null && lasts === null;
   const otherWrong = otherDays.some((f) => (days[f.key] ?? '').trim() !== '' && readDay(days[f.key]!) === null);
-  const canApply = title.trim() !== '' && type !== undefined && !dayWrong && !lengthWrong && !otherWrong;
+  const lagWrong = after.some((k) => !isValidLag(readLag(lags[k])));
+  const canApply = title.trim() !== '' && type !== undefined && !lagWrong && !dayWrong && !lengthWrong && !otherWrong;
 
   const apply = (addAnother: boolean) => {
     if (!canApply || !type) return;
@@ -92,10 +106,16 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
       ...(scheduling === item?.scheduling ? {} : { scheduling }),
     });
     for (const l of content.links) if (l.from === key && !after.includes(l.to)) next = removeLink(next, key, l.to);
+    if ((before.parent ?? '') !== parent) next = setParent(next, def, key, parent || null);
     // Les jours d'abord, puis les enchaînements : un élément trop tôt est repoussé après ce qu'il attend.
     const isMoved = !item || start !== (span ? shownDay(span.start) : '') || length !== (span ? String(span.end - span.start + 1) : '1');
     if (isDated && isMoved) next = setSpan(next, def, key, from === null ? null : { start: from, end: from + (lasts ?? 1) - 1 });
-    for (const to of after) next = addLink(next, def, key, to);
+    for (const to of after) next = setLag(addLink(next, def, key, to), def, key, to, readLag(lags[to]));
+    const made = next.items.find((i) => i.key === key)!;
+    if ((made.parent ?? '') !== parent || after.some((to) => !next.links.some((l) => l.from === key && l.to === to))) {
+      setRefusal('Ces réglages se contredisent : un élément ne peut pas attendre celui où il est rangé, ni ce qui l’attend déjà.');
+      return;
+    }
     onApply(next, addAnother);
   };
   const submit = (e: FormEvent) => {
@@ -107,16 +127,17 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
       title={item ? 'Modifier l’élément' : 'Ajouter un élément'}
       onClose={onClose}
       wide
-      unsaved={after.join() !== content.links.filter((l) => l.from === itemKey).map((l) => l.to).join() || scheduling !== item?.scheduling}
+      unsaved={parent !== (item ? (item.parent ?? '') : (top ?? '')) || after.join() !== content.links.filter((l) => l.from === itemKey).map((l) => l.to).join() || scheduling !== item?.scheduling}
       footer={
         <>
-          {item && <Button className="footer-left" variant="danger" onClick={() => onRemove(item.key)}>Retirer du modèle</Button>}
+          {item && !isTop && <Button className="footer-left" variant="danger" onClick={() => onRemove(item.key)}>Retirer du modèle</Button>}
           <Button onClick={onClose}>Annuler</Button>
           {!item && <Button disabled={!canApply} onClick={() => apply(true)}>Ajouter et continuer</Button>}
           <Button variant="primary" type="submit" form="template-item" disabled={!canApply}>{item ? 'Appliquer' : 'Ajouter'}</Button>
         </>
       }
     >
+      {refusal && <p className="rule rule-warning" role="alert">{refusal}</p>}
       <form id="template-item" className="form-grid" onSubmit={submit}>
         <div className="span-2">
           <FormField label="Titre" htmlFor="pti-title" required>
@@ -128,7 +149,16 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
             {types.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
           </select>
         </FormField>
-        {def.phases.length > 0 && (
+        {!isTop && (single ? parents.length > 1 : content.items.length > (item ? 1 : 0)) && (
+          <FormField label="Rangé dans" htmlFor="pti-parent">
+            <select id="pti-parent" value={parent} onChange={(e) => setParentKey(e.target.value)}>
+              {!single && <option value="">Premier niveau</option>}
+              {content.items.filter((i) => i.key === parent && !parents.includes(i)).map((i) => <option key={i.key} value={i.key}>{i.title}</option>)}
+              {parents.map((i) => <option key={i.key} value={i.key}>{i.title}</option>)}
+            </select>
+          </FormField>
+        )}
+        {!single && def.phases.length > 0 && (
           <FormField label="Étape" htmlFor="pti-phase">
             <select id="pti-phase" value={phase} onChange={(e) => setPhase(e.target.value)}>
               <option value="">Sans étape</option>
@@ -139,7 +169,7 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
         {isParent && <p className="span-2 small muted">Ses jours sont ceux des éléments rangés dedans.</p>}
         {isDated && (
           <>
-            <FormField label={isLong ? 'Commence le jour' : 'Jour'} htmlFor="pti-start" hint="Jour 1 : le début du projet. Un nombre négatif : avant le début. Vide : sans date." error={dayWrong ? 'Écrivez un nombre entier, sauf 0.' : undefined}>
+            <FormField label={isLong ? 'Commence le jour' : 'Jour'} htmlFor="pti-start" hint={`Jour 1 : le début ${single ? 'de la tâche' : 'du projet'}. Un nombre négatif : avant le début. Vide : sans date.`} error={dayWrong ? 'Écrivez un nombre entier, sauf 0.' : undefined}>
               <input id="pti-start" type="number" step={1} value={start} onChange={(e) => setStart(e.target.value)} />
             </FormField>
             {isLong && (
@@ -151,7 +181,7 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
         )}
         {candidates.length + after.length > 0 && (
           <div className="span-2">
-            <FormField label="Commence après" htmlFor="pti-after" hint="L’élément est repoussé s’il commence trop tôt.">
+            <FormField label="Commence après" htmlFor="pti-after" hint="L’élément est repoussé s’il commence trop tôt. Le délai compte des jours de travail ; négatif, il avance l’élément." error={lagWrong ? `Écrivez un délai entier, de ${LAG_MIN} à ${LAG_MAX}.` : undefined}>
               <select id="pti-after" value="" onChange={(e) => e.target.value && setAfter([...after, e.target.value])}>
                 <option value="">{after.length > 0 ? 'Ajouter un autre élément…' : 'Choisir un élément…'}</option>
                 {candidates.filter((i) => !after.includes(i.key)).map((i) => <option key={i.key} value={i.key}>{i.title}</option>)}
@@ -162,6 +192,10 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
                 {after.map((k) => (
                   <li key={k}>
                     {titles.get(k)}
+                    <label className="small">
+                      {' '}délai{' '}
+                      <input type="number" step={1} value={lags[k] ?? ''} placeholder="0" aria-label={`Délai après ${titles.get(k)}, en jours de travail`} aria-invalid={!isValidLag(readLag(lags[k])) || undefined} onChange={(e) => setLags({ ...lags, [k]: e.target.value })} />{' '}j
+                    </label>
                     <Button size="sm" variant="ghost" aria-label={`Ne plus attendre ${titles.get(k)}`} onClick={() => setAfter(after.filter((x) => x !== k))}>Retirer</Button>
                   </li>
                 ))}
