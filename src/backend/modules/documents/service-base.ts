@@ -282,10 +282,21 @@ export abstract class DocumentServiceBase {
     return maxSemver(this.s.methods.list().filter((m) => m.key === methodKey && m.status === 'deprecated').map((m) => m.version));
   }
 
-  protected latestMethodVersion(methodKey: string): string {
+  /**
+   * Version où lire les données d'un modèle : celle de référence, ou le brouillon d'une méthode jamais publiée (D-753). Avec `typeKey`, une
+   * sorte de document qui n'existe encore que dans le brouillon suivant se lit dans ce brouillon.
+   */
+  protected latestMethodVersion(methodKey: string, typeKey?: string): string {
     const v = this.referenceMethodVersion(methodKey);
-    if (!v) throw new PosError('VALIDATION', 'La méthode de ce modèle n’a aucune version publiée.', { methodKey });
+    if (v && (typeKey === undefined || findType(this.s.methods.definition(methodKey, v), typeKey))) return v;
+    const draft = this.draftMethodVersion(methodKey);
+    if (draft && (!v || (typeKey !== undefined && findType(this.s.methods.definition(methodKey, draft), typeKey)))) return draft;
+    if (!v) throw new PosError('VALIDATION', 'La méthode de ce modèle n’existe plus dans l’Espace de travail.', { methodKey });
     return v;
+  }
+
+  protected draftMethodVersion(methodKey: string): string | null {
+    return maxSemver(this.s.methods.list({ includeDrafts: true }).filter((m) => m.key === methodKey && m.status === 'draft').map((m) => m.version));
   }
 
   /** Association facultative : `null` si le modèle n'est rattaché à aucune méthode. */

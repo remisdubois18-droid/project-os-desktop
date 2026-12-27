@@ -57,6 +57,18 @@ export function sectionAnchorOf(route: Route, key: string): string | null {
   return route.kind === 'section' && route.key === key ? (route.anchor ?? null) : null;
 }
 
+/** Écriture d'un modèle de document, et rubrique où revenir ensuite (D-753) ; sans elle, on revient à la fiche du modèle. */
+export const templateAnchor = (versionId: string, back?: { section: string; anchor?: string }): string => `modele-${versionId}${back ? `|${back.section}|${back.anchor ?? ''}` : ''}`;
+/** Lecture d'un repère de `templateAnchor`. */
+export function readTemplateAnchor(anchor: string | null): { versionId: string; back: Route | null } | null {
+  const [head, section, ...rest] = (anchor ?? '').split('|');
+  if (!head?.startsWith('modele-')) return null;
+  const target = rest.join('|');
+  return { versionId: head.slice('modele-'.length), back: section ? { kind: 'section', key: section, ...(target ? { anchor: target } : {}) } : null };
+}
+/** Repère d'une version de méthode dans « Méthodes » : à lire, ou son brouillon à écrire. */
+export const methodAnchor = (m: { key: string; version: string }, mode: 'view' | 'edit'): string => `${mode === 'view' ? 'voir:' : ''}${m.key}@${m.version}`;
+
 /** Repère de « Ouvrir un export chiffré » (rubrique Sauvegarde), où le Journal conduit aussi. */
 export const ENCRYPTED_EXPORT_ANCHOR = 'backup-export-open';
 

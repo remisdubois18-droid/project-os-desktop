@@ -37,7 +37,7 @@ function methode(): MethodDefinition {
 }
 const noop = () => undefined;
 const panel = (stepKey: string) =>
-  renderToStaticMarkup(createElement(StepPanel, { def: methode(), stepKey, onRename: noop, onOpenSettings: noop, onChangeDef: noop }));
+  renderToStaticMarkup(createElement(StepPanel, { def: methode(), stepKey, onRename: noop, onOpenSettings: noop, onSave: async () => true, onChangeDef: noop }));
 /**
  * Le bloc seul : de son marqueur au titre qui le suit dans le panneau. STU-18 (audit du 21/12/2026) : l'ancien titre « Réunions »
  * placé après les décideurs a disparu (les réunions de départ sont dites dans le bloc des réunions, plus haut) ; « Activités » le suit.

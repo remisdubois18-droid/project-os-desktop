@@ -127,7 +127,7 @@ const v2 = (): MethodDefinition => {
   ];
   return d as MethodDefinition;
 };
-const monte = (def: MethodDefinition, stepKey: string | null = 'cadrage', onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepDeliverables, { def, stepKey, onChange });
+const monte = (def: MethodDefinition, stepKey: string | null = 'cadrage', onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepDeliverables, { def, stepKey, onChange, onSave: async () => true });
 const champ = (tree: El, type: string, label: string) => findAll(tree, (e) => e.type === type && String(e.props['aria-label']) === label)[0];
 const boutons = (tree: El, label: string) => findAll(tree, (e) => e.type === Button && texte(e.props.children) === label);
 const change = (el: El | undefined, value: unknown) => (el!.props.onChange as (e: unknown) => void)({ target: { value } });

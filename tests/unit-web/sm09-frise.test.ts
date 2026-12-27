@@ -24,7 +24,7 @@ const timeline = (selected: string | null = 'cadrage') =>
   renderToStaticMarkup(
     createElement(PhaseTimeline, { phases: def().phases, selectedKey: selected, announcement: '', onSelect: noop, onAdd: noop, onMove: noop, onMoveTo: noop, onDuplicate: noop, onRemove: noop }),
   );
-const panel = () => renderToStaticMarkup(createElement(StepPanel, { def: def(), stepKey: 'cadrage', onRename: noop, onOpenSettings: noop, onChangeDef: noop }));
+const panel = () => renderToStaticMarkup(createElement(StepPanel, { def: def(), stepKey: 'cadrage', onRename: noop, onOpenSettings: noop, onSave: async () => true, onChangeDef: noop }));
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
 describe('vue simple : ni clé ni JSON (critère 4)', () => {
