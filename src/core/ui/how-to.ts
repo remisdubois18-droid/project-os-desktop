@@ -207,6 +207,19 @@ export const HOW_TO: readonly HowTo[] = [
     ],
   },
   {
+    id: 'modele-schema',
+    title: 'Préparer un modèle de carte d’idées, de procédure ou de tableau blanc',
+    words: 'modele schema carte idees mentale procedure tableau blanc diagramme logigramme dessin studio reutiliser',
+    entry: 'diagram-templates',
+    from: ['diagram-templates'],
+    steps: [
+      'Dans la partie « Studio », ouvrez « Modèles de schémas », puis cliquez la sorte voulue.',
+      'Donnez un nom, cliquez « Créer et dessiner », dessinez, puis cliquez « Enregistrer ».',
+      'Dans un projet, créez un schéma de la même sorte : votre modèle est dans « Point de départ ».',
+      'Un schéma de projet devient aussi un modèle, avec « Garder comme modèle… ».',
+    ],
+  },
+  {
     id: 'corbeille',
     title: 'Retrouver un élément supprimé (corbeille)',
     words: 'corbeille supprime efface restaurer recuperer annuler perdu',
