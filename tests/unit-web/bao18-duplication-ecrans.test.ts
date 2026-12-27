@@ -36,6 +36,8 @@ const form = (over: Partial<ProjectCopyFormProps> = {}) =>
       onMode: noop,
       days: '7',
       onDays: noop,
+      startOn: '',
+      onStartOn: noop,
       ...over,
     }),
   );

@@ -24,6 +24,12 @@ export const REGISTER_TITLES: Record<RegisterKey, string> = {
   decisions: 'Registre des décisions',
   changes: 'Registre des changements',
   deliverables: 'Suivi des livrables',
+  times: 'Temps passés',
+  stakeholders: 'Parties prenantes',
+  communications: 'Plan de communication',
+  procurement: 'Marchés et achats',
+  quality: 'Recette',
+  reports: 'Points d’avancement',
 };
 
 const or = (v: string | null | undefined) => (v && v.trim() ? v : NO_VALUE);
@@ -63,18 +69,20 @@ export function plainRisksTable(def: MethodDefinition, type: ObjectTypeDef, item
   };
 }
 
-export function decisionsTables(entries: readonly DecisionEntry[], today: string, count: LateCounter = calendarLate): PrintTable[] {
+/** `projectsOf` : registre de tous les projets, avec leur colonne (D-636). */
+export function decisionsTables(entries: readonly DecisionEntry[], today: string, count: LateCounter = calendarLate, projectsOf?: (e: DecisionEntry) => string): PrintTable[] {
   const late = (e: DecisionEntry) => {
     const a = decisionAlert(e, today);
     return a?.kind === 'late' ? ` (${lateBy('en retard', decisionLate(e, today, count))})` : a?.kind === 'review' ? ' (à relire)' : '';
   };
   return [
     {
-      columns: ['Date', 'Réf.', 'Décision', 'Issue', 'Décideur', 'Pourquoi et suite'],
+      columns: ['Date', ...(projectsOf ? ['Projet'] : []), 'Réf.', 'Décision', 'Issue', 'Décideur', 'Pourquoi et suite'],
       rows: entries.map((e) => {
         const f = e.followUp;
         return [
           date(e.date),
+          ...(projectsOf ? [or(projectsOf(e))] : []),
           or(e.ref),
           e.title,
           `${e.outcomeLabel}${late(e)}`,

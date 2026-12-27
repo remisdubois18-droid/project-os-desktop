@@ -120,7 +120,7 @@
 .list-add > input { flex: 1 1 260px; width: auto; }
 .list-add > select { width: auto; }
 .list-add-open { margin-top: 8px; }
-.list-bulk { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); }
+.list-bulk { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); }
 .list-bulk > strong { margin-right: 8px; }
 .list-bulk-modes { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 12px; }
 .list-columns { margin: 0 0 16px; padding: 0; border: 0; }

@@ -54,6 +54,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Personnaliser » choisit les cadres de la page et leur ordre.
 - Un retard se compte en jours de travail ou en jours du calendrier. « Compter un retard », en bas de « Mes jours de travail », règle ce choix.
 - Une fiche ouverte depuis cette page se referme sur la même ligne.
+- « Mettre dans un projet… » fait d’une tâche personnelle une tâche d’un projet, avec son échéance et sa durée.
 
 ### Tâches, listes et fiches
 
@@ -68,6 +69,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Si la méthode le prévoit, une fiche cite plusieurs personnes. Chacune la retrouve dans « Mon travail », et le responsable reste unique.
 - Une liste, un Kanban et la frise du Planning se regroupent par ce champ.
 - Si une fiche change ailleurs pendant votre saisie, vos changements sont gardés. Pour un même champ, vous choisissez la valeur.
+- « Vers un autre projet… » déplace ou copie une tâche et ses sous-éléments. Le bouton est dans la fiche et dans la liste.
+- Une date changée dans une liste, une fiche ou un Kanban prévient si des tâches suivantes commencent trop tôt, et propose de les repousser.
+- Dupliquer un projet demande sa nouvelle date de début, et décale tout le reste.
+- Importer un fichier : « Terminé » est lu « Terminée ». Une date claire dans la colonne évite l’avertissement sur le jour et le mois.
 - Après une suppression, le message propose « Annuler ». Plus tard, « Éléments supprimés », sous le menu, retrouve l’élément.
 - Un tri suit l’ordre de la méthode, ou l’alphabet français. Une case vide reste en dernier. La recherche ne tient plus compte des accents.
 
@@ -103,6 +108,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Les points non traités sont proposés à la réunion suivante. « Suites des réunions » réunit les décisions et les actions qui en sont sorties.
 - « Enregistrer la décision prise en séance » note la décision et l’ajoute au compte rendu.
 - Le compte rendu reprend chaque point de l’ordre du jour. « Valider le compte rendu » le fige, puis vous l’exportez ou l’envoyez.
+- L’adresse d’un participant déjà écrite dans une réunion du projet est reprise à la suivante.
 - Une réunion passée encore ouverte est marquée « À clore », avec « Marquer tenue » et « Annuler ».
 - L’enregistrement du son est facultatif. Project OS propose de le garder 12 mois, et vous choisissez une autre durée si besoin.
 
@@ -118,10 +124,13 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Avec la Méthode par phases, suivez aussi les demandes de changement et les livrables. Une commande ou une facture se relie à une ligne du budget.
 - « Impacts et fins réelles » place en tête les demandes en retard ou urgentes. Vous y lisez ce que serait l’enveloppe si tout était accepté.
 - « Suivi des livrables », dans Documents : remettez, validez, validez avec réserves ou refusez. Chaque réserve est suivie jusqu’à sa levée.
-- « Exporter… » écrit les risques, les décisions, les changements ou les livrables en PDF ou en Excel.
+- « Exporter… » écrit les risques, les décisions, les changements ou les livrables en PDF ou en Excel. Il écrit aussi les temps passés, les
+  parties prenantes, le plan de communication, les marchés, la recette et les points d’avancement.
 
 ### Portefeuille
 
+- « Risques et problèmes » réunit ceux de tous vos projets, du plus grave au moins grave. La liste s’exporte, comme « Toutes les tâches »
+  et le registre des décisions.
 - « Projets à surveiller » montre d’abord les projets bloqués, puis les projets en retard, avec leur avancement.
 - « Rapports » réunit tous vos projets en une page, à partir d’un modèle. Cliquez une barre pour filtrer, un nombre pour voir les tâches.
 - Dans « Vue d’ensemble », « Autres vues » ouvre « Programmes et objectifs ». Vous y suivez l’enveloppe, les dates et les objectifs d’un programme.

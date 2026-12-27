@@ -1,0 +1,5 @@
+@layer ecrans {
+/* Niveau d’un risque : pastille et libellé (`risk-level.tsx`). */
+.risks-level { display: inline-flex; align-items: center; gap: 5px; font-weight: var(--weight-strong); }
+.risks-swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: var(--risks-level-color, var(--border-strong)); border: 1px solid var(--swatch-border); }
+}

@@ -17,7 +17,7 @@ export interface CopyList {
 
 /** Liste d'un projet dupliqué (BAO-18) : responsable et échéance de chaque case, dans l'ordre de `entries`. La copie d'une carte (T5) ne les prend pas. */
 export interface DetailedCopyList extends CopyList {
-  details?: readonly { assignee: string | null; dueOn: string | null }[];
+  details?: readonly { assignee: string | null; dueOn: string | null; /** Déplacement vers un autre projet (D-637) seulement : la case reste cochée. */ done?: boolean | undefined }[];
 }
 
 export interface CopyRecipe {

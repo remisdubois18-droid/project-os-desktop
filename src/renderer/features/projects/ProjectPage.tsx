@@ -581,17 +581,18 @@ export function CreateItemGroup({
 /**
  * Retour à « Mon travail » (mandat D-288, suites-v2, S33) : les deux règles de `closeEditor`, pures pour être essayées seules.
  * `myWorkReturnOf` : l'élément dont la fermeture de la fiche ramène à « Mon travail » — celui d'une route du projet `projectId` venue de
- * « Mon travail », de « Toutes les tâches » ou d'« À vérifier » (`returnTo`) ; `null` sans élément, sans retour ou pour un autre projet.
+ * « Mon travail », d'une rubrique de tous les projets ou d'« À vérifier » (`returnTo`) ; `null` sans élément, sans retour ou pour un autre projet.
  * `closesToMyWork` : la fiche fermée est-elle cet élément ? Fiche de création, autre fiche ou retour déjà consommé (`null`) : non.
  */
 export function myWorkReturnOf(route: Route, projectId: string): string | null {
   return route.kind === 'project' && route.projectId === projectId && route.returnTo !== undefined ? (route.itemId ?? null) : null;
 }
 
-/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614), qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
+/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614) ou « Risques et problèmes » (D-638), qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
 export function screenBehind(route: Route): Route {
   if (route.kind === 'project' && route.returnTo === 'team-review') return { kind: 'section', key: 'team', anchor: 'a-verifier' };
-  return route.kind === 'project' && route.returnTo === 'all-tasks' ? { kind: 'section', key: 'all-tasks', anchor: route.itemId } : { kind: 'my-work', anchor: route.kind === 'project' ? route.itemId : undefined };
+  if (route.kind === 'project' && (route.returnTo === 'all-tasks' || route.returnTo === 'all-risks')) return { kind: 'section', key: route.returnTo, anchor: route.itemId };
+  return { kind: 'my-work', anchor: route.kind === 'project' ? route.itemId : undefined };
 }
 
 export function closesToMyWork(editor: EditorTarget | null, returnItemId: string | null): boolean {

@@ -48,6 +48,7 @@ La première ligne remplie du tableau donne le nom des colonnes. Chaque ligne su
 
 - Reliez toujours une colonne à **Titre**. Un « * » signale une donnée obligatoire.
 - L’**Encodage** et le **Séparateur** d’un CSV sont détectés. Changez-les si les exemples affichés sont illisibles.
+- « Terminé » dans le fichier est lu « Terminée » si votre méthode l’écrit ainsi.
 - Une valeur laissée sans correspondance met ses lignes en erreur. Vous pouvez aussi choisir « Laisser vide ».
 
 ### Lire l’aperçu et importer

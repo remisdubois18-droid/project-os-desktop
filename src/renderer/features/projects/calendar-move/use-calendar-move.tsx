@@ -31,7 +31,8 @@ import { dueDaysRefresh, successorWrites, workspaceChanged, type ShiftContext } 
 import { createItem, undoChange, writeDates, writeShift, type Atomic, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
 import { limitWarnings } from '../scheduling-text';
 import { loadDueDays } from '../views/use-automations';
-import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
+import { planRefresh } from '../views/plan-refresh';
+import { loadTeamCalendar } from '../views/use-plan-days';
 import { keyDelta, planCalendarMove, shownDateKey, spanAfterMove, successorsReport } from './calendar-move-plan';
 import * as M from './calendar-move-messages';
 import './calendar-move.css';

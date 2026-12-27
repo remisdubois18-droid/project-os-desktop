@@ -108,6 +108,7 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   requests: Inbox,
   reports: ChartColumn,
   decisions: Scale,
+  'all-risks': TriangleAlert,
   imports: Import,
   connectors: Plug,
   'studio-home': PencilRuler,
