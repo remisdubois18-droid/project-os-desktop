@@ -90,7 +90,8 @@ const questionKey = (field: string): string => field.replace(/[A-Z]/g, (c) => `_
 /** Question proposée pour une rubrique : même sorte, mêmes choix, mêmes bornes. */
 export function questionFor(f: FieldDef, required = f.required === true): SurveyQuestion {
   const field: SurveyQuestion['field'] = { key: questionKey(f.key), label: f.label, type: f.type as SurveyQuestionType };
-  if (required) field.required = true;
+  // Un champ demandé sous condition n'est pas toujours là : la relecture le réclame si la condition est remplie.
+  if (required && f.visibleWhen === undefined) field.required = true;
   if (f.description) field.description = f.description;
   if (f.type === 'enum' || f.type === 'multienum') field.options = openOptions(f).map((o) => ({ key: o.key, label: o.label }));
   if (f.type === 'text' || f.type === 'longtext') field.max = Math.min(f.max ?? ANSWER_MAX[f.type], ANSWER_MAX[f.type]);
@@ -149,6 +150,12 @@ export function placeLabel(place: string, slots: FormSlots): string {
   return slots.fields.find((f) => f.key === placeField(place))?.label ?? 'Rubrique retirée de la méthode';
 }
 
+/** Formulaire lisible, d'où qu'il vienne : la forme fermée, et les bornes d'un questionnaire. `null` : il ne sert plus. */
+export function parseFormDefinition(raw: unknown): FormDefinition | null {
+  const read = FormDefinitionSchema.safeParse(raw);
+  return read.success && validateQuestionnaire(read.data.questionnaire).ok ? read.data : null;
+}
+
 export type FormCheck = { ok: true; definition: FormDefinition } | { ok: false; issues: Issue[] };
 
 /** Questionnaire valide, une question obligatoire pour l'intitulé, et une place possible pour chaque réponse. */
@@ -181,18 +188,20 @@ export function validateForm(raw: unknown, slots: FormSlots): FormCheck {
 export interface FormDraft {
   title: string;
   fields: FieldValues;
+  /** « Question : réponse » qu'aucun champ de la fiche ne reçoit : montrées, pour que la personne les recopie si elle y tient. */
+  unplaced: string[];
 }
 
 /**
  * Range chaque réponse à sa place. Les réponses sans rubrique, et le nom de la personne pour un élément, s'ajoutent au texte principal. Une
- * rubrique que la méthode n'a plus, ou plus sous cette forme, laisse sa réponse dans ce texte : rien ne se perd sans être dit.
+ * rubrique que la méthode n'a plus, ou plus sous cette forme, laisse sa réponse dans ce texte ; sans texte principal, elle est dite à part.
  */
 export function draftFrom(def: FormDefinition, slots: FormSlots, respondentName: string, answers: FieldValues): FormDraft {
   const fields: FieldValues = {};
   const more: string[] = [];
   let title = '';
   for (const q of def.questionnaire.questions) {
-    const value = answers[q.field.key];
+    const value = Object.hasOwn(answers, q.field.key) ? answers[q.field.key] : null;
     if (value === undefined || value === null) continue;
     const place = def.places[q.field.key] ?? FORM_MORE_PLACE;
     const slot = slots.fields.find((f) => f.key === placeField(place));
@@ -200,10 +209,11 @@ export function draftFrom(def: FormDefinition, slots: FormSlots, respondentName:
     else if (slot && fits(q, slot)) fields[slot.key] = value as FieldValue;
     else more.push(`${q.field.label} : ${displayValue(q.field, value as FieldValue)}`);
   }
+  if (!slots.text) return { title, fields, unplaced: more };
   if (def.target.kind === 'item') more.push(`Transmis par ${respondentName}`);
-  if (slots.text && more.length) {
+  if (more.length) {
     const main = fields[slots.text];
     fields[slots.text] = [...(typeof main === 'string' ? [main, ''] : []), ...more].join('\n');
   }
-  return { title, fields };
+  return { title, fields, unplaced: [] };
 }

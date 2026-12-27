@@ -6,7 +6,7 @@
 import { extname } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { isCleanText } from '../../../core/domain/project-file';
-import { answersFromCells, NAME_ROW, WORKBOOK_MARK } from '../../../core/forms';
+import { answersFromCells, NAME_ROW, unknownRows, WORKBOOK_MARK } from '../../../core/forms';
 import { dateStyles, readSheet, sharedStrings, workbookSheets } from '../../../core/imports/xlsx';
 import { parseResponseFile, SURVEY_FILE_MAX_BYTES, SURVEY_FILE_NAME_MAX, type SurveyQuestion } from '../../../core/surveys';
 import { readBoundedFile } from '../bounded-file';
@@ -29,12 +29,20 @@ export interface ReceivedResponse {
   respondentName: string;
   /** Valeur à usage unique d'un fichier de réponse ; un classeur n'en a pas. */
   nonce: string | null;
-  answersTo: (questions: readonly SurveyQuestion[]) => Record<string, unknown>;
+  /** Réponses à ces questions ; `unknown` : combien d'autres le fichier porte. */
+  answersTo: (questions: readonly SurveyQuestion[]) => { answers: Record<string, unknown>; unknown: number };
 }
 
 /** Contrôles (sauf la tabulation et les sauts de ligne) et marques de sens de lecture : invisibles, ils maquillent un nom ou un texte. */
 const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
 const visible = (text: string): string => text.replace(HIDDEN, '');
+
+/** Une réponse courte et un nom tiennent sur une ligne : un retour à la ligne tapé dans une case y devient un espace. */
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+function tidied(questions: readonly SurveyQuestion[], answers: Record<string, unknown>): Record<string, unknown> {
+  const short = new Set(questions.filter((q) => q.field.type === 'text').map((q) => q.field.key));
+  return Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, typeof v === 'string' && short.has(k) ? oneLine(v) : v]));
+}
 
 const refused = (message = NOT_A_RESPONSE) => new PosError('VALIDATION', message);
 
@@ -65,10 +73,10 @@ function fromWorkbook(bytes: Buffer): ReceivedResponse {
   const { mark, cells } = read;
   const formKey = mark.startsWith(WORKBOOK_MARK) ? mark.slice(WORKBOOK_MARK.length) : '';
   if (!FORM_KEY.test(formKey) || ![...cells.values()].every(isCleanText)) throw refused();
-  const respondentName = (cells.get(NAME_ROW) ?? '').replace(/\s+/g, ' ').trim();
+  const respondentName = oneLine(cells.get(NAME_ROW) ?? '');
   if (respondentName === '') throw refused(NO_NAME);
   if (respondentName.length > SURVEY_FILE_NAME_MAX) throw refused();
-  return { formKey, respondentName, nonce: null, answersTo: (questions) => answersFromCells(questions, cells) };
+  return { formKey, respondentName, nonce: null, answersTo: (questions) => ({ answers: tidied(questions, answersFromCells(questions, cells)), unknown: unknownRows(questions, cells) }) };
 }
 
 /** Une réponse reçue, quelle que soit sa forme. */
@@ -85,10 +93,15 @@ export function readReceivedResponse(path: string): ReceivedResponse {
   const read = parseResponseFile(bytes.toString('utf8'));
   if (!read.ok) throw refused();
   const { formKey, nonce } = read.file;
-  const respondentName = visible(read.file.respondentName).trim();
+  const respondentName = oneLine(visible(read.file.respondentName));
   if (respondentName === '') throw refused();
-  const answers = Object.fromEntries(Object.entries(read.file.answers).map(([k, v]) => [k, typeof v === 'string' ? visible(v) : v]));
-  return { formKey, respondentName, nonce, answersTo: () => answers };
+  const given = Object.entries(read.file.answers).map(([k, v]) => [k, typeof v === 'string' ? visible(v) : v] as const);
+  const answersTo = (questions: readonly SurveyQuestion[]) => {
+    const keys = new Set(questions.map((q) => q.field.key));
+    const known = given.filter(([k]) => keys.has(k));
+    return { answers: tidied(questions, Object.fromEntries(known)), unknown: given.length - known.length };
+  };
+  return { formKey, respondentName, nonce, answersTo };
 }
 
 /** Empreinte du contenu : le même contenu reçu deux fois a la même, quel que soit le nom du fichier. */

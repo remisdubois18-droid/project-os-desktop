@@ -16,7 +16,7 @@ const SHEET_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml'
 
 /** Styles des cellules, dans l'ordre de `cellXfs`. */
 const S = { plain: 0, title: 1, intro: 2, head: 3, label: 4, help: 5, sub: 6, text: 7, free: 8, number: 9, date: 10, note: 11 } as const;
-const answerStyle: Record<SheetRow['kind'], number> = { text: S.text, longtext: S.free, number: S.number, date: S.date, list: S.free, none: S.plain };
+const answerStyle: Record<SheetRow['kind'], number> = { text: S.text, longtext: S.free, number: S.number, date: S.date, list: S.text, none: S.plain };
 
 const font = (extra: string, size = 11) => `<font>${extra}<sz val="${size}"/>COLOR<name val="Calibri"/><family val="2"/></font>`;
 const FONTS = [font('').replace('COLOR', '<color rgb="FF1B1A18"/>'), font('<b/>', 18).replace('COLOR', '<color rgb="FF1B1A18"/>'), font('<b/>').replace('COLOR', '<color rgb="FF1B1A18"/>'), font('', 10).replace('COLOR', '<color rgb="FF625F5A"/>'), font('<b/>').replace('COLOR', '<color rgb="FFFFFFFF"/>')];

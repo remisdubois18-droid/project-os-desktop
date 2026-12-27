@@ -94,7 +94,7 @@ const GOES_WITH_ITEM: Readonly<Record<string, readonly string[]>> = {
   proposals: ['target_item_id', 'result_item_id', 'source_id'],
   flow_runs: ['item'],
   flow_due: ['item'],
-  form_receipts: ['entity'],
+  form_receipts: ['item'],
   rule_runs: ['card'],
   rule_fired: ['card'],
   import_rows: ['item_id'],

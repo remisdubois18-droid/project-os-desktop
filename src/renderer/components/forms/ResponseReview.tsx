@@ -60,6 +60,7 @@ export function ResponseReview({
     <Modal
       wide
       title={`Réponse de ${displayText(preview.respondentName)}`}
+      unsaved={title !== preview.title || JSON.stringify(values) !== JSON.stringify(preview.fields)}
       onClose={onClose}
       footer={
         <>
@@ -93,6 +94,21 @@ export function ResponseReview({
             <ul>
               {preview.setAside.map((i, n) => (
                 <li key={n}>{i.message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {preview.unknown > 0 && (
+          <p className="banner banner-warning" role="status">
+            {preview.unknown === 1 ? 'Une réponse ne correspond' : `${preview.unknown} réponses ne correspondent`} à aucune question de ce formulaire. Ouvrez le fichier reçu pour la lire.
+          </p>
+        )}
+        {preview.unplaced.length > 0 && (
+          <div className="banner banner-warning" role="status">
+            <strong>Aucun champ de la fiche ne reçoit ces réponses. Recopiez-les ci-dessous si vous en avez besoin :</strong>
+            <ul>
+              {preview.unplaced.map((line, n) => (
+                <li key={n}>{line}</li>
               ))}
             </ul>
           </div>

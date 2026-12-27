@@ -29,9 +29,10 @@ export function startOf(target: FormTarget, types: readonly ObjectTypeDef[]): Fo
 
 export function FormEditor({ projectId, types, form, start, onSaved, onClose }: { projectId: string | null; types: readonly ObjectTypeDef[]; form: FormRecord | null; start: FormDefinition; onSaved: () => void; onClose: () => void }) {
   const id = useId();
-  const [def, setDef] = useState(start);
+  // La méthode a pu perdre un champ depuis : chaque question montre la place qui sera gardée.
+  const [def, setDef] = useState(() => ({ ...start, places: placesAfter(start, start.questionnaire.questions, types) }));
   // Texte du formulaire tel qu'il a été ouvert, ou refait pour un autre type : ce qui s'en écarte est une saisie.
-  const [base, setBase] = useState(() => JSON.stringify(start));
+  const [base, setBase] = useState(() => JSON.stringify(def));
   const [problems, setProblems] = useState<string[]>([]);
   const [error, setError] = useState<{ message: string } | null>(null);
   const [busy, setBusy] = useState(false);

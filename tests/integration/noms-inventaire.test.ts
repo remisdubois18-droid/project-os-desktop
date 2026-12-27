@@ -69,6 +69,7 @@ const ECARTEES: Record<string, string> = {
   'recording_transcripts.segments': LIBRE,
   'recordings.authorized_by': LIBRE,
   'survey_responses.respondent_name': LIBRE,
+  'form_receipts.respondent_name': LIBRE,
   'project_relays.counterpart_name': 'compte de l’autre poste, pas une personne de la liste',
   'doc_review_reviewers.given_as': FIGE,
   'project_baselines.snapshot': FIGE,
@@ -144,8 +145,8 @@ events action
 flow_due flow item
 flow_runs flow flow_name item detail
 flows name since device
-form_defs title definition
-form_receipts form digest entity
+form_defs title definition sent
+form_receipts form digest item
 import_batches file_name settings counts revert_reason decision_confirmation links
 import_mappings name entries value_mappings sheet
 import_rows item_ref title message external_source

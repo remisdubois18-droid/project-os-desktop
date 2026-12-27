@@ -214,6 +214,7 @@ La personne qui a répondu devient le demandeur. Le même formulaire peut servir
 
 - Rien n’est créé avant votre accord. Une réponse qui ne convient pas à sa question est mise de côté, et l’écran le dit.
 - Une réponse déjà classée est signalée : vous choisissez de la créer une seconde fois ou non.
+- Vous avez supprimé un formulaire et sa réponse arrive ? Project OS propose de remettre le formulaire.
 - Un formulaire enregistré pour l’envoi ne se modifie plus. **Copier** en prépare un autre.
 - Project OS ne vérifie pas le nom écrit dans la réponse. Assurez-vous de savoir qui vous l’a envoyée.
 - Certaines messageries bloquent les pages jointes : envoyez alors le classeur.

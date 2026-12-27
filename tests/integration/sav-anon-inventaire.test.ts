@@ -504,6 +504,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     project_id: ID,
     title: libre('titre du formulaire, saisi'),
     definition: libre('JSON du questionnaire (libellés saisis) et de sa destination'),
+    sent: libre('la même forme, telle qu’envoyée'),
     form_key: technique('clé du formulaire envoyé en fichier'),
     sent_at: DATE,
     rev: REV,
@@ -515,8 +516,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     id: ID,
     project_id: ID,
     form: ID,
-    digest: technique('empreinte d’une réponse déjà classée'),
-    entity: ID,
+    item: ID,
     at: DATE,
   },
   flows: {
