@@ -71,7 +71,8 @@
 .studio-viewer section { margin-bottom: 18px; }
 .studio-viewer .studio-card h3 { margin-top: 0; }
 .studio-states { margin: 4px 0; }
-.studio-details { margin: 8px 0 16px; }
+/* Le titre à déplier fait 24 px de haut (WCAG 2.5.8) : 2 px de moins de chaque côté, la fiche garde sa hauteur. */
+.studio-details { margin: 6px 0 14px; }
 .studio-details summary { cursor: pointer; font-weight: var(--weight-strong); }
 .studio-phases { list-style: none; padding: 0; margin: 0; }
 .studio-preview { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 10px; }
