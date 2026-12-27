@@ -191,11 +191,13 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       if (x.category !== y.category) d.push('catégorie modifiée');
       if (x.description !== y.description) d.push('consigne modifiée');
       if (x.maxDays !== y.maxDays) d.push(`durée conseillée : ${x.maxDays ? plural(x.maxDays, 'jour', 'jours') : 'aucune'} → ${y.maxDays ? plural(y.maxDays, 'jour', 'jours') : 'aucune'}`);
-      const others = (s: typeof x) => ({ ...s, label: '', category: '', description: '', maxDays: 0 });
+      const others = ({ at: _at, ...s }: typeof x) => ({ ...s, label: '', category: '', description: '', maxDays: 0 });
       if (!same(others(x), others(y))) d.push('autres réglages modifiés');
       return d;
     }, `statuts de ${q(b.label)}`);
     if (!same(a.transitions, b.transitions) || a.initial !== b.initial) push({ kind: 'setting', change: 'modified', name: `Transitions de ${q(b.label)}`, details: [] });
+    // Déplacer une case range tout le dessin (D-686) : une seule ligne, pas une par statut.
+    if (split(a.states, b.states, (s) => s.key).common.some(([x, y]) => !same(x.at ?? null, y.at ?? null)) || !same(a.anyAt ?? null, b.anyAt ?? null)) push({ kind: 'setting', change: 'modified', name: `Dessin des statuts de ${q(b.label)}`, details: [] });
   }
   for (const w of split(before.workflows, after.workflows, (x) => x.key).added) push({ kind: 'setting', change: 'added', name: `Statuts de ${q(w.label)}`, details: [] });
   for (const w of split(before.workflows, after.workflows, (x) => x.key).removed) push({ kind: 'setting', change: 'removed', name: `Statuts de ${q(w.label)}`, details: [] });

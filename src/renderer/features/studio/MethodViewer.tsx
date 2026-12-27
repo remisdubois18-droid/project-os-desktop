@@ -5,7 +5,7 @@
  * partie de `MethodDefinitionView` est un bloc replié dont le titre dit le nombre ; aucun nom interne (nom court de la
  * méthode, des types, des champs) n'est montré d'emblée : ils sont rangés dans « Détails techniques », replié.
  */
-import { WorkflowDrawing } from './WorkflowSchema';
+import { WorkflowDrawing } from './WorkflowDrawing';
 import { flowText, methodFlows } from '../../../core/domain/method-flows';
 import { reservationWords } from '../../../core/domain/passage-who';
 import { rollupDetails, stateAdvice, viewStartWords } from '../../../core/studio/method-words';

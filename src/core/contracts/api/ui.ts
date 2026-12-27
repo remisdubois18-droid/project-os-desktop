@@ -61,8 +61,8 @@ export interface UnsavedWaiting {
   at: string;
 }
 
-/** Ce qui s'écrit : un document (`subjectId` : son élément), un brouillon de méthode du Studio (« clé@version »), un modèle (sa version) ou un modèle de message. */
-export type DraftKind = 'document' | 'method' | 'template' | 'message';
+/** Ce qui s'écrit : un document (`subjectId` : son élément), un brouillon de méthode du Studio (« clé@version »), un modèle (sa version), un modèle de message ou un modèle de schéma. */
+export type DraftKind = 'document' | 'method' | 'template' | 'message' | 'diagram';
 
 /** Brouillon qui attend sa reprise ; son contenu se lit par `ui.readDraft`. */
 export interface WaitingDraft {
@@ -81,7 +81,7 @@ export interface WaitingDraft {
   at: string;
 }
 
-const draftSubject = { kind: z.enum(['document', 'method', 'template', 'message']), subjectId: z.string().min(1).max(200) };
+const draftSubject = { kind: z.enum(['document', 'method', 'template', 'message', 'diagram']), subjectId: z.string().min(1).max(200) };
 
 export const uiParams = {
   /** Préférences, toutes portées ; rien d'enregistré : liste vide (le modèle par défaut s'applique). */

@@ -16,11 +16,11 @@ import { z } from 'zod';
 import type { Issue } from '../errors';
 import { KEY_PATTERN } from '../method';
 import { fileRefSchema, isSafeFileRefName } from '../capture';
-import { fieldValuesSchema, idSchema, type ModuleApi } from './common';
+import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common';
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLUMN } from '../../domain/board-print';
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP } from '../../documents/timeline-print';
-import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, diagramModelSchema, type AnyDiagramModel, type DiagramExportFormat } from '../../diagrams';
+import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, DIAGRAM_TEMPLATE_TITLE_MAX, diagramModelSchema, type AnyDiagramKind, type AnyDiagramModel, type DiagramExportFormat } from '../../diagrams';
 import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
 import { documentsOpenParams, type DocumentsOpenResults } from './documents-open';
 import { LIST_FILTERS, type SourceCatalog, type BindingIssue } from './documents-sources';
@@ -170,6 +170,20 @@ const templatePreviewParams = z
   .strictObject({ versionId: idSchema, projectId: idSchema.optional(), meetingId: idSchema.optional(), minutesVersion: z.number().int().min(1).optional() })
   .refine((p) => p.projectId === undefined || p.meetingId === undefined, { message: 'Aperçu sur un projet ou sur une réunion, pas les deux.', path: ['meetingId'] })
   .refine((p) => p.minutesVersion === undefined || p.meetingId !== undefined, { message: 'Une version de compte rendu se choisit avec sa réunion.', path: ['minutesVersion'] });
+
+/** Modèle de schéma de l'Espace de travail (D-687) ; un projet en prend une copie. */
+export interface DiagramTemplate {
+  id: string;
+  title: string;
+  kind: AnyDiagramKind;
+  archived: boolean;
+  /** Proposé à toute l'équipe (D-660) ; sinon il reste sur l'ordinateur de son auteur. */
+  shared: boolean;
+  updatedAt: string;
+  updatedBy: string;
+  rev: number;
+}
+const diagramTemplateTitle = z.string().trim().min(1, 'Le nom est obligatoire.').max(DIAGRAM_TEMPLATE_TITLE_MAX);
 
 export const documentsParams = {
   /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */
@@ -526,6 +540,16 @@ export const documentsParams = {
    * SCHEMAS — **liste les schémas** d'un projet : les documents de `documents.list` (même contrôle d'accès, même filtrage du résultat :
    * la méthode passe par elle) dont le fichier est un schéma (`.posschema`). Lecture seule, non captée.
    */
+  /** Modèles de schémas de l'Espace de travail (D-687), par nom, sans leur dessin (les archivés seulement sur demande). */
+  'documents.listDiagramTemplates': z.strictObject({ includeArchived: z.boolean().optional() }),
+  /** Le dessin est gardé seul : ni lien vers une tâche, ni vote. */
+  'documents.createDiagramTemplate': z.strictObject({ title: diagramTemplateTitle, content: diagramModelSchema }),
+  'documents.readDiagramTemplate': z.strictObject({ id: idSchema }),
+  /** Renomme ou redessine ; `rev` (révision lue) évite d'écraser un changement plus récent. La sorte ne change pas. */
+  'documents.updateDiagramTemplate': z.strictObject({ id: idSchema, title: diagramTemplateTitle.optional(), content: diagramModelSchema.optional(), rev: revSchema }),
+  'documents.archiveDiagramTemplate': z.strictObject({ id: idSchema, archived: z.boolean() }),
+  /** Propose à toute l'équipe un modèle resté sur cet ordinateur (D-660). */
+  'documents.shareDiagramTemplate': z.strictObject({ id: idSchema }),
   'documents.listDiagrams': z.strictObject({ projectId: idSchema, includeArchived: z.boolean().optional() }),
   /**
    * État du convertisseur facultatif du poste (mission 4 de L, FMT-4 et FMT-5) : détection, version et conversion
@@ -856,6 +880,12 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   /** SCHEMAS : fichier écrit, format, version exportée, empreinte, taille ; `replaced` : un fichier existant confirmé a été remplacé. */
   'documents.exportDiagram': { path: string; format: DiagramExportFormat; version: number; sha256: string; size: number; replaced: boolean };
   'documents.exportDiagramPng': { path: string; format: 'png'; version: number; width: number; height: number; sha256: string; size: number; replaced: boolean };
+  'documents.listDiagramTemplates': DiagramTemplate[];
+  'documents.createDiagramTemplate': DiagramTemplate;
+  'documents.readDiagramTemplate': DiagramTemplate & { content: AnyDiagramModel; outline: string };
+  'documents.updateDiagramTemplate': DiagramTemplate;
+  'documents.archiveDiagramTemplate': DiagramTemplate;
+  'documents.shareDiagramTemplate': DiagramTemplate;
   'documents.listDiagrams': DocumentSummary[];
   'documents.converterStatus': ConverterStatus;
   /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */

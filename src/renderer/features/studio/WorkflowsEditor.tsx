@@ -7,7 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { STATE_CATEGORIES, type LinkedCondition, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef, type WorkflowStateDef } from '../../../core/contracts/method';
 import { declareAllTransitions, makeFree, move, removeState, removeWorkflow, uniqueKey } from '../../../core/studio/editing';
 import { BLANK_WORKFLOW_MODEL_ID, LINKED_REQUIRE_LABELS, WORKFLOW_MODELS, joinLinked, newLinkedCondition, splitLinked, withLinkedRequire, workflowFromModel, workflowModel } from '../../../core/studio/workflow-models';
-import { addPassage, duplicatePassage, duplicateWorkflow } from '../../../core/studio/workflow-graph';
+import { addPassage, chainPassages, duplicatePassage, duplicateWorkflow, placeStates, unplaceStates } from '../../../core/studio/workflow-graph';
 import { reservationWords } from '../../../core/domain/passage-who';
 import { linkChoices } from '../../../core/studio/link-choices';
 import { openPassage, reserveGaps } from '../../../core/domain/workflow';
@@ -605,6 +605,9 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
             setTimeout(() => focusFirst([fid(...base, 'transitions', index, 'label'), fid(...base, 'transitions', index)]), 0);
           },
           onAdd: (from, to) => setWf(addPassage(workflow, from, to)),
+          onPlace: (places) => setWf(placeStates(workflow, places)),
+          onArrange: () => setWf(unplaceStates(workflow)),
+          onDraw: () => setWf(chainPassages(workflow)),
         }}
       />
 
