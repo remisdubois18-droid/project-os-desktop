@@ -62,6 +62,8 @@ import { projectcopyModule } from './projectcopy';
 import { projectfolderModule } from './projectfolder';
 // Mode équipe (D-531).
 import { teamModule } from './team';
+// Modèles de projet (D-695).
+import { projectTemplatesModule } from './projecttemplates';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -116,6 +118,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   trashModule,
   retentionModule,
   projectfolderModule,
+  projectTemplatesModule,
   projectcopyModule,
   remindersModule,
   flowsModule,

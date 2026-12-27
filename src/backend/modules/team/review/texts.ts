@@ -12,6 +12,7 @@ import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import { renderPlain } from '../../../../core/domain/rich-text';
 import { diagramOutline, parseDiagramBytes } from '../../../../core/diagrams';
+import { parseProjectTemplate, projectTemplateOutline } from '../../../../core/project-templates/model';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
 import { SELECTION_MODE_LABELS, selectionKey } from '../../../../core/portfolio/selection';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -167,6 +168,7 @@ export class ReviewTexts {
     if (column.endsWith('_id')) return this.cited(value);
     if (table === 'portfolio_selections' && column === 'entries') return this.choices(value, against);
     if (table === 'diagram_templates' && column === 'content') return this.plain(drawingText(value), against === null ? null : drawingText(against));
+    if (table === 'project_templates' && column === 'content') return this.plain(templateText(value), against === null ? null : templateText(against));
     if (MONEY.has(column) && typeof value === 'number') return formatMoney(value);
     return this.plain(value, against);
   }
@@ -238,6 +240,15 @@ function drawingText(value: Value): string {
     return diagramOutline(parseDiagramBytes(new TextEncoder().encode(String(value))));
   } catch {
     return 'Dessin illisible sur cet ordinateur';
+  }
+}
+
+/** Modèle de projet : ses rôles et ses éléments, lisibles. */
+function templateText(value: Value): string {
+  try {
+    return projectTemplateOutline(parseProjectTemplate(String(value)));
+  } catch {
+    return 'Modèle illisible sur cet ordinateur';
   }
 }
 

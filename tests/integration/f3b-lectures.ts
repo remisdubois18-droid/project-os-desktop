@@ -133,6 +133,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'communications.listTemplates',
   'documents.listDiagramTemplates',
   'documents.readDiagramTemplate',
+  'projecttemplate.list',
+  'projecttemplate.read',
   'documents.oneStatus',
   'documents.pathToOpen',
   'documents.prepareFileOpen',

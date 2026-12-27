@@ -210,6 +210,7 @@ export class Capture {
         return !open.isAdmin;
       case 'message_templates':
       case 'diagram_templates':
+      case 'project_templates':
         // Celui qui vient d'une autre équipe n'a pas été proposé à celle-ci.
         return row.team_id !== open.teamId();
       case 'document_templates':

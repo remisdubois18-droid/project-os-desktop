@@ -40,6 +40,7 @@ const LUE = 'relu par les autres écritures de la fiche : rien à réécrire';
 const LIBRE = 'nom écrit librement, jamais choisi dans la liste';
 const ECARTEES: Record<string, string> = {
   'diagram_templates.content': LIBRE,
+  'project_templates.content': LIBRE,
   'actors.name': 'nom de session, propre au compte',
   'people.name': LISTE,
   'people.followed': LISTE,
@@ -165,6 +166,7 @@ meeting_session_log file_name
 meeting_unsaved_copies value
 message_templates title subject body
 diagram_templates title
+project_templates title method_name
 method_draft_archive name description method_uid applies_to reason
 method_versions name description deprecation_reason release_note applies_to method_uid
 migration_resolutions element_label decision
