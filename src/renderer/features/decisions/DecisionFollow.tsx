@@ -48,7 +48,7 @@ export function DecisionSigns({ entry, today, onOpenItem }: { entry: DecisionEnt
   const alert = alertText(entry, today, count);
   return (
     <div className="decision-signs">
-      {alert && <Badge tone={decisionAlert(entry, today)!.kind === 'soon' ? 'neutral' : 'warning'}>{alert}</Badge>}
+      {alert && <Badge tone={{ late: 'late', review: 'warning', soon: 'neutral' }[decisionAlert(entry, today)!.kind]}>{alert}</Badge>}
       {f.replacedBy.length > 0 && (
         <span className="small">
           Remplacée par <Refs refs={f.replacedBy} onOpenItem={onOpenItem} />
@@ -124,7 +124,7 @@ export function DecisionDetails({ entry, onOpenItem, project }: { entry: Decisio
             <LinkedCreate
               undoNote={itemRightNote(gestures.project, gestures.def, replacement.typeKey, 'delete')}
               label="Remplacer cette décision"
-              ariaLabel={`Remplacer ${entry.ref} par une nouvelle décision`}
+              ariaLabel={`Remplacer cette décision, ${entry.ref}`}
               sourceRef={entry.ref!}
               note="L’ancienne reste valable tant que la nouvelle n’est pas prise."
               offered={!f?.replacing.length}

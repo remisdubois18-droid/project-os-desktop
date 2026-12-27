@@ -24,6 +24,7 @@ export function HistoryEventsTable({
   const detailOf = withFlowNames(events, (e) => describeProjectEvent(e, method, byId).detail);
   const isIncoming = (ev: HistoryEvent) => ev.entityKind === 'link' && ev.projectId !== projectId;
   return (
+    <div className="table-wrap">
     <table aria-label="Historique" className="table">
       <thead>
         <tr>
@@ -82,6 +83,7 @@ export function HistoryEventsTable({
         })}
       </tbody>
     </table>
+    </div>
   );
 }
 

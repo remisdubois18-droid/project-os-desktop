@@ -189,11 +189,11 @@ export function RaidRiskMatrix({
       )}
       {/* Audit de simplicité (S3, « rien de vide ») : pas de matrice sans aucun risque affiché. */}
       {placed.size > 0 && (
-        <div className="risks-when" role="group" aria-label="Moment montré par la matrice">
-          <button type="button" className={`btn btn-sm ${isAfter ? 'btn-ghost' : 'btn-secondary'}`} aria-pressed={!isAfter} onClick={() => setShowAfter(false)}>
+        <div className="view-choice" role="group" aria-label="Moment montré par la matrice">
+          <button type="button" className="btn btn-secondary btn-sm" aria-pressed={!isAfter} onClick={() => setShowAfter(false)}>
             Avant traitement
           </button>
-          <button type="button" className={`btn btn-sm ${isAfter ? 'btn-secondary' : 'btn-ghost'}`} aria-pressed={isAfter} onClick={() => setShowAfter(true)}>
+          <button type="button" className="btn btn-secondary btn-sm" aria-pressed={isAfter} onClick={() => setShowAfter(true)}>
             Après traitement
           </button>
         </div>

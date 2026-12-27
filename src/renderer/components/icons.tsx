@@ -35,6 +35,8 @@ import {
   CircleX,
   ClipboardList,
   Clock,
+  CloudLightning,
+  CloudSun,
   Timer,
   Contact,
   Download,
@@ -79,6 +81,7 @@ import {
   SquareCheck,
   SquareKanban,
   Star,
+  Sun,
   Tag,
   TextAlignStart,
   TriangleAlert,
@@ -222,6 +225,9 @@ const SIGNS = {
   lock: Lock,
   timer: Timer,
   bell: Bell,
+  'weather-good': Sun,
+  'weather-watch': CloudSun,
+  'weather-bad': CloudLightning,
 } satisfies Record<string, LucideIcon>;
 
 /** Signe à côté d'un texte qui dit la même chose, ou d'un bouton dont l'état est annoncé (`aria-expanded`, `aria-sort`). */

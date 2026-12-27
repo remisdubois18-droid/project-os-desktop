@@ -18,7 +18,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { computeCommunicationPlan, type PlanCommunication, type PlanRow, type StakeholdersConfig } from '../../../core/stakeholders';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
-import { Button, FormField, Modal, Spinner } from '../../components/ui';
+import { Badge, Button, FormField, Modal, Spinner } from '../../components/ui';
 import { PageActions } from '../../components/page-actions';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -237,7 +237,7 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
                   </td>
                   <td>
                     {r.due ? formatDateFr(r.due) : <span className="muted">—</span>}
-                    {r.late && <span className="comm-plan-mention">en retard</span>}
+                    {r.late && <> <Badge tone="late">En retard</Badge></>}
                   </td>
                   {plan.communicationLabel && (
                     <td>

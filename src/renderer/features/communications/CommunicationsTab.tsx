@@ -396,7 +396,7 @@ function Editor({
         </p>
       )}
       {minutesLoading && <Spinner />}
-      <div className="comm-preview" data-comm="apercu" aria-label="Aperçu de la communication à copier">
+      <div className="comm-preview" role="group" data-comm="apercu" aria-label="Aperçu de la communication à copier">
         {rendered.html !== null ? (
           // HTML produit par le noyau : tout texte du projet y est échappé, aucune balise active.
           <div dangerouslySetInnerHTML={{ __html: rendered.html }} />

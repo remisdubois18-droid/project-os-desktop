@@ -15,7 +15,7 @@ import { NewDiagramDialog } from './NewDiagramDialog';
 import './diagrams.css';
 import { projectWritable } from '../../../core/domain/project-writable';
 
-const EMPTY_TEXT = 'Un schéma se dessine ici et se range parmi les documents du projet : chaque enregistrement fait une nouvelle version, les précédentes sont gardées. Un plan textuel accompagne toujours le dessin.';
+const EMPTY_TEXT = 'Un schéma se dessine ici et se range parmi les documents du projet\u00a0: chaque enregistrement fait une nouvelle version, les précédentes sont gardées. Un plan textuel accompagne toujours le dessin.';
 
 export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;

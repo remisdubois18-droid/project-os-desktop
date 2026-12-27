@@ -16,6 +16,7 @@
  * par une phrase) ; plier et déplier par un bouton (`GanttFold`), état de l'écran seulement ; aucun raccourci nouveau.
  */
 import { Sign } from '../../../components/icons';
+import { MenuButton } from '../../../components/Menu';
 import { MoreHelp } from '../../../components/MoreHelp';
 import { useFocusBack } from '../../../components/focus-back';
 import { afterLeaveGuards } from '../../../components/leave-guard';
@@ -781,14 +782,6 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                 </select>
               </label>
             )}
-            <button type="button" className="btn btn-link btn-sm" onClick={() => void exportMsp()} {...paused} title={M.EXPORT_MSP_HINT} data-testid="gantt-export-msp">
-              {M.EXPORT_MSP}
-            </button>
-            {canEdit && hasTeamRight(ctx.project, 'pilotage') && references.data !== null && capture === null && (
-              <button type="button" className="btn btn-link btn-sm" onClick={whenFree(() => setCapture(M.refDefaultName(toIsoDate(new Date()))))} {...paused} data-testid="gantt-ref-capture">
-                {M.REF_CAPTURE}
-              </button>
-            )}
             {canEdit && calendar !== null && links.data && !links.error && recalc === null && (
               <button type="button" ref={recalcOpen} className="btn btn-secondary btn-sm" onClick={whenFree(() => openRecalc('push'))} {...paused} data-testid="gantt-recalc-open">
                 {M.RESCHEDULE_BUTTON}
@@ -797,9 +790,21 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             <button type="button" className="btn btn-link btn-sm" onClick={() => ganttApi.current && scrollToToday(ganttApi.current, scalePlan.level)} disabled={shownRows.length === 0} data-testid="gantt-today">
               {M.TODAY_BUTTON}
             </button>
-            <button type="button" className="link-button gantt-help-toggle" aria-expanded={helpOpen} aria-controls={`gantt-help-${view.key}`} onClick={() => setHelpOpen((v) => !v)} data-testid="gantt-help-toggle">
-              {M.HELP_TOGGLE}
-            </button>
+            {/* D-648 : les gestes rares derrière « … », pour une seule ligne d'outils (D-522). */}
+            <MenuButton
+              bare
+              floating
+              size="sm"
+              label={<Sign kind="more" />}
+              ariaLabel={M.MORE_ACTIONS}
+              testId="gantt-more"
+              entries={[
+                ...(canEdit && hasTeamRight(ctx.project, 'pilotage') && references.data !== null && capture === null
+                  ? [{ key: 'reference', label: M.REF_CAPTURE, testId: 'gantt-ref-capture', onSelect: whenFree(() => setCapture(M.refDefaultName(toIsoDate(new Date())))) }]
+                  : []),
+                { key: 'msp', label: <span title={M.EXPORT_MSP_HINT}>{M.EXPORT_MSP}</span>, testId: 'gantt-export-msp', onSelect: whenFree(() => void exportMsp()) },
+              ]}
+            />
             {shownRows.length === 0 && scaleSelect}
           </div>
         }
@@ -816,18 +821,6 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           {M.CALENDAR_UNREAD}
         </p>
       )}
-      {/* F1 (UX-R01) : l'aide du planning, repliée ; ouverte par « Comment lire le planning ? » de la ligne d'outils. */}
-      <div id={`gantt-help-${view.key}`} className="gantt-help muted small" hidden={!helpOpen} data-testid="gantt-help">
-        {team.data && <p data-testid="gantt-calendar-sentence">{M.CALENDAR_SENTENCE}</p>}
-        <p data-testid="gantt-rule">
-          {M.RULE_SENTENCE} {hasPhases && `${M.PHASE_RULE} `}
-          {M.CRITICAL_LEGEND}
-        </p>
-        {isTree && <p data-testid="gantt-tree-sentence">{M.TREE_SENTENCE}</p>}
-        <p id={`gantt-hint-${view.key}`}>
-          {canEdit ? M.GANTT_CHART_HINT : readOnlySentence} {M.REF_LEGEND} {M.PROGRESS_LEGEND} {M.LIMIT_LEGEND}
-        </p>
-      </div>
       {capture !== null && (
         <form
           className="gantt-ref-capture"
@@ -1023,6 +1016,21 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       {canEdit && addType && <PlanQuickAdd typeLabel={`Nouvelle ligne (${addType.label.toLowerCase()})`} onAdd={addItem} />}
 
       <section className="gantt-list" aria-labelledby={`gantt-caption-${view.key}`}>
+        {/* F1 (UX-R01) : l'aide du planning, repliée ; ouverte par « Comment lire le planning ? » sous le diagramme (D-648). */}
+        <button type="button" className="link-button gantt-help-toggle" aria-expanded={helpOpen} aria-controls={`gantt-help-${view.key}`} onClick={() => setHelpOpen((v) => !v)} data-testid="gantt-help-toggle">
+          {M.HELP_TOGGLE}
+        </button>
+        <div id={`gantt-help-${view.key}`} className="gantt-help muted small" hidden={!helpOpen} data-testid="gantt-help">
+          {team.data && <p data-testid="gantt-calendar-sentence">{M.CALENDAR_SENTENCE}</p>}
+          <p data-testid="gantt-rule">
+            {M.RULE_SENTENCE} {hasPhases && `${M.PHASE_RULE} `}
+            {M.CRITICAL_LEGEND}
+          </p>
+          {isTree && <p data-testid="gantt-tree-sentence">{M.TREE_SENTENCE}</p>}
+          <p id={`gantt-hint-${view.key}`}>
+            {canEdit ? M.GANTT_CHART_HINT : readOnlySentence} {M.REF_LEGEND} {M.PROGRESS_LEGEND} {M.LIMIT_LEGEND}
+          </p>
+        </div>
         {/* Audit de simplicité (S3) : la phrase clavier repliée ; elle reste citée par la liste (aria-describedby). */}
         <MoreHelp label="Raccourcis clavier">
           <p id={`gantt-keys-${view.key}`}>{M.KEYBOARD_HINT}</p>
