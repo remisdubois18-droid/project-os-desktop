@@ -65,7 +65,7 @@ Cliquez un titre pour ouvrir la fiche. Changez une information directement dans 
 | Au centre | Responsable, échéance, priorité, début, étape, étiquettes, puis la description |
 | Plus bas | Totaux, liste à cocher, **Découpage**, **Dépendances**, éléments reliés, pièces jointes |
 | À droite | Commentaires, avancement, dates imposées, temps passé, répétition, historique, **Archiver**, provenance |
-| **Plus d’options**, en bas à droite | **Copier l’élément**, **Garder comme modèle de carte**, **Vers un autre projet…** et, sur une carte sans statut, ses boutons |
+| **Plus d’options**, en bas à droite | **Copier l’élément**, **Garder comme modèle de carte**, **Vers un autre projet…**, **Fusionner avec un doublon…** et, sur une carte sans statut, ses boutons |
 
 **À savoir :**
 
@@ -248,6 +248,7 @@ Pour changer plusieurs lignes d’un coup :
 **Changer l’échéance…** pose une nouvelle date, efface la date ou la décale d’un nombre de jours. Un nombre négatif l’avance.
 **Autres gestes** change une étiquette, l’étape, le parent ou une autre information, comme la priorité. Il met aussi à la corbeille.
 **Vers un autre projet…** y déplace ou y copie les lignes (voir [plus bas](#envoyer-un-élément-dans-un-autre-projet)).
+Avec deux lignes du même type, **Fusionner les deux…** en fait une seule (voir [plus bas](#fusionner-deux-éléments-en-double)).
 **Ne plus choisir** décoche toutes les lignes.
 
 **À savoir :**
@@ -738,6 +739,25 @@ Une tâche notée au mauvais endroit, ou qui change de projet, se déplace avec 
   projet d’origine, avec l’élément.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé dans l’autre projet.
 - Une réunion reste dans son projet.
+
+## Fusionner deux éléments en double
+
+La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l’autre contient. Un risque se fusionne de la même façon.
+
+1. Dans une liste, cochez les deux lignes, ouvrez **Autres gestes** et cliquez sur **Fusionner les deux…**.
+   Dans la fiche, dépliez **Plus d’options**, cliquez sur **Fusionner avec un doublon…**, puis choisissez l’autre élément.
+2. Choisissez **Lequel garder ?**. L’autre part à la corbeille.
+3. Quand les deux ne disent pas la même chose, choisissez la bonne valeur. Un long texte ou une liste de choix peut garder les deux.
+4. Lisez ce qui suit et ce qui ne suit pas, puis cliquez sur **Fusionner**.
+
+- **Ce qui suit** : les informations qui manquaient, les étiquettes, les cases à cocher, les commentaires avec leur auteur et leur date,
+  les pièces jointes, les personnes affectées, les liens et les sous-éléments.
+- **Ce qui reste** : l’historique, l’avancement, le reste à faire, les rappels et les points de réunion de l’élément retiré.
+  Ils partent avec lui à la corbeille.
+- L’élément gardé conserve son statut.
+- Le temps passé ne change pas d’élément. L’application vous fait donc garder celui qui en a. Si les deux en ont, elle refuse et le dit.
+- **Annuler**, dans le message, défait tout, tant que rien n’a changé depuis. Chaque commentaire recopié laisse alors une ligne « supprimé ».
+- Les deux éléments doivent être du même type. Une réunion, un document ou une décision ne se fusionne pas.
 
 ## Dupliquer un projet
 
