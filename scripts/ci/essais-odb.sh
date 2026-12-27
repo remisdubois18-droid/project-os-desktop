@@ -55,6 +55,10 @@ ESSAI_ENV="GITHUB_STEP_SUMMARY=resume.md" preuve dans node scripts/ci/essais-ign
 ecran=$(mktemp)
 preuve dans node scripts/build.mjs || code=1
 ESSAI_ENV="PROJECT_OS_ODB_TEST_RUNTIME=/" preuve dans node scripts/run-e2e.mjs tests/e2e/imports-odb.spec.ts --trace off 2>&1 | tee "$ecran" || code=1
-grep -Eq '^ *2 passed' "$ecran" || { echo "Écran d'import ODB : deux parcours réussis attendus."; code=1; }
+grep -Eq '^ *2 passed' "$ecran" || {
+  echo "Écran d'import ODB : deux parcours réussis attendus. État de l'écran à l'échec :"
+  sudo find "$projet/test-results/artifacts" -name error-context.md -exec sed '/^# Test source/,$d' {} + || true
+  code=1
+}
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -s "$projet/resume.md" ]; then cat "$projet/resume.md" >> "$GITHUB_STEP_SUMMARY"; fi
 exit "$code"
