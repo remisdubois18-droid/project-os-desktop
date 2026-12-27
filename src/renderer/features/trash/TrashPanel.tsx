@@ -326,7 +326,7 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
       <h2 className="trash-heading sr-only" tabIndex={-1} ref={heading}>
         Éléments supprimés
       </h2>
-      <div className="trash-scope-switch" role="group" aria-label="Portée de la liste">
+      <div className="view-choice" role="group" aria-label="Portée de la liste">
         <Button variant="secondary" size="sm" aria-pressed={scope === 'project'} onClick={() => setScope('project')}>
           Ce projet
         </Button>

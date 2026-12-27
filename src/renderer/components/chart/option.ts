@@ -29,6 +29,8 @@ function decal(rank: number, color: string): Record<string, unknown> {
 }
 
 const CATEGORY_LABEL_WIDTH = 160;
+/** Petit graphique d'un encart : « Montant commandé » passe sur deux lignes au lieu de toucher son voisin. */
+const COMPACT_LABEL_WIDTH = 62;
 const LEGEND_LINE = 24;
 
 /** Barres mises bout à bout (D-577) : aucun nombre sur les morceaux, le total au bout du dernier morceau dessiné. */
@@ -66,7 +68,7 @@ export function buildOption(model: ChartModel, colors: ChartColors, { compact = 
     data: model.categories,
     axisLine: { lineStyle: { color: colors.axis } },
     axisTick: { show: false },
-    axisLabel: { color: colors.text, interval: model.manyCategories ? 'auto' : 0, hideOverlap: model.manyCategories === true, overflow: 'truncate', width: model.horizontal ? CATEGORY_LABEL_WIDTH : undefined },
+    axisLabel: { color: colors.text, interval: model.manyCategories ? 'auto' : 0, hideOverlap: model.manyCategories === true, overflow: compact ? 'break' : 'truncate', width: model.horizontal ? CATEGORY_LABEL_WIDTH : compact ? COMPACT_LABEL_WIDTH : undefined },
   };
   const valueAxis = {
     type: 'value',

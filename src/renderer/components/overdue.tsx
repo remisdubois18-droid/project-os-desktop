@@ -7,7 +7,7 @@ import type { Item } from '../../core/contracts/entities';
 import type { MethodDefinition } from '../../core/contracts/method';
 import { computeCockpit } from '../../core/domain/cockpit';
 import { toIsoDate } from '../../core/domain/dates';
-import { lateText } from '../../core/domain/late-days';
+import { lateShort, lateText } from '../../core/domain/late-days';
 import { findState, findWorkflow } from '../../core/domain/method-model';
 import { Sign } from './icons';
 import { useLateCount } from './late-days';
@@ -50,14 +50,20 @@ export function OverdueTag({ compact = false, ...late }: LateProps & { compact?:
   );
 }
 
-/** « 12 jours de retard » pour l'œil, « En retard » pour la lecture ; sans échéance passée, « En retard » pour les deux. */
-export function LateWords({ due, who, projectId, today = toIsoDate(new Date()) }: LateProps & { today?: string }) {
+/** « 12 jours de retard » pour l'œil, « En retard » pour la lecture ; sans échéance passée, « En retard » pour les deux. `short` : « 12 j de retard », la phrase au survol (case du calendrier). */
+export function LateWords({ due, who, projectId, today = toIsoDate(new Date()), short = false }: LateProps & { today?: string; short?: boolean }) {
   const count = useLateCount();
   const late = due ? count(due, today, who, projectId) : null;
   const days = late?.days ?? 0;
   return (
     <>
-      {late && days > 0 && <span aria-hidden="true">{lateText(late)}</span>}
+      {late && days > 0 && !short && <span aria-hidden="true">{lateText(late)}</span>}
+      {late && days > 0 && short && (
+        <span aria-hidden="true" className="late-short" title={lateText(late)}>
+          <Sign kind="late" />
+          {lateShort(late).days} <span className="late-short-word">{lateShort(late).word}</span>
+        </span>
+      )}
       <span className={days > 0 ? 'sr-only' : undefined}>En retard</span>
     </>
   );

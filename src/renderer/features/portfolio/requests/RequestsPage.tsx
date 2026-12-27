@@ -125,7 +125,7 @@ export function RequestsPage() {
       ) : (
         <>
           <div className="demand-toolbar">
-            <span role="group" aria-label="Présentation" className="demand-views">
+            <span role="group" aria-label="Présentation" className="view-choice">
               <Button size="sm" aria-pressed={view === 'list'} onClick={() => choose('list')}>
                 Liste
               </Button>

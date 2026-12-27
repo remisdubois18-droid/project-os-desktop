@@ -71,6 +71,7 @@ describe('G-planning-13 : renvois à une rubrique', () => {
   const change = { key: 'demande', label: 'Demande', traits: ['change'], fields: [], roles: {} };
   const hint = async (def: MethodDefinition) => {
     await screen.open([item(1, 'Poncer', '2027-01-04', '2027-01-05')], [], def);
+    await screen.person.click(screen.button('Autres gestes sur le planning'));
     await screen.person.click(screen.button('Enregistrer une référence'));
     return screen.part('gantt-ref-capture-form')!.querySelector('p')!.textContent;
   };

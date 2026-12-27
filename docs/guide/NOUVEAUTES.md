@@ -92,6 +92,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Planning et calendrier
 
 - Dans le tableau à gauche du Gantt, changez titre, responsable, dates, durée et avancement d’un clic. La ligne du bas ajoute une tâche.
+- Les outils du Gantt tiennent sur une ligne. « … » enregistre une référence et exporte vers Microsoft Project.
 - L’échelle s’adapte à la durée du projet. Vous pouvez aussi la choisir : par jour, par semaine ou par mois.
 - « Dates imposées », dans une fiche, fixe un début au plus tôt ou une fin au plus tard. Une date limite prévient sans rien bloquer.
 - « Pourquoi cette date ? » dit ce qui retient une tâche. Dans le Gantt, « Recalculer le planning… » replace les tâches après votre accord.
@@ -238,7 +239,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Les volets : Tableau de bord, Tâches, Planning, Risques et décisions, Réunions et communication, Budget et achats, Documents, Fiche projet.
 - Le rouge et une main signalent un blocage. Le jaune signale un retard, écrit en jours.
 - Paramètres › Apparence règle le thème et la taille du texte : normale, grande ou très grande.
-- Chaque page a un seul bouton bleu, pour son action principale. Le reste est sous « Autres gestes », et les explications sous « En savoir plus ».
+- Chaque page a un seul bouton plein, pour son action principale, toujours à droite du titre. Le reste est sous « Autres gestes » ou « … ».
+- Une page encore vide montre un dessin et une phrase, partout de la même façon. Les explications longues sont repliées.
+- Avec le thème sombre, l’application s’ouvre directement en sombre, sans éclair blanc.
 - Les mots sont plus simples et partout les mêmes : « Statut », « Décisions à prendre », « 3 jours de retard ».
 - Une dépendance se lit « élément qui attend » et « élément attendu ». Un rapport se compose d’encarts.
 

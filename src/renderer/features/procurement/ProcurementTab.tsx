@@ -25,6 +25,8 @@ import type { ProjectContext } from '../types';
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { lateDays } from '../../../core/domain/late-days';
 import { useLateCount } from '../../components/late-days';
+import { MoreHelp } from '../../components/MoreHelp';
+import { PageActions } from '../../components/page-actions';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
 
@@ -237,28 +239,37 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   const others = s.alerts.filter((a) => !s.contracts.some((c) => c.id === a.itemId));
   return (
     <div className="finance procurement" data-procurement="onglet">
-      <div className="finance-toolbar">
-        {writable &&
-          // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
-          [...s.types.contracts, ...s.types.suppliers].map((t, i) => (
+      {writable && (
+        <PageActions>
+          {/* S2 (audit de simplicité) : un seul bouton plein, le premier type ; les autres en boutons ordinaires. */}
+          {[...s.types.contracts, ...s.types.suppliers].map((t, i) => (
             <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.typeKey)}>
               Nouvel élément : {t.label}
             </Button>
           ))}
-        {writable &&
-          s.types.pieces
+          {s.types.pieces
             .filter((t) => !t.contractField)
             .map((t) => (
               <Button key={t.typeKey} onClick={() => ctx.createItem(t.typeKey)}>
                 Nouvel élément : {t.label}
               </Button>
             ))}
-      </div>
-      <p className="small muted">
+        </PageActions>
+      )}
+      <MoreHelp lead="Une alerte de seuil est à vérifier par une personne.">
+      <p>
         Le registre des marchés (liste, impression, export) est la rubrique voisine quand la méthode le prévoit. Montants additionnés tels que saisis (aucune
         conversion HT ou TTC). Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».
         {!s.budgetLinked && ' Les montants ne sont pas comparés au budget : la méthode de ce projet ne relie pas les commandes et les factures à une ligne budgétaire.'}
       </p>
+      <ul className="finance-explain" data-procurement="explications">
+        {s.explanations.map((e) => (
+          <li key={e.key}>
+            <strong>{e.label} :</strong> {e.text}
+          </li>
+        ))}
+      </ul>
+      </MoreHelp>
       {s.alerts.length > 0 && (
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="procurement-alerts-title" data-procurement="alertes">
         <h2 id="procurement-alerts-title">Alertes ({s.alerts.length})</h2>
@@ -275,7 +286,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
       </section>
       )}
       {s.contracts.length === 0 ? (
-        <p className="muted">Aucun marché ni contrat dans ce projet.</p>
+        <EmptyState title="Aucun marché ni contrat dans ce projet">Les alertes et les montants paraissent dès le premier marché.</EmptyState>
       ) : (
         s.contracts.map((c) => <ContractCard key={c.id} c={c} s={s} ctx={ctx} writable={writable} notice={noticeText(c, today)} />)
       )}
@@ -296,17 +307,6 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
         </section>
       )}
       {others.length > 0 && <p className="small muted">{plural(others.length, 'alerte porte', 'alertes portent')} sur une pièce : voir la liste des alertes.</p>}
-      <section className="finance-block" data-procurement="explications">
-        <MoreHelp label="Comment ces résultats sont calculés">
-        <ul className="finance-explain">
-          {s.explanations.map((e) => (
-            <li key={e.key}>
-              <strong>{e.label} :</strong> {e.text}
-            </li>
-          ))}
-        </ul>
-        </MoreHelp>
-      </section>
     </div>
   );
 }

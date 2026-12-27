@@ -72,13 +72,19 @@ Exceptions : une feuille d'impression s'écrit en points (`print.css`) ; `font-s
 
 - **Bouton** : `.btn-primary` (l'action de la page), `.btn-secondary`, `.btn-ghost` (dans une ligne d'outils), `.btn-danger`
   (effacer, retirer) ; `.btn-sm` dans une liste. Jamais deux boutons principaux côte à côte.
-- **Bouton indisponible** : fond `--surface-2`, texte `--muted`, contour en pointillé, sans transparence
+- **Place du geste principal** : à droite du titre de la page, sur tous les écrans (D-646). Dans une rubrique d'un projet, écrire les boutons
+  dans `<PageActions>` (`components/page-actions.tsx`) : ils se posent dans l'en-tête. Les gestes rares vont derrière « … » (`MenuButton`).
+- **Choix entre des vues** : `.view-choice` autour de boutons à `aria-pressed` ; le choix en cours est blanc, cerclé (D-646).
+- **Bouton indisponible** : fond `--surface-2`, texte `--muted`, contour fin `--border`, sans transparence
   (`.btn-ghost` : texte `--muted` seulement). La raison est écrite à côté ou
   reliée par `aria-describedby`.
 - **Champ** : libellé au-dessus, précision dessous (`.hint`), erreur sous le champ (`.field-error`).
 - **Pastille** : `.badge` et ses variantes d'état ; le mot de l'état est toujours écrit.
 - **Bandeau** : `.banner-info`, `.banner-warning`, `.banner-error`, pour ce qui concerne l'écran affiché.
-- **État vide** : `.empty`, un petit dessin, une phrase et au plus une action, sans cadre (D-519).
+- **État vide** : `.empty` (`EmptyState`), un petit dessin, une phrase et au plus une action, sans cadre (D-519). Une page vide ne se
+  contente jamais d'une phrase grise ; le dessin se retire quand un formulaire est ouvert (D-646).
+- **Retard** : « 12 jours de travail de retard » en toutes lettres ; « 12 j de retard » là où la place manque (carte, case du calendrier),
+  avec la phrase entière au survol (D-647).
 - **Fenêtre** : `.modal`, titre en 20 px sans trait dessous, un trait fin au-dessus des boutons, action principale à droite ;
   le fond est assombri, pas flouté (D-519).
 - **Ligne d'un tableau** : le survol ne recouvre jamais la couleur d'une ligne en erreur ou choisie.
@@ -97,7 +103,7 @@ Une seule famille (`lucide-react`), déclarée dans `src/renderer/components/ico
 4. Toujours cachée aux lecteurs d'écran : le texte porte le nom.
    Dessin : `components/frise-drawing.tsx` seulement (accueil et écrans vides), dans les couleurs du thème, sans mot, caché de
    même ; jamais de rouge ni de jaune, réservés au blocage et au retard.
-5. Un caractère (▸, ▾, ✓, ⌕, ✕) ne sert jamais d'icône : il change de dessin d'un poste à l'autre.
+5. Un caractère (▸, ▾, ✓, ⌕, ✕, ⛅) ne sert jamais d'icône : il change de dessin d'un poste à l'autre.
 
 ## 7. Dates
 

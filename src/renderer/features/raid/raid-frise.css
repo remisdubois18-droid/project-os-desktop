@@ -35,7 +35,6 @@
 .risks-under-matrix { font-size: var(--size-small); }
 
 /* D-570 : avant ou après traitement, coût probable, évolution. */
-.risks-when { display: flex; gap: var(--space-1); }
 .raid-opportunity { color: var(--success); font-weight: var(--weight-strong); }
 .risks-explain { margin-top: var(--space-2); }
 .risks-explain > :not(summary) { margin-top: var(--space-3); }
