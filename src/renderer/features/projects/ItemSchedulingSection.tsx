@@ -169,7 +169,7 @@ interface Draft {
 /** Ce que le formulaire enregistrerait. */
 const schedulingIn = (d: Draft): TaskScheduling => ({ constraint: d.type === '' ? null : { type: d.type, date: needsDate(d.type) ? d.date || null : null }, deadline: d.deadline || null });
 
-export function ItemSchedulingSection({ item, def, items }: { item: Item; def: MethodDefinition; items: readonly Item[] }) {
+export function ItemSchedulingSection({ item, def, items, readOnly = false }: { item: Item; def: MethodDefinition; items: readonly Item[]; /** Fiche en consultation : ce qui est imposé et pourquoi, sans rien changer. */ readOnly?: boolean }) {
   const now = schedulingOf(item);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -212,7 +212,7 @@ export function ItemSchedulingSection({ item, def, items }: { item: Item; def: M
     });
   };
   // Cette section ne s'enregistre pas toute seule, contrairement au reste de la fiche : sa saisie se garde comme celle d'un formulaire (planning-11).
-  useDirtyGuard(() => draft !== null && (JSON.stringify(schedulingIn(draft)) !== JSON.stringify(now) || form.current?.checkValidity() === false), save);
+  useDirtyGuard(() => draft !== null && !readOnly && (JSON.stringify(schedulingIn(draft)) !== JSON.stringify(now) || form.current?.checkValidity() === false), save);
   if (!showsScheduling(def, item)) return null;
   const parent = items.some((i) => i.parentId === item.id && !i.deletedAt);
   return (
@@ -224,14 +224,16 @@ export function ItemSchedulingSection({ item, def, items }: { item: Item; def: M
       {parent && now.constraint && (
         <p className="small">
           {SCHEDULING_IDLE}{' '}
-          <button type="button" className="btn btn-link btn-sm" disabled={busy} onClick={() => void act(async () => void (await call('items.setScheduling', { id: item.id, constraint: null, deadline: now.deadline })))}>
-            Retirer la contrainte
-          </button>
+          {!readOnly && (
+            <button type="button" className="btn btn-link btn-sm" disabled={busy} onClick={() => void act(async () => void (await call('items.setScheduling', { id: item.id, constraint: null, deadline: now.deadline })))}>
+              Retirer la contrainte
+            </button>
+          )}
         </p>
       )}
-      {draft === null ? (
+      {draft === null || readOnly ? (
         <p className="item-scheduling-actions">
-          {!item.deletedAt && (
+          {!item.deletedAt && !readOnly && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDraft({ type: now.constraint?.type ?? '', date: now.constraint?.date ?? '', deadline: now.deadline ?? '' })} data-testid="item-scheduling-open">
               {SCHEDULING_EDIT}
             </button>

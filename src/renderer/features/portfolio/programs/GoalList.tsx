@@ -4,6 +4,7 @@ import { formatDateFr } from '../../../../core/domain/dates';
 import { goalStatus, goalValue, sortGoals, type GoalStatus } from '../../../../core/portfolio/goals';
 import { Avatar } from '../../../components/Avatar';
 import { Sign } from '../../../components/icons';
+import { useLateCount } from '../../../components/late-days';
 import { ProgressBar } from '../../../components/progress-bar';
 
 export function GoalTag({ status }: { status: GoalStatus }) {
@@ -16,10 +17,11 @@ export function GoalTag({ status }: { status: GoalStatus }) {
 }
 
 export function GoalList({ goals, today, programName, onOpen }: { goals: readonly PortfolioGoal[]; today: string; programName?: (g: PortfolioGoal) => string; onOpen: (g: PortfolioGoal) => void }) {
+  const countLate = useLateCount();
   return (
     <ul className="goal-list">
       {sortGoals(goals, today).map((g) => {
-        const s = goalStatus(g, today);
+        const s = goalStatus(g, today, countLate);
         const from = programName?.(g);
         return (
           <li key={g.id} data-objectif={g.title}>

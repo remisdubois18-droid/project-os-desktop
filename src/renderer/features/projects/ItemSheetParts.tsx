@@ -3,16 +3,20 @@ import { useState, type KeyboardEvent } from 'react';
 import type { LabelState } from '../../../core/contracts/api/labels';
 import type { HistoryEvent, Item, ProjectTeamRights } from '../../../core/contracts/entities';
 import { dayNumber, toIsoDate } from '../../../core/domain/dates';
+import type { WorkflowStateDef } from '../../../core/contracts/method';
+import { advisedDays, stayText, staysTooLong } from '../../../core/domain/state-stay';
 import { labelsOfItem } from '../../../core/domain/labels';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { shortDay } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
-import { lateDaysText } from '../../components/overdue';
+import { useLateCount } from '../../components/late-days';
+import { lateText } from '../../../core/domain/late-days';
 import { KanbanLabelChips } from './views/KanbanLabelChips';
 import { KanbanLabelsDialog } from './views/KanbanLabelsDialog';
 import { blockedReason } from './views/use-blocked-since';
+import './state-advice.css';
 
 export { blockedReason };
 
@@ -40,9 +44,29 @@ export function ItemBlockedBox({ item, events }: { item: Item; events: readonly 
   );
 }
 
-/** « 12 jours de retard », sous l'échéance. */
-export function LateDays({ due }: { due: string }) {
-  return <p className="item-late">{lateDaysText(dayNumber(toIsoDate(new Date())) - dayNumber(due))}</p>;
+/** Consigne du statut et temps passé dedans (D-632). `whole` : l'historique est entier, donc un élément jamais déplacé date de sa création. */
+export function ItemStateAdvice({ item, state, events, whole }: { item: Item; state: WorkflowStateDef; events: readonly HistoryEvent[] | undefined; whole: boolean }) {
+  const advised = advisedDays(state);
+  if (!state.description && !advised) return null;
+  const today = toIsoDate(new Date());
+  const moved = events?.some((e) => e.action === 'transitioned' && e.entityId === item.id);
+  const days = blockedReason(item, events ?? [], today).days ?? (events && whole && !moved ? Math.max(0, dayNumber(today) - dayNumber(toIsoDate(new Date(item.createdAt)))) : null);
+  const late = staysTooLong(state, days);
+  return (
+    <div className="item-state-advice" data-testid="item-state-advice">
+      {state.description && <p>{state.description}</p>}
+      {advised && days !== null && (
+        <p className={late ? 'item-stay is-late' : 'item-stay'}>
+          {late && <Sign kind="warning" />} {stayText(days, advised)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** « 12 jours de travail de retard », sous l'échéance. */
+export function LateDays({ due, who }: { due: string; who: string | null }) {
+  return <p className="item-late">{lateText(useLateCount()(due, toIsoDate(new Date()), who))}</p>;
 }
 
 const LABELS = 'Étiquettes';

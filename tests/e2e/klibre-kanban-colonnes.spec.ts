@@ -231,7 +231,7 @@ test('clavier seul : les commandes de colonne ont une voie sans glisser, avec le
   await expect(panel(page)).toBeHidden();
   await expect(openButton).toBeFocused();
 
-  // Monter / descendre : le focus reste sur la commande utilisée ; en bout de liste elle se désactive, le focus passe à l'autre.
+  // Monter / descendre : le focus reste sur la commande utilisée ; en bout de liste elle ne fait plus rien, mais garde le focus.
   await page.keyboard.press('Enter'); // ouvre le menu du tableau
   await page.keyboard.press('Enter'); // « Colonnes… » (première entrée) ouvre la fenêtre
   await expect(panel(page)).toBeVisible();
@@ -241,7 +241,8 @@ test('clavier seul : les commandes de colonne ont une voie sans glisser, avec le
   await page.keyboard.press('Enter');
   await expect.poll(() => headers(page)).toEqual(['En cours', 'À faire', 'Bloquée', 'Terminée', 'Annulée']);
   await expect(up).toBeDisabled();
-  await expect(down).toBeFocused();
+  await expect(up).toBeFocused();
+  await down.focus();
   await page.keyboard.press('Enter');
   await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
   await expect(down).toBeFocused();

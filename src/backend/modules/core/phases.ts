@@ -201,6 +201,17 @@ const toDecision = (r: DecisionRow): MilestoneDecision => ({
 export class PhaseService {
   constructor(private readonly s: WorkspaceSession) {}
 
+  /** Calculs déjà faits pendant la lecture en cours (`overview`), par projet lu ; null hors de cette lecture, donc jamais gardés d'un appel à l'autre. */
+  private reading: WeakMap<Project, { left?: Map<string, LeftBehindEffect>; rules?: RuleResolution; versions?: RuleVersionChange[]; items?: Item[] }> | null = null;
+
+  /** Rend le calcul déjà fait pour ce projet dans la lecture en cours, sinon le fait. Rien ne s'écrit pendant `overview`. */
+  private once<K extends 'left' | 'rules' | 'versions' | 'items', V>(project: Project, key: K, compute: () => V): V {
+    if (!this.reading) return compute();
+    let done = this.reading.get(project) as Partial<Record<K, V>> | undefined;
+    if (!done) this.reading.set(project, (done = {}) as object);
+    return (done[key] ??= compute());
+  }
+
   /** Crée l'état des phases d'un projet : la première devient courante. */
   initialize(projectId: string, def: MethodDefinition, now: string): void {
     def.phases.forEach((p, i) => {
@@ -266,7 +277,7 @@ export class PhaseService {
   /** `decide` : une décision ne se prend pas s'il y a une fiche abîmée ; l'écran, lui, montre le reste. */
   private checkContext(project: Project, def: MethodDefinition, phaseKey: string | null, decide = false): CheckContext {
     const p = { projectId: project.id };
-    return { def, items: decide ? this.s.items.list(p) : this.s.items.listReadable(p), projectName: project.name, projectFields: project.fields, phaseKey };
+    return { def, items: decide ? this.s.items.list(p) : this.once(project, 'items', () => this.s.items.listReadable(p)), projectName: project.name, projectFields: project.fields, phaseKey };
   }
 
   /** `record` : texte gardé avec une décision (raison d'un document manquant sans rien des pièces, `documentEvidence`). */
@@ -288,6 +299,10 @@ export class PhaseService {
    * document ou de réunion, tout reste attendu jusqu'à fourniture, reporté au prochain point puis à la clôture (décision d'ORCH, relance 1, Z9).
    */
   private leftBehind(project: Project): Map<string, LeftBehindEffect> {
+    return this.once(project, 'left', () => this.leftBehindOf(project));
+  }
+
+  private leftBehindOf(project: Project): Map<string, LeftBehindEffect> {
     const rows = this.s.db.all<{ id: string; element_key: string; element_label: string; decision: LeftBehindDecision; from_version: string; decided_by: string; decided_at: string; reverted_at: string | null; migration_at: string }>(
       `SELECT r.id, r.element_key, r.element_label, r.decision, r.from_version, r.decided_by, r.decided_at, m.reverted_at AS reverted_at, m.at AS migration_at
        FROM migration_resolutions r JOIN project_migrations m ON m.id = r.migration_id WHERE r.project_id = ? ORDER BY r.decided_at, r.element_key, r.id`,
@@ -404,6 +419,10 @@ export class PhaseService {
    * enregistrées et l'historique daté des réponses ; n'écrit rien. Une méthode sans règle : aucune lecture de l'historique.
    */
   private ruleResolution(project: Project): RuleResolution {
+    return this.once(project, 'rules', () => this.ruleResolutionOf(project));
+  }
+
+  private ruleResolutionOf(project: Project): RuleResolution {
     const model = this.s.methods.model(project.methodKey, project.methodVersion);
     const def = model.definition;
     const left = this.leftBehind(project);
@@ -431,6 +450,10 @@ export class PhaseService {
 
   /** Changements de version de la méthode du projet (événement « migrated » du projet), du plus ancien au plus récent, avec le modèle d'avant. */
   private versionChanges(project: Project): RuleVersionChange[] {
+    return this.once(project, 'versions', () => this.versionChangesOf(project));
+  }
+
+  private versionChangesOf(project: Project): RuleVersionChange[] {
     const rows = this.s.db.all<{ at: string; changes: string }>(
       `SELECT at, changes FROM events WHERE project_id = ? AND entity_kind = 'project' AND action = 'migrated' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,
       project.id,
@@ -495,6 +518,15 @@ export class PhaseService {
   }
 
   overview(projectId: string): PhaseOverview {
+    this.reading = new WeakMap();
+    try {
+      return this.overviewOf(projectId);
+    } finally {
+      this.reading = null;
+    }
+  }
+
+  private overviewOf(projectId: string): PhaseOverview {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
     const { rows, current: currentKey } = this.effective(project, def);
@@ -529,7 +561,7 @@ export class PhaseService {
   }
 
   /** Rôles tenus (personne attribuée) : la lecture de toujours ; un rôle vidé qui ne garde que ses absences n'y figure pas. */
-  private assignments(projectId: string): Record<string, RoleAssignment> {
+  assignments(projectId: string): Record<string, RoleAssignment> {
     return Object.fromEntries(Object.entries(this.storedRoles(projectId)).filter((e): e is [string, RoleAssignment] => typeof e[1].person === 'string' && e[1].person !== ''));
   }
 

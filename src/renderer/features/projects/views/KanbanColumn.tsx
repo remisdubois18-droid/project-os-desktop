@@ -62,6 +62,8 @@ export interface CardFacts extends Partial<CardRights> {
   cover: CardCover | undefined;
   /** Jours passés dans le statut d'aujourd'hui, si la carte doit le dire. */
   since: number | undefined;
+  /** Durée conseillée dépassée dans ce statut (D-632). */
+  advised: number | undefined;
   /** Choisie dans le mode « Choisir des cartes » ; `undefined` hors du mode. */
   chosen: boolean | undefined;
 }

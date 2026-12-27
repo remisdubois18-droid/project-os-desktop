@@ -14,10 +14,12 @@ import { isRollupColumn, rollupColumn } from '../../../../core/domain/rollups';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { viewCellText } from '../../../../core/domain/view-table';
-import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
+import { formatDateFr } from '../../../../core/domain/dates';
+import { lateText } from '../../../../core/domain/late-days';
 import { nearDay } from '../../../components/dates';
 import { Sign } from '../../../components/icons';
-import { lateDaysText, OverdueTag } from '../../../components/overdue';
+import { useLateCount } from '../../../components/late-days';
+import { OverdueTag } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import { dateOf, roleOf } from './common';
 import { KanbanArchiveButton } from './KanbanArchivePanel';
@@ -33,6 +35,7 @@ import { ModuleCellView } from './module-columns';
 import { stepMention } from './use-board-state';
 import type { CardCount } from './use-card-counts';
 import { DATE_PASSED } from './kanban-dates-messages';
+import '../state-advice.css';
 
 export interface KanbanCardProps {
   item: Item;
@@ -82,14 +85,17 @@ export interface KanbanCardProps {
   compact?: boolean;
   cover?: CardCover | undefined;
   since?: number | undefined;
+  /** Durée conseillée, quand la carte l'a dépassée (D-632). */
+  advised?: number | undefined;
   /** Tableau qui réunit plusieurs projets (D-614) : code du projet, et son nom entier. */
   project?: { code: string; name: string } | undefined;
 }
 
-export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onPick, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice, menu, hidden = HIDDEN_BY_DEFAULT, extraFields = [], compact = false, cover, since, project }: KanbanCardProps) {
+export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onPick, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice, menu, hidden = HIDDEN_BY_DEFAULT, extraFields = [], compact = false, cover, since, advised, project }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
+  const countLate = useLateCount();
   const priorityField = type?.roles?.priority ? type.fields.find((f) => f.key === type.roles?.priority) : undefined;
   const priority = priorityField ? i.fields[priorityField.key] : undefined;
   const descriptionKey = type?.roles?.description;
@@ -188,7 +194,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
         {due && show('due') ? (
           <span className={`kanban-card-due${overdue && !blocked ? ' is-late' : ''}`} title={`Échéance ${formatDateFr(due)}`}>
             <Sign kind="late" />
-            <span aria-hidden="true">{overdue && !blocked ? lateDaysText(dayNumber(today) - dayNumber(due)) : nearDay(due, today)}</span>
+            <span aria-hidden="true">{overdue && !blocked ? lateText(countLate(due, today, assignee ? String(assignee) : null, i.projectId)) : nearDay(due, today)}</span>
             <span className="sr-only">Échéance {formatDateFr(due)}</span>
           </span>
         ) : null}
@@ -202,7 +208,12 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
             {DATE_PASSED}
           </span>
         ) : null}
-        {since !== undefined ? <span className="kanban-card-since">{since === 0 ? 'Arrivée aujourd’hui' : `Ici depuis ${plural(since, 'jour', 'jours')}`}</span> : null}
+        {since !== undefined ? (
+          <span className={advised ? 'kanban-card-since is-long' : 'kanban-card-since'}>
+            {advised && <Sign kind="warning" />} {since === 0 ? 'Arrivée aujourd’hui' : `Ici depuis ${plural(since, 'jour', 'jours')}`}
+            {advised && `, ${advised} ${advised > 1 ? 'conseillés' : 'conseillé'}`}
+          </span>
+        ) : null}
         {priority && show('priority') ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
         {computedKeys.filter((key) => !isRollupColumn(key)).map((key) => (
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />

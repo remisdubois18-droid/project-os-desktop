@@ -7,7 +7,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, isIsoDate } from '../domain/dates';
 import { findType, stateCategory } from '../domain/method-model';
 import { actionTypeKeys, CHAIN_LINK_KIND, firstDraft, linkedDraft, linksByItem, type ItemDraft } from '../raid/treatments';
-import { SOON_DAYS } from '../reminders/work';
+import { assigneeOf, SOON_DAYS } from '../reminders/work';
 import type { ChangesConfig } from './config';
 import type { ChangeImpacts, ChangeRow, ImpactAxis, ImpactTotal } from './impacts';
 
@@ -15,10 +15,12 @@ export interface ChangeFollowUp {
   /** `rank` : place dans la liste de la méthode, de la plus faible à la plus forte ; `top` : la plus forte. */
   urgency: { label: string; rank: number; top: boolean } | null;
   due: string | null;
+  /** Responsable de la demande : ses jours de travail comptent le retard de la réponse. */
+  owner: string | null;
   decider: string | null;
   /** Jours depuis la création de la demande. */
   age: number;
-  /** Jours de retard de la réponse (demande en attente seulement). */
+  /** Jours de retard de la réponse (demande en attente seulement), en jours du calendrier : pour trier et compter ; les écrans disent `LateCounter`. */
   late: number;
   /** Jours avant la réponse attendue, si elle est proche ; sinon `null`. */
   soon: number | null;
@@ -59,6 +61,7 @@ export function changeFollowUps(def: MethodDefinition, config: ChangesConfig | n
     out.set(row.id, {
       urgency: rank < 0 ? null : { label: options[rank]!.label, rank, top: rank === options.length - 1 && options.length > 1 },
       due,
+      owner: assigneeOf(def, item),
       decider: typeof decider === 'string' && decider.trim() ? decider.trim() : null,
       age: created ? Math.max(0, dayNumber(today) - dayNumber(created)) : 0,
       late: left !== null && left < 0 ? -left : 0,

@@ -101,6 +101,8 @@ export function targetOf(path: string | undefined): PathTarget {
     case 'durationUnit':
       return { tab: 'phases', phasesItem: 'durations', ids: [...ids, 'studio-duration-unit'] };
     case 'modules':
+      // D-634 : les automatismes proposés se règlent sous les statuts.
+      if (seg[1] === 'flows') return { tab: 'workflows', ids };
       return { tab: 'modules', ids };
     default:
       return { tab: 'general', ids };

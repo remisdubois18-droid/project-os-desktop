@@ -5,7 +5,10 @@
  * partie de `MethodDefinitionView` est un bloc replié dont le titre dit le nombre ; aucun nom interne (nom court de la
  * méthode, des types, des champs) n'est montré d'emblée : ils sont rangés dans « Détails techniques », replié.
  */
-import { rollupDetails, viewStartWords } from '../../../core/studio/method-words';
+import { WorkflowDrawing } from './WorkflowSchema';
+import { flowText, methodFlows } from '../../../core/domain/method-flows';
+import { reservationWords } from '../../../core/domain/passage-who';
+import { rollupDetails, stateAdvice, viewStartWords } from '../../../core/studio/method-words';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { describeCondition, describeConditions } from '../../../core/studio/condition-builder';
@@ -140,16 +143,18 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
         {def.workflows.map((w) => {
           const fields = def.objectTypes.filter((t) => t.workflow === w.key).flatMap((t) => t.fields);
           const stateLabels = Object.fromEntries(w.states.map((s) => [s.key, s.label]));
-          return (
+  return (
             <article key={w.key} className="studio-card" aria-label={`Statuts ${statutsSansPrefixe(w.label)}`}>
               <h3>{w.label}</h3>
               <ol className="studio-states">
                 {w.states.map((s) => (
                   <li key={s.key}>
                     {s.label} <span className="muted small">({CATEGORY_LABELS[s.category]}{s.key === w.initial ? ', statut initial' : ''}{s.blocked ? ', signale un blocage' : ''})</span>
+                    {stateAdvice(s).length > 0 && <div className="small">{stateAdvice(s).join(' ')}</div>}
                   </li>
                 ))}
               </ol>
+              <WorkflowDrawing workflow={w} roles={def.projectRoles ?? []} />
               {!w.transitions ? (
                 <p className="small">Transitions libres : tout passage d’un statut à un autre est permis.</p>
               ) : (
@@ -160,6 +165,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                       {t.label && <> « {t.label} »</>} : {describeConditions(t.conditions, { fields, stateLabels })}
                       {t.ask && `, demande ${t.ask.map((a) => `${fields.find((f) => f.key === a.field)?.label ?? a.field}${a.required ? ' (obligatoire)' : ''}`).join(', ')}`}
                       {t.set && `, met à jour : ${t.set.map((e) => describeEffect(e, fields)).join(', ')}`}
+                      {reservationWords(t, def.projectRoles ?? []).map((w) => `, ${w}`)}
                       {t.commentRequired && ', commentaire obligatoire'}
                       {t.derogable && ', exception justifiée possible'}
                     </li>
@@ -171,6 +177,18 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
           );
         })}
         {def.workflows.length === 0 && <p className="muted">Aucun statut.</p>}
+        {methodFlows(def).length > 0 && (
+          <article className="studio-card" aria-label="Automatismes proposés aux projets">
+            <h3>Automatismes proposés aux projets</h3>
+            <ul className="small">
+              {methodFlows(def).map((f) => (
+                <li key={f.key}>
+                  <strong>{f.name}</strong> : {flowText(f.spec, def)}
+                </li>
+              ))}
+            </ul>
+          </article>
+        )}
       </Part>
 
       <Part id="sv-views" title="Vues" count={def.views.length}>

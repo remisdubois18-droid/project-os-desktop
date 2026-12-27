@@ -2,7 +2,7 @@
  * Suite d'une décision dans le registre (D-572) : ce qui presse, le remplacement, les options, les conséquences et les actions ; gestes
  * « Remplacer » et « Créer une action » sur une décision prise d'un projet modifiable.
  */
-import { decisionActionDraft, decisionAlert, replacementDraft, SUPERSEDES_LINK_KIND, type DecisionEntry, type DecisionRef } from '../../../core/decisions';
+import { decisionActionDraft, decisionAlert, decisionLate, replacementDraft, SUPERSEDES_LINK_KIND, type DecisionEntry, type DecisionRef } from '../../../core/decisions';
 import type { ProjectTeamRights } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { itemRightNote } from '../../../core/domain/project-writable';
@@ -10,16 +10,17 @@ import { call } from '../../api/client';
 import { formatDate } from '../../components/dates';
 import { LinkedCreate, linkedRights, type LinkedCall } from '../../components/linked-create';
 import { plural } from '../../components/text';
-import { lateDaysText } from '../../components/overdue';
+import { useLateCount } from '../../components/late-days';
+import { lateText, type LateCounter } from '../../../core/domain/late-days';
 import { Badge } from '../../components/ui';
 
 const writeCall: LinkedCall = (m, p) => call(m, p as never) as never;
 
 /** Mots de ce qui presse : jamais la couleur seule. */
-export function alertText(e: DecisionEntry, today: string): string | null {
+export function alertText(e: DecisionEntry, today: string, count: LateCounter): string | null {
   const a = decisionAlert(e, today);
   if (!a) return null;
-  if (a.kind === 'late') return lateDaysText(a.days);
+  if (a.kind === 'late') return lateText(decisionLate(e, today, count));
   if (a.kind === 'review') return 'À relire';
   return a.days === 0 ? 'À prendre aujourd’hui' : `À prendre dans ${plural(a.days, 'jour', 'jours')}`;
 }
@@ -41,9 +42,10 @@ function Refs({ refs, onOpenItem }: { refs: readonly DecisionRef[]; onOpenItem(i
 }
 
 export function DecisionSigns({ entry, today, onOpenItem }: { entry: DecisionEntry; today: string; onOpenItem(id: string): void }) {
+  const count = useLateCount();
   const f = entry.followUp;
   if (!f) return null;
-  const alert = alertText(entry, today);
+  const alert = alertText(entry, today, count);
   return (
     <div className="decision-signs">
       {alert && <Badge tone={decisionAlert(entry, today)!.kind === 'soon' ? 'neutral' : 'warning'}>{alert}</Badge>}

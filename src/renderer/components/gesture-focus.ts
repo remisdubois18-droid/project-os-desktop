@@ -55,3 +55,40 @@ export function rowGestureFocus(pressed: HTMLElement): (saved: boolean) => void 
     );
   };
 }
+
+/**
+ * Geste qui retire sa ligne de la liste (terminer, reporter, retirer). À appeler au moment du geste ; `like` : le contrôle visé dans la ligne
+ * voisine, celui du même geste. Une fois la ligne partie, le focus va à la ligne suivante, sinon à la précédente, sinon à la partie de l'écran.
+ * Ligne restée en place, ou personne partie ailleurs : rien ne bouge.
+ */
+export function focusNeighbourRow(from: Element | null, like: string, rowSelector = 'li'): void {
+  const row = from?.closest(rowSelector);
+  if (!row) return;
+  stopWaiting();
+  const after: Element[] = [];
+  const before: Element[] = [];
+  for (let el = row.nextElementSibling; el; el = el.nextElementSibling) after.push(el);
+  for (let el = row.previousElementSibling; el; el = el.previousElementSibling) before.push(el);
+  const zones = [row.closest('section'), row.closest('main')];
+  stopWaiting = focusWhenReady(
+    () => {
+      if (modalOpen()) return null;
+      if (!focusLost() && !row.contains(document.activeElement)) return document.activeElement as HTMLElement;
+      if (row.isConnected) return null;
+      for (const el of [...after, ...before]) {
+        const near = el.isConnected ? el.querySelector<HTMLElement>(like) : null;
+        if (near && !near.matches(':disabled')) return near;
+      }
+      return zones.find((z): z is HTMLElement => z instanceof HTMLElement && z.isConnected) ?? null;
+    },
+    {
+      tries: TRIES,
+      settle: (el) => {
+        if (!focusLost()) return true;
+        el.focus();
+        if (focusLost()) focusZone(el);
+        return true;
+      },
+    },
+  );
+}

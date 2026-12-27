@@ -2,6 +2,7 @@
 import type { PortfolioRequest } from '../contracts/api/portfolio-demand';
 import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../contracts/api/portfolio-demand';
 import { formatDateFr } from '../domain/dates';
+import { calendarLate, lateText, type LateCounter } from '../domain/late-days';
 import { plural } from '../domain/text';
 import { formatAmount, formatMoney, sumAmounts } from '../finance/format';
 import { answerLateDays, requestTotals } from '../portfolio/request-follow';
@@ -10,15 +11,14 @@ import type { PrintDocument } from './print-html';
 
 const or = (v: string) => v.trim() || NO_VALUE;
 
-function answer(r: PortfolioRequest, today: string): string {
+function answer(r: PortfolioRequest, today: string, count: LateCounter): string {
   if (!r.answerBy) return NO_VALUE;
-  const late = answerLateDays(r, today);
-  return `${formatDateFr(r.answerBy)}${late > 0 ? ` (${plural(late, 'jour', 'jours')} de retard)` : ''}`;
+  return `${formatDateFr(r.answerBy)}${answerLateDays(r, today) > 0 ? ` (${lateText(count(r.answerBy, today, r.owner)).replace(/^E/, 'e')})` : ''}`;
 }
 
 const scoreText = (r: PortfolioRequest) => (r.score === null ? NO_VALUE : `${Math.round(r.score)} %`);
 
-export function requestsPrintDocument({ requests, total, today, footer }: { requests: readonly PortfolioRequest[]; total: number; today: string; footer: string }): PrintDocument {
+export function requestsPrintDocument({ requests, total, today, count = calendarLate, footer }: { requests: readonly PortfolioRequest[]; total: number; today: string; count?: LateCounter; footer: string }): PrintDocument {
   const t = requestTotals(requests, sumAmounts);
   return {
     title: 'Demandes',
@@ -40,7 +40,7 @@ export function requestsPrintDocument({ requests, total, today, footer }: { requ
           r.cost === null ? NO_VALUE : `${formatMoney(r.cost)} ${r.currency}`,
           r.loadDays === null ? NO_VALUE : formatAmount(r.loadDays),
           or(r.owner),
-          answer(r, today),
+          answer(r, today, count),
           r.desiredDate ? formatDateFr(r.desiredDate) : NO_VALUE,
         ]),
       },

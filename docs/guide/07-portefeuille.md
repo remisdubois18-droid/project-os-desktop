@@ -339,7 +339,7 @@ Pour un oui ou non, cliquez **C’est fait** ou **Pas encore**. Une courbe para�
 
 | État | Ce qu’il veut dire |
 |---|---|
-| « En retard de 5 jours » | L’échéance est passée et le but n’est pas atteint |
+| « En retard de 5 jours de travail » | L’échéance est passée et le but n’est pas atteint |
 | « À surveiller » | L’objectif a plus de 10 points de retard sur le temps écoulé |
 | « Pas encore mesuré » | Aucune mesure n’est notée |
 | « Dans les temps » | Les mesures suivent le temps écoulé |

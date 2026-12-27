@@ -41,10 +41,10 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
       <legend>Vue {view.label || '(sans libellé)'}</legend>
       <div className="studio-card-actions">
         <code className="studio-key">{view.key}</code>
-        <Button size="sm" variant="ghost" aria-label={`Monter la vue ${view.label}`} disabled={vi === 0} onClick={() => onChange({ ...def, views: move(def.views, vi, -1) })}>
+        <Button size="sm" variant="ghost" aria-label={`Monter la vue ${view.label}`} atEdge={vi === 0} onClick={() => onChange({ ...def, views: move(def.views, vi, -1) })}>
           ↑
         </Button>
-        <Button size="sm" variant="ghost" aria-label={`Descendre la vue ${view.label}`} disabled={vi === def.views.length - 1} onClick={() => onChange({ ...def, views: move(def.views, vi, 1) })}>
+        <Button size="sm" variant="ghost" aria-label={`Descendre la vue ${view.label}`} atEdge={vi === def.views.length - 1} onClick={() => onChange({ ...def, views: move(def.views, vi, 1) })}>
           ↓
         </Button>
         <Button
@@ -113,14 +113,14 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
               {columns.map((c, i) => (
                 <li key={c} className="studio-row">
                   <span className="studio-grow">{available[c] ?? `${c} (inconnue)`}</span>
-                  <Button size="sm" variant="ghost" aria-label={`Monter la colonne ${available[c] ?? c}`} disabled={i === 0} onClick={() => setView({ ...view, columns: move(columns, i, -1) })}>
+                  <Button size="sm" variant="ghost" aria-label={`Monter la colonne ${available[c] ?? c}`} atEdge={i === 0} onClick={() => setView({ ...view, columns: move(columns, i, -1) })}>
                     ↑
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
                     aria-label={`Descendre la colonne ${available[c] ?? c}`}
-                    disabled={i === columns.length - 1}
+                    atEdge={i === columns.length - 1}
                     onClick={() => setView({ ...view, columns: move(columns, i, 1) })}
                   >
                     ↓
@@ -233,7 +233,7 @@ export function ViewsEditor({ def, onChange, selected = 0, onSelect }: { def: Me
 
 /**
  * Rôles de projet de la méthode (UC-09, ADR-R7) : déclarés ici, cités comme pilote d'une phase ou décideur d'un jalon,
- * attribués dans chaque projet. Information seulement.
+ * attribués dans chaque projet. Un passage peut leur être réservé (D-631).
  */
 function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
   const [label, setLabel] = useState('');
@@ -253,8 +253,8 @@ function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange
     <section id="studio-project-roles" aria-labelledby="studio-project-roles-title">
       <h3 id="studio-project-roles-title">Rôles de projet</h3>
       <p className="muted small">
-        Rôles cités par les étapes (pilote) et les jalons (décideur), attribués dans chaque projet à une personne. Information seulement : ils ne donnent
-        ni ne retirent aucun droit.
+        Rôles cités par les étapes (pilote) et les jalons (décideur), attribués dans chaque projet à une personne. Ils ne donnent aucun droit. Un
+        changement de statut peut être réservé à un rôle, dans l’onglet « Statuts ».
       </p>
       {roles.length === 0 && <p className="muted">Aucun rôle de projet.</p>}
       <ul className="studio-list">
@@ -267,7 +267,7 @@ function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange
               variant="danger"
               aria-label={`Retirer le rôle ${r.label}`}
               disabled={usedBy(r.key)}
-              title={usedBy(r.key) ? 'Rôle cité par une étape ou un jalon : retirez d’abord ces références.' : undefined}
+              title={usedBy(r.key) ? 'Rôle cité par une étape, un jalon ou un changement de statut : retirez d’abord ces références.' : undefined}
               onClick={() => setRoles(roles.filter((_, j) => j !== i))}
             >
               Retirer
@@ -520,10 +520,10 @@ export function PhasesEditor({
             />
             <div className="studio-card-actions">
               <code className="studio-key">{p.key}</code>
-              <Button size="sm" variant="ghost" aria-label={`Monter l’étape ${p.label}`} disabled={i === 0} onClick={() => moveShown(-1)}>
+              <Button size="sm" variant="ghost" aria-label={`Monter l’étape ${p.label}`} atEdge={i === 0} onClick={() => moveShown(-1)}>
                 ↑
               </Button>
-              <Button size="sm" variant="ghost" aria-label={`Descendre l’étape ${p.label}`} disabled={i === def.phases.length - 1} onClick={() => moveShown(1)}>
+              <Button size="sm" variant="ghost" aria-label={`Descendre l’étape ${p.label}`} atEdge={i === def.phases.length - 1} onClick={() => moveShown(1)}>
                 ↓
               </Button>
               <Button size="sm" variant="danger" aria-label={`Retirer l’étape ${p.label}`} onClick={removeShown}>

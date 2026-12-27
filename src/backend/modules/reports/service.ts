@@ -34,6 +34,7 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import { computeProgressMeasures, type ProgressMeasures } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { PosError } from '../../../core/contracts/errors';
+import { lateUnitOf } from '../../../core/ui/layout';
 import { contextRisk, REPORT_STANDARD_KEY, reportStandardCopy, standardCommunication, type CommunicationTemplate } from '../../../core/communications';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { documentXmlOf, minimalPackageParts } from '../../../core/documents/wordml-build';
@@ -463,7 +464,9 @@ export class ReportService {
     const readable = this.liveIds(project.id);
     const frozen = this.frozenFor(r, readable, sections);
     const snapshot = readableSnapshot(storedSnapshot(r).items, readable);
-    const team = await this.teamCalendar(project.id);
+    // Retards comptés comme à l'écran (D-620).
+    const unit = lateUnitOf((await this.app.call('ui.getPreferences')).entries);
+    const team = unit === 'work' ? await this.teamCalendar(project.id) : null;
     const context = pointCommunicationContext({
       base: { projectName: project.name, projectCode: project.code, author: this.s.actor.name, calendarOf: team ? () => team : null },
       reportDate: r.report_date,

@@ -250,9 +250,9 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
 }
 
 /** Bloc « Commentaires » de la fiche d'une carte (chargé). */
-export function CardComments({ itemId, projectId, typeKey, deleted, topics, idScope }: { itemId: string; projectId: string; typeKey?: string; deleted: boolean; topics?: readonly string[]; idScope?: string }) {
+export function CardComments({ itemId, projectId, typeKey, deleted, said = false, topics, idScope }: { itemId: string; projectId: string; typeKey?: string; deleted: boolean; /** La fiche dit déjà, en tête, pourquoi rien ne s'y modifie. */ said?: boolean; topics?: readonly string[]; idScope?: string }) {
   const model = useCardComments(itemId, projectId, deleted, { ...(topics ? { topics } : {}), ...(idScope ? { idScope } : {}), ...(typeKey ? { typeKey } : {}) });
-  return <CommentsPanel model={model} />;
+  return <CommentsPanel model={said ? { ...model, readOnlyNote: null } : model} />;
 }
 
 const onCtrlEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTextAreaElement>) => {

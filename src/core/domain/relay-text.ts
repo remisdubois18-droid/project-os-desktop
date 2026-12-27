@@ -7,7 +7,8 @@
  * par le propriétaire (P-9).
  */
 import type { RelayClosedReason, RelayKind, RelayRole } from '../contracts/project-relay';
-import type { RelayDue } from './project-relay';
+import type { LateUnit } from './late-days';
+import { relayDue, type RelayDue } from './project-relay';
 import { plural } from './text';
 import { DEPARTURE_DAYS } from './workday-words';
 import { LENT_WINDOW_MINUTES } from './relay-guard';
@@ -45,6 +46,11 @@ export function dueText(due: RelayDue, until: string | null): string {
     default:
       return `À rendre le ${formatRelayDay(until ?? '')}${off}`;
   }
+}
+
+/** Échéance d'un prêt comme la personne compte un retard (D-620) : le service compte en jours de travail, `unit` peut demander ceux du calendrier. */
+export function relayDueText(r: { until: string | null; due: { state: RelayDue['state']; text: string } }, today: string, unit: LateUnit): string {
+  return r.due.state === 'overdue' && unit === 'calendar' ? dueText(relayDue(r.until, today), r.until) : r.due.text;
 }
 
 export interface RelayLineView {

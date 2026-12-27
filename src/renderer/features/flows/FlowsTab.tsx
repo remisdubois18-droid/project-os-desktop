@@ -6,9 +6,10 @@ import { useId, useRef, useState } from 'react';
 import { type FlowDuty, type FlowRecord, type FlowRun, type FlowsState } from '../../../core/contracts/api/flows';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { flowRecipes, flowSentence } from '../../../core/domain/flows';
+import { flowText, offeredFlows, type MethodFlow } from '../../../core/domain/method-flows';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
-import { call, toApiError } from '../../api/client';
+import { call, toApiError, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { formatDateTime } from '../../components/dates';
 import { Sign } from '../../components/icons';
@@ -22,6 +23,7 @@ import { FlowEditor, type FlowDraft } from './FlowEditor';
 import { kanbanAutomations } from './kanban-automations';
 import { KanbanAutomationsLine } from './KanbanAutomationsLine';
 import './flows.css';
+import './flows-method.css';
 
 const RUNS_SHOWN = 8;
 const RUN_WORDS: Record<FlowRun['status'], string> = { done: 'Fait', failed: 'Pas fait', capped: 'Limite atteinte' };
@@ -90,6 +92,16 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
         throw new Error(said);
       }
     });
+  /** Automatismes de la méthode (D-634) : tous ou aucun, actifs dès leur ajout. */
+  const addOffered = async (list: MethodFlow[]) => {
+    const added = await act(
+      () => withBatch(async (inBatch) => { for (const f of list) await inBatch('flow.save', { projectId, name: f.name, spec: f.spec }); }),
+      list.length > 1 ? 'Les automatismes n’ont pas pu être ajoutés.' : 'L’automatisme n’a pas pu être ajouté.',
+    );
+    if (!added) return;
+    page.current?.querySelector<HTMLElement>('[data-flow-new]')?.focus();
+    toast.success(list.length > 1 ? `${list.length} automatismes ajoutés` : 'Automatisme ajouté');
+  };
   const remove = async (f: FlowRecord) => {
     if (!(await act(() => call('flow.remove', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être supprimé.'))) return;
     // Sa ligne disparaît avec son bouton : le focus va au bouton de création.
@@ -104,7 +116,8 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   const create = () => firstType && setEditing({ start: { name: '', spec: newSpec(firstType.key) } });
   // Un modèle déjà ajouté tel quel n'est plus proposé.
   const known = new Set(state.flows.map((f) => f.spec && shapeOf(f.spec)));
-  const recipes = writable ? flowRecipes(def).filter((r) => !known.has(shapeOf(r.spec))) : [];
+  const offered = writable ? offeredFlows(def).filter((f) => !known.has(shapeOf(f.spec))) : [];
+  const recipes = writable ? flowRecipes(def).filter((r) => !known.has(shapeOf(r.spec)) && !offered.some((f) => shapeOf(f.spec) === shapeOf(r.spec))) : [];
   const runs = allRuns ? state.runs : state.runs.slice(0, RUNS_SHOWN);
 
   // Fenêtre hors de la page : les styles de la page ne l'atteignent pas.
@@ -158,6 +171,30 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
             </ul>
             {kanbanLine}
           </>
+        )}
+
+        {offered.length > 0 && (
+          <section aria-labelledby={`${id}-offered`} data-testid="flows-offered">
+            <div className="flows-offered-head">
+              <h2 id={`${id}-offered`}>Proposés par la méthode</h2>
+              {offered.length > 1 && <Button onClick={() => void addOffered(offered)}>Tout ajouter</Button>}
+            </div>
+            <ul className="flows-list">
+              {offered.map((f) => (
+                <li key={f.key} className="flow-row is-offered" data-flow-offered={f.key}>
+                  <div className="flow-body">
+                    <strong>{f.name}</strong>
+                    <p className="flow-sentence">{flowText(f.spec, def)}</p>
+                  </div>
+                  <div className="flow-gestures">
+                    <Button size="sm" aria-label={`Ajouter : ${f.name}`} onClick={() => void addOffered([f])}>
+                      Ajouter
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {recipes.length > 0 && (
