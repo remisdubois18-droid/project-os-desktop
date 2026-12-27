@@ -15,6 +15,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { TransportError, boundedFetch, scrubSecrets } from '../../../core/providers/transport';
+import { isLinkRefusal, linkCause } from '../../util/link-refusal';
+import { outboundFetch } from '../../util/outbound';
 import { appIsPackaged } from '../../app/packaged';
 import { OAuthError, refreshTokens, revokeToken, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../connectors/oauth';
 import { openAuthorization, type OAuthBrowser } from '../connectors/oauth-browser';
@@ -411,12 +413,12 @@ export class ChatGptAccounts {
 
 async function fetchJson(url: string): Promise<unknown> {
   try {
-    const res = await boundedFetch(fetch, { method: 'GET', url, headers: { accept: 'application/json' } }, { timeoutMs: 30_000, maxBytes: 256 * 1024 });
+    const res = await boundedFetch(outboundFetch, { method: 'GET', url, headers: { accept: 'application/json' } }, { timeoutMs: 30_000, maxBytes: 256 * 1024 });
     if (res.status !== 200) throw new PosError('VALIDATION', `Clés de signature d’OpenAI illisibles (réponse ${res.status}) : rien n’a été gardé.`);
     return JSON.parse(new TextDecoder().decode(res.body)) as unknown;
   } catch (e) {
     if (e instanceof PosError) throw e;
-    if (e instanceof TransportError) throw new PosError('VALIDATION', `Clés de signature d’OpenAI injoignables (${e.message}) : rien n’a été gardé.`);
+    if (e instanceof TransportError) throw new PosError('VALIDATION', `Clés de signature d’OpenAI injoignables (${isLinkRefusal(e.code) ? linkCause(e.code) : e.message}) : rien n’a été gardé.`);
     throw new PosError('VALIDATION', 'Clés de signature d’OpenAI illisibles : rien n’a été gardé.');
   }
 }

@@ -7,7 +7,8 @@
 import { PosError } from '../../../../core/contracts/errors';
 import { isLoopbackHost } from '../../../../core/providers/endpoint';
 import { TransportError, boundedFetch, scrubSecrets, type BoundedResponse } from '../../../../core/providers/transport';
-import { certificateCause, isCertificateRefusal } from '../../../util/certificate';
+import { isLinkRefusal, linkCause } from '../../../util/link-refusal';
+import { outboundFetch } from '../../../util/outbound';
 
 export const GRAPH_TIMEOUT_MS = 30_000;
 export const GRAPH_MAX_BYTES = 4 * 1024 * 1024;
@@ -57,13 +58,13 @@ export async function graphSend(base: string, accessToken: string, req: GraphReq
   if (!url) throw new PosError('CONFLICT', 'Microsoft Graph a rendu une adresse refusée (autre serveur ou hors de l’API) : le jeton n’y est jamais envoyé. Rien n’a été écrit.');
   try {
     return await boundedFetch(
-      fetch,
+      outboundFetch,
       { method: req.method, url, headers: { accept: 'application/json', ...(req.headers ?? {}), authorization: `Bearer ${accessToken}` }, ...(req.body !== undefined ? { body: req.body } : {}) },
       { timeoutMs: req.long ? GRAPH_FILE_TIMEOUT_MS : GRAPH_TIMEOUT_MS, maxBytes: GRAPH_MAX_BYTES },
     );
   } catch (e) {
     if (e instanceof TransportError) {
-      if (isCertificateRefusal(e.code)) throw new GraphTransportFailure(`Microsoft Graph : ${certificateCause(e.code)}.`, 'no');
+      if (isLinkRefusal(e.code)) throw new GraphTransportFailure(`Microsoft Graph : ${linkCause(e.code)}.`, 'no');
       const sent = e.kind === 'network' && e.code !== null && NOT_SENT.has(e.code) ? 'no' : 'maybe';
       throw new GraphTransportFailure(`Microsoft Graph n’a pas répondu : ${e.message}`, sent);
     }
@@ -117,9 +118,9 @@ export async function downloadPreauthorized(url: string, maxBytes: number): Prom
   }
   let res: BoundedResponse;
   try {
-    res = await boundedFetch(fetch, { method: 'GET', url: u.toString(), headers: { accept: '*/*' } }, { timeoutMs: GRAPH_FILE_TIMEOUT_MS, maxBytes });
+    res = await boundedFetch(outboundFetch, { method: 'GET', url: u.toString(), headers: { accept: '*/*' } }, { timeoutMs: GRAPH_FILE_TIMEOUT_MS, maxBytes });
   } catch (e) {
-    const why = !(e instanceof TransportError) ? 'pas de réponse' : isCertificateRefusal(e.code) ? certificateCause(e.code) : scrubSecrets(e.message, [url]);
+    const why = !(e instanceof TransportError) ? 'pas de réponse' : isLinkRefusal(e.code) ? linkCause(e.code) : scrubSecrets(e.message, [url]);
     throw new PosError('CONFLICT', `Le fichier n’a pas pu être lu depuis ${u.host} : ${why}. Rien n’a été écrit.`);
   }
   if (res.status !== 200) throw new PosError('CONFLICT', `Le fichier n’a pas pu être lu depuis ${u.host} (réponse ${res.status}). Rien n’a été écrit.`);

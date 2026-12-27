@@ -1,7 +1,8 @@
 /** Série d'une réunion (D-566) : répéter, passer d'une réunion à l'autre, reprendre un changement dans les suivantes, arrêter la série. */
 import { useState } from 'react';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
-import { patternDate, repeatWords } from '../../../core/meetings/recurrence';
+import { nonWorkedDates, patternDate, repeatWords } from '../../../core/meetings/recurrence';
+import { addDays } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { formatDate } from '../../components/dates';
@@ -9,14 +10,14 @@ import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { timerWarning } from '../projects/time/StopTimer';
-import { NO_REPEAT, RepeatFields, repeatToSend, rhythmOf, useWorkdays, type RepeatChoice } from './RepeatFields';
+import { DAYS_UNREAD } from '../projects/views/use-project-calendars';
+import { NO_REPEAT, nonWorkedWords, RepeatFields, repeatToSend, rhythmOf, useWorkdays, type RepeatChoice, type Workdays } from './RepeatFields';
 import './agenda.css';
 
-function RepeatDialog({ detail, onClose }: { detail: MeetingDetail; onClose: () => void }) {
+function RepeatDialog({ detail, workdays, onClose }: { detail: MeetingDetail; workdays: Workdays; onClose: () => void }) {
   const [choice, setChoice] = useState<RepeatChoice>({ ...NO_REPEAT, rhythm: rhythmOf(detail.series) });
   const { run, error, busy } = useRunner();
   const date = detail.date ?? '';
-  const workdays = useWorkdays(detail.meeting.projectId);
   const repeat = repeatToSend(choice, date, detail.series?.origin, workdays.calendar);
   const submit = async () => {
     if (!repeat) return;
@@ -51,12 +52,21 @@ const PARTS = [
 ] as const;
 type Part = (typeof PARTS)[number]['key'];
 
-function FollowingDialog({ detail, count, onClose }: { detail: MeetingDetail; count: number; onClose: () => void }) {
+/** Dates des réunions suivantes une fois décalées, si l'une tombe un jour non travaillé ; « chaque jour de travail » les évite déjà. */
+export function shiftedOffDays(detail: MeetingDetail, dates: readonly (string | null)[], days: number, workdays: Workdays): string {
+  if (!days || detail.series?.unit === 'day') return '';
+  const shifted = dates.filter((d): d is string => d !== null).map((d) => addDays(d, days));
+  return nonWorkedWords(shifted, workdays.calendar).trim();
+}
+
+function FollowingDialog({ detail, next, workdays, onClose }: { detail: MeetingDetail; next: readonly { date: string | null }[]; workdays: Workdays; onClose: () => void }) {
   const [parts, setParts] = useState<ReadonlySet<Part>>(new Set(['agenda']));
   const [shift, setShift] = useState('');
   const { run, error, busy } = useRunner();
   const days = shift.trim() === '' ? 0 : Number(shift);
   const valid = Number.isInteger(days) && Math.abs(days) <= 60;
+  const count = next.length;
+  const offDays = valid ? shiftedOffDays(detail, next.map((m) => m.date), days, workdays) : '';
   const submit = async () => {
     const chosen = Object.fromEntries([...parts].map((k) => [k, true])) as Partial<Record<Part, true>>;
     if (await run(() => call('meetings.updateFollowing', { meetingId: detail.meeting.id, ...chosen, ...(days ? { shiftDays: days } : {}) }), (r) => plural(r.updated, 'réunion suivante mise à jour', 'réunions suivantes mises à jour'))) onClose();
@@ -98,7 +108,12 @@ function FollowingDialog({ detail, count, onClose }: { detail: MeetingDetail; co
       </fieldset>
       <div className="form-field">
         <label htmlFor="meetings-shift">{detail.series?.unit === 'day' ? 'Décaler les dates (en jours de travail, facultatif)' : 'Décaler les dates (en jours, facultatif)'}</label>
-        <input id="meetings-shift" type="number" min={-60} max={60} value={shift} onChange={(e) => setShift(e.target.value)} aria-invalid={valid ? undefined : true} />
+        <input id="meetings-shift" type="number" min={-60} max={60} value={shift} onChange={(e) => setShift(e.target.value)} aria-invalid={valid ? undefined : true} aria-describedby={offDays ? 'meetings-shift-off' : undefined} />
+        {offDays && (
+          <p className="small muted" id="meetings-shift-off">
+            Après ce décalage : {offDays.charAt(0).toLowerCase() + offDays.slice(1)}
+          </p>
+        )}
       </div>
     </Modal>
   );
@@ -115,10 +130,13 @@ export const stopSeriesWords = (next: number): string =>
 export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?: ((meetingId: string) => void) | undefined }) {
   const [dialog, setDialog] = useState<'repeat' | 'following' | null>(null);
   const { run, error, busy } = useRunner();
+  const workdays = useWorkdays(detail.meeting.projectId);
   const series = detail.series ?? null;
   const editable = detail.editable.content;
   const at = series?.meetings.findIndex((m) => m.id === detail.meeting.id) ?? -1;
   const next = series?.meetings.slice(at + 1).filter((m) => m.category !== 'done' && m.category !== 'cancelled') ?? [];
+  // Une réunion tenue ou annulée n'a plus rien à déplacer : seules celles à venir portent le repère.
+  const off = new Set(workdays.calendar ? nonWorkedDates(series?.meetings.flatMap((m) => (m.date && m.category !== 'done' && m.category !== 'cancelled' ? [m.date] : [])) ?? [], workdays.calendar) : []);
   if (!series && (!editable || !detail.date)) return null;
 
   const stop = async () => {
@@ -140,7 +158,7 @@ export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?
       <summary>
         <h3>Répétition</h3>{' '}
         <span className="muted small">
-          {series ? `— ${detail.date ? repeatWords(patternDate(detail.date, series.origin, series.unit), series) : 'réunion d’une série'} : réunion ${at + 1} sur ${series.meetings.length}` : '— cette réunion ne se répète pas'}
+          {series ? `— ${detail.date ? repeatWords(patternDate(detail.date, series.origin, series.unit, workdays.calendar), series) : 'réunion d’une série'} : réunion ${at + 1} sur ${series.meetings.length}` : '— cette réunion ne se répète pas'}
         </span>
       </summary>
       <ErrorBanner error={error} />
@@ -152,11 +170,13 @@ export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?
                 {m.date ? formatDate(m.date) : m.ref}
                 {m.category === 'done' && ' (tenue)'}
                 {m.category === 'cancelled' && ' (annulée)'}
+                {m.date && off.has(m.date) && m.category !== 'done' && m.category !== 'cancelled' && ' (jour non travaillé)'}
               </Button>
             </li>
           ))}
         </ul>
       )}
+      {series && workdays.failed && <p className="small muted">{DAYS_UNREAD}</p>}
       {editable && (
         <div className="series-actions">
           {next.length > 0 ? (
@@ -173,8 +193,8 @@ export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?
           )}
         </div>
       )}
-      {dialog === 'repeat' && <RepeatDialog detail={detail} onClose={() => setDialog(null)} />}
-      {dialog === 'following' && <FollowingDialog detail={detail} count={next.length} onClose={() => setDialog(null)} />}
+      {dialog === 'repeat' && <RepeatDialog detail={detail} workdays={workdays} onClose={() => setDialog(null)} />}
+      {dialog === 'following' && <FollowingDialog detail={detail} next={next} workdays={workdays} onClose={() => setDialog(null)} />}
     </details>
   );
 }

@@ -7,7 +7,7 @@
  * `node.message`.
  *
  * Demandes de la partie locale vers le principal (capacités qui n'existent que là) : `host` (méthodes servies par le
- * principal : dialogues, presse-papiers, notifications…), `print`, `ext.run`. Avis de la partie locale : `mirror`,
+ * principal : dialogues, presse-papiers, notifications…), `print`, `ext.run`, `proxy.find`. Avis de la partie locale : `mirror`,
  * `data.changed`, `workspace.changed`, `workspace.opening`, `ext.stop`, `ext.pause`, `ext.resume`, `node.fork`, `node.kill`,
  * `node.send`.
  */
