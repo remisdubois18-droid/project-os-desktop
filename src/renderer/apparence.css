@@ -123,8 +123,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .kanban-label { border-color: transparent; border-radius: 6px; padding: 2px 8px; }
 .kanban-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; position: relative; min-height: 28px; margin: 0; padding-right: 36px; color: var(--muted); font-size: var(--size-body); }
 .kanban-card-due { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 7px; background: var(--surface-2); color: var(--text); font-weight: var(--weight-medium); white-space: nowrap; }
-/* « 5 jours de travail de retard » passe à la ligne : la carte garde la largeur de sa colonne. */
-.kanban-card-due.is-late { background: var(--late-bg); color: var(--late-text); font-weight: var(--weight-strong); white-space: normal; }
+/* « 5 jours de travail de retard » tient sur deux lignes serrées : la carte garde la largeur de sa colonne, et presque sa hauteur. */
+.kanban-card-due.is-late { background: var(--late-bg); color: var(--late-text); font-weight: var(--weight-strong); font-size: var(--size-small); line-height: 1.2; padding: 3px 6px; gap: 5px; white-space: normal; }
 .kanban-card-count.is-short { display: inline-flex; align-items: center; gap: 4px; }
 .kanban-card-count.is-short[data-short]::after { content: attr(data-short) / ''; }
 .kanban-card-person { position: absolute; right: 0; bottom: 0; display: inline-flex; }
