@@ -301,7 +301,8 @@ export function DraftEditor({
     [issues],
   );
   // V-19 : problèmes des modules réglés sous « Types d'éléments » (risques et problèmes, qualité…), dits sur le titre du bloc replié.
-  const insertIssues = moduleIssues.filter((i) => !/^modules\.(?:risks|finance|meetings|starter)\b/.test(i.path ?? '')).length;
+  const insertIssues = moduleIssues.filter((i) => !/^modules\.(?:risks|finance|meetings|starter|flows)\b/.test(i.path ?? '')).length;
+  const flowIssues = moduleIssues.filter((i) => /^modules\.flows\b/.test(i.path ?? '')).length;
 
   if (record.error) return <ErrorBanner error={record.error} />;
   if (!record.data || !def) return <Spinner />;
@@ -865,6 +866,7 @@ export function DraftEditor({
             )}
             {tab === 'types' && <StudioInserts target="types" def={def} setDef={setDef} alerts={insertIssues} />}
             {tab === 'workflows' && <WorkflowsEditor def={def} onChange={setDef} selected={workflowIndex} onSelect={(index) => setView({ workflowIndex: index })} />}
+            {tab === 'workflows' && <StudioInserts target="flows" def={def} setDef={setDef} alerts={flowIssues} />}
             {tab === 'workflows' && <StudioInserts target="workflows" def={def} setDef={setDef} alerts={0} />}
             {tab === 'views' && <ViewsEditor def={def} onChange={setDef} selected={place.viewIndex} onSelect={(viewIndex) => setView({ place: { ...place, viewIndex } })} />}
             {tab === 'dashboard' && <DashboardEditor def={def} onChange={setDef} />}
@@ -1062,6 +1064,7 @@ export function DraftEditor({
 const INSERTS_TITLE: Record<StudioInsertTarget, string> = {
   types: 'Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)',
   workflows: 'Ajouts prêts à l’emploi pour les statuts',
+  flows: 'Automatismes proposés aux projets',
 };
 
 function StudioInserts({ target, def, setDef, alerts }: { target: StudioInsertTarget; def: MethodDefinition; setDef: (next: MethodDefinition) => void; alerts: number }) {

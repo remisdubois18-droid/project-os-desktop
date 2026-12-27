@@ -118,8 +118,8 @@ export interface CockpitCard {
   render(ctx: ProjectContext): ReactNode;
 }
 
-/** Onglet du brouillon de méthode du Studio où un module peut proposer d'insérer des éléments. */
-export type StudioInsertTarget = 'types' | 'workflows';
+/** Onglet du brouillon de méthode du Studio où un module peut proposer d'insérer des éléments ; `flows` : automatismes proposés, sous les statuts (D-634). */
+export type StudioInsertTarget = 'types' | 'workflows' | 'flows';
 
 /**
  * Contexte d'un emplacement du Studio (écart EC-39, D3-8 du moment A des missions 3) : le module reçoit le brouillon et

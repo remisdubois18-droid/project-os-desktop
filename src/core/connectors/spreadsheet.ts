@@ -49,6 +49,7 @@ import { findState, findWorkflow } from '../domain/method-model';
 import { evaluateRules } from '../domain/rules';
 import { linkedResolver, type LinkedLink, type LinkedResolver } from '../domain/conditions';
 import { ERASED_NOTE, firstExchangeNote, projectReplacedNote } from './master-notes';
+import type { PassageWho } from '../domain/passage-who';
 import { walkStates } from './state-walk';
 import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
 import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
@@ -118,7 +119,7 @@ export function sheetText(parts: SheetPart[], delimiter: string): string {
  */
 export const REKEYED_BASE = 'rekeyed';
 
-export interface SheetInput extends Pick<ValueContext, 'people'> {
+export interface SheetInput extends Pick<ValueContext, 'people' | 'who'> {
   /**
    * Tableau entrant (rien n'est jamais écrit dans le fichier ni la source ; identifiant exact, aucun rapprochement par
    * référence ; tous les maîtres valent la source) : `calendar-incoming`, agenda local entrant (clé `UID`, annulations,
@@ -257,8 +258,7 @@ interface CheckResult {
  * bloquants de la méthode, puis chaque étape du workflow jusqu'au statut visé (conditions de transition).
  */
 function checkWrite(
-  linked: LinkedResolver,
-  today: string | undefined,
+  { linked, today, who }: { linked: LinkedResolver; today: string | undefined; who: PassageWho | undefined },
   def: MethodDefinition,
   type: ObjectTypeDef,
   current: { title: string; state: string | null; fields: FieldValues } | null,
@@ -294,7 +294,7 @@ function checkWrite(
       const label = (k: string | null) => findState(workflow, k)?.label ?? k ?? '';
       if (p === null) errors.push(`Le statut « ${label(String(to))} » n’est pas atteignable depuis « ${label(startState)} » selon les statuts du type.`);
       else {
-        const walked = walkStates({ workflow, type, title, from: startState, path: p, fields: finalValues, linked, today });
+        const walked = walkStates({ workflow, type, title, from: startState, path: p, fields: finalValues, linked, today, who });
         errors.push(...walked.errors);
         finalValues = walked.fields;
         if (errors.length === 0) {
@@ -334,7 +334,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   const incoming = calendarIncoming || input.mode === 'incoming';
   const what = calendarIncoming ? 'Agenda entrant' : 'Source entrante';
   const keyOf = (key: string) => incoming ? key : key.toUpperCase();
-  const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings, today: input.today, people: input.people };
+  const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings, today: input.today, people: input.people, who: input.who };
   PROJECT_LINKS.set(ctx, input.projectLinks);
   const problems = [...configProblems(def, type, config)];
   if (calendarIncoming && (config.idColumn !== 'UID' || config.fields.some((f) => f.master !== 'file'))) problems.push('Agenda entrant : UID est la clé et le fichier est maître des champs associés.');
@@ -1160,7 +1160,7 @@ function compareRow(
     return row;
   }
   if (Object.keys(projectPatch).length) {
-    const check = checkWrite(linkedOf(ctx, item.id), ctx.today, ctx.def, ctx.type, item, projectPatch);
+    const check = checkWrite({ linked: linkedOf(ctx, item.id), today: ctx.today, who: ctx.who?.(item) }, ctx.def, ctx.type, item, projectPatch);
     row.warnings.push(...check.warnings);
     if (check.errors.length) {
       row.errors.push(...check.errors);
@@ -1245,7 +1245,7 @@ function newFileRow(
     // rien ne sera réécrit, donc une valeur vide associée doit être respectée dès la création.
     const incoming = isIncoming(input);
     const patch = Object.fromEntries(Object.entries(values).filter(([k, v]) => incoming || !((k === 'state' || k === 'phase') && v === null)));
-    const check = checkWrite(linkedOf(ctx, null), ctx.today, ctx.def, ctx.type, null, patch, incoming);
+    const check = checkWrite({ linked: linkedOf(ctx, null), today: ctx.today, who: ctx.who?.(null) }, ctx.def, ctx.type, null, patch, incoming);
     row.warnings.push(...check.warnings);
     row.errors.push(...check.errors);
     row.state = check.state;

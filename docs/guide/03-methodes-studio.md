@@ -145,7 +145,7 @@ cliquez sur **Préciser davantage**.
 
 1. **Le nom de votre méthode** : il est déjà rempli, relisez-le.
 2. **Ce que vous suivez** : actions, décisions, risques, documents, réunions, et jusqu’à trois autres choses.
-3. **Les statuts** : cinq modèles de statuts, vos propres statuts, ou un tableau libre dont chaque projet crée les colonnes.
+3. **Les statuts** : sept modèles de statuts, vos propres statuts, ou un tableau libre dont chaque projet crée les colonnes.
 4. **Les informations** : responsable, échéance, priorité, et celles que vous ajoutez.
 5. **Les documents** : les sortes de documents, si vous en suivez. Leurs modèles s’importent ensuite dans **Modèles de documents**.
 6. **Les vues** : liste, tableau (Kanban), planning, calendrier.
@@ -529,9 +529,26 @@ Réglez ensuite chaque statut :
 - la case **signale un blocage**, pour un statut qui veut dire « bloqué » ;
 - sa place, avec les flèches.
 
+**Consignes, durées conseillées et couleurs**, sous la liste, complète chaque statut :
+
+- la **Consigne** dit quoi faire dans ce statut. Elle se lit dans la fiche de l’élément ;
+- la **Durée conseillée (jours)** signale un élément resté trop longtemps, dans sa fiche et sur sa carte du Kanban. Elle ne bloque rien ;
+- la **Couleur** marque le statut dans les listes et les fiches.
+
 Le **Statut initial** est celui d’un élément neuf. **Ajouter le statut** complète la liste, **Retirer** enlève un statut.
 
 ![Les cinq statuts d’un document, leur catégorie et le statut bloqué](images/img-studio-statuts.webp)
+
+**Dupliquer ces statuts** en fait une copie, à modifier sans toucher aux premiers.
+
+### Voir le parcours en dessin ou en tableau
+
+**Parcours** montre les statuts et les passages permis entre eux. Les deux présentations disent la même chose :
+
+- **Dessin** : cliquez sur un statut pour voir ce qu’il permet et lui ajouter un passage. Cliquez sur une flèche pour la régler.
+- **Tableau** : le statut de départ est en ligne, le statut d’arrivée en colonne. **Permettre** ajoute le passage, un passage permis s’ouvre.
+
+Une flèche en pointillé part de tout statut. Le dessin se voit aussi sur la page d’une version publiée.
 
 ### Régler les passages
 
@@ -557,6 +574,8 @@ Pour ajouter une ligne, choisissez **Depuis** et **Vers**, puis cliquez sur **Aj
 | **Commentaire obligatoire** | La personne doit écrire un commentaire |
 | **Ajouter une condition** | Refuse le passage tant que la condition n’est pas vraie |
 | **Exception justifiée possible (motif obligatoire)** | Permet de passer malgré la condition, avec un motif |
+| **Qui peut faire ce passage** | Le réserve à un rôle du projet, ou à une autre personne que la précédente |
+| **Dupliquer** | Copie le passage et ses réglages, juste en dessous |
 | **Types concernés** | Limite le passage à certains types, quand plusieurs partagent ces statuts |
 
 Une condition se lit comme une phrase : « Responsable est renseigné ». Ajoutez-lui un message qui dit quoi faire.
@@ -566,6 +585,22 @@ Avec plusieurs conditions, choisissez « Toutes les conditions (et) » ou « Au 
 
 - Quand deux lignes permettent le même passage, une seule condition remplie suffit. Réglez donc la ligne existante au lieu d’en ajouter une.
 - Revenir à « Libre » retire les transitions et leurs réglages. **Annuler** les rend.
+
+### Réserver un passage à une personne
+
+Exemple : « Valider » revient au chef de projet, ou à quelqu’un d’autre que la personne qui a préparé le travail.
+
+1. Dans l’onglet **Étapes**, ajoutez le rôle sous **Rôles de projet**.
+2. Dans l’onglet **Statuts**, ouvrez la transition et cochez ce rôle.
+3. Ou cochez **Une autre personne que celle du changement de statut précédent**.
+4. Dans chaque projet, donnez une personne à ce rôle sous **Rôles du projet**.
+
+**À savoir :**
+
+- Dans un projet partagé avec une équipe, le passage est refusé aux autres personnes, avec la raison.
+- Sur un ordinateur seul, il reste permis. La fiche le signale et le Journal le note.
+- **Exception justifiée possible** laisse passer une autre personne, avec un motif.
+- Ce réglage ne remplace pas les droits de l’équipe, qui disent qui peut modifier le projet.
 
 ### Champs demandés et mises à jour automatiques
 
@@ -586,7 +621,7 @@ et la date de fin se remplit.
 | Choix | Pour quels champs |
 |---|---|
 | « prend la valeur » | Tous, sauf une référence et « Plusieurs personnes » |
-| « prend la date du jour » | Un champ date |
+| « prend la date du jour » | Un champ date. Ajoutez des jours pour une date future, par exemple « plus 10 jours » |
 | « prend la personne qui change le statut » | Un champ « Personne » |
 | « est vidé » | Un champ qui n’est pas obligatoire |
 
@@ -598,6 +633,16 @@ et la date de fin se remplit.
 - Une condition du passage peut porter sur un champ demandé : elle est jugée avec la réponse.
 - Une exception justifiée ne dispense pas d’une réponse obligatoire.
 - Un champ est soit demandé, soit mis à jour, jamais les deux. Un champ calculé ne peut être ni l’un ni l’autre.
+
+### Proposer des automatismes aux projets
+
+Sous les statuts, **Automatismes proposés aux projets** prépare des automatismes pour les projets qui suivront la méthode.
+
+1. Cliquez sur **Ajouter un automatisme proposé**, ou sur un des **Modèles prêts**.
+2. Réglez-le comme dans un projet, puis donnez-lui un nom.
+
+La méthode n’en lance aucun. À la création d’un projet, une case permet de les ajouter. Plus tard, ils sont dans la rubrique
+**Automatismes** du projet, sous **Proposés par la méthode**. Un automatisme proposé ne nomme jamais une personne.
 
 ### Conditions sur les éléments liés
 

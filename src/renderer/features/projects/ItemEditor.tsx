@@ -73,7 +73,7 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { NavigationContext } from '../../shell/navigation';
 import { Avatar } from '../../components/Avatar';
 import { overdueIds } from '../../components/overdue';
-import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
+import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemStateAdvice, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
 import { isWideField } from '../../../core/domain/fields';
 import './item-editor-lead.css';
 import './item-sheet.css';
@@ -869,7 +869,7 @@ export function ItemEditor({
                           // Saisie pas encore enregistrée : elle peut remplir la condition ; le bouton l'enregistre puis vérifie.
                           disabled={busy || (!t.allowed && !dirty)}
                           onClick={() => void changeStatus(t)}
-                          aria-describedby={t.allowed ? undefined : `why-${t.to}`}
+                          aria-describedby={t.allowed ? (t.reserved ? `reserved-${t.to}` : undefined) : `why-${t.to}`}
                         >
                           {t.label}
                         </Button>
@@ -879,6 +879,11 @@ export function ItemEditor({
                               <li key={i}>{r}</li>
                             ))}
                           </ul>
+                        )}
+                        {t.allowed && t.reserved && (
+                          <p id={`reserved-${t.to}`} className="transition-reserved">
+                            {t.reserved} Le Journal le notera.
+                          </p>
                         )}
                         {!t.allowed && t.derogable && (
                           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void changeStatus(t, true)}>
@@ -904,6 +909,7 @@ export function ItemEditor({
                     onCancel={() => setPendingTransition(null)}
                   />
                 )}
+                {findState(workflow, item.state) && <ItemStateAdvice item={item} state={findState(workflow, item.state)!} events={history.data} whole={(history.data?.length ?? ITEM_HISTORY_PAGE) < ITEM_HISTORY_PAGE} />}
                 {findState(workflow, item.state)?.blocked && <ItemBlockedBox item={item} events={history.data} />}
               </section>
             )}

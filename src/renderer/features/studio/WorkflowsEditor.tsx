@@ -4,16 +4,21 @@
  * workflow est partagé : écart EC-11).
  */
 import { useState, type FormEvent } from 'react';
-import { STATE_CATEGORIES, type LinkedCondition, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef } from '../../../core/contracts/method';
+import { STATE_CATEGORIES, type LinkedCondition, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef, type WorkflowStateDef } from '../../../core/contracts/method';
 import { declareAllTransitions, makeFree, move, removeState, removeWorkflow, uniqueKey } from '../../../core/studio/editing';
 import { BLANK_WORKFLOW_MODEL_ID, LINKED_REQUIRE_LABELS, WORKFLOW_MODELS, joinLinked, newLinkedCondition, splitLinked, withLinkedRequire, workflowFromModel, workflowModel } from '../../../core/studio/workflow-models';
+import { addPassage, duplicatePassage, duplicateWorkflow } from '../../../core/studio/workflow-graph';
+import { reservationWords } from '../../../core/domain/passage-who';
 import { linkChoices } from '../../../core/studio/link-choices';
-import { openPassage } from '../../../core/domain/workflow';
+import { openPassage, reserveGaps } from '../../../core/domain/workflow';
 import { Button } from '../../components/ui';
 import { plural } from '../../components/text';
 import { ConditionsEditor } from './ConditionsEditor';
 import { TransitionFieldsEditor } from './TransitionFieldsEditor';
 import { Fold, useFolds } from './Fold';
+import { focusFirst } from './focus';
+import { StateAdviceEditor } from './StateAdviceEditor';
+import { WorkflowSchema } from './WorkflowSchema';
 import { CATEGORY_LABELS } from './labels';
 import { fid } from './paths';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -170,6 +175,7 @@ function TransitionCard({
   onChange,
   onRemove,
   onMove,
+  onDuplicate,
   count,
 }: {
   t: TransitionDef;
@@ -180,6 +186,7 @@ function TransitionCard({
   onChange: (t: TransitionDef) => void;
   onRemove: () => void;
   onMove: (delta: number) => void;
+  onDuplicate: () => void;
   count: number;
 }) {
   const label = (k: string) => workflow.states.find((s) => s.key === k)?.label ?? k;
@@ -209,6 +216,9 @@ function TransitionCard({
         </Button>
         <Button size="sm" variant="ghost" aria-label={`Descendre la transition ${fromText} → ${label(t.to)}`} atEdge={ti === count - 1} onClick={() => onMove(1)}>
           ↓
+        </Button>
+        <Button size="sm" variant="ghost" aria-label={`Dupliquer la transition ${fromText} → ${label(t.to)}`} onClick={onDuplicate}>
+          Dupliquer
         </Button>
         <Button size="sm" variant="danger" aria-label={`Retirer la transition ${fromText} → ${label(t.to)}`} onClick={onRemove}>
           Retirer
@@ -316,9 +326,10 @@ function TransitionCard({
           </div>
         )}
       </div>
+      <PassageReserve t={t} def={def} workflow={workflow} idBase={[...base]} onChange={onChange} />
       {open && (
         <p className="banner banner-warning" data-open-passage>
-          Ces conditions n’ont pas d’effet : la ligne « {transitionLine(open, workflow).title} » laisse déjà passer sans condition. Retirez cette ligne, ou limitez-la aux autres
+          {t.conditions?.length ? 'Ces conditions n’ont pas d’effet' : 'Cette réserve n’a pas d’effet'} : la ligne « {transitionLine(open, workflow, def.projectRoles).title} » laisse déjà passer sans condition. Retirez cette ligne, ou limitez-la aux autres
           statuts.
         </p>
       )}
@@ -335,8 +346,67 @@ function TransitionCard({
   );
 }
 
+/** Un statut qui clôt l'élément n'a plus de durée conseillée (D-632). */
+function withCategory(s: WorkflowStateDef, category: StateCategory): WorkflowStateDef {
+  const { maxDays, ...rest } = s;
+  return { ...rest, category, ...(maxDays && category !== 'done' && category !== 'cancelled' ? { maxDays } : {}) };
+}
+
+/** À qui ce passage est réservé (D-631). */
+function PassageReserve({ t, def, workflow, idBase, onChange }: { t: TransitionDef; def: MethodDefinition; workflow: WorkflowDef; idBase: (string | number)[]; onChange: (t: TransitionDef) => void }) {
+  const gaps = openPassage(workflow, t) ? [] : reserveGaps(workflow, t);
+  const { roles: own = [], ...open } = t;
+  const roles = def.projectRoles ?? [];
+  // Un rôle retiré de la méthode reste montré : sa case se décoche.
+  const shown = [...roles, ...own.filter((k) => !roles.some((r) => r.key === k)).map((k) => ({ key: k, label: `${k} (inconnu)` }))];
+  return (
+    <div className="studio-conditions" id={fid(...idBase, 'roles')} role="group" aria-label="Personnes qui peuvent faire ce passage">
+      <div className="studio-subtitle">Qui peut faire ce passage</div>
+      {shown.length === 0 ? (
+        <p className="muted small">Pour le réserver à un rôle, ajoutez d’abord un rôle du projet dans l’onglet « Étapes ».</p>
+      ) : (
+        <div className="studio-checks">
+          {shown.map((r) => (
+            <label key={r.key} className="checkbox">
+              <input
+                type="checkbox"
+                checked={own.includes(r.key)}
+                onChange={(e) => {
+                  const next = e.target.checked ? [...own, r.key] : own.filter((k) => k !== r.key);
+                  onChange(next.length ? { ...open, roles: next } : open);
+                }}
+              />
+              {r.label}
+            </label>
+          ))}
+        </div>
+      )}
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          id={fid(...idBase, 'otherPerson')}
+          checked={t.otherPerson === true}
+          onChange={(e) => {
+            const { otherPerson: _o, ...rest } = t;
+            onChange(e.target.checked ? { ...rest, otherPerson: true } : rest);
+          }}
+        />
+        Une autre personne que celle du changement de statut précédent
+      </label>
+      <p className="muted small">
+        {own.length === 0 && !t.otherPerson ? 'Rien de coché : tout le monde peut le faire. ' : ''}Dans un projet partagé avec une équipe, le passage est refusé aux autres. Sur un ordinateur seul, il reste permis et le Journal le note.
+      </p>
+      {gaps.length > 0 && (
+        <p className="banner banner-warning" data-reserve-gaps>
+          Un autre passage vers ce statut reste ouvert à tous depuis {gaps.map((k) => `« ${workflow.states.find((s) => s.key === k)?.label ?? k} »`).join(', ')}. Retirez-le, ou réservez-le aussi.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Ligne repliée d'une transition (V-18) : le passage, puis ce qu'il exige. */
-export function transitionLine(t: TransitionDef, workflow: WorkflowDef): { title: string; detail: string | undefined } {
+export function transitionLine(t: TransitionDef, workflow: WorkflowDef, roles: MethodDefinition['projectRoles'] = []): { title: string; detail: string | undefined } {
   const label = (k: string) => workflow.states.find((s) => s.key === k)?.label ?? k;
   const from = t.from === '*' ? 'Tout statut' : t.from.map(label).join(', ') || '(aucun)';
   const conditions = t.conditions?.length ?? 0;
@@ -345,10 +415,11 @@ export function transitionLine(t: TransitionDef, workflow: WorkflowDef): { title
     ...(conditions > 0 ? [plural(conditions, 'condition', 'conditions')] : []),
     ...(t.ask ? [plural(t.ask.length, 'champ demandé', 'champs demandés')] : []),
     ...(t.set ? [plural(t.set.length, 'mise à jour', 'mises à jour')] : []),
+    ...reservationWords(t, roles),
     ...(t.commentRequired ? ['commentaire obligatoire'] : []),
     ...(t.derogable ? ['exception possible'] : []),
   ];
-  if (openPassage(workflow, t)) parts.push('condition sans effet');
+  if (openPassage(workflow, t)) parts.push(t.conditions?.length ? 'condition sans effet' : 'réserve sans effet');
   return { title: `${from} → ${label(t.to)}`, detail: parts.length > 0 ? parts.join(', ') : undefined };
 }
 
@@ -438,7 +509,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
                   aria-label={`Catégorie du statut ${s.label}`}
                   value={s.category}
                   onChange={(e) =>
-                    setWf({ ...workflow, states: workflow.states.map((x, j) => (j === i ? { ...x, category: e.target.value as StateCategory } : x)) })
+                    setWf({ ...workflow, states: workflow.states.map((x, j) => (j === i ? withCategory(x, e.target.value as StateCategory) : x)) })
                   }
                 >
                   {STATE_CATEGORIES.map((c) => (
@@ -519,9 +590,23 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
           Ajouter le statut
         </Button>
       </form>
+      <StateAdviceEditor workflow={workflow} idBase={[...base]} onChange={setWf} />
       <p className="muted small">
         La catégorie est la seule signification connue du logiciel : « Terminé » et « Annulé » closent l’élément dans les vues et le tableau de bord.
       </p>
+
+      <WorkflowSchema
+        workflow={workflow}
+        roles={def.projectRoles ?? []}
+        edit={{
+          onOpen: (index) => {
+            folds.toggle(index, true);
+            // Le réglage est plus bas dans la page : il s'ouvre et reçoit le focus.
+            setTimeout(() => focusFirst([fid(...base, 'transitions', index, 'label'), fid(...base, 'transitions', index)]), 0);
+          },
+          onAdd: (from, to) => setWf(addPassage(workflow, from, to)),
+        }}
+      />
 
       <h3>Transitions</h3>
       <fieldset className="studio-radios" id={fid(...base, 'transitions')}>
@@ -540,7 +625,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
         <>
           {transitions.length === 0 && <p className="muted">Aucune transition : les éléments resteront dans leur statut initial.</p>}
           {transitions.map((t, ti) => (
-            <Fold key={ti} {...transitionLine(t, workflow)} open={folds.isOpen(ti)} onToggle={(open) => folds.toggle(ti, open)}>
+            <Fold key={ti} {...transitionLine(t, workflow, def.projectRoles)} open={folds.isOpen(ti)} onToggle={(open) => folds.toggle(ti, open)}>
             <TransitionCard
               t={t}
               ti={ti}
@@ -550,6 +635,9 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
               count={transitions.length}
               onChange={(next) => setWf({ ...workflow, transitions: transitions.map((x, j) => (j === ti ? next : x)) })}
               onRemove={() => setWf({ ...workflow, transitions: transitions.filter((_, j) => j !== ti) })}
+              onDuplicate={() => {
+                setWf(duplicatePassage(workflow, ti));
+              }}
               onMove={(delta) => setWf({ ...workflow, transitions: move(transitions, ti, delta) })}
             />
             </Fold>
@@ -649,6 +737,17 @@ export function WorkflowsEditor({
             Ajouter ces statuts
           </Button>
         </form>
+        {index >= 0 && (
+          <Button
+            size="sm"
+            onClick={() => {
+              onChange(duplicateWorkflow(def, index));
+              onSelect(def.workflows.length);
+            }}
+          >
+            Dupliquer ces statuts
+          </Button>
+        )}
         {index >= 0 && (
           <Button
             size="sm"
