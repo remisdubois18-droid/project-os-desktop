@@ -33,7 +33,8 @@ describe('C7 — budget des méthodes fournies (FUN-N17)', () => {
     expect(config.source).toBe('method');
     expect(config.issues).toEqual([]);
     expect(config.config?.budget?.warningRatio).toBeUndefined();
-    expect(config.config?.workload).toBeUndefined();
+    // D-674 : la charge des actions se règle aussi dans les deux méthodes (elle n'existait pas en D-393).
+    expect(config.config?.workload).toMatchObject({ unit: 'j', types: [{ typeKey: 'action', loadField: 'charge' }] });
 
     await create(p.id, 'ligne_budgetaire', 'Licences', { categorie: 'logiciel', montant_prevu: 10000, montant_engage: 6000, montant_realise: 3000 });
     const b = await app.call('finance.budget', { projectId: p.id });

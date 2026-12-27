@@ -111,7 +111,7 @@ describe('marche à suivre affichée par le panneau des champs (gestes exécuté
     expect(detail.versions[0]!.validatedMethodVersion).toBe('1.0.0');
   });
 
-  it('méthode fournie : copie de la méthode, champ obligatoire dans la copie, publication, projet passé à la copie, modèle copié vers la copie, liens à refaire', async () => {
+  it('méthode fournie : copie de la méthode, champ obligatoire dans la copie, publication, projet passé à la copie, modèle copié vers la copie, liens repris', async () => {
     const methods = await app.call('methods.list');
     const builtin = methods.filter((m) => m.key === 'builtin.simple').sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true })).at(-1)!;
     const simple = await app.call('projects.create', { name: 'Gamma', code: 'GAM', methodKey: 'builtin.simple' });
@@ -134,10 +134,9 @@ describe('marche à suivre affichée par le panneau des champs (gestes exécuté
     await app.call('projects.migrate', { id: simple.id, rev: simple.rev, toVersion: copy.version, toKey: copy.key });
     // SM-19 (ARB-E-06) : le modèle de la méthode d’origine sert le projet passé à la copie (assertion d’avant : génération refusée).
     await expect(app.call('documents.generate', { projectId: simple.id, templateId: original.id, title: 'Ancien', fields: { redacteur: 'Camille' } })).resolves.toBeDefined();
-    // « Copier les modèles vers la copie » : les liens ne sont pas repris, il faut les refaire.
+    // « Copier les modèles vers la copie » : les liens que la méthode comprend sont repris (D-672 ; avant, ils étaient à refaire).
     const moved = await app.call('documents.copyTemplate', { templateId: original.id, name: 'Document simple (copie)', methodKey: copy.key, typeKey: 'document' });
-    expect(moved.versions[0]!.bindings).toEqual([]);
-    await app.call('documents.setBindings', { versionId: moved.versions[0]!.id, bindings });
+    expect(moved.versions[0]!.bindings).toEqual(bindings);
     await app.call('documents.publishTemplateVersion', { versionId: moved.versions[0]!.id });
     await expect(app.call('documents.generate', { projectId: simple.id, templateId: moved.id, title: 'Sans rédacteur' })).rejects.toMatchObject({
       code: 'VALIDATION',
