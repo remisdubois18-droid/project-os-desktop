@@ -133,7 +133,11 @@ describe('balayage des sources : ce que le tableau décrit n’entre dans aucun 
   it('aucun fichier du serveur n’importe un fichier de T8 ; les règles du noyau de T8 n’importent rien de l’écran', () => {
     const offenders: string[] = [];
     for (const f of walk(join(root, 'src/backend'))) if (T8_NAMES.test(readFileSync(f, 'utf8'))) offenders.push(relative(root, f).split(sep).join('/'));
-    expect(offenders).toEqual([]);
+    // D-636 : l'export des temps compte les semaines d'un mois avec trois règles de dates, sans rien lire du tableau.
+    const exportFile = 'src/backend/modules/documents/project-lists.ts';
+    expect(offenders).toEqual([exportFile]);
+    const names = readFileSync(join(root, exportFile), 'utf8').match(new RegExp(T8_NAMES.source, 'g'));
+    expect(names).toEqual(['calendar-weeks']);
     for (const f of ['calendar-weeks', 'timeline-scale', 'card-groups']) {
       const text = readFileSync(join(root, `src/core/domain/${f}.ts`), 'utf8');
       expect(text, f).not.toMatch(/from '\.\.\/\.\.\/renderer|from 'react|node:/);
