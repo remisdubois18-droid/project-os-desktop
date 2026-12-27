@@ -33,6 +33,7 @@ export const TEAM_TABLES = [
   'message_templates',
   'diagram_templates',
   'document_charter',
+  'project_templates',
   'portfolio_criteria',
   'workcal_team',
   'workcal_team_days',

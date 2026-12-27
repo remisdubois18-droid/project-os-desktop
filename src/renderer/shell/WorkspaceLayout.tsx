@@ -33,8 +33,8 @@ import { loadRemindersShared, localToday } from '../features/reminders/data';
 const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'MyWorkPage');
 const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
 
-/** Rubriques où l'on choisit une personne (D-575) : responsable d'une demande, commanditaire d'un programme. */
-const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio', 'all-tasks']);
+/** Rubriques où l'on choisit une personne (D-575) : responsable d'une demande, commanditaire d'un programme, rôles d'un projet neuf (D-696). */
+const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio', 'all-tasks', 'project-templates']);
 // Écran d'arrivée par défaut (« Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
 // premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
 preloadScreen(MyWorkPage);

@@ -1,0 +1,241 @@
+/**
+ * Tirer un modèle d'un projet (D-695) : règles pures. Ce que l'écran a lu du projet passe d'abord par le plan de la duplication (`planProjectCopy`,
+ * dates gardées) : mêmes éléments écartés, même ordre, mêmes champs. Le plan devient ensuite un modèle : chaque date un jour depuis le début,
+ * chaque personne un rôle, chaque identifiant une clé du modèle.
+ *
+ * Les noms de personnes servent ici à proposer les rôles et à les montrer à la personne ; ils ne sont **jamais** dans le contenu rendu. Un nom écrit
+ * dans un titre ou un texte y reste : `named` dit où, et l'écran demande de relire.
+ */
+import type { FieldValues, ProjectRoleView } from '../contracts/entities';
+import { DEPENDENCY_TYPES, type DependencyType } from '../contracts/entities';
+import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
+import { isPersonField, namesIn } from '../domain/fields';
+import { firstPlannedDate, planProjectCopy, type PlanSkipped, type ProjectCopyInput } from '../domain/project-copy';
+import { normalizeName } from '../domain/workcal-resolve';
+import type { WorkCalendar } from '../domain/workdays';
+import { dayOf, isProjectStart, onWorkday } from './days';
+import { PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX, type ProjectTemplateContent, type ProjectTemplateItem } from './model';
+
+export interface FromProjectInput {
+  source: Omit<ProjectCopyInput, 'typeKeys' | 'dates'>;
+  method: { key: string; version: string; name: string };
+  methodRoles: readonly Pick<ProjectRoleView, 'key' | 'label' | 'person' | 'inMethod'>[];
+  /** Jours de travail de l'équipe. */
+  calendar: WorkCalendar;
+  typeKeys: readonly string[];
+  /** Reprendre aussi la description et les champs de la fiche du projet (hors dates et personnes, toujours reprises). */
+  withSheet: boolean;
+}
+
+/** Personne citée par un texte : l'un de ses noms y est écrit, avec sa majuscule. */
+const cites = (person: string) => {
+  const words = person.split(/\s+/).filter((w) => w.length >= 3 && w[0] !== w[0]!.toLocaleLowerCase('fr'));
+  return (text: string): boolean => text.split(/[^\p{L}'’-]+/u).some((w) => words.includes(w));
+};
+
+/** Rôle proposé, et le nom de la personne qui le tient dans le projet : pour l'écran seulement. */
+export interface ProposedRole {
+  key: string;
+  label: string;
+  person: string;
+  /** Éléments et cases que cette personne tient. */
+  held: number;
+}
+
+export interface FromProjectLosses extends PlanSkipped {
+  /** Dates sans place dans le modèle : trop loin du début, ou projet sans aucune date de planning. */
+  datesDropped: number;
+}
+
+/** `named` : éléments dont un texte cite une personne du projet ; l'écran demande de les relire. */
+export type FromProjectResult = { ok: true; content: ProjectTemplateContent; roles: ProposedRole[]; lost: FromProjectLosses; named: string[] } | { ok: false; message: string };
+
+export const TOO_MANY_PEOPLE = `Ce projet cite plus de ${PROJECT_TEMPLATE_ROLES_MAX} personnes : un modèle a ${PROJECT_TEMPLATE_ROLES_MAX} rôles au plus. Décochez des types.`;
+
+export function templateFromProject(a: FromProjectInput): FromProjectResult {
+  const planned = planProjectCopy({ ...a.source, typeKeys: a.typeKeys, dates: { mode: 'keep' } });
+  if (!planned.ok) return { ok: false, message: planned.message.replace('on en duplique', 'un modèle en garde') };
+  const { plan } = planned;
+  const typeOf = new Map(a.source.types.map((t) => [t.key, t]));
+  let datesDropped = 0;
+
+  // Le premier jour du planning devient « Jour 1 ».
+  const first = firstPlannedDate(plan.items, a.source.types, a.source.phases) ?? null;
+  const startsThen = first !== null && plan.items.some((i) => {
+    const key = startKeyOf(typeOf.get(i.typeKey));
+    return key !== null && i.fields[key] === first;
+  });
+  const base = first === null ? null : onWorkday(a.calendar, first, startsThen ? 1 : -1);
+  const toDay = (iso: unknown, kind: 'start' | 'end'): number | null => {
+    // La première date du planning est « Jour 1 », même si elle tombe un jour chômé.
+    const n = base === null ? null : iso === first ? 0 : dayOf(a.calendar, base, iso, kind);
+    if (n === null) datesDropped += 1;
+    return n;
+  };
+
+  // Rôles : un par personne citée, dans l'ordre où on les rencontre (rôles de la méthode, fiche, éléments).
+  const roles: ProposedRole[] = [];
+  const byPerson = new Map<string, ProposedRole>();
+  const labels = new Set<string>();
+  const unique = (wanted: string): string => {
+    const short = wanted.trim().slice(0, PROJECT_TEMPLATE_ROLE_LABEL_MAX - 4);
+    let label = short;
+    for (let n = 2; labels.has(label.toLocaleLowerCase('fr')); n += 1) label = `${short} ${n}`;
+    labels.add(label.toLocaleLowerCase('fr'));
+    return label;
+  };
+  const roleOf = (name: string, label?: string): string => {
+    const person = normalizeName(name);
+    const known = byPerson.get(person);
+    if (known) return known.key;
+    const n = roles.length + 1;
+    const role: ProposedRole = { key: `r${n}`, label: unique(label ?? `Intervenant ${n}`), person, held: 0 };
+    byPerson.set(person, role);
+    roles.push(role);
+    return role.key;
+  };
+  const hold = (name: string): string => {
+    const key = roleOf(name);
+    byPerson.get(normalizeName(name))!.held += 1;
+    return key;
+  };
+
+  const methodRoles: Record<string, string> = {};
+  for (const r of a.methodRoles) if (r.inMethod && r.person !== null && normalizeName(r.person) !== '') methodRoles[r.key] = roleOf(r.person, r.label);
+
+  const projectFields: FieldValues = {};
+  const projectDays: Record<string, number> = {};
+  const projectPeople: Record<string, string[]> = {};
+  for (const def of a.source.projectFields) {
+    const value = Object.prototype.hasOwnProperty.call(plan.projectFields, def.key) ? plan.projectFields[def.key] : undefined;
+    if (value === undefined || value === null) continue;
+    if (def.type === 'date') {
+      const n = toDay(value, isProjectStart(def) ? 'start' : 'end');
+      if (n === null) continue;
+      if (n >= 0) projectDays[def.key] = n;
+      else if (isProjectStart(def)) projectDays[def.key] = 0;
+      else datesDropped += 1;
+    } else if (isPersonField(def)) {
+      const names = namesIn(value);
+      if (names.length > 0) projectPeople[def.key] = [...new Set(names.map((n) => roleOf(n, def.type === 'person' ? def.label : undefined)))];
+    } else if (a.withSheet) projectFields[def.key] = value;
+  }
+
+  const keyOf = new Map(plan.items.map((i, n) => [i.sourceId, `e${n + 1}`]));
+  const items = plan.items.map((i): ProjectTemplateItem => {
+    const type = typeOf.get(i.typeKey)!;
+    const startKey = startKeyOf(type);
+    const item: ProjectTemplateItem = { key: keyOf.get(i.sourceId)!, typeKey: i.typeKey, title: i.title, fields: {}, days: {}, people: {}, refs: {}, phase: i.phase ?? null, labels: i.labelNames, lists: [] };
+    for (const def of type.fields) {
+      const value = Object.prototype.hasOwnProperty.call(i.fields, def.key) ? i.fields[def.key] : i.laterRefs[def.key];
+      if (value === undefined || value === null) continue;
+      if (def.type === 'date') {
+        const n = toDay(value, def.key === startKey ? 'start' : 'end');
+        if (n !== null) item.days[def.key] = n;
+      } else if (def.type === 'reference') {
+        const target = keyOf.get(String(value));
+        if (target) item.refs[def.key] = target;
+      } else if (isPersonField(def)) {
+        const names = namesIn(value);
+        if (names.length > 0) item.people[def.key] = [...new Set(names.map(hold))];
+      } else item.fields[def.key] = value;
+    }
+    // Début et fin écrits le même jour chômé : le début va au jour suivant, la fin ne reste pas derrière lui.
+    const dueKey = dueKeyOf(type);
+    if (startKey && dueKey && item.days[startKey] !== undefined && item.days[dueKey]! < item.days[startKey] && String(i.fields[startKey]) <= String(i.fields[dueKey])) item.days[dueKey] = item.days[startKey];
+    if (i.methodElement !== undefined) item.methodElement = i.methodElement;
+    if (i.parentSourceId !== null) item.parent = keyOf.get(i.parentSourceId)!;
+    if (i.coverColor !== undefined) item.coverColor = i.coverColor;
+    if (i.scheduling) {
+      const c = i.scheduling.constraint;
+      const at = c?.date ? toDay(c.date, c.type === 'snet' || c.type === 'mso' ? 'start' : 'end') : null;
+      const constraint = c && (c.date === null || at !== null) ? { type: c.type, day: at } : null;
+      const deadline = i.scheduling.deadline === null ? null : toDay(i.scheduling.deadline, 'end');
+      if (constraint || deadline !== null) item.scheduling = { constraint, deadline };
+    }
+    item.lists = i.lists.map((l) => ({
+      title: l.title,
+      entries: l.entries.map((text, n) => {
+        const d = l.details?.[n];
+        const role = d?.assignee ? hold(d.assignee) : undefined;
+        const on = d?.dueOn ? toDay(d.dueOn, 'end') : null;
+        return { text, ...(role !== undefined ? { role } : {}), ...(on !== null ? { day: on } : {}) };
+      }),
+    }));
+    return item;
+  });
+  if (roles.length > PROJECT_TEMPLATE_ROLES_MAX) return { ok: false, message: TOO_MANY_PEOPLE };
+
+  const pairs = new Set<string>();
+  const links = plan.links.flatMap((l): ProjectTemplateContent['links'] => {
+    const [from, to] = [keyOf.get(l.fromSourceId)!, keyOf.get(l.toSourceId)!];
+    if (from === to || pairs.has(`${from} ${to}`)) return [];
+    pairs.add(`${from} ${to}`);
+    const type = DEPENDENCY_TYPES.find((t): t is DependencyType => t === l.dependencyType);
+    return [{ from, to, ...(type ? { type } : {}), ...(l.lagDays !== undefined ? { lag: l.lagDays } : {}) }];
+  });
+
+  const phases = plan.phases.flatMap((p) => {
+    const n = toDay(p.plannedEnd, 'end');
+    return n === null ? [] : [{ phaseKey: p.phaseKey, day: n }];
+  });
+
+  const content: ProjectTemplateContent = {
+    schemaVersion: 1,
+    methodKey: a.method.key,
+    methodVersion: a.method.version,
+    methodName: a.method.name,
+    description: a.withSheet ? plan.description : '',
+    projectFields,
+    projectDays,
+    projectPeople,
+    roles: roles.map(({ key, label }) => ({ key, label })),
+    methodRoles,
+    labels: plan.labels,
+    phases,
+    items,
+    links,
+  };
+  const said = roles.map((r) => cites(r.person));
+  const names = (value: unknown): boolean => (typeof value === 'string' ? said.some((s) => s(value)) : typeof value === 'object' && value !== null && Object.values(value).some(names));
+  const named = [...(names(content.description) || names(projectFields) ? ['Fiche du projet'] : []), ...items.filter((i) => names([i.title, i.fields, i.labels, i.lists.map((l) => [l.title, l.entries.map((e) => e.text)])])).map((i) => i.title)];
+  return { ok: true, content, roles, named, lost: { ...plan.skipped, projectRefsCleared: a.withSheet ? plan.skipped.projectRefsCleared : 0, datesDropped } };
+}
+
+/**
+ * Noms donnés aux rôles par la personne : un nom vide retire le rôle (ce qu'il tenait n'a plus de responsable), deux rôles du même nom n'en font
+ * qu'un.
+ */
+export function nameRoles(content: ProjectTemplateContent, wanted: ReadonlyMap<string, string>): ProjectTemplateContent {
+  const kept = new Map<string, string>();
+  const byLabel = new Map<string, string>();
+  const roles: ProjectTemplateContent['roles'] = [];
+  for (const r of content.roles) {
+    const label = (wanted.get(r.key) ?? r.label).trim();
+    if (label === '') continue;
+    const same = byLabel.get(label.toLocaleLowerCase('fr'));
+    kept.set(r.key, same ?? r.key);
+    if (same !== undefined) continue;
+    byLabel.set(label.toLocaleLowerCase('fr'), r.key);
+    roles.push({ key: r.key, label });
+  }
+  const mapped = (keys: readonly string[]): string[] => [...new Set(keys.flatMap((k) => kept.get(k) ?? []))];
+  const people = (p: Record<string, string[]>): Record<string, string[]> => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, mapped(v)] as const).filter(([, v]) => v.length > 0));
+  return {
+    ...content,
+    roles,
+    projectPeople: people(content.projectPeople),
+    methodRoles: Object.fromEntries(Object.entries(content.methodRoles).flatMap(([k, v]) => (kept.has(v) ? [[k, kept.get(v)!] as const] : []))),
+    items: content.items.map((i) => ({
+      ...i,
+      people: people(i.people),
+      lists: i.lists.map((l) => ({
+        ...l,
+        entries: l.entries.map(({ role, ...e }) => {
+          const next = role === undefined ? undefined : kept.get(role);
+          return next === undefined ? e : { ...e, role: next };
+        }),
+      })),
+    })),
+  };
+}

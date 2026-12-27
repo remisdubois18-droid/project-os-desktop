@@ -12,6 +12,7 @@ import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import { renderPlain } from '../../../../core/domain/rich-text';
 import { diagramOutline, parseDiagramBytes } from '../../../../core/diagrams';
+import { parseProjectTemplate, projectTemplateOutline } from '../../../../core/project-templates/model';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
 import { SELECTION_MODE_LABELS, selectionKey } from '../../../../core/portfolio/selection';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -171,6 +172,7 @@ export class ReviewTexts {
     if (table === 'diagram_templates' && column === 'content') return this.plain(drawingText(value), against === null ? null : drawingText(against));
     if (table === 'document_charter' && column === 'logo') return 'Un logo';
     if (table === 'document_charter' && column === 'content') return this.plain(charterText(value), null);
+    if (table === 'project_templates' && column === 'content') return this.plain(templateText(value), against === null ? null : templateText(against));
     if (MONEY.has(column) && typeof value === 'number') return formatMoney(value);
     return this.plain(value, against);
   }
@@ -248,6 +250,15 @@ function drawingText(value: Value): string {
 function charterText(value: Value): string {
   const read = charterSchema.safeParse(parsed(value));
   return read.success ? charterSummary(read.data) : 'Charte illisible sur cet ordinateur';
+}
+
+/** Modèle de projet : ses rôles et ses éléments, lisibles. */
+function templateText(value: Value): string {
+  try {
+    return projectTemplateOutline(parseProjectTemplate(String(value)));
+  } catch {
+    return 'Modèle illisible sur cet ordinateur';
+  }
 }
 
 /** Contenu JSON d'une case, ou `null` si c'est un texte ordinaire. */

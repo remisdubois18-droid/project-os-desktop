@@ -329,3 +329,6 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-686 | Studio : le parcours des statuts se dessine à la souris | Demande du propriétaire (lancer le Studio graphique), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-686.md) |
 | D-687 | Studio : des modèles de schémas, repris dans les projets | Demande du propriétaire (lancer le Studio graphique), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-687.md) |
 | D-688 | Un schéma de projet peut devenir un modèle | Demande du propriétaire (lancer le Studio graphique), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-688.md) |
+| D-695 | Un projet se garde comme modèle : durées, enchaînements et rôles | Demande du propriétaire (« Les 15 », audit des manques), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-695.md) |
+| D-696 | Créer un projet depuis un modèle, avec une date de début et une personne par rôle | Demande du propriétaire (« Les 15 », audit des manques), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-696.md) |
+| D-697 | Studio : un modèle de projet se compose à la main | Demande du propriétaire (« Les 15 », audit des manques), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-697.md) |
