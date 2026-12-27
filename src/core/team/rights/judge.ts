@@ -104,6 +104,8 @@ export type Refusal =
   /** Réservé au responsable du projet. */
   | { code: 'owner' }
   | { code: 'admin' }
+  /** Ajouter une méthode ou un modèle à l'équipe, ou régler lequel sert : administrateur, ou qui modifie un projet partagé. */
+  | { code: 'adds' }
   /** Tenir la liste des personnes. */
   | { code: 'people' }
   /** Fiche ou capacité d'un autre membre. */
@@ -649,7 +651,7 @@ export const keepsPeople = (author: LotAuthor): boolean =>
   author.admin || [...author.projects.values()].some((p) => p.owner || ELEMENT_RUBRICS.every((r) => teamProfileRight(p.cells, r) !== 'read'));
 
 /** Fait entrer dans l'équipe une méthode ou un modèle dont un de ses projets se sert. */
-const contributes = (author: LotAuthor): boolean => [...author.projects.values()].some((p) => p.owner || editsSomething(p));
+export const contributes = (author: LotAuthor): boolean => [...author.projects.values()].some((p) => p.owner || editsSomething(p));
 
 function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal | null {
   const rule = Object.hasOwn(TEAM_TABLE_RULES, row.table) ? TEAM_TABLE_RULES[row.table]! : null;
@@ -675,9 +677,10 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
     case 'admin':
       return { code: 'admin' };
     case 'add':
-      return contributes(author) && !isGone(row) && !row.cells.some((c) => row.kind === 'update' && !rule.shared?.includes(c.column)) ? null : { code: 'admin' };
+      if (!contributes(author)) return { code: rule.shared || row.kind === 'insert' ? 'adds' : 'admin' };
+      return !isGone(row) && !row.cells.some((c) => row.kind === 'update' && !rule.shared?.includes(c.column)) ? null : { code: 'admin' };
     case 'choice':
-      return contributes(author) ? null : { code: 'admin' };
+      return contributes(author) ? null : { code: 'adds' };
     case 'people': {
       const own = rule.ownName !== undefined && author.names.has(memberNameKey(String(lot.birth(row.table, rule.key, row.key, rule.ownName)))) && !(row.kind === 'update' && valueOf(row, rule.ownName) !== undefined);
       if (own) return null;
@@ -768,6 +771,8 @@ export function refusalMessage(refusal: Refusal, scope: TeamScope['kind'] = 'pro
       return 'Ce geste est réservé à la personne responsable du projet.';
     case 'admin':
       return 'Ce geste est réservé aux administrateurs de l’équipe.';
+    case 'adds':
+      return 'Ce geste vaut pour toute l’équipe : il faut pouvoir modifier un projet partagé, ou être administrateur.';
     case 'people':
       return 'La liste des personnes est tenue par les administrateurs et les responsables de projet.';
     case 'card':

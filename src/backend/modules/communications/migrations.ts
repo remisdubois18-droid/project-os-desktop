@@ -45,4 +45,11 @@ export const communicationsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'communications.0003_message_template_shared',
+    description: 'Modèle de message proposé à l’équipe, par un geste (D-660) ; vide : il reste chez son auteur',
+    up(db) {
+      db.exec('ALTER TABLE message_templates ADD COLUMN shared_at TEXT;');
+    },
+  },
 ];
