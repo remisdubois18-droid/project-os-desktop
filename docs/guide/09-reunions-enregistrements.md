@@ -118,7 +118,8 @@ Une série crée toutes les réunions d’un coup. Chacune a son ordre du jour, 
 2. Choisissez une **Répétition** : chaque jour, chaque jour de travail, chaque semaine, toutes les 2 semaines, chaque mois ou tous les 3 mois.
    Les choix suivent la date, par exemple « Chaque mois, le premier mardi ».
 3. Dans **Fin de la série**, donnez un nombre de réunions ou une dernière date possible.
-4. Lisez le nombre de réunions et les dates annoncés, puis cliquez sur **Planifier**.
+4. Si l’une des dates tombe un jour férié ou fermé, choisissez quoi faire dans **Si le jour n’est pas travaillé**.
+5. Lisez le nombre de réunions et les dates annoncés, puis cliquez sur **Planifier**.
 
 Pour changer la série ensuite, ouvrez l’une de ses réunions. Dans l’onglet **Préparation**, dépliez le bloc **Répétition**. Les boutons
 datés mènent d’une réunion à l’autre. Les autres agissent à partir de la réunion ouverte :
@@ -134,14 +135,16 @@ datés mènent d’une réunion à l’autre. Les autres agissent à partir de l
 
 1. Ouvrez la réunion que vous avez modifiée, puis cliquez sur **Reprendre dans les suivantes…**.
 2. Cochez ce qui change : ordre du jour, participants, horaire, modalité et lien, ou titre.
-3. Au besoin, décalez les dates suivantes d’un nombre de jours. Un nombre négatif les avance.
+3. Au besoin, décalez les dates suivantes d’un nombre de jours. Un nombre négatif les avance. La fenêtre annonce les jours non travaillés.
 4. Confirmez avec le bouton qui annonce le nombre de réunions à mettre à jour.
 
 **À savoir :**
 
 - Une série compte 60 réunions au plus.
 - **Chaque jour de travail** évite les fins de semaine et les jours fermés.
-- Les autres rythmes n’évitent pas les jours fériés : changez la date de la réunion concernée dans **Fiche et statut**.
+- Les autres rythmes gardent la date par défaut. Vous pouvez aussi passer au jour de travail suivant, ou ne pas créer la réunion.
+  Le nombre de réunions demandé est alors tenu par une date de plus. La première réunion reste à la date choisie.
+- Dans le bloc **Répétition**, « (jour non travaillé) » signale une réunion à venir qui tombe un tel jour. Changez sa date dans **Fiche et statut**.
 - Une réunion ajoutée par **Répéter** ou **Prolonger** reprend le titre, l’horaire, le lien, les participants et vos points libres.
 - Un point libre est un point que vous avez écrit. Un point relié à un élément du projet n’est pas repris.
 - L’horaire, la modalité, le lien et le titre cochés remplacent ceux des suivantes. Les personnes et les points libres s’y ajoutent.

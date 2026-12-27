@@ -14,6 +14,8 @@ import { MenuButton, type MenuEntry } from '../../../components/Menu';
 import { plural } from '../../../components/text';
 import { Button, FormField, Modal } from '../../../components/ui';
 import { dueShifted, fieldPatch, roleKey, rolePatch, sharedFields, shiftDue } from './list-edit';
+import { mergeableType } from '../../../../core/merge/item-merge';
+import { MERGE_ENTRY, MergeDialog } from '../merge/MergeDialog';
 import { TRANSFER_ENTRY, TransferDialog } from '../transfer/TransferDialog';
 import type { TaskGestures } from './use-task-gestures';
 
@@ -37,6 +39,9 @@ export function ListBulkBar(p: ListBulkBarProps) {
   const { def, items } = p;
   const [kind, setKind] = useState<Kind | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [merging, setMerging] = useState(false);
+  const [one, two] = items;
+  const mergeable = p.canDelete && items.length === 2 && one!.typeKey === two!.typeKey && mergeableType(def, one!.typeKey);
   const types = [...new Set(items.map((i) => i.typeKey))].flatMap((k) => findType(def, k) ?? []);
   const has = (role: 'assignee' | 'due') => types.some((t) => roleKey(def, t.key, role));
   const go = (k: Kind) => () => setKind(k);
@@ -46,6 +51,7 @@ export function ListBulkBar(p: ListBulkBarProps) {
     ...(def.phases.length > 0 ? [{ key: 'phase', label: 'Étape…', onSelect: go('phase') }] : []),
     { key: 'parent', label: 'Ranger sous…', onSelect: go('parent') },
     { key: 'transfer', label: TRANSFER_ENTRY, onSelect: () => setLeaving(true) },
+    ...(mergeable ? [{ key: 'merge', label: MERGE_ENTRY, onSelect: () => setMerging(true) }] : []),
     ...(p.canDelete ? [{ key: 'delete', label: 'Mettre à la corbeille…', onSelect: go('delete'), separatorBefore: true }] : []),
   ];
   return (
@@ -71,6 +77,7 @@ export function ListBulkBar(p: ListBulkBarProps) {
         Ne plus choisir
       </Button>
       {leaving && items[0] && <TransferDialog projectId={items[0].projectId} itemIds={items.map((i) => i.id)} onClose={() => setLeaving(false)} onMoved={p.onClear} />}
+      {merging && one && two && <MergeDialog projectId={one.projectId} ids={[one.id, two.id]} onClose={() => setMerging(false)} onMerged={p.onClear} />}
       {kind && <BulkDialog key={kind} kind={kind} {...p} onClose={() => setKind(null)} />}
     </div>
   );

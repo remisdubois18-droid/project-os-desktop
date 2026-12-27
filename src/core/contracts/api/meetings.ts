@@ -103,11 +103,19 @@ export const AGENDA_DURATION_MAX = 600;
  */
 export const REPEAT_UNITS = ['day', 'week', 'month', 'month_weekday'] as const;
 export type RepeatUnit = (typeof REPEAT_UNITS)[number];
+/**
+ * D-680 : réunion suivante qui tombe un jour non travaillé du projet : gardée à sa date, tenue le jour de travail suivant, ou non créée.
+ * Sans effet sur « chaque jour de travail », qui les évite déjà. La première réunion reste à la date choisie.
+ */
+export const REPEAT_OFF_DAYS = ['keep', 'next', 'skip'] as const;
+export type RepeatOffDays = (typeof REPEAT_OFF_DAYS)[number];
 export interface MeetingRepeat {
   unit: RepeatUnit;
   interval: number;
   count?: number | undefined;
   until?: string | undefined;
+  /** Absent : `keep`. */
+  offDays?: RepeatOffDays | undefined;
 }
 
 /** D-566 : une réunion d'une série, telle que les autres la citent. */
@@ -664,7 +672,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format
 const agendaDuration = z.number().int().min(1).max(AGENDA_DURATION_MAX);
 /** D-566 : répétition ; un nombre de réunions ou une dernière date (au moins l'un des deux). */
 const repeatSchema = z
-  .strictObject({ unit: z.enum(REPEAT_UNITS), interval: z.number().int().min(1).max(12), count: z.number().int().min(2).max(60).optional(), until: isoDate.optional() })
+  .strictObject({ unit: z.enum(REPEAT_UNITS), interval: z.number().int().min(1).max(12), count: z.number().int().min(2).max(60).optional(), until: isoDate.optional(), offDays: z.enum(REPEAT_OFF_DAYS).optional() })
   .refine((r) => r.count !== undefined || r.until !== undefined, 'Donnez un nombre de réunions ou une dernière date.');
 
 /** Copies de réunion déjà reçues par ce poste au temps de la synchronisation : liste, filtrable par dates, et lecture d'une copie. */
