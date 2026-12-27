@@ -76,7 +76,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   // 5. Workflow des actions : transitions déclarées, état « En validation », transition conditionnée.
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
-  await page.getByRole('radio', { name: /^Déclarées/ }).check();
+  await page.getByRole('radio', { name: /^Seulement ceux de la liste/ }).check();
   await page.getByLabel('Libellé du nouveau statut').fill('En validation');
   await page.getByLabel('Catégorie du nouveau statut').selectOption('active');
   await page.getByRole('button', { name: 'Ajouter le statut' }).click();
@@ -85,8 +85,8 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await expect(page.getByLabel('Libellé du statut 3')).toHaveValue('En validation');
   await page.getByLabel('Depuis', { exact: true }).selectOption({ label: 'En cours' });
   await page.getByLabel('Vers', { exact: true }).selectOption({ label: 'En validation' });
-  await page.getByRole('button', { name: 'Ajouter la transition' }).click();
-  const transition = page.getByRole('group', { name: 'Transition En cours → En validation' });
+  await page.getByRole('button', { name: 'Ajouter le passage' }).click();
+  const transition = page.getByRole('group', { name: 'Passage En cours → En validation' });
   await transition.getByRole('button', { name: 'Ajouter une condition', exact: true }).click();
   await transition.getByLabel('Champ de la condition 1').selectOption({ label: 'Responsable' });
   await expect(transition.getByLabel('Opérateur de la condition 1')).toHaveValue('filled');
@@ -99,10 +99,10 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await expect(page.getByText(/Aucune alerte : aucun statut inaccessible/)).toBeVisible();
   await page.getByLabel('Statut actuel de l’exemple').selectOption({ label: 'En cours' });
   const results = page.getByRole('list', { name: 'Résultat de la simulation interactive' });
-  await expect(results.locator('[data-target="en_validation"]')).toContainText('bloquée');
+  await expect(results.locator('[data-target="en_validation"]')).toContainText('bloqué');
   await expect(results.locator('[data-target="en_validation"]')).toContainText('Le champ « Responsable » doit être renseigné.');
   await page.getByLabel('Responsable (exemple)').fill('Alex');
-  await expect(results.locator('[data-target="en_validation"]')).toContainText('autorisée');
+  await expect(results.locator('[data-target="en_validation"]')).toContainText('autorisé');
   await shot(page, 'studio-04-simulation');
 
   // 7. Enregistrer puis publier après confirmation explicite.

@@ -136,6 +136,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un modèle s’écrit dans Project OS. Cliquez une donnée du projet pour la placer, ou une liste pour en faire un tableau.
 - « Publier » le propose aussitôt dans les projets. Un modèle importé se modifie aussi, par « Modifier dans Project OS ».
 - Un modèle de message sert dans tous les projets, avec un aperçu en mail et pour Teams. Un message d’un projet peut en devenir un.
+- Dans Excel, montants et dates du projet sont de vraies valeurs, à trier et à additionner. « Total de la colonne » pose un calcul.
+- Une longue liste PowerPoint continue sur les diapositives suivantes. Un tableau copié d’Excel se colle case par case.
+- « Aperçu » montre le modèle rempli sans quitter l’éditeur. Le texte d’un message est gardé si l’application s’arrête.
+- Un modèle copié vers une autre méthode garde les liens que cette méthode comprend.
 
 ### Documents et tableau blanc
 
@@ -154,6 +158,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Méthodes et Studio
 
 - Le budget est suivi d’office dans la Méthode simple et la Méthode par phases. Vos projets gardent leur version tant que vous n’en changez pas.
+- Ces deux méthodes suivent aussi la charge des actions, et conseillent une durée pour « Bloquée » et « À instruire ».
+- L’assistant demande ce que vos projets suivent : risques, décisions, réunions, documents et budget.
 - Les dix méthodes prêtes à l’emploi ont une nouvelle version. Dans le Studio, « Méthodes prêtes à l’emploi… » l’ajoute.
 - « Partir d’un projet » fait une méthode d’un projet qui a bien marché. Une recherche se trouve au-dessus des méthodes.
 - Sur la page d’une méthode, « Projets » passe plusieurs projets à la nouvelle version. « Fiche à imprimer… » écrit la méthode en PDF ou en Excel.

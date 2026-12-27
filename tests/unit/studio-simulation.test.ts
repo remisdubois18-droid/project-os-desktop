@@ -260,7 +260,7 @@ describe('simulateur interactif', () => {
     expect(r.noWorkflow).toBe(false);
     expect(r.targets).toEqual([
       { to: 'en_cours', label: 'En cours', status: 'blocked', commentRequired: false, reasons: ['Le champ « Responsable » doit être renseigné.'] },
-      { to: 'termine', label: 'Terminé', status: 'undeclared', commentRequired: false, reasons: ['Transition non prévue par les statuts.'] },
+      { to: 'termine', label: 'Terminé', status: 'undeclared', commentRequired: false, reasons: ['Passage non prévu par les statuts.'] },
     ]);
     const ok = runSandbox(def, { typeKey: 'tache', state: 'a_faire', title: 'Exemple', fields: { responsable: 'Alex' } });
     expect(ok.targets[0]!.status).toBe('allowed');

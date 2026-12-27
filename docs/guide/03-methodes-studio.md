@@ -119,7 +119,7 @@ Vous tirez une méthode d’un projet. Ses éléments seront proposés à la cr�
 
 | Page | Ce que vous y réglez |
 |---|---|
-| **Nom de la méthode** | Le nom et, si vous voulez, un mot sur les projets concernés |
+| **Nom de la méthode** | Le nom, ce que vos projets suivent et, si vous voulez, un mot sur les projets concernés |
 | **Les étapes** | Une étape par ligne, dans l’ordre |
 | **Les validations** | Les étapes qui s’arrêtent sur un point de validation |
 | **Les documents attendus** | Le nom du document, son étape, et s’il est obligatoire |
@@ -134,6 +134,7 @@ Vous pouvez vous arrêter avant la dernière page :
 
 **À savoir :**
 
+- Risques, décisions, réunions et documents sont cochés au départ ; le budget ne l’est pas. Les actions sont toujours là.
 - Il faut au moins un nom et une étape. Si **Suivant** est grisé, la fenêtre dit pourquoi.
 - **Retour** garde vos réponses.
 - Retirer une étape retire aussi sa validation, ses documents et ses réunions. L’écran le dit.
@@ -512,7 +513,7 @@ Le [chapitre 5](05-phases-jalons.md) montre comment ces décisions se prennent d
 
 ## Statuts et transitions
 
-Les **statuts** disent où en est un élément. Une **transition** est le passage d’un statut à un autre.
+Les **statuts** disent où en est un élément. On va de l’un à l’autre par un **passage**.
 
 ### Créer des statuts
 
@@ -552,23 +553,23 @@ Une flèche en pointillé part de tout statut. Le dessin se voit aussi sur la pa
 
 ### Régler les passages
 
-Le **Mode des transitions** a deux choix :
+**Quels passages sont permis ?** a deux choix :
 
-- « Libre : tout passage d’un statut à un autre est permis » ;
-- « Déclarées : seules les transitions listées sont permises ».
+- « Tous : on passe librement d’un statut à un autre » ;
+- « Seulement ceux de la liste ».
 
-Choisissez « Déclarées » pour limiter les passages ou leur donner des conditions. La liste montre alors une ligne par statut d’arrivée,
+Choisissez « Seulement ceux de la liste » pour limiter les passages ou leur donner des conditions. La liste montre alors une ligne par statut d’arrivée,
 par exemple « Tout statut → Terminé ». Cliquez sur une ligne pour la régler :
 
 - **Statuts de départ** : décochez **Tout statut**, puis cochez les statuts d’où l’on peut venir.
 - **Statut cible** : le statut d’arrivée.
 - **Retirer** enlève la ligne : le passage n’est plus permis.
 
-Pour ajouter une ligne, choisissez **Depuis** et **Vers**, puis cliquez sur **Ajouter la transition**.
+Pour ajouter une ligne, choisissez **Depuis** et **Vers**, puis cliquez sur **Ajouter le passage**.
 
 ![Un passage vers « En relecture », permis si le relecteur est renseigné](images/img-studio-transition.webp)
 
-| Réglage d’une transition | Effet dans le projet |
+| Réglage d’un passage | Effet dans le projet |
 |---|---|
 | **Libellé de l’action (facultatif)** | Nomme le passage, par exemple « Envoyer en relecture » |
 | **Commentaire obligatoire** | La personne doit écrire un commentaire |
@@ -584,14 +585,14 @@ Avec plusieurs conditions, choisissez « Toutes les conditions (et) » ou « Au 
 **À savoir :**
 
 - Quand deux lignes permettent le même passage, une seule condition remplie suffit. Réglez donc la ligne existante au lieu d’en ajouter une.
-- Revenir à « Libre » retire les transitions et leurs réglages. **Annuler** les rend.
+- Revenir à « Tous » retire les passages et leurs réglages. **Annuler** les rend.
 
 ### Réserver un passage à une personne
 
 Exemple : « Valider » revient au chef de projet, ou à quelqu’un d’autre que la personne qui a préparé le travail.
 
 1. Dans l’onglet **Étapes**, ajoutez le rôle sous **Rôles de projet**.
-2. Dans l’onglet **Statuts**, ouvrez la transition et cochez ce rôle.
+2. Dans l’onglet **Statuts**, ouvrez le passage et cochez ce rôle.
 3. Ou cochez **Une autre personne que celle du changement de statut précédent**.
 4. Dans chaque projet, donnez une personne à ce rôle sous **Rôles du projet**.
 
@@ -609,7 +610,7 @@ et la date de fin se remplit.
 
 **Champs demandés** ouvre une saisie au moment du passage :
 
-1. Ouvrez la transition, puis choisissez le champ dans **Demander un champ**.
+1. Ouvrez le passage, puis choisissez le champ dans **Demander un champ**.
 2. Cochez **Réponse obligatoire** pour refuser le passage sans réponse.
 
 **Mises à jour automatiques** remplit des champs sans rien demander :
@@ -649,7 +650,7 @@ La méthode n’en lance aucun. À la création d’un projet, une case permet d
 Un passage peut dépendre d’autres éléments, reliés à celui qui change de statut. Exemple : une réunion ne se ferme pas tant qu’il reste une
 réserve ouverte.
 
-Dans la transition, sous **Éléments liés**, cliquez sur **Ajouter une condition sur les éléments liés**. Réglez ensuite :
+Dans le passage, sous **Éléments liés**, cliquez sur **Ajouter une condition sur les éléments liés**. Réglez ensuite :
 
 - **Type d’élément lié** : par exemple une réserve ou une action. Choisissez-le en premier, car en changer efface la suite.
 - **Relié par** : un lien, ou un champ « référence » de l’élément lié.
@@ -666,7 +667,7 @@ Pour un lien, écrivez son **Genre de lien** exactement comme ici :
 | « Reliée à », dans la fiche | `relates` |
 | « Attend » ou « Bloque », dans la fiche | `depends_on` |
 
-Si la condition n’est pas remplie, le passage est refusé avec ce message. Une exception justifiée reste possible si la transition la permet.
+Si la condition n’est pas remplie, le passage est refusé avec ce message. Une exception justifiée reste possible si le passage la permet.
 
 ## Contrôles et exceptions justifiées
 
@@ -888,7 +889,7 @@ La simulation cherche les erreurs de votre méthode, sans rien enregistrer. Ouvr
 - **Contrôles de la méthode** : l’application liste les erreurs et les points douteux. **Voir** mène à l’élément concerné.
 - **Modèles de documents fournis** : pour chaque modèle, vous voyez ce que la méthode remplit et ce qui reste à rédiger à la main.
 - **Simulateur interactif** : vous remplissez un élément d’exemple et choisissez son statut.
-  Chaque transition vers un autre statut est dite « autorisée », « bloquée » avec la raison, ou « non prévue ».
+  Chaque passage vers un autre statut est dit « autorisé », « bloqué » avec la raison, ou « non prévu ».
 
 Trois mots à connaître dans ces contrôles :
 

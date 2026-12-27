@@ -39,6 +39,10 @@ export const MOTS = {
   methodeRetiree: 'Méthode retirée (modèle conservé)',
   methodeChoisie: 'Méthode choisie',
   memeMethode: 'Même méthode (les liens sont repris)',
+  autreMethode: 'Une autre méthode ou un autre type (les liens qu’elle comprend sont repris)',
+  copieCreee: (name: string, unlinked: number) =>
+    `Copie créée : ${name}.${unlinked === 0 ? '' : ` ${unlinked === 1 ? 'Un champ reste' : `${unlinked} champs restent`} à relier avant de la publier.`}`,
+  donneesReliees: (n: number) => `Champs à remplir et leurs données (${n})`,
   sansMethodeAChoisir: 'Sans méthode (à choisir plus tard)',
   methodeDeLaCopie: 'Méthode de la copie',
   titrePanneauMethode: 'Méthode du modèle',
