@@ -251,7 +251,7 @@ test('pièces jointes : ajouter, ouvrir, retirer sur place, refus d’un program
   // Retirer : confirmation sur place, « Annuler » garde, confirmer retire ; l'original n'est pas touché.
   await block.getByRole('button', { name: 'Retirer plan.pdf' }).click();
   const confirm = dialog.getByTestId('file-remove-confirm');
-  await expect(confirm).toContainText('Retirer « plan.pdf » de l’élément ? Une trace reste dans l’historique. L’original n’est pas touché.');
+  await expect(confirm).toContainText('Retirer « plan.pdf » de l’élément ? La copie gardée par Project OS est effacée, sans passer par la corbeille. Une trace reste dans l’historique et l’original n’est pas touché.');
   await shot(page, 'd2b-06-retrait-pieces');
   await confirm.getByRole('button', { name: 'Annuler' }).click();
   await expect(block.getByTestId('files-counter')).toHaveText('1 pièce jointe');
