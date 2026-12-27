@@ -15,7 +15,8 @@ Tout part de la rubrique **Documents** du projet :
 | Remplir un de vos modèles | **Générer un document** |
 | Faire un document par ligne d’une liste | Le menu « … » au-dessus de la liste, puis **Générer depuis une liste…** |
 
-Vos modèles se préparent dans **Modèles de documents**, dans la partie **Studio** du menu.
+Vos modèles se créent dans la partie **Studio** du menu : **Créer** propose Word, Excel, PowerPoint et message.
+**Modèles de documents** les réunit tous.
 
 **À savoir :** la rubrique **Documents** paraît si la méthode du projet a un type de document. Parmi les méthodes fournies, seul
 « Tableau libre » n’en a pas. Un projet resté sur une ancienne version de sa méthode peut aussi ne pas en avoir.
@@ -272,9 +273,46 @@ Il faut d’abord un modèle : voir « Préparer un modèle », plus bas.
 
 Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa méthode.
 
-1. Ajoutez un modèle, fourni ou à vous.
-2. Reliez ses champs aux données de la méthode.
+1. Créez un modèle dans Project OS, ou ajoutez-en un, fourni ou à vous.
+2. Placez-y les données du projet.
 3. Relisez l’aperçu, puis publiez.
+
+### Créer un modèle dans Project OS
+
+1. Dans la partie **Studio**, ouvrez **Créer** et cliquez sur **Modèle Word**, **Modèle Excel** ou **Modèle PowerPoint**.
+2. Donnez le **Nom du modèle** et choisissez un **Point de départ**. La méthode de la plupart de vos projets est déjà choisie.
+3. Cliquez sur **Créer et écrire**, puis écrivez le modèle.
+4. Pour une donnée du projet, cliquez à l’endroit voulu, puis sur la donnée dans **Insérer une donnée**.
+5. Cliquez sur **Publier**. Le modèle est proposé dans les projets de sa méthode.
+
+| Modèle | Ce que vous composez |
+|---|---|
+| Word | Une page, avec les mêmes blocs que **Écrire une page** |
+| Excel | Des feuilles, des lignes et des colonnes, avec l’aspect de chaque case |
+| PowerPoint | Des diapositives : titre, texte, tableau ou grand chiffre |
+
+Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donnée**, cochez ses colonnes, puis cliquez sur
+**Placer ce tableau**. La ligne se répète pour chaque élément.
+
+**À savoir :**
+
+- **Enregistrer**, ou Ctrl + S, garde un brouillon. **Terminer** revient à la fiche du modèle, sans publier.
+- Pour corriger un modèle, cliquez sur **Modifier dans Project OS** sur sa fiche. Une version publiée ne change pas : un brouillon la suit.
+- L’application s’est arrêtée pendant que vous écriviez ? Rouvrez le modèle, puis cliquez sur **Reprendre ce texte**.
+- Le modèle est un vrai fichier : il s’ouvre aussi sans Project OS.
+- Les calculs d’un classeur et les images d’une présentation s’ajoutent dans Excel ou PowerPoint. Importez ensuite le fichier.
+- Un modèle Word, Excel ou PowerPoint importé se modifie aussi ici : son texte et ses cases, pas toute sa mise en page.
+
+### Créer un modèle de message
+
+1. Dans la partie **Studio**, ouvrez **Créer** et cliquez sur **Modèle de message**.
+2. Donnez un nom, puis partez d’un message vide ou d’un exemple fourni.
+3. Écrivez l’**Objet** et le **Message**. Cliquez sur une donnée, à droite, pour la placer.
+4. Relisez l’aperçu : il montre un projet imaginaire, en mail, pour Teams ou pour Word.
+5. Cliquez sur **Enregistrer et terminer**.
+
+Le modèle est proposé dans la rubrique **Communications** de chaque projet : voir [Communications](15-communications.md).
+Pour le retrouver, cliquez sur **Messages** dans **Modèles de documents**.
 
 ### Essayer avec un exemple
 
@@ -286,7 +324,7 @@ La fenêtre **Générer un document** s’ouvre ensuite : il ne reste qu’à g�
 
 ### Partir d’un modèle fourni
 
-1. Dans **Modèles de documents**, cliquez sur **Ajouter un modèle…**.
+1. Dans **Modèles de documents**, cliquez sur **Partir d’un fichier ou d’un exemple…**.
 2. Sous **Partir d’un exemple fourni**, regardez un modèle avec **Aperçu**.
 3. Cliquez sur **Ajouter à mes modèles**. Vous obtenez une copie à vous, sans méthode.
 4. Sous **Méthode du modèle**, désignez la méthode et cliquez sur **Choisir la méthode**. Reliez ensuite ses champs.
@@ -317,7 +355,7 @@ La fenêtre **Générer un document** s’ouvre ensuite : il ne reste qu’à g�
 Dans Word ou LibreOffice, écrivez le nom d’un champ entre doubles accolades là où une donnée doit venir, par exemple `Projet : {{projet}}`.
 Pour une liste, écrivez `{{actions.titre}}` et `{{actions.echeance}}` dans une ligne de tableau : elle se répète pour chaque action.
 
-1. Dans **Modèles de documents**, cliquez sur **Ajouter un modèle…**, puis **Importer un modèle…**.
+1. Dans **Modèles de documents**, cliquez sur **Partir d’un fichier ou d’un exemple…**, puis **Importer un modèle…**.
 2. Choisissez le fichier et vérifiez le **Nom du modèle**.
 3. Choisissez la **Méthode** et le **Type de document**, ou laissez ce choix pour plus tard.
 4. Cliquez sur **Importer**.
@@ -404,7 +442,7 @@ Il le montre aussi avant le changement de version d’un projet.
 2. Cliquez sur **Publier la version 1**.
 
 Le modèle est maintenant proposé dans les projets de sa méthode. Une version publiée ne change plus : pour la corriger, importez une
-nouvelle version.
+nouvelle version, ou cliquez sur **Modifier dans Project OS**.
 
 ## Gérer vos modèles
 
@@ -414,6 +452,8 @@ Dans **Modèles de documents**, le champ **Afficher** choisit les modèles montr
 ![Modèles de documents : la liste et la fiche du modèle choisi](images/img-bibliotheque.webp)
 
 ### Corriger le fichier d’un modèle
+
+Pour un modèle Word, Excel ou PowerPoint, le plus simple est **Modifier dans Project OS**. Pour le changer dans votre logiciel :
 
 1. Sur la ligne de la version, cliquez sur **Récupérer le fichier…** et choisissez où l’écrire, hors de l’Espace de travail.
 2. Modifiez cette copie dans votre logiciel et enregistrez-la.
@@ -451,7 +491,7 @@ Vous y gardez des modèles neutres, prêts à copier pour n’importe quelle mé
 
 Vos comptes rendus publiés peuvent prendre la présentation de votre organisation.
 
-1. Dans **Modèles de documents**, cliquez sur **Ajouter un modèle…**.
+1. Dans **Modèles de documents**, cliquez sur **Partir d’un fichier ou d’un exemple…**.
 2. Sous **Compte rendu de réunion**, cliquez sur **Ajouter le modèle neutre de compte rendu** ou sur
    **Importer un modèle de compte rendu…**.
 3. Pour un modèle importé, reliez les champs aux données de la réunion, puis enregistrez les liens. Le modèle neutre est déjà relié.

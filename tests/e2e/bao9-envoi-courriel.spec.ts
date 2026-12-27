@@ -170,7 +170,7 @@ test('envoi par Outlook : communication de compte rendu, sans pièce puis avec l
     await connectOutlook(app, page, sim);
 
     await openCommunications(page, 'Intranet');
-    await page.getByLabel('Modèle standard').selectOption({ label: 'Compte rendu de réunion' });
+    await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Compte rendu de réunion' });
     await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
     await expect(page.getByLabel('Réunion du compte rendu')).toContainText('Comité de suivi');
     await expect(page.locator('[data-comm="a-completer"]')).toHaveCount(0);

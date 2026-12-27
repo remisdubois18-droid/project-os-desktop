@@ -12,6 +12,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Changez une tâche dans la liste, dans le Kanban ou dans le Gantt, sans ouvrir sa fiche. « Annuler » revient en arrière.
 - Suivez jusqu’au bout les risques, le budget, les décisions et les livrables d’un projet.
 - Dans le Portefeuille, composez vos rapports, suivez vos programmes et choisissez les projets selon le budget.
+- Créez vos modèles Word, Excel, PowerPoint et de messages dans le Studio, sans quitter Project OS.
 - Écrivez vos documents dans Project OS et rangez-les dans des dossiers. Chaque page est un vrai fichier Word.
 - Reliez vos agendas, votre messagerie, vos canaux de discussion et vos outils de suivi. Rien n’est envoyé sans votre accord.
 - L’Espace de travail se verrouille tout seul. Une clé de secours à imprimer le rouvre si vous oubliez le mot de passe.
@@ -128,6 +129,13 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Demandes : liste ou tableau par statut, à exporter en PDF ou en Excel. Chacune a un responsable, une réponse promise, un coût et une charge.
 - Une demande proche d’une autre est signalée pendant la saisie. Le projet créé depuis une demande reprend ce qu’elle contient.
 - Un projet clôturé s’ouvre en lecture seule. Un projet supprimé s’efface pour de bon dans « Projets », avec « Effacer définitivement ».
+
+### Studio : vos modèles
+
+- La partie « Studio » s’ouvre sur « Créer » : choisissez Word, Excel, PowerPoint, message ou méthode. Dessous, reprenez ce que vous écriviez.
+- Un modèle s’écrit dans Project OS. Cliquez une donnée du projet pour la placer, ou une liste pour en faire un tableau.
+- « Publier » le propose aussitôt dans les projets. Un modèle importé se modifie aussi, par « Modifier dans Project OS ».
+- Un modèle de message sert dans tous les projets, avec un aperçu en mail et pour Teams. Un message d’un projet peut en devenir un.
 
 ### Documents et tableau blanc
 

@@ -25,6 +25,7 @@ import type { DocumentFormatAdapter } from './adapters';
 import { relatedPart, relationshipsOf } from './pptx';
 import { plural } from '../../../core/domain/text';
 import { anonymizedCopy, checkMainType, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { withoutDesign } from './template-design-file';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const WORKBOOK = 'xl/workbook.xml';
@@ -255,7 +256,7 @@ function sheetAdapter(v: SheetVariant): DocumentFormatAdapter {
 
     render(template, model, out) {
       const r = render(readEntries(template), model, v, invalid);
-      writeEntries(out, r.entries);
+      writeEntries(out, withoutDesign(r.entries));
       return r.report;
     },
 

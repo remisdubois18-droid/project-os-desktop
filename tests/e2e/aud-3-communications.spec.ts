@@ -28,7 +28,7 @@ test('communications : brouillon gardé en changeant de communication ; message 
   await page.locator('[data-cockpit="retards"]').waitFor();
   await ongletProjet(page, 'Communications');
 
-  await page.getByLabel('Modèle standard').selectOption({ label: 'Alerte de retard' });
+  await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Alerte de retard' });
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   const title = page.getByLabel('Titre', { exact: true });
   await expect(title).toHaveValue('Alerte de retard');

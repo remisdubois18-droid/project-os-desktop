@@ -318,6 +318,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       return LEGACY_FORMATS[extname(p.sourcePath).toLowerCase()] !== undefined ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
     'documents.updateTemplate': (p) => d().updateTemplate(p),
+    'documents.createTemplate': (p) => d().createTemplate(p),
+    'documents.readTemplateContent': (p) => d().readTemplateContent(p.versionId),
+    'documents.saveTemplateContent': (p) => d().saveTemplateContent(p),
     'documents.setBindings': (p) => d().setBindings(p.versionId, p.bindings),
     'documents.validateBindings': (p) => d().validateBindingsOf(p.versionId, p.methodVersion),
     'documents.checkMethodVersion': (p) => d().checkMethodVersion(p.methodKey, p.version),

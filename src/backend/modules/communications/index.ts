@@ -21,6 +21,11 @@ function createCommunicationsHandlers(ctx: ModuleContext): Handlers<keyof Commun
     'communications.copyStandard': (p) => c().copyStandard(p.projectId, p.standardKey),
     'communications.update': (p) => c().update(p.projectId, p.id, p, p.rev),
     'communications.archive': (p) => c().archive(p.projectId, p.id, p.archived),
+    'communications.listTemplates': (p) => c().listTemplates(p.includeArchived ?? false),
+    'communications.createTemplate': (p) => c().createTemplate(p),
+    'communications.updateTemplate': (p) => c().updateTemplate(p.id, p, p.rev),
+    'communications.archiveTemplate': (p) => c().archiveTemplate(p.id, p.archived),
+    'communications.copyTemplate': (p) => c().copyTemplate(p.projectId, p.templateId),
     'communications.copy': () => {
       throw new PosError('UNSUPPORTED', 'La copie dans le presse-papiers nécessite l’application desktop.');
     },
@@ -31,6 +36,6 @@ export const communicationsModule: BackendModule = {
   id: 'communications',
   migrations: communicationsMigrations,
   createHandlers: createCommunicationsHandlers,
-  replication: { replicatedTables: ['communications'] },
-  tableScopes: { communications: { kind: 'project', project: { column: 'project_id' } } },
+  replication: { replicatedTables: ['communications', 'message_templates'] },
+  tableScopes: { communications: { kind: 'project', project: { column: 'project_id' } }, message_templates: { kind: 'workspace' } },
 };

@@ -13,7 +13,7 @@
  * US-053 (D-343) : le service est découpé par sous-domaine en couches qui s'héritent, chacune n'appelant que les
  * couches au-dessous d'elle : socle (`service-base.ts`) → modèles (`service-templates.ts`) → rendu
  * (`service-rendering.ts`) → versions (`service-versions.ts`) → relevé des copies (`service-sync.ts`) → édition native
- * (`service-native.ts`) → reprise et divergences (`service-reuse.ts`) → ce fichier (génération, import, schémas,
+ * (`service-native.ts`) → modèles écrits ici (`service-template-editor.ts`) → reprise et divergences (`service-reuse.ts`) → ce fichier (génération, import, schémas,
  * archivage, rejeu des versions déclarées). Aides sans état : `service-support.ts` et `copy-io.ts`.
  */
 import { noteImportedOrigin } from './origin-mark';

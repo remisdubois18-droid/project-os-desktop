@@ -2,8 +2,9 @@
  * Section « Modèles de documents » (UC-23, UC-24) : modèles de l'espace (importés, ajoutés depuis la bibliothèque,
  * copiés), bibliothèque générique anonyme, import avec association facultative, modèle sélectionné.
  */
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ContentReview, LibraryEntry, TemplateSummary } from '../../../core/contracts/api/documents';
+import { CREATED_FORMATS, CREATED_HERE, type CreatedFormat } from '../../../core/contracts/api/documents-template-editor';
 import { MINUTES_LIBRARY_KEY } from '../../../core/documents/library-minutes';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { call } from '../../api/client';
@@ -14,16 +15,41 @@ import { MOTS } from './mots-modeles';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, isTemplateFile, TEMPLATE_EXTENSIONS, TEMPLATE_FILTERS, withoutTemplateExtension } from './common';
+import { CreateCard } from '../../components/CreateCard';
 import { TemplateView } from './TemplateView';
+import { CreateTemplateDialog } from './template-editor/CreateTemplateDialog';
+import { CreateMessageDialog, MessageTemplateEditor, MessageTemplatesList } from './MessageTemplates';
+import type { MessageTemplate } from '../../../core/contracts/api/communications';
+import { TemplateEditor } from './template-editor/TemplateEditor';
+import { useMessageTemplates } from '../../components/message-templates';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useExtensionOrigins } from '../projects/extension-origins';
 import { useRunner } from '../../components/use-runner';
+import { afterLeaveGuards } from '../../components/leave-guard';
+import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 
 export const ORIGIN_LABELS: Record<TemplateSummary['origin'], string> = {
   imported: 'Importé',
   library: 'Bibliothèque générique',
   copy: 'Copie',
 };
+export const originLabel = (t: Pick<TemplateSummary, 'origin' | 'originRef'>) => (t.originRef === CREATED_HERE ? CREATED_HERE : ORIGIN_LABELS[t.origin]);
+
+const CREATE_CARDS: Record<CreatedFormat, { label: string; hint: string }> = {
+  docx: { label: 'Word', hint: 'Note, fiche, procédure, compte rendu' },
+  xlsx: { label: 'Excel', hint: 'Tableau de suivi, grille à remplir' },
+  pptx: { label: 'PowerPoint', hint: 'Point d’avancement, demande de décision' },
+};
+
+/** Version à écrire, demandée par la route (« Ouvrir le modèle » d'un brouillon gardé). */
+const askedVersion = (anchor: string | null): string | null => after(anchor, 'modele-');
+const after = (anchor: string | null, prefix: string): string | null => (anchor?.startsWith(prefix) ? anchor.slice(prefix.length) : null);
+
+interface Writing {
+  templateId: string;
+  versionId: string;
+  minutes: boolean;
+}
 
 /** `minutes` : import d'un modèle de compte rendu de réunion (sans méthode ni type de document ; il le devient par ses correspondances). */
 function ImportDialog({ onClose, onImported, minutes = false }: { onClose: () => void; onImported: (id: string) => void; minutes?: boolean }) {
@@ -367,6 +393,46 @@ export function TemplatesPage() {
   const any = useQuery(() => call('documents.listTemplates', { includeArchived: true }), [], concernsDocuments(null));
   const templates = list.data ?? [];
   const showList = templates.length > 0 || (any.data?.length ?? 0) > 0;
+  const [creating, setCreating] = useState<CreatedFormat | 'message' | null>(null);
+  /** Documents (fichiers) ou messages : deux listes, une à la fois. */
+  const [view, setView] = useState<'documents' | 'messages'>('documents');
+  const [message, setMessage] = useState<MessageTemplate | null>(null);
+  const messages = useMessageTemplates();
+  /** Modèle en cours d'écriture : il prend la place de la page. */
+  const [writing, setWriting] = useState<Writing | null>(null);
+  const route = useContext(NavigationContext)?.route;
+  const wanted = route ? askedVersion(sectionAnchorOf(route, 'documents')) : null;
+  useEffect(() => {
+    if (!wanted) return;
+    void call('documents.readTemplateContent', { versionId: wanted }).then(
+      (c) =>
+        afterLeaveGuards(() => {
+          setMessage(null);
+          setCreating(null);
+          setWriting({ templateId: c.templateId, versionId: c.versionId, minutes: false });
+        }),
+      () => undefined,
+    );
+  }, [route, wanted]);
+  // Demandes de l'accueil du Studio (D-625) : créer un modèle, ouvrir une fiche ou un message.
+  useEffect(() => {
+    const anchor = route ? sectionAnchorOf(route, 'documents') : null;
+    const kind = after(anchor, 'creer-');
+    const card = after(anchor, 'fiche-');
+    const text = after(anchor, 'message-');
+    if (!kind && !card && !text) return;
+    afterLeaveGuards(() => {
+      setWriting(null);
+      setMessage(null);
+      if (kind === 'message' || CREATED_FORMATS.some((f) => f === kind)) setCreating(kind as CreatedFormat | 'message');
+      if (card) show(card);
+      if (text) {
+        setView('messages');
+        void call('communications.listTemplates', {}).then((all) => setMessage(all.find((t) => t.id === text) ?? null), () => undefined);
+      }
+    });
+    // Une demande vaut une fois, à l'arrivée ; `show` est la même à chaque rendu.
+  }, [route]);
   const minutesIds = new Set(minutesTemplates.all.map((m) => m.id));
   const current = templates.some((t) => t.id === selected) ? selected : null;
   /** Exemples fournis (bibliothèque) : leur nombre est dit quand l'espace n'a encore aucun modèle (STU-14). */
@@ -377,6 +443,7 @@ export function TemplatesPage() {
    * sous la ligne de flottaison, sous le panneau des exemples) ; le message de réussite est celui du geste.
    */
   const show = (id: string) => {
+    setView('documents');
     setArchived(false);
     setFilter('all');
     setSelected(id);
@@ -393,12 +460,38 @@ export function TemplatesPage() {
     newRef.current.open = true;
   }, [noTemplate]);
 
+  if (message) {
+    return (
+      <MessageTemplateEditor
+        key={message.id}
+        template={message}
+        onClose={() => {
+          setMessage(null);
+          setView('messages');
+        }}
+      />
+    );
+  }
+  if (writing) {
+    return (
+      <TemplateEditor
+        key={writing.versionId}
+        {...writing}
+        onClose={() => {
+          setWriting(null);
+          minutesTemplates.reload();
+          show(writing.templateId);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="page documents-page">
       <header className="page-header">
         <div>
           <h1>Modèles de documents</h1>
-          <p className="muted">Les modèles de l’Espace de travail servent à générer les documents des projets.</p>
+          <p className="muted">Écrits une fois, ils servent dans tous les projets.</p>
           <MoreHelp>
             <p>
               Importés, ajoutés depuis la bibliothèque ou copiés, ils sont conservés même sans méthode, et ne sont jamais supprimés
@@ -407,10 +500,19 @@ export function TemplatesPage() {
           </MoreHelp>
         </div>
       </header>
+      <section className="template-create" aria-labelledby="template-create-title">
+        <h2 id="template-create-title">Créer un modèle</h2>
+        <div className="template-create-cards">
+          {CREATED_FORMATS.map((f) => (
+            <CreateCard key={f} kind={f} {...CREATE_CARDS[f]} onClick={() => setCreating(f)} />
+          ))}
+          <CreateCard kind="message" label="Message" hint="Mail, Teams, relance, invitation" onClick={() => setCreating('message')} />
+        </div>
+      </section>
       {/* Audit de simplicité (S4, D-449) : un seul bouton « Ajouter un modèle… », qui propose ensuite d'où il vient. */}
       {/* STU-14, ERG-16 : sans aucun modèle, le repli s'ouvre d'office et montre les exemples fournis. */}
       <details className="templates-new" data-templates-new ref={newRef}>
-        <summary className="btn btn-primary">Ajouter un modèle…</summary>
+        <summary className="btn btn-secondary">Partir d’un fichier ou d’un exemple…</summary>
         <div className="templates-new-body">
           <section className="documents-block" aria-labelledby="documents-import-title">
             <h3 id="documents-import-title" aria-level={2}>Depuis un fichier</h3>
@@ -428,6 +530,12 @@ export function TemplatesPage() {
           <LibraryPanel onAdded={show} />
         </div>
       </details>
+      <div className="template-views" role="group" aria-label="Modèles à montrer">
+        <Button size="sm" aria-pressed={view === 'documents'} onClick={() => setView('documents')}>Documents{any.data ? ` (${any.data.filter((t) => !t.archived).length})` : ''}</Button>
+        <Button size="sm" aria-pressed={view === 'messages'} onClick={() => setView('messages')}>Messages{messages.data ? ` (${messages.data.length})` : ''}</Button>
+      </div>
+      {view === 'messages' && <MessageTemplatesList onOpen={setMessage} />}
+      {view === 'documents' && (
       <div className={showList ? 'documents-layout' : 'documents-layout documents-layout-single'}>
         {showList && (
         <nav className="documents-list" aria-label="Modèles de documents">
@@ -451,7 +559,7 @@ export function TemplatesPage() {
                   <button type="button" className={`documents-row ${t.id === current ? 'selected' : ''}`} aria-current={t.id === current ? 'true' : undefined} onClick={() => setSelected(t.id)} data-template={t.name} {...(minutesIds.has(t.id) ? { 'data-minutes-template': t.name } : {})}>
                     <span className="documents-row-title">{t.name}</span>
                     <span className="documents-row-meta small">
-                      {t.methodKey ? `${t.typeLabel ?? t.typeKey} · ${t.methodName ?? t.methodKey}` : MOTS.sansMethode} · {ORIGIN_LABELS[t.origin]}
+                      {t.methodKey ? `${t.typeLabel ?? t.typeKey} · ${t.methodName ?? t.methodKey}` : MOTS.sansMethode} · {originLabel(t)}
                       {origins.template(t.id) ? ` · ${origins.template(t.id)}` : ''}
                       {t.scope === 'library' ? ' · bibliothèque générique' : ''}
                     </span>
@@ -475,14 +583,34 @@ export function TemplatesPage() {
         )}
         <section className="documents-detail" aria-label="Modèle sélectionné" data-template-detail>
           {current ? (
-            <TemplateView key={current} templateId={current} onCopied={show} minutesIntent={minutesIntent === current} />
+            <TemplateView key={current} templateId={current} onCopied={show} minutesIntent={minutesIntent === current} onWrite={(versionId, minutes) => setWriting({ templateId: current, versionId, minutes })} />
           ) : (
             <EmptyState title={templates.length || !list.data ? 'Sélectionnez un modèle' : noTemplate && examples ? MOTS.aucunModeleAVous(examples) : 'Aucun modèle de document'}>
-              {templates.length || !list.data ? 'Sa fiche s’ouvre ici.' : noTemplate && examples ? MOTS.aucunModeleAVousSuite : 'Commencez par « Ajouter un modèle… ».'}
+              {templates.length || !list.data ? 'Sa fiche s’ouvre ici.' : noTemplate && examples ? MOTS.aucunModeleAVousSuite : 'Choisissez Word, Excel ou PowerPoint ci-dessus pour créer le premier.'}
             </EmptyState>
           )}
         </section>
       </div>
+      )}
+      {creating === 'message' && (
+        <CreateMessageDialog
+          onClose={() => setCreating(null)}
+          onCreated={(t) => {
+            setCreating(null);
+            setMessage(t);
+          }}
+        />
+      )}
+      {creating && creating !== 'message' && (
+        <CreateTemplateDialog
+          format={creating}
+          onClose={() => setCreating(null)}
+          onCreated={(t) => {
+            setCreating(null);
+            setWriting({ templateId: t.id, versionId: t.versions.at(-1)!.id, minutes: false });
+          }}
+        />
+      )}
       {importing && (
         <ImportDialog
           minutes={importing === 'minutes'}

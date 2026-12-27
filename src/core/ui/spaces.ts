@@ -5,7 +5,7 @@
  * - « Portefeuille » : ce qui relie tous les projets (vue d'ensemble en premier, liste des projets, demandes, décisions, personnes,
  *   réunions) ;
  * - « Projet » : le projet choisi, avec tous les éléments de sa méthode (menu propre au projet, rangé par `projectNavGroups`) ;
- * - « Studio » : la façon de gérer les projets (méthodes, statuts, packs, modèles de documents) ;
+ * - « Studio » : ce qu'on crée pour tous les projets (accueil, méthodes, modèles de documents et de messages) ;
  * - « Paramètres » : l'application et ce qu'on y branche (sauvegarde, apparence, coffre, services d'IA, connecteurs ; rubriques
  *   rares sous « Avancé »).
  *
@@ -46,7 +46,7 @@ export const SPACES: readonly SpaceDef[] = [
     ],
   },
   { key: 'projet', label: 'Projet', groups: [] },
-  { key: 'studio', label: 'Studio', groups: [{ key: 'studio', label: null, entries: ['studio', 'documents'] }] },
+  { key: 'studio', label: 'Studio', groups: [{ key: 'studio', label: null, entries: ['studio-home', 'studio', 'documents'] }] },
   {
     key: 'parametres',
     label: 'Paramètres',
