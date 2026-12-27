@@ -25,7 +25,7 @@ test('images du guide : créer un modèle Word, un message, accueil du Studio', 
     await page.locator('.page-input p').last().click();
     await page.keyboard.type('Cette note présente le projet ');
     await page.getByTestId('template-data').getByRole('button', { name: 'Placer : Projet — Nom' }).click();
-    await expect(page.locator('.page-input')).toContainText('le projet {{projet_nom}}');
+    await expect(page.locator('.page-input')).toContainText('le projet ‹Projet — Nom›');
     await page.keyboard.type(' et ses premières actions.');
     await page.keyboard.press('Control+s');
     await expect(page.locator('.template-editor-head')).toContainText('Tout est enregistré');

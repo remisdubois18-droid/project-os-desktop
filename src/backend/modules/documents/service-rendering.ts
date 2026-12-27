@@ -13,7 +13,7 @@ import { rollupCells } from '../../../core/domain/rollups';
 import { reportEditionsOf } from '../../../core/reports/edition-port';
 import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { projectBudget } from '../../../core/finance/project-budget';
-import type { RenderReport } from '../../../core/documents/wordml';
+import type { RenderModel, RenderReport } from '../../../core/documents/wordml';
 import { toIsoDate } from '../../../core/domain/dates';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
 import { parseJson } from '../../util/json';
@@ -34,20 +34,43 @@ export abstract class DocumentRendering extends DocumentTemplates {
     const v = this.versionRow(versionId);
     const t = this.templateRow(v.template_id);
     const adapter = adapterOf(t.format);
-    const bindings = parseJson<Binding[]>(v.bindings, []);
-    const slots = parseJson<TemplateSlot[]>(v.slots, []);
     if (!projectId) {
-      const out = adapter.preview(this.templateFile(v), sampleRenderModel(bindings, slots));
+      const out = adapter.preview(this.templateFile(v), this.sampleModel(v));
       return { versionId, mode: 'sample', paragraphs: out.paragraphs, report: this.report(t, v, null, out.report, [], {}, []) };
     }
+    const { built, def, type } = this.projectModel(t, v, projectId);
+    const out = adapter.preview(this.templateFile(v), built.model);
+    const issues = validateBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, []), { def, docTypeKey: type });
+    return { versionId, mode: 'project', paragraphs: out.paragraphs, report: this.report(t, v, def.version, out.report, issues, built.rows, built.missing) };
+  }
+
+  private sampleModel(v: TemplateVersionRow): RenderModel {
+    return sampleRenderModel(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, []));
+  }
+
+  /** Données d'un projet que ce modèle sert. */
+  private projectModel(t: TemplateRow, v: TemplateVersionRow, projectId: string) {
     const project = this.s.projects.get(projectId);
     this.requireAssociation(t, 'le prévisualiser avec les données d’un projet');
     if (!this.serving(t, project)) throw new PosError('VALIDATION', 'Ce modèle n’est pas rattaché à la méthode de ce projet.');
     const def = this.s.projects.methodOf(project);
-    const type = this.documentType(def, t.type_key);
-    const built = buildRenderModel(keptBindings(bindings, slots), this.dataContext(project, def, type, null, null));
-    const out = adapter.preview(this.templateFile(v), built.model);
-    return { versionId, mode: 'project', paragraphs: out.paragraphs, report: this.report(t, v, def.version, out.report, validateBindings(bindings, slots, { def, docTypeKey: t.type_key }), built.rows, built.missing) };
+    const bindings = keptBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, []));
+    return { built: buildRenderModel(bindings, this.dataContext(project, def, this.documentType(def, t.type_key), null, null)), def, type: t.type_key };
+  }
+
+  /**
+   * D-675 : le fichier de l'aperçu, rempli avec les données de `source` et écrit dans `dir` (temporaire). C'est le document que le modèle
+   * produirait ; rien n'est gardé dans l'espace.
+   */
+  previewFileOf(versionId: string, source: { projectId?: string | undefined; meeting?: MeetingDetail; minutesVersion?: number | undefined }, dir: string): { path: string; fileName: string } {
+    const v = this.versionRow(versionId);
+    const t = this.templateRow(v.template_id);
+    const adapter = adapterOf(t.format);
+    const model = source.meeting ? this.previewedMinutes(t, v, source.meeting, source.minutesVersion).model : source.projectId ? this.projectModel(t, v, source.projectId).built.model : this.sampleModel(v);
+    const fileName = `apercu${adapter.outputExtension}`;
+    const path = join(dir, fileName);
+    adapter.render(this.templateFile(v), model, path);
+    return { path, fileName };
   }
 
   /**
@@ -58,13 +81,16 @@ export abstract class DocumentRendering extends DocumentTemplates {
   previewMinutes(versionId: string, meeting: MeetingDetail, minutesVersion?: number): TemplatePreview {
     const v = this.versionRow(versionId);
     const t = this.templateRow(v.template_id);
+    const built = this.previewedMinutes(t, v, meeting, minutesVersion);
+    const out = adapterOf(t.format).preview(this.templateFile(v), built.model);
+    return { versionId, mode: 'meeting', paragraphs: out.paragraphs, report: this.report(t, v, null, out.report, this.minutesIssuesFor(v, t), built.rows, built.missing) };
+  }
+
+  private previewedMinutes(t: TemplateRow, v: TemplateVersionRow, meeting: MeetingDetail, minutesVersion?: number) {
     if (this.association(t) || !this.minutesMarked(t)) {
       throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’est pas un modèle de compte rendu de réunion : prévisualisez-le avec les données d’un projet.`);
     }
-    const version = this.publishedMinutes(meeting, minutesVersion);
-    const built = this.minutesModel(v, meeting, version);
-    const out = adapterOf(t.format).preview(this.templateFile(v), built.model);
-    return { versionId, mode: 'meeting', paragraphs: out.paragraphs, report: this.report(t, v, null, out.report, this.minutesIssuesFor(v, t), built.rows, built.missing) };
+    return this.minutesModel(v, meeting, this.publishedMinutes(meeting, minutesVersion));
   }
 
   /** Version publiée du compte rendu d'une réunion lue : celle demandée, ou la dernière ; jamais le brouillon. */

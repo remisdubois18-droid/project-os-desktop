@@ -13,7 +13,7 @@ import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml } from '../../../c
 import { dropIfUnused } from '../../workspace/keep-content';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
-import { assertPageSize, offerPictures, shownPictures } from './native-pictures';
+import { assertPageSize, designBytes, designPictures, offerPictures, runningOf, shownPictures, withRunning } from './native-pictures';
 import { noteTemplateOrigin, templateZone } from './origin-mark';
 import { packageBytes, type Entry } from './package';
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
@@ -36,7 +36,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
       const content = p.design ? designFile(p.design) : this.newWordPage(blocks);
       const id = this.s.newEntityId();
       const versionId = this.s.newEntityId();
-      const stored = this.storeWritten(work, content, id, 1, safeFileName(`${p.name}.${p.format}`, `modele.${p.format}`));
+      const stored = this.storeWritten(work, content, id, 1, safeFileName(`${p.name}.${p.format}`, `modele.${p.format}`), true);
       const bindings = writtenBindings(p.bindings ?? [], stored.inspection.slots);
       this.writeNewTemplate(
         {
@@ -71,11 +71,12 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
     try {
       if (ext === '.docx') {
         const pkg = this.wordPackage(path);
-        return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(pkg.body), ...shownPictures(pkg.entries, pkg.body) };
+        const { running, pictures } = runningOf(pkg.entries);
+        return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(pkg.body), running, pictures: { ...shownPictures(pkg.entries, pkg.body).pictures, ...pictures } };
       }
       const entries = this.officeEntries(path, ext);
       const design = designOf(entries);
-      if (design) return { ...head, editable: true, refusal: null, design };
+      if (design) return { ...head, editable: true, refusal: null, design, ...(design.kind === 'pptx' ? { pictures: designPictures(entries, design) } : {}) };
       if (ext === '.pptx') {
         const read = readNativeSlides(entries);
         return { ...head, editable: true, refusal: null, slides: read.slides, losses: read.losses };
@@ -111,19 +112,23 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
     const ext = extname(v.file_name).toLowerCase();
     const forms = { blocks: p.blocks !== undefined, design: p.design !== undefined, slides: p.slides !== undefined || p.slideOrder !== undefined, cells: p.cells !== undefined };
     const fits = ext === '.docx' ? forms.blocks : ext === '.pptx' ? forms.slides || p.design?.kind === 'pptx' : ext === '.xlsx' ? forms.cells || p.design?.kind === 'xlsx' : false;
-    if (!fits || Object.values(forms).filter(Boolean).length !== 1 || (p.pictures !== undefined && ext !== '.docx')) throw new PosError('VALIDATION', `Le contenu envoyé ne correspond pas à ce modèle. ${NOTHING}`);
+    if (!fits || Object.values(forms).filter(Boolean).length !== 1 || (p.running !== undefined && ext !== '.docx') || (p.pictures !== undefined && ext !== '.docx' && p.design?.kind !== 'pptx')) throw new PosError('VALIDATION', `Le contenu envoyé ne correspond pas à ce modèle. ${NOTHING}`);
     if (p.design) {
       // Un fichier retouché dans Excel ou PowerPoint n'est jamais remplacé par une composition.
-      if (!designOf(this.officeEntries(this.templateFile(v), ext))) throw new PosError('CONFLICT', `Le fichier de ce modèle a été retouché hors de Project OS. ${NOTHING} Rouvrez-le.`);
-      return designFile(p.design);
+      const entries = this.officeEntries(this.templateFile(v), ext);
+      if (!designOf(entries)) throw new PosError('CONFLICT', `Le fichier de ce modèle a été retouché hors de Project OS. ${NOTHING} Rouvrez-le.`);
+      const content = designFile(p.design, designBytes(p.design, p.pictures ?? [], entries));
+      assertPageSize(content);
+      return content;
     }
     const path = this.templateFile(v);
     if (statSync(path).size > NATIVE_LIMITS.fileBytes) throw new PosError('VALIDATION', `Ce modèle est trop gros pour être modifié ici. ${NOTHING}`);
     if (ext === '.docx') {
       const pkg = this.wordPackage(path);
       const offered = offerPictures(pkg.body.parts, p.blocks!, p.pictures ?? [], () => []);
-      const content = this.nativePackage(pkg, nativeDocumentXml(pkg.doc, pkg.body, applyNativeEdits(pkg.body, p.blocks!)), offered);
-      if (offered.length > 0) assertPageSize(content);
+      const entries = this.nativeEntries(pkg, nativeDocumentXml(pkg.doc, pkg.body, applyNativeEdits(pkg.body, p.blocks!)), offered);
+      const content = packageBytes(p.running ? withRunning(entries, p.running, p.pictures ?? [], pkg.entries) : entries, ['[Content_Types].xml']);
+      if (p.pictures?.length) assertPageSize(content);
       return content;
     }
     const entries = this.officeEntries(path, ext);
@@ -132,10 +137,14 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
   }
 
   /** Range des octets écrits ici : même contrôle qu'un fichier importé, contenu actif déjà accepté à son arrivée. */
-  private storeWritten(work: string, content: Buffer, templateId: string, version: number, fileName: string, mark?: string) {
+  private storeWritten(work: string, content: Buffer, templateId: string, version: number, fileName: string, chosenHere: boolean, mark?: string) {
     const built = join(work, `ecrit${extname(fileName)}`);
     writeFileSync(built, content);
-    return this.storeTemplateFile(work, built, templateId, version, { fileName, privateSource: true, acceptActiveContent: true, ...(mark ? { mark } : {}) });
+    const stored = this.storeTemplateFile(work, built, templateId, version, { fileName, privateSource: true, acceptActiveContent: true, ...(mark ? { mark } : {}) });
+    if (!chosenHere) return stored;
+    // Modèle créé ici : la personne a choisi elle-même ses images, rien n'est à vérifier.
+    const known = new Set(stored.inspection.remarks.filter((r) => r.code === 'images').map((r) => r.message));
+    return { ...stored, inspection: { ...stored.inspection, notices: stored.inspection.notices.filter((n) => !known.has(n)) } };
   }
 
   private rewriteDraft(work: string, t: TemplateRow, v: TemplateVersionRow, content: Buffer, bindings: readonly Binding[]): void {
@@ -145,7 +154,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
       return;
     }
     const wasKept = this.onlyKept(v);
-    const stored = this.storeWritten(work, content, t.id, Number(v.version), v.file_name, sha256(content).slice(0, 8));
+    const stored = this.storeWritten(work, content, t.id, Number(v.version), v.file_name, t.origin_ref === CREATED_HERE, sha256(content).slice(0, 8));
     const { version: made } = this.recordedTemplateVersion(v.id, Number(v.version), stored, writtenBindings(bindings, stored.inspection.slots), v.note);
     try {
       this.inOneInstant(() => {
@@ -179,7 +188,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
     if (versions.some((x) => x.status === 'draft')) throw new PosError('CONFLICT', `Ce modèle a déjà un brouillon : ouvrez-le pour continuer. ${NOTHING}`);
     const next = Number(versions.at(-1)!.version) + 1;
     const versionId = this.s.newEntityId();
-    const stored = this.storeWritten(work, content, t.id, next, v.file_name);
+    const stored = this.storeWritten(work, content, t.id, next, v.file_name, t.origin_ref === CREATED_HERE);
     const params = templateVersionRecordSchema.parse({ templateId: t.id, ...this.recordedTemplateVersion(versionId, next, stored, writtenBindings(bindings, stored.inspection.slots), null) });
     try {
       this.inOneInstant(() => {

@@ -61,14 +61,15 @@ interface Notes {
 export type DeckSlide = Notes &
   (
     | { kind: 'title'; title: string; subtitle?: string | undefined }
-    | { kind: 'bullets'; title: string; items: readonly string[]; empty?: string | undefined }
+    /** `picture` (D-676) : image à droite du texte. */
+    | { kind: 'bullets'; title: string; items: readonly string[]; empty?: string | undefined; picture?: DeckPicture | undefined }
     | { kind: 'table'; title: string; columns: readonly string[]; rows: readonly (readonly string[])[]; empty?: string | undefined }
     /** KPI daté (L2bis-B3) : `measuredOn` AAAA-MM-JJ, `null` si inconnue (dit sur la diapositive). */
     | { kind: 'kpi'; title: string; value: string; unit?: string | undefined; detail?: string | undefined; measuredOn: string | null; source: string }
     /** Chiffre clé d'un modèle (D-623) : la valeur est une donnée à remplir, sa date vient du projet. */
     | { kind: 'figure'; title: string; value: string; detail?: string | undefined }
     /** Image (L2bis-B4, B5, B6, B8) : octets PNG ou JPEG ré-encodés ; `alt` : texte de remplacement (lecteur d'écran). */
-    | { kind: 'image'; title: string; image: Uint8Array; alt: string; caption?: string | undefined }
+    | { kind: 'image'; title: string; /** Absente : à choisir plus tard (modèle, D-676). */ image?: Uint8Array | undefined; alt: string; caption?: string | undefined }
     /**
      * Décisions reliées (L2bis-B9). `more` : ligne visible écrite après la dernière décision quand l'appelant a borné la liste
      * (« … », puis ce texte), une seule fois, sur la dernière diapositive de la suite.
@@ -80,6 +81,12 @@ export type DeckSlide = Notes &
      */
     | { kind: 'milestones'; title: string; milestones: readonly DeckMilestone[]; empty?: string | undefined; note?: string | undefined }
   );
+
+/** Image posée sur une diapositive ou logo : octets PNG ou JPEG ré-encodés, texte de remplacement. */
+export interface DeckPicture {
+  image: Uint8Array;
+  alt: string;
+}
 
 /** Jalon d'une frise : référence, intitulé, date (AAAA-MM-JJ), atteint ou prévu. */
 export interface DeckMilestone {
@@ -130,6 +137,8 @@ const CT = 'application/vnd.openxmlformats-officedocument';
 export interface DeckLook {
   /** Six chiffres hexadécimaux. */
   accent: string;
+  /** Logo (D-676) : en grand sur les pages de titre, en bas à gauche des autres, par le masque : PowerPoint l'y change une seule fois. */
+  logo?: DeckPicture | undefined;
 }
 type Ink = 'accent1' | 'lt1';
 
@@ -184,8 +193,9 @@ const GROUP = `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p
 /** Numéro de la diapositive, tenu à jour par PowerPoint. */
 const pageNumber = (n: number) =>
   textBox(10, 'Numéro de la diapositive', W - MARGIN - 914400, H - 411480, 914400, 320040, `<a:p><a:pPr algn="r"/><a:fld id="{5B0B2A5E-7C1D-4E0B-9C57-6F1D0E3A2B11}" type="slidenum">${rPr(1200)}<a:t>${n}</a:t></a:fld></a:p>`);
-const slideXml = (shapes: string) =>
-  `${HEAD}<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:spTree>${GROUP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+/** `ownLogo` : la diapositive porte son propre logo, celui du masque ne s'y montre pas. */
+const slideXml = (shapes: string, ownLogo = false) =>
+  `${HEAD}<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"${ownLogo ? ' showMasterSp="0"' : ''}><p:cSld><p:spTree>${GROUP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
 
 const TITLE_Y = 365760;
 const TITLE_H = 914400;
@@ -219,17 +229,28 @@ export function decisionRow(d: DeckDecision): string[] {
 }
 
 const CAPTION_H = 548640;
-/** Image placée dans la zone du corps, proportions gardées, centrée. */
-function picture(id: number, relId: string, img: { width: number; height: number }, alt: string, withCaption: boolean): string {
-  const boxW = W - 2 * MARGIN;
-  const boxH = BODY_H - (withCaption ? CAPTION_H : 0);
-  const scale = Math.min(boxW / img.width, boxH / img.height);
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const bodyBox = (withCaption: boolean): Box => ({ x: MARGIN, y: BODY_Y, w: W - 2 * MARGIN, h: BODY_H - (withCaption ? CAPTION_H : 0) });
+/** Texte et image côte à côte : le texte prend la place à gauche. */
+const TEXT_W = Math.floor((W - 2 * MARGIN) * 0.56);
+const SIDE: Box = { x: MARGIN + TEXT_W + 228600, y: BODY_Y + 91440, w: W - 2 * MARGIN - TEXT_W - 228600, h: BODY_H - 91440 };
+const LOGO_SMALL: Box = { x: MARGIN, y: H - 434340, w: 2286000, h: 365760 };
+const LOGO_LARGE: Box = { x: MARGIN, y: MARGIN, w: 4572000, h: 1143000 };
+
+/** Image placée dans une zone, proportions gardées, centrée ; `left` : contre le bord gauche. */
+function picture(id: number, relId: string, img: { width: number; height: number }, alt: string, box: Box, name = 'Image', left = false): string {
+  const scale = Math.min(box.w / img.width, box.h / img.height);
   const cx = Math.max(1, Math.floor(img.width * scale));
   const cy = Math.max(1, Math.floor(img.height * scale));
-  const x = MARGIN + Math.floor((boxW - cx) / 2);
-  const y = BODY_Y + Math.floor((boxH - cy) / 2);
+  const x = box.x + (left ? 0 : Math.floor((box.w - cx) / 2));
+  const y = box.y + Math.floor((box.h - cy) / 2);
   return (
-    `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Image" descr="${escapeXml(clip(alt))}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
+    `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${name}" descr="${escapeXml(clip(alt))}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
     `<p:blipFill><a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
     `<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`
   );
@@ -251,7 +272,7 @@ function slideShapes(s: DeckSlide, img: PlacedImage | null, look?: DeckLook): st
         (s.subtitle ? textBox(3, 'Sous-titre', MARGIN, Math.floor(H / 3) + 1463040, W - 2 * MARGIN, 914400, para(s.subtitle, 2000)) : '')
       );
     case 'bullets':
-      return heading(s.title, look) + textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, s.items.length ? s.items.map((i) => para(i, look && s.items.length <= 6 ? 2400 : 1800, { bullet: true })).join('') : para(s.empty ?? '', 1800));
+      return heading(s.title, look) + (img && s.picture ? picture(4, img.relId, img, s.picture.alt, SIDE) : '') + textBox(3, 'Texte', MARGIN, BODY_Y, img ? TEXT_W : W - 2 * MARGIN, BODY_H, s.items.length ? s.items.map((i) => para(i, look && s.items.length <= 6 ? 2400 : 1800, { bullet: true })).join('') : para(s.empty ?? '', 1800));
     case 'table':
       return heading(s.title, look) + (s.rows.length ? table(3, s.columns, s.rows, BODY_Y, look) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
     case 'decision': {
@@ -272,7 +293,7 @@ function slideShapes(s: DeckSlide, img: PlacedImage | null, look?: DeckLook): st
       const caption = s.caption?.trim() ? s.caption : '';
       return (
         heading(s.title, look) +
-        (img ? picture(3, img.relId, img, s.alt, !!caption) : '') +
+        (img ? picture(3, img.relId, img, s.alt, bodyBox(!!caption)) : '') +
         (caption ? textBox(4, 'Légende', MARGIN, BODY_Y + BODY_H - CAPTION_H, W - 2 * MARGIN, CAPTION_H, para(caption, 1400)) : '')
       );
     }
@@ -362,7 +383,8 @@ const TITLE_PLACEHOLDER =
   `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Titre"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>` +
   `<p:spPr><a:xfrm><a:off x="${MARGIN}" y="${TITLE_Y}"/><a:ext cx="${W - 2 * MARGIN}" cy="${TITLE_H}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
   `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="fr-FR"/></a:p></p:txBody></p:sp>`;
-const MASTER = `${HEAD}<p:sldMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:spTree>${GROUP}${TITLE_PLACEHOLDER}</p:spTree></p:cSld>${CLR_MAP}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`;
+/** `shapes` : ce que le masque montre sur toutes les diapositives (logo). */
+const masterXml = (shapes = '') => `${HEAD}<p:sldMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:spTree>${GROUP}${TITLE_PLACEHOLDER}${shapes}</p:spTree></p:cSld>${CLR_MAP}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`;
 const LAYOUT = `${HEAD}<p:sldLayout xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" type="titleOnly" preserve="1"><p:cSld name="Titre seul"><p:spTree>${GROUP}${TITLE_PLACEHOLDER}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
 
 /** Masque des notes (L2bis-B10) : emplacements de la vignette et du corps, mêmes couleurs que le masque des diapositives. */
@@ -409,9 +431,9 @@ const notesXml = (lines: readonly string[]) =>
   `</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`;
 
 /** Image contrôlée par la règle du tableau blanc (stade `stored` : ré-encodée, sans métadonnée), ou refus en français. */
-function checkedImage(s: { title: string; image: Uint8Array }): { mime: 'image/png' | 'image/jpeg'; width: number; height: number } {
+function checkedImage(s: { title: string; image: Uint8Array }, where = 'de la diapositive'): { mime: 'image/png' | 'image/jpeg'; width: number; height: number } {
   const verdict = inspectWhiteboardImage(s.image, 'stored');
-  if (!verdict.ok) throw new PosError('VALIDATION', `Image de la diapositive « ${clip(s.title)} » refusée : ${verdict.problem} Rien n’a été produit.`, { reason: 'deck_image' });
+  if (!verdict.ok) throw new PosError('VALIDATION', `Image ${where} « ${clip(s.title)} » refusée : ${verdict.problem} Rien n’a été produit.`, { reason: 'deck_image' });
   return verdict;
 }
 
@@ -424,17 +446,26 @@ export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (D
   const slides = paginateDeck(input.length ? input : [{ kind: 'title', title: '' }]);
   const slideNames = slides.map((_, i) => `ppt/slides/slide${i + 1}.xml`);
   // Images : contrôlées avant toute écriture ; une partie média par diapositive « image ».
-  const imageCount = slides.filter((s) => s.kind === 'image').length;
+  const shown = slides.map((s) => (s.kind === 'image' ? s.image : s.kind === 'bullets' ? s.picture?.image : undefined));
+  const imageCount = shown.filter(Boolean).length;
   if (imageCount > DECK_IMAGES_MAX) throw new PosError('VALIDATION', `Ce diaporama compte ${imageCount} images : ${DECK_IMAGES_MAX} au plus. Rien n’a été produit.`, { reason: 'deck_image' });
-  const media = slides.map((s, i) => {
-    if (s.kind !== 'image') return null;
-    const info = checkedImage(s);
+  type Media = ReturnType<typeof checkedImage> & { ext: 'png' | 'jpeg'; part: string; bytes: Uint8Array };
+  const mediaOf = (title: string, bytes: Uint8Array, name: string, where?: string): Media => {
+    const info = checkedImage({ title, image: bytes }, where);
     const ext = info.mime === 'image/png' ? 'png' : 'jpeg';
-    return { ...info, ext, part: `ppt/media/image${i + 1}.${ext}`, bytes: s.image };
+    return { ...info, ext, part: `ppt/media/${name}.${ext}`, bytes };
+  };
+  const media = slides.map((s, i) => {
+    const bytes = shown[i];
+    if (!bytes) return null;
+    // Même image sur deux diapositives : ses octets ne s'écrivent qu'une fois.
+    const first = shown.indexOf(bytes);
+    return mediaOf(s.title, bytes, `image${first + 1}`);
   });
+  const logo = look?.logo ? mediaOf(look.logo.alt || 'Logo', look.logo.image, 'logo', 'du logo') : null;
   const notes = slides.map((s) => (s.notes ? notesLines(s.notes) : []));
   const withNotes = notes.some((n) => n.length > 0);
-  const exts = [...new Set(media.flatMap((m) => (m ? [m.ext] : [])))].sort();
+  const exts = [...new Set([...media, logo].flatMap((m) => (m ? [m.ext] : [])))].sort();
   const contentTypes =
     `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
     exts.map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('') +
@@ -468,14 +499,16 @@ export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (D
         ...(withNotes ? [{ id: notesMasterRel, type: 'notesMaster', target: 'notesMasters/notesMaster1.xml' }] : []),
       ]),
     },
-    { name: 'ppt/slideMasters/slideMaster1.xml', text: MASTER },
+    { name: 'ppt/slideMasters/slideMaster1.xml', text: masterXml(logo ? picture(3, 'rId3', logo, look!.logo!.alt, LOGO_SMALL, 'Logo', true) : '') },
     {
       name: 'ppt/slideMasters/_rels/slideMaster1.xml.rels',
       text: rels([
         { id: 'rId1', type: 'slideLayout', target: '../slideLayouts/slideLayout1.xml' },
         { id: 'rId2', type: 'theme', target: '../theme/theme1.xml' },
+        ...(logo ? [{ id: 'rId3', type: 'image', target: `../media/${logo.part.slice('ppt/media/'.length)}` }] : []),
       ]),
     },
+    ...(logo ? [{ name: logo.part, bytes: logo.bytes }] : []),
     { name: 'ppt/slideLayouts/slideLayout1.xml', text: LAYOUT },
     { name: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels', text: rels([{ id: 'rId1', type: 'slideMaster', target: '../slideMasters/slideMaster1.xml' }]) },
     { name: 'ppt/theme/theme1.xml', text: theme },
@@ -492,8 +525,11 @@ export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (D
     const slideRels = [{ id: 'rId1', type: 'slideLayout', target: '../slideLayouts/slideLayout1.xml' }];
     const placed = m ? { relId: 'rId2', width: m.width, height: m.height } : null;
     if (m) slideRels.push({ id: 'rId2', type: 'image', target: `../media/${m.part.slice('ppt/media/'.length)}` });
+    // Page de titre : le logo y est grand, à la place de celui du masque.
+    const titled = logo && s.kind === 'title' ? `rId${slideRels.length + 1}` : null;
+    if (logo && titled) slideRels.push({ id: titled, type: 'image', target: `../media/${logo.part.slice('ppt/media/'.length)}` });
     if (notes[i]!.length) slideRels.push({ id: `rId${slideRels.length + 1}`, type: 'notesSlide', target: `../notesSlides/notesSlide${i + 1}.xml` });
-    parts.push({ name: slideNames[i]!, text: slideXml(slideShapes(s, placed, look) + (look && s.kind !== 'title' ? pageNumber(i + 1) : '')) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
+    parts.push({ name: slideNames[i]!, text: slideXml(slideShapes(s, placed, look) + (logo && titled ? picture(11, titled, logo, look!.logo!.alt, LOGO_LARGE, 'Logo', true) : '') + (look && s.kind !== 'title' ? pageNumber(i + 1) : ''), titled !== null) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
     if (notes[i]!.length) {
       parts.push(
         { name: `ppt/notesSlides/notesSlide${i + 1}.xml`, text: notesXml(notes[i]!) },
@@ -506,7 +542,7 @@ export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (D
         },
       );
     }
-    if (m) parts.push({ name: m.part, bytes: m.bytes });
+    if (m && !parts.some((x) => x.name === m.part)) parts.push({ name: m.part, bytes: m.bytes });
   });
   return parts;
 }
@@ -516,6 +552,6 @@ export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (D
  * `buildDeckParts` (parties binaires) : ici, refus plutôt qu'une image écrite comme du texte.
  */
 export function buildDeck(input: readonly DeckSlide[]): DeckPart[] {
-  if (input.some((s) => s.kind === 'image')) throw new PosError('VALIDATION', 'Ce diaporama contient des images : il s’écrit avec ses parties binaires (buildDeckParts).');
+  if (input.some((s) => s.kind === 'image' || (s.kind === 'bullets' && s.picture))) throw new PosError('VALIDATION', 'Ce diaporama contient des images : il s’écrit avec ses parties binaires (buildDeckParts).');
   return buildDeckParts(input).filter((p): p is DeckPart => 'text' in p);
 }

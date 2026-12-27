@@ -17,7 +17,7 @@ import { plural } from '../../text';
 import { $applyLink, $linkDraft, $removeLink, $selectedLink } from '../link-edit';
 import { LinkDialog, RichEditorBar, type LinkDraft } from '../RichEditorCore';
 import { LOAD_TAG, lossNotice, registerPage } from './behaviour';
-import { $loadPage, $readPage, FORMATS } from './convert';
+import { $loadPage, $readPage, $renameSlots, FORMATS } from './convert';
 import { newPictureId, preparePicture, type PictureFile } from './picture';
 import type { DraftBlock } from '../../../../core/documents/native-draft';
 import { $isPageNode, $isPageTextNode, $isPageWidgetNode, PAGE_NODES, type PageNode, type WidgetData } from './nodes';
@@ -57,6 +57,8 @@ export interface PageEditorProps {
   /** Images que la page peut montrer, par repère ; celle qu'on y ajoute est rendue à l'écran. */
   pictures: NativePictures;
   onPicture(id: string, picture: NativePicture): void;
+  /** Texte d'un modèle tel qu'il se lit, chaque donnée placée par son nom (D-677) ; absent : le texte reste tel quel. */
+  nameOf?: ((text: string) => string) | undefined;
   /** Une image choisie se prépare (`true`), puis est dans la page ou refusée (`false`). */
   onPreparing(busy: boolean): void;
   onChange(draft: DraftBlock[]): void;
@@ -168,7 +170,7 @@ const wordsIn = (blocks: readonly NativeBlock[]): number =>
     .split(/\s+/)
     .filter((w) => /[\p{L}\d]/u.test(w)).length;
 
-export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPicture, onPreparing, onChange, label, api, autoFocus }: PageEditorProps) {
+export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPicture, nameOf, onPreparing, onChange, label, api, autoFocus }: PageEditorProps) {
   const [editor] = useState(() =>
     createEditor({
       namespace: 'project-os-page',
@@ -283,8 +285,8 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
   const align = (to: NativeAlign | 'left'): void => act(() => { setNotice($setAlign(to === 'left' ? undefined : to) ? null : 'Un titre, un paragraphe ou une image s’aligne ; ce bloc garde sa place.'); });
 
   // Ce que les gestionnaires posés une seule fois doivent lire à jour.
-  const live = useRef({ open, choices, slashAt, choose, openLink, addPictures, act, pictures, onPicture, onPreparing });
-  live.current = { act, open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture, onPreparing };
+  const live = useRef({ open, choices, slashAt, choose, openLink, addPictures, act, pictures, onPicture, nameOf, onPreparing });
+  live.current = { act, open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture, nameOf, onPreparing };
 
   useEffect(() => {
     const root = input.current;
@@ -313,6 +315,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
           add: (id, picture) => live.current.onPicture(id, picture),
           onRefused: (loss) => setNotice(lossNotice(loss)),
         },
+        nameOf: (raw) => live.current.nameOf?.(raw) ?? raw,
         // Après la mise à jour en cours : un dépôt vient de placer le curseur.
         onPictures: (files) => void window.setTimeout(() => live.current.addPictures(files, true), 0),
         onLink: () => live.current.openLink(),
@@ -370,6 +373,11 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
     // La page fait foi dès qu'elle est ouverte : une nouvelle version de départ ouvre un nouvel éditeur.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
+
+  // Sans étape à annuler : le texte du document n'a pas changé.
+  useEffect(() => {
+    if (nameOf) editor.update(() => $renameSlots(nameOf), { tag: [HISTORY_MERGE_TAG] });
+  }, [editor, nameOf]);
 
   useEffect(() => {
     if (!api) return undefined;
@@ -537,7 +545,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       </div>
       {notice && <p className="banner banner-info small" role="status">{notice}</p>}
       <div className="page-editor-body">
-        <PagePlan blocks={current.map((d) => d.block)} onGo={go} />
+        <PagePlan nameOf={nameOf} blocks={current.map((d) => d.block)} onGo={go} />
         <div ref={sheet} className="page-sheet" onMouseMove={onMove} onMouseLeave={() => { if (!menuOpen()) setHover(null); }}>
           {handleKey && handleDom && (
             <div className="page-grip" style={{ top: handleDom.offsetTop }} onPointerDown={onGrip} title="Glisser pour déplacer, cliquer pour les gestes">

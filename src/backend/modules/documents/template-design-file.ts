@@ -3,7 +3,7 @@
  * parties, relue seulement si elles n'ont pas changé, retirée de tout document produit.
  */
 import type { TemplateDesign } from '../../../core/contracts/api/documents-template-editor';
-import { DESIGN_NS, DESIGN_PART, designParts, designRelsPart, designXml, readDesignXml, withDesignRelation, withoutDesignRelation } from '../../../core/documents/template-design';
+import { DESIGN_NS, DESIGN_PART, designParts, designRelsPart, designXml, readDesignXml, withDesignRelation, withoutDesignRelation, type DesignPictures } from '../../../core/documents/template-design';
 import { sha256 } from '../../util/hash';
 import { encodeLike, packageBytes, partText, type Entry } from './package';
 
@@ -21,8 +21,8 @@ const seal = (entries: readonly Entry[]): string =>
   );
 
 /** Fichier d'une composition, qui la porte avec lui. */
-export function designFile(d: TemplateDesign): Buffer {
-  const entries: Entry[] = designParts(d).map((p) => ({ name: p.name, data: Buffer.from(p.text, 'utf8') }));
+export function designFile(d: TemplateDesign, pictures?: DesignPictures): Buffer {
+  const entries: Entry[] = designParts(d, pictures).map((p) => ({ name: p.name, data: 'text' in p ? Buffer.from(p.text, 'utf8') : Buffer.from(p.bytes) }));
   const rels = designRelsPart(d.kind);
   const whole = entries.map((e) => (e.name === rels ? { name: e.name, data: Buffer.from(withDesignRelation(e.data.toString('utf8')), 'utf8') } : e));
   return packageBytes([...whole, { name: DESIGN_PART, data: Buffer.from(designXml(d, seal(entries)), 'utf8') }], [CONTENT_TYPES]);

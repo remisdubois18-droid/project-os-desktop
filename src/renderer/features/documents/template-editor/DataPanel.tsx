@@ -117,7 +117,7 @@ export function DataPanel({ catalog, choose, placed, unlinked, maxColumns, onVal
           <ul>
             {placed.map((b) => (
               <li key={b.slot} className="small">
-                <code>{`{{${b.slot}${b.kind === 'list' ? '.…' : ''}}}`}</code> {b.label}
+                {b.kind === 'list' ? `Liste « ${b.label} »` : b.label}
               </li>
             ))}
           </ul>
