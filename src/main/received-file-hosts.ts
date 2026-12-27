@@ -1,11 +1,12 @@
 /**
- * Sections OneNote et export XLSB lus dans des pages **en bac à sable** (SAP-06, audit du 21/12/2026 ; `sealed-page.ts`), à la
+ * Sections OneNote, export XLSB et bases LibreOffice (D-751) lus dans des pages **en bac à sable** (SAP-06, audit du 21/12/2026 ; `sealed-page.ts`), à la
  * place de processus utilitaires qui avaient tous les droits du compte. La partie locale passe des octets : le module WebAssembly
  * ou le moteur SheetJS qu'elle a vérifiés, et le fichier reçu. Ce qui revient est contrôlé ici (forme et taille), puis revérifié en entier par elle
  * (`one-wasm-host.ts`, `xlsb.ts`).
  */
 import { ONE_LIMITS } from '../core/documents/one';
-import { checkOnePageResult, checkXlsbPageResult, XLSB_ENGINE_SHA256, XLSB_WORKER_SHA256, type OnePageInput, type SealedOutcome, type XlsbPageInput } from '../core/documents/sealed-readers';
+import { checkOdbPageResult, checkOnePageResult, checkXlsbPageResult, XLSB_ENGINE_SHA256, XLSB_WORKER_SHA256, type OnePageInput, type SealedOutcome, type XlsbPageInput } from '../core/documents/sealed-readers';
+import type { OdbReadInput } from '../core/imports/odb-reader';
 import { sha256 } from '../backend/util/hash';
 import { SEALED_MODULES_SCHEME, SealedPage, type SealedPageLimits } from './sealed-page';
 
@@ -33,6 +34,15 @@ const xlsbPage = new SealedPage({
   maxMemoryBytes: 256 * 1024 * 1024 + PAGE_MEMORY_BYTES,
 });
 
+const odbPage = new SealedPage({
+  label: 'lecteur de bases LibreOffice',
+  scheme: 'pos-odb-reader',
+  partition: 'pos-lecture-odb-isolee',
+  script: ['sealed', 'odb.js'],
+  timeoutMs: 30_000,
+  maxMemoryBytes: 1024 * 1024 * 1024 + PAGE_MEMORY_BYTES,
+});
+
 /** Un résultat de forme ou de taille inattendue n'est pas relayé. */
 function checked(outcome: SealedOutcome, check: (value: unknown) => unknown): SealedOutcome {
   if (!outcome.ok) return outcome;
@@ -49,4 +59,9 @@ export async function readOneInPage(input: OnePageInput, limits: SealedPageLimit
 export async function convertXlsbInPage(input: XlsbPageInput, limits: SealedPageLimits = {}): Promise<SealedOutcome> {
   if (sha256(input.engine) !== XLSB_ENGINE_SHA256 || sha256(input.worker) !== XLSB_WORKER_SHA256) return { ok: false, reason: 'stopped' };
   return checked(await xlsbPage.run(input.source, { 'xlsx.mjs': input.engine, 'worker.mjs': input.worker }, limits), checkXlsbPageResult);
+}
+
+/** Une base LibreOffice = une page neuve : elle reçoit les données de la base, jamais le fichier ni son chemin. */
+export async function readOdbInPage(input: OdbReadInput, limits: SealedPageLimits = {}): Promise<SealedOutcome> {
+  return checked(await odbPage.run(input, {}, limits), checkOdbPageResult);
 }

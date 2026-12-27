@@ -103,6 +103,8 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
   const accessReader = useQuery(() => call('imports.accessStatus', {}), [], exceptProjectContent);
   const odbReader = useQuery(() => call('imports.odbStatus', { refresh: true }), [], () => false);
+  // Lecteur de Project OS (D-751) : rien à installer ni à réessayer, donc rien à dire ici.
+  const odbBuiltIn = !!odbReader.data?.component && 'readerVersion' in odbReader.data.component;
   const methods = useQuery(() => call('methods.list'), [], exceptProjectContent);
   const [step, setStep] = useState<Step>('source');
   const [mode, setMode] = useState<'existing' | 'new'>('existing');
@@ -280,9 +282,9 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
             </FormField>
           </div>
           {accessReader.data && <p className="small" role="status">{accessReader.data.message}</p>}
-          {!odbReader.error && odbReader.data && <p className="small" role="status">{odbReader.data.message}</p>}
+          {!odbReader.error && odbReader.data && !odbBuiltIn && <p className="small" role="status">{odbReader.data.message}</p>}
           <ErrorBanner error={odbReader.error} />
-          {odbReader.data?.state !== 'unsupported' && <Button size="sm" onClick={odbReader.reload} disabled={odbReader.loading || busy}>{odbReader.loading ? 'Vérification du lecteur ODB…' : 'Réessayer le lecteur ODB'}</Button>}
+          {odbReader.data?.state !== 'unsupported' && !odbBuiltIn && <Button size="sm" onClick={odbReader.reload} disabled={odbReader.loading || busy}>{odbReader.loading ? 'Vérification du lecteur ODB…' : 'Réessayer le lecteur ODB'}</Button>}
           <div className="imports-actions">
             <Button type="submit" variant="primary" disabled={!target || !sourcePath.trim() || !selectedType || busy}>
               {busy ? 'Analyse…' : 'Analyser le fichier'}
@@ -404,7 +406,7 @@ export function SourceSummary({ preview, settings, onChange }: { preview: Import
         <details className="imports-fingerprint small muted">
           <summary>Détails techniques</summary>
           {s.format === 'accdb' && <div>{s.access?.fileFormat} · Jackcess {s.access?.engineVersion} · Java 21 minimum</div>}
-          {s.format === 'odb' && <div>{s.odb?.fileFormat} · LibreOffice {s.odb?.libreOfficeVersion} · {s.odb?.databaseVersion}</div>}
+          {s.odb && <div>{s.odb.fileFormat} · {'libreOfficeVersion' in s.odb ? `LibreOffice ${s.odb.libreOfficeVersion}` : 'lecteur de Project OS'} · {s.odb.databaseVersion}</div>}
           <div>
             Empreinte SHA-256 du fichier : <code>{s.sha256.slice(0, 16)}…</code>
           </div>
