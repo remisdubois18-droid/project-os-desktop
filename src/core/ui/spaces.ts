@@ -46,7 +46,7 @@ export const SPACES: readonly SpaceDef[] = [
     ],
   },
   { key: 'projet', label: 'Projet', groups: [] },
-  { key: 'studio', label: 'Studio', groups: [{ key: 'studio', label: null, entries: ['studio-home', 'studio', 'documents', 'diagram-templates', 'charter'] }] },
+  { key: 'studio', label: 'Studio', groups: [{ key: 'studio', label: null, entries: ['studio-home', 'studio', 'documents', 'diagram-templates', 'charter', 'project-templates'] }] },
   {
     key: 'parametres',
     label: 'Paramètres',

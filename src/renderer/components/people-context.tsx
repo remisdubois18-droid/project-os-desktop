@@ -4,7 +4,7 @@
  * enregistrée reste le nom (champ `person` en texte, `core/contracts/method.ts`).
  *
  * Le contexte est posé par le cadre de l'espace (`WorkspaceLayout`) autour des écrans des projets, de « Mon travail », des
- * réunions et des rubriques de `PEOPLE_SECTIONS` ; le Studio ne le reçoit pas : aucun nom réel n'entre dans une définition de méthode
+ * réunions et des rubriques de `PEOPLE_SECTIONS` ; du Studio, seuls les modèles de projet le reçoivent, pour la création d'un projet (D-696) : aucun nom réel n'entre dans une définition de méthode
  * (D-PIL-13). Sans contexte, un champ « personne » reste une simple saisie de texte.
  */
 import { createContext, createElement, useContext, useEffect, useMemo, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';

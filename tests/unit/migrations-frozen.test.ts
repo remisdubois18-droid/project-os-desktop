@@ -485,6 +485,8 @@ const INTEGRATED: Record<string, string> = {
   'documents.0013_modeles_de_schemas': '9f889654b8d6763c70dbb00a2356841606ffd7bcf5fb796ee9447ec004db1e99',
   // D-690 (2026-12-27) : charte de l'espace, table neuve (DDL seul).
   'documents.0014_charte': '625e6029d5c90ece07f8d9fa16378d6d60927489144946af35288d5e895f1d90',
+  // D-695 (2026-12-27) : modèles de projet, table neuve (DDL seul).
+  'projecttemplates.0001_modeles_de_projet': 'bfae98eb0f4a2b9dfedf76249ab63629c3bd7d2bfbc4e1c72c19f2b575f2d515',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
   'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',
   // D-555 : contrainte de date et date limite des éléments ; colonnes nulles, aucune ligne réécrite.

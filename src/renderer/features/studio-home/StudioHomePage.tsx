@@ -23,6 +23,7 @@ const CARDS: readonly { key: string; label: string; hint: string; route: Route }
   { key: 'pptx', label: 'Modèle PowerPoint', hint: 'Point d’avancement, demande de décision', route: create('pptx') },
   { key: 'message', label: 'Modèle de message', hint: 'Mail, Teams, relance, invitation', route: create('message') },
   { key: 'diagram', label: 'Modèle de schéma', hint: 'Carte d’idées, procédure, tableau blanc', route: { kind: 'section', key: 'diagram-templates', anchor: 'creer' } },
+  { key: 'project-template', label: 'Modèle de projet', hint: 'Tâches, durées, enchaînements et rôles', route: { kind: 'section', key: 'project-templates', anchor: 'creer' } },
   { key: 'method', label: 'Méthode de projet', hint: 'Étapes, champs, statuts et règles', route: { kind: 'section', key: 'studio' } },
 ];
 
@@ -48,10 +49,11 @@ export function StudioHomePage() {
   const templates = useQuery(() => call('documents.listTemplates', {}), [], (n) => n.some((x) => x.entityKind === 'document_template'));
   const messages = useMessageTemplates();
   const diagrams = useQuery(() => call('documents.listDiagramTemplates', {}), [], (n) => n.some((x) => x.entityKind === 'diagram_template'));
+  const plans = useQuery(() => call('projecttemplate.list', {}), [], (n) => n.some((x) => x.entityKind === 'project_template'));
   const methods = useQuery(() => call('methods.list'), [], (n) => n.some((x) => x.entityKind === 'method'));
-  const error = templates.error ?? messages.error ?? diagrams.error ?? methods.error;
-  const loaded = !!templates.data && !!messages.data && !!diagrams.data && !!methods.data;
-  const recent = recentItems(templates.data ?? [], messages.data ?? [], methods.data ?? [], diagrams.data ?? []);
+  const error = templates.error ?? messages.error ?? diagrams.error ?? plans.error ?? methods.error;
+  const loaded = !!templates.data && !!messages.data && !!diagrams.data && !!plans.data && !!methods.data;
+  const recent = recentItems(templates.data ?? [], messages.data ?? [], methods.data ?? [], diagrams.data ?? [], plans.data ?? []);
   return (
     <div className="page studio-home">
       <header className="page-header">
