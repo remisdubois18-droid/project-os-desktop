@@ -286,7 +286,7 @@ export class ItemService {
   /**
    * Vérifie les champs qui désignent autre chose : élément existant, du bon type, dans le même projet ; pièce jointe à cet élément (D-731).
    * Dans une liste (D-732), seuls les éléments ajoutés se jugent : un ancien, parti à la corbeille, n'empêche pas d'écrire le reste.
-   * `undo` : « Annuler » remet ce qui était désigné, même si l'élément est à la corbeille depuis.
+   * `undo` : « Annuler » remet une liste telle qu'elle était, même si l'un de ses éléments est à la corbeille. Une référence simple, elle, est refusée.
    */
   private checkReferences(type: ObjectTypeDef, projectId: string, values: FieldValues, current?: Pick<Item, 'id' | 'fields'>, undo = false): Issue[] {
     const selfId = current?.id;
@@ -298,7 +298,7 @@ export class ItemService {
         'SELECT project_id, type_key, deleted_at FROM items WHERE id = ?',
         target,
       );
-      if (!row || row.project_id !== projectId || (row.deleted_at && !undo) || target === selfId) {
+      if (!row || row.project_id !== projectId || row.deleted_at || target === selfId) {
         issues.push({ path: `fields.${f.key}`, message: `« ${f.label} » référence un élément introuvable.` });
       } else if (f.refType && row.type_key !== f.refType) {
         issues.push({ path: `fields.${f.key}`, message: `« ${f.label} » doit référencer un élément du type attendu.` });
