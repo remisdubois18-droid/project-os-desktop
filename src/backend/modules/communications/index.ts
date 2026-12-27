@@ -8,13 +8,18 @@
  * `newEntityId()`, heure et auteur de l'opération). `communications.copy` (presse-papiers) est une lecture : jamais captée.
  */
 import type { CommunicationsApi } from '../../../core/contracts/api';
+import { COMMUNICATION_BODY_MAX, COMMUNICATION_SUBJECT_MAX, COMMUNICATION_TITLE_MAX } from '../../../core/contracts/api/communications';
 import { PosError } from '../../../core/contracts/errors';
+import { cutText } from '../../../core/domain/text';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { communicationsMigrations } from './migrations';
 import { CommunicationsService } from './service';
 
+const communicationsOf = (session: WorkspaceSession): CommunicationsService => session.service('communications', (s) => new CommunicationsService(s));
+
 function createCommunicationsHandlers(ctx: ModuleContext): Handlers<keyof CommunicationsApi & string> {
-  const c = () => ctx.requireSession().service('communications', (s) => new CommunicationsService(s));
+  const c = () => communicationsOf(ctx.requireSession());
   return {
     'communications.list': (p) => c().list(p.projectId, p.includeArchived ?? false),
     'communications.create': (p) => c().create(p.projectId, p),
@@ -37,6 +42,14 @@ export const communicationsModule: BackendModule = {
   id: 'communications',
   migrations: communicationsMigrations,
   createHandlers: createCommunicationsHandlers,
+  /** Geste « préparer un message » des automatismes (D-707) : une communication à relire. Rien ne part. */
+  itemGestures: {
+    message: {
+      run: (session, e) =>
+        communicationsOf(session).create(e.projectId, { title: cutText(e.title ?? '', COMMUNICATION_TITLE_MAX), subject: cutText(e.subject ?? '', COMMUNICATION_SUBJECT_MAX), body: cutText(e.text, COMMUNICATION_BODY_MAX) }, null, 'préparée par un automatisme').id,
+      undo: (session, id) => communicationsOf(session).withdraw(id),
+    },
+  },
   replication: { replicatedTables: ['communications', 'message_templates'] },
   tableScopes: { communications: { kind: 'project', project: { column: 'project_id' } }, message_templates: { kind: 'workspace' } },
 };

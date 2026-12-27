@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import type { FlowSpec } from '../../src/core/contracts/api/flows';
 import { BY_HAND, conditionHolds, creatableTypes, decidedByPeople, dueReached, dueText, fillText, flowProblem, flowRecipes, flowSentence, inDaysText } from '../../src/core/domain/flows';
-import { actionChoices, checkSpec, newAction, newSpec, startValue, TO_COMPLETE, triggerChoices, withType } from '../../src/renderer/features/flows/flow-draft';
+import { actionChoices, checkSpec, newAction, newSpec, refit, startValue, TO_COMPLETE, triggerChoices } from '../../src/renderer/features/flows/flow-draft';
 
 const def = BUILTIN_METHODS.find((m) => m.key === 'builtin.simple')!;
 const action = def.objectTypes.find((t) => t.key === 'action')!;
@@ -30,7 +30,7 @@ describe('phrases', () => {
   it('se lisent en français', () => {
     expect([dueText(-1), dueText(0), dueText(3)]).toEqual(['1 jour avant l’échéance', 'le jour de l’échéance', '3 jours après l’échéance']);
     expect([inDaysText(0), inDaysText(1), inDaysText(7)]).toEqual(['à aujourd’hui', 'à demain', 'dans 7 jours']);
-    expect(flowSentence(base, def)).toEqual({ when: `Quand un élément « ${action.label} » est créé`, only: '', then: ['alors me prévenir : « {titre} »'] });
+    expect(flowSentence(base, def)).toEqual({ when: `Quand un élément « ${action.label} » est créé`, only: '', then: ['alors me prévenir : « {titre} »'], otherwise: [] });
   });
   it('les repères sont remplacés, même avec un « $ » dans le titre', () => {
     expect(fillText('{référence} : {titre}', { title: 'Coût $& total', ref: 'A-1' }, null)).toBe('A-1 : Coût $& total');
@@ -49,7 +49,7 @@ describe('ce qu’un automatisme peut citer', () => {
     const spec: FlowSpec = { ...newSpec(decision.key), then: [{ kind: 'state', to: 'x' }] };
     expect(decidedByPeople(decision)).toBe(true);
     expect(flowProblem(spec, def)).toBe(BY_HAND);
-    expect(actionChoices(def, decision).map((c) => c.kind)).toEqual(['remind', 'comment', 'create']);
+    expect(actionChoices(def, decision).map((c) => c.kind)).toEqual(['remind', 'comment', 'message', 'create']);
   });
   it('un texte long, enregistré pendant la frappe, ne déclenche rien', () => {
     const long = action.fields.find((f) => f.type === 'longtext')!;
@@ -123,8 +123,8 @@ describe('saisie', () => {
   it('changer de type garde ce qui convient et retire le reste', () => {
     const states = def.workflows.find((w) => w.key === action.workflow)?.states ?? [];
     const spec: FlowSpec = { ...base, when: { kind: 'state', to: states[0]!.key }, then: [{ kind: 'state', to: states[0]!.key }, { kind: 'comment', text: 'Vu' }] };
-    expect(withType(spec, 'action', def)).toEqual(spec);
-    expect(withType(spec, decision.key, def).then).toEqual([{ kind: 'comment', text: 'Vu' }]);
+    expect(refit(spec, def)).toEqual(spec);
+    expect(refit({ ...spec, typeKey: decision.key }, def).then).toEqual([{ kind: 'comment', text: 'Vu' }]);
   });
   it('les choix dépendent du type, une case part de « non »', () => {
     expect(triggerChoices(def, action).map((c) => c.kind)).toEqual(['created', 'state', 'field', 'due', 'children']);

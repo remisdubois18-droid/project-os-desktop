@@ -143,6 +143,7 @@ document_versions source file_name bindings state_at_creation note made_from
 events action
 flow_due flow item
 flow_runs flow flow_name item detail
+flow_times flow flow_name detail
 flows name since device
 import_batches file_name settings counts revert_reason decision_confirmation links
 import_mappings name entries value_mappings sheet

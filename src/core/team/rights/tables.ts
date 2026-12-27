@@ -146,6 +146,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   flow_runs: { key: byId, place: at.some, remove: 'edit', parents: { flow: 'flows', item: 'items' } },
   // Partagée : une échéance déjà traitée sur un ordinateur ne l'est pas une seconde fois sur un autre.
   flow_due: { key: ['flow', 'item', 'due_on'], place: at.some, remove: 'edit', parents: { flow: 'flows', item: 'items' } },
+  // De même pour un moment programmé (D-705).
+  flow_times: { key: ['flow', 'at'], place: at.some, remove: 'edit', parents: { flow: 'flows' } },
 
   /* Réunions */
   meeting_details: { key: ['meeting_id'], place: at.reunions, remove: 'delete', parents: { meeting_id: 'items' } },
