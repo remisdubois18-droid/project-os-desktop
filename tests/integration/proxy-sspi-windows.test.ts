@@ -68,7 +68,7 @@ function windowsJudge() {
       if (status !== 0) return false;
       const names = Buffer.alloc(8);
       expect(query(at(s.context), 1, at(names))).toBe(0);
-      seen.push(native.decode(names.readBigUInt64LE(0), 'char16_t *').toString());
+      seen.push(native.decode(at(names), 'str16'));
       return true;
     },
   };
