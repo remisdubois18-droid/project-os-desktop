@@ -1,0 +1,278 @@
+/**
+ * Fusionner deux éléments en double (D-681 ; UC-16) : **règles pures**. L'un est gardé, l'autre part à la corbeille ; ce que l'élément gardé n'a pas
+ * lui vient de l'autre. Deux valeurs différentes : la personne choisit. Rien n'est deviné, et ce qui ne suit pas est rendu pour être dit **avant** le
+ * clic. Le statut, l'avancement et l'historique de l'élément gardé ne changent pas.
+ */
+import type { AssignmentPart } from '../contracts/api/resources';
+import type { CardFile } from '../contracts/api/cardfiles';
+import type { ChecklistEntry, ChecklistList } from '../contracts/api/checklists';
+import type { CommentRecord } from '../contracts/api/comments';
+import type { FieldValue, FieldValues, Item, Link } from '../contracts/entities';
+import type { FieldDef, MethodDefinition } from '../contracts/method';
+import { cardHasDoneBox } from '../domain/board-done';
+import { characterCount, COMMENT_TEXT_MAX } from '../domain/card-notes';
+import { formatDateFr } from '../domain/dates';
+import { isEmpty } from '../domain/empty';
+import { dependentIssues } from '../domain/field-rules';
+import { displayValue, type ItemNames } from '../domain/fields';
+import { findType } from '../domain/method-model';
+import { hasScheduling, schedulingOf, type TaskScheduling } from '../domain/task-constraint';
+import { foldText } from '../domain/text';
+import { withDescendants } from '../transfer/project-transfer';
+
+/** Un des deux éléments, avec ce que les autres rubriques gardent pour lui. */
+export interface MergeSide {
+  item: Item;
+  labelIds: readonly string[];
+  lists: readonly ChecklistList[];
+  comments: readonly CommentRecord[];
+  files: readonly CardFile[];
+  parts: readonly AssignmentPart[];
+  /** Du temps passé est saisi sur cet élément. */
+  hasTime: boolean;
+}
+
+export type MergePick = 'keep' | 'drop' | 'both';
+export const TITLE_KEY = '$title';
+export const PHASE_KEY = '$phase';
+const LINK_DEPENDS = 'depends_on';
+
+/** Une action, un risque ou une carte de tableau libre : le reste (réunion, document, décision, budget…) porte un contenu qui ne se réunit pas. */
+export function mergeableType(def: MethodDefinition, typeKey: string): boolean {
+  const type = findType(def, typeKey);
+  if (!type || type.traits.includes('meeting') || type.traits.includes('document')) return false;
+  return type.traits.includes('action') || type.traits.includes('risk') || cardHasDoneBox(def, typeKey);
+}
+
+export const MERGE_OTHER_TYPE = 'Seuls deux éléments du même type se fusionnent.';
+export const MERGE_TYPE = 'Seuls des actions, des risques ou des cartes d’un tableau se fusionnent.';
+export const MERGE_BOTH_TIME = 'Les deux éléments ont du temps passé, qui ne change pas d’élément. Corrigez d’abord les temps de l’un des deux.';
+export const MERGE_BOTH_EXPECTED = 'Chacun des deux répond à un document attendu de la méthode : ils ne se fusionnent pas.';
+
+/** Pourquoi ces deux éléments ne se fusionnent pas, quel que soit celui qui reste ; `null` : ils le peuvent. */
+export function pairRefusal(def: MethodDefinition, a: MergeSide, b: MergeSide): string | null {
+  if (a.item.typeKey !== b.item.typeKey) return MERGE_OTHER_TYPE;
+  if (!mergeableType(def, a.item.typeKey)) return MERGE_TYPE;
+  if (a.hasTime && b.hasTime) return MERGE_BOTH_TIME;
+  return a.item.methodElement && b.item.methodElement ? MERGE_BOTH_EXPECTED : null;
+}
+
+/** Pourquoi `drop` ne peut pas être celui qui part ; `null` : il le peut. */
+export function dropRefusal(items: readonly Item[], keep: MergeSide, drop: MergeSide): string | null {
+  if (drop.hasTime) return `${drop.item.ref} a du temps passé, qui ne change pas d’élément : gardez plutôt ${drop.item.ref}.`;
+  if (drop.item.methodElement) return `${drop.item.ref} répond à un document attendu de la méthode : gardez plutôt ${drop.item.ref}.`;
+  if (withDescendants(items, [drop.item.id]).has(keep.item.id)) return `${keep.item.ref} est rangé sous ${drop.item.ref} : gardez plutôt ${drop.item.ref}.`;
+  return null;
+}
+
+/** Celui qui reste par défaut : le seul qui le peut, sinon le plus ancien. */
+export function defaultKeep(items: readonly Item[], a: MergeSide, b: MergeSide): string {
+  const older = a.item.createdAt <= b.item.createdAt ? a : b;
+  const other = older === a ? b : a;
+  return (dropRefusal(items, older, other) && !dropRefusal(items, other, older) ? other : older).item.id;
+}
+
+export interface MergeDifference {
+  key: string;
+  label: string;
+  keep: string;
+  drop: string;
+  /** Texte long ou liste de choix : les deux valeurs peuvent être gardées ensemble. */
+  both: boolean;
+}
+
+const sameValue = (a: FieldValue | undefined, b: FieldValue | undefined): boolean =>
+  Array.isArray(a) && Array.isArray(b) ? a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n') : typeof a === 'string' && typeof b === 'string' ? a.trim() === b.trim() : a === b;
+const canJoin = (f: FieldDef): boolean => f.type === 'longtext' || f.type === 'multienum' || f.type === 'people';
+
+/** Valeur d'un champ, vide si elle désigne l'un des deux éléments fusionnés : un élément ne se désigne pas lui-même. */
+function valueOf(f: FieldDef, side: MergeSide, pair: ReadonlySet<string>): FieldValue {
+  const value = side.item.fields[f.key] ?? null;
+  return isEmpty(value) || (f.type === 'reference' && pair.has(value as string)) ? null : value;
+}
+const ownFields = (def: MethodDefinition, item: Item): FieldDef[] => (findType(def, item.typeKey)?.fields ?? []).filter((f) => !f.formula);
+const pairOf = (keep: MergeSide, drop: MergeSide): Set<string> => new Set([keep.item.id, drop.item.id]);
+
+/** Ce que les deux éléments disent différemment, dans l'ordre de la fiche : à la personne de choisir. */
+export function mergeDifferences(def: MethodDefinition, keep: MergeSide, drop: MergeSide, names?: ItemNames): MergeDifference[] {
+  const pair = pairOf(keep, drop);
+  const phase = (key: string | null): string => def.phases.find((p) => p.key === key)?.label ?? key ?? '';
+  const out: MergeDifference[] = [];
+  if (keep.item.title.trim() !== drop.item.title.trim()) out.push({ key: TITLE_KEY, label: 'Titre', keep: keep.item.title, drop: drop.item.title, both: false });
+  for (const f of ownFields(def, keep.item)) {
+    const [a, b] = [valueOf(f, keep, pair), valueOf(f, drop, pair)];
+    if (a === null || b === null || sameValue(a, b)) continue;
+    out.push({ key: f.key, label: f.label, keep: displayValue(f, a, names), drop: displayValue(f, b, names), both: canJoin(f) });
+  }
+  if (keep.item.phase !== null && drop.item.phase !== null && keep.item.phase !== drop.item.phase) out.push({ key: PHASE_KEY, label: 'Étape', keep: phase(keep.item.phase), drop: phase(drop.item.phase), both: false });
+  return out;
+}
+
+export interface MergeList {
+  title: string;
+  /** Liste de l'élément gardé qui reçoit les cases ; `null` : une liste neuve. */
+  into: string | null;
+  add: { text: string; done: boolean; assignee: string | null; dueOn: string | null; convertedItemId: string | null }[];
+  /** Cases de l'élément gardé à cocher : la même case était cochée sur l'autre. */
+  tick: string[];
+}
+
+export interface MergeLink {
+  projectId: string;
+  fromId: string;
+  toId: string;
+  kind: string;
+  dependencyType?: string;
+  lagDays?: number;
+}
+
+export interface MergePlan {
+  title: string | null;
+  /** Champs à écrire sur l'élément gardé. */
+  fields: FieldValues;
+  phase: string | null;
+  scheduling: TaskScheduling | null;
+  labelIds: string[];
+  lists: MergeList[];
+  comments: string[];
+  files: { id: string; name: string }[];
+  parts: { personId: string; percent: number }[];
+  links: MergeLink[];
+  /** Autres éléments qui désignaient celui qui part, et le champ qui le fait. */
+  refs: { itemId: string; key: string }[];
+  children: string[];
+  /** Ce qui ne suivra pas, compté ou nommé. */
+  left: { files: string[]; links: number; fields: string[] };
+}
+
+/** Cases de `drop` qui manquent à `keep`. Une liste du même nom se complète ; une case déjà là ne se double pas, et reste cochée si l'une l'était. */
+export function mergeLists(keep: readonly ChecklistList[], drop: readonly ChecklistList[]): MergeList[] {
+  const free = [...keep];
+  return drop.flatMap((list) => {
+    const at = free.findIndex((l) => foldText(l.title) === foldText(list.title));
+    const target = at < 0 ? null : free.splice(at, 1)[0]!;
+    const known: ChecklistEntry[] = [...(target?.entries ?? [])];
+    const tick: string[] = [];
+    const add: MergeList['add'] = [];
+    for (const e of [...list.entries].sort((a, b) => a.position - b.position)) {
+      const n = known.findIndex((k) => foldText(k.text) === foldText(e.text));
+      const same = n < 0 ? null : known.splice(n, 1)[0]!;
+      if (!same) add.push({ text: e.text, done: e.done, assignee: e.assignee, dueOn: e.dueOn, convertedItemId: e.convertedItemId });
+      else if (e.done && !same.done) tick.push(same.id);
+    }
+    return target && add.length === 0 && tick.length === 0 ? [] : [{ title: list.title, into: target?.id ?? null, add, tick }];
+  });
+}
+
+/** « @Nom » recopié ne prévient pas la personne une seconde fois : une espace défait la mention. Une adresse de courriel n'en est pas une. */
+const withoutMentions = (text: string): string => text.replace(/(^|[^\p{L}\p{N}_.+-])@(?=\S)/gu, '$1@ ');
+
+/** Un commentaire recopié dit qui l'avait écrit, quand et sur quel élément ; trop long avec cette ligne, il se coupe en deux. */
+export function copiedComment(c: Pick<CommentRecord, 'authorName' | 'createdAt' | 'text'>, ref: string, dayOf: (at: string) => string): string[] {
+  const head = `${c.authorName}, le ${formatDateFr(dayOf(c.createdAt))}, sur ${ref} :\n`;
+  const room = COMMENT_TEXT_MAX - characterCount(head);
+  const chars = Array.from(withoutMentions(c.text));
+  const out: string[] = [];
+  for (let i = 0; i < chars.length; i += room) out.push(head + chars.slice(i, i + room).join('').trim());
+  return out;
+}
+
+/** Liens de `drop` refaits sur `keep` : ni vers lui-même, ni en double, ni en boucle. Le lien d'un autre projet lui appartient : il ne suit pas. */
+function mergeLinks(links: readonly Link[], keep: Item, drop: Item): { links: MergeLink[]; left: number } {
+  const swap = (id: string): string => (id === drop.id ? keep.id : id);
+  const pair = (l: { fromId: string; toId: string; kind: string }): string => [l.fromId, l.toId, l.kind].join('|');
+  const known = new Set(links.map(pair));
+  const next = new Map<string, Set<string>>();
+  const edge = (from: string, to: string) => next.set(from, (next.get(from) ?? new Set()).add(to));
+  for (const l of links) if (l.kind === LINK_DEPENDS && l.fromId !== drop.id && l.toId !== drop.id) edge(l.fromId, l.toId);
+  const reaches = (from: string, to: string): boolean => {
+    const seen = new Set<string>();
+    const stack = [from];
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      if (id === to) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      stack.push(...(next.get(id) ?? []));
+    }
+    return false;
+  };
+  const out: MergeLink[] = [];
+  let left = 0;
+  for (const l of links) {
+    if (l.fromId !== drop.id && l.toId !== drop.id) continue;
+    const made = { fromId: swap(l.fromId), toId: swap(l.toId), kind: l.kind };
+    if (made.fromId === made.toId || known.has(pair(made))) continue;
+    if (l.projectId !== keep.projectId || (l.kind === LINK_DEPENDS && reaches(made.toId, made.fromId))) {
+      left += 1;
+      continue;
+    }
+    known.add(pair(made));
+    if (l.kind === LINK_DEPENDS) edge(made.fromId, made.toId);
+    out.push({ projectId: l.projectId, ...made, ...(l.dependencyType ? { dependencyType: l.dependencyType } : {}), ...(l.lagDays ? { lagDays: l.lagDays } : {}) });
+  }
+  return { links: out, left };
+}
+
+export interface MergeInput {
+  def: MethodDefinition;
+  /** Éléments du projet. */
+  items: readonly Item[];
+  /** Liens du projet, et ceux d'autres projets qui visent les siens. */
+  links: readonly Link[];
+  keep: MergeSide;
+  drop: MergeSide;
+  /** Choix de la personne par différence ; absent : la valeur de l'élément gardé. */
+  picks: Readonly<Record<string, MergePick>>;
+  /** Jour local d'un instant. */
+  dayOf: (at: string) => string;
+}
+
+export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { ok: false; message: string } {
+  const { def, keep, drop, picks } = input;
+  const refusal = pairRefusal(def, keep, drop) ?? dropRefusal(input.items, keep, drop);
+  if (refusal) return { ok: false, message: refusal };
+  const pair = pairOf(keep, drop);
+  const defs = ownFields(def, keep.item);
+  const fields: FieldValues = {};
+  for (const f of defs) {
+    const [a, b] = [valueOf(f, keep, pair), valueOf(f, drop, pair)];
+    const pick = a === null ? 'drop' : b === null || sameValue(a, b) ? 'keep' : (picks[f.key] ?? 'keep');
+    if (pick === 'drop' && b !== null) fields[f.key] = b;
+    else if (pick === 'both' && canJoin(f)) fields[f.key] = f.type === 'longtext' ? `${a as string}\n\n${b as string}` : [...new Set([...(a as string[]), ...(b as string[])])];
+    // L'élément gardé désignait celui qui part, et n'a rien d'autre à dire ici.
+    else if (a === null && !isEmpty(keep.item.fields[f.key])) fields[f.key] = null;
+  }
+  // Une liste qui dépend d'une autre : la valeur venue de l'autre élément ne va pas toujours avec celle qui reste.
+  const left: string[] = [];
+  for (const issue of dependentIssues(defs, { ...keep.item.fields, ...fields }, Object.keys(fields))) {
+    const key = issue.path!.slice('fields.'.length);
+    delete fields[key];
+    left.push(defs.find((f) => f.key === key)?.label ?? key);
+  }
+  const scheduling = schedulingOf(drop.item);
+  // Le contenu recopié est celui qui a été enregistré : un fichier modifié à la main ne se recopie pas sans le dire.
+  const usable = drop.files.filter((f) => f.contentHere && !f.program && f.state === 'available');
+  const links = mergeLinks(input.links, keep.item, drop.item);
+  const refKeys = new Map(def.objectTypes.map((t) => [t.key, t.fields.filter((f) => f.type === 'reference').map((f) => f.key)]));
+  const live = input.items.filter((i) => !i.deletedAt && !pair.has(i.id));
+  const parts = keep.parts.length === 0 && drop.parts.every((p) => p.personId !== null) ? drop.parts.map((p) => ({ personId: p.personId!, percent: p.percent })) : [];
+  return {
+    ok: true,
+    plan: {
+      title: picks[TITLE_KEY] === 'drop' && drop.item.title !== keep.item.title ? drop.item.title : null,
+      fields,
+      phase: drop.item.phase !== null && drop.item.phase !== keep.item.phase && (keep.item.phase === null || picks[PHASE_KEY] === 'drop') ? drop.item.phase : null,
+      scheduling: hasScheduling(scheduling) && !hasScheduling(schedulingOf(keep.item)) ? scheduling : null,
+      labelIds: drop.labelIds.filter((id) => !keep.labelIds.includes(id)),
+      lists: mergeLists(keep.lists, drop.lists),
+      comments: drop.comments.filter((c) => !c.deletedAt).flatMap((c) => copiedComment(c, drop.item.ref, input.dayOf)),
+      files: usable.map((f) => ({ id: f.id, name: f.fileName })),
+      parts,
+      links: links.links,
+      refs: live.flatMap((i) => (refKeys.get(i.typeKey) ?? []).filter((k) => i.fields[k] === drop.item.id).map((key) => ({ itemId: i.id, key }))),
+      children: live.filter((i) => i.parentId === drop.item.id).map((i) => i.id),
+      left: { files: drop.files.filter((f) => !usable.includes(f)).map((f) => f.fileName), links: links.left, fields: left },
+    },
+  };
+}
