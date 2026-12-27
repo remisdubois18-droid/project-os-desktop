@@ -2,7 +2,7 @@
  * Composer un classeur (D-623) : une grille par feuille, qui ressemble au fichier produit. L'aspect se choisit case par case ou ligne par
  * ligne. La ligne d'une liste reste la dernière de sa feuille : c'est elle qui se répète pour chaque élément.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { CALC_FORMATS, TEMPLATE_DESIGN_LIMITS as LIMITS, type CalcFormat, type SheetCellDesign, type SheetDesign, type SheetLook, type WorkbookDesign } from '../../../../core/contracts/api/documents-template-editor';
 import { addSheet, calcIssues, columnAdded, columnRemoved, columnZone, isListRow, listLineOf, pasted, rowAdded, rowMoved, rowRemoved, sheetName, withCell } from '../../../../core/documents/template-compose';
 import { columnLetters } from '../../../../core/connectors/xlsx-sheet';
@@ -22,7 +22,7 @@ const FORMATS: Readonly<Record<CalcFormat, string>> = { integer: 'Nombre entier'
 const COLUMN_CALCS = [['SOMME', 'Total de la colonne'], ['MOYENNE', 'Moyenne'], ['NB', 'Nombre de valeurs'], ['MIN', 'Plus petite valeur'], ['MAX', 'Plus grande valeur']] as const;
 const ALIGNS = [['', 'À gauche'], ['center', 'Au centre'], ['right', 'À droite']] as const;
 
-export function SheetComposer({ design, onChange, current, onCurrent }: { design: WorkbookDesign; onChange: (next: WorkbookDesign, field?: string) => void; /** Feuille montrée. */ current: number; onCurrent: (sheet: number) => void }) {
+export function SheetComposer({ design, onChange, current, onCurrent, charter: _charter }: { /** Bouton de la charte, avec les réglages. */ charter?: ReactNode; design: WorkbookDesign; onChange: (next: WorkbookDesign, field?: string) => void; /** Feuille montrée. */ current: number; onCurrent: (sheet: number) => void }) {
   const at = Math.min(current, design.sheets.length - 1);
   const sheet = design.sheets[at]!;
   const [cell, setCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });

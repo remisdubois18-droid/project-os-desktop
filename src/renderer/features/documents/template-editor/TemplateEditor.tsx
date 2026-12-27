@@ -1,12 +1,12 @@
 /**
- * Écrire un modèle dans Project OS (D-622, D-623) : la page Word, le classeur ou la présentation au centre, les données du projet à
- * droite. Un classeur ou une présentation composés ici se recomposent librement ; un fichier venu d'ailleurs se modifie cellule par
+ * Écrire un modèle dans Project OS (D-622, D-623, D-755) : les blocs et les données du projet à gauche, la page Word, le classeur ou la
+ * présentation au centre, les réglages à droite. Un classeur ou une présentation composés ici se recomposent librement ; un fichier venu d'ailleurs se modifie cellule par
  * cellule ou texte par texte. Enregistrer réécrit le brouillon du modèle ; depuis une version publiée, un nouveau brouillon est créé.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiParams, ApiResult } from '../../../../core/contracts/api';
 import type { Binding, NativePicture, NativePictureInput, NativePictures, TemplateContent, TemplateDetail } from '../../../../core/contracts/api/documents';
-import { picturesIn, TEMPLATE_DESIGN_LIMITS, type TemplateDesign, type TemplateRunning } from '../../../../core/contracts/api/documents-template-editor';
+import { picturesIn, TEMPLATE_DESIGN_LIMITS, type TemplateAspect, type TemplateDesign, type TemplatePage, type TemplateRunning } from '../../../../core/contracts/api/documents-template-editor';
 import { isMinutesTemplate } from '../../../../core/documents/minutes-sources';
 import { draftChanged, initialDraft, nativeEdits, rebaseDraft, type DraftBlock } from '../../../../core/documents/native-draft';
 import { pageTooLong } from '../../../../core/documents/page-import';
@@ -20,18 +20,23 @@ import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../..
 import { confirmLeaveGuards, useDirtyGuard } from '../../../components/leave-guard';
 import { PagePictures } from '../../../components/page-picture';
 import { PageEditor } from '../../../components/rich-editor/page/PageEditor';
-import type { PageEditorApi } from '../../../components/rich-editor/page/PageEditorCore';
+import type { PageEditorApi, PagePaper, PageSelection } from '../../../components/rich-editor/page/PageEditorCore';
 import { newPictures } from '../../../components/rich-editor/page/picture';
+import { Sign } from '../../../components/icons';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { AssociationFields, type Association } from '../AssociationFields';
 import { concernsDocuments } from '../common';
-import { PageWidget } from '../PageWidget';
 import { cellEdits, SheetCellEditor } from '../SheetCellEditor';
 import { slideEdits, slideOrderChange, SlideTextEditor } from '../SlideTextEditor';
 import { PreviewPanel, useMeetings } from '../TemplatePreview';
 import { DataPanel } from './DataPanel';
 import { DeckComposer } from './DeckComposer';
+import { EditorZones, Palette, type Zones } from './EditorZones';
+import { Paper, PaperWidget, USUAL_PAGE, type PaperCell } from './PaperWidget';
+import { LookSettings, PageSettings, SelectionSettings } from './WordSettings';
+import { WORD_BLOCKS, paperStyle } from './word-paper';
+import { charterAspect } from '../../../../core/documents/charter';
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { RunningEditor, runningEdit } from './RunningEditor';
 import { KnownPictures } from './SlidePicture';
@@ -40,6 +45,8 @@ import { SheetComposer } from './SheetComposer';
 import { PlacedData } from './SlotInput';
 import { useSteps } from './use-steps';
 import './template-editor.css';
+import './studio-frame.css';
+import './paper.css';
 
 /** Texte gardé pendant l'écriture. Les blocs sont ceux du contenu enregistré dont l'empreinte est `sha256`. */
 interface Kept {
@@ -49,6 +56,9 @@ interface Kept {
   pictures: NativePictures;
   /** Absent d'un brouillon gardé avant la 0.10.2. */
   running?: TemplateRunning;
+  /** Page et allure : absentes d'un brouillon gardé avant la 0.10.4. */
+  page?: TemplatePage | null;
+  aspect?: NonNullable<TemplateContent['aspect']>;
   design: TemplateDesign | null;
   slideDraft: Record<string, string>;
   slideOrder: string[] | null;
@@ -142,6 +152,10 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
   const [preparing, setPreparing] = useState(false);
   const page = useRef<PageEditorApi | null>(null);
   const [running, setRunning] = useState<TemplateRunning | undefined>(resumed?.running ?? start.running);
+  const [sheet, setSheet] = useState<TemplatePage | null>(resumed?.page ?? start.page ?? null);
+  const [aspect, setAspect] = useState(resumed?.aspect ?? start.aspect);
+  const [selection, setSelection] = useState<PageSelection | null>(null);
+  const [cell, setCell] = useState<PaperCell | null>(null);
   /* Composition. */
   const steps = useSteps<TemplateDesign | null>(resumed?.design ?? start.design ?? null);
   const design = steps.value;
@@ -157,20 +171,20 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
   const word = start.format === 'docx';
   const latestSaved = useRef(saved);
   latestSaved.current = saved;
-  const latest = useRef({ draft, pictures, running, design, bindings });
-  latest.current = { draft, pictures, running, design, bindings };
+  const latest = useRef({ draft, pictures, running, sheet, aspect, design, bindings });
+  latest.current = { draft, pictures, running, sheet, aspect, design, bindings };
 
   /** Le texte de la page tel que le fichier enregistré le connaît ; `null` : il ne se retrouve pas, la page doit être relue. */
   const ranked = (blocks: readonly DraftBlock[]): DraftBlock[] | null => (written ? rebaseDraft(blocks, written, saved.blocks) : [...blocks]);
 
   const contentChanged = useMemo(() => {
-    if (word && runningEdit(running, saved.running)) return true;
+    if (word && (runningEdit(running, saved.running) || !jsonEqual(sheet, saved.page ?? null) || !jsonEqual(aspect ?? null, saved.aspect ?? null))) return true;
     if (word) return written ? draft !== written && (rebaseDraft(draft, written, saved.blocks)?.some((d, i) => d.dirty || d.from !== i) ?? true) || draft.length !== written.length : draftChanged(draft, start.blocks);
     // L'ordre des champs diffère entre l'écran et le fichier relu : il ne compte pas.
     if (design) return !jsonEqual(design, saved.design);
     if (saved.slides) return slideEdits(saved.slides, slideDraft, slideOrder).length > 0 || slideOrderChange(saved.slides, slideOrder) !== undefined;
     return saved.sheets ? cellEdits(saved.sheets, cellDraft).length > 0 : false;
-  }, [word, running, draft, written, saved, start.blocks, design, slideDraft, slideOrder, cellDraft]);
+  }, [word, running, sheet, aspect, draft, written, saved, start.blocks, design, slideDraft, slideOrder, cellDraft]);
   /** Logos et images de diapositive en préparation. */
   const waiting = useRef(new Set<Promise<void>>());
   const [choosing, setChoosing] = useState(false);
@@ -201,7 +215,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
   const placed = bindings.filter((b) => slots.has(b.slot));
   const unlinked = [...slots].filter((s) => !bindings.some((b) => b.slot === s));
 
-  const stamp = useMemo(() => ({ draft, pictures, running, design, slideDraft, slideOrder, cellDraft, bindings }), [draft, pictures, running, design, slideDraft, slideOrder, cellDraft, bindings]);
+  const stamp = useMemo(() => ({ draft, pictures, running, sheet, aspect, design, slideDraft, slideOrder, cellDraft, bindings }), [draft, pictures, running, sheet, aspect, design, slideDraft, slideOrder, cellDraft, bindings]);
   const copy = useDraftCopy({
     kind: 'template',
     subjectId: saved.versionId,
@@ -209,19 +223,19 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
     dirty,
     stamp,
     read: () => {
-      const { draft: blocks, pictures: known, running: edges, design: composed, bindings: linked } = latest.current;
+      const { draft: blocks, pictures: known, running: edges, sheet: paper, aspect: look, design: composed, bindings: linked } = latest.current;
       const own = word ? ranked(blocks) : [];
       const added = word ? [...newPictures(blocks.map((x) => x.block), known), ...unsavedPictures(logosOf(edges), known)] : composed ? unsavedPictures(designIds(composed), known) : [];
       // Sans rangs sûrs, l'empreinte vide fait refuser la reprise : mieux vaut cela que des blocs mélangés.
-      const kept: Kept = { v: 1, sha256: own ? saved.sha256 : '', draft: own ?? blocks, pictures: Object.fromEntries(added.map((x) => [x.id, known[x.id]!])), ...(edges ? { running: edges } : {}), design: composed, slideDraft, slideOrder, cellDraft, bindings: linked };
+      const kept: Kept = { v: 1, sha256: own ? saved.sha256 : '', draft: own ?? blocks, pictures: Object.fromEntries(added.map((x) => [x.id, known[x.id]!])), ...(edges ? { running: edges } : {}), ...(paper ? { page: paper } : {}), ...(look ? { aspect: look } : {}), design: composed, slideDraft, slideOrder, cellDraft, bindings: linked };
       return JSON.stringify(kept);
     },
     adopted: resumed?.id,
   });
 
-  type Content = Pick<ApiParams<'documents.saveTemplateContent'>, 'blocks' | 'pictures' | 'running' | 'design' | 'slides' | 'slideOrder' | 'cells'>;
+  type Content = Pick<ApiParams<'documents.saveTemplateContent'>, 'blocks' | 'pictures' | 'running' | 'page' | 'aspect' | 'design' | 'slides' | 'slideOrder' | 'cells'>;
   const contentToSend = (): Content => {
-    const { draft: blocks, pictures: known, running: edges, design: composed } = latest.current;
+    const { draft: blocks, pictures: known, running: edges, sheet: paper, aspect: look, design: composed } = latest.current;
     if (word) {
       const own = ranked(blocks);
       if (!own) throw new ApiError('CONFLICT', 'Ce modèle ne peut pas être enregistré d’ici. Copiez votre texte, fermez, puis rouvrez-le. Rien n’a été enregistré.');
@@ -230,7 +244,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
       if (refusal) throw new ApiError('VALIDATION', `${refusal} Rien n’a été enregistré.`);
       const change = runningEdit(edges, saved.running);
       const added = [...newPictures(own.map((x) => x.block), known), ...(change ? unsavedPictures(logosOf(edges), known) : [])];
-      return { blocks: edits, ...(change ? { running: change } : {}), ...(added.length ? { pictures: added } : {}) };
+      return { blocks: edits, ...(change ? { running: change } : {}), ...(paper && !jsonEqual(paper, saved.page ?? null) ? { page: paper } : {}), ...(look?.accent && look.second && !jsonEqual(look, saved.aspect ?? null) ? { aspect: look as TemplateAspect } : {}), ...(added.length ? { pictures: added } : {}) };
     }
     if (composed) {
       const added = unsavedPictures(designIds(composed), known);
@@ -269,6 +283,8 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
     if (word) setWritten(sent.draft);
     // Le fichier a pu écarter un caractère que Word n'accepte pas.
     if (done.running && latest.current.running === sent.running) setRunning(done.running);
+    if (latest.current.sheet === sent.sheet) setSheet(done.page ?? null);
+    if (latest.current.aspect === sent.aspect) setAspect(done.aspect);
     if (hold) {
       setSlideDraft({});
       setSlideOrder(null);
@@ -413,31 +429,90 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
   };
   const maxColumns = word ? 8 : design ? (design.kind === 'xlsx' ? TEMPLATE_DESIGN_LIMITS.columns : TEMPLATE_DESIGN_LIMITS.tableColumns) : 0;
 
+  const [zones, setZones] = useState<Zones>({ blocks: null, settings: null });
+  const blocksZone = useCallback((el: HTMLElement | null) => setZones((z) => ({ ...z, blocks: el })), []);
+  const settingsZone = useCallback((el: HTMLElement | null) => setZones((z) => ({ ...z, settings: el })), []);
+  const paperPage = sheet ?? USUAL_PAGE;
+  const paperValue = useMemo(() => ({ page: paperPage, onCell: setCell }), [paperPage]);
+  const dropped = useRef(onValue);
+  dropped.current = onValue;
+  const paper: PagePaper | undefined = word
+    ? {
+        style: paperStyle(paperPage, aspect),
+        above: running && <RunningEditor kind="header" value={running} saved={saved.running} onChange={setRunning} />,
+        below: running && <RunningEditor kind="footer" value={running} saved={saved.running} onChange={setRunning} />,
+        onSelection: setSelection,
+        onDropped: (payload) => {
+          const choice = droppedData(payload);
+          if (choice) dropped.current(choice);
+        },
+      }
+    : undefined;
+  const publishes = !!t && (!!t.methodKey || minutesHere) && (saved.status === 'draft' || unsaved);
+  const charterHere = charter.data?.charter && saved.takesCharter && (
+    <Button size="sm" disabled={busy || ending} onClick={() => void dress()} data-testid="template-charter">Appliquer la charte…</Button>
+  );
+
   return (
-    <div ref={root}>
+    <EditorZones.Provider value={zones}>
+    <div ref={root} className="template-studio">
       <header className="template-editor-head">
-        <Button variant="ghost" onClick={() => void back()} data-testid="template-back">{backLabel}</Button>
+        <Button variant="ghost" onClick={() => void back()} data-testid="template-back"><Sign kind="back" /> {backLabel}</Button>
         <h1>{start.name}</h1>
         <Badge tone={saved.status === 'published' ? 'success' : 'info'}>{saved.status === 'published' ? `Publiée v${saved.version}` : `Brouillon v${saved.version}`}</Badge>
         <span className="small muted" role="status">{unsaved ? 'Modifications non enregistrées' : 'Tout est enregistré'}</span>
-        {charter.data?.charter && saved.takesCharter && <Button size="sm" disabled={busy || ending} onClick={() => void dress()} data-testid="template-charter">Appliquer la charte…</Button>}
-      </header>
-      {saved.status === 'published' && <p className="banner banner-info small" role="note">La version {saved.version} publiée ne change pas. Votre premier enregistrement crée un nouveau brouillon.</p>}
-      {saved.losses && saved.losses.length > 0 && (
-        <div className="banner banner-warning small" role="note">
-          <strong>Ce fichier vient d’un autre logiciel : ce qui ne se modifie pas ici</strong>
-          <ul>{saved.losses.map((l, i) => <li key={i}>{l}</li>)}</ul>
+        <div className="template-editor-actions">
+          {(word || design) && (
+            <>
+              <Button variant="ghost" disabled={!word && !steps.undo} onClick={() => (word ? page.current?.undo() : steps.undo?.())} aria-label="Annuler" title="Annuler (Ctrl+Z)"><Sign kind="undo" /></Button>
+              <Button variant="ghost" disabled={!word && !steps.redo} onClick={() => (word ? page.current?.redo() : steps.redo?.())} aria-label="Rétablir" title="Rétablir (Ctrl+Y)"><Sign kind="redo" /></Button>
+            </>
+          )}
+          <Button data-shortcut="save" disabled={busy || !unsaved} onClick={() => void save()} data-testid="template-save">Enregistrer</Button>
+          <Button disabled={busy} onClick={() => void look()} data-testid="template-look">Voir avec un vrai projet</Button>
+          <Button variant={publishes ? 'secondary' : 'primary'} disabled={busy} onClick={() => void finish()} title={unsaved ? 'Enregistre, puis ferme' : undefined} data-testid="template-finish">Terminer</Button>
+          {publishes && <Button variant="primary" disabled={busy} onClick={() => void publish()} title="Le modèle devient utilisable dans les projets" data-testid="template-publish">Publier</Button>}
         </div>
-      )}
+      </header>
+      <div className="template-editor-messages">
+        <ErrorBanner error={error} />
+        {hint && <p className="banner banner-info small" role="status">{hint}</p>}
+        <DraftNotKept copy={copy} />
+        {saved.status === 'published' && <p className="banner banner-info small" role="note">La version {saved.version} publiée ne change pas. Votre premier enregistrement crée un nouveau brouillon.</p>}
+        {saved.losses && saved.losses.length > 0 && (
+          <div className="banner banner-warning small" role="note">
+            <strong>Ce fichier vient d’un autre logiciel : ce qui ne se modifie pas ici</strong>
+            <ul>{saved.losses.map((l, i) => <li key={i}>{l}</li>)}</ul>
+          </div>
+        )}
+      </div>
       <div className="template-editor-body" inert={ending}>
+        <aside className="template-side" aria-label="Blocs et données">
+          <div ref={blocksZone} />
+          <DataPanel
+            catalog={t ? (t.methodKey || minutesHere ? catalog.data : null) : undefined}
+            choose={t && <ChooseData t={t} word={word} onMinutes={() => setAsMinutes(true)} />}
+            placed={placed}
+            unlinked={unlinked}
+            maxColumns={maxColumns}
+            draggable={word}
+            onValue={onValue}
+            onList={onList}
+          />
+          <ErrorBanner error={detail.error ?? catalog.error} />
+        </aside>
         <div className="template-canvas" onFocusCapture={field.onFocus} inert={saving}>
           <PlacedData value={bindings}>
           {word && (
             <KnownPictures value={knownPictures}>
-            {running && <RunningEditor kind="header" value={running} saved={saved.running} onChange={setRunning} />}
+            <Paper.Provider value={paperValue}>
+            <Palette blocks={WORD_BLOCKS.map((b) => ({ ...b, onAdd: () => page.current?.addBlock(b.key) }))} />
+            <SelectionSettings selection={selection} page={paperPage} pageApi={page.current} cell={cell} accent={aspect?.accent ?? null} />
+            <PageSettings page={sheet} onChange={setSheet} />
+            {aspect && <LookSettings aspect={aspect} usual={charterAspect(charter.data?.charter)} changeable={!!saved.takesCharter} onChange={setAspect}>{charterHere}</LookSettings>}
             <PagePictures pictures={pictures}>
               <PageEditor
-                renderWidget={(view) => <PageWidget {...view} />}
+                renderWidget={(view) => <PaperWidget {...view} />}
                 draft={draft}
                 blocks={start.blocks}
                 pictures={pictures}
@@ -451,60 +526,42 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
                 label="Mise en forme du texte"
                 api={page}
                 autoFocus
+                paper={paper}
               />
             </PagePictures>
-            {running && <RunningEditor kind="footer" value={running} saved={saved.running} onChange={setRunning} />}
+            </Paper.Provider>
             </KnownPictures>
           )}
-          {design && (
-            <div className="template-steps">
-              <Button size="sm" variant="ghost" disabled={!steps.undo} onClick={() => steps.undo?.()}>Annuler</Button>
-              <Button size="sm" variant="ghost" disabled={!steps.redo} onClick={() => steps.redo?.()}>Rétablir</Button>
-            </div>
-          )}
-          {design?.kind === 'xlsx' && <SheetComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} />}
+          {design?.kind === 'xlsx' && <SheetComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} charter={charterHere} />}
           {design?.kind === 'pptx' && (
             <KnownPictures value={knownPictures}>
-              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} data={{ catalog: catalog.data, link: linkList }} />
+              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} data={{ catalog: catalog.data, link: linkList }} charter={charterHere} />
             </KnownPictures>
           )}
           </PlacedData>
           {!design && saved.slides && <SlideTextEditor slides={saved.slides} draft={slideDraft} editing onChange={(k, v) => setSlideDraft((x) => ({ ...x, [k]: v }))} order={slideOrder} onOrder={setSlideOrder} />}
           {!design && saved.sheets && <SheetCellEditor sheets={saved.sheets} draft={cellDraft} editing onChange={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} />}
         </div>
-        <div className="template-side">
-          <DataPanel
-            catalog={t ? (t.methodKey || minutesHere ? catalog.data : null) : undefined}
-            choose={t && <ChooseData t={t} word={word} onMinutes={() => setAsMinutes(true)} />}
-            placed={placed}
-            unlinked={unlinked}
-            maxColumns={maxColumns}
-            onValue={onValue}
-            onList={onList}
-          />
-          <ErrorBanner error={detail.error ?? catalog.error} />
-        </div>
-      </div>
-      <div className="native-save-bar">
-        <div className="native-messages">
-          <ErrorBanner error={error} />
-          {hint && <p className="banner banner-info small" role="status">{hint}</p>}
-        </div>
-        <DraftNotKept copy={copy} />
-        <Button data-shortcut="save" disabled={busy || !unsaved} onClick={() => void save()} data-testid="template-save">Enregistrer</Button>
-        <Button disabled={busy} onClick={() => void look()} data-testid="template-look">{unsaved ? 'Enregistrer et voir l’aperçu' : 'Aperçu'}</Button>
-        {t && (t.methodKey || minutesHere) && (saved.status === 'draft' || unsaved) && (
-          <Button disabled={busy} onClick={() => void publish()} data-testid="template-publish">{unsaved ? 'Enregistrer et publier' : 'Publier'}</Button>
-        )}
-        <Button variant="primary" disabled={busy} onClick={() => void finish()} data-testid="template-finish">{unsaved ? 'Enregistrer et terminer' : 'Terminer'}</Button>
+        {(word || design) && <aside className="template-side is-settings" aria-label="Réglages" ref={settingsZone} />}
       </div>
       {seen && (
         <Modal title="Aperçu du modèle" wide onClose={() => setSeen(null)} footer={<Button variant="primary" onClick={() => setSeen(null)}>Fermer</Button>}>
-          <PreviewPanel pages version={{ id: seen, bindings: savedBindings }} methodKey={t?.methodKey ?? null} minutes={minutesHere} meetings={meetings} />
+          <PreviewPanel pages real version={{ id: seen, bindings: savedBindings }} methodKey={t?.methodKey ?? null} minutes={minutesHere} meetings={meetings} />
         </Modal>
       )}
     </div>
+    </EditorZones.Provider>
   );
+}
+
+/** Donnée glissée depuis le panneau ; tout autre contenu est ignoré. */
+function droppedData(payload: string): DataChoice | null {
+  try {
+    const x = JSON.parse(payload) as Partial<DataChoice> | null;
+    return typeof x?.source === 'string' && typeof x.label === 'string' ? { source: x.source, label: x.label } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Modèle sans méthode : d'où viennent ses données ? */

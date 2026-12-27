@@ -1,5 +1,5 @@
 /** Composer une présentation (D-623) : la liste des diapositives, et la diapositive choisie, écrite là où son texte paraîtra. */
-import { useContext, useRef } from 'react';
+import { useContext, useRef, type ReactNode } from 'react';
 import { TEMPLATE_DESIGN_LIMITS as LIMITS, type DeckDesign, type PictureDesign, type SlideDesign } from '../../../../core/contracts/api/documents-template-editor';
 import { newSlide } from '../../../../core/documents/template-compose';
 import { MenuButton } from '../../../components/Menu';
@@ -82,7 +82,7 @@ function Table({ slide, edit }: { slide: Extract<SlideDesign, { kind: 'table' }>
 
 const withFooter = ({ footer: _was, ...rest }: DeckDesign, footer: string): DeckDesign => (footer ? { ...rest, footer } : rest);
 
-export function DeckComposer({ design, onChange, current, onCurrent, data }: { /** Données de la méthode, pour les graphiques et les frises. */ data: FreeData; design: DeckDesign; onChange: (next: DeckDesign, field?: string) => void; /** Diapositive montrée. */ current: number; onCurrent: (slide: number) => void }) {
+export function DeckComposer({ design, onChange, current, onCurrent, data, charter: _charter }: { /** Bouton de la charte, avec les réglages. */ charter?: ReactNode; /** Données de la méthode, pour les graphiques et les frises. */ data: FreeData; design: DeckDesign; onChange: (next: DeckDesign, field?: string) => void; /** Diapositive montrée. */ current: number; onCurrent: (slide: number) => void }) {
   const at = Math.min(current, design.slides.length - 1);
   const slide = design.slides[at]!;
   const { slides } = design;

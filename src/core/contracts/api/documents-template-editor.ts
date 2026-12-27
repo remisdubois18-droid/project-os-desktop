@@ -191,6 +191,10 @@ export const templatePageSchema = z
   .refine((p) => p.width - p.margins.left - p.margins.right >= 30 && p.height - p.margins.top - p.margins.bottom >= 30, 'Ces marges ne laissent plus de place au texte.');
 export type TemplatePage = z.infer<typeof templatePageSchema>;
 
+/** Couleurs et polices d'un modèle Word (D-755) : celles de ses titres et de son texte. */
+export const templateAspectSchema = z.strictObject({ accent, second: accent, titleFont: charterFont, textFont: charterFont });
+export type TemplateAspect = z.infer<typeof templateAspectSchema>;
+
 /** Contenu d'une version de modèle, lu pour l'éditeur (`documents.readTemplateContent`). */
 export interface TemplateContent {
   templateId: string;
@@ -211,6 +215,8 @@ export interface TemplateContent {
   running?: TemplateRunning;
   /** D-754 : page d'un modèle Word ; `null` : plusieurs parties, chacune avec la sienne. */
   page?: TemplatePage | null;
+  /** D-755 : polices et couleurs d'un modèle Word ; une couleur `null` : ses titres sont noirs. Se changent si `takesCharter`. */
+  aspect?: { titleFont: string; textFont: string; accent: string | null; second: string | null };
   /** Classeur ou présentation composés dans Project OS et inchangés depuis. */
   design?: TemplateDesign;
   /** Présentation ou classeur venus d'ailleurs. */
