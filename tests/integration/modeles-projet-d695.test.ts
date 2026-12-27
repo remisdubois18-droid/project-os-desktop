@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { addItem, emptyProjectTemplate, planFromTemplate, templateFromProject, type ProjectTemplateContent } from '../../src/core/project-templates';
+import { addItem, emptyProjectTemplate, openRoles, planFromTemplate, templateFromProject, type ProjectTemplateContent } from '../../src/core/project-templates';
 import { createFromTemplate, readTeamCalendar, readTemplateMethod, readTemplateSource } from '../../src/renderer/features/projects/project-templates/project-template-run';
 import type { CopyCall } from '../../src/renderer/features/projects/project-copy/project-copy-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -109,6 +109,29 @@ describe('sur un ordinateur', () => {
     const r = await createFromTemplate(callOf(app), { name: 'Nouveau', method: m.record, planned: { ...planned, methodRoles: [{ roleKey: 'inconnu', person: 'Sacha Bernard' }] } }, await lotOf(app));
     expect(r).toMatchObject({ project: null, complete: false, rolledBack: true });
     expect(await app.call('projects.list', {})).toHaveLength(before);
+  });
+
+  it('un rôle non pourvu devient un profil à pourvoir, qui redevient un rôle ; un refus n’en laisse aucun', async () => {
+    const id = await modele(await projet());
+    const { content } = await app.call('projecttemplate.read', { id });
+    const m = (await readTemplateMethod(callOf(app), content))!;
+    const { people } = await app.call('people.list');
+    const opened = openRoles(m.content, new Map([['r1', 'Sacha Bernard']]), people.map((p) => ({ name: p.name, profile: p.profile === true })));
+    expect(opened.profiles).toEqual(['Intervenant 2']);
+    const planned = planFromTemplate({ content: m.content, def: m.record.definition, startsOn: '2026-04-30', calendar: await readTeamCalendar(callOf(app)), people: opened.people });
+    if (!planned.ok) throw new Error(planned.message);
+    const wanted = { name: 'Nouveau', method: m.record, planned, profiles: opened.profiles };
+    const profils = async () => (await app.call('people.list')).people.filter((p) => p.profile).map((p) => p.name);
+    await createFromTemplate(callOf(app), { ...wanted, planned: { ...planned, methodRoles: [{ roleKey: 'inconnu', person: 'Sacha Bernard' }] } }, await lotOf(app));
+    expect(await profils()).toEqual([]);
+    const r = await createFromTemplate(callOf(app), wanted, await lotOf(app));
+    expect(r.complete).toBe(true);
+    expect(await profils()).toEqual(['Intervenant 2']);
+    const items = await app.call('items.list', { projectId: r.project!.id });
+    expect(items.find((i) => i.title === 'Réaliser')!.fields.responsable).toBe('Intervenant 2');
+    const { read } = await readTemplateSource(callOf(app), r.project!.id);
+    const again = templateFromProject({ ...read!, typeKeys: ['action'], withSheet: false });
+    expect(again.ok && again.roles.filter((x) => x.profile).map((x) => x.label)).toEqual(['Intervenant 2']);
   });
 
   it('le projet d’origine n’est jamais touché, et un projet supprimé ne sert pas de modèle', async () => {

@@ -3,6 +3,7 @@
  * vrai module. Un projet tiré d'un modèle est écrit par la suite de la duplication (`runProjectCopy`), puis ses rôles sont attribués, dans le même
  * lot : en entier ou pas du tout.
  */
+import type { PeopleState } from '../../../../core/contracts/api/people';
 import type { WorkcalState } from '../../../../core/contracts/api/workcal';
 import type { MethodVersionRecord, MethodVersionSummary, PhaseOverview, ProjectRoleView } from '../../../../core/contracts/entities';
 import { compareSemver } from '../../../../core/domain/semver';
@@ -30,6 +31,8 @@ export interface TemplateSource {
   source: SourceRead['input'];
   method: { key: string; version: string; name: string };
   methodRoles: ProjectRoleView[];
+  /** Profils à pourvoir de la liste des personnes. */
+  profiles: { name: string; aliases: string[] }[];
   calendar: WorkCalendar;
 }
 
@@ -53,7 +56,9 @@ export async function readTemplateSource(call: CopyCall, projectId: string): Pro
   if (refusal) return { refusal: REFUSALS[refusal] ?? refusal, read: null };
   const hasRoles = (method.definition.projectRoles?.length ?? 0) > 0;
   const overview = hasRoles ? ((await call('phases.overview', { projectId })) as PhaseOverview) : null;
-  return { refusal: null, read: { source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], calendar: await readTeamCalendar(call) } };
+  const { people } = (await call('people.list')) as PeopleState;
+  const profiles = people.filter((p) => p.profile).map((p) => ({ name: p.name, aliases: p.aliases.map((x) => x.name) }));
+  return { refusal: null, read: { profiles, source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], calendar: await readTeamCalendar(call) } };
 }
 
 export interface TemplateMethod {
@@ -78,14 +83,17 @@ export interface CreateFromTemplate {
   name: string;
   method: MethodVersionRecord;
   planned: Extract<FromTemplateResult, { ok: true }>;
+  /** Profils à pourvoir à inscrire d'abord : ensuite, leur nom serait déjà celui d'une personne. */
+  profiles?: readonly string[];
 }
 
-/** Écrit le projet, puis attribue ses rôles. Avec `atomic` : tout, ou rien. */
+/** Inscrit les profils à pourvoir, écrit le projet, puis attribue ses rôles. Avec `atomic` : tout, ou rien. */
 export async function createFromTemplate(call: CopyCall, a: CreateFromTemplate, atomic?: Atomic<CopyCall>, options: ProjectCopyOptions = {}): Promise<ProjectCopyResult> {
   const { definition, key, version } = a.method;
   return copyInOneGo(
     call,
     async (c) => {
+      for (const name of a.profiles ?? []) await c('people.ensureProfile', { name });
       const r = await runProjectCopy(c, { name: a.name, methodKey: key, methodVersion: version, types: definition.objectTypes, projectFields: definition.projectFields }, a.planned.plan, options);
       if (!r.complete || !r.project) return r;
       try {
