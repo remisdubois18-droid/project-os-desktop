@@ -88,3 +88,47 @@ describe('trace d’une dépendance dans l’historique du projet amont (EC-14)'
     expect(history().list({ includeIncomingLinks: true })).toEqual(history().list({}));
   });
 });
+
+describe('lecture par index (D-665) et par plusieurs éléments (D-666)', () => {
+  const plan = (sql: string, ...p: unknown[]) => app.currentSession!.db.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...p).map((r) => r.detail).join(' ; ');
+
+  it('les liens entrants et ceux du projet se rangent ensemble ; la borne porte sur l’ensemble, page après page', async () => {
+    const serveurs = await app.call('items.create', { projectId: amont, typeKey: 'action', title: 'A0' });
+    for (let n = 1; n <= 4; n++) {
+      const b = await app.call('items.create', { projectId: aval, typeKey: 'action', title: `B${n}` });
+      await app.call('links.create', { projectId: aval, fromId: b.id, toId: serveurs.id, kind: 'depends_on' });
+      await app.call('items.create', { projectId: amont, typeKey: 'action', title: `A${n}` });
+    }
+    const db = app.currentSession!.db;
+    // Ce que la lecture doit rendre, dit par une seule requête sans index particulier.
+    const expected = db
+      .all<{ seq: number }>(`SELECT seq FROM events WHERE project_id = ? OR (entity_kind = 'link' AND project_id <> ? AND data LIKE '%"toProjectId":"' || ? || '"%') ORDER BY seq DESC`, amont, amont, amont)
+      .map((r) => Number(r.seq));
+    const seqs = (p: object) => history().list({ projectId: amont, includeIncomingLinks: true, ...p }).map((e) => e.seq);
+    expect(seqs({})).toEqual(expected);
+    const pages: number[] = [];
+    for (let before: number | undefined; ; before = pages.at(-1)) {
+      const page = seqs({ limit: 3, beforeSeq: before });
+      pages.push(...page);
+      if (page.length < 3) break;
+    }
+    expect(pages).toEqual(expected);
+    expect(seqs({ kinds: ['link'] })).toHaveLength(4);
+  });
+
+  it('plusieurs éléments en une lecture : les événements de chacun, et d’aucun autre', async () => {
+    const [a, b, c] = await Promise.all(['A', 'B', 'C'].map((title) => app.call('items.create', { projectId: amont, typeKey: 'action', title })));
+    await app.call('items.update', { id: a!.id, rev: a!.rev, title: 'A2' });
+    const each = [a!, b!].flatMap((i) => history().list({ projectId: amont, entityId: i.id })).sort((x, y) => y.seq - x.seq);
+    expect(each).toHaveLength(3);
+    expect(await app.call('history.list', { projectId: amont, entityIds: [a!.id, b!.id] })).toEqual(each);
+    expect(history().list({ entityIds: [c!.id] })).toHaveLength(1);
+    await expect(app.call('history.list', { projectId: amont, entityIds: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('ni les liens entrants, ni le compte par statut, ni le dernier réglage du dossier ne parcourent toute la table', () => {
+    expect(plan(`SELECT * FROM events WHERE entity_kind = 'link' AND json_extract(data, '$.toProjectId') = ? AND project_id <> ? ORDER BY seq DESC LIMIT 200`, 'a', 'a')).toContain('events_incoming_links');
+    expect(plan('SELECT project_id, type_key, state, COUNT(*) AS n FROM items WHERE deleted_at IS NULL GROUP BY project_id, type_key, state')).toMatch(/items_states(?!.*TEMP B-TREE)/);
+    expect(plan(`SELECT data FROM events WHERE project_id IS NULL AND action = 'documents.folder.changed' ORDER BY seq DESC LIMIT 1`)).toContain('events_project');
+  });
+});
