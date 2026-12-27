@@ -40,6 +40,8 @@ const LUE = 'relu par les autres écritures de la fiche : rien à réécrire';
 const LIBRE = 'nom écrit librement, jamais choisi dans la liste';
 const ECARTEES: Record<string, string> = {
   'diagram_templates.content': LIBRE,
+  'document_charter.content': LIBRE,
+  'document_charter.logo': 'empreinte du logo : aucun nom',
   'actors.name': 'nom de session, propre au compte',
   'people.name': LISTE,
   'people.followed': LISTE,

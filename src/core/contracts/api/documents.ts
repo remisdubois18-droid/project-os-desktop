@@ -57,6 +57,7 @@ import type {
   SearchHit,
 } from './documents-versions';
 import type { ImportedPage } from '../../documents/page-import';
+import { charterSchema, type CharterRead } from './documents-charter';
 import { CREATED_FORMATS, templateDesignSchema, templateRunningSchema, type TemplateContent } from './documents-template-editor';
 import { NATIVE_LIMITS, NATIVE_EXPORT_FORMATS, type NativeExportFormat, type NativeDocument, type VersionChanges, nativeEditBlockSchema, nativePicturesSchema } from './documents-native';
 
@@ -65,6 +66,7 @@ export * from './documents-templates';
 export * from './documents-versions';
 export * from './documents-native';
 export * from './documents-template-editor';
+export * from './documents-charter';
 
 /* ------------------------------------------------------------------ Paramètres */
 
@@ -662,6 +664,8 @@ export const documentsParams = {
       blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks).optional(),
       design: templateDesignSchema.optional(),
       bindings: z.array(bindingSchema).max(500).optional(),
+      /** D-691 (ajout) : faux, le modèle garde l'aspect de Project OS. Absent : la charte de l'espace, s'il en a une. */
+      charter: z.boolean().optional(),
     })
     .refine((p) => !!p.methodKey === !!p.typeKey, 'Indiquez la méthode et le type de document ensemble, ou aucun des deux.')
     .refine((p) => (p.format === 'docx' ? p.design === undefined : p.blocks === undefined && p.design?.kind === p.format), 'Le contenu ne correspond pas au format du modèle.'),
@@ -684,6 +688,17 @@ export const documentsParams = {
     cells: cellEditsList,
     bindings: z.array(bindingSchema).max(500),
   }),
+  /**
+   * D-691 (ajout) — met un modèle écrit ici à la charte de l'espace. Mêmes règles que `documents.saveTemplateContent` : un brouillon est
+   * réécrit, une version publiée donne le brouillon suivant.
+   */
+  'documents.applyCharter': z.strictObject({ versionId: idSchema, baseSha256: z.string().regex(/^[0-9a-f]{64}$/) }),
+  /** Charte de l'espace (D-690). Lecture seule. */
+  'documents.getCharter': z.strictObject({}),
+  /** `logo` : image PNG ou JPEG en base64 ; `null` la retire, absent la garde. `rev` : révision lue, 0 si rien n'était écrit. */
+  'documents.saveCharter': z.strictObject({ charter: charterSchema, logo: z.string().max(1_400_000, 'Le logo dépasse 1 Mio.').nullable().optional(), rev: z.number().int().min(0) }),
+  /** Retire la charte : les prochains documents reprennent l'aspect de Project OS. Rien de ce qui existe ne change. */
+  'documents.removeCharter': z.strictObject({ rev: z.number().int().min(0) }),
   'documents.setBindings': z.strictObject({ versionId: idSchema, bindings: z.array(bindingSchema).max(500) }),
   /** Valide les correspondances d'une version contre une version de méthode (dernière publiée par défaut). */
   'documents.validateBindings': z.strictObject({ versionId: idSchema, methodVersion: z.string().min(1).optional() }),
@@ -912,6 +927,10 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.createTemplate': TemplateDetail;
   'documents.readTemplateContent': TemplateContent;
   'documents.saveTemplateContent': TemplateContent;
+  'documents.applyCharter': TemplateContent;
+  'documents.getCharter': CharterRead;
+  'documents.saveCharter': CharterRead;
+  'documents.removeCharter': CharterRead;
   'documents.setBindings': TemplateVersion;
   'documents.validateBindings': BindingValidation;
   'documents.checkMethodVersion': { templateId: string; templateName: string; version: number; issues: BindingIssue[] }[];

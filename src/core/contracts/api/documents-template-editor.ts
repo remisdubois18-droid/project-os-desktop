@@ -5,6 +5,7 @@
  * présentation créés dans Project OS ; un fichier venu d'ailleurs se modifie cellule par cellule ou texte par texte.
  */
 import { z } from 'zod';
+import { CHARTER_FONT_RE, CHARTER_LIMITS } from './documents-charter';
 import type { Binding } from './documents-sources';
 import type { NativeBlock, NativePictures, NativeSheet, NativeSlide } from './documents-native';
 
@@ -64,12 +65,16 @@ const slideSchema = z.discriminatedUnion('kind', [
 /** Couleur principale, six chiffres hexadécimaux en majuscules. */
 const accent = z.string().regex(/^[0-9A-F]{6}$/, 'Couleur invalide.');
 
+const charterFont = z.string().max(CHARTER_LIMITS.font).regex(CHARTER_FONT_RE, 'Ce nom de police contient un signe refusé.');
+/** Polices de la charte (D-691) ; absentes, celles de Project OS. */
+const fonts = z.strictObject({ title: charterFont, text: charterFont }).optional();
+
 export const workbookDesignSchema = z
-  .strictObject({ kind: z.literal('xlsx'), accent, sheets: z.array(sheetSchema).min(1, 'Un classeur compte au moins une feuille.').max(L.sheets, `Un classeur compte au plus ${L.sheets} feuilles.`) })
+  .strictObject({ kind: z.literal('xlsx'), accent, fonts, sheets: z.array(sheetSchema).min(1, 'Un classeur compte au moins une feuille.').max(L.sheets, `Un classeur compte au plus ${L.sheets} feuilles.`) })
   .refine((d) => new Set(d.sheets.map((s) => s.name.toLowerCase())).size === d.sheets.length, 'Deux feuilles portent le même nom.');
 /** Images d'une composition, logo compris, une fois par place. */
 export const picturesIn = (d: { kind: string; logo?: PictureDesign | undefined; slides?: readonly { kind: string; picture?: PictureDesign | undefined }[] }): PictureDesign[] => [d.logo, ...(d.slides ?? []).map((s) => s.picture)].filter((x) => x !== undefined);
-export const deckDesignSchema = z.strictObject({ kind: z.literal('pptx'), accent, logo: pictureSchema.optional(), slides: z.array(slideSchema).min(1, 'Une présentation compte au moins une diapositive.').max(L.slides, `Une présentation compte au plus ${L.slides} diapositives.`) }).refine((d) => picturesIn(d).length <= L.pictures, `Une présentation compte au plus ${L.pictures} images.`);
+export const deckDesignSchema = z.strictObject({ kind: z.literal('pptx'), accent, second: accent.optional(), fonts, /** Bas de chaque diapositive. */ footer: cellText.optional(), logo: pictureSchema.optional(), slides: z.array(slideSchema).min(1, 'Une présentation compte au moins une diapositive.').max(L.slides, `Une présentation compte au plus ${L.slides} diapositives.`) }).refine((d) => picturesIn(d).length <= L.pictures, `Une présentation compte au plus ${L.pictures} images.`);
 export const templateDesignSchema = z.union([workbookDesignSchema, deckDesignSchema]);
 
 export type PictureDesign = z.infer<typeof pictureSchema>;
@@ -128,5 +133,7 @@ export interface TemplateContent {
   sheets?: NativeSheet[];
   /** Ce qui ne se modifie pas ici, dit avant toute saisie. */
   losses?: string[];
+  /** D-691 : écrit ici et resté lisible ici, il peut prendre la charte de l'espace (`documents.applyCharter`). */
+  takesCharter?: boolean;
   bindings: Binding[];
 }

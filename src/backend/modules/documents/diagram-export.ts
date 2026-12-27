@@ -30,6 +30,7 @@ import { prepareExportTarget, writeExportFile, type ExportTarget, type ExportWri
 import type { ModuleContext } from '../types';
 import { loadDiagram } from './diagram-store';
 import { packageBytes } from './package';
+import { charterPrint, projectOfDocument } from './charter';
 
 /** Partie qu'un lecteur de paquet OPC attend en tête de l'archive (comme `documents/vsdx.ts`). */
 const FIRST_PART = '[Content_Types].xml';
@@ -74,7 +75,8 @@ export function writeExport(target: ExportTarget, content: Uint8Array | string, 
 
 export async function exportDiagram(ctx: ModuleContext, p: ApiParams<'documents.exportDiagram'>): Promise<ApiResult<'documents.exportDiagram'>> {
   const target = exportTargetOf(ctx, p.format, p.targetPath, p.overwrite);
-  const stored = await loadDiagram(ctx.requireSession(), p.documentId, p.versionId);
+  const session = ctx.requireSession();
+  const stored = await loadDiagram(session, p.documentId, p.versionId);
   let content: Uint8Array | string;
   if (p.format === 'svg') content = diagramSvg(stored.model, { title: stored.title }).svg;
   else if (p.format === 'vsdx') {
@@ -91,7 +93,7 @@ export async function exportDiagram(ctx: ModuleContext, p: ApiParams<'documents.
       footer: printedBy(new Date()),
       orientation: 'landscape',
     });
-    const pdf = Buffer.from(await ctx.print.htmlToPdf(html, { orientation: 'landscape', pageSize: 'A4' }));
+    const pdf = Buffer.from(await ctx.print.htmlToPdf(charterPrint(session, html, projectOfDocument(session, p.documentId)), { orientation: 'landscape', pageSize: 'A4' }));
     if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression n’a pas produit un PDF ; rien n’a été écrit.');
     content = pdf;
   }

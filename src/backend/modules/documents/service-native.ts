@@ -10,13 +10,14 @@ import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as p
 import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, NativeParts, readNativeBody, type NativeBody } from '../../../core/documents/wordml';
 import { lockedFullText } from '../../../core/documents/wordml-native';
 import { nativePrintDocument, printedBy, type PrintDocument } from '../../../core/documents/print-html';
+import type { PageLogo } from '../../../core/documents/charter';
 import { nativePdfObstacle, type NativePdfObstacle } from '../../../core/documents/print-html';
 import { rootElement, serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { parseHtml } from '../../../core/documents/page-html';
 import { odtTree } from '../../../core/documents/page-odt';
 import { pageFromTree } from '../../../core/documents/page-tree';
 import { NATIVE_LIMITS, type NativeDocument, type NativeEditBlock } from '../../../core/contracts/api/documents';
-import { assertPageSize, offerPictures, pictureReader, settlePictures, shownPictures } from './native-pictures';
+import { assertPageSize, offerPictures, pageLogo, pictureReader, settlePictures, shownPictures } from './native-pictures';
 import { MAIN_PART_NAME as NATIVE_MAIN_PART } from '../../../core/documents/wordml-build';
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
 import { editNativeWorkbook, nativeWorkbookEntries, readNativeWorkbook } from './xlsx';
@@ -45,6 +46,9 @@ export interface WordPackage {
   doc: XmlDocument;
   body: NativeBody;
 }
+
+/** Parties d'une page vide. */
+export const blankWordEntries = (): Entry[] => blankPageParts().map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') }));
 
 const invalidOdt = invalidPackage('un texte OpenDocument (.odt)');
 
@@ -83,12 +87,16 @@ export abstract class DocumentNative extends DocumentSync {
 
   /** Page neuve faite des blocs donnés. */
   protected newWordPage(blocks: readonly NativeEditBlock[]): Buffer {
-    const entries = blankPageParts().map((x): Entry => ({ name: x.name, data: Buffer.from(x.text, 'utf8') }));
+    return packageBytes(this.wordEntries(blankWordEntries(), () => blocks), ['[Content_Types].xml']);
+  }
+
+  /** Paquet Word dont la page est réécrite par ces blocs, tirés de ce qu'elle porte. */
+  protected wordEntries(entries: Entry[], blocksOf: (body: NativeBody) => readonly NativeEditBlock[]): Entry[] {
     const invalid = invalidPackage('un document Word (.docx)');
     const main = entryByPartName(entries, NATIVE_MAIN_PART)!;
     const doc = parsePackagePart(main, invalid);
     const body = readNativeBody(doc, this.nativeParts(entries, invalid));
-    return this.nativePackage({ entries, main, body }, nativeDocumentXml(doc, body, applyNativeEdits(body, blocks)));
+    return this.nativeEntries({ entries, main, body }, nativeDocumentXml(doc, body, applyNativeEdits(body, blocksOf(body))), []);
   }
 
   /** D-590 : styles, listes et liens du paquet. Une partie est lue par le lecteur borné du module ; illisible, elle est nommée. */
@@ -447,7 +455,7 @@ export abstract class DocumentNative extends DocumentSync {
    * Version à exporter sans programme tiers (`documents.exportNative`) : fichier contrôlé ; pour le PDF, document imprimable
    * construit depuis ses blocs (refus si un bloc est verrouillé : il ne serait pas imprimé fidèlement).
    */
-  nativeExport(documentId: string, versionId: string | undefined, format: 'docx' | 'pdf'): { path: string; version: number; fileName: string; sha256: string; print?: PrintDocument } {
+  nativeExport(documentId: string, versionId: string | undefined, format: 'docx' | 'pdf'): { path: string; version: number; fileName: string; sha256: string; print?: PrintDocument; /** La page est à la charte de l'espace. */ chartered?: boolean; logo?: PageLogo } {
     const c = this.docContext(documentId);
     if (format === 'docx') {
       const v = this.versionFile(documentId, versionId);
@@ -472,6 +480,7 @@ export abstract class DocumentNative extends DocumentSync {
     }
     refuse(nativePdfObstacle(blocks, !!running.runningRevision));
     const repeated = running.header || running.footer ? { ...(running.header ? { header: running.header.lines } : {}), ...(running.footer ? { footer: running.footer.lines } : {}) } : undefined;
-    return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', print: nativePrintDocument(c.item.title, blocks, printedBy(new Date()), repeated, shownPictures(src.package.entries, src.package.body).pictures) };
+    const logo = pageLogo(src.package.entries);
+    return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', chartered: src.package.body.parts.chartered, ...(logo ? { logo } : {}), print: nativePrintDocument(c.item.title, blocks, printedBy(new Date()), repeated, shownPictures(src.package.entries, src.package.body).pictures) };
   }
 }

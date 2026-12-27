@@ -14,6 +14,7 @@ import { budgetOverrunSection, readOverrunHistory } from '../../../core/finance/
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
 import type { ModuleContext } from '../types';
+import { charterPrint } from '../documents/charter';
 
 /** Partie qu'un lecteur de paquet OPC attend en tête de l'archive. */
 const FIRST_PART = '[Content_Types].xml';
@@ -62,7 +63,7 @@ export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exp
   let truncated = 0;
   if (p.format === 'pdf') {
     // Bornes du document imprimable (20 000 lignes, 20 Mio) contrôlées par `printHtml` avant tout appel au port.
-    content = Buffer.from(await ctx.print.htmlToPdf(printHtml(doc), { orientation: 'landscape', pageSize: 'A4' }));
+    content = Buffer.from(await ctx.print.htmlToPdf(charterPrint(session, printHtml(doc), detail.project), { orientation: 'landscape', pageSize: 'A4' }));
     if (content.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression du budget n’a pas produit un PDF ; rien n’a été écrit.');
   } else {
     // Même borne en lignes que le PDF (20 000), contrôlée par `printWorkbook` avant toute archive ni écriture.

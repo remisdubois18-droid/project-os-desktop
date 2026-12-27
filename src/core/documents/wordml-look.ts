@@ -12,6 +12,7 @@ import { NATIVE_FORMATS, type NativeAlign } from '../contracts/api/documents-nat
 import { safeRichLink } from '../domain/rich-text-links';
 import { sameSpanLook, spanOf, type Paint } from './native-spans';
 import { nativeSegmentsXml, type NativeRun } from './wordml-build';
+import { charterStyleOf } from './charter-styles';
 import type { NativeParts } from './wordml-parts';
 import { attr, elements, firstElement, innerText, serializeNode, type XmlElement } from './xml';
 
@@ -410,14 +411,23 @@ function boxXml(done: boolean): string {
 }
 
 /** Vrai si Project OS aurait écrit cette mise en forme (le numéro de liste, propre à chaque fichier, ne compte pas). */
-function isOwnLook(shape: StyledShape, look: NativeLook, parts: NativeParts): boolean {
+export function isOwnLook(shape: StyledShape, look: NativeLook, parts: NativeParts): boolean {
   const numId = /<w:numId w:val="(\d+)"/.exec(keyOf(look.pPr))?.[1];
   if (numId !== undefined && !parts.list(numId, shape.kind === 'text' ? (shape.depth ?? 0) : 0)?.own) return false;
   const own = ownLook(shape, numId);
   // Ni la langue ni la marque de paragraphe ne se voient à l'impression.
   const shown = (list: readonly RunProp[]) => keyOf(list.filter((p) => p.name !== 'w:lang' && p.name !== 'w:rPr'));
   const used = (list: readonly RunProp[], wanted: readonly RunProp[]) => shown(list) === '' || shown(list) === shown(wanted);
-  return shown(look.pPr.filter((p) => p.name !== 'w:jc' || !isPlainJc(/w:val="([^"]*)"/.exec(p.xml)?.[1] ?? ''))) === shown(own.pPr) && used(look.rPr, own.rPr) && used(look.linkRPr, own.linkRPr);
+  const valueOf = (p: RunProp) => /w:val="([^"]*)"/.exec(p.xml)?.[1] ?? '';
+  // Le style de titre que la charte écrit est de Project OS (D-691).
+  const ownStyle = shape.kind === 'title' || shape.kind === 'heading' ? charterStyleOf(shape.kind === 'heading' ? shape.level : undefined) : null;
+  return shown(look.pPr.filter((p) => (p.name !== 'w:jc' || !isPlainJc(valueOf(p))) && (p.name !== 'w:pStyle' || valueOf(p) !== ownStyle))) === shown(own.pPr) && used(look.rPr, own.rPr) && used(look.linkRPr, own.linkRPr);
+}
+
+/** Mise en forme d'un titre dans une page à la charte : celle de Project OS y prend le style de la charte. */
+export function charteredLook(shape: StyledShape, look: NativeLook, parts: NativeParts): NativeLook {
+  if (!parts.chartered || (shape.kind !== 'title' && shape.kind !== 'heading') || look.pPr.some((p) => p.name === 'w:pStyle') || !isOwnLook(shape, look, parts)) return look;
+  return { ...look, pPr: [{ name: 'w:pStyle', xml: `<w:pStyle w:val="${charterStyleOf(shape.kind === 'heading' ? shape.level : undefined)}"/>` }, ...look.pPr] };
 }
 
 export const formatsOf = (run: Pick<NativeRun, 'kind' | 'plus'>): NativeFormat[] => NATIVE_FORMATS.filter((f) => run.kind === f || run.plus?.includes(f));

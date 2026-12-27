@@ -27,6 +27,7 @@ import { withProjectBoards } from '../../../core/domain/project-boards';
 import type { ModuleContext } from '../types';
 import { ODF_WRITE } from './odt';
 import { packageBytes } from './package';
+import { charterPrint } from './charter';
 
 // BAO-16 (D2) : `sheetNameOf` et `cutAt` déplacés dans la brique commune du noyau ; réexportés pour les appelants.
 export { sheetNameOf, cutAt } from '../../../core/documents/print-workbook';
@@ -129,7 +130,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   let pdf: Buffer | null = null;
   if (p.format === 'pdf') {
     const html = printHtml(viewPrintDocument(detail.project.name, view.label, header, rows, printedBy(new Date())));
-    pdf = Buffer.from(await ctx.print.htmlToPdf(html, { orientation: 'landscape', pageSize: 'A4' }));
+    pdf = Buffer.from(await ctx.print.htmlToPdf(charterPrint(session, html, detail.project), { orientation: 'landscape', pageSize: 'A4' }));
     if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'Export de la vue en PDF : l’impression n’a pas produit un PDF ; rien n’a été écrit.');
   }
 

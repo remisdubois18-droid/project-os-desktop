@@ -38,6 +38,7 @@ import { PosError } from '../contracts/errors';
 import { inspectWhiteboardImage, WHITEBOARD_IMAGE_LIMITS } from '../diagrams/whiteboard-image';
 import { formatDateFr } from '../domain/dates';
 import { stripMarkers } from '../documents/pptx-divergence';
+import { INK_DARK, inkOn } from '../documents/ink';
 import { escapeXml } from '../documents/xml';
 
 /** Décision reliée à son objet (L2bis-B9) : valeurs relues au moment de l'export, jamais saisies à part. */
@@ -139,8 +140,16 @@ export interface DeckLook {
   accent: string;
   /** Logo (D-676) : en grand sur les pages de titre, en bas à gauche des autres, par le masque : PowerPoint l'y change une seule fois. */
   logo?: DeckPicture | undefined;
+  /** D-692, charte de l'espace. Seconde couleur du thème, celle des traits. */
+  second?: string | undefined;
+  /** Polices du thème : titres, puis texte. */
+  fonts?: { title: string; text: string } | undefined;
+  /** Texte au bas de chaque diapositive, sauf les pages de titre ; dans le masque. */
+  footer?: string | undefined;
 }
-type Ink = 'accent1' | 'lt1';
+type Ink = 'accent1' | 'accent2' | 'lt1' | 'dk2';
+/** Encre d'un texte posé sur la couleur principale. */
+const inkOnAccent = (look: DeckLook): Ink => (inkOn(look.accent) === INK_DARK ? 'dk2' : 'lt1');
 
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const FONT = 'Arial';
@@ -176,7 +185,7 @@ function table(id: number, columns: readonly string[], rows: readonly (readonly 
   const width = W - 2 * MARGIN;
   const col = Math.floor(width / n);
   const rowH = 370840;
-  const cell = (t: string, bold: boolean) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${para(t, 1400, { bold, ink: look && bold ? 'lt1' : undefined })}</a:txBody><a:tcPr>${BORDERS}${look && bold ? fillOf('accent1') : ''}</a:tcPr></a:tc>`;
+  const cell = (t: string, bold: boolean) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${para(t, 1400, { bold, ink: look && bold ? inkOnAccent(look) : undefined })}</a:txBody><a:tcPr>${BORDERS}${look && bold ? fillOf('accent1') : ''}</a:tcPr></a:tc>`;
   const tr = (cells: readonly string[], bold: boolean) => `<a:tr h="${rowH}">${Array.from({ length: n }, (_, i) => cell(cells[i] ?? '', bold)).join('')}</a:tr>`;
   return (
     `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Tableau"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
@@ -193,9 +202,11 @@ const GROUP = `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p
 /** Numéro de la diapositive, tenu à jour par PowerPoint. */
 const pageNumber = (n: number) =>
   textBox(10, 'Numéro de la diapositive', W - MARGIN - 914400, H - 411480, 914400, 320040, `<a:p><a:pPr algn="r"/><a:fld id="{5B0B2A5E-7C1D-4E0B-9C57-6F1D0E3A2B11}" type="slidenum">${rPr(1200)}<a:t>${n}</a:t></a:fld></a:p>`);
-/** `ownLogo` : la diapositive porte son propre logo, celui du masque ne s'y montre pas. */
-const slideXml = (shapes: string, ownLogo = false) =>
-  `${HEAD}<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"${ownLogo ? ' showMasterSp="0"' : ''}><p:cSld><p:spTree>${GROUP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+/** Pied de page, entre le logo et le numéro. */
+const footerBox = (text: string) => textBox(12, 'Pied de page', 2926080, H - 411480, W - 2 * 2926080, 320040, para(text, 1000).replace('<a:p>', '<a:p><a:pPr algn="ctr"/>'));
+/** `alone` : la diapositive ne montre ni le logo ni le pied du masque. */
+const slideXml = (shapes: string, alone = false) =>
+  `${HEAD}<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"${alone ? ' showMasterSp="0"' : ''}><p:cSld><p:spTree>${GROUP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
 
 const TITLE_Y = 365760;
 const TITLE_H = 914400;
@@ -213,9 +224,9 @@ function titleShape(x: number, y: number, cx: number, cy: number, paragraph: str
   );
 }
 /** Trait de couleur sous un titre (`DeckLook`). */
-const rule = (y: number, cx: number) =>
-  `<p:sp><p:nvSpPr><p:cNvPr id="9" name="Trait"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${MARGIN}" y="${y}"/><a:ext cx="${cx}" cy="45720"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fillOf('accent1')}<a:ln><a:noFill/></a:ln></p:spPr></p:sp>`;
-const heading = (title: string, look?: DeckLook) => titleShape(MARGIN, TITLE_Y, W - 2 * MARGIN, TITLE_H, para(title, 2800, { bold: true, ink: look ? 'accent1' : undefined })) + (look ? rule(TITLE_Y + TITLE_H - 45720, W - 2 * MARGIN) : '');
+const rule = (y: number, cx: number, look: DeckLook) =>
+  `<p:sp><p:nvSpPr><p:cNvPr id="9" name="Trait"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${MARGIN}" y="${y}"/><a:ext cx="${cx}" cy="45720"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fillOf(look.second ? 'accent2' : 'accent1')}<a:ln><a:noFill/></a:ln></p:spPr></p:sp>`;
+const heading = (title: string, look?: DeckLook) => titleShape(MARGIN, TITLE_Y, W - 2 * MARGIN, TITLE_H, para(title, 2800, { bold: true, ink: look ? 'accent1' : undefined })) + (look ? rule(TITLE_Y + TITLE_H - 45720, W - 2 * MARGIN, look) : '');
 
 /** Date de mesure dite sur la tuile : « Arrêté au JJ/MM/AAAA », ou ce qui manque. */
 export function kpiDateLine(measuredOn: string | null): string {
@@ -268,7 +279,7 @@ function slideShapes(s: DeckSlide, img: PlacedImage | null, look?: DeckLook): st
     case 'title':
       return (
         titleShape(MARGIN, Math.floor(H / 3), W - 2 * MARGIN, 1371600, para(s.title, 4000, { bold: true, ink: look ? 'accent1' : undefined })) +
-        (look ? rule(Math.floor(H / 3) + 1394460, 1828800) : '') +
+        (look ? rule(Math.floor(H / 3) + 1394460, 1828800, look) : '') +
         (s.subtitle ? textBox(3, 'Sous-titre', MARGIN, Math.floor(H / 3) + 1463040, W - 2 * MARGIN, 914400, para(s.subtitle, 2000)) : '')
       );
     case 'bullets':
@@ -377,6 +388,23 @@ const THEME =
   `<a:bgFillStyleLst>${'<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3)}</a:bgFillStyleLst></a:fmtScheme>` +
   `</a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>`;
 
+/** Thème aux couleurs et aux polices de cet aspect. */
+function themeXml(look: DeckLook | undefined): string {
+  if (!look) return THEME;
+  const colored = THEME.replace(/2B5797|C2620A/g, (c) => (c === '2B5797' ? look.accent : (look.second ?? c)));
+  const { fonts } = look;
+  if (!fonts) return colored;
+  return colored.replace(/<a:(major|minor)Font><a:latin typeface="[^"]*"/g, (_, kind: string) => `<a:${kind}Font><a:latin typeface="${escapeXml(kind === 'major' ? fonts.title : fonts.text)}"`);
+}
+/** Les textes prennent les polices du thème, celle des titres pour un titre : PowerPoint les change alors toutes d'un geste. */
+function withThemeFonts(xml: string, look: DeckLook | undefined): string {
+  if (!look?.fonts) return xml;
+  return xml
+    .split(/(?=<p:(?:sp|graphicFrame|grpSp)>)/)
+    .map((shape) => shape.replace(new RegExp(`<a:(latin|cs) typeface="${FONT}"`, 'g'), (_, script: string) => `<a:${script} typeface="+${shape.includes('<p:ph type="title"/>') ? 'mj' : 'mn'}-${script === 'latin' ? 'lt' : 'cs'}"`))
+    .join('');
+}
+
 const CLR_MAP = '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>';
 /** Espace réservé « titre » du masque et de la mise en page (tranche b3-notes) : même place que le titre des diapositives. */
 const TITLE_PLACEHOLDER =
@@ -442,7 +470,8 @@ function checkedImage(s: { title: string; image: Uint8Array }, where = 'de la di
  * binaires (`ppt/media/`). Une image refusée, ou plus de `DECK_IMAGES_MAX` images : refus, aucune partie rendue.
  */
 export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (DeckPart | DeckMediaPart)[] {
-  const theme = look ? THEME.replaceAll('2B5797', look.accent) : THEME;
+  const theme = themeXml(look);
+  const dress = (xml: string) => withThemeFonts(xml, look);
   const slides = paginateDeck(input.length ? input : [{ kind: 'title', title: '' }]);
   const slideNames = slides.map((_, i) => `ppt/slides/slide${i + 1}.xml`);
   // Images : contrôlées avant toute écriture ; une partie média par diapositive « image ».
@@ -499,7 +528,7 @@ export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (D
         ...(withNotes ? [{ id: notesMasterRel, type: 'notesMaster', target: 'notesMasters/notesMaster1.xml' }] : []),
       ]),
     },
-    { name: 'ppt/slideMasters/slideMaster1.xml', text: masterXml(logo ? picture(3, 'rId3', logo, look!.logo!.alt, LOGO_SMALL, 'Logo', true) : '') },
+    { name: 'ppt/slideMasters/slideMaster1.xml', text: dress(masterXml((logo ? picture(3, 'rId3', logo, look!.logo!.alt, LOGO_SMALL, 'Logo', true) : '') + (look?.footer ? footerBox(look.footer) : ''))) },
     {
       name: 'ppt/slideMasters/_rels/slideMaster1.xml.rels',
       text: rels([
@@ -529,10 +558,10 @@ export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (D
     const titled = logo && s.kind === 'title' ? `rId${slideRels.length + 1}` : null;
     if (logo && titled) slideRels.push({ id: titled, type: 'image', target: `../media/${logo.part.slice('ppt/media/'.length)}` });
     if (notes[i]!.length) slideRels.push({ id: `rId${slideRels.length + 1}`, type: 'notesSlide', target: `../notesSlides/notesSlide${i + 1}.xml` });
-    parts.push({ name: slideNames[i]!, text: slideXml(slideShapes(s, placed, look) + (logo && titled ? picture(11, titled, logo, look!.logo!.alt, LOGO_LARGE, 'Logo', true) : '') + (look && s.kind !== 'title' ? pageNumber(i + 1) : ''), titled !== null) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
+    parts.push({ name: slideNames[i]!, text: dress(slideXml(slideShapes(s, placed, look) + (logo && titled ? picture(11, titled, logo, look!.logo!.alt, LOGO_LARGE, 'Logo', true) : '') + (look && s.kind !== 'title' ? pageNumber(i + 1) : ''), titled !== null || (s.kind === 'title' && look?.footer !== undefined))) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
     if (notes[i]!.length) {
       parts.push(
-        { name: `ppt/notesSlides/notesSlide${i + 1}.xml`, text: notesXml(notes[i]!) },
+        { name: `ppt/notesSlides/notesSlide${i + 1}.xml`, text: dress(notesXml(notes[i]!)) },
         {
           name: `ppt/notesSlides/_rels/notesSlide${i + 1}.xml.rels`,
           text: rels([
