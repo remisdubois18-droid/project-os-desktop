@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PLAFOND, comparer, composant, ignoresParFichier, tableau } from '../../scripts/ci/essais-ignores.mjs';
+import { AILLEURS, AVEC_COMPOSANTS, DUREES, deLaSuite, repartir, tousLesEssais } from '../../scripts/ci/repartir-essais.mjs';
 import { JOUES_AU_MOINS, releverDroits } from '../../scripts/windows/essais-droits.mjs';
 
 const rapport = (fichiers: Record<string, string[]>) => ({
@@ -92,8 +93,9 @@ describe('plafond du dépôt et poste d’essai', () => {
 
   it('passerelle ODB : retirée de la suite complète seulement parce que sa tâche la joue en entier, plafond nul', () => {
     const odb = 'tests/integration/imports-odb.test.ts';
-    // Aucun autre fichier n'est écarté de la suite complète.
-    expect([...tache('complet').matchAll(/--exclude (\S+)/g)].map((m) => m[1])).toEqual([odb]);
+    // Aucun autre fichier n'est écarté de la suite complète (`repartir-essais.mjs`, D-667).
+    expect(AILLEURS).toEqual([odb]);
+    expect(tache('complet')).not.toContain('--exclude');
     expect(tache('odb')).toContain('./scripts/ci/essais-odb.sh');
     expect(tache('odb')).not.toContain('continue-on-error');
     const essais = readFileSync('scripts/ci/essais-odb.sh', 'utf8');
@@ -107,6 +109,38 @@ describe('plafond du dépôt et poste d’essai', () => {
     const windows = Object.keys(plafond).filter((f) => composant(f) === 'Windows (droits NTFS, disques, liens)');
     expect(Object.keys(JOUES_AU_MOINS).sort()).toEqual(windows.sort());
     expect(readFileSync('.github/workflows/recette-windows.yml', 'utf8')).toMatch(/node scripts\/windows\/essais-droits\.mjs \(Join-Path \$env:RUNNER_TEMP 'vitest-windows\.json'\)/);
+  });
+});
+
+describe('parts de la suite complète (D-667)', () => {
+  const tous = tousLesEssais();
+  const durees = JSON.parse(readFileSync(DUREES, 'utf8')) as Record<string, unknown>;
+
+  it('chaque fichier d’essais est joué : une part et une seule, la tâche des essais unitaires, ou la passerelle ODB', () => {
+    const joues = repartir(deLaSuite(tous), durees, 4).flatMap((p) => p.fichiers);
+    expect(new Set(joues).size).toBe(joues.length);
+    const parts = new Set(joues);
+    const oublies = tous.filter((f) => !parts.has(f) && !AILLEURS.includes(f) && !/^tests\/unit(-web)?\//.test(f));
+    expect(oublies).toEqual([]);
+    expect(joues.length).toBeGreaterThan(1000);
+    const wf = readFileSync('.github/workflows/verifications.yml', 'utf8');
+    expect(wf).toContain('npx vitest run tests/unit tests/unit-web --reporter=default');
+    expect(wf).toContain('node scripts/ci/repartir-essais.mjs ${{ matrix.part }}/4 > "$RUNNER_TEMP/part.txt"');
+    expect(wf).toMatch(/matrix:\n\s+part: \[1, 2, 3, 4\]/);
+  });
+
+  it('mêmes parts quel que soit l’ordre des fichiers ; un fichier sans durée est joué ; les plus longs sont séparés', () => {
+    const f = ['a', 'b', 'c', 'd', 'neuf'];
+    const parts = repartir(f, { a: 100, b: 90, c: 20, d: 10 }, 2);
+    expect(parts.map((p) => p.fichiers)).toEqual([['a', 'd', 'neuf'], ['b', 'c']]);
+    expect(repartir([...f].reverse(), { a: 100, b: 90, c: 20, d: 10 }, 2)).toEqual(parts);
+  });
+
+  it('un essai unitaire que LibreOffice seul débloque est rejoué par la suite complète', () => {
+    const plafond = Object.keys(JSON.parse(readFileSync(PLAFOND, 'utf8')) as object);
+    const bloques = plafond.filter((f) => f.startsWith('tests/unit') && /REQUIRE_LIBREOFFICE|exigerLibreOffice|soffice/i.test(readFileSync(f, 'utf8')));
+    expect(AVEC_COMPOSANTS).toEqual(expect.arrayContaining(bloques));
+    for (const f of AVEC_COMPOSANTS) expect(tous).toContain(f);
   });
 });
 
