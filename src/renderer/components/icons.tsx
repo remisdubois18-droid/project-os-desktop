@@ -135,6 +135,7 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   'creer:project-template': FolderKanban,
   'creer:from-project': FolderKanban,
   'creer:from-method': Workflow,
+  'creer:describe': Sparkles,
   'project-templates': FolderKanban,
   packs: Package,
   extensions: Puzzle,

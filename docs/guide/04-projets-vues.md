@@ -838,6 +838,8 @@ Le nom des personnes n’est pas gardé. S’il est écrit dans un titre ou un t
 3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** inscrit un profil à pourvoir, à confier ensuite ([chapitre 6](06-risques-budget.md)).
 4. Vérifiez la date de fin, en bas de la fenêtre, puis cliquez sur **Créer le projet**.
 
+Pas de modèle ? L’IA peut proposer un plan à partir de votre description : voir le [chapitre 12](12-connecteurs-assistants.md).
+
 **À savoir :**
 
 - Le projet prend une copie. Changer le modèle ne change pas les projets déjà créés.

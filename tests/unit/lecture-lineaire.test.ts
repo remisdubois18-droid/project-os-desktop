@@ -18,6 +18,8 @@ import { parseXml, rootElement } from '../../src/core/documents/xml';
 import { elementContent, elementContents, passagesBetween, trimEndOf, withoutCdata } from '../../src/core/domain/linear-text';
 import { isDateFormat, readSheet, sharedStrings, workbookSheets } from '../../src/core/imports/xlsx';
 import { extractJsonObject } from '../../src/core/providers/assistants';
+import { readDiagramReply, readMethodReply, readPlanReply } from '../../src/core/providers/propose';
+import { hybride_1_0_0 as simple } from '../../src/core/methods/library/hybride-1.0.0';
 import { parseTranscriptFile } from '../../src/core/recordings/transcript-import';
 import { numberFormatStyles } from '../../src/core/spreadsheets/sheet-cells';
 import { parseResponseFile } from '../../src/core/surveys';
@@ -48,6 +50,12 @@ const LECTURES: Record<string, (s: string) => unknown> = {
   'format de nombre': (s) => isDateFormat(s),
   'styles d’un classeur': (s) => numberFormatStyles(`<styleSheet><numFmts><numFmt numFmtId="200" formatCode="${s.replace(/[<&"]/g, '[')}"/></numFmts><cellXfs><xf numFmtId="200"/></cellXfs></styleSheet>`),
   'réponse d’une IA': (s) => extractJsonObject(`\`\`\`${s}`),
+  'proposition d’une IA': (s) => {
+    const texte = JSON.stringify(s);
+    readPlanReply(`{"elements":[{"titre":${texte},"apres":[${texte}],"description":${texte},"duree":${texte}}]}`, simple);
+    readDiagramReply(`{"elements":[{"texte":${texte},"dans":${texte}}]}`, 'mindmap');
+    readMethodReply(`{"etapes":[{"nom":${texte},"documents":[${texte}]}]}`);
+  },
   'relations d’un modèle': (s) => withoutDesignRelation(s),
   'extrait d’un message HTML': (s) => snippetOf(new Map([['content-type', 'text/html']]), Buffer.from(s)),
   'expéditeur d’un message': (s) => [namedAddress(`a${s}b`), namedAddress(`${s}>`), addressShaped(`${s} b`)],

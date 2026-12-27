@@ -940,6 +940,37 @@ L’assistant « Administration » répond sur vos méthodes publiées : types, 
 - Les textes de vos méthodes partent tels que vous les avez saisis. Vérifiez qu’ils ne nomment pas un projet ou une personne.
 - Les réponses sont sous **Réponses gardées pour vous sur ce poste**.
 
+### Décrire son besoin et laisser l’IA proposer
+
+Vous décrivez ce que vous voulez faire. L’IA propose un plan de projet, un schéma ou une méthode, que vous relisez avant de créer.
+
+Il faut un service d’IA branché, avec votre accord pour l’assistant « Administration ». Sans service, ces boutons ne paraissent pas.
+
+| Pour | Où trouver **Décrire et laisser l’IA proposer…** |
+|---|---|
+| Un plan de projet | **Projets**, **Autres façons de créer** ; ou **Studio**, **Modèles de projet**, carte **Avec l’IA** |
+| Un schéma | La fenêtre **Nouveau schéma**, dans un projet ; ou **Studio**, **Modèles de schémas** |
+| Une méthode | **Studio**, **Méthodes**, **Nouvelle méthode** |
+
+1. Écrivez votre besoin : le résultat attendu, les délais, les métiers concernés. Pour un plan, choisissez la méthode.
+2. Cliquez sur **Voir ce qui part** et relisez le texte exact. Rien n’est encore parti.
+3. Cliquez sur **Envoyer à …**. **Arrêter** interrompt l’attente.
+4. Relisez la proposition. Les remarques disent ce qui a été retiré ou limité.
+5. Continuez, ou cliquez sur **Changer ma description** pour recommencer.
+   - Un plan : **Créer le projet…** demande la date de début et qui tient chaque rôle. **Garder comme modèle** le range dans vos modèles.
+   - Un schéma : **Partir de ce schéma**, puis **Créer le schéma**. Il se corrige dans l’éditeur.
+   - Une méthode : **Relire page par page…**. Elle devient un brouillon, à publier vous-même.
+
+**À savoir :**
+
+- Partent votre description et, pour un plan, les types et les étapes de la méthode choisie. Aucune tâche ni aucun fichier de vos projets.
+- Les mots de la méthode partent tels quels. Vérifiez qu’ils ne nomment personne.
+- Vers un service extérieur, les noms reconnus sont remplacés par des étiquettes. Relisez l’aperçu : un nom inconnu peut y rester.
+- Un plan donne des jours et des rôles, jamais des dates ni des personnes. Il n’a pas de sous-tâches.
+- Le tableau blanc ne se propose pas.
+- **Envois déjà faits** montre la date, le service et le résultat, sans garder le texte.
+- Une IA peut se tromper. Vérifiez les durées et l’ordre avant de créer.
+
 ### Résumer une réunion
 
 L’assistant lit la transcription et rédige un résumé. Vous décidez s’il entre dans le compte rendu.
