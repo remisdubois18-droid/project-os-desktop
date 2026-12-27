@@ -1,0 +1,19 @@
+/* Formulaires à remplir sans Project OS (D-702 à D-704). */
+@layer ecrans {
+.forms-panel { display: grid; gap: var(--space-4); max-width: 1000px; }
+.forms-panel p { margin: 0; }
+.forms-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.forms-list { list-style: none; margin: 0; padding: 0; }
+.forms-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.forms-row:last-child { border-bottom: 1px solid var(--border); }
+.forms-body { flex: 1 1 320px; min-width: 0; display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
+.forms-problem { color: var(--warning-text); }
+.forms-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.form-send { display: grid; gap: var(--space-5); }
+.form-send-kinds { display: grid; gap: var(--space-3); justify-items: start; min-width: 0; margin: 0; padding: 0; border: 0; }
+.form-send-kinds > legend, .form-send label[for] { padding: 0; margin-bottom: var(--space-2); font-weight: var(--weight-strong); }
+.form-send-kind { display: flex; gap: var(--space-2); align-items: baseline; cursor: pointer; }
+.form-send-kind > span { display: grid; gap: var(--space-1); }
+.form-editor h3 { margin: var(--space-4) 0 var(--space-1); font-size: var(--size-body); font-weight: var(--weight-strong); }
+.survey-edit-fold { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
+}

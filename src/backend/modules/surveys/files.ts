@@ -9,7 +9,10 @@ import type { ApiParsedParams } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { SURVEY_FILE_MAX_BYTES, SURVEY_FORM_EXTENSION, SURVEY_RESPONSE_EXTENSION, buildResponseFile, parseFormFile, type SurveyFormFile } from '../../../core/surveys';
 import { readBoundedFile } from '../../util/bounded-file';
+import { FORM_FILE_EXTENSIONS } from '../../../core/contracts/api/forms';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { formPage, type FormSheet } from '../../util/form-files/page';
+import { formWorkbook } from '../../util/form-files/workbook';
 
 const UNREADABLE = 'Ce fichier n’a pas pu être lu.';
 
@@ -25,13 +28,14 @@ export function readSurveyFile(path: string): string {
   return bytes.toString('utf8');
 }
 
-function write(workspaceDir: string | null, text: string, targetPath: string, overwrite: boolean | undefined, extension: string, what: string): { path: string; replaced: boolean } {
+function write(workspaceDir: string | null, content: string | Buffer, targetPath: string, overwrite: boolean | undefined, extension: string, what: string): { path: string; replaced: boolean } {
   const target = prepareExportTarget(targetPath, { workspaceDir, overwrite, what, example: `C:\\Users\\vous\\Documents\\sondage.${extension}`, extension: `.${extension}` });
-  const written = writeExportFile(target, text, 'Le fichier n’a pas pu être écrit à cet emplacement.');
+  const written = writeExportFile(target, content, 'Le fichier n’a pas pu être écrit à cet emplacement.');
   return { path: written.path, replaced: written.replaced };
 }
 
-export function writeFormFile(workspaceDir: string | null, text: string, p: ApiParsedParams<'survey.exportForm'>): { path: string; replaced: boolean } {
+export function writeFormFile(workspaceDir: string | null, { text, sheet }: { text: string; sheet: FormSheet }, p: ApiParsedParams<'survey.exportForm'>): { path: string; replaced: boolean } {
+  if (p.kind) return write(workspaceDir, p.kind === 'page' ? formPage(sheet) : formWorkbook(sheet), p.targetPath, p.overwrite, FORM_FILE_EXTENSIONS[p.kind], 'Le formulaire');
   return write(workspaceDir, text, p.targetPath, p.overwrite, SURVEY_FORM_EXTENSION, 'Le fichier de questionnaire');
 }
 

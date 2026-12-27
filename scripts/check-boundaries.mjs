@@ -25,6 +25,8 @@ const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\b
 // un fichier absent, qui ne sert plus à aucun import ou dont un nom n'est plus importé fait échouer le contrôle
 // (ARCH-N03, D-426) : la liste ne garde que des passages réellement empruntés.
 const DECLARED_EXCEPTIONS = [
+  // D-704 : la demande née d'une réponse à un formulaire se crée comme une demande saisie, avec le même numéro et la même trace, dans la même transaction.
+  { from: 'backend/modules/forms/service.ts', to: 'backend/modules/portfolio/demand.ts', names: ['createRequest'] },
   // D-322 (audit FUN-09) : le texte d'une pièce jointe, pour la recherche plein texte, est lu par les lecteurs du module des
   // documents (une seule lecture de chaque format, jamais recopiée).
   { from: 'backend/modules/search/attachment-text.ts', to: 'backend/modules/documents/readers.ts', names: ['readerFor'] },
