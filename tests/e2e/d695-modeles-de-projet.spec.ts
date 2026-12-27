@@ -83,6 +83,18 @@ test('D-695 à D-697 : du modèle au projet, et retour', async () => {
   await shot(page, 'd695-02-liste');
   await sain('liste');
 
+  // Un rôle laissé « À pourvoir plus tard » devient un profil à pourvoir.
+  await page.getByRole('button', { name: 'Créer un projet depuis Changement d’un logiciel…' }).click();
+  await dialog.getByLabel('Nom du projet').fill('Sans équipe');
+  await expect(dialog.getByText('devient un profil à pourvoir')).toBeVisible();
+  await shot(page, 'd696-02-a-pourvoir');
+  await sain('rôle à pourvoir');
+  await dialog.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  const { people } = await appelPont<{ people: { name: string; profile?: boolean }[] }>(page, 'people.list', {});
+  expect(people.find((p) => p.name === 'Technicien')).toMatchObject({ profile: true });
+  await rubrique(page, 'Modèles de projet');
+
   // Un projet : début un lundi, fin calculée en jours de travail.
   await page.getByRole('button', { name: 'Créer un projet depuis Changement d’un logiciel…' }).click();
   await dialog.getByLabel('Nom du projet').fill('Nouvelle messagerie');

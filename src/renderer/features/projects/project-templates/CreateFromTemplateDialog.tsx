@@ -7,13 +7,13 @@ import type { FieldValue, FieldValues } from '../../../../core/contracts/entitie
 import { PROJECT_NAME_MAX } from '../../../../core/domain/board-copy';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { changeField } from '../../../../core/domain/field-rules';
-import { neededRoles, planFromTemplate } from '../../../../core/project-templates';
+import { neededRoles, openRoles, planFromTemplate } from '../../../../core/project-templates';
 import type { Atomic } from '../../../api/atomic';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { formatDate } from '../../../components/dates';
 import { PersonInput } from '../../../components/PersonInput';
-import { usePeople } from '../../../components/people-context';
+import { notifyPeopleChanged, usePeople } from '../../../components/people-context';
 import { useToast } from '../../../components/toast';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../../components/ui';
 import { WizardProjectField } from '../NewProjectWizard';
@@ -58,9 +58,12 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
   const method = data?.method ?? null;
   const base = useMemo(() => data && method && { content: method.content, def: method.record.definition, startsOn, calendar: data.calendar }, [data, method, startsOn]);
   const needed = useMemo(() => (base ? neededRoles(base.content, base.def, base.calendar, base.startsOn) : new Set<string>()), [base]);
+  // Un rôle laissé vide revient au profil à pourvoir du même nom.
+  const filled = useMemo(() => (base ? openRoles(base.content, people, choices) : { people, profiles: [] }), [base, people, choices]);
+  const opens = useMemo(() => (base ? openRoles(base.content, new Map(), choices).people : new Map<string, string>()), [base, choices]);
   // Champs à remplir : ceux que ni le modèle ni les rôles ne remplissent. Un champ déjà rempli ici reste montré.
-  const bare = useMemo(() => (base ? planFromTemplate({ ...base, people }) : null), [base, people]);
-  const planned = useMemo(() => (base ? planFromTemplate({ ...base, people, sheet }) : null), [base, people, sheet]);
+  const bare = useMemo(() => (base ? planFromTemplate({ ...base, people: filled.people }) : null), [base, filled]);
+  const planned = useMemo(() => (base ? planFromTemplate({ ...base, people: filled.people, sheet }) : null), [base, filled, sheet]);
   const toFill = useMemo(() => {
     if (!base || !bare?.ok || !planned?.ok) return [];
     const keys = new Set([...[...bare.missing, ...planned.missing].map((f) => f.key), ...Object.keys(sheet).filter((k) => sheet[k] !== null)]);
@@ -82,7 +85,8 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
     setProgress(null);
     setPhase('running');
     try {
-      const made = await createFromTemplate(callAny, { name: name.trim(), method: method.record, planned }, atomic, { shouldStop: () => isStopping.current, onProgress: setProgress });
+      const made = await createFromTemplate(callAny, { name: name.trim(), method: method.record, planned, profiles: filled.profiles }, atomic, { shouldStop: () => isStopping.current, onProgress: setProgress });
+      if (made.project && filled.profiles.length > 0) notifyPeopleChanged();
       if (made.complete && made.project && made.peopleLeftOut.length === 0) {
         toast.success(outcomeSentences(made)[0]!);
         onOpen(made.project.id);
@@ -184,13 +188,14 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
                   <ul className="project-template-roles">
                     {base.content.roles.map((r) => (
                       <li key={r.key}>
-                        <label htmlFor={`pft-role-${r.key}`}>{r.label}{needed.has(r.key) && <span className="small muted"> (obligatoire)</span>}</label>
+                        <label htmlFor={`pft-role-${r.key}`}>{r.label}{needed.has(r.key) && !opens.has(r.key) && <span className="small muted"> (obligatoire)</span>}</label>
                         <div>
-                          <PersonInput id={`pft-role-${r.key}`} value={people.get(r.key) ?? ''} choices={choices} emptyLabel={needed.has(r.key) ? 'Choisir…' : 'À pourvoir plus tard'} onChange={(v) => setPeople(new Map(people).set(r.key, v))} />
+                          <PersonInput id={`pft-role-${r.key}`} value={people.get(r.key) ?? ''} choices={choices} emptyLabel={opens.has(r.key) ? 'À pourvoir plus tard' : needed.has(r.key) ? 'Choisir…' : 'Personne'} onChange={(v) => setPeople(new Map(people).set(r.key, v))} />
                         </div>
                       </li>
                     ))}
                   </ul>
+                  {opens.size > 0 && <p className="small muted">Un rôle « À pourvoir plus tard » devient un profil à pourvoir. « Confier… », dans la liste des personnes, donnera ensuite son travail à quelqu’un.</p>}
                 </fieldset>
               )}
               {toFill.length > 0 && (
